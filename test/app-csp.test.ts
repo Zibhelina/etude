@@ -25,7 +25,12 @@ test("app page has a strict CSP; card documents (saved and unsaved) are sandboxe
   assert.equal((await app.request("/frame/basic")).headers.get("content-security-policy"), "sandbox allow-scripts");
   const made = await (await app.request("/api/frame-doc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ html: "<p>draft</p>" }) })).json();
   const doc = await app.request(made.url);
-  assert.equal(doc.headers.get("content-security-policy"), "sandbox allow-scripts");
+  const docCsp = doc.headers.get("content-security-policy") ?? "";
+  assert.match(docCsp, /^sandbox allow-scripts\b/);
+  assert.match(docCsp, /default-src 'none'/);
+  assert.match(docCsp, /frame-src 'none'/);
+  assert.match(docCsp, /object-src 'none'/);
+  assert.match(docCsp, /form-action 'none'/);
   assert.equal(await doc.text(), "<p>draft</p>");
   assert.equal((await app.request("/frame-doc/nope")).status, 404);
 });

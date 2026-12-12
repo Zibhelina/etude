@@ -388,7 +388,8 @@ export function agentRoutes(app: Hono, etude: Etude) {
   const remoteConsentNeeded = (url: string, what: "audio" | "text") => {
     if (!etude.requireAiConsent) return null;
     const provider = aiProviderId({ kind: "openai-chat", url });
-    if (!provider || etude.settings().aiConsent[provider]) return null;
+    const consent = etude.settings().aiConsent;
+    if (!provider || (Object.hasOwn(consent, provider) && consent[provider])) return null;
     const name = aiProviderName(provider);
     return {
       provider,
@@ -565,7 +566,8 @@ export function agentRoutes(app: Hono, etude: Etude) {
       } catch {
         return c.json({ error: "Invalid local server URL." }, 400);
       }
-      if (parsedUrl.protocol !== "http:" || !["127.0.0.1", "localhost", "::1"].includes(parsedUrl.hostname)) {
+      const host = parsedUrl.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+      if (parsedUrl.protocol !== "http:" || !["127.0.0.1", "localhost", "::1"].includes(host)) {
         return c.json({ error: "Local server URL must be http://127.0.0.1 or http://localhost." }, 400);
       }
       const customConsent = remoteConsentNeeded(parsedUrl.toString(), "audio");

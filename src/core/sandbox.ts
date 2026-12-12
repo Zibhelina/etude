@@ -75,18 +75,76 @@ const std = {
     return String(s ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?;:,]+$/, "").trim();
   },
   looseEqual(a, b) { return std.normalize(a) === std.normalize(b); },
-  /** Parses "1.5", "1,5", "3e-3", "1/8", "2*10^3", "(1+2)/4". Returns NaN when it can't. */
+  /** Parses "1.5", "1,5", "3e-3", "1/8", "2*10^3", "(1+2)/4", "-2^2", "05". Returns NaN when it can't. */
   parseNumber(input) {
     let s = String(input ?? "").trim().replace(/\s+/g, "");
     if (!s) return NaN;
-    if (/^-?\d+,\d+$/.test(s)) s = s.replace(",", ".");
-    s = s.replace(/×|x(?=\d)/g, "*").replace(/\^/g, "**").replace(/−/g, "-");
-    if (!/^[0-9eE+\-*/().]+$/.test(s)) return NaN;
-    if (/[a-df-zA-DF-Z]/.test(s)) return NaN;
-    try {
-      const v = Function('"use strict"; return (' + s + ');')();
-      return typeof v === "number" && Number.isFinite(v) ? v : NaN;
-    } catch { return NaN; }
+    if (/^[+-]?\d+,\d+$/.test(s)) s = s.replace(",", ".");
+    s = s.replace(/×|x(?=\d)/g, "*").replace(/\*\*/g, "^").replace(/−/g, "-");
+    if (!/^[0-9eE+\-*/^().]+$/.test(s)) return NaN;
+    let i = 0, depth = 0;
+    const NUM = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/;
+    const expr = () => {
+      let v = term();
+      while (i < s.length && (s[i] === "+" || s[i] === "-")) {
+        const op = s[i++];
+        const r = term();
+        v = op === "+" ? v + r : v - r;
+      }
+      return v;
+    };
+    const term = () => {
+      let v = unary();
+      while (i < s.length && (s[i] === "*" || s[i] === "/")) {
+        const op = s[i++];
+        const r = unary();
+        v = op === "*" ? v * r : v / r;
+      }
+      return v;
+    };
+    const unary = () => {
+      if (++depth > 100) return NaN;
+      try {
+        if (s[i] === "+") { i++; return unary(); }
+        if (s[i] === "-") { i++; return -unary(); }
+        return power();
+      } finally { depth--; }
+    };
+    const power = () => {
+      const base = atom();
+      if (!Number.isFinite(base)) return NaN;
+      if (i < s.length && s[i] === "^") {
+        i++;
+        return Math.pow(base, powerExp());
+      }
+      return base;
+    };
+    const powerExp = () => {
+      if (++depth > 100) return NaN;
+      try {
+        if (s[i] === "+") { i++; return powerExp(); }
+        if (s[i] === "-") { i++; return -powerExp(); }
+        return power();
+      } finally { depth--; }
+    };
+    const atom = () => {
+      if (++depth > 100) return NaN;
+      try {
+        if (s[i] === "(") {
+          i++;
+          const v = expr();
+          if (s[i] !== ")") return NaN;
+          i++;
+          return v;
+        }
+        const m = NUM.exec(s.slice(i));
+        if (!m) return NaN;
+        i += m[0].length;
+        return Number(m[0]);
+      } finally { depth--; }
+    };
+    const v = expr();
+    return i === s.length && typeof v === "number" && Number.isFinite(v) ? v : NaN;
   },
   /** Relative tolerance check with an absolute floor for answers near zero. */
   within(value, target, tolerance = 0.01) {

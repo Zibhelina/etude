@@ -120,10 +120,11 @@ command({
   examples: ["etude market install dusk-rose --use", "etude market install morse-code --dry-run", "etude market install --file my-deck.json"],
   output: "{ entry, result: created|updated|unchanged, ids, dryRun, report, remap?: { packId: id } }",
   async run(ctx) {
+    const allowPlugins = !ctx.agent && !ctx.mcp;
     let out;
-    if (ctx.flags.file) out = installFile(ctx.e, parseJson(readSource(ctx, ctx.flags.file), ctx.flags.file), { dryRun: ctx.dry });
+    if (ctx.flags.file) out = installFile(ctx.e, parseJson(readSource(ctx, ctx.flags.file), ctx.flags.file), { dryRun: ctx.dry, allowPlugins });
     else if (ctx.args.id) {
-      out = await installEntry(ctx.e, ctx.args.id, { url: ctx.flags.url, kind: ctx.flags.kind as MarketKind | undefined, dryRun: ctx.dry });
+      out = await installEntry(ctx.e, ctx.args.id, { url: ctx.flags.url, kind: ctx.flags.kind as MarketKind | undefined, dryRun: ctx.dry, allowPlugins });
       // The anonymous download count (official catalog only). Awaited so it isn't cut off when the CLI exits; it gives
       // up after a few seconds and never fails the install.
       await pingFreeInstall(ctx.e, out, ctx.flags.url ?? marketSettings(ctx.e).url);

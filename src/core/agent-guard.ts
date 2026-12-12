@@ -71,10 +71,11 @@ export const profileCommandRefusal = (name: string): string | null =>
 
 /** Why the agent may not change this settings key, or null when it may. */
 export function agentSettingRefusal(key: string): string | null {
-  const agents = agentsSettingRefusal(key);
+  const k = key.trim();
+  const agents = agentsSettingRefusal(k);
   if (agents) return agents;
-  if (AGENT_SETTINGS.includes(key)) return null;
-  return `the assistant can't change "${key}". Provider URLs, API key names, the Market catalog and theme definitions can only be changed by the user, in Settings or with the etude CLI.`;
+  if (AGENT_SETTINGS.includes(k)) return null;
+  return `the assistant can't change "${k || key}". Provider URLs, API key names, the Market catalog and theme definitions can only be changed by the user, in Settings or with the etude CLI.`;
 }
 
 /** Account commands the assistant may run: read-only views. */
@@ -98,7 +99,8 @@ export const PLUGIN_USER_ONLY = new Set(["plugin install", "plugin enable", "plu
 export const SHARE_USER_ONLY = new Set(["share create", "share invite", "share role", "share remove", "share accept", "share decline", "share leave", "share stop"]);
 
 /** Sync configuration and credentials belong to the user alone (`sync status` and `sync now` stay allowed). */
-export const SYNC_USER_ONLY = new Set(["sync setup", "sync signin", "sync verify", "sync second-factor", "sync unlock", "sync protect", "sync unprotect", "sync off"]);
+export const SYNC_READ_OR_RUN = new Set(["sync status", "sync now"]);
+export const SYNC_USER_ONLY = new Set(["sync setup", "sync signin", "sync verify", "sync second-factor", "sync unlock", "sync protect", "sync unprotect", "sync password", "sync off"]);
 
 /** AI provider consent belongs to the user alone (`settings consent list` stays allowed). */
 export const CONSENT_USER_ONLY = new Set(["settings consent agree", "settings consent withdraw"]);
@@ -146,13 +148,22 @@ function pathLike(v: string): boolean {
   if (v === "-" || v === "") return false;
   if (isSafeMediaUrl(v)) return false;
   if (/^\s*[[{]/.test(v)) return false;
-  if (v.startsWith("file:")) return true;
+  if (/^file:/i.test(v)) return true;
   if (/^[a-z]+:\/\//i.test(v)) return false;
   return isAbsolute(v) || /[/\\~]/.test(v) || v.startsWith(".") || existsSync(resolve(v));
 }
 
-function real(p: string): string {
-  const abs = resolve(p.startsWith("file:") ? fileURLToPath(p) : p);
+function real(p: string): string | null {
+  if (p.includes("\0")) return null;
+  let target = p;
+  if (/^file:/i.test(p)) {
+    try {
+      target = fileURLToPath(p);
+    } catch {
+      return null;
+    }
+  }
+  const abs = resolve(target);
   try {
     return realpathSync(abs);
   } catch {
@@ -165,7 +176,10 @@ const inside = (p: string, root: string) => p === root || p.startsWith(root.ends
 /** True when `p` resolves inside the agent's attachment directory (after following symlinks). */
 export function isInsideAttachmentDir(p: string, attachmentDir: string | undefined): boolean {
   if (!attachmentDir) return false;
-  return inside(real(p), real(attachmentDir));
+  const rp = real(p);
+  const rr = real(attachmentDir);
+  if (!rp || !rr) return false;
+  return inside(rp, rr);
 }
 
 export interface GuardInput {
@@ -188,12 +202,26 @@ function sharedUserOnlyRefusal(name: string): string | null {
   if (ACTIVITY_USER_ONLY.has(name)) return `the assistant can't turn Activity on or off, change how long it's kept or delete it (\`etude ${name}\`): that's the user's choice, in Settings → Privacy or with the etude CLI.`;
   if (PLUGIN_USER_ONLY.has(name) || (name.startsWith("plugin ") && !PLUGIN_READ_ONLY.has(name))) return `the assistant can't install, enable, disable, uninstall or change permissions for plugins (\`etude ${name}\`): that's the user's choice, in Settings → Plugins or with the etude CLI.`;
   if (SHARE_USER_ONLY.has(name)) return `the assistant can't share notes, invite people or change share membership (\`etude ${name}\`). ${user}`;
-  if (SYNC_USER_ONLY.has(name)) return `the assistant can't change Sync settings or credentials (\`etude ${name}\`). ${user}`;
+  if (SYNC_USER_ONLY.has(name) || (name.startsWith("sync ") && !SYNC_READ_OR_RUN.has(name))) return `the assistant can't change Sync settings or credentials (\`etude ${name}\`). ${user}`;
   if (CONSENT_USER_ONLY.has(name)) return `the assistant can't agree to or withdraw AI provider consent (\`etude ${name}\`): only the user can, in Settings → AI grading or with the etude CLI.`;
   if (CALENDAR_NET_USER_ONLY.has(name)) return `the assistant can't subscribe to or fetch external calendar URLs (\`etude ${name}\`). ${user}`;
   if (name.startsWith("folder sync ") && name !== "folder sync list") return `the assistant can't choose which folders Sync carries to other devices (\`etude ${name}\`). ${user}`;
   if (name.startsWith("account ") && !AGENT_ACCOUNT_READS.has(name)) return `the assistant can't change the Etude account, buy, sell or sign in. ${user}`;
   if (AGENT_MARKET_SOCIAL_WRITES.has(name)) return `the assistant can't vote, comment, report or block on the Market in your name. ${user}`;
+  return null;
+}
+
+/** Shared `market install` plugin/file guard enforced for both Ask Etude and `etude mcp`. */
+function marketInstallRefusal(name: string, values: Record<string, any>): string | null {
+  if (name !== "market install") return null;
+  const kind = Object.hasOwn(values, "kind") ? values.kind : undefined;
+  if (typeof kind === "string" && kind.trim().toLowerCase() === "plugin") {
+    return "the assistant can't install plugins from the Market (`etude market install --kind plugin`): that's the user's choice, in Settings → Plugins or with the etude CLI.";
+  }
+  const file = Object.hasOwn(values, "file") ? values.file : undefined;
+  if (typeof file === "string" && file.trim() !== "") {
+    return "the assistant can't install raw Market entry files (`etude market install --file`): ask the user to run it themselves, or use `pack import` / `theme import` for decks and themes.";
+  }
   return null;
 }
 
@@ -204,10 +232,12 @@ export function mcpRefusal(cmd: CommandSpec, values: Record<string, any> = {}, n
   if (shared) return shared;
   if (name === "settings chatgpt import" || name === "media prune") return `\`etude ${name}\` isn't available over MCP. Ask the user to run it themselves.`;
   if (typeof values.url === "string" && values.url && name.startsWith("market ")) return `the assistant can't point the Market at another catalog (--url).`;
+  const market = marketInstallRefusal(name, values);
+  if (market) return market;
   if (name === "settings set" || name === "settings unset") {
     const keys: string[] = name === "settings set" ? (named.pairs ?? []).map((p: string) => String(p).split("=")[0].trim()) : (named.keys ?? []).map(String);
     for (const k of keys) {
-      const why = agentsSettingRefusal(k);
+      const why = agentSettingRefusal(k);
       if (why) return why;
     }
   }
@@ -226,6 +256,8 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
 
   // Another catalog or feed: the configured Market is the only one the agent reads.
   if (typeof values.url === "string" && values.url && name.startsWith("market ")) return `the assistant can't point the Market at another catalog (--url). ${user}`;
+  const market = marketInstallRefusal(name, values);
+  if (market) return market;
 
   if (name === "settings set" || name === "settings unset") {
     const keys: string[] = name === "settings set" ? (named.pairs ?? []).map((p: string) => String(p).split("=")[0].trim()) : (named.keys ?? []).map(String);
@@ -280,7 +312,8 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
   const root = real(attachmentDir);
   for (const r of reads) {
     if (!pathLike(r)) continue;
-    if (!inside(real(r), root)) return `the assistant can only read files the user attached to this chat; "${r}" isn't one. ${user}`;
+    const resolved = real(r);
+    if (!root || !resolved || !inside(resolved, root)) return `the assistant can only read files the user attached to this chat; "${r}" isn't one. ${user}`;
   }
   return null;
 }

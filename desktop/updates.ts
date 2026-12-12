@@ -4,7 +4,7 @@
 //   link    it says a new version is out and links to the download (an unsigned Mac app, .deb, .rpm)
 //   system  the system's package manager updates it (the AUR)
 //   none    a checkout, which the engine's own git updater handles
-import { app } from "electron";
+import { app, autoUpdater as nativeAutoUpdater } from "electron";
 import updater from "electron-updater";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -100,6 +100,7 @@ let state: UpdateState = { mode: "none", version: "", latest: null, ready: false
 let initialized = false;
 let inflight: Promise<UpdateState> | null = null;
 let notify: (s: UpdateState) => void = () => {};
+let beforeQuitForUpdate: (() => void) | undefined;
 
 function set(patch: Partial<UpdateState>) {
   state = { ...state, ...patch };
@@ -117,9 +118,10 @@ export const updateState = () => {
   return state;
 };
 
-export function startUpdates(onChange: (s: UpdateState) => void, t?: TranslateFn) {
+export function startUpdates(onChange: (s: UpdateState) => void, t?: TranslateFn, onBeforeQuitForUpdate?: () => void) {
   notify = onChange;
   if (t) customT = t;
+  if (onBeforeQuitForUpdate) beforeQuitForUpdate = onBeforeQuitForUpdate;
   ensureInitialized();
   log(`updates: ${state.mode}`);
   notify(state);
@@ -134,6 +136,7 @@ export function startUpdates(onChange: (s: UpdateState) => void, t?: TranslateFn
     autoUpdater.on("update-downloaded", (info) => set({ latest: info.version, ready: true, percent: 100 }));
     autoUpdater.on("update-not-available", () => set({ latest: null, error: undefined }));
     autoUpdater.on("error", (e) => set({ error: plain(e) }));
+    nativeAutoUpdater.on("before-quit-for-update", () => beforeQuitForUpdate?.());
   }
   setTimeout(() => void checkForUpdates(false), 10_000);
   setInterval(() => void checkForUpdates(false), EVERY);
@@ -178,6 +181,8 @@ export async function checkForUpdates(force = true, t?: TranslateFn): Promise<Up
   return inflight;
 }
 
-export function restartToUpdate() {
-  if (state.ready) updater.autoUpdater.quitAndInstall();
+export function restartToUpdate(onBeforeQuit?: () => void) {
+  if (!state.ready) return;
+  (onBeforeQuit ?? beforeQuitForUpdate)?.();
+  updater.autoUpdater.quitAndInstall();
 }

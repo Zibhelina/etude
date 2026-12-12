@@ -55,6 +55,7 @@ let i18n: DesktopI18n = createDesktopI18n({
 });
 const dt = (key: string, params?: Record<string, string | number | boolean | null | undefined>) => i18n.t(key, params);
 let booting = false;
+let quitting = false;
 let lastCrash = 0;
 let watching: NodeJS.Timeout | null = null;
 /** Whether the page in each window (by its webContents id) opens web links as Notebook tabs (it says so through the bridge). */
@@ -70,7 +71,6 @@ else {
     w.focus();
   });
   app.on("window-all-closed", () => app.quit());
-  let quitting = false;
   app.on("before-quit", (e) => {
     if (quitting || !engine?.owned) return stopEngine();
     quitting = true;
@@ -114,7 +114,7 @@ else {
       env = { ...shellEnv, ...process.env, PATH: shellEnv.PATH ?? process.env.PATH };
       log(`took PATH and ${Object.keys(shellEnv).length - 1} other settings from the login shell`);
     }
-    startUpdates((s) => allWindows().forEach((w) => w.webContents.send("etude:update", s)));
+    startUpdates((s) => allWindows().forEach((w) => w.webContents.send("etude:update", s)), undefined, prepareForUpdateQuit);
     await boot();
     // Niceties: if one fails, Etude still works.
     try {
@@ -203,21 +203,41 @@ function stopped(code: number) {
 /** An engine started in a terminal (or on another computer) can stop at any time; show it instead of a page that no longer answers. */
 function watch(e: Engine) {
   let misses = 0;
-  watching = setInterval(async () => {
-    if ((await probeAt(e.origin)).kind === "etude") return void (misses = 0);
-    // Another computer gets a few tries: a network that blinks shouldn't close the window.
-    if (e.remote && ++misses < 3) return;
-    stopEngine();
-    if (e.remote) showError(dt("desktop.page.remoteNotAnsweringTitle", { host: new URL(e.origin).hostname.split(".")[0] }), dt("desktop.page.remoteNotAnsweringDetail", { origin: e.origin }));
-    else showError(dt("desktop.page.terminalEngineStoppedTitle"), dt("desktop.page.terminalEngineStoppedDetail"));
-  }, 5000);
+  const schedule = () => {
+    watching = setTimeout(async () => {
+      watching = null;
+      if (engine !== e) return;
+      const res = await probeAt(e.origin);
+      if (engine !== e) return;
+      if (res.kind === "etude") {
+        misses = 0;
+        schedule();
+        return;
+      }
+      // Another computer gets a few tries: a network that blinks shouldn't close the window.
+      if (e.remote && ++misses < 3) {
+        schedule();
+        return;
+      }
+      stopEngine();
+      if (e.remote) showError(dt("desktop.page.remoteNotAnsweringTitle", { host: new URL(e.origin).hostname.split(".")[0] }), dt("desktop.page.remoteNotAnsweringDetail", { origin: e.origin }));
+      else showError(dt("desktop.page.terminalEngineStoppedTitle"), dt("desktop.page.terminalEngineStoppedDetail"));
+    }, 5000);
+  };
+  schedule();
 }
 
 function stopEngine() {
-  if (watching) clearInterval(watching);
+  if (watching) clearTimeout(watching);
   watching = null;
   if (engine?.owned) engine.stop();
   engine = null;
+}
+
+/** Lets Squirrel.Mac / electron-updater quit cleanly without `before-quit` calling `e.preventDefault()`. */
+function prepareForUpdateQuit() {
+  quitting = true;
+  stopEngine();
 }
 
 // ---------------------------------------------------------------- window
@@ -343,11 +363,12 @@ function createWindow(extraPath?: string) {
     if (color && /^#[0-9a-f]{6}$/i.test(color)) bg = color;
   });
   // Etude's pages stay in the window. A web link goes to the Notebook as a web tab (which may hand it back to the
-  // browser: Settings, or no Notebook to show it); anything else opens outside.
+  // browser: Settings, or no Notebook to show it); anything else opens outside. Untrusted engine routes (frames,
+  // media, raw files) never load as a top-level app page.
   wc.setWindowOpenHandler(({ url }) => {
-    if (engine?.contains(url)) void wc.loadURL(url);
-    else if (webLinks.get(wc.id) && /^https?:\/\//i.test(url) && engine?.contains(wc.getURL())) wc.send("etude:web-open", { url, guest: null });
-    else openOutside(url);
+    if (isTrustedEnginePage(url)) void wc.loadURL(url);
+    else if (webLinks.get(wc.id) && /^https?:\/\//i.test(url) && isTrustedEnginePage(wc.getURL()) && !engine?.contains(url)) wc.send("etude:web-open", { url, guest: null });
+    else if (!engine?.contains(url)) openOutside(url);
     return { action: "deny" };
   });
   // The page says when it takes web links (a Notebook that can show them, Settings allowing); a new page hasn't yet.
@@ -356,14 +377,19 @@ function createWindow(extraPath?: string) {
   const keepInside = (e: { preventDefault(): void }, url: string) => {
     if (isOwnPage(url)) return;
     e.preventDefault();
-    openOutside(url);
+    if (!engine?.contains(url)) openOutside(url);
   };
   wc.on("will-navigate", keepInside);
   wc.on("will-redirect", keepInside);
-  // Card frames too: a card that navigates its own frame elsewhere could carry what it saw in the address. They stay
-  // on Etude's pages (the main frame is handled above).
+  // Card/plugin/course frames stay on Etude's origin (the main frame is handled above); direct video embed iframes
+  // on the trusted main app page may load YouTube (privacy-enhanced) or Vimeo players.
   wc.on("will-frame-navigate", (e) => {
-    if (e.isMainFrame || isOwnPage(e.url) || /^about:(blank|srcdoc)$/.test(e.url)) return;
+    if (e.isMainFrame || isOwnPage(e.url) || !!engine?.contains(e.url) || /^about:(blank|srcdoc)$/.test(e.url)) return;
+    const fromTrustedParent = e.frame?.parent === wc.mainFrame && isTrustedEnginePage(wc.mainFrame.url);
+    const fromUntrustedFrame =
+      (!!e.frame?.url && !!engine?.contains(e.frame.url) && isUntrustedEnginePath(e.frame.url)) ||
+      (!!e.initiator?.url && !!engine?.contains(e.initiator.url) && isUntrustedEnginePath(e.initiator.url));
+    if (fromTrustedParent && !fromUntrustedFrame && isAllowedVideoEmbed(e.url)) return;
     e.preventDefault();
     log(`stopped a card frame navigating away (${e.url.split(":")[0]}:)`);
   });
@@ -387,7 +413,40 @@ function showError(title: string, detail: string) {
   for (const w of allWindows()) showPage("error.html", { title, detail }, w);
 }
 
-const isOwnPage = (url: string) => url.startsWith(PAGES) || !!engine?.contains(url);
+const UNTRUSTED_ENGINE_PREFIXES = [
+  "/frame",
+  "/frame-home",
+  "/frame-plugin",
+  "/frame-course",
+  "/frame-doc",
+  "/media",
+  "/type-assets",
+  "/api/folders/raw",
+  "/api/account/covers",
+];
+
+/** Untrusted sandboxed frames, media, and raw file routes on the engine origin: never allowed as a top-level app page, permission holder, or IPC sender. */
+function isUntrustedEnginePath(url: string): boolean {
+  let path: string;
+  try {
+    path = decodeURIComponent(new URL(url).pathname).replace(/\/+/g, "/").toLowerCase();
+  } catch {
+    return true;
+  }
+  return UNTRUSTED_ENGINE_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
+}
+
+const isAllowedVideoEmbed = (url: string): boolean => {
+  try {
+    const u = new URL(url);
+    return u.origin === "https://www.youtube-nocookie.com" || u.origin === "https://player.vimeo.com";
+  } catch {
+    return false;
+  }
+};
+
+const isTrustedEnginePage = (url: string) => !!engine?.contains(url) && !isUntrustedEnginePath(url);
+const isOwnPage = (url: string) => url.startsWith(PAGES) || isTrustedEnginePage(url);
 
 /** Where a window is in the engine, without the password, to come back to after a restart. */
 function currentPath(w: BrowserWindow | null = win): string {
@@ -438,9 +497,9 @@ function allowPermissionCheck(permission: string, mediaType?: string): boolean {
 function protect() {
   protectWeb();
   const ses = session.defaultSession;
-  ses.setPermissionRequestHandler((_wc, permission, done, details) => (details.isMainFrame && !!engine?.contains(details.requestingUrl) ? allowPermissionRequest(permission, done, "mediaTypes" in details ? details.mediaTypes : undefined) : done(false)));
-  // Card frames are on the engine's address too, so "top frame only" is what keeps them out.
-  ses.setPermissionCheckHandler((_wc, permission, origin, details) => details.isMainFrame && !!engine?.contains(details.requestingUrl || origin) && allowPermissionCheck(permission, "mediaType" in details ? details.mediaType : undefined));
+  ses.setPermissionRequestHandler((_wc, permission, done, details) => (details.isMainFrame && isTrustedEnginePage(details.requestingUrl) ? allowPermissionRequest(permission, done, "mediaTypes" in details ? details.mediaTypes : undefined) : done(false)));
+  // Card frames and media/raw-file routes share the engine's origin, so top-frame + trusted app path keeps them out.
+  ses.setPermissionCheckHandler((wc, permission, origin, details) => details.isMainFrame && isTrustedEnginePage(details.requestingUrl || wc?.getURL() || origin) && allowPermissionCheck(permission, "mediaType" in details ? details.mediaType : undefined));
 }
 
 /** The requests in preload.cjs, taken only from a window's top frame showing Etude or the app's own pages. */
@@ -464,7 +523,7 @@ function answer() {
   });
   ipcMain.handle("etude:update-status", (e, check: unknown) => (fromWindow(e) ? (check ? checkForUpdates(true) : updateState()) : null));
   ipcMain.handle("etude:update-restart", (e) => {
-    if (fromWindow(e)) restartToUpdate();
+    if (fromWindow(e)) restartToUpdate(prepareForUpdateQuit);
   });
   ipcMain.handle("etude:command-status", (e) => (fromWindow(e) ? commandState(env) : null));
   ipcMain.handle("etude:command-install", async (e) => {
@@ -488,7 +547,7 @@ function answer() {
   });
   // Another window, showing an address in the engine ("/notes?id=…").
   ipcMain.handle("etude:new-window", (e, path: unknown) => {
-    if (fromWindow(e) && typeof path === "string" && /^\/(?!\/)/.test(path) && path.length < 4000) openWindow(path);
+    if (fromWindow(e) && typeof path === "string" && /^\/(?!\/)/.test(path) && path.length < 4000 && !isUntrustedEnginePath(`http://etude${path}`)) openWindow(path);
   });
   ipcMain.handle("etude:zoom-get", (e) => (fromWindow(e) ? zoomFactor : 1));
   ipcMain.handle("etude:zoom-set", (e, factor: unknown) => {

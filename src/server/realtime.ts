@@ -42,7 +42,7 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
   // Shared view-command watcher across every subscribed WS client (zero per-window 20 s long-polls).
   const viewSubs = new Map<WsConnection, ViewSub>();
   let viewTimer: ReturnType<typeof setInterval> | null = null;
-  let lastViewStamp = -1;
+  let lastViewStamp: string | null = null;
   let lastOwner: string | null = null;
   let stopOwnerWatch: (() => void) | null = null;
 

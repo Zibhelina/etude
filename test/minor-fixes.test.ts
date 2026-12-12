@@ -67,7 +67,8 @@ test("a card frame asks the app only for its own type's assets (the app checks; 
 test("desktop: a card frame can't navigate itself off Etude's pages", () => {
   const app = read("desktop/app.ts");
   const handler = /wc\.on\("will-frame-navigate", \(e\) => \{([\s\S]*?)\n {2}\}\);/.exec(app)?.[1] ?? "";
-  assert.match(handler, /if \(e\.isMainFrame \|\| isOwnPage\(e\.url\) \|\| \/\^about:\(blank\|srcdoc\)\$\/\.test\(e\.url\)\) return;/);
+  assert.match(handler, /if \(e\.isMainFrame \|\| isOwnPage\(e\.url\) \|\| !!engine\?\.contains\(e\.url\) \|\| \/\^about:\(blank\|srcdoc\)\$\/\.test\(e\.url\)\) return;/);
+  assert.match(handler, /if \(fromTrustedParent && !fromUntrustedFrame && isAllowedVideoEmbed\(e\.url\)\) return;/);
   assert.match(handler, /e\.preventDefault\(\);/);
   assert.doesNotMatch(handler, /log\([^)]*e\.url\)/, "the address a card tried (with what it carried) isn't logged");
 });

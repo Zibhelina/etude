@@ -2,7 +2,9 @@
 import type { Hono } from "hono";
 import type { Etude } from "../core/engine.ts";
 import { accountFor, AccountError } from "../core/account.ts";
-import { body } from "./http.ts";
+import { body, mimeEssence } from "./http.ts";
+
+const COVER_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/avif", "image/gif"]);
 
 export function accountRoutes(app: Hono, e: Etude) {
   const a = accountFor(e);
@@ -110,7 +112,14 @@ export function accountRoutes(app: Hono, e: Etude) {
   app.delete("/api/account/listings/:id/revision", async (c) => c.json(await a.withdrawChanges(c.req.param("id"))));
   app.get("/api/account/covers/:hash", async (c) => {
     const { type, body } = await a.cover(c.req.param("hash"));
-    return c.body(body as any, 200, { "Content-Type": type, "Cache-Control": "private, no-store" });
+    const essence = mimeEssence(type);
+    const contentType = COVER_IMAGE_TYPES.has(essence) ? essence : "application/octet-stream";
+    return c.body(body as any, 200, {
+      "Content-Type": contentType,
+      "Cache-Control": "private, no-store",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
+    });
   });
 
   app.get("/api/account/review", async (c) => c.json(await a.reviewQueue()));

@@ -12,7 +12,7 @@ import { viewCommandsAfter, viewDir, viewQueueStamp, writeViewState, type ViewPa
 import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type PluginPackage } from "../core/plugins.ts";
 import { coursesFor, packageFromHtml, type CoursePackage } from "../core/courses.ts";
 import { body, mimeEssence, readBody } from "./http.ts";
-import { scopeOf, VERSION } from "./route-ctx.ts";
+import { forwardedHost, scopeOf, VERSION } from "./route-ctx.ts";
 import { getViewOwner, setViewOwner } from "./view-owner.ts";
 
 /** Largest .apkg upload accepted. */
@@ -76,7 +76,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
       return c.json({ ...r, owner: owner() }, 200, { "Cache-Control": "no-store" });
     }
     const until = Date.now() + waitMs;
-    let stamp = -1;
+    let stamp: string | null = null;
     while (true) {
       const now = viewQueueStamp(dir);
       if (now !== stamp) {
@@ -245,8 +245,19 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   let login: { url: string; started: number; opened?: boolean; error?: string; cancel?: () => void } | null = null;
   let models: { at: number; rows: { slug: string; displayName: string }[] } | null = null;
   const loginState = () => (login ? (login.error ? { state: "error", error: login.error } : { state: "pending", url: login.url }) : null);
-  const requestHost = (c: Context) => (c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "").split(",")[0].trim();
-  const localBrowser = (c: Context) => /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/i.test(requestHost(c).replace(/:\d+$/, ""));
+  const isLoopbackHost = (h: string) => /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/i.test(h.replace(/:\d+$/, ""));
+  const requestHost = (c: Context) => forwardedHost(c);
+  const localBrowser = (c: Context) => {
+    const rawHost = (c.req.header("host") ?? "").split(",")[0].trim();
+    if (rawHost && !isLoopbackHost(rawHost)) return false;
+    const rawFwdList = (c.req.header("x-forwarded-host") ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const rawFwd = rawFwdList.length ? rawFwdList[rawFwdList.length - 1] : "";
+    if (rawFwd && !isLoopbackHost(rawFwd)) return false;
+    return isLoopbackHost(requestHost(c));
+  };
   const cancelActiveLogin = () => {
     const prev = login;
     login = null;

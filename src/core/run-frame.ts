@@ -78,8 +78,9 @@ function userTraceback(msg, code) {
 let ready = null;
 onmessage = async (e) => {
   const { code } = e.data;
+  let ns = null, figs = null;
   try {
-    ready ??= boot();
+    ready ??= boot().catch((err) => { ready = null; py = null; throw err; });
     await ready;
     py.setStdout({ batched: (t) => send({ type: "out", stream: "out", text: t + "\\n" }) });
     py.setStderr({ batched: (t) => send({ type: "out", stream: "err", text: t + "\\n" }) });
@@ -89,7 +90,7 @@ onmessage = async (e) => {
       errorCallback: (m) => send({ type: "out", stream: "err", text: m + "\\n" }),
     });
     send({ type: "status", text: "" });
-    const ns = py.globals.get("dict")();
+    ns = py.globals.get("dict")();
     ns.set("__code__", code);
     ns.set("__name__", "__main__");
     await py.runPythonAsync(\`
@@ -100,7 +101,7 @@ if __r is not None and not type(__r).__module__.startswith("matplotlib"):
     import sys as __sys
     __sys.stdout.write(repr(__r) + "\\\\n")
 \`, { globals: ns });
-    const figs = await py.runPythonAsync(\`
+    figs = await py.runPythonAsync(\`
 import sys
 out = []
 if "matplotlib.pyplot" in sys.modules:
@@ -116,8 +117,6 @@ if "matplotlib.pyplot" in sys.modules:
 out
 \`, { globals: ns });
     for (const b64 of figs.toJs()) send({ type: "image", src: "data:image/png;base64," + b64 });
-    figs.destroy?.();
-    ns.destroy?.();
     send({ type: "done", ok: true });
   } catch (err) {
     const msg = String(err && err.message || err);
@@ -125,6 +124,9 @@ out
     send({ type: "status", text: "" });
     send({ type: "out", stream: "err", text: tb.replace(/\\n+$/, "") + "\\n" });
     send({ type: "done", ok: false });
+  } finally {
+    figs?.destroy?.();
+    ns?.destroy?.();
   }
 };
 `;

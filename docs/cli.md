@@ -4548,7 +4548,7 @@ etude view go <route>
 
 | Argument | Description |
 | --- | --- |
-| `route` | A screen name or a path like /study?deck=CMPT%20371. |
+| `route` | A screen name or a path like /study?deck=Networking. |
 
 Output: { done, view }
 

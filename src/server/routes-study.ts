@@ -38,7 +38,15 @@ export function studyRoutes(app: Hono, etude: Etude) {
   });
 
   // --------------------------------------------------------------- study
-  app.get("/api/decks/:name/home", (c) => c.json(etude.deckHome(decodeURIComponent(c.req.param("name"))), 200, { "Cache-Control": "no-store" }));
+  app.get("/api/decks/:name/home", (c) => {
+    let name: string;
+    try {
+      name = decodeURIComponent(new URL(c.req.url).pathname.split("/").at(-2)!);
+    } catch {
+      throw new EtudeError("invalid deck name encoding", 400);
+    }
+    return c.json(etude.deckHome(name), 200, { "Cache-Control": "no-store" });
+  });
   app.get("/api/study/counts", (c) => c.json(etude.counts(scopeOf(c))));
   app.get("/api/study/next", (c) => c.json(etude.next(scopeOf(c), { exclude: c.req.query("exclude") ? Number(c.req.query("exclude")) : undefined })));
   app.get("/api/study/card/:cardId", (c) => c.json(etude.present(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));

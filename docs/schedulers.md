@@ -145,7 +145,7 @@ You say what each item teaches and what it needs with two tags:
 - `concept::<path>`: the concept the item teaches or exercises. Usually one, sometimes several.
 - `needs::<path>`: a concept the item requires. An item can need several.
 
-A need is met by its concept and everything below it: `needs::cmpt307::modexp` is met by items tagged `concept::cmpt307::modexp` and `concept::cmpt307::modexp::table`. Concepts count across the whole collection, so namespace them (`course::chapter::idea`). A need nothing teaches is treated as met, and `etude pack check` warns about it.
+A need is met by its concept and everything below it: `needs::algorithms::modexp` is met by items tagged `concept::algorithms::modexp` and `concept::algorithms::modexp::table`. Concepts count across the whole collection, so namespace them (`course::chapter::idea`). A need nothing teaches is treated as met, and `etude pack check` warns about it.
 
 Four settings tune it:
 

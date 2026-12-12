@@ -564,9 +564,64 @@ const isRemote = (target: string) => {
   return !/^data:/i.test(t) && /^(?:[a-z][a-z0-9+.-]*:|\/\/|\\)/i.test(t);
 };
 
-/** Decodes CSS escapes (`\75 rl(` is `url(`) so checks see what the browser sees. */
+/** Decodes CSS escapes (`\75 rl(` is `url(`) so checks see what the browser sees (assumes `\r\n`/`\r`/`\f` already normalized to `\n`). */
 const unescapeCss = (s: string) =>
-  s.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff) || 0xfffd)).replace(/\\(.)/g, "$1");
+  s
+    .replace(/\\([0-9a-f]{1,6})[ \t\n]?/gi, (_, h) => {
+      const code = parseInt(h, 16);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
+    })
+    .replace(/\\([^\n])/g, "$1");
+
+/** Strips all CSS comments outside strings unconditionally, stopping strings at unescaped newlines per CSS Syntax Level 3. */
+function stripThemeComments(src: string): string {
+  let out = "";
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      let p = i + 1;
+      let bad = false;
+      while (p < src.length) {
+        const c = src[p];
+        if (c === "\\") {
+          p = Math.min(src.length, p + 2);
+          continue;
+        }
+        if (c === "\n") {
+          bad = true;
+          break;
+        }
+        if (c === quote) {
+          p++;
+          break;
+        }
+        p++;
+      }
+      out += bad ? '""' : src.slice(i, p);
+      i = p;
+      continue;
+    }
+    if (ch === "/" && src[i + 1] === "*") {
+      const close = src.indexOf("*/", i + 2);
+      if (close === -1) break;
+      out += " ";
+      i = close + 2;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function hasRemoteImageSet(src: string): boolean {
+  for (const m of src.matchAll(/(?:-webkit-)?image-set\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi)) {
+    if ((m[1].match(/"[^"]*"|'[^']*'/g) ?? []).some(isRemote)) return true;
+  }
+  return false;
+}
 
 /** Removes `@import`s and `url()` / `src()` / `image-set()` references to other hosts. */
 export function sanitizeCss(css: string): { css: string; removed: string[] } {
@@ -575,15 +630,22 @@ export function sanitizeCss(css: string): { css: string; removed: string[] } {
     removed.push(m.trim().slice(0, 120));
     return repl;
   };
-  let out = css.replace(/\/\*[\s\S]*?\*\//g, (m) => (/@import|url\s*\(|src\s*\(|image-set/i.test(m) ? "" : m));
+  // Preprocess per CSS Syntax Level 3 §3.3 so `\75\r\nrl(...)` cannot evade escape decoding.
+  let out = css.replace(/\0/g, "").replace(/\r\n?/g, "\n").replace(/\f/g, "\n");
+  out = stripThemeComments(out);
   out = out.replace(/@import\b[^;]*;?/gi, (m) => drop(m));
   out = out.replace(/\b(url|src)\s*\(\s*("[^"]*"|'[^']*'|[^)]*)\s*\)/gi, (m, _fn, target: string) => (isRemote(target) ? drop(m, "none") : m));
-  out = out.replace(/image-set\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi, (m, inner: string) =>
+  out = out.replace(/(?:-webkit-)?image-set\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi, (m, inner: string) =>
     (inner.match(/"[^"]*"|'[^']*'/g) ?? []).some(isRemote) ? drop(m, "none") : m,
   );
-  // Escapes can spell an import or a remote url that the patterns above don't see; refuse those outright.
+  // Escapes can spell an import, remote url, or image-set that the patterns above don't see; refuse those outright.
   const plain = unescapeCss(out);
-  if (plain !== out && (/@import/i.test(plain) || /\b(?:url|src)\s*\(\s*['"]?\s*(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(plain.replace(/\b(?:url|src)\s*\(\s*['"]?\s*data:/gi, "")))) {
+  if (
+    plain !== out &&
+    (/@import/i.test(plain) ||
+      /\b(?:url|src)\s*\(\s*['"]?\s*(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(plain.replace(/\b(?:url|src)\s*\(\s*['"]?\s*data:/gi, "")) ||
+      hasRemoteImageSet(plain))
+  ) {
     throw new ThemeError("extra CSS uses escapes to load something from another host; write it plainly");
   }
   return { css: out.trim(), removed };

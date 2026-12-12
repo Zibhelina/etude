@@ -121,6 +121,7 @@ export class Engine {
         throw new StartupError("engineExited", `the engine stopped (exit code ${exited})`, { code: exited });
       }
       const p = await probe(port, token);
+      if (exited !== null) continue;
       if (p.kind === "etude") {
         engine.version = p.version;
         child.on("exit", (code) => {

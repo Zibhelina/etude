@@ -730,21 +730,27 @@ export function packItemIds(e: Etude, items: any[], prev?: Record<string, string
 
 // ------------------------------------------------------------------ install
 
-export async function installEntry(e: Etude, id: string, opts: { url?: string; dryRun?: boolean; kind?: MarketKind } = {}) {
+export async function installEntry(e: Etude, id: string, opts: { url?: string; dryRun?: boolean; kind?: MarketKind; allowPlugins?: boolean; grant?: string[] } = {}) {
   const url = opts.url ?? marketSettings(e).url;
   const index = await fetchIndex(url);
   const matches = index.entries.filter((x) => x.id === id && (!opts.kind || x.kind === opts.kind));
   if (!matches.length) throw new MarketError(`the market has no entry "${id}"`, 404);
   if (matches.length > 1) throw new MarketError(`"${id}" is both a ${matches.map((m) => m.kind).join(" and a ")}; pass the kind`, 409);
+  if (opts.allowPlugins === false && matches[0].kind === "plugin") {
+    throw new MarketError("the assistant can't install plugins from the Market: that's the user's choice, in Settings → Plugins or with the etude CLI.", 403);
+  }
   const file = await fetchEntry(url, matches[0]);
-  return installFile(e, file, { dryRun: opts.dryRun });
+  return installFile(e, file, { dryRun: opts.dryRun, allowPlugins: opts.allowPlugins, grant: opts.grant });
 }
 
 /**
  * Adds an entry file to the collection. Installing the same entry again updates it in place. Items whose ids Sync
  * deleted get fresh ones (`remap`, kept in the install record so updates follow it).
  */
-export function installFile(e: Etude, file: MarketFile, opts: { dryRun?: boolean } = {}) {
+export function installFile(e: Etude, file: MarketFile, opts: { dryRun?: boolean; allowPlugins?: boolean; grant?: string[] } = {}) {
+  if (file?.kind === "plugin" && opts.allowPlugins === false) {
+    throw new MarketError("the assistant can't install plugins from the Market: that's the user's choice, in Settings → Plugins or with the etude CLI.", 403);
+  }
   const errors = checkEntry(file);
   if (errors.length) throw new MarketError(`invalid market entry: ${errors.join("; ")}`);
   const meta = metaOf(file);
@@ -781,7 +787,14 @@ export function installFile(e: Etude, file: MarketFile, opts: { dryRun?: boolean
       ids = [pkg.manifest.id];
       report = { plugin: pkg.manifest.id, hash: h, permissions: pkg.manifest.permissions };
     } else {
-      const res = store.install(pkg, { source: "market", expectedHash: typeof pkg.hash === "string" ? pkg.hash : undefined, enable: !existing });
+      // Never silently auto-grant declared permissions on fresh Market installs; users explicitly approve
+      // pending permissions in Settings → Plugins (or pass explicit `grant`).
+      const res = store.install(pkg, {
+        source: "market",
+        expectedHash: typeof pkg.hash === "string" ? pkg.hash : undefined,
+        enable: !existing,
+        grant: !existing ? (opts.grant ?? []) : opts.grant,
+      });
       result = res.status === "installed" ? "created" : res.status;
       ids = [res.plugin.id];
       report = { plugin: res.plugin.id, hash: res.plugin.hash, pausedForPermissions: res.pausedForPermissions, pendingPermissions: res.plugin.pendingPermissions };

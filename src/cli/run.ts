@@ -141,7 +141,7 @@ function convert(spec: FlagSpec, raw: string): unknown {
 function parse(cmd: CommandSpec, rest: string[], pre: string[]) {
   const flags = [...flagsOf(cmd), ...GLOBAL_FLAGS];
   const { args, extra } = normalize([...pre, ...rest], flags, !!cmd.dynamicFlags);
-  const options: Record<string, { type: "string" | "boolean"; multiple?: boolean }> = {};
+  const options: Record<string, { type: "string" | "boolean"; multiple?: boolean }> = Object.create(null);
   for (const f of flags) options[f.name] = { type: f.type === "boolean" ? "boolean" : "string", ...(f.multiple ? { multiple: true } : {}) };
   let parsed;
   try {
@@ -150,8 +150,9 @@ function parse(cmd: CommandSpec, rest: string[], pre: string[]) {
     throw new CliError((e as Error).message.split("\n")[0]);
   }
   const values: Record<string, any> = {};
+  const parsedValues = parsed.values as Record<string, any>;
   for (const f of flags) {
-    const v = (parsed.values as Record<string, any>)[f.name];
+    const v = Object.hasOwn(parsedValues, f.name) ? parsedValues[f.name] : undefined;
     if (v === undefined) {
       if (f.default !== undefined) values[f.name] = f.default;
       else if (f.multiple) values[f.name] = [];
@@ -160,7 +161,7 @@ function parse(cmd: CommandSpec, rest: string[], pre: string[]) {
     values[f.name] = f.type === "boolean" ? v : f.multiple ? (v as string[]).map((x) => convert(f, x)) : convert(f, v);
   }
   // Positionals to named args.
-  const pos = parsed.positionals.filter((p) => p !== "--");
+  const pos = parsed.positionals;
   const named: Record<string, any> = {};
   const specs = cmd.args ?? [];
   let k = 0;
@@ -315,15 +316,16 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
       return 0;
     }
     const { values, named, extra } = parse(cmd, loc.rest, loc.pre);
-    if (values.json) values.format = "json";
-    if (values.pretty) pretty = true;
-    if (values.compact) pretty = false;
-    if (cmd.confirm && !values.yes && !values["dry-run"]) throw new CliError(`\`etude ${cmd.name}\` is destructive; add --yes to confirm (or --dry-run to preview)`);
+    const ownVal = (k: string) => (Object.hasOwn(values, k) ? values[k] : undefined);
+    if (ownVal("json")) values.format = "json";
+    if (ownVal("pretty")) pretty = true;
+    if (ownVal("compact")) pretty = false;
+    if (cmd.confirm && !ownVal("yes") && !ownVal("dry-run")) throw new CliError(`\`etude ${cmd.name}\` is destructive; add --yes to confirm (or --dry-run to preview)`);
 
     const home = shared ? shared.home : resolve(io.env.ETUDE_HOME ?? join(homedir(), ".etude"));
     const envFile = join(home, ".env");
     if (!shared && existsSync(envFile) && io.env === process.env) process.loadEnvFile(envFile);
-    const dbPath = shared ? shared.path : resolve(values.db ?? io.env.ETUDE_DB ?? join(home, "etude.db"));
+    const dbPath = shared ? shared.path : resolve(ownVal("db") ?? io.env.ETUDE_DB ?? join(home, "etude.db"));
     if (shared) etude = shared;
     else if (!cmd.noDb) etude = await Etude.open(dbPath, { home });
 
@@ -335,7 +337,7 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
       dbPath,
       home,
       env: io.env,
-      dry: !!values["dry-run"],
+      dry: !!ownVal("dry-run"),
       agent: !!opts.agent,
       mcp: !!opts.mcp,
       attachmentDir: opts.attachmentDir,
@@ -352,7 +354,7 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
     };
 
     let result: unknown;
-    if (ctx.dry && cmd.dryRun === true && etude) {
+    if (ctx.dry && Object.hasOwn(cmd, "dryRun") && cmd.dryRun === true && etude) {
       const e = etude;
       try {
         e.db.tx(() => {
@@ -372,10 +374,10 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
       return 0;
     }
     if (result instanceof Failed) {
-      if (result.output !== undefined) print(io, result.output, values.format, pretty);
+      if (result.output !== undefined) print(io, result.output, ownVal("format"), pretty);
       throw result.error;
     }
-    if (result !== undefined) print(io, result, values.format, pretty);
+    if (result !== undefined) print(io, result, ownVal("format"), pretty);
     return 0;
   } catch (e) {
     const err = errorCode(e);

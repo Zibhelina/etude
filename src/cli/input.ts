@@ -84,26 +84,49 @@ export function coerceField(spec: FieldSpec | undefined, raw: string, parsed = l
   }
 }
 
+const UNSAFE_PATH_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function assertSafePath(keys: string[], path: string) {
+  for (const k of keys) {
+    if (UNSAFE_PATH_KEYS.has(k)) throw new CliError(`invalid key path "${path}"`, "validation");
+  }
+}
+
 /** Sets `a.b.c` inside an object, creating plain objects on the way. */
 export function deepSet(obj: Record<string, any>, path: string, value: unknown) {
   const keys = path.split(".");
+  assertSafePath(keys, path);
   let o = obj;
   for (const k of keys.slice(0, -1)) {
-    if (o[k] == null || typeof o[k] !== "object" || Array.isArray(o[k])) o[k] = {};
+    const next = Object.hasOwn(o, k) ? o[k] : undefined;
+    if (next == null || typeof next !== "object" || Array.isArray(next)) o[k] = {};
     o = o[k];
   }
   o[keys.at(-1)!] = value;
 }
 
 export function deepGet(obj: any, path: string): unknown {
-  return path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+  const keys = path.split(".");
+  if (keys.some((k) => UNSAFE_PATH_KEYS.has(k))) return undefined;
+  let cur = obj;
+  for (const k of keys) {
+    if (cur == null || typeof cur !== "object" || !Object.hasOwn(cur, k)) return undefined;
+    cur = cur[k];
+  }
+  return cur;
 }
 
 export function deepDelete(obj: Record<string, any>, path: string): boolean {
   const keys = path.split(".");
-  const parent = keys.slice(0, -1).reduce<any>((o, k) => (o == null ? undefined : o[k]), obj);
-  if (parent == null || typeof parent !== "object" || !(keys.at(-1)! in parent)) return false;
-  delete parent[keys.at(-1)!];
+  assertSafePath(keys, path);
+  let parent: any = obj;
+  for (const k of keys.slice(0, -1)) {
+    if (parent == null || typeof parent !== "object" || !Object.hasOwn(parent, k)) return false;
+    parent = parent[k];
+  }
+  const last = keys.at(-1)!;
+  if (parent == null || typeof parent !== "object" || !Object.hasOwn(parent, last)) return false;
+  delete parent[last];
   return true;
 }
 

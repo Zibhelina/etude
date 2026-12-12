@@ -53,6 +53,45 @@ export function frameCsp(base: string): string {
   ].join("; ");
 }
 
+/**
+ * HTTP Content-Security-Policy for `/frame-doc/:id` documents (HtmlFrame widgets and unsaved card previews).
+ * Enforced at the HTTP header level so unclosed HTML comments or leading markup can never bypass CSP,
+ * while individual documents' stricter `<meta>` CSPs continue to narrow it further.
+ */
+export function frameDocCsp(base: string): string {
+  let origin: string;
+  let baseUri: string;
+  try {
+    const u = new URL(base);
+    origin = u.origin;
+    baseUri =
+      origin !== "null"
+        ? origin
+        : u.protocol === "capacitor:" && u.host && !/[\s;,'"]/.test(u.host)
+          ? `${u.protocol}//${u.host}`
+          : "'none'";
+  } catch {
+    origin = "'self'";
+    baseUri = "'self'";
+  }
+  const self = origin === "null" ? "'none'" : origin;
+  return [
+    "sandbox allow-scripts allow-pointer-lock",
+    "default-src 'none'",
+    `script-src ${self} 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https: blob: data:`,
+    `style-src ${self} 'unsafe-inline' https:`,
+    `img-src ${self} data: blob: https:`,
+    `media-src ${self} data: blob: https:`,
+    `font-src ${self} data: https:`,
+    `connect-src ${self} https: data: blob:`,
+    `worker-src ${self} blob:`,
+    "frame-src 'none'",
+    "object-src 'none'",
+    "form-action 'none'",
+    `base-uri ${baseUri}`,
+  ].join("; ");
+}
+
 export function cardFrame(def: CardTypeDef, base: string, assets?: FrameAssets): string {
   const js = def.template.js ?? "";
   const assetMap = { type: assets?.type ?? def.id, files: Object.fromEntries((assets?.files ?? []).map((f) => [f.name, f.hash])) };

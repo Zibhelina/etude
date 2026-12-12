@@ -136,8 +136,11 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   app.get("/api/decks/archive", (c) => c.json(etude.archiveSummary()));
   app.post("/api/decks", async (c) => {
     const b = await body(c);
-    etude.ensureDeck(String(b.name ?? ""));
-    return c.json(etude.deck(String(b.name)));
+    if (typeof b.name !== "string") throw new EtudeError("deck name must be a string", 400);
+    if (b.name.includes("\0")) throw new EtudeError("deck name cannot contain NUL bytes", 400);
+    if (b.name.length > 500) throw new EtudeError("deck name is too long (500 characters at most)", 400);
+    etude.ensureDeck(b.name);
+    return c.json(etude.deck(b.name));
   });
   app.post("/api/decks/order", async (c) => {
     const b = await body(c);
@@ -201,12 +204,21 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     return c.json(etude.type(c.req.param("id")));
   });
   app.get("/api/type-folders", (c) => c.json(etude.listTypeFolders()));
-  app.post("/api/type-folders", async (c) => c.json({ path: etude.createTypeFolder((await body(c)).path ?? "") }));
+  app.post("/api/type-folders", async (c) => {
+    const b = await body(c);
+    if (typeof b.path !== "string") throw new EtudeError("path must be a string", 400);
+    return c.json({ path: etude.createTypeFolder(b.path) });
+  });
   app.post("/api/type-folders/rename", async (c) => {
     const b = await body(c);
-    return c.json(etude.renameTypeFolder(b.from ?? "", b.to ?? ""));
+    if (typeof b.from !== "string" || typeof b.to !== "string") throw new EtudeError("from and to must be strings", 400);
+    return c.json(etude.renameTypeFolder(b.from, b.to));
   });
-  app.post("/api/type-folders/delete", async (c) => c.json(etude.deleteTypeFolder((await body(c)).path ?? "")));
+  app.post("/api/type-folders/delete", async (c) => {
+    const b = await body(c);
+    if (typeof b.path !== "string") throw new EtudeError("path must be a string", 400);
+    return c.json(etude.deleteTypeFolder(b.path));
+  });
   app.post("/api/types/:id/move", async (c) => c.json({ id: c.req.param("id"), folder: etude.moveType(c.req.param("id"), (await body(c)).folder ?? "") }));
   app.post("/api/types-preview", async (c) => {
     const b = await body(c);
@@ -214,9 +226,15 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   });
 
   // --------------------------------------------------------------- items
-  app.get("/api/items", (c) =>
-    c.json(etude.search(c.req.query("q") ?? "", { limit: Math.min(Number(c.req.query("limit") ?? 100), 1000), offset: Number(c.req.query("offset") ?? 0), order: c.req.query("order"), reverse: c.req.query("reverse") === "1" })),
-  );
+  app.get("/api/items", (c) => {
+    const rawLimit = c.req.query("limit");
+    const rawOffset = c.req.query("offset");
+    const parsedLimit = rawLimit !== undefined && rawLimit !== "" ? Number(rawLimit) : 100;
+    const parsedOffset = rawOffset !== undefined && rawOffset !== "" ? Number(rawOffset) : 0;
+    const limit = Number.isFinite(parsedLimit) ? Math.max(0, Math.min(1000, Math.floor(parsedLimit))) : 100;
+    const offset = Number.isFinite(parsedOffset) ? Math.max(0, Math.floor(parsedOffset)) : 0;
+    return c.json(etude.search(c.req.query("q") ?? "", { limit, offset, order: c.req.query("order"), reverse: c.req.query("reverse") === "1" }));
+  });
   app.get("/api/items/:id", (c) => c.json(etude.item(c.req.param("id"))));
   app.put("/api/items/:id", async (c) => {
     const b = await body(c);
@@ -233,20 +251,37 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   });
   app.post("/api/items-bulk", async (c) => {
     const b = await body(c);
-    const ids: string[] = b.ids ?? [];
+    if (!Array.isArray(b.ids) || !b.ids.every((x: unknown) => typeof x === "string")) {
+      throw new EtudeError("ids must be an array of strings", 400);
+    }
+    const ids: string[] = b.ids;
     switch (b.action) {
       case "archive": etude.setArchived(ids, true); break;
       case "unarchive": etude.setArchived(ids, false); break;
-      case "move": etude.moveItems(ids, String(b.deck)); break;
-      case "tag": etude.tagItems(ids, b.add ?? [], b.remove ?? []); break;
+      case "move":
+        if (typeof b.deck !== "string") throw new EtudeError("deck must be a string", 400);
+        etude.moveItems(ids, b.deck);
+        break;
+      case "tag": {
+        if (b.add !== undefined && (!Array.isArray(b.add) || !b.add.every((x: unknown) => typeof x === "string"))) {
+          throw new EtudeError("add must be an array of strings", 400);
+        }
+        if (b.remove !== undefined && (!Array.isArray(b.remove) || !b.remove.every((x: unknown) => typeof x === "string"))) {
+          throw new EtudeError("remove must be an array of strings", 400);
+        }
+        etude.tagItems(ids, b.add ?? [], b.remove ?? []);
+        break;
+      }
       case "delete": etude.deleteItems(ids); break;
-      default: throw new EtudeError(`unknown action ${b.action}`);
+      default: throw new EtudeError(`unknown action ${b.action}`, 400);
     }
     return c.json({ ok: true, count: ids.length });
   });
   app.post("/api/cards-bulk", async (c) => {
     const b = await body(c);
-    let ids: number[] = (b.cardIds ?? []).map(Number);
+    if (!Array.isArray(b.cardIds)) throw new EtudeError("cardIds must be an array", 400);
+    let ids: number[] = b.cardIds.map(Number);
+    if (!ids.every((n) => Number.isFinite(n))) throw new EtudeError("cardIds must contain valid numbers", 400);
     switch (b.action) {
       case "suspend": ids = etude.setSuspended(ids, true); break;
       case "suspend-note": ids = etude.setSuspended(etude.noteCards(ids), true); break;
@@ -255,7 +290,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
       case "bury": ids = etude.setBuried(ids, undefined, { preserveExisting: true }); break;
       case "bury-note": ids = etude.setBuried(etude.noteCards(ids), undefined, { preserveExisting: true }); break;
       case "unbury": etude.setBuried(ids, null); break;
-      default: throw new EtudeError(`unknown action ${b.action}`);
+      default: throw new EtudeError(`unknown action ${b.action}`, 400);
     }
     return c.json({ ok: true, count: ids.length, cardIds: ids });
   });

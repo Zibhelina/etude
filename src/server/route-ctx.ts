@@ -75,13 +75,62 @@ export function sendFile(c: Context, path: string, opts: { cors?: boolean; cache
   return c.body(readFileSync(path), 200, headers);
 }
 
-/** The app's public root. Behind a TLS proxy (Tailscale serve) the request arrives as http, so trust X-Forwarded-Proto/Host or card frames load their runtime over http and get blocked as mixed content. */
-export function publicBase(c: Context): string {
+/** Hostnames trusted in X-Forwarded-Host: loopback, Tailscale MagicDNS (*.ts.net), and any explicitly allowed hosts. */
+export function isAllowedForwardedHost(hostHeader: string, extra: Set<string> = new Set()): boolean {
+  let name = hostHeader.toLowerCase().trim();
+  if (!name || /[\s/@\\?#"<>]/.test(name)) return false;
+  if (name.startsWith("[")) {
+    const end = name.indexOf("]");
+    if (end === -1) return false;
+    const rest = name.slice(end + 1);
+    if (rest && !/^:\d{1,5}$/.test(rest)) return false;
+    name = name.slice(0, end + 1);
+  } else {
+    const colon = name.indexOf(":");
+    if (colon !== -1) {
+      if (!/^\d{1,5}$/.test(name.slice(colon + 1))) return false;
+      name = name.slice(0, colon);
+    }
+  }
+  name = name.replace(/\.$/, "");
+  if (name === "localhost" || name.endsWith(".localhost") || name === "[::1]" || /^127(\.\d{1,3}){3}$/.test(name)) return true;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(name)) return true;
+  return extra.has(name);
+}
+
+/**
+ * Parses the rightmost X-Forwarded-Host entry and validates it against allowed hosts,
+ * falling back to the Host header when absent or untrusted.
+ */
+export function forwardedHost(c: Context, allowHosts?: Iterable<string>): string {
+  const extra = new Set([...(allowHosts ?? [])].map((h) => h.toLowerCase()));
+  const rawFwdList = (c.req.header("x-forwarded-host") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const rawFwd = rawFwdList.length ? rawFwdList[rawFwdList.length - 1] : "";
+  if (rawFwd && isAllowedForwardedHost(rawFwd, extra)) return rawFwd;
+  return (c.req.header("host") ?? "").split(",")[0].trim();
+}
+
+/** The app's public root. Behind a TLS proxy (Tailscale serve) the request arrives as http, so trust rightmost validated X-Forwarded-Proto/Host or card frames load their runtime over http and get blocked as mixed content. */
+export function publicBase(c: Context, allowHosts?: Iterable<string>): string {
   const u = new URL("/", c.req.url);
-  const proto = c.req.header("x-forwarded-proto")?.split(",")[0].trim();
-  const host = c.req.header("x-forwarded-host")?.split(",")[0].trim();
+  const rawProtoList = (c.req.header("x-forwarded-proto") ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const proto = rawProtoList.length ? rawProtoList[rawProtoList.length - 1] : "";
   if (proto === "https" || proto === "http") u.protocol = proto + ":";
-  if (host) u.host = host;
+  const host = forwardedHost(c, allowHosts);
+  if (host) {
+    try {
+      const check = new URL(`${u.protocol}//${host}/`);
+      if (check.host) u.host = check.host;
+    } catch {
+      // Malformed Host header: keep c.req.url's host.
+    }
+  }
   return u.toString();
 }
 

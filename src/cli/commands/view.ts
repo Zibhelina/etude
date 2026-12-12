@@ -517,7 +517,7 @@ command({
 command({
   name: "view go",
   summary: "Go to another screen of the app: notes, library, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
-  args: [{ name: "route", description: "A screen name or a path like /study?deck=CMPT%20371.", required: true }],
+  args: [{ name: "route", description: "A screen name or a path like /study?deck=Networking.", required: true }],
   writes: true,
   examples: ["etude view go stats", "etude view go agents", "etude view go calendar", "etude view go notes", 'etude view go "/browse?q=tag:week3"'],
   output: "{ done, view }",

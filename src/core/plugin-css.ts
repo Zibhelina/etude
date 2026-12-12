@@ -39,20 +39,25 @@ function decodeCssEscapes(text: string): string {
   });
 }
 
-/** Advance past a quoted CSS string starting at `i` (returns index after closing quote or `len`). */
-function scanString(src: string, i: number): number {
+/**
+ * Advance past a quoted CSS string starting at `i` per CSS Syntax Level 3 §4.3.5.
+ * Stops before an unescaped newline (`bad: true`, returning the index of `\n`),
+ * treats `\\\n` as a line continuation, and returns `end` after the closing quote (or `src.length` at EOF).
+ */
+function scanString(src: string, i: number): { end: number; bad: boolean } {
   const quote = src[i];
   let p = i + 1;
   while (p < src.length) {
     const ch = src[p];
     if (ch === "\\") {
-      p += 2;
+      p = Math.min(src.length, p + 2);
       continue;
     }
-    if (ch === quote) return p + 1;
+    if (ch === "\n") return { end: p, bad: true };
+    if (ch === quote) return { end: p + 1, bad: false };
     p++;
   }
-  return src.length;
+  return { end: src.length, bad: false };
 }
 
 /** Advance past balanced parentheses starting at `i` (`src[i] === "("`). */
@@ -62,11 +67,11 @@ function scanParens(src: string, i: number): number {
   while (p < src.length && depth > 0) {
     const ch = src[p];
     if (ch === '"' || ch === "'") {
-      p = scanString(src, p);
+      p = scanString(src, p).end;
       continue;
     }
     if (ch === "\\") {
-      p += 2;
+      p = Math.min(src.length, p + 2);
       continue;
     }
     if (ch === "(") depth++;
@@ -83,11 +88,11 @@ function scanBraces(src: string, i: number): number {
   while (p < src.length && depth > 0) {
     const ch = src[p];
     if (ch === '"' || ch === "'") {
-      p = scanString(src, p);
+      p = scanString(src, p).end;
       continue;
     }
     if (ch === "\\") {
-      p += 2;
+      p = Math.min(src.length, p + 2);
       continue;
     }
     if (ch === "{") depth++;
@@ -97,16 +102,21 @@ function scanBraces(src: string, i: number): number {
   return p;
 }
 
-/** Strip CSS comments outside quoted strings (handles unclosed trailing comments). */
-function stripComments(src: string): string {
+/** Strip CSS comments outside quoted strings (handles unclosed trailing comments and bad-string newlines). */
+function stripComments(src: string, warn: (msg: string) => void): string {
   let out = "";
   let i = 0;
   while (i < src.length) {
     const ch = src[i];
     if (ch === '"' || ch === "'") {
-      const end = scanString(src, i);
-      out += src.slice(i, end);
-      i = end;
+      const s = scanString(src, i);
+      if (s.bad) {
+        warn("Blocked malformed unterminated CSS string containing newline");
+        out += '""';
+      } else {
+        out += src.slice(i, s.end);
+      }
+      i = s.end;
       continue;
     }
     if (ch === "/" && src[i + 1] === "*") {
@@ -141,6 +151,7 @@ function readIdent(src: string, i: number): { raw: string; decoded: string; end:
   while (p < src.length) {
     const ch = src[p];
     if (ch === "\\") {
+      if (p + 1 < src.length && src[p + 1] === "\n") break;
       p++;
       let hex = 0;
       while (p < src.length && hex < 6 && /[0-9A-Fa-f]/.test(src[p])) {
@@ -228,9 +239,14 @@ function sanitizeValue(src: string, warn: (msg: string) => void): string {
   while (i < src.length) {
     const ch = src[i];
     if (ch === '"' || ch === "'") {
-      const end = scanString(src, i);
-      out += src.slice(i, end);
-      i = end;
+      const s = scanString(src, i);
+      if (s.bad) {
+        warn("Blocked malformed unterminated CSS string containing newline");
+        out += '""';
+      } else {
+        out += src.slice(i, s.end);
+      }
+      i = s.end;
       continue;
     }
     if (isIdentChar(ch) || ch === "\\") {
@@ -307,11 +323,11 @@ function sanitizeBlock(src: string, warn: (msg: string) => void): string {
   while (i < src.length) {
     const ch = src[i];
     if (ch === '"' || ch === "'") {
-      i = scanString(src, i);
+      i = scanString(src, i).end;
       continue;
     }
     if (ch === "\\") {
-      i += 2;
+      i = Math.min(src.length, i + 2);
       continue;
     }
     if (ch === "(") {
@@ -375,6 +391,19 @@ function sanitizeBlock(src: string, warn: (msg: string) => void): string {
   return out;
 }
 
+function stripStyleTags(src: string, warn: (msg: string) => void): string {
+  let cur = src;
+  for (;;) {
+    STYLE_TAG_RE.lastIndex = 0;
+    const next = cur.replace(STYLE_TAG_RE, "");
+    if (next === cur) break;
+    warn("Blocked <style> / </style> tag inside CSS");
+    cur = next;
+  }
+  STYLE_TAG_RE.lastIndex = 0;
+  return cur;
+}
+
 /**
  * Sanitizes untrusted plugin CSS before injecting it into `<style>` in the host document.
  * Always returns valid, bounded text plus deduplicated warnings for every stripped construct.
@@ -394,24 +423,17 @@ export function sanitizePluginCss(raw: string): CssSanitizeResult {
   const warningSet = new Set<string>();
   const warn = (msg: string) => warningSet.add(msg);
 
-  let text = raw.replace(/\0/g, "");
+  // Preprocess input stream per CSS Syntax Level 3 §3.3: normalize CRLF, CR, and FF to LF.
+  let text = raw.replace(/\0/g, "").replace(/\r\n?/g, "\n").replace(/\f/g, "\n");
   // Strip comments first so split tokens like `</st/*x*/yle>` or `u/*x*/rl(...)` cannot evade checks.
-  text = stripComments(text);
+  text = stripComments(text, warn);
 
-  if (STYLE_TAG_RE.test(text)) {
-    warn("Blocked <style> / </style> tag inside CSS");
-    text = text.replace(STYLE_TAG_RE, "");
-  }
-  STYLE_TAG_RE.lastIndex = 0;
+  text = stripStyleTags(text, warn);
 
   let cleaned = sanitizeBlock(text, warn);
 
-  // Final pass guaranteeing no closing style tag can survive reassembly.
-  if (STYLE_TAG_RE.test(cleaned)) {
-    warn("Blocked <style> / </style> tag inside CSS");
-    cleaned = cleaned.replace(STYLE_TAG_RE, "");
-  }
-  STYLE_TAG_RE.lastIndex = 0;
+  // Final loop guaranteeing nested/overlapping tag fragments can never reassemble `</style>`.
+  cleaned = stripStyleTags(cleaned, warn);
 
   return {
     css: cleaned.trim(),

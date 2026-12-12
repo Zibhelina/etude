@@ -25,6 +25,11 @@ const bool = (description: string) => ({ type: "boolean", description });
 const NOTE = str('The note: its id (or first 8 chars), title, path ("Journal/2026-11-08"), or a local-folder fs: id / path on disk inside an open folder.');
 /** `--name=value`, so a value starting with "-" (a Markdown list) isn't read as a flag. */
 const flag = (name: string, v: unknown) => (v === undefined || v === null || v === false ? [] : v === true ? [`--${name}`] : [`--${name}=${v}`]);
+const pos = (v: unknown, name: string): string => {
+  if (v === undefined || v === null || v === "") throw new CliError(`${name} is required`);
+  return String(v);
+};
+const VALID_NOTE_KINDS = new Set(["page", "folder", "file", "web", "kanban", "canvas", "pdf"]);
 
 const ELEMENT_PROPS: Record<string, Json> = {
   x: num("Left edge."),
@@ -59,20 +64,20 @@ const TOOLS: Tool[] = [
     name: "notes_tree",
     description: "The Notes tree as indented lines: each note's title, its kind (folders end in /; canvas, pdf, file, web, kanban are marked) and the first 8 characters of its id, which any other tool accepts. Start here to find where things are.",
     inputSchema: { type: "object", properties: { under: str("Only this folder or page and what's inside it (id, title or path)."), depth: num("At most this many levels."), paths: bool("Return [{ path, id, kind, updated }] with full paths instead of the indented tree.") } },
-    argv: (a) => ({ argv: ["note", "tree", ...(a.under ? [a.under] : []), ...flag("depth", a.depth), ...flag("paths", a.paths)] }),
+    argv: (a) => ({ argv: ["note", "tree", ...flag("depth", a.depth), ...flag("paths", a.paths), ...(a.under !== undefined && a.under !== null && a.under !== "" ? ["--", String(a.under)] : [])] }),
   },
   {
     name: "notes_search",
     description: "Notes whose title or text has every word (pages, files, canvases, boards), title matches first, each with a snippet.",
     inputSchema: { type: "object", properties: { query: str("Words to look for."), limit: num("At most this many (20).") }, required: ["query"] },
-    argv: (a) => ({ argv: ["note", "search", ...flag("limit", a.limit), "--", ...String(a.query).split(/\s+/).filter(Boolean)] }),
+    argv: (a) => ({ argv: ["note", "search", ...flag("limit", a.limit), "--", ...String(a.query ?? "").split(/\s+/).filter(Boolean)] }),
   },
   {
     name: "notes_read",
     description:
       "Read a note: a header line (path, kind, id, last change), then a page as Markdown, a file's or web file's text, a kanban board as Markdown, a canvas's elements as JSON, or a folder's contents. blocks: true numbers a page's top-level blocks (for notes_block and notes_append's at) and marks with * and their type the ones Markdown can't hold whole (columns, portals, toggles, coloured text). lines: true numbers a file's lines.",
     inputSchema: { type: "object", properties: { note: NOTE, blocks: bool("Number the page's top-level blocks."), lines: bool("Number a file's lines.") }, required: ["note"] },
-    argv: (a) => ({ argv: ["note", "read", a.note, ...flag("blocks", a.blocks), ...flag("lines", a.lines)] }),
+    argv: (a) => ({ argv: ["note", "read", ...flag("blocks", a.blocks), ...flag("lines", a.lines), "--", pos(a.note, "note")] }),
   },
   {
     name: "notes_create",
@@ -92,10 +97,11 @@ const TOOLS: Tool[] = [
       required: ["title"],
     },
     argv: (a) => {
-      const kind = a.kind ?? (a.pdf ? "pdf" : a.content !== undefined ? "file" : "page");
+      const kind = String(a.kind ?? (a.pdf ? "pdf" : a.content !== undefined ? "file" : "page"));
+      if (!VALID_NOTE_KINDS.has(kind)) throw new CliError(`no kind ${kind}`);
       const k = kind === "page" ? [] : kind === "file" ? ["--file"] : kind === "pdf" ? [`--pdf=${a.pdf ?? ""}`] : [`--${kind}`];
       const body = kind === "page" && a.markdown !== undefined ? { argv: ["--md=-"], stdin: String(a.markdown) } : (kind === "file" || kind === "web") && a.content !== undefined ? { argv: ["--content=-"], stdin: String(a.content) } : { argv: [] as string[] };
-      return { argv: ["note", "new", a.title, ...k, ...flag("parent", a.parent), ...flag("icon", a.icon), ...flag("columns", a.columns), ...body.argv], stdin: body.stdin };
+      return { argv: ["note", "new", ...k, ...flag("parent", a.parent), ...flag("icon", a.icon), ...flag("columns", a.columns), ...body.argv, "--", pos(a.title, "title")], stdin: body.stdin };
     },
     writes: true,
   },
@@ -110,7 +116,7 @@ const TOOLS: Tool[] = [
     argv: (a) => {
       if ((a.markdown === undefined) === (a.json === undefined)) throw new CliError("give markdown or json");
       const body = a.json !== undefined ? ["--json=-"] : ["--md=-"];
-      return { argv: ["note", "append", a.note, ...body, ...flag("under", a.under), ...flag("at", a.at), ...flag("top", a.top)], stdin: String(a.json !== undefined ? (typeof a.json === "string" ? a.json : JSON.stringify(a.json)) : a.markdown) };
+      return { argv: ["note", "append", ...body, ...flag("under", a.under), ...flag("at", a.at), ...flag("top", a.top), "--", pos(a.note, "note")], stdin: String(a.json !== undefined ? (typeof a.json === "string" ? a.json : JSON.stringify(a.json)) : a.markdown) };
     },
     writes: true,
   },
@@ -119,7 +125,10 @@ const TOOLS: Tool[] = [
     description:
       "Replace a piece of a page or file, like find-and-replace. On a page it works on the Markdown notes_read shows and only rewrites the blocks it touches; on a file or web file on the exact text. old must appear exactly once (or set all); on a page it may span several blocks. Tick a to-do with old \"- [ ] Lab 2\", new \"- [x] Lab 2\"; an empty new deletes. Blocks marked * in notes_read keep their formatting when old sits inside one run of their text; otherwise use notes_block (or force, which loses what Markdown can't say).",
     inputSchema: { type: "object", properties: { note: NOTE, old: str("The text to replace, as it reads in notes_read."), new: str("What goes in its place (empty to delete)."), all: bool("Every place it appears."), force: bool("Pages: rewrite blocks Markdown can't hold whole anyway.") }, required: ["note", "old", "new"] },
-    argv: (a) => ({ argv: ["note", "patch", a.note, `--old=${a.old}`, "--new=-", ...flag("all", a.all), ...flag("force", a.force)], stdin: String(a.new ?? "") }),
+    argv: (a) => {
+      if (a.old === undefined || a.old === null) throw new CliError("old is required");
+      return { argv: ["note", "patch", `--old=${String(a.old)}`, "--new=-", ...flag("all", a.all), ...flag("force", a.force), "--", pos(a.note, "note")], stdin: String(a.new ?? "") };
+    },
     writes: true,
   },
   {
@@ -132,14 +141,17 @@ const TOOLS: Tool[] = [
       required: ["note", "n"],
     },
     argv: (a) => {
-      const base = ["note", "block", a.note, String(a.n)];
       const act = a.action ?? "get";
-      if (act === "get") return { argv: base };
-      if (act === "delete") return { argv: [...base, "--delete", ...flag("count", a.count)] };
-      if (act === "move") return { argv: [...base, `--to=${a.to}`, ...flag("count", a.count)] };
-      if (a.json !== undefined) return { argv: [...base, "--set=-"], stdin: typeof a.json === "string" ? a.json : JSON.stringify(a.json) };
-      if (a.markdown !== undefined) return { argv: [...base, "--md=-"], stdin: String(a.markdown) };
-      throw new CliError("set needs json or markdown");
+      const tail = ["--", pos(a.note, "note"), pos(a.n, "n")];
+      if (act === "get") return { argv: ["note", "block", ...tail] };
+      if (act === "delete") return { argv: ["note", "block", "--delete", ...flag("count", a.count), ...tail] };
+      if (act === "move") return { argv: ["note", "block", `--to=${pos(a.to, "to")}`, ...flag("count", a.count), ...tail] };
+      if (act === "set") {
+        if (a.json !== undefined) return { argv: ["note", "block", "--set=-", ...tail], stdin: typeof a.json === "string" ? a.json : JSON.stringify(a.json) };
+        if (a.markdown !== undefined) return { argv: ["note", "block", "--md=-", ...tail], stdin: String(a.markdown) };
+        throw new CliError("set needs json or markdown");
+      }
+      throw new CliError(`no action ${act}`);
     },
     writes: true,
   },
@@ -161,12 +173,16 @@ const TOOLS: Tool[] = [
       required: ["canvas"],
     },
     argv: (a) => {
+      const canvas = pos(a.canvas, "canvas");
       const act = a.action ?? (Array.isArray(a.ops) ? "batch" : "list");
-      if (act === "list") return { argv: ["note", "canvas", "--", a.canvas] };
-      if (act === "delete") return { argv: ["note", "canvas", "delete", "--", a.canvas, ...(a.elements ?? (a.element ? [a.element] : []))] };
+      if (act === "list") return { argv: ["note", "canvas", "--", canvas] };
+      if (act === "delete") {
+        const els = Array.isArray(a.elements) ? a.elements.map(String) : a.element !== undefined && a.element !== null ? [String(a.element)] : [];
+        return { argv: ["note", "canvas", "delete", "--", canvas, ...els] };
+      }
       if (act === "batch") {
         if (!Array.isArray(a.ops) || !a.ops.length) throw new CliError("batch needs a non-empty ops array");
-        return { argv: ["note", "canvas", "batch", "--ops=-", "--", a.canvas], stdin: JSON.stringify(a.ops) };
+        return { argv: ["note", "canvas", "batch", "--ops=-", "--", canvas], stdin: JSON.stringify(a.ops) };
       }
       const props: string[] = [];
       let stdin: string | undefined;
@@ -179,10 +195,11 @@ const TOOLS: Tool[] = [
       }
       if (act === "add") {
         if (!a.type) throw new CliError("add needs type");
-        return { argv: ["note", "canvas", "add", ...props, "--", a.canvas, a.type], stdin };
+        return { argv: ["note", "canvas", "add", ...props, "--", canvas, String(a.type)], stdin };
       }
+      if (act !== "edit") throw new CliError(`no action ${act}`);
       if (!a.element) throw new CliError("edit needs element");
-      return { argv: ["note", "canvas", "edit", ...props, ...(a.order === "front" ? ["--front"] : a.order === "back" ? ["--back"] : []), "--", a.canvas, a.element], stdin };
+      return { argv: ["note", "canvas", "edit", ...props, ...(a.order === "front" ? ["--front"] : a.order === "back" ? ["--back"] : []), "--", canvas, String(a.element)], stdin };
     },
     writes: true,
   },
@@ -217,34 +234,34 @@ const TOOLS: Tool[] = [
     },
     argv: (a) => {
       const act = a.action ?? "show";
-      const b = a.board;
+      const b = pos(a.board, "board");
       const need = (k: string) => {
-        if (a[k] === undefined) throw new CliError(`${act} needs ${k}`);
+        if (a[k] === undefined || a[k] === null) throw new CliError(`${act} needs ${k}`);
         return String(a[k]);
       };
-      const meta = [...flag("due", a.due), ...flag("cover", a.cover), ...(Array.isArray(a.labels) ? a.labels.map((l: string) => `--label=${l}`) : [])];
+      const meta = [...flag("due", a.due), ...flag("cover", a.cover), ...(Array.isArray(a.labels) ? a.labels.map((l: unknown) => `--label=${String(l)}`) : [])];
       switch (act) {
         case "show":
-          return { argv: ["note", "kanban", b, ...flag("full", a.full)] };
+          return { argv: ["note", "kanban", ...flag("full", a.full), "--", b] };
         case "card":
-          return { argv: ["note", "kanban", "card", b, need("card")] };
+          return { argv: ["note", "kanban", "card", "--", b, need("card")] };
         case "add":
-          return { argv: ["note", "kanban", "add", b, need("card"), ...flag("column", a.column), ...flag("at", a.at), ...meta, ...(a.markdown !== undefined ? ["--md=-"] : [])], stdin: a.markdown };
+          return { argv: ["note", "kanban", "add", ...flag("column", a.column), ...flag("at", a.at), ...meta, ...(a.markdown !== undefined ? ["--md=-"] : []), "--", b, need("card")], stdin: a.markdown !== undefined ? String(a.markdown) : undefined };
         case "move":
-          return { argv: ["note", "kanban", "move", b, need("card"), need("column"), ...flag("at", a.at)] };
+          return { argv: ["note", "kanban", "move", ...flag("at", a.at), "--", b, need("card"), need("column")] };
         case "edit": {
           const labels = Array.isArray(a.labels) && !a.labels.length ? ["--no-labels"] : [];
           const body = a.markdown !== undefined ? { argv: ["--md=-"], stdin: String(a.markdown) } : a.append !== undefined ? { argv: ["--append=-"], stdin: String(a.append) } : { argv: [] as string[], stdin: undefined };
           if (a.markdown !== undefined && a.append !== undefined) throw new CliError("markdown replaces the page and append adds to it: pick one");
-          return { argv: ["note", "kanban", "edit", b, need("card"), ...flag("title", a.title), ...meta, ...labels, ...(a.old !== undefined ? [`--old=${a.old}`, `--new=${a.new ?? ""}`] : []), ...body.argv], stdin: body.stdin };
+          return { argv: ["note", "kanban", "edit", ...flag("title", a.title), ...meta, ...labels, ...(a.old !== undefined ? [`--old=${String(a.old)}`, `--new=${String(a.new ?? "")}`] : []), ...body.argv, "--", b, need("card")], stdin: body.stdin };
         }
         case "archive":
-          return { argv: ["note", "kanban", "archive", b, need("card")] };
+          return { argv: ["note", "kanban", "archive", "--", b, need("card")] };
         case "restore":
-          return { argv: ["note", "kanban", "archive", b, need("card"), "--restore"] };
+          return { argv: ["note", "kanban", "archive", "--restore", "--", b, need("card")] };
         case "column":
           return {
-            argv: ["note", "kanban", "column", b, need("column"), ...flag("rename", a.rename), ...flag("color", a.color), ...flag("limit", a.limit), ...flag("at", a.at), ...(a.done === true ? ["--done"] : a.done === false ? ["--not-done"] : []), ...flag("remove", a.remove)],
+            argv: ["note", "kanban", "column", ...flag("rename", a.rename), ...flag("color", a.color), ...flag("limit", a.limit), ...flag("at", a.at), ...(a.done === true ? ["--done"] : a.done === false ? ["--not-done"] : []), ...flag("remove", a.remove), "--", b, need("column")],
           };
         default:
           throw new CliError(`no action ${act}`);
@@ -272,7 +289,7 @@ const TOOLS: Tool[] = [
     },
     argv: (a) => {
       const body = a.markdown !== undefined ? { argv: ["--md=-"], stdin: String(a.markdown) } : a.content !== undefined ? { argv: ["--content=-"], stdin: String(a.content) } : { argv: [] as string[] };
-      return { argv: ["note", "edit", a.note, ...flag("title", a.title), ...(a.icon !== undefined ? [`--icon=${a.icon}`] : []), ...flag("cover", a.cover), ...flag("width", a.width), ...flag("font", a.font), ...flag("size", a.size), ...body.argv], stdin: body.stdin };
+      return { argv: ["note", "edit", ...flag("title", a.title), ...(a.icon !== undefined ? [`--icon=${String(a.icon)}`] : []), ...flag("cover", a.cover), ...flag("width", a.width), ...flag("font", a.font), ...flag("size", a.size), ...body.argv, "--", pos(a.note, "note")], stdin: body.stdin };
     },
     writes: true,
   },
@@ -294,20 +311,21 @@ const TOOLS: Tool[] = [
       required: ["note", "action"],
     },
     argv: (a) => {
+      const note = pos(a.note, "note");
       switch (a.action) {
         case "move":
-          return { argv: ["note", "move", a.note, ...(a.top ? ["--top"] : a.parent ? [a.parent] : []), ...flag("index", a.index)] };
+          return { argv: ["note", "move", ...(a.top ? ["--top"] : []), ...flag("index", a.index), "--", note, ...(!a.top && a.parent ? [String(a.parent)] : [])] };
         case "delete":
           if (!a.confirm) throw new CliError("deleting is for good: set confirm: true (archive keeps it)");
-          return { argv: ["note", "delete", a.note, "--yes"] };
+          return { argv: ["note", "delete", "--yes", "--", note] };
         case "portal":
           if (!a.page) throw new CliError("portal needs page");
-          return { argv: ["note", "portal", a.note, a.page, ...flag("at", a.at)] };
+          return { argv: ["note", "portal", ...flag("at", a.at), "--", note, String(a.page)] };
         case "archive":
         case "unarchive":
         case "pin":
         case "unpin":
-          return { argv: ["note", a.action, a.note] };
+          return { argv: ["note", a.action, "--", note] };
         default:
           throw new CliError(`no action ${a.action}`);
       }
@@ -357,41 +375,41 @@ const TOOLS: Tool[] = [
         case "show":
           return { argv: ["view", "show"] };
         case "open":
-          return { argv: ["view", "open", ...(a.note ? [a.note] : []), ...flag("where", a.where), ...flag("beside", a.beside), ...flag("before", a.before)] };
+          return { argv: ["view", "open", ...flag("where", a.where), ...flag("beside", a.beside), ...flag("before", a.before), ...(a.note ? ["--", String(a.note)] : [])] };
         case "close":
-          return { argv: ["view", "close", ...(a.note ? [a.note] : []), ...flag("pane", a.pane)] };
+          return { argv: ["view", "close", ...flag("pane", a.pane), ...(a.note ? ["--", String(a.note)] : [])] };
         case "close-others":
-          return { argv: ["view", "close-others", need("note")] };
+          return { argv: ["view", "close-others", "--", need("note")] };
         case "focus":
           if (!a.note && !a.pane) throw new CliError("focus needs note or pane");
-          return { argv: ["view", "focus", String(a.note ?? a.pane)] };
+          return { argv: ["view", "focus", "--", String(a.note ?? a.pane)] };
         case "pin":
         case "unpin":
-          return { argv: ["view", "pin", need("note"), ...(a.action === "unpin" ? ["--off"] : [])] };
+          return { argv: ["view", "pin", ...(a.action === "unpin" ? ["--off"] : []), "--", need("note")] };
         case "icon":
-          return { argv: ["view", "icon", need("note"), ...(a.icon && a.icon !== "clear" ? [String(a.icon)] : ["--clear"])] };
+          return { argv: ["view", "icon", ...(a.icon && a.icon !== "clear" ? ["--", need("note"), String(a.icon)] : ["--clear", "--", need("note")])] };
         case "move":
-          return { argv: ["view", "move", need("note"), ...flag("to", a.pane), ...flag("before", a.before), ...flag("side", a.side)] };
+          return { argv: ["view", "move", ...flag("to", a.pane), ...flag("before", a.before), ...flag("side", a.side), "--", need("note")] };
         case "group": {
           const tabs = Array.isArray(a.tabs) && a.tabs.length ? a.tabs.map(String) : a.note ? [String(a.note)] : [];
           if (!tabs.length) throw new CliError("group needs tabs");
-          return { argv: ["view", "group", ...tabs, ...flag("into", a.group), ...flag("name", a.name), ...flag("color", a.color)] };
+          return { argv: ["view", "group", ...flag("into", a.group), ...flag("name", a.name), ...flag("color", a.color), "--", ...tabs] };
         }
         case "group-edit":
-          return { argv: ["view", "group-edit", need("group"), ...(a.name !== undefined ? [`--name=${a.name}`] : []), ...flag("color", a.color), ...(a.fold === true ? ["--fold"] : a.fold === false ? ["--unfold"] : [])] };
+          return { argv: ["view", "group-edit", ...(a.name !== undefined ? [`--name=${String(a.name)}`] : []), ...flag("color", a.color), ...(a.fold === true ? ["--fold"] : a.fold === false ? ["--unfold"] : []), "--", need("group")] };
         case "ungroup":
           if (!a.group && !a.note) throw new CliError("ungroup needs group or note");
-          return { argv: ["view", "ungroup", ...(a.group ? [String(a.group)] : []), ...flag("tab", a.group ? undefined : a.note)] };
+          return { argv: ["view", "ungroup", ...flag("tab", a.group ? undefined : a.note), ...(a.group ? ["--", String(a.group)] : [])] };
         case "group-close":
-          return { argv: ["view", "group-close", need("group")] };
+          return { argv: ["view", "group-close", "--", need("group")] };
         case "group-move":
-          return { argv: ["view", "group-move", need("group"), ...flag("to", a.pane), ...flag("before", a.before)] };
+          return { argv: ["view", "group-move", ...flag("to", a.pane), ...flag("before", a.before), "--", need("group")] };
         case "resize":
-          return { argv: ["view", "resize", String(a.pane ?? a.note ?? need("pane")), need("size")] };
+          return { argv: ["view", "resize", "--", String(a.pane ?? a.note ?? need("pane")), need("size")] };
         case "zoom":
-          return { argv: ["view", "zoom", String(a.pane ?? a.note ?? need("pane")), need("zoom")] };
+          return { argv: ["view", "zoom", "--", String(a.pane ?? a.note ?? need("pane")), need("zoom")] };
         case "sidebar":
-          return { argv: ["view", "sidebar", need("mode")] };
+          return { argv: ["view", "sidebar", "--", need("mode")] };
         case "sidebar-items": {
           const show = Array.isArray(a.show) ? a.show.map((x: unknown) => `--show=${String(x)}`) : [];
           const hide = Array.isArray(a.hide) ? a.hide.map((x: unknown) => `--hide=${String(x)}`) : [];
@@ -399,13 +417,13 @@ const TOOLS: Tool[] = [
           return { argv: ["view", "sidebar-items", ...show, ...hide, ...only, ...(a.reset === true ? ["--reset"] : [])] };
         }
         case "workspace":
-          return { argv: ["view", "workspace", ...(a.preset ? [String(a.preset)] : []), ...(a.go === true ? ["--go"] : [])] };
+          return { argv: ["view", "workspace", ...(a.go === true ? ["--go"] : []), ...(a.preset ? ["--", String(a.preset)] : [])] };
         case "pages":
         case "panel":
           if (typeof a.open !== "boolean") throw new CliError(`${a.action} needs open`);
-          return { argv: ["view", a.action, a.action === "pages" ? (a.open ? "show" : "hide") : a.open ? "open" : "close"] };
+          return { argv: ["view", a.action, "--", a.action === "pages" ? (a.open ? "show" : "hide") : a.open ? "open" : "close"] };
         case "go":
-          return { argv: ["view", "go", need("route")] };
+          return { argv: ["view", "go", "--", need("route")] };
         default:
           throw new CliError(`no action ${a.action}`);
       }
@@ -595,7 +613,7 @@ const TOOLS: Tool[] = [
         case "import_ics": {
           const text = need("ics");
           return {
-            argv: ["calendar", "import", "-", ...flag("calendar", a.calendar), ...flag("name", a.name), ...flag("color", a.color)],
+            argv: ["calendar", "import", ...flag("calendar", a.calendar), ...flag("name", a.name), ...flag("color", a.color), "--", "-"],
             stdin: text,
           };
         }
@@ -623,7 +641,7 @@ const TOOLS: Tool[] = [
       if (act === "list") return { argv: ["plugin", "list"] };
       if (act === "show") {
         if (!a.id) throw new CliError("show needs id");
-        return { argv: ["plugin", "show", String(a.id)] };
+        return { argv: ["plugin", "show", "--", String(a.id)] };
       }
       if (act === "validate_ui") {
         const hasCss = a.css !== undefined;
@@ -671,7 +689,10 @@ const TOOLS: Tool[] = [
     name: "etude_run",
     description: "Run one Etude CLI command on the collection and get its JSON output, e.g. [\"deck\",\"list\"], [\"stats\",\"overview\"], [\"search\",\"deck:Networking is:due\"]. Leave out the leading \"etude\". Write flags as --name=value. Destructive commands need --yes; try --dry-run first.",
     inputSchema: { type: "object", properties: { argv: { type: "array", items: { type: "string" }, description: "The command and its arguments." }, stdin: str("Text for an argument given as -.") }, required: ["argv"] },
-    argv: (a) => ({ argv: (Array.isArray(a.argv) ? a.argv.map(String) : []).filter((x: string, i: number) => !(i === 0 && x === "etude")), stdin: a.stdin }),
+    argv: (a) => {
+      if (!Array.isArray(a.argv)) throw new CliError("argv must be an array of strings");
+      return { argv: a.argv.map(String).filter((x: string, i: number) => !(i === 0 && x === "etude")), stdin: a.stdin !== undefined && a.stdin !== null ? String(a.stdin) : undefined };
+    },
   },
 ];
 
@@ -725,7 +746,9 @@ command({
       } catch (e) {
         return { text: (e as Error).message, isError: true };
       }
-      if (inv.argv.some((x) => x === "--db" || x.startsWith("--db="))) return { text: "--db can't be used here: the server works on its own collection", isError: true };
+      const ddIdx = inv.argv.indexOf("--");
+      const flagPart = ddIdx === -1 ? inv.argv : inv.argv.slice(0, ddIdx);
+      if (flagPart.some((x) => x === "--db" || x.startsWith("--db="))) return { text: "--db can't be used here: the server works on its own collection", isError: true };
       const cmd = resolveCommand(inv.argv);
       if (cmd && DENY.some((d) => cmd.name === d || cmd.name.startsWith(d + " "))) return { text: `\`etude ${cmd.name}\` isn't available over MCP`, isError: true };
       const isHelp = wantsHelp(inv.argv, cmd ?? undefined);
@@ -735,36 +758,57 @@ command({
         try {
           parsed = parseInvocation(inv.argv);
           refused = parsed ? mcpRefusal(parsed.cmd, parsed.values, parsed.named) : mcpRefusal(cmd);
-        } catch {
-          refused = mcpRefusal(cmd);
+        } catch (e) {
+          let baseRefusal: string | null = null;
+          try {
+            baseRefusal = mcpRefusal(cmd);
+          } catch {
+            return { text: "Not allowed: command could not be validated", isError: true };
+          }
+          if (baseRefusal) return { text: `Not allowed: ${baseRefusal}`, isError: true };
+          return { text: `Invalid arguments: ${(e as Error)?.message || "could not parse invocation"}`, isError: true };
         }
         if (refused) return { text: `Not allowed: ${refused}`, isError: true };
       }
-      const isDry = !!cmd?.dryRun && !!parsed?.values["dry-run"];
+      const ownVal = (obj: Record<string, any> | undefined, k: string) => (obj && Object.hasOwn(obj, k) ? obj[k] : undefined);
+      const isDry = !!(cmd && Object.hasOwn(cmd, "dryRun") && cmd.dryRun) && !!ownVal(parsed?.values, "dry-run");
       const writesFile = !!(
-        (parsed && (parsed.values.out || parsed.values.output)) ||
-        (!parsed && inv.argv.some((a) => a === "-o" || a === "--out" || a === "--output" || a.startsWith("--out=") || a.startsWith("--output=")))
+        (parsed && (ownVal(parsed.values, "out") || ownVal(parsed.values, "output"))) ||
+        (!parsed && flagPart.some((a) => a === "-o" || a === "--out" || a === "--output" || a.startsWith("--out=") || a.startsWith("--output=")))
       );
-      if (readOnly && (cmd?.writes || writesFile) && !isDry && !isHelp) return { text: `\`etude ${cmd?.name ?? inv.argv.join(" ")}\` writes, and this server is read-only`, isError: true };
+      if (readOnly && ((cmd && Object.hasOwn(cmd, "writes") && cmd.writes) || writesFile) && !isDry && !isHelp)
+        return { text: `\`etude ${cmd?.name ?? inv.argv.join(" ")}\` writes, and this server is read-only`, isError: true };
       const r = await exec(inv.argv, inv.stdin ?? "");
       const text = (r.out || "").trim() + (r.code !== 0 ? (r.out ? "\n" : "") + (r.err || `exit ${r.code}`).trim() : "");
       return { text: text || "(done)", isError: r.code !== 0 };
     };
 
+    const isPlainObj = (v: unknown): v is Json => v !== null && typeof v === "object" && !Array.isArray(v);
     let chain = Promise.resolve();
     const handle = async (line: string) => {
-      let m: Json;
+      let parsedMsg: unknown;
       try {
-        m = JSON.parse(line);
+        parsedMsg = JSON.parse(line);
       } catch {
         return send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } });
       }
+      if (!isPlainObj(parsedMsg)) {
+        return send({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "invalid request" } });
+      }
+      const m = parsedMsg;
       const { id, method, params } = m;
       const reply = (result: Json) => id !== undefined && send({ jsonrpc: "2.0", id, result });
       const fail = (code: number, message: string) => id !== undefined && send({ jsonrpc: "2.0", id, error: { code, message } });
+      if (typeof method !== "string" || !method) {
+        return send({ jsonrpc: "2.0", id: id ?? null, error: { code: -32600, message: "invalid request" } });
+      }
+      if (params !== undefined && !isPlainObj(params)) {
+        return fail(-32602, "invalid params");
+      }
+      const p: Json = params ?? {};
       if (method === "initialize") {
         return reply({
-          protocolVersion: typeof params?.protocolVersion === "string" ? params.protocolVersion : "2025-06-18",
+          protocolVersion: typeof p.protocolVersion === "string" ? p.protocolVersion : "2025-06-18",
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "etude", version: VERSION },
           instructions: coreOnly
@@ -775,8 +819,11 @@ command({
       if (method === "ping") return reply({});
       if (method === "tools/list") return reply({ tools: listedTools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
       if (method === "tools/call") {
+        if (typeof p.name !== "string" || !p.name) return fail(-32602, "missing tool name");
+        if (p.arguments !== undefined && p.arguments !== null && !isPlainObj(p.arguments)) return fail(-32602, "arguments must be an object");
+        const argsObj: Json = isPlainObj(p.arguments) ? p.arguments : {};
         try {
-          const r = await call(String(params?.name), params?.arguments ?? {});
+          const r = await call(p.name, argsObj);
           return reply({ content: [{ type: "text", text: r.text }], isError: r.isError });
         } catch (e) {
           return reply({ content: [{ type: "text", text: `error: ${(e as Error).message}` }], isError: true });
@@ -784,7 +831,7 @@ command({
       }
       if (method === "resources/list") return reply({ resources: [] });
       if (method === "prompts/list") return reply({ prompts: [] });
-      if (typeof method === "string" && method.startsWith("notifications/")) return;
+      if (method.startsWith("notifications/")) return;
       return fail(-32601, `no method ${method}`);
     };
 
@@ -802,7 +849,16 @@ command({
               .then(async () => {
                 await handle(line);
               })
-              .catch(() => {});
+              .catch((e) => {
+                let reqId: unknown = null;
+                try {
+                  const raw = JSON.parse(line);
+                  if (isPlainObj(raw) && raw.id !== undefined) reqId = raw.id;
+                } catch {}
+                try {
+                  send({ jsonrpc: "2.0", id: reqId, error: { code: -32603, message: (e as Error)?.message || "internal error" } });
+                } catch {}
+              });
         }
       });
       process.stdin.on("end", () => void chain.finally(() => done()));

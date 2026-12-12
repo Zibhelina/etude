@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS, type Etude, type Settings } from "../../core/engine.t
 import { agentFor } from "../../core/agent.ts";
 import { chatGptStatus, chatGptLogout, listChatGptModels, openInBrowser, beginChatGptLogin, readChatGptHostId, importChatGptCredentials, ChatGptError } from "../../core/chatgpt.ts";
 import { chatProviderKeyEnv } from "../../core/ai.ts";
-import { agentSettingRefusal, agentsSettingRefusal } from "../../core/agent-guard.ts";
+import { agentSettingRefusal } from "../../core/agent-guard.ts";
 import { EnvKeyError, setEnvKey } from "../../core/env-file.ts";
 import { AVATAR_CHARACTERS, AVATAR_EMOJI_BG } from "../../core/avatar.ts";
 import { BANNER_PRESETS } from "../../core/banner.ts";
@@ -58,11 +58,11 @@ command({
     const changed: Record<string, { from: unknown; to: unknown }> = {};
     for (const p of ctx.args.pairs) {
       const [k, raw] = splitPair(p, "key=value");
-      const refused = ctx.agent ? agentSettingRefusal(k) : ctx.mcp ? agentsSettingRefusal(k) : null;
+      const refused = ctx.agent || ctx.mcp ? agentSettingRefusal(k) : null;
       if (refused) throw new CliError(refused, "validation");
       if (/apiKey$|secret|token/i.test(k) && !/Env$/.test(k)) throw new CliError(`refusing to store a secret in settings; put it in the environment or ${ctx.home}/.env and set ${k}Env instead`, "validation");
       const top = k.split(".")[0];
-      if (!(top in cur)) throw new CliError(`unknown setting "${top}" (settings: ${Object.keys(cur).join(", ")})`, "validation");
+      if (!Object.hasOwn(cur, top)) throw new CliError(`unknown setting "${top}" (settings: ${Object.keys(cur).join(", ")})`, "validation");
       const rawVal = looseValue(raw);
       const v = (k === "learningSteps" || k === "relearningSteps") && typeof rawVal === "string" ? rawVal.split(/[\s,]+/).filter(Boolean) : rawVal;
       const parent = k.split(".").slice(0, -1).join(".");
@@ -90,7 +90,7 @@ command({
     const e = ctx.e;
     const next = structuredClone(e.settings()) as any;
     for (const k of ctx.args.keys) {
-      const refused = ctx.agent ? agentSettingRefusal(k) : ctx.mcp ? agentsSettingRefusal(k) : null;
+      const refused = ctx.agent || ctx.mcp ? agentSettingRefusal(k) : null;
       if (refused) throw new CliError(refused, "validation");
       const def = deepGet(DEFAULT_SETTINGS, k);
       if (def === undefined) {

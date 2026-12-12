@@ -493,8 +493,8 @@ export function DesktopHome() {
       <div className="home-col">
         <header className="home-head">
           <div className="home-day">
+            <div className="home-greeting">{t(blank ? "home.greeting.welcome" : "home.returning.headlineA")}</div>
             <button type="button" className="home-date" onClick={() => navigate("/agenda")} title={t("shell.nav.agenda")}>
-              <Calendar size={16} aria-hidden="true" />
               {date.charAt(0).toUpperCase() + date.slice(1)}
             </button>
           </div>
@@ -549,7 +549,7 @@ export function DesktopHome() {
             )}
             {blank && (
               <>
-                <h1>{t("home.greeting.welcome")}</h1>
+                <h1>{t("home.blank.headline")}</h1>
                 <p className="home-copy">{t("home.blank.body")}</p>
               </>
             )}

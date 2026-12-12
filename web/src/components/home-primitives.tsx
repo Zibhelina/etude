@@ -90,15 +90,8 @@ export function HomeProgress({ done, due }: { done: number; due: number }) {
 
 type DeckMotif = "physics" | "code" | "kanji" | "language" | "math" | "music" | "anatomy" | "chess";
 
-const DECK_MOTIF_STYLES: Record<DeckMotif, { tint: string; engraving: number }> = {
-  physics:  { tint: "#5d97b8", engraving: 0 },
-  code:     { tint: "#8c7cc8", engraving: 1 },
-  kanji:    { tint: "#c98b5b", engraving: 2 },
-  language: { tint: "#5fa38d", engraving: 3 },
-  math:     { tint: "#6ba892", engraving: 3 },
-  music:    { tint: "#c47d96", engraving: 0 },
-  anatomy:  { tint: "#c7746d", engraving: 2 },
-  chess:    { tint: "#b89c5d", engraving: 1 },
+const MOTIF_HUE: Record<DeckMotif, number> = {
+  physics: 234, code: 292, kanji: 56, language: 164, math: 190, music: 345, anatomy: 25, chess: 86,
 };
 
 const SLOT_MOTIFS: DeckMotif[] = ["kanji", "physics", "code", "language", "math", "music", "anatomy", "chess"];
@@ -111,8 +104,8 @@ function detectDeckMotif(name: string, slot: number, used?: Set<DeckMotif>): Dec
   else if (/jap|kanji|chin|hanzi|kor|hangul/.test(s)) preferred = "kanji";
   else if (/span|germ|deutsch|fren|lang|vocab|engl|port|ital|latin|idiom/.test(s)) preferred = "language";
   else if (/math|calc|alg|geom|stat|prob|lin|matr|cálc/.test(s)) preferred = "math";
-  else if (/mus|piano|chord|staff|ear|harm|mús/.test(s)) preferred = "music";
   else if (/anat|med|heart|skull|neur|clin|saúde/.test(s)) preferred = "anatomy";
+  else if (/mus|piano|chord|staff|ear|harm|mús/.test(s)) preferred = "music";
   else if (/chess|xadrez|tact|open|endgame/.test(s)) preferred = "chess";
   else preferred = SLOT_MOTIFS[slot % SLOT_MOTIFS.length];
 
@@ -196,38 +189,68 @@ function DeckRowGlyph({ icon, name = "", slot = 0, motif }: { icon: string | nul
   return <SubjectGlyph motif={motif ?? detectDeckMotif(name, slot)} />;
 }
 
-const engravings = [
-  // 0 · Harmonic phase waves (Physics / Music)
-  <svg key="w" className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".65" aria-hidden="true">
-    {Array.from({ length: 18 }, (_, j) => {
-      const f = j / 17;
-      return <path key={j} d={`M-5 ${Math.round(14 + 50 * f)} C34 ${Math.round(-4 + 98 * f)},78 ${Math.round(76 - 76 * f)},138 ${Math.round(24 + 38 * f)}`} />;
-    })}
-  </svg>,
-  // 1 · Geometric graph lattice (Code / Algorithms / Chess)
-  <svg key="g" className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".65" aria-hidden="true">
-    <path d="M-4 62 24 38 56 54 88 26 118 46 138 22M24 38 52 18 88 26M56 54 84 68 118 46M-4 32 24 38M52 18 56 54M88 26 84 68" />
-    <path d="M-4 48 38 64 70 40 104 60 138 42" strokeDasharray="2 3" opacity=".7" />
-    {[[24,38],[56,54],[88,26],[118,46],[52,18],[84,68],[70,40],[38,64]].map(([cx, cy], k) => (
-      <circle key={k} cx={cx} cy={cy} r="2.1" fill="currentColor" stroke="none" />
+// Static plates share a 128 × 172 print area, with the origin at the seal.
+const repeat = (n: number, draw: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => draw(i));
+const plates: Record<DeckMotif, ReactNode> = {
+  kanji: repeat(12, i => (
+    <path key={i} transform={`translate(${i % 2 * 18 - 90} ${i * 16 - 78})`}
+      d={"M0 0" + "a18 18 0 0 1 36 0".repeat(5) + "M0 0" + "m4 0a14 14 0 0 1 28 0m4 0".repeat(5)
+        + "M0 0" + "m8 0a10 10 0 0 1 20 0m8 0".repeat(5)} />
+  )),
+  language: <>
+    {repeat(6, i => <ellipse key={i} rx={16 + i * 14} ry="78" />)}
+    {repeat(5, i => <ellipse key={i} rx="86" ry={12 + i * 14} />)}
+    <path d="M-64 0H64M0-86V86M-64-64 64 64M-64 64 64-64" strokeDasharray="2 3" />
+  </>,
+  physics: repeat(6, i => (
+    <g key={i} transform={`rotate(${30 * i})`}>
+      <ellipse rx="34" ry="93" />
+      <ellipse rx="39" ry="93" strokeDasharray="1 3" />
+      <circle cx="24" cy="-66" r="2.6" fill="currentColor" />
+    </g>
+  )),
+  code: [1, -1].map(x => (
+    <g key={x} transform={`scale(${x} 1)`}>
+      <path d="M8-86v27l40 40v38L8 59v27M18-86v28l38 38v40L18 58v28M0-66l39 39v54L0 66" />
+      <path d="M64-54H46L26-74V-86M64 54H46L26 74V86M64-32 32 0l32 32" />
+      {[-54, -19, 19, 54].map(y => <circle key={y} cx={Math.abs(y) === 54 ? 46 : 48} cy={y} r="2.4" fill="currentColor" />)}
+    </g>
+  )),
+  math: repeat(13, i => (
+    <rect key={i} x="-64" y="-64" width="128" height="128" transform={`rotate(${i * 7.5}) scale(${1.15 - i * .065})`} />
+  )),
+  music: repeat(18, i => <ellipse key={i} rx="44" ry="89" transform={`rotate(${10 * i})`} />),
+  anatomy: repeat(5, i => (
+    <g key={i} transform={`translate(${32 * i - 64} -96)`}>
+      <path d={"M13 0" + "c0 32-26 32-26 64s26 32 26 64".repeat(2) + "M-13 0" + "c0 32 26 32 26 64s-26 32-26 64".repeat(2)} />
+      {repeat(4, j => <path key={j} transform={`translate(0 ${64 * j})`} d="M-12 0H12M-11 8H11M-9 16H9M-5 24H5M-5 40H5M-9 48H9M-11 56H11" />)}
+    </g>
+  )),
+  chess: repeat(7, i => (
+    <path key={i} transform={`translate(-80 ${i * 32 - 96})`} fill="currentColor" fillOpacity=".36"
+      d={"M0 0" + "l16-16 16 16-16 16-16-16m32 0".repeat(5)} />
+  )),
+};
+
+const frame = (
+  <g strokeWidth=".9">
+    <rect x="-59" y="-81" width="118" height="162" rx="10" fill="none" opacity=".8" />
+    <path d="M-45-77H45Q45-67 55-67V67Q45 67 45 77H-45Q-45 67-55 67V-67Q-45-67-45-77Z" opacity=".65" />
+    {[0, 180].map(angle => (
+      <g key={angle} transform={`rotate(${angle})`}>
+        <path d="M-4-33 0-68 4-33M0-66V-35M-23-77H-9L0-71 9-77H23" />
+        <path fill="currentColor" d="M0-80 3-77 0-74-3-77ZM51-77l3 3-3 3-3-3ZM55-5l3 5-3 5-3-5Z" />
+        <path d="M-5-27 0-42 5-27M-5-31H5" transform="rotate(90)" />
+      </g>
     ))}
-  </svg>,
-  // 2 · Concentric astrolabe arcs (Languages / Anatomy)
-  <svg key="o" className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".65" aria-hidden="true">
-    {Array.from({ length: 10 }, (_, j) => (
-      <circle key={j} cx="96" cy="74" r={16 + j * 10.5} />
-    ))}
-    <path d="M12 72 96 10M36 72 128 24" strokeDasharray="2 3" opacity=".65" />
-  </svg>,
-  // 3 · Topographic math isolines (Math / General)
-  <svg key="c" className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".65" aria-hidden="true">
-    {Array.from({ length: 12 }, (_, j) => {
-      const f = j / 11;
-      const y = 76 - j * 5.2;
-      return <path key={j} d={`M-6 ${y.toFixed(1)} Q ${32 + f * 18} ${(y - 26 + f * 8).toFixed(1)}, 68 ${(y - 8).toFixed(1)} T 138 ${(y - 14 + f * 6).toFixed(1)}`} />;
-    })}
-  </svg>,
-];
+    <circle r="32" fill="var(--stock)" />
+    <circle r="29" strokeWidth="3" pathLength="60" strokeDasharray=".27 .73" opacity=".8" />
+    <circle r="25" strokeWidth="1.25" />
+    {repeat(8, i => <path key={i} transform={`rotate(${45 * i})`} d="M-3-32 0-37 3-32 0-27Z" fill="currentColor" />)}
+    <path d="M-55-67Q-55-77-45-77H-23V-32L-39-23-55-32Z" fill="var(--stock)" />
+    <path d="M-52-34-39-27-26-34M-47-53H-31" opacity=".6" />
+  </g>
+);
 
 export function HomeHand({ decks, title, reviews, onSelect }: {
   decks: HomeDeckRow[];
@@ -250,11 +273,11 @@ export function HomeHand({ decks, title, reviews, onSelect }: {
         {cards.map((deck, i) => {
           const number = fmtNumber(deck.due);
           const motif = cardMotifs[i];
-          const { tint, engraving } = DECK_MOTIF_STYLES[motif];
+          const emblem = <DeckRowGlyph icon={deck.icon} name={deck.name} slot={i} motif={motif} />;
           return (
             <button type="button" className="home-cover" key={deck.id}
               data-motif={motif}
-              style={{ "--k": i - (cards.length - 1) / 2, "--digits": number.length, "--fan-tint": tint } as CSSProperties}
+              style={{ "--k": i - (cards.length - 1) / 2, "--digits": number.length, "--fan-hue": MOTIF_HUE[motif] } as CSSProperties}
               aria-label={`${deck.name} · ${count(deck)}`} data-lift={deck === active}
               onPointerEnter={(e) => { if (e.pointerType !== "touch") setHovered(deck.id); }}
               onPointerLeave={() => setHovered(undefined)}
@@ -266,10 +289,15 @@ export function HomeHand({ decks, title, reviews, onSelect }: {
               }}
               onBlur={() => setFocused(undefined)}
               onClick={() => onSelect(deck)}>
-              <span className="home-face">
+              <span className="home-face" aria-hidden="true">
+                <svg className="home-engraving" viewBox="-64 -86 128 172" preserveAspectRatio="none"
+                  fill="none" stroke="currentColor" strokeWidth=".85" strokeLinejoin="round">
+                  <g className="home-plate">{plates[motif]}</g>
+                  {frame}
+                </svg>
                 <span className="home-cover-count">{number}</span>
-                <span className="home-subject"><DeckRowGlyph icon={deck.icon} name={deck.name} slot={i} motif={motif} /></span>
-                {engravings[engraving]}
+                <span className="home-subject">{emblem}</span>
+                <span className="home-seal">{emblem}</span>
               </span>
             </button>
           );
@@ -302,10 +330,10 @@ export function HomeOpenList({ decks, onSelect }: { decks: HomeDeckRow[]; onSele
   const { fmtNumber } = useI18n();
   return (
     <ul className="home-list">
-      {decks.map((deck) => (
+      {decks.map((deck, i) => (
         <li key={deck.id}>
           <button type="button" className="home-item home-deck" onClick={() => onSelect(deck)} title={deck.name}>
-            <DeckRowGlyph icon={deck.icon} />
+            <DeckRowGlyph icon={deck.icon} name={deck.name} slot={i} />
             <span className="home-title">{deck.leaf}</span>
             <span className="home-count">{fmtNumber(deck.due)}</span>
           </button>

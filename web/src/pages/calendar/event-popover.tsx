@@ -1,5 +1,6 @@
 // Compact anchored detail popover shown near the clicked event while keeping the calendar visible.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Bell,
   BookOpen,
@@ -39,6 +40,43 @@ interface EventPopoverProps {
   isPhone: boolean;
 }
 
+function computePopoverPos(anchor: DOMRect, w: number, h: number) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const pad = 12;
+  const gap = 8;
+
+  if (vw <= 600) {
+    return {
+      left: Math.max(pad, Math.round((vw - w) / 2)),
+      top: Math.max(pad, Math.min(vh - h - 84, Math.round((vh - h) / 2))),
+      origin: "center center",
+    };
+  }
+
+  let left = anchor.left;
+  let originX: "left" | "right" = "left";
+  if (left + w > vw - pad) {
+    left = anchor.right - w;
+    originX = "right";
+  }
+  left = Math.max(pad, Math.min(vw - w - pad, Math.round(left)));
+
+  const spaceBelow = vh - anchor.bottom - pad;
+  const spaceAbove = anchor.top - pad;
+  let top: number;
+  let originY: "top" | "bottom" = "top";
+  if (h + gap <= spaceBelow || spaceBelow >= spaceAbove) {
+    top = Math.max(pad, Math.min(vh - h - pad, Math.round(anchor.bottom + gap)));
+    originY = "top";
+  } else {
+    top = Math.max(pad, Math.round(anchor.top - h - gap));
+    originY = "bottom";
+  }
+
+  return { left, top, origin: `${originY} ${originX}` };
+}
+
 export function EventPopover({
   event,
   anchorRect,
@@ -60,10 +98,9 @@ export function EventPopover({
   const shownAnchor = useRetainedValue(anchorRect, presence.mounted);
   const shownNoteTitle = useRetainedValue(open ? (noteTitle ?? null) : null, presence.mounted);
   const [confirmScope, setConfirmScope] = useState(false);
-  const [pos, setPos] = useState<{ left: number; top: number }>(() => ({
-    left: anchorRect ? Math.max(12, Math.min(window.innerWidth - 344, anchorRect.right + 10)) : 12,
-    top: anchorRect ? Math.max(12, Math.min(window.innerHeight - 300, anchorRect.top)) : 12,
-  }));
+  const [pos, setPos] = useState<{ left: number; top: number; origin: string }>(() =>
+    anchorRect ? computePopoverPos(anchorRect, 332, 240) : { left: 12, top: 12, origin: "top left" },
+  );
 
   useEffect(() => {
     if (open) setConfirmScope(false);
@@ -72,21 +109,8 @@ export function EventPopover({
   useLayoutEffect(() => {
     const el = cardRef.current;
     if (!open || !el || !shownAnchor) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-
-    if (vw <= 600) {
-      setPos({ left: Math.max(12, Math.round((vw - w) / 2)), top: Math.max(12, Math.min(vh - h - 84, Math.round((vh - h) / 2))) });
-      return;
-    }
-    let left = shownAnchor.right + 10;
-    if (left + w > vw - 12) left = shownAnchor.left - w - 10;
-    if (left < 12) left = Math.max(12, Math.min(vw - w - 12, shownAnchor.left));
-    const top = Math.max(12, Math.min(vh - h - 12, shownAnchor.top));
-    setPos({ left, top });
-  }, [open, shownAnchor, confirmScope]);
+    setPos(computePopoverPos(shownAnchor, el.offsetWidth, el.offsetHeight));
+  }, [open, shownAnchor, shownEvent?.id, shownEvent?.startAt, shownNoteTitle, confirmScope]);
 
   useEffect(() => {
     if (!open) return;
@@ -106,7 +130,7 @@ export function EventPopover({
   const cal = calMap.get(shownEvent.calendarId);
   const repeatText = describeRRule(shownEvent.rrule, locale);
 
-  return (
+  return createPortal(
     <>
       <div
         className="et-modal-scrim fixed inset-0 z-[65]"
@@ -117,34 +141,34 @@ export function EventPopover({
       />
       <div
         ref={cardRef}
-        className="cal-popover-card"
-        style={{ left: pos.left, top: pos.top }}
+        className="cal-popover-card et-glass-popover"
+        style={{ left: pos.left, top: pos.top, transformOrigin: pos.origin }}
         role="dialog"
         aria-label={shownEvent.title}
         {...presence.props}
       >
         {/* Top actions */}
-        <div className="mb-2 flex items-start justify-between gap-3">
+        <div className="mb-2 flex items-start justify-between gap-3 phone:flex-col-reverse phone:gap-1">
           <div className="flex min-w-0 items-start gap-2.5 pt-0.5">
             <span
               className="mt-1.5 size-2.5 shrink-0 rounded-full"
               style={{ background: color }}
             />
             <div className="min-w-0">
-              <h3 className="break-words text-[15px] font-semibold leading-snug text-foreground">
+              <h3 className="break-words text-base font-semibold leading-snug text-foreground">
                 {shownEvent.title}
               </h3>
               {shownEvent.status === "tentative" && (
-                <span className="mt-1 inline-block rounded border border-dashed border-[var(--cal-hairline)] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <span className="cal-tag mt-1 inline-block">
                   Tentative
                 </span>
               )}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5 phone:self-end">
             <button
               type="button"
-              className="cal-icon-btn !h-7 !w-7"
+              className="cal-icon-btn"
               onClick={() => onEdit(shownEvent)}
               title="Edit event"
               aria-label="Edit event"
@@ -153,7 +177,7 @@ export function EventPopover({
             </button>
             <button
               type="button"
-              className="cal-icon-btn !h-7 !w-7"
+              className="cal-icon-btn"
               onClick={() => onDuplicate(shownEvent)}
               title="Duplicate event"
               aria-label="Duplicate event"
@@ -162,7 +186,7 @@ export function EventPopover({
             </button>
             <button
               type="button"
-              className="cal-icon-btn !h-7 !w-7 hover:!text-destructive"
+              className="cal-icon-btn hover:!text-destructive"
               onClick={() => {
                 if (shownEvent.isRecurring) setConfirmScope((v) => !v);
                 else onDelete(shownEvent, "all");
@@ -174,7 +198,7 @@ export function EventPopover({
             </button>
             <button
               type="button"
-              className="cal-icon-btn !h-7 !w-7"
+              className="cal-icon-btn"
               onClick={onClose}
               title="Close"
               aria-label="Close"
@@ -187,8 +211,8 @@ export function EventPopover({
         {/* Inline 3-option scope prompt when deleting a recurring event */}
         <SmoothFold open={confirmScope} unmountWhenClosed>
           <div className="pb-3">
-            <div className="rounded-lg border border-[var(--cal-hairline)] bg-card p-2.5">
-              <p className="mb-2 text-xs font-medium text-foreground">Delete recurring event</p>
+            <div className="pt-1">
+              <p className="mb-1 text-xs font-medium text-foreground">Delete recurring event</p>
               <div className="flex flex-col gap-1">
                 {(
                   [
@@ -265,7 +289,7 @@ export function EventPopover({
               <CalIcon className="size-3.5 shrink-0 opacity-75" />
               <span>{cal.name}</span>
               {cal.source === "ics" && (
-                <span className="rounded border border-[var(--cal-hairline)] px-1 py-0.2 text-[10px]">
+                <span className="cal-tag">
                   Subscribed
                 </span>
               )}
@@ -277,7 +301,7 @@ export function EventPopover({
               {shownEvent.linkedDeck && (
                 <button
                   type="button"
-                  className="inline-flex h-6 items-center gap-1.5 rounded-md border border-[var(--cal-hairline)] bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-[var(--cal-hover)]"
+                  className="cal-chip-btn inline-flex items-center gap-1.5"
                   onClick={() => onOpenDeck(shownEvent.linkedDeck!)}
                 >
                   <BookOpen className="size-3 text-primary" />
@@ -287,7 +311,7 @@ export function EventPopover({
               {shownEvent.linkedNoteId && !isPhone && (
                 <button
                   type="button"
-                  className="inline-flex h-6 items-center gap-1.5 rounded-md border border-[var(--cal-hairline)] bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-[var(--cal-hover)]"
+                  className="cal-chip-btn inline-flex items-center gap-1.5"
                   onClick={() => onOpenNote(shownEvent.linkedNoteId!)}
                 >
                   <FileText className="size-3 text-primary" />
@@ -298,12 +322,13 @@ export function EventPopover({
           )}
 
           {shownEvent.description.trim() && (
-            <p className="mt-1 max-h-28 overflow-y-auto whitespace-pre-wrap break-words border-t border-[var(--cal-hairline)] pt-2 text-[12px] leading-relaxed text-foreground/85">
+            <p className="mt-1 max-h-28 overflow-y-auto whitespace-pre-wrap break-words pl-5 pt-1 text-[12px] leading-relaxed text-foreground/85">
               {shownEvent.description}
             </p>
           )}
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

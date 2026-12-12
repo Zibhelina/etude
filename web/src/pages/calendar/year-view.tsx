@@ -53,18 +53,17 @@ export function YearView({
     <div className="cal-year-scroll">
       <div className="cal-year-grid">
         {MONTHS.map((m) => (
-          <div key={m} className="cal-year-card">
-            <MiniMonth
-              year={year}
-              month={m}
-              locale={locale}
-              todayKey={todayKey}
-              density={density}
-              heatMode
-              onTitleClick={() => onSelectMonth(m)}
-              onSelectDay={onSelectDay}
-            />
-          </div>
+          <MiniMonth
+            key={m}
+            year={year}
+            month={m}
+            locale={locale}
+            todayKey={todayKey}
+            density={density}
+            heatMode
+            onTitleClick={() => onSelectMonth(m)}
+            onSelectDay={onSelectDay}
+          />
         ))}
       </div>
     </div>

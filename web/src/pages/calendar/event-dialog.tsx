@@ -301,9 +301,9 @@ export function EventDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
+      <DialogContent className="cal-dialog max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle className="text-[15px] font-semibold">
+          <DialogTitle className="text-base font-semibold">
             {seed?.mode === "edit" ? "Edit event" : "New event"}
           </DialogTitle>
         </DialogHeader>
@@ -319,7 +319,7 @@ export function EventDialog({
               className="h-10 text-sm font-medium"
             />
             {quickSuggestion && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cal-hairline)] bg-card px-2.5 py-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2 px-1 py-1 text-xs">
                 <button
                   type="button"
                   className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-foreground hover:text-primary"
@@ -355,7 +355,7 @@ export function EventDialog({
           </div>
 
           {/* All-day toggle & Date/Time */}
-          <div className="flex flex-col gap-2 rounded-xl border border-[var(--cal-hairline)] bg-card/60 p-3">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="cal-ev-allday" className="text-xs font-medium text-muted-foreground">
                 All day
@@ -370,11 +370,12 @@ export function EventDialog({
               />
             </div>
 
-            <div className="grid grid-cols-[54px_1fr_auto] items-center gap-2">
+            <div className="cal-date-fields">
               <span className="text-xs text-muted-foreground">Starts</span>
               <input
                 type="date"
                 className="cal-native-input w-full"
+                aria-label="Start date"
                 value={startDate}
                 onChange={(e) => {
                   const next = e.target.value;
@@ -387,6 +388,7 @@ export function EventDialog({
                 <input
                   type="time"
                   className="cal-native-input w-[112px]"
+                  aria-label="Start time"
                   value={startTime}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -401,11 +403,12 @@ export function EventDialog({
               )}
             </div>
 
-            <div className="grid grid-cols-[54px_1fr_auto] items-center gap-2">
+            <div className="cal-date-fields">
               <span className="text-xs text-muted-foreground">Ends</span>
               <input
                 type="date"
                 className="cal-native-input w-full"
+                aria-label="End date"
                 value={endDate}
                 min={startDate}
                 onChange={(e) => setEndDate(e.target.value)}
@@ -415,6 +418,7 @@ export function EventDialog({
                 <input
                   type="time"
                   className="cal-native-input w-[112px]"
+                  aria-label="End time"
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
                 />
@@ -460,11 +464,12 @@ export function EventDialog({
           {/* Optional color override swatches */}
           <div className="flex items-center justify-between gap-2">
             <Label className="text-xs text-muted-foreground">Color</Label>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="cal-swatches">
               <button
                 type="button"
-                className="cal-chip-btn !h-6 !px-2 !text-[11px]"
+                className="cal-chip-btn"
                 data-active={color === null}
+                aria-pressed={color === null}
                 onClick={() => setColor(null)}
                 title={`Use calendar color (${selectedCal?.name ?? "default"})`}
               >
@@ -475,8 +480,8 @@ export function EventDialog({
                   key={s.hex}
                   type="button"
                   className="cal-swatch-btn"
-                  data-active={color === s.hex}
-                  style={{ background: s.hex }}
+                  aria-pressed={color === s.hex}
+                  style={{ "--swatch": s.hex } as React.CSSProperties}
                   onClick={() => setColor(s.hex)}
                   aria-label={s.name}
                   title={s.name}
@@ -518,7 +523,7 @@ export function EventDialog({
               </div>
 
               {repeat.preset === "custom" && (
-                <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--cal-hairline)] bg-card/60 p-3 text-xs">
+                <div className="flex flex-col gap-2.5 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="text-muted-foreground">Every</span>
                     <input
@@ -546,7 +551,7 @@ export function EventDialog({
                   </div>
 
                   {repeat.freq === "WEEKLY" && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 phone:gap-0">
                       {WEEKDAY_TOKENS.map((w) => {
                         const on = repeat.byDay.includes(w.code);
                         return (
@@ -667,7 +672,7 @@ export function EventDialog({
                 {reminders.map((m) => (
                   <span
                     key={m}
-                    className="inline-flex items-center gap-1 rounded-md border border-[var(--cal-hairline)] bg-card px-2 py-0.5 text-[11px] text-foreground"
+                    className="inline-flex items-center gap-1 rounded-full bg-foreground/5 px-2.5 py-1 text-[11px] text-foreground"
                   >
                     {formatReminderLabel(m)}
                     <button
@@ -735,7 +740,7 @@ export function EventDialog({
 
           {/* Inline 3-option scope prompt for recurring saves/deletes */}
           {pendingAction && (
-            <div className="rounded-xl border border-[var(--cal-hairline)] bg-card p-3">
+            <div className="pt-1">
               <p className="mb-2 text-xs font-semibold text-foreground">
                 {pendingAction === "save" ? "Apply changes to…" : "Delete…"}
               </p>
@@ -773,7 +778,7 @@ export function EventDialog({
             </div>
           )}
 
-          <DialogFooter className="flex flex-row items-center justify-between gap-2 pt-1 sm:justify-between">
+          <DialogFooter className="flex flex-row flex-wrap items-center justify-between gap-2 pt-1 sm:justify-between">
             <div className="flex items-center gap-1">
               {seed?.mode === "edit" && seed.event && onDelete && (
                 <Button
@@ -806,7 +811,7 @@ export function EventDialog({
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
+              <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
                 Cancel
               </Button>
               <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy}>

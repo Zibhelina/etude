@@ -57,7 +57,7 @@ export function MiniMonth({
     return new Intl.DateTimeFormat(tag, heatMode ? { month: "long" } : { month: "long", year: "numeric" }).format(d);
   }, [year, month, tag, heatMode]);
 
-  const navClass = onToday ? "cal-icon-btn" : "cal-icon-btn !h-6 !w-6";
+  const currentMonth = todayKey.slice(0, 7) === dayKey(new Date(year, month, 1)).slice(0, 7);
   const weekKeys = useMemo(() => {
     if (!highlightWeek || !selectedKey) return null;
     const [y, m, d] = selectedKey.split("-").map(Number);
@@ -73,6 +73,7 @@ export function MiniMonth({
         <button
           type="button"
           className="cal-mini-title"
+          data-current={heatMode && currentMonth}
           onClick={onTitleClick}
           title={heatMode ? `Open ${title}` : undefined}
         >
@@ -81,10 +82,10 @@ export function MiniMonth({
         {showNav && (
           <div className="flex items-center gap-0.5">
             {onToday && <button type="button" className="cal-mini-today" onClick={onToday}>{t("home.upcoming.today")}</button>}
-            <button type="button" className={navClass} onClick={onPrevMonth} aria-label={t("home.calendar.previousMonth")}>
+            <button type="button" className="cal-icon-btn" onClick={onPrevMonth} aria-label={t("home.calendar.previousMonth")}>
               <ChevronLeft className="size-3.5" />
             </button>
-            <button type="button" className={navClass} onClick={onNextMonth} aria-label={t("home.calendar.nextMonth")}>
+            <button type="button" className="cal-icon-btn" onClick={onNextMonth} aria-label={t("home.calendar.nextMonth")}>
               <ChevronRight className="size-3.5" />
             </button>
           </div>
@@ -100,7 +101,7 @@ export function MiniMonth({
         {days.map((d) => {
           const key = dayKey(d);
           const outside = d.getMonth() !== month;
-          const isToday = key === todayKey;
+          const isToday = key === todayKey && (!heatMode || !outside);
           const isSelected = selectedKey === key && (!isToday || !!dotColors);
           const inWeek = Boolean(weekKeys?.set.has(key) && !heatMode);
           const count = !outside || !heatMode ? density?.[key] ?? 0 : 0;
@@ -113,7 +114,7 @@ export function MiniMonth({
               className="cal-mini-day cal-tabular"
               data-outside={outside}
               data-day={key}
-              aria-label={onToday ? dayLabel.format(d) : undefined}
+              aria-label={dayLabel.format(d)}
               tabIndex={onToday && selectedKey && !isSelected ? -1 : undefined}
               aria-current={isToday ? "date" : undefined}
               aria-pressed={selectedKey ? selectedKey === key : undefined}
@@ -145,11 +146,7 @@ export function MiniMonth({
               {heatMode && dots > 0 && (
                 <span className="cal-year-heat" aria-hidden="true">
                   {Array.from({ length: dots }, (_, k) => (
-                    <span
-                      key={k}
-                      className="cal-year-heat-dot"
-                      style={isToday ? { background: "var(--primary-foreground)" } : { opacity: 0.45 + dots * 0.18 }}
-                    />
+                    <span key={k} className="cal-year-heat-dot" />
                   ))}
                 </span>
               )}

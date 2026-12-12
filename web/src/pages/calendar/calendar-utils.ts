@@ -502,7 +502,7 @@ export function wallClockIsoOnDay(day: string, minutes: number): string {
  * Connected components of overlapping intervals are computed independently so isolated
  * events always span the full day column width.
  */
-export function packTimedEvents(events: CalendarOccurrence[], day: string): PackedTimedEvent[] {
+export function packTimedEvents(events: CalendarOccurrence[], day: string, minMinutes = 24): PackedTimedEvent[] {
   const dayStart = fromDayKey(day, 0).getTime();
   const dayEnd = fromDayKey(day, 1).getTime();
 
@@ -518,8 +518,8 @@ export function packTimedEvents(events: CalendarOccurrence[], day: string): Pack
     }
     const startMin = Math.max(0, Math.min(1440 - 15, wallClockMinutes(s, dayStart, dayEnd)));
     const actualEndMin = Math.max(startMin, Math.min(1440, wallClockMinutes(e, dayStart, dayEnd)));
-    // Give short/0-min events a minimum 24-minute collision footprint so labels stay legible.
-    const endMin = Math.min(1440, Math.max(actualEndMin, startMin + 24));
+    // Reserve the visible height of short events when packing adjacent columns.
+    const endMin = Math.min(1440, Math.max(actualEndMin, startMin + minMinutes));
     items.push({ event: ev, startMin, endMin, actualEndMin });
   }
 

@@ -2,7 +2,7 @@
 // Supports Day, Week (7-day or 5-day workweek), Month, Year, and Agenda views,
 // collapsible sidebar rail, .ics import/export & subscription sync, Etude overlays
 // (Exams, Board tasks, FSRS Due cards), live search, and keyboard shortcuts.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -67,12 +67,12 @@ const OVERLAY_KEY = "etude.calendar.overlays";
 const WEEKENDS_KEY = "etude.calendar.weekends";
 const RAIL_KEY = "etude.calendar.rail";
 
-const VIEWS: { id: CalendarView; label: string; short: string; key: string }[] = [
-  { id: "day", label: "Day", short: "Day", key: "D" },
-  { id: "week", label: "Week", short: "Wk", key: "W" },
-  { id: "month", label: "Month", short: "Mo", key: "M" },
-  { id: "year", label: "Year", short: "Yr", key: "Y" },
-  { id: "agenda", label: "Agenda", short: "List", key: "A" },
+const VIEWS: { id: CalendarView; label: string; key: string }[] = [
+  { id: "day", label: "Day", key: "D" },
+  { id: "week", label: "Week", key: "W" },
+  { id: "month", label: "Month", key: "M" },
+  { id: "year", label: "Year", key: "Y" },
+  { id: "agenda", label: "Agenda", key: "A" },
 ];
 
 function readInitialView(isPhone: boolean): CalendarView {
@@ -200,6 +200,7 @@ export function CalendarPage() {
   // calendar's own pane width (not window.innerWidth).
   const shellRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const panelId = useId();
   const [shellWidth, setShellWidth] = useState<number>(() => (typeof window !== "undefined" ? window.innerWidth : 1200));
   const [mainWidth, setMainWidth] = useState<number>(() => (typeof window !== "undefined" ? window.innerWidth : 1200));
   const prevOverlayRef = useRef<boolean | null>(null);
@@ -224,7 +225,7 @@ export function CalendarPage() {
 
   const isRailOverlay = shellWidth <= 900;
   const isCompactSearch = shellWidth <= 880;
-  const isCompactHeading = shellWidth <= 460;
+  const isCompactHeading = shellWidth <= 460 || (shellWidth > 740 && shellWidth < 980);
   const isCompactWeek = isPhone || mainWidth < 600;
   const isCompactMonth = isPhone || mainWidth < 560;
 
@@ -749,6 +750,7 @@ export function CalendarPage() {
             type="button"
             className="cal-icon-btn"
             data-active={railOpen}
+            aria-expanded={railOpen}
             onClick={toggleRail}
             aria-label={railOpen ? "Hide calendar sidebar" : "Show calendar sidebar"}
             title={railOpen ? "Hide sidebar" : "Show sidebar"}
@@ -787,7 +789,7 @@ export function CalendarPage() {
             </div>
           )}
 
-          <h1 className="cal-heading">{heading}</h1>
+          <h1 className="cal-heading cal-tabular" title={heading}>{heading}</h1>
         </div>
 
         <div className="cal-toolbar-right">
@@ -810,6 +812,7 @@ export function CalendarPage() {
             type="button"
             className="cal-icon-btn cal-mobile-search-btn"
             data-active={mobileSearchOpen}
+            aria-expanded={mobileSearchOpen}
             onClick={() => {
               setMobileSearchOpen((v) => !v);
               window.setTimeout(() => searchRef.current?.focus(), 0);
@@ -822,12 +825,13 @@ export function CalendarPage() {
 
           {/* Live search box */}
           <div className="cal-search-wrap" data-mobile-open={mobileSearchOpen}>
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="cal-search-icon size-3.5" />
             <input
               ref={searchRef}
               type="text"
               className="cal-search-input"
-              placeholder="Search  /"
+              placeholder="Search"
+              aria-keyshortcuts="/"
               value={searchQuery}
               onFocus={() => setSearchOpen(true)}
               onChange={(e) => {
@@ -836,14 +840,16 @@ export function CalendarPage() {
               }}
               aria-label="Search calendar events, exams, and tasks"
             />
+            {!searchQuery && !mobileSearchOpen && <kbd className="cal-search-hint" aria-hidden="true">/</kbd>}
             {(searchQuery || mobileSearchOpen) && (
               <button
                 type="button"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                className="cal-icon-btn cal-search-clear"
                 onClick={() => {
                   if (searchQuery) {
                     setSearchQuery("");
                     setSearchHits([]);
+                    searchRef.current?.focus();
                   } else {
                     setMobileSearchOpen(false);
                     setSearchOpen(false);
@@ -861,10 +867,13 @@ export function CalendarPage() {
                   className="et-modal-scrim fixed inset-0 z-50"
                   data-state={searchPresence.state}
                   data-closing={searchPresence.closing ? "" : undefined}
-                  onClick={() => setSearchOpen(false)}
+                  onClick={() => {
+                    setSearchOpen(false);
+                    setMobileSearchOpen(false);
+                  }}
                   aria-hidden="true"
                 />
-                <div className="cal-search-results" role="listbox" aria-label="Search results" {...searchPresence.props}>
+                <div className="cal-search-results et-glass-popover" role="group" aria-label="Search results" {...searchPresence.props}>
                   {shownSearch.busy && shownSearch.hits.length === 0 ? (
                     <div className="px-3 py-4 text-center text-xs text-muted-foreground">Searching…</div>
                   ) : shownSearch.hits.length === 0 ? (
@@ -908,19 +917,41 @@ export function CalendarPage() {
 
           {/* View switcher */}
           <div className="cal-view-switch" role="tablist" aria-label="Calendar view">
-            {VIEWS.map((v) => (
+            {VIEWS.map((v, index) => (
               <button
                 key={v.id}
+                id={`${panelId}-${v.id}`}
                 type="button"
                 role="tab"
+                aria-controls={panelId}
+                aria-label={v.label}
+                aria-keyshortcuts={v.key}
                 aria-selected={view === v.id}
+                tabIndex={view === v.id ? 0 : -1}
                 className="cal-view-tab"
                 data-active={view === v.id}
-                onClick={() => setView(v.id)}
+                onClick={(e) => {
+                  setView(v.id);
+                  // After a pointer selection, arrow keys still step through dates.
+                  if (e.detail) mainRef.current?.focus({ preventScroll: true });
+                }}
+                onKeyDown={(e) => {
+                  if (e.altKey || e.ctrlKey || e.metaKey) return;
+                  const next = {
+                    ArrowLeft: (index + VIEWS.length - 1) % VIEWS.length,
+                    ArrowRight: (index + 1) % VIEWS.length,
+                    Home: 0,
+                    End: VIEWS.length - 1,
+                  }[e.key];
+                  if (next === undefined) return;
+                  e.preventDefault();
+                  e.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+                  setView(VIEWS[next].id);
+                }}
                 title={`${v.label} (${v.key})`}
               >
                 <span className="cal-view-label-full">{v.label}</span>
-                <span className="cal-view-label-short">{v.short}</span>
+                <span className="cal-view-label-short">{v.key}</span>
               </button>
             ))}
           </div>
@@ -928,8 +959,9 @@ export function CalendarPage() {
           {/* Primary + New button */}
           <Button
             size="sm"
-            className="cal-new-btn h-[30px] gap-1 rounded-lg px-2.5 text-xs font-medium phone:min-h-[40px] phone:px-3"
+            className="cal-new-btn rounded-full"
             onClick={() => setEditorSeed({ mode: "create" })}
+            aria-label="New event"
             title="New event (C or N)"
           >
             <Plus className="size-3.5" />
@@ -969,7 +1001,14 @@ export function CalendarPage() {
           onToggleWeekends={toggleWeekends}
         />
 
-        <main ref={mainRef} className="cal-main" aria-label="Calendar content">
+        <section
+          ref={mainRef}
+          id={panelId}
+          className="cal-main"
+          role="tabpanel"
+          aria-labelledby={`${panelId}-${view}`}
+          tabIndex={-1}
+        >
           {loadError && calendars.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
               <p className="text-sm text-muted-foreground">{loadError}</p>
@@ -1077,7 +1116,7 @@ export function CalendarPage() {
               isPhone={isPhone}
             />
           )}
-        </main>
+        </section>
       </div>
 
       {/* Anchored inline Event Detail Popover */}

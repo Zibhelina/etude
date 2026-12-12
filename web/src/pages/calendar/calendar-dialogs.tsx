@@ -71,9 +71,9 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-[400px]">
+      <DialogContent className="cal-dialog sm:max-w-[400px]">
         <DialogHeader>
-          <DialogTitle className="text-[15px] font-semibold">
+          <DialogTitle className="text-base font-semibold">
             {editing ? "Edit calendar" : "New calendar"}
           </DialogTitle>
         </DialogHeader>
@@ -92,14 +92,14 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
 
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs text-muted-foreground">Color</Label>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="cal-swatches">
               {CALENDAR_SWATCHES.map((s) => (
                 <button
                   key={s.hex}
                   type="button"
                   className="cal-swatch-btn"
-                  data-active={color.toLowerCase() === s.hex}
-                  style={{ background: s.hex }}
+                  aria-pressed={color.toLowerCase() === s.hex}
+                  style={{ "--swatch": s.hex } as React.CSSProperties}
                   onClick={() => setColor(s.hex)}
                   aria-label={s.name}
                   title={s.name}
@@ -133,7 +133,7 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
           {error && <p className="text-xs text-destructive">{error}</p>}
 
           <DialogFooter>
-            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
+            <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
               Cancel
             </Button>
             <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy}>
@@ -191,9 +191,9 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-[430px]">
+      <DialogContent className="cal-dialog sm:max-w-[430px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold">
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Globe className="size-4 text-muted-foreground" />
             Subscribe to calendar
           </DialogTitle>
@@ -227,14 +227,14 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
 
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs text-muted-foreground">Color</Label>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="cal-swatches">
               {CALENDAR_SWATCHES.map((s) => (
                 <button
                   key={s.hex}
                   type="button"
                   className="cal-swatch-btn"
-                  data-active={color === s.hex}
-                  style={{ background: s.hex }}
+                  aria-pressed={color === s.hex}
+                  style={{ "--swatch": s.hex } as React.CSSProperties}
                   onClick={() => setColor(s.hex)}
                   aria-label={s.name}
                   title={s.name}
@@ -248,7 +248,7 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
           {error && <p className="text-xs text-destructive">{error}</p>}
 
           <DialogFooter>
-            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
+            <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
               Cancel
             </Button>
             <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy}>
@@ -274,19 +274,19 @@ interface ScopeDialogProps {
 export function ScopeDialog({ open, title, description, onCancel, onChoose }: ScopeDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onCancel()}>
-      <DialogContent className="sm:max-w-[360px]">
+      <DialogContent className="cal-dialog sm:max-w-[360px]">
         <DialogHeader>
-          <DialogTitle className="text-[15px] font-semibold">{title}</DialogTitle>
+          <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
           <DialogDescription className="text-xs">{description}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1.5 pt-1">
-          <Button variant="outline" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("this")}>
+          <Button variant="ghost" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("this")}>
             This event
           </Button>
-          <Button variant="outline" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("following")}>
+          <Button variant="ghost" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("following")}>
             This and following
           </Button>
-          <Button variant="outline" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("all")}>
+          <Button variant="ghost" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("all")}>
             All events
           </Button>
         </div>
@@ -313,15 +313,15 @@ export function DeleteCalendarDialog({ calendar, onCancel, onConfirm }: DeleteCa
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={Boolean(calendar)} onOpenChange={(v) => !v && onCancel()}>
-      <DialogContent className="sm:max-w-[380px]">
+      <DialogContent className="cal-dialog sm:max-w-[380px]">
         <DialogHeader>
-          <DialogTitle className="text-[15px] font-semibold">Delete “{shownCal?.name ?? ""}”?</DialogTitle>
+          <DialogTitle className="text-base font-semibold">Delete “{shownCal?.name ?? ""}”?</DialogTitle>
           <DialogDescription className="text-xs">
             This removes the calendar and all of its events from your local collection.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={onCancel} disabled={busy}>
+          <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
           <Button

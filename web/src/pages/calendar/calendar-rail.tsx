@@ -110,7 +110,7 @@ export function CalendarRail({
           aria-hidden="true"
         />
       )}
-      <aside className="cal-rail" data-open={open} aria-label="Calendars sidebar">
+      <aside className="cal-rail" data-open={open} inert={!open} aria-label="Calendars sidebar">
         <MiniMonth
           year={miniYear}
           month={miniMonth}
@@ -135,7 +135,7 @@ export function CalendarRail({
             <span>My calendars</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className="cal-icon-btn !h-5 !w-5" aria-label="Add calendar" title="Add calendar or subscribe">
+                <button type="button" className="cal-icon-btn" aria-label="Add calendar" title="Add calendar or subscribe">
                   <Plus className="size-3.5" />
                 </button>
               </DropdownMenuTrigger>
@@ -265,7 +265,7 @@ export function CalendarRail({
                     data-checked={on}
                     style={{ "--swatch": color } as React.CSSProperties}
                   >
-                    {on && <Check className="size-2.5 stroke-[3] text-white" />}
+                    {on && <Check className={`size-2.5 stroke-[3] ${key === "due" ? "text-primary-foreground" : "text-white"}`} />}
                   </span>
                   <span className="truncate font-[450]">{label}</span>
                 </button>
@@ -300,7 +300,7 @@ export function CalendarRail({
         </div>
 
         {/* Footer actions */}
-        <div className="mt-auto flex flex-col gap-1.5 border-t border-[var(--cal-hairline)] pt-3">
+        <div className="cal-rail-footer">
           <input
             ref={fileRef}
             type="file"
@@ -314,15 +314,15 @@ export function CalendarRail({
           />
           <button
             type="button"
-            className="flex h-8 w-full items-center gap-2 rounded-lg border border-[var(--cal-hairline)] bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-[var(--cal-hover)]"
+            className="cal-rail-action"
             onClick={() => fileRef.current?.click()}
           >
-            <Upload className="size-3.5 text-muted-foreground" />
+            <Upload className="size-3.5" />
             Import .ics
           </button>
           <button
             type="button"
-            className="flex h-8 w-full items-center gap-2 rounded-lg border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--cal-hover)] hover:text-foreground"
+            className="cal-rail-action"
             onClick={() => onExportCalendar(undefined)}
           >
             <Download className="size-3.5" />

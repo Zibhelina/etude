@@ -1,5 +1,5 @@
-// Upgraded Agenda / Schedule view combining local calendar events, deck Exam deadlines,
-// and Kanban Board tasks, with filter chips, past toggle, and .ics export.
+// Agenda view combining local calendar events, deck Exam deadlines,
+// and Kanban Board tasks, with filters, past toggle, and .ics export.
 import { useMemo, useState } from "react";
 import { ChevronRight, Download, MapPin, Plus, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -143,8 +143,8 @@ export function AgendaView({
   return (
     <div className="cal-agenda-scroll">
       <div className="cal-agenda-inner">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter schedule items">
+        <div className="cal-agenda-tools">
+          <div className="cal-agenda-filters" role="group" aria-label="Filter schedule items">
             {(
               [
                 ["all", "All"],
@@ -156,7 +156,8 @@ export function AgendaView({
               <button
                 key={id}
                 type="button"
-                className="cal-chip-btn"
+                className="cal-view-tab"
+                aria-pressed={filter === id}
                 data-active={filter === id}
                 onClick={() => setFilter(id)}
               >
@@ -165,14 +166,14 @@ export function AgendaView({
             ))}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="cal-agenda-actions">
             {filter !== "task" && (
               <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                <Switch checked={showPast} onCheckedChange={onTogglePast} />
+                <Switch size="sm" checked={showPast} onCheckedChange={onTogglePast} />
                 Show past
               </label>
             )}
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={handleExport}>
+            <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs text-muted-foreground" onClick={handleExport}>
               <Download className="size-3.5" />
               Export .ics
             </Button>
@@ -180,7 +181,7 @@ export function AgendaView({
         </div>
 
         {groups.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-[var(--cal-hairline)] bg-card px-6 py-16 text-center">
+          <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-16 text-center">
             <p className="text-sm font-medium text-foreground">Nothing scheduled here</p>
             <p className="max-w-sm text-xs text-muted-foreground">
               {filter === "exam"
@@ -198,17 +199,12 @@ export function AgendaView({
           </div>
         ) : (
           groups.map((g) => (
-            <section key={g.id} className="flex flex-col gap-2">
-              <div className="flex items-center justify-between px-1">
-                <h3
-                  className="text-xs font-semibold uppercase tracking-[0.04em]"
-                  style={{ color: g.id === "overdue" ? "var(--danger)" : "var(--muted-foreground)" }}
-                >
-                  {g.label}
-                </h3>
-                <span className="cal-tabular text-[11px] text-muted-foreground">{g.rows.length}</span>
+            <section key={g.id} data-group={g.id}>
+              <div className="cal-agenda-head">
+                <h2>{g.label}</h2>
+                <span className="cal-tabular text-xs text-muted-foreground">{g.rows.length}</span>
               </div>
-              <div className="cal-agenda-card">
+              <div>
                 {g.rows.map((r) => {
                   const dayLabel = agendaDay(r.date, todayKey, tag);
                   if (r.kind === "event") {
@@ -220,7 +216,6 @@ export function AgendaView({
                         key={r.key}
                         type="button"
                         className="cal-agenda-row"
-                        style={{ opacity: g.id === "past" ? 0.68 : 1 }}
                         onClick={(e) => onClickEvent(ev, e.currentTarget.getBoundingClientRect())}
                       >
                         <span className="cal-agenda-date cal-tabular">{dayLabel}</span>
@@ -229,7 +224,7 @@ export function AgendaView({
                           <span className="flex items-center gap-1.5 text-[13.5px] font-medium">
                             <span className="truncate">{ev.title}</span>
                             {ev.status === "tentative" && (
-                              <span className="rounded border border-dashed border-[var(--cal-hairline)] px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
+                              <span className="cal-tag">
                                 Tentative
                               </span>
                             )}
@@ -238,15 +233,12 @@ export function AgendaView({
                           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                             <span className="cal-tabular">{timeStr}</span>
                             <span>·</span>
-                            <span>{calName}</span>
+                            <span className="truncate">{calName}</span>
                             {ev.location && (
-                              <>
-                                <span>·</span>
-                                <span className="inline-flex items-center gap-0.5 truncate">
-                                  <MapPin className="size-3" />
-                                  {ev.location}
-                                </span>
-                              </>
+                              <span className="inline-flex min-w-0 items-center gap-1">
+                                <MapPin className="size-3 shrink-0" />
+                                <span className="truncate">{ev.location}</span>
+                              </span>
                             )}
                           </span>
                         </span>
@@ -261,7 +253,6 @@ export function AgendaView({
                         key={r.key}
                         type="button"
                         className="cal-agenda-row"
-                        style={{ opacity: g.id === "past" ? 0.68 : 1 }}
                         onClick={() => onOpenAgendaItem(r.item)}
                       >
                         <span className="cal-agenda-date cal-tabular">{dayLabel}</span>
@@ -269,7 +260,7 @@ export function AgendaView({
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5 text-[13.5px] font-medium">
                             <span className="truncate">{r.item.title}</span>
-                            <span className="rounded border border-[var(--cal-hairline)] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            <span className="cal-tag">
                               Exam
                             </span>
                           </span>
@@ -295,7 +286,7 @@ export function AgendaView({
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5 text-[13.5px] font-medium">
                           <span className="truncate">{r.item.title}</span>
-                          <span className="rounded border border-[var(--cal-hairline)] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          <span className="cal-tag">
                             Task
                           </span>
                         </span>

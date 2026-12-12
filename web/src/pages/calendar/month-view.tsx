@@ -1,6 +1,7 @@
 // 6-row Month view with multi-day spanning horizontal bars, timed event dot rows,
 // FSRS due-card count badges, "+N more" day overflow popover, and drag-to-move between days.
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronRight, MapPin, Plus, Repeat, X } from "lucide-react";
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
@@ -150,7 +151,10 @@ export function MonthView({
   const overflowPresence = usePresence(Boolean(overflow), EXIT_MS.pop);
   const shownOverflow = useRetainedValue(overflow, overflowPresence.mounted);
   useEffect(() => {
-    if (!overflow) return;
+    if (compact) setOverflow(null);
+  }, [compact]);
+  useEffect(() => {
+    if (!overflow || compact) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
@@ -159,13 +163,36 @@ export function MonthView({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [overflow]);
+  }, [overflow, compact]);
   const overflowItems = shownOverflow ? allByDay.get(shownOverflow.day) ?? [] : [];
   const overflowPos = shownOverflow
-    ? {
-        left: Math.max(12, Math.min(window.innerWidth - 280, shownOverflow.rect.left)),
-        top: Math.max(12, Math.min(window.innerHeight - 280, shownOverflow.rect.bottom + 4)),
-      }
+    ? (() => {
+        const w = 268;
+        const estH = Math.min(288, 60 + overflowItems.length * 36);
+        const pad = 12;
+        const gap = 6;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        let left = shownOverflow.rect.left;
+        let originX: "left" | "right" = "left";
+        if (left + w > vw - pad) {
+          left = shownOverflow.rect.right - w;
+          originX = "right";
+        }
+        left = Math.max(pad, Math.min(vw - w - pad, Math.round(left)));
+        const spaceBelow = vh - shownOverflow.rect.bottom - pad;
+        const spaceAbove = shownOverflow.rect.top - pad;
+        let top: number;
+        let originY: "top" | "bottom" = "top";
+        if (estH + gap <= spaceBelow || spaceBelow >= spaceAbove) {
+          top = Math.max(pad, Math.min(vh - estH - pad, Math.round(shownOverflow.rect.bottom + gap)));
+          originY = "top";
+        } else {
+          top = Math.max(pad, Math.round(shownOverflow.rect.top - estH - gap));
+          originY = "bottom";
+        }
+        return { left, top, origin: `${originY} ${originX}` };
+      })()
     : null;
 
   // Compact Month layout (Apple Calendar / Fantastical pattern) for narrow panes:
@@ -211,6 +238,8 @@ export function MonthView({
                       data-outside={outside}
                       data-today={isToday}
                       data-selected={isSelected}
+                      aria-pressed={isSelected}
+                      aria-current={isToday ? "date" : undefined}
                       onClick={() => setSelectedDay(dk)}
                       onDoubleClick={() => onSelectDay(d)}
                       title={
@@ -271,7 +300,7 @@ export function MonthView({
               </button>
               <button
                 type="button"
-                className="cal-icon-btn !h-7 !w-7"
+                className="cal-icon-btn"
                 onClick={() => onCreateAllDay(selectedDay)}
                 aria-label={`Add event on ${selHeading}`}
                 title="Add event on this day"
@@ -451,6 +480,7 @@ export function MonthView({
                         className="cal-month-day-btn cal-tabular"
                         data-outside={outside}
                         data-today={isToday}
+                        aria-current={isToday ? "date" : undefined}
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectDay(d);
@@ -582,23 +612,24 @@ export function MonthView({
       </div>
 
       {/* Overflow popover for "+N more" */}
-      {overflowPresence.mounted && shownOverflow && overflowPos && (
-        <>
-          <div
-            className="et-modal-scrim fixed inset-0 z-[65]"
-            data-state={overflowPresence.state}
-            data-closing={overflowPresence.closing ? "" : undefined}
-            onClick={() => setOverflow(null)}
-            aria-hidden="true"
-          />
-          <div
-            className="cal-popover-card !w-[268px] !p-3"
-            style={{ left: overflowPos.left, top: overflowPos.top }}
-            role="dialog"
-            aria-label={`Events on ${shownOverflow.day}`}
-            {...overflowPresence.props}
-            data-state={overflow ? "open" : overflowPresence.state}
-          >
+      {overflowPresence.mounted && shownOverflow && overflowPos &&
+        createPortal(
+          <>
+            <div
+              className="et-modal-scrim fixed inset-0 z-[65]"
+              data-state={overflowPresence.state}
+              data-closing={overflowPresence.closing ? "" : undefined}
+              onClick={() => setOverflow(null)}
+              aria-hidden="true"
+            />
+            <div
+              className="cal-popover-card et-glass-popover !w-[268px] !p-3"
+              style={{ left: overflowPos.left, top: overflowPos.top, transformOrigin: overflowPos.origin }}
+              role="dialog"
+              aria-label={`Events on ${shownOverflow.day}`}
+              {...overflowPresence.props}
+              data-state={overflow ? "open" : overflowPresence.state}
+            >
             <div className="mb-2 flex items-center justify-between">
               <button
                 type="button"
@@ -611,7 +642,7 @@ export function MonthView({
               >
                 {new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric" }).format(fromDayKey(shownOverflow.day))}
               </button>
-              <button type="button" className="cal-icon-btn !h-6 !w-6" onClick={() => setOverflow(null)} aria-label="Close">
+              <button type="button" className="cal-icon-btn" onClick={() => setOverflow(null)} aria-label="Close">
                 <X className="size-3.5" />
               </button>
             </div>
@@ -622,7 +653,7 @@ export function MonthView({
                     <button
                       key={entry.key}
                       type="button"
-                      className="cal-month-timed-item !h-7 !px-2"
+                      className="cal-month-timed-item !h-8 !px-2"
                       style={{ "--ev-color": entry.color } as React.CSSProperties}
                       onClick={(e) => {
                         const r = e.currentTarget.getBoundingClientRect();
@@ -642,11 +673,8 @@ export function MonthView({
                   <button
                     key={entry.key}
                     type="button"
-                    className="flex h-7 w-full items-center gap-2 rounded-md border px-2 text-left text-[11.5px] font-medium"
-                    style={{
-                      borderColor: `color-mix(in oklab, ${entry.color} 36%, transparent)`,
-                      background: `color-mix(in oklab, ${entry.color} 15%, var(--card))`,
-                    }}
+                    className="cal-month-timed-item !h-8 !px-2 font-medium"
+                    style={{ "--ev-color": entry.color } as React.CSSProperties}
                     onClick={(e) => {
                       const r = e.currentTarget.getBoundingClientRect();
                       setOverflow(null);
@@ -654,15 +682,16 @@ export function MonthView({
                       else onOpenAgendaItem(entry.item);
                     }}
                   >
-                    <span className="cal-event-dot" style={{ "--ev-color": entry.color } as React.CSSProperties} />
+                    <span className="cal-event-dot" />
                     <span className="truncate">{entry.title}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-        </>
-      )}
+          </>,
+          document.body,
+        )}
     </div>
   );
 }

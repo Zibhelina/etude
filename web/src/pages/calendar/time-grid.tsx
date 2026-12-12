@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, FileText, MapPin, Repeat } from "lucide-react";
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
+import { usePhone } from "@/lib/phone";
 import {
   EXAM_COLOR,
   TASK_COLOR,
@@ -86,7 +87,6 @@ type DragState =
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const SNAP_MIN = 15;
 const MIN_DURATION_MIN = 15;
-const LANE_H = 24;
 const MAX_COLLAPSED_LANES = 3;
 
 const snap = (min: number) => Math.max(0, Math.min(24 * 60, Math.round(min / SNAP_MIN) * SNAP_MIN));
@@ -112,6 +112,11 @@ export function TimeGrid({
   onMoveOrResizeEvent,
 }: TimeGridProps) {
   const tag = safeTag(locale);
+  const phone = usePhone();
+  const laneHeight = phone ? 44 : 24;
+  // Half an hour at the phone's 84px/hour leaves 40px between the two gutters.
+  const minEventMinutes = phone ? 30 : 24;
+  const timeRange = useMemo(() => new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit" }), [tag]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const scrolledOnce = useRef(false);
@@ -135,7 +140,7 @@ export function TimeGrid({
     scrolledOnce.current = true;
     const hourH = parseFloat(getComputedStyle(el).getPropertyValue("--cal-hour-h")) || 56;
     const curHour = now.getHours() + now.getMinutes() / 60;
-    const visibleHours = Math.max(6, el.clientHeight / hourH);
+    const visibleHours = Math.max(1, el.clientHeight / hourH);
     let targetHour = 7.25;
     if (curHour >= 4 && curHour < 7.5) targetHour = Math.max(0, curHour - 1);
     else if (curHour + 0.75 > targetHour + visibleHours) {
@@ -197,8 +202,8 @@ export function TimeGrid({
   const visibleBars = allDayExpanded ? spanBars : spanBars.filter((b) => b.lane < MAX_COLLAPSED_LANES);
 
   const packedByCol = useMemo(
-    () => dayKeys.map((dk) => packTimedEvents(timedEvents, dk)),
-    [dayKeys, timedEvents],
+    () => dayKeys.map((dk) => packTimedEvents(timedEvents, dk, minEventMinutes)),
+    [dayKeys, timedEvents, minEventMinutes],
   );
 
   // Convert pointer client coords to column index & snapped minutes on stage.
@@ -280,7 +285,7 @@ export function TimeGrid({
   const gridTemplate = `repeat(${cols}, minmax(0, 1fr))`;
 
   return (
-    <div className="cal-time-wrap">
+    <div className="cal-time-wrap" data-mode={mode}>
       {/* Sticky day header row */}
       <div className="cal-time-head">
         <div className="cal-tz-label cal-tabular" title="Local timezone offset">
@@ -298,6 +303,7 @@ export function TimeGrid({
                   type="button"
                   className="cal-day-num cal-tabular"
                   data-today={isToday}
+                  aria-current={isToday ? "date" : undefined}
                   onClick={() => onSelectDay(d)}
                   title={`Open ${dk}`}
                 >
@@ -326,7 +332,8 @@ export function TimeGrid({
           {totalLanes > MAX_COLLAPSED_LANES && (
             <button
               type="button"
-              className="mt-1 text-[10px] font-medium text-primary hover:underline"
+              className="mt-1 text-[10px] font-medium text-primary hover:underline phone:min-h-10 phone:min-w-10"
+              aria-expanded={allDayExpanded}
               onClick={() => setAllDayExpanded((v) => !v)}
             >
               {allDayExpanded ? "Less" : `+${hiddenCount}`}
@@ -335,7 +342,7 @@ export function TimeGrid({
         </div>
         <div
           className="cal-allday-grid"
-          style={{ height: Math.max(30, visibleLanes * LANE_H + 8) }}
+          style={{ height: Math.max(laneHeight + 6, visibleLanes * laneHeight + 8) }}
           onDoubleClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const col = Math.max(0, Math.min(cols - 1, Math.floor(((e.clientX - rect.left) / rect.width) * cols)));
@@ -368,7 +375,8 @@ export function TimeGrid({
                 data-past={isPast}
                 style={{
                   "--ev-color": p.bar.color,
-                  top: 4 + p.lane * LANE_H,
+                  top: 4 + p.lane * laneHeight,
+                  height: laneHeight - 3,
                   left: `calc(${leftPct}% + ${p.continuesLeft ? 0 : 3}px)`,
                   width: `calc(${widthPct}% - ${(p.continuesLeft ? 0 : 3) + (p.continuesRight ? 0 : 3)}px)`,
                 } as React.CSSProperties}
@@ -472,7 +480,7 @@ export function TimeGrid({
                     const ev = p.event;
                     const color = eventColor(ev, calMap);
                     const topPct = (p.startMin / 1440) * 100;
-                    const heightPct = (Math.max(p.actualEndMin - p.startMin, 22) / 1440) * 100;
+                    const heightPct = (Math.max(p.actualEndMin - p.startMin, minEventMinutes) / 1440) * 100;
                     const durMin = Math.max(0, p.actualEndMin - p.startMin);
                     const isCompact = durMin < 38;
                     const isTall = durMin >= 70;
@@ -495,6 +503,7 @@ export function TimeGrid({
                         role="button"
                         tabIndex={0}
                         className="cal-event-card"
+                        data-compact={isCompact}
                         data-tentative={ev.status === "tentative"}
                         data-past={isPast}
                         data-narrow={isNarrow}
@@ -554,32 +563,32 @@ export function TimeGrid({
                               <span className="cal-event-title flex-1">{ev.title}</span>
                               {ev.isRecurring && !isNarrow && <Repeat className="size-2.5 shrink-0 opacity-60" />}
                             </div>
-                            <div className={`cal-event-meta cal-tabular ${isNarrow ? "" : "pl-[11px]"}`}>
+                            <div className={`cal-event-meta cal-tabular ${isNarrow ? "" : "pl-3"}`}>
                               {isNarrow
                                 ? formatShortTime(ev.startAt, tag)
-                                : `${formatShortTime(ev.startAt, tag)} – ${formatShortTime(ev.endAt, tag)}`}
+                                : timeRange.formatRange(new Date(ev.startAt), new Date(ev.endAt))}
                             </div>
                             {isTall && ev.location && !isNarrow && (
-                              <div className="cal-event-meta flex items-center gap-1 pl-[11px]">
+                              <div className="cal-event-meta flex items-center gap-1 pl-3">
                                 <MapPin className="size-2.5 shrink-0 opacity-75" />
                                 <span className="truncate">{ev.location}</span>
                               </div>
                             )}
                             {showDayPills && (calName || ev.linkedNoteId || ev.linkedDeck) && (
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-[11px]">
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-3">
                                 {calName && (
-                                  <span className="inline-flex items-center rounded border border-[var(--cal-hairline)] bg-background/50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                  <span className="inline-flex items-center rounded-full bg-background/45 px-1.5 py-0.5 text-[10px] text-muted-foreground">
                                     {calName}
                                   </span>
                                 )}
                                 {ev.linkedDeck && (
-                                  <span className="inline-flex items-center gap-1 rounded border border-[var(--cal-hairline)] bg-background/50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-background/45 px-1.5 py-0.5 text-[10px] text-muted-foreground">
                                     <BookOpen className="size-2.5" />
                                     {ev.linkedDeck.split("::").pop()}
                                   </span>
                                 )}
                                 {ev.linkedNoteId && (
-                                  <span className="inline-flex items-center gap-1 rounded border border-[var(--cal-hairline)] bg-background/50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-background/45 px-1.5 py-0.5 text-[10px] text-muted-foreground">
                                     <FileText className="size-2.5" />
                                     Linked note
                                   </span>
@@ -641,7 +650,7 @@ export function TimeGrid({
                       style={{
                         "--ev-color": drag.color,
                         top: `${(drag.startMin / 1440) * 100}%`,
-                        height: `${(Math.max(drag.durationMin, 22) / 1440) * 100}%`,
+                        height: `${(Math.max(drag.durationMin, minEventMinutes) / 1440) * 100}%`,
                         left: 2,
                         right: 2,
                       } as React.CSSProperties}
@@ -660,7 +669,7 @@ export function TimeGrid({
                       style={{
                         "--ev-color": drag.color,
                         top: `${(drag.startMin / 1440) * 100}%`,
-                        height: `${(Math.max(drag.endMin - drag.startMin, 22) / 1440) * 100}%`,
+                        height: `${(Math.max(drag.endMin - drag.startMin, minEventMinutes) / 1440) * 100}%`,
                         left: 2,
                         right: 2,
                       } as React.CSSProperties}

@@ -7477,5 +7477,11 @@
   "home.calendar.empty": "Aucun événement prévu.",
   "home.calendar.next": "Prochain événement · {date}",
   "home.calendar.back": "Revenir à aujourd’hui",
-  "home.calendar.unavailable": "Calendrier indisponible."
+  "home.calendar.unavailable": "Calendrier indisponible.",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "Ajoute à cet agent le guide de tutorat intégré d'Etude et les consignes visuelles Etudim. Laissez désactivé si vous avez déjà votre propre configuration.",
+  "settings.agents.tutor.enabledToast": "Etude Tutor activé",
+  "settings.agents.tutor.disabledToast": "Etude Tutor désactivé",
+  "settings.desktop.mcp.tutorSkillLabel": "Optionnel : installer la skill Etude Tutor (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Utilisez <c1>--target codex</c1> pour Codex. <c2>etude mcp</c2> inclut déjà l'outil visuel <c3>etudim</c3> ainsi que le prompt et la ressource MCP optionnels <c4>etude-tutor</c4>."
 }

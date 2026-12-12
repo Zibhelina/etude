@@ -7836,5 +7836,11 @@
   "home.calendar.empty": "Brak zaplanowanych wydarzeń.",
   "home.calendar.next": "Następne wydarzenie · {date}",
   "home.calendar.back": "Wróć do dzisiaj",
-  "home.calendar.unavailable": "Kalendarz niedostępny."
+  "home.calendar.unavailable": "Kalendarz niedostępny.",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "Dodaje wbudowany przewodnik korepetycji Etude oraz wskazówki wizualne Etudim do tego agenta. Pozostaw wyłączone, jeśli masz już własną konfigurację.",
+  "settings.agents.tutor.enabledToast": "Włączono Etude Tutor",
+  "settings.agents.tutor.disabledToast": "Wyłączono Etude Tutor",
+  "settings.desktop.mcp.tutorSkillLabel": "Opcjonalnie: zainstaluj skill Etude Tutor (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Dla Codex użyj <c1>--target codex</c1>. <c2>etude mcp</c2> zawiera już narzędzie wizualne <c3>etudim</c3> oraz opcjonalny prompt i zasób MCP <c4>etude-tutor</c4>."
 }

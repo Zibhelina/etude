@@ -116,6 +116,9 @@ export const CONSENT_USER_ONLY = new Set(["settings consent agree", "settings co
 /** External calendar subscriptions perform outbound network fetches to user-supplied URLs. */
 export const CALENDAR_NET_USER_ONLY = new Set(["calendar subscribe", "calendar sync"]);
 
+/** Installing skills writes files into agent skill directories on this computer: user-only. */
+export const SKILL_USER_ONLY = new Set(["skill install"]);
+
 /** Commands that write files somewhere even without an output flag. */
 const DEFAULT_WRITERS: Record<string, (values: Record<string, any>) => boolean> = {
   "db backup": () => true,
@@ -159,6 +162,15 @@ function pathLike(v: string): boolean {
   if (/^file:/i.test(v)) return true;
   if (/^[a-z]+:\/\//i.test(v)) return false;
   return isAbsolute(v) || /[/\\~]/.test(v) || v.startsWith(".") || existsSync(resolve(v));
+}
+
+/** True when a `--script` value looks like a disk path rather than inline JS code. */
+function scriptPathLike(v: string): boolean {
+  const s = v.trim();
+  if (!s || s === "-" || s.includes("\n")) return false;
+  if (existsSync(resolve(s))) return true;
+  if (/^file:/i.test(s) || isAbsolute(s)) return true;
+  return /^(?:~|\.\.?)[\\/][^"'<>;=(){}]+$/.test(s);
 }
 
 function real(p: string): string | null {
@@ -213,6 +225,7 @@ function sharedUserOnlyRefusal(name: string): string | null {
   if (SYNC_USER_ONLY.has(name) || (name.startsWith("sync ") && !SYNC_READ_OR_RUN.has(name))) return `the assistant can't change Sync settings or credentials (\`etude ${name}\`). ${user}`;
   if (CONSENT_USER_ONLY.has(name)) return `the assistant can't agree to or withdraw AI provider consent (\`etude ${name}\`): only the user can, in Settings → AI grading or with the etude CLI.`;
   if (CALENDAR_NET_USER_ONLY.has(name)) return `the assistant can't subscribe to or fetch external calendar URLs (\`etude ${name}\`). ${user}`;
+  if (SKILL_USER_ONLY.has(name)) return `the assistant can't install skills on this computer (\`etude ${name}\`). ${user}`;
   if (name.startsWith("folder sync ") && name !== "folder sync list") return `the assistant can't choose which folders Sync carries to other devices (\`etude ${name}\`). ${user}`;
   if (name.startsWith("account ") && !AGENT_ACCOUNT_READS.has(name)) return `the assistant can't change the Etude account, buy, sell or sign in. ${user}`;
   if (AGENT_MARKET_SOCIAL_WRITES.has(name)) return `the assistant can't vote, comment, report or block on the Market in your name. ${user}`;
@@ -239,6 +252,20 @@ export function mcpRefusal(cmd: CommandSpec, values: Record<string, any> = {}, n
   const shared = sharedUserOnlyRefusal(name);
   if (shared) return shared;
   if (name === "settings chatgpt import" || name === "media prune") return `\`etude ${name}\` isn't available over MCP. Ask the user to run it themselves.`;
+  if (name === "etudim render") {
+    if (Object.hasOwn(values, "out") && values.out !== undefined) {
+      return "the assistant can't write files on disk over MCP (`etude etudim render --out`): use `--note <title>` or the `etudim` tool's `save_note` to save into the Notebook instead.";
+    }
+    if (Object.hasOwn(values, "script-file") && values["script-file"] !== undefined && String(values["script-file"]).trim() !== "-") {
+      return "the assistant can't read local files from disk over MCP (`etude etudim render --script-file`): pass inline JS via `--script` or `-` with stdin instead.";
+    }
+    if (typeof values.script === "string" && scriptPathLike(values.script)) {
+      return "the assistant can't read local files from disk over MCP (`etude etudim render --script`): pass inline JS or `-` with stdin instead.";
+    }
+  }
+  if ((name === "etudim render" || name === "etudim validate") && named.source !== undefined && pathLike(String(named.source))) {
+    return `the assistant can't read local files from disk over MCP (\`etude ${name}\`): pass inline JSON or \`-\` with stdin instead.`;
+  }
   if (typeof values.url === "string" && values.url && name.startsWith("market ")) return `the assistant can't point the Market at another catalog (--url).`;
   const market = marketInstallRefusal(name, values);
   if (market) return market;
@@ -304,6 +331,14 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
     if (folder) continue;
     if (WRITE_ARGS.has(k) || (k === "file" && WRITE_FILE_ARG.has(name))) writes.push(...list);
     else if (READ_ARGS.has(k) && !(k === "path" && NON_DISK_PATH_ARG.has(name))) reads.push(...list);
+  }
+  // `etudim render --out` is always refused for Ask Etude (even `--out -` or empty) so no disk write occurs.
+  if (name === "etudim render" && Object.hasOwn(values, "out") && values.out !== undefined) {
+    return `the assistant can't write files on this computer (\`etude ${name}\` with an output path). ${user}`;
+  }
+  // `etudim render --script` may receive a file path instead of inline JS; check attachment-dir containment pre-flight.
+  if (name === "etudim render" && typeof values.script === "string" && scriptPathLike(values.script)) {
+    reads.push(values.script);
   }
   // `settings avatar set photo:<path>` and `settings banner set image:<path>` import local image files.
   if (name === "settings avatar set" && typeof named.value === "string") {

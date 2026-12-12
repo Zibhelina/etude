@@ -6759,5 +6759,11 @@
   "home.calendar.empty": "예정된 일정이 없습니다.",
   "home.calendar.next": "다음 일정 · {date}",
   "home.calendar.back": "오늘로 돌아가기",
-  "home.calendar.unavailable": "캘린더를 사용할 수 없습니다."
+  "home.calendar.unavailable": "캘린더를 사용할 수 없습니다.",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "이 에이전트에 Etude 기본 튜터링 플레이북과 시각 우선 Etudim 가이드를 추가합니다. 이미 자체 에이전트 설정이 있다면 꺼 두세요.",
+  "settings.agents.tutor.enabledToast": "Etude Tutor가 활성화되었습니다",
+  "settings.agents.tutor.disabledToast": "Etude Tutor가 비활성화되었습니다",
+  "settings.desktop.mcp.tutorSkillLabel": "선택 사항: Etude Tutor 스킬 설치 (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Codex에서는 <c1>--target codex</c1>를 사용하세요. <c2>etude mcp</c2>에는 이미 <c3>etudim</c3> 시각 도구와 선택적 <c4>etude-tutor</c4> MCP 프롬프트 및 리소스가 포함되어 있습니다."
 }

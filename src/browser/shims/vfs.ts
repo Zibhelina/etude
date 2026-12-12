@@ -402,8 +402,9 @@ export function statSync(path: string) {
   // A file on disk keeps its own time across page loads, so its hash stays known to sync.
   const mtimeMs = times.get(p) ?? d?.mtime ?? loaded;
   const file = !!(f || d);
-  return { isFile: () => file, isDirectory: () => !file, size: f ? f.length : d ? d.size : 0, mtimeMs, mtime: new Date(mtimeMs) };
+  return { isFile: () => file, isDirectory: () => !file, isSymbolicLink: () => false, size: f ? f.length : d ? d.size : 0, mtimeMs, mtime: new Date(mtimeMs) };
 }
+export const lstatSync = statSync;
 
 /** `recursive` lists subfolders too, with paths relative to `path` (and each entry's `parentPath`, as Node gives). */
 export function readdirSync(path: string, opts?: { withFileTypes?: boolean; recursive?: boolean }) {
@@ -470,4 +471,4 @@ export function closeSync(fd: number) {
   writeFileSync(f.path, all);
 }
 
-export default { existsSync, realpathSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync, rmSync, unlinkSync, statSync, readdirSync, copyFileSync, mkdtempSync, chmodSync, openSync, writeSync, fsyncSync, closeSync, readSync };
+export default { existsSync, realpathSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync, rmSync, unlinkSync, statSync, lstatSync, readdirSync, copyFileSync, mkdtempSync, chmodSync, openSync, writeSync, fsyncSync, closeSync, readSync };

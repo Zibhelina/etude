@@ -100,7 +100,14 @@ function brain(flags: Record<string, any>, cur?: AgentBrain): { brain?: AgentBra
   return { pick: { kind: "model", model, ...(effort ? { effort } : {}) } };
 }
 
-const SHAPE = "{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }";
+function tutorFlag(flags: Record<string, any>): boolean | undefined {
+  if (flags.tutor && flags["no-tutor"]) throw new CliError("give --tutor or --no-tutor, not both", "usage");
+  if (flags.tutor) return true;
+  if (flags["no-tutor"]) return false;
+  return undefined;
+}
+
+const SHAPE = "{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }";
 const redactSetup = (p: any, redact: boolean) =>
   redact && p?.setup?.env ? { ...p, setup: { ...p.setup, env: Object.fromEntries(Object.keys(p.setup.env).map((k) => [k, "[redacted]"])) } } : p;
 const shown = (e: Etude, id: string, redact = false) => {
@@ -116,6 +123,8 @@ const editFlags = [
   { name: "banner", type: "string" as const, description: "What a new chat with it shows before the first message, in place of the greeting and ideas: a local image (copied into the collection's media, so Sync carries it), or `none` for the usual start.", placeholder: "FILE" },
   { name: "personality", type: "string" as const, description: "Who it is, in your words. For an external agent these go to it as your notes with each message.", placeholder: "TEXT" },
   { name: "personality-file", type: "string" as const, description: "Read the personality from a file (- for stdin).", placeholder: "FILE" },
+  { name: "tutor", type: "boolean" as const, description: "Enable Etude's built-in `etude-tutor` tutoring skill and visual-first Etudim guidance on this profile (off by default)." },
+  { name: "no-tutor", type: "boolean" as const, description: "Disable Etude's built-in `etude-tutor` skill on this profile." },
   { name: "model", type: "string" as const, description: "Brain: a chat model Etude runs with its own tools (chatgpt:<model>, openrouter:<model>, custom:<model>, or just the model with --provider), or `default` for the default assistant model.", placeholder: "REF" },
   { name: "provider", type: "string" as const, description: "Brain: which provider --model is from: chatgpt, openrouter or custom.", placeholder: "PROVIDER" },
   { name: "effort", type: "string" as const, description: "How long a model brain thinks before acting: default, minimal, low, medium or high.", placeholder: "EFFORT" },
@@ -174,8 +183,9 @@ command({
     userOnly(ctx, "agents add");
     const e = ctx.e;
     const b = brain(ctx.flags);
+    const tutor = tutorFlag(ctx.flags);
     const p = e.addAgentProfile(
-      { id: ctx.flags.id, name: ctx.args.name, avatar: picture(e, ctx.flags.avatar, ctx.dry) ?? null, body: picture(e, ctx.flags.body, ctx.dry, true) ?? null, clips: clips(e, ctx.flags.clips, ctx.dry) ?? null, banner: banner(e, ctx.flags.banner, ctx.dry) ?? null, personality: personality(ctx.flags) ?? "", brain: b.brain },
+      { id: ctx.flags.id, name: ctx.args.name, avatar: picture(e, ctx.flags.avatar, ctx.dry) ?? null, body: picture(e, ctx.flags.body, ctx.dry, true) ?? null, clips: clips(e, ctx.flags.clips, ctx.dry) ?? null, banner: banner(e, ctx.flags.banner, ctx.dry) ?? null, personality: personality(ctx.flags) ?? "", ...(tutor ? { tutor: true } : {}), brain: b.brain },
       { makeDefault: !!ctx.flags.default, clipsChecked: ctx.dry },
     );
     if (b.pick) e.setAgentBrain(p.id, b.pick);
@@ -200,10 +210,10 @@ command({
     userOnly(ctx, "agents edit");
     const e = ctx.e;
     const b = brain(ctx.flags, e.agentProfile(ctx.args.id).brain);
-    const patch: Partial<Omit<AgentProfile, "id">> = { name: ctx.flags.name, avatar: picture(e, ctx.flags.avatar, ctx.dry), body: picture(e, ctx.flags.body, ctx.dry, true), clips: clips(e, ctx.flags.clips, ctx.dry), banner: banner(e, ctx.flags.banner, ctx.dry), personality: personality(ctx.flags), brain: b.brain };
+    const patch: Partial<Omit<AgentProfile, "id">> = { name: ctx.flags.name, avatar: picture(e, ctx.flags.avatar, ctx.dry), body: picture(e, ctx.flags.body, ctx.dry, true), clips: clips(e, ctx.flags.clips, ctx.dry), banner: banner(e, ctx.flags.banner, ctx.dry), personality: personality(ctx.flags), tutor: tutorFlag(ctx.flags), brain: b.brain };
     const hs = harnesses(ctx.flags.harness);
     const hasCwd = ctx.flags.cwd !== undefined;
-    if (Object.values(patch).every((v) => v === undefined) && !b.pick && !hs && !hasCwd) throw new CliError("nothing to change: give --name, --avatar, --body, --clips, --banner, --personality, --hermes, --provider/--model/--effort, --external, --cwd or --harness", "usage");
+    if (Object.values(patch).every((v) => v === undefined) && !b.pick && !hs && !hasCwd) throw new CliError("nothing to change: give --name, --avatar, --body, --clips, --banner, --personality, --tutor/--no-tutor, --hermes, --provider/--model/--effort, --external, --cwd or --harness", "usage");
     const id = Object.values(patch).some((v) => v !== undefined) ? e.editAgentProfile(ctx.args.id, patch, { clipsChecked: ctx.dry }).id : e.agentProfile(ctx.args.id).id;
     if (b.pick) e.setAgentBrain(id, b.pick);
     if (hs) e.setAgentHarnesses(id, hs);

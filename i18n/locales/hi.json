@@ -7118,5 +7118,11 @@
   "home.calendar.empty": "कोई इवेंट तय नहीं है।",
   "home.calendar.next": "अगला इवेंट · {date}",
   "home.calendar.back": "आज पर वापस जाएँ",
-  "home.calendar.unavailable": "कैलेंडर उपलब्ध नहीं है।"
+  "home.calendar.unavailable": "कैलेंडर उपलब्ध नहीं है।",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "इस एजेंट में Etude की अंतर्निहित ट्यूटरिंग मार्गदर्शिका और विज़ुअल-फ़र्स्ट Etudim निर्देश जोड़ता है। यदि आपका अपना एजेंट सेटअप है तो इसे बंद रखें।",
+  "settings.agents.tutor.enabledToast": "Etude Tutor चालू किया गया",
+  "settings.agents.tutor.disabledToast": "Etude Tutor बंद किया गया",
+  "settings.desktop.mcp.tutorSkillLabel": "वैकल्पिक: Etude Tutor स्किल इंस्टॉल करें (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Codex के लिए <c1>--target codex</c1> उपयोग करें। <c2>etude mcp</c2> में <c3>etudim</c3> विज़ुअल टूल और वैकल्पिक <c4>etude-tutor</c4> MCP प्रॉम्प्ट व संसाधन पहले से शामिल हैं।"
 }

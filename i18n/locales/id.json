@@ -6759,5 +6759,11 @@
   "home.calendar.empty": "Tidak ada acara terjadwal.",
   "home.calendar.next": "Acara berikutnya · {date}",
   "home.calendar.back": "Kembali ke hari ini",
-  "home.calendar.unavailable": "Kalender tidak tersedia."
+  "home.calendar.unavailable": "Kalender tidak tersedia.",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "Menambahkan panduan belajar bawaan Etude dan arahan visual Etudim ke agen ini. Biarkan nonaktif jika Anda sudah memiliki pengaturan agen sendiri.",
+  "settings.agents.tutor.enabledToast": "Etude Tutor diaktifkan",
+  "settings.agents.tutor.disabledToast": "Etude Tutor dinonaktifkan",
+  "settings.desktop.mcp.tutorSkillLabel": "Opsional: pasang skill Etude Tutor (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Gunakan <c1>--target codex</c1> untuk Codex. <c2>etude mcp</c2> sudah menyertakan alat visual <c3>etudim</c3> serta prompt dan resource MCP opsional <c4>etude-tutor</c4>."
 }

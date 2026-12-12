@@ -7118,5 +7118,11 @@
   "home.calendar.empty": "Planlanmış etkinlik yok.",
   "home.calendar.next": "Sonraki etkinlik · {date}",
   "home.calendar.back": "Bugüne dön",
-  "home.calendar.unavailable": "Takvime ulaşılamıyor."
+  "home.calendar.unavailable": "Takvime ulaşılamıyor.",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "Bu ajana Etude'nin yerleşik öğretim rehberini ve görsel odaklı Etudim yönergelerini ekler. Kendi ajan kurulumunuz varsa kapalı bırakın.",
+  "settings.agents.tutor.enabledToast": "Etude Tutor etkinleştirildi",
+  "settings.agents.tutor.disabledToast": "Etude Tutor devre dışı bırakıldı",
+  "settings.desktop.mcp.tutorSkillLabel": "İsteğe bağlı: Etude Tutor becerisini kur (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Codex için <c1>--target codex</c1> kullanın. <c2>etude mcp</c2> zaten <c3>etudim</c3> görsel aracını ve isteğe bağlı <c4>etude-tutor</c4> MCP istemi ile kaynağını içerir."
 }

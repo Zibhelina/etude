@@ -29292,5 +29292,29 @@
   "home.calendar.unavailable": {
     "description": "Selected day could not be loaded",
     "kind": "label"
+  },
+  "settings.agents.tutor.label": {
+    "description": "Toggle label for enabling the optional built-in Etude Tutor skill on an agent profile.",
+    "kind": "label"
+  },
+  "settings.agents.tutor.description": {
+    "description": "One-line explanation under the Etude Tutor toggle on an agent profile card.",
+    "kind": "hint"
+  },
+  "settings.agents.tutor.enabledToast": {
+    "description": "Toast notification shown when Etude Tutor is enabled on an agent profile.",
+    "kind": "toast"
+  },
+  "settings.agents.tutor.disabledToast": {
+    "description": "Toast notification shown when Etude Tutor is disabled on an agent profile.",
+    "kind": "toast"
+  },
+  "settings.desktop.mcp.tutorSkillLabel": {
+    "description": "Label above the optional CLI snippet for installing the etude-tutor skill in Settings -> Desktop app -> Use with an AI agent.",
+    "kind": "label"
+  },
+  "settings.desktop.mcp.tutorSkillHint": {
+    "description": "Hint beneath the optional skill install command explaining --target codex and that etude mcp already exposes etudim and the etude-tutor MCP prompt/resource.",
+    "kind": "hint"
   }
 }

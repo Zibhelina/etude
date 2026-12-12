@@ -29,6 +29,8 @@ import "./course.ts";
 import "./plugin.ts";
 import "./agent.ts";
 import "./agents.ts";
+import "./etudim.ts";
+import "./skill.ts";
 import "./mcp.ts";
 import "./db.ts";
 import "./feedback.ts";

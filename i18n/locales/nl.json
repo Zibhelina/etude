@@ -7118,5 +7118,11 @@
   "home.calendar.empty": "Geen afspraken gepland.",
   "home.calendar.next": "Volgende afspraak · {date}",
   "home.calendar.back": "Terug naar vandaag",
-  "home.calendar.unavailable": "Agenda niet beschikbaar."
+  "home.calendar.unavailable": "Agenda niet beschikbaar.",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "Voegt de ingebouwde bijlesgids van Etude en visuele Etudim-richtlijnen toe aan deze agent. Laat uit als je al een eigen agent-instelling hebt.",
+  "settings.agents.tutor.enabledToast": "Etude Tutor ingeschakeld",
+  "settings.agents.tutor.disabledToast": "Etude Tutor uitgeschakeld",
+  "settings.desktop.mcp.tutorSkillLabel": "Optioneel: installeer de Etude Tutor-skill (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Gebruik <c1>--target codex</c1> voor Codex. <c2>etude mcp</c2> bevat al de visuele tool <c3>etudim</c3> en de optionele MCP-prompt en -resource <c4>etude-tutor</c4>."
 }

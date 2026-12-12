@@ -41,6 +41,7 @@ import { harnessesOf, HERMES_PROFILE, MINIMI_PROFILE_ID, viaOf, type AgentProfil
 import type { AcpCommand, AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpPool, AcpSessionInfo } from "./acp.ts";
 import { keepShown, localPath, showGuide, shownRefs, SHOW_MIME } from "./agent-show.ts";
 import { widgetUiGuide } from "./widget-ui-guide.ts";
+import { tutorPromptText } from "./skills.ts";
 import {
   AgentError,
   AGENT_PERMISSIONS,
@@ -794,6 +795,7 @@ export class Agent {
     // Another chat on the same session (none should be) keeps it.
     if (!sessionDeleteCommand(def, sessionId) || this.store.get("SELECT 1 AS x FROM agent_conversations WHERE acp_session = ?", sessionId)) return undefined;
     this.acp?.peek(def.id)?.sessions.delete(sessionId);
+    this.tutorSent.delete(sessionId);
     for (const [k, v] of this.spare) if (v.sessionId === sessionId) this.spare.delete(k);
     return { id: sessionId, ...(await deleteAgentSession(def, sessionId)) };
   }
@@ -1763,7 +1765,7 @@ Work fast:
 - Reply in the user's language. After acting, say briefly what changed (one to three short lines, markdown, no ids). Open the affected deck with ui navigate when it helps.
 
 ${showGuide(false)}
-${screen ? `
+${profile.tutor ? `<etude-tutor>\n${tutorPromptText()}\n</etude-tutor>\n` : ""}${screen ? `
 What's on screen: the lines at the end say which page, tabs, card and selection the user has open. When they ask about "this", "here", what they're looking at or what's on their screen, look before answering: read_screen gives the text visible right now (fresh, so it also shows a page you just opened), screenshot gives a picture of the Etude window when layout, a drawing, a canvas or an image matters. For the whole of an open note, \`note read <id>\` with the id from those lines. You see only Etude's window, never the rest of the computer; say so if asked. While the user is answering a card, don't look up or reveal its answer.
 ` : ""}
 Card types:
@@ -2310,9 +2312,16 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   // ------------------------------------------------------------ external agents (ACP)
 
   /** What an external agent hears with each message: where it is and what the user is looking at. */
-  private acpContext(page: string | undefined, server: string, profile?: AgentProfile, view?: ScreenView, cwd?: string): string {
+  private acpContext(
+    page: string | undefined,
+    server: string,
+    profile?: AgentProfile,
+    view?: ScreenView,
+    cwd?: string,
+    opts: boolean | { fresh?: boolean; sessionId?: string } = true,
+  ): string {
     const lines = [
-      `You're answering in the Ask panel of Etude, a spaced-repetition, calendar, and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools (home_summary for Home/today, notes_* for Notebook, calendar_read/calendar_write for Calendar/Agenda, widget_ui for interactive widgets, plugins_info for read-only plugin inspection, etude_help/etude_run for decks, cards, and study) — not any other Etude server you have, which may point at another collection. Today is ${new Date().toISOString().slice(0, 10)}.`,
+      `You're answering in the Ask panel of Etude, a spaced-repetition, calendar, and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools (home_summary for Home/today, notes_* for Notebook, calendar_read/calendar_write for Calendar/Agenda, etudim/widget_ui for interactive visuals, plugins_info for read-only plugin inspection, etude_help/etude_run for decks, cards, and study) — not any other Etude server you have, which may point at another collection. Today is ${new Date().toISOString().slice(0, 10)}.`,
     ];
     if (cwd) lines.push(`The user opened this chat in the folder ${cwd}: work in that directory.`);
     lines.push(showGuide(true));
@@ -2320,6 +2329,17 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     if (where) lines.push(where);
     const notes = profile?.personality.trim();
     if (notes) lines.push(`The user's notes for you as "${profile!.name}" (their own words, from Etude's agent settings; how they want you to be here):\n<user-notes>\n${notes}\n</user-notes>`);
+    if (profile?.tutor) {
+      const fresh = typeof opts === "boolean" ? opts : (opts.fresh ?? true);
+      const sessionId = typeof opts === "object" && opts ? opts.sessionId : undefined;
+      const sendFull = sessionId ? !this.tutorSent.has(sessionId) : fresh;
+      if (sendFull) {
+        lines.push(`<etude-tutor>\n${tutorPromptText()}\n</etude-tutor>`);
+        if (sessionId) this.tutorSent.add(sessionId);
+      } else {
+        lines.push("Etude Tutor mode is active for this profile.");
+      }
+    }
     return `<etude-context>\n${lines.join("\n")}\n</etude-context>`;
   }
 
@@ -2391,8 +2411,9 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
     // The message: a short context block, the user's words, then the attachments the agent can take. One of the
     // agent's slash commands goes alone and first, the way agents look for one.
+    if (fresh) this.tutorSent.delete(sid);
     const caps = init.agentCapabilities?.promptCapabilities ?? {};
-    const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view, open.customCwd) }];
+    const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view, open.customCwd, { fresh, sessionId: sid }) }];
     if (before) prompt.push({ type: "text", text: before });
     if (side && !slash) prompt.push({ type: "text", text: side });
     if (words && !slash) prompt.push({ type: "text", text: words });
@@ -2660,6 +2681,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   /** Sessions opened to read an agent's pickers before any chat needed one; the next new chat with that agent and cwd takes it. */
   private spare = new Map<string, { sessionId: string; cwd: string }>();
+  /** ACP session IDs that have already received the full `<etude-tutor>` playbook. */
+  private tutorSent = new Set<string>();
   /** In-flight warm session opens keyed by connection + cwd so concurrent controls requests never spawn duplicate ACP sessions. */
   private warming = new WeakMap<AcpConnection, Map<string, Promise<string>>>();
 

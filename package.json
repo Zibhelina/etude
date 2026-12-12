@@ -41,6 +41,8 @@
     "types/",
     "schedulers/",
     "web/dist/",
+    "web/src/lib/widget-ui-css.ts",
+    "web/src/lib/etude-widgets-runtime.ts",
     "examples/",
     "docs/",
     "skill/",

@@ -63,6 +63,29 @@ function AgentSetup({ cmd }: { cmd: DesktopCommandState | null }) {
           c2: (c) => <code className="font-mono">{c}</code>,
         })}
       </p>
+      <div className="flex flex-col gap-1 pt-1">
+        <span className="text-[12.5px] text-muted-foreground">{t("settings.desktop.mcp.tutorSkillLabel")}</span>
+        <div className="flex items-start gap-2">
+          <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[12px] leading-relaxed">{`${bin} skill install etude-tutor --target claude`}</pre>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="phone:size-10 size-8 shrink-0"
+            aria-label={t("settings.desktop.mcp.copyAria", { who: t("settings.desktop.mcp.tutorSkillLabel") })}
+            onClick={() => copy(`${bin} skill install etude-tutor --target claude`)}
+          >
+            <Copy className="size-3.5" />
+          </Button>
+        </div>
+        <p className="text-[12.5px] text-muted-foreground">
+          {rich(t("settings.desktop.mcp.tutorSkillHint"), {
+            c1: (c) => <code className="font-mono">{c}</code>,
+            c2: (c) => <code className="font-mono">{c}</code>,
+            c3: (c) => <code className="font-mono">{c}</code>,
+            c4: (c) => <code className="font-mono">{c}</code>,
+          })}
+        </p>
+      </div>
     </div>
   );
 }

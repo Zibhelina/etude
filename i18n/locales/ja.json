@@ -6759,5 +6759,11 @@
   "home.calendar.empty": "予定はありません。",
   "home.calendar.next": "次の予定 · {date}",
   "home.calendar.back": "今日に戻る",
-  "home.calendar.unavailable": "カレンダーを利用できません。"
+  "home.calendar.unavailable": "カレンダーを利用できません。",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "Etude内蔵のチューター指針と視覚重視のEtudimガイドをこのエージェントに追加します。独自の設定がある場合はオフのままで構いません。",
+  "settings.agents.tutor.enabledToast": "Etude Tutor を有効にしました",
+  "settings.agents.tutor.disabledToast": "Etude Tutor を無効にしました",
+  "settings.desktop.mcp.tutorSkillLabel": "任意: Etude Tutor スキルをインストール (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Codex の場合は <c1>--target codex</c1> を使います。<c2>etude mcp</c2> には <c3>etudim</c3> ビジュアルツールと任意の <c4>etude-tutor</c4> MCP プロンプト・リソースがすでに含まれています。"
 }

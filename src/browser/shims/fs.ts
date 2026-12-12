@@ -3,7 +3,7 @@
 import { preload } from "./vfs.ts";
 import { APP_ROOT } from "./url.ts";
 
-const bundled = import.meta.glob(["../../../types/**/*", "../../../schedulers/**/*", "../../../runtime/**/*", "../../../examples/plugins/**/*", "../../../package.json"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const bundled = import.meta.glob(["../../../types/**/*", "../../../schedulers/**/*", "../../../runtime/**/*", "../../../examples/plugins/**/*", "../../../skill/**/*", "../../../package.json"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 for (const [path, text] of Object.entries(bundled)) preload(APP_ROOT + path.replace(/^(\.\.\/)+/, "/"), text);
 
 export * from "./vfs.ts";

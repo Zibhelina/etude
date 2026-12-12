@@ -6759,5 +6759,11 @@
   "home.calendar.empty": "没有安排日程。",
   "home.calendar.next": "下个日程 · {date}",
   "home.calendar.back": "返回今天",
-  "home.calendar.unavailable": "日历不可用。"
+  "home.calendar.unavailable": "日历不可用。",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "为此代理添加 Etude 内置辅导指南与视觉优先的 Etudim 说明。如果你已有自己的代理配置，保持关闭即可。",
+  "settings.agents.tutor.enabledToast": "已启用 Etude Tutor",
+  "settings.agents.tutor.disabledToast": "已停用 Etude Tutor",
+  "settings.desktop.mcp.tutorSkillLabel": "可选：安装 Etude Tutor 技能（Claude Code）",
+  "settings.desktop.mcp.tutorSkillHint": "Codex 请使用 <c1>--target codex</c1>。<c2>etude mcp</c2> 已内置 <c3>etudim</c3> 可视化工具以及可选的 <c4>etude-tutor</c4> MCP 提示与资源。"
 }

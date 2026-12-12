@@ -6759,5 +6759,11 @@
   "home.calendar.empty": "Không có sự kiện nào.",
   "home.calendar.next": "Sự kiện tiếp theo · {date}",
   "home.calendar.back": "Về hôm nay",
-  "home.calendar.unavailable": "Lịch không khả dụng."
+  "home.calendar.unavailable": "Lịch không khả dụng.",
+  "settings.agents.tutor.label": "Etude Tutor",
+  "settings.agents.tutor.description": "Thêm cẩm nang gia sư tích hợp của Etude và hướng dẫn trực quan Etudim cho tác nhân này. Hãy tắt nếu bạn đã có thiết lập tác nhân riêng.",
+  "settings.agents.tutor.enabledToast": "Đã bật Etude Tutor",
+  "settings.agents.tutor.disabledToast": "Đã tắt Etude Tutor",
+  "settings.desktop.mcp.tutorSkillLabel": "Tùy chọn: cài kỹ năng Etude Tutor (Claude Code)",
+  "settings.desktop.mcp.tutorSkillHint": "Dùng <c1>--target codex</c1> cho Codex. <c2>etude mcp</c2> đã bao gồm công cụ trực quan <c3>etudim</c3> cùng prompt và tài nguyên MCP tùy chọn <c4>etude-tutor</c4>."
 }

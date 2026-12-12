@@ -235,6 +235,7 @@ function AgentCard({ p, isDefault, models, hermes }: { p: ProfileView; isDefault
         <div className="flex flex-col gap-5 border-t border-border/70 px-4 py-4 sm:px-5">
           <BrainEditor profile={p} name={p.name} pick={pick} onPick={setBrain} onSeg={setShown} models={models} hermes={hermes} unavailable={external && !p.available ? { setupHere } : undefined} />
           <PersonalityField p={p} seg={shown ?? segOf(pick, models)} pick={pick} />
+          <TutorField p={p} />
         </div>
         <div className="border-t border-border/70">
           <button
@@ -816,11 +817,41 @@ function PersonalityField({ p, seg, pick }: { p: ProfileView; seg: Seg; pick: Br
   );
 }
 
+/** Optional toggle enabling Etude's built-in tutoring skill and visual-first Etudim guidance on this profile. */
+function TutorField({ p }: { p: ProfileView }) {
+  const { t } = useI18n();
+  const checked = !!p.tutor;
+  return (
+    <div className="flex items-start justify-between gap-4 pt-1" data-agent-tutor={p.id}>
+      <div className="min-w-0 flex-1">
+        <label htmlFor={`agent-tutor-${p.id}`} className="block cursor-pointer text-[13.5px] font-medium text-foreground">
+          {t("settings.agents.tutor.label")}
+        </label>
+        <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{t("settings.agents.tutor.description")}</p>
+      </div>
+      <Switch
+        id={`agent-tutor-${p.id}`}
+        checked={checked}
+        onCheckedChange={(next) =>
+          void run(
+            () => profilesApi.edit(p.id, { tutor: next }),
+            next ? t("settings.agents.tutor.enabledToast") : t("settings.agents.tutor.disabledToast"),
+          )
+        }
+        aria-label={t("settings.agents.tutor.label")}
+        className="mt-0.5 shrink-0"
+        data-agent-tutor-switch
+      />
+    </div>
+  );
+}
+
 /** A new agent, before it exists: name, brain, personality; Create makes it. */
 function NewAgentCard({ models, hermes, onDone }: { models: Models | null; hermes: Hermes | null; onDone(): void }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
   const [personality, setPersonality] = useState("");
+  const [tutor, setTutor] = useState(false);
   const [busy, setBusy] = useState(false);
   const firstModel = (seg: BrainGroupSeg) => {
     const groups = groupsForSeg(seg, models);
@@ -858,6 +889,7 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
       const r = await profilesApi.add({
         name: n,
         personality: personality.trim(),
+        ...(tutor ? { tutor: true } : {}),
         avatar: null,
         body: null,
         banner: null,
@@ -922,6 +954,22 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
               className="min-h-20 text-[14px] md:text-[14px]"
             />
           </Field>
+          <div className="flex items-start justify-between gap-4 pt-1" data-agent-tutor="new">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="agent-tutor-new" className="block cursor-pointer text-[13.5px] font-medium text-foreground">
+                {t("settings.agents.tutor.label")}
+              </label>
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{t("settings.agents.tutor.description")}</p>
+            </div>
+            <Switch
+              id="agent-tutor-new"
+              checked={tutor}
+              onCheckedChange={setTutor}
+              aria-label={t("settings.agents.tutor.label")}
+              className="mt-0.5 shrink-0"
+              data-agent-tutor-switch
+            />
+          </div>
         </div>
         <div className="flex justify-end gap-2 border-t border-border/70 px-4 py-3 sm:px-5">
           <Button variant="ghost" disabled={busy} onClick={onDone}>

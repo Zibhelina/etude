@@ -79,6 +79,8 @@ export interface AgentProfile {
   banner: string | null;
   /** Free text in the user's words. Empty: Minimi's usual personality, or a plain friendly assistant. */
   personality: string;
+  /** Optional: appends Etude's bundled `etude-tutor` tutoring skill to this profile's prompt/context. Omitted when false. */
+  tutor?: boolean;
   brain: AgentBrain;
 }
 
@@ -265,6 +267,10 @@ export function checkProfile(raw: unknown, at = "profile"): Omit<AgentProfile, "
     const t = (p.personality as string).trim();
     if (t.length > PROFILE_PERSONALITY_MAX) fail(`${at}.personality is too long (at most ${PROFILE_PERSONALITY_MAX} characters)`);
     out.personality = t;
+  }
+  if (p.tutor !== undefined) {
+    if (typeof p.tutor !== "boolean") fail(`${at}.tutor must be true or false`);
+    if (p.tutor) out.tutor = true;
   }
   return out;
 }

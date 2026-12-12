@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronRight, Code2, Download, FileText, Film, Maximize2, Menu, Minimize2, Minus, Play, Plus, RotateCw } from "lucide-react";
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/router";
 import { currentFrameNonce, stampScriptNonce } from "@/lib/frame-nonce";
 import { isLocal, withApiToken } from "@/lib/transport";
 import { useEtudeSrc } from "@/lib/local-url";
@@ -164,10 +165,15 @@ export function injectHtmlHead(src: string, inject: string): string | null {
 /** The document an HTML block runs as: the app's colours and fonts as CSS variables, live theme updates
  * over postMessage, and a little script that tells the page how tall it is. */
 export function htmlDoc(src: string, head = ""): string {
-  const origin = typeof location !== "undefined" ? location.origin : "http://localhost";
+  const rawOrigin = typeof location !== "undefined" ? location.origin : "http://localhost";
+  const safeOrigin = /^https?:\/\/[^\s;,'"]+$/i.test(rawOrigin) ? rawOrigin : "";
+  const origin = safeOrigin || "http://localhost";
+  const widgetPath = withBase("/etude-widgets/");
+  const widgetRuntimeSrc = safeOrigin ? ` ${safeOrigin}${widgetPath}` : "";
+  const baseHref = `${origin}${withBase("/")}`;
   const csp = [
     "default-src 'none'",
-    "script-src 'unsafe-inline' 'unsafe-eval' https: blob: data:",
+    `script-src 'unsafe-inline' 'unsafe-eval' https: blob: data:${widgetRuntimeSrc}`,
     "style-src 'unsafe-inline' https:",
     `img-src data: blob: https: ${origin}`,
     `media-src data: blob: https: ${origin}`,
@@ -176,21 +182,25 @@ export function htmlDoc(src: string, head = ""): string {
     "worker-src blob:",
   ].join("; ");
   const snap = typeof document !== "undefined" ? readThemeSnapshot() : { scheme: "light", vars: {} };
-  const fullDoc = /^\s*<!doctype\b|^\s*<html\b/i.test(src);
+  const normalizedSrc =
+    widgetPath !== "/etude-widgets/"
+      ? src.replace(/(<script\b[^>]*\bsrc\s*=\s*["'])\/etude-widgets\//gi, `$1${widgetPath}`)
+      : src;
+  const fullDoc = /^\s*<!doctype\b|^\s*<html\b/i.test(normalizedSrc);
   const baseBodyCss = fullDoc ? "" : "html,body{margin:0;background:transparent;color:var(--foreground);font-family:var(--font-sans);font-size:15px;line-height:1.5}";
   const themeBridge = `<script>(()=>{const set=(vars,scheme)=>{let el=document.getElementById("etude-host-theme");if(!el){el=document.createElement("style");el.id="etude-host-theme";(document.head||document.documentElement).prepend(el)}const d=Object.entries(vars||{}).filter(([k,v])=>typeof k==="string"&&k.startsWith("--")&&typeof v==="string").map(([k,v])=>k+":"+v).join(";");const sc=scheme==="light"?"light":"dark";el.textContent=":root{color-scheme:"+sc+";"+d+"}";document.documentElement.dataset.etudeHost="1";document.documentElement.dataset.etudeScheme=sc;window.dispatchEvent(new CustomEvent("etude:theme",{detail:{scheme:sc,vars:vars||{}}}))};document.documentElement.dataset.etudeHost="1";document.documentElement.dataset.etudeScheme=${JSON.stringify(snap.scheme)};addEventListener("message",(e)=>{if(e.data&&e.data.etudeTheme===1)set(e.data.vars,e.data.colorScheme)})})()</script>`;
   // Its height, and how wide its content is against the frame (`min` is a width the page asked for itself, with
   // <meta name="etude-min-width" content="640">; 0 never shrinks it), so a page too narrow for it can show it as a
   // picture instead.
   const size = `<script>(()=>{const m=()=>{const t=document.querySelector('meta[name="etude-min-width"]'),n=t?Number(t.content):NaN;return n>=0?n:null};const s=()=>{if(innerWidth===0)return;const d=document.documentElement,b=document.body;const h=Math.ceil(Math.max(d.getBoundingClientRect().height,b?b.getBoundingClientRect().height:0));if(h<=0)return;parent.postMessage({etudeEmbed:1,height:h,width:d.scrollWidth,view:innerWidth,min:m()},"*")};const ro=new ResizeObserver(s);ro.observe(document.documentElement);const ob=()=>{if(document.body)ro.observe(document.body);s()};if(document.readyState==="loading")addEventListener("DOMContentLoaded",ob);else ob();addEventListener("load",()=>{ob();setTimeout(s,400);setTimeout(s,1500)});s()})()</script>`;
-  const inject = `<meta http-equiv="Content-Security-Policy" content="${csp}"><base href="${origin}/"><style id="etude-host-theme">${themeCss(snap)}</style>${baseBodyCss ? `<style>${baseBodyCss}</style>` : ""}${themeBridge}${size}${head}`;
+  const inject = `<meta http-equiv="Content-Security-Policy" content="${csp}"><base href="${baseHref}"><style id="etude-host-theme">${themeCss(snap)}</style>${baseBodyCss ? `<style>${baseBodyCss}</style>` : ""}${themeBridge}${size}${head}`;
   if (fullDoc) {
-    const cleaned = src.replace(/<meta[^>]+http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "").replace(/<base\b[^>]*>/gi, "");
+    const cleaned = normalizedSrc.replace(/<meta[^>]+http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "").replace(/<base\b[^>]*>/gi, "");
     const injected = injectHtmlHead(cleaned, inject);
     if (injected !== null) return injected;
     return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${inject}</head><body>${cleaned}</body></html>`;
   }
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${inject}</head><body>${src}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${inject}</head><body>${normalizedSrc}</body></html>`;
 }
 
 /** Remember last measured height per widget HTML so remounting a note/chat starts at the real height without jumping. */

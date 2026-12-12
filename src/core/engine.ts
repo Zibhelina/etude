@@ -964,7 +964,7 @@ export class Etude {
     const s = this.settings();
     const id = input.id ? String(input.id).trim() : profileId(String(input.name ?? ""), s.agentProfiles.map((p) => p.id));
     if (s.agentProfiles.some((p) => p.id === id)) throw new EtudeError(`an agent with the id "${id}" already exists`, 409);
-    const p = { id, name: input.name ?? "", avatar: input.avatar ?? null, body: input.body ?? null, clips: input.clips ?? null, banner: input.banner ?? null, personality: input.personality ?? "", brain: input.brain ?? { kind: "model", model: null } };
+    const p = { id, name: input.name ?? "", avatar: input.avatar ?? null, body: input.body ?? null, clips: input.clips ?? null, banner: input.banner ?? null, personality: input.personality ?? "", ...(input.tutor !== undefined ? { tutor: input.tutor } : {}), brain: input.brain ?? { kind: "model", model: null } };
     const checked = this.checkedProfile(p);
     if (!opts.clipsChecked) this.checkClipMedia(checked.clips);
     const next = this.updateSettings({ agentProfiles: [...s.agentProfiles, p as AgentProfile], ...(opts.makeDefault ? { agentProfile: id } : {}) });
@@ -975,7 +975,7 @@ export class Etude {
   editAgentProfile(id: string, patch: Partial<Omit<AgentProfile, "id">>, opts: { clipsChecked?: boolean } = {}): AgentProfile {
     const cur = this.agentProfile(id);
     const s = this.settings();
-    const known = ["name", "avatar", "body", "clips", "banner", "personality", "brain"];
+    const known = ["name", "avatar", "body", "clips", "banner", "personality", "brain", "tutor"];
     const clean: Record<string, unknown> = Object.fromEntries(Object.entries(patch ?? {}).filter(([k, v]) => known.includes(k) && v !== undefined));
     // Clips play over a body picture: taking the picture away (or back to Minimi's) takes them too.
     if (clean.body !== undefined && clean.clips === undefined && !(typeof clean.body === "string" && /^(media:|\/media\/)?files\//.test(clean.body))) clean.clips = null;

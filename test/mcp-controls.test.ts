@@ -25,7 +25,7 @@ function runMcp(home: string, db: string, flags: string[], messages: object[]) {
     .map((line) => JSON.parse(line));
 }
 
-test("MCP tool counts across full (19), --core (15), and --read-only (9) profiles and initialize instructions", async (t) => {
+test("MCP tool counts across full (20), --core (16), and --read-only (10) profiles and initialize instructions", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "etude-mcp-profiles-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = join(dir, "etude.db");
@@ -37,9 +37,10 @@ test("MCP tool counts across full (19), --core (15), and --read-only (9) profile
     { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   ]);
   const fullTools = full[1].result.tools.map((x: { name: string }) => x.name);
-  assert.equal(fullTools.length, 19, `expected 19 full MCP tools, got ${fullTools.length}: ${fullTools.join(", ")}`);
+  assert.equal(fullTools.length, 20, `expected 20 full MCP tools, got ${fullTools.length}: ${fullTools.join(", ")}`);
   assert.ok(fullTools.includes("home_summary"));
   assert.ok(fullTools.includes("widget_ui"));
+  assert.ok(fullTools.includes("etudim"));
   assert.ok(fullTools.includes("notes_view"));
   assert.ok(fullTools.includes("calendar_read"));
   assert.ok(fullTools.includes("calendar_write"));
@@ -54,9 +55,10 @@ test("MCP tool counts across full (19), --core (15), and --read-only (9) profile
     { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   ]);
   const coreTools = core[1].result.tools.map((x: { name: string }) => x.name);
-  assert.equal(coreTools.length, 15, `expected 15 --core MCP tools, got ${coreTools.length}: ${coreTools.join(", ")}`);
+  assert.equal(coreTools.length, 16, `expected 16 --core MCP tools, got ${coreTools.length}: ${coreTools.join(", ")}`);
   assert.ok(coreTools.includes("home_summary"));
   assert.ok(coreTools.includes("widget_ui"));
+  assert.ok(coreTools.includes("etudim"));
   assert.ok(!coreTools.includes("notes_view"));
   assert.match(core[0].result.instructions, /home_summary/);
   assert.match(core[0].result.instructions, /surface3d/);
@@ -69,8 +71,9 @@ test("MCP tool counts across full (19), --core (15), and --read-only (9) profile
     { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   ]);
   const roTools = ro[1].result.tools.map((x: { name: string }) => x.name);
-  assert.equal(roTools.length, 9, `expected 9 --read-only MCP tools, got ${roTools.length}: ${roTools.join(", ")}`);
+  assert.equal(roTools.length, 10, `expected 10 --read-only MCP tools, got ${roTools.length}: ${roTools.join(", ")}`);
   assert.ok(roTools.includes("home_summary"));
+  assert.ok(roTools.includes("etudim"));
   assert.ok(roTools.includes("calendar_read"));
   assert.ok(!roTools.includes("calendar_write"));
   assert.ok(!roTools.includes("notes_create"));

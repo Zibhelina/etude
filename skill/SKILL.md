@@ -115,17 +115,19 @@ etude view sidebar-items --hide /market               # customize the 10 desktop
 etude view home start --go                            # set default startup screen: start, library, notes, agents, agenda
 ```
 
-**Local folders, Courses, Plugins, Widgets & Ask.**
+**Local folders, Courses, Plugins, Etudim, Skills & Ask.**
 
 ```sh
 etude folder list                                     # open disk folders; use `fs:` ids or paths in `folder` and `note` commands
 etude folder read "Vault/Journal/Monday.md" --lines
 etude course list                                     # interactive HTML / Course Kit packages (`course import|show|export|delete`)
 etude plugin list                                     # read-only plugin inspection (`plugin show <id>`, `plugin validate-ui`)
+etude etudim guide --section specs --raw              # Etudim visual engine docs (`etudim validate`, `etudim render --note "..."`)
+etude skill list                                      # bundled skills (`etude`, `etude-tutor`); `skill show <name>`, `skill install` (user-only)
 etude agent search "linear algebra"                   # search Ask chats; also `agent edit`, `agent btw`, `agent cwd`, `agent tasks`
 ```
 
-When authoring ```` ```widget ```` blocks in Ask replies, call the `widget_ui` MCP tool (or `etude_help("widget")`) for declarative JSON specs (`tree`, `graph`, `plane`, `trace`, `plot`, `surface3d`, `equation`, `manim`) and the frameless `.ew-*` HTML kit, and validate specs with `widget_ui(validate=...)` before sending.
+When authoring ```` ```widget ```` blocks in Ask replies, call the `etudim` or `widget_ui` MCP tool (or `etude etudim guide` / `etude_help("widget")`) for declarative JSON specs (`tree`, `graph`, `plane`, `trace`, `plot`, `surface3d`, `equation`, `manim`) and the frameless `.ew-*` HTML kit, and validate specs before sending (`etudim(action="validate")` or `etude etudim validate`). To save reusable interactive scenes into the Notebook, use `etudim(action="render", save_note={title, parent?})` or `etude etudim render --note "..."`. For first-principles tutoring, load the optional `etude-tutor` skill (`etude skill show etude-tutor --raw` or the `etude-tutor` MCP prompt/resource).
 
 ## Notes (the Notebook)
 

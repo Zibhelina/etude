@@ -6,6 +6,8 @@ import { command, CliError } from "../registry.ts";
 import { mcpRefusal, PROFILE_WRITES } from "../../core/agent-guard.ts";
 import { widgetUiGuide } from "../../core/widget-ui-guide.ts";
 import { validateWidgetSpec } from "../../core/widget-spec-schema.ts";
+import { etudimGuide, renderEtudimHtml, validateEtudimSpec } from "../../core/etudim.ts";
+import { readBundledSkill, tutorPromptText } from "../../core/skills.ts";
 
 const DENY = ["serve", "update", "mcp", "agent", "db restore", "settings chatgpt login", "settings chatgpt logout", "settings chatgpt import", "settings key set", "settings key unset", "market publish", "media prune", ...PROFILE_WRITES];
 
@@ -686,7 +688,7 @@ const TOOLS: Tool[] = [
   {
     name: "widget_ui",
     description:
-      "Etude's built-in Widget UI library (zero setup, model-agnostic). Call with section='specs'|'tokens'|'components'|'examples'|'all' for declarative JSON widget schemas (`kind: tree | graph | plane | trace | plot | surface3d | equation | manim` — rendered natively with collision-free layout, Manim-TS WebGL2 math & Notion × 3Blue1Brown polish) and frameless `.ew-*` HTML classes. Pass `validate` (a JSON widget spec object) to validate your spec before emitting it in a ```widget fence.",
+      "Etude's built-in Widget UI library (zero setup, model-agnostic; also see `etudim` for full Manim-TS scene guides and HTML/Notebook rendering). Call with section='specs'|'tokens'|'components'|'examples'|'all' for declarative JSON widget schemas (`kind: tree | graph | plane | trace | plot | surface3d | equation | manim` — rendered natively with collision-free layout, Manim-TS WebGL2 math & Notion × 3Blue1Brown polish) and frameless `.ew-*` HTML classes. Pass `validate` (a JSON widget spec object) to validate your spec before emitting it in a ```widget fence.",
     inputSchema: {
       type: "object",
       properties: {
@@ -705,9 +707,59 @@ const TOOLS: Tool[] = [
     argv: () => ({ argv: [] }),
   },
   {
+    name: "etudim",
+    description:
+      "Etude's built-in Etudim visual engine (Manim-TS WebGL2 + declarative widgets + frameless `.ew-*` HTML). Actions: `guide` (schemas, tokens, components, examples, or custom `scene` scripting), `validate` (check a declarative JSON spec and report its `kind` and `engine: manim|base`), `render` (compile a declarative `spec` or custom JS `script` into compact `etude-hosted` or offline `standalone` HTML, optionally saving directly to the Notebook as a web file via `save_note: { title, parent? }`; `save_note` is refused under --read-only). For inline Ask chat visuals, validate and emit a declarative ```widget JSON fence directly.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["guide", "validate", "render"],
+          description: "Operation to perform (defaults to validate when `validate` is given, render when `script`/`save_note`/`mode`/`engine` is given, validate when only `spec` is given, else guide).",
+        },
+        section: {
+          type: "string",
+          enum: ["all", "specs", "tokens", "components", "examples", "scene"],
+          description: "guide: which section of the Etudim reference to return (default: all).",
+        },
+        spec: {
+          type: "object",
+          description: "validate / render: declarative JSON widget spec (kind: tree | graph | plane | trace | plot | surface3d | equation | manim).",
+        },
+        validate: {
+          type: "object",
+          description: "Shorthand for action='validate' with this declarative JSON widget spec.",
+        },
+        script: str("render: custom JS scene code executed with (root, EtudeWidgets, EtudeManimWidgets, spec) and live Etude theme sync."),
+        title: str("render: HTML document title."),
+        mode: {
+          type: "string",
+          enum: ["etude-hosted", "standalone"],
+          description: "render: 'etude-hosted' (compact ~2-4 KB using /etude-widgets/manim-runtime.js, default) or 'standalone' (self-contained offline HTML).",
+        },
+        engine: {
+          type: "string",
+          enum: ["auto", "manim", "base"],
+          description: "render: runtime engine ('auto' picks manim for plane/surface3d/equation/manim or custom scripts, base for tree/graph/trace/plot).",
+        },
+        save_note: {
+          type: "object",
+          properties: {
+            title: str("Notebook web file title."),
+            parent: str("Optional parent folder or page (id, title, or path)."),
+          },
+          required: ["title"],
+          description: "render: save rendered HTML directly as a Notebook web file (kind: web) in the collection. Refused under --read-only.",
+        },
+      },
+    },
+    argv: () => ({ argv: [] }),
+  },
+  {
     name: "etude_help",
     description:
-      "Look up Etude CLI commands (home, decks, cards, calendar, agenda, practice/warmup, stats, settings, themes, plugins, view/sidebar/workspace/home presets, Market…) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For Home's daily snapshot use home_summary; for direct calendar access prefer calendar_read and calendar_write; for declarative JSON widgets and .ew-* HTML widget docs/validation prefer widget_ui. Note: plugin mutations (install/enable/disable/permissions/uninstall/new) are user-only; read-only inspection and ui.style/ui.layout validation are available via plugins_info or `plugin list|show|validate-ui`.",
+      "Look up Etude CLI commands (home, decks, cards, calendar, agenda, practice/warmup, stats, settings, themes, plugins, etudim, skill, view/sidebar/workspace/home presets, Market…) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For Home's daily snapshot use home_summary; for direct calendar access prefer calendar_read and calendar_write; for interactive Manim/declarative visuals and HTML rendering prefer etudim or widget_ui. Note: plugin mutations (install/enable/disable/permissions/uninstall/new) and `skill install` are user-only; read-only inspection and ui.style/ui.layout validation are available via plugins_info or `plugin list|show|validate-ui`.",
     inputSchema: { type: "object", properties: { query: str("A group name, words, or \"widget\" for the built-in Widget UI Kit.") } },
     argv: () => ({ argv: [] }),
   },
@@ -724,16 +776,16 @@ const TOOLS: Tool[] = [
 
 const DEFERRED_TOOLS = new Set(["notes_block", "notes_kanban", "notes_organize", "notes_view"]);
 const CORE_HELP_DESCRIPTION =
-  "Look up Etude CLI commands (home, decks, cards, calendar, agenda, practice/warmup, stats, settings, themes, plugins, Market, plus note block/canvas/kanban/move/archive/pin/portal and view panes/tabs/sidebar-items/workspace/home) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For Home's daily snapshot use home_summary; for direct calendar access prefer calendar_read and calendar_write; for read-only plugin inspection and ui.style/ui.layout validation prefer plugins_info; for declarative JSON widgets and .ew-* HTML widget docs/validation prefer widget_ui.";
+  "Look up Etude CLI commands (home, decks, cards, calendar, agenda, practice/warmup, stats, settings, themes, plugins, etudim, skill, Market, plus note block/canvas/kanban/move/archive/pin/portal and view panes/tabs/sidebar-items/workspace/home) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For Home's daily snapshot use home_summary; for direct calendar access prefer calendar_read and calendar_write; for read-only plugin inspection and ui.style/ui.layout validation prefer plugins_info; for interactive Manim/declarative visuals and HTML/Notebook rendering prefer etudim or widget_ui.";
 
 command({
   name: "mcp",
-  summary: "Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, and widget_ui, plus etude_help and etude_run for every other command.",
+  summary: "Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, widget_ui, and etudim, plus etude_help, etude_run, prompts, and skill resources.",
   description:
-    "Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, home_summary, calendar_read/calendar_write, plugins_info, widget_ui, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items, view workspace, and view home) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.",
+    "Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. Also exposes the optional `etude-tutor` MCP prompt and Markdown resources (`etude://skills/etude-tutor`, `etude://skills/etude`, `etude://etudim/guide`). With --read-only, tools that write are left out, `etudim` refuses `save_note`, and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, home_summary, calendar_read/calendar_write, plugins_info, widget_ui, etudim, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items, view workspace, and view home) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, `skill install`, disk writes via `etudim render --out`, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.",
   flags: [
     { name: "read-only", type: "boolean", description: "Only tools that read." },
-    { name: "core", type: "boolean", description: "List everyday note, home_summary, calendar, plugin-info, and widget_ui tools plus etude_help and etude_run." },
+    { name: "core", type: "boolean", description: "List everyday note, home_summary, calendar, plugin-info, widget_ui, and etudim tools plus etude_help and etude_run." },
   ],
   noDb: true,
   examples: ["etude mcp --db ~/Etude/etude.db", "claude mcp add etude -- etude mcp --db ~/Etude/etude.db"],
@@ -764,6 +816,87 @@ command({
           return { text: JSON.stringify(res.ok ? { ok: true, kind: res.spec.kind } : { ok: false, errors: res.errors }, null, 2), isError: false };
         }
         return { text: widgetUiGuide(a.section ? String(a.section) : "all"), isError: false };
+      }
+      if (name === "etudim") {
+        if (a && ("out" in a || "output" in a)) {
+          return { text: "Not allowed: `etudim` over MCP cannot write files on disk; use `save_note` to save into the Notebook instead.", isError: true };
+        }
+        const rawAction = typeof a.action === "string" && a.action.trim() ? a.action.trim().toLowerCase() : "";
+        const act =
+          rawAction ||
+          (a.validate !== undefined
+            ? "validate"
+            : a.script !== undefined || a.save_note !== undefined || a.mode !== undefined || a.engine !== undefined
+            ? "render"
+            : a.spec !== undefined
+            ? "validate"
+            : "guide");
+        if (act === "guide") {
+          return { text: etudimGuide(a.section ? String(a.section) : "all"), isError: false };
+        }
+        if (act === "validate") {
+          const target = a.validate !== undefined ? a.validate : a.spec;
+          if (target === undefined) return { text: "validate requires `spec` or `validate`", isError: true };
+          return { text: JSON.stringify(validateEtudimSpec(target), null, 2), isError: false };
+        }
+        if (act === "render") {
+          const saveNote = a.save_note;
+          if (saveNote !== undefined && saveNote !== null) {
+            if (readOnly) {
+              return { text: "`etudim` with `save_note` writes, and this server is read-only", isError: true };
+            }
+            if (!isPlainObj(saveNote) || typeof saveNote.title !== "string" || !saveNote.title.trim()) {
+              return { text: "save_note must be an object with a non-empty `title`", isError: true };
+            }
+          }
+          let rendered;
+          try {
+            rendered = renderEtudimHtml({
+              spec: a.spec,
+              script: typeof a.script === "string" ? a.script : undefined,
+              title: typeof a.title === "string" ? a.title : undefined,
+              mode: typeof a.mode === "string" ? (a.mode as "etude-hosted" | "standalone") : undefined,
+              engine: typeof a.engine === "string" ? (a.engine as "auto" | "manim" | "base") : undefined,
+            });
+          } catch (e) {
+            return { text: (e as Error).message, isError: true };
+          }
+          if (saveNote !== undefined && saveNote !== null) {
+            const noteTitle = String(saveNote.title).trim();
+            const parent = typeof saveNote.parent === "string" && saveNote.parent.trim() ? saveNote.parent.trim() : undefined;
+            const r = await exec(["note", "new", "--web", ...flag("parent", parent), "--content=-", "--", noteTitle], rendered.html);
+            if (r.code !== 0) {
+              return { text: (r.err || r.out || `exit ${r.code}`).trim(), isError: true };
+            }
+            let created: Json = {};
+            try {
+              created = JSON.parse(r.out);
+            } catch {}
+            return {
+              text: JSON.stringify(
+                {
+                  saved: true,
+                  note: {
+                    id: created.id ?? null,
+                    title: created.title ?? noteTitle,
+                    kind: created.kind ?? "web",
+                    parentId: created.parentId ?? null,
+                  },
+                  mode: rendered.mode,
+                  engine: rendered.engine,
+                  kind: rendered.kind,
+                  title: rendered.title,
+                  bytes: rendered.bytes,
+                },
+                null,
+                2,
+              ),
+              isError: false,
+            };
+          }
+          return { text: JSON.stringify(rendered, null, 2), isError: false };
+        }
+        return { text: `unknown etudim action "${act}" (use guide, validate, or render)`, isError: true };
       }
       if (name === "etude_help") return { text: await helpText(String(a.query ?? "")), isError: false };
       let inv: { argv: string[]; stdin?: string };
@@ -836,11 +969,15 @@ command({
       if (method === "initialize") {
         return reply({
           protocolVersion: typeof p.protocolVersion === "string" ? p.protocolVersion : "2025-06-18",
-          capabilities: { tools: { listChanged: false } },
+          capabilities: {
+            tools: { listChanged: false },
+            prompts: { listChanged: false },
+            resources: { subscribe: false, listChanged: false },
+          },
           serverInfo: { name: "etude", version: VERSION },
           instructions: coreOnly
-            ? 'Etude\'s Home, notes, calendar and practice collection. Core tools listed: notes_tree, notes_search, notes_read, notes_create, notes_append, notes_patch, notes_canvas, notes_edit, home_summary, calendar_read, calendar_write, plugins_info, widget_ui. Check today\'s Morning Desk snapshot (state, due/overdue/warmup counts, Jump Back In, 7-day upcoming) with home_summary; spread backlogs via etude_run(["home","spread-backlog"]) or run warm-up queues with study next --warmup. Read calendars, expanded recurring events, due-card forecasts, exam/task agenda and RFC 5545 export_ics with calendar_read; add, edit (including IANA timezone), delete or import local events and calendars with calendar_write (external URL subscribe/sync is user-only). Inspect installed/bundled plugins and validate ui.style CSS or ui.layout JSON read-only with plugins_info (plugin install/enable/disable/permissions/uninstall is user-only in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call widget_ui (or etude_help("widget")) before authoring ```widget blocks: prefer declarative JSON widgets (kind: tree | graph | plane | trace | plot | surface3d | equation | manim) validated via widget_ui(validate=...), or use Etude\'s frameless .ew-* HTML kit and --ew-* tokens with Computer Modern math typography. For raw page blocks, kanban boards, moving/archiving/pinning/portals, open panes/tabs, the 10 sidebar items including /start (`view sidebar-items`), workspace focus presets (`view workspace`), default startup home (`view home`), decks, cards, practice and everything else: call etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.'
-            : 'Etude\'s Home, notes, calendar and practice collection. Check today\'s Morning Desk snapshot (state, due/overdue/warmup counts, Jump Back In, 7-day upcoming) with home_summary; spread backlogs via etude_run(["home","spread-backlog"]) or run warm-up queues with study next --warmup. Find notes with notes_tree or notes_search and read them with notes_read. Change pages and files with notes_patch (find-and-replace, incl. tri-state to-dos - [/] and image widths ![alt|320](src)) and notes_append, and anything Markdown can\'t say (columns, toggles, image align/width) with notes_block. Draw on canvases with notes_canvas and work kanban boards with notes_kanban. notes_edit changes titles, icons, looks or a whole body; notes_organize moves, archives, deletes, pins and opens portals. notes_view shows what the open app has on screen, opens, splits, closes or focuses notes (or switches screens including /start Home and /agenda Calendar), customizes the 10 visible sidebar items including /start (sidebar-items), sets the default startup screen (home), and switches workspace focus presets (workspace: study, agents, calendar, flashcards, notes). Read calendars, expanded recurring events, due-card forecasts, exam/task agenda and RFC 5545 export_ics with calendar_read; add, edit (including IANA timezone), delete or import local events and calendars with calendar_write. Interface plugins (ui.style safe CSS, ui.layout declarative shell overrides, ui.screen sandboxed full-screen views): inspect installed/bundled plugins and validate CSS or layout JSON read-only with plugins_info (or plugin list/show/validate-ui); installing, enabling, disabling, changing permissions, or uninstalling plugins is user-only (ask the user to do it in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call widget_ui (or etude_help("widget")) before authoring ```widget blocks: prefer declarative JSON widgets (kind: tree | graph | plane | trace | plot | surface3d | equation | manim) validated via widget_ui(validate=...), or use Etude\'s frameless .ew-* HTML kit and --ew-* tokens with Computer Modern math typography. Decks, cards, practice and everything else: etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.',
+            ? 'Etude\'s Home, notes, calendar and practice collection. Core tools listed: notes_tree, notes_search, notes_read, notes_create, notes_append, notes_patch, notes_canvas, notes_edit, home_summary, calendar_read, calendar_write, plugins_info, widget_ui, etudim. Check today\'s Morning Desk snapshot (state, due/overdue/warmup counts, Jump Back In, 7-day upcoming) with home_summary; spread backlogs via etude_run(["home","spread-backlog"]) or run warm-up queues with study next --warmup. Read calendars, expanded recurring events, due-card forecasts, exam/task agenda and RFC 5545 export_ics with calendar_read; add, edit (including IANA timezone), delete or import local events and calendars with calendar_write (external URL subscribe/sync is user-only). Inspect installed/bundled plugins and validate ui.style CSS or ui.layout JSON read-only with plugins_info (plugin install/enable/disable/permissions/uninstall is user-only in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call etudim or widget_ui (or etude_help("widget")) before authoring ```widget blocks: prefer declarative JSON widgets (kind: tree | graph | plane | trace | plot | surface3d | equation | manim) validated via etudim(action="validate") or widget_ui(validate=...), or render/save interactive web files to the Notebook with etudim(action="render", save_note={title, parent?}). Optional tutoring mode: load the `etude-tutor` MCP prompt (or resource `etude://skills/etude-tutor`) when teaching first-principles visually. For raw page blocks, kanban boards, moving/archiving/pinning/portals, open panes/tabs, the 10 sidebar items including /start (`view sidebar-items`), workspace focus presets (`view workspace`), default startup home (`view home`), decks, cards, practice and everything else: call etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.'
+            : 'Etude\'s Home, notes, calendar and practice collection. Check today\'s Morning Desk snapshot (state, due/overdue/warmup counts, Jump Back In, 7-day upcoming) with home_summary; spread backlogs via etude_run(["home","spread-backlog"]) or run warm-up queues with study next --warmup. Find notes with notes_tree or notes_search and read them with notes_read. Change pages and files with notes_patch (find-and-replace, incl. tri-state to-dos - [/] and image widths ![alt|320](src)) and notes_append, and anything Markdown can\'t say (columns, toggles, image align/width) with notes_block. Draw on canvases with notes_canvas and work kanban boards with notes_kanban. notes_edit changes titles, icons, looks or a whole body; notes_organize moves, archives, deletes, pins and opens portals. notes_view shows what the open app has on screen, opens, splits, closes or focuses notes (or switches screens including /start Home and /agenda Calendar), customizes the 10 visible sidebar items including /start (sidebar-items), sets the default startup screen (home), and switches workspace focus presets (workspace: study, agents, calendar, flashcards, notes). Read calendars, expanded recurring events, due-card forecasts, exam/task agenda and RFC 5545 export_ics with calendar_read; add, edit (including IANA timezone), delete or import local events and calendars with calendar_write. Interface plugins (ui.style safe CSS, ui.layout declarative shell overrides, ui.screen sandboxed full-screen views): inspect installed/bundled plugins and validate CSS or layout JSON read-only with plugins_info (or plugin list/show/validate-ui); installing, enabling, disabling, changing permissions, or uninstalling plugins is user-only (ask the user to do it in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call etudim or widget_ui (or etude_help("widget")) before authoring ```widget blocks: prefer declarative JSON widgets (kind: tree | graph | plane | trace | plot | surface3d | equation | manim) validated via etudim(action="validate") or widget_ui(validate=...), or render/save interactive web files to the Notebook with etudim(action="render", save_note={title, parent?}). Optional tutoring mode: load the `etude-tutor` MCP prompt (or resource `etude://skills/etude-tutor`) when teaching first-principles visually. Decks, cards, practice and everything else: etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.',
         });
       }
       if (method === "ping") return reply({});
@@ -856,8 +993,81 @@ command({
           return reply({ content: [{ type: "text", text: `error: ${(e as Error).message}` }], isError: true });
         }
       }
-      if (method === "resources/list") return reply({ resources: [] });
-      if (method === "prompts/list") return reply({ prompts: [] });
+      if (method === "resources/list") {
+        const tutorSkill = readBundledSkill("etude-tutor");
+        const etudeSkill = readBundledSkill("etude");
+        return reply({
+          resources: [
+            {
+              uri: "etude://skills/etude-tutor",
+              name: "etude-tutor",
+              description: tutorSkill?.description || "Etude first-principles, visual-first tutoring playbook.",
+              mimeType: "text/markdown",
+            },
+            {
+              uri: "etude://skills/etude",
+              name: "etude",
+              description: etudeSkill?.description || "Etude CLI, spaced-repetition, and Notebook skill reference.",
+              mimeType: "text/markdown",
+            },
+            {
+              uri: "etude://etudim/guide",
+              name: "etudim-guide",
+              description: "Etudim visual engine reference: declarative JSON specs, Manim-TS WebGL2 scenes, tokens, and frameless .ew-* HTML components.",
+              mimeType: "text/markdown",
+            },
+          ],
+        });
+      }
+      if (method === "resources/read") {
+        if (typeof p.uri !== "string" || !p.uri) return fail(-32602, "missing resource uri");
+        if (p.uri === "etude://skills/etude-tutor") {
+          const skill = readBundledSkill("etude-tutor");
+          if (!skill) return fail(-32602, `unknown resource "${p.uri}"`);
+          return reply({ contents: [{ uri: p.uri, mimeType: "text/markdown", text: skill.raw }] });
+        }
+        if (p.uri === "etude://skills/etude") {
+          const skill = readBundledSkill("etude");
+          if (!skill) return fail(-32602, `unknown resource "${p.uri}"`);
+          return reply({ contents: [{ uri: p.uri, mimeType: "text/markdown", text: skill.raw }] });
+        }
+        if (p.uri === "etude://etudim/guide") {
+          return reply({ contents: [{ uri: p.uri, mimeType: "text/markdown", text: etudimGuide("all") }] });
+        }
+        return fail(-32602, `unknown resource "${p.uri}"`);
+      }
+      if (method === "prompts/list") {
+        return reply({
+          prompts: [
+            {
+              name: "etude-tutor",
+              description: "Activate Etude's first-principles, visual-first tutoring mode using Etudim widgets, active checks, Notebook notes, and spaced-repetition decks.",
+              arguments: [
+                { name: "topic", description: "Optional topic or concept to study.", required: false },
+                { name: "level", description: "Optional learner background or starting depth.", required: false },
+                { name: "deck", description: "Optional Etude deck name to connect practice cards to.", required: false },
+              ],
+            },
+          ],
+        });
+      }
+      if (method === "prompts/get") {
+        if (typeof p.name !== "string" || !p.name) return fail(-32602, "missing prompt name");
+        if (p.name !== "etude-tutor") return fail(-32602, `unknown prompt "${p.name}"`);
+        if (p.arguments !== undefined && p.arguments !== null && !isPlainObj(p.arguments)) {
+          return fail(-32602, "arguments must be an object");
+        }
+        const argsObj: Json = isPlainObj(p.arguments) ? p.arguments : {};
+        const focus: string[] = [];
+        if (typeof argsObj.topic === "string" && argsObj.topic.trim()) focus.push(`Topic: ${argsObj.topic.trim()}`);
+        if (typeof argsObj.level === "string" && argsObj.level.trim()) focus.push(`Level: ${argsObj.level.trim()}`);
+        if (typeof argsObj.deck === "string" && argsObj.deck.trim()) focus.push(`Deck: ${argsObj.deck.trim()}`);
+        const text = focus.length ? `${tutorPromptText()}\n\n## Session focus\n\n${focus.join("\n")}` : tutorPromptText();
+        return reply({
+          description: "Activate Etude's first-principles, visual-first tutoring mode using Etudim widgets, active checks, Notebook notes, and spaced-repetition decks.",
+          messages: [{ role: "user", content: { type: "text", text } }],
+        });
+      }
       if (method.startsWith("notifications/")) return;
       return fail(-32601, `no method ${method}`);
     };

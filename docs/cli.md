@@ -617,6 +617,14 @@ These work on every command, before or after the command words.
   - [`agents remove`](#agents-remove) Remove an agent profile. Minimi can't be removed. Its chats stay and continue with Minimi.
   - [`agents permission`](#agents-permission) How much Ask asks before it acts: before every change, only before what could do harm, or never.
   - [`agents default`](#agents-default) Make a profile the default: new chats start with it and its body sits in the corner.
+- **etudim**: Etudim visual engine (Manim-TS WebGL2 + declarative widgets): guide, validate specs, render HTML or save to Notebook (`etude etudim` alone runs `guide`)
+  - [`etudim guide`](#etudim-guide) Print the Etudim visual engine reference (declarative JSON specs, Manim-TS scenes, tokens, components, examples).
+  - [`etudim validate`](#etudim-validate) Validate a declarative Etudim widget JSON spec and report its kind and runtime engine (manim or base).
+  - [`etudim render`](#etudim-render) Render a declarative Etudim spec or custom scene script to compact etude-hosted HTML, standalone HTML, a file, or a Notebook web note.
+- **skill**: Bundled Etude skills (etude, etude-tutor): list, read, and install into agent skill directories (`etude skill` alone runs `list`)
+  - [`skill list`](#skill-list) List bundled skills shipped with Etude.
+  - [`skill show`](#skill-show) Print a bundled skill's contents (JSON or `--raw` Markdown).
+  - [`skill install`](#skill-install) Install a bundled skill into an agent's skills directory (user-only; blocked for Ask Etude and MCP).
 - **db**: The database file: path, backups, integrity, schema version
   - [`db path`](#db-path) Which database and media directory the CLI uses, and how it was chosen.
   - [`db backup`](#db-backup) Copy the database consistently (SQLite online backup; safe while the server runs).
@@ -626,7 +634,7 @@ These work on every command, before or after the command words.
 - **feedback**: Feedback: tell the Etude team about a wrong or mistranslated card in a Market deck, an app bug, or an idea
   - [`feedback send`](#feedback-send) Send a report to the Etude team (sync.etude.study). With --card, a card from a Market deck sends its deck, version and fields; cards from your own decks send nothing of theirs.
 - **top level**
-  - [`mcp`](#mcp) Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, and widget_ui, plus etude_help and etude_run for every other command.
+  - [`mcp`](#mcp) Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, widget_ui, and etudim, plus etude_help, etude_run, prompts, and skill resources.
   - [`serve`](#serve) Run the web app and HTTP API.
   - [`update`](#update) Update this copy of Etude from its GitHub repo: fetch, fast-forward, install dependencies, rebuild the web app.
   - [`search`](#search) Find cards with the search language (one row per card). Same as `etude card list`.
@@ -9854,7 +9862,7 @@ etude agents list
 
 *read-only*
 
-Output: { default, profiles: [{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }] }
+Output: { default, profiles: [{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }] }
 
 ```sh
 etude agents
@@ -9877,7 +9885,7 @@ etude agents show <id>
 | --- | --- |
 | `id` | Profile id (minimi, tutor…). |
 
-Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
+Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ### etude agents add
 
@@ -9906,6 +9914,8 @@ etude agents add <name> [flags]
 | `--banner <FILE>` | string | What a new chat with it shows before the first message, in place of the greeting and ideas: a local image (copied into the collection's media, so Sync carries it), or `none` for the usual start. |
 | `--personality <TEXT>` | string | Who it is, in your words. For an external agent these go to it as your notes with each message. |
 | `--personality-file <FILE>` | string | Read the personality from a file (- for stdin). |
+| `--tutor` | boolean | Enable Etude's built-in `etude-tutor` tutoring skill and visual-first Etudim guidance on this profile (off by default). |
+| `--no-tutor` | boolean | Disable Etude's built-in `etude-tutor` skill on this profile. |
 | `--model <REF>` | string | Brain: a chat model Etude runs with its own tools (chatgpt:<model>, openrouter:<model>, custom:<model>, or just the model with --provider), or `default` for the default assistant model. |
 | `--provider <PROVIDER>` | string | Brain: which provider --model is from: chatgpt, openrouter or custom. |
 | `--effort <EFFORT>` | string | How long a model brain thinks before acting: default, minimal, low, medium or high. |
@@ -9916,7 +9926,7 @@ etude agents add <name> [flags]
 | `--default` | boolean | Make it the default for new chats and the corner. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
-Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
+Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ```sh
 etude agents add Tutor --avatar ~/tutor.png --body ~/tutor-body.png --clips ~/tutor-clips --hermes tutor --personality-file notes.md --default
@@ -9950,6 +9960,8 @@ etude agents edit <id> [flags]
 | `--banner <FILE>` | string | What a new chat with it shows before the first message, in place of the greeting and ideas: a local image (copied into the collection's media, so Sync carries it), or `none` for the usual start. |
 | `--personality <TEXT>` | string | Who it is, in your words. For an external agent these go to it as your notes with each message. |
 | `--personality-file <FILE>` | string | Read the personality from a file (- for stdin). |
+| `--tutor` | boolean | Enable Etude's built-in `etude-tutor` tutoring skill and visual-first Etudim guidance on this profile (off by default). |
+| `--no-tutor` | boolean | Disable Etude's built-in `etude-tutor` skill on this profile. |
 | `--model <REF>` | string | Brain: a chat model Etude runs with its own tools (chatgpt:<model>, openrouter:<model>, custom:<model>, or just the model with --provider), or `default` for the default assistant model. |
 | `--provider <PROVIDER>` | string | Brain: which provider --model is from: chatgpt, openrouter or custom. |
 | `--effort <EFFORT>` | string | How long a model brain thinks before acting: default, minimal, low, medium or high. |
@@ -9959,7 +9971,7 @@ etude agents edit <id> [flags]
 | `--harness <NAME=AGENT> (repeatable)` | string | For an external brain: a harness it can also run in, as Name=agent (an entry in ai.agents), picked per chat in the message box. Repeat for several, list its own agent too to name it (Hermes=tutor), or `none` to keep only its own agent. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
-Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
+Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ```sh
 etude agents edit minimi --personality "Speaks only in haiku."
@@ -9995,7 +10007,7 @@ etude agents duplicate <id> [flags]
 | `--name <NAME>` | string | The copy's name (default: "<name> copy"). |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
-Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
+Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ### etude agents remove
 
@@ -10071,6 +10083,180 @@ Output: { default }
 ```sh
 etude agents default tutor
 etude agents default minimi
+```
+
+## etudim
+
+Etudim visual engine (Manim-TS WebGL2 + declarative widgets): guide, validate specs, render HTML or save to Notebook.
+
+### etude etudim guide
+
+<a id="etudim-guide"></a>
+
+Print the Etudim visual engine reference (declarative JSON specs, Manim-TS scenes, tokens, components, examples).
+
+```
+etude etudim guide [flags]
+```
+
+*read-only · no database*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--section <all\|specs\|tokens\|components\|examples\|scene>` | string | Which section of the guide to print. Default `"all"`. |
+| `--raw` | boolean | Print raw Markdown instead of JSON. |
+
+Output: { section, guide } (or raw Markdown with --raw)
+
+```sh
+etude etudim guide
+etude etudim guide --section specs --raw
+etude etudim guide --section scene --raw
+```
+
+### etude etudim validate
+
+<a id="etudim-validate"></a>
+
+Validate a declarative Etudim widget JSON spec and report its kind and runtime engine (manim or base).
+
+```
+etude etudim validate <source>
+```
+
+*read-only · no database*
+
+| Argument | Description |
+| --- | --- |
+| `source` | Path to a JSON spec file, inline JSON string, or `-` for stdin. |
+
+Output: { ok, kind, engine, errors }
+
+```sh
+etude etudim validate '{"kind":"tree","title":"BST","root":{"label":"8"}}'
+etude etudim validate scene.json
+cat scene.json | etude etudim validate -
+```
+
+### etude etudim render
+
+<a id="etudim-render"></a>
+
+Render a declarative Etudim spec or custom scene script to compact etude-hosted HTML, standalone HTML, a file, or a Notebook web note.
+
+Pass a declarative JSON spec (file path, inline JSON, or `-`), `--script` / `--script-file` for custom interactive scenes, or both. By default emits compact `etude-hosted` HTML; use `--mode standalone` for an offline single-file HTML artifact. Save directly to the collection with `--note <title> [--parent <note>]`, or write to disk with `--out <file>`.
+
+```
+etude etudim render [source] [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `source` (optional) | Optional JSON spec file path, inline JSON string, or `-` for stdin. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--script <JS_OR_FILE>` | string | Custom scene JS code, path to a JS file, or `-` for stdin. |
+| `--script-file <PATH>` | string | Read custom scene JS code from a file (`-` for stdin). |
+| `--title <TITLE>` | string | HTML document title. |
+| `--mode <etude-hosted\|standalone>` | string | Output mode: compact etude-hosted (default) or self-contained standalone HTML. Default `"etude-hosted"`. |
+| `--engine <auto\|manim\|base>` | string | Runtime engine: auto (default), manim, or base. Default `"auto"`. |
+| `-o, --out <FILE>` | string | Write rendered HTML to this file on disk (not permitted over MCP or Ask Etude). |
+| `--note <TITLE>` | string | Save rendered HTML directly as a Notebook web file (`kind: web`) with this title. |
+| `--parent <NOTE>` | string | When using `--note`, put the web file inside this folder or page (id, title, or path). |
+| `--raw` | boolean | When returning HTML directly (no `--out` or `--note`), print raw HTML instead of JSON. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { html, mode, engine, kind, title, bytes } (or { out, ... } / { note, ... })
+
+```sh
+etude etudim render '{"kind":"equation","title":"Euler","steps":[{"latex":"e^{i\\pi}+1=0"}]}' --note "Euler Identity"
+etude etudim render scene.json --mode standalone --out scene.html
+etude etudim render --script "root.innerHTML = '<div class=ew-frame>Hello</div>'" --engine base --raw
+```
+
+## skill
+
+Bundled Etude skills (etude, etude-tutor): list, read, and install into agent skill directories.
+
+### etude skill list
+
+<a id="skill-list"></a>
+
+List bundled skills shipped with Etude.
+
+```
+etude skill list
+```
+
+*read-only · no database*
+
+Output: { skills: [{ name, description, path, hasReferences }] }
+
+```sh
+etude skill
+etude skill list
+```
+
+### etude skill show
+
+<a id="skill-show"></a>
+
+Print a bundled skill's contents (JSON or `--raw` Markdown).
+
+```
+etude skill show <name> [flags]
+```
+
+*read-only · no database*
+
+| Argument | Description |
+| --- | --- |
+| `name` | Bundled skill name (e.g. etude, etude-tutor). |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--raw` | boolean | Print raw SKILL.md Markdown instead of JSON. |
+
+Output: { name, description, path, hasReferences, content } (or raw Markdown with --raw)
+
+```sh
+etude skill show etude-tutor
+etude skill show etude-tutor --raw
+etude skill show etude --raw
+```
+
+### etude skill install
+
+<a id="skill-install"></a>
+
+Install a bundled skill into an agent's skills directory (user-only; blocked for Ask Etude and MCP).
+
+Copies SKILL.md (and references/ when present) into the target agent's skills folder for a built-in preset (`claude`, `codex`, `hermes`, `antigravity`, `agents`) or any custom directory path.
+
+```
+etude skill install <name> [flags]
+```
+
+*writes · no database*
+
+| Argument | Description |
+| --- | --- |
+| `name` | Bundled skill name to install (e.g. etude-tutor, etude). |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--target <TARGET>` | string | Target agent (`claude`, `codex`, `hermes`, `antigravity`, `agents`) or a custom directory path. Default `"agents"`. |
+| `--force` | boolean | Overwrite an existing installed skill in the target folder. |
+
+Output: { installed, name, target, dir, files }
+
+```sh
+etude skill install etude-tutor --target claude
+etude skill install etude-tutor --target codex
+etude skill install etude --target ~/.my-agent/skills --force
 ```
 
 ## db
@@ -10218,9 +10404,9 @@ etude feedback send --dry-run --kind content --card 812 'The audio says a differ
 
 <a id="mcp"></a>
 
-Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, and widget_ui, plus etude_help and etude_run for every other command.
+Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, widget_ui, and etudim, plus etude_help, etude_run, prompts, and skill resources.
 
-Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, home_summary, calendar_read/calendar_write, plugins_info, widget_ui, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items, view workspace, and view home) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.
+Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. Also exposes the optional `etude-tutor` MCP prompt and Markdown resources (`etude://skills/etude-tutor`, `etude://skills/etude`, `etude://etudim/guide`). With --read-only, tools that write are left out, `etudim` refuses `save_note`, and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, home_summary, calendar_read/calendar_write, plugins_info, widget_ui, etudim, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items, view workspace, and view home) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, `skill install`, disk writes via `etudim render --out`, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.
 
 ```
 etude mcp [flags]
@@ -10231,7 +10417,7 @@ etude mcp [flags]
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--read-only` | boolean | Only tools that read. |
-| `--core` | boolean | List everyday note, home_summary, calendar, plugin-info, and widget_ui tools plus etude_help and etude_run. |
+| `--core` | boolean | List everyday note, home_summary, calendar, plugin-info, widget_ui, and etudim tools plus etude_help and etude_run. |
 
 Output: JSON-RPC messages on stdout until stdin closes
 

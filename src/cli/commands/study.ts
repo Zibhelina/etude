@@ -7,6 +7,10 @@ import { DECK_FLAG, FACE_FLAG, QUERY_FLAG, oneCard, scopeOf, stateName } from ".
 group({ name: "study", summary: "Studying: the queue, presenting a card, submitting answers, ratings, undo" });
 
 const AHEAD_FLAG = { name: "ahead", type: "boolean" as const, description: "Study ahead: nothing has to be due. Every card in the scope, soonest due first, no daily limits; ratings are real reviews." };
+const WARMUP_FLAG = { name: "warmup", type: "boolean" as const, description: "Review-only warm-up queue ordered by highest FSRS retrievability first (skips new cards)." };
+const NO_NEW_FLAG = { name: "no-new", type: "boolean" as const, description: "Skip new cards and return only learning and review cards." };
+const QUEUE_LIMIT_FLAG = { name: "limit", type: "number" as const, description: "Cap the number of review cards in the queue." };
+const ORDER_FLAG = { name: "order", type: "string" as const, values: ["retrievability"], description: "Override review ordering (`retrievability` puts highest FSRS retrievability first)." };
 const PLACEMENT_FLAG = { name: "placement", type: "string" as const, description: "Placement on an adaptive deck: only probes that find the learner's level. The value names the session (any text, e.g. today's date): use the same one for every probe and when submitting; a new name starts a fresh placement, and the latest placement is the one that counts.", placeholder: "SESSION" };
 const AS_OF_FLAG = { name: "as-of", type: "string" as const, description: "The card's `asOf` from `study next`/`study card` (adaptive decks), so the grade matches the variant shown.", placeholder: "ISO" };
 const PRACTICE_FLAG = { name: "practice", type: "boolean" as const, description: "Practice only: the review is logged but the card's schedule doesn't move (like “another variant” in the app)." };
@@ -94,22 +98,26 @@ function answerOf(ctx: Ctx, required = true): unknown {
 command({
   name: "study counts",
   summary: "Today's queue for a scope: new, learning, review, done today, next due.",
-  flags: [DECK_FLAG, QUERY_FLAG, AHEAD_FLAG],
-  examples: ['etude study counts --deck "Networks"', 'etude study counts --deck "Networks" --ahead'],
+  flags: [DECK_FLAG, QUERY_FLAG, AHEAD_FLAG, WARMUP_FLAG, NO_NEW_FLAG, QUEUE_LIMIT_FLAG, ORDER_FLAG],
+  examples: ['etude study counts --deck "Networks"', 'etude study counts --deck "Networks" --ahead', "etude study counts --warmup --limit 15"],
   output: "{ new, learning, learningSoon, review, doneToday, nextDue }",
-  run: (ctx) => ctx.e.counts(scopeOf(ctx.flags)),
+  run(ctx) {
+    if (ctx.flags.limit !== undefined && ctx.flags.limit < 0) throw new CliError("--limit must be a non-negative number");
+    return ctx.e.counts(scopeOf(ctx.flags));
+  },
 });
 
 command({
   name: "study next",
   summary: "The next card to study in a scope, with its view and how to answer it. Private fields are never included.",
   description:
-    "Use `view` to present the card (render its markdown for the learner). Keep `cardId` and `seed`: submit with them so the answer is graded against exactly this variant. On adaptive decks also keep `asOf` and pass it as `--as-of`. Respects daily limits and the preset's ordering; `--exclude` skips the card just answered. With `--ahead`, nothing has to be due: every card in the scope comes up, soonest due first. With `--placement` (adaptive decks), only placement probes come up, and `card` is null once the level is found.",
-  flags: [DECK_FLAG, QUERY_FLAG, AHEAD_FLAG, PLACEMENT_FLAG, { name: "exclude", type: "number", description: "Card id to avoid repeating right away." }],
-  examples: ['etude study next --deck "Networks"', 'etude study next --query "tag:delay is:due"', 'etude study next --deck "Networks" --ahead', 'etude study next --deck "Course" --placement 2026-10-27'],
+    "Use `view` to present the card (render its markdown for the learner). Keep `cardId` and `seed`: submit with them so the answer is graded against exactly this variant. On adaptive decks also keep `asOf` and pass it as `--as-of`. Respects daily limits and the preset's ordering; `--exclude` skips the card just answered. With `--ahead`, nothing has to be due: every card in the scope comes up, soonest due first. With `--warmup`, new cards are skipped and due reviews are ordered by highest FSRS retrievability first (combine with `--limit 15` for a quick warm-up). With `--no-new`, only learning and review cards come up. With `--placement` (adaptive decks), only placement probes come up, and `card` is null once the level is found.",
+  flags: [DECK_FLAG, QUERY_FLAG, AHEAD_FLAG, WARMUP_FLAG, NO_NEW_FLAG, QUEUE_LIMIT_FLAG, ORDER_FLAG, PLACEMENT_FLAG, { name: "exclude", type: "number", description: "Card id to avoid repeating right away." }],
+  examples: ['etude study next --deck "Networks"', 'etude study next --query "tag:delay is:due"', 'etude study next --deck "Networks" --ahead', "etude study next --warmup --limit 15", 'etude study next --deck "Course" --placement 2026-10-27'],
   output: "{ card: { cardId, itemId, face, seed, type, deck, tags, state, title, grader, view, answerFormat, intervals, asOf?, placement?: session, quickCheck? } | null, counts }",
   run(ctx) {
     if (ctx.flags.placement && !ctx.flags.deck) throw new CliError("--placement needs --deck");
+    if (ctx.flags.limit !== undefined && ctx.flags.limit < 0) throw new CliError("--limit must be a non-negative number");
     const r = ctx.e.next({ ...scopeOf(ctx.flags), placement: ctx.flags.placement || undefined }, { exclude: ctx.flags.exclude });
     return { card: r.card ? presented(r.card, ctx) : null, counts: r.counts };
   },

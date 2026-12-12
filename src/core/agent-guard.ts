@@ -34,6 +34,14 @@ export const AGENT_SETTINGS = [
   "minimalReviewChrome",
   "reduceMotion",
   "theme",
+  "accent",
+  "vim",
+  "sounds",
+  "fun",
+  "minimiFace",
+  "holiday",
+  "holidayDecor",
+  "holidaySnow",
   "ai.autoFeedback",
   "ai.language",
   "ai.agent.model",
@@ -81,7 +89,7 @@ export function agentSettingRefusal(key: string): string | null {
 /** Account commands the assistant may run: read-only views. */
 const AGENT_ACCOUNT_READS = new Set(["account status", "account library", "account market", "account listings", "account sales", "account devices", "account passkeys", "account creator"]);
 /** Open-window shell layout commands safe for Ask Etude and MCP (non-destructive local preferences, no disk/network/credential access). */
-export const AGENT_VIEW_LAYOUT_WRITES = new Set(["view sidebar-items", "view workspace"]);
+export const AGENT_VIEW_LAYOUT_WRITES = new Set(["view sidebar-items", "view workspace", "view home"]);
 /** Market commands that speak for the user in public; reading stats and comments stays open. */
 const AGENT_MARKET_SOCIAL_WRITES = new Set(["market vote", "market comment", "market comment-edit", "market comment-delete", "market report", "market block", "market unblock"]);
 

@@ -1806,8 +1806,9 @@ export class CalendarStore {
     return { calendar: this.getCalendar(cal.id), created, updated, skipped };
   }
 
-  exportIcs(opts: { calendarId?: string } = {}): string {
-    const calendars = opts.calendarId ? [this.getCalendar(opts.calendarId)] : this.listCalendars();
+  exportIcs(opts: { calendarId?: string; calendarIds?: string[] } = {}): string {
+    const ids = opts.calendarIds?.length ? opts.calendarIds : opts.calendarId ? [opts.calendarId] : null;
+    const calendars = ids ? ids.map((id) => this.getCalendar(id)) : this.listCalendars();
     const events = this.listRawEvents({
       calendarIds: calendars.map((c) => c.id),
       includeCancelled: true,

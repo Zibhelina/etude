@@ -6,6 +6,7 @@
 import { command, group, CliError, type Ctx } from "../registry.ts";
 import {
   SIDEBAR_ROUTES,
+  WORKSPACE_HOME_CHOICES,
   WORKSPACE_PRESET_IDS,
   pushViewCommand,
   readViewState,
@@ -17,6 +18,7 @@ import {
   type ViewState,
   type ViewTarget,
   type ViewWhere,
+  type WorkspaceHomeChoice,
   type WorkspaceMode,
   type WorkspacePresetId,
 } from "../../core/view-remote.ts";
@@ -28,9 +30,11 @@ const SIDES: ViewSide[] = ["right", "left", "top", "bottom"];
 const MODES: SidebarMode[] = ["open", "rail", "none"];
 const COLORS = ["gray", "blue", "red", "yellow", "green", "pink", "purple", "orange"];
 const SIDEBAR_ROUTE_ALIASES: Record<string, SidebarRoute> = {
+  "/start": "/start",
+  start: "/start",
+  home: "/start",
   "/": "/",
   library: "/",
-  home: "/",
   "/notes": "/notes",
   notes: "/notes",
   notebook: "/notes",
@@ -54,6 +58,23 @@ const SIDEBAR_ROUTE_ALIASES: Record<string, SidebarRoute> = {
   market: "/market",
 };
 
+const HOME_ROUTE_ALIASES: Record<string, WorkspaceHomeChoice> = {
+  "/start": "/start",
+  start: "/start",
+  home: "/start",
+  "/": "/",
+  library: "/",
+  "/notes": "/notes",
+  notes: "/notes",
+  notebook: "/notes",
+  "/agents": "/agents",
+  agents: "/agents",
+  "/agenda": "/agenda",
+  agenda: "/agenda",
+  "/calendar": "/agenda",
+  calendar: "/agenda",
+};
+
 function sidebarRoute(raw: string): SidebarRoute {
   const key = raw.trim().toLowerCase();
   const hit = SIDEBAR_ROUTE_ALIASES[key];
@@ -75,7 +96,8 @@ function sidebarSnapshot(s: ViewState | null): { visible: SidebarRoute[]; hidden
   const visible = SIDEBAR_ROUTES.filter((r) => !hiddenSet.has(r));
   const mode: WorkspaceMode = s?.shell?.workspaceMode ?? (hidden.length === 0 ? "study" : "custom");
   const rawHome = s?.shell?.workspaceHome;
-  const home: SidebarRoute = rawHome && (SIDEBAR_ROUTES as readonly string[]).includes(rawHome) && !hiddenSet.has(rawHome) ? rawHome : visible[0] ?? "/";
+  const fallbackHome: SidebarRoute = !hiddenSet.has("/start") ? "/start" : (visible[0] ?? "/");
+  const home: SidebarRoute = rawHome && (SIDEBAR_ROUTES as readonly string[]).includes(rawHome) && !hiddenSet.has(rawHome) ? rawHome : fallbackHome;
   return { visible, hidden, mode, home };
 }
 
@@ -147,7 +169,7 @@ command({
   examples: ["etude view", "etude view show"],
   run(ctx) {
     const s = readViewState(dir(ctx));
-    if (!s) return { live: false, panes: [], sidebarHidden: [], workspaceMode: "study" as WorkspaceMode, workspaceHome: "/" as SidebarRoute };
+    if (!s) return { live: false, panes: [], sidebarHidden: [], workspaceMode: "study" as WorkspaceMode, workspaceHome: "/start" as SidebarRoute };
     const snap = sidebarSnapshot(s);
     return {
       ...s,
@@ -432,10 +454,10 @@ command({
   name: "view sidebar-items",
   summary: "Inspect or change which desktop sidebar items are visible on the open window (at least one item always stays visible).",
   flags: [
-    { name: "show", type: "string", multiple: true, description: "Show this sidebar route or screen name (repeatable; e.g. /agents, calendar, notes).", placeholder: "ROUTE" },
-    { name: "hide", type: "string", multiple: true, description: "Hide this sidebar route or screen name (repeatable; e.g. /market, types).", placeholder: "ROUTE" },
+    { name: "show", type: "string", multiple: true, description: "Show this sidebar route or screen name (repeatable; e.g. /start, /agents, calendar, notes).", placeholder: "ROUTE" },
+    { name: "hide", type: "string", multiple: true, description: "Hide this sidebar route or screen name (repeatable; e.g. /start, /market, types).", placeholder: "ROUTE" },
     { name: "only", type: "string", description: "Comma-separated sidebar routes or names to keep visible; hides all others.", placeholder: "ROUTES" },
-    { name: "reset", type: "boolean", description: "Show all 9 sidebar items and reset workspace mode to study." },
+    { name: "reset", type: "boolean", description: "Show all 10 sidebar items and reset workspace mode to study." },
   ],
   writes: true,
   examples: [
@@ -515,27 +537,60 @@ command({
 });
 
 command({
-  name: "view go",
-  summary: "Go to another screen of the app: notes, library, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
-  args: [{ name: "route", description: "A screen name or a path like /study?deck=Networking.", required: true }],
+  name: "view home",
+  summary: "Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, agents -> /agents, agenda/calendar -> /agenda).",
+  args: [{ name: "route", description: "Startup home: home (/start), library (/), notes (/notes), agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home." }],
+  flags: [{ name: "go", type: "boolean", description: "Also navigate the open window to that home route right now." }],
   writes: true,
-  examples: ["etude view go stats", "etude view go agents", "etude view go calendar", "etude view go notes", 'etude view go "/browse?q=tag:week3"'],
+  examples: ["etude view home", "etude view home start", "etude view home library --go", "etude view home notes", "etude view home agenda"],
+  output: "{ home, mode, visible, hidden } (plus { done, note? } when updated)",
+  async run(ctx) {
+    const raw = ctx.args.route === undefined ? "" : String(ctx.args.route).trim().toLowerCase();
+    const go = !!ctx.flags.go;
+    const cur = liveState(ctx);
+    if (!raw) {
+      if (go) throw new CliError("give a startup home route with --go");
+      const snap = sidebarSnapshot(cur);
+      return { home: snap.home, mode: snap.mode, visible: snap.visible, hidden: snap.hidden };
+    }
+    const home = HOME_ROUTE_ALIASES[raw];
+    if (!home) {
+      throw new CliError(`startup home is one of ${WORKSPACE_HOME_CHOICES.join(", ")} (or home, start, library, notes, agents, agenda, calendar)`);
+    }
+    const curSnap = sidebarSnapshot(cur);
+    if (curSnap.hidden.includes(home)) {
+      throw new CliError(`cannot set startup home to hidden sidebar item "${home}" (show it first with \`etude view sidebar-items --show=${home}\`)`);
+    }
+    const res = await send(ctx, { action: "workspace-home", home, ...(go ? { go: true } : {}) });
+    const snap = sidebarSnapshot(res.view);
+    return { done: res.done, ...(res.note ? { note: res.note } : {}), home: snap.home, mode: snap.mode, visible: snap.visible, hidden: snap.hidden };
+  },
+});
+
+command({
+  name: "view go",
+  summary: "Go to another screen of the app: home (/start), library (/), notes, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
+  args: [{ name: "route", description: "A screen name (home, start, library, notes, …) or a path like /study?deck=Networking.", required: true }],
+  writes: true,
+  examples: ["etude view go home", "etude view go start", "etude view go library", "etude view go stats", "etude view go agents", "etude view go calendar", "etude view go notes", 'etude view go "/browse?q=tag:week3"'],
   output: "{ done, view }",
   run(ctx) {
     const r = String(ctx.args.route).trim();
     const lower = r.toLowerCase();
     const route =
-      lower === "library" || lower === "home"
-        ? "/"
-        : lower === "calendar" || lower === "/calendar" || lower === "agenda"
-          ? "/agenda"
-          : lower === "agents"
-            ? "/agents"
-            : lower === "notebook"
-              ? "/notes"
-              : r.startsWith("/")
-                ? r
-                : `/${r}`;
+      lower === "home" || lower === "start" || lower === "/start"
+        ? "/start"
+        : lower === "library"
+          ? "/"
+          : lower === "calendar" || lower === "/calendar" || lower === "agenda"
+            ? "/agenda"
+            : lower === "agents"
+              ? "/agents"
+              : lower === "notebook"
+                ? "/notes"
+                : r.startsWith("/")
+                  ? r
+                  : `/${r}`;
     return send(ctx, { action: "go", route });
   },
 });

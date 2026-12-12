@@ -367,7 +367,8 @@ These work on every command, before or after the command words.
   - [`view panel`](#view-panel) Open or close the Ask side panel.
   - [`view sidebar-items`](#view-sidebar-items) Inspect or change which desktop sidebar items are visible on the open window (at least one item always stays visible).
   - [`view workspace`](#view-workspace) Show the current workspace focus preset, or switch to study, agents, calendar, flashcards, or notes.
-  - [`view go`](#view-go) Go to another screen of the app: notes, library, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
+  - [`view home`](#view-home) Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, agents -> /agents, agenda/calendar -> /agenda).
+  - [`view go`](#view-go) Go to another screen of the app: home (/start), library (/), notes, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
 - **type**: Card types: fields, template (HTML/CSS/JS), prepare script and grader (`etude type` alone runs `list`)
   - [`type list`](#type-list) Card types with their grader, item count and whether they are shipped, edited or custom.
   - [`type decks`](#type-decks) Where a type is used: each deck holding its items (archived ones left out), with item and card counts, most cards first.
@@ -406,6 +407,11 @@ These work on every command, before or after the command words.
   - [`study answer`](#study-answer) Submit and rate in one step: grades the answer, then applies the suggested rating (or the one you give).
   - [`study undo`](#study-undo) Undo the most recent review made on this device (any card): the card returns exactly to its previous state, and the graded answer is discarded.
   - [`study watch`](#study-watch) Watch mode: the cards of a scope in order, one per item, each with an example answer and its grade. Records nothing.
+- **home**: Morning Desk daily snapshot, non-destructive backlog spreading, and recent-item visits (`etude home` alone runs `summary`)
+  - [`home summary`](#home-summary) Morning Desk daily snapshot: learner state, today's due/overdue/warm-up counts and decks, Jump Back In recent items, upcoming 7-day exams/events/tasks, and progress.
+  - [`home spread-backlog`](#home-spread-backlog) Spread due/overdue review cards non-destructively across N days (highest retrievability first, leaving FSRS stability/difficulty/reps/lapses untouched).
+  - [`home undo-spread`](#home-undo-spread) Undo a backlog spread, restoring each untouched card's original due timestamp.
+  - [`home visit`](#home-visit) Record a visit to a deck, course, page, canvas, PDF, or chat for Home's Jump Back In list (passive visits under 10s are ignored unless --mutated).
 - **stats**: Statistics: overview, forecast, recall per tag, adaptive skills, concepts (`etude stats` alone runs `overview`)
   - [`stats overview`](#stats-overview) Everything the Stats page shows for a scope: card states, retention, recall, daily activity, forecast, ratings, verdicts, streak, deadline.
   - [`stats forecast`](#stats-forecast) Cards due per day for the next 30 days (overdue counts on today).
@@ -427,7 +433,7 @@ These work on every command, before or after the command words.
   - [`calendar update`](#calendar-update) Edit an event, or one/following occurrences of a recurring series.
   - [`calendar remove`](#calendar-remove) Delete an event, or one/following occurrences of a recurring series.
   - [`calendar import`](#calendar-import) Import an RFC 5545 .ics file (idempotent upsert by UID and RECURRENCE-ID).
-  - [`calendar export`](#calendar-export) Export one or all calendars as an RFC 5545 .ics file.
+  - [`calendar export`](#calendar-export) Export one, several, or all calendars as an RFC 5545 .ics file.
   - [`calendar subscribe`](#calendar-subscribe) Subscribe to an external .ics or webcal:// feed URL (SSRF-checked).
   - [`calendar sync`](#calendar-sync) Refresh one subscribed .ics calendar or all subscriptions.
 - **activity**: Your own activity in the app (time and typing per page, file, chat and screen), for Stats. Off unless you turn it on (`etude activity` alone runs `status`)
@@ -594,6 +600,8 @@ These work on every command, before or after the command words.
   - [`agent edit`](#agent-edit) Rewrite one of your messages and send it again: the conversation goes back to just before it, and the assistant answers the new words.
   - [`agent btw`](#agent-btw) Ask something on the side of a conversation: a new side chat that knows the conversation as it is now (even mid-reply) answers, and the conversation itself isn't touched.
   - [`agent list`](#agent-list) Conversations with the assistant, newest first.
+  - [`agent search`](#agent-search) Search assistant conversations by title or message text, newest first.
+  - [`agent tasks`](#agent-tasks) List active on-disk background tasks (such as Hermes tasks) for one conversation or across all conversations; live Claude Code and ACP-pool tasks are tracked by the running app/server (`/api/agent/tasks`).
   - [`agent show`](#agent-show) One conversation with all its messages, the commands run and their output.
   - [`agent cwd`](#agent-cwd) Set or clear the working folder for a conversation with an external agent.
   - [`agent rename`](#agent-rename) Give a conversation your own title. Automatic titles stop for it.
@@ -618,7 +626,7 @@ These work on every command, before or after the command words.
 - **feedback**: Feedback: tell the Etude team about a wrong or mistranslated card in a Market deck, an app bug, or an idea
   - [`feedback send`](#feedback-send) Send a report to the Etude team (sync.etude.study). With --card, a card from a Market deck sends its deck, version and fields; cards from your own decks send nothing of theirs.
 - **top level**
-  - [`mcp`](#mcp) Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for notes, calendars and read-only plugin info, plus etude_help and etude_run for every other command.
+  - [`mcp`](#mcp) Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, and widget_ui, plus etude_help and etude_run for every other command.
   - [`serve`](#serve) Run the web app and HTTP API.
   - [`update`](#update) Update this copy of Etude from its GitHub repo: fetch, fast-forward, install dependencies, rebuild the web app.
   - [`search`](#search) Find cards with the search language (one row per card). Same as `etude card list`.
@@ -4490,10 +4498,10 @@ etude view sidebar-items [flags]
 
 | Flag | Type | Description |
 | --- | --- | --- |
-| `--show <ROUTE> (repeatable)` | string | Show this sidebar route or screen name (repeatable; e.g. /agents, calendar, notes). |
-| `--hide <ROUTE> (repeatable)` | string | Hide this sidebar route or screen name (repeatable; e.g. /market, types). |
+| `--show <ROUTE> (repeatable)` | string | Show this sidebar route or screen name (repeatable; e.g. /start, /agents, calendar, notes). |
+| `--hide <ROUTE> (repeatable)` | string | Hide this sidebar route or screen name (repeatable; e.g. /start, /market, types). |
 | `--only <ROUTES>` | string | Comma-separated sidebar routes or names to keep visible; hides all others. |
-| `--reset` | boolean | Show all 9 sidebar items and reset workspace mode to study. |
+| `--reset` | boolean | Show all 10 sidebar items and reset workspace mode to study. |
 
 Output: { visible, hidden, mode, home } (plus { done, note? } when updated)
 
@@ -4534,11 +4542,41 @@ etude view workspace calendar --go
 etude view workspace study
 ```
 
+### etude view home
+
+<a id="view-home"></a>
+
+Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, agents -> /agents, agenda/calendar -> /agenda).
+
+```
+etude view home [route] [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `route` (optional) | Startup home: home (/start), library (/), notes (/notes), agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--go` | boolean | Also navigate the open window to that home route right now. |
+
+Output: { home, mode, visible, hidden } (plus { done, note? } when updated)
+
+```sh
+etude view home
+etude view home start
+etude view home library --go
+etude view home notes
+etude view home agenda
+```
+
 ### etude view go
 
 <a id="view-go"></a>
 
-Go to another screen of the app: notes, library, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
+Go to another screen of the app: home (/start), library (/), notes, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
 
 ```
 etude view go <route>
@@ -4548,11 +4586,14 @@ etude view go <route>
 
 | Argument | Description |
 | --- | --- |
-| `route` | A screen name or a path like /study?deck=Networking. |
+| `route` | A screen name (home, start, library, notes, …) or a path like /study?deck=Networking. |
 
 Output: { done, view }
 
 ```sh
+etude view go home
+etude view go start
+etude view go library
 etude view go stats
 etude view go agents
 etude view go calendar
@@ -5261,12 +5302,17 @@ etude study counts [flags]
 | `--deck <NAME>` | string | Limit to this deck and its subdecks. |
 | `--query <SEARCH>` | string | Limit to cards matching a search (see `Search language`). Also `--q`. |
 | `--ahead` | boolean | Study ahead: nothing has to be due. Every card in the scope, soonest due first, no daily limits; ratings are real reviews. |
+| `--warmup` | boolean | Review-only warm-up queue ordered by highest FSRS retrievability first (skips new cards). |
+| `--no-new` | boolean | Skip new cards and return only learning and review cards. |
+| `--limit <N>` | number | Cap the number of review cards in the queue. |
+| `--order <retrievability>` | string | Override review ordering (`retrievability` puts highest FSRS retrievability first). |
 
 Output: { new, learning, learningSoon, review, doneToday, nextDue }
 
 ```sh
 etude study counts --deck "Networks"
 etude study counts --deck "Networks" --ahead
+etude study counts --warmup --limit 15
 ```
 
 ### etude study next
@@ -5275,7 +5321,7 @@ etude study counts --deck "Networks" --ahead
 
 The next card to study in a scope, with its view and how to answer it. Private fields are never included.
 
-Use `view` to present the card (render its markdown for the learner). Keep `cardId` and `seed`: submit with them so the answer is graded against exactly this variant. On adaptive decks also keep `asOf` and pass it as `--as-of`. Respects daily limits and the preset's ordering; `--exclude` skips the card just answered. With `--ahead`, nothing has to be due: every card in the scope comes up, soonest due first. With `--placement` (adaptive decks), only placement probes come up, and `card` is null once the level is found.
+Use `view` to present the card (render its markdown for the learner). Keep `cardId` and `seed`: submit with them so the answer is graded against exactly this variant. On adaptive decks also keep `asOf` and pass it as `--as-of`. Respects daily limits and the preset's ordering; `--exclude` skips the card just answered. With `--ahead`, nothing has to be due: every card in the scope comes up, soonest due first. With `--warmup`, new cards are skipped and due reviews are ordered by highest FSRS retrievability first (combine with `--limit 15` for a quick warm-up). With `--no-new`, only learning and review cards come up. With `--placement` (adaptive decks), only placement probes come up, and `card` is null once the level is found.
 
 ```
 etude study next [flags]
@@ -5288,6 +5334,10 @@ etude study next [flags]
 | `--deck <NAME>` | string | Limit to this deck and its subdecks. |
 | `--query <SEARCH>` | string | Limit to cards matching a search (see `Search language`). Also `--q`. |
 | `--ahead` | boolean | Study ahead: nothing has to be due. Every card in the scope, soonest due first, no daily limits; ratings are real reviews. |
+| `--warmup` | boolean | Review-only warm-up queue ordered by highest FSRS retrievability first (skips new cards). |
+| `--no-new` | boolean | Skip new cards and return only learning and review cards. |
+| `--limit <N>` | number | Cap the number of review cards in the queue. |
+| `--order <retrievability>` | string | Override review ordering (`retrievability` puts highest FSRS retrievability first). |
 | `--placement <SESSION>` | string | Placement on an adaptive deck: only probes that find the learner's level. The value names the session (any text, e.g. today's date): use the same one for every probe and when submitting; a new name starts a fresh placement, and the latest placement is the one that counts. |
 | `--exclude <N>` | number | Card id to avoid repeating right away. |
 
@@ -5297,6 +5347,7 @@ Output: { card: { cardId, itemId, face, seed, type, deck, tags, state, title, gr
 etude study next --deck "Networks"
 etude study next --query "tag:delay is:due"
 etude study next --deck "Networks" --ahead
+etude study next --warmup --limit 15
 etude study next --deck "Course" --placement 2026-10-27
 ```
 
@@ -5495,6 +5546,106 @@ Output: { cards: [{ cardId, itemId, type, deck, title, seed, view, demo: { answe
 ```sh
 etude study watch --deck "Etude Showcase"
 etude study watch --query "type:chess"
+```
+
+## home
+
+Morning Desk daily snapshot, non-destructive backlog spreading, and recent-item visits.
+
+### etude home summary
+
+<a id="home-summary"></a>
+
+Morning Desk daily snapshot: learner state, today's due/overdue/warm-up counts and decks, Jump Back In recent items, upcoming 7-day exams/events/tasks, and progress.
+
+```
+etude home summary
+```
+
+*read-only*
+
+Output: { state, generatedAt, greetingName, today, progress, jumpBackIn, upcoming, discovery }
+
+```sh
+etude home
+etude home summary
+```
+
+### etude home spread-backlog
+
+<a id="home-spread-backlog"></a>
+
+Spread due/overdue review cards non-destructively across N days (highest retrievability first, leaving FSRS stability/difficulty/reps/lapses untouched).
+
+```
+etude home spread-backlog [flags]
+```
+
+*writes · `--dry-run`*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--days <N>` | number | Number of days to spread the backlog across (integer from 2 to 30). Default `7`. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { spread, days, undoToken, previous } (with --dry-run: { dryRun: true, spread, days, undoToken: null, previous })
+
+```sh
+etude home spread-backlog
+etude home spread-backlog --days 10
+etude home spread-backlog --days 7 --dry-run
+```
+
+### etude home undo-spread
+
+<a id="home-undo-spread"></a>
+
+Undo a backlog spread, restoring each untouched card's original due timestamp.
+
+```
+etude home undo-spread [token]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `token` (optional) | Undo token from `home spread-backlog`. When omitted, undoes the most recent spread. |
+
+Output: { restored }
+
+```sh
+etude home undo-spread
+etude home undo-spread <token>
+```
+
+### etude home visit
+
+<a id="home-visit"></a>
+
+Record a visit to a deck, course, page, canvas, PDF, or chat for Home's Jump Back In list (passive visits under 10s are ignored unless --mutated).
+
+```
+etude home visit <kind> <id> [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `kind` | Item kind: deck, course, page, canvas, pdf, or chat. |
+| `id` | Item identifier (note id, deck id/name, course id, or chat id). |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dwell-ms <N>` | number | Continuous dwell time in milliseconds (passive visits under 10000 ms are ignored unless --mutated). |
+| `--mutated` | boolean | Count as an active edit or study mutation regardless of dwell time. |
+
+Output: { recorded }
+
+```sh
+etude home visit page abc12345 --dwell-ms 15000
+etude home visit deck "Linear Algebra" --mutated
 ```
 
 ## stats
@@ -6018,7 +6169,7 @@ cat export.ics | etude calendar import - --calendar Personal
 
 <a id="calendar-export"></a>
 
-Export one or all calendars as an RFC 5545 .ics file.
+Export one, several, or all calendars as an RFC 5545 .ics file.
 
 ```
 etude calendar export [flags]
@@ -6028,7 +6179,7 @@ etude calendar export [flags]
 
 | Flag | Type | Description |
 | --- | --- | --- |
-| `-c, --calendar <VALUE>` | string | Export only this calendar ID or name (default: all calendars). |
+| `-c, --calendar <VALUE> (repeatable)` | string | Export only one or more calendar IDs or names (default: all calendars). |
 | `-o, --output <PATH>` | string | Write to this file instead of stdout. |
 
 Output: the .ics text (or { file } with -o)
@@ -9511,6 +9662,56 @@ etude agent list
 
 Output: array of { id, title, model, profile, cwd?, created, updated }
 
+### etude agent search
+
+<a id="agent-search"></a>
+
+Search assistant conversations by title or message text, newest first.
+
+```
+etude agent search <query...> [flags]
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `query...` | Words to look for. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--limit <N>` | number | At most this many results. Default `40`. |
+
+Output: array of { id, snippet, role }
+
+```sh
+etude agent search "linear algebra"
+etude agent search eigenvalues --limit 10
+```
+
+### etude agent tasks
+
+<a id="agent-tasks"></a>
+
+List active on-disk background tasks (such as Hermes tasks) for one conversation or across all conversations; live Claude Code and ACP-pool tasks are tracked by the running app/server (`/api/agent/tasks`).
+
+```
+etude agent tasks [id]
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `id` (optional) | Conversation id (omit to inspect every conversation with active background tasks). |
+
+Output: { conversation, tasks } (with id) or { conversations, tasks: { [id]: [...] } } (without id)
+
+```sh
+etude agent tasks
+etude agent tasks 1a2b3c4d
+```
+
 ### etude agent show
 
 <a id="agent-show"></a>
@@ -10017,9 +10218,9 @@ etude feedback send --dry-run --kind content --card 812 'The audio says a differ
 
 <a id="mcp"></a>
 
-Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for notes, calendars and read-only plugin info, plus etude_help and etude_run for every other command.
+Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, and widget_ui, plus etude_help and etude_run for every other command.
 
-Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, calendar_read/calendar_write, plugins_info, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items and view workspace) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.
+Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, home_summary, calendar_read/calendar_write, plugins_info, widget_ui, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items, view workspace, and view home) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.
 
 ```
 etude mcp [flags]
@@ -10030,7 +10231,7 @@ etude mcp [flags]
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--read-only` | boolean | Only tools that read. |
-| `--core` | boolean | List everyday note, calendar, and plugin-info tools plus etude_help and etude_run. |
+| `--core` | boolean | List everyday note, home_summary, calendar, plugin-info, and widget_ui tools plus etude_help and etude_run. |
 
 Output: JSON-RPC messages on stdout until stdin closes
 

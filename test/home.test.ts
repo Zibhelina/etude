@@ -16,6 +16,7 @@ import {
 import { agentFor } from "../src/core/agent.ts";
 import { drain, install as installSync } from "../src/core/sync/log.ts";
 import { createApp } from "../src/server/app.ts";
+import { run } from "../src/cli/run.ts";
 
 async function openTemp() {
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-home-test-"));
@@ -503,5 +504,200 @@ describe("Home month", () => {
     assert.equal(homeCalendarDays(range, {}, upcoming).get(date).length, 2);
     assert.equal(homeCalendarDays(range, { agenda: [] }, upcoming).get(date)[0].kind, "event");
     assert.equal(homeCalendarDays(range, { agenda: [], calendar: { calendars: [], events: [] } }, upcoming).size, 0);
+  });
+});
+
+describe("Home, study queue flags, and agent inspection CLI", () => {
+  async function cli(home: string, db: string, argv: string[]) {
+    let out = "", err = "";
+    const code = await run(["--db", db, ...argv], {
+      stdout: (s) => (out += s),
+      stderr: (s) => (err += s),
+      stdin: () => "",
+      isTTY: false,
+      env: { ...process.env, ETUDE_HOME: home },
+    });
+    return { code, json: out.trim() ? JSON.parse(out) : null, err };
+  }
+
+  it("supports home summary, spread-backlog --dry-run, cross-process undo-spread, and visit", async () => {
+    const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-home-cli-"));
+    const db = join(dir, "etude.db");
+    try {
+      const e = await Etude.open(db, { home: dir });
+      installSync(e.db);
+      const now = new Date();
+      const overdue = new Date(now.getTime() - 4 * 86_400_000).toISOString();
+      const lastRev = new Date(now.getTime() - 9 * 86_400_000).toISOString();
+      for (let i = 0; i < 14; i++) {
+        e.upsertItem({ id: `hc.${i}`, type: "basic", deck: "Calculus", fields: { front: `Q${i}`, back: `A${i}` } });
+        const card = e.db.get<{ id: number }>("SELECT id FROM cards WHERE item_id = ?", `hc.${i}`)!;
+        e.db.run(
+          "UPDATE cards SET state = 2, due = ?, stability = ?, difficulty = 5, reps = 3, last_review = ? WHERE id = ?",
+          overdue,
+          2 + i * 2,
+          lastRev,
+          card.id,
+        );
+      }
+      const note = e.notes.create({ title: "Integration Notes" });
+      drain(e.db);
+      const beforeDues = e.db.all<{ id: number; due: string }>("SELECT id, due FROM cards ORDER BY id");
+      e.close();
+
+      // Default verb `etude home` -> `home summary`.
+      const sum = await cli(dir, db, ["home"]);
+      assert.equal(sum.code, 0, sum.err);
+      assert.equal(sum.json.today.overdueReview, 14);
+
+      // Dry-run spread previews count without mutating DB or persisting undo token.
+      const dry = await cli(dir, db, ["home", "spread-backlog", "--days", "7", "--dry-run"]);
+      assert.equal(dry.code, 0, dry.err);
+      assert.equal(dry.json.dryRun, true);
+      assert.equal(dry.json.spread, 14);
+      assert.equal(dry.json.days, 7);
+      assert.equal(dry.json.undoToken, null);
+
+      const eCheck = await Etude.open(db, { home: dir });
+      assert.deepEqual(
+        eCheck.db.all<{ id: number; due: string }>("SELECT id, due FROM cards ORDER BY id"),
+        beforeDues,
+        "dry-run must not mutate cards",
+      );
+      eCheck.close();
+
+      // Real spread persists undo token in SQLite; separate CLI invocation undoes by token.
+      const sp = await cli(dir, db, ["home", "spread-backlog", "--days", "7"]);
+      assert.equal(sp.code, 0, sp.err);
+      assert.equal(sp.json.spread, 14);
+      assert.ok(typeof sp.json.undoToken === "string" && sp.json.undoToken.length > 0);
+
+      const und = await cli(dir, db, ["home", "undo-spread", sp.json.undoToken]);
+      assert.equal(und.code, 0, und.err);
+      assert.equal(und.json.restored, 14);
+
+      const eAfter = await Etude.open(db, { home: dir });
+      assert.deepEqual(
+        eAfter.db.all<{ id: number; due: string }>("SELECT id, due FROM cards ORDER BY id"),
+        beforeDues,
+      );
+      // Confirm local_home_spread_undo is NOT synced (zero triggers on that table).
+      const spreadTriggers = eAfter.db.all<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'local_home_spread_undo'",
+      );
+      assert.equal(spreadTriggers.length, 0);
+      eAfter.close();
+
+      // Second spread + zero-card spread must not shadow the previous undo token for tokenless undo-spread.
+      const sp2 = await cli(dir, db, ["home", "spread-backlog", "--days", "5"]);
+      assert.equal(sp2.code, 0, sp2.err);
+      assert.equal(sp2.json.spread, 14);
+      const ePush = await Etude.open(db, { home: dir });
+      ePush.db.run("UPDATE cards SET due = ?", new Date(now.getTime() + 10 * 86_400_000).toISOString());
+      ePush.close();
+      const spEmpty = await cli(dir, db, ["home", "spread-backlog", "--days", "5"]);
+      assert.equal(spEmpty.code, 0, spEmpty.err);
+      assert.equal(spEmpty.json.spread, 0);
+      assert.equal(spEmpty.json.undoToken, null);
+      const eRest = await Etude.open(db, { home: dir });
+      for (const item of sp2.json.previous) {
+        eRest.db.run("UPDATE cards SET due = ? WHERE id = ?", item.spreadDue, item.cardId);
+      }
+      eRest.close();
+      const undLatest = await cli(dir, db, ["home", "undo-spread"]);
+      assert.equal(undLatest.code, 0, undLatest.err);
+      assert.equal(undLatest.json.restored, 14);
+
+      // `home visit` respects dwell threshold and --mutated.
+      const vShort = await cli(dir, db, ["home", "visit", "page", note.id, "--dwell-ms", "2500"]);
+      assert.equal(vShort.code, 0, vShort.err);
+      assert.equal(vShort.json.recorded, false);
+
+      const vLong = await cli(dir, db, ["home", "visit", "page", note.id, "--dwell-ms", "15000"]);
+      assert.equal(vLong.code, 0, vLong.err);
+      assert.equal(vLong.json.recorded, true);
+
+      const vMut = await cli(dir, db, ["home", "visit", "deck", "Calculus", "--mutated"]);
+      assert.equal(vMut.code, 0, vMut.err);
+      assert.equal(vMut.json.recorded, true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("supports study counts/next --warmup, --no-new, --limit, --order and agent search/tasks CLI", async () => {
+    const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-study-cli-"));
+    const db = join(dir, "etude.db");
+    try {
+      const e = await Etude.open(db, { home: dir });
+      const now = new Date();
+      const overdue = new Date(now.getTime() - 3 * 86_400_000).toISOString();
+      const lastRev = new Date(now.getTime() - 8 * 86_400_000).toISOString();
+      for (let i = 0; i < 4; i++) {
+        e.upsertItem({ id: `nw.${i}`, type: "basic", deck: "Physics", fields: { front: `N${i}`, back: `A${i}` } });
+      }
+      const revCardIds: number[] = [];
+      for (let i = 0; i < 12; i++) {
+        e.upsertItem({ id: `rv.${i}`, type: "basic", deck: "Physics", fields: { front: `R${i}`, back: `A${i}` } });
+        const card = e.db.get<{ id: number }>("SELECT id FROM cards WHERE item_id = ?", `rv.${i}`)!;
+        revCardIds.push(card.id);
+        e.db.run(
+          "UPDATE cards SET state = 2, due = ?, stability = ?, difficulty = 5, reps = 3, last_review = ? WHERE id = ?",
+          overdue,
+          1 + i * 3,
+          lastRev,
+          card.id,
+        );
+      }
+      const a = agentFor(e);
+      const conv = a.createConversation("custom:test");
+      a.renameConversation(conv.id, "Quantum Mechanics Study");
+      e.db.run(
+        "INSERT INTO agent_messages (conversation_id, role, content, created, undone) VALUES (?, 'user', ?, ?, 0)",
+        conv.id,
+        JSON.stringify({ text: "Explain the Schrodinger equation eigenvalues" }),
+        now.toISOString(),
+      );
+      e.close();
+
+      // study counts with --warmup --limit 5
+      const cWarm = await cli(dir, db, ["study", "counts", "--warmup", "--limit", "5"]);
+      assert.equal(cWarm.code, 0, cWarm.err);
+      assert.equal(cWarm.json.new, 0);
+      assert.equal(cWarm.json.review, 5);
+
+      // study next with --warmup --limit 5 picks highest retrievability card (revCardIds[11]).
+      const nWarm = await cli(dir, db, ["study", "next", "--warmup", "--limit", "5"]);
+      assert.equal(nWarm.code, 0, nWarm.err);
+      assert.equal(nWarm.json.card.cardId, revCardIds[11]);
+      assert.equal(nWarm.json.counts.new, 0);
+      assert.equal(nWarm.json.counts.review, 5);
+
+      // study next with --no-new --order retrievability --limit 3
+      const nNoNew = await cli(dir, db, ["study", "next", "--no-new", "--order", "retrievability", "--limit", "3"]);
+      assert.equal(nNoNew.code, 0, nNoNew.err);
+      assert.equal(nNoNew.json.card.cardId, revCardIds[11]);
+      assert.equal(nNoNew.json.counts.new, 0);
+      assert.equal(nNoNew.json.counts.review, 3);
+
+      // agent search & agent tasks
+      const srch = await cli(dir, db, ["agent", "search", "eigenvalues", "--limit", "5"]);
+      assert.equal(srch.code, 0, srch.err);
+      assert.equal(srch.json.length, 1);
+      assert.equal(srch.json[0].id, conv.id);
+
+      const tasksAll = await cli(dir, db, ["agent", "tasks"]);
+      assert.equal(tasksAll.code, 0, tasksAll.err);
+      assert.deepEqual(tasksAll.json, { conversations: [], tasks: {} });
+
+      const tasksOne = await cli(dir, db, ["agent", "tasks", conv.id]);
+      assert.equal(tasksOne.code, 0, tasksOne.err);
+      assert.deepEqual(tasksOne.json, { conversation: conv.id, tasks: [] });
+
+      const tasksMissing = await cli(dir, db, ["agent", "tasks", "nonexistent"]);
+      assert.notEqual(tasksMissing.code, 0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

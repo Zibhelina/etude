@@ -53,7 +53,7 @@ import { isNativeApp } from "@/lib/platform";
 import { TooSmall, useTooSmall } from "@/components/too-small";
 import { reportShell, setShellHandler } from "@/lib/view-remote";
 import { setNotesPagesOpen, SHOW_CHATS_EVENT, useNotesPagesOpen } from "@/lib/sidebar-slot";
-import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, needsAsyncDesktopHomeMigration, useSidebarPrefs, WORKSPACE_PRESETS_BY_ID } from "@/lib/sidebar-prefs";
+import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, needsAsyncDesktopHomeMigration, setWorkspaceHome, useSidebarPrefs, WORKSPACE_HOME_CHOICES, WORKSPACE_PRESETS_BY_ID, type WorkspaceHomeChoice } from "@/lib/sidebar-prefs";
 import { useHomeDwell } from "@/lib/dwell";
 import { refreshSidebarDueBadge } from "@/lib/home";
 import { isScreenPath } from "@/lib/screen-tabs";
@@ -455,6 +455,17 @@ export function App() {
         if (!(c.preset in WORKSPACE_PRESETS_BY_ID)) throw new Error(`unknown workspace preset "${String(c.preset)}"`);
         applyWorkspacePreset(c.preset);
         const home = getWorkspaceHome();
+        if (c.go) navigate(home);
+        pushPrefs(c.go ? home : undefined);
+      } else if (c.action === "workspace-home") {
+        if (!(WORKSPACE_HOME_CHOICES as readonly string[]).includes(c.home)) {
+          throw new Error(`unknown startup home "${String(c.home)}"`);
+        }
+        const home = c.home as WorkspaceHomeChoice;
+        if (getSidebarPrefs().hidden.includes(home)) {
+          throw new Error(`cannot set startup home to hidden sidebar item "${home}" (show it first)`);
+        }
+        setWorkspaceHome(home);
         if (c.go) navigate(home);
         pushPrefs(c.go ? home : undefined);
       }

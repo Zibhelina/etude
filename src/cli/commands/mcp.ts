@@ -88,7 +88,7 @@ const TOOLS: Tool[] = [
         title: str("Its title (for a file, a name with an extension: main.py)."),
         parent: str("The folder or page to put it in (id, title or path). Top level when left out."),
         kind: { type: "string", enum: ["page", "folder", "file", "web", "kanban", "canvas", "pdf"], description: "page by default." },
-        markdown: str("A page's body as Markdown: headings, lists, - [ ] to-dos, tables, code, $math$, > [!note] callouts, ![alt](picture path), [[links]] to other notes."),
+        markdown: str("A page's body as Markdown: headings, lists, tri-state to-dos (- [ ] open, - [/] partial/in-progress, - [x] done), tables, code, $math$, > [!note] callouts, images with optional width (![alt|320](picture path) or ![[img.png|320]]), [[links]] to other notes."),
         content: str("A file's text or a web file's HTML."),
         columns: str('A kanban board\'s columns, comma separated ("Backlog,This week,Done").'),
         pdf: str("kind pdf: the PDF file on disk."),
@@ -107,7 +107,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "notes_append",
-    description: "Add to a note without touching anything already there. A page takes Markdown (or block JSON for what Markdown can't say) at the end (default), at the top, at the end of the section under a heading, or before top-level block N; a file or web file takes text at the end, the top, or before line N. Returns what was added.",
+    description: "Add to a note without touching anything already there. A page takes Markdown (including tri-state to-dos - [ ] / - [/] / - [x] and sized images ![alt|320](src) / ![[img.png|320]]) or block JSON (for side-by-side columns blocks, toggles, image align/width, and other rich nodes) at the end (default), at the top, at the end of the section under a heading, or before top-level block N; a file or web file takes text at the end, the top, or before line N. Returns what was added.",
     inputSchema: {
       type: "object",
       properties: { note: NOTE, markdown: str("What to add: Markdown for a page, plain text for a file."), json: str("Pages: blocks as JSON (one node, a list, or a doc), like notes_block prints."), under: str("Pages: a heading; add at the end of its section."), at: num("Before top-level block N (pages, 0 = top) or line N (files, 1 = first)."), top: bool("At the very top.") },
@@ -123,7 +123,7 @@ const TOOLS: Tool[] = [
   {
     name: "notes_patch",
     description:
-      "Replace a piece of a page or file, like find-and-replace. On a page it works on the Markdown notes_read shows and only rewrites the blocks it touches; on a file or web file on the exact text. old must appear exactly once (or set all); on a page it may span several blocks. Tick a to-do with old \"- [ ] Lab 2\", new \"- [x] Lab 2\"; an empty new deletes. Blocks marked * in notes_read keep their formatting when old sits inside one run of their text; otherwise use notes_block (or force, which loses what Markdown can't say).",
+      "Replace a piece of a page or file, like find-and-replace. On a page it works on the Markdown notes_read shows and only rewrites the blocks it touches; on a file or web file on the exact text. old must appear exactly once (or set all); on a page it may span several blocks. Update a tri-state to-do with old \"- [ ] Lab 2\" and new \"- [/] Lab 2\" (partial) or \"- [x] Lab 2\" (done), or resize an image with ![alt|320](src) / ![[img.png|320]]; an empty new deletes. Blocks marked * in notes_read keep their formatting when old sits inside one run of their text; otherwise use notes_block (or force, which loses what Markdown can't say).",
     inputSchema: { type: "object", properties: { note: NOTE, old: str("The text to replace, as it reads in notes_read."), new: str("What goes in its place (empty to delete)."), all: bool("Every place it appears."), force: bool("Pages: rewrite blocks Markdown can't hold whole anyway.") }, required: ["note", "old", "new"] },
     argv: (a) => {
       if (a.old === undefined || a.old === null) throw new CliError("old is required");
@@ -134,7 +134,7 @@ const TOOLS: Tool[] = [
   {
     name: "notes_block",
     description:
-      "One top-level block of a page as the editor's own JSON node, for anything Markdown can't say: columns, toggles (details), callouts, portals and embeds, flashcards, coloured or resized text, alignment. get prints it (copy a real one to learn the shape); set replaces it with JSON (one node or a list) or Markdown; move puts it (and count-1 after it) before block to; delete removes it. Numbers come from notes_read with blocks: true.",
+      "One top-level block of a page as the editor's own JSON node, for anything Markdown can't say: side-by-side columns blocks, toggles (details), callouts, portals and embeds, flashcards, images with width and align (left/center/right), coloured or resized text, and block alignment. get prints it (copy a real one to learn the shape); set replaces it with JSON (one node or a list) or Markdown; move puts it (and count-1 after it) before block to; delete removes it. Numbers come from notes_read with blocks: true.",
     inputSchema: {
       type: "object",
       properties: { note: NOTE, n: num("The block's number (0 = first)."), action: { type: "string", enum: ["get", "set", "move", "delete"] }, json: { description: "set: the new block(s) as JSON (object, list, or a JSON string)." }, markdown: str("set: the new block(s) as Markdown."), to: num("move: before this block (the page's length = the end)."), count: num("move/delete: this many blocks from n.") },
@@ -335,11 +335,11 @@ const TOOLS: Tool[] = [
   {
     name: "notes_view",
     description:
-      "What the open Etude app shows, and changing it the way the person could with the mouse. show: the screen, the Notebook's panes (numbered from 1, each with its tabs, tab groups, pins and size), the sidebar mode, hidden sidebar items, workspace preset and default home, Notes' pages and the Ask panel. open: a note (or, with no note, a New tab) as a tab, in place of the front page, or in a pane of its own on a side (right, left, top, bottom) of another. close: a tab, or a whole pane. close-others: every other unpinned tab in that tab's pane. focus: a tab or a pane. pin / unpin a tab; icon: a pinned tab's icon (an emoji; clear for the page's own). move: a tab into a pane's tabs (before a tab) or, with side, to a side of a pane. group: tabs into a new group (name, color) or an existing one (group). group-edit: rename, recolour, fold or unfold a group. ungroup: a whole group, or one tab out of its group. group-close: a group and its tabs. group-move: a whole group along its strip (before) or into another pane. resize: a pane's share of its split (size 0.05–0.95). zoom: a pane's own zoom (in, out, reset, or a size like 1.25), the rest of the window as it is. sidebar: open, rail or none. sidebar-items: inspect or toggle visible desktop sidebar items (show, hide, only, or reset; keeps at least one item visible). workspace: inspect or switch workspace focus preset (study, agents, calendar, flashcards, or notes; optional go navigates straight to its home route). pages: show or hide Notes' page tree. panel: open or close the Ask side panel. go: another screen (notes, library, agents, calendar, agenda, study, browse, stats, archive, types, market, settings, or a path). Tabs are notes (id, its start, title or path) or the chat:… / new:… ids show lists; panes are a number, an open tab or \"chat\". Needs the app open on this computer.",
+      "What the open Etude app shows, and changing it the way the person could with the mouse. show: the screen, the Notebook's panes (numbered from 1, each with its tabs, tab groups, pins and size), the sidebar mode, hidden sidebar items, workspace preset and default home, Notes' pages and the Ask panel. open: a note (or, with no note, a New tab) as a tab, in place of the front page, or in a pane of its own on a side (right, left, top, bottom) of another. close: a tab, or a whole pane. close-others: every other unpinned tab in that tab's pane. focus: a tab or a pane. pin / unpin a tab; icon: a pinned tab's icon (an emoji; clear for the page's own). move: a tab into a pane's tabs (before a tab) or, with side, to a side of a pane. group: tabs into a new group (name, color) or an existing one (group). group-edit: rename, recolour, fold or unfold a group. ungroup: a whole group, or one tab out of its group. group-close: a group and its tabs. group-move: a whole group along its strip (before) or into another pane. resize: a pane's share of its split (size 0.05–0.95). zoom: a pane's own zoom (in, out, reset, or a size like 1.25), the rest of the window as it is. sidebar: open, rail or none. sidebar-items: inspect or toggle visible desktop sidebar items (all 10 items including /start; show, hide, only, or reset; keeps at least one item visible). workspace: inspect or switch workspace focus preset (study, agents, calendar, flashcards, or notes; optional go navigates straight to its home route). home: inspect or set the default startup home screen (home/start -> /start, library -> /, notes -> /notes, agents -> /agents, agenda/calendar -> /agenda; optional go navigates there right now). pages: show or hide Notes' page tree. panel: open or close the Ask side panel. go: another screen (home/start -> /start, library -> /, notes, agents, calendar, agenda, study, browse, stats, archive, types, market, settings, or a path). Tabs are notes (id, its start, title or path) or the chat:… / new:… ids show lists; panes are a number, an open tab or \"chat\". Needs the app open on this computer.",
     inputSchema: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["show", "open", "close", "close-others", "focus", "pin", "unpin", "icon", "move", "group", "group-edit", "ungroup", "group-close", "group-move", "resize", "zoom", "sidebar", "sidebar-items", "workspace", "pages", "panel", "go"] },
+        action: { type: "string", enum: ["show", "open", "close", "close-others", "focus", "pin", "unpin", "icon", "move", "group", "group-edit", "ungroup", "group-close", "group-move", "resize", "zoom", "sidebar", "sidebar-items", "workspace", "home", "pages", "panel", "go"] },
         note: str("The tab or note it acts on (open: leave out for a New tab)."),
         tabs: { type: "array", items: { type: "string" }, description: "group: the tabs to put in it." },
         where: { type: "string", enum: ["right", "left", "top", "bottom", "tab", "replace"], description: "open: a pane on that side, a new tab (default), or in place of the front page." },
@@ -355,14 +355,14 @@ const TOOLS: Tool[] = [
         size: { type: "number", description: "resize: the pane's share of its split, 0.05 to 0.95." },
         zoom: str("zoom: in, out, reset, or a size (1.25 or 125%, from 50% to 300%)."),
         mode: { type: "string", enum: ["open", "rail", "none"], description: "sidebar: open wide, folded to icons, or hidden." },
-        show: { type: "array", items: { type: "string" }, description: "sidebar-items: routes or screen names to show in the sidebar (e.g. [\"/agents\", \"/notes\"])." },
-        hide: { type: "array", items: { type: "string" }, description: "sidebar-items: routes or screen names to hide from the sidebar (keeps at least one item visible)." },
-        only: { type: "array", items: { type: "string" }, description: "sidebar-items: keep only these sidebar routes or screen names visible and hide the rest." },
-        reset: bool("sidebar-items: true shows all 9 sidebar items and resets workspace mode to study."),
+        show: { type: "array", items: { type: "string" }, description: "sidebar-items: routes or screen names to show in the sidebar (e.g. [\"/start\", \"/agents\", \"/notes\"])." },
+        hide: { type: "array", items: { type: "string" }, description: "sidebar-items: routes or screen names to hide from the sidebar (e.g. [\"/start\", \"/market\"]; keeps at least one item visible)." },
+        only: { type: "array", items: { type: "string" }, description: "sidebar-items: keep only these sidebar routes or screen names visible and hide the rest (e.g. [\"/start\", \"/notes\"])." },
+        reset: bool("sidebar-items: true shows all 10 sidebar items (including /start) and resets workspace mode to study."),
         preset: { type: "string", enum: ["study", "agents", "calendar", "flashcards", "notes"], description: "workspace: focus preset to apply (leave out to inspect the current workspace)." },
-        go: bool("workspace: true also navigates the open window to the preset's default home route."),
+        go: bool("workspace, home: true also navigates the open window to that home route right now."),
         open: { type: "boolean", description: "pages, panel: show (true) or hide (false)." },
-        route: str("go: a screen name (library, notes, agents, calendar, agenda, browse, stats, market, settings) or path."),
+        route: str("go: a screen name (home/start -> /start, library -> /, notes, agents, calendar, agenda, browse, stats, archive, types, market, settings) or path. home: startup home screen (home/start -> /start, library -> /, notes -> /notes, agents -> /agents, agenda/calendar -> /agenda; leave out to inspect)."),
       },
       required: ["action"],
     },
@@ -418,6 +418,8 @@ const TOOLS: Tool[] = [
         }
         case "workspace":
           return { argv: ["view", "workspace", ...(a.go === true ? ["--go"] : []), ...(a.preset ? ["--", String(a.preset)] : [])] };
+        case "home":
+          return { argv: ["view", "home", ...(a.go === true ? ["--go"] : []), ...(a.route ? ["--", String(a.route)] : [])] };
         case "pages":
         case "panel":
           if (typeof a.open !== "boolean") throw new CliError(`${a.action} needs open`);
@@ -431,16 +433,25 @@ const TOOLS: Tool[] = [
     writes: true,
   },
   {
+    name: "home_summary",
+    description:
+      "Morning Desk daily snapshot (read-only): state (blank|early|seasoned|caught_up|returning), today's due/overdue/warmup counts and decks, Jump Back In recent notes/decks/chats, upcoming 7-day exams/events/tasks, and progress.",
+    inputSchema: { type: "object", properties: {} },
+    argv: () => ({ argv: ["home", "summary"] }),
+  },
+  {
     name: "calendar_read",
     description:
-      "Read Etude's local-first calendar and agenda (read-only). calendars: list calendars. events: list expanded recurring & single event occurrences across [start, end) with optional calendar filter, text query, and daily FSRS due-card forecast. get: fetch one raw event by id. agenda: list deck exam deadlines and open kanban board due dates.",
+      "Read Etude's local-first calendar and agenda (read-only). calendars: list calendars. events: list expanded recurring & single event occurrences across [start, end) with optional calendar/calendars filter, include_cancelled, text query, and daily FSRS due-card forecast. get: fetch one raw event by id. agenda: list deck exam deadlines and open kanban board due dates. export_ics: export one, several, or all calendars as raw RFC 5545 iCalendar text.",
     inputSchema: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["calendars", "events", "get", "agenda"], description: "Operation to perform (default: events)." },
+        action: { type: "string", enum: ["calendars", "events", "get", "agenda", "export_ics"], description: "Operation to perform (default: events)." },
         start: str("events: range start (YYYY-MM-DD or ISO-8601). Defaults to today."),
         end: str("events: range end (YYYY-MM-DD or ISO-8601). Defaults to 30 days after start."),
-        calendar: str("events: filter to one calendar (id or exact name)."),
+        calendar: str("events, export_ics: filter to one calendar (id or exact name)."),
+        calendars: { type: "array", items: { type: "string" }, description: "events, export_ics: filter to one or more calendars (ids or exact names)." },
+        include_cancelled: bool("events: include cancelled events."),
         query: str("events: case-insensitive substring search across title, description, location, URL, and linked deck."),
         id: str("get: event id."),
         past: bool("agenda: also include past exam deadlines."),
@@ -449,6 +460,10 @@ const TOOLS: Tool[] = [
     },
     argv: (a) => {
       const act = a.action ?? "events";
+      const calFlags = [
+        ...flag("calendar", a.calendar),
+        ...(Array.isArray(a.calendars) ? a.calendars.map((c: unknown) => `--calendar=${String(c)}`) : []),
+      ];
       switch (act) {
         case "calendars":
           return { argv: ["calendar", "list"] };
@@ -459,8 +474,9 @@ const TOOLS: Tool[] = [
               "events",
               ...flag("start", a.start),
               ...flag("end", a.end),
-              ...flag("calendar", a.calendar),
+              ...calFlags,
               ...flag("query", a.query),
+              ...flag("include-cancelled", a.include_cancelled),
               ...flag("forecast", a.forecast),
             ],
           };
@@ -469,6 +485,8 @@ const TOOLS: Tool[] = [
           return { argv: ["calendar", "get", "--", String(a.id)] };
         case "agenda":
           return { argv: ["agenda", "list", ...flag("past", a.past)] };
+        case "export_ics":
+          return { argv: ["calendar", "export", ...calFlags] };
         default:
           throw new CliError(`no action ${act}`);
       }
@@ -477,7 +495,7 @@ const TOOLS: Tool[] = [
   {
     name: "calendar_write",
     description:
-      "Create, update, delete, or import local calendars and events (all-day events use inclusive start and exclusive end YYYY-MM-DD; timed events use ISO-8601). Actions: add_event, update_event, remove_event (use scope: this|following|all and occurrence for recurring series), create_calendar, edit_calendar, delete_calendar (requires confirm: true), import_ics (raw RFC 5545 text via `ics`, idempotent upsert). External URL subscriptions/sync remain user-only via CLI or UI.",
+      "Create, update, delete, or import local calendars and events (all-day events use inclusive start and exclusive end YYYY-MM-DD; timed events use ISO-8601 with optional IANA timezone). Actions: add_event, update_event, remove_event (use scope: this|following|all and occurrence for recurring series), create_calendar, edit_calendar, delete_calendar (requires confirm: true), import_ics (raw RFC 5545 text via `ics`, idempotent upsert). External URL subscriptions/sync remain user-only via CLI or UI.",
     inputSchema: {
       type: "object",
       properties: {
@@ -493,6 +511,7 @@ const TOOLS: Tool[] = [
         start: str("add_event / update_event: start ISO-8601 timestamp or YYYY-MM-DD (all-day)."),
         end: str("add_event / update_event: end ISO-8601 timestamp or exclusive YYYY-MM-DD (all-day)."),
         all_day: bool("add_event / update_event: true for all-day, false for timed."),
+        timezone: str("add_event / update_event: IANA timezone for recurring timed events (e.g. America/Vancouver). Empty string clears on update."),
         rrule: str("add_event / update_event: RFC 5545 recurrence rule (e.g. FREQ=WEEKLY;BYDAY=TU,TH). Empty string clears on update."),
         scope: { type: "string", enum: ["this", "following", "all"], description: "update_event / remove_event: recurring edit scope (default: all)." },
         occurrence: str("update_event / remove_event: original occurrenceKey (required for scope this or following)."),
@@ -501,6 +520,8 @@ const TOOLS: Tool[] = [
         description: str("Event or calendar description."),
         color: str("Hex color (#rrggbb). Empty string clears event color override on update."),
         visible: bool("create_calendar / edit_calendar: show (true) or hide (false) the calendar."),
+        default: bool("create_calendar / edit_calendar: true makes this the default local calendar."),
+        order: num("edit_calendar: sort order integer."),
         reminders: { type: "array", items: { type: "number" }, description: "add_event / update_event: reminder minutes before start (e.g. [15, 60]; [] clears on update)." },
         status: { type: "string", enum: ["confirmed", "tentative", "cancelled"], description: "add_event / update_event: event status." },
         linked_note: str("add_event / update_event: linked Etude note id (empty string clears on update)."),
@@ -532,6 +553,7 @@ const TOOLS: Tool[] = [
               `--start=${need("start")}`,
               ...flag("end", a.end),
               ...(a.all_day === true ? ["--all-day"] : []),
+              ...flag("timezone", a.timezone),
               ...flag("rrule", a.rrule),
               ...flag("location", a.location),
               ...flag("url", a.url),
@@ -557,6 +579,7 @@ const TOOLS: Tool[] = [
               ...flag("start", a.start),
               ...flag("end", a.end),
               ...(a.all_day === true ? ["--all-day"] : a.all_day === false ? ["--timed"] : []),
+              ...optClear("timezone", a.timezone),
               ...optClear("rrule", a.rrule),
               ...(a.location !== undefined ? [`--location=${a.location ?? ""}`] : []),
               ...optClear("url", a.url),
@@ -590,6 +613,7 @@ const TOOLS: Tool[] = [
               ...flag("color", a.color),
               ...flag("description", a.description),
               ...(a.visible === false ? ["--hidden"] : []),
+              ...(a.default === true ? ["--default"] : []),
               "--",
               need("name"),
             ],
@@ -603,6 +627,8 @@ const TOOLS: Tool[] = [
               ...flag("color", a.color),
               ...(a.description !== undefined ? [`--description=${a.description ?? ""}`] : []),
               ...(a.visible === true ? ["--visible"] : a.visible === false ? ["--hidden"] : []),
+              ...(a.default === true ? ["--default"] : []),
+              ...flag("order", a.order),
               "--",
               need("calendar"),
             ],
@@ -681,7 +707,7 @@ const TOOLS: Tool[] = [
   {
     name: "etude_help",
     description:
-      "Look up Etude CLI commands (decks, cards, calendar, agenda, practice, stats, settings, themes, plugins, view/sidebar/workspace presets, Market…) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For direct calendar access, prefer calendar_read and calendar_write; for interactive chat widget design tokens/classes/templates, prefer widget_ui. Note: plugin mutations (install/enable/disable/permissions/uninstall/new) are user-only; read-only inspection and ui.style/ui.layout validation are available via plugins_info or `plugin list|show|validate-ui`.",
+      "Look up Etude CLI commands (home, decks, cards, calendar, agenda, practice/warmup, stats, settings, themes, plugins, view/sidebar/workspace/home presets, Market…) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For Home's daily snapshot use home_summary; for direct calendar access prefer calendar_read and calendar_write; for declarative JSON widgets and .ew-* HTML widget docs/validation prefer widget_ui. Note: plugin mutations (install/enable/disable/permissions/uninstall/new) are user-only; read-only inspection and ui.style/ui.layout validation are available via plugins_info or `plugin list|show|validate-ui`.",
     inputSchema: { type: "object", properties: { query: str("A group name, words, or \"widget\" for the built-in Widget UI Kit.") } },
     argv: () => ({ argv: [] }),
   },
@@ -698,16 +724,16 @@ const TOOLS: Tool[] = [
 
 const DEFERRED_TOOLS = new Set(["notes_block", "notes_kanban", "notes_organize", "notes_view"]);
 const CORE_HELP_DESCRIPTION =
-  "Look up Etude CLI commands (decks, cards, calendar, agenda, practice, stats, settings, themes, plugins, Market, plus note block/canvas/kanban/move/archive/pin/portal and view panes/tabs/sidebar-items/workspace presets) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For direct calendar access, prefer calendar_read and calendar_write; for read-only plugin inspection and ui.style/ui.layout validation, prefer plugins_info; for chat widget classes/tokens/templates, prefer widget_ui.";
+  "Look up Etude CLI commands (home, decks, cards, calendar, agenda, practice/warmup, stats, settings, themes, plugins, Market, plus note block/canvas/kanban/move/archive/pin/portal and view panes/tabs/sidebar-items/workspace/home) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For Home's daily snapshot use home_summary; for direct calendar access prefer calendar_read and calendar_write; for read-only plugin inspection and ui.style/ui.layout validation prefer plugins_info; for declarative JSON widgets and .ew-* HTML widget docs/validation prefer widget_ui.";
 
 command({
   name: "mcp",
-  summary: "Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for notes, calendars and read-only plugin info, plus etude_help and etude_run for every other command.",
+  summary: "Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for Home, notes, calendars, read-only plugin info, and widget_ui, plus etude_help and etude_run for every other command.",
   description:
-    "Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, calendar_read/calendar_write, plugins_info, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items and view workspace) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.",
+    "Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, home_summary, calendar_read/calendar_write, plugins_info, widget_ui, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items, view workspace, and view home) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.",
   flags: [
     { name: "read-only", type: "boolean", description: "Only tools that read." },
-    { name: "core", type: "boolean", description: "List everyday note, calendar, and plugin-info tools plus etude_help and etude_run." },
+    { name: "core", type: "boolean", description: "List everyday note, home_summary, calendar, plugin-info, and widget_ui tools plus etude_help and etude_run." },
   ],
   noDb: true,
   examples: ["etude mcp --db ~/Etude/etude.db", "claude mcp add etude -- etude mcp --db ~/Etude/etude.db"],
@@ -776,7 +802,8 @@ command({
         (parsed && (ownVal(parsed.values, "out") || ownVal(parsed.values, "output"))) ||
         (!parsed && flagPart.some((a) => a === "-o" || a === "--out" || a === "--output" || a.startsWith("--out=") || a.startsWith("--output=")))
       );
-      if (readOnly && ((cmd && Object.hasOwn(cmd, "writes") && cmd.writes) || writesFile) && !isDry && !isHelp)
+      const readOnlySafeTool = name === "calendar_read" && !writesFile;
+      if (readOnly && !readOnlySafeTool && ((cmd && Object.hasOwn(cmd, "writes") && cmd.writes) || writesFile) && !isDry && !isHelp)
         return { text: `\`etude ${cmd?.name ?? inv.argv.join(" ")}\` writes, and this server is read-only`, isError: true };
       const r = await exec(inv.argv, inv.stdin ?? "");
       const text = (r.out || "").trim() + (r.code !== 0 ? (r.out ? "\n" : "") + (r.err || `exit ${r.code}`).trim() : "");
@@ -812,8 +839,8 @@ command({
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "etude", version: VERSION },
           instructions: coreOnly
-            ? 'Etude\'s notes, calendar and practice collection. Core tools listed: notes_tree, notes_search, notes_read, notes_create, notes_append, notes_patch, notes_canvas, notes_edit, calendar_read, calendar_write, plugins_info, widget_ui. Read calendars, expanded recurring events, due-card forecasts and exam/task agenda with calendar_read; add, edit, delete or import local events and calendars with calendar_write (external URL subscribe/sync is user-only). Inspect installed/bundled plugins and validate ui.style CSS or ui.layout JSON read-only with plugins_info (plugin install/enable/disable/permissions/uninstall is user-only in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call widget_ui (or etude_help("widget")) before authoring ```widget HTML to use Etude\'s built-in .ew-* classes, --ew-* tokens, and Computer Modern math typography. For raw page blocks, kanban boards, moving/archiving/pinning/portals, open panes/tabs, sidebar visibility (`view sidebar-items`), workspace focus presets (`view workspace`), decks, cards, practice and everything else: call etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.'
-            : 'Etude\'s notes, calendar and practice collection. Find notes with notes_tree or notes_search and read them with notes_read. Change pages and files with notes_patch (find-and-replace) and notes_append, and anything Markdown can\'t say with notes_block. Draw on canvases with notes_canvas and work kanban boards with notes_kanban. notes_edit changes titles, icons, looks or a whole body; notes_organize moves, archives, deletes, pins and opens portals. notes_view shows what the open app has on screen, opens, splits, closes or focuses notes (or switches screens including calendar), customizes visible sidebar items (sidebar-items), and switches workspace focus presets (workspace: study, agents, calendar, flashcards, notes). Read calendars, expanded recurring events, due-card forecasts and exam/task agenda with calendar_read; add, edit, delete or import local events and calendars with calendar_write. Interface plugins (ui.style safe CSS, ui.layout declarative shell overrides, ui.screen sandboxed full-screen views): inspect installed/bundled plugins and validate CSS or layout JSON read-only with plugins_info (or plugin list/show/validate-ui); installing, enabling, disabling, changing permissions, or uninstalling plugins is user-only (ask the user to do it in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call widget_ui (or etude_help("widget")) before authoring ```widget HTML to use Etude\'s built-in .ew-* classes, --ew-* tokens, and Computer Modern math typography. Decks, cards, practice and everything else: etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.',
+            ? 'Etude\'s Home, notes, calendar and practice collection. Core tools listed: notes_tree, notes_search, notes_read, notes_create, notes_append, notes_patch, notes_canvas, notes_edit, home_summary, calendar_read, calendar_write, plugins_info, widget_ui. Check today\'s Morning Desk snapshot (state, due/overdue/warmup counts, Jump Back In, 7-day upcoming) with home_summary; spread backlogs via etude_run(["home","spread-backlog"]) or run warm-up queues with study next --warmup. Read calendars, expanded recurring events, due-card forecasts, exam/task agenda and RFC 5545 export_ics with calendar_read; add, edit (including IANA timezone), delete or import local events and calendars with calendar_write (external URL subscribe/sync is user-only). Inspect installed/bundled plugins and validate ui.style CSS or ui.layout JSON read-only with plugins_info (plugin install/enable/disable/permissions/uninstall is user-only in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call widget_ui (or etude_help("widget")) before authoring ```widget blocks: prefer declarative JSON widgets (kind: tree | graph | plane | trace | plot | surface3d | equation | manim) validated via widget_ui(validate=...), or use Etude\'s frameless .ew-* HTML kit and --ew-* tokens with Computer Modern math typography. For raw page blocks, kanban boards, moving/archiving/pinning/portals, open panes/tabs, the 10 sidebar items including /start (`view sidebar-items`), workspace focus presets (`view workspace`), default startup home (`view home`), decks, cards, practice and everything else: call etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.'
+            : 'Etude\'s Home, notes, calendar and practice collection. Check today\'s Morning Desk snapshot (state, due/overdue/warmup counts, Jump Back In, 7-day upcoming) with home_summary; spread backlogs via etude_run(["home","spread-backlog"]) or run warm-up queues with study next --warmup. Find notes with notes_tree or notes_search and read them with notes_read. Change pages and files with notes_patch (find-and-replace, incl. tri-state to-dos - [/] and image widths ![alt|320](src)) and notes_append, and anything Markdown can\'t say (columns, toggles, image align/width) with notes_block. Draw on canvases with notes_canvas and work kanban boards with notes_kanban. notes_edit changes titles, icons, looks or a whole body; notes_organize moves, archives, deletes, pins and opens portals. notes_view shows what the open app has on screen, opens, splits, closes or focuses notes (or switches screens including /start Home and /agenda Calendar), customizes the 10 visible sidebar items including /start (sidebar-items), sets the default startup screen (home), and switches workspace focus presets (workspace: study, agents, calendar, flashcards, notes). Read calendars, expanded recurring events, due-card forecasts, exam/task agenda and RFC 5545 export_ics with calendar_read; add, edit (including IANA timezone), delete or import local events and calendars with calendar_write. Interface plugins (ui.style safe CSS, ui.layout declarative shell overrides, ui.screen sandboxed full-screen views): inspect installed/bundled plugins and validate CSS or layout JSON read-only with plugins_info (or plugin list/show/validate-ui); installing, enabling, disabling, changing permissions, or uninstalling plugins is user-only (ask the user to do it in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call widget_ui (or etude_help("widget")) before authoring ```widget blocks: prefer declarative JSON widgets (kind: tree | graph | plane | trace | plot | surface3d | equation | manim) validated via widget_ui(validate=...), or use Etude\'s frameless .ew-* HTML kit and --ew-* tokens with Computer Modern math typography. Decks, cards, practice and everything else: etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.',
         });
       }
       if (method === "ping") return reply({});

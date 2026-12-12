@@ -136,6 +136,44 @@ command({
 });
 
 command({
+  name: "agent search",
+  summary: "Search assistant conversations by title or message text, newest first.",
+  args: [{ name: "query", description: "Words to look for.", required: true, variadic: true }],
+  flags: [{ name: "limit", type: "number", description: "At most this many results.", default: 40 }],
+  examples: ['etude agent search "linear algebra"', "etude agent search eigenvalues --limit 10"],
+  output: "array of { id, snippet, role }",
+  run(ctx) {
+    const q = Array.isArray(ctx.args.query) ? ctx.args.query.join(" ") : String(ctx.args.query);
+    return agentFor(ctx.e).searchConversations(q, ctx.flags.limit ?? 40);
+  },
+});
+
+command({
+  name: "agent tasks",
+  summary: "List active on-disk background tasks (such as Hermes tasks) for one conversation or across all conversations; live Claude Code and ACP-pool tasks are tracked by the running app/server (`/api/agent/tasks`).",
+  args: [{ name: "id", description: "Conversation id (omit to inspect every conversation with active background tasks)." }],
+  examples: ["etude agent tasks", "etude agent tasks 1a2b3c4d"],
+  output: "{ conversation, tasks } (with id) or { conversations, tasks: { [id]: [...] } } (without id)",
+  async run(ctx) {
+    const a = agentFor(ctx.e);
+    await a.readyTasks();
+    try {
+      if (ctx.args.id) {
+        const id = String(ctx.args.id);
+        a.conversation(id);
+        return { conversation: id, tasks: a.backgroundTasks(id) };
+      }
+      const ids = a.backgroundConversationIds();
+      const tasks: Record<string, ReturnType<typeof a.backgroundTasks>> = {};
+      for (const id of ids) tasks[id] = a.backgroundTasks(id);
+      return { conversations: ids, tasks };
+    } catch (e) {
+      throw agentError(e);
+    }
+  },
+});
+
+command({
   name: "agent show",
   summary: "One conversation with all its messages, the commands run and their output.",
   args: [{ name: "id", description: "Conversation id.", required: true }],

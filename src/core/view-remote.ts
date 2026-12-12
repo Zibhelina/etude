@@ -11,8 +11,10 @@ export type ViewSide = "left" | "right" | "top" | "bottom";
 export type ViewWhere = ViewSide | "tab" | "replace";
 
 export type SidebarMode = "open" | "rail" | "none";
-export const SIDEBAR_ROUTES = ["/", "/notes", "/agents", "/browse", "/stats", "/agenda", "/archive", "/types", "/market"] as const;
+export const SIDEBAR_ROUTES = ["/start", "/", "/notes", "/agents", "/browse", "/stats", "/agenda", "/archive", "/types", "/market"] as const;
 export type SidebarRoute = (typeof SIDEBAR_ROUTES)[number];
+export const WORKSPACE_HOME_CHOICES = ["/start", "/", "/notes", "/agents", "/agenda"] as const;
+export type WorkspaceHomeChoice = (typeof WORKSPACE_HOME_CHOICES)[number];
 export const WORKSPACE_PRESET_IDS = ["study", "agents", "calendar", "flashcards", "notes"] as const;
 export type WorkspacePresetId = (typeof WORKSPACE_PRESET_IDS)[number];
 export type WorkspaceMode = WorkspacePresetId | "custom";
@@ -50,7 +52,9 @@ export type ViewCommand =
   /** Show, hide, keep only specific routes, or reset all desktop sidebar items (min-1 visible guard). */
   | { action: "sidebar-items"; show?: SidebarRoute[]; hide?: SidebarRoute[]; only?: SidebarRoute[]; reset?: boolean }
   /** Switch the desktop workspace preset, optionally navigating to its home route. */
-  | { action: "workspace"; preset: WorkspacePresetId; go?: boolean };
+  | { action: "workspace"; preset: WorkspacePresetId; go?: boolean }
+  /** Set the default startup home route, optionally navigating there right now. */
+  | { action: "workspace-home"; home: WorkspaceHomeChoice; go?: boolean };
 /** A pane by its number (1 first, as `view show` counts them), the pane a note is open in, or the pane with an Ask chat. */
 export type ViewTarget = { pane: number } | { note: string } | { chat: true } | { panel: true };
 

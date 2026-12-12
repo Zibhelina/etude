@@ -189,8 +189,8 @@ export interface SpreadBacklogResult {
   previous: { cardId: number; due: string; spreadDue?: string; syncDue?: string | null; syncDueAt?: string | null }[];
 }
 
-// Local-only visit storage: strictly excluded from `src/core/sync/log.ts` TABLES so older clients never see an unknown sync table.
-const HOME_VISITS_SCHEMA = `
+// Local-only Home storage: strictly excluded from `src/core/sync/log.ts` TABLES so older clients never see an unknown sync table.
+const HOME_LOCAL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS local_home_visits (
   kind       TEXT NOT NULL,
   id         TEXT NOT NULL,
@@ -199,10 +199,16 @@ CREATE TABLE IF NOT EXISTS local_home_visits (
   PRIMARY KEY (kind, id)
 );
 CREATE INDEX IF NOT EXISTS local_home_visits_at ON local_home_visits(visited_at DESC);
+CREATE TABLE IF NOT EXISTS local_home_spread_undo (
+  token      TEXT PRIMARY KEY,
+  previous   TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS local_home_spread_undo_at ON local_home_spread_undo(created_at DESC);
 `;
 
 export function ensureHomeSchema(db: Db): void {
-  db.sql.exec(HOME_VISITS_SCHEMA);
+  db.sql.exec(HOME_LOCAL_SCHEMA);
 }
 
 function hasTable(db: Db, name: string): boolean {
@@ -254,7 +260,7 @@ export function recordHomeVisit(
  * ordered by descending FSRS retrievability (easiest recoveries stay today; harder ones spread cleanly).
  * Leaves FSRS `stability`, `difficulty`, `reps`, and `lapses` strictly untouched.
  */
-export function spreadBacklog(etude: Etude, opts: { days?: number; now?: Date } = {}): SpreadBacklogResult {
+export function spreadBacklog(etude: Etude, opts: { days?: number; now?: Date; dryRun?: boolean } = {}): SpreadBacklogResult {
   const days = opts.days === undefined ? 7 : Math.floor(Number(opts.days));
   if (!Number.isInteger(days) || days < 2 || days > 30) {
     throw new EtudeError("days must be an integer between 2 and 30");
@@ -317,34 +323,54 @@ export function spreadBacklog(etude: Etude, opts: { days?: number; now?: Date } 
   const total = ranked.length;
   const stampIso = t.toISOString();
 
-  etude.db.tx(() => {
-    for (let idx = 0; idx < total; idx++) {
-      const c = ranked[idx].card;
-      // Bucket 0 stays due today; buckets 1..days-1 land on subsequent study days (DST-safe local calendar arithmetic).
-      const bucket = Math.floor((idx * days) / total);
-      const nextDue = new Date(
-        dayStartDate.getFullYear(),
-        dayStartDate.getMonth(),
-        dayStartDate.getDate() + bucket,
-        hour,
-        1,
-        0,
-        0,
-      ).toISOString();
-      previous.push({
-        cardId: c.id,
-        due: c.due,
-        spreadDue: nextDue,
-        ...(syncInstalled ? { syncDue: c.sync_due ?? null, syncDueAt: c.sync_due_at ?? null } : {}),
-      });
-      etude.db.run("UPDATE cards SET due = ? WHERE id = ?", nextDue, c.id);
-      if (syncInstalled) {
-        etude.db.run("UPDATE cards SET sync_due = ?, sync_due_at = ? WHERE id = ?", nextDue, stampIso, c.id);
-      }
-    }
-  });
+  for (let idx = 0; idx < total; idx++) {
+    const c = ranked[idx].card;
+    // Bucket 0 stays due today; buckets 1..days-1 land on subsequent study days (DST-safe local calendar arithmetic).
+    const bucket = Math.floor((idx * days) / total);
+    const nextDue = new Date(
+      dayStartDate.getFullYear(),
+      dayStartDate.getMonth(),
+      dayStartDate.getDate() + bucket,
+      hour,
+      1,
+      0,
+      0,
+    ).toISOString();
+    previous.push({
+      cardId: c.id,
+      due: c.due,
+      spreadDue: nextDue,
+      ...(syncInstalled ? { syncDue: c.sync_due ?? null, syncDueAt: c.sync_due_at ?? null } : {}),
+    });
+  }
+
+  if (opts.dryRun || total === 0) {
+    return { count: total, days, token: "", previous };
+  }
 
   const token = globalThis.crypto.randomUUID();
+  ensureHomeSchema(etude.db);
+  etude.db.tx(() => {
+    for (const item of previous) {
+      etude.db.run("UPDATE cards SET due = ? WHERE id = ?", item.spreadDue!, item.cardId);
+      if (syncInstalled) {
+        etude.db.run("UPDATE cards SET sync_due = ?, sync_due_at = ? WHERE id = ?", item.spreadDue!, stampIso, item.cardId);
+      }
+    }
+    etude.db.run(
+      "INSERT OR REPLACE INTO local_home_spread_undo (token, previous, created_at) VALUES (?, ?, ?)",
+      token,
+      JSON.stringify(previous),
+      stampIso,
+    );
+    etude.db.run(
+      `DELETE FROM local_home_spread_undo WHERE token NOT IN (
+         SELECT token FROM local_home_spread_undo ORDER BY created_at DESC, rowid DESC LIMIT ?
+       )`,
+      UNDO_CAP,
+    );
+  });
+
   const map = undoMapFor(etude.db);
   map.set(token, previous);
   while (map.size > UNDO_CAP) {
@@ -354,15 +380,45 @@ export function spreadBacklog(etude: Etude, opts: { days?: number; now?: Date } 
   return { count: total, days, token, previous };
 }
 
-/** Restores exact previous `due` timestamps from a `spreadBacklog` token or payload. */
+/** Restores exact previous `due` timestamps from a `spreadBacklog` token (or the most recent stored spread) or payload. */
 export function undoSpreadBacklog(
   etude: Etude,
-  input: { token?: string; previous?: SpreadBacklogResult["previous"] },
+  input: { token?: string; previous?: SpreadBacklogResult["previous"] } = {},
 ): { restored: number } {
   const map = undoMapFor(etude.db);
-  const list =
-    (typeof input.token === "string" && map.get(input.token)) ||
-    (Array.isArray(input.previous) ? input.previous : null);
+  const hasUndoTable = hasTable(etude.db, "local_home_spread_undo");
+  let resolvedToken = typeof input.token === "string" && input.token.trim() ? input.token.trim() : undefined;
+  let list: SpreadBacklogResult["previous"] | null = null;
+
+  if (resolvedToken) {
+    list = map.get(resolvedToken) ?? null;
+    if (!list && hasUndoTable) {
+      const row = etude.db.get<{ previous: string }>("SELECT previous FROM local_home_spread_undo WHERE token = ?", resolvedToken);
+      const parsed = row ? parse<SpreadBacklogResult["previous"] | null>(row.previous, null) : null;
+      if (Array.isArray(parsed)) list = parsed;
+    }
+    if (!list && Array.isArray(input.previous)) list = input.previous;
+  } else if (Array.isArray(input.previous)) {
+    list = input.previous;
+  } else {
+    if (hasUndoTable) {
+      const row = etude.db.get<{ token: string; previous: string }>(
+        "SELECT token, previous FROM local_home_spread_undo ORDER BY created_at DESC, rowid DESC LIMIT 1",
+      );
+      const parsed = row ? parse<SpreadBacklogResult["previous"] | null>(row.previous, null) : null;
+      if (row && Array.isArray(parsed)) {
+        resolvedToken = row.token;
+        list = parsed;
+      }
+    }
+    if (!list && map.size > 0) {
+      const latestKey = [...map.keys()].at(-1);
+      if (latestKey !== undefined) {
+        resolvedToken = latestKey;
+        list = map.get(latestKey) ?? null;
+      }
+    }
+  }
   if (!list) throw new EtudeError("unknown or expired spread undo token", 404);
 
   const syncInstalled = hasTable(etude.db, "sync_control");
@@ -383,8 +439,11 @@ export function undoSpreadBacklog(
       }
       restored++;
     }
+    if (resolvedToken && hasUndoTable) {
+      etude.db.run("DELETE FROM local_home_spread_undo WHERE token = ?", resolvedToken);
+    }
   });
-  if (typeof input.token === "string") map.delete(input.token);
+  if (resolvedToken) map.delete(resolvedToken);
   return { restored };
 }
 

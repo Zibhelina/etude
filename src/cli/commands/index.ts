@@ -11,6 +11,7 @@ import "./view.ts";
 import "./type.ts";
 import "./scheduler.ts";
 import "./study.ts";
+import "./home.ts";
 import "./stats.ts";
 import "./agenda.ts";
 import "./calendar.ts";

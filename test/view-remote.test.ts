@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SIDEBAR_ROUTES, pushViewCommand, readViewState, viewCommandsAfter, viewDir, writeViewState, type SidebarRoute, type WorkspaceMode } from "../src/core/view-remote.ts";
+import { SIDEBAR_ROUTES, WORKSPACE_HOME_CHOICES, pushViewCommand, readViewState, viewCommandsAfter, viewDir, writeViewState, type SidebarRoute, type WorkspaceMode } from "../src/core/view-remote.ts";
 import { run } from "../src/cli/run.ts";
 
 function scratch() {
@@ -150,14 +150,17 @@ test("etude view shows the app's reason when it can't carry a command out", asyn
   }
 });
 
-test("etude view sidebar-items, workspace, show snapshot, and go aliases", async () => {
+test("etude view sidebar-items, workspace, home, show snapshot, and go aliases", async () => {
+  assert.equal(SIDEBAR_ROUTES.length, 10);
+  assert.equal(SIDEBAR_ROUTES[0], "/start");
+  assert.deepEqual([...WORKSPACE_HOME_CHOICES], ["/start", "/", "/notes", "/agents", "/agenda"]);
   const s = scratch();
   try {
     const dir = viewDir(s.home, s.db);
     let hidden: SidebarRoute[] = [];
     let mode: WorkspaceMode = "study";
-    let home: SidebarRoute = "/";
-    let route = "/";
+    let home: SidebarRoute = "/start";
+    let route = "/start";
     const flushState = (applied?: number) => {
       writeViewState(dir, {
         route,
@@ -169,7 +172,7 @@ test("etude view sidebar-items, workspace, show snapshot, and go aliases", async
     flushState();
     let seen = 0;
     const presetVisible: Record<string, { visible: SidebarRoute[]; home: SidebarRoute }> = {
-      study: { visible: [...SIDEBAR_ROUTES], home: "/" },
+      study: { visible: [...SIDEBAR_ROUTES], home: "/start" },
       agents: { visible: ["/notes", "/agents"], home: "/agents" },
       calendar: { visible: ["/notes", "/agenda"], home: "/agenda" },
       flashcards: { visible: ["/", "/browse", "/stats", "/market"], home: "/" },
@@ -182,7 +185,7 @@ test("etude view sidebar-items, workspace, show snapshot, and go aliases", async
           if (c.reset) {
             hidden = [];
             mode = "study";
-            home = "/";
+            home = "/start";
           } else if (c.only) {
             const keep = new Set(c.only);
             hidden = SIDEBAR_ROUTES.filter((x) => !keep.has(x));
@@ -202,6 +205,9 @@ test("etude view sidebar-items, workspace, show snapshot, and go aliases", async
           mode = c.preset;
           home = p.home;
           if (c.go) route = p.home;
+        } else if (c.action === "workspace-home") {
+          home = c.home;
+          if (c.go) route = c.home;
         } else if (c.action === "go") {
           route = c.route;
         }
@@ -211,24 +217,30 @@ test("etude view sidebar-items, workspace, show snapshot, and go aliases", async
     }, 25);
 
     try {
-      // view show includes sidebarHidden, workspaceMode, workspaceHome.
+      // view show includes sidebarHidden, workspaceMode, workspaceHome (/start default).
       const shown = await cli(s.home, s.db, ["view", "show"]);
       assert.equal(shown.code, 0, shown.err);
       assert.deepEqual(shown.json.sidebarHidden, []);
       assert.equal(shown.json.workspaceMode, "study");
-      assert.equal(shown.json.workspaceHome, "/");
+      assert.equal(shown.json.workspaceHome, "/start");
       assert.deepEqual(shown.json.shell.sidebarHidden, []);
 
-      // Repeatable --hide and alias normalization.
-      const hid = await cli(s.home, s.db, ["view", "sidebar-items", "--hide=/market", "--hide=types"]);
+      // Repeatable --hide and alias normalization including home/start -> /start.
+      const hid = await cli(s.home, s.db, ["view", "sidebar-items", "--hide=/market", "--hide=types", "--hide=home"]);
       assert.equal(hid.code, 0, hid.err);
-      assert.deepEqual(hid.json.hidden, ["/types", "/market"]);
+      assert.deepEqual(hid.json.hidden, ["/start", "/types", "/market"]);
       assert.equal(hid.json.mode, "custom");
+      assert.equal(hid.json.home, "/");
+
+      // view home rejects hidden sidebar route.
+      const hiddenHome = await cli(s.home, s.db, ["view", "home", "start"]);
+      assert.notEqual(hiddenHome.code, 0);
+      assert.match(hiddenHome.err, /hidden/);
 
       // Read-only inspect without flags.
       const readItems = await cli(s.home, s.db, ["view", "sidebar-items"]);
       assert.equal(readItems.code, 0, readItems.err);
-      assert.deepEqual(readItems.json.hidden, ["/types", "/market"]);
+      assert.deepEqual(readItems.json.hidden, ["/start", "/types", "/market"]);
 
       // --only keeps exact routes and enforces min-1 guard.
       const onlyRes = await cli(s.home, s.db, ["view", "sidebar-items", "--only=agents,notes"]);
@@ -242,11 +254,37 @@ test("etude view sidebar-items, workspace, show snapshot, and go aliases", async
       const emptyOnly = await cli(s.home, s.db, ["view", "sidebar-items", "--only="]);
       assert.notEqual(emptyOnly.code, 0);
 
-      // --reset restores all 9 items.
+      // --reset restores all 10 items and /start home.
       const resetRes = await cli(s.home, s.db, ["view", "sidebar-items", "--reset"]);
       assert.equal(resetRes.code, 0, resetRes.err);
       assert.deepEqual(resetRes.json.hidden, []);
+      assert.equal(resetRes.json.visible.length, 10);
+      assert.equal(resetRes.json.visible[0], "/start");
       assert.equal(resetRes.json.mode, "study");
+      assert.equal(resetRes.json.home, "/start");
+
+      // view home inspect and set (with and without --go).
+      const homeRead = await cli(s.home, s.db, ["view", "home"]);
+      assert.equal(homeRead.code, 0, homeRead.err);
+      assert.equal(homeRead.json.home, "/start");
+
+      const homeLib = await cli(s.home, s.db, ["view", "home", "library"]);
+      assert.equal(homeLib.code, 0, homeLib.err);
+      assert.equal(homeLib.json.home, "/");
+      assert.equal(route, "/start");
+
+      const homeNotesGo = await cli(s.home, s.db, ["view", "home", "notes", "--go"]);
+      assert.equal(homeNotesGo.code, 0, homeNotesGo.err);
+      assert.equal(homeNotesGo.json.home, "/notes");
+      assert.equal(route, "/notes");
+
+      const homeStartGo = await cli(s.home, s.db, ["view", "home", "start", "--go"]);
+      assert.equal(homeStartGo.code, 0, homeStartGo.err);
+      assert.equal(homeStartGo.json.home, "/start");
+      assert.equal(route, "/start");
+
+      const badHome = await cli(s.home, s.db, ["view", "home", "market"]);
+      assert.notEqual(badHome.code, 0);
 
       // view workspace switches preset and optional --go navigates to preset home.
       const ws = await cli(s.home, s.db, ["view", "workspace", "calendar", "--go"]);
@@ -266,8 +304,8 @@ test("etude view sidebar-items, workspace, show snapshot, and go aliases", async
       const badWs = await cli(s.home, s.db, ["view", "workspace", "gaming"]);
       assert.notEqual(badWs.code, 0);
 
-      // view go aliases: agents, calendar, agenda.
-      for (const [arg, want] of [["agents", "/agents"], ["calendar", "/agenda"], ["agenda", "/agenda"]] as const) {
+      // view go aliases: home/start -> /start, library -> /, agents, calendar, agenda.
+      for (const [arg, want] of [["home", "/start"], ["start", "/start"], ["library", "/"], ["agents", "/agents"], ["calendar", "/agenda"], ["agenda", "/agenda"]] as const) {
         const g = await cli(s.home, s.db, ["view", "go", arg]);
         assert.equal(g.code, 0, g.err);
         assert.equal(route, want);
@@ -280,7 +318,7 @@ test("etude view sidebar-items, workspace, show snapshot, and go aliases", async
   }
 });
 
-test("MCP notes_view exposes sidebar-items and workspace in schema and executes inspect calls", () => {
+test("MCP notes_view exposes sidebar-items, workspace, and home in schema and executes inspect calls", () => {
   const s = scratch();
   try {
     const dir = viewDir(s.home, s.db);
@@ -291,7 +329,7 @@ test("MCP notes_view exposes sidebar-items and workspace in schema and executes 
         sidebar: "open",
         pages: true,
         panel: false,
-        sidebarHidden: ["/", "/browse", "/stats", "/agenda", "/archive", "/types", "/market"],
+        sidebarHidden: ["/start", "/", "/browse", "/stats", "/agenda", "/archive", "/types", "/market"],
         workspaceMode: "agents",
         workspaceHome: "/agents",
       },
@@ -301,6 +339,7 @@ test("MCP notes_view exposes sidebar-items and workspace in schema and executes 
       JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
       JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "notes_view", arguments: { action: "workspace" } } }),
       JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "notes_view", arguments: { action: "sidebar-items" } } }),
+      JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "notes_view", arguments: { action: "home" } } }),
     ].join("\n") + "\n";
     const main = join(import.meta.dirname, "..", "src", "cli", "main.ts");
     const res = spawnSync(process.execPath, [main, "mcp", "--db", s.db], {
@@ -313,14 +352,18 @@ test("MCP notes_view exposes sidebar-items and workspace in schema and executes 
     const replies = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
     assert.match(replies[0].result.instructions, /sidebar-items/);
     assert.match(replies[0].result.instructions, /workspace/);
+    assert.match(replies[0].result.instructions, /\/start/);
     const notesView = replies[1].result.tools.find((t: { name: string }) => t.name === "notes_view");
     assert.ok(notesView.inputSchema.properties.action.enum.includes("sidebar-items"));
     assert.ok(notesView.inputSchema.properties.action.enum.includes("workspace"));
+    assert.ok(notesView.inputSchema.properties.action.enum.includes("home"));
     assert.deepEqual(notesView.inputSchema.properties.preset.enum, ["study", "agents", "calendar", "flashcards", "notes"]);
     assert.equal(replies[2].result.isError, false, replies[2].result.content[0].text);
     assert.equal(JSON.parse(replies[2].result.content[0].text).mode, "agents");
     assert.equal(replies[3].result.isError, false, replies[3].result.content[0].text);
     assert.deepEqual(JSON.parse(replies[3].result.content[0].text).visible, ["/notes", "/agents"]);
+    assert.equal(replies[4].result.isError, false, replies[4].result.content[0].text);
+    assert.equal(JSON.parse(replies[4].result.content[0].text).home, "/agents");
   } finally {
     s.done();
   }

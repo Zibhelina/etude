@@ -230,7 +230,7 @@ const TOOLS: ToolSpec[] = [
   {
     name: "ui",
     description:
-      "Change what the user sees in the app. `navigate` opens a path: / (decks), /deck?name=<deck>, /browse?q=<search>, /types, /types/<id>, /market, /stats, /calendar, /agenda, /settings, /study?deck=<deck>, /notes?id=<note id> (a Notebook page). `refresh` reloads the current page.",
+      "Change what the user sees in the app. `navigate` opens a path: /start (Home), / (decks / library), /deck?name=<deck>, /browse?q=<search>, /types, /types/<id>, /market, /stats, /calendar, /agenda, /agents, /settings, /study?deck=<deck>, /study?mode=warmup, /notes?id=<note id> (a Notebook page). `refresh` reloads the current page.",
     parameters: {
       type: "object",
       properties: { action: { type: "string", enum: ["navigate", "refresh"] }, path: { type: "string" } },
@@ -459,6 +459,7 @@ export class Agent {
   private acpLoading: Promise<AcpPool> | null = null;
   private hermesTasksMod: typeof import("./hermes-tasks.ts") | null = null;
   private claudeTasksMod: typeof import("./claude-tasks.ts") | null = null;
+  private taskModsReady: Promise<void> | null = null;
   /** Subscribers watching background tasks for a conversation, keyed by convId. */
   private taskSubs = new Map<string, Set<(tasks: BackgroundTask[]) => void>>();
   /** Single shared poller for external agents whose background tasks live in their own store (Hermes, Claude Code). */
@@ -482,7 +483,7 @@ export class Agent {
       this.cutTurns();
     });
     if (acpAvailable()) {
-      void Promise.all([import("./hermes-tasks.ts"), import("./claude-tasks.ts")])
+      this.taskModsReady = Promise.all([import("./hermes-tasks.ts"), import("./claude-tasks.ts")])
         .then(([hermes, claude]) => {
           this.hermesTasksMod = hermes;
           this.claudeTasksMod = claude;
@@ -490,6 +491,11 @@ export class Agent {
         })
         .catch(() => {});
     }
+  }
+
+  /** Waits for optional external task-store loaders (Hermes, Claude Code) to finish initializing. */
+  async readyTasks(): Promise<void> {
+    if (this.taskModsReady) await this.taskModsReady;
   }
 
   /** Saves every running turn's reply so far, marked as cut short. The turns themselves end with the process. */
@@ -2296,7 +2302,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   /** What an external agent hears with each message: where it is and what the user is looking at. */
   private acpContext(page: string | undefined, server: string, profile?: AgentProfile, view?: ScreenView, cwd?: string): string {
     const lines = [
-      `You're answering in the Ask panel of Etude, a spaced-repetition and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools to read or change decks, cards and notes, not any other Etude server you have, which may point at another collection. Today is ${new Date().toISOString().slice(0, 10)}.`,
+      `You're answering in the Ask panel of Etude, a spaced-repetition, calendar, and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools (home_summary for Home/today, notes_* for Notebook, calendar_read/calendar_write for Calendar/Agenda, widget_ui for interactive widgets, plugins_info for read-only plugin inspection, etude_help/etude_run for decks, cards, and study) — not any other Etude server you have, which may point at another collection. Today is ${new Date().toISOString().slice(0, 10)}.`,
     ];
     if (cwd) lines.push(`The user opened this chat in the folder ${cwd}: work in that directory.`);
     lines.push(showGuide(true));

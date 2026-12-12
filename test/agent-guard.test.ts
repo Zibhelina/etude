@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
 import { AGENT_DENY, agentFor, type AssistantContent } from "../src/core/agent.ts";
-import { agentRefusal, mcpRefusal } from "../src/core/agent-guard.ts";
+import { AGENT_SETTINGS, AGENT_VIEW_LAYOUT_WRITES, agentRefusal, agentSettingRefusal, mcpRefusal } from "../src/core/agent-guard.ts";
 import { COMMANDS } from "../src/cli/registry.ts";
 import { parseInvocation, resolveCommand, run } from "../src/cli/run.ts";
 import "../src/cli/commands/index.ts";
@@ -193,8 +193,33 @@ test("registry-wide agent-guard and MCP security invariants across all commands"
     assert.equal(checkAsk(["note", "read", "SomePage"]), null, "note read remains allowed");
     assert.equal(checkAsk(["view", "sidebar-items", "--hide=/market", "--show=/agents"]), null, "view sidebar-items route flags are not disk paths");
     assert.equal(checkAsk(["view", "workspace", "agents", "--go"]), null, "view workspace is allowed for Ask Etude");
+    assert.equal(checkAsk(["view", "home", "start", "--go"]), null, "view home is allowed for Ask Etude");
     assert.equal(mcpRefusal(resolveCommand(["view", "sidebar-items"])!), null, "view sidebar-items is allowed over MCP");
     assert.equal(mcpRefusal(resolveCommand(["view", "workspace"])!), null, "view workspace is allowed over MCP");
+    assert.equal(mcpRefusal(resolveCommand(["view", "home"])!), null, "view home is allowed over MCP");
+    assert.ok(AGENT_VIEW_LAYOUT_WRITES.has("view home"), "AGENT_VIEW_LAYOUT_WRITES includes view home");
+
+    // 3b. Home commands are safe for Ask Etude and MCP; harmless appearance settings are allowed while sensitive settings remain blocked.
+    for (const argv of [
+      ["home", "summary"],
+      ["home", "spread-backlog", "--days", "7"],
+      ["home", "undo-spread"],
+      ["home", "visit", "page", "abc12345", "--dwell-ms", "12000"],
+    ]) {
+      assert.equal(checkAsk(argv), null, `Ask should allow ${argv.join(" ")}`);
+      const inv = parseInvocation(argv)!;
+      assert.equal(mcpRefusal(inv.cmd, inv.values, inv.named), null, `MCP should allow ${argv.join(" ")}`);
+    }
+    for (const key of ["accent", "vim", "sounds", "fun", "minimiFace", "holiday", "holidayDecor", "holidaySnow"]) {
+      assert.ok(AGENT_SETTINGS.includes(key), `AGENT_SETTINGS includes ${key}`);
+      assert.equal(agentSettingRefusal(key), null, `agentSettingRefusal allows ${key}`);
+      assert.equal(checkAsk(["settings", "set", `${key}=true`]), null, `Ask allows settings set ${key}`);
+    }
+    for (const blocked of ["ai.agents", "ai.feedback.url", "agentProfiles", "agentProfile", "minimi", "aiConsent", "privacy", "market.url", "themes"]) {
+      assert.ok(agentSettingRefusal(blocked) !== null, `agentSettingRefusal must block ${blocked}`);
+      assert.ok(checkAsk(["settings", "set", `${blocked}=x`]) !== null, `Ask must block settings set ${blocked}`);
+    }
+    assert.ok(AGENT_DENY.includes("agent"), "AGENT_DENY must include agent (blocking agent search/tasks)");
 
     // 4. `/media/` traversal paths cannot bypass attachment-dir containment, while safe `/media/...` URLs stay allowed.
     assert.ok(checkAsk(["media", "add", "/media/../../etc/passwd"]), "/media/../../etc/passwd must be refused");

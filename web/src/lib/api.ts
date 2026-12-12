@@ -700,7 +700,8 @@ export type ViewCommand =
   | { action: "panel"; open: boolean }
   | { action: "go"; route: string }
   | { action: "sidebar-items"; show?: string[]; hide?: string[]; only?: string[]; reset?: boolean }
-  | { action: "workspace"; preset: "study" | "agents" | "calendar" | "flashcards" | "notes"; go?: boolean };
+  | { action: "workspace"; preset: "study" | "agents" | "calendar" | "flashcards" | "notes"; go?: boolean }
+  | { action: "workspace-home"; home: string; go?: boolean };
 export type ViewShell = {
   sidebar: "open" | "rail" | "none";
   pages: boolean;

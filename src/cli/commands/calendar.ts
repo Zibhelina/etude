@@ -127,10 +127,10 @@ command({
       : /^\d{4}-\d{2}-\d{2}$/.test(start)
         ? addDays(start, 30)
         : new Date(Date.parse(start) + 30 * 86_400_000).toISOString();
-    const rawCals: string[] | undefined = ctx.flags.calendar
+    const rawCals: string[] | undefined = ctx.flags.calendar?.length
       ? (Array.isArray(ctx.flags.calendar) ? ctx.flags.calendar : [ctx.flags.calendar]).map(String)
       : undefined;
-    const calendarIds = rawCals ? rawCals.map((ref) => ctx.e.calendar.resolveCalendar(ref).id) : undefined;
+    const calendarIds = rawCals?.length ? rawCals.map((ref) => ctx.e.calendar.resolveCalendar(ref).id) : undefined;
     const events = ctx.e.calendar.listEvents({
       start,
       end,
@@ -326,17 +326,20 @@ command({
 
 command({
   name: "calendar export",
-  summary: "Export one or all calendars as an RFC 5545 .ics file.",
+  summary: "Export one, several, or all calendars as an RFC 5545 .ics file.",
   flags: [
-    { name: "calendar", short: "c", type: "string", description: "Export only this calendar ID or name (default: all calendars)." },
+    { name: "calendar", short: "c", type: "string", multiple: true, description: "Export only one or more calendar IDs or names (default: all calendars)." },
     { name: "output", short: "o", type: "string", description: "Write to this file instead of stdout.", placeholder: "PATH" },
   ],
   writes: true,
   examples: ["etude calendar export -o calendar.ics", "etude calendar export --calendar Personal"],
   output: "the .ics text (or { file } with -o)",
   async run(ctx) {
-    const calendarId = ctx.flags.calendar ? ctx.e.calendar.resolveCalendar(String(ctx.flags.calendar)).id : undefined;
-    const out = ctx.e.calendar.exportIcs({ calendarId });
+    const rawCals: string[] | undefined = ctx.flags.calendar?.length
+      ? (Array.isArray(ctx.flags.calendar) ? ctx.flags.calendar : [ctx.flags.calendar]).map(String)
+      : undefined;
+    const calendarIds = rawCals?.length ? rawCals.map((ref) => ctx.e.calendar.resolveCalendar(ref).id) : undefined;
+    const out = ctx.e.calendar.exportIcs({ calendarIds });
     if (ctx.flags.output) {
       const { writeFileSync } = await import("node:fs");
       writeFileSync(ctx.flags.output, out);

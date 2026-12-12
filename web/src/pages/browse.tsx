@@ -1,6 +1,6 @@
 // Browse (Etude 3): every card in a sortable table; the picked card opens in a drawer on the right.
 // Phones show a list, then the card as its own page. An empty library is one page without the table.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Search, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,14 @@ import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
 import { fmtDateTime, fmtFixedPercent, fmtNumber, useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
+import { startDragResize } from "@/lib/drag-resize";
 
 const PAGE = 200;
+const ROW_HEIGHT = 44;
+const VIRTUALIZE_THRESHOLD = 100;
+const VIRTUAL_OVERSCAN = 12;
+type ColTier = "xs" | "sm" | "md" | "lg";
+const colTierOf = (w: number): ColTier => (w < 460 ? "xs" : w < 640 ? "sm" : w < 840 ? "md" : "lg");
 /** iPad widths, landscape included, and narrower desktop windows (phones have their own Browse). */
 const TABLET = "(max-width: 1199px)";
 const DAY = 86_400_000;
@@ -146,7 +152,7 @@ function Row({ r, typeName, words, active, checked, selecting, dirty, phone, tab
   );
 }
 
-function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty, cols, lastCol, onOpen, onToggle }: { r: ItemRowData; typeName: string; icon: string | null; words: string[]; active: boolean; checked: boolean; selecting: boolean; dirty: boolean; cols: Set<ColKey>; lastCol: ColKey; onOpen(): void; onToggle(): void }) {
+const TableRow = memo(function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty, cols, lastCol, onOpen, onToggle }: { r: ItemRowData; typeName: string; icon: string | null; words: string[]; active: boolean; checked: boolean; selecting: boolean; dirty: boolean; cols: Set<ColKey>; lastCol: ColKey; onOpen(): void; onToggle(): void }) {
   const { t } = useI18n();
   const parts = r.deck.split("::");
   const R = r.retrievability;
@@ -181,7 +187,7 @@ function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty,
       {cols.has("edited") && <td className={cn(td, "text-right text-[12.5px] text-muted-foreground tabular", lastCol === "edited" && "pr-0")} title={fmtDateTime(r.updated)}>{r.updated ? relative(r.updated) : ""}</td>}
     </tr>
   );
-}
+});
 
 function Blank({ plus, className }: { plus?: boolean; className?: string }) {
   // Three stacked blank cards: the empty-state drawing.
@@ -243,10 +249,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const shownBulkCount = useRetainedValue(bulkOpen ? checked.size : null, bulkPresence.mounted) ?? 0;
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  // The card drawer's width: dragged by its left edge, remembered per device size, double-click resets.
+  // The card drawer's width: dragged by its left edge via rAF DOM updates, remembered per device size, double-click resets.
   const drawerRef = useRef<HTMLElement>(null);
+  const resizeHandleRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const pageWRef = useRef<number>(typeof window !== "undefined" ? window.innerWidth : 1200);
   const [pageEl, setPageEl] = useState<HTMLDivElement | null>(null);
   const setPageNode = useCallback((el: HTMLDivElement | null) => {
     rootRef.current = el;
@@ -254,22 +262,40 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     setPageEl(el);
   }, []);
   const wKey = () => `etude.browse.drawer.${tablet ? "tablet" : "desktop"}`;
-  const [pageW, setPageW] = useState(0);
+  const [colTier, setColTier] = useState<ColTier>(() => colTierOf(typeof window !== "undefined" ? window.innerWidth : 1200));
   const [savedW, setSavedW] = useState<number | null>(() => Number(localStorage.getItem(`etude.browse.drawer.${matchMedia(TABLET).matches ? "tablet" : "desktop"}`)) || null);
   useEffect(() => setSavedW(Number(localStorage.getItem(wKey())) || null), [tablet]);
   useEffect(() => {
     if (!pageEl) return;
-    setPageW(pageEl.clientWidth);
-    const ro = new ResizeObserver(() => setPageW(pageEl.clientWidth));
+    const sync = (w: number) => {
+      if (w <= 0) return;
+      pageWRef.current = w;
+      const next = colTierOf(w);
+      setColTier((prev) => (prev === next ? prev : next));
+    };
+    sync(pageEl.clientWidth);
+    const ro = new ResizeObserver((entries) => {
+      const w = Math.round(entries[0]?.contentBoxSize?.[0]?.inlineSize ?? pageEl.clientWidth);
+      sync(w);
+    });
     ro.observe(pageEl);
     return () => ro.disconnect();
   }, [pageEl]);
-  const minW = 420, maxW = Math.max(minW, pageW - (tablet ? 220 : 320));
-  const defW = Math.round(pageW * (tablet ? 0.66 : 0.6));
-  const drawerW = Math.min(maxW, Math.max(minW, savedW ?? defW));
+  const minW = 420;
+  const maxGap = tablet ? 220 : 320;
+  const clampDrawerW = (w: number) => {
+    const pw = pageRef.current?.clientWidth || pageWRef.current || 1200;
+    const maxW = Math.max(minW, pw - maxGap);
+    return Math.round(Math.min(maxW, Math.max(minW, w)));
+  };
+  const drawerWExpr = savedW != null
+    ? `clamp(${minW}px, ${savedW}px, max(${minW}px, calc(100% - ${maxGap}px)))`
+    : `clamp(${minW}px, ${tablet ? "66%" : "60%"}, max(${minW}px, calc(100% - ${maxGap}px)))`;
+  const approxDrawerW = clampDrawerW(savedW ?? Math.round((pageWRef.current || 1200) * (tablet ? 0.66 : 0.6)));
   const setDrawerW = (w: number | null) => {
-    setSavedW(w == null ? null : Math.min(maxW, Math.max(minW, w)));
-    try { w == null ? localStorage.removeItem(wKey()) : localStorage.setItem(wKey(), String(Math.round(Math.min(maxW, Math.max(minW, w))))); } catch {}
+    const clamped = w == null ? null : clampDrawerW(w);
+    setSavedW(clamped);
+    try { clamped == null ? localStorage.removeItem(wKey()) : localStorage.setItem(wKey(), String(clamped)); } catch {}
   };
   const resizeCleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => resizeCleanup.current?.(), []);
@@ -277,28 +303,37 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     if (e.button > 0) return;
     e.preventDefault();
     resizeCleanup.current?.();
-    const right = pageRef.current!.getBoundingClientRect().right;
-    let w = drawerW;
+    const drawer = drawerRef.current;
+    const handle = resizeHandleRef.current;
+    const startW = drawer ? Math.round(drawer.getBoundingClientRect().width) : approxDrawerW;
     document.body.classList.add("browse-resizing");
-    const move = (ev: PointerEvent) => { w = Math.min(maxW, Math.max(minW, right - ev.clientX)); setSavedW(w); };
-    const cleanup = () => {
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", cancel);
-      document.body.classList.remove("browse-resizing");
-      if (resizeCleanup.current === cleanup) resizeCleanup.current = null;
+    const applyDom = (w: number) => {
+      if (drawer) drawer.style.width = `${w}px`;
+      if (handle) handle.style.right = `${w - 6}px`;
     };
-    const up = () => {
-      cleanup();
-      setDrawerW(w);
-    };
-    const cancel = () => {
-      cleanup();
-    };
-    resizeCleanup.current = cleanup;
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", up);
-    addEventListener("pointercancel", cancel);
+    resizeCleanup.current = startDragResize({
+      startCoord: e.clientX,
+      startSize: startW,
+      direction: -1,
+      cursor: "col-resize",
+      clamp: clampDrawerW,
+      onFrame: applyDom,
+      onCommit: (w) => {
+        resizeCleanup.current = null;
+        document.body.classList.remove("browse-resizing");
+        setDrawerW(w);
+      },
+      onCancel: () => {
+        resizeCleanup.current = null;
+        document.body.classList.remove("browse-resizing");
+        if (drawer) drawer.style.width = drawerWExpr;
+        if (handle) handle.style.right = `calc(${drawerWExpr} - 6px)`;
+      },
+      onCleanup: () => {
+        resizeCleanup.current = null;
+        document.body.classList.remove("browse-resizing");
+      },
+    });
   };
 
   const fullQuery = useMemo(() => {
@@ -308,14 +343,32 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   }, [query, chips, deckF, typeF]);
   const filtered = chips.size > 0 || !!deckF || !!typeF;
 
+  const [loadingMore, setLoadingMore] = useState(false);
   const runSeq = useRef(0);
-  const run = useCallback(async (q = fullQuery, limit = PAGE) => {
+  const run = useCallback(async (q = fullQuery, targetCount = PAGE) => {
     const seq = ++runSeq.current;
     try {
-      const r = await api.search(q, { limit, order, reverse });
+      const collected: SearchRow[] = [];
+      const seen = new Set<number>();
+      let offset = 0;
+      let totalCount = 0;
+      while (offset < targetCount) {
+        const chunk = Math.min(PAGE, targetCount - offset);
+        const r = await api.search(q, { limit: chunk, offset, order, reverse });
+        if (runSeq.current !== seq) return;
+        totalCount = r.total;
+        for (const row of r.rows) {
+          if (!seen.has(row.cardId)) {
+            seen.add(row.cardId);
+            collected.push(row);
+          }
+        }
+        offset += r.rows.length;
+        if (r.rows.length < chunk || offset >= r.total) break;
+      }
       if (runSeq.current !== seq) return;
-      setRows(r.rows);
-      setTotal(r.total);
+      setRows(collected);
+      setTotal(totalCount);
       setError(null);
     } catch (e) {
       if (runSeq.current !== seq) return;
@@ -324,6 +377,33 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       if (runSeq.current === seq) setLoaded(true);
     }
   }, [fullQuery, order, reverse]);
+  const loadMore = useCallback(async () => {
+    if (loadingMore || rows.length >= total) return;
+    const seq = runSeq.current;
+    setLoadingMore(true);
+    try {
+      const r = await api.search(fullQuery, { limit: PAGE, offset: rows.length, order, reverse });
+      if (runSeq.current !== seq) return;
+      setTotal(r.total);
+      setRows((prev) => {
+        const seen = new Set(prev.map((x) => x.cardId));
+        const next = [...prev];
+        for (const row of r.rows) {
+          if (!seen.has(row.cardId)) {
+            seen.add(row.cardId);
+            next.push(row);
+          }
+        }
+        return next;
+      });
+      setError(null);
+    } catch (e) {
+      if (runSeq.current !== seq) return;
+      setError((e as Error).message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, rows.length, total, fullQuery, order, reverse]);
   const refresh = () => run(fullQuery, Math.max(PAGE, rows.length));
 
   useEffect(() => {
@@ -361,6 +441,36 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const words = useMemo(() => searchWords(query), [query]);
   const typeName = useMemo(() => new Map(types.map((item) => [item.id, builtinTypeName(item, t)])), [types, locale, t]);
   const deckNames = useMemo(() => decks.map((d) => d.name), [decks]);
+  const deckIconMap = useMemo(() => new Map(decks.map((d) => [d.name, d.icon])), [decks]);
+
+  // Lightweight table row virtualization when items.length > VIRTUALIZE_THRESHOLD.
+  const virtualize = !phone && items.length > VIRTUALIZE_THRESHOLD;
+  const [virtScroll, setVirtScroll] = useState({ top: 0, height: 800 });
+  useEffect(() => {
+    const scroller = listRef.current;
+    if (!virtualize || !scroller) return;
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      const top = scroller.scrollTop;
+      const height = scroller.clientHeight || 800;
+      setVirtScroll((prev) =>
+        Math.abs(prev.top - top) < ROW_HEIGHT / 2 && prev.height === height ? prev : { top, height },
+      );
+    };
+    const schedule = () => {
+      if (raf === 0) raf = requestAnimationFrame(sync);
+    };
+    sync();
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    ro?.observe(scroller);
+    return () => {
+      if (raf !== 0) cancelAnimationFrame(raf);
+      scroller.removeEventListener("scroll", schedule);
+      ro?.disconnect();
+    };
+  }, [virtualize]);
 
   // The row the arrow keys are on. The drawer opens with Enter or a click and then follows it.
   const [cursor, setCursor] = useState<string | null>(openItem);
@@ -384,7 +494,22 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     const id = items[i].itemId;
     setCursor(id);
     if (selected) setSelected(id);
-    requestAnimationFrame(() => listRef.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
+    requestAnimationFrame(() => {
+      const scroller = listRef.current;
+      if (!scroller) return;
+      const el = scroller.querySelector(`[data-id="${CSS.escape(id)}"]`);
+      if (el) {
+        el.scrollIntoView({ block: "nearest" });
+      } else if (virtualize) {
+        const headerH = 36;
+        const rowTop = i * ROW_HEIGHT;
+        const rowBottom = rowTop + ROW_HEIGHT;
+        if (rowTop < scroller.scrollTop) scroller.scrollTop = rowTop;
+        else if (rowBottom > scroller.scrollTop + scroller.clientHeight - headerH) {
+          scroller.scrollTop = Math.max(0, rowBottom - scroller.clientHeight + headerH);
+        }
+      }
+    });
   };
 
   useEffect(() => {
@@ -692,7 +817,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   );
   const more = total > rows.length && (
     <div className="flex justify-center py-4">
-      <Button variant="outline" onClick={() => run(fullQuery, rows.length + PAGE)}>{t("editor.browse.showMore", { n: fmtNumber(Math.min(PAGE, total - rows.length)) })}</Button>
+      <Button variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>{t("editor.browse.showMore", { n: fmtNumber(Math.min(PAGE, total - rows.length)) })}</Button>
     </div>
   );
   const dialogs = (
@@ -804,30 +929,37 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     );
 
   // Desktop and iPad: aligned to Page wide (max-w-5xl), succinct columns; a picked card opens in a drawer on the right.
-  const effectiveW = pageW || (tiny ? 480 : narrowCols ? 700 : tablet ? 900 : 1200);
-  const baseHidden = effectiveW < 640 ? NARROW_HIDDEN : effectiveW < 840 ? TABLET_HIDDEN : DEFAULT_HIDDEN;
+  const tier: ColTier = pageEl ? colTier : tiny ? "sm" : narrowCols ? "md" : tablet ? "lg" : "lg";
+  const isNarrowTier = tier === "xs" || tier === "sm";
+  const baseHidden = isNarrowTier ? NARROW_HIDDEN : tier === "md" ? TABLET_HIDDEN : DEFAULT_HIDDEN;
   const cols = new Set<ColKey>(
     COLS.map(([k]) => k).filter((k) => {
       if (!baseHidden.has(k)) return true;
-      if (effectiveW >= 640 && k === "every" && order === "interval") return true;
-      if (effectiveW >= 640 && k === "missed" && order === "lapses") return true;
+      if (!isNarrowTier && k === "every" && order === "interval") return true;
+      if (!isNarrowTier && k === "missed" && order === "lapses") return true;
       return false;
     }),
   );
   const visibleCols = COLS.filter(([k]) => cols.has(k));
   const lastCol = visibleCols[visibleCols.length - 1]?.[0] ?? "card";
-  const W: Partial<Record<ColKey, number>> = effectiveW < 460
+  const W: Partial<Record<ColKey, number>> = tier === "xs"
     ? { next: 92, recall: 56 }
-    : effectiveW < 640
+    : tier === "sm"
       ? { next: 116, recall: 60 }
-      : effectiveW < 840
+      : tier === "md"
         ? { type: 108, next: 118, every: 74, recall: 64, missed: 60 }
         : { deck: 148, type: 110, next: 118, every: 74, recall: 64, missed: 60, edited: 82 };
   const sortBy = (o: string) => {
     if (order === o) setReverse((v) => !v);
     else { setOrder(o); setReverse(false); }
   };
-  const iconOf = (deck: string) => decks.find((d) => d.name === deck.split("::")[0])?.icon ?? null;
+  const iconOf = (deck: string) => deckIconMap.get(deck.split("::")[0]) ?? null;
+  const virtStart = virtualize ? Math.max(0, Math.floor(virtScroll.top / ROW_HEIGHT) - VIRTUAL_OVERSCAN) : 0;
+  const virtEnd = virtualize ? Math.min(items.length, Math.ceil((virtScroll.top + virtScroll.height) / ROW_HEIGHT) + VIRTUAL_OVERSCAN) : items.length;
+  const visibleItems = virtualize ? items.slice(virtStart, virtEnd) : items;
+  const topSpacerH = virtStart * ROW_HEIGHT;
+  const bottomSpacerH = Math.max(0, (items.length - virtEnd) * ROW_HEIGHT);
+  const totalColSpan = visibleCols.length + 1;
   return (
     <div ref={setPageNode} className={cn(H, "relative flex min-w-0")}>
       <section className="browse-page mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 pt-6 sm:px-8 sm:pt-10 [&>*]:shrink-0">
@@ -867,7 +999,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
               </tr>
             </thead>
             <tbody data-rows-fade>
-              {items.map((r) => (
+              {topSpacerH > 0 && (
+                <tr aria-hidden>
+                  <td colSpan={totalColSpan} style={{ height: topSpacerH, padding: 0, border: 0 }} />
+                </tr>
+              )}
+              {visibleItems.map((r) => (
                 <TableRow
                   key={r.itemId}
                   r={r}
@@ -884,6 +1021,11 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
                   onToggle={() => toggle(r.itemId)}
                 />
               ))}
+              {bottomSpacerH > 0 && (
+                <tr aria-hidden>
+                  <td colSpan={totalColSpan} style={{ height: bottomSpacerH, padding: 0, border: 0 }} />
+                </tr>
+              )}
             </tbody>
           </table>
           {more}
@@ -891,17 +1033,18 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       </section>
       {desktopDrawerOpen && (
         <div
+          ref={resizeHandleRef}
           role="separator"
           aria-orientation="vertical"
           aria-label={t("editor.browse.resizeAria")}
-          aria-valuenow={Math.round(drawerW)}
+          aria-valuenow={Math.round(approxDrawerW)}
           tabIndex={0}
           title={t("editor.browse.resizeTitle")}
           onPointerDown={startResize}
           onDoubleClick={() => setDrawerW(null)}
-          onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setDrawerW(drawerW + (e.key === "ArrowLeft" ? 40 : -40)); } }}
+          onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setDrawerW(approxDrawerW + (e.key === "ArrowLeft" ? 40 : -40)); } }}
           className="browse-resize absolute inset-y-0 z-30 w-3 cursor-col-resize touch-none outline-none"
-          style={{ right: drawerW - 6 }}
+          style={{ right: `calc(${drawerWExpr} - 6px)` }}
         />
       )}
       {drawerPresence.mounted && shownDrawerId && (
@@ -909,7 +1052,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           ref={drawerRef}
           {...drawerPresence.props}
           className="browse-drawer absolute inset-y-0 right-0 z-20 overflow-y-auto bg-background"
-          style={{ width: drawerW }}
+          style={{ width: drawerWExpr }}
           id="browse-inspector"
           aria-label={t("editor.browse.cardPanelAria")}
         >

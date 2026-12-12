@@ -15,6 +15,8 @@ import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } fr
 import { cn } from "@/lib/utils";
 import { fmtDate, t, useI18n } from "@/lib/i18n";
 
+const CHAT_WINDOW_STEP = 80;
+
 const agentLabel = (p: Pick<ProfileView, "id" | "name">) => (p.id === MINIMI_PROFILE_ID && p.name === "Minimi" ? "Etude" : p.name);
 
 type Hit = { id: string; snippet: string; role: "title" | "user" | "assistant" };
@@ -206,7 +208,13 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [showAllPeople, setShowAllPeople] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(CHAT_WINDOW_STEP);
   const field = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setVisibleLimit(CHAT_WINDOW_STEP);
+  }, [who]);
 
   // Which chats are writing a reply right now, kept fresh while the sidebar is open and visible.
   useEffect(() => {
@@ -274,20 +282,29 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     [people, showAllPeople, quietIds],
   );
   const shown = useMemo(() => convs.filter((c) => !who || c.profile === who), [convs, who]);
-  const groups = useMemo(() => {
+  const { groups, hasMoreChats, remainingChats } = useMemo(() => {
     const now = new Date();
-    const out: { label: string; items: Conversation[] }[] = [];
-    const top = shown.filter(pinned);
-    if (top.length) out.push({ label: t("agent.sidebar.group.pinned"), items: top });
+    const top: Conversation[] = [];
+    const rest: Conversation[] = [];
     for (const c of shown) {
+      if (pinned(c)) top.push(c);
+      else rest.push(c);
+    }
+    const ordered = top.length ? [...top, ...rest] : rest;
+    const windowed = ordered.length > visibleLimit ? ordered.slice(0, visibleLimit) : ordered;
+    const out: { label: string; items: Conversation[] }[] = [];
+    const winPinned = windowed.filter(pinned);
+    if (winPinned.length) out.push({ label: t("agent.sidebar.group.pinned"), items: winPinned });
+    for (const c of windowed) {
       if (pinned(c)) continue;
       const label = when(c.updated, now);
       const g = out[out.length - 1];
       if (g && g.label === label) g.items.push(c);
       else out.push({ label, items: [c] });
     }
-    return out;
-  }, [shown, pins, locale]); // eslint-disable-line react-hooks/exhaustive-deps
+    const remaining = Math.max(0, ordered.length - windowed.length);
+    return { groups: out, hasMoreChats: remaining > 0, remainingChats: remaining };
+  }, [shown, pins, locale, visibleLimit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
@@ -413,7 +430,20 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
         </div>
       )}
 
-      <div className={cn("csb-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", !embedded && "!px-2.5 !pt-1 !pb-6")}>
+      <div
+        ref={scrollRef}
+        className={cn("csb-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", !embedded && "!px-2.5 !pt-1 !pb-6")}
+        onScroll={
+          hasMoreChats && hits === null
+            ? (e) => {
+                const el = e.currentTarget;
+                if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
+                  setVisibleLimit((n) => n + CHAT_WINDOW_STEP);
+                }
+              }
+            : undefined
+        }
+      >
         {embedded && searching && searchBox}
         {hits !== null ? (
           <ul className="csb-list" data-chat-search>
@@ -481,12 +511,25 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
             {groups.length === 0 ? (
               <p className="csb-empty">{who ? t("agent.sidebar.emptyFiltered") : t("agent.sidebar.empty")}</p>
             ) : (
-              groups.map((g) => (
-                <section key={g.label} className="pt-4">
-                  <h3 className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">{g.label}</h3>
-                  <ul className="flex flex-col gap-0.5">{g.items.map((c) => row(c))}</ul>
-                </section>
-              ))
+              <>
+                {groups.map((g) => (
+                  <section key={g.label} className="pt-4">
+                    <h3 className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">{g.label}</h3>
+                    <ul className="flex flex-col gap-0.5">{g.items.map((c) => row(c))}</ul>
+                  </section>
+                ))}
+                {hasMoreChats && (
+                  <div className="pt-3 text-center">
+                    <button
+                      type="button"
+                      className="inline-flex items-center rounded-full px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground outline-ring focus-visible:outline-2"
+                      onClick={() => setVisibleLimit((n) => n + CHAT_WINDOW_STEP)}
+                    >
+                      Show more ({fmtNumber(remainingChats)})
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
@@ -554,6 +597,7 @@ export function SidebarChatsPanel({
   const [running, setRunning] = useState<string[]>([]);
 
   useEffect(() => {
+    if (!isShown) return;
     let alive = true;
     let busy = false;
     const load = () => {
@@ -571,11 +615,10 @@ export function SidebarChatsPanel({
           busy = false;
         });
     };
-    void load();
-    if (!isShown) return () => { alive = false; };
     const poll = () => {
       if (document.visibilityState === "visible") void load();
     };
+    if (document.visibilityState === "visible") void load();
     const timer = window.setInterval(poll, 4000);
     window.addEventListener(CHAT_CHANGED_EVENT, load);
     window.addEventListener(DATA_EVENT, load);

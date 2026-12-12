@@ -25,7 +25,7 @@ import {
   type DockedChat,
 } from "@/lib/agent-dock";
 import { registerEtudexOpener, type ScreenOpen } from "@/lib/screen-tabs";
-import { chatToPanel } from "@/components/agent-panel";
+import { chatToPanel } from "@/lib/agent-events";
 import { useScreenLines } from "@/lib/screen";
 import { inAskPanel, tabShortcut, type TabShortcut } from "@/lib/tab-keys";
 import {
@@ -111,6 +111,37 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
   });
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+
+  // Lazily mount restored inactive Etudex chat tabs on first visit (or while busy) so startup skips eager CodeMirror/API loads.
+  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => {
+    const init = new Set<string>();
+    for (const p of panes(layout.root)) if (p.active && isChatTab(p.active)) init.add(p.active);
+    return init;
+  });
+  useEffect(() => {
+    const currentTabs = new Set<string>();
+    const activeNow: string[] = [];
+    for (const p of panes(layout.root)) {
+      for (const tid of p.tabs) if (isChatTab(tid)) currentTabs.add(tid);
+      if (p.active && isChatTab(p.active)) activeNow.push(p.active);
+    }
+    setVisitedTabs((prev) => {
+      let next: Set<string> | null = null;
+      for (const tid of activeNow) {
+        if (!prev.has(tid)) {
+          next ??= new Set(prev);
+          next.add(tid);
+        }
+      }
+      for (const k of prev) {
+        if (!currentTabs.has(k)) {
+          next ??= new Set(prev);
+          next.delete(k);
+        }
+      }
+      return next ?? prev;
+    });
+  }, [layout]);
 
   // Persist Etudex's independent multi-pane layout.
   useEffect(() => {
@@ -640,18 +671,20 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
                 onPointerDownCapture={() => focusPane(p.id)}
                 onFocusCapture={() => focusPane(p.id)}
               >
-                {p.tabs.filter(isChatTab).map((tid) => (
-                  <ChatPage
-                    key={tid}
-                    id={tid}
-                    active={tid === p.active}
-                    roomActive={active}
-                    drawer={tid === p.active ? drawerBtn : null}
-                    strip={tid === p.active ? strip : null}
-                    plus={tid === p.active ? plus : null}
-                    onFocus={() => focusPane(p.id)}
-                  />
-                ))}
+                {p.tabs
+                  .filter((tid) => isChatTab(tid) && (tid === p.active || visitedTabs.has(tid) || !!dockState().metas[chatKey(tid)]?.busy))
+                  .map((tid) => (
+                    <ChatPage
+                      key={tid}
+                      id={tid}
+                      active={tid === p.active}
+                      roomActive={active}
+                      drawer={tid === p.active ? drawerBtn : null}
+                      strip={tid === p.active ? strip : null}
+                      plus={tid === p.active ? plus : null}
+                      onFocus={() => focusPane(p.id)}
+                    />
+                  ))}
               </section>
             </div>
           );

@@ -12,8 +12,8 @@ import { fmtDate, t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, prefersReducedMotion, usePresence } from "@/lib/motion-presence";
 
-export const NOTE_GRAPH_EVENT = "etude:note-graph";
-export const openNoteGraph = () => window.dispatchEvent(new Event(NOTE_GRAPH_EVENT));
+import { NOTE_GRAPH_EVENT, openNoteGraph } from "@/lib/note-graph-event";
+export { NOTE_GRAPH_EVENT, openNoteGraph };
 
 type GNode = NoteGraph["nodes"][number];
 interface P {
@@ -90,8 +90,8 @@ function groupsOf(nodes: GNode[], by: ColorBy): Map<string, string | null> {
   return out;
 }
 
-export function NoteGraphHost() {
-  const [open, setOpen] = useState(false);
+export function NoteGraphHost({ initialOpen = false }: { initialOpen?: boolean } = {}) {
+  const [open, setOpen] = useState(initialOpen);
   useEffect(() => {
     const on = () => setOpen(true);
     window.addEventListener(NOTE_GRAPH_EVENT, on);
@@ -328,23 +328,62 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
         p.born = 0;
       }
       for (const p of all) if (!visible(p)) arrived.delete(p.id);
+      // Uniform spatial hash grid with cell size = repulsion cutoff (500px):
+      // every pair within sqrt(250000) is guaranteed to live in the same or 8 adjacent cells (O(N) expected).
+      const CELL = 500;
+      const INV_CELL = 1 / CELL;
+      const MAX_D2 = 250000;
+      const grid = new Map<number, number[]>();
+      const cellKey = (cx: number, cy: number) => ((cx + 32768) << 16) | ((cy + 32768) & 0xffff);
+      for (let i = 0; i < vis.length; i++) {
+        const p = vis[i];
+        const k = cellKey(Math.floor(p.x * INV_CELL), Math.floor(p.y * INV_CELL));
+        let bucket = grid.get(k);
+        if (!bucket) {
+          bucket = [];
+          grid.set(k, bucket);
+        }
+        bucket.push(i);
+      }
+      const forceBase = 2600 * repel * alpha;
+      // Soft cap per-node checks inside densely overlapping initial clusters so 1,000 stacked nodes stay interactive.
+      const maxChecks = vis.length > 300 ? 64 : vis.length;
+      const offsets = [
+        [0, 0],
+        [1, 0],
+        [-1, 1],
+        [0, 1],
+        [1, 1],
+      ];
       for (let i = 0; i < vis.length; i++) {
         const a = vis[i];
-        for (let j = i + 1; j < vis.length; j++) {
-          const b = vis[j];
-          let dx = b.x - a.x, dy = b.y - a.y;
-          let d2 = dx * dx + dy * dy;
-          if (d2 < 0.01) {
-            dx = Math.random() - 0.5;
-            dy = Math.random() - 0.5;
-            d2 = 0.25;
+        const cx = Math.floor(a.x * INV_CELL);
+        const cy = Math.floor(a.y * INV_CELL);
+        let checks = 0;
+        for (let o = 0; o < offsets.length && checks < maxChecks; o++) {
+          const bucket = grid.get(cellKey(cx + offsets[o][0], cy + offsets[o][1]));
+          if (!bucket) continue;
+          const sameCell = o === 0;
+          const step = bucket.length > maxChecks ? Math.ceil(bucket.length / maxChecks) : 1;
+          for (let bi = 0; bi < bucket.length && checks < maxChecks; bi += step) {
+            const j = bucket[bi];
+            if (sameCell && j <= i) continue;
+            checks++;
+            const b = vis[j];
+            let dx = b.x - a.x, dy = b.y - a.y;
+            let d2 = dx * dx + dy * dy;
+            if (d2 < 0.01) {
+              dx = Math.random() - 0.5;
+              dy = Math.random() - 0.5;
+              d2 = 0.25;
+            }
+            if (d2 > MAX_D2) continue;
+            const f = (forceBase * step) / d2;
+            const d = Math.sqrt(d2);
+            const fx = (dx / d) * f, fy = (dy / d) * f;
+            a.vx -= fx; a.vy -= fy;
+            b.vx += fx; b.vy += fy;
           }
-          if (d2 > 250000) continue;
-          const f = (2600 * repel * alpha) / d2;
-          const d = Math.sqrt(d2);
-          const fx = (dx / d) * f, fy = (dy / d) * f;
-          a.vx -= fx; a.vy -= fy;
-          b.vx += fx; b.vy += fy;
         }
       }
       for (const l of lines) {
@@ -373,7 +412,12 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
       alpha = Math.max(0.02, alpha * 0.985);
     };
     if (reduce) {
-      for (let i = 0; i < 300; i++) tick();
+      const maxTicks = all.length > 400 ? 60 : all.length > 150 ? 120 : 220;
+      const t0 = performance.now();
+      for (let i = 0; i < maxTicks; i++) {
+        tick();
+        if (performance.now() - t0 > 60) break;
+      }
       autoFit(1);
     }
 

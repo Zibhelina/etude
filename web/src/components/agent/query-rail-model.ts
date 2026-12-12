@@ -84,12 +84,19 @@ export function pickActiveQueryIndex(
     return n - 1;
   }
 
-  // Otherwise pick the last query whose top has crossed the upper reading threshold.
+  // Otherwise binary-search the last query whose top has crossed the upper reading threshold (O(log N)).
   const threshold = scrollTop + Math.min(180, Math.max(48, viewportHeight * 0.34));
+  let lo = 0;
+  let hi = n - 1;
   let active = 0;
-  for (let i = 0; i < n; i++) {
-    if (tops[i] <= threshold) active = i;
-    else break;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (tops[mid] <= threshold) {
+      active = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
   }
   return active;
 }

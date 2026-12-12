@@ -50,6 +50,65 @@ export function buildTree(list: NoteSummary[]): Tree {
   return t;
 }
 
+export interface FlatTreeRow {
+  note: NoteSummary;
+  depth: number;
+  hasKids: boolean;
+  kidsLen: number;
+  expanded: boolean;
+}
+
+/** Flatten visible expanded rows in display order once when `tree` or `open` changes. */
+export function flattenTree(tree: Tree, open: Set<string>): FlatTreeRow[] {
+  const out: FlatTreeRow[] = [];
+  const visited = new Set<string>();
+  const walk = (parentId: string | null, depth: number) => {
+    const kids = tree.get(parentId);
+    if (!kids?.length) return;
+    for (const n of kids) {
+      if (visited.has(n.id)) continue;
+      visited.add(n.id);
+      const childList = tree.get(n.id);
+      const kidsLen = childList?.length ?? 0;
+      const expanded = open.has(n.id);
+      // A folder on disk is listed when it's unfolded: until then it has an arrow if it holds anything.
+      const hasKids = kidsLen > 0 || (n.local?.type === "dir" && n.children !== 0 && !n.local.root?.missing);
+      out.push({ note: n, depth, hasKids, kidsLen, expanded });
+      if (expanded && kidsLen > 0) walk(n.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
+export interface SiblingInfo {
+  index: number;
+  count: number;
+  prev?: NoteSummary;
+}
+
+/** Precompute O(1) sibling index, count, and preceding sibling lookup per note ID. */
+export function buildSiblingIndex(tree: Tree): Map<string, SiblingInfo> {
+  const map = new Map<string, SiblingInfo>();
+  for (const sibs of tree.values()) {
+    const len = sibs.length;
+    for (let i = 0; i < len; i++) {
+      map.set(sibs[i].id, { index: i, count: len, prev: i > 0 ? sibs[i - 1] : undefined });
+    }
+  }
+  return map;
+}
+
+/** Pure zero-allocation check matching `sideLayout(pid, side, beside) !== null`. */
+export function canOpenSplit(layout: Layout, pid: string, beside?: string): boolean {
+  const target = beside ?? layout.focus;
+  const allPanes = panes(layout.root);
+  const owner = allPanes.find((p) => p.tabs.includes(pid));
+  if (owner) return canSplitTo(layout, owner.id, pid, target);
+  if (allPanes.length === 1 && allPanes[0].tabs.length === 0) return !!findPane(layout.root, layout.focus);
+  return allPanes.length < MAX_PANES && !!findPane(layout.root, target);
+}
+
 export const display = (n: { title: string; kind?: string }) =>
   n.title.trim() ||
   (n.kind === "folder"

@@ -1477,10 +1477,62 @@ function loadLocalFolders(): Promise<LocalFolder[]> {
   return folderFlight;
 }
 
-/** A run of the reply's Markdown. */
-export const RichMarkdown = memo(function RichMarkdown({ text, className }: { text: string; className?: string }) {
+/**
+ * Splits a growing streaming Markdown string at safe completed top-level block boundaries (`\n\n` outside
+ * open code fences and display math blocks) so completed blocks freeze inside memoized `RichMarkdown`
+ * instances and only the active tail block re-parses on each streamed delta.
+ */
+function splitStreamingBlocks(text: string): string[] | null {
+  if (text.length < 320) return null;
+  // Reference-style link definitions require whole-document parsing to resolve cleanly.
+  if (/^\s*\[[^\]]+\]:\s/m.test(text)) return null;
+  const lines = text.split("\n");
+  const blocks: string[] = [];
+  let buf: string[] = [];
+  let fence: string | null = null;
+  let inMath = false;
+
+  const flush = () => {
+    if (!buf.length) return;
+    const chunk = buf.join("\n").trim();
+    if (chunk) blocks.push(chunk);
+    buf = [];
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    const fm = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fm) {
+      if (!fence) fence = fm[1][0].repeat(fm[1].length);
+      else if (trimmed.startsWith(fence) && /^\s*(`{3,}|~{3,})\s*$/.test(line)) fence = null;
+      buf.push(line);
+      continue;
+    }
+    if (!fence) {
+      if (trimmed === "$$" || trimmed === "\\[" || trimmed === "\\]") {
+        inMath = !inMath;
+      }
+      if (!inMath && trimmed === "" && buf.length > 0) {
+        const nextLine = lines[i + 1];
+        // Avoid splitting indented list continuations or mid-block blank lines before indented code.
+        if (nextLine !== undefined && !/^[ \t]/.test(nextLine)) {
+          flush();
+          continue;
+        }
+      }
+    }
+    buf.push(line);
+  }
+  flush();
+  return blocks.length > 1 ? blocks : null;
+}
+
+/** A run of the reply's Markdown; when `live` is true, completed blocks are memoized independently of the streaming tail. */
+export const RichMarkdown = memo(function RichMarkdown({ text, className, live = false }: { text: string; className?: string; live?: boolean }) {
+  const streamedBlocks = useMemo(() => (live ? splitStreamingBlocks(text) : null), [text, live]);
   const host = useContext(RichContext);
-  const hasFileLink = /file:\/\//i.test(text);
+  const hasFileLink = !streamedBlocks && /file:\/\//i.test(text);
   const [folders, setFolders] = useState<LocalFolder[]>(() => (hasFileLink && folderCache ? folderCache.folders : []));
   useEffect(() => {
     if (!hasFileLink) return;
@@ -1492,7 +1544,7 @@ export const RichMarkdown = memo(function RichMarkdown({ text, className }: { te
       alive = false;
     };
   }, [hasFileLink]);
-  const body = useMemo(() => localFileLinks(localImages(text, host), folders), [text, host, folders]);
+  const body = useMemo(() => (streamedBlocks ? "" : localFileLinks(localImages(text, host), folders)), [streamedBlocks, text, host, folders]);
   const onClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1514,6 +1566,15 @@ export const RichMarkdown = memo(function RichMarkdown({ text, className }: { te
     },
     [host.conv],
   );
+  if (streamedBlocks) {
+    return (
+      <>
+        {streamedBlocks.map((chunk, i) => (
+          <RichMarkdown key={i} className={className} text={chunk} />
+        ))}
+      </>
+    );
+  }
   return <Markdown className={className} decorate={markCitations} onClick={onClick}>{body}</Markdown>;
 });
 

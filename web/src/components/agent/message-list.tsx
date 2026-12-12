@@ -989,23 +989,54 @@ export const LiveView = memo(function LiveView({ live, onAnswer }: { live: Live;
   );
 });
 
+/** Memoized rich-text block so completed text runs skip re-segmenting when newer tool/text items stream in. */
+const RichTextBlock = memo(function RichTextBlock({ text, live, bubble }: { text: string; live: boolean; bubble: boolean }) {
+  const segs = useMemo(() => richSegments(text, live), [text, live]);
+  return (
+    <>
+      {segs.map((seg, k) =>
+        seg.kind !== "md" ? (
+          <div key={k} data-agent-rich={seg.kind} className={cn("achat-rich", seg.kind === "sticker" || seg.kind === "media" ? "self-start" : "self-stretch")}>
+            <RichBlock seg={seg} />
+          </div>
+        ) : bubble ? (
+          <div key={k} data-mbub className="mchat-b max-w-[88%] self-start px-[14px] py-[3px]">
+            <RichMarkdown className="agent-prose text-[14.5px]" text={seg.text} live={live && k === segs.length - 1} />
+          </div>
+        ) : (
+          <RichMarkdown key={k} className="agent-prose" text={seg.text} live={live && k === segs.length - 1} />
+        ),
+      )}
+    </>
+  );
+});
+
 export const Items = memo(function Items({ items, onAnswer, live = false }: { items: Item[]; onAnswer?(item: ToolItem, allow: boolean, optionId?: string): void; live?: boolean }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   const rich = useContext(RichContext);
   const canConfirm = live && !!onAnswer;
-  const { plans, segments } = useMemo(() => {
+  const { plans, segments, lastTextKey } = useMemo(() => {
     // The plan stands apart: above the reply once it's done, and in the bar over the message box while it's written.
     const blocksAll = blocks(items, canConfirm);
     const plans = live ? [] : blocksAll.filter((b) => b.kind === "plan");
     const all = blocksAll.filter((b) => b.kind !== "plan");
+    let lastTextKey: string | null = null;
+    if (live) {
+      for (let i = all.length - 1; i >= 0; i--) {
+        if (all[i].kind === "text") {
+          lastTextKey = all[i].key;
+          break;
+        }
+      }
+    }
     // While streaming, every block renders inline in order. Once finished, each contiguous run of work
     // (thoughts, tool groups, navigation rows) folds into one collapsible row, while every assistant text
     // and user steer stays visible right where it landed.
     const segments: DisplaySegment<Block>[] = live
       ? all.map((block) => ({ kind: "block", block }))
       : foldWorkBlocks(all);
-    return { plans, segments };
+    return { plans, segments, lastTextKey };
   }, [items, canConfirm, live]);
   const render = useCallback(
     (b: Block) =>
@@ -1021,19 +1052,7 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
           )
         ) : b.kind === "text" ? (
           // Text in balloons; a widget, chart, picture or voice note the reply shows stands between them.
-          richSegments(b.text, live).map((seg, k) =>
-            seg.kind !== "md" ? (
-              <div key={`${b.key}.${k}`} data-agent-rich={seg.kind} className={cn("achat-rich", seg.kind === "sticker" || seg.kind === "media" ? "self-start" : "self-stretch")}>
-                <RichBlock seg={seg} />
-              </div>
-            ) : bubble ? (
-              <div key={`${b.key}.${k}`} data-mbub className="mchat-b max-w-[88%] self-start px-[14px] py-[3px]">
-                <RichMarkdown className="agent-prose text-[14.5px]" text={seg.text} />
-              </div>
-            ) : (
-              <RichMarkdown key={`${b.key}.${k}`} className="agent-prose" text={seg.text} />
-            ),
-          )
+          <RichTextBlock key={b.key} text={b.text} live={live && b.key === lastTextKey} bubble={bubble} />
         ) : b.kind === "steer" ? (
           // What the user sent mid-reply, where it landed: their own balloon, on their side.
           <SteerBubble key={b.key} b={b} conv={rich.conv} live={live} you={you} />
@@ -1060,7 +1079,7 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
         ) : (
           <ToolGroup key={b.key} tools={b.tools} live={live} />
         ),
-    [live, bubble, you, rich.conv, onAnswer],
+    [live, lastTextKey, bubble, you, rich.conv, onAnswer],
   );
   return (
     <>

@@ -2,7 +2,9 @@
 // panel once it's all done, and a full-screen celebration on every fifth day of a streak, shown once.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, FastForward, Play, Sprout } from "lucide-react";
-import type { DeckNode, Stats } from "@/lib/api";
+import type { DeckNode, LibraryStats, Stats } from "@/lib/api";
+
+type SessionStats = LibraryStats | Stats | null;
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
@@ -22,7 +24,7 @@ const work = (d: DeckNode) => d.new + d.learning + d.review;
  * Seconds per card for the time estimate, from recent days of mostly rated answers (a drill's runs can
  * take minutes each and would swamp it); 12 s before there's enough history.
  */
-function perCard(stats: Stats | null) {
+function perCard(stats: SessionStats) {
   const d = (stats?.days ?? []).filter((x) => x.reviews > 0 && x.runs <= x.reviews * 0.1);
   const n = d.reduce((a, x) => a + x.reviews + x.runs, 0);
   const ms = d.reduce((a, x) => a + x.ms, 0);
@@ -54,12 +56,12 @@ export function PrimaryButton({ className, children, ...p }: React.ButtonHTMLAtt
 }
 
 /** The session card when something is due. Phone: three rings beside what's left. Desktop and tablet: bars per deck. */
-export function SessionCard({ decks, stats, phone }: { decks: DeckNode[]; stats: Stats | null; phone?: boolean }) {
+export function SessionCard({ decks, stats, phone }: { decks: DeckNode[]; stats: SessionStats; phone?: boolean }) {
   return phone ? <SessionRingsCard decks={decks} stats={stats} /> : <SessionBars decks={decks} stats={stats} />;
 }
 
 /** Phone: what you've done today first (count, share and a bar), then what's left as three rings with its mix, and Continue. */
-function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: Stats | null }) {
+function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: SessionStats }) {
   const { t: i18n, fmtNumber: fn, fmtPercent } = useI18n();
   const names = new Set(decks.map((d) => d.name));
   const top = decks.filter((d) => !names.has(d.name.split("::").slice(0, -1).join("::")));
@@ -178,7 +180,7 @@ function CompactRing({ n, l, r, due }: { n: number; l: number; r: number; due: n
 }
 
 /** Desktop and tablet: the total, its kinds, Start, and concentric activity rings beside a clean deck queue — or a compact single-row strip when there's only one small deck due. */
-function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null }) {
+function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: SessionStats }) {
   const { t: i18n, fmtNumber: fn, fmtPercent } = useI18n();
   const names = new Set(decks.map((d) => d.name));
   const top = decks.filter((d) => !names.has(d.name.split("::").slice(0, -1).join("::")));
@@ -320,7 +322,7 @@ const WEEKDAY_KEYS = [
 ] as const;
 
 /** This week, Monday first: which days had study, and which one is today. */
-function week(stats: Stats | null) {
+function week(stats: SessionStats) {
   const studied = new Set((stats?.days ?? []).filter((d) => d.reviews + d.runs > 0).map((d) => d.day));
   const today = stats?.today.day ? new Date(stats.today.day + "T12:00:00") : new Date();
   const monday = new Date(today);
@@ -348,7 +350,7 @@ export function Flame({ size = 24, className }: { size?: number; className?: str
   );
 }
 
-export function WeekDots({ stats, size = "sm" }: { stats: Stats | null; size?: "sm" | "lg" }) {
+export function WeekDots({ stats, size = "sm" }: { stats: SessionStats; size?: "sm" | "lg" }) {
   const { t, fmtDate } = useI18n();
   return (
     <div role="group" className={cn("flex", size === "lg" ? "gap-2.5" : "gap-2")} aria-label={t("decks.session.thisWeekAria")}>
@@ -379,7 +381,7 @@ export function WeekDots({ stats, size = "sm" }: { stats: Stats | null; size?: "
 }
 
 /** Nothing left today: the streak, what today took, and what's next. */
-export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: Stats | null; phone?: boolean }) {
+export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: SessionStats; phone?: boolean }) {
   const { t, fmtNumber: fn, fmtPercent } = useI18n();
   const today = stats?.today;
   const did = (today?.reviews ?? 0) + (today?.runs ?? 0);
@@ -445,7 +447,7 @@ const line = (n: number) =>
       : tr("decks.session.streakLineOther", { n: fmtNumber(n) });
 
 /** True once per milestone: the streak is a multiple of 5, today counted, and it hasn't been shown. */
-export function useMilestone(stats: Stats | null, allDone: boolean) {
+export function useMilestone(stats: SessionStats, allDone: boolean) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     if (!stats || !allDone) return;
@@ -461,7 +463,7 @@ export function useMilestone(stats: Stats | null, allDone: boolean) {
   return { show, close };
 }
 
-export function StreakCelebration({ open, stats, onClose }: { open?: boolean; stats: Stats | null; onClose(): void }) {
+export function StreakCelebration({ open, stats, onClose }: { open?: boolean; stats: SessionStats; onClose(): void }) {
   const { t, fmtNumber: fn } = useI18n();
   const fun = useFunMode();
   const controlled = open !== undefined;

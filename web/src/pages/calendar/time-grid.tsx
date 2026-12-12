@@ -1,7 +1,7 @@
 // Interactive 24-hour time grid powering both Week (5-day or 7-day) and Day views.
 // Supports drag-to-create (15-min snap), drag-to-move across times & days, bottom-edge resize,
 // overlapping column packing, multi-day spanning strip, past-event dimming, GMT badge, and live time pill.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, FileText, MapPin, Repeat } from "lucide-react";
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
 import { usePhone } from "@/lib/phone";
@@ -91,7 +91,7 @@ const MAX_COLLAPSED_LANES = 3;
 
 const snap = (min: number) => Math.max(0, Math.min(24 * 60, Math.round(min / SNAP_MIN) * SNAP_MIN));
 
-export function TimeGrid({
+export const TimeGrid = memo(function TimeGrid({
   mode,
   compact = false,
   days,
@@ -688,4 +688,4 @@ export function TimeGrid({
       </div>
     </div>
   );
-}
+});

@@ -15,7 +15,7 @@ import { UpdateSettingsRow } from "@/components/update-bar";
 import { Logo, Wordmark } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
-import { ONBOARDING_EVENT } from "@/components/onboarding";
+import { ONBOARDING_EVENT } from "@/lib/onboarding-event";
 import { AiSection } from "@/components/settings-ai";
 import { AppearanceSection } from "@/components/settings-appearance";
 import { DataSection } from "@/components/settings-data";

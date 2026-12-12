@@ -3,7 +3,7 @@
 // eyes to the far edges and his glasses bridge stretches like gum until it snaps and each lens hangs on its own; a
 // narrow one squeezes his face tall and angry. Each shape is a painting (made from a sketch of that shape) stretched
 // to the window, and a spring makes him wobble into the new size. Fun mode off shows the same note without him.
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import gum from "@/assets/minimi/squish/gum.webp";
 import snap from "@/assets/minimi/squish/snap.webp";
 import tall from "@/assets/minimi/squish/tall.webp";
@@ -15,19 +15,30 @@ const MIN_H = 340;
 // Width ÷ height past which the bridge gives way.
 const SNAP_RATIO = 2.6;
 
-const size = () => [window.innerWidth, window.innerHeight] as const;
+const readTooSmall = () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const on = w < MIN_W || h < MIN_H;
+  const pose = (w / h < 1 ? "tall" : w / h > SNAP_RATIO ? "snap" : "gum") as "tall" | "snap" | "gum";
+  return { on, w, h, pose } as const;
+};
 
 export function useTooSmall() {
-  const [s, setS] = useState(size);
+  const [st, setSt] = useState(readTooSmall);
   useEffect(() => {
-    const h = () => setS(size());
-    window.addEventListener("resize", h);
+    const h = () => {
+      const next = readTooSmall();
+      setSt((prev) => {
+        // Never trigger React renders during normal window resizes when above the threshold.
+        if (!prev.on && !next.on) return prev;
+        if (prev.on === next.on && prev.w === next.w && prev.h === next.h && prev.pose === next.pose) return prev;
+        return next;
+      });
+    };
+    window.addEventListener("resize", h, { passive: true });
     return () => window.removeEventListener("resize", h);
   }, []);
-  const [w, h] = s;
-  const on = w < MIN_W || h < MIN_H;
-  const pose = w / h < 1 ? "tall" : w / h > SNAP_RATIO ? "snap" : "gum";
-  return { on, w, h, pose } as const;
+  return st;
 }
 
 type Pose = ReturnType<typeof useTooSmall>["pose"];
@@ -100,3 +111,10 @@ export function TooSmall({ pose, w, h }: { pose: Pose; w: number; h: number }) {
     </div>
   );
 }
+
+/** Self-contained subscriber so window resize events never re-render the App root. */
+export const TooSmallHost = memo(function TooSmallHost({ disabled = false }: { disabled?: boolean }) {
+  const small = useTooSmall();
+  if (disabled || !small.on) return null;
+  return <TooSmall pose={small.pose} w={small.w} h={small.h} />;
+});

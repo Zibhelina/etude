@@ -1,6 +1,6 @@
 // Agenda view combining local calendar events, deck Exam deadlines,
 // and Kanban Board tasks, with filters, past toggle, and .ics export.
-import { useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Download, MapPin, Plus, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -49,7 +49,7 @@ interface AgendaViewProps {
   isPhone: boolean;
 }
 
-export function AgendaView({
+export const AgendaView = memo(function AgendaView({
   locale,
   todayKey,
   events,
@@ -66,8 +66,12 @@ export function AgendaView({
 }: AgendaViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const tag = safeTag(locale);
-  const nowMs = Date.now();
-  const weekEnd = addDaysKey(todayKey, 7);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const weekEnd = useMemo(() => addDaysKey(todayKey, 7), [todayKey]);
 
   const groups = useMemo(() => {
     const rows: UnifiedRow[] = [];
@@ -305,4 +309,4 @@ export function AgendaView({
       </div>
     </div>
   );
-}
+});

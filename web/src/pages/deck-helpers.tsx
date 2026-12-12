@@ -1,34 +1,56 @@
 // Shared Library helpers and dialogs used by both desktop (`decks.tsx`) and phone (`phone-decks.tsx`) views,
 // kept separate to avoid a circular dependency between those modules.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Mark } from "@/components/phone-shell";
-import { api, type DeckNode, type InstalledCourseInfo, type Stats } from "@/lib/api";
+import { api, type DeckNode, type InstalledCourseInfo, type LibraryStats, type Stats } from "@/lib/api";
 import { isIOSApp } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 
-/** The decks, courses and today's numbers, reloaded when the window comes back into focus. */
+/** The decks, courses and today's numbers, reloaded when the window comes back into focus (deduplicated). */
 export function useLibrary() {
   const [decks, setDecks] = useState<DeckNode[] | null>(null);
   const [courses, setCourses] = useState<InstalledCourseInfo[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const reload = () =>
-    Promise.all([
+  const [stats, setStats] = useState<LibraryStats | Stats | null>(null);
+  const inflightRef = useRef<Promise<unknown> | null>(null);
+  const lastFetchedAtRef = useRef(0);
+
+  const reload = useCallback(() => {
+    if (inflightRef.current) return inflightRef.current;
+    const p = Promise.all([
       api.decks().then((all) => setDecks(all.filter((d) => !d.archived))),
       api.courses().then((r) => setCourses(r.courses)).catch(() => {}),
-      api.stats({}, 14).then(setStats).catch(() => {}),
-    ]).catch((e) => toast.error((e as Error).message));
+      api
+        .libraryStats(14)
+        .catch(() => api.stats({}, 14))
+        .then(setStats)
+        .catch(() => {}),
+    ])
+      .then(() => {
+        lastFetchedAtRef.current = Date.now();
+      })
+      .catch((e) => toast.error((e as Error).message))
+      .finally(() => {
+        if (inflightRef.current === p) inflightRef.current = null;
+      });
+    inflightRef.current = p;
+    return p;
+  }, []);
+
   useEffect(() => {
     void reload();
-    const onFocus = () => void reload();
+    const onFocus = () => {
+      if (Date.now() - lastFetchedAtRef.current < 5_000) return;
+      void reload();
+    };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, []);
+  }, [reload]);
   return { decks, courses, stats, reload };
 }
 

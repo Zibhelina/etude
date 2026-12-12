@@ -9,11 +9,41 @@ import { useI18n } from "@/lib/i18n";
 
 const smooth = (): ScrollBehavior => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
 
+type CachedLayout = {
+  stops: number[];
+  /** Child intervals relative to the row's scroll origin (left, right). */
+  boxes: { left: number; right: number }[];
+  firstStop: number;
+  clientWidth: number;
+  scrollWidth: number;
+};
+
 /** Left edge of every child, relative to the row's scroll origin (where each card snaps). */
-function stops(r: HTMLElement): number[] {
+function computeLayout(r: HTMLElement): CachedLayout {
   const pad = parseFloat(getComputedStyle(r).scrollPaddingInlineStart) || 0;
-  const base = r.getBoundingClientRect().left - r.scrollLeft;
-  return [...r.children].map((c) => Math.max(0, (c as HTMLElement).getBoundingClientRect().left - base - pad));
+  const rRect = r.getBoundingClientRect();
+  const base = rRect.left - r.scrollLeft;
+  const stopsOut: number[] = [];
+  const boxes: { left: number; right: number }[] = [];
+  for (const child of r.children) {
+    const b = (child as HTMLElement).getBoundingClientRect();
+    const left = b.left - base;
+    stopsOut.push(Math.max(0, left - pad));
+    if (b.width >= 1) {
+      boxes.push({ left, right: b.right - base });
+    }
+  }
+  return {
+    stops: stopsOut,
+    boxes,
+    firstStop: stopsOut[0] ?? 0,
+    clientWidth: r.clientWidth,
+    scrollWidth: r.scrollWidth,
+  };
+}
+
+function stops(r: HTMLElement): number[] {
+  return computeLayout(r).stops;
 }
 
 /** Index of the card nearest the row's start. */
@@ -26,7 +56,31 @@ export function nearestIndex(r: HTMLElement): number {
 
 export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts: { page?: "card" | "view"; /** Changes when the row appears, disappears or changes content. */ dep?: unknown } = {}) {
   const [edge, setEdge] = useState({ start: true, end: true });
-  const measure = useCallback(() => {
+  const cacheRef = useRef<CachedLayout | null>(null);
+
+  const applyScroll = useCallback(() => {
+    const r = ref.current;
+    if (!r) return;
+    const layout = cacheRef.current ?? (cacheRef.current = computeLayout(r));
+    const sl = r.scrollLeft;
+    const start = sl <= layout.firstStop + 4;
+    const end = sl + layout.clientWidth >= layout.scrollWidth - 4;
+    // Fade only over a card the edge actually cuts, computed from cached child positions (zero DOM rect reads).
+    const viewLeft = sl;
+    const viewRight = sl + layout.clientWidth;
+    let fl = 0;
+    let fr = 0;
+    for (let i = 0; i < layout.boxes.length; i++) {
+      const b = layout.boxes[i];
+      if (b.left < viewLeft - 2 && b.right > viewLeft + 8) fl = Math.max(fl, Math.min(40, b.right - viewLeft));
+      if (b.right > viewRight + 2 && b.left < viewRight - 8) fr = Math.max(fr, Math.min(96, viewRight - b.left));
+    }
+    r.style.setProperty("--hs-fl", `${start ? 0 : Math.round(fl)}px`);
+    r.style.setProperty("--hs-fr", `${end ? 0 : Math.round(fr)}px`);
+    setEdge((e) => (e.start === start && e.end === end ? e : { start, end }));
+  }, [ref]);
+
+  const measureLayout = useCallback(() => {
     const r = ref.current;
     if (!r) return;
     // Arrows sit on the middle of the cards' picture (the first child's [data-hs-anchor], or the card), not the row.
@@ -34,32 +88,18 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
     const anchor = (r.querySelector("[data-hs-anchor]") ?? r.firstElementChild) as HTMLElement | null;
     if (wrap && anchor) {
       const a = anchor.getBoundingClientRect();
-      wrap.style.setProperty("--hs-y", `${Math.round(a.top - wrap.getBoundingClientRect().top + a.height / 2)}px`);
+      const wr = wrap.getBoundingClientRect();
+      wrap.style.setProperty("--hs-y", `${Math.round(a.top - wr.top + a.height / 2)}px`);
     }
-    // "At the start" means at the first card's snap point: a row with inline padding snaps a few px in, so
-    // scrollLeft is never 0 there (that showed the ‹ arrow on the very first card).
-    const first = stops(r)[0] ?? 0;
-    const start = r.scrollLeft <= first + 4;
-    const end = r.scrollLeft + r.clientWidth >= r.scrollWidth - 4;
-    // Fade only over a card the edge actually cuts, so cards fully on screen are never dimmed.
-    const box = r.getBoundingClientRect();
-    let fl = 0, fr = 0;
-    for (const c of r.children) {
-      const b = (c as HTMLElement).getBoundingClientRect();
-      if (b.width < 1) continue;
-      if (b.left < box.left - 2 && b.right > box.left + 8) fl = Math.max(fl, Math.min(40, b.right - box.left));
-      if (b.right > box.right + 2 && b.left < box.right - 8) fr = Math.max(fr, Math.min(96, box.right - b.left));
-    }
-    r.style.setProperty("--hs-fl", `${start ? 0 : Math.round(fl)}px`);
-    r.style.setProperty("--hs-fr", `${end ? 0 : Math.round(fr)}px`);
-    setEdge((e) => (e.start === start && e.end === end ? e : { start, end }));
-  }, [ref]);
+    cacheRef.current = computeLayout(r);
+    applyScroll();
+  }, [ref, applyScroll]);
 
   /** Moves by one card, or by as many whole cards as fit (`view`), landing on a card's edge. */
   const page = useCallback((d: 1 | -1) => {
     const r = ref.current;
     if (!r) return;
-    const s = stops(r);
+    const s = cacheRef.current?.stops ?? stops(r);
     if (!s.length) return;
     const at = r.scrollLeft;
     const max = r.scrollWidth - r.clientWidth;
@@ -74,7 +114,7 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
   const to = useCallback((i: number) => {
     const r = ref.current;
     if (!r) return;
-    const s = stops(r);
+    const s = cacheRef.current?.stops ?? stops(r);
     r.scrollTo({ left: Math.min(r.scrollWidth - r.clientWidth, s[Math.max(0, Math.min(s.length - 1, i))] ?? 0), behavior: smooth() });
   }, [ref]);
 
@@ -82,11 +122,34 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
   useEffect(() => {
     const r = ref.current;
     if (!r) return;
-    measure();
-    const ro = new ResizeObserver(measure);
+    let scrollRaf = 0;
+    let layoutRaf = 0;
+    const scheduleScroll = () => {
+      if (scrollRaf === 0) {
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0;
+          applyScroll();
+        });
+      }
+    };
+    const scheduleLayout = () => {
+      if (layoutRaf === 0) {
+        layoutRaf = requestAnimationFrame(() => {
+          layoutRaf = 0;
+          measureLayout();
+        });
+      }
+    };
+    measureLayout();
+    const ro = new ResizeObserver(scheduleLayout);
     ro.observe(r);
     for (const c of r.children) ro.observe(c);
-    const mo = new MutationObserver(measure);
+    const mo = new MutationObserver(() => {
+      ro.disconnect();
+      ro.observe(r);
+      for (const c of r.children) ro.observe(c);
+      scheduleLayout();
+    });
     mo.observe(r, { childList: true });
 
     const down = (e: PointerEvent) => {
@@ -113,7 +176,7 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
       if (!g.moved) return;
       delete r.dataset.dragging;
       // Land on the nearest card, a little biased the way it was thrown.
-      const s = stops(r);
+      const s = cacheRef.current?.stops ?? stops(r);
       const bias = (g.left - r.scrollLeft) > 0 ? -0.35 : 0.35;
       const w = (r.firstElementChild as HTMLElement | null)?.offsetWidth ?? r.clientWidth;
       const goal = r.scrollLeft + bias * w;
@@ -130,7 +193,7 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
       e.preventDefault();
       page(e.key === "ArrowRight" ? 1 : -1);
     };
-    r.addEventListener("scroll", measure, { passive: true });
+    r.addEventListener("scroll", scheduleScroll, { passive: true });
     r.addEventListener("pointerdown", down);
     r.addEventListener("pointermove", move);
     r.addEventListener("pointerup", up);
@@ -138,9 +201,11 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
     r.addEventListener("dragstart", nodrag);
     r.addEventListener("keydown", key);
     return () => {
+      if (scrollRaf !== 0) cancelAnimationFrame(scrollRaf);
+      if (layoutRaf !== 0) cancelAnimationFrame(layoutRaf);
       ro.disconnect();
       mo.disconnect();
-      r.removeEventListener("scroll", measure);
+      r.removeEventListener("scroll", scheduleScroll);
       r.removeEventListener("pointerdown", down);
       r.removeEventListener("pointermove", move);
       r.removeEventListener("pointerup", up);
@@ -148,7 +213,7 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
       r.removeEventListener("dragstart", nodrag);
       r.removeEventListener("keydown", key);
     };
-  }, [ref, measure, page, opts.dep]);
+  }, [ref, applyScroll, measureLayout, page, opts.dep]);
 
   /** Spread on the scrolling element: the fade and the focusable row. */
   const rowProps = { "data-hs": "", "data-more-left": edge.start ? undefined : "", "data-more-right": edge.end ? undefined : "", tabIndex: edge.start && edge.end ? -1 : 0 } as const;

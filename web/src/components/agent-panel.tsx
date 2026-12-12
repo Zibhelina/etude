@@ -24,19 +24,20 @@ import { extractRangeText, formatQuotedMessage, rangeHasKatex } from "@/lib/sele
 import { Logo } from "@/components/logo";
 import { agentApi, agentKeptSession, btwQuestion, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
-import { isEtudexPath, isWorkbenchPath } from "@/lib/workbench-nav";
+import { isWorkbenchPath } from "@/lib/workbench-nav";
 import { holdReload } from "@/lib/live-reload";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { refreshTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, prefersReducedMotion, usePresence, useRetainedValue, type PresenceProps } from "@/lib/motion-presence";
+import { startDragResize } from "@/lib/drag-resize";
+import { isShellMoving, onShellMotion, pulseShellMotion } from "@/lib/shell-motion";
 import { SmoothFold } from "@/components/ui/smooth-fold";
 import { isNativeApp } from "@/lib/platform";
 import { useNarrow, usePhone } from "@/lib/device";
 import { track, trackEvent } from "@/lib/telemetry";
 import { useFunMode } from "@/lib/fun";
-import { setMinimiHidden } from "@/lib/minimi-hidden";
 import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { AgentAvatar, AgentSwitcher, openAgentSettings } from "@/components/agent-avatar";
 import { currentView, look } from "@/lib/screen";
@@ -53,22 +54,31 @@ import { applyComposerCorrection } from "@/lib/composer-spellcheck";
 import { useComposerSpellcheck } from "@/lib/spell-client";
 import { useSpellPrefs } from "@/lib/spell-prefs";
 import { SHOW_CHATS_EVENT } from "@/lib/sidebar-slot";
-import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, etudexSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
+import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, etudexSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
+import {
+  ASK_EVENT,
+  ASK_PREFILL_EVENT,
+  chatToPanel,
+  clearAsked,
+  clearAskedPrefill,
+  peekAsked,
+  peekAskedPrefill,
+  TAB_PREFILL_EVENT,
+  takeAsked,
+  takeAskedPrefill,
+} from "@/lib/agent-events";
 import { t, useI18n } from "@/lib/i18n";
 import {
-  AGENT_SHORTCUT,
   askName,
   CONV_KEY,
   MAX_TABS,
   openAiSettings,
-  OPEN_KEY,
   pageLabel,
   panelWidth,
   refreshPage,
   savedTabs,
   tabKey,
   TABS_KEY,
-  WIDTH_KEY,
   WITH_KEY,
   type Live,
   type PanelTab,
@@ -89,166 +99,85 @@ import {
 } from "./agent/message-list";
 import { useSlashMenu } from "./agent/slash-menu";
 
-export { AGENT_SHORTCUT, announceDataChange, askName, openAiSettings, WITH_KEY } from "./agent/helpers";
+export { AGENT_SHORTCUT, announceDataChange, askEtude, chatToPanel, prefillAskEtude, WITH_KEY } from "@/lib/agent-events";
+export { AgentLauncher, useAgentPanel } from "@/components/agent-launcher";
+export { askName, openAiSettings } from "./agent/helpers";
 export { AttachmentChip, BubbleContext, LiveView, MessageView, ModelPicker, YouContext } from "./agent/message-list";
 
 // In the iOS app a file input with no accept list offers "Take Video", which needs the microphone; the
 // app only takes images, PDFs, text and .apkg, so it asks for those and iOS offers photos, camera and files.
 const NATIVE_ATTACH = isNativeApp() ? "image/*,application/pdf,text/*,.md,.csv,.json,.apkg" : undefined;
 
-// Other screens can hand Ask Etude a request (e.g. "make a card type that..."): it opens a new conversation and sends it.
-const ASK_EVENT = "etude:ask";
-// Home and starter actions open Ask and prefill the composer (or focus a conversation) without ever auto-sending.
-const ASK_PREFILL_EVENT = "etude:ask-prefill";
-const TAB_PREFILL_EVENT = "etude:tab-prefill";
-const OPEN_EVENT = "etude:agent-open";
-let asked: string | null = null;
-let askedPrefill: { text: string; convId?: string | null } | null = null;
-export function askEtude(text: string) {
-  asked = text;
-  window.dispatchEvent(new Event(ASK_EVENT));
-}
-export function prefillAskEtude(text: string, opts?: { convId?: string | null }) {
-  askedPrefill = { text, convId: opts?.convId ?? null };
-  window.dispatchEvent(new Event(ASK_PREFILL_EVENT));
-}
-
-/**
- * Open state and width, shared by the launcher, the panel and the layout. `mini` is Minimi's small chat beside him
- * (Fun mode, desktop and iPad); `preferMini` says when ⌘J should open that one instead of the side panel.
- */
-/** The room the panel shares with the page beside it, kept up to date as the window or the app's sidebar changes. */
-function usePanelRoom(panel: React.RefObject<HTMLElement | null>): number {
+/** The room the panel shares with the page beside it, including main & secondary sidebars.
+ *  Updates React state only when the effective clamped panel width actually changes so sidebar animations don't re-render Ask on every pixel. */
+function usePanelRoom(panel: React.RefObject<HTMLElement | null>, desiredWidth: number): { room: number; roomRef: React.MutableRefObject<number> } {
   const [room, setRoom] = useState(() => window.innerWidth);
+  const roomRef = useRef(room);
+  const desiredRef = useRef(desiredWidth);
+  desiredRef.current = desiredWidth;
+
   useLayoutEffect(() => {
     const host = panel.current?.parentElement;
     if (!host) return;
-    const measure = () => {
-      const side = [...host.children].filter((c) => c !== panel.current && c.tagName === "ASIDE").reduce((n, c) => n + (c as HTMLElement).offsetWidth, 0);
-      setRoom(host.clientWidth - side);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(host);
-    for (const c of host.children) if (c !== panel.current && c.tagName === "ASIDE") ro.observe(c);
-    return () => ro.disconnect();
-  }, [panel]);
-  return room;
-}
+    let raf = 0;
+    let committedRoom = roomRef.current;
 
-export function useAgentPanel(preferMini: () => boolean = () => false) {
-  const [open, setOpenRaw] = useState(() => localStorage.getItem(OPEN_KEY) === "1");
-  const [mini, setMini] = useState(false);
-  const openNow = useRef(open);
-  openNow.current = open;
-  const prefer = useRef(preferMini);
-  prefer.current = preferMini;
-  const setOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
-    setOpenRaw((o) => {
-      const next = typeof v === "function" ? v(o) : v;
-      if (next) setMini(false);
-      return next;
-    });
-  }, []);
-  const [width, setWidth] = useState(() => {
-    const saved = Number(localStorage.getItem(WIDTH_KEY));
-    // 400 was the old default; the panel now opens at 428.
-    return Math.max(280, !saved || saved === 400 ? 428 : saved);
-  });
-  useEffect(() => localStorage.setItem(OPEN_KEY, open ? "1" : "0"), [open]);
-  useEffect(() => {
-    if (open) {
-      track("ask.open");
-      trackEvent("ask.open");
-    }
-  }, [open]);
-  useEffect(() => localStorage.setItem(WIDTH_KEY, String(width)), [width]);
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") {
-        // Inside full-screen Etudex (/agents), the redundant right sidebar is suppressed; never mutate agent.open invisibly.
-        if (isEtudexPath(appPath())) return;
-        e.preventDefault();
-        if (openNow.current) setOpen(false);
-        else if (prefer.current()) setMini((m) => !m);
-        else setOpen(true);
+    const sideChildren = () =>
+      [...host.children].filter(
+        (c): c is HTMLElement =>
+          c !== panel.current &&
+          (c.tagName === "ASIDE" || c.hasAttribute("data-sidebar-dock")),
+      );
+
+    const measureNow = (forceCommit = false) => {
+      const side = sideChildren().reduce((n, c) => n + c.offsetWidth, 0);
+      const next = Math.max(320, host.clientWidth - side);
+      roomRef.current = next;
+      const curClamped = panelWidth(desiredRef.current, committedRoom);
+      const nextClamped = panelWidth(desiredRef.current, next);
+      if (nextClamped !== curClamped || (forceCommit && !isShellMoving() && next !== committedRoom)) {
+        committedRoom = next;
+        setRoom(next);
       }
     };
-    window.addEventListener("keydown", h);
-    const ask = () => setOpen(true);
-    window.addEventListener(ASK_EVENT, ask);
-    window.addEventListener(ASK_PREFILL_EVENT, ask);
-    window.addEventListener(OPEN_EVENT, ask);
-    return () => {
-      window.removeEventListener("keydown", h);
-      window.removeEventListener(ASK_EVENT, ask);
-      window.removeEventListener(ASK_PREFILL_EVENT, ask);
-      window.removeEventListener(OPEN_EVENT, ask);
-    };
-  }, []);
-  return { open, setOpen, mini, setMini, width, setWidth };
-}
 
-/** The round button in the corner: flat avatar (or Etude mark) with a detached flat label sliding out to its left on hover/focus. */
-export function AgentLauncher({ onOpen, profile, closing = false, animateEnter = false, presenceProps }: { onOpen(): void; profile?: ProfileView; closing?: boolean; animateEnter?: boolean; presenceProps?: PresenceProps }) {
-  const { t } = useI18n();
-  const fun = useFunMode();
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const other = profile && !(profile.id === MINIMI_PROFILE_ID && !fun) ? profile : null;
-  const targetName = other ? other.name : "Etude";
-  // Right-click opens a menu to hide it on this device (same flag as Minimi); right-clicking an empty spot brings it back.
-  const hide = () => {
-    setMinimiHidden(true);
-    toast(t("agent.launcher.hiddenToast"), {
-      description: t("agent.launcher.hiddenToastDesc", { shortcut: AGENT_SHORTCUT }),
-      action: { label: t("agent.action.undo"), onClick: () => setMinimiHidden(false) },
+    const schedule = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        measureNow(false);
+      });
+    };
+
+    measureNow(true);
+    const observed = new Set<Element>();
+    const ro = new ResizeObserver(schedule);
+    ro.observe(host);
+    const syncObserved = () => {
+      for (const c of sideChildren()) {
+        if (!observed.has(c)) {
+          observed.add(c);
+          ro.observe(c);
+        }
+      }
+    };
+    syncObserved();
+    const mo = new MutationObserver(() => {
+      syncObserved();
+      schedule();
     });
-  };
-  const onContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setMenu({ x: e.clientX, y: e.clientY });
-  };
-  return (
-    <>
-    <div
-      className={cn(
-        "pointer-events-none fixed right-5 bottom-5 z-30 flex flex-row-reverse items-center gap-2.5 phone:right-3 phone:bottom-[calc(var(--tabbar-h)+0.5rem)]",
-        closing ? "agent-launcher-exit" : animateEnter && !prefersReducedMotion() ? "agent-launcher-enter" : undefined,
-      )}
-      {...presenceProps}
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        onContextMenu={onContextMenu}
-        disabled={closing}
-        aria-label={t("agent.launcher.askWithShortcutAria", { name: targetName, shortcut: AGENT_SHORTCUT })}
-        data-agent-launcher
-        className={cn(
-          "peer grid size-[56px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-card ring-2 ring-primary transition-[transform,filter] duration-150 outline-ring hover:brightness-105 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-4 motion-reduce:transition-none",
-          closing ? "pointer-events-none" : "pointer-events-auto",
-        )}
-      >
-        {other && other.avatar !== "minimi" ? <AgentAvatar profile={other} size={56} className="!shadow-none" /> : <Logo className="size-[30px]" />}
-      </button>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none inline-flex h-[36px] translate-x-1.5 items-center rounded-[10px] border border-border bg-card px-3.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-foreground opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.25,0.8,0.25,1)] peer-hover:translate-x-0 peer-hover:opacity-100 peer-focus-visible:translate-x-0 peer-focus-visible:opacity-100 phone:hidden motion-reduce:transition-none"
-      >
-        {t("agent.askName", { name: targetName })}
-        <kbd className="ml-2.5 !font-sans !text-[12px] font-medium text-muted-foreground">{AGENT_SHORTCUT}</kbd>
-      </span>
-    </div>
-    <PointMenu
-      open={Boolean(menu)}
-      x={menu?.x ?? 0}
-      y={menu?.y ?? 0}
-      items={[{ label: t("shell.context.hideAskButton"), onSelect: hide }]}
-      onClose={() => setMenu(null)}
-    />
-    </>
-  );
+    mo.observe(host, { childList: true });
+    const offMotion = onShellMotion((moving) => {
+      if (!moving) measureNow(true);
+    });
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      ro.disconnect();
+      mo.disconnect();
+      offMotion();
+    };
+  }, [panel]);
+  return { room, roomRef };
 }
 
 /** Phones: the sheet follows the visual viewport, so the composer stays above the on-screen keyboard. */
@@ -461,7 +390,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   useEffect(() => {
     loadList();
-    openConv((asked || askedPrefill) && takeAsk ? null : kept.current.get());
+    openConv((peekAsked() || peekAskedPrefill()) && takeAsk ? null : kept.current.get());
     agentApi
       .models()
       .then((m) => setModels(m))
@@ -871,20 +800,19 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   useEffect(() => {
     if (!takeAsk) return;
     const take = () => {
-      if (asked != null) {
+      const pendingAsk = takeAsked();
+      if (pendingAsk != null) {
         openSeq.current++;
         setConv(null);
         setBgState({ convId: "", tasks: [] });
         kept.current.set(null);
-        setText(asked);
-        asked = null;
+        setText(pendingAsk);
         autoSend.current = true;
         requestAnimationFrame(() => input.current?.focus());
         return;
       }
-      if (askedPrefill != null) {
-        const req = askedPrefill;
-        askedPrefill = null;
+      const req = takeAskedPrefill();
+      if (req != null) {
         autoSend.current = false;
         if (req.convId) {
           void openConv(req.convId);
@@ -982,6 +910,12 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const turnEvents = (state: Live, resumed = false) => {
     let rafId = 0;
     let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
+    // O(1) index of tool items by ID so rapid tool bursts never linearly scan `state.items`.
+    const toolIndex = new Map<string, number>();
+    for (let i = 0; i < state.items.length; i++) {
+      const it = state.items[i];
+      if (it.type === "tool") toolIndex.set(it.id, i);
+    }
     const cancelBump = () => {
       if (rafId) {
         cancelAnimationFrame(rafId);
@@ -996,10 +930,10 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       cancelBump();
       if (mounted.current && !state.detached) setLive({ ...state, items: [...state.items] });
     };
-    // Coalesce high-frequency streamed text/thought deltas to one commit per display frame.
+    // Coalesce high-frequency streamed text/thought/tool deltas to one commit per display frame (or 150ms when backgrounded).
     const scheduleBump = () => {
       if (!mounted.current || state.detached || rafId || hiddenTimer) return;
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && activeRef.current) {
         rafId = requestAnimationFrame(() => {
           rafId = 0;
           if (mounted.current && !state.detached) setLive({ ...state, items: [...state.items] });
@@ -1040,9 +974,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         case "tool_start":
         case "tool_end":
         case "confirm": {
-          const i = state.items.findIndex((x) => x.type === "tool" && x.id === e.item.id);
-          if (i >= 0) state.items[i] = e.item;
-          else state.items.push(e.item);
+          const idx = toolIndex.get(e.item.id);
+          if (idx !== undefined && state.items[idx]?.type === "tool") {
+            state.items[idx] = e.item;
+          } else {
+            toolIndex.set(e.item.id, state.items.length);
+            state.items.push(e.item);
+          }
+          // Batch ordinary tool progress updates on rAF alongside text deltas; approvals (`confirm`/`waiting`) flush immediately.
+          if (e.type !== "confirm" && e.item.status !== "waiting") coalesce = true;
           break;
         }
         case "ui":
@@ -1386,18 +1326,6 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   return { sideQuestion, sideOf, phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, edit, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, prefill, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
-/** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
-export function chatToPanel(chat: DockedChat) {
-  const p = panelSide();
-  if (p) return p.take(chat);
-  const s = savedTabs();
-  const tabs = s.tabs.filter((t) => t.conv && t.conv !== chat.conv).slice(0, MAX_TABS - 1);
-  localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: [...tabs, chat], active: chat.key }));
-  if (chat.conv) localStorage.setItem(CONV_KEY, chat.conv);
-  else localStorage.removeItem(CONV_KEY);
-  window.dispatchEvent(new Event(OPEN_EVENT));
-}
-
 const noop = () => {};
 const never = () => false;
 /** The chats that are open in the Notebook. They're drawn here, above the pages, each in a box of its own that its
@@ -1407,10 +1335,66 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
   const phone = usePhone();
   const onConv = useCallback((key: string, conv: string | null) => dock.setConv(key, conv), []);
   const onOpenNew = useCallback((conv: string) => etudexSide()?.open({ key: tabKey(), conv }, undefined), []);
+  // Mount docked chats lazily when first shown or actively running, avoiding eager CodeMirror + API loads for hidden restored tabs.
+  const [mountedKeys, setMountedKeys] = useState<Set<string>>(() => {
+    const init = new Set<string>();
+    for (const c of d.chats) if (d.shown[c.key] || d.metas[c.key]?.busy) init.add(c.key);
+    return init;
+  });
+  useEffect(() => {
+    setMountedKeys((prev) => {
+      let next: Set<string> | null = null;
+      const alive = new Set(d.chats.map((c) => c.key));
+      for (const k of prev) {
+        if (!alive.has(k)) {
+          next ??= new Set(prev);
+          next.delete(k);
+        }
+      }
+      for (const c of d.chats) {
+        if ((d.shown[c.key] || d.metas[c.key]?.busy) && !(next ?? prev).has(c.key)) {
+          next ??= new Set(prev);
+          next.add(c.key);
+        }
+      }
+      return next ?? prev;
+    });
+  }, [d.chats, d.shown, d.metas]);
+  // Hydrate tab titles/profiles and auto-mount any server-running restored docked tabs from one shared list fetch.
+  const hydratedConvsRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (phone) return;
+    const unmountedWithConv = d.chats.filter((c) => c.conv && !mountedKeys.has(c.key) && !hydratedConvsRef.current.has(c.conv));
+    if (!unmountedWithConv.length) return;
+    let alive = true;
+    void agentApi.list().then((res) => {
+      if (!alive) return;
+      const byId = new Map(res.conversations.map((c) => [c.id, c]));
+      const runningSet = new Set(res.running);
+      const runningKeys: string[] = [];
+      for (const tab of unmountedWithConv) {
+        if (!tab.conv) continue;
+        hydratedConvsRef.current.add(tab.conv);
+        const info = byId.get(tab.conv);
+        if (!info) continue;
+        const isRunning = runningSet.has(info.id);
+        dock.setMeta(tab.key, { title: info.title || "", profile: info.profile || "", busy: isRunning });
+        if (isRunning) runningKeys.push(tab.key);
+      }
+      if (runningKeys.length) {
+        setMountedKeys((prev) => {
+          const next = new Set(prev);
+          for (const k of runningKeys) next.add(k);
+          return next;
+        });
+      }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [phone, d.chats, mountedKeys]);
   if (phone) return null;
   return (
     <>
-      {d.chats.map((c) =>
+      {d.chats.filter((c) => mountedKeys.has(c.key)).map((c) =>
         createPortal(
           <ChatTab tab={c} active={!!d.shown[c.key]} ask={false} phone={false} docked onClose={noop} onChanged={onChanged} onMeta={dock.setMeta} onConv={onConv} onPick={never} onDeleted={noop} onOpenNew={onOpenNew} />,
           dockNode(c.key),
@@ -1431,8 +1415,10 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
   const askTab = useRef<string | null>(null);
   const [state, setState] = useState(() => {
     const s = savedTabs();
-    if (asked != null || askedPrefill != null) {
-      const targetConv = askedPrefill?.convId ?? null;
+    const pendingAsk = peekAsked();
+    const pendingPrefill = peekAskedPrefill();
+    if (pendingAsk != null || pendingPrefill != null) {
+      const targetConv = pendingPrefill?.convId ?? null;
       const cur = s.tabs.find((tab) => tab.key === s.active)!;
       if (targetConv) {
         const existing = s.tabs.find((tab) => tab.conv === targetConv);
@@ -1444,8 +1430,8 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
           s.active = cur.key;
           askTab.current = s.active;
         } else if (s.tabs.length >= MAX_TABS) {
-          asked = null;
-          askedPrefill = null;
+          clearAsked();
+          clearAskedPrefill();
           queueMicrotask(() => toast(t("agent.tabs.limitToast")));
         } else {
           s.tabs.push({ key: tabKey(), conv: targetConv });
@@ -1454,8 +1440,8 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
         }
       } else if (cur.conv) {
         if (s.tabs.length >= MAX_TABS) {
-          asked = null;
-          askedPrefill = null;
+          clearAsked();
+          clearAskedPrefill();
           queueMicrotask(() => toast(t("agent.tabs.limitToast")));
         } else {
           s.tabs.push({ key: tabKey(), conv: null });
@@ -1471,6 +1457,61 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
   const { tabs, active } = state;
   const [metas, setMetas] = useState<Record<string, TabMeta>>({});
   const [unread, setUnread] = useState<Record<string, boolean>>({});
+  // Lazy-mount restored tabs: mount active tab immediately, and mount inactive tabs only on first visit or if actively streaming on server.
+  const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set([state.active]));
+  useEffect(() => {
+    setMountedTabs((prev) => {
+      const alive = new Set(tabs.map((t) => t.key));
+      let next: Set<string> | null = null;
+      if (!prev.has(active)) {
+        next = new Set(prev);
+        next.add(active);
+      }
+      for (const k of prev) {
+        if (!alive.has(k)) {
+          next ??= new Set(prev);
+          next.delete(k);
+        }
+      }
+      return next ?? prev;
+    });
+  }, [active, tabs]);
+  const mountedTabsRef = useRef(mountedTabs);
+  mountedTabsRef.current = mountedTabs;
+  // Hydrate tab strip titles/icons for unmounted restored tabs via one shared list call, auto-mounting any actively running turn.
+  const hydratedTabConvs = useRef(new Set<string>());
+  useEffect(() => {
+    const pending = tabs.filter((t) => t.conv && !mountedTabs.has(t.key) && !hydratedTabConvs.current.has(t.conv));
+    if (!pending.length) return;
+    let alive = true;
+    void agentApi.list().then((res) => {
+      if (!alive) return;
+      const byId = new Map(res.conversations.map((c) => [c.id, c]));
+      const runningSet = new Set(res.running);
+      const runningKeys: string[] = [];
+      const metaPatch: Record<string, TabMeta> = {};
+      for (const tab of pending) {
+        if (!tab.conv) continue;
+        hydratedTabConvs.current.add(tab.conv);
+        const info = byId.get(tab.conv);
+        if (!info) continue;
+        const isRunning = runningSet.has(info.id);
+        metaPatch[tab.key] = { title: info.title || "", profile: info.profile || "", busy: isRunning };
+        if (isRunning) runningKeys.push(tab.key);
+      }
+      if (Object.keys(metaPatch).length) {
+        setMetas((m) => ({ ...metaPatch, ...m }));
+      }
+      if (runningKeys.length) {
+        setMountedTabs((prev) => {
+          const next = new Set(prev);
+          for (const k of runningKeys) next.add(k);
+          return next;
+        });
+      }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [tabs, mountedTabs]);
   const profiles = useAgentProfiles();
   const strip = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
@@ -1499,8 +1540,8 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     const cur = curTabs.find((tab) => tab.key === activeRef.current);
     if (!(cur && !cur.conv && ask) && curTabs.length >= MAX_TABS) {
       if (ask) {
-        asked = null;
-        askedPrefill = null;
+        clearAsked();
+        clearAskedPrefill();
       }
       toast(t("agent.tabs.limitToast"));
       return;
@@ -1515,8 +1556,8 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
       }
       if (s.tabs.length >= MAX_TABS) {
         if (ask) {
-          asked = null;
-          askedPrefill = null;
+          clearAsked();
+          clearAskedPrefill();
         }
         return s;
       }
@@ -1625,17 +1666,23 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
 
   // Something asked or prefilled from another screen while the panel is open: a tab of its own (or focus existing chat).
   useEffect(() => {
-    const h = () => asked != null && add(true);
+    const h = () => peekAsked() != null && add(true);
     const hp = () => {
-      if (!askedPrefill) return;
-      if (askedPrefill.convId) {
-        const target = askedPrefill.convId;
+      const pendingPrefill = peekAskedPrefill();
+      if (!pendingPrefill) return;
+      if (pendingPrefill.convId) {
+        const target = pendingPrefill.convId;
         const existing = tabsRef.current.find((tab) => tab.conv === target);
         if (existing) {
-          const prefillText = askedPrefill.text;
-          askedPrefill = null;
-          show(existing.key);
-          window.dispatchEvent(new CustomEvent(TAB_PREFILL_EVENT, { detail: { key: existing.key, text: prefillText } }));
+          const prefillText = pendingPrefill.text;
+          clearAskedPrefill();
+          if (mountedTabsRef.current.has(existing.key)) {
+            show(existing.key);
+            window.dispatchEvent(new CustomEvent(TAB_PREFILL_EVENT, { detail: { key: existing.key, text: prefillText } }));
+          } else {
+            pendingTabPrefills.set(existing.key, prefillText);
+            show(existing.key);
+          }
           return;
         }
       }
@@ -1682,32 +1729,11 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     strip.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [active, tabs.length]);
 
-  // Desktop resize from the left edge, as far as a bar between two Notebook pages goes; a double click
-  // puts it back to its usual width.
+  // Desktop resize from the left edge, rAF-coalesced directly on DOM with zero App re-renders or localStorage writes during drag.
   const [resizing, setResizing] = useState(false);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
+  const panelBodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => resizeCleanupRef.current?.(), []);
-  const startResize = (e: React.PointerEvent) => {
-    e.preventDefault();
-    resizeCleanupRef.current?.();
-    const x0 = e.clientX;
-    const w0 = shown;
-    const move = (ev: PointerEvent) => setWidth(panelWidth(w0 + (x0 - ev.clientX), room));
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      document.body.style.cursor = "";
-      setResizing(false);
-      if (resizeCleanupRef.current === up) resizeCleanupRef.current = null;
-    };
-    resizeCleanupRef.current = up;
-    setResizing(true);
-    document.body.style.cursor = "col-resize";
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-  };
 
   const vv = useVisualViewport(phone);
   // A desktop window too narrow for the page and the panel side by side: the panel lies over the page.
@@ -1715,23 +1741,69 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
   const dockedDesktop = !phone && !cramped;
   // A window made smaller since the width was set still leaves the page its share.
   const panel = useRef<HTMLDivElement>(null);
-  const room = usePanelRoom(panel);
+  const { room, roomRef } = usePanelRoom(panel, width);
   const shown = panelWidth(width, room);
   useEffect(() => {
-    if (!phone && !cramped && shown !== width) setWidth(shown);
-  }, [phone, cramped, shown, width, setWidth]);
+    if (!phone && !cramped && !resizing && shown !== width) setWidth(shown);
+  }, [phone, cramped, resizing, shown, width, setWidth]);
 
-  // Mount at width 0 so heavy CodeMirror/chat mount completes before frame 1 of the dock slide.
+  const applyLivePanelWidth = useCallback(
+    (w: number) => {
+      if (dockedDesktop && panel.current) {
+        panel.current.style.setProperty("--ap-w", `${w}px`);
+        const shellRoot = panel.current.closest<HTMLElement>("[data-shell-root]");
+        if (shellRoot) shellRoot.style.setProperty("--agent-offset", `${w}px`);
+      } else if (cramped && panelBodyRef.current) {
+        panelBodyRef.current.style.width = `${w}px`;
+      }
+    },
+    [dockedDesktop, cramped],
+  );
+
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    resizeCleanupRef.current?.();
+    setResizing(true);
+    const stop = startDragResize({
+      startCoord: e.clientX,
+      startSize: shown,
+      direction: -1,
+      clamp: (raw) => panelWidth(raw, roomRef.current),
+      cursor: "col-resize",
+      onFrame: applyLivePanelWidth,
+      onCommit: (finalSize) => {
+        if (resizeCleanupRef.current === stop) resizeCleanupRef.current = null;
+        setResizing(false);
+        setWidth(finalSize);
+      },
+      onCancel: (startSize) => {
+        if (resizeCleanupRef.current === stop) resizeCleanupRef.current = null;
+        applyLivePanelWidth(startSize);
+        setResizing(false);
+      },
+    });
+    resizeCleanupRef.current = stop;
+  };
+
+  // Mount at width 0 so heavy CodeMirror/chat mount completes before frame 1 of the dock slide (no forced sync layout read).
   const skipIntro = !animateOpen || prefersReducedMotion();
   const [entered, setEntered] = useState(skipIntro);
   const [settled, setSettled] = useState(skipIntro);
   useEffect(() => {
     if (entered) return;
-    // Commit width: 0 before toggling data-open on the next frame so the glide starts cleanly with zero extra delay.
-    panel.current?.getBoundingClientRect();
-    const id = requestAnimationFrame(() => setEntered(true));
-    return () => cancelAnimationFrame(id);
+    pulseShellMotion(300);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setEntered(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
   }, [entered]);
+  useEffect(() => {
+    if (closing) pulseShellMotion(240);
+  }, [closing]);
 
   const isDockOpen = entered && !closing;
   const isDockSettled = settled && isDockOpen;
@@ -1764,6 +1836,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
       }
     >
       <div
+        ref={panelBodyRef}
         role="complementary"
         aria-label={t("agent.panel.ariaLabel")}
         data-agent-panel
@@ -1830,7 +1903,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
         )}
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {tabs.map((t) => (
+        {tabs.filter((t) => mountedTabs.has(t.key)).map((t) => (
           <ChatTab key={t.key} tab={t} active={t.key === active} closing={closing} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
         ))}
       </div>
@@ -1841,20 +1914,50 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
 
 const SIDEBAR_KEY = "etude.agent.sidebar";
 const SIDEBAR_EVENT = "etude:chat-sidebar";
-/** Whether the chats' sidebar is open: one answer for every chat on this device, remembered across reloads. */
-function useChatSidebar(): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+/** Prefill text queued for an existing restored tab that has not lazily mounted its ChatTab yet. */
+const pendingTabPrefills = new Map<string, string>();
+/** Whether the chats' sidebar is open: one answer for every chat on this device, remembered across reloads.
+ *  Subscribes ONLY when `enabled` is true so docked desktop chats don't react to floating-panel sidebar toggles. */
+function useChatSidebar(enabled: boolean): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(() => (enabled ? localStorage.getItem(SIDEBAR_KEY) === "1" : false));
   useEffect(() => {
+    if (!enabled) return;
+    setOpen(localStorage.getItem(SIDEBAR_KEY) === "1");
     const h = () => setOpen(localStorage.getItem(SIDEBAR_KEY) === "1");
     window.addEventListener(SIDEBAR_EVENT, h);
     return () => window.removeEventListener(SIDEBAR_EVENT, h);
-  }, []);
+  }, [enabled]);
   const set = useCallback((v: boolean) => {
     localStorage.setItem(SIDEBAR_KEY, v ? "1" : "0");
     window.dispatchEvent(new Event(SIDEBAR_EVENT));
   }, []);
   return [open, set];
 }
+
+/** Isolates static conversation history from streaming tail updates and composer draft keystrokes. */
+const StaticMessageHistory = memo(function StaticMessageHistory({
+  messages,
+  convId,
+  hasLive,
+  busy,
+  onUndo,
+  onEdit,
+}: {
+  messages: Message[];
+  convId: string;
+  hasLive: boolean;
+  busy: boolean;
+  onUndo(m: Message): void;
+  onEdit(m: Message, text: string): boolean;
+}) {
+  return (
+    <>
+      {messages.map((m, i) => (
+        <MessageView key={m.id} m={m} conv={convId} last={i === messages.length - 1 && !hasLive} onUndo={onUndo} onEdit={busy ? undefined : onEdit} />
+      ))}
+    </>
+  );
+});
 
 /** One tab of the panel: a chat of its own, which keeps working while another tab is in front. */
 const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone, docked = false, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
@@ -1918,6 +2021,12 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   // Prefill routed to this already-open conversation tab from another screen (e.g. Home -> Ask card).
   useEffect(() => {
+    const queued = pendingTabPrefills.get(tab.key);
+    if (queued !== undefined) {
+      pendingTabPrefills.delete(tab.key);
+      if (queued) chat.setText(queued);
+      requestAnimationFrame(() => chat.input.current?.focus());
+    }
     const onTabPrefill = (e: Event) => {
       const d = (e as CustomEvent<{ key: string; text: string }>).detail;
       if (!d || d.key !== tab.key) return;
@@ -1961,18 +2070,26 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const [dragging, setDragging] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  // The chats' sidebar, open or not in every chat at once; over the chat when the pane is narrow.
-  const [side, setSide] = useChatSidebar();
-  const [roomy, setRoomy] = useState(true);
-  useEffect(() => {
-    const el = panel.current;
-    if (!el || phone) return void setRoomy(false);
-    const ro = new ResizeObserver(() => setRoomy(el.clientWidth >= 720));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [phone]);
   // Docked chats on desktop use the main sidebar's Agents hover/click flyout; only the floating right-side Ask panel keeps its own inline chat sidebar.
   const useInlineSidebar = !docked || phone;
+  const [side, setSide] = useChatSidebar(useInlineSidebar);
+  const [roomy, setRoomy] = useState(true);
+  useEffect(() => {
+    if (!useInlineSidebar) return;
+    const el = panel.current;
+    if (!el || phone) return void setRoomy(false);
+    const apply = (w: number) => {
+      const next = w >= 720;
+      setRoomy((prev) => (prev === next ? prev : next));
+    };
+    apply(el.clientWidth);
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentBoxSize?.[0]?.inlineSize ?? el.clientWidth;
+      apply(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [phone, useInlineSidebar]);
   const sideOpen = useInlineSidebar && side && (active || docked);
   // Keep the sidebar mounted briefly while closing so it slides shut smoothly instead of vanishing on one frame.
   const [sideMounted, setSideMounted] = useState(sideOpen);
@@ -2165,9 +2282,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
                     e.clipboardData.setData("text/plain", clean);
                   }}
                 >
-                  {messages.map((m, i) => (
-                    <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} onEdit={busy ? undefined : edit} />
-                  ))}
+                  <StaticMessageHistory messages={messages} convId={conv!.id} hasLive={!!live} busy={busy} onUndo={undo} onEdit={edit} />
                   {live && (
                     <>
                       {live.user && <MessageView m={live.user} conv={conv?.id ?? ""} launch />}
@@ -2182,7 +2297,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
         {!notConfigured && !empty && active && (
           <SelectionReplyPill logRef={logRef} scrollerRef={scroller} onReply={chat.replyTo} />
         )}
-        {!notConfigured && !empty && queryItems.length >= 2 && (
+        {!notConfigured && !empty && active && queryItems.length >= 2 && (
           <QueryRail items={queryItems} scrollerRef={scroller} onBeforeJump={stopStick} />
         )}
       </div>

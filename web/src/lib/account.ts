@@ -3,6 +3,9 @@ import { jsonFetch } from "./http";
 import { desktopApp, isNativeApp } from "./platform";
 import { fmtCurrency, fmtNumber, localizedStoreSafeMessage, t, translateApiError } from "./i18n";
 
+/** Fired after sign-in changes so Sidebar and Settings → Sync can pick up the shared device. */
+export const ACCOUNT_EVENT = "etude:account";
+
 export class AccountApiError extends Error {
   status: number;
   /** The Sync server's error code when there is one (sync_required, apple_other_account…). */

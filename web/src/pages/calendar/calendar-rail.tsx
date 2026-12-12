@@ -1,5 +1,5 @@
 // Collapsible left calendar rail: mini-month picker, My calendars, Etude overlays, .ics import/export.
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -56,7 +56,7 @@ interface CalendarRailProps {
   onToggleWeekends: () => void;
 }
 
-export function CalendarRail({
+export const CalendarRail = memo(function CalendarRail({
   open,
   isOverlay = false,
   onCloseMobile,
@@ -332,4 +332,4 @@ export function CalendarRail({
       </aside>
     </>
   );
-}
+});

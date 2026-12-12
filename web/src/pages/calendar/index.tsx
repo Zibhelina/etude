@@ -26,6 +26,7 @@ import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
+import { pulseShellMotion } from "@/lib/shell-motion";
 import { etudeFetch } from "@/lib/transport";
 import { CalendarRail } from "./calendar-rail";
 import { TimeGrid } from "./time-grid";
@@ -196,38 +197,74 @@ export function CalendarPage() {
     searchPresence.mounted,
   );
 
-  // Live container width tracking so split-pane / narrow-window layouts adapt to the
-  // calendar's own pane width (not window.innerWidth).
+  // Semantic container breakpoint booleans so resizing never triggers pixel-by-pixel Calendar re-renders.
   const shellRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const panelId = useId();
-  const [shellWidth, setShellWidth] = useState<number>(() => (typeof window !== "undefined" ? window.innerWidth : 1200));
-  const [mainWidth, setMainWidth] = useState<number>(() => (typeof window !== "undefined" ? window.innerWidth : 1200));
+  type CalBreakpoints = {
+    narrowRail: boolean;
+    compactSearch: boolean;
+    compactHeading: boolean;
+    compactWeek: boolean;
+    compactMonth: boolean;
+    wideEnoughToPersistView: boolean;
+  };
+  const computeBp = (sw: number, mw: number): CalBreakpoints => ({
+    narrowRail: sw <= 900,
+    compactSearch: sw <= 880,
+    compactHeading: sw <= 460 || (sw > 740 && sw < 980),
+    compactWeek: mw < 600,
+    compactMonth: mw < 560,
+    wideEnoughToPersistView: sw > 680,
+  });
+  const [bp, setBp] = useState<CalBreakpoints>(() => {
+    const init = typeof window !== "undefined" ? window.innerWidth : 1200;
+    return computeBp(init, init);
+  });
   const prevOverlayRef = useRef<boolean | null>(null);
 
   useLayoutEffect(() => {
     const shell = shellRef.current;
     const main = mainRef.current;
     if (!shell) return;
-    const measure = () => {
-      const sw = Math.round(shell.getBoundingClientRect().width);
-      const mw = main ? Math.round(main.getBoundingClientRect().width) : sw;
-      if (sw > 0) setShellWidth(sw);
-      if (mw > 0) setMainWidth(mw);
+    let sw = Math.round(shell.getBoundingClientRect().width);
+    let mw = main ? Math.round(main.getBoundingClientRect().width) : sw;
+    const commit = () => {
+      if (sw <= 0 && mw <= 0) return;
+      const next = computeBp(sw || 1200, (mw || sw) || 1200);
+      setBp((prev) =>
+        prev.narrowRail === next.narrowRail &&
+        prev.compactSearch === next.compactSearch &&
+        prev.compactHeading === next.compactHeading &&
+        prev.compactWeek === next.compactWeek &&
+        prev.compactMonth === next.compactMonth &&
+        prev.wideEnoughToPersistView === next.wideEnoughToPersistView
+          ? prev
+          : next,
+      );
     };
-    measure();
+    commit();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const inlineSize = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+        const w = Math.round(inlineSize);
+        if (w <= 0) continue;
+        if (entry.target === shell) sw = w;
+        else if (entry.target === main) mw = w;
+      }
+      commit();
+    });
     ro.observe(shell);
     if (main) ro.observe(main);
     return () => ro.disconnect();
   }, []);
 
-  const isRailOverlay = shellWidth <= 900;
-  const isCompactSearch = shellWidth <= 880;
-  const isCompactHeading = shellWidth <= 460 || (shellWidth > 740 && shellWidth < 980);
-  const isCompactWeek = isPhone || mainWidth < 600;
-  const isCompactMonth = isPhone || mainWidth < 560;
+  const isRailOverlay = bp.narrowRail;
+  const isCompactSearch = bp.compactSearch;
+  const isCompactHeading = bp.compactHeading;
+  const isCompactWeek = isPhone || bp.compactWeek;
+  const isCompactMonth = isPhone || bp.compactMonth;
 
   // Automatically collapse an open docked rail when the pane starts narrow or shrinks into overlay mode.
   useEffect(() => {
@@ -243,16 +280,17 @@ export function CalendarPage() {
   const setView = useCallback(
     (next: CalendarView) => {
       setViewState(next);
-      if (shellWidth > 680) {
+      if (bp.wideEnoughToPersistView) {
         try {
           localStorage.setItem(VIEW_KEY, next);
         } catch {}
       }
     },
-    [shellWidth],
+    [bp.wideEnoughToPersistView],
   );
 
   const toggleRail = useCallback(() => {
+    pulseShellMotion(200);
     setRailOpen((prev) => {
       const next = !prev;
       if (!isRailOverlay) {
@@ -294,13 +332,20 @@ export function CalendarPage() {
     [calendars],
   );
 
-  // Fetch deck & note lists lazily for the Event Editor link selectors and popover labels.
+  // Lazy-load deck & note lists only when the Event Editor dialog opens or a popover needs a linked note title.
+  const pickerLoadedRef = useRef(false);
+  const needPickerMeta = Boolean(editorSeed) || Boolean(popover?.event.linkedNoteId);
   useEffect(() => {
+    if (!needPickerMeta) return;
+    if (pickerLoadedRef.current && !editorSeed) return;
     let alive = true;
-    api
-      .decks()
-      .then((list) => alive && setDecks(list.map((d) => d.name)))
-      .catch(() => {});
+    pickerLoadedRef.current = true;
+    if (editorSeed) {
+      api
+        .decks()
+        .then((list) => alive && setDecks(list.map((d) => d.name)))
+        .catch(() => {});
+    }
     api
       .notes()
       .then((list) => alive && setNotes(list.filter((n) => n.kind !== "folder").map((n) => ({ id: n.id, title: n.title }))))
@@ -308,7 +353,7 @@ export function CalendarPage() {
     return () => {
       alive = false;
     };
-  }, [reloadTick]);
+  }, [needPickerMeta, editorSeed]);
 
   // Fetch calendars + active window events + due-card forecast + agenda overlays.
   const win = useMemo(
@@ -671,7 +716,7 @@ export function CalendarPage() {
     }
   };
 
-  const applyMove = async (move: PendingMove, scope: CalendarEditScope) => {
+  const applyMove = useCallback(async (move: PendingMove, scope: CalendarEditScope) => {
     try {
       await api.updateCalendarEvent(move.event.id, {
         startAt: move.startAt,
@@ -684,18 +729,18 @@ export function CalendarPage() {
     } catch (err) {
       toast.error((err as Error).message);
     }
-  };
+  }, [refresh]);
 
-  const handleMoveOrResizeTimed = (ev: CalendarOccurrence, startIso: string, endIso: string) => {
+  const handleMoveOrResizeTimed = useCallback((ev: CalendarOccurrence, startIso: string, endIso: string) => {
     const move: PendingMove = { event: ev, startAt: startIso, endAt: endIso };
     if (ev.isRecurring && !ev.isOverride) {
       setPendingMove(move);
     } else {
       void applyMove(move, ev.isOverride ? "this" : "all");
     }
-  };
+  }, [applyMove]);
 
-  const handleMoveEventToDay = (ev: CalendarOccurrence, targetDayKey: string) => {
+  const handleMoveEventToDay = useCallback((ev: CalendarOccurrence, targetDayKey: string) => {
     let startAt: string;
     let endAt: string;
     if (ev.allDay) {
@@ -723,12 +768,28 @@ export function CalendarPage() {
     const move: PendingMove = { event: ev, startAt, endAt, allDay: ev.allDay };
     if (ev.isRecurring && !ev.isOverride) setPendingMove(move);
     else void applyMove(move, ev.isOverride ? "this" : "all");
-  };
+  }, [applyMove]);
 
-  const openAgendaItem = (item: AgendaItem) => {
+  const openAgendaItem = useCallback((item: AgendaItem) => {
     if (item.kind === "exam") navigate(`/deck?name=${encodeURIComponent(item.deck)}`);
     else if (!isPhone) navigate(`/notes?id=${encodeURIComponent(item.noteId)}`);
-  };
+  }, [isPhone]);
+
+  const handleOpenStudy = useCallback(() => navigate("/study"), []);
+  const handleClickEvent = useCallback((ev: CalendarOccurrence, rect: DOMRect) => setPopover({ event: ev, rect }), []);
+  const handleCreateRange = useCallback((startAt: string, endAt: string) => setEditorSeed({ mode: "create", startAt, endAt, allDay: false }), []);
+  const handleCreateAllDay = useCallback((dk: string) => setEditorSeed({ mode: "create", startAt: dk, allDay: true }), []);
+  const handleSelectDayOnly = useCallback((d: Date) => setAnchor(d), []);
+  const handleSelectDayAndZoom = useCallback((d: Date) => {
+    setAnchor(d);
+    setView("day");
+  }, [setView]);
+  const handleNewEvent = useCallback(() => setEditorSeed({ mode: "create" }), []);
+
+  const dayViewDays = useMemo(
+    () => [new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())],
+    [anchor],
+  );
 
   const weekDays = useMemo(() => {
     if (isCompactWeek) return threeDayWindowOf(anchor);
@@ -1020,7 +1081,7 @@ export function CalendarPage() {
             <TimeGrid
               mode="day"
               compact={isCompactWeek}
-              days={[new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())]}
+              days={dayViewDays}
               locale={tag}
               todayKey={todayKey}
               events={visibleEvents}
@@ -1029,12 +1090,12 @@ export function CalendarPage() {
               overlays={overlays}
               calMap={calMap}
               defaultColor={defaultColor}
-              onSelectDay={(d) => setAnchor(d)}
-              onOpenStudy={() => navigate("/study")}
+              onSelectDay={handleSelectDayOnly}
+              onOpenStudy={handleOpenStudy}
               onOpenAgendaItem={openAgendaItem}
-              onClickEvent={(ev, rect) => setPopover({ event: ev, rect })}
-              onCreateRange={(startAt, endAt) => setEditorSeed({ mode: "create", startAt, endAt, allDay: false })}
-              onCreateAllDay={(dk) => setEditorSeed({ mode: "create", startAt: dk, allDay: true })}
+              onClickEvent={handleClickEvent}
+              onCreateRange={handleCreateRange}
+              onCreateAllDay={handleCreateAllDay}
               onMoveOrResizeEvent={handleMoveOrResizeTimed}
             />
           ) : view === "week" ? (
@@ -1050,15 +1111,12 @@ export function CalendarPage() {
               overlays={overlays}
               calMap={calMap}
               defaultColor={defaultColor}
-              onSelectDay={(d) => {
-                setAnchor(d);
-                setView("day");
-              }}
-              onOpenStudy={() => navigate("/study")}
+              onSelectDay={handleSelectDayAndZoom}
+              onOpenStudy={handleOpenStudy}
               onOpenAgendaItem={openAgendaItem}
-              onClickEvent={(ev, rect) => setPopover({ event: ev, rect })}
-              onCreateRange={(startAt, endAt) => setEditorSeed({ mode: "create", startAt, endAt, allDay: false })}
-              onCreateAllDay={(dk) => setEditorSeed({ mode: "create", startAt: dk, allDay: true })}
+              onClickEvent={handleClickEvent}
+              onCreateRange={handleCreateRange}
+              onCreateAllDay={handleCreateAllDay}
               onMoveOrResizeEvent={handleMoveOrResizeTimed}
             />
           ) : view === "month" ? (
@@ -1072,14 +1130,11 @@ export function CalendarPage() {
               forecast={forecast}
               overlays={overlays}
               calMap={calMap}
-              onSelectDay={(d) => {
-                setAnchor(d);
-                setView("day");
-              }}
-              onCreateAllDay={(dk) => setEditorSeed({ mode: "create", startAt: dk, allDay: true })}
-              onOpenStudy={() => navigate("/study")}
+              onSelectDay={handleSelectDayAndZoom}
+              onCreateAllDay={handleCreateAllDay}
+              onOpenStudy={handleOpenStudy}
               onOpenAgendaItem={openAgendaItem}
-              onClickEvent={(ev, rect) => setPopover({ event: ev, rect })}
+              onClickEvent={handleClickEvent}
               onMoveEventToDay={handleMoveEventToDay}
             />
           ) : view === "year" ? (
@@ -1094,10 +1149,7 @@ export function CalendarPage() {
                 setAnchor(new Date(anchor.getFullYear(), mo, 1));
                 setView("month");
               }}
-              onSelectDay={(d) => {
-                setAnchor(d);
-                setView("day");
-              }}
+              onSelectDay={handleSelectDayAndZoom}
             />
           ) : (
             <AgendaView
@@ -1108,11 +1160,11 @@ export function CalendarPage() {
               calMap={calMap}
               showPast={showPastAgenda}
               onTogglePast={setShowPastAgenda}
-              onClickEvent={(ev, rect) => setPopover({ event: ev, rect })}
+              onClickEvent={handleClickEvent}
               onOpenAgendaItem={openAgendaItem}
               onExportCalendarIcs={() => void handleExportCalendar(undefined)}
               onExportAgendaIcs={(k) => void handleExportAgendaIcs(k)}
-              onNewEvent={() => setEditorSeed({ mode: "create" })}
+              onNewEvent={handleNewEvent}
               isPhone={isPhone}
             />
           )}

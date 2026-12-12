@@ -63,6 +63,7 @@ export function useShareStatus(onArrived: () => void, together = false) {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let sig: string | null = null;
+    let uiSig: string | null = null;
     let signedIn = false;
     let running = false;
     const schedule = () => {
@@ -77,7 +78,11 @@ export function useShareStatus(onArrived: () => void, together = false) {
         const s = await shareApi.auto();
         if (!live) return;
         signedIn = !!s.signedIn;
-        setStatus(s);
+        const nextUi = JSON.stringify(s);
+        if (nextUi !== uiSig) {
+          uiSig = nextUi;
+          setStatus(s);
+        }
         const next = signature(s);
         if (sig !== null && next !== sig) arrived.current();
         sig = next;

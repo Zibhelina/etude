@@ -38,7 +38,7 @@ import { ChooseFolder } from "@/components/settings-sync";
 import { aiProviderName, aiProvidersOf, presetAi, type AiSettings, type OnboardingLevel, type PresetId, type SettingsResponse, type TestResult } from "@/components/settings-model";
 import { asksAiConsent, useAiConsent, whatIsSent } from "@/components/ai-consent";
 import { useImportPicker } from "@/pages/decks";
-import { announceDataChange } from "@/components/agent-panel";
+import { announceDataChange } from "@/lib/agent-events";
 import { api, ApiError } from "@/lib/api";
 import { account, openOutside } from "@/lib/account";
 import { jsonFetch } from "@/lib/http";
@@ -61,7 +61,7 @@ import cheer from "@/assets/library/minimi-cheer.webp";
 import { holidayArt } from "@/lib/holiday";
 
 /** Settings → About → Run setup again. */
-export const ONBOARDING_EVENT = "etude:onboarding";
+export { ONBOARDING_EVENT } from "@/lib/onboarding-event";
 
 type Step = "welcome" | "audience" | "avatar" | "level" | "ai" | "accounts" | "setup" | "sync" | "done" | "community";
 type Account = "etude" | "chatgpt" | "openrouter" | "openai" | "local" | "none";

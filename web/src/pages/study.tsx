@@ -293,6 +293,32 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     conv.current = null;
   };
 
+  const applyNextResult = useCallback((r: { card: StudyCard | null; counts: Counts }) => {
+    setCounts(r.counts);
+    setCard(r.card);
+    setPractice(false);
+    setPhase(r.card ? "answer" : "done");
+    shownAt.current = Date.now();
+    if (r.card) {
+      recordShown(r.card, r.counts);
+    } else {
+      const st = studyRef.current;
+      if (st.started && !st.completed && st.cardsDone > 0) {
+        st.completed = true;
+        trackEvent("study.complete", {
+          screen: "study",
+          deckName: st.deckName,
+          props: {
+            cards_done: st.cardsDone,
+            duration_ms: Math.max(0, Date.now() - st.startedAt),
+            again_count: st.againCount,
+          },
+        });
+      }
+    }
+    scrollPage(0);
+  }, []);
+
   const load = useCallback(async (exclude?: number) => {
     setPhase("loading");
     resetCard();
@@ -303,33 +329,11 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
           : scope;
       const r = await api.next(effectiveScope, exclude);
-      setCounts(r.counts);
-      setCard(r.card);
-      setPractice(false);
-      setPhase(r.card ? "answer" : "done");
-      shownAt.current = Date.now();
-      if (r.card) {
-        recordShown(r.card, r.counts);
-      } else {
-        const st = studyRef.current;
-        if (st.started && !st.completed && st.cardsDone > 0) {
-          st.completed = true;
-          trackEvent("study.complete", {
-            screen: "study",
-            deckName: st.deckName,
-            props: {
-              cards_done: st.cardsDone,
-              duration_ms: Math.max(0, Date.now() - st.startedAt),
-              again_count: st.againCount,
-            },
-          });
-        }
-      }
-      scrollPage(0);
+      applyNextResult(r);
     } catch (e) {
       toast.error((e as Error).message);
     }
-  }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
+  }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order, applyNextResult]);
 
   useEffect(() => {
     if (!startCard) {
@@ -547,17 +551,11 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       },
     });
     const rated = api.rate(card.cardId, rating, { attemptId: attemptId ?? undefined, durationMs: dur, practice });
-    rated.then(() => {
+    // Overlap next-card fetching with the card exit animation: start requesting the next card the instant
+    // rate() resolves instead of stalling 50ms + 230ms before calling load().
+    const nextPromise = rated.then(async (rateRes) => {
       if (scope.warmup && card.state === 2) warmupReviewedIds.current.add(card.cardId);
       emitPluginReview({ cardId: card.cardId, rating, deck: card.deck, durationMs: dur });
-    }, () => {}); // handled below; this keeps a fast failure from being reported as unhandled during the beat
-    if (motion) await sleep(RATE_BEAT_MS);
-    if (motion && el && currentKey) {
-      setLeaving({ key: currentKey, card, rect: fixedRect(el), paper, done: false });
-    }
-    setExiting(true);
-    try {
-      const [rateRes] = await Promise.all([rated, motion ? sleep(NEXT_AFTER_MS) : null]);
       if (rateRes.leech) {
         toast.warning(
           t(rateRes.leech.action === "suspend" ? "study.leech.suspended" : "study.leech.tagged", {
@@ -566,7 +564,34 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         );
       }
       lastCard.current = card.cardId;
-      await load(card.cardId);
+      const effectiveScope: Scope =
+        scope.warmup && scope.limit != null
+          ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
+          : scope;
+      try {
+        const next = await api.next(effectiveScope, card.cardId);
+        return { ok: true as const, next };
+      } catch (nextErr) {
+        return { ok: false as const, nextErr };
+      }
+    });
+    // Keep a fast rate() failure from surfacing as unhandled during RATE_BEAT_MS before Promise.all awaits it.
+    nextPromise.catch(() => {});
+    if (motion) await sleep(RATE_BEAT_MS);
+    if (motion && el && currentKey) {
+      setLeaving({ key: currentKey, card, rect: fixedRect(el), paper, done: false });
+    }
+    setExiting(true);
+    try {
+      const [res] = await Promise.all([nextPromise, motion ? sleep(NEXT_AFTER_MS) : null]);
+      if (!res.ok) {
+        toast.error((res.nextErr as Error).message);
+        setExiting(false);
+        return;
+      }
+      resetCard();
+      setReady(true);
+      applyNextResult(res.next);
     } catch (e) {
       toast.error((e as Error).message);
       setLeaving(null);
@@ -574,7 +599,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } finally {
       busy.current = false;
     }
-  }, [card, phase, attemptId, practice, load, currentKey, paper, bare, scope.warmup, scope.limit, scope.noNew, scope.order, t, fmtNumber]);
+  }, [card, phase, attemptId, practice, applyNextResult, currentKey, paper, bare, scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order, t, fmtNumber]);
 
   // Start the fly-off once the leaving card is pinned where it was.
   useLayoutEffect(() => {

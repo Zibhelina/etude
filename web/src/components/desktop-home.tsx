@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Calendar,
@@ -30,16 +30,17 @@ import {
   type HomeSummary,
 } from "@/lib/home";
 import { HomeCalendar } from "@/components/home-calendar";
-import { HomeShelf } from "@/components/home-shelf";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
 import { isNativeApp } from "@/lib/platform";
 import { useI18n } from "@/lib/i18n";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
-import { announceDataChange } from "@/components/agent-panel";
+import { announceDataChange } from "@/lib/agent-events";
 import { useImportPicker } from "@/pages/deck-helpers";
-import { NewItemDialog } from "@/components/item-editor";
 import { Button } from "@/components/ui/button";
+
+const LazyHomeShelf = lazy(() => import("@/components/home-shelf").then((m) => ({ default: m.HomeShelf })));
+const LazyNewItemDialog = lazy(() => import("@/components/item-editor").then((m) => ({ default: m.NewItemDialog })));
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -653,7 +654,9 @@ export function DesktopHome() {
             {market}
           </div>
         )}
-        <HomeShelf items={summary.jumpBackIn} onOpen={openNote} />
+        <Suspense fallback={null}>
+          <LazyHomeShelf items={summary.jumpBackIn} onOpen={openNote} />
+        </Suspense>
       </div>
 
       {/* Spread Backlog Confirmation Dialog */}
@@ -735,14 +738,18 @@ export function DesktopHome() {
       </Dialog>
 
       {/* Quick-add Card Modal (+ Card / C shortcut) */}
-      <NewItemDialog
-        open={newCardOpen}
-        onOpenChange={setNewCardOpen}
-        decks={cardDecks}
-        types={cardTypes}
-        defaultDeck={summary.today.topDecks[0]?.name}
-        onCreated={announceDataChange}
-      />
+      {newCardOpen && (
+        <Suspense fallback={null}>
+          <LazyNewItemDialog
+            open={newCardOpen}
+            onOpenChange={setNewCardOpen}
+            decks={cardDecks}
+            types={cardTypes}
+            defaultDeck={summary.today.topDecks[0]?.name}
+            onCreated={announceDataChange}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

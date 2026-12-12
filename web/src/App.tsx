@@ -1,5 +1,5 @@
 import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { tabShortcut } from "@/lib/tab-keys";
@@ -9,27 +9,13 @@ import { cn } from "@/lib/utils";
 import { SidebarEdge, Sidebar } from "@/components/sidebar";
 import { StartPage } from "@/pages/start";
 import { DecksPage } from "@/pages/decks";
-import { StudyPage } from "@/pages/study";
-import { WatchPage } from "@/pages/watch";
-import { DeckHomePage } from "@/pages/deck-home";
-import { DeckPage } from "@/pages/deck";
-import { BrowsePage } from "@/pages/browse";
-import { TypesPage } from "@/pages/types";
-import { StatsPage } from "@/pages/stats";
-import { AgendaPage } from "@/pages/agenda";
 import { CalendarReminders } from "@/pages/calendar/use-reminders";
-import { SettingsPage } from "@/pages/settings";
-import { EmbedStudy } from "@/pages/embed";
-import { MarketPage } from "@/pages/market";
-import { CoursePage } from "@/pages/course";
-import { parsePluginScreenRoute, PluginScreenPage } from "@/pages/plugin-screen";
-import { NotesPage } from "@/pages/notes";
-import { EtudexPage } from "@/pages/etudex";
-import { AGENT_SHORTCUT, AgentLauncher, AgentPanel, DockHost, WITH_KEY, announceDataChange, useAgentPanel } from "@/components/agent-panel";
+import { parsePluginScreenRoute } from "@/lib/plugin-screen-route";
+import { AGENT_SHORTCUT, WITH_KEY, announceDataChange } from "@/lib/agent-events";
+import { AgentLauncher, useAgentPanel } from "@/components/agent-launcher";
 import { MinimiCorner, placeMinimiAt } from "@/components/minimi";
 import { AppContextMenu } from "@/components/app-context-menu";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
-import { MinimiChat } from "@/components/minimi-chat";
 import { loadFunMode, useFunMode } from "@/lib/fun";
 import { profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { loadHoliday } from "@/lib/holiday";
@@ -37,9 +23,8 @@ import { HolidaySnow } from "@/components/holiday";
 import { loadMinimiFace } from "@/lib/minimi-face";
 import { useUpdateDot } from "@/components/update-bar";
 import { PhoneTabBar } from "@/components/phone-shell";
-import { MorePage } from "@/pages/more";
 import { usePhone } from "@/lib/phone";
-import { Onboarding, ONBOARDING_EVENT } from "@/components/onboarding";
+import { ONBOARDING_EVENT } from "@/lib/onboarding-event";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
 import { FeedbackHost } from "@/components/feedback-dialog";
 import { api } from "@/lib/api";
@@ -47,23 +32,47 @@ import { safeDecodeURIComponent } from "@/lib/http";
 import { loadAvatar } from "@/lib/avatar";
 import { AvatarDialogHost } from "@/components/avatar";
 import { DeckFinder } from "@/components/deck-finder";
-import { NoteGraphHost } from "@/components/note-graph";
+import { NOTE_GRAPH_EVENT } from "@/lib/note-graph-event";
 import { PluginHost } from "@/components/plugin-host";
 import { usePluginUiState } from "@/lib/plugin-ui";
 import { isNativeApp } from "@/lib/platform";
-import { TooSmall, useTooSmall } from "@/components/too-small";
+import { TooSmallHost } from "@/components/too-small";
+import { pulseShellMotion } from "@/lib/shell-motion";
 import { reportShell, setShellHandler } from "@/lib/view-remote";
-import { setNotesPagesOpen, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, useNotesPagesOpen } from "@/lib/sidebar-slot";
+import { setNotesPagesOpen, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, useDockedDrawer, useNotesPagesOpen, useNotesSlot } from "@/lib/sidebar-slot";
 import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, needsAsyncDesktopHomeMigration, setWorkspaceHome, useSidebarPrefs, WORKSPACE_HOME_CHOICES, WORKSPACE_PRESETS_BY_ID, type WorkspaceHomeChoice } from "@/lib/sidebar-prefs";
 import { useHomeDwell } from "@/lib/dwell";
 import { refreshSidebarDueBadge } from "@/lib/home";
 import { isScreenTab } from "@/lib/screen-tabs";
-import { isChatTab } from "@/lib/agent-dock";
+import { isChatTab, useDock } from "@/lib/agent-dock";
 import { isEtudexPath, isNotesPath, isStartTabId } from "@/lib/workbench-nav";
 import { ScreenDataKey } from "@/components/screen-view";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { screenFromPath, trackScreen } from "@/lib/telemetry";
+import {
+  LazyAgendaPage,
+  LazyAgentPanel,
+  LazyBrowsePage,
+  LazyCoursePage,
+  LazyDeckHomePage,
+  LazyDeckPage,
+  LazyDockHost,
+  LazyEmbedStudy,
+  LazyEtudexPage,
+  LazyMarketPage,
+  LazyMinimiChat,
+  LazyMorePage,
+  LazyNoteGraphHost,
+  LazyNotesPage,
+  LazyOnboarding,
+  LazyPluginScreenPage,
+  LazySettingsPage,
+  LazyStatsPage as StatsPage,
+  LazyStudyPage,
+  LazyTypesPage,
+  LazyWatchPage,
+} from "@/lib/lazy-pages";
 
 /** First-run setup: shown when the collection has no decks and setup wasn't finished or skipped, or on request. */
 function useOnboarding(skip: boolean, phone: boolean) {
@@ -115,11 +124,11 @@ const isStudy = (s: string) => s === "/study" || s === "/watch";
 const isFillRoom = (s: string) => s === "/browse" || s === "/agenda" || s === "/calendar" || s === "/course" || s.startsWith("/plugin/");
 
 /**
- * Changing screens: swaps immediately with a crisp GPU-composited liquid spring entrance (no fade-out stall),
+ * Changing screens: swaps immediately with a crisp opacity-only fade (no spring rise or fade-out stall),
  * resetting scroll to top on screen change. On desktop, study/fill App Rooms fit 100dvh cleanly while normal
  * rooms scroll with the window.
  */
-function ScreenSwap({ path, page, dataKey = 0, roomMode = "scroll" }: { path: string; page: React.ReactNode; dataKey?: number; roomMode?: "scroll" | "study" | "fill" }) {
+const ScreenSwap = memo(function ScreenSwap({ path, page, dataKey = 0, roomMode = "scroll" }: { path: string; page: React.ReactNode; dataKey?: number; roomMode?: "scroll" | "study" | "fill" }) {
   const screen = tabOf(path);
   const screenRef = useRef(screen);
   screenRef.current = screen;
@@ -135,34 +144,255 @@ function ScreenSwap({ path, page, dataKey = 0, roomMode = "scroll" }: { path: st
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
-  // For a moment after a screen opens, rows that arrive with its data fade in; later ones (a new search) don't.
-  const [fresh, setFresh] = useState(true);
-  useEffect(() => {
-    setFresh(true);
-    const t = setTimeout(() => setFresh(false), 2400);
-    return () => clearTimeout(t);
-  }, [screen]);
   const content = <Fragment key={screen === "/settings" ? screen : `${screen}:${dataKey}`}>{page}</Fragment>;
   if (roomMode === "study") {
     return (
-      <div key={screen} className={cn("page-in et-screen-in screen-study is-room", fresh && "is-fresh")} data-app-room={screen}>
+      <div key={screen} className="page-in et-screen-in screen-study is-room" data-app-room={screen}>
         <div className="screen-study-scroll" data-study-scroll>{content}</div>
       </div>
     );
   }
   if (roomMode === "fill") {
     return (
-      <div key={screen} className={cn("page-in et-screen-in screen-fill is-room", fresh && "is-fresh")} data-app-room={screen}>
+      <div key={screen} className="page-in et-screen-in screen-fill is-room" data-app-room={screen}>
         {content}
       </div>
     );
   }
   return (
-    <div key={screen} className={cn("page-in et-screen-in", fresh && "is-fresh")} data-app-room={screen}>
+    <div key={screen} className="page-in et-screen-in" data-app-room={screen}>
       {content}
     </div>
   );
-}
+});
+
+/** Memoized workbench hosts so toggling sidebar/chrome state never re-renders mounted Notebook or Etudex trees.
+ *  Each workbench mounts lazily on first visit (or Notebook drawer open) and stays mounted afterward so switching stays instant. */
+const NotesWorkbenchHost = memo(function NotesWorkbenchHost({
+  id,
+  active,
+  deferTutorial,
+}: {
+  id: string | null;
+  active: boolean;
+  deferTutorial: boolean;
+}) {
+  const dockedDrawer = useDockedDrawer();
+  const notesSlot = useNotesSlot();
+  const wantsNotes = active || dockedDrawer === "notes" || notesSlot !== null;
+  const [mounted, setMounted] = useState(wantsNotes);
+  if (wantsNotes && !mounted) setMounted(true);
+  if (!mounted) return null;
+  return (
+    <div
+      data-workbench-layer="notes"
+      className={cn("workbench-layer", !active && "is-backgrounded")}
+      aria-hidden={!active || undefined}
+      inert={!active || undefined}
+    >
+      <Suspense fallback={null}>
+        <LazyNotesPage id={id} active={active} deferTutorial={deferTutorial} />
+      </Suspense>
+    </div>
+  );
+});
+
+const EtudexWorkbenchHost = memo(function EtudexWorkbenchHost({ active }: { active: boolean }) {
+  const [mounted, setMounted] = useState(active);
+  if (active && !mounted) setMounted(true);
+  if (!mounted) return null;
+  return (
+    <div
+      data-workbench-layer="etudex"
+      className={cn("workbench-layer", !active && "is-backgrounded")}
+      aria-hidden={!active || undefined}
+      inert={!active || undefined}
+    >
+      <Suspense fallback={null}>
+        <LazyEtudexPage active={active} />
+      </Suspense>
+    </div>
+  );
+});
+
+/** Mounts NoteGraphHost lazily only after the first NOTE_GRAPH_EVENT is dispatched. */
+const LazyNoteGraphGate = memo(function LazyNoteGraphGate() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    if (mounted) return;
+    const on = () => setMounted(true);
+    window.addEventListener(NOTE_GRAPH_EVENT, on);
+    return () => window.removeEventListener(NOTE_GRAPH_EVENT, on);
+  }, [mounted]);
+  if (!mounted) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyNoteGraphHost initialOpen />
+    </Suspense>
+  );
+});
+
+/** Mounts DockHost lazily once Notebook/Etudex is visited or any docked chat becomes active/shown. */
+const LazyDockHostGate = memo(function LazyDockHostGate({
+  workbenchActive,
+  onChanged,
+}: {
+  workbenchActive: boolean;
+  onChanged(final: boolean): void;
+}) {
+  const d = useDock();
+  const hasActiveDock = d.chats.some((c) => d.shown[c.key] || d.metas[c.key]?.busy);
+  const wantsDock = workbenchActive || hasActiveDock;
+  const [mounted, setMounted] = useState(wantsDock);
+  if (wantsDock && !mounted) setMounted(true);
+  if (!mounted) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyDockHost onChanged={onChanged} />
+    </Suspense>
+  );
+});
+
+/** Memoized route host so sidebar mode/width or Ask panel toggles don't re-render the active screen. */
+const RouteHost = memo(function RouteHost({
+  path,
+  search,
+  dataKey,
+  phone,
+  roomMode,
+  deferNotesTutorial,
+}: {
+  path: string;
+  search: string;
+  dataKey: number;
+  phone: boolean;
+  roomMode: "scroll" | "study" | "fill";
+  deferNotesTutorial: boolean;
+}) {
+  const { t } = useI18n();
+  const page = useMemo(() => {
+    const params = new URLSearchParams(search);
+    const studying = path === "/study" || path === "/watch";
+    if (path === "/watch") {
+      const deck = params.get("deck") ?? undefined;
+      const q = params.get("q") ?? undefined;
+      return <LazyWatchPage key={`${deck}|${q}`} scope={{ deck, q }} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
+    }
+    if (studying) {
+      const deck = params.get("deck") ?? undefined;
+      const q = params.get("q") ?? undefined;
+      const card = params.get("card") ? Number(params.get("card")) : undefined;
+      const ahead = params.get("ahead") === "1";
+      const placement = (deck && params.get("placement")) || undefined;
+      const warmup = params.get("mode") === "warmup" || undefined;
+      const rawLimit = params.get("limit");
+      const limit = rawLimit != null && rawLimit !== "" && Number.isFinite(Number(rawLimit)) ? Math.max(0, Math.floor(Number(rawLimit))) : undefined;
+      const noNew = params.get("noNew") === "1" || warmup || undefined;
+      const order = params.get("order") === "retrievability" ? ("retrievability" as const) : undefined;
+      return <LazyStudyPage key={`${deck}|${q}|${card}|${ahead}|${placement}|${warmup}|${limit}|${noNew}|${order}`} scope={{ deck, q, ahead, placement, warmup, limit, noNew, order }} startCard={card} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
+    }
+    if (path === "/start") return <StartPage />;
+    if (path === "/deck") return <LazyDeckPage key={params.get("name")} name={params.get("name") ?? ""} />;
+    if (path === "/home") return <LazyDeckHomePage key={params.get("deck")} name={params.get("deck") ?? ""} />;
+    if (path === "/browse") return <LazyBrowsePage initialQuery={params.get("q") ?? ""} openItem={params.get("item")} />;
+    if (path.startsWith("/types")) return <LazyTypesPage id={path.split("/")[2] ? safeDecodeURIComponent(path.split("/")[2]) : null} />;
+    if (path === "/stats") return <StatsPage key={params.get("deck") ?? "__all"} deck={params.get("deck") ?? undefined} />;
+    if (path === "/agenda" || path === "/calendar") return <LazyAgendaPage />;
+    if (path === "/settings") return <LazySettingsPage />;
+    if (path === "/market") return <LazyMarketPage />;
+    if (path === "/course") return <LazyCoursePage key={params.get("id")} id={params.get("id") ?? ""} />;
+    if (path.startsWith("/plugin/")) {
+      const ps = parsePluginScreenRoute(path);
+      return ps ? <LazyPluginScreenPage key={`${ps.pluginId}:${ps.screenId}`} pluginId={ps.pluginId} screenId={ps.screenId} /> : <DecksPage key={path} archived={false} />;
+    }
+    if (path === "/notes") return phone ? <LazyNotesPage id={params.get("id")} deferTutorial={deferNotesTutorial} /> : null;
+    if (path === "/more") return <LazyMorePage />;
+    return <DecksPage key={path} archived={path === "/archive"} />;
+  }, [path, search, phone, deferNotesTutorial, t]);
+
+  return (
+    <Suspense fallback={null}>
+      <ScreenSwap path={path} page={page} dataKey={dataKey} roomMode={roomMode} />
+    </Suspense>
+  );
+});
+
+/** Isolated remote shell reporter so sidebarPrefs/pagesOpen updates never re-render App root. */
+const ShellReporter = memo(function ShellReporter({
+  disabled,
+  route,
+  sidebar,
+  panel,
+  setSbMode,
+  setPanelOpen,
+}: {
+  disabled: boolean;
+  route: string;
+  sidebar: SidebarMode;
+  panel: boolean;
+  setSbMode(m: SidebarMode): void;
+  setPanelOpen(o: boolean): void;
+}) {
+  const pagesOpen = useNotesPagesOpen();
+  const sidebarPrefs = useSidebarPrefs();
+  const shellRef = useRef({ setSbMode, setPanelOpen, route, sidebar, pages: pagesOpen, panel });
+  shellRef.current = { setSbMode, setPanelOpen, route, sidebar, pages: pagesOpen, panel };
+  useEffect(() => {
+    const pushPrefs = (nextRoute?: string) => {
+      const p = getSidebarPrefs();
+      const s = shellRef.current;
+      reportShell(nextRoute ?? s.route, {
+        sidebar: s.sidebar,
+        pages: s.pages,
+        panel: s.panel,
+        sidebarHidden: [...p.hidden],
+        workspaceMode: p.mode,
+        workspaceHome: p.home,
+      });
+    };
+    setShellHandler((c) => {
+      if (c.action === "sidebar") shellRef.current.setSbMode(c.mode);
+      else if (c.action === "pages") setNotesPagesOpen(c.open);
+      else if (c.action === "panel") shellRef.current.setPanelOpen(c.open);
+      else if (c.action === "go") navigate(c.route, { top: true });
+      else if (c.action === "sidebar-items") {
+        applySidebarItemsPatch({ show: c.show, hide: c.hide, only: c.only, reset: c.reset });
+        pushPrefs();
+      } else if (c.action === "workspace") {
+        if (!(c.preset in WORKSPACE_PRESETS_BY_ID)) throw new Error(`unknown workspace preset "${String(c.preset)}"`);
+        applyWorkspacePreset(c.preset);
+        const home = getWorkspaceHome();
+        if (c.go) navigate(home, { top: true });
+        pushPrefs(c.go ? home : undefined);
+      } else if (c.action === "workspace-home") {
+        if (!(WORKSPACE_HOME_CHOICES as readonly string[]).includes(c.home)) {
+          throw new Error(`unknown startup home "${String(c.home)}"`);
+        }
+        const home = c.home as WorkspaceHomeChoice;
+        if (getSidebarPrefs().hidden.includes(home)) {
+          throw new Error(`cannot set startup home to hidden sidebar item "${home}" (show it first)`);
+        }
+        setWorkspaceHome(home);
+        if (c.go) navigate(home, { top: true });
+        pushPrefs(c.go ? home : undefined);
+      }
+    });
+    return () => setShellHandler(null);
+  }, []);
+  useEffect(() => {
+    if (!disabled) {
+      reportShell(route, {
+        sidebar,
+        pages: pagesOpen,
+        panel,
+        sidebarHidden: [...sidebarPrefs.hidden],
+        workspaceMode: sidebarPrefs.mode,
+        workspaceHome: sidebarPrefs.home,
+      });
+    }
+  }, [disabled, route, sidebar, pagesOpen, panel, sidebarPrefs]);
+  return null;
+});
 
 
 /**
@@ -186,12 +416,14 @@ function useSidebar(auto: boolean) {
   useEffect(() => setPeek(false), [auto]);
   const set = useRef((_m: SidebarMode) => {});
   set.current = (m) => {
+    if (m !== shownRef.current) pulseShellMotion(220);
     if (!auto) return setMode(m);
     // Squeezed: open only peeks; the rail and none are real choices.
     if (m === "open") return setPeek(true);
     setPeek(false);
     setMode(m === "rail" && mode === "open" ? "open" : m);
   };
+  const setStable = useCallback((m: SidebarMode) => set.current(m), []);
   const shownRef = useRef<SidebarMode>(mode);
   const shown: SidebarMode = auto ? (peek ? "open" : mode === "none" ? "none" : "rail") : mode;
   shownRef.current = shown;
@@ -221,7 +453,7 @@ function useSidebar(auto: boolean) {
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, []);
-  return [shown, (m: SidebarMode) => set.current(m)] as const;
+  return [shown, setStable] as const;
 }
 
 function useMedia(q: string) {
@@ -269,7 +501,6 @@ export function App() {
     initialHomeDone = true;
     if (pendingHome) navigate(pendingHome, { replace: true, top: true });
   }, [awaitingDesktopMigration, pendingHome]);
-  const small = useTooSmall();
   // Fun mode on desktop and iPad: ⌘J and a tap on Minimi open his mini chat; the side panel is one click away from it.
   const minimiOff = useMinimiHidden();
   // The corner follows the default agent profile: Minimi (in Fun mode), another profile's body, or a round button.
@@ -294,6 +525,13 @@ export function App() {
   const onEtudex = !phone && isEtudexPath(path);
   const onWorkbench = onNotes || onEtudex;
   const showAgentPanel = agent.open && !onEtudex;
+  const prevShowAgentRef = useRef(showAgentPanel);
+  useEffect(() => {
+    if (prevShowAgentRef.current !== showAgentPanel) {
+      prevShowAgentRef.current = showAgentPanel;
+      pulseShellMotion(220);
+    }
+  }, [showAgentPanel]);
   const narrow = useMedia(NARROW);
   const railOnly = useMedia(RAIL_ONLY);
   const [sbMode, setSbMode] = useSidebar((showAgentPanel && narrow) || railOnly);
@@ -451,58 +689,14 @@ export function App() {
   if (onboarding) sawOnboarding.current = true;
   // Your picture: read once, and again when a sync brought changes (another device may have picked a new one).
   useEffect(() => void loadAvatar(), [dataKey]);
-  // `etude view` (the CLI, an agent over MCP): the sidebar, Notes' pages, the Ask panel and which screen, like a person would.
-  const pagesOpen = useNotesPagesOpen();
-  const sidebarPrefs = useSidebarPrefs();
-  const route = path + (params.size ? `?${params}` : "") + (hash || "");
-  const shellRef = useRef({ setSbMode, setOpen: agent.setOpen, route, sidebar: phone ? ("none" as const) : sbMode, pages: pagesOpen, panel: agent.open });
-  shellRef.current = { setSbMode, setOpen: agent.setOpen, route, sidebar: phone ? "none" : sbMode, pages: pagesOpen, panel: agent.open };
-  useEffect(() => {
-    const pushPrefs = (nextRoute?: string) => {
-      const p = getSidebarPrefs();
-      const s = shellRef.current;
-      reportShell(nextRoute ?? s.route, {
-        sidebar: s.sidebar,
-        pages: s.pages,
-        panel: s.panel,
-        sidebarHidden: [...p.hidden],
-        workspaceMode: p.mode,
-        workspaceHome: p.home,
-      });
-    };
-    setShellHandler((c) => {
-      if (c.action === "sidebar") shellRef.current.setSbMode(c.mode);
-      else if (c.action === "pages") setNotesPagesOpen(c.open);
-      else if (c.action === "panel") shellRef.current.setOpen(c.open);
-      else if (c.action === "go") navigate(c.route, { top: true });
-      else if (c.action === "sidebar-items") {
-        applySidebarItemsPatch({ show: c.show, hide: c.hide, only: c.only, reset: c.reset });
-        pushPrefs();
-      } else if (c.action === "workspace") {
-        if (!(c.preset in WORKSPACE_PRESETS_BY_ID)) throw new Error(`unknown workspace preset "${String(c.preset)}"`);
-        applyWorkspacePreset(c.preset);
-        const home = getWorkspaceHome();
-        if (c.go) navigate(home, { top: true });
-        pushPrefs(c.go ? home : undefined);
-      } else if (c.action === "workspace-home") {
-        if (!(WORKSPACE_HOME_CHOICES as readonly string[]).includes(c.home)) {
-          throw new Error(`unknown startup home "${String(c.home)}"`);
-        }
-        const home = c.home as WorkspaceHomeChoice;
-        if (getSidebarPrefs().hidden.includes(home)) {
-          throw new Error(`cannot set startup home to hidden sidebar item "${home}" (show it first)`);
-        }
-        setWorkspaceHome(home);
-        if (c.go) navigate(home, { top: true });
-        pushPrefs(c.go ? home : undefined);
-      }
-    });
-    return () => setShellHandler(null);
-  }, []);
+  const search = params.toString();
+  const route = path + (search ? `?${search}` : "") + (hash || "");
+  const sbModeRef = useRef<SidebarMode>(phone ? "none" : sbMode);
+  sbModeRef.current = phone ? "none" : sbMode;
   // A chat or Workbench topbar toggle asked for a drawer while the sidebar was completely hidden: surface the rail.
   useEffect(() => {
     const h = () => {
-      if (shellRef.current.sidebar === "none") shellRef.current.setSbMode("rail");
+      if (sbModeRef.current === "none") setSbMode("rail");
     };
     window.addEventListener(SHOW_CHATS_EVENT, h);
     window.addEventListener(TOGGLE_DRAWER_EVENT, h);
@@ -510,19 +704,36 @@ export function App() {
       window.removeEventListener(SHOW_CHATS_EVENT, h);
       window.removeEventListener(TOGGLE_DRAWER_EVENT, h);
     };
+  }, [setSbMode]);
+  const handleAgentClose = useCallback(() => agent.setOpen(false), [agent.setOpen]);
+  const handleAgentOpen = useCallback(() => agent.setOpen(true), [agent.setOpen]);
+  const handleToggleMini = useCallback(() => agent.setMini((m) => !m), [agent.setMini]);
+  const handleCloseMini = useCallback(() => agent.setMini(false), [agent.setMini]);
+  const handleDataChanged = useCallback((final: boolean) => {
+    announceDataChange();
+    if (final) setDataKey((k) => k + 1);
   }, []);
-  useEffect(() => {
-    if (path !== "/embed") {
-      reportShell(route, {
-        sidebar: phone ? "none" : sbMode,
-        pages: pagesOpen,
-        panel: agent.open,
-        sidebarHidden: [...sidebarPrefs.hidden],
-        workspaceMode: sidebarPrefs.mode,
-        workspaceHome: sidebarPrefs.home,
-      });
-    }
-  }, [route, sbMode, pagesOpen, agent.open, phone, sidebarPrefs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const handleOnboardingFinish = useCallback(() => {
+    setOnboarding(false);
+    setDataKey((k) => k + 1);
+  }, [setOnboarding]);
+  const contextExtraRef = useRef({ minimiOff, studying, seated, leadName: lead.name, t });
+  contextExtraRef.current = { minimiOff, studying, seated, leadName: lead.name, t };
+  const handleContextExtra = useCallback((x: number, y: number) => {
+    const s = contextExtraRef.current;
+    if (s.studying) return [];
+    return s.minimiOff
+      ? [
+          s.seated
+            ? { label: s.t("shell.context.showAgent", { name: s.leadName }), onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) }
+            : { label: s.t("shell.context.showAskButton"), onSelect: () => setMinimiHidden(false) },
+        ]
+      : [
+          s.seated
+            ? { label: s.t("shell.context.hideAgent", { name: s.leadName }), onSelect: () => setMinimiHidden(true) }
+            : { label: s.t("shell.context.hideAskButton"), onSelect: () => setMinimiHidden(true) },
+        ];
+  }, []);
   if (pendingHome || awaitingDesktopMigration) return null;
   if (path === "/embed") {
     const deck = params.get("deck") ?? undefined;
@@ -531,67 +742,43 @@ export function App() {
     const title = params.get("title") ?? (deck ? deck.split("::").pop()! : q ? q : "Etude");
     return (
       <TooltipProvider delayDuration={300}>
-        <EmbedStudy scope={{ deck, q }} limit={Math.max(1, Number(params.get("n") ?? 10))} cardId={card} title={title} />
+        <Suspense fallback={null}>
+          <LazyEmbedStudy scope={{ deck, q }} limit={Math.max(1, Number(params.get("n") ?? 10))} cardId={card} title={title} />
+        </Suspense>
       </TooltipProvider>
     );
   }
-  let page: React.ReactNode;
-  if (onWorkbench) page = null;
-  else if (path === "/watch") {
-    const deck = params.get("deck") ?? undefined;
-    const q = params.get("q") ?? undefined;
-    page = <WatchPage key={`${deck}|${q}`} scope={{ deck, q }} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
-  } else if (studying) {
-    const deck = params.get("deck") ?? undefined;
-    const q = params.get("q") ?? undefined;
-    const card = params.get("card") ? Number(params.get("card")) : undefined;
-    const ahead = params.get("ahead") === "1";
-    const placement = (deck && params.get("placement")) || undefined;
-    const warmup = params.get("mode") === "warmup" || undefined;
-    const rawLimit = params.get("limit");
-    const limit = rawLimit != null && rawLimit !== "" && Number.isFinite(Number(rawLimit)) ? Math.max(0, Math.floor(Number(rawLimit))) : undefined;
-    const noNew = params.get("noNew") === "1" || warmup || undefined;
-    const order = params.get("order") === "retrievability" ? ("retrievability" as const) : undefined;
-    page = <StudyPage key={`${deck}|${q}|${card}|${ahead}|${placement}|${warmup}|${limit}|${noNew}|${order}`} scope={{ deck, q, ahead, placement, warmup, limit, noNew, order }} startCard={card} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
-  } else if (path === "/start") page = <StartPage />;
-  else if (path === "/deck") page = <DeckPage key={params.get("name")} name={params.get("name") ?? ""} />;
-  else if (path === "/home") page = <DeckHomePage key={params.get("deck")} name={params.get("deck") ?? ""} />;
-  else if (path === "/browse") page = <BrowsePage initialQuery={params.get("q") ?? ""} openItem={params.get("item")} />;
-  else if (path.startsWith("/types")) page = <TypesPage id={path.split("/")[2] ? safeDecodeURIComponent(path.split("/")[2]) : null} />;
-  else if (path === "/stats") page = <StatsPage key={params.get("deck") ?? "__all"} deck={params.get("deck") ?? undefined} />;
-  else if (path === "/agenda" || path === "/calendar") page = <AgendaPage />;
-  else if (path === "/settings") page = <SettingsPage />;
-  else if (path === "/market") page = <MarketPage />;
-  else if (path === "/course") page = <CoursePage key={params.get("id")} id={params.get("id") ?? ""} />;
-  else if (path.startsWith("/plugin/")) {
-    const ps = parsePluginScreenRoute(path);
-    page = ps ? <PluginScreenPage key={`${ps.pluginId}:${ps.screenId}`} pluginId={ps.pluginId} screenId={ps.screenId} /> : <DecksPage key={path} archived={false} />;
-  }
-  // The Notebook stays mounted (hidden) on the other screens, so its pages keep showing in the sidebar.
-  else if (path === "/notes") page = phone ? <NotesPage id={params.get("id")} deferTutorial={!onboardingChecked || onboarding} /> : null;
-  else if (path === "/more") page = <MorePage />;
-  else page = <DecksPage key={path} archived={path === "/archive"} />;
+  const deferNotesTutorial = !onboardingChecked || onboarding;
 
   return (
     <TooltipProvider delayDuration={300}>
-      {small.on && path !== "/embed" && <TooSmall pose={small.pose} w={small.w} h={small.h} />}
+      <TooSmallHost disabled={path === "/embed"} />
+      <ShellReporter
+        disabled={path === "/embed"}
+        route={route}
+        sidebar={phone ? "none" : sbMode}
+        panel={agent.open}
+        setSbMode={setSbMode}
+        setPanelOpen={agent.setOpen}
+      />
       {/* Etude's right-click menu instead of the browser's (not in an embed, which lives inside someone else's page). */}
       {!phone && path !== "/embed" && (
         <AppContextMenu
           path={path}
           sidebar={fullStudy ? null : sbMode}
           onSidebar={setSbMode}
-          extra={(x, y) =>
-            !studying
-              ? minimiOff
-                ? [seated ? { label: t("shell.context.showAgent", { name: lead.name }), onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) } : { label: t("shell.context.showAskButton"), onSelect: () => setMinimiHidden(false) }]
-                : [seated ? { label: t("shell.context.hideAgent", { name: lead.name }), onSelect: () => setMinimiHidden(true) } : { label: t("shell.context.hideAskButton"), onSelect: () => setMinimiHidden(true) }]
-              : []
-          }
+          extra={handleContextExtra}
         />
       )}
       {fullStudy ? (
-        page
+        <RouteHost
+          path={path}
+          search={search}
+          dataKey={0}
+          phone={phone}
+          roomMode="scroll"
+          deferNotesTutorial={deferNotesTutorial}
+        />
       ) : (
         <div
           data-shell-root
@@ -616,62 +803,53 @@ export function App() {
                   : "pb-32",
             )}
           >
-            {(phone || !onWorkbench) && <ScreenSwap path={path} page={page} dataKey={phone ? 0 : dataKey} roomMode={phone ? "scroll" : desktopRoomMode} />}
-            {!phone && (
-              <div
-                data-workbench-layer="notes"
-                className={cn("workbench-layer", onNotes ? "page-in et-screen-in" : "is-backgrounded")}
-                aria-hidden={!onNotes || undefined}
-                inert={!onNotes || undefined}
-              >
-                <NotesPage
-                  id={onNotes ? notesId.current : null}
-                  active={onNotes}
-                  deferTutorial={!onboardingChecked || onboarding || !onNotes}
-                />
-              </div>
+            {(phone || !onWorkbench) && (
+              <RouteHost
+                path={path}
+                search={search}
+                dataKey={phone ? 0 : dataKey}
+                phone={phone}
+                roomMode={phone ? "scroll" : desktopRoomMode}
+                deferNotesTutorial={deferNotesTutorial}
+              />
             )}
             {!phone && (
-              <div
-                data-workbench-layer="etudex"
-                className={cn("workbench-layer", onEtudex ? "page-in et-screen-in" : "is-backgrounded")}
-                aria-hidden={!onEtudex || undefined}
-                inert={!onEtudex || undefined}
-              >
-                <EtudexPage active={onEtudex} />
-              </div>
+              <NotesWorkbenchHost
+                id={onNotes ? notesId.current : null}
+                active={onNotes}
+                deferTutorial={deferNotesTutorial || !onNotes}
+              />
             )}
+            {!phone && <EtudexWorkbenchHost active={onEtudex} />}
           </main>
           </ScreenDataKey.Provider>
           {!onEtudex && panelPresence.mounted && (
-            <AgentPanel
-              closing={panelPresence.closing}
-              animateOpen={shellHydratedRef.current}
-              presenceProps={panelPresence.props}
-              onProfile={setChatWith}
-              width={agent.width}
-              setWidth={agent.setWidth}
-              onClose={() => agent.setOpen(false)}
-              onChanged={(final) => {
-                announceDataChange();
-                if (final) setDataKey((k) => k + 1);
-              }}
-            />
+            <Suspense fallback={null}>
+              <LazyAgentPanel
+                closing={panelPresence.closing}
+                animateOpen={shellHydratedRef.current}
+                presenceProps={panelPresence.props}
+                onProfile={setChatWith}
+                width={agent.width}
+                setWidth={agent.setWidth}
+                onClose={handleAgentClose}
+                onChanged={handleDataChanged}
+              />
+            </Suspense>
           )}
           {!onEtudex && !panelPresence.mounted && !phone && !minimiOff && path !== "/course" && seated && (
             <>
-              <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={() => agent.setMini((m) => !m)} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
+              <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={handleToggleMini} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
               {miniPresence.mounted && (
-                <MinimiChat
-                  presenceProps={miniPresence.props}
-                  onProfile={setChatWith}
-                  onClose={() => agent.setMini(false)}
-                  onExpand={() => agent.setOpen(true)}
-                  onChanged={(final) => {
-                    announceDataChange();
-                    if (final) setDataKey((k) => k + 1);
-                  }}
-                />
+                <Suspense fallback={null}>
+                  <LazyMinimiChat
+                    presenceProps={miniPresence.props}
+                    onProfile={setChatWith}
+                    onClose={handleCloseMini}
+                    onExpand={handleAgentOpen}
+                    onChanged={handleDataChanged}
+                  />
+                </Suspense>
               )}
             </>
           )}
@@ -681,37 +859,29 @@ export function App() {
               closing={launcherPresence.closing}
               animateEnter={shellHydratedRef.current}
               presenceProps={launcherPresence.props}
-              onOpen={() => agent.setOpen(true)}
+              onOpen={handleAgentOpen}
             />
           )}
-          {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun && path !== "/start"} onAsk={() => agent.setOpen(true)} />}
+          {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun && path !== "/start"} onAsk={handleAgentOpen} />}
         </div>
       )}
       {onboardingPresence.mounted && (
-        <Onboarding
-          initialHref={launchHref}
-          presenceProps={onboardingPresence.props}
-          onFinish={() => {
-            setOnboarding(false);
-            setDataKey((k) => k + 1);
-          }}
-        />
+        <Suspense fallback={null}>
+          <LazyOnboarding
+            initialHref={launchHref}
+            presenceProps={onboardingPresence.props}
+            onFinish={handleOnboardingFinish}
+          />
+        </Suspense>
       )}
-      {path !== "/embed" && (
-        <DockHost
-          onChanged={(final) => {
-            announceDataChange();
-            if (final) setDataKey((k) => k + 1);
-          }}
-        />
-      )}
+      {path !== "/embed" && <LazyDockHostGate workbenchActive={onWorkbench} onChanged={handleDataChanged} />}
       {path !== "/embed" && <AvatarDialogHost />}
       {path !== "/embed" && <FeedbackHost />}
       {/* The iPhone app: AI set up before it asked for an OK gets asked once, after setup and once the collection is ready. */}
       <AiConsentAtLaunch enabled={onboardingChecked && !onboarding && !sawOnboarding.current && path !== "/embed"} />
       {/* Ctrl/⌘K: find a deck. Browse and a deck's page keep the key for their own card search. */}
       <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck" && !onboarding} />
-      {path !== "/embed" && !phone && <NoteGraphHost />}
+      {path !== "/embed" && !phone && <LazyNoteGraphGate />}
       {path !== "/embed" && <CalendarReminders />}
       {path !== "/embed" && !isNativeApp() && <PluginHost />}
       <HolidaySnow hidden={studying} />

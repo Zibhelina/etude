@@ -389,8 +389,18 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
       setLive(res);
     };
 
+    let moveRaf = 0;
+    let pendingMove: { x: number; y: number; shiftKey: boolean; altKey: boolean } | null = null;
+    const flushMove = () => {
+      moveRaf = 0;
+      const pt = pendingMove;
+      pendingMove = null;
+      if (pt) applyAt(pt.x, pt.y, pt.shiftKey, pt.altKey);
+    };
+
     const move = (ev: PointerEvent) => {
-      applyAt(ev.clientX, ev.clientY, ev.shiftKey, ev.altKey);
+      pendingMove = { x: ev.clientX, y: ev.clientY, shiftKey: ev.shiftKey, altKey: ev.altKey };
+      if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
     };
 
     const onKey = (ev: KeyboardEvent) => {
@@ -402,11 +412,17 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
         return;
       }
       if ((ev.key === "Shift" || ev.key === "Alt") && moved) {
+        if (pendingMove) flushMove();
         applyAt(lastClientX, lastClientY, ev.shiftKey, ev.altKey);
       }
     };
 
     const cleanup = () => {
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        moveRaf = 0;
+      }
+      pendingMove = null;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", cancel);
@@ -426,6 +442,7 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     };
 
     const finish = () => {
+      if (!cancelled && pendingMove) flushMove();
       cleanup();
       if (moved) {
         justResizedRef.current = true;
@@ -576,11 +593,13 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     let cancelled = false;
     let latest: CropPanResult | null = null;
 
-    const move = (ev: PointerEvent) => {
-      const dx = (ev.clientX - x0) / z;
-      const dy = (ev.clientY - y0) / z;
+    let panRaf = 0;
+    let pendingPan: { x: number; y: number; altKey: boolean } | null = null;
+    const applyPan = (clientX: number, clientY: number, altKey: boolean) => {
+      const dx = (clientX - x0) / z;
+      const dy = (clientY - y0) / z;
       if (!moved) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 3) return;
+        if (Math.hypot(clientX - x0, clientY - y0) <= 3) return;
         moved = true;
         document.body.classList.add("note-panning-img");
         try {
@@ -596,10 +615,20 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
         frameHeight: fh,
         naturalWidth: naturalW,
         naturalHeight: naturalH,
-        snap: !ev.altKey,
+        snap: !altKey,
       });
       latest = res;
       setLivePan({ cropX: res.cropX, cropY: res.cropY });
+    };
+    const flushPan = () => {
+      panRaf = 0;
+      const pt = pendingPan;
+      pendingPan = null;
+      if (pt) applyPan(pt.x, pt.y, pt.altKey);
+    };
+    const move = (ev: PointerEvent) => {
+      pendingPan = { x: ev.clientX, y: ev.clientY, altKey: ev.altKey };
+      if (!panRaf) panRaf = requestAnimationFrame(flushPan);
     };
 
     const onKey = (ev: KeyboardEvent) => {
@@ -611,6 +640,11 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     };
 
     const cleanup = () => {
+      if (panRaf) {
+        cancelAnimationFrame(panRaf);
+        panRaf = 0;
+      }
+      pendingPan = null;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", cancel);
@@ -628,6 +662,7 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     };
 
     const finish = () => {
+      if (!cancelled && pendingPan) flushPan();
       cleanup();
       if (moved) {
         wasSelectedOnDownRef.current = false;
@@ -879,10 +914,15 @@ export function ImageBar({ editor }: { editor: Editor }) {
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let wasImage = editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name === "image";
     const onUpdate = () => {
       if (editor.isDestroyed) return;
+      const isImg = editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name === "image";
       setFocused(editor.view.hasFocus());
-      bump((n) => n + 1);
+      if (isImg || wasImage) {
+        wasImage = isImg;
+        bump((n) => n + 1);
+      }
     };
     const onFocus = () => setFocused(true);
     const onBlur = () => setFocused(false);
@@ -949,12 +989,20 @@ export function ImageBar({ editor }: { editor: Editor }) {
     bar.style.visibility = "visible";
   }, [metrics]);
 
-  // Synchronously track the image frame on render, align/width changes, ResizeObserver, scroll, and resize.
+  // Synchronously track the image frame on render, align/width changes, ResizeObserver, scroll, and resize (rAF-coalesced).
   useLayoutEffect(() => {
     if (!visible) return;
     reposition();
     const info = metrics();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(reposition) : null;
+    let repoRaf = 0;
+    const scheduleReposition = () => {
+      if (repoRaf) return;
+      repoRaf = requestAnimationFrame(() => {
+        repoRaf = 0;
+        reposition();
+      });
+    };
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(scheduleReposition) : null;
     if (ro && info) {
       ro.observe(info.frame);
       ro.observe(info.dom);
@@ -985,16 +1033,17 @@ export function ImageBar({ editor }: { editor: Editor }) {
         setFocused(false);
       }
     };
-    window.addEventListener(IMG_LAYOUT_EVENT, reposition);
-    window.addEventListener("scroll", reposition, true);
-    window.addEventListener("resize", reposition);
+    window.addEventListener(IMG_LAYOUT_EVENT, scheduleReposition);
+    window.addEventListener("scroll", scheduleReposition, true);
+    window.addEventListener("resize", scheduleReposition);
     document.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
+      if (repoRaf) cancelAnimationFrame(repoRaf);
       ro?.disconnect();
-      window.removeEventListener(IMG_LAYOUT_EVENT, reposition);
-      window.removeEventListener("scroll", reposition, true);
-      window.removeEventListener("resize", reposition);
+      window.removeEventListener(IMG_LAYOUT_EVENT, scheduleReposition);
+      window.removeEventListener("scroll", scheduleReposition, true);
+      window.removeEventListener("resize", scheduleReposition);
       document.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };

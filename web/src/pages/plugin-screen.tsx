@@ -11,19 +11,7 @@ import { Button } from "@/components/ui/button";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { useI18n } from "@/lib/i18n";
 
-export function parsePluginScreenRoute(pathname: string): { pluginId: string; screenId: string } | null {
-  if (!pathname.startsWith("/plugin/")) return null;
-  const parts = pathname.slice("/plugin/".length).split("/");
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
-  try {
-    return {
-      pluginId: decodeURIComponent(parts[0]),
-      screenId: decodeURIComponent(parts[1]),
-    };
-  } catch {
-    return null;
-  }
-}
+export { parsePluginScreenRoute } from "@/lib/plugin-screen-route";
 
 export function PluginScreenPage({ pluginId, screenId }: { pluginId: string; screenId: string }) {
   const { t } = useI18n();

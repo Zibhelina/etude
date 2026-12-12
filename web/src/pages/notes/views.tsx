@@ -68,21 +68,29 @@ export function NoteBreadcrumbs({
 }) {
   const { t } = useI18n();
   const navRef = useRef<HTMLElement>(null);
-  const [hostWidth, setHostWidth] = useState(0);
+  // 0: wide (>=520px), 1: narrow (380..519px), 2: compact (<380px)
+  const [sizeTier, setSizeTier] = useState<0 | 1 | 2>(0);
 
   useEffect(() => {
     const el = navRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const host = el.parentElement ?? el;
-    const update = () => setHostWidth(host.clientWidth);
-    update();
-    const ro = new ResizeObserver(update);
+    const applyWidth = (w: number) => {
+      const next: 0 | 1 | 2 = w > 0 && w < 380 ? 2 : w > 0 && w < 520 ? 1 : 0;
+      setSizeTier((prev) => (prev === next ? prev : next));
+    };
+    applyWidth(host.clientWidth);
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const w = entry?.contentBoxSize?.[0]?.inlineSize ?? host.clientWidth;
+      applyWidth(w);
+    });
     ro.observe(host);
     return () => ro.disconnect();
   }, []);
 
-  const narrow = hostWidth > 0 && hostWidth < 520;
-  const compact = hostWidth > 0 && hostWidth < 380;
+  const narrow = sizeTier >= 1;
+  const compact = sizeTier === 2;
 
   const { head, middle, tail } = useMemo(() => {
     // Tight pane widths (e.g. split pane or iPad with docked drawer): collapse ancestors into the menu so titles never crush to 1 letter.
@@ -339,7 +347,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   onTitle(t: string): void;
   /** A page kept as a file: its own title, which leaves the file's name alone. */
   onPageTitle(t: string): void;
-  onDoc(d: NoteDoc): void;
+  onDoc(d: NoteDoc | (() => NoteDoc)): void;
   saveState: SaveState;
   onPick(id: string): void;
 }) {
@@ -583,7 +591,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
         />
         </div>
         </div>
-        <NoteEditor key={note.id} doc={note.doc} onChange={onDoc} editorRef={ed} onEscapeUp={() => title.current?.focus()} links={links} page={{ id: note.id, title: titleText || note.title }} editable={!ro} shared={!!shareNow} findDock={findDock} />
+        <NoteEditor key={note.id} doc={note.doc} onChangeLazy={onDoc} editorRef={ed} onEscapeUp={() => title.current?.focus()} links={links} page={{ id: note.id, title: titleText || note.title }} editable={!ro} shared={!!shareNow} findDock={findDock} />
         <Backlinks id={note.id} title={titleText || note.title} onPick={onPick} />
         {kids.length > 0 && (
           <div className="note-subpages">

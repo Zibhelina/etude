@@ -43,66 +43,103 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
 
   const [active, setActive] = useState(() => Math.max(0, items.length - 1));
   const [hovered, setHovered] = useState<{ index: number; top: number } | null>(null);
-  const [containerWidth, setContainerWidth] = useState<number>(800);
+  // 0: hidden (<340), 1: tight (340..679), 2: wide (>=680) — avoids re-rendering on intermediate resize pixels.
+  const [widthTier, setWidthTier] = useState<0 | 1 | 2>(2);
   const [overflowing, setOverflowing] = useState(false);
 
   const count = items.length;
   const dense = count > DENSE_THRESHOLD;
-  const tight = containerWidth < TIGHT_WIDTH;
-  const hidden = count < 2 || containerWidth < MIN_VISIBLE_WIDTH;
+  const tight = widthTier === 1;
+  const hidden = count < 2 || widthTier === 0;
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
 
   const idList = useMemo(() => items.map((it) => it.id), [items]);
+  const cachedTopsRef = useRef<number[] | null>(null);
 
-  const computeActive = useCallback(() => {
+  const measureOffsets = useCallback(() => {
     const scroller = scrollerRef.current;
-    if (!scroller || idList.length < 2 || scroller.clientHeight === 0) return;
-
+    if (!scroller || idList.length < 2 || scroller.clientHeight === 0 || hiddenRef.current) {
+      cachedTopsRef.current = null;
+      return;
+    }
     const nodes = scroller.querySelectorAll<HTMLElement>("[data-agent-msg-id]");
     const byId = new Map<string, HTMLElement>();
-    for (const node of nodes) {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
       const id = node.dataset.agentMsgId;
       if (id) byId.set(id, node);
     }
-
     const sRect = scroller.getBoundingClientRect();
     const sTop = scroller.scrollTop;
-    const tops: number[] = [];
+    const tops = new Array<number>(idList.length);
     let last = 0;
-    for (const id of idList) {
-      const node = byId.get(id);
-      if (node) {
-        last = node.getBoundingClientRect().top - sRect.top + sTop;
-      }
-      tops.push(last);
+    for (let i = 0; i < idList.length; i++) {
+      const node = byId.get(idList[i]);
+      if (node) last = node.getBoundingClientRect().top - sRect.top + sTop;
+      tops[i] = last;
     }
-
-    const next = pickActiveQueryIndex(tops, sTop, scroller.clientHeight, scroller.scrollHeight);
-    if (next >= 0) setActive((prev) => (prev === next ? prev : next));
+    cachedTopsRef.current = tops;
   }, [idList, scrollerRef]);
 
-  const scheduleCompute = useCallback(() => {
-    if (rafId.current !== null) return;
-    rafId.current = window.requestAnimationFrame(() => {
-      rafId.current = null;
-      computeActive();
-    });
-  }, [computeActive]);
+  const computeActive = useCallback(
+    (forceRemeasure = false) => {
+      const scroller = scrollerRef.current;
+      if (!scroller || idList.length < 2 || scroller.clientHeight === 0 || hiddenRef.current) return;
+      if (forceRemeasure || !cachedTopsRef.current || cachedTopsRef.current.length !== idList.length) {
+        measureOffsets();
+      }
+      const tops = cachedTopsRef.current;
+      if (!tops || tops.length < 2) return;
+      const next = pickActiveQueryIndex(tops, scroller.scrollTop, scroller.clientHeight, scroller.scrollHeight);
+      if (next >= 0) setActive((prev) => (prev === next ? prev : next));
+    },
+    [idList, scrollerRef, measureOffsets],
+  );
 
-  // Track scroller width, scroll position, and message height mutations cleanly without layout thrash.
+  const dirtyOffsetsRef = useRef(true);
+  const scheduleCompute = useCallback(
+    (remeasure = false) => {
+      if (remeasure) dirtyOffsetsRef.current = true;
+      if (rafId.current !== null) return;
+      rafId.current = window.requestAnimationFrame(() => {
+        rafId.current = null;
+        const needMeasure = dirtyOffsetsRef.current;
+        dirtyOffsetsRef.current = false;
+        computeActive(needMeasure);
+      });
+    },
+    [computeActive],
+  );
+
+  // Track scroller width tier, scroll position (O(log N) over cached offsets), and content geometry changes.
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
 
-    const updateWidth = () => setContainerWidth(scroller.clientWidth || 800);
-    updateWidth();
-    scheduleCompute();
+    const applyWidth = (w: number) => {
+      const eff = w || 800;
+      const tier: 0 | 1 | 2 = eff < MIN_VISIBLE_WIDTH ? 0 : eff < TIGHT_WIDTH ? 1 : 2;
+      hiddenRef.current = count < 2 || tier === 0;
+      setWidthTier((prev) => (prev === tier ? prev : tier));
+    };
+    applyWidth(scroller.clientWidth);
+    scheduleCompute(true);
 
-    scroller.addEventListener("scroll", scheduleCompute, { passive: true });
+    const onScroll = () => {
+      if (!hiddenRef.current) scheduleCompute(false);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(() => {
-        updateWidth();
-        scheduleCompute();
+      ro = new ResizeObserver((entries) => {
+        for (let i = 0; i < entries.length; i++) {
+          if (entries[i].target === scroller) {
+            const w = entries[i].contentBoxSize?.[0]?.inlineSize ?? scroller.clientWidth;
+            applyWidth(w);
+          }
+        }
+        if (!hiddenRef.current) scheduleCompute(true);
       });
       ro.observe(scroller);
       const log = scroller.querySelector("[data-agent-log]");
@@ -110,7 +147,7 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
     }
 
     return () => {
-      scroller.removeEventListener("scroll", scheduleCompute);
+      scroller.removeEventListener("scroll", onScroll);
       ro?.disconnect();
       if (rafId.current !== null) {
         window.cancelAnimationFrame(rafId.current);

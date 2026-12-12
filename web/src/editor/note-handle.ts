@@ -42,24 +42,58 @@ function ownBand(li: HTMLElement): { top: number; bottom: number } {
   return { top: r.top, bottom };
 }
 
+interface CachedListItem {
+  li: HTMLElement;
+  top: number;
+  bottom: number;
+  right: number;
+  gripLeft: number;
+  depth: number;
+}
+
 /** The list item whose own line is under a point, from its grip to its right edge (the deepest one, so nested items
- * get their own handle), or null. Found by geometry, not by a probe in the text, so moving the pointer left toward
- * the grip keeps the same item instead of sliding to its parent or the list's first item. */
-function itemAt(view: EditorView, x: number, y: number): { pos: number; dom: HTMLElement; item: true } | null {
-  const box = view.dom.getBoundingClientRect();
+ * get their own handle), or null. Uses cached item geometry (invalidated on scroll/resize/doc updates) to avoid
+ * scanning every <li> with getBoundingClientRect() on every mousemove. */
+function itemAt(view: EditorView, x: number, y: number, cache?: { items: CachedListItem[] | null; domBox: DOMRect | null }): { pos: number; dom: HTMLElement; item: true } | null {
+  const box = cache?.domBox ?? view.dom.getBoundingClientRect();
+  if (cache && !cache.domBox) cache.domBox = box;
   if (y < box.top || y > box.bottom) return null;
+  let items = cache?.items ?? null;
+  if (!items) {
+    const z = cssZoom(view.dom);
+    const padCache = new Map<HTMLElement, number>();
+    const listPad = (list: HTMLElement | null) => {
+      if (!list || list.getAttribute("data-type") === "taskList") return 0;
+      let p = padCache.get(list);
+      if (p === undefined) {
+        p = (parseFloat(getComputedStyle(list).paddingLeft) || 0) * z;
+        padCache.set(list, p);
+      }
+      return p;
+    };
+    items = [];
+    for (const li of Array.from(view.dom.querySelectorAll<HTMLElement>("li"))) {
+      const r = li.getBoundingClientRect();
+      let bottom = r.bottom;
+      for (const c of Array.from(li.querySelectorAll(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol"))) {
+        bottom = Math.min(bottom, c.getBoundingClientRect().top);
+      }
+      const gripLeft = r.left - listPad(li.parentElement) - 28 * z;
+      let depth = 0;
+      for (let p = li.parentElement; p && p !== view.dom; p = p.parentElement) if (p.tagName === "LI") depth++;
+      items.push({ li, top: r.top, bottom, right: r.right, gripLeft, depth });
+    }
+    if (cache) cache.items = items;
+  }
   // The item whose own band holds the pointer (deepest wins); in the thin gap between two items, the nearest one,
   // so the grip never falls back to the whole list (which would put it on the first item).
   let best: { li: HTMLElement; depth: number; dist: number } | null = null;
-  for (const li of Array.from(view.dom.querySelectorAll<HTMLElement>("li"))) {
-    const band = ownBand(li);
-    const dist = y < band.top ? band.top - y : y >= band.bottom ? y - band.bottom + 0.01 : 0;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const dist = y < it.top ? it.top - y : y >= it.bottom ? y - it.bottom + 0.01 : 0;
     if (dist > 6) continue;
-    const r = li.getBoundingClientRect();
-    if (x > r.right || x < itemGripLeft(li) - 6) continue;
-    let depth = 0;
-    for (let p = li.parentElement; p && p !== view.dom; p = p.parentElement) if (p.tagName === "LI") depth++;
-    if (!best || dist < best.dist || (dist === best.dist && depth > best.depth)) best = { li, depth, dist };
+    if (x > it.right || x < it.gripLeft - 6) continue;
+    if (!best || dist < best.dist || (dist === best.dist && it.depth > best.depth)) best = { li: it.li, depth: it.depth, dist };
   }
   if (!best) return null;
   let pos: number;
@@ -575,8 +609,18 @@ export const BlockHandle = Extension.create({
             line.style.width = "0px";
             line.style.height = "0px";
           };
-          const onMove = (e: MouseEvent) => {
-            if (dragFrom !== null || pressing || !view.editable) return;
+          const itemCache: { items: CachedListItem[] | null; domBox: DOMRect | null } = { items: null, domBox: null };
+          const invalidateItems = () => {
+            itemCache.items = null;
+            itemCache.domBox = null;
+          };
+          let moveRaf = 0;
+          let pendingMove: { x: number; y: number; target: EventTarget | null } | null = null;
+          const runMove = () => {
+            moveRaf = 0;
+            const pt = pendingMove;
+            pendingMove = null;
+            if (!pt || dragFrom !== null || pressing || !view.editable) return;
             if (
               document.body.classList.contains("note-resizing-img") ||
               document.body.classList.contains("note-panning-img") ||
@@ -587,35 +631,47 @@ export const BlockHandle = Extension.create({
               return;
             }
             if (hideTimer) clearTimeout(hideTimer);
-            if (el.contains(e.target as globalThis.Node) || e.target === colGrip || colGrip.contains(e.target as globalThis.Node)) return;
+            if (el.contains(pt.target as globalThis.Node) || pt.target === colGrip || colGrip.contains(pt.target as globalThis.Node)) return;
             // While sliding horizontally from an active block onto its ⋮⋮ grip (including Column 1 blocks whose grip
             // sits left of the columns row), keep targeting that block instead of snapping to the enclosing row.
             if (at && el.classList.contains("is-on") && at.dom.isConnected) {
               const ar = at.dom.getBoundingClientRect();
               const z = cssZoom(host) || 1;
-              if (e.clientY >= ar.top && e.clientY <= ar.bottom && e.clientX >= ar.left - 30 * z && e.clientX <= ar.left + 2) {
+              if (pt.y >= ar.top && pt.y <= ar.bottom && pt.x >= ar.left - 30 * z && pt.x <= ar.left + 2) {
                 return;
               }
             }
-            const b = itemAt(view, e.clientX, e.clientY) ?? blockAt(view, e.clientX, e.clientY);
+            const b = itemAt(view, pt.x, pt.y, itemCache) ?? blockAt(view, pt.x, pt.y);
             if (b) {
               if (at?.pos !== b.pos || at.dom !== b.dom || !el.classList.contains("is-on")) place(b);
             }
             else hideTimer = setTimeout(hide, 250);
-            const under = document.elementFromPoint(e.clientX, e.clientY);
+            const under = document.elementFromPoint(pt.x, pt.y);
             const c = columnOf(view, under);
             if (c) placeCol(c);
             else if (!(under && colGrip.contains(under))) placeCol(null);
           };
+          const onMove = (e: MouseEvent) => {
+            if (dragFrom !== null || pressing || !view.editable) return;
+            pendingMove = { x: e.clientX, y: e.clientY, target: e.target };
+            if (!moveRaf) moveRaf = requestAnimationFrame(runMove);
+          };
           const onLeave = (e: MouseEvent) => {
+            if (moveRaf) {
+              cancelAnimationFrame(moveRaf);
+              moveRaf = 0;
+              pendingMove = null;
+            }
             if (el.contains(e.relatedTarget as globalThis.Node) || colGrip.contains(e.relatedTarget as globalThis.Node)) return;
             hideTimer = setTimeout(hide, 250);
           };
           // The page around the text (its left gutter included) counts as hovering, so the grip is already there when
           // the pointer reaches it from the side, instead of waiting for it to cross into the text.
           const zone = (host.closest(".note-sheet") as HTMLElement | null) ?? host;
-          zone.addEventListener("mousemove", onMove);
+          zone.addEventListener("mousemove", onMove, { passive: true });
           zone.addEventListener("mouseleave", onLeave);
+          window.addEventListener("scroll", invalidateItems, true);
+          window.addEventListener("resize", invalidateItems);
           const onKey = () => hide();
           view.dom.addEventListener("keydown", onKey);
           window.addEventListener("etude:note-img-layout", hide);
@@ -820,12 +876,18 @@ export const BlockHandle = Extension.create({
           host.addEventListener("dragstart", onDragStart, true);
           return {
             update() {
+              invalidateItems();
               if (!moving && at && !validPos(at.pos)) hide();
               if (!el.classList.contains("is-on") && el.style.transform) el.style.transform = "";
               if (!colGrip.classList.contains("is-on") && colGrip.style.transform) colGrip.style.transform = "";
               if (!line.classList.contains("is-on") && line.style.transform) clearLine();
             },
             destroy() {
+              if (moveRaf) {
+                cancelAnimationFrame(moveRaf);
+                moveRaf = 0;
+              }
+              pendingMove = null;
               if (moving || dragFrom !== null) {
                 document.body.classList.remove("note-dragging-block");
                 moving = null;
@@ -839,6 +901,8 @@ export const BlockHandle = Extension.create({
               window.removeEventListener("dragend", onDirectDragEnd, true);
               zone.removeEventListener("mousemove", onMove);
               zone.removeEventListener("mouseleave", onLeave);
+              window.removeEventListener("scroll", invalidateItems, true);
+              window.removeEventListener("resize", invalidateItems);
               dropZone.removeEventListener("drop", onDrop, true);
               dropZone.removeEventListener("dragleave", onDragLeave, true);
               dropZone.removeEventListener("dragover", onDragOver, true);

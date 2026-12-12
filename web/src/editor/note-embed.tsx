@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { cssZoom, PaneIdCtx, useOwnZoom, zoomKey, type Anchor } from "@/lib/pane-zoom";
 import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
 import { connectMidi, subscribeMidi } from "@/lib/midi";
+import { isShellMoving, onShellMotion } from "@/lib/shell-motion";
 import { t as tr, useI18n } from "@/lib/i18n";
 
 declare module "@tiptap/core" {
@@ -716,11 +717,88 @@ export async function pdfFirstPage(url: string, width: number): Promise<HTMLCanv
   }
 }
 
-function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: number; scale: number; pdfjs: Pdfjs; ratio: number; base?: number }) {
+/**
+ * Tracks a PDF container's visual width (for smooth box sizing) separately from its settled
+ * rasterization width (frozen during shell motion or active resizes for 150ms) so sidebar
+ * animations never cancel and re-rasterize 3× DPR canvases mid-flight.
+ */
+function useSettledPdfWidth(ref: RefObject<HTMLDivElement | null>, fallback: number, dep?: unknown) {
+  const [visualWidth, setVisualWidth] = useState(fallback);
+  const [rasterWidth, setRasterWidth] = useState(fallback);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let latest = el.clientWidth > 0 ? Math.round(el.clientWidth) : fallback;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let raf = 0;
+    let initialized = el.clientWidth > 0;
+    if (initialized) {
+      setVisualWidth(latest);
+      if (!isShellMoving()) setRasterWidth(latest);
+    }
+
+    const commitRaster = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (!isShellMoving() && latest > 0) {
+        setRasterWidth((prev) => (prev === latest ? prev : latest));
+      }
+    };
+
+    const scheduleSettle = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(commitRaster, 150);
+    };
+
+    const onResize = (wRaw: number) => {
+      const w = Math.round(wRaw);
+      if (w <= 0) return;
+      latest = w;
+      if (!initialized) {
+        initialized = true;
+        setVisualWidth(w);
+        if (!isShellMoving()) setRasterWidth(w);
+        else scheduleSettle();
+        return;
+      }
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          setVisualWidth((prev) => (prev === latest ? prev : latest));
+        });
+      }
+      if (!isShellMoving()) scheduleSettle();
+    };
+
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentBoxSize?.[0]?.inlineSize ?? el.clientWidth;
+      onResize(w);
+    });
+    ro.observe(el);
+    const offMotion = onShellMotion((moving) => {
+      if (!moving) commitRaster();
+    });
+
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      if (timer !== null) clearTimeout(timer);
+      ro.disconnect();
+      offMotion();
+    };
+  }, [ref, fallback, dep]);
+
+  return { visualWidth, rasterWidth };
+}
+
+function PdfPage({ doc, n, scale, rasterScale, pdfjs, ratio, base = 612 }: { doc: any; n: number; scale: number; rasterScale?: number; pdfjs: Pdfjs; ratio: number; base?: number }) {
+  const targetRasterScale = rasterScale ?? scale;
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const rendered = useRef<{ doc: any; n: number; scale: number } | null>(null);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const rendered = useRef<{ doc: any; n: number; scale: number; baseW: number; baseH: number } | null>(null);
+  const [size, setSize] = useState<{ w: number; h: number; atScale: number } | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -730,7 +808,7 @@ function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: num
   }, []);
   useEffect(() => {
     if (!visible || !box.current) return;
-    if (rendered.current && rendered.current.doc === doc && rendered.current.n === n && rendered.current.scale === scale) return;
+    if (rendered.current && rendered.current.doc === doc && rendered.current.n === n && rendered.current.scale === targetRasterScale) return;
     let live = true;
     let task: any = null;
     let text: any = null;
@@ -742,14 +820,14 @@ function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: num
         return;
       }
       if (!live) return;
-      const vp = page.getViewport({ scale });
-      setSize({ w: vp.width, h: vp.height });
+      const vp = page.getViewport({ scale: targetRasterScale });
+      setSize({ w: vp.width, h: vp.height, atScale: targetRasterScale });
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       const canvas = document.createElement("canvas");
       canvas.width = Math.floor(vp.width * dpr);
       canvas.height = Math.floor(vp.height * dpr);
-      canvas.style.width = `${vp.width}px`;
-      canvas.style.height = `${vp.height}px`;
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
       task = page.render({ canvas, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
       try {
         await task.promise;
@@ -759,9 +837,9 @@ function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: num
       if (!live || !box.current) return;
       const layer = document.createElement("div");
       layer.className = "textLayer";
-      layer.style.setProperty("--total-scale-factor", String(scale));
+      layer.style.setProperty("--total-scale-factor", String(targetRasterScale));
       box.current.replaceChildren(canvas, layer);
-      rendered.current = { doc, n, scale };
+      rendered.current = { doc, n, scale: targetRasterScale, baseW: vp.width / targetRasterScale, baseH: vp.height / targetRasterScale };
       text = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: vp });
       await text.render().catch(() => {});
     })();
@@ -770,9 +848,9 @@ function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: num
       task?.cancel?.();
       text?.cancel?.();
     };
-  }, [visible, doc, n, scale, pdfjs]);
-  const w = size?.w ?? Math.round(scale * base);
-  const h = size?.h ?? Math.round(w * ratio);
+  }, [visible, doc, n, targetRasterScale, pdfjs]);
+  const w = size ? (size.w * scale) / size.atScale : Math.round(scale * base);
+  const h = size ? (size.h * scale) / size.atScale : Math.round(w * ratio);
   return <div ref={box} className="note-pdf-page" style={{ width: w, height: h }} data-page={n} />;
 }
 
@@ -798,15 +876,8 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
   const [pdf, setPdf] = useState<{ doc: any; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [width, setWidth] = useState(680);
   const [at, setAt] = useState(1);
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [pdf]);
+  const { visualWidth: width, rasterWidth } = useSettledPdfWidth(scroller, 680, pdf);
   useEffect(() => {
     if (!url) return;
     let live = true;
@@ -841,6 +912,7 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
   const cachedMeta = src ? pdfMetaCache.get(src) : undefined;
   const effMeta = pdf ?? cachedMeta;
   const scale = effMeta ? Math.max(0.3, ((width - 24) / effMeta.base) * zoom) : 1;
+  const rasterScale = effMeta ? Math.max(0.3, ((rasterWidth - 24) / effMeta.base) * zoom) : 1;
   const pages = pdf ? Array.from({ length: pdf.doc.numPages }, (_, i) => i + 1) : [];
   return (
     <NodeViewWrapper ref={rs.box} className={cn("note-embed note-pdf-box", selected && "is-on", rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }} data-drag-handle="">
@@ -891,7 +963,7 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
             for (const k of kids) if (k.offsetTop + k.offsetHeight > mid) return setAt(Number(k.dataset.page));
           }}
         >
-          {pdf ? pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />) : <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.pdf.opening")}</div>}
+          {pdf ? pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} rasterScale={rasterScale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />) : <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.pdf.opening")}</div>}
         </div>
       )}
       {editable && src && rs.handles}
@@ -989,7 +1061,6 @@ export function PdfDocument({ url, name, className, controls, stateKey }: { url:
   const [pdf, setPdf] = useState<{ doc: any; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState(() => savedInit?.zoom ?? 1);
-  const [width, setWidth] = useState(900);
   const [at, setAt] = useState(() => savedInit?.at ?? 1);
   const [toc, setToc] = useState<Section[]>([]);
   const [panel, setPanel] = useState(() => localStorage.getItem(PANEL_KEY) === "1");
@@ -999,16 +1070,7 @@ export function PdfDocument({ url, name, className, controls, stateKey }: { url:
   const restoringPdf = useRef(false);
   const restoredKeyRef = useRef<string | null>(null);
   useEffect(() => localStorage.setItem(PANEL_KEY, panel ? "1" : "0"), [panel]);
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    if (el.clientWidth > 0) setWidth(el.clientWidth);
-    const ro = new ResizeObserver(() => {
-      if (el.clientWidth > 0) setWidth(el.clientWidth);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const { visualWidth: width, rasterWidth } = useSettledPdfWidth(scroller, 900);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!pdf || !el || !stateKey) return;
@@ -1122,6 +1184,8 @@ export function PdfDocument({ url, name, className, controls, stateKey }: { url:
   }, [at, panel, view]);
   const fit = pdf ? Math.min(width - 48, 920) / pdf.base : 1;
   const scale = pdf ? Math.max(0.3, fit * zoom) : 1;
+  const rasterFit = pdf ? Math.min(rasterWidth - 48, 920) / pdf.base : 1;
+  const rasterScale = pdf ? Math.max(0.3, rasterFit * zoom) : 1;
   // After a pinch, the pages drawn at their new size: the spot that was under the fingers goes back under them.
   useLayoutEffect(() => {
     if (!pin.current) return;
@@ -1218,7 +1282,7 @@ export function PdfDocument({ url, name, className, controls, stateKey }: { url:
         {err ? (
           <div className="px-6 py-5 text-[14px] text-[var(--danger)]">{t("notes.editor.pdf.openError", { error: err })}</div>
         ) : pdf ? (
-          pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />)
+          pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} rasterScale={rasterScale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />)
         ) : (
           <div className="px-6 py-5 text-[14px] text-muted-foreground">{t("notes.editor.pdf.opening")}</div>
         )}

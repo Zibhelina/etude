@@ -285,15 +285,47 @@ export function captureProseAnchor(paneEl: HTMLElement, scroller: HTMLElement | 
   if (!prose || !prose.children.length) return null;
   const { top: vTop, bottom: vBottom } = viewportBounds(paneEl, scroller);
   const children = prose.children;
-  for (let i = 0; i < children.length; i++) {
-    const el = children[i];
-    const r = el.getBoundingClientRect();
-    if (r.height <= 0) continue;
-    if (r.bottom <= vTop + 4) continue;
-    if (r.top > vBottom) return null;
-    return { index: i, offset: Math.round(r.top - vTop), sig: blockSignature(el) };
+  const len = children.length;
+  // Binary search for the first block with non-zero height whose bottom extends below vTop + 4.
+  let lo = 0;
+  let hi = len - 1;
+  let firstCandidate = len;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const r = children[mid].getBoundingClientRect();
+    if (r.height <= 0) {
+      let probe = mid + 1;
+      let pr: DOMRect | null = null;
+      while (probe <= hi) {
+        const cand = children[probe].getBoundingClientRect();
+        if (cand.height > 0) {
+          pr = cand;
+          break;
+        }
+        probe++;
+      }
+      if (!pr) {
+        hi = mid - 1;
+      } else if (pr.bottom <= vTop + 4) {
+        lo = probe + 1;
+      } else {
+        firstCandidate = probe;
+        hi = mid - 1;
+      }
+      continue;
+    }
+    if (r.bottom <= vTop + 4) {
+      lo = mid + 1;
+    } else {
+      firstCandidate = mid;
+      hi = mid - 1;
+    }
   }
-  return null;
+  if (firstCandidate >= len) return null;
+  const el = children[firstCandidate];
+  const r = el.getBoundingClientRect();
+  if (r.height <= 0 || r.top > vBottom) return null;
+  return { index: firstCandidate, offset: Math.round(r.top - vTop), sig: blockSignature(el) };
 }
 
 function findInnerScrollers(paneEl: HTMLElement): [string, HTMLElement][] {

@@ -5,6 +5,7 @@ import { Compartment, EditorSelection, EditorState, Facet, Prec, StateEffect, St
 import { Decoration, EditorView, WidgetType, drawSelection, keymap, placeholder as placeholderExt, type DecorationSet } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { ensureSyntaxTree, syntaxHighlighting, syntaxTree } from "@codemirror/language";
+import type { Tree } from "@lezer/common";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -48,6 +49,8 @@ export interface MdBuild {
   /** The same, for the whole line at `pos`. */
   lineActive(pos: number): boolean;
   focused: boolean;
+  /** When set, only decorations overlapping `[from, to]` are being incrementally rebuilt. */
+  range?: { from: number; to: number };
 }
 /**
  * Extra drawing for the live preview, node by node. A handler returns false to skip the node's children, true when
@@ -251,7 +254,7 @@ function mathSource(text: string): { tex: string; display: boolean; open: number
   return { tex: text.slice(open, closed ? text.length - closeMark.length : undefined), display, open };
 }
 
-function build(state: EditorState): DecorationSet {
+function decorateTree(state: EditorState, tree: Tree, range?: { from: number; to: number }): Range<Decoration>[] {
   const focused = state.field(focusField);
   const doc = state.doc;
   const ranges = state.selection.ranges;
@@ -262,11 +265,12 @@ function build(state: EditorState): DecorationSet {
   };
   const head = state.selection.main.head;
   const out: Range<Decoration>[] = [];
-  const tree = ensureSyntaxTree(state, doc.length, 100) ?? syntaxTree(state);
   const extra = state.facet(mdNodes);
-  const cx: MdBuild = { state, doc, push: (...d) => void out.push(...d), touches, lineActive, focused };
+  const cx: MdBuild = { state, doc, push: (...d) => void out.push(...d), touches, lineActive, focused, range };
 
   tree.iterate({
+    from: range?.from,
+    to: range?.to,
     enter(node) {
       const { from, to } = node;
       const name = node.name;
@@ -393,14 +397,235 @@ function build(state: EditorState): DecorationSet {
       return undefined;
     },
   });
-  return Decoration.set(out, true);
+  return out;
+}
+
+function build(state: EditorState): DecorationSet {
+  const doc = state.doc;
+  // Bound eager syntax parsing so opening huge Markdown files never stalls the UI thread synchronously;
+  // CodeMirror's incremental background parser continues parsing the tail and updates `syntaxTree(state)`.
+  const parseTarget = doc.length <= 24_000 ? doc.length : Math.min(doc.length, Math.max(state.selection.main.head + 8_000, 24_000));
+  const tree = ensureSyntaxTree(state, parseTarget, 35) ?? syntaxTree(state);
+  return Decoration.set(decorateTree(state, tree), true);
+}
+
+/** Expand a raw document span to its enclosing top-level Markdown block & any intersecting replace widgets. */
+function expandToBlockSpan(doc: Text, tree: Tree, deco: DecorationSet, rawFrom: number, rawTo: number): [number, number] {
+  const clampedFrom = Math.max(0, Math.min(doc.length, rawFrom));
+  const clampedTo = Math.max(clampedFrom, Math.min(doc.length, rawTo));
+  let a = doc.lineAt(clampedFrom).from;
+  let b = doc.lineAt(clampedTo).to;
+
+  const expandAt = (pos: number) => {
+    let cur: { name: string; from: number; to: number; parent: any } | null = tree.resolveInner(pos, 1);
+    while (cur && cur.parent && cur.parent.name !== "Document") cur = cur.parent;
+    if (cur && cur.name !== "Document") {
+      if (cur.from < a) a = cur.from;
+      if (cur.to > b) b = cur.to;
+    }
+  };
+  expandAt(clampedFrom);
+  if (clampedTo !== clampedFrom) expandAt(clampedTo);
+
+  // Also absorb any existing multi-line replace decoration (frontmatter, <details>, BlockMath, Table) touching [a, b].
+  deco.between(a, b, (df, dt) => {
+    if (df < a) a = df;
+    if (dt > b) b = dt;
+  });
+
+  a = doc.lineAt(Math.max(0, Math.min(doc.length, a))).from;
+  b = doc.lineAt(Math.max(0, Math.min(doc.length, b))).to;
+  return [a, b];
+}
+
+function mergeIntervals(spans: [number, number][]): [number, number][] {
+  if (spans.length <= 1) return spans;
+  spans.sort((x, y) => x[0] - y[0]);
+  const out: [number, number][] = [spans[0]];
+  for (let i = 1; i < spans.length; i++) {
+    const prev = out[out.length - 1];
+    const cur = spans[i];
+    if (cur[0] <= prev[1] + 1) {
+      if (cur[1] > prev[1]) prev[1] = cur[1];
+    } else {
+      out.push(cur);
+    }
+  }
+  return out;
+}
+
+const STRUCTURAL_DELIM = /```|~~~|\$\$|\\\[|\\\]|<details|<\/details/i;
+const STRUCTURAL_ANCESTOR = new Set(["FencedCode", "BlockMath", "Table", "HTMLBlock"]);
+
+function hasStructuralAncestor(tree: ReturnType<typeof syntaxTree>, pos: number): boolean {
+  let node: { name: string; parent: unknown } | null = tree.resolveInner(pos, 1);
+  while (node && node.name !== "Document") {
+    if (STRUCTURAL_ANCESTOR.has(node.name)) return true;
+    node = node.parent as typeof node;
+  }
+  return false;
+}
+
+function frontmatterSpanEnd(doc: Text): number {
+  if (doc.lines < 2 || doc.line(1).text.trim() !== "---") return 0;
+  const maxLine = Math.min(doc.lines, 120);
+  for (let n = 2; n <= maxLine; n++) {
+    const t = doc.line(n).text.trim();
+    if (t === "---" || t === "...") return doc.line(n).to;
+  }
+  return 0;
+}
+
+function isStructuralChange(tr: { changes: any; startState: EditorState; state: EditorState }): boolean {
+  const oldDoc = tr.startState.doc;
+  const newDoc = tr.state.doc;
+  const oldTree = syntaxTree(tr.startState);
+  const oldFmEnd = frontmatterSpanEnd(oldDoc);
+  const newFmEnd = frontmatterSpanEnd(newDoc);
+  let structural = false;
+  tr.changes.iterChanges((fromA: number, toA: number, fromB: number, toB: number) => {
+    if (structural) return;
+    if ((oldFmEnd > 0 && fromA <= oldFmEnd) || (newFmEnd > 0 && fromB <= newFmEnd) || fromA < 400 || fromB < 400) {
+      const oldLineA = oldDoc.lineAt(Math.max(0, Math.min(fromA, oldDoc.length)));
+      const oldLineB = oldDoc.lineAt(Math.max(0, Math.min(toA, oldDoc.length)));
+      const newLineA = newDoc.lineAt(Math.max(0, Math.min(fromB, newDoc.length)));
+      const newLineB = newDoc.lineAt(Math.max(0, Math.min(toB, newDoc.length)));
+      if (
+        (oldFmEnd > 0 && fromA <= oldFmEnd) ||
+        (newFmEnd > 0 && fromB <= newFmEnd) ||
+        oldDoc.sliceString(oldLineA.from, oldLineB.to).includes("---") ||
+        newDoc.sliceString(newLineA.from, newLineB.to).includes("---")
+      ) {
+        structural = true;
+        return;
+      }
+    }
+    // Inspect full touched old & new lines (catches single-char edits to ``` / ~~~ / $$ / \[ / \] / <details>).
+    const oldStartLine = oldDoc.lineAt(Math.max(0, Math.min(fromA, oldDoc.length)));
+    const oldEndLine = oldDoc.lineAt(Math.max(0, Math.min(toA, oldDoc.length)));
+    const newStartLine = newDoc.lineAt(Math.max(0, Math.min(fromB, newDoc.length)));
+    const newEndLine = newDoc.lineAt(Math.max(0, Math.min(toB, newDoc.length)));
+    if (
+      STRUCTURAL_DELIM.test(oldDoc.sliceString(oldStartLine.from, oldEndLine.to)) ||
+      STRUCTURAL_DELIM.test(newDoc.sliceString(newStartLine.from, newEndLine.to)) ||
+      hasStructuralAncestor(oldTree, Math.max(0, Math.min(fromA, oldDoc.length)))
+    ) {
+      structural = true;
+    }
+  });
+  return structural;
+}
+
+const DETAILS_TAG_RE = /<\/?details\b/i;
+const docSpecialMetaCache = new WeakMap<Text, { fmEnd: number; hasDetails: boolean }>();
+
+function getDocSpecialMeta(doc: Text): { fmEnd: number; hasDetails: boolean } {
+  let cached = docSpecialMetaCache.get(doc);
+  if (!cached) {
+    const fmEnd = frontmatterSpanEnd(doc);
+    let hasDetails = false;
+    for (let n = 1; n <= doc.lines; n++) {
+      if (DETAILS_TAG_RE.test(doc.line(n).text)) {
+        hasDetails = true;
+        break;
+      }
+    }
+    cached = { fmEnd, hasDetails };
+    docSpecialMetaCache.set(doc, cached);
+  }
+  return cached;
+}
+
+function touchesSpecialContainer(doc: Text, dirty: [number, number][]): boolean {
+  const { fmEnd, hasDetails } = getDocSpecialMeta(doc);
+  if (hasDetails) return true;
+  if (fmEnd > 0 && dirty.some(([a, b]) => a <= fmEnd && b >= 0)) return true;
+  return false;
 }
 
 const livePreview = StateField.define<DecorationSet>({
   create: (s) => build(s),
   update(deco, tr) {
-    if (tr.docChanged || tr.selection || tr.effects.some((e) => e.is(setFocus)) || syntaxTree(tr.startState) !== syntaxTree(tr.state)) return build(tr.state);
-    return deco;
+    const focusChanged = tr.effects.some((e) => e.is(setFocus));
+    const treeChanged = syntaxTree(tr.startState) !== syntaxTree(tr.state);
+    if (!tr.docChanged && !tr.selection && !focusChanged && !treeChanged) return deco;
+
+    // If the parser finished a background parse chunk (without doc change), rebuild cleanly once.
+    if (!tr.docChanged && treeChanged) return build(tr.state);
+
+    // Map existing decorations across edits first.
+    const mapped = tr.docChanged ? deco.map(tr.changes) : deco;
+    const state = tr.state;
+    const doc = state.doc;
+
+    // For document changes that touch multi-line structural delimiters (fences, $$, <details>, frontmatter), do a full pass.
+    if (tr.docChanged && (doc.lines <= 120 || isStructuralChange(tr))) {
+      return build(state);
+    }
+
+    const rawDirty: [number, number][] = [];
+    const oldTree = syntaxTree(tr.startState);
+    if (tr.docChanged) {
+      tr.changes.iterChangedRanges((fromA, toA, fromB, toB) => {
+        const lA = doc.lineAt(Math.max(0, fromB));
+        const lB = doc.lineAt(Math.min(doc.length, toB));
+        const prevFrom = lA.number > 1 ? doc.line(lA.number - 1).from : lA.from;
+        const nextTo = lB.number < doc.lines ? doc.line(lB.number + 1).to : lB.to;
+        rawDirty.push([prevFrom, nextTo]);
+        // Also expand against the old syntax tree (mapped forward) in case a block collapsed or shrank.
+        const [oldA, oldB] = expandToBlockSpan(tr.startState.doc, oldTree, deco, fromA, toA);
+        rawDirty.push([tr.changes.mapPos(oldA, -1), tr.changes.mapPos(oldB, 1)]);
+      });
+    }
+    // Always include previous selection (mapped into new doc) and current selection.
+    for (const r of tr.startState.selection.ranges) {
+      const f = tr.docChanged ? tr.changes.mapPos(r.from, -1) : r.from;
+      const t = tr.docChanged ? tr.changes.mapPos(r.to, 1) : r.to;
+      rawDirty.push([f, t]);
+    }
+    for (const r of state.selection.ranges) {
+      rawDirty.push([r.from, r.to]);
+    }
+    if (!rawDirty.length) return mapped;
+
+    const maxDirtyTo = rawDirty.reduce((m, [, b]) => Math.max(m, b), 0);
+    const curTree = syntaxTree(state);
+    const tree = curTree.length >= maxDirtyTo ? curTree : (ensureSyntaxTree(state, Math.min(doc.length, maxDirtyTo + 2000), 20) ?? curTree);
+
+    const expanded = rawDirty.map(([a, b]) => expandToBlockSpan(doc, tree, mapped, a, b));
+    const dirty = mergeIntervals(expanded);
+
+    // Frontmatter and <details> emit spanning block-replace decorations when the cursor exits;
+    // rebuild cleanly whenever dirty intervals touch them so inner decorations never overlap.
+    if (touchesSpecialContainer(doc, dirty)) {
+      return build(state);
+    }
+
+    const rebuildsStart = dirty.some(([a]) => a === 0);
+
+    const add: Range<Decoration>[] = [];
+    for (const [a, b] of dirty) {
+      const part = decorateTree(state, tree, { from: a, to: b });
+      for (let i = 0; i < part.length; i++) {
+        const d = part[i];
+        // Avoid duplicating the doc-start title widget when not rebuilding from 0.
+        if (d.from === 0 && d.to === 0 && d.value.spec.side === -1 && !rebuildsStart) continue;
+        add.push(d);
+      }
+    }
+
+    return mapped.update({
+      filter: (from, to, value) => {
+        if (from === 0 && to === 0 && value.spec.side === -1 && !rebuildsStart) return true;
+        for (let i = 0; i < dirty.length; i++) {
+          const [a, b] = dirty[i];
+          if (from <= b && to >= a) return false;
+        }
+        return true;
+      },
+      add,
+      sort: true,
+    });
   },
   provide: (f) => EditorView.decorations.from(f),
 });

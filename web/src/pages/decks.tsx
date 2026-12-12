@@ -17,7 +17,7 @@ import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/component
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
 import { HomeCoverShelf } from "@/components/home-primitives";
-import { announceDataChange } from "@/components/agent-panel";
+import { announceDataChange } from "@/lib/agent-events";
 import type { HomeSummary } from "@/lib/home";
 import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
@@ -106,10 +106,22 @@ function DesktopDecks() {
   // Alt+← takes it out one level, Alt+→ puts it inside the deck above.
   const rows = useRef(new Map<string, HTMLDivElement>());
   const listRef = useRef<HTMLDivElement>(null);
+  const dragPillRef = useRef<HTMLDivElement>(null);
+  const dragPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const expandTimer = useRef<{ name: string; t: number } | null>(null);
-  const [drag, setDrag] = useState<{ name: string; x: number; y: number; drop: Drop | null } | null>(null);
+  const [drag, setDrag] = useState<{ name: string; drop: Drop | null } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const all = decks ?? [];
+
+  const sameDrop = (a: Drop | null, b: Drop | null) =>
+    a === b ||
+    (!!a &&
+      !!b &&
+      a.kind === b.kind &&
+      a.parent === b.parent &&
+      a.index === b.index &&
+      a.depth === b.depth &&
+      Math.round(a.y) === Math.round(b.y));
 
   const after = (focus?: string) => {
     reload().then(() => focus && requestAnimationFrame(() => rows.current.get(focus)?.querySelector<HTMLElement>("[data-grip]")?.focus()));
@@ -120,22 +132,27 @@ function DesktopDecks() {
     await moveDeck(all, name, parent, index, (n) => after(focus ? n : undefined));
   };
 
-  /** Where a drop at y would put `name`, or null for "nowhere new". */
-  const dropAt = (name: string, y: number): Drop | null => {
-    const others = visible.filter((d) => !(d.name === name || d.name.startsWith(name + "::")));
+  /** Where a drop at y would put `name`, using pre-captured row rects so hit-testing triggers zero DOM reads per move. */
+  const dropAtCached = (
+    name: string,
+    y: number,
+    others: typeof visible,
+    rects: { top: number; bottom: number }[],
+  ): Drop | null => {
     if (!others.length) return null;
     const indexAmong = (parent: string, before: string | null) => {
       const sibs = childrenOf(all, parent).filter((n) => n !== name);
       return before === null ? sibs.length : Math.max(0, sibs.indexOf(before));
     };
-    const box = (n: string) => rows.current.get(n)!.getBoundingClientRect();
-    const last = others[others.length - 1];
-    if (y > box(last.name).bottom) return { kind: "line", parent: "", index: indexAmong("", null), y: box(last.name).bottom, depth: 0 };
+    const lastRect = rects[rects.length - 1];
+    if (y > lastRect.bottom) return { kind: "line", parent: "", index: indexAmong("", null), y: lastRect.bottom, depth: 0 };
     for (let i = 0; i < others.length; i++) {
-      const d = others[i], r = box(d.name);
+      const d = others[i];
+      const r = rects[i];
       if (y < r.top && i > 0) continue;
       if (y > r.bottom) continue;
-      const h = r.bottom - r.top, edge = Math.min(14, h * 0.28);
+      const h = r.bottom - r.top;
+      const edge = Math.min(14, h * 0.28);
       if (y < r.top + edge) return { kind: "line", parent: parentOf(d.name), index: indexAmong(parentOf(d.name), d.name), y: r.top, depth: d.depth };
       if (y > r.bottom - edge) {
         // Below an open deck with children: first inside it. Otherwise right after it.
@@ -165,30 +182,91 @@ function DesktopDecks() {
     e.preventDefault();
     dragCleanup.current?.();
     const y0 = e.clientY;
+    const x0 = e.clientX;
     const grip = e.currentTarget as HTMLElement;
     grip.setPointerCapture(e.pointerId);
     document.body.style.userSelect = "none";
-    let drop: Drop | null = null, lastY = y0, lastX = e.clientX;
-    const update = (y: number, x = lastX) => {
-      lastY = y;
-      lastX = x;
-      drop = dropAt(name, y);
-      // Hovering on a closed deck opens it after a moment, so you can drop deeper.
-      if (drop?.kind === "into" && collapsed.has(drop.parent)) {
-        if (expandTimer.current?.name !== drop.parent) expandTimer.current = { name: drop.parent, t: performance.now() };
-        else if (performance.now() - expandTimer.current.t > 650) { toggle(drop.parent); expandTimer.current = null; }
-      } else expandTimer.current = null;
-      setDrag({ name, x, y, drop });
+
+    const zoom = listRef.current ? cssZoom(listRef.current) : 1;
+    let others = visible.filter((d) => !(d.name === name || d.name.startsWith(name + "::")));
+    let rects: { top: number; bottom: number }[] = [];
+    const captureRects = () => {
+      others = visible.filter((d) => !(d.name === name || d.name.startsWith(name + "::")));
+      rects = others.map((d) => {
+        const el = rows.current.get(d.name);
+        if (!el) return { top: 0, bottom: 0 };
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom };
+      });
     };
-    const move = (ev: PointerEvent) => update(ev.clientY, ev.clientX);
+    captureRects();
+
+    let drop: Drop | null = null;
+    let lastY = y0;
+    let lastX = x0;
+    let dirtyRects = false;
+    let rafId = 0;
+
+    dragPosRef.current = { x: x0 / zoom, y: y0 / zoom };
+
+    const flush = () => {
+      rafId = 0;
+      if (dirtyRects) {
+        dirtyRects = false;
+        captureRects();
+      }
+      const pill = dragPillRef.current;
+      if (pill) {
+        pill.style.left = `${lastX / zoom}px`;
+        pill.style.top = `${lastY / zoom}px`;
+      }
+      dragPosRef.current = { x: lastX / zoom, y: lastY / zoom };
+      const nextDrop = dropAtCached(name, lastY, others, rects);
+      // Hovering on a closed deck opens it after a moment, so you can drop deeper.
+      if (nextDrop?.kind === "into" && collapsed.has(nextDrop.parent)) {
+        if (expandTimer.current?.name !== nextDrop.parent) expandTimer.current = { name: nextDrop.parent, t: performance.now() };
+        else if (performance.now() - expandTimer.current.t > 650) {
+          toggle(nextDrop.parent);
+          expandTimer.current = null;
+          dirtyRects = true;
+        }
+      } else expandTimer.current = null;
+      if (!sameDrop(drop, nextDrop)) {
+        drop = nextDrop;
+        setDrag((prev) => (prev ? { name: prev.name, drop: nextDrop } : prev));
+      }
+    };
+
+    const schedule = () => {
+      if (rafId === 0) rafId = requestAnimationFrame(flush);
+    };
+
+    const move = (ev: PointerEvent) => {
+      lastY = ev.clientY;
+      lastX = ev.clientX;
+      schedule();
+    };
+    const onScroll = () => {
+      dirtyRects = true;
+      schedule();
+    };
     // Near the top or bottom edge the page scrolls, so a deck can travel the whole list.
     const auto = setInterval(() => {
       const edge = 72, h = innerHeight;
       const v = lastY < edge ? -Math.ceil((edge - lastY) / 4) : lastY > h - edge ? Math.ceil((lastY - (h - edge)) / 4) : 0;
-      if (v) { scrollBy(0, v); update(lastY); }
+      if (v) {
+        scrollBy(0, v);
+        dirtyRects = true;
+        schedule();
+      }
     }, 16);
     const cleanup = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       clearInterval(auto);
+      window.removeEventListener("scroll", onScroll, true);
       grip.removeEventListener("pointermove", move);
       grip.removeEventListener("pointerup", end);
       grip.removeEventListener("pointercancel", cancel);
@@ -213,10 +291,11 @@ function DesktopDecks() {
       setDrag(null);
     };
     dragCleanup.current = cleanup;
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
     grip.addEventListener("pointercancel", cancel);
-    setDrag({ name, x: e.clientX, y: y0, drop: null });
+    setDrag({ name, drop: null });
   };
   const keyMove = (name: string, e: React.KeyboardEvent) => {
     const parent = parentOf(name);
@@ -402,9 +481,10 @@ function DesktopDecks() {
       {deckActions.deleteDialog}
       {drag && (
         <div
+          ref={dragPillRef}
           aria-hidden
           className="et-glass-pill pointer-events-none fixed z-50 flex h-9 max-w-64 -translate-x-[17px] -translate-y-1/2 cursor-grabbing items-center gap-1.5 rounded-full pr-3.5 pl-2.5 text-sm font-medium"
-          style={{ left: drag.x / zoomOf(), top: drag.y / zoomOf() }}
+          style={{ left: dragPosRef.current.x, top: dragPosRef.current.y }}
         >
           <GripVertical className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate">{leafOf(drag.name)}</span>

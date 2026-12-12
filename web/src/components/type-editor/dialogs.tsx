@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { askEtude } from "@/components/agent-panel";
+import { askEtude } from "@/lib/agent-events";
 import { faceSrc, minimiFaceId } from "@/lib/minimi-face";
 import { useFunMode } from "@/lib/fun";
 import { api, type CardType, type TypeSummary } from "@/lib/api";

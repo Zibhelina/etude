@@ -67,9 +67,14 @@ export function DeckPage({ name }: { name: string }) {
 
   const loadTags = () =>
     api
-      .search(`deck:"${name}"`, { limit: 1000 })
-      .then((r) => setTags([...new Set(r.rows.flatMap((x) => x.tags))].sort()))
-      .catch(() => {});
+      .deckTags(name)
+      .then((r) => setTags(r.tags))
+      .catch(() =>
+        api
+          .search(`deck:"${name}"`, { limit: 1000 })
+          .then((r) => setTags([...new Set(r.rows.flatMap((x) => x.tags))].sort()))
+          .catch(() => {}),
+      );
 
   const reload = async () => {
     try {
@@ -225,9 +230,9 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
   const { t, fmtNumber: fn } = useI18n();
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState("relevance");
-  const [limit, setLimit] = useState(CARDS_PAGE);
   const [rows, setRows] = useState<SearchRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { params } = useLocation();
   const replaceRoute = useReplaceRoute();
@@ -242,28 +247,72 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
 
   const scoped = query.trim() ? `deck:"${deck}" (${query.trim()})` : `deck:"${deck}"`;
   const runSeq = useRef(0);
-  const run = useCallback(async () => {
+  const run = useCallback(async (targetCount = CARDS_PAGE) => {
     const seq = ++runSeq.current;
     try {
-      const r = await api.search(scoped, { limit, order });
+      const collected: SearchRow[] = [];
+      const seen = new Set<number>();
+      let offset = 0;
+      let totalCount = 0;
+      while (offset < targetCount) {
+        const chunk = Math.min(CARDS_PAGE, targetCount - offset);
+        const r = await api.search(scoped, { limit: chunk, offset, order });
+        if (runSeq.current !== seq) return;
+        totalCount = r.total;
+        for (const row of r.rows) {
+          if (!seen.has(row.cardId)) {
+            seen.add(row.cardId);
+            collected.push(row);
+          }
+        }
+        offset += r.rows.length;
+        if (r.rows.length < chunk || offset >= r.total) break;
+      }
       if (runSeq.current !== seq) return;
-      setRows(r.rows);
-      setTotal(r.total);
+      setRows(collected);
+      setTotal(totalCount);
       setError(null);
     } catch (e) {
       if (runSeq.current !== seq) return;
       setError((e as Error).message.replace(/^search: /, ""));
     }
-  }, [scoped, limit, order]);
+  }, [scoped, order]);
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || (total != null && rows.length >= total)) return;
+    const seq = runSeq.current;
+    setLoadingMore(true);
+    try {
+      const r = await api.search(scoped, { limit: CARDS_PAGE, offset: rows.length, order });
+      if (runSeq.current !== seq) return;
+      setTotal(r.total);
+      setRows((prev) => {
+        const seen = new Set(prev.map((x) => x.cardId));
+        const next = [...prev];
+        for (const row of r.rows) {
+          if (!seen.has(row.cardId)) {
+            seen.add(row.cardId);
+            next.push(row);
+          }
+        }
+        return next;
+      });
+      setError(null);
+    } catch (e) {
+      if (runSeq.current !== seq) return;
+      setError((e as Error).message.replace(/^search: /, ""));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, total, rows.length, scoped, order]);
 
   useEffect(() => {
-    const t = setTimeout(() => void run(), 180);
+    const t = setTimeout(() => void run(CARDS_PAGE), 180);
     return () => {
       clearTimeout(t);
       runSeq.current++;
     };
   }, [run]);
-  useEffect(() => setLimit(CARDS_PAGE), [query, order]);
   // A selection made under another search would act on cards that are no longer listed.
   useEffect(() => setChecked(new Set()), [query]);
 
@@ -296,7 +345,7 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
   }, [active, selected]);
 
   const changed = () => {
-    run();
+    void run(Math.max(CARDS_PAGE, rows.length));
     reloadMeta();
     onChanged();
   };
@@ -379,7 +428,11 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
             <EmptyState inset title={t("decks.detail.noMatchesTitle")} action={<Button variant="outline" size="sm" onClick={() => setQuery("")}>{t("decks.detail.clearSearch")}</Button>}>{t("decks.detail.noMatchesBody")}</EmptyState>
           )}
           {total != null && total > rows.length && (
-            <button className="flex h-12 w-full items-center justify-center border-t border-[var(--et-hairline)] text-sm text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground" onClick={() => setLimit((l) => Math.min(l + CARDS_PAGE, 1000))}>
+            <button
+              className="flex h-12 w-full items-center justify-center border-t border-[var(--et-hairline)] text-sm text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground disabled:opacity-50"
+              disabled={loadingMore}
+              onClick={() => void loadMore()}
+            >
               {t("decks.detail.showMore", { n: fn(Math.min(CARDS_PAGE, total - rows.length)) })}
             </button>
           )}

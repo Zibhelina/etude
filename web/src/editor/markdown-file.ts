@@ -921,30 +921,60 @@ function propRows(lines: string[]): [string, string][] {
 }
 
 export function richMarkdownDrawing(opts: RichMarkdownOptions) {
-  const ends = new WeakMap<object, number>();
+  const docMetaCache = new WeakMap<object, { end: number; details: [number, number][] }>();
+  const htmlCache = new Map<string, string>();
+  const cachedHtml = (kind: "t" | "d", raw: string, render: (src: string) => string): string => {
+    const key = `${kind}\0${raw}`;
+    const hit = htmlCache.get(key);
+    if (hit !== undefined) return hit;
+    const html = render(raw);
+    htmlCache.set(key, html);
+    if (htmlCache.size > 128) {
+      const oldest = htmlCache.keys().next().value;
+      if (oldest !== undefined) htmlCache.delete(oldest);
+    }
+    return html;
+  };
   let skippedRanges: [number, number][] = [];
   const image = (target: string) => (/^(https?:|data:image\/|\/(?!\/))/i.test(target) ? target : opts.imageUrl?.(target) ?? null);
   const renderDetails = opts.renderDetails ?? opts.renderTable;
+  const getDocMeta = (cx: MdBuild) => {
+    let meta = docMetaCache.get(cx.doc);
+    if (!meta) {
+      const end = propsEnd(cx, opts.strictFrontmatter);
+      const details = renderDetails ? findDetailsBlocks(cx.doc, end) : [];
+      meta = { end, details };
+      docMetaCache.set(cx.doc, meta);
+    }
+    return meta;
+  };
   return (node: SyntaxNodeRef, cx: MdBuild): boolean | void => {
     const { from, to, name } = node;
     const doc = cx.doc;
     if (name === "Document") {
-      const end = propsEnd(cx, opts.strictFrontmatter);
-      ends.set(doc, end);
+      const { end, details } = getDocMeta(cx);
+      const range = cx.range;
       skippedRanges = [];
-      if (opts.title) cx.push(Decoration.widget({ widget: new TitleWidget(opts.title(), cx.state.readOnly, opts.onTitle), block: true, side: -1 }).range(0));
-      if (renderDetails) {
-        for (const [df, dt] of findDetailsBlocks(doc, end)) {
+      if (opts.title && (!range || range.from === 0)) {
+        cx.push(Decoration.widget({ widget: new TitleWidget(opts.title(), cx.state.readOnly, opts.onTitle), block: true, side: -1 }).range(0));
+      }
+      if (renderDetails && details.length) {
+        for (const [df, dt] of details) {
           if (!cx.touches(df, dt)) {
             skippedRanges.push([df, dt]);
-            cx.push(Decoration.replace({ widget: new DetailsWidget(renderDetails(tableSource(doc.sliceString(df, dt), image))), block: true }).range(df, dt));
+            if (!range || (df <= range.to && dt >= range.from)) {
+              const src = tableSource(doc.sliceString(df, dt), image);
+              cx.push(Decoration.replace({ widget: new DetailsWidget(cachedHtml("d", src, renderDetails)), block: true }).range(df, dt));
+            }
           }
         }
       }
       // An empty line between two blocks is the space between them, as tall as a page leaves there. In code it's code.
       // Never shrink the first/last line, an empty document's placeholder line, or the line holding the cursor.
       const tree = syntaxTree(cx.state);
-      for (let n = 1; n <= doc.lines; n++) {
+      const firstLine = range ? doc.lineAt(Math.max(0, range.from)).number : 1;
+      const lastLine = range ? doc.lineAt(Math.min(doc.length, range.to)).number : doc.lines;
+      for (let n = firstLine; n <= lastLine; n++) {
         const line = doc.line(n);
         if (line.length || line.from < end || n === 1 || n === doc.lines || cx.lineActive(line.from)) continue;
         if (skippedRanges.some(([a, b]) => line.from >= a && line.to <= b)) continue;
@@ -952,7 +982,7 @@ export function richMarkdownDrawing(opts: RichMarkdownOptions) {
         for (let at: { name: string; parent: unknown } | null = tree.resolveInner(line.from, 1); at; at = at.parent as typeof at) if (CODE_NODES.has(at.name)) inCode = true;
         if (!inCode) cx.push(Decoration.line({ class: "cm-md-blank" }).range(line.from));
       }
-      if (!end) return;
+      if (!end || (range && range.from > end)) return;
       const last = doc.lineAt(end);
       if (!cx.touches(0, end)) {
         const lines: string[] = [];
@@ -962,7 +992,7 @@ export function richMarkdownDrawing(opts: RichMarkdownOptions) {
       return;
     }
     // Inside the properties block or collapsed <details> nothing is decorated separately.
-    if (from < (ends.get(doc) ?? 0)) return false;
+    if (from < (docMetaCache.get(doc)?.end ?? 0)) return false;
     if (skippedRanges.some(([a, b]) => from >= a && to <= b)) return false;
     switch (name) {
       case "FencedCode": {
@@ -1175,7 +1205,8 @@ export function richMarkdownDrawing(opts: RichMarkdownOptions) {
       case "Table": {
         const first = doc.lineAt(from), last = doc.lineAt(to);
         if (!opts.renderTable || cx.touches(first.from, last.to)) return;
-        cx.push(Decoration.replace({ widget: new HtmlWidget(opts.renderTable(tableSource(doc.sliceString(first.from, last.to), image)), "cm-md-table-view prose-etude"), block: true }).range(first.from, last.to));
+        const src = tableSource(doc.sliceString(first.from, last.to), image);
+        cx.push(Decoration.replace({ widget: new HtmlWidget(cachedHtml("t", src, opts.renderTable), "cm-md-table-view prose-etude"), block: true }).range(first.from, last.to));
         return false;
       }
     }

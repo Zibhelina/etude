@@ -593,6 +593,8 @@ export interface CalendarImportResult {
   skipped: number;
 }
 
+export type LibraryStats = Pick<Stats, "today" | "days" | "streak" | "forecast">;
+
 export interface Stats {
   cards: { total: number; new: number; learning: number; review: number; mature: number };
   /** Pass rate on review-state cards over the requested window. */
@@ -998,6 +1000,7 @@ export const api = {
   setDeckArchived: (name: string, archived: boolean) => call<{ decks: string[]; archived: boolean }>("POST", `/api/deck/archive${qs({ name })}`, { archived, subdecks: true }),
   deck: (name: string) => call<DeckDetail>("GET", `/api/deck${qs({ name })}`),
   deckHome: (name: string) => call<DeckHomeData>("GET", `/api/decks/${encodeURIComponent(name)}/home`),
+  deckTags: (deck: string) => call<{ tags: string[] }>("GET", `/api/decks/${encodeURIComponent(deck)}/tags`),
   /** The faces of the cards in a deck and its subdecks, with the types that make each and how many are new. */
   deckFaces: (name: string) => call<DeckFace[]>("GET", `/api/deck/faces${qs({ name })}`),
   createDeck: (name: string) => call("POST", "/api/decks", { name }),
@@ -1133,6 +1136,7 @@ export const api = {
     call<CalendarImportResult>("POST", "/api/calendar/import", input),
   calendarExportIcsUrl: (calendarId?: string) => `/api/calendar/export.ics${qs({ calendarId })}`,
   stats: (s: Scope, days = 30) => call<Stats>("GET", `/api/stats${qs({ deck: s.deck, q: s.q, days })}`),
+  libraryStats: (days = 14) => call<LibraryStats>("GET", `/api/stats/library${qs({ days })}`),
   skills: (deck: string) => call<LearnerSummary>("GET", `/api/stats/skills${qs({ deck })}`),
   concepts: (deck: string) => call<ConceptMap>("GET", `/api/stats/concepts${qs({ deck })}`),
   tags: () => call<{ tag: string; items: number; instructions: string | null; description: string | null }[]>("GET", "/api/tags"),

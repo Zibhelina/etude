@@ -2,7 +2,7 @@
 // things you can make with their keys, then your pinned pages and what you opened last as cards that show the top
 // of each page. Cards are built from the stored document (a few top-level blocks), never by mounting the editor;
 // canvases and PDFs draw themselves once they scroll into view.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { Code2, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus, Search } from "lucide-react";
@@ -436,7 +436,15 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
     if (!phone && autoFocus) box.current?.focus({ preventScroll: true });
   }, [phone, autoFocus]);
   const by = useMemo(() => new Map(list.map((n) => [n.id, n])), [list]);
-  const pathOf = (n: NoteSummary) => buildCrumbs(by, n.parentId).map(display).join(" › ");
+  const pathMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      m.set(n.id, buildCrumbs(by, n.parentId).map(display).join(" › "));
+    }
+    return m;
+  }, [list, by]);
+  const pathOf = useCallback((n: NoteSummary) => pathMap.get(n.id) ?? "", [pathMap]);
 
   const query = q.trim();
   const hits = useMemo(() => {
@@ -444,13 +452,13 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
     const ql = query.toLowerCase();
     return list
       .map((n) => {
-        const path = pathOf(n);
+        const path = pathMap.get(n.id) ?? "";
         return { n, path, ...score(n, ql, path) };
       })
       .filter((h) => h.score >= 0)
       .sort((a, b) => b.score - a.score || display(a.n).localeCompare(display(b.n)))
       .slice(0, 8);
-  }, [list, query]);
+  }, [list, pathMap, query]);
   useEffect(() => setSel(0), [query]);
   useEffect(() => {
     resRef.current?.querySelector(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" });
@@ -487,7 +495,10 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
 
   // The previews for the cards on screen, in one request; asked again when one of them changes.
   const cardNotes = useMemo(() => [...pinned, ...jump], [pinned, jump]);
-  const want = cardNotes.filter((n) => n.kind === "page" || n.kind === "file" || n.kind === "web" || n.kind === "kanban" || !n.kind);
+  const want = useMemo(
+    () => cardNotes.filter((n) => n.kind === "page" || n.kind === "file" || n.kind === "web" || n.kind === "kanban" || !n.kind),
+    [cardNotes],
+  );
   const previews = useNotePreviews(want);
 
   // Dragging a card or an Earlier row into Pinned pins it; a pinned card dragged back down unpins it.

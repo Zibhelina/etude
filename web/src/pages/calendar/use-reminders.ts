@@ -92,7 +92,13 @@ export function CalendarReminders({ enabled = true }: { enabled?: boolean }) {
       if (changed) saveFired(firedRef.current);
     };
 
-    const refresh = async () => {
+    let lastFetchedAt = 0;
+    let inFlight = false;
+
+    const refresh = async (fromFocus = false) => {
+      if (inFlight) return;
+      if (fromFocus && Date.now() - lastFetchedAt < 15_000) return;
+      inFlight = true;
       const now = new Date();
       const start = new Date(now.getTime() - 2 * 60_000).toISOString();
       // Fetch ahead 8 days so 1-day or 1-week reminders on upcoming events are caught cleanly.
@@ -100,17 +106,20 @@ export function CalendarReminders({ enabled = true }: { enabled?: boolean }) {
       try {
         const res = await api.calendarEvents({ start, end });
         if (!alive) return;
+        lastFetchedAt = Date.now();
         cacheRef.current = res.events.filter((e) => e.reminders.length > 0);
         evaluate();
       } catch {
         // Silent retry on next tick if server is restarting.
+      } finally {
+        inFlight = false;
       }
     };
 
-    void refresh();
-    const fetchTimer = window.setInterval(() => void refresh(), REFRESH_MS);
+    void refresh(false);
+    const fetchTimer = window.setInterval(() => void refresh(false), REFRESH_MS);
     const checkTimer = window.setInterval(evaluate, CHECK_MS);
-    const onFocus = () => void refresh();
+    const onFocus = () => void refresh(true);
     window.addEventListener("focus", onFocus);
     return () => {
       alive = false;

@@ -1,20 +1,27 @@
 // Pure non-React helpers, storage keys, and types for Ask Etude (agent-panel and message-list):
 // panel width clamping, model labels, tab persistence, elapsed formatting, undo summarization,
 // live/saved item grouping, tool verbs/labels, route labels, and confirmation preview parsing.
-import { DATA_EVENT, type Attachment, type Item, type Message, type ModelGroup, type PlanEntry, type ToolItem } from "@/lib/agent";
+import { type Attachment, type Item, type Message, type ModelGroup, type PlanEntry, type ToolItem } from "@/lib/agent";
+import {
+  AGENT_SHORTCUT,
+  announceDataChange,
+  CONV_KEY,
+  MAX_TABS,
+  OPEN_KEY,
+  savedTabs,
+  tabKey,
+  TABS_KEY,
+  WIDTH_KEY,
+  WITH_KEY,
+  type PanelTab,
+} from "@/lib/agent-events";
 import { MINIMI_PROFILE_ID, type ProfileView } from "@/lib/agent-profiles";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { appPath, navigate } from "@/lib/router";
 import { fmtFixed, fmtNumber, t } from "@/lib/i18n";
 
-export const OPEN_KEY = "etude.agent.open";
-export const WIDTH_KEY = "etude.agent.width";
-export const CONV_KEY = "etude.agent.conversation";
-export const TABS_KEY = "etude.agent.tabs";
-/** Who you last talked to: a new chat starts with them, and the corner keeps their body. */
-export const WITH_KEY = "etude.agent.with";
-export const AGENT_SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘J" : "Ctrl+J";
+export { AGENT_SHORTCUT, announceDataChange, CONV_KEY, MAX_TABS, OPEN_KEY, savedTabs, tabKey, TABS_KEY, WIDTH_KEY, WITH_KEY, type PanelTab };
 
 export interface Live {
   turnId: string | null;
@@ -30,19 +37,11 @@ export interface Live {
   detached?: boolean;
 }
 
-export interface PanelTab {
-  key: string;
-  conv: string | null;
-}
-
 export interface TabMeta {
   title: string;
   profile: string;
   busy: boolean;
 }
-
-export const MAX_TABS = 12;
-export const tabKey = () => Math.random().toString(36).slice(2, 9);
 
 /** What the box says: "Ask Tutor", or "Ask Etude" for Minimi with Fun mode off. */
 export const askName = (p: ProfileView, fun: boolean) => (p.id === MINIMI_PROFILE_ID && !fun ? "Etude" : p.name);
@@ -79,33 +78,6 @@ export async function refreshPage(onChanged: (final: boolean) => void, final: bo
     }
   }
   onChanged(final);
-}
-
-/** The tabs as they were, with the chat the mini chat last had open among them. */
-export function savedTabs(): { tabs: PanelTab[]; active: string } {
-  let tabs: PanelTab[] = [];
-  let active = "";
-  try {
-    const j = JSON.parse(localStorage.getItem(TABS_KEY) ?? "null");
-    if (Array.isArray(j?.tabs)) tabs = j.tabs.filter((t: PanelTab) => t && typeof t.key === "string" && (t.conv === null || typeof t.conv === "string")).slice(0, MAX_TABS);
-    if (typeof j?.active === "string") active = j.active;
-  } catch {}
-  const last = localStorage.getItem(CONV_KEY);
-  if (last && tabs.find((t) => t.key === active)?.conv !== last) {
-    const has = tabs.find((t) => t.conv === last);
-    if (has) active = has.key;
-    else {
-      const blank = tabs.find((t) => t.key === active && !t.conv);
-      if (blank) blank.conv = last;
-      else {
-        tabs.push({ key: tabKey(), conv: last });
-        active = tabs[tabs.length - 1].key;
-      }
-    }
-  }
-  if (!tabs.length) tabs = [{ key: tabKey(), conv: null }];
-  if (!tabs.some((t) => t.key === active)) active = tabs[tabs.length - 1].key;
-  return { tabs, active };
 }
 
 export function formatElapsed(startedAt: number, now: number): string {
@@ -249,12 +221,6 @@ export function splitEmphasis(text: string, target?: string): [string, string, s
 
 export function openAiSettings() {
   navigate("/settings#ai", { top: true });
-}
-
-/** Pages that keep their own state reload on `focus`; this also lets App remount the page after a turn. */
-export function announceDataChange() {
-  window.dispatchEvent(new Event("focus"));
-  window.dispatchEvent(new Event(DATA_EVENT));
 }
 
 /** How far a plan has got: steps done, all steps, and the one being worked on. */

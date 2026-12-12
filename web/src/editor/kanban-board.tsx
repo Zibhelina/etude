@@ -48,25 +48,46 @@ export function dueInfo(due: string | null, done: boolean): { text: string; tone
   const text = diff === 0 ? tr("notes.editor.kanban.due.today") : diff === 1 ? tr("notes.editor.kanban.due.tomorrow") : diff === -1 ? tr("notes.editor.kanban.due.yesterday") : fmtDate(day, { month: "short", day: "numeric", ...(day.getFullYear() !== today().getFullYear() ? { year: "numeric" } : {}) });
   return { text, tone: done ? "ok" : diff < 0 ? "late" : diff <= 1 ? "soon" : "" };
 }
-/** The to-dos on a card's page: how many, how many ticked. */
-export function todosOf(doc: NoteDoc | undefined): { all: number; done: number } {
+type DocMeta = { todos: { all: number; done: number }; hasBody: boolean; hasStudy: boolean; searchText: string };
+const docMetaCache = new WeakMap<object, DocMeta>();
+
+function docMeta(doc: NoteDoc | undefined): DocMeta {
+  if (!doc || typeof doc !== "object") {
+    return { todos: { all: 0, done: 0 }, hasBody: false, hasStudy: false, searchText: "" };
+  }
+  const hit = docMetaCache.get(doc);
+  if (hit) return hit;
   let all = 0;
   let done = 0;
+  let hasStudy = false;
+  const parts: string[] = [];
   const walk = (n: any) => {
-    if (n?.type === "taskItem") {
+    if (!n || typeof n !== "object") return;
+    if (n.type === "taskItem") {
       all++;
       if (n.attrs?.checked) done++;
+    } else if (n.type === "noteCards") {
+      hasStudy = true;
     }
-    n?.content?.forEach(walk);
+    if (typeof n.text === "string") parts.push(n.text);
+    if (Array.isArray(n.content)) {
+      for (let i = 0; i < n.content.length; i++) walk(n.content[i]);
+    }
   };
   walk(doc);
-  return { all, done };
-}
-const hasBody = (doc: NoteDoc | undefined) => {
   const c = (doc as any)?.content as any[] | undefined;
-  return !!c && c.some((b) => b.type !== "taskList" && (b.type !== "paragraph" || (b.content?.length ?? 0) > 0));
-};
-const hasStudy = (doc: NoteDoc | undefined) => JSON.stringify(doc ?? {}).includes('"noteCards"');
+  const hasBodyVal = !!c && c.some((b) => b.type !== "taskList" && (b.type !== "paragraph" || (b.content?.length ?? 0) > 0));
+  const meta: DocMeta = { todos: { all, done }, hasBody: hasBodyVal, hasStudy, searchText: parts.join(" ").toLowerCase() };
+  docMetaCache.set(doc, meta);
+  return meta;
+}
+
+/** The to-dos on a card's page: how many, how many ticked. */
+export function todosOf(doc: NoteDoc | undefined): { all: number; done: number } {
+  return docMeta(doc).todos;
+}
+const hasBody = (doc: NoteDoc | undefined) => docMeta(doc).hasBody;
+const hasStudy = (doc: NoteDoc | undefined) => docMeta(doc).hasStudy;
 const colOfCard = (b: KanbanBoard, id: string) => b.columns.find((c) => c.cards.includes(id)) ?? null;
 const clone = (b: KanbanBoard): KanbanBoard => ({ ...b, columns: b.columns.map((c) => ({ ...c, cards: [...c.cards] })), cards: { ...b.cards }, labels: [...b.labels], archived: [...b.archived] });
 
@@ -96,7 +117,7 @@ export const noFilter = (f?: KanbanFilter | null) => !f || (!f.q && !f.labels.si
 function matches(b: KanbanBoard, card: KanbanCard, f: KanbanFilter | null | undefined, done: boolean): boolean {
   if (noFilter(f)) return true;
   const q = f!.q.trim().toLowerCase();
-  if (q && !card.title.toLowerCase().includes(q) && !JSON.stringify(card.doc).toLowerCase().includes(q)) return false;
+  if (q && !card.title.toLowerCase().includes(q) && !docMeta(card.doc).searchText.includes(q)) return false;
   if (f!.labels.size && !card.labels.some((l) => f!.labels.has(l))) return false;
   if (f!.due) {
     const d = dueInfo(card.due, done);
@@ -338,14 +359,22 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" });
     });
   });
+  const geomCacheRef = useRef<{
+    rootRect: DOMRect;
+    cols: { el: HTMLElement; id: string; rect: DOMRect; cards: { id: string; midY: number }[] }[];
+  } | null>(null);
+  const invalidateGeom = useCallback(() => {
+    geomCacheRef.current = null;
+  }, []);
   const setDragGlide = (d: Drag | null) => {
+    invalidateGeom();
     snapshot();
     dragRef.current = d;
     setDrag(d);
   };
 
   // ---- dragging with the pointer (a long press on touch screens)
-  const live = useRef<{ x0: number; y0: number; x: number; y: number; el: HTMLElement; ghost: HTMLElement | null; offX: number; offY: number; timer: number; raf: number; started: boolean; kind: "card" | "col"; id: string; touch: boolean } | null>(null);
+  const live = useRef<{ x0: number; y0: number; x: number; y: number; el: HTMLElement; ghost: HTMLElement | null; offX: number; offY: number; timer: number; raf: number; moveRaf: number; started: boolean; kind: "card" | "col"; id: string; touch: boolean } | null>(null);
   const suppressClick = useRef(0);
 
   const hitTest = useCallback(() => {
@@ -353,24 +382,42 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     const d = dragRef.current;
     const r = root.current;
     if (!L || !d || !r) return;
-    const br = r.getBoundingClientRect();
+    let cache = geomCacheRef.current;
+    if (!cache) {
+      const rootRect = r.getBoundingClientRect();
+      const colEls = [...r.querySelectorAll<HTMLElement>("[data-kcol]")];
+      const cols = colEls.map((c) => {
+        const rect = c.getBoundingClientRect();
+        const cardEls = [...c.querySelectorAll<HTMLElement>("[data-kc]")];
+        const cards: { id: string; midY: number }[] = [];
+        for (let i = 0; i < cardEls.length; i++) {
+          const k = cardEls[i];
+          if (k.dataset.kc === d.id || k.classList.contains("is-hidden")) continue;
+          const cr = k.getBoundingClientRect();
+          cards.push({ id: k.dataset.kc!, midY: cr.top + cr.height / 2 });
+        }
+        return { el: c, id: c.dataset.kcol!, rect, cards };
+      });
+      cache = { rootRect, cols };
+      geomCacheRef.current = cache;
+    }
+    const br = cache.rootRect;
     if (L.y < br.top - 90 || L.y > br.bottom + 90) return;
-    const cols = [...r.querySelectorAll<HTMLElement>("[data-kcol]")];
+    const cols = cache.cols;
     if (d.kind === "card") {
-      let best: HTMLElement | null = null;
+      let best: (typeof cols)[number] | null = null;
       let bd = Infinity;
-      for (const c of cols) {
-        const cr = c.getBoundingClientRect();
-        const dx = L.x < cr.left ? cr.left - L.x : L.x > cr.right ? L.x - cr.right : 0;
+      for (let i = 0; i < cols.length; i++) {
+        const c = cols[i];
+        const dx = L.x < c.rect.left ? c.rect.left - L.x : L.x > c.rect.right ? L.x - c.rect.right : 0;
         if (dx < bd) (bd = dx), (best = c);
       }
       if (!best) return;
-      const colId = best.dataset.kcol!;
-      const cards = [...best.querySelectorAll<HTMLElement>("[data-kc]")].filter((k) => k.dataset.kc !== d.id && !k.classList.contains("is-hidden"));
+      const colId = best.id;
+      const cards = best.cards;
       let index = cards.length;
       for (let i = 0; i < cards.length; i++) {
-        const cr = cards[i].getBoundingClientRect();
-        if (L.y < cr.top + cr.height / 2) {
+        if (L.y < cards[i].midY) {
           index = i;
           break;
         }
@@ -379,14 +426,14 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
       const col = boardRef.current.columns.find((c) => c.id === colId);
       if (!col) return;
       const without = col.cards.filter((k) => k !== d.id);
-      const realIndex = index >= cards.length ? without.length : without.indexOf(cards[index].dataset.kc!);
+      const realIndex = index >= cards.length ? without.length : without.indexOf(cards[index].id);
       if (d.to === colId && d.index === realIndex) return;
       setDragGlide({ ...d, to: colId, index: realIndex, done: col.done });
     } else {
-      const others = cols.filter((c) => c.dataset.kcol !== d.id);
+      const others = cols.filter((c) => c.id !== d.id);
       let index = others.length;
       for (let i = 0; i < others.length; i++) {
-        const cr = others[i].getBoundingClientRect();
+        const cr = others[i].rect;
         if (L.x < cr.left + cr.width / 2) {
           index = i;
           break;
@@ -395,7 +442,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
       if (d.index === index && d.to !== null) return;
       setDragGlide({ ...d, to: "", index });
     }
-  }, []);
+  }, [invalidateGeom]);
 
   const scrollParent = (el: HTMLElement | null): HTMLElement | null => {
     for (let p = el?.parentElement; p; p = p.parentElement) {
@@ -428,13 +475,16 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
         else if (L.y > pr.bottom - 50) (page.scrollTop += 12), (moved = true);
       }
     }
-    if (moved) hitTest();
+    if (moved) {
+      invalidateGeom();
+      hitTest();
+    }
     L.raf = requestAnimationFrame(tick);
-  }, [hitTest]);
+  }, [hitTest, invalidateGeom]);
 
   const place = () => {
     const L = live.current!;
-    if (L.ghost) L.ghost.style.transform = `translate(${L.x - L.offX}px, ${L.y - L.offY}px)`;
+    if (L.ghost) L.ghost.style.transform = `translate3d(${L.x - L.offX}px, ${L.y - L.offY}px, 0)`;
   };
 
   const begin = () => {
@@ -478,6 +528,8 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     if (!L) return;
     clearTimeout(L.timer);
     cancelAnimationFrame(L.raf);
+    cancelAnimationFrame(L.moveRaf);
+    invalidateGeom();
     if (!L.started) return;
     suppressClick.current = Date.now();
     document.body.classList.remove("kb-dragging");
@@ -539,8 +591,16 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
         begin();
       }
       e.preventDefault();
-      place();
-      hitTest();
+      if (!L.moveRaf) {
+        L.moveRaf = requestAnimationFrame(() => {
+          const cur = live.current;
+          if (!cur) return;
+          cur.moveRaf = 0;
+          if (!cur.started) return;
+          place();
+          hitTest();
+        });
+      }
     };
     const up = () => finishRef.current();
     const cancel = () => finishRef.current(true);
@@ -585,7 +645,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     const el = card ?? (head ? head.closest<HTMLElement>("[data-kcol]") : null);
     if (!el) return;
     const touch = e.pointerType === "touch";
-    live.current = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, el, ghost: null, offX: 0, offY: 0, timer: 0, raf: 0, started: false, kind: card ? "card" : "col", id: card ? card.dataset.kc! : el.dataset.kcol!, touch };
+    live.current = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, el, ghost: null, offX: 0, offY: 0, timer: 0, raf: 0, moveRaf: 0, started: false, kind: card ? "card" : "col", id: card ? card.dataset.kc! : el.dataset.kcol!, touch };
     if (touch) live.current.timer = window.setTimeout(() => live.current && !live.current.started && begin(), 260);
   };
 

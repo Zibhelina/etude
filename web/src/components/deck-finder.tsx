@@ -37,7 +37,7 @@ import { toast } from "sonner";
 import { WEB_HOME, canWebTabs, isWebTab, webTabs, webTitle } from "@/lib/web-tabs";
 import { applyView, viewNow } from "@/lib/view-remote";
 import { openScreen } from "@/lib/screen-tabs";
-import { chatToPanel } from "@/components/agent-panel";
+import { chatToPanel } from "@/lib/agent-events";
 import { PlacePicker, canPlaceLive, type Place } from "@/components/place-picker";
 import { EXIT_MS, prefersReducedMotion, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { usePluginCommands, type PluginCommand } from "@/lib/plugins";
@@ -480,8 +480,18 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
     if (!query) {
       // Before you type: the decks with the most waiting today, or top-level decks when nothing is due.
       const due = all.filter((d) => d.mode !== "watch" && todo(d) > 0);
+      const hasDueDescendant = new Set<string>();
+      for (const d of due) {
+        let idx = d.name.lastIndexOf("::");
+        while (idx > 0) {
+          const anc = d.name.slice(0, idx);
+          if (hasDueDescendant.has(anc)) break;
+          hasDueDescendant.add(anc);
+          idx = anc.lastIndexOf("::");
+        }
+      }
       const picks: Hit[] = due
-        .filter((d) => !due.some((c) => c.name.startsWith(d.name + "::")))
+        .filter((d) => !hasDueDescendant.has(d.name))
         .sort((a, b) => todo(b) - todo(a) || a.name.localeCompare(b.name))
         .map((deck) => ({ deck, score: 0, marks: [] }));
       if (picks.length) return { title: tr("decks.finder.sectionWaitingToday"), hits: picks };

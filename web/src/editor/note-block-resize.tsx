@@ -226,8 +226,18 @@ export function useFlexibleBlockResize({
       setLive(res);
     };
 
+    let moveRaf = 0;
+    let pendingMove: { x: number; y: number; altKey: boolean } | null = null;
+    const flushMove = () => {
+      moveRaf = 0;
+      const pt = pendingMove;
+      pendingMove = null;
+      if (pt) applyAt(pt.x, pt.y, pt.altKey);
+    };
+
     const move = (ev: PointerEvent) => {
-      applyAt(ev.clientX, ev.clientY, ev.altKey);
+      pendingMove = { x: ev.clientX, y: ev.clientY, altKey: ev.altKey };
+      if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
     };
 
     const onKey = (ev: KeyboardEvent) => {
@@ -239,11 +249,17 @@ export function useFlexibleBlockResize({
         return;
       }
       if (ev.key === "Alt" && moved) {
+        if (pendingMove) flushMove();
         applyAt(lastClientX, lastClientY, ev.altKey);
       }
     };
 
     const cleanup = () => {
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        moveRaf = 0;
+      }
+      pendingMove = null;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", cancel);
@@ -263,6 +279,7 @@ export function useFlexibleBlockResize({
     };
 
     const finish = () => {
+      if (!cancelled && pendingMove) flushMove();
       cleanup();
       if (!cancelled && latest && moved && editor.isEditable && !editor.isDestroyed) {
         if (edge === "bottom") {

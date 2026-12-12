@@ -4,7 +4,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, MoreHorizontal, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
+import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
@@ -53,12 +53,16 @@ import { WEB_HOME, WebLayer, WebPage, canWebTabs, focusAddress, isWebTab, linksI
 import { activate, dropPage, closeTab as closeLayoutTab, count, editGroup, findPane, focus as focusLayout, focusedPane, GROUP_COLORS, groupOf, isGroupColor, groupTabs, isPinned, MAX_PANES, moveGroup, moveTab, newGroupId, nextZoom, openIn, openSplit, panes, paneZoom, pinTab, prune, rects, renameTab, setPaneZoom, setRatio, setTabIcon, tabToEnd, ungroup, ungroupTab, type GroupColor, type Layout, type LayoutNode, type PaneNode, type Rect, type Side, type TabDrop, type TabGroup } from "@/lib/note-layout";
 import { anchorAt, keepAnchor, ownZoom, PaneIdCtx, wheelFactor, zoomKey, type ZoomBy } from "@/lib/pane-zoom";
 import { capturePaneScroll, primaryScroller, startScrollRestore, tabScroll, tabScrollKey } from "@/lib/tab-scroll";
+import { beginShellMotion } from "@/lib/shell-motion";
 import { canOpenWindows, openNewWindow, windowStore } from "@/lib/window-store";
 import {
   buildCrumbs,
+  buildSiblingIndex,
   buildTree,
+  canOpenSplit,
   diskRows,
   display,
+  flattenTree,
   tabDisplay,
   GROUP_DRAG,
   hitTabDrop,
@@ -76,7 +80,7 @@ import {
   type TabDragView,
   type Tree,
 } from "./notes/helpers";
-import { TreeRow, type MenuEntry, type RenameProps, type SelectProps, type TabMode } from "./notes/tree";
+import { VirtualTreeList, type MenuEntry, type RenameProps, type SelectProps, type TabMode } from "./notes/tree";
 import { groupLabel, NoteTabs, type GroupActions, type IconActions } from "./notes/note-tabs";
 import {
   CanvasView,
@@ -106,7 +110,10 @@ function renderSlots(template: string, slots: Record<string, React.ReactNode>): 
 
 // ---------------------------------------------------------------- saving
 
-type SavePatch = { title?: string; pageTitle?: string | null; doc?: NoteDoc; scene?: CanvasScene; content?: string; board?: KanbanBoard; icon?: string | null; look?: NoteLook };
+type LazyNoteDoc = NoteDoc | (() => NoteDoc);
+const resolveDoc = (d: LazyNoteDoc | undefined): NoteDoc | undefined => (typeof d === "function" ? d() : d);
+type SavePatch = { title?: string; pageTitle?: string | null; doc?: LazyNoteDoc; scene?: CanvasScene; content?: string; board?: KanbanBoard; icon?: string | null; look?: NoteLook };
+type ResolvedSavePatch = Omit<SavePatch, "doc"> & { doc?: NoteDoc };
 type CachePatch = SavePatch & { updated?: string; local?: Note["local"] };
 type SaveHooks = SaverHooks<Note, SavePatch>;
 
@@ -119,15 +126,20 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
   if (!saverRef.current) {
     saverRef.current = new NoteSaver<Note, SavePatch>({
       debounceMs: SAVE_MS,
-      save: (target, pending, opts) => saveBoardPatch(target, pending, async (patch) => {
-        // Use keepalive on unload/hide when payload fits safely under the browser 64 KiB keepalive cap.
-        if (opts?.keepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
-          const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(target)}`, patch, { keepalive: true });
-          if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
-          return data as Note;
+      save: (target, pending, opts) => {
+        if (typeof pending.doc === "function") {
+          pending.doc = pending.doc();
         }
-        return api.updateNote(target, patch);
-      }),
+        return saveBoardPatch(target, pending as ResolvedSavePatch & { base?: string }, async (patch) => {
+          // Use keepalive on unload/hide when payload fits safely under the browser 64 KiB keepalive cap.
+          if (opts?.keepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
+            const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(target)}`, patch, { keepalive: true });
+            if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
+            return data as Note;
+          }
+          return api.updateNote(target, patch);
+        });
+      },
       onSaved: (n, sent) => saved.current(n, sent),
       onError: (e) => toast.error(tr("notes.toast.saveFailed", { error: (e as Error).message })),
       onStateChange: setState,
@@ -317,13 +329,14 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
           ctx.patchCache(n.id, { board: latestBoard(n.id) });
         } else ctx.cacheNote(n);
       }
+      const sentDoc = resolveDoc(sent.doc);
       const prev = bases.current.get(n.id);
       bases.current.set(n.id, {
         updated: n.updated,
-        doc: n.kind === "page" ? (n.doc ?? sent.doc ?? prev?.doc) : prev?.doc,
+        doc: n.kind === "page" ? (n.doc ?? sentDoc ?? prev?.doc) : prev?.doc,
         text: typeof n.content === "string" ? n.content.replace(/\r\n/g, "\n") : prev?.text,
       });
-      if (base.current?.id === n.id) base.current = { id: n.id, updated: n.updated, doc: n.doc ?? sent.doc ?? base.current.doc };
+      if (base.current?.id === n.id) base.current = { id: n.id, updated: n.updated, doc: n.doc ?? sentDoc ?? base.current.doc };
       if (stamp.current?.id === n.id) stamp.current = { id: n.id, updated: n.updated };
       if (fileText.current?.id === n.id && typeof n.content === "string") fileText.current = { id: n.id, text: n.content.replace(/\r\n/g, "\n") };
       ctx.patchRow(n.id, {
@@ -337,6 +350,35 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
     hooks,
   );
   saverCheckRef.current = { has: saver.has, hasKey: saver.hasKey };
+  // Debounce title propagation into the sidebar tree while keeping PageView's local input instant.
+  const titlePatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const titlePatchPendingRef = useRef<{ id: string; patch: Partial<NoteSummary> } | null>(null);
+  const flushTitlePatch = useCallback(() => {
+    if (titlePatchTimerRef.current !== null) {
+      clearTimeout(titlePatchTimerRef.current);
+      titlePatchTimerRef.current = null;
+    }
+    const pending = titlePatchPendingRef.current;
+    if (pending) {
+      titlePatchPendingRef.current = null;
+      ctx.patchRow(pending.id, pending.patch);
+    }
+  }, [ctx.patchRow]);
+  const scheduleTitlePatch = useCallback(
+    (rid: string, patch: Partial<NoteSummary>) => {
+      if (titlePatchPendingRef.current && titlePatchPendingRef.current.id !== rid) {
+        flushTitlePatch();
+      }
+      titlePatchPendingRef.current = {
+        id: rid,
+        patch: titlePatchPendingRef.current ? { ...titlePatchPendingRef.current.patch, ...patch } : patch,
+      };
+      if (titlePatchTimerRef.current !== null) clearTimeout(titlePatchTimerRef.current);
+      titlePatchTimerRef.current = setTimeout(flushTitlePatch, 200);
+    },
+    [flushTitlePatch],
+  );
+  useEffect(() => () => flushTitlePatch(), [noteId, flushTitlePatch]);
   const queueSave = useCallback(
     (id: string, patch: SavePatch) => {
       if (id === noteIdRef.current) editGen.current++;
@@ -570,10 +612,11 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
         if (isActive) {
           doc = takeTheirs(latest);
         } else if (p.doc !== undefined) {
+          const mineDoc = resolveDoc(p.doc)!;
           const norm = (d: NoteDoc) => edRef.current?.normalize(d) ?? d;
           const from = norm(bases.current.get(target)?.doc ?? latest.doc);
           const theirs = norm(latest.doc);
-          const { doc: merged } = mergeDocs(from as any, norm(p.doc) as any, theirs as any);
+          const { doc: merged } = mergeDocs(from as any, norm(mineDoc) as any, theirs as any);
           bases.current.set(target, { updated: latest.updated, doc: theirs });
           doc = JSON.stringify(merged) === JSON.stringify(theirs) ? null : (merged as NoteDoc);
         } else {
@@ -588,7 +631,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
         p.doc = doc;
         saver.repending({ doc }, target);
         try {
-          return await api.updateNote(target, { ...p, doc, base: latest.updated });
+          return await api.updateNote(target, { ...(p as ResolvedSavePatch), doc, base: latest.updated });
         } catch (e) {
           if (!(e instanceof ApiError && e.status === 409)) throw e;
         }
@@ -1041,7 +1084,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
               onBack={back}
               onTitle={(title) => {
                 if (isFsId(shown.id)) return ctx.renameNote(shown.id, title);
-                ctx.patchRow(shown.id, { title });
+                scheduleTitlePatch(shown.id, { title });
                 queueSave(shown.id, { title });
               }}
               onPageTitle={(pageTitle) => {
@@ -1051,7 +1094,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
                   const local = { ...row.local };
                   if (trimmed) local.pageTitle = trimmed;
                   else delete local.pageTitle;
-                  ctx.patchRow(shown.id, { local });
+                  scheduleTitlePatch(shown.id, { local });
                 }
                 queueSave(shown.id, { pageTitle });
               }}
@@ -1096,7 +1139,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
               onPick={onPick}
               onTitle={(title) => {
                 if (isFsId(shown.id)) return ctx.renameNote(shown.id, title);
-                ctx.patchRow(shown.id, { title });
+                scheduleTitlePatch(shown.id, { title });
                 queueSave(shown.id, { title });
               }}
               onPageTitle={(pageTitle) => {
@@ -1106,7 +1149,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
                   const local = { ...row.local };
                   if (trimmed) local.pageTitle = trimmed;
                   else delete local.pageTitle;
-                  ctx.patchRow(shown.id, { local });
+                  scheduleTitlePatch(shown.id, { local });
                 }
                 queueSave(shown.id, { pageTitle });
               }}
@@ -1217,6 +1260,14 @@ export function NotesPage({
   const openRef = useRef(open);
   openRef.current = open;
   const tree = useMemo(() => buildTree(list ?? []), [list]);
+  const siblingIndex = useMemo(() => buildSiblingIndex(tree), [tree]);
+  const flatRows = useMemo(() => flattenTree(tree, open), [tree, open]);
+  const flatRowsRef = useRef(flatRows);
+  flatRowsRef.current = flatRows;
+  const slot = useNotesSlot();
+  const hasTreeDemand = active || (!phone && !!slot);
+  const hasTreeDemandRef = useRef(hasTreeDemand);
+  hasTreeDemandRef.current = hasTreeDemand;
   const [renaming, setRenaming] = useState<string | null>(null);
   // New file asks for its name first: undefined = closed, otherwise the parent it goes in.
   const [newFileIn, setNewFileIn] = useState<string | null | undefined>(undefined);
@@ -1224,17 +1275,37 @@ export function NotesPage({
   const primed = useRef(new Map<string, Note>()).current;
   // Session cache of recently opened notes (LRU, 32 entries) so switching tabs never flashes blank over remote latency.
   const noteCache = useRef(new Map<string, Note>()).current;
-  const getCachedNote = useCallback((nid: string) => noteCache.get(nid), [noteCache]);
+  // Deferred doc getters for cached notes so typing never runs ProseMirror toJSON() until save or cache read.
+  const lazyCacheDocs = useRef(new Map<string, () => NoteDoc>()).current;
+  const getCachedNote = useCallback(
+    (nid: string) => {
+      const cur = noteCache.get(nid);
+      if (!cur) return undefined;
+      const getDoc = lazyCacheDocs.get(nid);
+      if (getDoc) {
+        lazyCacheDocs.delete(nid);
+        const materialized = { ...cur, doc: getDoc() };
+        noteCache.set(nid, materialized);
+        return materialized;
+      }
+      return cur;
+    },
+    [noteCache, lazyCacheDocs],
+  );
   const cacheNote = useCallback(
     (n: Note) => {
+      lazyCacheDocs.delete(n.id);
       noteCache.delete(n.id);
       noteCache.set(n.id, n);
       if (noteCache.size > 32) {
         const oldest = noteCache.keys().next().value;
-        if (oldest !== undefined) noteCache.delete(oldest);
+        if (oldest !== undefined) {
+          noteCache.delete(oldest);
+          lazyCacheDocs.delete(oldest);
+        }
       }
     },
-    [noteCache],
+    [noteCache, lazyCacheDocs],
   );
   const patchCache = useCallback(
     (nid: string, patch: CachePatch) => {
@@ -1248,13 +1319,20 @@ export function NotesPage({
         else delete local.pageTitle;
         nextLocal = local;
       }
+      let nextDoc: NoteDoc | undefined;
+      if (typeof patch.doc === "function") {
+        lazyCacheDocs.set(nid, patch.doc);
+      } else if (patch.doc !== undefined) {
+        lazyCacheDocs.delete(nid);
+        nextDoc = patch.doc;
+      }
       const next: Note = {
         ...cur,
         ...(patch.updated !== undefined ? { updated: patch.updated } : {}),
         ...(patch.title !== undefined ? { title: patch.title } : {}),
         ...(patch.icon !== undefined ? { icon: patch.icon } : {}),
         ...(patch.look !== undefined ? { look: patch.look } : {}),
-        ...(patch.doc !== undefined ? { doc: patch.doc } : {}),
+        ...(nextDoc !== undefined ? { doc: nextDoc } : {}),
         ...(patch.scene !== undefined ? { scene: patch.scene } : {}),
         ...(patch.content !== undefined ? { content: patch.content } : {}),
         ...(patch.board !== undefined ? { board: patch.board } : {}),
@@ -1263,15 +1341,16 @@ export function NotesPage({
       noteCache.delete(nid);
       noteCache.set(nid, next);
     },
-    [noteCache],
+    [noteCache, lazyCacheDocs],
   );
   const evictNote = useCallback(
     (nid: string) => {
       noteCache.delete(nid);
+      lazyCacheDocs.delete(nid);
       clearLatestBoard(nid);
-      for (const k of [...noteCache.keys()]) if (k.startsWith(`${nid}/`)) noteCache.delete(k);
+      for (const k of [...noteCache.keys()]) if (k.startsWith(`${nid}/`)) { noteCache.delete(k); lazyCacheDocs.delete(k); }
     },
-    [noteCache],
+    [noteCache, lazyCacheDocs],
   );
   // Bumping a note's number makes the pane showing it read it again (it turned into a folder or a page).
   const [bumps, setBumps] = useState<Record<string, number>>({});
@@ -1302,49 +1381,87 @@ export function NotesPage({
   const diskNeed = useRef<string[]>([]);
   const diskStamps = useRef<FolderStamps | null>(null);
   const heldSeen = useRef(new Set<string>());
+  const diskReloadInFlight = useRef<Promise<void> | null>(null);
   const reloadDisk = useCallback(async (extra: string[] = []) => {
     // The web edition and the phone apps have no disk to open.
     if (isLocal()) return;
-    const want = extra.length ? [...new Set([...diskNeed.current, ...extra])].sort() : diskNeed.current;
-    const r = await api.folderEntries(want);
-    diskStamps.current = r.stamps;
-    setDiskOk(r.available);
-    setDisk({ roots: r.roots, dirs: Object.fromEntries(Object.entries(r.dirs).filter((e): e is [string, NoteSummary[]] => !!e[1])) });
-    void reloadMarked().catch(() => {});
+    if (!extra.length && diskReloadInFlight.current) return diskReloadInFlight.current;
+    const run = (async () => {
+      const want = extra.length ? [...new Set([...diskNeed.current, ...extra])].sort() : diskNeed.current;
+      const r = await api.folderEntries(want);
+      diskStamps.current = r.stamps;
+      setDiskOk(r.available);
+      setDisk({ roots: r.roots, dirs: Object.fromEntries(Object.entries(r.dirs).filter((e): e is [string, NoteSummary[]] => !!e[1])) });
+      void reloadMarked().catch(() => {});
+    })();
+    if (!extra.length) {
+      diskReloadInFlight.current = run;
+      run.finally(() => {
+        if (diskReloadInFlight.current === run) diskReloadInFlight.current = null;
+      });
+    }
+    return run;
   }, [reloadMarked]);
+  const reloadInFlight = useRef<Promise<void> | null>(null);
   const reloadFor = useCallback(async (target?: string) => {
-    const dirs = target && isFsId(target) ? fsAncestors(target) : [];
-    const [notes] = await Promise.all([api.notes(), reloadDisk(dirs).catch(() => {})]);
-    setList(notes);
+    if (!target && reloadInFlight.current) return reloadInFlight.current;
+    const run = (async () => {
+      const dirs = target && isFsId(target) ? fsAncestors(target) : [];
+      const [notes] = await Promise.all([api.notes(), reloadDisk(dirs).catch(() => {})]);
+      setList(notes);
+    })();
+    if (!target) {
+      reloadInFlight.current = run;
+      run.finally(() => {
+        if (reloadInFlight.current === run) reloadInFlight.current = null;
+      });
+    }
+    return run;
   }, [reloadDisk]);
   const reload = useCallback(() => reloadFor(), [reloadFor]);
+  const dirtyWhileBackground = useRef(false);
   // The first time Notes opens on a collection it gets the tutorial (once: archived or deleted, it stays gone).
   const seeded = useRef<{ root: string; start: string | null } | null>(null);
   const tutorialTried = useRef(false);
   useEffect(() => {
+    if (!hasTreeDemand) return;
     if (deferTutorial || !active) {
-      void reload().catch(() => {});
+      if (!listRef.current || dirtyWhileBackground.current) {
+        dirtyWhileBackground.current = false;
+        void reload().catch(() => {});
+      }
       return;
     }
-    if (tutorialTried.current) return;
+    if (tutorialTried.current) {
+      if (!listRef.current || dirtyWhileBackground.current) {
+        dirtyWhileBackground.current = false;
+        void reload().catch(() => {});
+      }
+      return;
+    }
     tutorialTried.current = true;
+    dirtyWhileBackground.current = false;
     void api
       .notesTutorial(true)
       .then((r) => void (r.added && r.root && (seeded.current = { root: r.root, start: r.start })), () => {})
       .then(reload)
       .catch((e) => toast.error((e as Error).message));
-  }, [deferTutorial, active, reload]);
+  }, [deferTutorial, active, hasTreeDemand, reload]);
   // A canvas made from a page's /canvas block shows up in the tree.
   useEffect(() => {
-    const h = () => void reload().catch(() => {});
+    const h = () => {
+      if (hasTreeDemandRef.current) void reload().catch(() => {});
+      else dirtyWhileBackground.current = true;
+    };
     window.addEventListener("etude:notes-changed", h);
     return () => window.removeEventListener("etude:notes-changed", h);
   }, [reload]);
 
   // Notes made, moved, renamed or deleted somewhere else (the CLI, an agent, another window) show up in the tree.
+  // Gated on active Notebook demand (active route OR mounted Notes sidebar slot) so backgrounded Notebook does zero 3s polling.
+  const lastTreeStampRef = useRef<string | null>(null);
   useEffect(() => {
-    if (isLocal()) return;
-    let last: string | null = null;
+    if (isLocal() || !hasTreeDemand) return;
     let live = true;
     let checking = false;
     const check = async () => {
@@ -1353,8 +1470,11 @@ export function NotesPage({
       try {
         const { stamp } = await api.notesTreeStamp();
         if (!live) return;
-        if (!listRef.current || (last !== null && stamp !== last)) await reload();
-        last = stamp;
+        if (!listRef.current || dirtyWhileBackground.current || (lastTreeStampRef.current !== null && stamp !== lastTreeStampRef.current)) {
+          dirtyWhileBackground.current = false;
+          await reload();
+        }
+        lastTreeStampRef.current = stamp;
         // Folders on this computer: a file added, removed or renamed in a listed folder, by any program, shows up too.
         const now = await api.folderStamps(Object.keys(diskRef.current.dirs));
         if (live && stampsDiffer(diskStamps.current, now)) await reloadDisk();
@@ -1380,10 +1500,30 @@ export function NotesPage({
       window.removeEventListener("focus", now);
       document.removeEventListener("visibilitychange", now);
     };
-  }, [reload]);
+  }, [hasTreeDemand, reload, reloadDisk]);
 
   // The title in the tree follows what's typed, before it's saved.
+  // Skip whole-tree array rebuilds on autosave acks when only `updated` changed.
   const patchRow = useCallback((rid: string, p: Partial<NoteSummary>) => {
+    const existing = byIdRef.current.get(rid);
+    if (existing) {
+      let visualChanged = false;
+      for (const k of Object.keys(p) as (keyof NoteSummary)[]) {
+        if (k === "updated") continue;
+        const nextVal = p[k];
+        const prevVal = existing[k];
+        if (nextVal === prevVal) continue;
+        if (k === "look" || k === "local" || k === "share") {
+          if (JSON.stringify(nextVal ?? null) === JSON.stringify(prevVal ?? null)) continue;
+        }
+        visualChanged = true;
+        break;
+      }
+      if (!visualChanged) {
+        if (p.updated !== undefined) existing.updated = p.updated;
+        return;
+      }
+    }
     if (!isFsId(rid)) return setList((l) => l?.map((n) => (n.id === rid ? { ...n, ...p } : n)) ?? l);
     const at = (rows: NoteSummary[]) => (rows.some((n) => n.id === rid) ? rows.map((n) => (n.id === rid ? { ...n, ...p } : n)) : rows);
     setDisk((d) => ({ roots: at(d.roots), dirs: Object.fromEntries(Object.entries(d.dirs).map(([k, v]) => [k, at(v)])) }));
@@ -1414,7 +1554,10 @@ export function NotesPage({
   const [layout, setLayout] = useState<Layout>(() => loadLayout(!phone));
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
-  useEffect(() => windowStore.set(LAYOUT_KEY, JSON.stringify(layout)), [layout]);
+  const splitResizingRef = useRef(false);
+  useEffect(() => {
+    if (!splitResizingRef.current) windowStore.set(LAYOUT_KEY, JSON.stringify(layout));
+  }, [layout]);
   // Capture exact pre-mutation Notebook scroll right before navigating away to Etudex or an App Room.
   useEffect(() => {
     if (phone) return;
@@ -2053,6 +2196,8 @@ export function NotesPage({
     if (e.button !== 0 || !area.current) return;
     e.preventDefault();
     splitResizeCleanupRef.current?.();
+    const endMotion = beginShellMotion();
+    splitResizingRef.current = true;
     const C = area.current.getBoundingClientRect();
     const el = e.currentTarget;
     try {
@@ -2080,16 +2225,24 @@ export function NotesPage({
         cancelAnimationFrame(resizeRaf);
         resizeRaf = 0;
       }
+      splitResizingRef.current = false;
       if (pendingRatio !== null) {
         const next = pendingRatio;
         pendingRatio = null;
-        setLayout((l) => ({ ...l, root: setRatio(l.root, bar.path, next) }));
+        setLayout((l) => {
+          const updated = { ...l, root: setRatio(l.root, bar.path, next) };
+          windowStore.set(LAYOUT_KEY, JSON.stringify(updated));
+          return updated;
+        });
+      } else {
+        windowStore.set(LAYOUT_KEY, JSON.stringify(layoutRef.current));
       }
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
       delete el.dataset.on;
       document.body.classList.remove("note-split-resizing", "is-row", "is-col");
+      endMotion();
       if (splitResizeCleanupRef.current === up) splitResizeCleanupRef.current = null;
     };
     splitResizeCleanupRef.current = up;
@@ -2281,8 +2434,8 @@ export function NotesPage({
         setPicked(new Set());
       },
       shift: (id) => {
-        // The pages in the order they show in the tree right now.
-        const rows = [...document.querySelectorAll<HTMLElement>("[role=tree] [data-note-row]")].map((r) => r.dataset.noteRow!);
+        // The pages in the order they show in the tree right now (works across virtualized rows too).
+        const rows = flatRowsRef.current.map((r) => r.note.id);
         const from = anchor.current && rows.includes(anchor.current) ? anchor.current : current && rows.includes(current) ? current : id;
         anchor.current = from;
         const a = rows.indexOf(from), b = rows.indexOf(id);
@@ -2602,11 +2755,12 @@ export function NotesPage({
         { label: tr("notes.menu.closeFolder"), onSelect: () => void closeFolder(n) },
       ];
     }
+    const splitAllowed = !phone && canOpenSplit(layoutRef.current, n.id);
     const split: MenuEntry[] = phone
       ? []
       : [
-          { label: tr("notes.menu.openRight"), disabled: !sideLayout(n.id, "right"), onSelect: () => void openSide(n.id, "right") },
-          { label: tr("notes.menu.openBelow"), disabled: !sideLayout(n.id, "bottom"), onSelect: () => void openSide(n.id, "bottom") },
+          { label: tr("notes.menu.openRight"), disabled: !splitAllowed, onSelect: () => void openSide(n.id, "right") },
+          { label: tr("notes.menu.openBelow"), disabled: !splitAllowed, onSelect: () => void openSide(n.id, "bottom") },
         ];
     return [
       ...(dir ? make : [{ label: tr("notes.common.open"), onSelect: () => pick(n.id) }, { label: tr("notes.menu.openInNewTab"), onSelect: () => pick(n.id, "new") }, ...split]),
@@ -2633,15 +2787,17 @@ export function NotesPage({
         "sep",
         n.pinned ? { label: tr("notes.menu.unpin"), onSelect: () => void setPinned([n.id], false) } : { label: tr("notes.menu.pinToStart"), onSelect: () => void setPinned([n.id], true) },
       ];
-    const parent = n.parentId ? list?.find((x) => x.id === n.parentId) : undefined;
-    const sibs = tree.get(n.parentId) ?? [];
-    const at = sibs.findIndex((s) => s.id === n.id);
-    const prev = at > 0 ? sibs[at - 1] : undefined;
+    const parent = n.parentId ? byId.get(n.parentId) : undefined;
+    const sibInfo = siblingIndex.get(n.id);
+    const at = sibInfo?.index ?? -1;
+    const sibCount = sibInfo?.count ?? 0;
+    const prev = sibInfo?.prev;
+    const splitAllowed = !phone && canOpenSplit(layoutRef.current, n.id);
     const split: MenuEntry[] = phone
       ? []
       : [
-          { label: tr("notes.menu.openRight"), disabled: !sideLayout(n.id, "right"), onSelect: () => void openSide(n.id, "right") },
-          { label: tr("notes.menu.openBelow"), disabled: !sideLayout(n.id, "bottom"), onSelect: () => void openSide(n.id, "bottom") },
+          { label: tr("notes.menu.openRight"), disabled: !splitAllowed, onSelect: () => void openSide(n.id, "right") },
+          { label: tr("notes.menu.openBelow"), disabled: !splitAllowed, onSelect: () => void openSide(n.id, "bottom") },
         ];
     return [
       ...(isFolder(n) ? [] : [{ label: tr("notes.common.open"), onSelect: () => pick(n.id) }, { label: tr("notes.menu.openInNewTab"), onSelect: () => pick(n.id, "new") }, ...split]),
@@ -2663,7 +2819,7 @@ export function NotesPage({
         : { label: n.empty === false ? tr("notes.menu.turnIntoFolderEmptyOnly") : tr("notes.menu.turnIntoFolder"), disabled: n.empty === false, onSelect: () => void setKind(n, "folder") },
       "sep",
       { label: tr("notes.menu.moveUp"), disabled: at <= 0, onSelect: () => void reorder(n, -1) },
-      { label: tr("notes.menu.moveDown"), disabled: at < 0 || at >= sibs.length - 1, onSelect: () => void reorder(n, 1) },
+      { label: tr("notes.menu.moveDown"), disabled: at < 0 || at >= sibCount - 1, onSelect: () => void reorder(n, 1) },
       { label: tr("notes.menu.putInside", { title: prev ? display(prev) : tr("notes.menu.thePageAbove") }), disabled: !prev, onSelect: () => prev && void move(n, prev.id) },
       { label: tr("notes.menu.moveOutLevel"), disabled: !n.parentId, onSelect: () => void move(n, parent?.parentId ?? null) },
       "sep",
@@ -2671,24 +2827,9 @@ export function NotesPage({
       { label: tr("notes.menu.deleteEllipsis"), danger: true, onSelect: () => askDelete([n.id]) },
     ];
   };
-  const rowMenu = (n: NoteSummary) => {
-    return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={tr("notes.menu.moreForAria", { title: display(n) })} className="note-row-act">
-            <MoreHorizontal className="size-3.5" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
-          {menuItems(n).map((m, i) =>
-            m === "sep" ? <DropdownMenuSeparator key={i} /> : (
-              <DropdownMenuItem key={i} disabled={m.disabled} variant={m.danger ? "destructive" : "default"} onSelect={m.onSelect}>{m.label}</DropdownMenuItem>
-            ),
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    );
-  };
+  const menuItemsRef = useRef(menuItems);
+  menuItemsRef.current = menuItems;
+  const stableMenuItems = useCallback((n: NoteSummary) => menuItemsRef.current(n), []);
   // A tab's right-click menu.
   // Tab groups: the one whose card is open (a group just made opens its card, to be named).
   const [editingGroup, setEditingGroupNow] = useState<string | null>(null);
@@ -2744,8 +2885,8 @@ export function NotesPage({
       ...(p?.groups ?? []).filter((g) => g.id !== mine?.id).map((g) => ({ label: tr("notes.menu.addToGroup", { group: groupLabel(g) }), dot: g.color, onSelect: () => setLayout((l) => groupTabs(l, pane, [tid], g.id)) })),
       ...(mine ? [{ label: tr("notes.menu.removeFromGroup"), onSelect: () => setLayout((l) => ungroupTab(l, pane, tid)) }] : []),
       "sep",
-      { label: tr("notes.menu.splitRight"), disabled: !sideLayout(tid, "right", pane), onSelect: () => void openSide(tid, "right", pane) },
-      { label: tr("notes.menu.splitDown"), disabled: !sideLayout(tid, "bottom", pane), onSelect: () => void openSide(tid, "bottom", pane) },
+      { label: tr("notes.menu.splitRight"), disabled: !canOpenSplit(layoutRef.current, tid, pane), onSelect: () => void openSide(tid, "right", pane) },
+      { label: tr("notes.menu.splitDown"), disabled: !canOpenSplit(layoutRef.current, tid, pane), onSelect: () => void openSide(tid, "bottom", pane) },
       // A page or file (web pages live in this window).
       ...(canOpenWindows() && !isWebTab(tid) && !isStartTab(tid) ? [{ label: tr("notes.menu.openInNewWindow"), onSelect: () => openNewWindow(`/notes?id=${encodeURIComponent(tid)}`) }] : []),
       ...(isWebTab(tid) && webTabs.get(tid)?.url ? [{ label: tr("notes.web.openInBrowser"), onSelect: () => void webBridge()?.outside(webTabs.get(tid)!.url) }] : []),
@@ -2869,7 +3010,6 @@ export function NotesPage({
   const dnd = useNoteTreeDrag({ list, tree, open, setOpen, place, selected: () => pickedRef.current(), outside });
 
   const top = tree.get(null) ?? [];
-  const slot = useNotesSlot();
   const invites = share.available && share.status?.signedIn ? (
     <ShareInvites
       invites={share.status.invites}
@@ -2968,6 +3108,10 @@ export function NotesPage({
       registerScreenOpener(null);
     };
   }, [phone]);
+  const pickTreeRef = useRef<(pid: string, tab?: TabMode) => void>(() => {});
+  pickTreeRef.current = (pid, tab) => (activeRef.current ? pick(pid, tab) : pickFromAway(pid, tab));
+  const stablePickTree = useCallback((pid: string, tab?: TabMode) => pickTreeRef.current(pid, tab), []);
+  const stableAddInside = useCallback((p: string) => void add(p), [add]);
   const sidebarTree =
     inSidebar &&
     createPortal(
@@ -2978,7 +3122,18 @@ export function NotesPage({
         {list === null ? null : top.length === 0 ? (
           <p className="sb-pages-empty">{tr("notes.sidebar.empty")}</p>
         ) : (
-          top.map((n) => <TreeRow key={n.id} n={n} depth={0} tree={tree} open={open} setOpen={setOpen} current={active ? current : null} onPick={active ? pick : pickFromAway} onAdd={(p) => void add(p)} onMenu={rowMenu} menuItems={menuItems} inSidebar dnd={dnd} rename={rename} sel={sel} />)
+          <VirtualTreeList
+            rows={flatRows}
+            current={active ? current : null}
+            inSidebar
+            dnd={dnd}
+            rename={rename}
+            sel={sel}
+            onToggleOpen={setOpen}
+            onPick={stablePickTree}
+            onAdd={stableAddInside}
+            menuItems={stableMenuItems}
+          />
         )}
       </div>
       )}
@@ -3546,7 +3701,17 @@ export function NotesPage({
             {list === null ? null : top.length === 0 ? (
               <p className="px-3 py-2 text-[13px] text-muted-foreground">{tr("notes.tree.empty")}</p>
             ) : (
-              top.map((n) => <TreeRow key={n.id} n={n} depth={0} tree={tree} open={open} setOpen={setOpen} current={current} onPick={pick} onAdd={(p) => void add(p)} onMenu={rowMenu} menuItems={menuItems} dnd={dnd} rename={rename} sel={sel} />)
+              <VirtualTreeList
+                rows={flatRows}
+                current={current}
+                dnd={dnd}
+                rename={rename}
+                sel={sel}
+                onToggleOpen={setOpen}
+                onPick={stablePickTree}
+                onAdd={stableAddInside}
+                menuItems={stableMenuItems}
+              />
             )}
             <button type="button" onClick={() => void add(null)} className="note-row note-new">
               <Plus className="size-3.5" /> {tr("notes.menu.newPage")}

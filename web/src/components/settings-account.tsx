@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
 import { download } from "@/components/type-editor/starter";
 import { saveBlobFile } from "@/lib/local-url";
-import { account, AccountApiError, createPasskey, getPasskey, openOutsideAsync, passkeysHere, walletQuota, type AccountStatus, type Device, type Passkey, type SecondStepInput, type TwoFactor } from "@/lib/account";
+import { ACCOUNT_EVENT, account, AccountApiError, createPasskey, getPasskey, openOutsideAsync, passkeysHere, walletQuota, type AccountStatus, type Device, type Passkey, type SecondStepInput, type TwoFactor } from "@/lib/account";
 import { hasWebPortal, storeManageNote } from "@/lib/billing-ui";
 import { relative } from "@/lib/api";
 import { canShowPurchases, isIOSApp, isNativeApp } from "@/lib/platform";
@@ -52,7 +52,7 @@ type ReauthReason =
   | "disableTwoStep";
 
 /** Fired after sign-in changes so Settings → Sync can pick up the shared device. */
-export const ACCOUNT_EVENT = "etude:account";
+export { ACCOUNT_EVENT };
 
 export function AccountSection() {
   const { t } = useI18n();

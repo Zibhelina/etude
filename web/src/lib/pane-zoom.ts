@@ -13,16 +13,38 @@ export const PaneIdCtx = createContext<string | null>(null);
 type Own = (by: ZoomBy | Pinch) => void;
 const own = new Map<string, Own>();
 
-/** For a view that zooms itself: its pane's zoom keys come here. Says whether the view is in a pane. */
+/** For a view that zooms itself: its pane's zoom keys come here. Rapid pinch frames are rAF-coalesced. */
 export function useOwnZoom(fn: Own): boolean {
   const pane = useContext(PaneIdCtx);
   const ref = useRef(fn);
   ref.current = fn;
   useEffect(() => {
     if (!pane) return;
-    const f: Own = (by) => ref.current(by);
+    let raf = 0;
+    let pendingPinch: Pinch | null = null;
+    const f: Own = (by) => {
+      if (typeof by === "object" && !by.end) {
+        pendingPinch = by;
+        if (raf === 0) {
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            const p = pendingPinch;
+            pendingPinch = null;
+            if (p) ref.current(p);
+          });
+        }
+        return;
+      }
+      if (raf !== 0) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      pendingPinch = null;
+      ref.current(by);
+    };
     own.set(pane, f);
     return () => {
+      if (raf !== 0) cancelAnimationFrame(raf);
       if (own.get(pane) === f) own.delete(pane);
     };
   }, [pane]);
@@ -55,26 +77,56 @@ export function anchorAt(x: number, y: number): Anchor | null {
   return { x, y, at: el, fx: (x - b.left) / (b.width || 1), fy: (y - b.top) / (b.height || 1) };
 }
 
-/** Scrolls what holds the anchor so its spot is back under the pointer. */
-export function keepAnchor(a: Anchor | null) {
-  if (!a) return;
+function applyKeepAnchor(a: Anchor) {
   const node = a.at instanceof Range ? a.at.startContainer : a.at;
   if (!node.isConnected) return;
   const b = a.at.getBoundingClientRect();
   let dy = b.top + a.fy * b.height - a.y;
   let dx = a.at instanceof Range ? 0 : b.left + a.fx * b.width - a.x;
   for (let p = node.parentElement; p && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5); p = p.parentElement) {
+    const canY = p.scrollHeight > p.clientHeight;
+    const canX = p.scrollWidth > p.clientWidth;
+    if (!canX && !canY) continue;
     const cs = getComputedStyle(p);
-    const sy = /auto|scroll/.test(cs.overflowY) && p.scrollHeight > p.clientHeight;
-    const sx = /auto|scroll/.test(cs.overflowX) && p.scrollWidth > p.clientWidth;
+    const sy = canY && /auto|scroll/.test(cs.overflowY);
+    const sx = canX && /auto|scroll/.test(cs.overflowX);
     if (!sx && !sy) continue;
-    const t = p.scrollTop, l = p.scrollLeft;
+    const t = p.scrollTop;
+    const l = p.scrollLeft;
     if (sy) p.scrollTop += dy;
     if (sx) p.scrollLeft += dx;
     dy -= p.scrollTop - t;
     dx -= p.scrollLeft - l;
   }
   if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) window.scrollBy(dx, dy);
+}
+
+let anchorRaf = 0;
+let pendingAnchor: Anchor | null = null;
+
+/**
+ * Scrolls what holds the anchor so its spot is back under the pointer.
+ * Coalesced into a single animation frame so rapid wheel/pinch zoom ticks never force synchronous
+ * read → write → read layout thrashing per event.
+ */
+export function keepAnchor(a: Anchor | null) {
+  if (!a) return;
+  // Preserve the frame's initial anchor when multiple wheel ticks fire before paint at the same spot.
+  if (pendingAnchor) {
+    const prevNode = pendingAnchor.at instanceof Range ? pendingAnchor.at.startContainer : pendingAnchor.at;
+    const close = Math.hypot(a.x - pendingAnchor.x, a.y - pendingAnchor.y) <= 12;
+    if (!prevNode.isConnected || !close) pendingAnchor = a;
+  } else {
+    pendingAnchor = a;
+  }
+  if (anchorRaf === 0) {
+    anchorRaf = requestAnimationFrame(() => {
+      anchorRaf = 0;
+      const target = pendingAnchor;
+      pendingAnchor = null;
+      if (target) applyKeepAnchor(target);
+    });
+  }
 }
 
 /** What a key press asks for: Ctrl/⌘ with + or = (in), − (out), 0 (back to 100%). */

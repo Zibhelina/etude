@@ -1,6 +1,6 @@
 // 6-row Month view with multi-day spanning horizontal bars, timed event dot rows,
 // FSRS due-card count badges, "+N more" day overflow popover, and drag-to-move between days.
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, MapPin, Plus, Repeat, X } from "lucide-react";
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
@@ -45,7 +45,7 @@ interface MonthViewProps {
 const MAX_ROWS_PER_CELL = 3;
 const BAR_H = 22;
 
-export function MonthView({
+export const MonthView = memo(function MonthView({
   anchor,
   compact = false,
   locale,
@@ -69,7 +69,11 @@ export function MonthView({
   const [draggingEv, setDraggingEv] = useState<CalendarOccurrence | null>(null);
   const [overflow, setOverflow] = useState<{ day: string; rect: DOMRect } | null>(null);
   const [selectedDay, setSelectedDay] = useState<string>(() => dayKey(anchor));
-  const nowMs = Date.now();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const nextKey = dayKey(anchor);
@@ -147,6 +151,29 @@ export function MonthView({
 
     return { spanItems: spans, timedByDay: timed, allByDay: all };
   }, [events, agendaItems, overlays.exams, overlays.tasks, calMap]);
+
+  // Pre-pack multi-day spanning bars for all 6 week rows once per data/month change.
+  const packedWeeks = useMemo(
+    () =>
+      weeks.map((week) => {
+        const rowKeys = week.map(dayKey);
+        const placed = packSpanBars(spanItems, rowKeys);
+        const visibleBars = placed.filter((b) => b.lane < MAX_ROWS_PER_CELL);
+        const laneDepthByCol = new Array<number>(7).fill(0);
+        const hiddenBarsByCol = new Array<number>(7).fill(0);
+        for (const b of placed) {
+          for (let c = b.startCol; c < b.startCol + b.span; c++) {
+            if (b.lane < MAX_ROWS_PER_CELL) {
+              laneDepthByCol[c] = Math.max(laneDepthByCol[c], b.lane + 1);
+            } else {
+              hiddenBarsByCol[c]++;
+            }
+          }
+        }
+        return { week, rowKeys, visibleBars, laneDepthByCol, hiddenBarsByCol };
+      }),
+    [weeks, spanItems],
+  );
 
   const overflowPresence = usePresence(Boolean(overflow), EXIT_MS.pop);
   const shownOverflow = useRetainedValue(overflow, overflowPresence.mounted);
@@ -416,23 +443,7 @@ export function MonthView({
       </div>
 
       <div className="cal-month-rows">
-        {weeks.map((week, wIdx) => {
-          const rowKeys = week.map(dayKey);
-          const placed = packSpanBars(spanItems, rowKeys);
-          const visibleBars = placed.filter((b) => b.lane < MAX_ROWS_PER_CELL);
-          // Per-column occupied spanning lane depth (so timed rows start cleanly underneath).
-          const laneDepthByCol = new Array<number>(7).fill(0);
-          const hiddenBarsByCol = new Array<number>(7).fill(0);
-          for (const b of placed) {
-            for (let c = b.startCol; c < b.startCol + b.span; c++) {
-              if (b.lane < MAX_ROWS_PER_CELL) {
-                laneDepthByCol[c] = Math.max(laneDepthByCol[c], b.lane + 1);
-              } else {
-                hiddenBarsByCol[c]++;
-              }
-            }
-          }
-
+        {packedWeeks.map(({ week, rowKeys, visibleBars, laneDepthByCol, hiddenBarsByCol }, wIdx) => {
           return (
             <div key={wIdx} className="cal-month-week">
               {week.map((d, cIdx) => {
@@ -694,4 +705,4 @@ export function MonthView({
         )}
     </div>
   );
-}
+});

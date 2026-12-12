@@ -58,6 +58,7 @@ import { NoteCodeHighlight } from "./note-code-highlight";
 import { canonicalLanguage, isPseudocode, renderPseudocodeHtml, renderPseudocodeLineHtml, tokenizePseudocodeLine, type PseudoMathRender } from "./pseudocode";
 import { NoteStyle } from "./note-style";
 import { BlockHandle } from "./note-handle";
+import "./note-context-menu";
 import { BlockSelection } from "./note-blocksel";
 import { AlignButton, BlockMenu, StyleButton } from "./note-format";
 import { TableControls } from "./note-table-ui";
@@ -553,7 +554,7 @@ function focusEnd(editor: Editor) {
 /** Marks a change that came from a save made somewhere else: it's shown, not saved again. */
 const EXTERNAL = "etude-external";
 
-export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, placeholder, links, page, editable = true, shared = false, findDock }: {
+export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp, onSubmit, placeholder, links, page, editable = true, shared = false, findDock }: {
   /** Where the find bar goes (the page's top right). Without it the editor has no find. */
   findDock?: React.RefObject<HTMLElement | null>;
   /** In a shared folder: others' cursors show here and this one's goes to them. */
@@ -565,7 +566,9 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
   page?: { id: string; title: string };
   /** Where [[links]] find, make and open pages. */
   links: NoteLinkOptions;
-  onChange(doc: NoteDoc): void;
+  onChange?(doc: NoteDoc): void;
+  /** Deferred serialization callback: receives a memoized getter backed by the immutable ProseMirror doc so typing skips eager getJSON(). */
+  onChangeLazy?(getDoc: () => NoteDoc): void;
   editorRef?: React.MutableRefObject<NoteEditorHandle | null>;
   /** ArrowUp at the very start of the page: back to the title. */
   onEscapeUp?(): void;
@@ -577,6 +580,8 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
   const { t, locale } = useI18n();
   const change = useRef(onChange);
   change.current = onChange;
+  const changeLazy = useRef(onChangeLazy);
+  changeLazy.current = onChangeLazy;
   const pageRef = useRef(page);
   pageRef.current = page;
   const sharedRef = useRef(shared);
@@ -765,7 +770,13 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
     },
     onUpdate: ({ editor: e, transaction }) => {
       if (transaction.getMeta(EXTERNAL)) return;
-      change.current(e.getJSON() as NoteDoc);
+      if (changeLazy.current) {
+        const pmDoc = e.state.doc;
+        let cached: NoteDoc | null = null;
+        changeLazy.current(() => (cached ??= pmDoc.toJSON() as NoteDoc));
+      } else {
+        change.current?.(e.getJSON() as NoteDoc);
+      }
     },
   });
   // "/" → Image picks files outside the editor; only the editor that opened the picker inserts them.

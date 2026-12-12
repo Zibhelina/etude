@@ -121,14 +121,18 @@ export function useReplaceRoute(): (to: string) => void {
   return useContext(ReplaceRouteContext) ?? replaceWindowRoute;
 }
 
+const noopSubscribe = () => () => {};
+const subscribeLocation = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
 export function useLocation() {
   const own = useContext(LocationContext);
+  // Pane-local routes skip subscribing to the global window router so unrelated URL changes never re-render them.
   const href = useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => appPath() + location.search + location.hash,
+    own !== null ? noopSubscribe : subscribeLocation,
+    own !== null ? () => own : currentHref,
   );
   const url = new URL(own ?? href, location.origin);
   return { path: url.pathname, params: url.searchParams, hash: url.hash };

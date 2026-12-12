@@ -272,11 +272,45 @@ export function MarketPage() {
     for (const it of [...items, ...soon]) (c.all++, c[kindOf(it)]++);
     return c;
   }, [items, soon]);
-  const sorted = <T extends AnyItem>(list: T[]) => [...list].sort((a, b) => featRank(a.key, !!a.e.installed, kindOf(a)) - featRank(b.key, !!b.e.installed, kindOf(b)));
+  const sorted = useCallback(<T extends AnyItem>(list: T[]) => [...list].sort((a, b) => featRank(a.key, !!a.e.installed, kindOf(a)) - featRank(b.key, !!b.e.installed, kindOf(b))), []);
   // Curated order first, then the chosen sort on top of it (stable, so ties and entries without counts stay curated).
-  const ordered = <T extends AnyItem>(list: T[], by: MarketSort) =>
-    sortMarket(sorted(list), by, (it) => ({ name: it.e.name, updated: "updated" in it.e ? it.e.updated : undefined, downloads: stats[it.key]?.downloads, likes: stats[it.key]?.likes }));
-  const shown = useMemo(() => ordered([...items, ...soon].filter((it) => (filter === "all" || kindOf(it) === filter) && matches(it.e, words(query))), sort), [items, soon, filter, query, sort, stats]);
+  const ordered = useCallback(
+    <T extends AnyItem>(list: T[], by: MarketSort) =>
+      sortMarket(sorted(list), by, (it) => ({ name: it.e.name, updated: "updated" in it.e ? it.e.updated : undefined, downloads: stats[it.key]?.downloads, likes: stats[it.key]?.likes })),
+    [sorted, stats],
+  );
+  const shown = useMemo(() => ordered([...items, ...soon].filter((it) => (filter === "all" || kindOf(it) === filter) && matches(it.e, words(query))), sort), [items, soon, filter, query, sort, ordered]);
+  const shelves = useMemo(() => {
+    const freeDecks: Item[] = [];
+    const freeCourses: Item[] = [];
+    const paidItems: Item[] = [];
+    const freeTypes: Item[] = [];
+    const freePlugins: Item[] = [];
+    const freeThemes: Item[] = [];
+    for (const it of items) {
+      if (it.paid) {
+        paidItems.push(it);
+      } else if (it.e.kind === "deck") {
+        freeDecks.push(it);
+      } else if (it.e.kind === "course") {
+        freeCourses.push(it);
+      } else if (it.e.kind === "type") {
+        freeTypes.push(it);
+      } else if (it.e.kind === "plugin") {
+        freePlugins.push(it);
+      } else if (it.e.kind === "theme") {
+        freeThemes.push(it);
+      }
+    }
+    return {
+      decks: ordered(freeDecks, DEFAULT_MARKET_SORT),
+      courses: sorted(freeCourses),
+      paid: paidItems,
+      types: sorted(freeTypes),
+      plugins: sorted(freePlugins),
+      themes: sorted(freeThemes),
+    };
+  }, [items, ordered, sorted]);
   // Featured: paid decks (Human Anatomy 3D, etc.) always lead, then the free picks in FEATURED order, then the most
   // liked of the rest, up to eight. Only entries with a cover, so every card has a picture.
   const featured = useMemo(() => {
@@ -293,7 +327,10 @@ export function MarketPage() {
   const setSort = (s: MarketSort) => navigate(listUrl(filter, s), { replace: true });
   const sortLabel: Record<MarketSort, string> = { popular: t("market.sort.popular"), liked: t("market.sort.liked"), new: t("market.sort.new"), name: t("market.sort.name") };
   const tabLabel: Record<Tab, string> = { browse: t("market.tab.discover"), library: t("market.tab.yours"), selling: t("market.tab.selling") };
-  const yoursCount = (data?.entries ?? []).filter((e) => e.installed && e.kind !== "theme").length + paid.entries.filter((e) => e.owned).length;
+  const yoursCount = useMemo(
+    () => (data?.entries ?? []).filter((e) => e.installed && e.kind !== "theme").length + paid.entries.filter((e) => e.owned).length,
+    [data?.entries, paid.entries],
+  );
   const detail = !!want && (openFree || openPaid || openSoon);
 
   // Warm the lead featured entry's showcase gallery right after Browse loads so opening it is instant.
@@ -543,19 +580,19 @@ export function MarketPage() {
             ) : (
               <div key="mk-home" className="mk-tab-in">
                 <Featured items={featured} busyKey={busyKey} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
-                <AppStoreShelf title={t("market.filter.decks")} items={ordered(items.filter((it) => !it.paid && it.e.kind === "deck"), DEFAULT_MARKET_SORT)} busyKey={busyKey} onAll={() => setFilter("deck")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} data-decks-grid />
-                <AppStoreShelf title={t("market.filter.courses")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "course"))} busyKey={busyKey} onAll={() => setFilter("course")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
+                <AppStoreShelf title={t("market.filter.decks")} items={shelves.decks} busyKey={busyKey} onAll={() => setFilter("deck")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} data-decks-grid />
+                <AppStoreShelf title={t("market.filter.courses")} items={shelves.courses} busyKey={busyKey} onAll={() => setFilter("course")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
                 <SpotlightShelf
                   title={canShowPurchases() ? t("market.shelf.paidDecksTitle") : t("market.shelf.yourDecksTitle")}
-                  items={items.filter((it) => it.paid)}
+                  items={shelves.paid}
                   busyKey={busyKey}
                   onOpen={open}
                   onQuickAction={(it) => void handleQuickAction(it)}
                   data-paid-section
                 />
-                <VisualShelf title={t("market.filter.types")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "type"))} busyKey={busyKey} onAll={() => setFilter("type")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
-                {!isNativeApp() && <SpotlightShelf title={t("market.filter.plugins")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "plugin"))} busyKey={busyKey} onAll={() => setFilter("plugin")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />}
-                <VisualShelf title={t("market.filter.themes")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "theme"))} busyKey={busyKey} onAll={() => setFilter("theme")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} themes />
+                <VisualShelf title={t("market.filter.types")} items={shelves.types} busyKey={busyKey} onAll={() => setFilter("type")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
+                {!isNativeApp() && <SpotlightShelf title={t("market.filter.plugins")} items={shelves.plugins} busyKey={busyKey} onAll={() => setFilter("plugin")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />}
+                <VisualShelf title={t("market.filter.themes")} items={shelves.themes} busyKey={busyKey} onAll={() => setFilter("theme")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} themes />
                 <SpotlightShelf title={t("market.shelf.comingSoonTitle")} items={soon} busyKey={busyKey} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} data-soon-section />
               </div>
             )}

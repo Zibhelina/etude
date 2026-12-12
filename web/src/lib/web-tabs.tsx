@@ -11,6 +11,7 @@ export { SEARCH_ENGINES, type SearchEngine };
 import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
 import { windowStore } from "@/lib/window-store";
+import { isShellMoving, onShellMotion } from "@/lib/shell-motion";
 
 export const WEB_PREFIX = "www:";
 /** Where a new web tab starts. */
@@ -171,6 +172,10 @@ const zooms = new Map<string, number>();
 /** Each open web tab's box in its pane, and what tells the pane it was clicked. */
 const slots = new Map<string, { el: HTMLElement; focus(): void }>();
 const bars = new Map<string, () => void>();
+const layoutListeners = new Set<() => void>();
+function notifyWebLayout() {
+  for (const fn of layoutListeners) fn();
+}
 
 export const webTabOfGuest = (guest: number) => [...views].find(([id, v]) => ready.has(id) && v.getWebContentsId() === guest)?.[0];
 export const focusAddress = (id: string) => bars.get(id)?.();
@@ -212,7 +217,9 @@ export function WebLayer({ open, active = true }: { open: string[]; active?: boo
     for (const [e, f] of evs) document.addEventListener(e, f, true);
     return () => evs.forEach(([e, f]) => document.removeEventListener(e, f, true));
   }, [host]);
-  // Every frame while web tabs exist and the Workbench is active, each page sits over its tab's box (clipped to its pane), or hides.
+  // Invalidation-driven placement: zero idle requestAnimationFrame loops when stationary.
+  // Schedules ONE rAF when resized, scrolled, mutated, or during active shell motion, reading all rects
+  // first and applying all style writes together.
   useEffect(() => {
     if (!active) {
       for (const v of views.values()) {
@@ -222,32 +229,111 @@ export function WebLayer({ open, active = true }: { open: string[]; active?: boo
       }
       return;
     }
-    if (!host || !hasIds || views.size === 0) return;
+    if (!host || !hasIds) return;
     let raf = 0;
-    const place = () => {
-      if (views.size === 0) {
-        raf = 0;
-        return;
+    let observed = new Set<Element>();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => schedule()) : null;
+
+    const syncObserved = () => {
+      if (!ro) return;
+      const want = new Set<Element>([host]);
+      const root = host.closest("[data-shell-root]");
+      if (root) want.add(root);
+      for (const s of slots.values()) {
+        if (s.el.isConnected) {
+          want.add(s.el);
+          const pane = s.el.closest("[data-pane]");
+          if (pane) want.add(pane);
+        }
       }
+      for (const el of observed) {
+        if (!want.has(el)) ro.unobserve(el);
+      }
+      for (const el of want) {
+        if (!observed.has(el)) ro.observe(el);
+      }
+      observed = want;
+    };
+
+    const flush = () => {
+      raf = 0;
+      if (views.size === 0) return;
+      // Phase 1: read all slot/pane geometry first (zero read/write interleaving).
+      const vh = window.innerHeight;
+      const updates: { v: Webview; want: string; shown: boolean; x: number; y: number; w: number; h: number }[] = [];
       for (const [id, v] of views) {
         const s = slots.get(id);
         const r = s?.el.isConnected ? s.el.getBoundingClientRect() : null;
-        const pane = s?.el.closest("[data-pane]")?.getBoundingClientRect();
+        const pane = s?.el.isConnected ? s.el.closest("[data-pane]")?.getBoundingClientRect() : undefined;
         const x = r ? Math.max(r.left, pane?.left ?? r.left) : 0;
         const y = r ? Math.max(r.top, pane?.top ?? r.top, 0) : 0;
         const w = r ? Math.min(r.right, pane?.right ?? r.right) - x : 0;
-        const h = r ? Math.min(r.bottom, pane?.bottom ?? r.bottom, innerHeight) - y : 0;
+        const h = r ? Math.min(r.bottom, pane?.bottom ?? r.bottom, vh) - y : 0;
         const shown = w > 1 && h > 1;
-        const want = shown ? `${Math.round(x)},${Math.round(y)},${Math.round(w)},${Math.round(h)}` : "hidden";
-        if (v.dataset.box === want) continue;
-        v.dataset.box = want;
-        if (shown) Object.assign(v.style, { visibility: "visible", left: `${Math.round(x)}px`, top: `${Math.round(y)}px`, width: `${Math.round(w)}px`, height: `${Math.round(h)}px` });
-        else Object.assign(v.style, { visibility: "hidden", width: "0px", height: "0px" });
+        const rx = Math.round(x);
+        const ry = Math.round(y);
+        const rw = Math.round(w);
+        const rh = Math.round(h);
+        const want = shown ? `${rx},${ry},${rw},${rh}` : "hidden";
+        if (v.dataset.box !== want) {
+          updates.push({ v, want, shown, x: rx, y: ry, w: rw, h: rh });
+        }
       }
-      raf = requestAnimationFrame(place);
+      // Phase 2: apply all style mutations together.
+      for (const u of updates) {
+        u.v.dataset.box = u.want;
+        if (u.shown) {
+          Object.assign(u.v.style, {
+            visibility: "visible",
+            left: `${u.x}px`,
+            top: `${u.y}px`,
+            width: `${u.w}px`,
+            height: `${u.h}px`,
+          });
+        } else {
+          Object.assign(u.v.style, { visibility: "hidden", width: "0px", height: "0px" });
+        }
+      }
+      // Continue tracking frames ONLY while shell motion (e.g. live drag resize) is actively occurring.
+      if (isShellMoving()) {
+        raf = requestAnimationFrame(flush);
+      }
     };
-    raf = requestAnimationFrame(place);
-    return () => cancelAnimationFrame(raf);
+
+    const schedule = () => {
+      if (raf === 0) raf = requestAnimationFrame(flush);
+    };
+
+    const onInvalidate = () => {
+      syncObserved();
+      schedule();
+    };
+
+    layoutListeners.add(onInvalidate);
+    const stopMotion = onShellMotion(() => schedule());
+    const notesLayer = host.closest("[data-workbench-layer]") ?? host.parentElement;
+    const mo =
+      notesLayer && typeof MutationObserver !== "undefined"
+        ? new MutationObserver(onInvalidate)
+        : null;
+    mo?.observe(notesLayer!, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "data-zoom"] });
+
+    window.addEventListener("resize", schedule, { passive: true });
+    document.addEventListener("scroll", schedule, { capture: true, passive: true });
+    notesLayer?.addEventListener("transitionend", schedule, true);
+
+    syncObserved();
+    schedule();
+    return () => {
+      if (raf !== 0) cancelAnimationFrame(raf);
+      layoutListeners.delete(onInvalidate);
+      stopMotion();
+      ro?.disconnect();
+      mo?.disconnect();
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("scroll", schedule, true);
+      notesLayer?.removeEventListener("transitionend", schedule, true);
+    };
   }, [host, hasIds, active]);
   return (
     <div ref={setLayerRef} className="web-layer">
@@ -286,11 +372,13 @@ function WebFrame({ id, host }: { id: string; host: HTMLDivElement }) {
     for (const [ev, f] of on) v.addEventListener(ev, f as EventListener);
     host.appendChild(v);
     views.set(id, v);
+    notifyWebLayout();
     return () => {
       for (const [ev, f] of on) v.removeEventListener(ev, f as EventListener);
       views.delete(id);
       ready.delete(id);
       v.remove();
+      notifyWebLayout();
     };
   }, [id, host]);
   return null;
@@ -316,9 +404,11 @@ export function WebPage({ id, top, zoom = 1, onFocus }: { id: string; top: React
       input.current?.focus();
       input.current?.select();
     });
+    notifyWebLayout();
     return () => {
       if (slots.get(id)?.el === box.current) slots.delete(id);
       bars.delete(id);
+      notifyWebLayout();
     };
   }, [id]);
   // A new tab (or a blank one) starts in its address bar.

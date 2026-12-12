@@ -83,6 +83,7 @@ export function TableControls({ editor }: { editor: Editor }) {
   const menuBox = useRef<HTMLDivElement>(null);
   const hoverRef = useRef(hover);
   hoverRef.current = hover;
+  const tableGeomCache = useRef<{ el: HTMLTableElement; rowBounds: [number, number][]; colBounds: [number, number][] } | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => dragCleanupRef.current?.(), []);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -104,13 +105,12 @@ export function TableControls({ editor }: { editor: Editor }) {
   useEffect(() => {
     const root = editor.view.dom.parentElement;
     if (!root) return;
-    const move = (e: MouseEvent) => {
+    const runMove = (ptX: number, ptY: number, t: HTMLElement | null) => {
       if (!editor.isEditable) {
         if (hoverRef.current) setHover(null);
         return;
       }
-      if (drag || menu) return;
-      const t = e.target as HTMLElement;
+      if (drag || menu || !t) return;
       if (t.closest?.(".note-tbl-ui")) {
         clearHide();
         return;
@@ -124,7 +124,7 @@ export function TableControls({ editor }: { editor: Editor }) {
           const tb = cur.el.getBoundingClientRect();
           const wb = cur.wrap.getBoundingClientRect();
           const r = Math.min(tb.right, wb.right);
-          if (e.clientX >= tb.left - 24 && e.clientX <= r + 32 && e.clientY >= tb.top - 24 && e.clientY <= tb.bottom + 32) {
+          if (ptX >= tb.left - 24 && ptX <= r + 32 && ptY >= tb.top - 24 && ptY <= tb.bottom + 32) {
             clearHide();
             return;
           }
@@ -135,51 +135,108 @@ export function TableControls({ editor }: { editor: Editor }) {
       clearHide();
       const pos = tablePos(editor, el);
       if (pos === null) return;
-      const rows = [...el.rows];
-      let row = rows.findIndex((r) => {
-        const b = r.getBoundingClientRect();
-        return e.clientY >= b.top && e.clientY < b.bottom;
-      });
-      const first = rows[0];
-      const cells = first ? [...first.cells] : [];
-      let col = cells.findIndex((c) => {
-        const b = c.getBoundingClientRect();
-        return e.clientX >= b.left && e.clientX < b.right;
-      });
+      let geom = tableGeomCache.current;
+      if (!geom || geom.el !== el) {
+        const rows = [...el.rows];
+        const first = rows[0];
+        const cells = first ? [...first.cells] : [];
+        geom = {
+          el,
+          rowBounds: rows.map((r) => {
+            const b = r.getBoundingClientRect();
+            return [b.top, b.bottom] as [number, number];
+          }),
+          colBounds: cells.map((c) => {
+            const b = c.getBoundingClientRect();
+            return [b.left, b.right] as [number, number];
+          }),
+        };
+        tableGeomCache.current = geom;
+      }
+      let row = -1;
+      for (let i = 0; i < geom.rowBounds.length; i++) {
+        const [top, bottom] = geom.rowBounds[i];
+        if (ptY >= top && ptY < bottom) {
+          row = i;
+          break;
+        }
+      }
+      let col = -1;
+      for (let i = 0; i < geom.colBounds.length; i++) {
+        const [left, right] = geom.colBounds[i];
+        if (ptX >= left && ptX < right) {
+          col = i;
+          break;
+        }
+      }
       const prev = hoverRef.current;
       if (row < 0) row = prev?.pos === pos ? prev.row : 0;
       if (col < 0) col = prev?.pos === pos ? prev.col : 0;
-      setHover({ pos, el, wrap, row, col, rows: rows.length, cols: cells.length });
+      const numRows = geom.rowBounds.length;
+      const numCols = geom.colBounds.length;
+      if (prev && prev.pos === pos && prev.el === el && prev.wrap === wrap && prev.row === row && prev.col === col && prev.rows === numRows && prev.cols === numCols) {
+        return;
+      }
+      setHover({ pos, el, wrap, row, col, rows: numRows, cols: numCols });
+    };
+    let moveRaf = 0;
+    let pendingEv: { x: number; y: number; target: HTMLElement | null } | null = null;
+    const onMove = (e: MouseEvent) => {
+      pendingEv = { x: e.clientX, y: e.clientY, target: e.target as HTMLElement | null };
+      if (!moveRaf) {
+        moveRaf = requestAnimationFrame(() => {
+          moveRaf = 0;
+          const ev = pendingEv;
+          pendingEv = null;
+          if (ev) runMove(ev.x, ev.y, ev.target);
+        });
+      }
     };
     const leave = (e: MouseEvent) => {
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        moveRaf = 0;
+        pendingEv = null;
+      }
       if ((e.relatedTarget as HTMLElement | null)?.closest?.(".note-tbl-ui")) {
         clearHide();
         return;
       }
       scheduleHide();
     };
-    root.addEventListener("mousemove", move);
+    root.addEventListener("mousemove", onMove, { passive: true });
     root.addEventListener("mouseleave", leave);
     return () => {
-      root.removeEventListener("mousemove", move);
+      if (moveRaf) cancelAnimationFrame(moveRaf);
+      root.removeEventListener("mousemove", onMove);
       root.removeEventListener("mouseleave", leave);
       clearHide();
     };
   }, [editor, drag, menu, clearHide, scheduleHide]);
 
-  // Redraw on edits and scroll (the table moves).
+  // Redraw on edits and scroll (the table moves), only when a table overlay is active.
   useEffect(() => {
+    let raf = 0;
     const f = () => {
-      if (hoverRef.current && (!editor.isEditable || !hoverRef.current.el.isConnected)) {
+      tableGeomCache.current = null;
+      if (!hoverRef.current) return;
+      if (!editor.isEditable || !hoverRef.current.el.isConnected) {
         setHover(null);
         setMenu(null);
+        return;
       }
-      tick((n) => n + 1);
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          if (hoverRef.current) tick((n) => n + 1);
+        });
+      }
     };
     editor.on("transaction", f);
     window.addEventListener("scroll", f, true);
     window.addEventListener("resize", f);
     return () => {
+      if (raf) cancelAnimationFrame(raf);
       editor.off("transaction", f);
       window.removeEventListener("scroll", f, true);
       window.removeEventListener("resize", f);

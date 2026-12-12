@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, type NoteSummary } from "@/lib/api";
 import type { HomeRecentItem } from "@/lib/home";
+import { HomeNotebookContext } from "@/lib/home-notebook-context";
 import { homeShelfNotes } from "@/lib/home-notes";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
@@ -9,12 +10,7 @@ import { display } from "@/pages/notes/helpers";
 import { HomeSection } from "@/components/home-primitives";
 import { NotePreviewCard, useNotePreviews } from "@/components/note-start";
 
-/** Desktop screen tabs already have Notebook's live list and optimistic pin handler. */
-export const HomeNotebookContext = createContext<{
-  list: NoteSummary[] | null;
-  onOpen(id: string, tab?: "new" | "background"): void;
-  onPin(id: string, on: boolean): Promise<void>;
-} | null>(null);
+export { HomeNotebookContext };
 
 export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(id: string): void }) {
   const { t } = useI18n();

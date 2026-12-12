@@ -9,6 +9,7 @@ import { tabScroll } from "@/lib/tab-scroll";
 import type { SharePerson } from "@/lib/share";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, prefersReducedMotion } from "@/lib/motion-presence";
+import { isShellMoving, onShellMotion } from "@/lib/shell-motion";
 
 /** Excalidraw's default white (or nothing) means "the page's background": the board stays see-through. */
 const pageBg = (c: unknown) => (!c || c === "#ffffff" || c === "#fff" || c === "#121212" ? "transparent" : String(c));
@@ -36,26 +37,66 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
   const api = useRef<any>(null);
   const host = useRef<HTMLSpanElement>(null);
   // Excalidraw's detectScroll only listens on window, not on a split pane's own scroll box (.note-pane-box).
-  // Refreshing its cached offsetLeft/offsetTop on any ancestor scroll, resize or pointer entry keeps pointer hits aligned.
+  // Refreshing its cached offsetLeft/offsetTop on any ancestor scroll, resize or pointer entry keeps pointer hits aligned,
+  // while deferring refreshes until shell motion settles (or debouncing 120ms on resize).
   useEffect(() => {
     const board = host.current?.parentElement;
     if (!board) return;
     let raf = 0;
-    const sync = () => {
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    let pendingAfterMotion = false;
+    const runRaf = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => api.current?.refresh?.());
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        api.current?.refresh?.();
+      });
     };
-    const ro = new ResizeObserver(sync);
+    const syncImmediate = () => {
+      if (isShellMoving()) {
+        pendingAfterMotion = true;
+        return;
+      }
+      runRaf();
+    };
+    const syncResized = () => {
+      if (isShellMoving()) {
+        pendingAfterMotion = true;
+        if (resizeTimer !== null) {
+          clearTimeout(resizeTimer);
+          resizeTimer = null;
+        }
+        return;
+      }
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        resizeTimer = null;
+        if (isShellMoving()) {
+          pendingAfterMotion = true;
+          return;
+        }
+        runRaf();
+      }, 120);
+    };
+    const offMotion = onShellMotion((moving) => {
+      if (!moving && pendingAfterMotion) {
+        pendingAfterMotion = false;
+        runRaf();
+      }
+    });
+    const ro = new ResizeObserver(syncResized);
     ro.observe(board);
-    window.addEventListener("scroll", sync, true);
-    window.addEventListener("resize", sync);
-    board.addEventListener("pointerenter", sync);
+    window.addEventListener("scroll", syncImmediate, true);
+    window.addEventListener("resize", syncResized);
+    board.addEventListener("pointerenter", syncImmediate);
     return () => {
       cancelAnimationFrame(raf);
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      offMotion();
       ro.disconnect();
-      window.removeEventListener("scroll", sync, true);
-      window.removeEventListener("resize", sync);
-      board.removeEventListener("pointerenter", sync);
+      window.removeEventListener("scroll", syncImmediate, true);
+      window.removeEventListener("resize", syncResized);
+      board.removeEventListener("pointerenter", syncImmediate);
     };
   }, []);
   // Others on this canvas: their pointer, name and color, as Excalidraw draws collaborators.
@@ -190,9 +231,11 @@ function StyleButton({ feed, dark }: { feed: StyleFeed; dark: boolean }) {
     const board = ref.current?.parentElement;
     if (!board) return;
     let frame = 0;
-    const place = () => {
+    let pendingAfterMotion = false;
+    const placeNow = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        frame = 0;
         const menu = board.querySelector(".App-menu_top .dropdown-menu-button")?.getBoundingClientRect();
         const tools = board.querySelector(".App-menu_top .App-toolbar")?.getBoundingClientRect();
         if (!menu || !menu.width) return setAt(null);
@@ -206,6 +249,19 @@ function StyleButton({ feed, dark }: { feed: StyleFeed; dark: boolean }) {
         setAt((o) => (o && o.x === next.x && o.y === next.y && o.below === next.below ? o : next));
       });
     };
+    const place = () => {
+      if (isShellMoving()) {
+        pendingAfterMotion = true;
+        return;
+      }
+      placeNow();
+    };
+    const offMotion = onShellMotion((moving) => {
+      if (!moving && pendingAfterMotion) {
+        pendingAfterMotion = false;
+        placeNow();
+      }
+    });
     place();
     const ro = new ResizeObserver(place);
     ro.observe(board);
@@ -217,7 +273,7 @@ function StyleButton({ feed, dark }: { feed: StyleFeed; dark: boolean }) {
     board.addEventListener("pointerdown", close, true);
     board.addEventListener("keydown", esc, true);
     return () => {
-      cancelAnimationFrame(frame); ro.disconnect(); mo.disconnect();
+      cancelAnimationFrame(frame); offMotion(); ro.disconnect(); mo.disconnect();
       board.removeEventListener("pointerdown", close, true); board.removeEventListener("keydown", esc, true);
       board.classList.remove("exc-styles-open", "exc-styles-closing", "exc-style-below");
     };

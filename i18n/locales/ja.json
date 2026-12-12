@@ -6633,7 +6633,7 @@
   "home.hero.reviewedToday": {
     "other": "今日は{n}枚復習済み"
   },
-  "home.hero.startCta": "セッションを開始",
+  "home.hero.startCta": "学習を始める",
   "home.hero.continueCta": "セッションを再開",
   "home.hero.upNext": "次のデッキ",
   "home.hero.moreDecks": {
@@ -6658,8 +6658,8 @@
   },
   "home.caughtUp.tomorrowEmpty": "明日の予定はまだありません。",
   "home.caughtUp.practiceAhead": "先取り練習",
-  "home.caughtUp.openRecentNote": "最新のノートを開く",
-  "home.caughtUp.playUntouchedDeck": "新しいデッキを試す",
+  "home.caughtUp.openRecentNote": "最近のノートを開く",
+  "home.caughtUp.playUntouchedDeck": "未学習のデッキを試す",
   "home.caughtUp.tomorrowLabel": "明日",
   "home.returning.headlineA": "おかえりなさい。",
   "home.returning.headlineB": "15枚のウォームアップ",
@@ -6748,5 +6748,14 @@
   "home.error.body": "ローカルのデッキとノートは引き続き利用できます。再試行するか、ワークスペースを直接開いてください。",
   "home.error.tryAgain": "再試行",
   "home.error.openLibrary": "ライブラリを開く",
-  "home.error.openNotebook": "ノートブックを開く"
+  "home.error.openNotebook": "ノートブックを開く",
+  "home.returning.noNew": "新規カードなし",
+  "home.returning.options": "ウォームアップのオプション",
+  "home.calendar.dueCards": "復習するカード",
+  "home.calendar.previousMonth": "前の月",
+  "home.calendar.nextMonth": "次の月",
+  "home.calendar.empty": "予定はありません。",
+  "home.calendar.next": "次の予定 · {date}",
+  "home.calendar.back": "今日に戻る",
+  "home.calendar.unavailable": "カレンダーを利用できません。"
 }

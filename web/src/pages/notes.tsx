@@ -29,6 +29,7 @@ import { ShareCtx, ShareDialog, ShareInvites, useShareStatus, type ShareCtxValue
 import { openPresence, usePresencePoll } from "@/lib/presence";
 import { shareApi } from "@/lib/share";
 import { registerNotesActions, setNotesPagesOpen, setNotesView, useNotesSlot } from "@/lib/sidebar-slot";
+import { HomeNotebookContext } from "@/components/home-shelf";
 import { NoteStart, StartTabIcon, isStartTab, newStartTab, startShortcut } from "@/components/note-start";
 import { reportView, setViewHandler } from "@/lib/view-remote";
 import { OPEN_NOTE_EVENT, type OpenNoteDetail } from "@/components/agent-rich";
@@ -933,7 +934,13 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
             />
           ))}
           {isScreenTab(noteId) ? (
-            <ScreenPane id={noteId} focused={activePane} strip={strip} plus={plus} />
+            <HomeNotebookContext.Provider value={{
+              list: ctx.startList,
+              onOpen: (oid, tab) => ctx.pick(pane, oid, tab ?? "replace"),
+              onPin: (oid, on) => ctx.setPinned([oid], on),
+            }}>
+              <ScreenPane id={noteId} focused={activePane} strip={strip} plus={plus} />
+            </HomeNotebookContext.Provider>
           ) : isChatTab(noteId) && tabs.includes(noteId) ? null : isWebTab(noteId) ? (
             <WebPage
               key={noteId}

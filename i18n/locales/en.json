@@ -6977,14 +6977,14 @@
     "one": "card",
     "other": "cards"
   },
-  "home.hero.dueLabel": "to review",
+  "home.hero.dueLabel": "due",
   "home.hero.learningLabel": "learning",
   "home.hero.newLabel": "new",
   "home.hero.reviewedToday": {
     "one": "{n} reviewed today",
     "other": "{n} reviewed today"
   },
-  "home.hero.startCta": "Start session",
+  "home.hero.startCta": "Start studying",
   "home.hero.continueCta": "Continue session",
   "home.hero.upNext": "Up next",
   "home.hero.moreDecks": {
@@ -7012,8 +7012,8 @@
   },
   "home.caughtUp.tomorrowEmpty": "Nothing scheduled for tomorrow yet.",
   "home.caughtUp.practiceAhead": "Practice ahead",
-  "home.caughtUp.openRecentNote": "Open latest note",
-  "home.caughtUp.playUntouchedDeck": "Try a new deck",
+  "home.caughtUp.openRecentNote": "Open recent note",
+  "home.caughtUp.playUntouchedDeck": "Play untouched deck",
   "home.caughtUp.tomorrowLabel": "Tomorrow",
   "home.returning.headlineA": "Welcome back.",
   "home.returning.headlineB": "15-card warm-up",
@@ -7107,5 +7107,14 @@
   "home.error.body": "Your local decks and notes are still available. Try again or jump straight into your workspace.",
   "home.error.tryAgain": "Try again",
   "home.error.openLibrary": "Open Library",
-  "home.error.openNotebook": "Open Notebook"
+  "home.error.openNotebook": "Open Notebook",
+  "home.returning.noNew": "No new cards",
+  "home.returning.options": "Warm-up options",
+  "home.calendar.dueCards": "Due cards",
+  "home.calendar.previousMonth": "Previous month",
+  "home.calendar.nextMonth": "Next month",
+  "home.calendar.empty": "No events scheduled.",
+  "home.calendar.next": "Next event · {date}",
+  "home.calendar.back": "Back to today",
+  "home.calendar.unavailable": "Calendar unavailable."
 }

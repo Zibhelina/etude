@@ -6658,8 +6658,8 @@
   },
   "home.caughtUp.tomorrowEmpty": "明天还没有安排复习。",
   "home.caughtUp.practiceAhead": "提前练习",
-  "home.caughtUp.openRecentNote": "打开最近笔记",
-  "home.caughtUp.playUntouchedDeck": "试试新牌组",
+  "home.caughtUp.openRecentNote": "打开最近的笔记",
+  "home.caughtUp.playUntouchedDeck": "尝试新牌组",
   "home.caughtUp.tomorrowLabel": "明天",
   "home.returning.headlineA": "欢迎回来。",
   "home.returning.headlineB": "15 张卡片热身",
@@ -6748,5 +6748,14 @@
   "home.error.body": "你的本地牌组和笔记仍然可用。请重试，或直接进入工作区。",
   "home.error.tryAgain": "重试",
   "home.error.openLibrary": "打开资料库",
-  "home.error.openNotebook": "打开笔记本"
+  "home.error.openNotebook": "打开笔记本",
+  "home.returning.noNew": "无新卡片",
+  "home.returning.options": "热身选项",
+  "home.calendar.dueCards": "待复习卡片",
+  "home.calendar.previousMonth": "上个月",
+  "home.calendar.nextMonth": "下个月",
+  "home.calendar.empty": "没有安排日程。",
+  "home.calendar.next": "下个日程 · {date}",
+  "home.calendar.back": "返回今天",
+  "home.calendar.unavailable": "日历不可用。"
 }

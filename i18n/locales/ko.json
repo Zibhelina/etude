@@ -6633,7 +6633,7 @@
   "home.hero.reviewedToday": {
     "other": "오늘 {n}장 복습함"
   },
-  "home.hero.startCta": "세션 시작",
+  "home.hero.startCta": "학습 시작",
   "home.hero.continueCta": "세션 이어하기",
   "home.hero.upNext": "다음 차례",
   "home.hero.moreDecks": {
@@ -6659,7 +6659,7 @@
   "home.caughtUp.tomorrowEmpty": "내일 예정된 카드가 아직 없어요.",
   "home.caughtUp.practiceAhead": "미리 연습하기",
   "home.caughtUp.openRecentNote": "최근 노트 열기",
-  "home.caughtUp.playUntouchedDeck": "새 덱 체험하기",
+  "home.caughtUp.playUntouchedDeck": "새 덱 살펴보기",
   "home.caughtUp.tomorrowLabel": "내일",
   "home.returning.headlineA": "다시 오셨네요.",
   "home.returning.headlineB": "15장 워밍업",
@@ -6748,5 +6748,14 @@
   "home.error.body": "로컬 덱과 노트는 그대로 이용할 수 있어요. 다시 시도하거나 작업 공간으로 바로 이동하세요.",
   "home.error.tryAgain": "다시 시도",
   "home.error.openLibrary": "라이브러리 열기",
-  "home.error.openNotebook": "노트 열기"
+  "home.error.openNotebook": "노트 열기",
+  "home.returning.noNew": "새 카드 없음",
+  "home.returning.options": "준비 학습 옵션",
+  "home.calendar.dueCards": "복습할 카드",
+  "home.calendar.previousMonth": "이전 달",
+  "home.calendar.nextMonth": "다음 달",
+  "home.calendar.empty": "예정된 일정이 없습니다.",
+  "home.calendar.next": "다음 일정 · {date}",
+  "home.calendar.back": "오늘로 돌아가기",
+  "home.calendar.unavailable": "캘린더를 사용할 수 없습니다."
 }

@@ -46,6 +46,7 @@ export interface HomeSummary {
     topDecks: HomeDeckRow[];
     extraDueDecksCount: number;
     warmupDecks: HomeDeckRow[];
+    warmupDeckCount: number;
     tomorrowDecks: HomeDeckRow[];
   };
   progress: {

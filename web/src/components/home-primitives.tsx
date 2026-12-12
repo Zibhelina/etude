@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   AlertCircle, ArrowUpRight, AudioLines, Binary, ChevronRight, Download, FileText, FlaskConical,
   Folder, Globe2, MessageSquare, PenTool, Pin, SquareKanban,
@@ -93,9 +93,82 @@ function DeckRowGlyph({ icon }: { icon: string | null }) {
   if (parsed?.kind === "emoji") return <span aria-hidden="true">{parsed.emoji}</span>;
   if (parsed) return <img src={parsed.src} alt="" className="size-5 rounded object-cover" draggable={false} />;
   return (
-    <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.45" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45" aria-hidden="true">
       <rect x="2" y="6.5" width="16" height="11.5" rx="2.5" />
       <path d="M4.5 4h11M7 1.5h6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const engravings = Array.from({ length: 4 }, (_, i) => (
+  <svg className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".6" aria-hidden="true">
+    {Array.from({ length: 23 }, (_, j) => {
+      const f = j / 22;
+      return <path key={j} d={`M-5 ${Math.round(12 + 52*f + i*2)} C32 ${Math.round(-6 + 109*f)},77 ${Math.round(78 - 80*f)},138 ${Math.round(22 + 41*f)}`} />;
+    })}
+  </svg>
+));
+
+export function HomeHand({ decks, title, reviews, onSelect }: {
+  decks: HomeDeckRow[];
+  title: string;
+  reviews: boolean;
+  onSelect(deck: HomeDeckRow): void;
+}) {
+  const { t, fmtNumber } = useI18n();
+  const [hovered, setHovered] = useState<string>();
+  const [focused, setFocused] = useState<string>();
+  const cards = decks.slice(0, 4);
+  const active = cards.find((deck) => deck.id === (hovered ?? focused));
+  const count = (deck: HomeDeckRow) => t(reviews ? "editor.common.reviewCount" : "home.upcoming.cardsTotal",
+    { count: deck.due, n: fmtNumber(deck.due) });
+  return (
+    <div className="home-hand">
+      <div role="group" aria-label={title} className="home-fan" data-inspecting={!!active}>
+        {cards.map((deck, i) => {
+          const number = fmtNumber(deck.due);
+          return (
+            <button type="button" className="home-cover" key={deck.id}
+              style={{ "--k": i - (cards.length - 1) / 2, "--digits": number.length } as CSSProperties}
+              aria-label={`${deck.name} · ${count(deck)}`} data-lift={deck === active}
+              onPointerEnter={(e) => { if (e.pointerType !== "touch") setHovered(deck.id); }}
+              onPointerLeave={() => setHovered(undefined)}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(":focus-visible")) {
+                  setHovered(undefined);
+                  setFocused(deck.id);
+                }
+              }}
+              onBlur={() => setFocused(undefined)}
+              onClick={() => onSelect(deck)}>
+              <span className="home-face">
+                <span className="home-cover-count">{number}</span>
+                <span className="home-subject"><DeckRowGlyph icon={deck.icon} /></span>
+                {engravings[i]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="home-readout truncate" aria-live="polite">
+        {active && `${active.leaf} · ${count(active)}`}
+      </div>
+    </div>
+  );
+}
+
+export function HomeRings({ today }: { today: HomeSummary["today"] }) {
+  const rings = [["new", today.dueNew], ["learn", today.dueLearning], ["review", today.dueReview]] as const;
+  return (
+    <svg className="home-rings" viewBox="0 0 52 52" width="48" height="48" fill="none"
+      strokeWidth="4.5" strokeLinecap="round" aria-hidden="true">
+      {rings.map(([kind, n], i) => (
+        <g key={kind} stroke={`var(--${kind})`}>
+          <circle cx="26" cy="26" r={22 - 7*i} opacity=".2" />
+          {n > 0 && <circle cx="26" cy="26" r={22 - 7*i} pathLength={today.dueTotal}
+            strokeDasharray={`${n} ${today.dueTotal}`} transform="rotate(-90 26 26)" />}
+        </g>
+      ))}
     </svg>
   );
 }

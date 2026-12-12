@@ -6984,7 +6984,7 @@
     "one": "Vandaag {n} herhaald",
     "other": "Vandaag {n} herhaald"
   },
-  "home.hero.startCta": "Sessie starten",
+  "home.hero.startCta": "Begin met leren",
   "home.hero.continueCta": "Sessie hervatten",
   "home.hero.upNext": "Hierna",
   "home.hero.moreDecks": {
@@ -7012,8 +7012,8 @@
   },
   "home.caughtUp.tomorrowEmpty": "Nog niets gepland voor morgen.",
   "home.caughtUp.practiceAhead": "Vooruit oefenen",
-  "home.caughtUp.openRecentNote": "Laatste notitie openen",
-  "home.caughtUp.playUntouchedDeck": "Probeer een nieuwe set",
+  "home.caughtUp.openRecentNote": "Recente notitie openen",
+  "home.caughtUp.playUntouchedDeck": "Nieuw kaartspel proberen",
   "home.caughtUp.tomorrowLabel": "Morgen",
   "home.returning.headlineA": "Welkom terug.",
   "home.returning.headlineB": "Warming-up van 15 kaarten",
@@ -7107,5 +7107,14 @@
   "home.error.body": "Je lokale sets en notities zijn nog steeds beschikbaar. Probeer het opnieuw of ga direct naar je werkruimte.",
   "home.error.tryAgain": "Opnieuw proberen",
   "home.error.openLibrary": "Bibliotheek openen",
-  "home.error.openNotebook": "Notitieboek openen"
+  "home.error.openNotebook": "Notitieboek openen",
+  "home.returning.noNew": "Geen nieuwe kaarten",
+  "home.returning.options": "Opwarmopties",
+  "home.calendar.dueCards": "Te herhalen kaarten",
+  "home.calendar.previousMonth": "Vorige maand",
+  "home.calendar.nextMonth": "Volgende maand",
+  "home.calendar.empty": "Geen afspraken gepland.",
+  "home.calendar.next": "Volgende afspraak · {date}",
+  "home.calendar.back": "Terug naar vandaag",
+  "home.calendar.unavailable": "Agenda niet beschikbaar."
 }

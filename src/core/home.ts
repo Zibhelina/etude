@@ -153,6 +153,7 @@ export interface HomeSummary {
     topDecks: HomeDeckRow[];
     extraDueDecksCount: number;
     warmupDecks: HomeDeckRow[];
+    warmupDeckCount: number;
     tomorrowDecks: HomeDeckRow[];
   };
   progress: {
@@ -890,8 +891,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
           mode: "study",
         };
       })
-      .sort((a, b) => b.due - a.due || a.name.localeCompare(b.name))
-      .slice(0, 4);
+      .sort((a, b) => b.due - a.due || a.name.localeCompare(b.name));
   }
 
   // 6. Jump Back In (dwell-filtered recent items: notes, canvases, PDFs, Ask chats, decks; max 4).
@@ -1203,7 +1203,8 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
       tomorrowDue,
       topDecks: dueDeckRows.slice(0, 4),
       extraDueDecksCount: Math.max(0, dueDeckRows.length - 4),
-      warmupDecks,
+      warmupDecks: warmupDecks.slice(0, 4),
+      warmupDeckCount: warmupDecks.length,
       tomorrowDecks: tomorrowDeckRows.slice(0, 4),
     },
     progress: {

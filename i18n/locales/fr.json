@@ -7335,7 +7335,7 @@
     "many": "{n} révisées aujourd’hui",
     "other": "{n} révisées aujourd’hui"
   },
-  "home.hero.startCta": "Démarrer la session",
+  "home.hero.startCta": "Commencer à étudier",
   "home.hero.continueCta": "Poursuivre la session",
   "home.hero.upNext": "À suivre",
   "home.hero.moreDecks": {
@@ -7366,8 +7366,8 @@
   },
   "home.caughtUp.tomorrowEmpty": "Rien de prévu pour demain pour l’instant.",
   "home.caughtUp.practiceAhead": "Prendre de l’avance",
-  "home.caughtUp.openRecentNote": "Ouvrir la dernière note",
-  "home.caughtUp.playUntouchedDeck": "Essayer un autre paquet",
+  "home.caughtUp.openRecentNote": "Ouvrir la note récente",
+  "home.caughtUp.playUntouchedDeck": "Essayer un nouveau paquet",
   "home.caughtUp.tomorrowLabel": "Demain",
   "home.returning.headlineA": "Bon retour parmi nous.",
   "home.returning.headlineB": "Échauffement de 15 cartes",
@@ -7466,5 +7466,14 @@
   "home.error.body": "Vos paquets et notes locaux restent disponibles. Réessayez ou accédez directement à votre espace de travail.",
   "home.error.tryAgain": "Réessayer",
   "home.error.openLibrary": "Ouvrir la Bibliothèque",
-  "home.error.openNotebook": "Ouvrir le Carnet"
+  "home.error.openNotebook": "Ouvrir le Carnet",
+  "home.returning.noNew": "Aucune nouvelle carte",
+  "home.returning.options": "Options d’échauffement",
+  "home.calendar.dueCards": "Cartes à réviser",
+  "home.calendar.previousMonth": "Mois précédent",
+  "home.calendar.nextMonth": "Mois suivant",
+  "home.calendar.empty": "Aucun événement prévu.",
+  "home.calendar.next": "Prochain événement · {date}",
+  "home.calendar.back": "Revenir à aujourd’hui",
+  "home.calendar.unavailable": "Calendrier indisponible."
 }

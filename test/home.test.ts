@@ -180,6 +180,7 @@ describe("Home summary lifecycle states", () => {
       assert.equal(s.state, "returning");
       assert.equal(s.today.overdueReview, 20);
       assert.equal(s.today.daysSinceLastReview, 5);
+      assert.equal(s.today.warmupDeckCount, 2);
       const warmupSum = s.today.warmupDecks.reduce((acc, d) => acc + d.due, 0);
       assert.equal(warmupSum, 15, "warm-up deck composition sums strictly to 15");
 
@@ -287,6 +288,25 @@ describe("Dwell filter and sync-log quarantine", () => {
 });
 
 describe("Non-destructive spread-backlog and study warmup queue", () => {
+  it("counts every warm-up deck while keeping the fan capped at four", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const now = new Date("2026-12-10T18:00:00Z");
+      for (let i = 0; i < 15; i++) {
+        e.upsertItem({ id: `warm.${i}`, type: "basic", deck: `Subject ${i % 5}`, fields: { front: `Q${i}`, back: `A${i}` } });
+      }
+      const last = "2026-12-04T18:00:00Z";
+      const due = "2026-12-08T18:00:00Z";
+      e.db.run("UPDATE cards SET state = 2, due = ?, stability = 4, difficulty = 5, reps = 2, last_review = ?", due, last);
+      e.db.run("INSERT INTO reviews (card_id, ts, rating, state, card_before, due_after, practice) SELECT id, ?, 3, 2, '{}', ?, 0 FROM cards LIMIT 1", last, due);
+      const { today } = buildHomeSummary(e, { now });
+      assert.equal(today.warmupDeckCount, 5);
+      assert.equal(today.warmupDecks.length, 4);
+    } finally {
+      cleanup();
+    }
+  });
+
   it("spreads overdue cards across N days by descending retrievability without touching FSRS stability/difficulty/reps/lapses and supports undo", async () => {
     const { e, cleanup } = await openTemp();
     try {
@@ -441,5 +461,47 @@ describe("Performance and extreme-content caps", () => {
     } finally {
       cleanup();
     }
+  });
+});
+
+describe("Home month", () => {
+  const calendar = new URL("../web/src/lib/home-calendar.ts", import.meta.url);
+  const range = { startDay: "2026-11-29", endDay: "2027-01-10" };
+
+  it("clips spans to the grid, skips hidden and cancelled events, and respects exclusive local midnight", async () => {
+    const { homeCalendarDays, nextScheduledDay } = await import(calendar.href);
+    const event = {
+      calendarId: "a", masterId: "event", title: "Workshop", occurrenceKey: "1", allDay: false,
+      startAt: new Date(2026, 11, 16, 22).toISOString(), endAt: new Date(2026, 11, 18).toISOString(),
+    };
+    const days = homeCalendarDays(range, {
+      calendar: {
+        calendars: [{ id: "a", visible: true, color: "#ee9877" }, { id: "b", visible: false }],
+        events: [
+          event, { ...event, calendarId: "b" }, { ...event, status: "cancelled" },
+          { ...event, allDay: true, startAt: "2026-10-01", endAt: "2026-11-30" },
+          { ...event, allDay: true, startAt: "2027-01-09", endAt: "2027-01-20" },
+        ],
+      },
+      agenda: [
+        { kind: "exam", date: "2026-12-16", deck: "Science", at: new Date(2026, 11, 16, 19).toISOString(), unseen: 12 },
+        { kind: "task", date: "2026-12-17", noteId: "board", cardId: "task", board: "Lab" },
+      ],
+    }, []);
+    assert.deepEqual([...days.keys()].sort(), ["2026-11-29", "2026-12-16", "2026-12-17", "2027-01-09"]);
+    assert.deepEqual(days.get("2026-12-16").map((row: { kind: string }) => row.kind), ["exam", "event"]);
+    assert.equal(days.get("2026-12-17")[0].color, "#ee9877");
+    assert.equal(days.get("2026-12-17")[1].boardTitle, "Lab");
+    assert.equal(nextScheduledDay(days, "2026-12-15"), "2026-12-16");
+    assert.equal(nextScheduledDay(days, "2026-12-17"), undefined);
+  });
+
+  it("uses the seven-day summary only for sources that have not loaded", async () => {
+    const { homeCalendarDays } = await import(calendar.href);
+    const date = "2026-12-11";
+    const upcoming = [{ kind: "event", date, title: "Seminar" }, { kind: "exam", date, title: "Exam" }];
+    assert.equal(homeCalendarDays(range, {}, upcoming).get(date).length, 2);
+    assert.equal(homeCalendarDays(range, { agenda: [] }, upcoming).get(date)[0].kind, "event");
+    assert.equal(homeCalendarDays(range, { agenda: [], calendar: { calendars: [], events: [] } }, upcoming).size, 0);
   });
 });

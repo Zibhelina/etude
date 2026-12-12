@@ -6633,7 +6633,7 @@
   "home.hero.reviewedToday": {
     "other": "Đã ôn {n} hôm nay"
   },
-  "home.hero.startCta": "Bắt đầu phiên học",
+  "home.hero.startCta": "Bắt đầu học",
   "home.hero.continueCta": "Tiếp tục phiên học",
   "home.hero.upNext": "Tiếp theo",
   "home.hero.moreDecks": {
@@ -6658,8 +6658,8 @@
   },
   "home.caughtUp.tomorrowEmpty": "Chưa có thẻ nào lên lịch cho ngày mai.",
   "home.caughtUp.practiceAhead": "Luyện tập trước",
-  "home.caughtUp.openRecentNote": "Mở ghi chú gần nhất",
-  "home.caughtUp.playUntouchedDeck": "Thử một bộ thẻ mới",
+  "home.caughtUp.openRecentNote": "Mở ghi chú gần đây",
+  "home.caughtUp.playUntouchedDeck": "Thử bộ thẻ mới",
   "home.caughtUp.tomorrowLabel": "Ngày mai",
   "home.returning.headlineA": "Chào mừng trở lại.",
   "home.returning.headlineB": "Khởi động 15 thẻ",
@@ -6748,5 +6748,14 @@
   "home.error.body": "Các bộ thẻ và ghi chú cục bộ của bạn vẫn còn nguyên. Hãy thử lại hoặc mở thẳng không gian làm việc.",
   "home.error.tryAgain": "Thử lại",
   "home.error.openLibrary": "Mở Thư viện",
-  "home.error.openNotebook": "Mở Sổ tay"
+  "home.error.openNotebook": "Mở Sổ tay",
+  "home.returning.noNew": "Không có thẻ mới",
+  "home.returning.options": "Tùy chọn khởi động",
+  "home.calendar.dueCards": "Thẻ đến hạn",
+  "home.calendar.previousMonth": "Tháng trước",
+  "home.calendar.nextMonth": "Tháng sau",
+  "home.calendar.empty": "Không có sự kiện nào.",
+  "home.calendar.next": "Sự kiện tiếp theo · {date}",
+  "home.calendar.back": "Về hôm nay",
+  "home.calendar.unavailable": "Lịch không khả dụng."
 }

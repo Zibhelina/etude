@@ -7686,7 +7686,7 @@
     "many": "Повторено {n} сьогодні",
     "other": "Повторено {n} сьогодні"
   },
-  "home.hero.startCta": "Почати сесію",
+  "home.hero.startCta": "Почати навчання",
   "home.hero.continueCta": "Продовжити сесію",
   "home.hero.upNext": "Далі",
   "home.hero.moreDecks": {
@@ -7720,7 +7720,7 @@
   },
   "home.caughtUp.tomorrowEmpty": "На завтра ще нічого не заплановано.",
   "home.caughtUp.practiceAhead": "Повчитися наперед",
-  "home.caughtUp.openRecentNote": "Відкрити останню нотатку",
+  "home.caughtUp.openRecentNote": "Відкрити недавню нотатку",
   "home.caughtUp.playUntouchedDeck": "Спробувати нову колоду",
   "home.caughtUp.tomorrowLabel": "Завтра",
   "home.returning.headlineA": "З поверненням.",
@@ -7825,5 +7825,14 @@
   "home.error.body": "Ваші локальні колоди та нотатки досі доступні. Спробуйте ще раз або перейдіть одразу до робочого простору.",
   "home.error.tryAgain": "Спробувати знову",
   "home.error.openLibrary": "Відкрити Бібліотеку",
-  "home.error.openNotebook": "Відкрити Нотатник"
+  "home.error.openNotebook": "Відкрити Нотатник",
+  "home.returning.noNew": "Без нових карток",
+  "home.returning.options": "Параметри розминки",
+  "home.calendar.dueCards": "Картки для повторення",
+  "home.calendar.previousMonth": "Попередній місяць",
+  "home.calendar.nextMonth": "Наступний місяць",
+  "home.calendar.empty": "Немає запланованих подій.",
+  "home.calendar.next": "Наступна подія · {date}",
+  "home.calendar.back": "Повернутися до сьогодні",
+  "home.calendar.unavailable": "Календар недоступний."
 }

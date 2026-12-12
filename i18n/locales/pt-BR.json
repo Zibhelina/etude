@@ -7636,7 +7636,7 @@
     "many": "{n} revisados hoje",
     "other": "{n} revisados hoje"
   },
-  "home.hero.startCta": "Começar sessão",
+  "home.hero.startCta": "Começar a estudar",
   "home.hero.continueCta": "Continuar sessão",
   "home.hero.upNext": "A seguir",
   "home.hero.moreDecks": {
@@ -7667,8 +7667,8 @@
   },
   "home.caughtUp.tomorrowEmpty": "Nada agendado pra amanhã ainda.",
   "home.caughtUp.practiceAhead": "Adiantar revisão",
-  "home.caughtUp.openRecentNote": "Abrir última nota",
-  "home.caughtUp.playUntouchedDeck": "Explorar outro baralho",
+  "home.caughtUp.openRecentNote": "Abrir nota recente",
+  "home.caughtUp.playUntouchedDeck": "Estudar baralho novo",
   "home.caughtUp.tomorrowLabel": "Amanhã",
   "home.returning.headlineA": "Que bom te ver de volta.",
   "home.returning.headlineB": "Aquecimento de 15 cards",
@@ -7767,5 +7767,14 @@
   "home.error.body": "Seus baralhos e notas locais continuam disponíveis. Tente novamente ou abra direto sua biblioteca.",
   "home.error.tryAgain": "Tentar novamente",
   "home.error.openLibrary": "Abrir Biblioteca",
-  "home.error.openNotebook": "Abrir Caderno"
+  "home.error.openNotebook": "Abrir Caderno",
+  "home.returning.noNew": "Sem cards novos",
+  "home.returning.options": "Opções do aquecimento",
+  "home.calendar.dueCards": "Cards para revisar",
+  "home.calendar.previousMonth": "Mês anterior",
+  "home.calendar.nextMonth": "Próximo mês",
+  "home.calendar.empty": "Nenhum evento agendado.",
+  "home.calendar.next": "Próximo evento · {date}",
+  "home.calendar.back": "Voltar para hoje",
+  "home.calendar.unavailable": "Agenda indisponível."
 }

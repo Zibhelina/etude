@@ -6984,7 +6984,7 @@
     "one": "Bugün {n} tekrar edildi",
     "other": "Bugün {n} tekrar edildi"
   },
-  "home.hero.startCta": "Oturumu başlat",
+  "home.hero.startCta": "Çalışmaya başla",
   "home.hero.continueCta": "Oturuma devam et",
   "home.hero.upNext": "Sıradaki",
   "home.hero.moreDecks": {
@@ -7107,5 +7107,14 @@
   "home.error.body": "Yerel desteleriniz ve notlarınız hâlâ erişilebilir. Tekrar deneyin veya doğrudan çalışma alanınıza geçin.",
   "home.error.tryAgain": "Tekrar dene",
   "home.error.openLibrary": "Kitaplığı Aç",
-  "home.error.openNotebook": "Not Defterini Aç"
+  "home.error.openNotebook": "Not Defterini Aç",
+  "home.returning.noNew": "Yeni kart yok",
+  "home.returning.options": "Isınma seçenekleri",
+  "home.calendar.dueCards": "Tekrar edilecek kartlar",
+  "home.calendar.previousMonth": "Önceki ay",
+  "home.calendar.nextMonth": "Sonraki ay",
+  "home.calendar.empty": "Planlanmış etkinlik yok.",
+  "home.calendar.next": "Sonraki etkinlik · {date}",
+  "home.calendar.back": "Bugüne dön",
+  "home.calendar.unavailable": "Takvime ulaşılamıyor."
 }

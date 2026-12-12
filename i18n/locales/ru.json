@@ -7686,7 +7686,7 @@
     "many": "Повторено {n} сегодня",
     "other": "Повторено {n} сегодня"
   },
-  "home.hero.startCta": "Начать сессию",
+  "home.hero.startCta": "Начать учиться",
   "home.hero.continueCta": "Продолжить сессию",
   "home.hero.upNext": "Далее",
   "home.hero.moreDecks": {
@@ -7720,7 +7720,7 @@
   },
   "home.caughtUp.tomorrowEmpty": "На завтра пока ничего не запланировано.",
   "home.caughtUp.practiceAhead": "Поучиться заранее",
-  "home.caughtUp.openRecentNote": "Открыть последнюю заметку",
+  "home.caughtUp.openRecentNote": "Открыть недавнюю заметку",
   "home.caughtUp.playUntouchedDeck": "Попробовать новую колоду",
   "home.caughtUp.tomorrowLabel": "Завтра",
   "home.returning.headlineA": "С возвращением.",
@@ -7825,5 +7825,14 @@
   "home.error.body": "Ваши локальные колоды и заметки по-прежнему доступны. Попробуйте снова или перейдите сразу в рабочее пространство.",
   "home.error.tryAgain": "Повторить",
   "home.error.openLibrary": "Открыть Библиотеку",
-  "home.error.openNotebook": "Открыть Блокнот"
+  "home.error.openNotebook": "Открыть Блокнот",
+  "home.returning.noNew": "Без новых карточек",
+  "home.returning.options": "Настройки разминки",
+  "home.calendar.dueCards": "Карточки для повторения",
+  "home.calendar.previousMonth": "Предыдущий месяц",
+  "home.calendar.nextMonth": "Следующий месяц",
+  "home.calendar.empty": "Нет запланированных событий.",
+  "home.calendar.next": "Следующее событие · {date}",
+  "home.calendar.back": "Вернуться к сегодняшнему дню",
+  "home.calendar.unavailable": "Календарь недоступен."
 }

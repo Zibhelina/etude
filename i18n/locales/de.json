@@ -6984,7 +6984,7 @@
     "one": "Heute {n} wiederholt",
     "other": "Heute {n} wiederholt"
   },
-  "home.hero.startCta": "Sitzung starten",
+  "home.hero.startCta": "Lernen beginnen",
   "home.hero.continueCta": "Sitzung fortsetzen",
   "home.hero.upNext": "Als Nächstes",
   "home.hero.moreDecks": {
@@ -7013,7 +7013,7 @@
   "home.caughtUp.tomorrowEmpty": "Für morgen steht noch nichts an.",
   "home.caughtUp.practiceAhead": "Vorauslernen",
   "home.caughtUp.openRecentNote": "Letzte Notiz öffnen",
-  "home.caughtUp.playUntouchedDeck": "Neuen Stapel ausprobieren",
+  "home.caughtUp.playUntouchedDeck": "Neues Deck ausprobieren",
   "home.caughtUp.tomorrowLabel": "Morgen",
   "home.returning.headlineA": "Willkommen zurück.",
   "home.returning.headlineB": "15-Karten-Aufwärmrunde",
@@ -7107,5 +7107,14 @@
   "home.error.body": "Deine lokalen Stapel und Notizen sind weiterhin verfügbar. Versuche es erneut oder wechsle direkt in deinen Arbeitsbereich.",
   "home.error.tryAgain": "Erneut versuchen",
   "home.error.openLibrary": "Bibliothek öffnen",
-  "home.error.openNotebook": "Notizbuch öffnen"
+  "home.error.openNotebook": "Notizbuch öffnen",
+  "home.returning.noNew": "Keine neuen Karten",
+  "home.returning.options": "Aufwärmoptionen",
+  "home.calendar.dueCards": "Fällige Karten",
+  "home.calendar.previousMonth": "Vorheriger Monat",
+  "home.calendar.nextMonth": "Nächster Monat",
+  "home.calendar.empty": "Keine Termine geplant.",
+  "home.calendar.next": "Nächster Termin · {date}",
+  "home.calendar.back": "Zurück zu heute",
+  "home.calendar.unavailable": "Kalender nicht verfügbar."
 }

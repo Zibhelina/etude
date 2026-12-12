@@ -6658,7 +6658,7 @@
   },
   "home.caughtUp.tomorrowEmpty": "明天尚未排程任何卡片。",
   "home.caughtUp.practiceAhead": "提前練習",
-  "home.caughtUp.openRecentNote": "開啟最新筆記",
+  "home.caughtUp.openRecentNote": "開啟最近的筆記",
   "home.caughtUp.playUntouchedDeck": "試試新牌組",
   "home.caughtUp.tomorrowLabel": "明天",
   "home.returning.headlineA": "歡迎回來。",
@@ -6748,5 +6748,14 @@
   "home.error.body": "你的本機牌組和筆記仍然可用。請再試一次，或直接前往你的工作區。",
   "home.error.tryAgain": "再試一次",
   "home.error.openLibrary": "開啟牌組庫",
-  "home.error.openNotebook": "開啟筆記本"
+  "home.error.openNotebook": "開啟筆記本",
+  "home.returning.noNew": "沒有新卡片",
+  "home.returning.options": "暖身選項",
+  "home.calendar.dueCards": "待複習卡片",
+  "home.calendar.previousMonth": "上個月",
+  "home.calendar.nextMonth": "下個月",
+  "home.calendar.empty": "沒有預定行程。",
+  "home.calendar.next": "下一個行程 · {date}",
+  "home.calendar.back": "返回今天",
+  "home.calendar.unavailable": "行事曆無法使用。"
 }

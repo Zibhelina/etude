@@ -7335,7 +7335,7 @@
     "many": "{n} repasadas hoy",
     "other": "{n} repasadas hoy"
   },
-  "home.hero.startCta": "Empezar sesión",
+  "home.hero.startCta": "Empezar a estudiar",
   "home.hero.continueCta": "Continuar sesión",
   "home.hero.upNext": "A continuación",
   "home.hero.moreDecks": {
@@ -7366,7 +7366,7 @@
   },
   "home.caughtUp.tomorrowEmpty": "Nada programado para mañana todavía.",
   "home.caughtUp.practiceAhead": "Adelantar repaso",
-  "home.caughtUp.openRecentNote": "Abrir última nota",
+  "home.caughtUp.openRecentNote": "Abrir nota reciente",
   "home.caughtUp.playUntouchedDeck": "Probar un mazo nuevo",
   "home.caughtUp.tomorrowLabel": "Mañana",
   "home.returning.headlineA": "Qué bueno verte de vuelta.",
@@ -7466,5 +7466,14 @@
   "home.error.body": "Tus mazos y notas locales siguen disponibles. Inténtalo de nuevo o ve directo a tu espacio de trabajo.",
   "home.error.tryAgain": "Reintentar",
   "home.error.openLibrary": "Abrir Biblioteca",
-  "home.error.openNotebook": "Abrir Cuaderno"
+  "home.error.openNotebook": "Abrir Cuaderno",
+  "home.returning.noNew": "Sin tarjetas nuevas",
+  "home.returning.options": "Opciones de calentamiento",
+  "home.calendar.dueCards": "Tarjetas pendientes",
+  "home.calendar.previousMonth": "Mes anterior",
+  "home.calendar.nextMonth": "Mes siguiente",
+  "home.calendar.empty": "No hay eventos programados.",
+  "home.calendar.next": "Próximo evento · {date}",
+  "home.calendar.back": "Volver a hoy",
+  "home.calendar.unavailable": "Calendario no disponible."
 }

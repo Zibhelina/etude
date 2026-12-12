@@ -73,7 +73,9 @@ function ago(iso: string | null | undefined): string {
   return fmtDate(ts, { month: "short", day: "numeric", year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
-function KindIcon({ n, size = 18 }: { n: NoteSummary; size?: number }) {
+type PreviewNote = Pick<NoteSummary, "id" | "kind" | "icon" | "title" | "updated" | "opened" | "pinned"> & { children?: number };
+
+function KindIcon({ n, size = 18 }: { n: PreviewNote; size?: number }) {
   if (n.kind === "folder" && !n.icon) return <Folder style={{ width: size - 2, height: size - 2 }} />;
   if (n.kind === "file" && !n.icon) return <FileCode2 style={{ width: size - 2, height: size - 2 }} />;
   if (n.kind === "web" && !n.icon) return <Code2 style={{ width: size - 2, height: size - 2 }} />;
@@ -285,7 +287,7 @@ function PdfPeek({ id }: { id: string }) {
 }
 
 /** The top of the note, small and read-only: icon, title, then its first blocks (or a file's first lines). */
-function Peek({ n, p }: { n: NoteSummary; p: NotePreview | undefined }) {
+function Peek({ n, p }: { n: PreviewNote; p: NotePreview | undefined }) {
   const { t, fmtNumber } = useI18n();
   const head = (one?: boolean) => (
     <>
@@ -333,7 +335,62 @@ function Peek({ n, p }: { n: NoteSummary; p: NotePreview | undefined }) {
     <div className="ns-top">
       <span className="ns-pic"><KindIcon n={n} size={30} /></span>
       <div className="ns-ttl">{display(n)}</div>
-      {n.kind === "folder" ? <p className="ns-muted">{t("notes.folder.itemsInside", { count: n.children, n: fmtNumber(n.children) })}</p> : p?.blocks.map((b, i) => <Block key={i} n={b} />)}
+      {n.kind === "folder" && n.children !== undefined ? <p className="ns-muted">{t("notes.folder.itemsInside", { count: n.children, n: fmtNumber(n.children) })}</p> : p?.blocks.map((b, i) => <Block key={i} n={b} />)}
+    </div>
+  );
+}
+
+export function useNotePreviews(want: PreviewNote[]) {
+  const key = want.map((n) => `${n.id}@${n.updated}`).join(",");
+  const [previews, setPreviews] = useState<Map<string, NotePreview>>(new Map());
+  useEffect(() => {
+    if (!want.length) return;
+    let live = true;
+    void api.notePreviews(want.map((n) => n.id)).then((ps) => live && setPreviews(new Map(ps.map((p) => [p.id, p]))), () => {});
+    return () => void (live = false);
+  }, [key]);
+  return previews;
+}
+
+export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin, pinBusy }: {
+  note: PreviewNote;
+  preview?: NotePreview;
+  where?: string;
+  dragProps?: Pick<React.HTMLAttributes<HTMLDivElement>, "draggable" | "onDragStart" | "onDragEnd">;
+  onOpen(id: string, tab?: "new" | "background"): void;
+  onPin(on: boolean): void;
+  pinBusy?: boolean;
+}) {
+  const { t } = useI18n();
+  const title = display(note);
+  const pinned = !!note.pinned;
+  const when = ago(note.opened ?? note.updated);
+  return (
+    <div className="ns-card" data-note={note.id} title={title} {...dragProps}>
+      <div className="ns-pv" aria-hidden="true">
+        <Peek n={note} p={preview} />
+      </div>
+      <div className="ns-foot">{[when, where ?? t("notes.notebook")].filter(Boolean).join(" · ")}</div>
+      <button
+        type="button"
+        role="link"
+        className="ns-open"
+        aria-label={title}
+        onClick={(e) => onOpen(note.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
+        onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+        onAuxClick={(e) => e.button === 1 && onOpen(note.id, "background")}
+      />
+      <button
+        type="button"
+        className={cn("ns-pin", pinned && "is-on")}
+        aria-label={pinned ? t("notes.start.unpinAria", { title }) : t("notes.start.pinAria", { title })}
+        aria-pressed={pinned}
+        disabled={pinBusy}
+        title={pinned ? t("notes.menu.unpin") : t("notes.menu.pinToStart")}
+        onClick={() => onPin(!pinned)}
+      >
+        <Pin className="size-[15px]" fill={pinned ? "currentColor" : "none"} />
+      </button>
     </div>
   );
 }
@@ -429,8 +486,8 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
   // The previews for the cards on screen, in one request; asked again when one of them changes.
   const cardNotes = useMemo(() => [...pinned, ...jump], [pinned, jump]);
   const want = cardNotes.filter((n) => n.kind === "page" || n.kind === "file" || n.kind === "web" || n.kind === "kanban" || !n.kind);
-  const key = want.map((n) => `${n.id}@${n.updated}`).join(",");
-  const [previews, setPreviews] = useState<Map<string, NotePreview>>(new Map());
+  const previews = useNotePreviews(want);
+
   // Dragging a card or an Earlier row into Pinned pins it; a pinned card dragged back down unpins it.
   const DND = "application/x-etude-note";
   const [dragFrom, setDragFrom] = useState<"pinned" | "recent" | null>(null);
@@ -464,50 +521,12 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
       onPin(n, zone === "pinned");
     },
   });
-  useEffect(() => {
-    if (!want.length) return;
-    let live = true;
-    void api.notePreviews(want.map((n) => n.id)).then((ps) => live && setPreviews(new Map(ps.map((p) => [p.id, p]))), () => {});
-    return () => void (live = false);
-  }, [key]);
 
   const card = (n: NoteSummary) => {
-    const isPinned = !!n.pinned;
-    // Where it lives: the folder or page it's in (the whole path is in the Earlier rows and the results).
     const parent = n.parentId ? by.get(n.parentId) : undefined;
-    const where = parent ? display(parent) : t("notes.notebook");
-    const when = ago(n.opened ?? n.updated);
-    const title = display(n);
     return (
-      <div
-        key={n.id}
-        role="link"
-        tabIndex={0}
-        title={title}
-        className="ns-card"
-        data-note={n.id}
-        {...dragProps(n)}
-        onClick={(e) => onOpen(n.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
-        onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-        onAuxClick={(e) => e.button === 1 && onOpen(n.id, "background")}
-        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), onOpen(n.id, e.ctrlKey || e.metaKey ? "new" : undefined))}
-      >
-        <button
-          type="button"
-          className={cn("ns-pin", isPinned && "is-on")}
-          aria-label={isPinned ? t("notes.start.unpinAria", { title }) : t("notes.start.pinAria", { title })}
-          aria-pressed={isPinned}
-          title={isPinned ? t("notes.menu.unpin") : t("notes.menu.pinToStart")}
-          onClick={(e) => (e.stopPropagation(), onPin(n, !isPinned))}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          <Pin className="size-[15px]" fill={isPinned ? "currentColor" : "none"} />
-        </button>
-        <div className="ns-pv">
-          <Peek n={n} p={previews.get(n.id)} />
-        </div>
-        <div className="ns-foot">{when ? `${when} · ${where}` : where}</div>
-      </div>
+      <NotePreviewCard key={n.id} note={n} preview={previews.get(n.id)} where={parent && display(parent)}
+        dragProps={dragProps(n)} onOpen={onOpen} onPin={(on) => onPin(n, on)} />
     );
   };
 

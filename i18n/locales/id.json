@@ -6633,7 +6633,7 @@
   "home.hero.reviewedToday": {
     "other": "{n} ditinjau hari ini"
   },
-  "home.hero.startCta": "Mulai sesi",
+  "home.hero.startCta": "Mulai belajar",
   "home.hero.continueCta": "Lanjutkan sesi",
   "home.hero.upNext": "Berikutnya",
   "home.hero.moreDecks": {
@@ -6748,5 +6748,14 @@
   "home.error.body": "Dek dan catatan lokal Anda masih tersedia. Coba lagi atau langsung buka ruang kerja Anda.",
   "home.error.tryAgain": "Coba lagi",
   "home.error.openLibrary": "Buka Perpustakaan",
-  "home.error.openNotebook": "Buka Notebook"
+  "home.error.openNotebook": "Buka Notebook",
+  "home.returning.noNew": "Tanpa kartu baru",
+  "home.returning.options": "Opsi pemanasan",
+  "home.calendar.dueCards": "Kartu jatuh tempo",
+  "home.calendar.previousMonth": "Bulan sebelumnya",
+  "home.calendar.nextMonth": "Bulan berikutnya",
+  "home.calendar.empty": "Tidak ada acara terjadwal.",
+  "home.calendar.next": "Acara berikutnya · {date}",
+  "home.calendar.back": "Kembali ke hari ini",
+  "home.calendar.unavailable": "Kalender tidak tersedia."
 }

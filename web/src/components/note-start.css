@@ -64,7 +64,9 @@
 .ns-card { position: relative; display: flex; min-width: 0; flex-direction: column; overflow: hidden; border-radius: 22px; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); cursor: pointer; transition: transform 240ms var(--et-spring), border-color 180ms; }
 .ns-card:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--foreground) 20%, transparent); box-shadow: none; }
 .dark .ns-card:hover { box-shadow: none; }
-.ns-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ns-open { position: absolute; inset: 0; border-radius: inherit; cursor: pointer; }
+.ns-open:focus-visible { outline: none; }
+.ns-card:has(.ns-open:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .ns-card, .ns-card:hover { transition: none; transform: none; } }
 .ns-pv { position: relative; height: 168px; overflow: hidden; background: var(--background); border-bottom: 1px solid var(--et-hairline); container-type: inline-size; }
 .ns-pv::after {

@@ -7686,7 +7686,7 @@
     "many": "Dziś powtórzono {n}",
     "other": "Dziś powtórzono {n}"
   },
-  "home.hero.startCta": "Rozpocznij sesję",
+  "home.hero.startCta": "Rozpocznij naukę",
   "home.hero.continueCta": "Kontynuuj sesję",
   "home.hero.upNext": "Następne",
   "home.hero.moreDecks": {
@@ -7766,7 +7766,7 @@
     "other": "utworzono dziś {n} karty"
   },
   "home.upcoming.title": "Najbliższe 7 dni",
-  "home.upcoming.today": "Dziś",
+  "home.upcoming.today": "Dzisiaj",
   "home.upcoming.tomorrow": "Jutro",
   "home.upcoming.unseenCards": {
     "one": "{n} nieprzejrzana karta",
@@ -7825,5 +7825,14 @@
   "home.error.body": "Twoje lokalne talie i notatki są nadal dostępne. Spróbuj ponownie lub przejdź od razu do swojej przestrzeni.",
   "home.error.tryAgain": "Spróbuj ponownie",
   "home.error.openLibrary": "Otwórz Bibliotekę",
-  "home.error.openNotebook": "Otwórz Notatnik"
+  "home.error.openNotebook": "Otwórz Notatnik",
+  "home.returning.noNew": "Bez nowych kart",
+  "home.returning.options": "Opcje rozgrzewki",
+  "home.calendar.dueCards": "Karty do powtórki",
+  "home.calendar.previousMonth": "Poprzedni miesiąc",
+  "home.calendar.nextMonth": "Następny miesiąc",
+  "home.calendar.empty": "Brak zaplanowanych wydarzeń.",
+  "home.calendar.next": "Następne wydarzenie · {date}",
+  "home.calendar.back": "Wróć do dzisiaj",
+  "home.calendar.unavailable": "Kalendarz niedostępny."
 }

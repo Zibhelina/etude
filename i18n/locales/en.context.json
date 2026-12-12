@@ -29241,5 +29241,44 @@
   "home.error.openNotebook": {
     "description": "Home error recovery link to Notebook",
     "kind": "button"
+  },
+  "home.returning.noNew": {
+    "description": "Reminder that a warm-up only includes reviews",
+    "kind": "label"
+  },
+  "home.returning.options": {
+    "description": "Accessible label for the warm-up dropdown",
+    "kind": "button"
+  },
+  "home.calendar.dueCards": {
+    "description": "Study session category in the selected day list",
+    "kind": "label"
+  },
+  "home.calendar.previousMonth": {
+    "description": "Go to the previous calendar month",
+    "kind": "button"
+  },
+  "home.calendar.nextMonth": {
+    "description": "Go to the next calendar month",
+    "kind": "button"
+  },
+  "home.calendar.empty": {
+    "description": "Shown when the selected date has no items",
+    "kind": "label"
+  },
+  "home.calendar.next": {
+    "description": "Jump to the next scheduled date in this month",
+    "kind": "button",
+    "vars": {
+      "date": "Localized month and day of the next event"
+    }
+  },
+  "home.calendar.back": {
+    "description": "Select today in the calendar",
+    "kind": "button"
+  },
+  "home.calendar.unavailable": {
+    "description": "Selected day could not be loaded",
+    "kind": "label"
   }
 }

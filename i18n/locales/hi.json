@@ -6984,7 +6984,7 @@
     "one": "आज {n} की समीक्षा हुई",
     "other": "आज {n} की समीक्षा हुई"
   },
-  "home.hero.startCta": "सत्र शुरू करें",
+  "home.hero.startCta": "पढ़ाई शुरू करें",
   "home.hero.continueCta": "सत्र जारी रखें",
   "home.hero.upNext": "आगे",
   "home.hero.moreDecks": {
@@ -7012,7 +7012,7 @@
   },
   "home.caughtUp.tomorrowEmpty": "कल के लिए अभी कुछ शेड्यूल नहीं है।",
   "home.caughtUp.practiceAhead": "आगे का अभ्यास करें",
-  "home.caughtUp.openRecentNote": "नवीनतम नोट खोलें",
+  "home.caughtUp.openRecentNote": "हाल का नोट खोलें",
   "home.caughtUp.playUntouchedDeck": "नया डेक आज़माएँ",
   "home.caughtUp.tomorrowLabel": "कल",
   "home.returning.headlineA": "वापस स्वागत है।",
@@ -7107,5 +7107,14 @@
   "home.error.body": "आपके लोकल डेक और नोट्स अभी भी उपलब्ध हैं। पुनः प्रयास करें या सीधे अपने कार्यक्षेत्र में जाएँ।",
   "home.error.tryAgain": "पुनः प्रयास करें",
   "home.error.openLibrary": "लाइब्रेरी खोलें",
-  "home.error.openNotebook": "नोटबुक खोलें"
+  "home.error.openNotebook": "नोटबुक खोलें",
+  "home.returning.noNew": "कोई नया कार्ड नहीं",
+  "home.returning.options": "वार्म-अप के विकल्प",
+  "home.calendar.dueCards": "दोहराने के लिए कार्ड",
+  "home.calendar.previousMonth": "पिछला महीना",
+  "home.calendar.nextMonth": "अगला महीना",
+  "home.calendar.empty": "कोई इवेंट तय नहीं है।",
+  "home.calendar.next": "अगला इवेंट · {date}",
+  "home.calendar.back": "आज पर वापस जाएँ",
+  "home.calendar.unavailable": "कैलेंडर उपलब्ध नहीं है।"
 }

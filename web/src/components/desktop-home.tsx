@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Calendar,
+  ChevronDown,
   CircleCheck,
   Clock3,
   CopyPlus,
@@ -9,7 +10,6 @@ import {
   FileText,
   Layers,
   ListFilter,
-  MessageSquare,
   MoreHorizontal,
   Play,
   Plus,
@@ -18,7 +18,7 @@ import {
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { api, type DeckNode, type NoteSummary, type TypeSummary } from "@/lib/api";
+import { api, type DeckNode, type TypeSummary } from "@/lib/api";
 import {
   homeApi,
   publishHomeSummary,
@@ -28,15 +28,15 @@ import {
   writeSeasonedDiscoveryShown,
   type HomeDeckRow,
   type HomeSummary,
-  type HomeUpcomingItem,
 } from "@/lib/home";
-import { homeNotes } from "@/lib/home-notes";
+import { HomeCalendar } from "@/components/home-calendar";
+import { HomeShelf } from "@/components/home-shelf";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
 import { isNativeApp } from "@/lib/platform";
 import { useI18n } from "@/lib/i18n";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
-import { AGENT_SHORTCUT, announceDataChange, prefillAskEtude } from "@/components/agent-panel";
+import { announceDataChange } from "@/components/agent-panel";
 import { useImportPicker } from "@/pages/deck-helpers";
 import { NewItemDialog } from "@/components/item-editor";
 import { Button } from "@/components/ui/button";
@@ -56,18 +56,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  HomeAsk,
   HomeBreakdown,
   HomeCoverShelf,
   HomeErrorBlock,
   HomeLoadingSkeleton,
-  HomeNotebook,
-  HomeOpenList,
+  HomeHand,
   HomePathList,
   HomeProgress,
   HomeSection,
   HomeShowcase,
-  HomeTimeline,
+  HomeRings,
   type HomePathRow,
 } from "@/components/home-primitives";
 
@@ -103,15 +101,13 @@ function useSidebarCollapsed(): boolean {
 }
 
 export function DesktopHome() {
-  const { t, locale, fmtDate, fmtNumber } = useI18n();
+  const { t, fmtDate, fmtNumber } = useI18n();
   const native = isNativeApp();
   const phone = usePhone();
   const sidebarCollapsed = useSidebarCollapsed();
 
   const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pins, setPins] = useState<NoteSummary[]>([]);
-  const [showAllPins, setShowAllPins] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [hideEarlyDiscovery, setHideEarlyDiscovery] = useState<boolean>(readEarlyDiscoveryHidden);
@@ -133,10 +129,6 @@ export function DesktopHome() {
   const request = useRef(0);
   const load = useCallback(async () => {
     const current = ++request.current;
-    // The study queue is ready independently of local file pins.
-    void api.pinnedNotes().then((items) => {
-      if (current === request.current) setPins(items);
-    }).catch(() => {});
     try {
       const data = await homeApi.summary();
       if (current !== request.current) return;
@@ -375,13 +367,6 @@ export function DesktopHome() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [native, triggerPrimaryAction, createQuickNote, openQuickCard]);
 
-  const greetingText = useMemo(() => {
-    if (!summary?.greetingName) return "";
-    const h = new Date().getHours();
-    const bucket = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
-    return t(`home.greeting.${bucket}Named`, { name: summary.greetingName });
-  }, [summary, locale, t]);
-
   if (loading && !summary) return <HomeLoadingSkeleton />;
   if (error && !summary) {
     return (
@@ -404,11 +389,8 @@ export function DesktopHome() {
   const caughtUp = st === "caught_up";
   const notesOnly = !blank && progress.totalCards === 0;
   const studying = !blank && !returning && !caughtUp && !notesOnly;
-  const { notes, hidden } = homeNotes(pins, summary.jumpBackIn, showAllPins);
-  const chat = summary.jumpBackIn.find((item) => item.kind === "chat");
   const latest = progress.latestNote;
   const untouched = progress.hasUntouchedDeck;
-  const kbdHint = (key: string) => native || phone ? null : <kbd aria-hidden="true">{key}</kbd>;
   const openNote = (id: string) => navigate(`/notes?id=${enc(id)}`);
   const openMarket = () => navigate("/market?kind=deck&filter=free");
   const openDeck = (deck: HomeDeckRow) => {
@@ -416,12 +398,6 @@ export function DesktopHome() {
     else if (st === "returning") navigate(`/study?deck=${enc(deck.name)}&mode=warmup&limit=${Math.max(1, deck.due)}&noNew=1&order=retrievability`);
     else if (st === "caught_up") navigate(`/deck?name=${enc(deck.name)}`);
     else navigate(`/study?deck=${enc(deck.name)}`);
-  };
-
-  const openUpcoming = (item: HomeUpcomingItem) => {
-    if (item.kind === "exam") navigate(`/study?deck=${enc(item.deck)}`);
-    else if (item.kind === "task") openNote(item.noteId);
-    else navigate("/agenda");
   };
 
   const day0Paths: HomePathRow[] = [
@@ -490,12 +466,17 @@ export function DesktopHome() {
     : caughtUp ? t("home.caughtUp.practiceAhead")
     : notesOnly ? t(latest ? "home.notesOnly.openLatestNote" : "home.notesOnly.newNote")
     : t(today.done ? "home.hero.continueCta" : "home.hero.startCta");
+  const deckCount = today.warmupDeckCount ?? decks.length;
+  const minutes = returning ? 4 : today.estimatedMinutes;
+  const duration = `≈ ${t("stats.duration.minutes", { count: minutes, n: fmtNumber(minutes) })}`;
+  const studyTitle = returning ? t("home.returning.headlineB")
+    : studying && today.dueTotal > 0 ? t("home.upcoming.cardsTotal", { count: today.dueTotal, n: fmtNumber(today.dueTotal) })
+    : undefined;
   const primaryAction = (
     <button type="button" className="home-cta" disabled={tourBusy} onClick={triggerPrimaryAction}
       aria-keyshortcuts={native ? undefined : "R"}>
       {caughtUp ? <ArrowRight size={17} /> : notesOnly ? <FileText size={17} /> : <Play size={15} fill="currentColor" />}
       <span>{primaryLabel}</span>
-      {kbdHint("R")}
     </button>
   );
 
@@ -516,29 +497,22 @@ export function DesktopHome() {
               <Calendar size={16} aria-hidden="true" />
               {date.charAt(0).toUpperCase() + date.slice(1)}
             </button>
-            {summary.greetingName && !blank && <span className="home-greeting">{greetingText}</span>}
           </div>
           <div className="home-tools">
             {(sidebarCollapsed || phone) && !native && (
               <button type="button" className="home-tool home-search" onClick={() => openDeckFinder()}
                 aria-label={t("home.header.search")} title={t("home.header.search")}>
-                <Search size={17} /><span>{t("home.header.search")}</span>{kbdHint(FINDER_KEY)}
+                <Search size={17} /><span>{t("home.header.search")}</span>{!phone && <kbd aria-hidden="true">{FINDER_KEY}</kbd>}
               </button>
             )}
             <button type="button" className="home-tool" onClick={() => void createQuickNote()}
               aria-label={t("home.notesOnly.newNote")} title={t("home.notesOnly.newNote")} aria-keyshortcuts={native ? undefined : "N"}>
-              <FilePlus2 size={17} /><span>{t("home.actions.note")}</span>{kbdHint("N")}
+              <FilePlus2 size={17} /><span>{t("home.actions.note")}</span>
             </button>
             <button type="button" className="home-tool" onClick={() => void openQuickCard()}
               aria-label={t("editor.browse.newCard")} title={t("editor.browse.newCard")} aria-keyshortcuts={native ? undefined : "C"}>
-              <CopyPlus size={17} /><span>{t("home.actions.card")}</span>{kbdHint("C")}
+              <CopyPlus size={17} /><span>{t("home.actions.card")}</span>
             </button>
-            {!phone && (
-              <button type="button" className="home-tool" onClick={() => prefillAskEtude("")}
-                aria-label={t("shell.dock.askAria")} title={t("shell.dock.askAria")}>
-                <MessageSquare size={17} /><span>{t("home.actions.ask")}</span>{kbdHint(AGENT_SHORTCUT)}
-              </button>
-            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="home-tool" aria-label={t("home.header.optionsAria")}>
@@ -562,84 +536,91 @@ export function DesktopHome() {
           </div>
         </header>
 
-        {blank ? (
-          <>
-            <div className="home-hero home-welcome">
-              <div>
+        <div className="home-desk">
+          <div className="home-focus" data-studying={studying}>
+            {blank && (
+              <button type="button" className="home-tour" aria-label={primaryLabel}
+                onClick={triggerPrimaryAction} disabled={tourBusy}>
+                <HomeShowcase />
+              </button>
+            )}
+            {!blank && !notesOnly && decks.length > 0 && (
+              <HomeHand decks={decks} title={deckTitle} reviews={returning} onSelect={openDeck} />
+            )}
+            {blank && (
+              <>
                 <h1>{t("home.greeting.welcome")}</h1>
                 <p className="home-copy">{t("home.blank.body")}</p>
-                <div className="home-actions">
+              </>
+            )}
+            {studying && (
+              <>
+                <h1 className="home-session">
+                  <span className="sr-only">{t(st === "early" ? "home.hero.earlyKicker" : "home.hero.seasonedKicker")} </span>
+                  <HomeRings today={today} />
+                  <span>{studyTitle}</span>
+                  <span className="home-duration"><Clock3 size={16} />{duration}</span>
+                </h1>
+                <HomeBreakdown review={today.dueReview} learning={today.dueLearning} news={today.dueNew} />
+              </>
+            )}
+            {returning && (
+              <>
+                <h1>{studyTitle}</h1>
+                <p className="home-copy home-brief">
+                  <span><Clock3 size={15} />{duration}</span>
+                  <span>{t("editor.common.deckCount", { count: deckCount, n: fmtNumber(deckCount) })}</span>
+                  <span>{t("home.returning.noNew")}</span>
+                </p>
+              </>
+            )}
+            {caughtUp && (
+              <>
+                <h1 className="home-complete">
+                  <CircleCheck size={34} strokeWidth={1.6} className="text-review" />
+                  {t(today.done ? "home.caughtUp.headlineDone" : "home.caughtUp.headlineIdle")}
+                </h1>
+                <p className="home-copy">
+                  {today.done > 0 && t("home.caughtUp.reviewedCount", { count: today.done, n: fmtNumber(today.done) })}{" "}
+                  {today.tomorrowDue > 0
+                    ? t("home.caughtUp.tomorrowScheduled", { count: today.tomorrowDue, n: fmtNumber(today.tomorrowDue) })
+                    : t("home.caughtUp.tomorrowEmpty")}
+                </p>
+              </>
+            )}
+            {notesOnly && (
+              <>
+                <h1>{latest?.title || t("home.notesOnly.headline")}</h1>
+                <p className="home-copy">{t("home.notesOnly.body")}</p>
+              </>
+            )}
+
+            <div className="home-launch">
+              {returning ? (
+                <div className="home-split">
                   {primaryAction}
-                  <button type="button" className="home-tool" onClick={() => navigate("/")}>
-                    <Plus size={16} />{t("home.blank.startFromScratch")}
-                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button type="button" className="home-disclose" aria-label={t("home.returning.options")}>
+                        <ChevronDown size={17} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setSpreadOpen(true)}>
+                        <SlidersHorizontal size={16} />{t("home.returning.spreadAction")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => void openTriage()}>
+                        <ListFilter size={16} />{t("home.returning.triageAction")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
-              </div>
-              <HomeShowcase />
-            </div>
-            <div className="home-grid">
-              <HomeSection title={t("home.blank.startHere")}><HomePathList rows={day0Paths} /></HomeSection>
-              {market}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="home-hero">
-              <div className="min-w-0">
-                {studying && (
-                  <>
-                    <h1 className="home-session">
-                      <span className="sr-only">{t(st === "early" ? "home.hero.earlyKicker" : "home.hero.seasonedKicker")} </span>
-                      <span>{fmtNumber(today.dueTotal)} {t("home.hero.cardsWord", { count: today.dueTotal })}</span>
-                      <span className="home-duration">
-                        <Clock3 size={17} />
-                        ≈ {t("stats.duration.minutes", { count: today.estimatedMinutes, n: fmtNumber(today.estimatedMinutes) })}
-                      </span>
-                    </h1>
-                    <HomeBreakdown review={today.dueReview} learning={today.dueLearning} news={today.dueNew} />
-                  </>
-                )}
-                {returning && (
-                  <>
-                    <h1>{t("home.returning.headlineB")}</h1>
-                    <p className="home-copy">{t("home.returning.warmupFootnote")}</p>
-                  </>
-                )}
-                {caughtUp && (
-                  <>
-                    <h1 className="home-complete">
-                      <CircleCheck size={34} strokeWidth={1.6} className="text-review" />
-                      {t(today.done ? "home.caughtUp.headlineDone" : "home.caughtUp.headlineIdle")}
-                    </h1>
-                    <p className="home-copy">
-                      {today.done > 0 && t("home.caughtUp.reviewedCount", { count: today.done, n: fmtNumber(today.done) })}{" "}
-                      {today.tomorrowDue > 0
-                        ? t("home.caughtUp.tomorrowScheduled", { count: today.tomorrowDue, n: fmtNumber(today.tomorrowDue) })
-                        : t("home.caughtUp.tomorrowEmpty")}
-                    </p>
-                  </>
-                )}
-                {notesOnly && (
-                  <>
-                    <h1>{latest?.title || t("home.notesOnly.headline")}</h1>
-                    <p className="home-copy">{t("home.notesOnly.body")}</p>
-                  </>
-                )}
-              </div>
-              <div className="home-launch">
-                {primaryAction}
-                {studying && today.done > 0 && <HomeProgress done={today.done} due={today.dueTotal} />}
-                {returning && <span className="home-progress"><Clock3 size={15} />{t("home.returning.warmupMinutes")}</span>}
-              </div>
-              {returning && (
-                <div className="home-options">
-                  <button type="button" className="home-tool" onClick={() => setSpreadOpen(true)}>
-                    <SlidersHorizontal size={16} />{t("home.returning.spreadAction")}
-                  </button>
-                  <button type="button" className="home-tool" onClick={() => void openTriage()}>
-                    <ListFilter size={16} />{t("home.returning.triageAction")}
-                  </button>
-                </div>
+              ) : primaryAction}
+              {studying && today.done > 0 && <HomeProgress done={today.done} due={today.dueTotal} />}
+              {blank && (
+                <button type="button" className="home-tool" onClick={() => navigate("/")}>
+                  <Plus size={16} />{t("home.blank.startFromScratch")}
+                </button>
               )}
               {caughtUp && (latest || untouched) && (
                 <div className="home-options">
@@ -657,56 +638,22 @@ export function DesktopHome() {
                 </div>
               )}
             </div>
+          </div>
+          <HomeCalendar summary={summary} studyTitle={studyTitle} duration={duration} onStudy={triggerPrimaryAction} />
+        </div>
 
-            <div className="home-grid">
-              {decks.length > 0 && (
-                <HomeSection title={deckTitle} link={t("shell.nav.library")} onOpen={() => navigate("/")}>
-                  <HomeOpenList decks={decks} onSelect={openDeck} />
-                  {returning && (
-                    <p className="home-footnote">
-                      {today.overdueDeckCount === 1
-                        ? t("editor.common.reviewCount", { count: today.overdueReview, n: fmtNumber(today.overdueReview) })
-                        : t("home.returning.body", { overdue: fmtNumber(today.overdueReview), decks: fmtNumber(today.overdueDeckCount) })}
-                    </p>
-                  )}
-                  {studying && today.extraDueDecksCount > 0 && (
-                    <button type="button" className="home-link" onClick={() => navigate("/")}>
-                      {t("home.hero.moreDecks", { count: today.extraDueDecksCount, n: fmtNumber(today.extraDueDecksCount) })}
-                    </button>
-                  )}
-                </HomeSection>
-              )}
-              {summary.upcoming.length > 0 && (
-                <HomeSection title={t("home.upcoming.title")} link={t("shell.nav.agenda")} onOpen={() => navigate("/agenda")}>
-                  <HomeTimeline items={summary.upcoming} onOpen={openUpcoming} />
-                </HomeSection>
-              )}
-              {notes.length > 0 && (
-                <HomeSection title={t("home.notebook.title")} link={t("shell.nav.notebook")} onOpen={() => navigate("/notes")}>
-                  <HomeNotebook notes={notes} hidden={hidden} onExpand={() => setShowAllPins(true)} onOpen={openNote} />
-                </HomeSection>
-              )}
-              <HomeSection title={t("home.discovery.pillarAskTitle")} link={t("agent.newChat")} onOpen={() => prefillAskEtude("")}>
-                <HomeAsk chat={chat} onAsk={(text, convId) => prefillAskEtude(text, { convId })} />
+        {(blank || discoveryExpanded) && (
+          <div className="home-grid">
+            {blank && <HomeSection title={t("home.blank.startHere")}><HomePathList rows={day0Paths} /></HomeSection>}
+            {showPillars && (
+              <HomeSection title={t("home.discovery.alsoInEtude")} link={t("home.discovery.hide")} onOpen={toggleDiscovery}>
+                <HomePathList rows={pillarRows} />
               </HomeSection>
-              {showPillars && (
-                <HomeSection title={t("home.discovery.alsoInEtude")} link={t("home.discovery.hide")} onOpen={toggleDiscovery}>
-                  <HomePathList rows={pillarRows} />
-                </HomeSection>
-              )}
-              {discoveryExpanded && market}
-            </div>
-            {st === "early" && !discoveryExpanded && (
-              <footer className="home-footer">
-                <button type="button" onClick={toggleDiscovery}>
-                  <Plus size={15} />{t("home.footer.showSuggestions")}
-                </button>
-                <button type="button" onClick={openMarket}>{t("home.footer.exploreFreeMarket")}</button>
-                <button type="button" onClick={() => void launchShowcaseTour()}>{t("home.footer.interactiveShowcase")}</button>
-              </footer>
             )}
-          </>
+            {market}
+          </div>
         )}
+        <HomeShelf items={summary.jumpBackIn} onOpen={openNote} />
       </div>
 
       {/* Spread Backlog Confirmation Dialog */}

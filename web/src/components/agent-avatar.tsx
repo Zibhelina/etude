@@ -9,7 +9,7 @@ import { useMinimiFace } from "@/lib/minimi-face";
 import { useFunMode } from "@/lib/fun";
 import { EtudeImg } from "@/lib/local-url";
 import { navigate } from "@/lib/router";
-import { mediaUrl, MINIMI_PROFILE_ID, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
+import { coinCycleProfiles, mediaUrl, MINIMI_PROFILE_ID, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { agentProfileNote } from "@/lib/agent-profile-note";
@@ -63,7 +63,7 @@ export const AgentCoin = memo(function AgentCoin({
 }) {
   const { t } = useI18n();
   const { profiles } = useAgentProfiles();
-  const cycle = useMemo(() => profiles.filter((p) => p.available), [profiles]);
+  const cycle = useMemo(() => coinCycleProfiles(profiles), [profiles]);
   const [activeSide, setActiveSide] = useState<0 | 1>(0);
   const [faces, setFaces] = useState<[ProfileView, ProfileView]>([profile, profile]);
   const [settleSeq, setSettleSeq] = useState(0);

@@ -10,8 +10,8 @@ import { HARNESS_PRESETS, MINIMI_PROFILE, MINIMI_PROFILE_ID, type AgentProfile, 
 
 export { HARNESS_PRESETS, MINIMI_PROFILE_ID, type AgentBrain, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
 
-/** A profile as the app shows it: whether it can answer on this device, its agent's own name, and its entry here. */
-export type ProfileView = AgentProfile & { available: boolean; note?: string; agentName?: string; setup?: { command: string; args: string[]; env?: Record<string, string>; cwd?: string; via: ExternalVia } };
+/** A profile as the app shows it: whether it can answer on this device, whether its brain is ready, its agent's own name, and its entry here. */
+export type ProfileView = AgentProfile & { available: boolean; ready?: boolean; note?: string; agentName?: string; setup?: { command: string; args: string[]; env?: Record<string, string>; cwd?: string; via: ExternalVia } };
 export interface ProfilesState {
   default: string;
   profiles: ProfileView[];
@@ -124,6 +124,13 @@ export const useDefaultProfile = () => {
 
 /** A media ref (files/…) as a URL the app can load. */
 export const mediaUrl = (ref: string) => `/media/${ref}`;
+
+/** Profiles the empty-state coin/banner cycles through: prefer ready agents so cycling wraps cleanly instead of landing on an unconfigured launchpad. */
+export function coinCycleProfiles(profiles: ProfileView[]): ProfileView[] {
+  const avail = profiles.filter((p) => p.available);
+  const ready = avail.filter((p) => p.ready !== false);
+  return ready.length ? ready : avail;
+}
 
 /** Opens Settings → AI at the agents. */
 export const AGENTS_ANCHOR = "/settings#ai-agents";

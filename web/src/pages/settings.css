@@ -1,8 +1,7 @@
 /* Keep personal details and optional connections in the page's reading flow. */
-[data-settings-mode] :is([data-group="profile"], [data-group="account"]) > :is(h1, h2) {
+[data-settings-mode] [data-group="account"] > :is(h1, h2) {
   margin-bottom: 16px;
 }
-.settings-profile-row,
 .settings-sync-toggle,
 .settings-back-home {
   display: flex;
@@ -15,18 +14,16 @@
   font-weight: 540;
   overflow-wrap: anywhere;
 }
-.settings-profile-row,
 .settings-sync-toggle {
   width: 100%;
   padding: 14px 4px;
   border-top: 1px solid var(--et-hairline);
 }
-.settings-profile-row:hover,
 .settings-sync-toggle:hover,
 .settings-back-home:hover {
   color: var(--highlight);
 }
-:is(.settings-profile-row, .settings-sync-toggle, .settings-back-home):focus-visible {
+:is(.settings-sync-toggle, .settings-back-home):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   border-radius: 10px;

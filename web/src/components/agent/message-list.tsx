@@ -34,7 +34,7 @@ import { THEME_EVENT } from "@/lib/theme";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
-import { mediaUrl, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
+import { coinCycleProfiles, mediaUrl, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { AgentAvatar, AgentCoin } from "@/components/agent-avatar";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import {
@@ -323,7 +323,7 @@ export const EmptyState = memo(function EmptyState({
   const welcome = useAskWelcome({ today, seedKey: seedKey ?? null });
   const nextAfterBanner = useMemo(() => {
     if (!profile || !onPickProfile) return null;
-    const avail = profiles.filter((p) => p.available);
+    const avail = coinCycleProfiles(profiles);
     if (!avail.length) return null;
     const idx = avail.findIndex((p) => p.id === profile.id);
     const next = avail[(idx + 1) % avail.length];
@@ -349,28 +349,23 @@ export const EmptyState = memo(function EmptyState({
     );
   const unavailable = Boolean(profile && !profile.available);
   return (
-    <div className="mt-auto flex flex-col items-center pb-6 text-center" data-ask-welcome={welcome.id}>
-      <div className="agent-empty-orb">
-        {profile ? (
-          <AgentCoin
-            profile={profile}
-            onPick={onPickProfile}
-            onFlipChange={onFlipChange}
-            size={68}
-            avatarClassName="!shadow-none ring-2 ring-primary"
-          />
-        ) : (
-          <Logo tile className="size-16 rounded-[18px] ring-2 ring-primary/85 ring-offset-[3px] ring-offset-background" />
-        )}
-      </div>
-      <h1 className="agent-empty-title mt-4 text-[25px] leading-[1.2] text-foreground phone:text-[22px]">
-        {welcome.title}
-      </h1>
-      <p className="mt-1.5 max-w-[36ch] text-[17px] leading-[1.35] font-normal tracking-[-0.015em] text-muted-foreground phone:text-[15.5px]">
+    <div className="mt-auto flex w-full flex-col items-center gap-4 pb-[22px] text-center" data-ask-welcome={welcome.id}>
+      {profile ? (
+        <AgentCoin
+          profile={profile}
+          onPick={onPickProfile}
+          onFlipChange={onFlipChange}
+          size={68}
+          avatarClassName="!shadow-none ring-2 ring-primary"
+        />
+      ) : (
+        <Logo className="size-[56px]" />
+      )}
+      <h1 className="agent-empty-title max-w-full text-balance text-foreground">
         {welcome.subtitle}
-      </p>
+      </h1>
       {unavailable && (
-        <p className="mt-2 max-w-[46ch] text-[13.5px] leading-relaxed text-foreground/75" data-agent-bubble>
+        <p className="mt-0.5 max-w-[46ch] text-[13.5px] leading-relaxed text-foreground/75" data-agent-bubble>
           {t("agent.profileUnavailable", { note: agentProfileNote(profile!.note, t) })}
         </p>
       )}

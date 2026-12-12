@@ -1002,32 +1002,18 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
 /* The banner's own ground takes the page's colour: on a dark theme only what is lighter than the page shows, on a light theme only what is darker. The blend sits on the wrapper, because its entrance animation makes it a layer of its own. */
 [data-agent-empty]:has(.agent-banner) { mix-blend-mode: multiply; }
 .dark [data-agent-empty]:has(.agent-banner) { mix-blend-mode: lighten; }
-.agent-empty-title { font-family: var(--font-sans); font-weight: 650; letter-spacing: -0.03em; }
-[data-ask-welcome] { position: relative; isolation: isolate; }
-.agent-empty-orb { position: relative; display: inline-grid; place-items: center; }
-.agent-empty-orb::before {
-  --orb-bg: var(--achat-bg, var(--background));
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: 300px;
-  height: 300px;
-  /* Opaque-to-opaque `closest-side` radial ramp: triggers Skia's native floating-point ordered dithering
-     instead of 8-bit premultiplied alpha quantization (zero concentric rings, zero outer clip). */
-  background-image: radial-gradient(
-    circle closest-side,
-    color-mix(in oklab, var(--primary) 6.5%, var(--orb-bg)) 0%,
-    color-mix(in oklab, var(--primary) 5.2%, var(--orb-bg)) 16%,
-    color-mix(in oklab, var(--primary) 3.6%, var(--orb-bg)) 32%,
-    color-mix(in oklab, var(--primary) 2.1%, var(--orb-bg)) 48%,
-    color-mix(in oklab, var(--primary) 1.0%, var(--orb-bg)) 64%,
-    color-mix(in oklab, var(--primary) 0.35%, var(--orb-bg)) 78%,
-    color-mix(in oklab, var(--primary) 0.08%, var(--orb-bg)) 89%,
-    var(--orb-bg) 100%
-  );
-  pointer-events: none;
+.agent-empty-title {
+  font-family: var(--font-sans);
+  font-size: clamp(22px, 4.5cqi, 29px);
+  font-weight: 555;
+  letter-spacing: -0.04em;
+  line-height: 1.16;
 }
-.agent-empty-orb > * { position: relative; }
+[data-ask-welcome] { position: relative; isolation: isolate; container-type: inline-size; }
+.agent-empty-links { container-type: inline-size; }
+@container (max-width: 340px) {
+  .agent-empty-dot { display: none; }
+}
 /* Coin-flip avatar on an empty chat: 3D spin in place to the next agent (180°) or a full 360° spin when alone. */
 .agent-coin-btn { perspective: 360px; -webkit-tap-highlight-color: transparent; }
 .agent-coin-tilt, .agent-coin-rotor { transform-style: preserve-3d; }

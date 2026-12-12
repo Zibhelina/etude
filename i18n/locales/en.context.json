@@ -30589,5 +30589,17 @@
   "localAgents.scanFailed": {
     "description": "Desktop local agent setup in Etudex and AI settings. Couldn’t check for local agents. Try again.",
     "kind": "error"
+  },
+  "agent.starter.notesToCardsShort": {
+    "description": "Compact text link below the empty Ask composer that prefills converting notes into flashcards",
+    "kind": "button"
+  },
+  "agent.starter.quizWeakShort": {
+    "description": "Compact text link below the empty Ask composer that prefills quizzing missed material",
+    "kind": "button"
+  },
+  "agent.starter.explainVisualShort": {
+    "description": "Compact text link below the empty Ask composer that prefills requesting a visual explanation",
+    "kind": "button"
   }
 }

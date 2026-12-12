@@ -1,15 +1,19 @@
-// Settings → Profile. The same banner artwork and picker are also used in profile dialogs.
-import { useEffect, useId, useRef, useState } from "react";
-import { Image as ImageIcon, Pencil } from "lucide-react";
+// The top of Settings: your banner across the whole page, your picture over its bottom edge, your name (edit it
+// in place) and how this collection syncs; the settings start under it. The picture opens the picture dialog; Change banner opens "Your banner".
+// Nothing here remounts the page: banners cross-fade in place, dialogs fade over it.
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Camera, Check, Image as ImageIcon, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { AvatarPic } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
+import { fmtDate, fmtNumber, useI18n, type TranslateFn } from "@/lib/i18n";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { openAvatarDialog, useAvatar, useMyName, type Avatar } from "@/lib/avatar";
+import { openAvatarDialog, saveName, useAvatar, useMyName, type Avatar } from "@/lib/avatar";
 import { BANNER_PRESETS, readBannerImage, sameBanner, saveBanner, uploadBannerImage, useBanner, type Banner } from "@/lib/banner";
 import { useEtudeSrc } from "@/lib/local-url";
 import { useNarrow } from "@/lib/device";
+import { STATUS_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
+import { REVEAL_EVENT } from "@/components/settings-ui";
 import type { AccountStatus } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
@@ -163,32 +167,189 @@ function BannerFade({ value, avatar, className }: { value: Draft; avatar: Avatar
   );
 }
 
-/** Profile is a destination, not a cover above every Settings screen. The shared
- * picture dialog edits the local name and picture together. */
-export function ProfileHeader({ acct }: { acct: AccountStatus | null }) {
+// ---------------------------------------------------------------- the header
+
+function syncedAgo(iso: string, now: number, t: TranslateFn) {
+  const m = Math.round((now - new Date(iso).getTime()) / 60000);
+  if (m < 1) return t("settings.profile.syncedJustNow");
+  if (m < 60) return t("settings.profile.syncedMinAgo", { count: m, n: fmtNumber(m) });
+  const h = Math.round(m / 60);
+  if (h < 24) return t("settings.profile.syncedHourAgo", { count: h, n: fmtNumber(h) });
+  return t("settings.profile.syncedDate", { date: fmtDate(iso, { month: "short", day: "numeric" }) });
+}
+
+/** Scrolls to the account's sign-in form and puts the cursor in its email field. */
+function goToSignIn() {
+  window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: "signin" }));
+  const focusForm = () => {
+    const form = document.querySelector<HTMLElement>("[data-account-signin]");
+    const target = form ?? document.querySelector<HTMLElement>('[data-group="account"]');
+    if (!target) return;
+    target.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" });
+    const row = target.closest("[data-settings-row]") ?? target;
+    row.classList.remove("settings-flash");
+    void (row as HTMLElement).offsetWidth;
+    row.classList.add("settings-flash");
+    form?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  };
+  if (document.querySelector("[data-account-signin]")) focusForm();
+  else window.setTimeout(focusForm, 60);
+}
+
+/** `inner` lines the picture and name up with the page below (its max width and side padding). */
+export function ProfileHeader({ acct, inner, onSignIn }: { acct: AccountStatus | null; inner?: string; onSignIn?: () => void }) {
   const { t } = useI18n();
   const avatar = useAvatar();
   const banner = useBanner();
-  const name = useMyName() || acct?.me?.displayName || acct?.me?.email || "";
-  const letter = name.trim().charAt(0).toUpperCase();
+  const savedName = useMyName();
+  const phone = useNarrow();
+  const signedIn = !!acct?.signedIn && !!acct.me;
+  const email = acct?.me?.email ?? null;
+  const fallback = (acct?.me?.displayName?.trim() || (typeof localStorage !== "undefined" ? localStorage.getItem("etude.shell.name") : "") || email || "").trim();
+  const shown = savedName || fallback;
+  const letter = shown.charAt(0).toUpperCase();
+
+  // Sync's last run, kept current by the app's automatic syncs.
+  const [lastSync, setLastSync] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    let live = true;
+    void syncStatus().then((s) => live && setLastSync(s?.lastSync ?? null));
+    const h = (e: Event) => {
+      const s = (e as CustomEvent<SyncSeen>).detail;
+      if (s?.lastSync) setLastSync(s.lastSync);
+    };
+    window.addEventListener(STATUS_EVENT, h);
+    const t = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => ((live = false), window.removeEventListener(STATUS_EVENT, h), window.clearInterval(t));
+  }, []);
+
+  // A small pop on the picture whenever the picture or the banner is saved (not on first paint).
+  const pic = useRef<HTMLSpanElement>(null);
+  const first = useRef(true);
+  const popKey = `${JSON.stringify(avatar)}|${JSON.stringify(banner)}`;
+  useLayoutEffect(() => {
+    if (first.current) return void (first.current = false);
+    const el = pic.current;
+    if (!el || reduced()) return;
+    el.classList.remove("ph-pop");
+    void el.offsetWidth;
+    el.classList.add("ph-pop");
+  }, [popKey]);
+
+  // The name, edited in place: Enter or leaving the field saves, Esc puts it back.
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(savedName);
+  const input = useRef<HTMLInputElement>(null);
+  const cancelled = useRef(false);
+  const startEdit = () => {
+    cancelled.current = false;
+    setName(savedName);
+    setEditing(true);
+  };
+  const commit = async () => {
+    setEditing(false);
+    if (cancelled.current) return;
+    const n = name.replace(/\s+/g, " ").trim();
+    if (n === savedName) return;
+    try {
+      await saveName(n);
+      toast.success(n ? t("settings.profile.nameSaved") : t("settings.profile.nameCleared"));
+    } catch (e) {
+      toast.error(t("settings.profile.nameSaveFailed"), { description: (e as Error).message });
+    }
+  };
+
   const [bannerOpen, setBannerOpen] = useState(false);
+
   return (
-    <div data-profile-header>
-      <button type="button" className="settings-profile-row" data-settings-row data-profile-picture onClick={openAvatarDialog}>
-        <AvatarPic value={avatar} size={48} initial={letter || undefined} />
-        <span className="min-w-0 flex-1">
-          <span data-settings-title>{t("settings.profile.avatar.dialogTitle")}</span>
-          <span className="block truncate text-sm font-normal text-muted-foreground" data-profile-name>{name || t("settings.profile.addYourName")}</span>
-        </span>
-        <Pencil className="size-4 shrink-0 text-muted-foreground" />
-      </button>
-      <button type="button" className="settings-profile-row" data-settings-row data-banner-pill onClick={() => setBannerOpen(true)}>
-        <span className="relative h-9 w-12 shrink-0 overflow-hidden rounded-[10px]" data-profile-cover>
-          <BannerFade value={banner} avatar={avatar} />
-        </span>
-        <span className="flex-1" data-settings-title>{t("settings.profile.changeBanner")}</span>
-        <Pencil className="size-4 shrink-0 text-muted-foreground" />
-      </button>
+    <div data-profile-header data-settings-row className="@container/ph relative">
+      <span data-settings-title className="sr-only">{t("settings.profile.yourPicture")}</span>
+      <div className="group/cover relative h-[clamp(140px,14vw,184px)] phone:h-[calc(140px+env(safe-area-inset-top))]" data-profile-cover>
+        <BannerFade value={banner} avatar={avatar} />
+        <div className={cn("pointer-events-none absolute inset-x-0 bottom-3.5 z-[2] mx-auto flex w-full justify-end @max-[34rem]/ph:top-[calc(0.75rem+env(safe-area-inset-top))] @max-[34rem]/ph:bottom-auto", inner)}>
+          <button type="button" onClick={() => setBannerOpen(true)} aria-label={t("settings.profile.changeBanner")} data-banner-pill className="et-cover-glass pointer-events-auto inline-flex h-8 translate-y-1 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold text-white opacity-0 transition-[opacity,translate,filter] duration-200 hover:brightness-110 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover/cover:translate-y-0 group-hover/cover:opacity-100 motion-reduce:translate-y-0 motion-reduce:transition-none [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100">
+            <ImageIcon className="size-3.5" /> <span className="@max-[34rem]/ph:hidden">{t("settings.profile.changeBanner")}</span><span className="@min-[34rem]/ph:hidden">{t("settings.profile.banner")}</span>
+          </button>
+        </div>
+      </div>
+      <div className={cn("mx-auto w-full", inner)}>
+        <div className="relative -mt-[60px] flex items-end gap-x-5 gap-y-3 @max-[34rem]/ph:-mt-[48px] @max-[34rem]/ph:flex-wrap" data-profile-row>
+          <button type="button" onClick={openAvatarDialog} aria-label={t("settings.profile.changePicture")} data-profile-picture className="group/pic relative order-1 shrink-0 rounded-full outline-ring focus-visible:outline-3 focus-visible:outline-offset-3">
+            <span ref={pic} className="block rounded-full shadow-[0_0_0_5px_var(--background)] transition-[filter] duration-150 group-hover/pic:brightness-95">
+              <AvatarPic value={avatar} size={phone ? 96 : 120} initial={letter || undefined} className={avatar ? undefined : "shadow-[inset_0_0_0_1px_var(--border)]"} />
+            </span>
+            <span aria-hidden className="absolute right-[3%] bottom-[3%] grid size-[30px] place-items-center rounded-full bg-card text-foreground shadow-[0_0_0_3px_var(--background),inset_0_0_0_1px_var(--border),0_2px_6px_rgb(0_0_0/0.14)] dark:bg-muted scale-75 opacity-0 transition-[opacity,scale] duration-150 group-hover/pic:scale-100 group-hover/pic:opacity-100 group-focus-visible/pic:scale-100 group-focus-visible/pic:opacity-100 motion-reduce:transition-none [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100" data-profile-camera>
+              <Camera className="size-[15px]" strokeWidth={2} />
+            </span>
+          </button>
+          <div className="order-2 mt-[68px] min-w-0 flex-1 pb-1 @max-[34rem]/ph:order-3 @max-[34rem]/ph:mt-0 @max-[34rem]/ph:basis-full" data-profile-who>
+            <div className="score-serif score-display mb-2 min-w-0 text-[30px] leading-[1.12] text-foreground @max-[34rem]/ph:text-[27px]">
+              {editing ? (
+                <span className="ph-edit relative inline-flex max-w-full items-center gap-1.5 py-0.5" data-profile-name-edit>
+                  <span className="relative inline-grid min-w-0 max-w-full">
+                    <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre pr-1">{name || fallback || t("settings.profile.addYourName")}</span>
+                    <input
+                      ref={input}
+                      autoFocus
+                      onFocus={(e) => e.currentTarget.select()}
+                      value={name}
+                      maxLength={40}
+                      onChange={(e) => setName(e.target.value)}
+                      onBlur={() => void commit()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") (e.preventDefault(), input.current?.blur());
+                        else if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), (cancelled.current = true), input.current?.blur());
+                      }}
+                      placeholder={fallback || t("settings.profile.addYourName")}
+                      aria-label={t("settings.profile.yourName")}
+                      data-profile-name-input
+                      className="col-start-1 row-start-1 w-full min-w-[4ch] border-0 bg-transparent p-0 font-[inherit] text-[length:inherit] leading-[inherit] tracking-[inherit] text-foreground caret-primary outline-none selection:bg-primary/25 placeholder:font-sans placeholder:text-[20px] placeholder:leading-[1.5] placeholder:font-medium placeholder:tracking-[-0.01em] placeholder:text-muted-foreground/60"
+                    />
+                    <span aria-hidden className="ph-line pointer-events-none absolute inset-x-0 -bottom-[5px] h-[2px] origin-left rounded-full bg-primary" />
+                  </span>
+                  <span className="ph-acts ml-1 inline-flex shrink-0 items-center gap-1">
+                    <button type="button" aria-label={t("settings.profile.saveNameAria")} data-profile-name-save onMouseDown={(e) => e.preventDefault()} onClick={() => input.current?.blur()} className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 active:scale-95">
+                      <Check className="size-4" strokeWidth={2.6} />
+                    </button>
+                    <button type="button" aria-label={t("settings.common.cancel")} data-profile-name-cancel onMouseDown={(e) => e.preventDefault()} onClick={() => ((cancelled.current = true), input.current?.blur())} className="grid size-7 place-items-center rounded-full bg-muted text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-[color,transform] hover:scale-105 hover:text-foreground active:scale-95">
+                      <X className="size-4" strokeWidth={2.4} />
+                    </button>
+                  </span>
+                </span>
+              ) : (
+                <button type="button" onClick={startEdit} data-profile-name aria-label={t("settings.profile.nameButtonAria", { name: shown || t("settings.profile.nameNotSet") })} className="group/nm -mx-1.5 inline-flex max-w-[calc(100%+0.75rem)] items-center gap-2 rounded-lg px-1.5 py-0.5 text-left outline-ring transition-colors hover:bg-muted focus-visible:outline-2">
+                  <span className={cn("truncate", !shown && "font-sans text-[20px] leading-[1.5] font-medium tracking-[-0.01em] text-muted-foreground")}>{shown || t("settings.profile.addYourName")}</span>
+                  <Pencil className="size-[15px] shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/nm:opacity-100 group-focus-visible/nm:opacity-100 [@media(pointer:coarse)]:opacity-70" />
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[14px] text-muted-foreground @max-[22rem]/ph:flex-col @max-[22rem]/ph:items-start" data-profile-sub>
+              {signedIn ? (
+                <>
+                  {lastSync && (
+                    <>
+                      <span className="inline-flex items-center gap-[7px]" data-profile-synced>
+                        <span aria-hidden className="size-2 rounded-full bg-success" />
+                        {syncedAgo(lastSync, now, t)}
+                      </span>
+                      <span aria-hidden data-dot className="text-muted-foreground/50 @max-[22rem]/ph:hidden">·</span>
+                    </>
+                  )}
+                  <span className="min-w-0 [overflow-wrap:anywhere]" data-profile-email>{email}</span>
+                </>
+              ) : (
+                <>
+                  <span>{t("settings.profile.onlyOnThisDevice")}</span>
+                  <span aria-hidden data-dot className="text-muted-foreground/50 @max-[22rem]/ph:hidden">·</span>
+                  <button type="button" onClick={onSignIn ?? goToSignIn} className="font-semibold text-primary underline-offset-2 hover:underline" data-profile-signin>{t("settings.profile.signInToSync")}</button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+      <span data-settings-title className="sr-only">{t("settings.profile.banner")}</span>
       <BannerDialog open={bannerOpen} onOpenChange={setBannerOpen} avatar={avatar} saved={banner} letter={letter} />
     </div>
   );

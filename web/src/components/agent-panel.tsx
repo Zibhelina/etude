@@ -1,5 +1,5 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
-import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type TypeSummary } from "@/lib/api";
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, folderBase, FolderPicker, PermissionPicker, PILL, useLocalProgress, type SessionFacts } from "@/components/agent-controls";
@@ -2316,31 +2316,6 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
         )}
       </div>
 
-      {quietEmpty && (
-        <div
-          data-ask-starter-chips
-          className="mx-auto flex w-full max-w-[608px] flex-wrap items-center justify-center gap-2 px-4 pb-3 phone:px-3.5"
-        >
-          {([
-            "agent.starter.notesToCards",
-            "agent.starter.quizWeak",
-            "agent.starter.explainVisual",
-          ] as const).map((key) => {
-            const label = t(key);
-            return (
-              <button
-                key={key}
-                type="button"
-                data-suggestion
-                onClick={() => prefill(label)}
-                className="inline-flex min-h-[34px] max-w-full items-center rounded-full border border-[var(--et-tile-border)] bg-background px-3.5 py-1.5 text-[13px] font-medium text-foreground/85 transition-colors outline-ring hover:border-foreground/25 hover:bg-accent hover:text-foreground focus-visible:outline-2 pointer-coarse:min-h-[40px]"
-              >
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
       {!notConfigured && <div
         data-agent-composer-wrap
         className={cn(
@@ -2352,6 +2327,30 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
       >
         <Composer chat={chat} phone={phone} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
       </div>}
+      {quietEmpty && (
+        <div
+          data-ask-starter-chips
+          className="agent-empty-links mx-auto flex w-full max-w-[608px] flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 pt-7 phone:gap-x-2.5 phone:px-3.5 phone:pt-6"
+        >
+          {([
+            ["agent.starter.notesToCardsShort", "agent.starter.notesToCards"],
+            ["agent.starter.quizWeakShort", "agent.starter.quizWeak"],
+            ["agent.starter.explainVisualShort", "agent.starter.explainVisual"],
+          ] as const).map(([labelKey, promptKey], i) => (
+            <Fragment key={promptKey}>
+              {i > 0 && <span aria-hidden className="agent-empty-dot size-[3px] shrink-0 rounded-full bg-muted-foreground/75" />}
+              <button
+                type="button"
+                data-suggestion
+                onClick={() => prefill(t(promptKey))}
+                className="inline-flex min-h-[30px] max-w-full cursor-pointer items-center rounded-[5px] px-0.5 text-[13px] font-[475] tracking-[-0.008em] text-[color-mix(in_oklab,var(--foreground)_68%,transparent)] transition-colors outline-ring hover:text-foreground focus-visible:outline-2 pointer-coarse:min-h-[38px] phone:text-[12.5px]"
+              >
+                <span className="truncate">{t(labelKey)}</span>
+              </button>
+            </Fragment>
+          ))}
+        </div>
+      )}
       {quietEmpty && <div className="mt-2.5 min-h-0 flex-[1.15_1_auto] shrink-0" />}
       </div>
       </div>

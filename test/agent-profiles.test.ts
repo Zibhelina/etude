@@ -520,3 +520,28 @@ test("a harness's working folder: kept on this device's agent, shown in the card
     e.close();
   }
 });
+
+test("agent profiles: ready reflects whether each profile can actually answer right now", async () => {
+  const dir = temp();
+  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
+  try {
+    e.updateSettings({
+      ai: {
+        ...e.settings().ai,
+        assistantEnabled: true,
+        agents: [{ id: "local-node", name: "Local", command: process.execPath, args: [] }],
+      },
+    });
+    e.editAgentProfile("minimi", { brain: { kind: "model", model: "chatgpt:gpt-5" } });
+    e.addAgentProfile({ id: "local-node", name: "Local", brain: { kind: "external", agent: "local-node" } });
+    const list = agentFor(e).profiles().profiles;
+    const minimi = list.find((p) => p.id === "minimi")!;
+    const local = list.find((p) => p.id === "local-node")!;
+    assert.equal(minimi.available, true);
+    assert.equal(minimi.ready, false);
+    assert.equal(local.available, true);
+    assert.equal(local.ready, true);
+  } finally {
+    e.close();
+  }
+});

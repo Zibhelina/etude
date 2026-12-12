@@ -1,6 +1,6 @@
 import { currentLocale, fmtHour, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Search, Shield, UserRound, X } from "lucide-react";
+import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Search, Shield, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -45,7 +45,6 @@ type Mode = "page" | "split" | "phone";
 const ALL_GROUPS = [
   { id: "study", label: "Study", icon: Clock },
   { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "profile", label: "Profile", icon: UserRound },
   { id: "account", label: "Account & Sync", icon: Cloud },
   { id: "privacy", label: "Privacy", icon: Shield },
   { id: "ai", label: "AI tools", icon: MessageSquareCheck },
@@ -60,14 +59,14 @@ const isGroup = (id: string): id is GroupId => GROUPS.some((g) => g.id === id);
 const groupLabel = (id: GroupId) => tr(`settings.section.${id}`);
 
 /** Deep links to controls inside a section. */
-const ANCHOR_GROUP: Record<string, GroupId> = { sync: "account", navigation: "appearance", "ai-agents": "ai", cleanup: "data", desktop: "about" };
+const ANCHOR_GROUP: Record<string, GroupId> = { profile: "account", sync: "account", navigation: "appearance", "ai-agents": "ai", cleanup: "data", desktop: "about" };
 
 /** What search knows: [section, row title as shown, extra words]. A row inside a fold names the fold. */
 const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "account", label: "Sync", words: "sync now synced encrypted devices storage plan subscription billing", fold: "signin" },
   { g: "account", label: "Other sync options", words: "sync folder server self-hosted", fold: "other-sync" },
-  { g: "profile", label: "Your picture", words: "picture avatar photo profile emoji character face initial name" },
-  { g: "profile", label: "Banner", words: "banner cover header background profile image" },
+  { g: "account", label: "Your picture", words: "picture avatar photo profile emoji character face initial name" },
+  { g: "account", label: "Banner", words: "banner cover header background profile image" },
   { g: "account", label: "Sign in or create an account", words: "account email login sign in code recovery", fold: "signin" },
   { g: "account", label: "Passkeys", words: "passkey fingerprint face touch id login" },
   { g: "account", label: "Devices", words: "device iphone mac sign out" },
@@ -277,6 +276,9 @@ function land(el: Element | null, smooth = true) {
 }
 
 
+/** Search hits that live in the profile header rather than in a section. */
+const PROFILE_HITS = new Set(["Your picture", "Banner"]);
+
 function findRow(page: HTMLElement | null, g: GroupId, label: string): Element | null {
   const root = page?.querySelector(`[data-group="${g}"]`);
   if (!root) return null;
@@ -463,6 +465,11 @@ export function SettingsPage() {
   const goHit = (h: Hit) => {
     setQ("");
     searchRef.current?.blur();
+    if (PROFILE_HITS.has(h.label)) {
+      if (mode === "phone") setActive(null);
+      requestAnimationFrame(() => land(rootRef.current?.querySelector("[data-profile-header]") ?? null));
+      return;
+    }
     remember(h.g);
     if (h.fold) window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: h.fold }));
     if (mode === "page") {
@@ -575,7 +582,6 @@ export function SettingsPage() {
   const dayOk = typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 23;
 
   const intro: Record<GroupId, React.ReactNode> = {
-    profile: null,
     account: null,
     study: dayOk ? rich(tr(day > 0 && day < 7 ? "settings.page.introStudyEarly" : "settings.page.introStudy", { hour: hour12(day) })) : tr("settings.page.introStudyDefault"),
     ai: gradingOff ? rich(tr("settings.page.introAiOff")) : preset ? rich(tr("settings.page.introAiPreset", { provider: tr(`settings.page.provider.${preset}`) })) : tr("settings.page.introAiCustom"),
@@ -588,7 +594,6 @@ export function SettingsPage() {
   };
 
   const summary: Record<GroupId, string> = {
-    profile: tr("settings.page.profileSummary"),
     account: signedIn ? email ?? tr("settings.page.signedIn") : tr("settings.page.accountSummary"),
     study: dayOk ? tr("settings.page.dayStarts", { hour: hour12(day) }) : tr("settings.page.dayStartSummary"),
     ai: gradingOff ? tr("settings.common.off") : preset ? tr(`settings.page.providerSummary.${preset}`) : tr("settings.page.customSetup"),
@@ -602,8 +607,6 @@ export function SettingsPage() {
 
   const body = (g: GroupId) => {
     switch (g) {
-      case "profile":
-        return <ProfileHeader acct={acct} />;
       case "account":
         return (
           <SettingsPageContext.Provider value="account-sync">
@@ -1112,10 +1115,13 @@ export function SettingsPage() {
     </div>
   );
 
+  const openSignIn = () => goHit({ g: "account", label: "Sign in or create an account", words: "", fold: "signin" });
+
   if (mode === "phone") {
     return (
       <div ref={rootRef} data-settings-mode="phone">
-        <div className="mx-auto w-full max-w-xl px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-6">
+        {!active && <ProfileHeader acct={acct} inner="max-w-xl px-5" onSignIn={openSignIn} />}
+        <div className={cn("mx-auto w-full max-w-xl px-5 pb-6", active ? "pt-[calc(1.25rem+env(safe-area-inset-top))]" : "pt-7")}>
         {active ? (
           <>
             <button
@@ -1155,6 +1161,7 @@ export function SettingsPage() {
     const cur = active ?? spy;
     return (
       <div ref={rootRef} data-settings-mode="split">
+        <ProfileHeader acct={acct} inner="max-w-[1040px] px-8 max-sm:px-5" onSignIn={openSignIn} />
         {/* A narrow desktop window: the sections become a row of chips above the section, still the desktop layout. */}
         <div className="@container mx-auto w-full max-w-[1040px] px-8 pt-9 pb-10 max-sm:px-5">
         <h1 className="score-serif score-display mb-6 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
@@ -1192,6 +1199,7 @@ export function SettingsPage() {
 
   return (
     <div ref={rootRef} data-settings-mode="page">
+      <ProfileHeader acct={acct} inner="max-w-[1140px] px-12" onSignIn={openSignIn} />
       <div className="mx-auto w-full max-w-[1140px] px-12 pt-10 pb-10">
       <div className="grid grid-cols-[minmax(0,1fr)_180px] items-start gap-x-14">
         <div className="relative mb-11">

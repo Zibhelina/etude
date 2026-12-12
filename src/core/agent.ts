@@ -729,20 +729,23 @@ export class Agent {
 
   /**
    * Profiles with whether each can answer here: an external brain needs its agent set up on this device.
+   * `ready` reports whether the profile's brain is actually ready to answer right now (e.g. model provider
+   * configured or external agent binary present), so coin cycling wraps cleanly across ready agents.
    * `setup` is that agent's entry on this device (its command never syncs), for the agent's card in Settings.
    */
-  profiles(): { default: string; profiles: (AgentProfile & { available: boolean; note?: string; agentName?: string; setup?: { command: string; args: string[]; env?: Record<string, string>; cwd?: string; via: ExternalVia } })[] } {
+  profiles(): { default: string; profiles: (AgentProfile & { available: boolean; ready?: boolean; note?: string; agentName?: string; setup?: { command: string; args: string[]; env?: Record<string, string>; cwd?: string; via: ExternalVia } })[] } {
     const { profiles, default: def } = this.etude.agentProfiles();
     const defs = this.agentDefs();
     const here = acpAvailable();
     return {
       default: def,
       profiles: profiles.map((p) => {
-        if (p.brain.kind !== "external") return { ...p, available: true };
+        const ready = this.readiness(null, p.id).status === "ready";
+        if (p.brain.kind !== "external") return { ...p, available: true, ready };
         const brainAgent = p.brain.agent;
         const d = here ? defs.find((a) => a.id === brainAgent) : undefined;
-        if (!d) return { ...p, available: false, note: "Runs on the computer where it's set up" };
-        return { ...p, available: true, agentName: this.agentName(d), setup: { command: d.command, args: d.args, ...(d.env ? { env: d.env } : {}), ...(d.cwd ? { cwd: d.cwd } : {}), via: viaOf(d) } };
+        if (!d) return { ...p, available: false, ready: false, note: "Runs on the computer where it's set up" };
+        return { ...p, available: true, ready, agentName: this.agentName(d), setup: { command: d.command, args: d.args, ...(d.env ? { env: d.env } : {}), ...(d.cwd ? { cwd: d.cwd } : {}), via: viaOf(d) } };
       }),
     };
   }

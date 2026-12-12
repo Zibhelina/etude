@@ -106,26 +106,31 @@ const webEdition = {
     const links = `<link rel="manifest" href="${webBase}/app.webmanifest" />\n    <link rel="apple-touch-icon" href="${webBase}/apple-touch-icon.png" />\n  </head>`;
     return html.replace("</head>", () => links);
   },
-  generateBundle(_: unknown, bundle: Record<string, unknown>) {
-    if (!webBase) return;
-    const sw = renderServiceWorker(readFileSync(here("./sw.js"), "utf8"), webBase, bundle as Record<string, BundleItem>);
-    (this as any).emitFile({ type: "asset", fileName: "sw.js", source: sw });
-    const manifest = {
-      name: "Etude",
-      short_name: "Etude",
-      description: "Practice anything: flashcards that check your answers.",
-      id: `${webBase}/`,
-      start_url: `${webBase}/`,
-      scope: `${webBase}/`,
-      display: "standalone",
-      background_color: "#000000",
-      theme_color: "#000000",
-      icons: [
-        { src: `${webBase}/apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
-        { src: `${webBase}/icon-512.png`, sizes: "512x512", type: "image/png", purpose: "any" },
-      ],
-    };
-    (this as any).emitFile({ type: "asset", fileName: "app.webmanifest", source: JSON.stringify(manifest, null, 2) + "\n" });
+  // Vite removes empty CSS proxy chunks during generateBundle. A single missing URL
+  // rejects the entire offline install, so collect the final bundle after that pass.
+  generateBundle: {
+    order: "post" as const,
+    handler(_: unknown, bundle: Record<string, unknown>) {
+      if (!webBase) return;
+      const sw = renderServiceWorker(readFileSync(here("./sw.js"), "utf8"), webBase, bundle as Record<string, BundleItem>);
+      (this as any).emitFile({ type: "asset", fileName: "sw.js", source: sw });
+      const manifest = {
+        name: "Etude",
+        short_name: "Etude",
+        description: "Practice anything: flashcards that check your answers.",
+        id: `${webBase}/`,
+        start_url: `${webBase}/`,
+        scope: `${webBase}/`,
+        display: "standalone",
+        background_color: "#000000",
+        theme_color: "#000000",
+        icons: [
+          { src: `${webBase}/apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
+          { src: `${webBase}/icon-512.png`, sizes: "512x512", type: "image/png", purpose: "any" },
+        ],
+      };
+      (this as any).emitFile({ type: "asset", fileName: "app.webmanifest", source: JSON.stringify(manifest, null, 2) + "\n" });
+    },
   },
 };
 

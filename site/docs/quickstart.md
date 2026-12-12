@@ -37,11 +37,9 @@ To install the `etude` command globally on your `PATH`, either use **Settings �
 > ```
 > It opens in **Watch mode**, letting you step through graded examples before turning on scheduling.
 
-## 2. Choose your workspace & create your first deck
+## 2. Make a card
 
-On first launch, Etude lets you pick a **workspace preset** (`study` Full Study, `flashcards` Simple Flashcards, `notes` Note-Taking, `calendar` Calendar, or `agents` AI Agents) and a **comfort level** (*Simple*, *Standard*, or *Tinker*) — every step is skippable. The desktop sidebar holds **10 customizable items** starting with **Home / Morning Desk (`/start`)** (showing today's due/overdue/warm-up counts, Jump Back In recents, and 7-day upcoming schedule), and you can pick any of **5 startup home screens** (`/start`, `/`, `/notes`, `/agents`, or `/agenda`) or right-click any sidebar screen to hide or restore it non-destructively. You can also switch between **18 interface languages**, **9 built-in themes** (`midnight` default, `system`, `snow`, `night`, `graphite`, `dusk`, `contrast`, `daylight`, `paper`), custom CSS, or declarative UI plugins (**Interface Studio**, with `Ctrl+Shift+Alt+0` Safe Mode) in **Settings → Appearance**.
-
-In the app, open **Library**, click **New deck** (use `::` for subdecks, such as `Spanish::Basics` or `Networks::Delay`), then click **Add** to create a card. Pick any of the 12 built-in [card types](card-types) — for example `basic` (front/back), `cloze` (fill-in-the-blank), `numeric` (auto-graded numbers with units), `math` (algebraic equivalence), or `code`.
+On Home, write one question and its answer. Save the card, then review what you just made. You can start without choosing a workspace, creating an account or turning on AI. Use **Decks** when you want to organize cards by topic.
 
 From the CLI, `etude item add` creates the deck automatically if it does not exist yet:
 
@@ -70,7 +68,7 @@ To bulk-import a structured deck from JSON, write a `pack/1` file and run `etude
 
 ## 3. Run your first review session
 
-Click any deck in **Library** to start studying its due queue.
+Click any deck in **Decks** to start studying its due queue.
 
 - **Self-graded cards (`basic`, unlabeled `occlusion`):** Think of the answer, reveal the back, and rate your recall (**Again**, **Hard**, **Good**, or **Easy**).
 - **Script- and AI-graded cards (`typed`, `cloze`, `numeric`, `math`, `mcq`, `code`, `free`, `draw`, and interactive types):** Submit your answer inside the card. Etude computes a score from `0` to `1`, displays feedback, and highlights a suggested rating based on the deck's `autoRate` thresholds (`Good >= 0.95`, `Hard >= 0.50`, else `Again`). Confirm or override the rating to schedule the card with **FSRS-6**.
@@ -100,7 +98,7 @@ Etude opens Markdown (`.md`), code, PDFs, HTML, and native `.etude` files direct
 
 Already have `.apkg` decks or a `.colpkg` collection from Anki? Bring them straight into Etude with media, tags, image occlusion, and review history preserved:
 
-- **In the app:** Click **Import** on the Library page and select your `.apkg` or `.colpkg` file.
+- **In the app:** Click **Import** in Decks and select your `.apkg` or `.colpkg` file.
 - **From the CLI:** Preview changes safely first with `--dry-run`, then import:
 
 ```sh

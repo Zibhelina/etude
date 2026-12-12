@@ -1,0 +1,91 @@
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+export const origin = "https://etude.study";
+const repo = "https://github.com/Zibhelina/etude";
+const root = join(import.meta.dirname, "..");
+const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+export const languages = readdirSync(join(root, "i18n/locales")).filter(f => /^[^.]+\.json$/.test(f)).map(f => f.slice(0, -5)).sort();
+function git(...args: string[]) {
+  try { return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
+  catch { return ""; }
+}
+const tags = git("tag", "-l", "v*").split("\n").filter(t => /^v\d+\.\d+\.\d+$/.test(t));
+export const releases = tags.includes(`v${version}`) ? `${tags.length} numbered release tags (excluding archive copies and the Python edition).` : "";
+export function modified(...paths: string[]) {
+  return git("log", "-1", "--format=%cs", "--", ...paths) || statSync(join(root, paths[0])).mtime.toISOString().slice(0, 10);
+}
+const appDate = modified("src", "web/src", "package.json", "types", "runtime", "i18n/locales");
+const ref = (id: string) => ({ "@id": id });
+const org = ref(`${origin}/#organization`), site = ref(`${origin}/#website`);
+const app = ref(`${origin}/#software`), code = ref(`${origin}/#sourcecode`);
+const license = "https://www.gnu.org/licenses/agpl-3.0.html";
+const entities = [
+  { ...org, "@type": "Organization", name: "Etude", url: origin + "/", email: "hello@etude.study",
+    logo: { "@type": "ImageObject", url: `${origin}/icon-512.png`, width: 512, height: 512 },
+    sameAs: [repo, "https://www.youtube.com/@etudeapp", "https://www.wikidata.org/wiki/Q142410076", "https://alternativeto.net/software/etude/about/"] },
+  { ...site, "@type": "WebSite", name: "Etude", url: origin + "/", publisher: org, inLanguage: ["en", "pt-BR"],
+    potentialAction: { "@type": "SearchAction", target: `${origin}/docs/?q={search_term_string}`, "query-input": "required name=search_term_string" } },
+  { ...app, "@type": "SoftwareApplication", name: "Etude", url: origin + "/", publisher: org, applicationCategory: "EducationalApplication",
+    operatingSystem: "macOS, Windows, Linux, Web", license, softwareVersion: version, dateModified: appDate,
+    releaseNotes: `${repo}/releases/tag/v${version}`, softwareHelp: { "@type": "WebPage", url: `${origin}/docs/` },
+    downloadUrl: `${origin}/download.html`, installUrl: `${origin}/app/`, isAccessibleForFree: true, availableLanguage: languages,
+    description: "Free, open-source flashcards and local notes. Study offline without an account or AI.",
+    featureList: ["Start with one card and review it locally. AI is off by default.", "FSRS-6 spaced repetition with exam deadlines",
+      "Programmable HTML, CSS and JavaScript card types", "Notion-style Notebook, Markdown folders on desktop, Excalidraw, Kanban and PDFs",
+      "Import Anki .apkg and .colpkg files", "Optional AI grading, Ask and ACP on desktop, MCP server and CLI",
+      "Optional Sync with end-to-end encryption using a Sync password, or free self-hosting",
+      `${languages.length} interface languages, customizable sidebar and engraved deck skins`],
+    screenshot: [["app-study", "A mate-in-one chess card"], ["ws-notes-dark", "A Notebook page with equations for a pendulum"], ["app-stats", "Review history and retention in Stats"]]
+      .map(([file, caption]) => ({ "@type": "ImageObject", url: `${origin}/assets/shots/${file}.webp`, caption })),
+    offers: [{ "@type": "Offer", name: "Free forever", price: 0, priceCurrency: "USD", url: `${origin}/download.html` },
+      ...[["Basic", 5], ["Plus", 10], ["Max", 20]].map(([plan, price]) => ({ "@type": "Offer", name: `Optional Etude Sync ${plan} (monthly)`,
+        price, priceCurrency: "USD", url: `${origin}/sync`, priceSpecification: { "@type": "UnitPriceSpecification", price, priceCurrency: "USD", billingDuration: "P1M", unitCode: "MON" } }))] },
+  { ...code, "@type": "SoftwareSourceCode", name: "Etude", license, codeRepository: repo, programmingLanguage: "TypeScript", targetProduct: app, publisher: org },
+];
+
+type Page = {
+  path: string; title: string; description: string; date: string; markdown?: string; translated?: boolean;
+  parents?: [string, string][]; kind?: string; faq?: { q: string; a: string }[]; steps?: { name: string; text: string }[];
+  video?: { name: string; description: string; embedUrl: string; contentUrl: string; thumbnailUrl: string; duration: string; uploadDate: string };
+};
+const sitemap = new Map<string, string>();
+const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+export function head(p: Page) {
+  const url = origin + p.path, pt = p.path.startsWith("/pt-BR/"), en = origin + p.path.replace(/^\/pt-BR\//, "/");
+  const alternates = [["en", en], ...(p.translated ? [["pt-BR", en.replace(origin, origin + "/pt-BR")]] : []), ["x-default", en]];
+  const links = alternates.map(([lang, href]) => `<link rel="alternate" hreflang="${lang}" href="${href}">`);
+  sitemap.set(url, `  <url>\n    <loc>${url}</loc>\n    <lastmod>${p.date}</lastmod>\n${links.map(l => l.replace("<link", "    <xhtml:link").replace(">", "/>" )).join("\n")}\n  </url>`);
+  const home = pt ? "/pt-BR/" : "/";
+  const crumbs = [["Etude", home], ...p.parents ?? []];
+  if (p.path !== home) crumbs.push([p.title, p.path]);
+  const page = ref(url + "#webpage"), trail = ref(url + "#breadcrumbs");
+  const shared = { name: p.title, description: p.description, inLanguage: pt ? "pt-BR" : "en", about: app, publisher: org, dateModified: p.date };
+  const parts = [];
+  if (p.kind === "TechArticle") parts.push({ ...ref(url + "#article"), "@type": p.kind, ...shared, headline: p.title, author: org, version, mainEntityOfPage: page });
+  if (p.faq?.length) parts.push({ ...ref(url + "#faq"), "@type": "FAQPage", isPartOf: page,
+    mainEntity: p.faq.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
+  if (p.steps?.length) parts.push({ ...ref(url + "#instructions"), "@type": "HowTo", ...shared, isPartOf: page,
+    step: p.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, ...s })) });
+  if (p.video) parts.push({ ...ref(url + "#tour"), "@type": "VideoObject", ...p.video, publisher: org, about: app, isPartOf: page });
+  const graph = [...entities, { ...page, "@type": p.kind && p.kind !== "TechArticle" ? p.kind : "WebPage", ...shared, url, isPartOf: site,
+    breadcrumb: trail, hasPart: parts.map(part => ref(part["@id"])) },
+    { ...trail, "@type": "BreadcrumbList", itemListElement: crumbs.map(([name, path], i) => ({ "@type": "ListItem", name, position: i + 1, item: origin + path })) }, ...parts];
+  const image = `${origin}/assets/og.png`, alt = pt ? "Etude e Oru, o tsuru de origami" : "Etude and Oru, the origami crane";
+  const fields = {
+    "og:type": p.kind === "TechArticle" ? "article" : "website", "og:site_name": "Etude", "og:url": url, "og:locale": pt ? "pt_BR" : "en_US",
+    ...(p.translated ? { "og:locale:alternate": pt ? "en_US" : "pt_BR" } : {}),
+    "og:title": p.title, "og:description": p.description, "og:image": image, "og:image:width": "1200", "og:image:height": "630", "og:image:alt": alt,
+    "twitter:card": "summary_large_image", "twitter:title": p.title, "twitter:description": p.description, "twitter:image": image, "twitter:image:alt": alt,
+  };
+  return [`<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">`,
+    `<link rel="canonical" href="${url}">`, ...links, `<link rel="describedby" type="text/plain" href="${origin}/llms.txt">`,
+    ...(p.markdown ? [`<link rel="alternate" type="text/markdown" href="${origin}${p.markdown}">`] : []),
+    ...Object.entries(fields).map(([key, value]) => `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${escape(value)}">`),
+    `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replaceAll("<", "\\u003c")}</script>`].join("\n");
+}
+
+export function writeSitemap(out: string) {
+  writeFileSync(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${[...sitemap.values()].join("\n")}\n</urlset>\n`);
+}

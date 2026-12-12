@@ -62,7 +62,7 @@ Etude (v{{VERSION}}) is a **simple, intuitive, free, open-source (AGPL-3.0)** sp
 ## Reference
 
 :::cards
-- [CLI Reference](cli) — Automate every action across 381 CLI commands in 32 groups with stable JSON output, dry-run support, and etude commands.
+- [CLI Reference](cli) — Browse the current commands, JSON output and dry-run options.
 - [Local HTTP API & Embeds](http-api) — Localhost REST endpoints, multiplexed /api/ws WebSocket, bearer-token authentication, security guards, and the /embed study view.
 - [Security, Privacy & Data Flow](security) — Exact network flows, iframe and QuickJS sandboxes, CSS sanitization, agent guardrails, and vulnerability reporting.
 :::
@@ -71,13 +71,13 @@ Etude (v{{VERSION}}) is a **simple, intuitive, free, open-source (AGPL-3.0)** sp
 
 | Area | Capabilities in Etude v{{VERSION}} |
 | --- | --- |
-| **Workspace & Home** | **Home / Morning Desk (`/start`)** daily snapshot, Jump Back In recents, warmup queues, non-destructive backlog spreading, **10 customizable sidebar items**, **5 workspace presets**, **5 startup home choices**, **9 built-in themes** (`midnight` default), **18 interface languages**, and **Interface Studio** UI plugins with `Ctrl+Shift+Alt+0` Safe Mode. |
+| **Workspace & Home** | Make and review a first card from Home without a setup wizard. Reorder or hide sidebar tools, choose engraved deck skins and switch between 18 interface languages. |
 | **Flashcards** | 12 built-in card types (`basic` through `occlusion`), 20 interactive showcase types, procedural `generator` scripts, multi-face cards, sticky question pinning, and Anki `.apkg`/`.colpkg` import. |
 | **Scheduling** | FSRS-6 default (`ts-fsrs`) with collection-wide defaults, **Easy Days**, load balancing, today-only deck limits, automatic leech handling, per-deck exam deadlines, preset inheritance, built-in `fsrs-rs` weight optimization, prerequisite gating (`concept::`/`needs::`), plus pluggable `drill`, `leitner`, and custom `schedule.js` schedulers. |
 | **Notebook & Calendar** | 7 note kinds (`page`, `folder`, `canvas`, `pdf`, `file`, `web`, `kanban`), interactive image resize/alignment, direct side-by-side column drag, tri-state to-dos (`- [/]`), KaTeX math, runnable Python (Pyodide) & JS, Excalidraw, Kanban, wikilinks, plain local folders on disk, plus a **local SQLite Calendar** (Day/Week/Month/Year, RFC 5545 `RRULE` + IANA timezones, daily FSRS forecast, `.ics` import/export & subscriptions). |
-| **AI & Agents** | 100% optional and off by default. Supports `self`/`script`/`ai`/`hybrid` graders, BYOK (OpenRouter, Anthropic, OpenAI, Gemini, Groq, DeepSeek, xAI), ChatGPT Plus/Pro, Ollama/llama.cpp, in-app Ask panel with declarative JSON + **Manim-TS WebGL2** widgets and `/btw` side chats, ACP agents, and 19-tool `etude mcp` (15 in `--core`, 9 in `--read-only`). |
+| **AI & Agents** | Off by default. Optional grading, Ask, external ACP tools and a local MCP server. |
 | **Sync & Privacy** | Local SQLite (`~/.etude/etude.db`) + plain disk folders; no account required. Optional AES-256-GCM + Argon2id end-to-end encrypted Sync, free self-hosting, or shared folder sync. |
-| **Automation** | **381 visible CLI commands** (394 total) across **32 groups** with JSON stdout, `--dry-run` on **124** write commands, machine-readable `etude commands` catalog, idempotent `pack/1` JSON packs, multiplexed `/api/ws`, and `.ics` calendar export. |
+| **Automation** | JSON output, `--dry-run` where supported, the `etude commands` catalog, JSON packs and calendar export. |
 
 > [!TIP]
 > **For AI agents & LLM systems:** Machine-readable documentation endpoints are served alongside these pages. Start with [`/llms.txt`](../llms.txt) for the concise overview, [`/llms-full.txt`](../llms-full.txt) for the full concatenated docs corpus, or [`/docs/sitemap.md`](sitemap.md) for the complete index. You can also append `.md` to any documentation URL (for example, `/docs/quickstart.md` or `/docs/search.md`) to fetch clean Markdown directly without HTML chrome.

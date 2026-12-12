@@ -69,7 +69,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   });
   app.get("/api/notes/:id", (c) => c.json(etude.notes.get(c.req.param("id"))));
   // When the page last changed, so an open editor can notice a save made somewhere else without reading the whole page.
-  app.get("/api/notes/:id/stamp", (c) => c.json({ updated: etude.notes.get(c.req.param("id")).updated }));
+  app.get("/api/notes/:id/stamp", (c) => c.json(etude.notes.stamp(c.req.param("id"))));
   app.get("/api/notes/:id/backlinks", (c) => c.json(etude.notes.backlinks(c.req.param("id"))));
   app.get("/api/notes/:id/export", async (c) => {
     const { docToHtml, docToMarkdown } = await import("../core/notes-md.ts");
@@ -150,6 +150,15 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     const b = await body(c);
     const index = b.index === undefined || b.index === null ? undefined : Number(b.index);
     return c.json(etude.moveDeck(String(b.name ?? ""), String(b.parent ?? ""), index));
+  });
+  app.get("/api/decks/:name/tags", (c) => {
+    let name: string;
+    try {
+      name = decodeURIComponent(new URL(c.req.url).pathname.split("/").at(-2)!);
+    } catch {
+      throw new EtudeError("invalid deck name encoding", 400);
+    }
+    return c.json({ tags: etude.deckTags(name) });
   });
   app.get("/api/deck", (c) => {
     const name = c.req.query("name") ?? "";

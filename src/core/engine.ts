@@ -94,7 +94,7 @@ import {
   unusedMedia as findUnusedMedia,
   type MediaHost,
 } from "./engine-media.ts";
-import { archiveSummary as computeArchiveSummary, computeStats, type StatsHost } from "./engine-stats.ts";
+import { archiveSummary as computeArchiveSummary, computeLibraryStats, computeStats, type LibraryStats, type StatsHost } from "./engine-stats.ts";
 import {
   assetsChanged,
   assetsDiffer as typeAssetsDiffer,
@@ -723,6 +723,7 @@ export class Etude {
    */
   invalidateCaches(scope?: { items: Iterable<string> }) {
     this.deckTrees.clear();
+    this.libraryStatsCache.clear();
     this.typeCache.clear();
     this.facesKnown.clear();
     this.leftovers = null;
@@ -2588,6 +2589,32 @@ export class Etude {
     );
   }
 
+  /** Distinct tags used by non-archived items in a deck and its subdecks, sorted alphabetically. */
+  deckTags(deck: string): string[] {
+    const norm = normDeck(deck);
+    if (!norm) return [];
+    const row = this.db.get<{ name: string }>(
+      "SELECT name FROM decks WHERE name = ? COLLATE NOCASE ORDER BY (name = ?) DESC, id LIMIT 1",
+      norm,
+      norm,
+    );
+    const resolved = row?.name ?? norm;
+    const prefix = resolved + "::";
+    return this.db
+      .all<{ tag: string }>(
+        `SELECT DISTINCT t.tag
+           FROM item_tags t
+           JOIN items i ON i.id = t.item_id
+           JOIN decks d ON d.id = i.deck_id
+          WHERE i.archived = 0 AND (d.name = ? OR substr(d.name, 1, length(?)) = ?)
+          ORDER BY t.tag`,
+        resolved,
+        prefix,
+        prefix,
+      )
+      .map((r) => r.tag);
+  }
+
   setTagMeta(tag: string, meta: { instructions?: string; description?: string }) {
     const t = normTag(tag);
     this.db.run(
@@ -2954,28 +2981,30 @@ export class Etude {
     const newLast: Term = ["CASE WHEN c.state = 0 THEN 1 ELSE 0 END", "ASC", true];
     const orders: Record<string, Term[]> = {
       added: [["i.ord", "ASC"], ["c.id", "ASC"]],
-      due: [newLast, ["c.due", "ASC"]],
-      deck: [["d.name", "ASC"], ["i.ord", "ASC"]],
-      lapses: [["c.lapses", "DESC"], ["i.ord", "ASC", true]],
-      difficulty: [["c.difficulty", "DESC"], ["i.ord", "ASC", true]],
-      updated: [["i.updated", "DESC"]],
-      title: [["CASE WHEN i.title = '' THEN 1 ELSE 0 END", "ASC", true], ["i.title COLLATE NOCASE", "ASC"], ["i.ord", "ASC", true]],
-      type: [["i.type", "ASC"], ["i.ord", "ASC", true]],
-      interval: [["CASE WHEN c.state = 2 AND c.scheduled_days > 0 THEN 0 ELSE 1 END", "ASC", true], ["c.scheduled_days", "ASC"], ["i.ord", "ASC", true]],
+      due: [newLast, ["c.due", "ASC"], ["c.id", "ASC", true]],
+      deck: [["d.name", "ASC"], ["i.ord", "ASC"], ["c.id", "ASC", true]],
+      lapses: [["c.lapses", "DESC"], ["i.ord", "ASC", true], ["c.id", "ASC", true]],
+      difficulty: [["c.difficulty", "DESC"], ["i.ord", "ASC", true], ["c.id", "ASC", true]],
+      updated: [["i.updated", "DESC"], ["c.id", "ASC", true]],
+      title: [["CASE WHEN i.title = '' THEN 1 ELSE 0 END", "ASC", true], ["i.title COLLATE NOCASE", "ASC"], ["i.ord", "ASC", true], ["c.id", "ASC", true]],
+      type: [["i.type", "ASC"], ["i.ord", "ASC", true], ["c.id", "ASC", true]],
+      interval: [["CASE WHEN c.state = 2 AND c.scheduled_days > 0 THEN 0 ELSE 1 END", "ASC", true], ["c.scheduled_days", "ASC"], ["i.ord", "ASC", true], ["c.id", "ASC", true]],
       // Time since the last review over stability: recall falls as it grows, so the weakest come first.
-      recall: [["CASE WHEN c.state = 0 OR c.stability <= 0 THEN 1 ELSE 0 END", "ASC", true], ["CASE WHEN c.state = 0 OR c.stability <= 0 THEN 0 ELSE (julianday('now') - julianday(COALESCE(c.last_review, c.due))) / c.stability END", "DESC"], ["i.ord", "ASC", true]],
+      recall: [["CASE WHEN c.state = 0 OR c.stability <= 0 THEN 1 ELSE 0 END", "ASC", true], ["CASE WHEN c.state = 0 OR c.stability <= 0 THEN 0 ELSE (julianday('now') - julianday(COALESCE(c.last_review, c.due))) / c.stability END", "DESC"], ["i.ord", "ASC", true], ["c.id", "ASC", true]],
     };
     const sql = (terms: Term[]) => terms.map(([e, d, fixed]) => `${e} ${opts.reverse && !fixed ? (d === "ASC" ? "DESC" : "ASC") : d}`).join(", ");
     const ranked = (opts.order ?? "relevance") === "relevance" && c.rank;
     const order = ranked ? `${c.rank!.sql}, ${sql(orders.added)}` : sql(opts.order && Object.hasOwn(orders, opts.order) ? orders[opts.order] : orders.added);
+    const limit = opts.limit === undefined ? 100 : Math.max(0, Math.floor(Number(opts.limit) || 0));
+    const offset = opts.offset === undefined ? 0 : Math.max(0, Math.floor(Number(opts.offset) || 0));
     const from = "FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
     const total = this.db.get(`SELECT COUNT(*) AS n ${from} WHERE ${c.where}`, ...c.params)!.n;
     const rows = this.db.all(
       `SELECT c.*, i.type, i.fields, i.tags, i.source, i.archived, i.title, i.updated, d.name AS deck ${from} WHERE ${c.where} ORDER BY ${order} LIMIT ? OFFSET ?`,
       ...c.params,
       ...(ranked ? c.rank!.params : []),
-      opts.limit ?? 100,
-      opts.offset ?? 0,
+      limit,
+      offset,
     );
     const t = now();
     const cfgs = new Map<string, PresetConfig>();
@@ -4610,6 +4639,27 @@ export class Etude {
   stats(scope: StudyScope = {}, days = 30) {
     return computeStats(this.statsHost, scope, days);
   }
+
+  /**
+   * Lightweight summary for Library (`today`, `days`, `streak`, `[today, tomorrow]` forecast),
+   * cached against `Db.changeStamp()`, scope, days, and study day.
+   */
+  libraryStats(scope: StudyScope = {}, days = 14): LibraryStats {
+    const d = Math.max(1, Math.min(3660, Math.floor(Number(days) || 14)));
+    const t = now();
+    const stamp = this.db.changeStamp();
+    const dayKey = sched.studyDayKey(this.dayStart(t));
+    const scopeKey = JSON.stringify({ deck: scope.deck ?? null, query: scope.query ?? null });
+    const key = `${scopeKey}|${d}`;
+    const hit = this.libraryStatsCache.get(key);
+    const queryFresh = !scope.query || (hit && t.getTime() - hit.at >= 0 && t.getTime() - hit.at < DECK_TREE_MS);
+    if (hit && hit.stamp === stamp && hit.dayKey === dayKey && queryFresh) return hit.value;
+    const value = computeLibraryStats(this.statsHost, scope, d);
+    if (this.libraryStatsCache.size >= 32) this.libraryStatsCache.clear();
+    this.libraryStatsCache.set(key, { stamp: this.db.changeStamp(), dayKey, at: t.getTime(), value });
+    return value;
+  }
+  private libraryStatsCache = new Map<string, { stamp: string; dayKey: string; at: number; value: LibraryStats }>();
 
   // ------------------------------------------------------------- packs
 

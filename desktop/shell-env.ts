@@ -25,27 +25,46 @@ export function parseShellEnv(output: string): Record<string, string> | null {
  * The login shell's environment, or null when there's no need (Windows, or started from a terminal,
  * which already passed its own) or the shell didn't answer within the timeout.
  */
-export function loginShellEnv(timeoutMs = 10_000): Promise<Record<string, string> | null> {
+export function loginShellEnv(timeoutMs = 5_000): Promise<Record<string, string> | null> {
   if (process.platform === "win32" || process.env.TERM || process.execPath.includes("'")) return Promise.resolve(null);
   const shell = process.env.SHELL || (process.platform === "darwin" ? "/bin/zsh" : "/bin/sh");
   // This same program, in Node mode, prints the environment the shell set up.
   const print = `'${process.execPath}' -e 'process.stdout.write("${MARK}" + JSON.stringify(process.env) + "${MARK}")'`;
   return new Promise((done) => {
     let out = "";
-    let child;
+    let settled = false;
+    let child: ReturnType<typeof spawn>;
     try {
       child = spawn(shell, ["-ilc", print], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ELECTRON_NO_ATTACH_CONSOLE: "1" }, stdio: ["ignore", "pipe", "ignore"], detached: true });
     } catch {
       return done(null);
     }
+    const finish = (value: Record<string, string> | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      child.stdout?.removeAllListeners("data");
+      child.stdout?.destroy();
+      done(value);
+    };
     const timer = setTimeout(() => {
       try {
         process.kill(-child.pid!, "SIGKILL");
       } catch {}
-      done(null);
+      finish(null);
     }, timeoutMs);
-    child.stdout.on("data", (d: Buffer) => (out += d));
-    child.on("error", () => (clearTimeout(timer), done(null)));
-    child.on("close", () => (clearTimeout(timer), done(parseShellEnv(out))));
+    timer.unref?.();
+    child.stdout?.on("data", (d: Buffer) => {
+      out += d;
+      if (!settled && out.includes(MARK)) {
+        const parsed = parseShellEnv(out);
+        if (parsed) {
+          child.unref();
+          finish(parsed);
+        }
+      }
+    });
+    child.on("error", () => finish(null));
+    child.on("close", () => finish(parseShellEnv(out)));
   });
 }

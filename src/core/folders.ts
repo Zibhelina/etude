@@ -203,6 +203,7 @@ const SKIP_NAMES = new Set(["Thumbs.db", "desktop.ini", ".DS_Store"]);
 /** Never walked when looking for a file by name or by its words. */
 export const HEAVY = ["node_modules", "__pycache__"];
 const EMPTY_DOC = { type: "doc", content: [] };
+const NAME_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const iso = (ms: number) => new Date(Math.round(ms)).toISOString();
 const parentRel = (rel: string) => (rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -250,6 +251,7 @@ export class Folders {
   private readonly db: Db;
   private readonly mediaDir: string;
   private ready = false;
+  private cachedOrderStamp: { dbStamp: string; stamp: string } | null = null;
   /** Set by the collection: how Sync stands for a path (src/core/sync/folder-files.ts), and guards before close or move. */
   syncState: ((id: string) => "root" | "inside" | null) | null = null;
   beforeClose: ((folderId: string) => void) | null = null;
@@ -363,28 +365,39 @@ export class Folders {
 
   // ---------------------------------------------------------------- where things are
 
+  private makeCtx(): { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> } {
+    const all = this.list();
+    return { all, byId: new Map(all.map((f) => [f.id, f])), realRoots: new Map() };
+  }
+
+  private arrangedSet(ctx?: { arranged?: Set<string> }): Set<string> {
+    if (ctx?.arranged) return ctx.arranged;
+    const set = new Set(this.db.all("SELECT dir FROM local_order").map((r) => String(r.dir)));
+    if (ctx) ctx.arranged = set;
+    return set;
+  }
+
   /**
    * A note id as a place on disk. Refuses anything that would leave the folder, and anything under a name that
    * starts with a dot unless the folder shows those (so .git or .env can't be read or written through an id made
    * up by hand). `inner` is for the app's own moves into and out of the trash.
    */
-  private at(id: string, inner = false): { folder: LocalFolder; rel: string; full: string } {
+  private at(
+    id: string,
+    inner = false,
+    ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> },
+  ): { folder: LocalFolder; rel: string; full: string } {
     if (!isFsId(id)) throw new EtudeError(`"${id}" isn't a file in a folder`, 404);
     const { folder: fid, rel: raw } = parseFsId(id);
-    const folder = this.folder(fid);
+    const folder = ctx ? ctx.byId.get(fid) : this.folder(fid);
+    if (!folder) throw new EtudeError(`no folder "${fid}" is open in the Notebook`, 404);
     if (folder.elsewhere) throw new EtudeError(`"${folder.name}" was opened on another computer`, 404);
     const parts = raw.split("/").filter((p) => p !== "" && p !== ".");
     if (parts.some((p) => p === ".." || p.includes("\0") || (sep === "\\" && p.includes("\\")))) throw new EtudeError("that path leaves the folder", 400);
     if (!inner && !folder.hidden && parts.some((p) => p.startsWith("."))) throw new EtudeError(`"${folder.name}" doesn't show names that start with a dot`, 404);
     const root = resolve(folder.path);
     const full = resolve(root, ...parts);
-    const realRoot = (() => {
-      try {
-        return fs.realpathSync(root);
-      } catch {
-        return root;
-      }
-    })();
+    const realRoot = this.realRootOf(folder, ctx);
     const insideDir = (p: string, r: string) => p === r || p.startsWith(r.endsWith(sep) ? r : r + sep);
     if (!insideDir(full, root)) throw new EtudeError("that path leaves the folder", 400);
     // Symlink containment: resolve the deepest existing ancestor (and full itself if present) to ensure symlinks cannot escape root.
@@ -481,7 +494,7 @@ export class Folders {
     };
   }
 
-  private withMarks<T extends LocalSummary>(rows: T[]): T[] {
+  private withMarks<T extends LocalSummary>(rows: T[], ctx?: { arranged?: Set<string> }): T[] {
     const m = this.marks(rows.map((r) => r.id));
     for (const r of rows) {
       const k = m.get(r.id);
@@ -490,7 +503,7 @@ export class Folders {
       if (synced) r.local.synced = synced;
     }
     if (rows.some((r) => r.local.type === "dir")) {
-      const arranged = new Set(this.db.all("SELECT dir FROM local_order").map((r) => String(r.dir)));
+      const arranged = this.arrangedSet(ctx);
       for (const r of rows) if (r.local.type === "dir" && arranged.has(r.id)) r.local.arranged = true;
     }
     return rows;
@@ -503,22 +516,29 @@ export class Folders {
   }
 
   /** The open folders as the tree's top rows. */
-  roots(): LocalSummary[] {
+  roots(ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> }): LocalSummary[] {
+    const all = ctx?.all ?? this.list();
     return this.withMarks(
-      this.list().map((f, i) => {
+      all.map((f, i) => {
         const st = f.missing ? null : statOrNull(f.path);
-        return this.row(f, "", st, 1_000_000 + i, st ? this.count(f, f.path) : 0);
+        return this.row(f, "", st, 1_000_000 + i, st ? this.count(f, f.path, this.realRootOf(f, ctx)) : 0);
       }),
+      ctx,
     );
   }
 
-  private realRootOf(folder: LocalFolder): string {
+  private realRootOf(folder: LocalFolder, ctx?: { realRoots: Map<string, string> }): string {
+    const cached = ctx?.realRoots.get(folder.id);
+    if (cached !== undefined) return cached;
     const root = resolve(folder.path);
+    let real: string;
     try {
-      return fs.realpathSync(root);
+      real = fs.realpathSync(root);
     } catch {
-      return root;
+      real = root;
     }
+    ctx?.realRoots.set(folder.id, real);
+    return real;
   }
 
   private withinRoot(entryPath: string, realRoot: string): boolean {
@@ -530,14 +550,14 @@ export class Folders {
     }
   }
 
-  private count(folder: LocalFolder, full: string): number {
+  private count(folder: LocalFolder, full: string, realRoot?: string): number {
     try {
-      const realRoot = this.realRootOf(folder);
+      const resolvedRoot = realRoot ?? this.realRootOf(folder);
       let n = 0;
       for (const d of fs.readdirSync(full, { withFileTypes: true })) {
         const name = String(d.name);
         if (!this.shown(folder, name)) continue;
-        if (d.isSymbolicLink() && !this.withinRoot(join(full, name), realRoot)) continue;
+        if (d.isSymbolicLink() && !this.withinRoot(join(full, name), resolvedRoot)) continue;
         n++;
       }
       return n;
@@ -547,12 +567,55 @@ export class Folders {
   }
 
   /** What's right inside a folder: folders first, then files, by name. */
-  children(dirId: string): LocalSummary[] {
-    const { folder, rel, full } = this.at(dirId);
-    const kept = this.listed(folder, rel, full).slice(0, MAX_ENTRIES);
-    // Counting what's inside each folder costs a read apiece: skipped in a folder of very many folders (-1 = not counted).
-    const counted = kept.filter((x) => x.dir).length <= 300;
-    return this.withMarks(kept.map((x, i) => this.row(folder, rel ? `${rel}/${x.name}` : x.name, x.st, i, x.dir ? (counted ? this.count(folder, join(full, x.name)) : -1) : 0)));
+  children(
+    dirId: string,
+    opts?: { countChildren?: boolean; ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> } },
+  ): LocalSummary[] {
+    const ctx = opts?.ctx;
+    const { folder, rel, full } = this.at(dirId, false, ctx);
+    const kept = this.listed(folder, rel, full, ctx).slice(0, MAX_ENTRIES);
+    const realRoot = this.realRootOf(folder, ctx);
+    // Counting what's inside each folder costs a read apiece: skipped in batch tree fetches or very large folders (-1 = not counted).
+    const counted = opts?.countChildren !== false && kept.filter((x) => x.dir).length <= 300;
+    return this.withMarks(
+      kept.map((x, i) => this.row(folder, rel ? `${rel}/${x.name}` : x.name, x.st, i, x.dir ? (counted ? this.count(folder, join(full, x.name), realRoot) : -1) : 0)),
+      ctx,
+    );
+  }
+
+  /**
+   * Batch listing for the Notebook tree: resolves registered roots and realpaths once across all requested directories,
+   * roots, and stamps, and skips eager child-directory readdirs for unexpanded subdirectories.
+   */
+  entries(dirs: string[]): { roots: LocalSummary[]; dirs: Record<string, LocalSummary[] | null>; stamps: { roots: string; dirs: Record<string, string> } } {
+    const capped = dirs.slice(0, 500);
+    const ctx = this.makeCtx();
+    const out: Record<string, LocalSummary[] | null> = {};
+    for (const d of capped) {
+      try {
+        out[d] = this.children(d, { countChildren: false, ctx });
+      } catch {
+        out[d] = null;
+      }
+    }
+    const roots = this.withMarks(
+      ctx.all.map((f, i) => {
+        const id = fsId(f.id);
+        const already = out[id];
+        const st = f.missing ? null : statOrNull(f.path);
+        const children = already ? already.length : st ? this.count(f, f.path, this.realRootOf(f, ctx)) : 0;
+        return this.row(f, "", st, 1_000_000 + i, children);
+      }),
+      ctx,
+    );
+    // Fill exact child counts for any subdirectory that was already expanded in this same batch.
+    for (const list of Object.values(out)) {
+      if (!list) continue;
+      for (const r of list) {
+        if (r.local.type === "dir" && Array.isArray(out[r.id])) r.children = out[r.id]!.length;
+      }
+    }
+    return { roots, dirs: out, stamps: this.stamps(capped, ctx) };
   }
 
   /**
@@ -560,14 +623,19 @@ export class Folders {
    * order by hand (`arrange`). Then the names in that order come first, and anything it doesn't know (a file made
    * since) follows, by name.
    */
-  private listed(folder: LocalFolder, rel: string, full: string): { name: string; st: fs.Stats; dir: boolean }[] {
+  private listed(
+    folder: LocalFolder,
+    rel: string,
+    full: string,
+    ctx?: { realRoots: Map<string, string> },
+  ): { name: string; st: fs.Stats; dir: boolean }[] {
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(full, { withFileTypes: true });
     } catch (e) {
       throw new EtudeError(`can't read ${rel || folder.name}: ${reason(e)}`, 404);
     }
-    const realRoot = this.realRootOf(folder);
+    const realRoot = this.realRootOf(folder, ctx);
     const found: { name: string; st: fs.Stats; dir: boolean }[] = [];
     for (const d of entries) {
       const name = String(d.name);
@@ -577,7 +645,7 @@ export class Folders {
       const st = statOrNull(entryPath);
       if (st) found.push({ name, st, dir: st.isDirectory() });
     }
-    found.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || (a.name < b.name ? -1 : 1));
+    found.sort((a, b) => Number(b.dir) - Number(a.dir) || NAME_COLLATOR.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     const order = this.orderOf(fsId(folder.id, rel));
     if (!order) return found;
     const place = new Map(order.map((n, i) => [n, i]));
@@ -619,9 +687,13 @@ export class Folders {
   orderStamp(): string {
     if (!HERE) return "";
     this.schema();
+    const dbStamp = this.db.changeStamp();
+    if (this.cachedOrderStamp && this.cachedOrderStamp.dbStamp === dbStamp) return this.cachedOrderStamp.stamp;
     let h = 5381;
     for (const r of this.db.all("SELECT dir, names FROM local_order ORDER BY dir")) for (const ch of `${r.dir}\n${r.names}\n`) h = ((h << 5) + h + ch.charCodeAt(0)) | 0;
-    return String(h >>> 0);
+    const stamp = String(h >>> 0);
+    this.cachedOrderStamp = { dbStamp, stamp };
+    return stamp;
   }
   /** Back to the order of the names. */
   sortByName(dirId: string): LocalSummary {
@@ -719,17 +791,21 @@ export class Folders {
     if (!st) throw new EtudeError("that file is gone", 404);
     return { updated: iso(st.mtimeMs) };
   }
-  stamps(dirs: string[]): { roots: string; dirs: Record<string, string> } {
+  stamps(
+    dirs: string[],
+    ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> },
+  ): { roots: string; dirs: Record<string, string> } {
+    const c = ctx ?? this.makeCtx();
     const out: Record<string, string> = {};
     for (const d of dirs.slice(0, 2000)) {
       try {
-        const st = statOrNull(this.at(d).full);
+        const st = statOrNull(this.at(d, false, c).full);
         out[d] = st ? String(st.mtimeMs) : "gone";
       } catch {
         out[d] = "gone";
       }
     }
-    return { roots: this.list().map((f) => `${f.id}|${f.name}|${f.path}|${f.hidden}|${f.missing}`).join("\n"), dirs: out };
+    return { roots: c.all.map((f) => `${f.id}|${f.name}|${f.path}|${f.hidden}|${f.missing}`).join("\n"), dirs: out };
   }
 
   // ---------------------------------------------------------------- changing what's on disk

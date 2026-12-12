@@ -56,6 +56,7 @@ let i18n: DesktopI18n = createDesktopI18n({
 const dt = (key: string, params?: Record<string, string | number | boolean | null | undefined>) => i18n.t(key, params);
 let booting = false;
 let quitting = false;
+let showingStarting = false;
 let lastCrash = 0;
 let watching: NodeJS.Timeout | null = null;
 /** Whether the page in each window (by its webContents id) opens web links as Notebook tabs (it says so through the bridge). */
@@ -92,6 +93,17 @@ else {
   app.setAboutPanelOptions({ applicationName: "Etude", applicationVersion: VERSION, website: "https://etude.study" });
   app.whenReady().then(async () => {
     log(`Etude ${VERSION} starting (Electron ${process.versions.electron}, ${process.platform})`);
+    // Start slow external probes (login shell env, remote server reachability) immediately so they run
+    // concurrently with i18n, window creation, and first paint of starting.html.
+    const shellEnvTask = loginShellEnv();
+    const configuredRemote = remoteOrigin(process.env.ETUDE_REMOTE ?? remoteSetting());
+    const remoteProbeTask = configuredRemote ? probeAt(configuredRemote).catch(() => null) : null;
+    const applyShellEnv = (shellEnv: Record<string, string> | null) => {
+      if (!shellEnv) return;
+      env = { ...shellEnv, ...process.env, PATH: shellEnv.PATH ?? process.env.PATH };
+      log(`took PATH and ${Object.keys(shellEnv).length - 1} other settings from the login shell`);
+    };
+
     const initialState = loadState();
     i18n = createDesktopI18n({
       root: ROOT,
@@ -105,16 +117,19 @@ else {
     protect();
     answer();
     Menu.setApplicationMenu(menu());
-    createWindow();
+    createWindow(undefined, initialState);
     if (await offerApplicationsFolder(win!)) return;
-    // What the app was given wins (the session's display, a test's ETUDE_HOME); the shell adds the
-    // rest, and its fuller PATH.
-    const shellEnv = await loginShellEnv();
-    if (shellEnv) {
-      env = { ...shellEnv, ...process.env, PATH: shellEnv.PATH ?? process.env.PATH };
-      log(`took PATH and ${Object.keys(shellEnv).length - 1} other settings from the login shell`);
-    }
+
     startUpdates((s) => allWindows().forEach((w) => w.webContents.send("etude:update", s)), undefined, prepareForUpdateQuit);
+
+    // If a configured remote server is already reachable, connect immediately without blocking on login-shell env.
+    const remoteReady = remoteProbeTask ? (await remoteProbeTask)?.kind === "etude" : false;
+    if (remoteReady) {
+      void shellEnvTask.then(applyShellEnv);
+    } else {
+      // What the app was given wins (the session's display, a test's ETUDE_HOME); the shell adds the rest, and its fuller PATH.
+      applyShellEnv(await shellEnvTask);
+    }
     await boot();
     // Niceties: if one fails, Etude still works.
     try {
@@ -133,7 +148,7 @@ async function boot(path = "/") {
   if (booting || !win) return;
   booting = true;
   stopEngine();
-  showPage("starting.html");
+  if (!showingStarting) showPage("starting.html");
   try {
     if (!app.isPackaged && !existsSync(join(ROOT, "web", "dist", "index.html")))
       throw new StartupError("webNotBuilt", `The web app isn't built yet. Run \`npm run build\` in ${ROOT}, then try again.`, { command: "`npm run build`", root: ROOT });
@@ -143,6 +158,7 @@ async function boot(path = "/") {
     if (!engine.owned) watch(engine);
     // The other windows come back to where they were, with their tabs (the engine may be at a new address).
     for (const w of extras) if (!w.isDestroyed()) void w.loadURL(engine.url(withWindow(currentPath(w), "extra"))).catch(() => {});
+    showingStarting = false;
     await win?.loadURL(engine.url(path));
   } catch (e) {
     log(`couldn't start: ${(e as Error).message}`);
@@ -303,10 +319,10 @@ function openWindow(path: string) {
   createWindow(path);
 }
 
-function createWindow(extraPath?: string) {
+function createWindow(extraPath?: string, preloadedState?: WindowState) {
   const extra = extraPath !== undefined;
   const from = extra ? front()?.getNormalBounds() : undefined;
-  const state: WindowState = from ? { x: from.x + 32, y: from.y + 32, width: from.width, height: from.height } : loadState();
+  const state: WindowState = from ? { x: from.x + 32, y: from.y + 32, width: from.width, height: from.height } : (preloadedState ?? loadState());
   if (!extra) {
     bg = state.bg ?? DEFAULT_BG;
     if (state.zoom !== undefined) zoomFactor = state.zoom;
@@ -398,6 +414,7 @@ function createWindow(extraPath?: string) {
 }
 
 function showPage(name: string, params: Record<string, string> = {}, w: BrowserWindow | null = win) {
+  if (w === win) showingStarting = name === "starting.html";
   const base: Record<string, string> = {
     bg,
     lang: i18n.langAttr(),

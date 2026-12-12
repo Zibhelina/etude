@@ -57,6 +57,8 @@ CREATE INDEX IF NOT EXISTS calendar_events_calendar ON calendar_events(calendar_
 CREATE INDEX IF NOT EXISTS calendar_events_uid ON calendar_events(uid);
 CREATE INDEX IF NOT EXISTS calendar_events_range ON calendar_events(start_at, end_at);
 CREATE INDEX IF NOT EXISTS calendar_events_lookup ON calendar_events(calendar_id, uid, recurrence_id);
+CREATE INDEX IF NOT EXISTS calendar_events_recurring ON calendar_events(calendar_id) WHERE rrule IS NOT NULL OR recurrence_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS calendar_events_plain_range ON calendar_events(all_day, end_at, start_at) WHERE rrule IS NULL AND recurrence_id IS NULL;
 
 -- Only rows seen in a successful feed refresh are eligible for subscription pruning.
 CREATE TABLE IF NOT EXISTS calendar_feed_events (

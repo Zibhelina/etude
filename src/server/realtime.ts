@@ -192,11 +192,7 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
           case "tasks.sub": {
             const convId = typeof msg.convId === "string" ? msg.convId : "";
             if (!convId || taskUnsubs.has(convId)) return;
-            try {
-              agent.conversation(convId);
-            } catch {
-              return;
-            }
+            if (!agent.hasConversation(convId)) return;
             const stop = agent.followTasks(convId, (tasks) => {
               sendJson(conn, { type: "tasks", convId, tasks });
             });

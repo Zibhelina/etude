@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import * as zlib from "node:zlib";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { ScriptError } from "../core/sandbox.ts";
 import { AgentError } from "../core/agent.ts";
@@ -60,6 +61,37 @@ export function hostAllowed(hostHeader: string, extra: Set<string> = new Set()):
   if (name === "localhost" || name.endsWith(".localhost") || name === "[::1]" || /^127(\.\d{1,3}){3}$/.test(name)) return true;
   if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(name)) return true;
   return extra.has(name);
+}
+
+const GZIP_MIN_BYTES = 4096;
+const GZIP_MAX_BYTES = 16 * 1024 * 1024;
+const COMPRESSIBLE_TYPE = /^(?:text\/(?!event-stream\b)|application\/(?:json|javascript|x-javascript|xml|wasm|calendar|problem\+json)|image\/svg\+xml)/i;
+const CAN_GZIP = typeof process !== "undefined" && typeof process.versions?.node === "string" && typeof (zlib as { gzip?: unknown }).gzip === "function";
+
+function acceptsGzip(header: string | undefined): boolean {
+  if (!header) return false;
+  for (const part of header.split(",")) {
+    const [rawEnc, ...params] = part.trim().toLowerCase().split(";");
+    if (rawEnc.trim() !== "gzip") continue;
+    const qParam = params.find((p) => p.trim().startsWith("q="));
+    if (!qParam) return true;
+    const q = Number(qParam.trim().slice(2));
+    if (Number.isFinite(q) && q > 0) return true;
+  }
+  return false;
+}
+
+function gzipAsync(buf: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  return new Promise((resolve, reject) => {
+    zlib.gzip(buf, { level: 4 }, (err, out) => {
+      if (err) reject(err);
+      else {
+        const copy = new Uint8Array(out.byteLength);
+        copy.set(out);
+        resolve(copy);
+      }
+    });
+  });
 }
 
 export function createApp(etude: Etude, opts: AppOptions = {}) {
@@ -145,6 +177,48 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
       }
     }
   });
+
+  // Lightweight async gzip compression on Node for compressible responses >= 4 KiB.
+  // Runs outside telemetry (so telemetry still reads plain JSON) and skips SSE, ranges, media, and browser worker builds.
+  if (CAN_GZIP) {
+    app.use("*", async (c, next) => {
+      await next();
+      if (c.req.method === "HEAD" || c.req.method === "OPTIONS") return;
+      if (!acceptsGzip(c.req.header("accept-encoding"))) return;
+      const res = c.res;
+      if (!res || !res.body) return;
+      if (res.status < 200 || res.status === 204 || res.status === 206 || res.status === 304) return;
+      if (res.headers.has("content-encoding") || res.headers.has("content-range")) return;
+      const ct = res.headers.get("content-type") ?? "";
+      if (!COMPRESSIBLE_TYPE.test(ct)) return;
+      const clHeader = res.headers.get("content-length");
+      if (clHeader !== null) {
+        const cl = Number(clHeader);
+        if (Number.isFinite(cl) && (cl < GZIP_MIN_BYTES || cl > GZIP_MAX_BYTES)) return;
+      }
+      const raw = new Uint8Array(await res.arrayBuffer());
+      if (raw.byteLength < GZIP_MIN_BYTES || raw.byteLength > GZIP_MAX_BYTES) {
+        c.res = undefined;
+        c.res = new Response(raw, { status: res.status, statusText: res.statusText, headers: new Headers(res.headers) });
+        return;
+      }
+      const compressed = await gzipAsync(raw);
+      if (compressed.byteLength >= raw.byteLength) {
+        c.res = undefined;
+        c.res = new Response(raw, { status: res.status, statusText: res.statusText, headers: new Headers(res.headers) });
+        return;
+      }
+      const headers = new Headers(res.headers);
+      headers.set("Content-Encoding", "gzip");
+      headers.set("Content-Length", String(compressed.byteLength));
+      const vary = headers.get("Vary") ?? "";
+      if (!vary.split(",").some((v) => v.trim().toLowerCase() === "accept-encoding")) {
+        headers.append("Vary", "Accept-Encoding");
+      }
+      c.res = undefined;
+      c.res = new Response(compressed, { status: res.status, statusText: res.statusText, headers });
+    });
+  }
 
   // Mutating requests must be JSON from this app: blocks other websites from driving a local server.
   app.use("/api/*", async (c, next) => {

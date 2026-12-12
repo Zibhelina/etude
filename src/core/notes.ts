@@ -379,6 +379,7 @@ export class Notes {
   moveGuard: ((id: string, parentId: string | null, subtree: string[]) => void) | null = null;
   /** Which notes sit in a shared space (all of them with null). */
   shareOf: ((ids: string[] | null) => Map<string, NoteShare>) | null = null;
+  private cachedTreeStamp: { dbStamp: string; stamp: string } | null = null;
   constructor(db: Db) {
     this.db = db;
     ensureNotesSchema(db);
@@ -390,11 +391,15 @@ export class Notes {
    * list. Edits to a page's body don't change it.
    */
   treeStamp(): string {
+    const dbStamp = this.db.changeStamp();
+    if (this.cachedTreeStamp && this.cachedTreeStamp.dbStamp === dbStamp) return this.cachedTreeStamp.stamp;
     const r = this.db.get(
       `SELECT COUNT(*) AS n, COALESCE(group_concat(id || '|' || IFNULL(parent_id,'') || '|' || title || '|' || IFNULL(icon,'') || '|' || kind || '|' || position || '|' || archived || '|' || IFNULL(pinned,'') || '|' || IFNULL(look,''), '\n'), '') AS t
          FROM (SELECT * FROM notes ORDER BY id)`,
     );
-    return `${r?.n ?? 0}:${createHash("sha1").update(String(r?.t ?? "")).digest("hex").slice(0, 16)}`;
+    const stamp = `${r?.n ?? 0}:${createHash("sha1").update(String(r?.t ?? "")).digest("hex").slice(0, 16)}`;
+    this.cachedTreeStamp = { dbStamp, stamp };
+    return stamp;
   }
 
   /** Every page, in tree order (parents before children, siblings by position). */
@@ -449,6 +454,13 @@ export class Notes {
     );
     if (!r) throw new EtudeError(`no note "${id}"`, 404);
     return { ...this.annotate([row(r)])[0], doc: JSON.parse(r.doc), text: r.text, scene: r.kind === "canvas" ? (r.scene ? JSON.parse(r.scene) : emptyScene()) : null, file: r.kind === "pdf" ? (r.file ?? null) : null, content: hasContent(kindOf(r.kind)) ? String(r.text ?? "") : null, board: r.kind === "kanban" ? (r.scene ? JSON.parse(r.scene) : emptyBoard()) : null };
+  }
+
+  /** Lightweight timestamp lookup without loading or JSON-parsing the note body or canvas scene. */
+  stamp(id: string): { updated: string } {
+    const r = this.db.get<{ updated: string }>("SELECT updated FROM notes WHERE id = ?", id);
+    if (!r) throw new EtudeError(`no note "${id}"`, 404);
+    return { updated: String(r.updated) };
   }
 
   /** Pins a page (or canvas, PDF, file, folder) to the start page. Pinning it again keeps its place. */
@@ -636,10 +648,11 @@ export class Notes {
       if (patch.title !== undefined) sets.push("title = ?"), vals.push(cleanTitle(patch.title));
       if (patch.icon !== undefined) sets.push("icon = ?"), vals.push(cleanIcon(patch.icon));
       if (patch.look !== undefined) sets.push("look = ?"), vals.push(lookJson(patch.look));
+      let validatedDoc: DocNode | null = null;
       if (patch.doc !== undefined) {
-        const doc = checkDoc(patch.doc);
+        validatedDoc = checkDoc(patch.doc);
         sets.push("doc = ?", "text = ?");
-        vals.push(JSON.stringify(doc), docText(doc));
+        vals.push(JSON.stringify(validatedDoc), docText(validatedDoc));
       }
       if (patch.content !== undefined) {
         sets.push("text = ?");
@@ -660,7 +673,7 @@ export class Notes {
       sets.push("updated = ?");
       vals.push(now());
       this.db.run(`UPDATE notes SET ${sets.join(", ")} WHERE id = ?`, ...vals, id);
-      if (patch.doc !== undefined) this.writeLinks(id, JSON.parse(this.db.get("SELECT doc FROM notes WHERE id = ?", id)!.doc));
+      if (validatedDoc) this.writeLinks(id, validatedDoc);
       if (board) this.writeLinks(id, boardDocs(board));
       if (patch.title !== undefined) this.claimLinks(id);
       return this.get(id);

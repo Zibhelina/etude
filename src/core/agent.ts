@@ -543,7 +543,7 @@ export class Agent {
 
   /** Sets or clears a conversation's working folder; resets any open ACP session so the next turn starts there. */
   setConversationCwd(id: string, cwd: string | null): Conversation {
-    const conv = this.conversation(id);
+    const conv = this.conversationMeta(id);
     if (this.isBusy(id)) throw new AgentError("wait for the reply to finish, then change the folder", 409);
     const profile = this.profileOf(conv.profile);
     if (profile.brain.kind !== "external") throw new AgentError("only external agents have a working folder", 400);
@@ -556,7 +556,7 @@ export class Agent {
 
   /** Pins a chat to the top of the list, or lets it go back among the others. Its place in time doesn't change. */
   pinConversation(id: string, pinned: boolean): Conversation {
-    this.conversation(id);
+    this.conversationMeta(id);
     this.store.run("UPDATE agent_conversations SET pinned = ? WHERE id = ?", pinned ? 1 : 0, id);
     return this.conv(this.store.get("SELECT * FROM agent_conversations WHERE id = ?", id));
   }
@@ -592,10 +592,20 @@ export class Agent {
     return this.store.all("SELECT * FROM agent_conversations ORDER BY updated DESC").map((r) => this.conv(r));
   }
 
-  conversation(id: string): Conversation & { messages: AgentMessage[] } {
+  /** Lightweight existence check without loading or parsing any messages. */
+  hasConversation(id: string): boolean {
+    return !!this.store.get("SELECT 1 FROM agent_conversations WHERE id = ?", id);
+  }
+
+  /** Reads a conversation's metadata row (throwing 404 if absent) without loading or parsing its messages. */
+  conversationMeta(id: string): Conversation {
     const row = this.store.get("SELECT * FROM agent_conversations WHERE id = ?", id);
     if (!row) throw new AgentError(`no conversation "${id}"`, 404);
-    return { ...this.conv(row), messages: this.messages(id).map(shownMessage) };
+    return this.conv(row);
+  }
+
+  conversation(id: string): Conversation & { messages: AgentMessage[] } {
+    return { ...this.conversationMeta(id), messages: this.messages(id).map(shownMessage) };
   }
 
   /**
@@ -603,7 +613,7 @@ export class Agent {
    * as it is now (its messages, and the reply being written, if any). The main chat isn't touched.
    */
   openSideChat(parentId: string): Conversation {
-    const parent = this.conversation(parentId);
+    const parent = this.conversationMeta(parentId);
     const side = this.createConversation(parent.model, parent.profile, parent.cwd ?? null);
     const origin: SideOrigin = { from: parent.id, title: parent.title, context: this.sideContext(parent.id) };
     this.store.setKv(`btw:${side.id}`, JSON.stringify(origin));
@@ -612,7 +622,7 @@ export class Agent {
 
   /** The main chat as text for a side chat: what was said (since any /clear or /compact), and what the reply being written has done so far. */
   private sideContext(convId: string): string {
-    const who = this.profileOf(this.conversation(convId).profile).name || "Assistant";
+    const who = this.profileOf(this.conversationMeta(convId).profile).name || "Assistant";
     const lines = transcriptLines(this.history(convId), who, 40_000);
     const turn = [...this.turns.values()].find((t) => t.conversationId === convId);
     const out: string[] = [];
@@ -764,7 +774,7 @@ export class Agent {
    * from Etude either way.
    */
   async deleteConversation(id: string): Promise<{ deleted: string; agentSession?: { id: string; deleted: boolean; error?: string } }> {
-    this.conversation(id);
+    this.conversationMeta(id);
     if (this.isBusy(id)) throw new AgentError("wait for the reply to finish, then delete the chat", 409);
     const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", id) ?? {};
     this.store.run("DELETE FROM agent_conversations WHERE id = ?", id);
@@ -808,7 +818,7 @@ export class Agent {
 
   /** Names a conversation by hand; automatic titles stop for it. */
   renameConversation(id: string, title: string): Conversation {
-    this.conversation(id);
+    this.conversationMeta(id);
     const t = String(title ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
     if (!t) throw new AgentError("the title is empty");
     this.store.run("UPDATE agent_conversations SET title = ?, auto_title = 0 WHERE id = ?", t, id);
@@ -816,7 +826,7 @@ export class Agent {
   }
 
   setConversationModel(id: string, model: string) {
-    this.conversation(id);
+    this.conversationMeta(id);
     this.store.run("UPDATE agent_conversations SET model = ? WHERE id = ?", model, id);
     this.store.setKv("lastModel", model);
     this.store.setKv("lastModelBase", JSON.stringify(this.etude.settings().ai.agent?.model ?? null));
@@ -1340,7 +1350,7 @@ export class Agent {
   // ------------------------------------------------------------ attachments
 
   addAttachment(convId: string, name: string, data: Uint8Array): Omit<AttachmentMeta, "path"> {
-    this.conversation(convId);
+    this.conversationMeta(convId);
     if (!data.byteLength) throw new AgentError("the file is empty");
     if (data.byteLength > AGENT_MAX_ATTACHMENT_BYTES) throw new AgentError("attachments must be 50 MB or smaller", 413);
     const safe = basename(name).replace(/[^\w.\- ()]+/g, "_").slice(0, 120) || "file";
@@ -1397,7 +1407,7 @@ export class Agent {
 
   attachment(convId: string, id: string): AttachmentMeta {
     if (!/^[A-Za-z0-9_-]+$/.test(convId) || !/^a[\w-]+$/.test(id)) throw new AgentError(`no attachment "${id}"`, 404);
-    this.conversation(convId);
+    this.conversationMeta(convId);
     const root = resolve(this.attachmentDir);
     const metaPath = resolve(root, convId, `${id}.json`);
     if (!metaPath.startsWith(root.endsWith(sep) ? root : root + sep) || !existsSync(metaPath)) throw new AgentError(`no attachment "${id}"`, 404);
@@ -1428,7 +1438,7 @@ export class Agent {
    */
   shownFile(convId: string, raw: string, messageId?: number): { path: string; mime: string } {
     const none = () => new AgentError("that file isn't part of this chat", 404);
-    const conv = this.conversation(convId);
+    const conv = this.conversationMeta(convId);
     const p = localPath(raw);
     const mime = p ? SHOW_MIME[extname(p).toLowerCase()] : undefined;
     if (!p || !mime) throw none();
@@ -1511,7 +1521,7 @@ export class Agent {
 
   /** Puts the collection back as it was before an assistant turn. Later turns' changes go too. */
   undo(convId: string, messageId?: number): { restored: string; undone: number[] } {
-    this.conversation(convId);
+    this.conversationMeta(convId);
     const row = messageId
       ? this.store.get("SELECT * FROM agent_messages WHERE id = ? AND conversation_id = ?", messageId, convId)
       : this.store.get("SELECT * FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' AND snapshot IS NOT NULL AND undone = 0 ORDER BY id DESC LIMIT 1", convId);
@@ -1941,7 +1951,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   /** In the iPhone app: the provider a message in this chat would go to, when the person hasn't agreed to it yet. */
   consentNeeded(convId: string, model?: string | null) {
     if (!this.etude.requireAiConsent) return null;
-    return this.consentFor(this.brainFor(this.conversation(convId), model).provider);
+    return this.consentFor(this.brainFor(this.conversationMeta(convId), model).provider);
   }
 
   /** The provider Ask sends to with the default profile, for the consent list; null for an agent on this computer or none set up. */
@@ -1957,7 +1967,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   /** Runs one user turn to the end. Events go to `emit`; the returned promise resolves with the saved reply. */
   async send(convId: string, input: SendInput, emit: (e: AgentEvent) => void = () => {}): Promise<AgentMessage> {
-    const conv = this.conversation(convId);
+    const conv = this.conversationMeta(convId);
     if (this.isBusy(convId)) throw new AgentError("the agent is still working on this conversation", 409);
     // Reserve the conversation synchronously before any `await` (e.g. PDF preparation) so concurrent turns can't race.
     this.starting.add(convId);
@@ -2735,7 +2745,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
    */
   async controls(convId: string | null, profileId?: string | null, warm = false, harness?: string | null): Promise<ChatControls> {
     const c = await this.agentControls(convId, profileId, warm, harness);
-    const conv = convId ? this.conversation(convId) : null;
+    const conv = convId ? this.conversationMeta(convId) : null;
     const profile = this.profileOf(conv ? conv.profile : (profileId ?? undefined));
     if (profile.brain.kind !== "external") return c;
     const h = this.harnessControl(profile, this.chatAgent(profile, conv, harness));
@@ -2743,7 +2753,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   }
 
   private async agentControls(convId: string | null, profileId?: string | null, warm = false, harness?: string | null): Promise<ChatControls> {
-    const conv = convId ? this.conversation(convId) : null;
+    const conv = convId ? this.conversationMeta(convId) : null;
     const profile = this.profileOf(conv ? conv.profile : (profileId ?? undefined));
     const last = convId ? this.lastUsage(convId) : undefined;
     if (profile.brain.kind !== "external") {
@@ -2811,7 +2821,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
    * started anew; that waits until none of its chats is writing a reply, since they all share the one process.
    */
   async refreshControls(convId: string | null, profileId?: string | null): Promise<ChatControls> {
-    const conv = convId ? this.conversation(convId) : null;
+    const conv = convId ? this.conversationMeta(convId) : null;
     const profile = this.profileOf(conv ? conv.profile : (profileId ?? undefined));
     if (profile.brain.kind !== "external") return this.controls(convId, profileId);
     const agentId = this.chatAgent(profile, conv);
@@ -2820,7 +2830,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const activeConvIds = new Set<string>([...[...this.turns.values()].map((t) => t.conversationId), ...this.starting]);
     const busy = (convId ? this.isBusy(convId) : false) || [...activeConvIds].some((cid) => {
       try {
-        const tc = this.conversation(cid);
+        const tc = this.conversationMeta(cid);
         const p = this.profileOf(tc.profile);
         return p.brain.kind === "external" && this.chatAgent(p, tc) === def.id;
       } catch {
@@ -2841,7 +2851,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
    * asks first (Hermes before a model switch that re-reads a large context at the new model's price), the pick fails
    * with code "confirm_pick" and the agent's warning; `confirmed` sends it again, answering yes. */
   async setControl(convId: string, id: string, value: string, confirmed = false): Promise<ChatControls> {
-    const conv = this.conversation(convId);
+    const conv = this.conversationMeta(convId);
     if (this.isBusy(convId)) throw new AgentError("wait for the reply to finish, then change it", 409);
     const profile = this.profileOf(conv.profile);
     if (profile.brain.kind !== "external") throw new AgentError("this chat's model is picked in the model menu", 400);

@@ -556,6 +556,9 @@ function countChatCreatedCardsToday(db: Db, convId: string, dayStartIso: string)
   return created > 0 ? created : undefined;
 }
 
+const HOME_CACHE_MS = 5000;
+const homeSummaryCache = new WeakMap<Etude, { stamp: string; dayKey: string; at: number; summary: HomeSummary }>();
+
 /** Computes the complete local-first HomeSummary snapshot in bounded SQL queries (<50ms on 5k cards). */
 export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeSummary {
   const t = opts.now ?? new Date();
@@ -572,6 +575,15 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   const todayCalDay = localDay(t);
 
   const db = etude.db;
+  const cacheable = !opts.now;
+  const dbStamp = cacheable ? db.changeStamp() : "";
+  if (cacheable) {
+    const hit = homeSummaryCache.get(etude);
+    const elapsed = t.getTime() - (hit?.at ?? 0);
+    if (hit && hit.stamp === dbStamp && hit.dayKey === todayKey && elapsed >= 0 && elapsed < HOME_CACHE_MS) {
+      return hit.summary;
+    }
+  }
   const hasVisits = hasTable(db, "local_home_visits");
   const visits = new Map<string, { visitedAt: string; dwellMs: number }>();
   if (hasVisits) {
@@ -958,21 +970,25 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   let latestNote: { id: string; title: string } | null = null;
 
   if (hasNotesTable) {
-    type NoteRow = {
+    type NoteMetaRow = {
       id: string;
       kind: string;
       title: string;
       icon: string | null;
+      created: string;
+      updated: string;
+    };
+    type NoteBodyRow = {
+      id: string;
       doc: string | null;
       text: string | null;
       scene: string | null;
       file: string | null;
-      created: string;
-      updated: string;
     };
+    // Rank lightweight metadata first so full note docs/scenes are only loaded for the chosen preview candidates.
     const noteRows = hasVisits
-      ? db.all<NoteRow>(
-          `SELECT n.id, n.kind, n.title, n.icon, n.doc, n.text, n.scene, n.file, n.created, n.updated
+      ? db.all<NoteMetaRow>(
+          `SELECT n.id, n.kind, n.title, n.icon, n.created, n.updated
            FROM notes n
            LEFT JOIN local_home_visits v1 ON v1.kind = n.kind AND v1.id = n.id AND v1.dwell_ms >= ?
            LEFT JOIN local_home_visits v2 ON v2.kind = 'page' AND v2.id = n.id AND v2.dwell_ms >= ?
@@ -982,8 +998,8 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
           HOME_MIN_DWELL_MS,
           HOME_MIN_DWELL_MS,
         )
-      : db.all<NoteRow>(
-          `SELECT id, kind, title, icon, doc, text, scene, file, created, updated
+      : db.all<NoteMetaRow>(
+          `SELECT id, kind, title, icon, created, updated
            FROM notes
            WHERE archived = 0 AND kind IN ('page', 'canvas', 'pdf')
            ORDER BY updated DESC
@@ -1014,9 +1030,21 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
       }
     }
 
+    const bodies = new Map<string, NoteBodyRow>();
+    if (pickedNotes.length > 0) {
+      const ids = pickedNotes.map((p) => p.n.id);
+      for (const r of db.all<NoteBodyRow>(
+        `SELECT id, doc, text, scene, file FROM notes WHERE id IN (${ids.map(() => "?").join(",")})`,
+        ...ids,
+      )) {
+        bodies.set(r.id, r);
+      }
+    }
+
     for (const { n, rankTs, createdToday } of pickedNotes) {
+      const body = bodies.get(n.id);
       if (n.kind === "page") {
-        const prev = extractNotePreview(n.doc, n.text);
+        const prev = extractNotePreview(body?.doc ?? null, body?.text ?? null);
         jumpBackIn.push({
           kind: "page",
           id: n.id,
@@ -1034,12 +1062,12 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
           id: n.id,
           title: n.title || "Untitled canvas",
           icon: n.icon ?? null,
-          itemCount: countCanvasItems(n.scene),
+          itemCount: countCanvasItems(body?.scene ?? null),
           updatedAt: rankTs,
           ...(createdToday ? { createdToday: true } : {}),
         });
       } else if (n.kind === "pdf") {
-        const meta = parse<any>(n.scene, null);
+        const meta = parse<any>(body?.scene ?? null, null);
         const currentPage = Number(meta?.page ?? meta?.currentPage ?? 1) || 1;
         const totalPages = typeof meta?.totalPages === "number" && meta.totalPages > 0 ? meta.totalPages : null;
         jumpBackIn.push({
@@ -1243,7 +1271,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
 
   const greetingName = settings.name?.trim() ? settings.name.trim().slice(0, 40) : null;
 
-  return {
+  const summary: HomeSummary = {
     state,
     generatedAt: nowIso,
     greetingName,
@@ -1283,4 +1311,8 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
       freeMarketDecks,
     },
   };
+  if (cacheable) {
+    homeSummaryCache.set(etude, { stamp: db.changeStamp(), dayKey: todayKey, at: t.getTime(), summary });
+  }
+  return summary;
 }

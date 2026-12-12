@@ -1,6 +1,6 @@
 // Shared server constants, options, and HTTP helpers used across route modules without circular imports.
 import type { Context } from "hono";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import fs, { readFileSync, statSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Etude, StudyScope } from "../core/engine.ts";
@@ -63,16 +63,95 @@ export interface RouteContext {
   appCsp: string;
 }
 
+/**
+ * Wraps a Node `fs.createReadStream` in a Web `ReadableStream<Uint8Array>` with backpressure.
+ * Uses `{ highWaterMark: 0 }` so creating a Response never opens an fd until a consumer actually reads the body
+ * (prevents fd leaks / Windows EPERM when callers only inspect headers). Falls back to sync read under the browser VFS shim.
+ */
+export function fileReadableStream(path: string, opts?: { start?: number; end?: number }): ReadableStream<Uint8Array<ArrayBuffer>> {
+  const create = (fs as unknown as { createReadStream?: typeof fs.createReadStream }).createReadStream;
+  if (typeof create !== "function") {
+    return new ReadableStream<Uint8Array<ArrayBuffer>>(
+      {
+        pull(controller) {
+          const buf = readFileSync(path);
+          const start = opts?.start ?? 0;
+          const end = opts?.end !== undefined ? Math.min(opts.end + 1, buf.byteLength) : buf.byteLength;
+          const slice = new Uint8Array(Math.max(0, end - start));
+          if (slice.byteLength > 0) slice.set(buf.subarray(start, end));
+          if (slice.byteLength > 0) controller.enqueue(slice);
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+  }
+  let stream: fs.ReadStream | null = null;
+  let started = false;
+  let finished = false;
+  return new ReadableStream<Uint8Array<ArrayBuffer>>(
+    {
+      pull(controller) {
+        if (finished) return;
+        if (!started) {
+          started = true;
+          stream = create(path, opts);
+          stream.on("data", (chunk: Buffer | string) => {
+            if (finished) return;
+            let bytes: Uint8Array<ArrayBuffer>;
+            if (typeof chunk === "string") {
+              bytes = new TextEncoder().encode(chunk);
+            } else {
+              bytes = new Uint8Array(chunk.byteLength);
+              bytes.set(chunk);
+            }
+            controller.enqueue(bytes);
+            if ((controller.desiredSize ?? 1) <= 0) stream?.pause();
+          });
+          stream.once("end", () => {
+            if (finished) return;
+            finished = true;
+            stream = null;
+            controller.close();
+          });
+          stream.once("error", (err) => {
+            if (finished) return;
+            finished = true;
+            stream = null;
+            controller.error(err);
+          });
+        } else {
+          stream?.resume();
+        }
+      },
+      cancel() {
+        finished = true;
+        stream?.destroy();
+        stream = null;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+}
+
 export function sendFile(c: Context, path: string, opts: { cors?: boolean; cache?: string; mime?: string; headers?: Record<string, string> } = {}) {
-  if (!existsSync(path) || !statSync(path).isFile()) return c.text("not found", 404);
+  let st: fs.Stats;
+  try {
+    st = statSync(path);
+  } catch {
+    return c.text("not found", 404);
+  }
+  if (!st.isFile()) return c.text("not found", 404);
   const headers: Record<string, string> = {
     "Content-Type": opts.mime ?? MIME[extname(path)] ?? "application/octet-stream",
     "Cache-Control": opts.cache ?? "no-cache",
+    "Content-Length": String(st.size),
     ...(opts.headers ?? {}),
   };
   // Card frames have an opaque origin, so everything they load is a cross-origin request.
   if (opts.cors) headers["Access-Control-Allow-Origin"] = "*";
-  return c.body(readFileSync(path), 200, headers);
+  if (st.size === 0) return c.body(new Uint8Array(0), 200, headers);
+  return c.body(fileReadableStream(path), 200, headers);
 }
 
 /** Hostnames trusted in X-Forwarded-Host: loopback, Tailscale MagicDNS (*.ts.net), and any explicitly allowed hosts. */

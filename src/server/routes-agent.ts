@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { closeSync, openSync, readFileSync, readSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EtudeError, type Etude } from "../core/engine.ts";
@@ -12,7 +12,7 @@ import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts
 import { agentFor, AgentError, AGENT_MAX_ATTACHMENT_BYTES, cleanView, type AgentEvent } from "../core/agent.ts";
 import { probeLocalProgress } from "../core/local-progress.ts";
 import { body, readBody } from "./http.ts";
-import { sendFile } from "./route-ctx.ts";
+import { fileReadableStream, sendFile } from "./route-ctx.ts";
 
 /** Per-range and whole-file caps for agent-shown files, matching `folders.ts`. */
 const SHOWN_RANGE_CHUNK = 8 * 1024 * 1024;
@@ -94,23 +94,19 @@ export function agentRoutes(app: Hono, etude: Etude) {
     const ids = [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 50);
     const tasks: Record<string, ReturnType<typeof agent.backgroundTasks>> = {};
     for (const id of ids) {
-      try {
-        agent.conversation(id);
-        tasks[id] = agent.backgroundTasks(id);
-      } catch {
-        // Ignore unknown or deleted conversations.
-      }
+      if (!agent.hasConversation(id)) continue;
+      tasks[id] = agent.backgroundTasks(id);
     }
     return c.json({ tasks }, 200, { "Cache-Control": "no-store" });
   });
   app.get("/api/agent/conversations/:id/tasks", (c) => {
     const id = c.req.param("id");
-    agent.conversation(id);
+    agent.conversationMeta(id);
     return c.json({ tasks: agent.backgroundTasks(id) });
   });
   app.get("/api/agent/conversations/:id/tasks/events", (c) => {
     const id = c.req.param("id");
-    agent.conversation(id);
+    agent.conversationMeta(id);
     return streamSSE(c, async (sse) => {
       const queue: unknown[] = [];
       let wake: (() => void) | null = null;
@@ -185,23 +181,16 @@ export function agentRoutes(app: Hono, etude: Etude) {
       const rawEnd = range[1] && range[2] ? Number(range[2]) : size - 1;
       if (!(start >= 0 && start < size && rawEnd >= start)) return c.body(null, 416, { "Content-Range": `bytes */${size}` });
       const end = Math.min(rawEnd, size - 1, start + SHOWN_RANGE_CHUNK - 1);
-      const buf = new Uint8Array(end - start + 1);
-      const fd = openSync(m.path, "r");
-      let got = 0;
-      try {
-        while (got < buf.length) {
-          const n = readSync(fd, buf, got, buf.length - got, start + got);
-          if (!n) break;
-          got += n;
-        }
-      } finally {
-        closeSync(fd);
-      }
-      if (got === 0) return c.body(null, 416, { "Content-Range": `bytes */${size}` });
-      return c.body(buf.subarray(0, got), 206, { ...headers, "Content-Range": `bytes ${start}-${start + got - 1}/${size}`, "Content-Length": String(got) });
+      const length = end - start + 1;
+      return c.body(fileReadableStream(m.path, { start, end }), 206, {
+        ...headers,
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Content-Length": String(length),
+      });
     }
     if (size > SHOWN_MAX_WHOLE) throw new EtudeError("that file is too big to open here", 413);
-    return c.body(readFileSync(m.path), 200, headers);
+    if (size === 0) return c.body(new Uint8Array(0), 200, { ...headers, "Content-Length": "0" });
+    return c.body(fileReadableStream(m.path), 200, { ...headers, "Content-Length": String(size) });
   });
   // A message's fields as the app sends them.
   const sendInputOf = (b: any) => ({
@@ -254,7 +243,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
   app.post("/api/agent/conversations/:id/btw", async (c) => {
     const id = c.req.param("id");
     const b = await body(c);
-    agent.conversation(id);
+    agent.conversationMeta(id);
     const text = String(b.text ?? "").trim();
     if (!text) throw new AgentError("write a question after /btw");
     const need = agent.consentNeeded(id, null);
@@ -270,7 +259,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
   app.post("/api/agent/conversations/:id/messages", async (c) => {
     const id = c.req.param("id");
     const b = await body(c);
-    agent.conversation(id);
+    agent.conversationMeta(id);
     if (agent.runningTurn(id)) throw new AgentError("the agent is still working on this conversation", 409);
     // The iPhone app: a provider not agreed to yet gets nothing; the app asks and sends the same message again.
     const need = agent.consentNeeded(id, typeof b.model === "string" ? b.model : null);

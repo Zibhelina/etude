@@ -1,13 +1,13 @@
 // The server side of folders on this computer (src/core/folders.ts): opening and closing them, listing what's
 // inside, a file's bytes, and the Notebook's own note routes for ids that are files on disk ("fs:…").
 // Registered before the note routes, so those never see such an id.
-import fs from "node:fs";
 import type { Context, Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { isFsId } from "../core/folders.ts";
 import { bringIntoNotebook } from "../core/folder-bring.ts";
 import { takeIntoFolder } from "../core/folder-take.ts";
 import { syncFor } from "../core/sync/client.ts";
+import { fileReadableStream } from "./route-ctx.ts";
 
 /** The most of a file one answer carries; a player or PDF reader asks for the rest in ranges. */
 const CHUNK = 8 * 1024 * 1024;
@@ -31,24 +31,16 @@ function sendRaw(c: Context, r: { path: string; size: number; mime: string; name
     let end = range[1] && range[2] ? Number(range[2]) : r.size - 1;
     if (!(start >= 0 && start < r.size && end >= start)) return c.body(null, 416, { ...headers, "Content-Range": `bytes */${r.size}` });
     end = Math.min(end, r.size - 1, start + CHUNK - 1);
-    const buf = new Uint8Array(end - start + 1);
-    const fd = fs.openSync(r.path, "r");
-    let got = 0;
-    try {
-      while (got < buf.length) {
-        const n = fs.readSync(fd, buf, got, buf.length - got, start + got);
-        if (!n) break;
-        got += n;
-      }
-    } finally {
-      fs.closeSync(fd);
-    }
-    if (got === 0) return c.body(null, 416, { ...headers, "Content-Range": `bytes */${r.size}` });
-    start = Math.min(start, r.size - 1);
-    return c.body(buf.subarray(0, got), 206, { ...headers, "Content-Range": `bytes ${start}-${start + got - 1}/${r.size}`, "Content-Length": String(got) });
+    const length = end - start + 1;
+    return c.body(fileReadableStream(r.path, { start, end }), 206, {
+      ...headers,
+      "Content-Range": `bytes ${start}-${end}/${r.size}`,
+      "Content-Length": String(length),
+    });
   }
   if (r.size > MAX_WHOLE) throw new EtudeError("that file is too big to open here", 413);
-  return c.body(new Uint8Array(fs.readFileSync(r.path)), 200, headers);
+  if (r.size === 0) return c.body(new Uint8Array(0), 200, { ...headers, "Content-Length": "0" });
+  return c.body(fileReadableStream(r.path), 200, { ...headers, "Content-Length": String(r.size) });
 }
 
 export function folderRoutes(app: Hono, etude: Etude, body: <T = any>(c: Context) => Promise<T>) {
@@ -70,32 +62,25 @@ export function folderRoutes(app: Hono, etude: Etude, body: <T = any>(c: Context
   });
   app.delete("/api/folders/:folder", (c) => c.json(F().close(c.req.param("folder"))));
 
-  // ---- what's in them. The tree asks for the folders it has unfolded, all at once; a folder that's gone comes back null.
-  app.post("/api/folders/entries", async (c) => {
-    const b = await body(c);
-    const dirs: string[] = Array.isArray(b.dirs) ? b.dirs.map(String).slice(0, 500) : [];
-    const out: Record<string, unknown> = {};
-    for (const d of dirs) {
-      try {
-        out[d] = F().children(d);
-      } catch {
-        out[d] = null;
-      }
-    }
-    return c.json({ available: F().available, roots: F().roots(), dirs: out, stamps: stamps(dirs) }, 200, { "Cache-Control": "no-store" });
-  });
   /**
    * What the tree compares between two looks. Besides the folders' own stamps: the orders given by hand, which
    * folders Sync carries (part of what the tree draws), and removals Sync is holding back (shown as a notice).
    * The listing and the poll answer with the same thing, or the tree would take every poll for a change.
    */
-  const stamps = (dirs: string[]) => {
+  const withSyncStamps = (base: { roots: string; dirs: Record<string, string> }) => {
     const marks = etude.folderSync.marks();
-    return { ...F().stamps(dirs), order: F().orderStamp(), synced: marks.map((l) => l.id).join("\n"), held: marks.filter((l) => l.paused).map((l) => ({ syncId: l.syncId, name: l.name, why: l.paused })) };
+    return { ...base, order: F().orderStamp(), synced: marks.map((l) => l.id).join("\n"), held: marks.filter((l) => l.paused).map((l) => ({ syncId: l.syncId, name: l.name, why: l.paused })) };
   };
+  // ---- what's in them. The tree asks for the folders it has unfolded, all at once; a folder that's gone comes back null.
+  app.post("/api/folders/entries", async (c) => {
+    const b = await body(c);
+    const dirs: string[] = Array.isArray(b.dirs) ? b.dirs.map(String).slice(0, 500) : [];
+    const batch = F().entries(dirs);
+    return c.json({ available: F().available, roots: batch.roots, dirs: batch.dirs, stamps: withSyncStamps(batch.stamps) }, 200, { "Cache-Control": "no-store" });
+  });
   app.post("/api/folders/stamps", async (c) => {
     const b = await body(c);
-    return c.json(stamps(Array.isArray(b.dirs) ? b.dirs.map(String) : []), 200, { "Cache-Control": "no-store" });
+    return c.json(withSyncStamps(F().stamps(Array.isArray(b.dirs) ? b.dirs.map(String) : [])), 200, { "Cache-Control": "no-store" });
   });
 
   // ---- folders Sync carries to the other devices (src/core/sync/folder-files.ts)

@@ -86,6 +86,7 @@ export function studyRoutes(app: Hono, etude: Etude) {
 
   // ------------------------------------------------------- stats, agenda
   app.get("/api/stats", (c) => c.json(etude.stats(scopeOf(c), Number(c.req.query("days") ?? 30) || 30)));
+  app.get("/api/stats/library", (c) => c.json(etude.libraryStats(scopeOf(c), Number(c.req.query("days") ?? 14) || 14)));
   app.get("/api/stats/skills", (c) => c.json(etude.learnerSummary(c.req.query("deck") ?? "")));
   app.get("/api/stats/concepts", (c) => c.json(etude.conceptMap(c.req.query("deck") ?? "")));
   app.get("/api/agenda", (c) => c.json(etude.agenda({ past: c.req.query("past") === "1" })));

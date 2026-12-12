@@ -273,6 +273,119 @@ function practiceStats(host: StatsHost, cards: (CardRow & { deck: string; item_i
   return out.sort((a, b) => b.sessions - a.sessions);
 }
 
+export interface LibraryStats {
+  today: { reviews: number; again: number; ms: number; new: number; runs: number; day: string };
+  days: { day: string; reviews: number; again: number; runs: number; ms: number }[];
+  streak: number;
+  forecast: { day: string; due: number }[];
+}
+
+/**
+ * Lightweight summary for the Library view: today's activity, recent study days, streak, and
+ * `[today, tomorrow]` due forecast. Skips the 24-point forgetting curve, tag tree, per-deck
+ * retrievability rollups, and full-collection card scans.
+ */
+export function computeLibraryStats(host: StatsHost, scope: StudyScope = {}, days = 14): LibraryStats {
+  days = Math.max(1, Math.min(3660, Math.floor(Number(days) || 14)));
+  const { where, params } = host.scopeWhere(scope);
+  const t = now();
+  const dayHour = host.dayStartHour();
+  const today = host.dayStart(t, dayHour);
+  const dayKey = (ts: string | Date) => {
+    const ds = host.dayStart(new Date(ts), dayHour);
+    return `${ds.getFullYear()}-${String(ds.getMonth() + 1).padStart(2, "0")}-${String(ds.getDate()).padStart(2, "0")}`;
+  };
+  const dayAt = (offset: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset, dayHour);
+  const since = dayAt(-(days - 1));
+  const sinceIso = iso(since);
+  const todayIso = iso(today);
+
+  const rvFrom = "FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
+  const rv = host.db.all<{ ts: string; rating: number; state: number; duration_ms: number | null }>(
+    `SELECT r.ts, r.rating, r.state, r.duration_ms ${rvFrom} WHERE r.ts >= ? AND r.practice = 0 AND ${where}`,
+    sinceIso,
+    ...params,
+  );
+
+  const byDay = new Map<string, { reviews: number; again: number; runs: number; ms: number }>();
+  const todayStats = { reviews: 0, again: 0, ms: 0, new: 0 };
+  let todayRuns = 0;
+
+  for (const r of rv) {
+    const run = r.rating === 0;
+    if (r.ts >= todayIso) {
+      if (run) todayRuns++;
+      else todayStats.reviews++;
+      if (r.rating === 1) todayStats.again++;
+      if (r.state === 0 && r.rating >= 1) todayStats.new++;
+      todayStats.ms += r.duration_ms ?? 0;
+    }
+    const k = dayKey(r.ts);
+    const e = byDay.get(k) ?? { reviews: 0, again: 0, runs: 0, ms: 0 };
+    if (run) e.runs++;
+    else e.reviews++;
+    if (r.rating === 1) e.again++;
+    e.ms += r.duration_ms ?? 0;
+    byDay.set(k, e);
+  }
+
+  const todayKeyStr = dayKey(today);
+  const streakDays = new Set<string>(byDay.keys());
+  if (days < 2 || streakDays.has(todayKeyStr) || streakDays.has(dayKey(dayAt(-1)))) {
+    for (const r of host.db.all<{ m: string }>(
+      `SELECT DISTINCT substr(r.ts, 1, 16) AS m ${rvFrom} WHERE r.ts < ? AND r.practice = 0 AND ${where}`,
+      sinceIso,
+      ...params,
+    )) {
+      const dt = new Date(r.m + ":00Z");
+      if (!Number.isNaN(dt.getTime())) streakDays.add(dayKey(dt));
+    }
+  }
+  let streak = 0;
+  for (let i = streakDays.has(todayKeyStr) ? 0 : -1; streakDays.has(dayKey(dayAt(i))); i--) streak++;
+
+  // 2-day forecast ([today, tomorrow]): bounded SQL seek on cards_due(state, due) with 1-day safety margin for any non-Z offsets.
+  const b1 = dayAt(1).getTime();
+  const b2 = dayAt(2).getTime();
+  const upperIso = iso(new Date(b2 + 86400_000));
+  const dueRows = host.db.all<{ due: string; deck: string; type: string }>(
+    `SELECT c.due, d.name AS deck, i.type
+       FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id
+      WHERE c.state IN (1, 2, 3) AND c.due < ? AND ${where}`,
+    upperIso,
+    ...params,
+  );
+  const drillCache = new Map<string, boolean>();
+  const isDrill = (deck: string, type: string) => {
+    const key = `${deck}\0${type}`;
+    let v = drillCache.get(key);
+    if (v === undefined) {
+      const def = host.scriptFor(host.cardConfig(deck, type));
+      v = !!def && def.ratings === false;
+      drillCache.set(key, v);
+    }
+    return v;
+  };
+  let dueToday = 0;
+  let dueTomorrow = 0;
+  for (const r of dueRows) {
+    if (isDrill(r.deck, r.type)) continue;
+    const ms = new Date(r.due).getTime();
+    if (ms < b1) dueToday++;
+    else if (ms < b2) dueTomorrow++;
+  }
+
+  return {
+    today: { ...todayStats, runs: todayRuns, day: todayKeyStr },
+    days: [...byDay.entries()].sort().map(([day, v]) => ({ day, ...v })),
+    streak,
+    forecast: [
+      { day: todayKeyStr, due: dueToday },
+      { day: dayKey(dayAt(1)), due: dueTomorrow },
+    ],
+  };
+}
+
 /**
  * Overview numbers for a deck or search. `days` sets the activity window (heatmap, ratings,
  * verdicts); true retention always looks at the last 30 days; the forecast covers 30 days.

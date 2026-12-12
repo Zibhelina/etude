@@ -1095,15 +1095,33 @@ export class CalendarStore {
     const bounds = resolveQueryRange(opts.start, opts.end);
     if (opts.calendarIds && opts.calendarIds.length === 0) return [];
 
-    const clauses: string[] = [];
-    const params: string[] = [];
-    if (opts.calendarIds?.length) {
-      clauses.push(`calendar_id IN (${opts.calendarIds.map(() => "?").join(",")})`);
-      params.push(...opts.calendarIds);
-    }
-    // Load recurring masters + overrides (for suppression even if moved outside range) + non-recurring rows overlapping window.
-    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-    const rows = this.db.all(`SELECT * FROM calendar_events ${where}`, ...params).map(rowToEvent);
+    const calClause = opts.calendarIds?.length
+      ? ` AND calendar_id IN (${opts.calendarIds.map(() => "?").join(",")})`
+      : "";
+    const calParams = opts.calendarIds?.length ? opts.calendarIds : [];
+    const statusClause = opts.includeCancelled ? "" : " AND status != 'cancelled'";
+    const rangeStartIso = new Date(bounds.rangeStartMs).toISOString();
+    const rangeEndIso = new Date(bounds.rangeEndMs).toISOString();
+
+    // Load recurring masters + overrides (including cancelled/moved ones for suppression) via partial index,
+    // and push date-window overlap filtering into indexed SQL queries for plain non-recurring events.
+    const recurringRows = this.db.all(
+      `SELECT * FROM calendar_events WHERE (rrule IS NOT NULL OR recurrence_id IS NOT NULL)${calClause}`,
+      ...calParams,
+    );
+    const allDayRows = this.db.all(
+      `SELECT * FROM calendar_events WHERE rrule IS NULL AND recurrence_id IS NULL AND all_day = 1 AND end_at > ? AND start_at < ?${statusClause}${calClause}`,
+      bounds.startDay,
+      bounds.endDay,
+      ...calParams,
+    );
+    const timedRows = this.db.all(
+      `SELECT * FROM calendar_events WHERE rrule IS NULL AND recurrence_id IS NULL AND all_day = 0 AND end_at >= ? AND start_at < ?${statusClause}${calClause}`,
+      rangeStartIso,
+      rangeEndIso,
+      ...calParams,
+    );
+    const rows = [...recurringRows, ...allDayRows, ...timedRows].map(rowToEvent);
 
     const mastersByKey = new Map<string, CalendarEvent>();
     const overrideKeys = new Set<string>();
@@ -1906,14 +1924,35 @@ export class CalendarStore {
 
     const now = this.getNow();
     const todayKey = studyDayOf(now);
+    // Overdue cards roll onto todayKey, so a window ending strictly before todayKey can never contain any card.
+    if (end < todayKey) return {};
 
-    const rows = this.db.all<{ due: string }>(
-      `SELECT c.due
-       FROM cards c
-       JOIN items i ON i.id = c.item_id
-       JOIN decks d ON d.id = i.deck_id
-       WHERE i.archived = 0 AND d.archived = 0 AND c.suspended = 0 AND c.state != 0`,
-    );
+    // Bound SQL scan on cards_due(state, due) with a 1-day margin on each side for DST / timezone shifts.
+    const endP = parseDay(end);
+    const upperIso = new Date(endP.year, endP.month - 1, endP.day + 2, hour, 0, 0).toISOString();
+    const rows =
+      start > todayKey
+        ? (() => {
+            const startP = parseDay(start);
+            const lowerIso = new Date(startP.year, startP.month - 1, startP.day - 1, hour, 0, 0).toISOString();
+            return this.db.all<{ due: string }>(
+              `SELECT c.due
+               FROM cards c
+               JOIN items i ON i.id = c.item_id
+               JOIN decks d ON d.id = i.deck_id
+               WHERE i.archived = 0 AND d.archived = 0 AND c.suspended = 0 AND c.state IN (1, 2, 3) AND c.due >= ? AND c.due < ?`,
+              lowerIso,
+              upperIso,
+            );
+          })()
+        : this.db.all<{ due: string }>(
+            `SELECT c.due
+             FROM cards c
+             JOIN items i ON i.id = c.item_id
+             JOIN decks d ON d.id = i.deck_id
+             WHERE i.archived = 0 AND d.archived = 0 AND c.suspended = 0 AND c.state IN (1, 2, 3) AND c.due < ?`,
+            upperIso,
+          );
 
     const counts: Record<string, number> = {};
     for (const r of rows) {

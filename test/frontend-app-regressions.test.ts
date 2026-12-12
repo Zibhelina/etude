@@ -494,12 +494,14 @@ describe("P2-57: CardFrame canAutoFocusCardFrame avoids focus-without-user-activ
 });
 
 describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, Plugins & Routes", () => {
-  it("P0-10 & P2-72: DesktopHome preserves deck config on pauseDeckNewToday and includes locale in greetingText", () => {
+  it("P0-10 & P2-72: DesktopHome preserves deck config on pauseDeckNewToday and passes locale to HomeCalendar", () => {
     const src = readWeb("components/desktop-home.tsx");
     assert.match(src, /const detail = await api\.deck\(deckName\);/);
     assert.match(src, /\.\.\.detail\.config/);
     assert.match(src, /detail\.config\.todayLimits\?\.day === summary\.today\.day/);
-    assert.match(src, /\[summary, locale, t\]/);
+    const cal = readWeb("components/home-calendar.tsx");
+    assert.match(cal, /const \{ t, locale, fmtDate, fmtTime, fmtNumber \} = useI18n\(\);/);
+    assert.match(cal, /<MiniMonth[\s\S]*locale=\{locale\}/);
   });
 
   it("P1-23 & P2-47: App handles phone /ask route and keys StatsPage by deck", () => {

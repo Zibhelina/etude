@@ -16,9 +16,20 @@ const importWeb = (p: string): Promise<any> => import(p);
 
 async function open(t: TestContext) {
   const home = mkdtempSync(join(tmpdir(), "collection-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
-  const e = await Etude.open(join(home, "etude.db"), { home });
-  t.after(() => e.close());
+  let e: Etude;
+  try {
+    e = await Etude.open(join(home, "etude.db"), { home });
+  } catch (err) {
+    rmSync(home, { recursive: true, force: true });
+    throw err;
+  }
+  t.after(() => {
+    try {
+      e.close();
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
   return e;
 }
 

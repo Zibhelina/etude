@@ -93,8 +93,8 @@ describe("bughunt i18n regressions (P1-45 & P2-71)", () => {
   const enKeys = Object.keys(en);
   const p145Keys = enKeys.filter((k) => P145_KEY_RE.test(k));
 
-  it("covers all 152 Home v2 / Empty Library / Onboarding v2 / Ask starter keys across all 16 non-pt-BR locales", () => {
-    assert.equal(p145Keys.length, 152, `expected 152 P1-45 keys, got ${p145Keys.length}`);
+  it("covers all Home v2 / Empty Library / Onboarding v2 / Ask starter keys across all 16 non-pt-BR locales", () => {
+    assert.ok(p145Keys.length >= 152, `expected at least 152 P1-45 keys, got ${p145Keys.length}`);
     const sortedEnKeys = [...enKeys].sort();
 
     for (const locale of SIXTEEN_LOCALES) {

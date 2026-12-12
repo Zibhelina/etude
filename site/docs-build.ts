@@ -1142,7 +1142,9 @@ function verifyInternalLinks(outDir: string, docsOutDir: string, pages: DocPage[
     if (!clean || /^(https?:|mailto:|tel:|javascript:)/.test(clean)) return null;
     const baseDir = fromSlug.includes("/") ? join(docsOutDir, dirname(fromSlug)) : docsOutDir;
     const candidate = clean.startsWith("/") ? join(outDir, clean.slice(1)) : join(baseDir, clean);
-    const relFromOut = candidate.startsWith(outDir) ? candidate.slice(outDir.length + 1).replace(/\/$/, "") : "";
+    const relFromOut = candidate.startsWith(outDir)
+      ? candidate.slice(outDir.length + 1).replace(/\\/g, "/").replace(/\/$/, "")
+      : "";
     if (relFromOut === "app" || relFromOut.startsWith("app/")) return null;
     if (existsSync(candidate)) return null;
     if (existsSync(`${candidate}.html`)) return null;

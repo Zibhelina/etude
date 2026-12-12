@@ -8146,5 +8146,18 @@
   "decks.import.pickerFailed": "Не вдалося відкрити вікно вибору файлу. Перевірте доступ до файлів і спробуйте ще раз.",
   "decks.import.importing": "Імпорт…",
   "market.action.retry": "Спробувати ще раз",
-  "market.action.back": "Назад"
+  "market.action.back": "Назад",
+  "decks.skin.engraved": "Гравюра",
+  "decks.skin.art.engraved-astronomy": "Астрономія",
+  "decks.skin.art.engraved-botany": "Ботаніка",
+  "decks.skin.art.engraved-mathematics": "Математика",
+  "decks.skin.art.engraved-computing": "Інформатика",
+  "decks.skin.art.engraved-music": "Музика",
+  "decks.skin.art.engraved-literature": "Література",
+  "decks.skin.art.engraved-chemistry": "Хімія",
+  "decks.skin.art.engraved-cartography": "Картографія",
+  "decks.skin.art.engraved-architecture": "Архітектура",
+  "decks.skin.art.engraved-strategy": "Право і стратегія",
+  "decks.skin.art.engraved-navigation": "Навігація",
+  "decks.skin.art.engraved-origami": "Оригамі"
 }

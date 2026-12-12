@@ -30493,5 +30493,57 @@
   "market.action.back": {
     "description": "Market deck and course catalogue. Back",
     "kind": "label"
+  },
+  "decks.skin.engraved": {
+    "description": "Deck cover picker or layout selector: Engraved",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-astronomy": {
+    "description": "Name of a built-in deck cover: Astronomy",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-botany": {
+    "description": "Name of a built-in deck cover: Botany",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-mathematics": {
+    "description": "Name of a built-in deck cover: Mathematics",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-computing": {
+    "description": "Name of a built-in deck cover: Computing",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-music": {
+    "description": "Name of a built-in deck cover: Music",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-literature": {
+    "description": "Name of a built-in deck cover: Literature",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-chemistry": {
+    "description": "Name of a built-in deck cover: Chemistry",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-cartography": {
+    "description": "Name of a built-in deck cover: Cartography",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-architecture": {
+    "description": "Name of a built-in deck cover: Architecture",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-strategy": {
+    "description": "Name of a built-in deck cover: Law & strategy",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-navigation": {
+    "description": "Name of a built-in deck cover: Navigation",
+    "kind": "label"
+  },
+  "decks.skin.art.engraved-origami": {
+    "description": "Name of a built-in deck cover: Origami",
+    "kind": "label"
   }
 }

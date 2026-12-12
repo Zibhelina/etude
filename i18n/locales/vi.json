@@ -7051,5 +7051,18 @@
   "decks.import.pickerFailed": "Không thể mở hộp thoại chọn tệp. Hãy kiểm tra quyền truy cập tệp rồi thử lại.",
   "decks.import.importing": "Đang nhập dữ liệu…",
   "market.action.retry": "Thử lại",
-  "market.action.back": "Quay lại"
+  "market.action.back": "Quay lại",
+  "decks.skin.engraved": "Khắc nét",
+  "decks.skin.art.engraved-astronomy": "Thiên văn học",
+  "decks.skin.art.engraved-botany": "Thực vật học",
+  "decks.skin.art.engraved-mathematics": "Toán học",
+  "decks.skin.art.engraved-computing": "Khoa học máy tính",
+  "decks.skin.art.engraved-music": "Âm nhạc",
+  "decks.skin.art.engraved-literature": "Văn học",
+  "decks.skin.art.engraved-chemistry": "Hóa học",
+  "decks.skin.art.engraved-cartography": "Bản đồ học",
+  "decks.skin.art.engraved-architecture": "Kiến trúc",
+  "decks.skin.art.engraved-strategy": "Luật & chiến lược",
+  "decks.skin.art.engraved-navigation": "Hàng hải",
+  "decks.skin.art.engraved-origami": "Origami"
 }

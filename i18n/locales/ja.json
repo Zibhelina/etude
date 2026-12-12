@@ -7051,5 +7051,18 @@
   "decks.import.pickerFailed": "ファイル選択画面を開けませんでした。ファイルへのアクセス権を確認して、もう一度お試しください。",
   "decks.import.importing": "インポート中…",
   "market.action.retry": "再試行",
-  "market.action.back": "戻る"
+  "market.action.back": "戻る",
+  "decks.skin.engraved": "エングレーブ",
+  "decks.skin.art.engraved-astronomy": "天文学",
+  "decks.skin.art.engraved-botany": "植物学",
+  "decks.skin.art.engraved-mathematics": "数学",
+  "decks.skin.art.engraved-computing": "コンピューティング",
+  "decks.skin.art.engraved-music": "音楽",
+  "decks.skin.art.engraved-literature": "文学",
+  "decks.skin.art.engraved-chemistry": "化学",
+  "decks.skin.art.engraved-cartography": "地図学",
+  "decks.skin.art.engraved-architecture": "建築",
+  "decks.skin.art.engraved-strategy": "法学と戦略",
+  "decks.skin.art.engraved-navigation": "航海",
+  "decks.skin.art.engraved-origami": "折り紙"
 }

@@ -7051,5 +7051,18 @@
   "decks.import.pickerFailed": "无法打开文件选择器。请检查文件访问权限后重试。",
   "decks.import.importing": "正在导入…",
   "market.action.retry": "重试",
-  "market.action.back": "返回"
+  "market.action.back": "返回",
+  "decks.skin.engraved": "镌刻",
+  "decks.skin.art.engraved-astronomy": "天文学",
+  "decks.skin.art.engraved-botany": "植物学",
+  "decks.skin.art.engraved-mathematics": "数学",
+  "decks.skin.art.engraved-computing": "计算科学",
+  "decks.skin.art.engraved-music": "音乐",
+  "decks.skin.art.engraved-literature": "文学",
+  "decks.skin.art.engraved-chemistry": "化学",
+  "decks.skin.art.engraved-cartography": "制图学",
+  "decks.skin.art.engraved-architecture": "建筑",
+  "decks.skin.art.engraved-strategy": "法律与策略",
+  "decks.skin.art.engraved-navigation": "航海",
+  "decks.skin.art.engraved-origami": "折纸"
 }

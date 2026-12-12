@@ -7416,5 +7416,18 @@
   "decks.import.pickerFailed": "Dosya seçici açılamadı. Dosya erişim izinlerini kontrol edip yeniden deneyin.",
   "decks.import.importing": "İçe aktarılıyor…",
   "market.action.retry": "Yeniden dene",
-  "market.action.back": "Geri"
+  "market.action.back": "Geri",
+  "decks.skin.engraved": "Gravür",
+  "decks.skin.art.engraved-astronomy": "Astronomi",
+  "decks.skin.art.engraved-botany": "Botanik",
+  "decks.skin.art.engraved-mathematics": "Matematik",
+  "decks.skin.art.engraved-computing": "Bilişim",
+  "decks.skin.art.engraved-music": "Müzik",
+  "decks.skin.art.engraved-literature": "Edebiyat",
+  "decks.skin.art.engraved-chemistry": "Kimya",
+  "decks.skin.art.engraved-cartography": "Kartografya",
+  "decks.skin.art.engraved-architecture": "Mimarlık",
+  "decks.skin.art.engraved-strategy": "Hukuk ve strateji",
+  "decks.skin.art.engraved-navigation": "Denizcilik",
+  "decks.skin.art.engraved-origami": "Origami"
 }

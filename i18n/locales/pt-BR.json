@@ -8088,5 +8088,18 @@
   "decks.import.pickerFailed": "Não foi possível abrir o seletor de arquivos. Verifique a permissão de acesso aos arquivos e tente de novo.",
   "decks.import.importing": "Importando…",
   "market.action.retry": "Tentar de novo",
-  "market.action.back": "Voltar"
+  "market.action.back": "Voltar",
+  "decks.skin.engraved": "Gravadas",
+  "decks.skin.art.engraved-astronomy": "Astronomia",
+  "decks.skin.art.engraved-botany": "Botânica",
+  "decks.skin.art.engraved-mathematics": "Matemática",
+  "decks.skin.art.engraved-computing": "Computação",
+  "decks.skin.art.engraved-music": "Música",
+  "decks.skin.art.engraved-literature": "Literatura",
+  "decks.skin.art.engraved-chemistry": "Química",
+  "decks.skin.art.engraved-cartography": "Cartografia",
+  "decks.skin.art.engraved-architecture": "Arquitetura",
+  "decks.skin.art.engraved-strategy": "Direito e estratégia",
+  "decks.skin.art.engraved-navigation": "Navegação",
+  "decks.skin.art.engraved-origami": "Origami"
 }

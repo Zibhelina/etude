@@ -7051,5 +7051,18 @@
   "decks.import.pickerFailed": "파일 선택 창을 열 수 없어요. 파일 접근 권한을 확인하고 다시 시도하세요.",
   "decks.import.importing": "가져오는 중…",
   "market.action.retry": "다시 시도",
-  "market.action.back": "뒤로"
+  "market.action.back": "뒤로",
+  "decks.skin.engraved": "판화",
+  "decks.skin.art.engraved-astronomy": "천문학",
+  "decks.skin.art.engraved-botany": "식물학",
+  "decks.skin.art.engraved-mathematics": "수학",
+  "decks.skin.art.engraved-computing": "컴퓨팅",
+  "decks.skin.art.engraved-music": "음악",
+  "decks.skin.art.engraved-literature": "문학",
+  "decks.skin.art.engraved-chemistry": "화학",
+  "decks.skin.art.engraved-cartography": "지도학",
+  "decks.skin.art.engraved-architecture": "건축",
+  "decks.skin.art.engraved-strategy": "법과 전략",
+  "decks.skin.art.engraved-navigation": "항해",
+  "decks.skin.art.engraved-origami": "종이접기"
 }

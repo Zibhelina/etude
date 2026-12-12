@@ -36,7 +36,7 @@ export function SkinButton({ skin, onClick }: { skin?: string | null; onClick():
   );
 }
 
-const groups = ["subjects", "collectibles"] as const;
+const groups = ["engraved", "subjects", "collectibles"] as const;
 const formats = ".png,.jpg,.jpeg,.webp,.gif,.avif";
 
 interface SkinDialogProps {
@@ -64,13 +64,13 @@ function SkinGallery({ deck, skin, onOpenChange, onSaved, saving, setSaving }: S
 }) {
   const { t } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [pick, setPick] = useState<string | File>(() => skin && skinUrl(skin) ? skin : `skin:${DECK_SKINS.subjects[0]}`);
+  const [pick, setPick] = useState<string | File>(() => skin && skinUrl(skin) ? skin : `skin:${DECK_SKINS.engraved[0]}`);
   const [validating, setValidating] = useState(false);
   const [local, setLocal] = useState<string>();
   const stored = useEtudeSrc(typeof pick === "string" ? skinUrl(pick) : undefined);
   const preview = typeof pick === "string" ? stored : local;
   const busy = saving || validating;
-  const initialTab = DECK_SKINS.collectibles.some((id) => skin === `skin:${id}`) ? "collectibles" : "subjects";
+  const initialTab = groups.find((group) => DECK_SKINS[group].some((id) => skin === `skin:${id}`)) ?? groups[0];
   const name = typeof pick === "string" && pick.startsWith("skin:") ? t(`decks.skin.art.${pick.slice(5)}`) : t("decks.icon.tabImage");
 
   useEffect(() => {

@@ -7416,5 +7416,18 @@
   "decks.import.pickerFailed": "फ़ाइल चुनने की विंडो नहीं खुल सकी। फ़ाइल एक्सेस की अनुमति जाँचें और फिर कोशिश करें।",
   "decks.import.importing": "इम्पोर्ट हो रहा है…",
   "market.action.retry": "फिर कोशिश करें",
-  "market.action.back": "वापस"
+  "market.action.back": "वापस",
+  "decks.skin.engraved": "उत्कीर्ण",
+  "decks.skin.art.engraved-astronomy": "खगोल विज्ञान",
+  "decks.skin.art.engraved-botany": "वनस्पति विज्ञान",
+  "decks.skin.art.engraved-mathematics": "गणित",
+  "decks.skin.art.engraved-computing": "कंप्यूटिंग",
+  "decks.skin.art.engraved-music": "संगीत",
+  "decks.skin.art.engraved-literature": "साहित्य",
+  "decks.skin.art.engraved-chemistry": "रसायन विज्ञान",
+  "decks.skin.art.engraved-cartography": "मानचित्रकला",
+  "decks.skin.art.engraved-architecture": "वास्तुकला",
+  "decks.skin.art.engraved-strategy": "विधि और रणनीति",
+  "decks.skin.art.engraved-navigation": "नौवहन",
+  "decks.skin.art.engraved-origami": "ओरिगामी"
 }

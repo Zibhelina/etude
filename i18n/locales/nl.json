@@ -7416,5 +7416,18 @@
   "decks.import.pickerFailed": "Kan het venster voor bestandsselectie niet openen. Controleer de toegangsrechten voor bestanden en probeer het opnieuw.",
   "decks.import.importing": "Bezig met importeren…",
   "market.action.retry": "Opnieuw proberen",
-  "market.action.back": "Terug"
+  "market.action.back": "Terug",
+  "decks.skin.engraved": "Gegraveerd",
+  "decks.skin.art.engraved-astronomy": "Astronomie",
+  "decks.skin.art.engraved-botany": "Plantkunde",
+  "decks.skin.art.engraved-mathematics": "Wiskunde",
+  "decks.skin.art.engraved-computing": "Informatica",
+  "decks.skin.art.engraved-music": "Muziek",
+  "decks.skin.art.engraved-literature": "Literatuur",
+  "decks.skin.art.engraved-chemistry": "Scheikunde",
+  "decks.skin.art.engraved-cartography": "Cartografie",
+  "decks.skin.art.engraved-architecture": "Architectuur",
+  "decks.skin.art.engraved-strategy": "Recht & strategie",
+  "decks.skin.art.engraved-navigation": "Navigatie",
+  "decks.skin.art.engraved-origami": "Origami"
 }

@@ -7051,5 +7051,18 @@
   "decks.import.pickerFailed": "無法開啟檔案選擇器。請檢查檔案存取權限後再試一次。",
   "decks.import.importing": "正在匯入…",
   "market.action.retry": "重試",
-  "market.action.back": "返回"
+  "market.action.back": "返回",
+  "decks.skin.engraved": "鐫刻",
+  "decks.skin.art.engraved-astronomy": "天文學",
+  "decks.skin.art.engraved-botany": "植物學",
+  "decks.skin.art.engraved-mathematics": "數學",
+  "decks.skin.art.engraved-computing": "計算科學",
+  "decks.skin.art.engraved-music": "音樂",
+  "decks.skin.art.engraved-literature": "文學",
+  "decks.skin.art.engraved-chemistry": "化學",
+  "decks.skin.art.engraved-cartography": "製圖學",
+  "decks.skin.art.engraved-architecture": "建築",
+  "decks.skin.art.engraved-strategy": "法律與策略",
+  "decks.skin.art.engraved-navigation": "航海",
+  "decks.skin.art.engraved-origami": "摺紙"
 }

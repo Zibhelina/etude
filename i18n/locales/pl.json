@@ -8146,5 +8146,18 @@
   "decks.import.pickerFailed": "Nie udało się otworzyć okna wyboru pliku. Sprawdź dostęp do plików i spróbuj ponownie.",
   "decks.import.importing": "Importowanie…",
   "market.action.retry": "Spróbuj ponownie",
-  "market.action.back": "Wstecz"
+  "market.action.back": "Wstecz",
+  "decks.skin.engraved": "Grawerowane",
+  "decks.skin.art.engraved-astronomy": "Astronomia",
+  "decks.skin.art.engraved-botany": "Botanika",
+  "decks.skin.art.engraved-mathematics": "Matematyka",
+  "decks.skin.art.engraved-computing": "Informatyka",
+  "decks.skin.art.engraved-music": "Muzyka",
+  "decks.skin.art.engraved-literature": "Literatura",
+  "decks.skin.art.engraved-chemistry": "Chemia",
+  "decks.skin.art.engraved-cartography": "Kartografia",
+  "decks.skin.art.engraved-architecture": "Architektura",
+  "decks.skin.art.engraved-strategy": "Prawo i strategia",
+  "decks.skin.art.engraved-navigation": "Nawigacja",
+  "decks.skin.art.engraved-origami": "Origami"
 }

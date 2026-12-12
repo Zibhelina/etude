@@ -1,6 +1,7 @@
 const files = import.meta.glob<string>("../assets/deck-skins/*.webp", { eager: true, query: "?url", import: "default" });
 
 export const DECK_SKINS = {
+  engraved: ["engraved-astronomy", "engraved-botany", "engraved-mathematics", "engraved-computing", "engraved-music", "engraved-literature", "engraved-chemistry", "engraved-cartography", "engraved-architecture", "engraved-strategy", "engraved-navigation", "engraved-origami"],
   subjects: ["physics", "mathematics", "computer-science", "engineering", "chemistry", "medicine", "languages", "japanese", "music", "history", "philosophy-law", "chess"],
   collectibles: ["crane-moon", "cathedral-owl", "night-herbarium", "kintsugi-dragon", "arcane-relic", "astral-lighthouse", "vector-core", "obsidian-prism"],
 };

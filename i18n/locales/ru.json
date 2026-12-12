@@ -8146,5 +8146,18 @@
   "decks.import.pickerFailed": "Не удалось открыть окно выбора файла. Проверьте доступ к файлам и попробуйте снова.",
   "decks.import.importing": "Импорт…",
   "market.action.retry": "Повторить",
-  "market.action.back": "Назад"
+  "market.action.back": "Назад",
+  "decks.skin.engraved": "Гравюра",
+  "decks.skin.art.engraved-astronomy": "Астрономия",
+  "decks.skin.art.engraved-botany": "Ботаника",
+  "decks.skin.art.engraved-mathematics": "Математика",
+  "decks.skin.art.engraved-computing": "Информатика",
+  "decks.skin.art.engraved-music": "Музыка",
+  "decks.skin.art.engraved-literature": "Литература",
+  "decks.skin.art.engraved-chemistry": "Химия",
+  "decks.skin.art.engraved-cartography": "Картография",
+  "decks.skin.art.engraved-architecture": "Архитектура",
+  "decks.skin.art.engraved-strategy": "Право и стратегия",
+  "decks.skin.art.engraved-navigation": "Навигация",
+  "decks.skin.art.engraved-origami": "Оригами"
 }

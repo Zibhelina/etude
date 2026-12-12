@@ -7051,5 +7051,18 @@
   "decks.import.pickerFailed": "Tidak dapat membuka pemilih file. Periksa izin akses file lalu coba lagi.",
   "decks.import.importing": "Mengimpor…",
   "market.action.retry": "Coba lagi",
-  "market.action.back": "Kembali"
+  "market.action.back": "Kembali",
+  "decks.skin.engraved": "Ukir",
+  "decks.skin.art.engraved-astronomy": "Astronomi",
+  "decks.skin.art.engraved-botany": "Botani",
+  "decks.skin.art.engraved-mathematics": "Matematika",
+  "decks.skin.art.engraved-computing": "Komputasi",
+  "decks.skin.art.engraved-music": "Musik",
+  "decks.skin.art.engraved-literature": "Sastra",
+  "decks.skin.art.engraved-chemistry": "Kimia",
+  "decks.skin.art.engraved-cartography": "Kartografi",
+  "decks.skin.art.engraved-architecture": "Arsitektur",
+  "decks.skin.art.engraved-strategy": "Hukum & strategi",
+  "decks.skin.art.engraved-navigation": "Navigasi",
+  "decks.skin.art.engraved-origami": "Origami"
 }

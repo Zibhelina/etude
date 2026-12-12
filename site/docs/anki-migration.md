@@ -4,7 +4,7 @@ description: Import Anki .apkg decks and .colpkg collections into Etude with med
 section: Start here
 order: 4
 schema: howto
-last-updated: 2026-12-08
+last-updated: 2026-12-12
 ---
 
 Etude imports Anki `.apkg` deck exports and `.colpkg` full-collection exports in both the modern zstd-compressed format and the legacy schema. Decks, notes, cards, templates, CSS, tags, media, presets, image occlusion masks, and review history (including FSRS memory state) carry over cleanly — and re-importing updates in place without duplicating reviews or overwriting progress made in Etude.
@@ -29,7 +29,7 @@ etude anki import spanish.apkg --dry-run
 
 ## 3. Import via UI, CLI, or HTTP API
 
-- **In the app:** Open **Library**, click **Import**, and select your `.apkg` or `.colpkg` file (the same picker accepts Etude JSON packs).
+- **In the app:** Open **Decks**, click **Import**, and select your `.apkg` or `.colpkg` file (the same picker accepts Etude JSON packs).
 - **From the CLI:**
 
 ```sh

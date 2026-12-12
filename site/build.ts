@@ -13,6 +13,9 @@ import { fileURLToPath } from "node:url";
 import { cardFrame } from "../src/server/frame.ts";
 import { fieldDefaults, loadTypeDir } from "../src/core/types.ts";
 import { builtinTheme, DEFAULT_ACCENT } from "../src/core/themes.ts";
+import { JSDOM } from "jsdom";
+import { COMMANDS } from "../src/cli/registry.ts";
+import { head, modified, origin, writeSitemap } from "./seo.ts";
 import { checkPublicContent } from "./public-content.ts";
 import { buildDocsSite, type BuiltDocsResult } from "./docs-build.ts";
 
@@ -20,6 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 const out = join(here, "dist");
 const require = createRequire(import.meta.url);
+const fillVersion = (html: string) => html.replaceAll("{{VERSION}}", pkg.version).replaceAll("{{CLI_TOTAL}}", String(COMMANDS.length));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 let builtDocs: BuiltDocsResult | null = null;
 
@@ -28,11 +32,34 @@ if (!existsSync(join(root, "web/dist/kit/kit.js"))) throw new Error("web/dist/ki
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
+// Select editorial text, not live demos, controls or navigation.
+function marketingMarkdown(doc: Document, slug: string) {
+  const main = doc.querySelector("main")!;
+  main.querySelectorAll("svg, button, .cta, .ps, .plan-badge, .save").forEach(el => el.remove());
+  for (const price of main.querySelectorAll(".plan-price b, .price b")) price.after(" ");
+  for (const br of main.querySelectorAll("br")) br.replaceWith(" ");
+  for (const link of main.querySelectorAll<HTMLAnchorElement>("a[href]")) link.textContent = `[${link.textContent?.trim()}](${link.href})`;
+  const blocks = [`# ${doc.title}`, doc.querySelector<HTMLMetaElement>('meta[name="description"]')!.content];
+  const selector = slug === "index"
+    ? "h2, .sec-lead, .hero-sub, #customizable h3, #customizable h3 + p, #practice h3, #practice h3 + p, #compare tr, .mem-a-forecast-note, .mem-a-lead, .art-band-sub, #plans h3, #plans li, .plan-price, .faq summary, .faq p"
+    : "h2, h3, p, li:not(:has(p,h3)), summary, .easy-dl a, .term-install pre";
+  for (const node of main.querySelectorAll(selector)) {
+    const text = node.textContent?.replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    if (node.matches("tr")) {
+      const cells = [...node.children].map(c => c.textContent?.trim() ?? "");
+      blocks.push(`| ${cells.join(" | ")} |` + (node.closest("thead") ? `\n|${" --- |".repeat(cells.length)}` : ""));
+    } else if (node.matches("pre")) blocks.push("```\n" + node.textContent?.trim() + "\n```");
+    else blocks.push((node.matches("h2") ? "## " : node.matches("h3,summary") ? "### " : node.matches("li") ? "- " : "") + text);
+  }
+  return blocks.join("\n\n").replaceAll("|\n\n|", "|\n|").replaceAll("\n\n- ", "\n- ");
+}
+
 // Pages and assets. {{VERSION}} is filled in from package.json.
 cpSync(join(here, "src"), out, { recursive: true });
 for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
   const p = join(out, page);
-  if (existsSync(p)) writeFileSync(p, readFileSync(p, "utf8").replaceAll("{{VERSION}}", pkg.version));
+  if (existsSync(p)) writeFileSync(p, fillVersion(readFileSync(p, "utf8")));
 }
 
 // The text pages: /sync and /support from site/pages/*.html, /terms, /privacy, /refunds and
@@ -76,7 +103,15 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
   const localeStrings = new Map<string, any>(
     siteLocales.map((loc) => [loc, JSON.parse(readFileSync(join(siteLocalesDir, loc, "strings.json"), "utf8"))]),
   );
-  const SITE_ORIGIN = "https://etude.study";
+  const GUIDES = [
+    ["index", "for", "Overview", "Visão geral"],
+    ["medical-students", "for/medical-students", "Medicine", "Medicina"],
+    ["languages", "for/languages", "Languages", "Idiomas"],
+    ["computer-science", "for/computer-science", "Computer science", "Computação"],
+    ["math-and-science", "for/math-and-science", "Math & science", "Exatas"],
+    ["music", "for/music", "Music", "Música"],
+  ] as const;
+  const mirrors = new Map<string, string>();
   const pageUrlPath = (slug: string, loc: string | null) => {
     const file = slug === "index" ? "" : slug === "download" ? "download.html" : slug;
     return loc ? `/${loc}/${file}` : `/${file}`;
@@ -87,181 +122,6 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     const fromDirDepth = (fromLoc ? 1 : 0) + slug.split("/").length - 1;
     const toPath = pageUrlPath(slug, toLoc).slice(1);
     return `${"../".repeat(fromDirDepth)}${toPath}` || "./";
-  };
-  const hreflangTags = (slug: string, currentLoc: string | null) => {
-    const canonical = `${SITE_ORIGIN}${pageUrlPath(slug, currentLoc)}`;
-    const alts = [
-      `<link rel="canonical" href="${canonical}">`,
-      `<link rel="alternate" hreflang="en" href="${SITE_ORIGIN}${pageUrlPath(slug, null)}">`,
-      ...siteLocales.map((loc) => `<link rel="alternate" hreflang="${loc}" href="${SITE_ORIGIN}${pageUrlPath(slug, loc)}">`),
-      `<link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}${pageUrlPath(slug, null)}">`,
-    ];
-    return alts.join("\n");
-  };
-  const safeJsonLd = (obj: unknown) => JSON.stringify(obj).replace(/</g, "\\u003c");
-  const stripTags = (s: string) =>
-    s
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;|&apos;/g, "'")
-      .replace(/&nbsp;/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  const extractFaqItems = (html: string) => {
-    const items: { q: string; a: string }[] = [];
-    for (const block of html.matchAll(/<div class="faq">([\s\S]*?)<\/div>/g)) {
-      for (const m of block[1].matchAll(/<details>\s*<summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g)) {
-        const q = stripTags(m[1]);
-        const a = stripTags(m[2]);
-        if (q && a) items.push({ q, a });
-      }
-    }
-    return items;
-  };
-  const faqSchema = (items: { q: string; a: string }[]) =>
-    items.length
-      ? {
-          "@context": "https://schema.org",
-          "@type": "FAQPage",
-          mainEntity: items.map(({ q, a }) => ({
-            "@type": "Question",
-            name: q,
-            acceptedAnswer: { "@type": "Answer", text: a },
-          })),
-        }
-      : null;
-  const homeSchemas = (loc: string | null) => {
-    const pt = loc === "pt-BR";
-    const url = `${SITE_ORIGIN}${pageUrlPath("index", loc)}`;
-    return [
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        name: "Etude",
-        url: SITE_ORIGIN,
-        logo: `${SITE_ORIGIN}/icon-512.png`,
-        email: "mailto:hello@etude.study",
-        sameAs: [
-          "https://github.com/Zibhelina/etude",
-          "https://www.youtube.com/@etudeapp",
-          "https://www.wikidata.org/wiki/Q142410076",
-          "https://alternativeto.net/software/etude/about/",
-        ],
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: "Etude",
-        url,
-        inLanguage: pt ? "pt-BR" : "en",
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        name: "Etude",
-        url,
-        inLanguage: pt ? "pt-BR" : "en",
-        applicationCategory: "EducationalApplication",
-        applicationSubCategory: pt ? "Flashcards, repetição espaçada e notas locais" : "Spaced repetition flashcards and local-first notes",
-        operatingSystem: "macOS, Windows, Linux, Web",
-        softwareVersion: pkg.version,
-        license: "https://www.gnu.org/licenses/agpl-3.0.html",
-        isAccessibleForFree: true,
-        downloadUrl: `${SITE_ORIGIN}${pageUrlPath("download", loc)}`,
-        screenshot: `${SITE_ORIGIN}/assets/og.png`,
-        description: pt
-          ? "App grátis e open source de flashcards com repetição espaçada (FSRS-6), cards programáveis, notas locais em Markdown, quadros Kanban, canvas e agentes de IA embutidos."
-          : "Free, open-source spaced-repetition flashcard and local-first note-taking app with programmable card types, FSRS-6 scheduling, exam deadlines, Markdown notebooks, and built-in AI agents.",
-        featureList: pt
-          ? [
-              "Onboarding adaptável com 5 presets de workspace (incluindo Flashcards Simples), 18 idiomas de interface e ocultação de abas com botão direito",
-              "Customização profunda de interface: 7 temas nativos, editor CSS ao vivo, plugins declarativos de layout/tela (Interface Studio) com Modo Seguro e atalhos personalizáveis",
-              "Calendário local-first em SQLite com recorrência RRULE, importação/exportação ICS e integração com prazos de provas",
-              "Repetição espaçada FSRS-6 com prazos de prova",
-              "Mais de 28 tipos de card interativos e programáveis (HTML/CSS/JS)",
-              "Notebook local com blocos estilo Notion, Markdown, matemática KaTeX, código, Excalidraw, Kanban e PDFs",
-              "Importação de baralhos do Anki (.apkg e .colpkg) com histórico de revisões",
-              "Correção opcional por IA para respostas abertas, demonstrações e escrita à mão",
-              "Agente Ask Etude embutido, servidor MCP e mais de 360 comandos CLI",
-              "Compartilhamento de baralhos via Etude Market, pacotes JSON, links e pastas compartilhadas",
-              "Sync opcional criptografado de ponta a ponta ou auto-hospedagem gratuita",
-            ]
-          : [
-              "Adaptive onboarding with 5 workspace presets (including Simple Flashcards), 18 UI languages, and right-click sidebar simplification",
-              "Deep UI customization: 7 built-in themes, live CSS editor, declarative UI plugins (Interface Studio) with one-key Safe Mode, and customizable keyboard shortcuts",
-              "Local-first SQLite Calendar with RRULE recurrence, ICS import/export, and exam-deadline integration",
-              "FSRS-6 spaced repetition with exam-date deadline scheduling",
-              "28+ interactive programmable HTML/CSS/JS card types",
-              "Local-first Notebook with Notion-style block pages, plain Markdown folders, KaTeX math, code, Excalidraw canvases, Kanban boards, and PDFs",
-              "Anki .apkg and .colpkg import preserving media and review history",
-              "Optional AI grading for open answers, math proofs, and handwritten drawings",
-              "Built-in Ask Etude AI agent, MCP server, ACP support, and 360+ CLI commands",
-              "One-click sharing via Etude Market, JSON packs, links, and shared folders",
-              "Optional end-to-end encrypted Sync or free self-hosting",
-            ],
-        offers: [
-          {
-            "@type": "Offer",
-            name: pt ? "Grátis (Desktop, Web e auto-hospedado)" : "Free (Desktop, Web & self-hosted)",
-            price: "0",
-            priceCurrency: "USD",
-          },
-          {
-            "@type": "Offer",
-            name: "Etude Sync Basic",
-            price: "5",
-            priceCurrency: "USD",
-            priceSpecification: { "@type": "UnitPriceSpecification", price: "5", priceCurrency: "USD", billingDuration: 1, unitCode: "MON" },
-          },
-          {
-            "@type": "Offer",
-            name: "Etude Sync Plus",
-            price: "10",
-            priceCurrency: "USD",
-            priceSpecification: { "@type": "UnitPriceSpecification", price: "10", priceCurrency: "USD", billingDuration: 1, unitCode: "MON" },
-          },
-          {
-            "@type": "Offer",
-            name: "Etude Sync Max",
-            price: "20",
-            priceCurrency: "USD",
-            priceSpecification: { "@type": "UnitPriceSpecification", price: "20", priceCurrency: "USD", billingDuration: 1, unitCode: "MON" },
-          },
-        ],
-      },
-    ];
-  };
-  const compareSchemas = (slug: string, title: string, description: string, loc: string | null) => {
-    const pt = loc === "pt-BR";
-    const url = `${SITE_ORIGIN}${pageUrlPath(slug, loc)}`;
-    const homeUrl = `${SITE_ORIGIN}${pageUrlPath("index", loc)}`;
-    const compareUrl = `${SITE_ORIGIN}${pageUrlPath("compare", loc)}`;
-    const crumbs = [
-      { "@type": "ListItem", position: 1, name: "Etude", item: homeUrl },
-      { "@type": "ListItem", position: 2, name: pt ? "Comparar" : "Compare", item: compareUrl },
-    ];
-    if (slug !== "compare") {
-      crumbs.push({ "@type": "ListItem", position: 3, name: title, item: url });
-    }
-    return [
-      {
-        "@context": "https://schema.org",
-        "@type": "WebPage",
-        name: `${title} · Etude`,
-        description,
-        url,
-        inLanguage: pt ? "pt-BR" : "en",
-        isPartOf: { "@type": "WebSite", name: "Etude", url: homeUrl },
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        itemListElement: crumbs,
-      },
-    ];
   };
   const footerLangsHtml = (slug: string, currentLoc: string | null, ariaLabel: string) => {
     const items = [
@@ -284,25 +144,57 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       const base = loc.split("-")[0]?.toLowerCase();
       if (base && !targets[base]) targets[base] = href;
     }
-    return `<script>(function(){try{if(localStorage.getItem("etude.site.lang"))return;var m=${JSON.stringify(targets)};var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<ls.length;i++){var raw=String(ls[i]||"").toLowerCase();if(!raw)continue;var b=raw.split("-")[0];if(b==="en")return;var to=m[raw]||m[b];if(to){location.replace(to+location.search+location.hash);return;}}}catch(e){}})();</script>`;
+    return `<script>(function(){try{if(navigator.webdriver||/bot|crawler|spider|slurp|google|chatgpt|claude|perplexity|meta-external|facebookexternalhit|bingpreview|headless|lighthouse|preview|archive/i.test(navigator.userAgent)||localStorage.getItem("etude.site.lang"))return;var m=${JSON.stringify(targets)};var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<ls.length;i++){var raw=String(ls[i]||"").toLowerCase();if(!raw)continue;var b=raw.split("-")[0];if(b==="en")return;var to=m[raw]||m[b];if(to){var u=new URL(to,document.baseURI);u.search=location.search;u.hash=location.hash;location.replace(u.href);return;}}}catch(e){}})();</script>`;
   };
-  const injectSeoAndLang = (html: string, slug: string, currentLoc: string | null, langAria = "Language", extraSchemas: unknown[] = []) => {
-    let outHtml = html.replace(/<link rel="canonical"[^>]*>\n?/g, "");
-    const canonical = `${SITE_ORIGIN}${pageUrlPath(slug, currentLoc)}`;
-    const ogExtras: string[] = [];
-    if (!/property="og:type"/.test(outHtml)) ogExtras.push('<meta property="og:type" content="website">');
-    if (!/property="og:url"/.test(outHtml)) ogExtras.push(`<meta property="og:url" content="${canonical}">`);
-    if (!/property="og:locale"/.test(outHtml)) ogExtras.push(`<meta property="og:locale" content="${currentLoc === "pt-BR" ? "pt_BR" : "en_US"}">`);
-    if (!/property="og:site_name"/.test(outHtml)) ogExtras.push('<meta property="og:site_name" content="Etude">');
-    if (!/name="twitter:card"/.test(outHtml)) ogExtras.push('<meta name="twitter:card" content="summary_large_image">');
-    const faq = faqSchema(extractFaqItems(outHtml));
-    const ldBlocks = [...extraSchemas, ...(faq ? [faq] : [])]
-      .map((obj) => `<script type="application/ld+json">${safeJsonLd(obj)}</script>`);
-    const autoScript = autoLangScript(slug, currentLoc);
-    const inject = [...ogExtras, `<link rel="describedby" type="text/plain" title="Etude LLM Documentation Index" href="${SITE_ORIGIN}/llms.txt">`, hreflangTags(slug, currentLoc), ...ldBlocks, ...(autoScript ? [autoScript] : [])].join("\n");
-    outHtml = outHtml.replace("</head>", `${inject}\n</head>`);
-    outHtml = outHtml.replace(/(<div class="fine">)/, `$1${footerLangsHtml(slug, currentLoc, langAria)}`);
-    return outHtml;
+  const publish = (html: string, slug: string, loc: string | null, source: string, updated?: string, markdown?: string) => {
+    const path = pageUrlPath(slug, loc);
+    const translated = !LEGAL.some(([key]) => key === slug);
+    const dir = join(out, loc ?? "");
+    const dest = join(dir, `${slug}.html`);
+    mkdirSync(dirname(dest), { recursive: true });
+    const dom = new JSDOM(html, { url: origin + path });
+    const doc = dom.window.document;
+    const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    const faq = [...doc.querySelectorAll(".faq details")].map(el => ({
+      q: text(el.querySelector("summary")), a: [...el.querySelectorAll("p, li")].map(text).join(" "),
+    }));
+    const steps = [...doc.querySelectorAll(".term-install .steps > li")].slice(0, 3).map(el => ({
+      name: text(el.querySelector("h3")), text: [...el.querySelectorAll("p, pre")].map(text).filter(Boolean).join(" "),
+    }));
+    const film = doc.querySelector<HTMLElement>("[data-yt-embed]");
+    const video = film ? {
+      name: film.dataset.ytTitle!, description: text(doc.querySelector("#tour .sec-lead")), duration: "PT2M26S",
+      uploadDate: modified("site/src/assets/video/etude-tour.mp4"),
+      embedUrl: `https://www.youtube.com/embed/${film.dataset.ytEmbed}`, contentUrl: new URL(film.dataset.videoSrc!, origin + path).href,
+      thumbnailUrl: `${origin}/assets/video/yt-tour-poster.webp`,
+    } : undefined;
+    const mdPath = translated ? `/${loc ? loc + "/" : ""}${slug}.md` : undefined;
+    if (mdPath) {
+      // Markdown articles use locale-root links, while the HTML pages use document-relative links.
+      const base = origin + pageUrlPath("index", loc);
+      const body = markdown ? markdown.trim().replace(/\]\(([^)\s]+)\)/g, (_, href) =>
+        `](${new URL(href, /^(docs|app)\//.test(href) ? origin : href.startsWith("#") ? origin + path : base).href})`)
+        : marketingMarkdown(doc, slug);
+      mirrors.set(mdPath, body + "\n");
+      writeFileSync(join(out, mdPath), body + "\n");
+    }
+    const parent = slug.startsWith("vs/") ? "compare" : slug.startsWith("for/") ? "for" : null;
+    const meta = head({ path, title: doc.title, description: doc.querySelector<HTMLMetaElement>('meta[name="description"]')!.content,
+      translated, date: updated || modified(source), markdown: mdPath, faq, steps, video,
+      kind: slug === "support" ? "ContactPage" : undefined,
+      parents: parent ? [[parent === "for" ? (loc ? "Guias de estudo" : "Study guides") : (loc ? "Comparar" : "Compare"), pageUrlPath(parent, loc)]] : [],
+    });
+    dom.window.close();
+    if (translated) {
+      html = html.replace('<div class="fine">', () => `<div class="fine">${footerLangsHtml(slug, loc, loc ? "Idioma" : "Language")}`);
+    }
+    const result = html.replace("</head>", () => `${meta}\n${translated ? autoLangScript(slug, loc) : ""}\n</head>`);
+    writeFileSync(dest, result);
+    // Some static hosts prefer /for/ to /for.html when both a file and directory exist.
+    if (slug === "for") {
+      mkdirSync(join(dir, slug), { recursive: true });
+      writeFileSync(join(dir, slug, "index.html"), result.replace("<head>", '<head>\n<base href="../">'));
+    }
   };
   const localizedFooter = (s: any) => {
     const f = s.footer, l = f.links;
@@ -313,11 +205,11 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       <a href="./" class="wordmark wordmark-lockup" style="font-size:1.4rem"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28" aria-hidden="true"><span>etude</span></a>
       <p class="footer-tagline">${attr(tagline)}</p>
     </div>
-    <div><h4>${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="app/">${attr(l.webApp)}</a></li></ul></div>
-    <div class="footer-compare"><h4>${attr(f.compare ?? "Comparar")}</h4><ul><li><a href="compare">${attr(l.compareAll ?? "Ver comparativo")}</a></li><li><a href="vs/anki">${attr(l.vsAnki ?? "Etude vs Anki")}</a></li><li><a href="vs/remnote">${attr(l.vsRemnote ?? "Etude vs RemNote")}</a></li><li><a href="vs/quizlet">${attr(l.vsQuizlet ?? "Etude vs Quizlet")}</a></li><li><a href="vs/notion">${attr(l.vsNotion ?? "Etude vs Notion")}</a></li><li><a href="vs/obsidian">${attr(l.vsObsidian ?? "Etude vs Obsidian")}</a></li></ul></div>
-    <div><h4>${attr(f.docs)}</h4><ul><li><a href="docs/">${attr(l.docsHome ?? "Documentação (EN)")}</a></li><li><a href="docs/quickstart">${attr(l.quickstart ?? "Início rápido")}</a></li><li><a href="docs/card-types">${attr(l.cardTypes)}</a></li><li><a href="docs/packs">${attr(l.packs)}</a></li><li><a href="docs/cli">${attr(l.cliRef)}</a></li><li><a href="docs/mcp">${attr(l.mcp ?? "Servidor MCP")}</a></li><li><a href="llms.txt">llms.txt</a></li><li><a href="llms-full.txt">llms-full.txt</a></li></ul></div>
-    <div><h4>${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
-    <div><h4>${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="terms">${attr(l.terms)}</a></li><li><a href="privacy">${attr(l.privacy)}</a></li><li><a href="refunds">${attr(l.refunds)}</a></li><li><a href="creators">${attr(l.creators)}</a></li></ul></div>
+    <div><h4 aria-level="2">${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="app/">${attr(l.webApp)}</a></li></ul></div>
+    <div class="footer-compare"><h4 aria-level="2">${attr(f.compare ?? "Comparar")}</h4><ul><li><a href="compare">${attr(l.compareAll ?? "Ver comparativo")}</a></li><li><a href="for">${attr(l.studyGuides ?? "Guias de estudo")}</a></li><li><a href="vs/anki">${attr(l.vsAnki ?? "Etude vs Anki")}</a></li><li><a href="vs/remnote">${attr(l.vsRemnote ?? "Etude vs RemNote")}</a></li><li><a href="vs/quizlet">${attr(l.vsQuizlet ?? "Etude vs Quizlet")}</a></li><li><a href="vs/notion">${attr(l.vsNotion ?? "Etude vs Notion")}</a></li><li><a href="vs/obsidian">${attr(l.vsObsidian ?? "Etude vs Obsidian")}</a></li></ul></div>
+    <div><h4 aria-level="2">${attr(f.docs)}</h4><ul><li><a href="docs/">${attr(l.docsHome ?? "Documentação (EN)")}</a></li><li><a href="docs/quickstart">${attr(l.quickstart ?? "Início rápido")}</a></li><li><a href="docs/card-types">${attr(l.cardTypes)}</a></li><li><a href="docs/packs">${attr(l.packs)}</a></li><li><a href="docs/cli">${attr(l.cliRef)}</a></li><li><a href="docs/mcp">${attr(l.mcp ?? "Servidor MCP")}</a></li><li><a href="llms.txt">llms.txt</a></li><li><a href="llms-full.txt">llms-full.txt</a></li></ul></div>
+    <div><h4 aria-level="2">${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
+    <div><h4 aria-level="2">${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="terms">${attr(l.terms)}</a></li><li><a href="privacy">${attr(l.privacy)}</a></li><li><a href="refunds">${attr(l.refunds)}</a></li><li><a href="creators">${attr(l.creators)}</a></li></ul></div>
     <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo</span><span>${f.madeWith}</span></div>
   </div>
 </footer>`;
@@ -364,11 +256,11 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     if (locP) {
       next = next
         .replace(/\bhref="\.\/(#[^"]*)?"/g, (_, hash) => `href="${locP}${hash ?? ""}"`)
-        .replace(/\bhref="(download\.html|sync|support|compare|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
+        .replace(/\bhref="(download\.html|sync|support|compare|for(?:\/[a-z0-9-]+)?|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
     }
     return next;
   };
-  const renderCompareBody = (slug: string, meta: Record<string, string>, rest: string, loc: string | null) => {
+  const renderArticle = (slug: string, meta: Record<string, string>, rest: string, loc: string | null) => {
     const pt = loc === "pt-BR";
     const faqSplit = /^## (?:FAQ|Frequently asked questions|Perguntas frequentes)\s*$/m.exec(rest);
     const mainMd = faqSplit ? rest.slice(0, faqSplit.index).trim() : rest.trim();
@@ -389,15 +281,16 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
         faqHtml = `\n<section class="cmp-faq-wrap"><h2 id="faq">${attr(faqTitle)}</h2><div class="faq">\n${details}\n</div></section>`;
       }
     }
-    const nav = COMPARE.map(([, cSlug, labelEn, labelPt]) =>
+    const guide = slug === "for" || slug.startsWith("for/");
+    const nav = (guide ? GUIDES : COMPARE).map(([, cSlug, labelEn, labelPt]) =>
       `<a href="${cSlug}"${cSlug === slug ? ' aria-current="page"' : ""}>${attr(pt ? labelPt : labelEn)}</a>`
     ).join("");
     const updated = meta["last-updated"]
-      ? `<p class="legal-meta">${pt ? "Atualizado em" : "Last updated"} ${new Date(`${meta["last-updated"]}T12:00:00Z`).toLocaleDateString(pt ? "pt-BR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}. ${pt ? "Preços e recursos dos concorrentes refletem planos públicos; algo mudou?" : "Competitor pricing and features reflect public plans; spot something outdated?"} <a href="mailto:hello@etude.study">${pt ? "Avise a gente" : "Let us know"}</a>.</p>`
+      ? `<p class="legal-meta">${pt ? "Atualizado em" : "Last updated"} ${new Date(`${meta["last-updated"]}T12:00:00Z`).toLocaleDateString(pt ? "pt-BR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}. ${guide ? "" : pt ? "Preços e recursos dos concorrentes refletem planos públicos; algo mudou?" : "Competitor pricing and features reflect public plans; spot something outdated?"} <a href="mailto:hello@etude.study">${pt ? "Avise a gente" : "Let us know"}</a>.</p>`
       : "";
     return `<article class="legal cmp-page"><div class="wrap">
 <p class="opus">${attr(meta.kicker ?? (pt ? "Comparar" : "Compare"))} <span>${attr(meta["kicker-sub"] ?? meta.title.toLowerCase())}</span></p>
-<nav class="legal-nav cmp-nav" aria-label="${pt ? "Páginas de comparação" : "Comparison pages"}">${nav}</nav>
+<nav class="legal-nav cmp-nav" aria-label="${guide ? (pt ? "Guias por matéria" : "Study guides") : pt ? "Páginas de comparação" : "Comparison pages"}">${nav}</nav>
 <div class="doc cmp-doc">
 ${mainHtml}${faqHtml}</div>
 ${updated}
@@ -410,14 +303,14 @@ ${updated}
       <a class="btn btn-primary btn-lg cta-dl" href="download.html"><span class="cta-desk">${pt ? "Baixar grátis" : "Download free"}</span><span class="cta-mob">${pt ? "App desktop" : "Desktop app"}</span></a>
       <a class="btn btn-lg cta-web" href="app/">${pt ? "Abrir no navegador" : "Open web app"}</a>
     </div>
-    <p class="cta-trust">${pt ? "Open source (AGPL-3.0) · Arquivos locais · Importe do Anki (.apkg) em segundos" : "Open source (AGPL-3.0) · Local-first files · Import Anki (.apkg) in seconds"}</p>
+    <p class="cta-trust">${pt ? "Open source (AGPL-3.0) · Arquivos locais · Importe do Anki (.apkg)" : "Open source (AGPL-3.0) · Local-first files · Import Anki (.apkg)"}</p>
   </div>
 </section>`;
   };
 
   for (const slug of ["sync", "support"]) {
     const { meta, rest } = frontMatter(readFileSync(join(here, "pages", `${slug}.html`), "utf8"));
-    writeFileSync(join(out, `${slug}.html`), injectSeoAndLang(page(slug, meta.title, meta.description, rest), slug, null));
+    publish(page(slug, meta.title, meta.description, rest), slug, null, `site/pages/${slug}.html`);
   }
   const slugify = (s: string) => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const md = new Marked({
@@ -436,22 +329,16 @@ ${updated}
     },
   });
   const date = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const compareDir = join(here, "compare");
-  const builtCompareSlugs: string[] = [];
-  if (existsSync(compareDir)) {
-    for (const [file, slug] of COMPARE) {
-      const srcPath = join(compareDir, `${file}.md`);
-      if (!existsSync(srcPath)) continue;
-      const { meta, rest } = frontMatter(readFileSync(srcPath, "utf8"));
-      const body = renderCompareBody(slug, meta, rest, null);
+  for (const loc of [null, ...siteLocales]) {
+    for (const [file, slug] of [...COMPARE, ...GUIDES]) {
+      const group = slug.startsWith("for") ? "for" : "compare";
+      const source = `site/${loc ? `locales/${loc}/` : ""}${group}/${file}.md`;
+      const { meta, rest } = frontMatter(readFileSync(join(root, source), "utf8"));
+      const body = renderArticle(slug, meta, rest, loc);
       const depth = slug.split("/").length - 1;
-      let html = page(slug, meta.title, meta.description, body);
-      html = rewritePagePaths(html, depth, depth);
-      html = injectSeoAndLang(html, slug, null, "Language", compareSchemas(slug, meta.title, meta.description, null));
-      const dest = join(out, `${slug}.html`);
-      mkdirSync(dirname(dest), { recursive: true });
-      writeFileSync(dest, html);
-      builtCompareSlugs.push(slug);
+      const html = loc ? localizedLayout(localeStrings.get(loc), slug, meta.title, meta.description, body)
+        : page(slug, meta.title, meta.description, body);
+      publish(rewritePagePaths(html, depth + (loc ? 1 : 0), depth), slug, loc, source, meta["last-updated"], rest);
     }
   }
   for (const [slug] of LEGAL) {
@@ -465,14 +352,14 @@ ${updated}
 ${html}</div>
 <p class="legal-meta">Last updated ${date(meta["last-updated"])}. Questions: <a href="mailto:hello@etude.study">hello@etude.study</a>.</p>
 </div></article>`;
-    writeFileSync(join(out, `${slug}.html`), page(slug, meta.title, meta.description, body));
+    publish(page(slug, meta.title, meta.description, body), slug, null, `site/legal/${slug}.md`, meta["last-updated"]);
   }
   for (const [f, slug] of [["index.html", "index"], ["download.html", "download"]] as const) {
     const p = join(out, f);
     const s = readFileSync(p, "utf8");
     if (!/<footer class="footer">[\s\S]*?<\/footer>/.test(s)) throw new Error(`${f}: no footer to replace`);
     const swapped = s.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => footer);
-    writeFileSync(p, injectSeoAndLang(swapped, slug, null, "Language", slug === "index" ? homeSchemas(null) : []));
+    publish(swapped, slug, null, `site/src/${f}`);
   }
   for (const loc of siteLocales) {
     const s = localeStrings.get(loc);
@@ -488,14 +375,13 @@ ${html}</div>
     for (const [f, slug] of [["index.html", "index"], ["download.html", "download"]] as const) {
       const srcPath = join(siteLocalesDir, loc, f);
       if (!existsSync(srcPath)) continue;
-      let html = readFileSync(srcPath, "utf8").replaceAll("{{VERSION}}", pkg.version);
+      let html = fillVersion(readFileSync(srcPath, "utf8"));
       if (!/<footer class="footer">[\s\S]*?<\/footer>/.test(html)) throw new Error(`${loc}/${f}: no footer to replace`);
       const swapped = html.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => locFooter);
       html = rewritePagePaths(swapped, 1, 0);
       const strings = slug === "index" ? `<script id="site-i18n" type="application/json">${safeJson({ ...s, cardStrings })}</script>` : i18nScript;
       html = html.replace("</head>", () => `${strings}\n</head>`);
-      html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language", slug === "index" ? homeSchemas(loc) : []);
-      writeFileSync(join(locDir, f), html);
+      publish(html, slug, loc, `site/locales/${loc}/${f}`);
     }
     for (const slug of ["sync", "support"]) {
       const srcPath = join(siteLocalesDir, loc, `${slug}.html`);
@@ -503,24 +389,7 @@ ${html}</div>
       const { meta, rest } = frontMatter(readFileSync(srcPath, "utf8"));
       let html = localizedLayout(s, slug, meta.title, meta.description, rest);
       html = rewritePagePaths(html, 1, 0);
-      html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language");
-      writeFileSync(join(locDir, `${slug}.html`), html);
-    }
-    const locCompareDir = join(siteLocalesDir, loc, "compare");
-    if (existsSync(locCompareDir)) {
-      for (const [file, slug] of COMPARE) {
-        const srcPath = join(locCompareDir, `${file}.md`);
-        if (!existsSync(srcPath)) continue;
-        const { meta, rest } = frontMatter(readFileSync(srcPath, "utf8"));
-        const body = renderCompareBody(slug, meta, rest, loc);
-        const locDepth = slug.split("/").length - 1;
-        let html = localizedLayout(s, slug, meta.title, meta.description, body);
-        html = rewritePagePaths(html, 1 + locDepth, locDepth);
-        html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language", compareSchemas(slug, meta.title, meta.description, loc));
-        const dest = join(locDir, `${slug}.html`);
-        mkdirSync(dirname(dest), { recursive: true });
-        writeFileSync(dest, html);
-      }
+      publish(html, slug, loc, `site/locales/${loc}/${slug}.html`);
     }
   }
   // Build the documentation portal (/docs/, /docs/*.html, /docs/*.md, /docs/cli/*, /llms-full.txt, /documentation redirect).
@@ -529,51 +398,8 @@ ${html}</div>
     outDir: out,
     footerHtml: footer,
     version: pkg.version,
+    mirrors,
   });
-
-  // Generate sitemap.xml with hreflang alternates for every public HTML route.
-  {
-    const today = new Date().toISOString().slice(0, 10);
-    const localizedSlugs: { slug: string; priority: string }[] = [
-      { slug: "index", priority: "1.0" },
-      { slug: "download", priority: "0.9" },
-      ...builtCompareSlugs.map((slug) => ({ slug, priority: slug === "compare" ? "0.9" : "0.8" })),
-      { slug: "sync", priority: "0.8" },
-      { slug: "support", priority: "0.6" },
-    ];
-    const urlEntry = (locUrl: string, priority: string, alts: { lang: string; href: string }[] = []) => {
-      const altLines = alts.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.lang}" href="${a.href}"/>`).join("\n");
-      return `  <url>\n    <loc>${locUrl}</loc>\n    <lastmod>${today}</lastmod>\n    <priority>${priority}</priority>${altLines ? `\n${altLines}` : ""}\n  </url>`;
-    };
-    const entries: string[] = [];
-    for (const { slug, priority } of localizedSlugs) {
-      const enUrl = `${SITE_ORIGIN}${pageUrlPath(slug, null)}`;
-      const activeLocs = siteLocales.filter((loc) => existsSync(join(out, loc, slug === "index" ? "index.html" : slug === "download" ? "download.html" : `${slug}.html`)));
-      const alts = activeLocs.length
-        ? [
-            { lang: "en", href: enUrl },
-            ...activeLocs.map((loc) => ({ lang: loc, href: `${SITE_ORIGIN}${pageUrlPath(slug, loc)}` })),
-            { lang: "x-default", href: enUrl },
-          ]
-        : [];
-      entries.push(urlEntry(enUrl, priority, alts));
-      for (const loc of activeLocs) {
-        entries.push(urlEntry(`${SITE_ORIGIN}${pageUrlPath(slug, loc)}`, priority, alts));
-      }
-    }
-    for (const [slug] of LEGAL) {
-      entries.push(urlEntry(`${SITE_ORIGIN}/${slug}`, "0.3"));
-    }
-    if (builtDocs) {
-      for (const { url, priority } of builtDocs.sitemapEntries) {
-        entries.push(urlEntry(url, priority));
-      }
-    }
-    writeFileSync(
-      join(out, "sitemap.xml"),
-      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`,
-    );
-  }
 }
 
 // The card runtime, exactly as the app serves it.
@@ -892,6 +718,19 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   });
 }
 
+// Leave the app boot scripts, CSP and service worker scope untouched.
+{
+  const file = join(out, "app/index.html");
+  const title = "Etude Web App — Study Flashcards Offline in Your Browser";
+  const description = "Create flashcards and review with FSRS in your browser. No account needed. Data stays in this browser unless you set up Sync or export it.";
+  const meta = head({ path: "/app/", title, description, date: modified("src/browser", "web/src", "src/core") });
+  const html = readFileSync(file, "utf8").replace("<title>Etude</title>", () =>
+    `<title>${title}</title>\n<meta name="description" content="${description}">\n${meta}`)
+    .replace('<div id="root">', '<div id="root"><noscript><h1>Etude Web App</h1>Enable JavaScript to study in your browser.</noscript>');
+  writeFileSync(file, html);
+  writeSitemap(out);
+}
+
 // Content-hash cache busting (?v=<sha8>) so returning visitors never mix fresh HTML with stale cached CSS/JS/icons.
 {
   const hashOf = (rel: string) =>
@@ -944,6 +783,7 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
     return next;
   };
   const htmlDirs = [out];
+  htmlDirs.push(join(out, "for"));
   if (existsSync(join(out, "vs"))) htmlDirs.push(join(out, "vs"));
   if (builtDocs) {
     for (const d of builtDocs.htmlDirs) if (existsSync(d)) htmlDirs.push(d);
@@ -952,6 +792,7 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   if (existsSync(siteLocalesDir)) {
     for (const loc of readdirSync(siteLocalesDir)) {
       if (existsSync(join(out, loc))) htmlDirs.push(join(out, loc));
+      htmlDirs.push(join(out, loc, "for"));
       if (existsSync(join(out, loc, "vs"))) htmlDirs.push(join(out, loc, "vs"));
     }
   }

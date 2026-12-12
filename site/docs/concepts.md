@@ -85,10 +85,10 @@ A card type can declare a default `"scheduler"` (for instance, `typing` and `fli
 
 Etude's core engine (`src/core/`) has no HTTP dependency and runs identically across four surfaces:
 
-- **Desktop app (Electron):** Bundles the Node/Hono local server (`src/server/`, including the multiplexed `/api/ws` WebSocket) and React/Vite UI (`web/`), with 10 customizable sidebar items, 5 workspace presets, 5 startup home choices, and 9 built-in themes (`midnight` default), or attaches to an existing `etude serve` process or remote instance (`ETUDE_REMOTE`).
+- **Desktop app (Electron):** Bundles the Node/Hono local server (`src/server/`, including the multiplexed `/api/ws` WebSocket) and React/Vite UI (`web/`), with a customizable sidebar, deck skins and themes, or attaches to an existing `etude serve` process or remote instance (`ETUDE_REMOTE`).
 - **Web app (`etude.study/app/`):** Runs the exact same core engine and Hono routes inside a Web Worker backed by SQLite WebAssembly (`@sqlite.org/sqlite-wasm`) and OPFS — no backend server needed.
-- **CLI (`etude`):** Opens the SQLite database directly in WAL mode (381 visible commands across 32 groups, so you can run CLI commands while the desktop app or `etude serve` is open).
-- **MCP server (`etude mcp`):** Exposes 19 structured tools (15 in `--core`, 9 in `--read-only`) over stdio for Home, Notebook, Local Calendar, read-only plugin info, declarative JSON + Manim-TS Widget UI Kit, and the full CLI using the same direct WAL-mode database access.
+- **CLI (`etude`):** Opens the SQLite database directly in WAL mode (you can run CLI commands while the desktop app or `etude serve` is open).
+- **MCP server (`etude mcp`):** Exposes local collection tools over stdio. See the [MCP reference](mcp) for profiles and permissions.
 
 ## Where data lives on disk
 

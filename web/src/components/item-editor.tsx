@@ -241,7 +241,7 @@ export function DeckCrumb({ deck, leafOnly, className }: { deck: string; leafOnl
     <span className={cn("flex min-w-0 items-center gap-1.5 text-[13.5px] font-medium text-muted-foreground", className)} title={parts.join(" › ")}>
       {leafOnly && leaf ? <b className="truncate font-semibold text-foreground">{leaf}</b> : (
         <>
-          <b className="shrink-0 truncate font-semibold text-foreground max-w-[60%]">{top}</b>
+          <b className={cn("shrink-0 truncate font-semibold text-foreground", leaf ? "max-w-[60%]" : "max-w-full")}>{top}</b>
           {leaf && <><span className="text-muted-foreground/60">{parts.length > 2 ? "› … ›" : "›"}</span><span className="truncate">{leaf}</span></>}
         </>
       )}
@@ -376,9 +376,9 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
 
   const actions = (
     <>
-      <Button variant="secondary" className="h-9 gap-2 rounded-[10px] px-3.5 font-semibold" onClick={practice}><Play className="size-3 fill-current text-muted-foreground" />{t("editor.item.practice")}</Button>
+      <Button data-touch-target variant="secondary" className="min-h-11 min-w-11 gap-2 rounded-full px-4 font-medium" onClick={practice} aria-label={t("editor.item.practice")}><Play className="size-3 fill-current" /><span className="@max-[21rem]:hidden">{t("editor.item.practice")}</span></Button>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-9 text-muted-foreground" aria-label={t("editor.common.more")}><MoreHorizontal className="size-5" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button data-touch-target size="icon" variant="ghost" className="size-9 text-muted-foreground" aria-label={t("editor.common.more")}><MoreHorizontal className="size-5" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem disabled={mediaPending} onClick={duplicate}><Copy />{t("editor.common.duplicate")}</DropdownMenuItem>
           <DropdownMenuItem onClick={() => navigate(`/types/${encodeURIComponent(item.type)}`)}><Dices />{t("editor.item.editCardType")}</DropdownMenuItem>
@@ -394,40 +394,40 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
   );
   const badges = (
     <>
-      {item.archived && <span className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground shadow-[inset_0_0_0_1.2px_var(--border)]">{t("editor.item.archivedBadge")}</span>}
-      {allSuspended && <span className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground shadow-[inset_0_0_0_1.2px_var(--border)]">{t("editor.stateLower.suspended")}</span>}
+      {item.archived && <span className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground border">{t("editor.item.archivedBadge")}</span>}
+      {allSuspended && <span className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground border">{t("editor.stateLower.suspended")}</span>}
     </>
   );
   const back = closeAlways || phone;
 
   return (
-    <div className="@container/insp min-h-full w-full">
+    <div className="item-inspector @container/insp min-h-full w-full">
     <div className={cn("@container mx-auto flex min-h-full w-full flex-col px-[34px] pt-[22px] @max-[44rem]/insp:px-6 @max-[44rem]/insp:pt-[18px] phone:px-5! phone:pt-[calc(0.5rem+env(safe-area-inset-top))]!", closeX ? "max-w-[1100px]" : "max-w-[760px]", phone && !closeAlways && "browse-slide")}>
       {phone && !closeAlways ? (
         <>
           <div className="-mx-2 mb-1 flex h-12 items-center gap-1">
-            <button className="flex items-center gap-0.5 py-1.5 pr-2 pl-0.5 text-base font-semibold" onClick={onBack} aria-label={t("editor.item.backToListAria")}><ChevronLeft className="size-6" />{t("editor.browse.title")}</button>
+            <button data-touch-target className="flex items-center gap-0.5 py-1.5 pr-2 pl-0.5 text-base font-semibold" onClick={onBack} aria-label={t("editor.item.backToListAria")}><ChevronLeft className="size-6" />{t("editor.browse.title")}</button>
             <div className="flex-1" />
             {actions}
           </div>
-          <div className="mb-3 flex items-center gap-2"><DeckCrumb deck={item.deck} />{badges}</div>
+          <div className="mb-3 flex items-center gap-2"><DeckCrumb deck={item.deck} className="flex-1" />{badges}</div>
         </>
       ) : (
-        <div className="mb-3.5 flex min-h-10 items-center gap-2">
-          {back && <Button size="icon" variant="ghost" className="-ml-2 size-9" onClick={onBack} aria-label={t("editor.item.backToListAria")}><ArrowLeft className="size-4" /></Button>}
+        <div className="mb-4 flex min-h-11 items-center gap-1.5">
+          {back && <Button data-touch-target size="icon" variant="ghost" className="-ml-2 size-9" onClick={onBack} aria-label={t("editor.item.backToListAria")}><ArrowLeft className="size-4" /></Button>}
           <DeckCrumb deck={item.deck} className="flex-1 @max-[36rem]:hidden" />
           <DeckCrumb deck={item.deck} leafOnly className="hidden flex-1 @max-[36rem]:flex" />
           {badges}
           {actions}
-          {closeX && <Button size="icon" variant="ghost" className="-mr-2 size-9 text-muted-foreground" onClick={onBack} aria-label={t("editor.common.close")} title={t("editor.item.closeTitle")}><X className="size-5" /></Button>}
+          {closeX && <Button data-touch-target size="icon" variant="ghost" className="-mr-2 size-9 text-muted-foreground" onClick={onBack} aria-label={t("editor.common.close")} title={t("editor.item.closeTitle")}><X className="size-5" /></Button>}
         </div>
       )}
 
       <ItemPreview item={item} type={type} fields={draft.fields} dirty={dirty} version={version} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
 
-      <div role="tablist" className="mt-[22px] mb-[18px] flex w-max max-w-full gap-1 rounded-[11px] bg-secondary p-[3px] max-md:grid max-md:w-auto max-md:grid-cols-3">
+      <div role="tablist" className="stats-tabs mt-3 mb-5">
         {TABS.map(([k, labelKey]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("inline-flex items-center justify-center gap-1.5 rounded-[9px] px-3.5 py-[7px] text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground", tab === k && "bg-background text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08),inset_0_0_0_1px_var(--border)] dark:bg-[color-mix(in_oklab,var(--foreground)_14%,var(--card))] dark:shadow-none")}>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5">
             {t(labelKey)}{k === "history" && count > 0 && <small className="text-xs tabular text-muted-foreground/70">{fmtNumber(count)}</small>}
           </button>
         ))}
@@ -436,7 +436,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
       {tab === "edit" && (
         <div className="flex flex-col gap-4 pb-6">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-[14.5px] font-semibold">{t("editor.item.contentHeading")}</h3>
+            <h3 className="text-base font-[550] tracking-[-.02em]">{t("editor.item.contentHeading")}</h3>
             <ItemAiEdit key={item.id} id={item.id} fields={draft.fields} specs={type.fields} onApply={(fields) => setDraft((current) => current && { ...current, fields })} />
           </div>
           <div className="browse-fields">
@@ -475,6 +475,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
 
       <div
         data-savebar
+        inert={!dirty && !mediaPending}
         className={cn(
           "browse-savebar sticky bottom-0 z-[3] -mx-[34px] mt-auto flex items-center gap-2.5 px-[34px] pt-3.5 pb-[18px] transition-[opacity,transform] duration-200 @max-[44rem]/insp:-mx-6 @max-[44rem]/insp:px-6 phone:-mx-5! phone:px-5!",
           gutter && (fun ? "desktop:pr-[112px]!" : "desktop:pr-[84px]!"),
@@ -533,6 +534,7 @@ export function TagInput({ value, known, onChange }: { value: string[]; known: s
         </span>
       ))}
       <input
+        data-inline-input
         list={id}
         value={text}
         onChange={(e) => setText(e.target.value)}

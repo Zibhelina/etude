@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Dices } from "lucide-react";
 import { CardFrame, type CardResult } from "@/components/card-frame";
 import { builtinTypeName } from "@/components/type-editor/starter";
+import { prefersReducedMotion } from "@/lib/reduce-motion";
 import { api, type CardType, type ItemDetail } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -70,10 +71,9 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
     return () => { window.removeEventListener("blur", onBlur); window.removeEventListener("keydown", onKey); };
   }, []);
 
-  const reduce = useRef(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
-    if (flipped === shown) return;
-    if (reduce.current) return setShown(flipped);
+    if (flipped === shown) return setTurning(false);
+    if (prefersReducedMotion()) return setShown(flipped);
     setTurning(true);
     const t = setTimeout(() => { setShown(flipped); setTurning(false); }, 190);
     return () => clearTimeout(t);
@@ -88,12 +88,12 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
         className={cn("browse-paper relative flex flex-col px-[26px] pt-5 pb-6 transition-transform duration-[190ms] ease-in max-md:px-5 max-md:pt-4 max-md:pb-5", turning && "[transform:rotateY(90deg)]")}
         onClick={(e) => { if (e.target === e.currentTarget) onFlip(); }}
       >
-        <div className="mb-3 flex min-h-6 items-center gap-2">
-          <span className="score-kicker truncate text-muted-foreground">{builtinTypeName(type, t)}</span>
+        <div className="mb-3 flex min-h-8 flex-wrap items-center gap-x-2">
+          <span className="stats-kicker block min-w-0 truncate text-muted-foreground">{builtinTypeName(type, t)}</span>
           {faces && faces.length > 1 && (
-            <div className="ml-1 flex gap-1">
+            <div className="flex max-w-full flex-wrap gap-1">
               {faces.map((f) => (
-                <button key={f} onClick={() => setFace(f)} className={cn("h-6 rounded-full px-2 text-[11.5px] font-semibold", f === face ? "bg-foreground text-background" : "text-muted-foreground shadow-[inset_0_0_0_1.2px_var(--border)] hover:text-foreground")}>{f}</button>
+                <button key={f} onClick={() => setFace(f)} className={cn("min-h-8 min-w-8 max-w-full truncate rounded-full px-2 text-xs font-medium", f === face ? "bg-foreground text-background" : "text-muted-foreground border hover:text-foreground")}>{f}</button>
               ))}
             </div>
           )}
@@ -103,7 +103,7 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
               <Dices className="size-3.5" /><span className="max-sm:hidden">{t("editor.preview.newVariant")}</span>
             </button>
           )}
-          <button className="shrink-0 text-[12px] font-semibold text-muted-foreground hover:text-foreground" onClick={onFlip} aria-pressed={flipped}>
+          <button className="text-[13px] font-medium text-muted-foreground hover:text-foreground" onClick={onFlip} aria-pressed={flipped}>
             {shown ? t("editor.preview.backFlip") : t("editor.preview.frontFlip")}
           </button>
         </div>

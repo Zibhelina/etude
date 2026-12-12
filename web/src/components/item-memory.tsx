@@ -104,7 +104,7 @@ function Curve({ S, d, elapsed, interval, R, late, compact }: { S: number; d: nu
   const nowColor = late ? "var(--learn)" : "var(--foreground)";
   const labelGap = Math.abs(px(interval) - px(elapsed)) < 44;
   return (
-    <svg ref={ref} viewBox={`-38 -16 ${W + 52} ${H + 40}`} className="block w-full overflow-visible text-[11px] font-semibold" role="img" aria-label={t("editor.memory.curveAria", { now: pct(R), due: pct(rDue) })}>
+    <svg ref={ref} viewBox={`-38 -16 ${W + 52} ${H + 40}`} className="block w-full overflow-visible font-mono text-[11px] font-medium" role="img" aria-label={t("editor.memory.curveAria", { now: pct(R), due: pct(rDue) })}>
       {grid.map((r) => (
         <g key={r}>
           <line x1="0" x2={W} y1={py(r)} y2={py(r)} stroke="var(--border)" />
@@ -136,7 +136,7 @@ export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: I
   const faces = item.cards.length > 1 && (
     <div className="mb-5 flex flex-wrap gap-1.5">
       {item.cards.map((x, i) => (
-        <button key={x.id} onClick={() => setFace(i)} className={cn("h-8 rounded-full px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1.5px_var(--border)]", i === face ? "bg-foreground text-background shadow-none" : "text-muted-foreground hover:text-foreground")}>{x.face}</button>
+        <button key={x.id} onClick={() => setFace(i)} className={cn("min-h-11 min-w-11 rounded-full border px-3 text-[13px] font-medium", i === face ? "bg-foreground text-background shadow-none" : "text-muted-foreground hover:text-foreground")}>{x.face}</button>
       ))}
     </div>
   );
@@ -201,7 +201,7 @@ export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: I
         <Big value={pct(R)} label={t("editor.memory.recallChanceLabel")} />
         <Big small value={when} label={allSuspended ? t("editor.memory.suspendedLabel") : t("editor.memory.intervalLabel", { interval: daysWords(interval) })} tone={late ? "text-learn" : undefined} />
       </div>
-      <div className="browse-paper mt-6 mb-2 px-3.5 pt-3.5 pb-2 max-md:px-1.5 max-md:pt-2.5 max-md:pb-1">
+      <div className="browse-curve mt-6 mb-2 px-3.5 pt-3.5 pb-2">
         <Curve S={S} d={d} elapsed={elapsed} interval={interval} R={R} late={late} compact={compact} />
       </div>
       <p className="browse-exp">{exp}</p>
@@ -219,7 +219,7 @@ function Facts({ c, S }: { c: Card; S?: number }) {
   facts.push([fmtNumber(c.reps), t("editor.memory.factReviews")]);
   facts.push([fmtNumber(c.lapses), t("editor.memory.factTimesMissed"), c.lapses >= 2 ? "text-learn" : undefined]);
   return (
-    <div className="mt-6 grid grid-cols-4 gap-[18px] max-lg:grid-cols-2">
+    <div className="mt-6 grid grid-cols-2 gap-[18px] border-t border-[var(--et-hairline)] pt-5 @min-[32rem]:grid-cols-4">
       {facts.map(([v, l, tone], i) => (
         <div key={i} className="min-w-0">
           <b className={cn("browse-serif block text-[22px] leading-none tabular", tone)}>{v}</b>

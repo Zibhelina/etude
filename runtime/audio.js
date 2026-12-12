@@ -31,6 +31,7 @@ export const affected = (win) => /\b(?:Chrome|Chromium)\/\d/.test(win.navigator?
 export function cardAudio(win = globalThis, { webAudio = affected(win) } = {}) {
   let ctx = null;
   let ctxFailed = false;
+  let muted = false;
   const onRunning = new Set();
   const context = () => {
     if (ctx || ctxFailed || !webAudio) return ctx;
@@ -76,6 +77,7 @@ export function cardAudio(win = globalThis, { webAudio = affected(win) } = {}) {
   /** Plays `url`, stopping the sound the card played before. Returns `{ stop(), finished }`. */
   function play(url) {
     stopCurrent?.();
+    if (muted) return { stop() {}, finished: Promise.resolve(false) };
     let settle;
     const finished = new Promise((r) => (settle = r));
     let stopped = false;
@@ -145,7 +147,7 @@ export function cardAudio(win = globalThis, { webAudio = affected(win) } = {}) {
 
   let installed = false;
   function install() {
-    if (installed || !webAudio || !win.HTMLAudioElement || !win.AudioContext) return;
+    if (muted || installed || !webAudio || !win.HTMLAudioElement || !win.AudioContext) return;
     installed = true;
     const doc = win.document;
     const proto = win.HTMLMediaElement.prototype;
@@ -199,7 +201,7 @@ export function cardAudio(win = globalThis, { webAudio = affected(win) } = {}) {
 
     /** Called for every play of an <audio>. Returns true when it had to load the element again. */
     const played = (el) => {
-      if (!isAudio(el) || routed.has(el) || plain.has(el)) return false;
+      if (muted || !isAudio(el) || routed.has(el) || plain.has(el)) return false;
       let reloaded = false;
       if (!el.hasAttribute("crossorigin")) {
         cors(el);
@@ -267,10 +269,171 @@ export function cardAudio(win = globalThis, { webAudio = affected(win) } = {}) {
     scan(doc.documentElement);
   }
 
+  /** Silences all audio APIs in this frame (for non-interactive gallery previews). */
+  function mute() {
+    if (muted) return;
+    muted = true;
+    stopCurrent?.();
+    try {
+      ctx?.close?.()?.catch?.(() => {});
+    } catch {}
+    ctx = null;
+
+    const doc = win.document;
+    const proto = win.HTMLMediaElement?.prototype;
+    const silenceMedia = (el) => {
+      if (!win.HTMLMediaElement || !(el instanceof win.HTMLMediaElement)) return;
+      el.muted = true;
+      el.autoplay = false;
+      if (el.hasAttribute?.("autoplay")) el.removeAttribute("autoplay");
+      try {
+        el.pause();
+      } catch {}
+    };
+    if (proto) {
+      proto.play = function play() {
+        silenceMedia(this);
+        return Promise.resolve();
+      };
+    }
+    if (win.Audio) {
+      const BaseAudio = win.Audio;
+      const MutedAudio = function Audio(src) {
+        const el = new BaseAudio();
+        el.preload = "none";
+        el.muted = true;
+        el.autoplay = false;
+        if (src !== undefined) el.src = src;
+        return el;
+      };
+      MutedAudio.prototype = BaseAudio.prototype;
+      try {
+        Object.defineProperty(win, "Audio", { value: MutedAudio, writable: true, configurable: true });
+      } catch {}
+    }
+    if (doc) {
+      for (const el of doc.querySelectorAll?.("audio, video") ?? []) silenceMedia(el);
+      doc.addEventListener(
+        "play",
+        (e) => {
+          if (win.HTMLMediaElement && e.target instanceof win.HTMLMediaElement) {
+            silenceMedia(e.target);
+            e.stopImmediatePropagation();
+          }
+        },
+        true,
+      );
+      if (win.MutationObserver && doc.documentElement) {
+        const scanMuted = (node) => {
+          if (node.nodeType !== 1) return;
+          silenceMedia(node);
+          for (const el of node.querySelectorAll?.("audio, video") ?? []) silenceMedia(el);
+        };
+        new win.MutationObserver((records) => {
+          for (const r of records) {
+            if (r.type === "attributes") silenceMedia(r.target);
+            else for (const n of r.addedNodes) scanMuted(n);
+          }
+        }).observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["autoplay"] });
+      }
+    }
+    if (win.AudioContext || win.webkitAudioContext) {
+      const makeParam = () => ({
+        value: 0,
+        defaultValue: 0,
+        minValue: -3.4e38,
+        maxValue: 3.4e38,
+        setValueAtTime() { return this; },
+        linearRampToValueAtTime() { return this; },
+        exponentialRampToValueAtTime() { return this; },
+        setTargetAtTime() { return this; },
+        setValueCurveAtTime() { return this; },
+        cancelScheduledValues() { return this; },
+        cancelAndHoldAtTime() { return this; },
+      });
+      const PARAM_RE = /^(gain|frequency|detune|Q|delayTime|pan|threshold|knee|ratio|attack|release|playbackRate|offset|position[XYZ]|orientation[XYZ])$/;
+      const makeNode = () =>
+        new Proxy(
+          {
+            connect(dest) { return dest; },
+            disconnect() {},
+            start() {},
+            stop() {},
+            addEventListener() {},
+            removeEventListener() {},
+          },
+          {
+            get(target, prop) {
+              if (prop in target) return target[prop];
+              if (typeof prop === "string" && PARAM_RE.test(prop)) return (target[prop] = makeParam());
+              return target[prop];
+            },
+          },
+        );
+      const makeBuffer = (channels = 1, length = 1, sampleRate = 44100) => ({
+        numberOfChannels: channels,
+        length,
+        sampleRate,
+        duration: length / (sampleRate || 44100),
+        getChannelData: () => new Float32Array(length || 1),
+        copyFromChannel() {},
+        copyToChannel() {},
+      });
+      class SilentAudioContext {
+        state = "suspended";
+        currentTime = 0;
+        sampleRate = 44100;
+        destination = makeNode();
+        listener = makeNode();
+        constructor() {
+          return new Proxy(this, {
+            get(target, prop) {
+              if (prop in target) {
+                const v = target[prop];
+                return typeof v === "function" ? v.bind(target) : v;
+              }
+              if (typeof prop === "string" && prop.startsWith("create")) return () => makeNode();
+              return undefined;
+            },
+          });
+        }
+        addEventListener() {}
+        removeEventListener() {}
+        dispatchEvent() { return false; }
+        resume() { return Promise.resolve(); }
+        suspend() { return Promise.resolve(); }
+        close() {
+          this.state = "closed";
+          return Promise.resolve();
+        }
+        createBuffer(channels, length, sampleRate) {
+          return makeBuffer(channels, length, sampleRate);
+        }
+        decodeAudioData(_buf, ok) {
+          const b = makeBuffer(1, 1, 44100);
+          if (typeof ok === "function") ok(b);
+          return Promise.resolve(b);
+        }
+      }
+      if (win.AudioContext) {
+        try { Object.defineProperty(win, "AudioContext", { value: SilentAudioContext, writable: true, configurable: true }); } catch {}
+      }
+      if (win.webkitAudioContext) {
+        try { Object.defineProperty(win, "webkitAudioContext", { value: SilentAudioContext, writable: true, configurable: true }); } catch {}
+      }
+    }
+    if (win.speechSynthesis) {
+      try {
+        Object.defineProperty(win.speechSynthesis, "speak", { value: () => {}, writable: true, configurable: true });
+      } catch {}
+    }
+  }
+
   return {
     play,
     stop: () => stopCurrent?.(),
     install,
+    mute,
   };
 }
 

@@ -667,6 +667,7 @@ export function boot(main, templateHtml, assets) {
     }
   };
   const playCardAudio = async (opts = {}) => {
+    if (api?.mode === "preview") return;
     const scope = opts.scope === "answer" ? "answer" : "all";
     const root = document.querySelector("#card") ?? document.body;
     const els = selectCardAudio(root, {
@@ -810,6 +811,14 @@ export function boot(main, templateHtml, assets) {
       for (const el of tpl.content.querySelectorAll("[autofocus]")) {
         el.removeAttribute("autofocus");
         el.setAttribute("data-autofocus", "");
+      }
+      // Gallery thumbnails are non-interactive: silence all audio (etude.play, <audio>, Web Audio, speech) before the card runs.
+      if (api.mode === "preview") {
+        audio.mute();
+        for (const el of tpl.content.querySelectorAll("[autoplay]")) {
+          el.removeAttribute("autoplay");
+          el.muted = true;
+        }
       }
       api.root.replaceChildren(tpl.content);
       applyCardI18n(api.root, api.t);

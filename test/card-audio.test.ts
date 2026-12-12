@@ -433,3 +433,61 @@ test("answer audio filtering skips front <audio> across basic reveals, Anki <hr 
     );
   }
 });
+
+test("mute() silences etude.play, <audio>, autoplay, Web Audio and speechSynthesis for preview frames", async () => {
+  for (const webAudio of [true, false]) {
+    const f = frame({ webAudio });
+    let spoken = 0;
+    f.win.speechSynthesis = { speak: () => { spoken++; } };
+    f.audio.install();
+    f.audio.mute();
+
+    // etude.play is a no-op with no fetch or <audio> play
+    const sound = f.audio.play("media/files/und.mp3");
+    assert.equal(await sound.finished, false);
+    assert.equal(f.fetches.length, 0);
+    assert.equal(f.plays.length, 0);
+
+    // new Audio() and HTMLMediaElement.play() stay muted and never hit native play
+    const el = new f.win.Audio("media/files/und.mp3");
+    assert.equal(el.muted, true);
+    await el.play();
+    assert.equal(f.plays.length, 0);
+
+    // Dynamically inserted <audio autoplay> has autoplay stripped and stays muted
+    const card = f.doc.getElementById("card");
+    card.innerHTML = `<audio autoplay src="/media/und.mp3"></audio>`;
+    await tick();
+    const tag = card.querySelector("audio");
+    assert.equal(tag.hasAttribute("autoplay"), false);
+    assert.equal(tag.muted, true);
+    tag.dispatchEvent(new f.win.Event("play"));
+    assert.equal(f.plays.length, 0);
+
+    // Custom card AudioContext stays suspended, opens zero real contexts, and supports node chains without throwing
+    const ac = new f.win.AudioContext();
+    assert.equal(f.contexts.length, 0, "no real AudioContext constructed");
+    assert.equal(ac.state, "suspended");
+    await ac.resume();
+    assert.equal(ac.state, "suspended");
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.frequency.setValueAtTime(440, ac.currentTime);
+    gain.gain.linearRampToValueAtTime(0.1, 0.2);
+    osc.connect(gain).connect(ac.destination);
+    osc.start();
+    osc.stop();
+    const decoded = await ac.decodeAudioData(new ArrayBuffer(8));
+    assert.equal(decoded.numberOfChannels, 1);
+    const src = ac.createBufferSource();
+    src.buffer = decoded;
+    src.connect(ac.destination);
+    src.start();
+    await ac.close();
+    assert.equal(ac.state, "closed");
+
+    // speechSynthesis.speak is a no-op
+    f.win.speechSynthesis.speak({ text: "und" });
+    assert.equal(spoken, 0);
+  }
+});

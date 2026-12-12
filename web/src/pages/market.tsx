@@ -438,28 +438,26 @@ export function MarketPage() {
   } else {
     body = (
       <>
+        {tab !== "browse" && (
+          <button type="button" className="mk-ghost-btn mk-back-top" onClick={() => setTab("browse")}>
+            <ChevronLeft className="size-4" />Market
+          </button>
+        )}
         <header className="mk-head-bar">
-          <div className="min-w-0 flex-1">
-            {tab !== "browse" && (
-              <button type="button" className="mk-ghost-btn mk-back-top" onClick={() => setTab("browse")}>
-                <ChevronLeft className="size-4" />
-                Market
-              </button>
-            )}
-            <h1 className="mk-serif">{tab === "browse" ? "Market" : tabLabel[tab]}</h1>
-          </div>
+          <h1>{tab === "browse" ? "Market" : tabLabel[tab]}</h1>
           <div className="mk-head-actions" data-market-tabs>
             {tab === "browse" && (
-              <label className="mk-search">
+              <div className="mk-search" role="search" onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) searchRef.current?.focus(); }}>
                 <Search className="size-[15px]" />
                 <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("market.search.ariaLabel")} aria-label={t("market.search.ariaLabel")} autoComplete="off" />
                 {query && <button type="button" aria-label={t("market.search.clear")} onClick={() => (setQuery(""), searchRef.current?.focus())}><X className="size-3.5" /></button>}
-              </label>
+                {!query && <kbd aria-hidden="true">/</kbd>}
+              </div>
             )}
             {tab !== "library" && (
               <button type="button" className="mk-ghost-btn" onClick={() => setTab("library")}>
                 {tabLabel.library}
-                {yoursCount > 0 && <span className="mk-ghost-count">{yoursCount}</span>}
+                {yoursCount > 0 && <span className="mk-ghost-count">{fmtNumber(yoursCount)}</span>}
               </button>
             )}
             {tabs.includes("selling") && tab !== "selling" && (
@@ -468,7 +466,7 @@ export function MarketPage() {
               </button>
             )}
             {tab === "browse" && !serverless() && (
-              <button type="button" className="mk-ghost-btn max-md:w-9 max-md:px-0" onClick={() => setPublishing(true)} aria-label={t("market.action.publish")}>
+              <button type="button" className="mk-ghost-btn mk-publish" onClick={() => setPublishing(true)} aria-label={t("market.action.publish")}>
                 <Upload className="size-4" />
                 <span className="max-md:hidden">{t("market.action.publish")}</span>
               </button>
@@ -503,7 +501,7 @@ export function MarketPage() {
                   type="button"
                   aria-pressed="true"
                   onClick={() => navigate(listUrl(filter, sort, false), { replace: true })}
-                  className="inline-flex items-center gap-1"
+                  className="mk-free-only"
                 >
                   <span>{t("home.market.freeOnlyChip")}</span>
                   <X className="size-3" aria-hidden="true" />

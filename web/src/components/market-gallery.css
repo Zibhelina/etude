@@ -47,35 +47,22 @@
   animation: mk-detail-in 300ms var(--et-spring) backwards;
 }
 
-/* Header & quiet ghost-pill actions */
-.mk-head-bar {
-  margin-bottom: 14px;
+/* Keep header sizing local: shelves also use the ghost buttons. */
+.mk-head-bar, .mk-head-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px 16px;
-}
-.mk-head-bar h1 {
-  font-size: 32px;
-  line-height: 1.08;
-  font-weight: 700;
-  letter-spacing: -0.032em;
-}
-.mk-back-top {
-  margin: -4px 0 4px -10px;
-  height: 34px;
-  padding: 0 12px 0 8px;
-  font-size: 14.5px;
-  font-weight: 500;
-}
-.mk-head-actions {
-  display: flex;
   align-items: center;
-  gap: 4px;
-  flex: 0 1 auto;
   min-width: 0;
 }
+.mk-head-bar { gap: 10px 18px; margin-bottom: 12px; }
+.mk-head-bar h1 {
+  margin-inline-end: auto;
+  font-size: clamp(30px, 4.4cqw, 38px);
+  line-height: 1.1;
+  font-weight: 560;
+  letter-spacing: -.033em;
+}
+.mk-head-actions { gap: 2px; }
 .mk-ghost-btn {
   display: inline-flex;
   align-items: center;
@@ -116,156 +103,95 @@
   opacity: 0.45;
   pointer-events: none;
 }
+.mk-head-actions .mk-ghost-btn, .mk-ghost-btn.mk-back-top {
+  height: 44px;
+  min-width: 44px;
+  color: color-mix(in oklab, var(--foreground) 60%, var(--muted-foreground));
+  transition: transform 220ms var(--et-spring);
+}
+.mk-ghost-btn.mk-back-top { margin-block: -12px 4px; margin-inline-start: -12px; color: var(--muted-foreground); }
 .mk-ghost-count {
-  font-size: 12.5px;
-  font-weight: 500;
+  padding: 1px 6px;
+  background: var(--et-hairline);
+  border-radius: 8px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
 }
-.mk-ghost-btn:hover .mk-ghost-count {
-  color: var(--muted-foreground);
-}
-
-/* Search: compact flat matte pill in the header */
 .mk-search {
-  position: relative;
-  display: block;
-  width: 224px;
-  margin-right: 4px;
-  transition: width 240ms var(--et-spring);
-}
-.mk-search:focus-within {
-  width: 268px;
-}
-.mk-search input {
-  height: 34px;
-  width: 100%;
-  border-radius: 9999px;
-  padding: 0 30px 0 34px;
-  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: clamp(210px, 30cqw, 296px);
+  min-width: 0;
+  padding-inline-start: 15px;
+  margin-inline-end: 14px;
+  color: var(--muted-foreground);
   background: var(--et-input-bg);
-  color: var(--foreground);
-  border: 1px solid transparent;
-  box-shadow: none;
-  outline: none;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-.mk-search input::placeholder { color: var(--muted-foreground); }
-.mk-search input:hover {
-  background: color-mix(in oklab, var(--foreground) 7.5%, var(--background));
-}
-.mk-search input:focus {
-  background: var(--et-tile-bg);
-  border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
-  box-shadow: none;
-}
-.mk-search > svg {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted-foreground);
-  pointer-events: none;
-  transition: color 150ms ease;
-}
-.mk-search:focus-within > svg { color: var(--foreground); }
-.mk-search > button {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
+  border: 1px solid var(--et-hairline);
   border-radius: 9999px;
-  color: var(--muted-foreground);
-  transition: background-color 150ms ease, color 150ms ease, transform 200ms var(--et-spring);
+  cursor: text;
 }
-.mk-search > button:hover {
-  color: var(--foreground);
-  background: var(--accent);
-}
-.mk-search > button:active { transform: translateY(-50%) scale(0.92); }
+.mk-search:hover { border-color: var(--border); }
+.mk-search:focus-within { color: var(--foreground); border-color: var(--ring); }
+.mk-search input { flex: 1; min-width: 0; height: 42px; color: var(--foreground); font-size: 14px; outline: none; }
+.mk-search input::placeholder { color: var(--muted-foreground); text-overflow: ellipsis; }
+.mk-search > button { display: grid; place-items: center; width: 44px; height: 44px; margin-block: -1px; border-radius: 50%; cursor: pointer; }
+.mk-search > button:hover { color: var(--foreground); background: var(--et-hairline); }
+.mk-search kbd { margin-inline-end: 14px; }
+.mk-search:focus-within kbd { visibility: hidden; }
 
-@container (max-width: 760px) {
-  .mk-head-bar {
-    align-items: flex-end;
-  }
-  .mk-head-actions {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-  .mk-head-actions > .mk-ghost-btn:first-of-type {
-    margin-left: -12px;
-  }
-  .mk-search,
-  .mk-search:focus-within {
-    order: 10;
-    width: 100%;
-    margin-right: 0;
-    margin-top: 2px;
-  }
-}
-@container (max-width: 600px) {
-  .mk-head-bar h1 { font-size: 28px; }
-}
-
-/* Category filters: text-only at rest, matte pill on hover, flat matte pill when active (no glow/border). */
+/* Category rail. Only the removable restriction is a chip. */
 .mk-chips {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
+  gap: clamp(14px, 4cqw, 32px);
   margin-bottom: 24px;
+  border-bottom: 1px solid var(--et-hairline);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .mk-chips button {
+  flex: none;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 510;
+  letter-spacing: -.015em;
+  color: var(--muted-foreground);
+  border-bottom: 2px solid transparent;
+}
+.mk-chips button:hover, .mk-chips button[aria-pressed=true] { color: var(--foreground); }
+.mk-chips button[aria-pressed=true]:not(.mk-free-only) { border-color: currentColor; }
+.mk-chips button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.mk-chips .mk-free-only {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 13px;
+  min-height: 32px;
+  border: 1px solid var(--et-tile-border);
   border-radius: 9999px;
-  font-size: 13.5px;
-  font-weight: 520;
-  letter-spacing: -0.008em;
-  color: var(--muted-foreground);
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  outline: none;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease,
-    transform 220ms var(--et-spring);
+  padding: 0 12px;
+  background: var(--et-input-bg);
 }
-.mk-chips button:hover {
-  background: var(--accent);
-  color: var(--foreground);
+.mk-chips .mk-free-only:hover { background: var(--accent); }
+@container (max-width: 760px) {
+  .mk-head-actions { display: contents; }
+  .mk-head-bar { column-gap: 2px; margin-bottom: 6px; }
+  .mk-search { order: 1; width: 100%; margin: 0; }
+  .mk-chips { margin-bottom: 18px; }
 }
-.mk-chips button:active { transform: scale(0.96); }
-.mk-chips button:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
-.mk-chips button[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--foreground) 12%, transparent);
-  color: var(--foreground);
-  font-weight: 600;
-  box-shadow: none;
+@container (max-width: 540px) {
+  .mk-head-actions .mk-ghost-btn { padding-inline: 6px; font-size: 13px; }
+  .mk-publish span { display: none; }
+  .mk-chips { justify-content: space-between; }
+  .mk-chips button { font-size: 13px; }
 }
-.mk-chips button[aria-pressed="true"]:hover {
-  background: color-mix(in oklab, var(--foreground) 15%, transparent);
+@media (hover: none), (max-width: 639px) {
+  .mk-search:not(:has(> button)) { padding-inline-end: 15px; }
 }
-@container (max-width: 600px) {
-  .mk-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin: 0 -1rem 20px;
-    padding: 0 40px 0 1rem;
-    -webkit-mask-image: linear-gradient(90deg, #000 82%, rgb(0 0 0 / 0.72) 89%, rgb(0 0 0 / 0.3) 95%, transparent 100%);
-    mask-image: linear-gradient(90deg, #000 82%, rgb(0 0 0 / 0.72) 89%, rgb(0 0 0 / 0.3) 95%, transparent 100%);
-  }
-  .mk-chips::-webkit-scrollbar { display: none; }
-  .mk-chips button { flex: none; }
+@media (pointer: coarse), (max-width: 600px) {
+  .mk-chips button { min-width: 44px; }
+  .mk-chips .mk-free-only { min-height: 44px; min-width: 44px; }
+  .mk-search input { font-size: 16px; height: 44px; }
 }
 
 /* Hero carousel: 24px cover canvas with crisp left scrim, Calm Liquid Glass eyebrow pill & secondary button, solid primary CTA. */
@@ -2276,6 +2202,9 @@
   .market-lightbox-count { animation: none; }
   .mk-tabs-lens,
   .mk-tabs button,
+  .mk-ghost-btn,
+  .mk-head-actions .mk-ghost-btn,
+  .mk-ghost-btn.mk-back-top,
   .mk-chips button,
   .mk-hero-cover img,
   .mk-hero-ghost,

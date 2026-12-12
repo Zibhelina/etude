@@ -100,7 +100,7 @@ export function TypeThumb({ t, className, base = BASE }: { t: TypeSummary; class
   }, [!!sample]);
 
   const s = box.w ? box.w / base : 0;
-  const tall = box.card * s > box.h;
+  const tall = box.card * s - box.h > 1;
   const top = tall ? 0 : Math.max(0, (box.h - box.card * s) / 2);
   return (
     <div ref={well} className={cn("types-well relative overflow-hidden", tall && "types-well-fade", className)} aria-hidden>
@@ -110,7 +110,7 @@ export function TypeThumb({ t, className, base = BASE }: { t: TypeSummary; class
         </div>
       )}
       {!sample && (
-        <div className="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-muted-foreground/70">
+        <div className="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-muted-foreground">
           {failed ? builtinTypeName(t, translate) : <span className="h-2 w-24 animate-pulse rounded-full bg-muted-foreground/10" />}
         </div>
       )}

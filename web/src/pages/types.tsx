@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Calculator, ChevronRight, CodeXml, Copy, Download, FolderInput, FolderOpen, FolderPlus, GalleryVerticalEnd, ListChecks, ListOrdered, MoreHorizontal, PenLine, PenTool, Plus, Search, Sigma, SquareDashed, SquareDashedMousePointer, TextCursorInput, Upload, X } from "lucide-react";
+import { ArrowLeftRight, Calculator, CodeXml, Copy, Download, FolderInput, FolderOpen, FolderPlus, GalleryVerticalEnd, ListChecks, ListOrdered, MoreHorizontal, PenLine, PenTool, Plus, Search, Sigma, SquareDashed, SquareDashedMousePointer, TextCursorInput, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
@@ -13,9 +13,8 @@ import { FolderMenu, FolderNameDialog, MoveDialog, leaf, parentOf, within, type 
 import { TypeThumb } from "@/components/type-editor/type-card";
 import { ACTS, actOf } from "@/components/type-editor/acts";
 import { builtinTypeDesc, builtinTypeName, cardTypeGroups, checkingLabel, download, exportShape, isStockType, readPending, renderRich, typeOrigin } from "@/components/type-editor/starter";
-import { faceSrc, minimiFaceId } from "@/lib/minimi-face";
 import { api, type TypeSummary } from "@/lib/api";
-import { useFunMode } from "@/lib/fun";
+
 import { navigate, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
@@ -60,7 +59,6 @@ const isDrill = (t: TypeSummary) => t.scheduler === "drill";
 function TypeLibrary() {
   const { t: tr, locale } = useI18n();
   const { params } = useLocation();
-  const fun = useFunMode();
   const [types, setTypes] = useState<TypeSummary[] | null>(null);
   const [stored, setStored] = useState<string[]>([]);
   const [creating, setCreating] = useState<{ source?: string; folder?: string; start?: Start } | null>(null);
@@ -256,21 +254,23 @@ function TypeLibrary() {
   const newType = (start?: Start) => setCreating({ start });
 
   return (
-    <div className="types-page mx-auto w-full max-w-[62rem] px-4 pt-5 pb-14 phone:pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-8 sm:pt-12">
+    <div className="types-page mx-auto w-full max-w-[69rem] px-4 pt-5 pb-14 phone:pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-8 sm:pt-9">
       <PhoneBrowseNav current="types" />
-      <header>
-        <h1 className="score-serif score-display text-[2.25rem] leading-[1.1] sm:text-[2.5rem]">{tr("editor.types.title")}</h1>
-        <p className="mt-2 max-w-[38rem] text-[15.5px] leading-snug text-pretty text-muted-foreground max-sm:hidden">{tr("editor.types.subtitle")}</p>
-        <div className="mt-5 flex gap-2.5 max-sm:mt-4">
-          <Button variant="outline" className="types-raised h-11 gap-2 px-4 text-[15px]" onClick={() => setImporting(true)}><Upload className="size-4" />{tr("editor.common.import")}</Button>
-          <Button className="h-11 gap-2 px-5 text-[15px] max-sm:flex-1" onClick={() => newType()}><Plus className="size-4" strokeWidth={2.4} />{tr("editor.types.newType")}</Button>
+      <header className="catalog-heading">
+        <div>
+          <h1>{tr("editor.types.title")}</h1>
+          <p className="max-sm:hidden">{tr("editor.types.subtitle")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          <Button variant="outline" className="h-11 gap-2 rounded-full border-[var(--et-tile-border)] bg-transparent px-4 shadow-none" onClick={() => setImporting(true)}><Upload className="size-4" />{tr("editor.common.import")}</Button>
+          <Button className="h-11 gap-2 rounded-full px-5 max-sm:flex-1" onClick={() => newType()}><Plus className="size-4" strokeWidth={2.4} />{tr("editor.types.newType")}</Button>
         </div>
       </header>
 
       {/* search, filters and grouping */}
-      <div className="mt-6 flex flex-wrap items-center gap-2.5">
-        <label className={cn("types-search relative flex h-11 items-center overflow-hidden rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)]", searching || query ? "w-full sm:w-64" : "w-11 sm:w-64")}>
-          <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground" />
+      <div className="types-tools">
+        <div role="search" className={cn("types-search relative flex h-11 items-center overflow-hidden rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)]", searching || query ? "w-full sm:w-auto" : "w-11 sm:w-auto")}>
+          <Search className="pointer-events-none absolute start-3.5 size-4 text-muted-foreground" />
           <input
             ref={search}
             value={query}
@@ -286,49 +286,46 @@ function TypeLibrary() {
             placeholder={tr("editor.types.searchPlaceholder")}
             aria-label={tr("editor.types.searchPlaceholder")}
             className={cn(
-              "h-full w-full min-w-0 rounded-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground",
-              searching || query ? "pl-10 pr-10" : "pl-10 pr-0 sm:pr-10",
+              "h-full w-full min-w-0 rounded-full bg-transparent text-base sm:text-[15px] outline-none placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground",
+              searching || query ? "ps-10 pe-10" : "ps-10 pe-0 sm:pe-10",
             )}
           />
           {query && (
-            <button className="absolute right-1.5 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label={tr("editor.common.clearSearch")}><X className="size-4" /></button>
+            <button className="absolute end-0 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => { setQuery(""); search.current?.focus(); }} aria-label={tr("editor.common.clearSearch")}><X className="size-4" /></button>
           )}
-        </label>
-        <div className="flex gap-2 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto" role="group" aria-label={tr("editor.types.showFilterAria")}>
+          {!query && !searching && <kbd className="pointer-events-none absolute end-3.5" aria-hidden="true">/</kbd>}
+        </div>
+        <div className="types-scope" role="group" aria-label={tr("editor.types.showFilterAria")}>
           {([["all", tr("editor.types.filterAll"), all.length], ["built", tr("editor.types.builtIn"), builtCount], ["yours", tr("editor.types.yours"), yours.length]] as const).map(([k, label, n]) => (
-            <button key={k} onClick={() => setChip(k)} aria-pressed={chip === k} className={cn("types-chip h-10 shrink-0 rounded-full border px-4 text-[14px] font-semibold transition-colors", chip === k ? "border-transparent bg-primary text-primary-foreground" : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-muted-foreground hover:text-foreground")}>
-              {label} <span className={cn("tabular", chip === k ? "text-primary-foreground/80" : "text-muted-foreground")}>{fmtNumber(n)}</span>
+            <button key={k} onClick={() => setChip(k)} aria-pressed={chip === k}>
+              {label} <span>{fmtNumber(n)}</span>
             </button>
           ))}
         </div>
-        <div className="flex max-w-full items-center gap-2 text-sm text-muted-foreground lg:ml-auto max-lg:w-full">
-          {!yoursEmpty && (
-            <>
-              <span className="max-sm:hidden">{tr("editor.types.groupBy")}</span>
-              <div className="flex min-w-0 items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-1" role="radiogroup" aria-label={tr("editor.types.groupBy")}>
-                {([["format", tr("cardGrouping.format")], ["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]] as const).map(([k, label]) => (
-                  <button key={k} role="radio" aria-checked={grouping === k} onClick={() => setGrouping(k)} className={cn("min-h-8 min-w-0 rounded-full px-2.5 py-1 text-[13.5px] leading-tight font-semibold wrap-anywhere transition-colors pointer-coarse:min-h-11", grouping === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {grouping === "folder" && (
-                <Button variant="ghost" size="icon" className="size-10 text-muted-foreground" onClick={() => setFolderDialog({ mode: "create", parent: "" })} aria-label={tr("editor.folders.newFolderTitle")} title={tr("editor.folders.newFolderTitle")}><FolderPlus className="size-[1.1rem]" /></Button>
-              )}
-            </>
-          )}
-        </div>
+        {!yoursEmpty && (
+          <div className="types-grouping">
+            <span className="max-sm:hidden">{tr("editor.types.groupBy")}</span>
+            <div className="types-segments" role="radiogroup" aria-label={tr("editor.types.groupBy")}>
+              {([["format", tr("cardGrouping.format")], ["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]] as const).map(([k, label]) => (
+                <button key={k} role="radio" aria-checked={grouping === k} onClick={() => setGrouping(k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {grouping === "folder" && (
+              <Button variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground" onClick={() => setFolderDialog({ mode: "create", parent: "" })} aria-label={tr("editor.folders.newFolderTitle")} title={tr("editor.folders.newFolderTitle")}><FolderPlus className="size-[1.1rem]" /></Button>
+            )}
+          </div>
+        )}
       </div>
 
-      {fun && types && !yoursEmpty && <MinimiLine types={all} onDescribe={() => newType("describe")} />}
-
       {!types && (
-        <div className="mt-10 grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))]">
+        <div className="mt-10 grid gap-4 types-grid">
           {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-80 rounded-[22px]" />)}
         </div>
       )}
 
-      {types && yoursEmpty && <YoursEmpty fun={fun} onStart={newType} />}
+      {types && yoursEmpty && <YoursEmpty onStart={newType} />}
 
       {types && !yoursEmpty && !shown.length && (
         <p className="mt-10 rounded-2xl border border-dashed px-6 py-10 text-center text-[15px] text-muted-foreground">
@@ -353,12 +350,13 @@ function TypeLibrary() {
             <GroupSection
               key={g.key}
               id={g.key}
+              folderView={grouping === "folder"}
               title={g.title}
               count={g.types.length}
               sub={g.sub}
               open={open}
               onToggle={g.types.length > 1 ? () => setExpanded((s) => (s.has(g.key) ? (s.delete(g.key), new Set(s)) : new Set(s).add(g.key))) : undefined}
-              menu={droppable && g.folder ? <FolderMenu name={leaf(g.folder)} {...folderActions(g.folder)} className="size-8" /> : undefined}
+              menu={droppable && g.folder ? <FolderMenu name={leaf(g.folder)} {...folderActions(g.folder)} className="size-11" /> : undefined}
               drop={droppable ? drop(g.folder!) : undefined}
               dropping={droppable && dropAt === g.folder}
               dragHandle={droppable && g.folder ? drag({ folder: g.folder }) : undefined}
@@ -369,7 +367,7 @@ function TypeLibrary() {
                 <div className="col-span-full flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-8 text-center max-sm:mx-4">
                   <FolderOpen className="size-5 text-muted-foreground/70" />
                   <p className="max-w-xs text-sm text-pretty text-muted-foreground">{tr("editor.types.emptyFolder")}</p>
-                  <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setCreating({ folder: g.folder })}><Plus className="size-4" />{tr("editor.types.newTypeHere")}</Button>
+                  <Button variant="outline" size="sm" className="min-h-11 gap-1.5" onClick={() => setCreating({ folder: g.folder })}><Plus className="size-4" />{tr("editor.types.newTypeHere")}</Button>
                 </div>
               )}
             </GroupSection>
@@ -416,42 +414,10 @@ function TypeLibrary() {
 
 // ------------------------------------------------------------------ pieces
 
-/** Fun mode: Minimi sums up what you've made and offers to write the next one. */
-function MinimiLine({ types, onDescribe }: { types: TypeSummary[]; onDescribe(): void }) {
-  const { t: tr } = useI18n();
-  const mine = types.filter((t) => !isStockType(t));
-  // "Mostly piano and networks": the two folders holding most of your types.
-  const counts = new Map<string, number>();
-  for (const t of mine) if (t.folder) counts.set(t.folder.split("::")[0], (counts.get(t.folder.split("::")[0]) ?? 0) + 1);
-  // Only worth saying when those folders hold most of what you made.
-  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
-  const covered = ranked.reduce((n, [, c]) => n + c, 0);
-  const top = covered * 2 >= mine.length && covered >= 3 ? ranked.map(([f]) => (/^[A-Z][a-z]+$/.test(f) ? f.toLowerCase() : f)) : [];
-  const action = (
-    <button className="inline-flex items-center gap-0.5 font-semibold whitespace-nowrap underline-offset-4 hover:underline" onClick={onDescribe}>
-      {tr("editor.types.describeOne")}<ChevronRight className="size-3.5" strokeWidth={2.6} />
-    </button>
-  );
-  return (
-    <div className="mt-6 flex items-start gap-3">
-      <img src={faceSrc(minimiFaceId())} alt="Minimi" className="size-12 shrink-0 rounded-full object-cover" />
-      <p className="types-bubble relative min-w-0 max-w-[40rem] flex-1 break-words rounded-2xl bg-muted px-4 py-2.5 text-[15.5px] leading-snug">
-        {mine.length
-          ? top.length === 2
-            ? renderRich(tr, "editor.types.minimiMineMostlyTwo", { first: top[0], second: top[1] }, { count: <b>{fmtNumber(mine.length)}</b>, action })
-            : top.length === 1
-              ? renderRich(tr, "editor.types.minimiMineMostlyOne", { first: top[0] }, { count: <b>{fmtNumber(mine.length)}</b>, action })
-              : renderRich(tr, "editor.types.minimiMine", {}, { count: <b>{fmtNumber(mine.length)}</b>, action })
-          : renderRich(tr, "editor.types.minimiNone", { n: fmtNumber(types.length) }, { action })}
-      </p>
-    </div>
-  );
-}
-
-function YoursEmpty({ fun, onStart }: { fun: boolean; onStart(s: Start): void }) {
+function YoursEmpty({ onStart }: { onStart(s: Start): void }) {
   const { t: tr } = useI18n();
   const starts: [Start, React.ReactNode, string, string][] = [
-    ["describe", fun ? <img src={faceSrc(minimiFaceId())} alt="" className="size-full object-cover" /> : <Logo className="size-6" />, tr("editor.types.startDescribeTitle"), tr("editor.types.startDescribeSub", { who: fun ? "Minimi" : "Etude" })],
+    ["describe", <Logo className="size-6" />, tr("editor.types.startDescribeTitle"), tr("editor.types.startDescribeSub", { who: "Etude" })],
     ["copy", <Copy className="size-5" />, tr("editor.types.startCopyTitle"), tr("editor.types.startCopySub")],
     ["blank", <Plus className="size-5" />, tr("editor.types.startBlankTitle"), tr("editor.types.startBlankSub")],
   ];
@@ -462,7 +428,7 @@ function YoursEmpty({ fun, onStart }: { fun: boolean; onStart(s: Start): void })
       <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
         {starts.map(([k, icon, title, sub]) => (
           <button key={k} onClick={() => onStart(k)} className="flex flex-col items-start gap-1.5 rounded-[18px] border border-[var(--et-tile-border)] p-4 text-left transition-colors hover:bg-[var(--et-tile-elevated)]">
-            <span className={cn("flex size-11 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground", k === "describe" && fun && "rounded-full bg-transparent")}>{icon}</span>
+            <span className="flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">{icon}</span>
             <b className="text-[15px] font-semibold">{title}</b>
             <span className="text-[13px] leading-snug text-muted-foreground">{sub}</span>
           </button>
@@ -488,33 +454,35 @@ function GroupSection(p: {
   dropping?: boolean;
   dragHandle?: DragProps;
   phoneGrid?: boolean;
+  folderView?: boolean;
   children: React.ReactNode;
 }) {
   const { t: tr } = useI18n();
   // On a phone a closed group is one sideways row; the shared scroller gives it the edge fade and ← →.
   const row = useRef<HTMLDivElement>(null);
-  const sideways = !p.phoneGrid && !p.open;
+  // The mouse scroller suppresses native dragstart. Folder rows need it to move types.
+  const sideways = !p.phoneGrid && !p.open && !p.folderView;
   const hs = useHScroll(row, { dep: sideways });
   return (
-    <section data-group={p.id} className={cn("mt-9 scroll-mt-6 rounded-2xl transition-shadow", p.dropping && "shadow-[0_0_0_2px_var(--ring)]")} {...p.drop}>
-      <div className="mb-3 flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-1" {...p.dragHandle}>
+    <section data-group={p.id} className="types-section" data-dropping={p.dropping || undefined} {...p.drop}>
+      <div className="mb-3 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1" {...p.dragHandle}>
         <h2 className="types-kicker wrap-anywhere">{p.title}</h2>
         {p.count !== undefined && <span className="tabular text-[13.5px] text-muted-foreground">{fmtNumber(p.count)}{p.sub && <span> · {p.sub}</span>}</span>}
         {p.menu}
         <span className="flex-1" />
         {p.onToggle && (
-          <button className="text-[15px] text-muted-foreground transition-colors hover:text-foreground sm:hidden" onClick={p.onToggle}>{p.open ? tr("editor.types.less") : tr("editor.types.seeAll")}</button>
+          <button className="min-h-11 min-w-11 text-sm text-muted-foreground hover:text-foreground sm:hidden" aria-expanded={p.open} onClick={p.onToggle}>{p.open ? tr("editor.types.less") : tr("editor.types.seeAll")}</button>
         )}
       </div>
       <div
-        ref={row}
+        ref={sideways ? row : undefined}
         {...(sideways ? hs.rowProps : {})}
         className={cn(
-          "grid gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))]",
+          "grid gap-4 types-grid",
           p.phoneGrid
             ? "types-grid2 max-sm:grid-cols-2 max-sm:gap-2.5"
             : p.open
-              ? "types-list max-sm:gap-0"
+              ? "types-list max-sm:gap-3"
               : "types-row max-sm:-mx-4 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:gap-3 max-sm:overflow-x-auto max-sm:scroll-px-4 max-sm:px-4 max-sm:pb-1",
         )}
       >
@@ -538,30 +506,28 @@ function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag
   const desc = builtinTypeDesc(t, tr);
   const go = () => navigate(`/types/${encodeURIComponent(t.id)}`);
   return (
-    <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] max-sm:w-[15rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
+    <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden max-sm:w-[16rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
       <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} aria-label={tr("editor.types.openTileAria", { name })}>
         {Icon ? (
-          <div className="types-thumb types-well flex min-h-32 flex-col items-center justify-center gap-3 px-4 py-5 text-center">
-            <Icon className="size-7 text-muted-foreground" strokeWidth={1.5} aria-hidden />
-            <span className="line-clamp-3 text-sm leading-snug text-balance">{desc}</span>
+          <div className="types-thumb types-well grid place-items-center" aria-hidden>
+            <span className="types-specimen"><Icon size={30} strokeWidth={1.4} /></span>
           </div>
-        ) : <TypeThumb t={t} className="types-thumb h-[11.75rem] max-sm:h-[11rem]" />}
-        <div className="types-tile-body flex flex-1 flex-col px-4 pt-3 pb-3.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="min-w-0 text-[16px] font-semibold leading-snug wrap-anywhere">{name}</span>
-            <span className="types-badge max-w-full truncate">{typeOrigin(t, tr)}</span>
+        ) : <TypeThumb t={t} className="types-thumb" />}
+        <div className="types-tile-body">
+          <div className="flex flex-wrap items-baseline gap-x-2 pr-9">
+            <span className="text-[17px] leading-snug font-semibold tracking-tight wrap-anywhere">{name}</span>
+            {!isStockType(t) && <span className="text-xs text-muted-foreground">{typeOrigin(t, tr)}</span>}
           </div>
-          {!Icon && <p className="types-desc mt-1 line-clamp-2 text-[14.5px] leading-snug wrap-anywhere text-muted-foreground">{desc}</p>}
-          <div className="mt-auto pt-2.5 pr-7 text-[13.5px] text-muted-foreground">
-            <div className="font-medium text-foreground/80">{how}</div>
-            {t.items ? <span className="tabular">{tr("editor.common.itemCount", { count: t.items, n: fmtNumber(t.items) })}</span> : <span>{tr("editor.types.notUsedYetLower")}</span>}
-            {isDrill(t) && <> · {tr("editor.types.drill")}</>}
+          {desc && <p className="mt-1 line-clamp-2 text-sm leading-snug wrap-anywhere text-muted-foreground">{desc}</p>}
+          <div className="types-meta">
+            <span>{how}{isDrill(t) && <> · {tr("editor.types.drill")}</>}</span>
+            <span>{t.items ? tr("editor.common.itemCount", { count: t.items, n: fmtNumber(t.items) }) : tr("editor.types.notUsedYetLower")}</span>
           </div>
         </div>
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="types-tile-menu absolute right-2 bottom-2 size-8 text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label={tr("editor.types.tileActionsAria", { name })}>
+          <Button variant="ghost" size="icon" className="types-tile-menu absolute right-2 size-11 rounded-full text-muted-foreground" aria-label={tr("editor.types.tileActionsAria", { name })}>
             <MoreHorizontal className="size-4" />
           </Button>
         </DropdownMenuTrigger>

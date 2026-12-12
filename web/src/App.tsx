@@ -417,6 +417,13 @@ export function App() {
     if (dataKey > 0) refreshSidebarDueBadge();
   }, [dataKey]);
   const panelPresence = usePresence(agent.open, EXIT_MS.drawer);
+  const launcherVisible = !agent.open && !phone && !minimiOff && path !== "/start" && path !== "/course" && !seated;
+  const launcherPresence = usePresence(launcherVisible, 160);
+  const shellRendered = !pendingHome && !awaitingDesktopMigration && path !== "/embed" && !fullStudy;
+  const shellHydratedRef = useRef(false);
+  useEffect(() => {
+    if (shellRendered) shellHydratedRef.current = true;
+  }, [shellRendered]);
   const miniPresence = usePresence(agent.mini, 245);
   const onboardingPresence = usePresence(onboarding, EXIT_MS.modal);
   // A launch that showed first-run setup asked there already: no AI consent sheet after it.
@@ -577,9 +584,10 @@ export function App() {
             )}
           </main>
           </ScreenDataKey.Provider>
-          {panelPresence.mounted ? (
+          {panelPresence.mounted && (
             <AgentPanel
               closing={panelPresence.closing}
+              animateOpen={shellHydratedRef.current}
               presenceProps={panelPresence.props}
               onProfile={setChatWith}
               width={agent.width}
@@ -590,7 +598,8 @@ export function App() {
                 if (final) setDataKey((k) => k + 1);
               }}
             />
-          ) : phone ? null : minimiOff || path === "/start" || path === "/course" ? null : seated ? (
+          )}
+          {!panelPresence.mounted && !phone && !minimiOff && path !== "/start" && path !== "/course" && seated && (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={() => agent.setMini((m) => !m)} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
               {miniPresence.mounted && (
@@ -606,8 +615,15 @@ export function App() {
                 />
               )}
             </>
-          ) : (
-            <AgentLauncher profile={lead} onOpen={() => agent.setOpen(true)} />
+          )}
+          {launcherPresence.mounted && (
+            <AgentLauncher
+              profile={lead}
+              closing={launcherPresence.closing}
+              animateEnter={shellHydratedRef.current}
+              presenceProps={launcherPresence.props}
+              onOpen={() => agent.setOpen(true)}
+            />
           )}
           {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun && path !== "/start"} onAsk={() => agent.setOpen(true)} />}
         </div>

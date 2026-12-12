@@ -29,7 +29,7 @@ import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { refreshTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { EXIT_MS, usePresence, useRetainedValue, type PresenceProps } from "@/lib/motion-presence";
+import { EXIT_MS, prefersReducedMotion, usePresence, useRetainedValue, type PresenceProps } from "@/lib/motion-presence";
 import { SmoothFold } from "@/components/ui/smooth-fold";
 import { isNativeApp } from "@/lib/platform";
 import { useNarrow, usePhone } from "@/lib/device";
@@ -185,9 +185,8 @@ export function useAgentPanel(preferMini: () => boolean = () => false) {
   return { open, setOpen, mini, setMini, width, setWidth };
 }
 
-/** Fun mode off: the ε in a round bubble, bottom-right. Hovering or focusing it slides out "Ask Etude ⌘J". */
-/** The round button in the corner: the ε for Etude's assistant, or a profile's picture (one without a body of its own). */
-export function AgentLauncher({ onOpen, profile }: { onOpen(): void; profile?: ProfileView }) {
+/** The round button in the corner: flat avatar (or Etude mark) with a detached flat label sliding out to its left on hover/focus. */
+export function AgentLauncher({ onOpen, profile, closing = false, animateEnter = false, presenceProps }: { onOpen(): void; profile?: ProfileView; closing?: boolean; animateEnter?: boolean; presenceProps?: PresenceProps }) {
   const { t } = useI18n();
   const fun = useFunMode();
   const other = profile && !(profile.id === MINIMI_PROFILE_ID && !fun) ? profile : null;
@@ -203,20 +202,34 @@ export function AgentLauncher({ onOpen, profile }: { onOpen(): void; profile?: P
     });
   };
   return (
-    <div className="fixed right-5 bottom-5 z-30 phone:right-3 phone:bottom-[calc(var(--tabbar-h)+0.5rem)]">
+    <div
+      className={cn(
+        "pointer-events-none fixed right-5 bottom-5 z-30 flex flex-row-reverse items-center gap-2.5 phone:right-3 phone:bottom-[calc(var(--tabbar-h)+0.5rem)]",
+        closing ? "agent-launcher-exit" : animateEnter && !prefersReducedMotion() ? "agent-launcher-enter" : undefined,
+      )}
+      {...presenceProps}
+    >
       <button
+        type="button"
         onClick={onOpen}
         onContextMenu={hide}
+        disabled={closing}
         aria-label={t("agent.launcher.askWithShortcutAria", { name: targetName, shortcut: AGENT_SHORTCUT })}
         data-agent-launcher
-        className="et-glass-pill group flex h-[52px] items-center rounded-full transition-[transform,filter] duration-150 outline-ring hover:brightness-105 active:scale-[0.97] focus-visible:outline-2"
+        className={cn(
+          "peer grid size-[48px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full border border-border bg-card transition-[border-color,transform] duration-150 outline-ring hover:border-foreground/25 active:scale-[0.96] focus-visible:border-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none",
+          closing ? "pointer-events-none" : "pointer-events-auto",
+        )}
       >
-        <span className="grid size-[52px] shrink-0 place-items-center">{other ? <AgentAvatar profile={other} size={40} /> : <Logo className="size-[30px]" />}</span>
-        <span className="max-w-0 overflow-hidden text-[14.5px] font-semibold whitespace-nowrap text-foreground transition-[max-width,padding] duration-250 ease-[cubic-bezier(0.3,0.7,0.2,1)] group-hover:max-w-[180px] group-hover:pr-5 group-focus-visible:max-w-[180px] group-focus-visible:pr-5 motion-reduce:transition-none">
-          {t("agent.askName", { name: targetName })}
-          <kbd className="ml-2 rounded-full bg-muted/80 px-2 py-0.5 text-[12px] text-muted-foreground">{AGENT_SHORTCUT}</kbd>
-        </span>
+        {other && other.avatar !== "minimi" ? <AgentAvatar profile={other} size={46} className="!shadow-none" /> : <Logo className="size-[26px]" />}
       </button>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none inline-flex h-[36px] translate-x-1.5 items-center rounded-[10px] border border-border bg-card px-3.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-foreground opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.25,0.8,0.25,1)] peer-hover:translate-x-0 peer-hover:opacity-100 peer-focus-visible:translate-x-0 peer-focus-visible:opacity-100 phone:hidden motion-reduce:transition-none"
+      >
+        {t("agent.askName", { name: targetName })}
+        <kbd className="ml-2.5 !font-sans !text-[12px] font-medium text-muted-foreground">{AGENT_SHORTCUT}</kbd>
+      </span>
     </div>
   );
 }
@@ -1390,7 +1403,7 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
 }
 
 /** The side panel: chats in tabs. Each tab is a chat of its own, and they can all be working at once. */
-export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, closing = false, presenceProps }: { width: number; setWidth(w: number): void; onClose(): void; onChanged(final: boolean): void; /** Who the tab in front is with. */ onProfile?(id: string): void; closing?: boolean; presenceProps?: PresenceProps }) {
+export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, closing = false, animateOpen = true, presenceProps }: { width: number; setWidth(w: number): void; onClose(): void; onChanged(final: boolean): void; /** Who the tab in front is with. */ onProfile?(id: string): void; closing?: boolean; animateOpen?: boolean; presenceProps?: PresenceProps }) {
   const { t } = useI18n();
   const phone = usePhone();
   const closingRef = useRef(closing);
@@ -1652,6 +1665,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
 
   // Desktop resize from the left edge, as far as a bar between two Notebook pages goes; a double click
   // puts it back to its usual width.
+  const [resizing, setResizing] = useState(false);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => resizeCleanupRef.current?.(), []);
   const startResize = (e: React.PointerEvent) => {
@@ -1665,9 +1679,11 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       document.body.style.cursor = "";
+      setResizing(false);
       if (resizeCleanupRef.current === up) resizeCleanupRef.current = null;
     };
     resizeCleanupRef.current = up;
+    setResizing(true);
     document.body.style.cursor = "col-resize";
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -1677,6 +1693,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
   const vv = useVisualViewport(phone);
   // A desktop window too narrow for the page and the panel side by side: the panel lies over the page.
   const cramped = useNarrow(720);
+  const dockedDesktop = !phone && !cramped;
   // A window made smaller since the width was set still leaves the page its share.
   const panel = useRef<HTMLDivElement>(null);
   const room = usePanelRoom(panel);
@@ -1685,19 +1702,63 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     if (!phone && !cramped && shown !== width) setWidth(shown);
   }, [phone, cramped, shown, width, setWidth]);
 
+  // Mount at width 0 so heavy CodeMirror/chat mount completes before frame 1 of the dock slide.
+  const skipIntro = !animateOpen || prefersReducedMotion();
+  const [entered, setEntered] = useState(skipIntro);
+  const [settled, setSettled] = useState(skipIntro);
+  useEffect(() => {
+    if (entered) return;
+    // Commit width: 0 before toggling data-open on the next frame so the glide starts cleanly with zero extra delay.
+    panel.current?.getBoundingClientRect();
+    const id = requestAnimationFrame(() => setEntered(true));
+    return () => cancelAnimationFrame(id);
+  }, [entered]);
+
+  const isDockOpen = entered && !closing;
+  const isDockSettled = settled && isDockOpen;
+  useEffect(() => {
+    if (!dockedDesktop || !isDockOpen) {
+      if (settled && !isDockOpen) setSettled(false);
+      return;
+    }
+    if (settled) return;
+    const id = setTimeout(() => setSettled(true), 340);
+    return () => clearTimeout(id);
+  }, [dockedDesktop, isDockOpen, settled]);
+
   return (
     <div
       ref={panel}
-      role="complementary"
-      aria-label={t("agent.panel.ariaLabel")}
-      data-agent-panel
-      className={cn(
-        "achat flex flex-col text-foreground",
-        phone ? "agent-sheet-in fixed inset-x-0 top-0 z-50 h-dvh pt-[env(safe-area-inset-top)]" : cramped ? "agent-panel-in fixed top-0 right-0 z-40 h-dvh max-w-full bg-background shadow-[-1px_0_0_var(--et-hairline),-4px_0_12px_-2px_rgb(0_0_0/0.22),-10px_0_20px_-8px_rgb(0_0_0/0.18)]" : "agent-panel-in sticky top-0 h-dvh shrink-0",
-      )}
-      style={phone ? (vv ? { height: vv.h, top: vv.top } : undefined) : { width: shown }}
-      {...presenceProps}
+      className={dockedDesktop ? "agent-panel-slot" : "contents"}
+      style={dockedDesktop ? ({ "--ap-w": `${shown}px` } as CSSProperties) : undefined}
+      data-open={dockedDesktop && isDockOpen ? "" : undefined}
+      data-settled={dockedDesktop && isDockSettled ? "" : undefined}
+      data-resizing={dockedDesktop && resizing ? "" : undefined}
+      aria-hidden={dockedDesktop ? presenceProps?.["aria-hidden"] : undefined}
+      inert={dockedDesktop ? presenceProps?.inert : undefined}
+      onTransitionEnd={
+        dockedDesktop
+          ? (e) => {
+              if (e.target === e.currentTarget && e.propertyName === "width" && isDockOpen) setSettled(true);
+            }
+          : undefined
+      }
     >
+      <div
+        role="complementary"
+        aria-label={t("agent.panel.ariaLabel")}
+        data-agent-panel
+        className={cn(
+          "achat flex flex-col text-foreground",
+          phone
+            ? "agent-sheet-in fixed inset-x-0 top-0 z-50 h-dvh pt-[env(safe-area-inset-top)]"
+            : cramped
+              ? "agent-panel-in fixed top-0 right-0 z-40 h-dvh max-w-full bg-background shadow-[-1px_0_0_var(--et-hairline),-4px_0_12px_-2px_rgb(0_0_0/0.22),-10px_0_20px_-8px_rgb(0_0_0/0.18)]"
+              : "relative",
+        )}
+        style={phone ? (vv ? { height: vv.h, top: vv.top } : undefined) : cramped ? { width: shown } : undefined}
+        {...(dockedDesktop ? undefined : presenceProps)}
+      >
       {!phone && <div onPointerDown={startResize} onDoubleClick={() => setWidth(428)} data-agent-resize className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize" aria-hidden />}
       <div className="mt-2 flex h-10 shrink-0 items-center gap-1 px-3 phone:mt-1" data-agent-tabs>
         {phone && (
@@ -1753,6 +1814,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
         {tabs.map((t) => (
           <ChatTab key={t.key} tab={t} active={t.key === active} closing={closing} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
         ))}
+      </div>
       </div>
     </div>
   );

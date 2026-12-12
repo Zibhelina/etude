@@ -894,36 +894,95 @@ button.et-card:active,
 .prose-etude .katex-display { margin: 0.5em 0; overflow-x: auto; overflow-y: hidden; }
 kbd { font-family: var(--font-mono); font-size: 0.72rem; }
 
-/* Ask Etude: the panel slides in, new turns rise in; replies are set for a ~400 px column. */
-@keyframes agent-panel-in { from { transform: translate3d(16px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes agent-panel-out {
-  0% { transform: translate3d(0, 0, 0); opacity: 1; }
-  35% { opacity: 0.94; animation-timing-function: var(--et-exit-fade); }
-  100% { transform: translate3d(18px, 0, 0); opacity: 0; }
+/* Ask Etude: smooth critically-damped dock slide (no overshoot/bounce); launcher fades cleanly in/out. */
+@keyframes agent-launcher-in {
+  from { opacity: 0; transform: translate3d(8px, 0, 0) scale(0.88); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes agent-sheet-in { from { transform: translate3d(0, 16px, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes agent-launcher-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate3d(8px, 0, 0) scale(0.86); }
+}
+.agent-launcher-enter {
+  animation: agent-launcher-in 200ms cubic-bezier(0.32, 0.72, 0, 1) 70ms backwards;
+}
+.agent-launcher-exit {
+  animation: agent-launcher-out 150ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  pointer-events: none;
+}
+
+.agent-panel-slot {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  flex: none;
+  width: 0;
+  overflow: hidden;
+  transition: width 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: width;
+}
+.agent-panel-slot[data-open] {
+  width: var(--ap-w, 428px);
+  transition: width 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.agent-panel-slot[data-settled] {
+  overflow: visible;
+  transition: none;
+  will-change: auto;
+}
+.agent-panel-slot[data-resizing],
+.agent-panel-slot[data-resizing] * {
+  transition: none !important;
+}
+.agent-panel-slot > .achat {
+  width: var(--ap-w, 428px);
+  height: 100dvh;
+  flex: none;
+  opacity: 0;
+  transform: translate3d(20px, 0, 0);
+  transition:
+    transform 220ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 140ms ease;
+  will-change: transform, opacity;
+}
+.agent-panel-slot[data-open] > .achat {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 190ms ease 25ms;
+}
+.agent-panel-slot[data-settled] > .achat {
+  will-change: auto;
+}
+
+@keyframes agent-panel-in { from { transform: translate3d(28px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes agent-panel-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translate3d(28px, 0, 0); opacity: 0; }
+}
+@keyframes agent-sheet-in { from { transform: translate3d(0, 20px, 0); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes agent-sheet-out {
-  0% { transform: translate3d(0, 0, 0); opacity: 1; }
-  50% { opacity: 0.96; animation-timing-function: var(--et-exit-fade); }
-  100% { transform: translate3d(0, 20px, 0); opacity: 0; }
+  from { transform: none; opacity: 1; }
+  to { transform: translate3d(0, 20px, 0); opacity: 0; }
 }
 @keyframes agent-rise { from { transform: translate3d(0, 10px, 0) scale(0.992); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes agent-user-launch {
   0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.91); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-.agent-panel-in { animation: agent-panel-in var(--et-dur-drawer-in) var(--et-liquid-spring) backwards; }
+.agent-panel-in { animation: agent-panel-in 260ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
 .agent-panel-in[data-closing],
 .agent-panel-in[data-state="closed"],
 .agent-panel-out {
-  animation: agent-panel-out var(--et-dur-drawer-out) var(--et-exit-drawer) forwards;
+  animation: agent-panel-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
   pointer-events: none;
 }
-.agent-sheet-in { animation: agent-sheet-in var(--et-dur-drawer-in) var(--et-liquid-spring) backwards; }
+.agent-sheet-in { animation: agent-sheet-in 260ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
 .agent-sheet-in[data-closing],
 .agent-sheet-in[data-state="closed"],
 .agent-sheet-out {
-  animation: agent-sheet-out var(--et-dur-drawer-out) var(--et-exit-drawer) forwards;
+  animation: agent-sheet-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
   pointer-events: none;
 }
 .agent-rise { animation: agent-rise 340ms var(--et-liquid-spring) backwards; }
@@ -987,8 +1046,8 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
 @keyframes agent-breathe { 50% { transform: scaleY(1.025) translateY(-1px); } }
 .agent-breathe { transform-origin: 50% 100%; animation: agent-breathe 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .agent-panel-in, .agent-panel-out, .agent-sheet-in, .agent-sheet-out, .agent-rise, .agent-user-launch, .agent-breathe { animation: none; }
-  .agent-coin-rotor, .agent-coin-tilt { transition: none; }
+  .agent-launcher-enter, .agent-launcher-exit, .agent-panel-in, .agent-panel-out, .agent-sheet-in, .agent-sheet-out, .agent-rise, .agent-user-launch, .agent-breathe { animation: none; }
+  .agent-panel-slot, .agent-panel-slot > .achat, .agent-coin-rotor, .agent-coin-tilt { transition: none; }
 }
 .agent-prose { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .agent-prose p { margin: 0.45em 0; }

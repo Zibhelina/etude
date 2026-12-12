@@ -1429,7 +1429,7 @@
 
 /* Leave the last column clear of the floating Ask button. */
 @container cal-main (min-width: 921px) {
-  [data-device="desktop"]:has([data-agent-launcher]) .cal-year-scroll {
+  [data-device="desktop"]:has([data-agent-launcher]:not(:disabled)) .cal-year-scroll {
     padding-inline-end: 72px;
   }
 }

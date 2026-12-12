@@ -324,7 +324,7 @@ export interface Deck {
   id: number;
   name: string;
   presetId: string | null;
-  config: Partial<PresetConfig>;
+  config: Partial<PresetConfig> & { skin?: string | null };
   description: string;
   instructions: string;
   archived: boolean;

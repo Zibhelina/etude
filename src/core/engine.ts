@@ -2320,7 +2320,7 @@ export class Etude {
     return { id: r.id, name: r.name, presetId: r.preset_id, config: parse(r.config, {}), description: r.description, instructions: r.instructions, archived: !!r.archived, position: r.position ?? null, icon: r.icon ?? null };
   }
 
-  updateDeck(nameOrId: string | number, patch: Partial<Pick<Deck, "presetId" | "config" | "description" | "instructions" | "archived" | "icon">> & { name?: string }) {
+  updateDeck(nameOrId: string | number, patch: Partial<Pick<Deck, "presetId" | "config" | "description" | "instructions" | "archived" | "icon">> & { name?: string; skin?: string | null }) {
     const r = this.deckRow(nameOrId);
     if (patch.config) {
       const e = sched.validateConfig(patch.config);
@@ -2329,6 +2329,11 @@ export class Etude {
     }
     if (patch.presetId) this.preset(patch.presetId);
     const validatedIcon = patch.icon !== undefined ? deckIcon(patch.icon) : undefined;
+    // Skin-only writes must not replace scheduling overrides (and vice versa).
+    const skin = patch.skin !== undefined ? patch.skin : patch.config?.skin;
+    if (skin != null && (typeof skin !== "string" || !/^(?:skin:[a-z0-9][a-z0-9-]{0,39}|media:files\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|svg|bmp))$/.test(skin))) {
+      throw new EtudeError("deck skin must be skin:<id>, media:files/<image> or null");
+    }
     let targetId: number = r.id;
     this.db.tx(() => {
       if (patch.name !== undefined && (String(patch.name).includes("\u0000") || normDeck(patch.name) !== r.name)) {
@@ -2336,10 +2341,19 @@ export class Etude {
       }
       const target = targetId === r.id ? r : this.deckRow(targetId);
       const icon = validatedIcon !== undefined ? validatedIcon : target.icon ?? null;
+      let config = target.config;
+      if (patch.config !== undefined || skin !== undefined) {
+        const current = parse<Deck["config"]>(target.config, {});
+        const next = { ...(patch.config ?? current) };
+        const cover = skin === undefined ? current.skin : skin;
+        if (cover == null) delete next.skin;
+        else next.skin = cover;
+        config = json(next);
+      }
       this.db.run(
         "UPDATE decks SET preset_id = ?, config = ?, description = ?, instructions = ?, archived = ?, icon = ? WHERE id = ?",
         patch.presetId !== undefined ? patch.presetId : target.preset_id,
-        patch.config !== undefined ? json(patch.config) : target.config,
+        config,
         patch.description !== undefined ? patch.description : target.description,
         patch.instructions !== undefined ? patch.instructions : target.instructions,
         patch.archived !== undefined ? Number(patch.archived) : target.archived,

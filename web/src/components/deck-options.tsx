@@ -139,7 +139,7 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
   };
 
   const changed = Object.keys(draft) as Key[];
-  const overridden = (Object.keys(deck.config) as Key[]).filter((k) => deck.config[k] !== undefined);
+  const overridden = Object.keys(deck.config).filter((k): k is Key => k !== "skin" && deck.config[k as Key] !== undefined);
 
   const afterSave = async (keys: Key[], scopeDecks: string[]) => {
     setDraft({});

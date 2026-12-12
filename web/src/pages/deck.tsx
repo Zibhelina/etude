@@ -12,7 +12,9 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { BulkBar, CheckBox, groupItems, ItemEditor, ItemRow, NewItemDialog, OrderSelect, SearchHints } from "@/components/item-editor";
 import { DeckOptions, formatDeadline, type DeckFull } from "@/components/deck-options";
 import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow, type TypeSummary } from "@/lib/api";
-import { etudeDownload } from "@/lib/local-url";
+import { SkinButton, SkinCard, SkinDialog } from "@/components/deck-skin";
+import { skinUrl } from "@/lib/deck-skins";
+import { etudeDownload, useEtudeSrc } from "@/lib/local-url";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -118,6 +120,8 @@ export function DeckPage({ name }: { name: string }) {
   const parts = deck.name.split("::");
   const work = node ? node.new + node.learning + node.review : 0;
   const back = parts.length > 1 ? parts.slice(0, -1).join("::") : "";
+  const breadcrumb = <Breadcrumb items={[{ label: deck.archived ? t("decks.common.archive") : t("decks.common.library"), onClick: () => navigate(deck.archived ? "/archive" : "/") }, ...parts.slice(0, -1).map((p, i) => ({ label: p, onClick: () => navigate(`/deck?name=${enc(parts.slice(0, i + 1).join("::"))}`) }))]} />;
+  const updateSkin = (skin: string | null) => setDeck((d) => d && { ...d, config: { ...d.config, skin } });
   const overviewText = (
     <>
           <TextSection
@@ -167,7 +171,7 @@ export function DeckPage({ name }: { name: string }) {
           className="pb-1 [&_h1]:hidden"
         />
         <div className="px-5">
-          <Header deck={deck} node={node} work={work} tags={tags} phone subdecks={childrenOf(decks, deck.name).length} onChanged={reload} onRenamed={(to) => navigate(`/deck?name=${enc(to)}`, { replace: true })} onAddCards={tab === "cards" ? undefined : () => switchTab("cards")} />
+          <Header deck={deck} node={node} work={work} tags={tags} onSkinChange={updateSkin} phone subdecks={childrenOf(decks, deck.name).length} onChanged={reload} onRenamed={(to) => navigate(`/deck?name=${enc(to)}`, { replace: true })} onAddCards={tab === "cards" ? undefined : () => switchTab("cards")} />
         </div>
         <Tabs value={tab} onValueChange={switchTab} className="mt-7">
           <div className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-10 border-b bg-background/95 px-5 backdrop-blur">
@@ -192,8 +196,7 @@ export function DeckPage({ name }: { name: string }) {
 
   return (
     <Page>
-      <Breadcrumb items={[{ label: deck.archived ? t("decks.common.archive") : t("decks.common.library"), onClick: () => navigate(deck.archived ? "/archive" : "/") }, ...parts.slice(0, -1).map((p, i) => ({ label: p, onClick: () => navigate(`/deck?name=${enc(parts.slice(0, i + 1).join("::"))}`) }))]} />
-      <Header deck={deck} node={node} work={work} tags={tags} onChanged={reload} onRenamed={(to) => navigate(`/deck?name=${enc(to)}`, { replace: true })} onAddCards={tab === "cards" ? undefined : () => switchTab("cards")} />
+      <Header breadcrumb={breadcrumb} deck={deck} node={node} work={work} tags={tags} onSkinChange={updateSkin} onChanged={reload} onRenamed={(to) => navigate(`/deck?name=${enc(to)}`, { replace: true })} onAddCards={tab === "cards" ? undefined : () => switchTab("cards")} />
 
       <Tabs value={tab} onValueChange={switchTab} className="mt-8">
         <TabsList className="w-full sm:w-auto">
@@ -480,10 +483,16 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
   );
 }
 
-function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phone, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; onRenamed(to: string): void; onAddCards?(): void; onChanged(): void; phone?: boolean; subdecks?: number }) {
+function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, onAddCards, onChanged, phone, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; breadcrumb?: React.ReactNode; onSkinChange(skin: string | null): void; onRenamed(to: string): void; onAddCards?(): void; onChanged(): void; phone?: boolean; subdecks?: number }) {
   const { t, fmtNumber: fn } = useI18n();
   const [iconOpen, setIconOpen] = useState(false);
+  const [skinOpen, setSkinOpen] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const { params } = useLocation();
+  const skin = deck.config.skin;
+  const src = useEtudeSrc(skinUrl(skin));
+  const card = src && src !== failed ? <SkinCard src={src} onClick={() => setSkinOpen(true)} onError={() => setFailed(src)} /> : null;
+  const addSkin = !card && <SkinButton skin={skin} onClick={() => setSkinOpen(true)} />;
   const replaceRoute = useReplaceRoute();
   const paramsRef = useRef(params);
   paramsRef.current = params;
@@ -521,91 +530,104 @@ function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phon
   ].join(" · ");
 
   return (
-    <header className={cn(phone && "lib-panel rounded-3xl p-5")}>
-      {editing ? (
-        <div className="flex items-center gap-2">
-          <Input
-            autoFocus
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") rename();
-              if (e.key === "Escape") {
-                setText(leaf);
-                setEditing(false);
-              }
-            }}
-            aria-label={t("decks.newDialog.namePlaceholder")}
-            className="h-10 text-2xl font-semibold tracking-tight md:text-2xl"
-          />
-          <Button size="icon" className="size-10 shrink-0" onClick={rename} aria-label={t("decks.detail.saveNameAria")}><Check /></Button>
-          <Button size="icon" variant="outline" className="size-10 shrink-0" onClick={() => { setText(leaf); setEditing(false); }} aria-label={t("decks.common.cancel")}><X /></Button>
-        </div>
-      ) : phone ? null : (
-        <div className="group flex items-center gap-3">
-          {hasPicture(deck.icon) && <DeckIcon icon={deck.icon} size={52} className="lib-art" />}
-          <h1 className="lib-title min-w-0 py-0.5 text-[2rem] leading-tight font-semibold break-words">{leaf}</h1>
-          <Button variant="ghost" size="icon" className="size-10 shrink-0 text-muted-foreground hover:text-foreground" onClick={() => setEditing(true)} aria-label={t("decks.detail.renameDeckAria")}>
-            <Pencil className="size-4" />
-          </Button>
-          <Button variant="ghost" size="icon" className="-ml-2 size-10 shrink-0 text-muted-foreground hover:text-foreground" onClick={() => setIconOpen(true)} aria-label={t("decks.common.changeIcon")} title={t("decks.common.changeIcon")}>
-            <Smile className="size-4" />
-          </Button>
-        </div>
-      )}
-      <ChangeIconDialog deck={deck.name} icon={deck.icon ?? null} counts={node} open={iconOpen} onOpenChange={setIconOpen} onSaved={onChanged} />
-
-      {phone && !editing && (
-        <PhoneDeckHero deck={deck} node={node} work={work} subdecks={subdecks} onRename={() => setEditing(true)} onIcon={() => setIconOpen(true)} />
-      )}
-      <div className={cn(
-        "mt-5 flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
-        phone ? "mt-4" : "lib-panel rounded-[24px] px-6 py-5",
-      )}>
-        <div className={cn("grid grid-cols-4 items-end gap-x-4 sm:flex sm:gap-x-8", phone && "hidden")}>
-          {deck.resolved.mode !== "watch" && (
-            <>
-              <Count label={t("decks.common.stateNew")} value={node?.new ?? 0} cls="text-new" />
-              <Count label={t("decks.common.stateLearning")} value={node?.learning ?? 0} cls="text-learn" />
-              <Count label={t("decks.common.stateDue")} value={node?.review ?? 0} cls="text-review" />
-            </>
+    <header className={cn("deck-header", phone && "lib-panel rounded-3xl p-5")}>
+      <SkinDialog deck={deck.name} skin={skin} open={skinOpen} onOpenChange={setSkinOpen} onSaved={(value) => {
+        setFailed(undefined);
+        onSkinChange(value);
+      }} />
+      {!phone && breadcrumb}
+      <div className="deck-heading" data-layout={!phone && card ? "album" : undefined}>
+        {!phone && card}
+        <div className="deck-identity">
+          {editing ? (
+            <div className="flex items-center gap-2">
+              <Input
+                autoFocus
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") rename();
+                  if (e.key === "Escape") {
+                    setText(leaf);
+                    setEditing(false);
+                  }
+                }}
+                aria-label={t("decks.newDialog.namePlaceholder")}
+                className="h-10 text-2xl font-semibold tracking-tight md:text-2xl"
+              />
+              <Button size="icon" className="size-10 shrink-0" onClick={rename} aria-label={t("decks.detail.saveNameAria")}><Check /></Button>
+              <Button size="icon" variant="outline" className="size-10 shrink-0" onClick={() => { setText(leaf); setEditing(false); }} aria-label={t("decks.common.cancel")}><X /></Button>
+            </div>
+          ) : phone ? null : (
+            <div className="deck-name flex items-center gap-3">
+              {hasPicture(deck.icon) && <DeckIcon icon={deck.icon} size={52} className="lib-art" />}
+              <h1 className="lib-title min-w-0 py-0.5 text-[2rem] leading-tight font-semibold break-words">{leaf}</h1>
+              <div className="flex shrink-0 gap-1">
+                <Button variant="ghost" size="icon" className="size-10 shrink-0 text-muted-foreground hover:text-foreground" onClick={() => setEditing(true)} aria-label={t("decks.detail.renameDeckAria")}>
+                  <Pencil className="size-4" />
+                </Button>
+                <Button variant="ghost" size="icon" className="size-10 shrink-0 text-muted-foreground hover:text-foreground" onClick={() => setIconOpen(true)} aria-label={t("decks.common.changeIcon")} title={t("decks.common.changeIcon")}>
+                  <Smile className="size-4" />
+                </Button>
+                {addSkin}
+              </div>
+            </div>
           )}
-          <div className={cn(deck.resolved.mode !== "watch" && "border-l border-[var(--et-hairline)] pl-4 sm:pl-8")}>
-            <div className="tabular text-3xl leading-none font-semibold">{fn(node?.cards ?? 0)}</div>
-            <div className="mt-1.5 text-xs text-muted-foreground">
-              {t("decks.detail.cardsLabel")}
-              {node?.doneToday ? <span className="hidden sm:inline">{t("decks.detail.doneTodayInline", { n: fn(node.doneToday) })}</span> : ""}
+          <ChangeIconDialog deck={deck.name} icon={deck.icon ?? null} counts={node} open={iconOpen} onOpenChange={setIconOpen} onSaved={onChanged} />
+
+          {phone && !editing && (
+            <PhoneDeckHero deck={deck} node={node} work={work} card={card} addSkin={addSkin} meta={phoneMeta} onRename={() => setEditing(true)} onIcon={() => setIconOpen(true)} />
+          )}
+        </div>
+        <div className={cn(
+          "deck-practice mt-5 flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
+          phone ? "mt-4" : "lib-panel rounded-[24px] px-6 py-5",
+        )}>
+          <div className={cn("grid grid-cols-4 items-end gap-x-4 sm:flex sm:gap-x-8", phone && "hidden")}>
+            {deck.resolved.mode !== "watch" && (
+              <>
+                <Count label={t("decks.common.stateNew")} value={node?.new ?? 0} cls="text-new" />
+                <Count label={t("decks.common.stateLearning")} value={node?.learning ?? 0} cls="text-learn" />
+                <Count label={t("decks.common.stateDue")} value={node?.review ?? 0} cls="text-review" />
+              </>
+            )}
+            <div className={cn(deck.resolved.mode !== "watch" && "border-l border-[var(--et-hairline)] pl-4 sm:pl-8")}>
+              <div className="tabular text-3xl leading-none font-semibold">{fn(node?.cards ?? 0)}</div>
+              <div className="mt-1.5 text-xs text-muted-foreground">
+                {t("decks.detail.cardsLabel")}
+                {node?.doneToday ? <span className="hidden sm:inline">{t("decks.detail.doneTodayInline", { n: fn(node.doneToday) })}</span> : ""}
+              </div>
             </div>
           </div>
+          <div className="flex flex-wrap gap-2">
+            {deck.archived ? <span className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground"><Archive className="size-4" />{t("decks.detail.archivedBadge")}</span> : deck.resolved.mode === "watch" ? (
+              <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] pointer-coarse:h-[3.25rem]")} disabled={!node?.cards} title={t("decks.detail.watchTitle")} onClick={() => navigate(`/watch?deck=${enc(deck.name)}`)}>
+                <Eye className="size-4" />{t("decks.common.watch")}
+              </Button>
+            ) : (
+              <>
+                {node?.home && node.home !== "queue" && (
+                  <Button size="lg" variant="outline" className={cn("flex-1 gap-2 px-5 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[15px]")} onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}>
+                    <Library className="size-4" />{t("decks.detail.openHome")}
+                  </Button>
+                )}
+                <CustomStudy deck={deck.name} tags={tags} disabled={!node?.cards} phone={phone} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />
+                {work || !node?.cards ? (
+                  <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] font-semibold pointer-coarse:h-[3.25rem]")} disabled={!work} onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}>
+                    <Play className="size-4 fill-current" />{phone && work ? t("decks.detail.studyCount", { n: fn(work) }) : t("decks.common.practice")}
+                  </Button>
+                ) : (
+                  <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] font-semibold pointer-coarse:h-[3.25rem]")} title={t("decks.detail.practiceAheadTitle")} onClick={() => navigate(`/study?deck=${enc(deck.name)}&ahead=1`)}>
+                    <FastForward className="size-4" />{t("decks.common.practiceAhead")}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {deck.archived ? <span className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground"><Archive className="size-4" />{t("decks.detail.archivedBadge")}</span> : deck.resolved.mode === "watch" ? (
-            <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] pointer-coarse:h-[3.25rem]")} disabled={!node?.cards} title={t("decks.detail.watchTitle")} onClick={() => navigate(`/watch?deck=${enc(deck.name)}`)}>
-              <Eye className="size-4" />{t("decks.common.watch")}
-            </Button>
-          ) : (
-            <>
-              {node?.home && node.home !== "queue" && (
-                <Button size="lg" variant="outline" className={cn("flex-1 gap-2 px-5 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[15px]")} onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}>
-                  <Library className="size-4" />{t("decks.detail.openHome")}
-                </Button>
-              )}
-              <CustomStudy deck={deck.name} tags={tags} disabled={!node?.cards} phone={phone} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />
-              {work || !node?.cards ? (
-                <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] font-semibold pointer-coarse:h-[3.25rem]")} disabled={!work} onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}>
-                  <Play className="size-4 fill-current" />{phone && work ? t("decks.detail.studyCount", { n: fn(work) }) : t("decks.common.practice")}
-                </Button>
-              ) : (
-                <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] font-semibold pointer-coarse:h-[3.25rem]")} title={t("decks.detail.practiceAheadTitle")} onClick={() => navigate(`/study?deck=${enc(deck.name)}&ahead=1`)}>
-                  <FastForward className="size-4" />{t("decks.common.practiceAhead")}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
 
-      {phone && <p className="mt-3 text-center text-[13.5px] text-muted-foreground tabular">{phoneMeta}</p>}
+      </div>
+      {phone && !card && <p className="mt-3 text-center text-[13.5px] text-muted-foreground tabular">{phoneMeta}</p>}
       {!deck.archived && deadline && <Countdown deadline={deadline} margin={deck.resolved.deadlineMargin} />}
       {!deck.archived && deck.resolved.mode !== "watch" && (deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace) && <AdaptiveSummary deck={deck.name} hasNew={(node?.new ?? 0) > 0} />}
       {node && node.cards === 0 && onAddCards && (
@@ -622,27 +644,49 @@ function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phon
   );
 }
 
-/** Phone: the deck's picture, its name large, and today's counts as one line of marks. */
-function PhoneDeckHero({ deck, node, work, onRename, onIcon }: { deck: DeckFull; node?: DeckNode; work: number; subdecks: number; onRename(): void; onIcon(): void }) {
+/** Phone: with a skin, a compact album row (cover left, title + counts + meta right); without, the original stacked hero. */
+function PhoneDeckHero({ deck, node, work, card, addSkin, meta, onRename, onIcon }: { deck: DeckFull; node?: DeckNode; work: number; card: React.ReactNode; addSkin: React.ReactNode; meta: string; onRename(): void; onIcon(): void }) {
   const { t, fmtNumber: fn } = useI18n();
   const watch = deck.resolved.mode === "watch";
+  const counts = watch ? (
+    <span className="text-[14px] text-muted-foreground">{t("decks.detail.tourSummary", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) })}</span>
+  ) : node ? (
+    <DeckCounts d={node} className="text-[13.5px]" note={!work && node.nextDue ? t("decks.detail.nextShort", { when: relativeShort(node.nextDue) }) : undefined} />
+  ) : null;
+
+  if (card) {
+    return (
+      <div className="flex items-center gap-4">
+        {card}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-1">
+            <h1 className="lib-title min-w-0 flex-1 text-[1.55rem] leading-[1.15] font-semibold break-words">{leafOf(deck.name)}</h1>
+            <div className="-mt-1.5 -mr-2 flex shrink-0">
+              <button onClick={onIcon} aria-label={t("decks.common.changeIcon")} className="flex size-9 items-center justify-center rounded-full text-muted-foreground active:bg-accent"><Smile className="size-[17px]" /></button>
+              <button onClick={onRename} aria-label={t("decks.detail.renameDeckAria")} className="flex size-9 items-center justify-center rounded-full text-muted-foreground active:bg-accent"><Pencil className="size-[17px]" /></button>
+            </div>
+          </div>
+          {counts && <div className="mt-2">{counts}</div>}
+          <p className="mt-1.5 text-[12.5px] text-muted-foreground tabular">{meta}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="flex items-start justify-between gap-2">
         {hasPicture(deck.icon) ? <DeckIcon icon={deck.icon} size={64} className="lib-art" /> : <span />}
         <div className="-mt-1 -mr-2 flex">
+          {addSkin}
           <button onClick={onIcon} aria-label={t("decks.common.changeIcon")} className="flex size-10 items-center justify-center rounded-full text-muted-foreground active:bg-accent"><Smile className="size-[18px]" /></button>
           <button onClick={onRename} aria-label={t("decks.detail.renameDeckAria")} className="flex size-10 items-center justify-center rounded-full text-muted-foreground active:bg-accent"><Pencil className="size-[18px]" /></button>
         </div>
       </div>
-      <h1 className={cn("lib-title text-[1.9rem] leading-[1.12] font-semibold break-words", hasPicture(deck.icon) && "mt-3")}>{leafOf(deck.name)}</h1>
-      <div className="mt-2">
-        {watch ? (
-          <span className="text-[14.5px] text-muted-foreground">{t("decks.detail.tourSummary", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) })}</span>
-        ) : node ? (
-          <DeckCounts d={node} className="text-[14px]" note={!work && node.nextDue ? t("decks.detail.nextShort", { when: relativeShort(node.nextDue) }) : undefined} />
-        ) : null}
+      <div className={cn("flex items-center gap-3", hasPicture(deck.icon) && "mt-3")}>
+        <h1 className="lib-title min-w-0 flex-1 text-[1.9rem] leading-[1.12] font-semibold break-words">{leafOf(deck.name)}</h1>
       </div>
+      <div className="mt-2">{counts}</div>
     </div>
   );
 }

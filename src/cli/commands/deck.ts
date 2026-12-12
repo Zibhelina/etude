@@ -14,7 +14,7 @@ command({
   examples: ["etude deck list", "etude deck list --format table"],
   output: "array of decks: { name, depth, presetId, cards, unseen, new, learning, review, doneToday, nextDue, deadline, archived }",
   run(ctx) {
-    return ctx.e.deckTree({ archived: !!ctx.flags.archived }).map(({ at, config, description, instructions, ...d }) => ({ ...d, overrides: Object.keys(config) }));
+    return ctx.e.deckTree({ archived: !!ctx.flags.archived }).map(({ at, config, description, instructions, ...d }) => ({ ...d, overrides: Object.keys(config).filter((k) => k !== "skin") }));
   },
 });
 
@@ -201,6 +201,27 @@ command({
 });
 
 command({
+  name: "deck skin",
+  summary: "Get or set a deck’s cover on its page and Home, independently of its Library icon.",
+  args: [
+    { name: "deck", description: "Deck name.", required: true },
+    { name: "skin", description: "skin:<id>, media:files/<image> (from media add), or default to remove. Omit to read." },
+  ],
+  writes: true,
+  dryRun: true,
+  examples: ['etude deck skin "Science" skin:physics', 'etude deck skin "Science" default'],
+  output: "{ deck, skin, changed? }",
+  run(ctx) {
+    const d = ctx.e.deck(ctx.args.deck);
+    const before = d.config.skin ?? null;
+    if (ctx.args.skin === undefined) return { deck: d.name, skin: before };
+    const skin = ctx.args.skin === "default" ? null : ctx.args.skin;
+    ctx.e.updateDeck(d.name, { skin });
+    return { deck: d.name, skin, changed: skin !== before };
+  },
+});
+
+command({
   name: "deck delete",
   summary: "Delete a deck and its subdecks. Use --items to also delete their items, cards and review history.",
   args: [{ name: "deck", description: "Deck name.", required: true }],
@@ -339,7 +360,7 @@ command({
     const e = ctx.e;
     const d = e.deck(ctx.args.deck);
     const keys: string[] = ctx.flags.all
-      ? Object.keys(d.config)
+      ? Object.keys(d.config).filter((k) => k !== "skin")
       : [...ctx.args.keys, ...(ctx.flags.today ? ["todayLimits"] : [])];
     if (!keys.length && !ctx.flags.all) throw new CliError("name the settings to reset, --today, or --all");
     const { config, removed } = unsetConfigKeys(d.config, keys);

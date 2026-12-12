@@ -243,7 +243,7 @@ export interface DeckNode {
   id: number;
   name: string;
   presetId: string | null;
-  config: Partial<PresetConfig>;
+  config: Partial<PresetConfig> & { skin?: string | null };
   description: string;
   instructions: string;
   position: number | null;
@@ -1006,7 +1006,7 @@ export const api = {
   createDeck: (name: string) => call("POST", "/api/decks", { name }),
   reorderDecks: (parent: string, order: string[]) => call<{ order: string[] }>("POST", "/api/decks/order", { parent, order }),
   moveDeck: (name: string, parent: string, index?: number) => call<DeckNode>("POST", "/api/decks/move", { name, parent, index }),
-  updateDeck: (name: string, patch: Partial<{ name: string; presetId: string | null; config: Partial<PresetConfig>; description: string; instructions: string; archived: boolean; icon: string | null }>) =>
+  updateDeck: (name: string, patch: Partial<{ name: string; presetId: string | null; config: DeckNode["config"]; description: string; instructions: string; archived: boolean; icon: string | null; skin: string | null }>) =>
     call<DeckNode & { resolved: PresetConfig }>("PATCH", `/api/deck${qs({ name })}`, patch),
   // Mutations must be JSON (the server refuses anything else), so body-less deletes send {}.
   deleteDeck: (name: string, items = false) => call("DELETE", `/api/deck${qs({ name })}`, { items }),

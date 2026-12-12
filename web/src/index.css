@@ -6462,6 +6462,28 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   object-fit: contain;
   border-radius: 18%;
 }
+.home-skin { border-color: color-mix(in oklab, var(--foreground) 24%, transparent); }
+.home-skin img { width: 100%; height: 100%; object-fit: cover; }
+.home-skin::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff30, inset 0 1px 4px #0003;
+}
+.home-skin .home-cover-count {
+  z-index: 1;
+  top: 5%;
+  left: 6%;
+  translate: none;
+  min-width: 6.5cqi;
+  padding: 1.15cqi 1.4cqi;
+  font-size: clamp(11px, 4cqi, 16px);
+  color: white;
+  background: rgb(10 12 18 / 84%);
+  border-radius: 2cqi;
+  box-shadow: 0 0 0 1px #ffffff45, 0 1px 3px #0003;
+}
 .home-face::after {
   content: "";
   position: absolute;

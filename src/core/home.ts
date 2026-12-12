@@ -58,6 +58,7 @@ export interface HomeDeckRow {
   name: string;
   leaf: string;
   icon: string | null;
+  skin?: string | null;
   due: number;
   new: number;
   learning: number;
@@ -686,6 +687,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     name: string;
     leaf: string;
     icon: string | null;
+    skin: string | null;
     mode: "study" | "watch";
     cards: number;
     unseen: number;
@@ -711,6 +713,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
         name: rootName,
         leaf: deckParts(rootName).at(-1) ?? rootName,
         icon: rootRow.icon ?? null,
+        skin: parse<Pick<HomeDeckRow, "skin">>(rootRow.config, {}).skin ?? null,
         mode: deckMode.get(rootName) ?? "study",
         cards: 0,
         unseen: 0,
@@ -797,6 +800,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
         name: r.name,
         leaf: r.leaf,
         icon: r.icon,
+        skin: r.skin,
         due: totalDue,
         new: newCap,
         learning: r.dueLearning,
@@ -811,6 +815,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
         name: r.name,
         leaf: r.leaf,
         icon: r.icon,
+        skin: r.skin,
         due: r.tomorrowDue,
         new: 0,
         learning: 0,
@@ -954,6 +959,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
           name: rootName,
           leaf: r?.leaf ?? deckParts(rootName).at(-1) ?? rootName,
           icon: r?.icon ?? null,
+          skin: r?.skin ?? null,
           due: cnt,
           new: 0,
           learning: 0,

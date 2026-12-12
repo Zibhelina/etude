@@ -6082,6 +6082,114 @@
       "name": "Short name of the destination deck"
     }
   },
+  "decks.skin.add": {
+    "description": "Deck cover picker or layout selector: Add skin",
+    "kind": "label"
+  },
+  "decks.skin.change": {
+    "description": "Deck cover picker or layout selector: Change skin",
+    "kind": "label"
+  },
+  "decks.skin.remove": {
+    "description": "Deck cover picker or layout selector: Remove skin",
+    "kind": "label"
+  },
+  "decks.skin.upload": {
+    "description": "Deck cover picker or layout selector: Upload image",
+    "kind": "label"
+  },
+  "decks.skin.subjects": {
+    "description": "Deck cover picker or layout selector: Subjects",
+    "kind": "label"
+  },
+  "decks.skin.collectibles": {
+    "description": "Deck cover picker or layout selector: Collectibles",
+    "kind": "label"
+  },
+  "decks.skin.invalid": {
+    "description": "Deck cover picker or layout selector: Choose a valid image up to 8 MB (PNG, JPEG, WebP, GIF, AVIF).",
+    "kind": "error"
+  },
+  "decks.skin.art.physics": {
+    "description": "Name of a built-in deck cover: Physics",
+    "kind": "label"
+  },
+  "decks.skin.art.mathematics": {
+    "description": "Name of a built-in deck cover: Mathematics",
+    "kind": "label"
+  },
+  "decks.skin.art.computer-science": {
+    "description": "Name of a built-in deck cover: Computer science",
+    "kind": "label"
+  },
+  "decks.skin.art.engineering": {
+    "description": "Name of a built-in deck cover: Engineering",
+    "kind": "label"
+  },
+  "decks.skin.art.chemistry": {
+    "description": "Name of a built-in deck cover: Chemistry",
+    "kind": "label"
+  },
+  "decks.skin.art.medicine": {
+    "description": "Name of a built-in deck cover: Medicine",
+    "kind": "label"
+  },
+  "decks.skin.art.languages": {
+    "description": "Name of a built-in deck cover: Languages",
+    "kind": "label"
+  },
+  "decks.skin.art.japanese": {
+    "description": "Name of a built-in deck cover: Japanese",
+    "kind": "label"
+  },
+  "decks.skin.art.music": {
+    "description": "Name of a built-in deck cover: Music",
+    "kind": "label"
+  },
+  "decks.skin.art.history": {
+    "description": "Name of a built-in deck cover: History",
+    "kind": "label"
+  },
+  "decks.skin.art.philosophy-law": {
+    "description": "Name of a built-in deck cover: Philosophy & law",
+    "kind": "label"
+  },
+  "decks.skin.art.chess": {
+    "description": "Name of a built-in deck cover: Chess",
+    "kind": "label"
+  },
+  "decks.skin.art.crane-moon": {
+    "description": "Name of a built-in deck cover: Moonlit crane",
+    "kind": "label"
+  },
+  "decks.skin.art.cathedral-owl": {
+    "description": "Name of a built-in deck cover: Cathedral owl",
+    "kind": "label"
+  },
+  "decks.skin.art.night-herbarium": {
+    "description": "Name of a built-in deck cover: Night herbarium",
+    "kind": "label"
+  },
+  "decks.skin.art.kintsugi-dragon": {
+    "description": "Name of a built-in deck cover: Kintsugi dragon",
+    "kind": "label"
+  },
+  "decks.skin.art.arcane-relic": {
+    "description": "Name of a built-in deck cover: Arcane relic",
+    "kind": "label"
+  },
+  "decks.skin.art.astral-lighthouse": {
+    "description": "Name of a built-in deck cover: Astral lighthouse",
+    "kind": "label"
+  },
+  "decks.skin.art.vector-core": {
+    "description": "Name of a built-in deck cover: Vector core",
+    "kind": "label"
+  },
+  "decks.skin.art.obsidian-prism": {
+    "description": "Name of a built-in deck cover: Obsidian prism",
+    "kind": "label"
+  },
   "decks.icon.tabDefault": {
     "description": "Tab in ChangeIconDialog selecting the default three-ring progress badge.",
     "kind": "tab",

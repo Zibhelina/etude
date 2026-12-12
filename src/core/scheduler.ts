@@ -169,7 +169,8 @@ export function resolveConfig(...layers: (Partial<PresetConfig> | undefined | nu
   for (const l of layers) {
     if (!l) continue;
     for (const [k, v] of Object.entries(l)) {
-      if (v === undefined) continue;
+      // A cover belongs only to its deck, never to a preset or a child deck.
+      if (v === undefined || k === "skin") continue;
       // Scheduler options and face limits merge key by key, so a subdeck can change one and inherit the rest.
       if ((k === "schedulerOptions" || k === "newPerFace") && v && typeof v === "object") (out as any)[k] = { ...(out as any)[k], ...(v as Record<string, unknown>) };
       else (out as any)[k] = v;

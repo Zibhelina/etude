@@ -13,6 +13,7 @@ export interface HomeDeckRow {
   name: string;
   leaf: string;
   icon: string | null;
+  skin?: string | null;
   due: number;
   new: number;
   learning: number;

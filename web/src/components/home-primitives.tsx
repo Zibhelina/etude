@@ -5,6 +5,8 @@ import {
 } from "lucide-react";
 import { artUrl, parseDeckIcon } from "@/lib/deck-icons";
 import { useI18n } from "@/lib/i18n";
+import { skinUrl } from "@/lib/deck-skins";
+import { useEtudeSrc } from "@/lib/local-url";
 import type { HomeDeckRow, HomeRecentItem, HomeSummary, HomeUpcomingItem } from "@/lib/home";
 import type { HomeNote } from "@/lib/home-notes";
 import { cn } from "@/lib/utils";
@@ -252,6 +254,18 @@ const frame = (
   </g>
 );
 
+function HomeFace({ skin, number, children }: { skin?: string | null; number: string; children: ReactNode }) {
+  const src = useEtudeSrc(skinUrl(skin));
+  const [failed, setFailed] = useState<string>();
+  const custom = src && src !== failed;
+  return (
+    <span className={cn("home-face", custom && "home-skin")} aria-hidden="true">
+      {custom ? <img src={src} alt="" draggable={false} onError={() => setFailed(src)} /> : children}
+      <span className="home-cover-count">{number}</span>
+    </span>
+  );
+}
+
 export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect }: {
   decks: HomeDeckRow[];
   deckCount: number;
@@ -294,16 +308,15 @@ export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect 
               }}
               onBlur={() => setFocused(undefined)}
               onClick={() => onSelect(deck)}>
-              <span className="home-face" aria-hidden="true">
+              <HomeFace skin={deck.skin} number={number}>
                 <svg className="home-engraving" viewBox="-64 -86 128 172" preserveAspectRatio="none"
                   fill="none" stroke="currentColor" strokeWidth=".85" strokeLinejoin="round">
                   <g className="home-plate">{plates[motif]}</g>
                   {frame}
                 </svg>
-                <span className="home-cover-count">{number}</span>
                 <span className="home-subject">{emblem}</span>
                 <span className="home-seal">{emblem}</span>
-              </span>
+              </HomeFace>
             </button>
           );
         })}

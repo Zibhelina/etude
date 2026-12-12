@@ -16,7 +16,8 @@ import { usePhone } from "@/lib/phone";
 import type { NoteEditorHandle } from "@/editor/note-editor";
 import { merge3, mergeDocs } from "../../../src/core/doc-merge.ts";
 import { holdReload } from "@/lib/live-reload";
-import { kanbanChanged } from "@/editor/kanban-board";
+import { clearLatestBoard, kanbanChanged, latestBoard, markBoardSaved, syncLatestBoard } from "@/editor/kanban-board";
+import { saveBoardPatch } from "@/editor/kanban-events";
 import { uploadPdf } from "@/editor/note-embed";
 import { copyPath, diskPath, FolderSyncDialog, fsAncestors, fsParent, LocalMediaView, LocalOtherView, OpenFolderDialog } from "@/components/local-files";
 import { isTextFile } from "../../../src/core/text-files.ts";
@@ -94,7 +95,8 @@ function renderSlots(template: string, slots: Record<string, React.ReactNode>): 
 
 // ---------------------------------------------------------------- saving
 
-type SavePatch = { title?: string; pageTitle?: string | null; doc?: NoteDoc; scene?: CanvasScene; content?: string; board?: KanbanBoard };
+type SavePatch = { title?: string; pageTitle?: string | null; doc?: NoteDoc; scene?: CanvasScene; content?: string; board?: KanbanBoard; icon?: string | null; look?: NoteLook };
+type CachePatch = SavePatch & { updated?: string; local?: Note["local"] };
 type SaveHooks = SaverHooks<Note, SavePatch>;
 
 /** Keeps a page's edits and writes them a moment after the last one, or at once on flush. Only one write runs at a time so slow saves never collide with themselves. */
@@ -106,7 +108,7 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
   if (!saverRef.current) {
     saverRef.current = new NoteSaver<Note, SavePatch>({
       debounceMs: SAVE_MS,
-      save: async (target, patch, opts) => {
+      save: (target, pending, opts) => saveBoardPatch(target, pending, async (patch) => {
         // Use keepalive on unload/hide when payload fits safely under the browser 64 KiB keepalive cap.
         if (opts?.keepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
           const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(target)}`, patch, { keepalive: true });
@@ -114,7 +116,7 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
           return data as Note;
         }
         return api.updateNote(target, patch);
-      },
+      }),
       onSaved: (n, sent) => saved.current(n, sent),
       onError: (e) => toast.error(tr("notes.toast.saveFailed", { error: (e as Error).message })),
       onStateChange: setState,
@@ -141,14 +143,15 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
       void saver.dispose();
     };
   }, [saver]);
-  const queue = useCallback((patch: SavePatch) => saver.queue(patch), [saver]);
+  const queue = useCallback((patch: SavePatch, targetId?: string) => saver.queue(patch, targetId), [saver]);
   const flush = useCallback(() => saver.flush(), [saver]);
   const busy = useCallback(() => saver.busy(), [saver]);
   const has = useCallback((target: string) => saver.has(target), [saver]);
+  const hasKey = useCallback((target: string, key: keyof SavePatch) => saver.hasKey(target, key), [saver]);
   const repending = useCallback((patch: SavePatch, target?: string) => saver.repending(patch, target), [saver]);
   // A new build of the app waits for this page's edits to be written before the window reloads.
   useEffect(() => holdReload(busy), [busy]);
-  return { queue, flush, state, busy, has, repending };
+  return { queue, flush, state, busy, has, hasKey, repending };
 }
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
@@ -197,7 +200,7 @@ type PaneCtx = {
   primed: Map<string, Note>;
   getCachedNote(id: string): Note | undefined;
   cacheNote(n: Note): void;
-  patchCache(id: string, patch: SavePatch): void;
+  patchCache(id: string, patch: CachePatch): void;
   evictNote(id: string): void;
   bumps: Record<string, number>;
   flushers: Set<() => Promise<void>>;
@@ -271,10 +274,34 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
   const bases = useRef(new Map<string, { updated: string; doc?: NoteDoc; text?: string }>());
   const edRef = useRef<NoteEditorHandle | null>(null);
   const hooks = useRef<SaveHooks>({});
+  // Monotonic generation bumped on every local edit and save so stale in-flight GET responses are discarded.
+  const editGen = useRef(0);
+  const saverCheckRef = useRef<{ has: (target: string) => boolean; hasKey: (target: string, key: keyof SavePatch) => boolean }>({
+    has: () => false,
+    hasKey: () => false,
+  });
   const saver = useSaver(
     noteId,
     (n, sent) => {
-      ctx.cacheNote(n);
+      if (n.id === noteIdRef.current) editGen.current++;
+      const stillDirty = saverCheckRef.current.has(n.id);
+      const dirtyTitle = saverCheckRef.current.hasKey(n.id, "title");
+      const dirtyIcon = saverCheckRef.current.hasKey(n.id, "icon");
+      const dirtyLook = saverCheckRef.current.hasKey(n.id, "look");
+      const dirtyPageTitle = saverCheckRef.current.hasKey(n.id, "pageTitle");
+      if (stillDirty) {
+        ctx.patchCache(n.id, {
+          updated: n.updated,
+          ...(!dirtyTitle ? { title: n.title } : {}),
+          ...(!dirtyIcon ? { icon: n.icon } : {}),
+          ...(!dirtyLook ? { look: n.look } : {}),
+          ...(n.local && !dirtyPageTitle ? { local: n.local } : {}),
+        });
+      } else {
+        if (n.kind === "kanban" && n.board && !markBoardSaved(n.id, n.updated, n.board, sent.board)) {
+          ctx.patchCache(n.id, { board: latestBoard(n.id) });
+        } else ctx.cacheNote(n);
+      }
       const prev = bases.current.get(n.id);
       bases.current.set(n.id, {
         updated: n.updated,
@@ -284,14 +311,22 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
       if (base.current?.id === n.id) base.current = { id: n.id, updated: n.updated, doc: n.doc ?? sent.doc ?? base.current.doc };
       if (stamp.current?.id === n.id) stamp.current = { id: n.id, updated: n.updated };
       if (fileText.current?.id === n.id && typeof n.content === "string") fileText.current = { id: n.id, text: n.content.replace(/\r\n/g, "\n") };
-      ctx.patchRow(n.id, { title: n.title, updated: n.updated, ...(n.local ? { local: n.local } : {}) });
+      ctx.patchRow(n.id, {
+        updated: n.updated,
+        ...(!dirtyTitle ? { title: n.title } : {}),
+        ...(!dirtyIcon ? { icon: n.icon } : {}),
+        ...(!dirtyLook ? { look: n.look } : {}),
+        ...(n.local && !dirtyPageTitle ? { local: n.local } : {}),
+      });
     },
     hooks,
   );
+  saverCheckRef.current = { has: saver.has, hasKey: saver.hasKey };
   const queueSave = useCallback(
     (id: string, patch: SavePatch) => {
+      if (id === noteIdRef.current) editGen.current++;
       ctx.patchCache(id, patch);
-      saver.queue(patch);
+      saver.queue(patch, id);
     },
     [ctx.patchCache, saver.queue],
   );
@@ -345,6 +380,11 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
     if (JSON.stringify(merged) !== JSON.stringify(mine)) ed.replace(merged);
     base.current = { id: latest.id, updated: latest.updated, doc: theirs };
     bases.current.set(latest.id, { updated: latest.updated, doc: theirs });
+    setNote((cur) =>
+      cur?.id === latest.id
+        ? { ...cur, doc: theirs, title: latest.title, icon: latest.icon, look: latest.look, updated: latest.updated, local: latest.local, share: latest.share }
+        : { ...latest, doc: theirs },
+    );
     if (conflicts) toast(tr("notes.toast.pageConflict"));
     return JSON.stringify(merged) === JSON.stringify(theirs) ? null : merged;
   }, []);
@@ -359,6 +399,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
     if (p) {
       ctx.primed.delete(noteId);
       ctx.cacheNote(p);
+      if (p.kind === "kanban" && p.board) syncLatestBoard(p.id, p.board, p.updated);
       seen.current = { id: noteId, bump, retry: retryNonce };
       setNote(p);
       setLoadError(null);
@@ -404,6 +445,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
       let lastErr: unknown = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         if (!live) return;
+        const startGen = editGen.current;
         try {
           const fresh = await fetchOnce();
           if (!live) return;
@@ -413,26 +455,46 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
           }
           setLoadingSlow(false);
           setLoadError(null);
-          if (cached && saver.has(noteId)) return;
+          if (cached) {
+            if (saver.has(noteId) || editGen.current !== startGen) return;
+            const curUpdated =
+              (base.current?.id === fresh.id ? base.current.updated : undefined) ??
+              (stamp.current?.id === fresh.id ? stamp.current.updated : undefined) ??
+              bases.current.get(fresh.id)?.updated ??
+              cached.updated;
+            if (curUpdated && fresh.updated <= curUpdated) {
+              setNote((cur) => (cur?.id === fresh.id ? cur : fresh));
+              return;
+            }
+          }
           ctx.cacheNote(fresh);
           if (!cached) {
+            if (fresh.kind === "kanban" && fresh.board) syncLatestBoard(fresh.id, fresh.board, fresh.updated);
             setNote(fresh);
-            return;
-          }
-          if (fresh.updated === cached.updated) {
-            setNote((cur) => (cur?.id === fresh.id ? cur : fresh));
             return;
           }
           if (fresh.kind === "page" && edRef.current && base.current?.id === fresh.id) {
             const doc = takeTheirs(fresh);
-            ctx.patchRow(fresh.id, { title: fresh.title, updated: fresh.updated });
+            ctx.patchRow(fresh.id, {
+              title: fresh.title,
+              updated: fresh.updated,
+              icon: fresh.icon,
+              look: fresh.look,
+              ...(fresh.local ? { local: fresh.local } : {}),
+            });
             if (doc) queueSave(fresh.id, { doc });
             return;
           }
-          if (fresh.kind === "kanban" && fresh.board) kanbanChanged(fresh.id, fresh.board, "outside");
+          if (fresh.kind === "kanban" && fresh.board) kanbanChanged(fresh.id, fresh.board, "outside", { updated: fresh.updated, dirty: false });
           else if (fresh.kind === "canvas" || fresh.kind === "web" || (fresh.kind === "file" && fresh.content === null)) setRev((r) => r + 1);
           setNote(fresh);
-          ctx.patchRow(fresh.id, { title: fresh.title, updated: fresh.updated });
+          ctx.patchRow(fresh.id, {
+            title: fresh.title,
+            updated: fresh.updated,
+            icon: fresh.icon,
+            look: fresh.look,
+            ...(fresh.local ? { local: fresh.local } : {}),
+          });
           return;
         } catch (e) {
           if (!live) return;
@@ -561,15 +623,24 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
       if (checking || document.visibilityState !== "visible" || saver.busy()) return;
       const b = base.current;
       if (!b || b.id !== noteId) return;
+      const startGen = editGen.current;
       checking = true;
       try {
         const { updated } = await api.noteStamp(noteId);
-        if (!live || updated === b.updated || saver.busy()) return;
+        if (!live || updated === b.updated || saver.busy() || editGen.current !== startGen) return;
+        if (updated <= (base.current?.id === noteId ? base.current.updated : "")) return;
         const latest = await api.note(noteId);
-        if (!live || saver.busy()) return;
+        if (!live || saver.busy() || editGen.current !== startGen) return;
+        if (latest.updated <= (base.current?.id === latest.id ? base.current.updated : "")) return;
         ctx.cacheNote(latest);
         const doc = takeTheirs(latest);
-        ctx.patchRow(latest.id, { title: latest.title, updated: latest.updated });
+        ctx.patchRow(latest.id, {
+          title: latest.title,
+          updated: latest.updated,
+          icon: latest.icon,
+          look: latest.look,
+          ...(latest.local ? { local: latest.local } : {}),
+        });
         if (doc) queueSave(latest.id, { doc });
       } catch {
         // Offline or the page went away: the next look or save says so.
@@ -600,16 +671,29 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
       if (checking || document.visibilityState !== "visible" || saver.busy()) return;
       const s = stamp.current;
       if (!s || s.id !== noteId) return;
+      const startGen = editGen.current;
       checking = true;
       try {
         const { updated } = await api.noteStamp(noteId);
-        if (!live || updated === s.updated || saver.busy()) return;
+        if (!live || updated === s.updated || saver.busy() || editGen.current !== startGen) return;
+        if (updated <= (stamp.current?.id === noteId ? stamp.current.updated : "")) return;
         const latest = await api.note(noteId);
-        if (!live || saver.busy() || latest.id !== noteId) return;
+        if (!live || saver.busy() || editGen.current !== startGen || latest.id !== noteId) return;
+        if (latest.updated <= (stamp.current?.id === latest.id ? stamp.current.updated : "")) return;
         ctx.cacheNote(latest);
         stamp.current = { id: latest.id, updated: latest.updated };
-        ctx.patchRow(latest.id, { title: latest.title, updated: latest.updated });
-        if (latest.kind === "kanban" && latest.board) kanbanChanged(latest.id, latest.board, "outside");
+        bases.current.set(latest.id, {
+          updated: latest.updated,
+          text: latest.local && typeof latest.content === "string" ? latest.content.replace(/\r\n/g, "\n") : undefined,
+        });
+        ctx.patchRow(latest.id, {
+          title: latest.title,
+          updated: latest.updated,
+          icon: latest.icon,
+          look: latest.look,
+          ...(latest.local ? { local: latest.local } : {}),
+        });
+        if (latest.kind === "kanban" && latest.board) kanbanChanged(latest.id, latest.board, "outside", { updated: latest.updated, dirty: false });
         // A file's editor takes the new text where it differs, keeping the cursor; a web file or canvas opens again.
         else if (latest.kind !== "file" || latest.content === null) setRev((r) => r + 1);
         setNote(latest);
@@ -685,9 +769,19 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
     [noteId, pane, ctx.pick, ctx.add],
   );
 
-  // A rename in the sidebar shows here too (canvases and files show the name from the note).
+  // A rename or metadata change in the sidebar shows here too (canvases, files, and pages follow row metadata when not locally dirty).
   const row = noteId ? ctx.byId.get(noteId) : undefined;
-  const shown = loaded ? (row && row.title !== loaded.title ? { ...loaded, title: row.title } : loaded) : null;
+  const shown = loaded
+    ? row && (row.title !== loaded.title || row.icon !== loaded.icon || row.look !== loaded.look || row.local !== loaded.local)
+      ? {
+          ...loaded,
+          ...(!saver.hasKey(loaded.id, "title") ? { title: row.title } : {}),
+          ...(!saver.hasKey(loaded.id, "icon") ? { icon: row.icon } : {}),
+          ...(!saver.hasKey(loaded.id, "look") ? { look: row.look } : {}),
+          ...(row.local && !saver.hasKey(loaded.id, "pageTitle") ? { local: row.local } : {}),
+        }
+      : loaded
+    : null;
   const screenRoute = isScreenTab(noteId) ? (screenRoutes[noteId] ?? "/") : null;
   const scrollKey = noteId ? tabScrollKey(noteId, screenRoute) : null;
   const scrollReady = !noteId ? false : isNoteTab ? Boolean(shown) : isStartTab(noteId) ? Boolean(list) : true;
@@ -998,7 +1092,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
               onDoc={(doc) => queueSave(shown.id, { doc })}
               onIcon={(icon) => {
                 ctx.patchRow(shown.id, { icon });
-                void api.updateNote(shown.id, { icon }).then((n) => ctx.cacheNote(n), (e) => toast.error((e as Error).message));
+                queueSave(shown.id, { icon });
               }}
               onLook={(look) => {
                 // The page keeps its own copy of the look; the list icon may have changed in the sidebar since, so that part comes from the row.
@@ -1007,7 +1101,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
                 if (row?.look?.showIcon) next.showIcon = true;
                 else delete next.showIcon;
                 ctx.patchRow(shown.id, { look: next });
-                void api.updateNote(shown.id, { look: next }).then((n) => ctx.cacheNote(n), (e) => toast.error((e as Error).message));
+                queueSave(shown.id, { look: next });
               }}
               links={links}
               onBack={back}
@@ -1127,12 +1221,12 @@ export function NotesPage({
     [noteCache],
   );
   const patchCache = useCallback(
-    (nid: string, patch: SavePatch) => {
+    (nid: string, patch: CachePatch) => {
       const cur = noteCache.get(nid);
       if (!cur) return;
-      let nextLocal = cur.local;
-      if (patch.pageTitle !== undefined && cur.local) {
-        const local = { ...cur.local };
+      let nextLocal = patch.local !== undefined ? patch.local : cur.local;
+      if (patch.pageTitle !== undefined && nextLocal) {
+        const local = { ...nextLocal };
         const trimmed = patch.pageTitle?.trim() ?? "";
         if (trimmed) local.pageTitle = trimmed;
         else delete local.pageTitle;
@@ -1140,7 +1234,10 @@ export function NotesPage({
       }
       const next: Note = {
         ...cur,
+        ...(patch.updated !== undefined ? { updated: patch.updated } : {}),
         ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.icon !== undefined ? { icon: patch.icon } : {}),
+        ...(patch.look !== undefined ? { look: patch.look } : {}),
         ...(patch.doc !== undefined ? { doc: patch.doc } : {}),
         ...(patch.scene !== undefined ? { scene: patch.scene } : {}),
         ...(patch.content !== undefined ? { content: patch.content } : {}),
@@ -1155,6 +1252,7 @@ export function NotesPage({
   const evictNote = useCallback(
     (nid: string) => {
       noteCache.delete(nid);
+      clearLatestBoard(nid);
       for (const k of [...noteCache.keys()]) if (k.startsWith(`${nid}/`)) noteCache.delete(k);
     },
     [noteCache],
@@ -2091,10 +2189,14 @@ export function NotesPage({
           return;
         }
         patchRow(rid, { title });
-        void api.updateNote(rid, { title }).catch((e) => toast.error((e as Error).message));
+        patchCache(rid, { title });
+        void api.updateNote(rid, { title }).then(
+          (n) => patchCache(rid, { title: n.title, updated: n.updated }),
+          (e) => toast.error((e as Error).message),
+        );
       },
     }),
-    [renaming, patchRow, flushAll, diskMoved, reload],
+    [renaming, patchRow, patchCache, flushAll, diskMoved, reload],
   );
   const setKind = useCallback(
     async (n: NoteSummary, kind: "page" | "folder") => {
@@ -2437,10 +2539,13 @@ export function NotesPage({
     if (show) look.showIcon = true;
     else delete look.showIcon;
     patchRow(n.id, { look });
+    patchCache(n.id, { look });
     try {
-      await api.updateNote(n.id, { look });
+      const saved = await api.updateNote(n.id, { look });
+      patchCache(n.id, { look: saved.look, updated: saved.updated });
     } catch (e) {
       patchRow(n.id, { look: n.look });
+      patchCache(n.id, { look: n.look });
       toast.error((e as Error).message);
     }
   };

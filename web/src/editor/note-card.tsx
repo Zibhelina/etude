@@ -60,6 +60,9 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
   const { t } = useI18n();
   const [kind, setKind] = useState<Kind>(initial?.type ?? "basic");
   const [fields, setFields] = useState<Fields>(initial?.fields ?? empty("basic"));
+  const [answersText, setAnswersText] = useState<string>(() =>
+    Array.isArray(initial?.fields?.answers) ? (initial.fields.answers as unknown[]).map((s) => String(s)).join(", ") : "",
+  );
   const [deck, setDeck] = useState(initial?.deck ?? defaultDeck);
   const [decks, setDecks] = useState<DeckNode[]>([]);
   const [busy, setBusy] = useState(false);
@@ -101,6 +104,7 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
             onClick={() => {
               setKind(k.id);
               setFields(empty(k.id));
+              setAnswersText("");
             }}
             className={cn("note-card-kind", kind === k.id && "is-on")}
           >
@@ -121,8 +125,12 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
           <Field label={t("notes.editor.card.fieldAcceptedAnswers")}>
             <input
               className="note-card-input note-card-plain"
-              value={(fields.answers as string[]).join(", ")}
-              onChange={(e) => set("answers")(e.target.value.split(",").map((s) => s.trim()).filter(Boolean))}
+              value={answersText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setAnswersText(raw);
+                set("answers")(raw.split(",").map((s) => s.trim()).filter(Boolean));
+              }}
               placeholder="O(n log n), n log n"
             />
           </Field>
@@ -152,19 +160,23 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
   );
 }
 
-function CardView({ node, updateAttributes, deleteNode, extension, selected }: NodeViewProps) {
+function CardView({ node, updateAttributes, deleteNode, extension, selected, editor }: NodeViewProps) {
   const { t } = useI18n();
+  const editable = editor.isEditable;
   const opts = extension.options as NoteCardOptions;
   const item = node.attrs.item as string | null;
   const [card, setCard] = useState<{ cardId: number; type: Kind; fields: Fields; deck: string } | null>(null);
-  const [editing, setEditing] = useState(!item);
+  const [editing, setEditing] = useState(() => editable && !item);
   const [missing, setMissing] = useState(false);
   const [h, setH] = useState(200);
-  const rs = useResizable(node.attrs, (a) => updateAttributes(a));
+  const rs = useResizable(node.attrs, (a) => editor.isEditable && updateAttributes(a));
   const [key, setKey] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const page = opts.page();
   const defaultDeck = `Notes::${(page?.title.trim() || t("notes.editor.common.untitled")).replace(/::/g, " ")}`;
+  useEffect(() => {
+    if (!editable) setEditing(false);
+  }, [editable]);
   useEffect(() => {
     if (!item) return;
     let live = true;
@@ -183,6 +195,7 @@ function CardView({ node, updateAttributes, deleteNode, extension, selected }: N
     return () => window.removeEventListener("message", on);
   }, []);
   const save = async (v: { type: Kind; fields: Fields; deck: string }) => {
+    if (!editor.isEditable) return;
     const id = item ?? `note-${(page?.id ?? "x").slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`;
     try {
       await api.saveItem(id, { type: v.type, deck: v.deck, fields: v.fields, tags: ["notes"], source: page ? `note:${page.id}` : "" });
@@ -199,25 +212,25 @@ function CardView({ node, updateAttributes, deleteNode, extension, selected }: N
       <div className="note-cards-head" contentEditable={false}>
         <span className="flex min-w-0 items-center gap-2">
           <span aria-hidden>🃏</span>
-          <span className="truncate">{editing ? (item ? t("notes.editor.card.editCard") : t("notes.editor.card.newCard")) : `${kindLabel} · ${(card?.deck ?? "").split("::").join(" › ")}`}</span>
+          <span className="truncate">{editing && editable ? (item ? t("notes.editor.card.editCard") : t("notes.editor.card.newCard")) : `${kindLabel} · ${(card?.deck ?? "").split("::").join(" › ")}`}</span>
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
           {!editing && card && <button type="button" onClick={() => setKey((k) => k + 1)} className="note-cards-btn" title={t("notes.editor.card.answerAgain")}>↻</button>}
-          {!editing && card && <button type="button" onClick={() => setEditing(true)} className="note-cards-btn">{t("notes.editor.common.edit")}</button>}
+          {editable && !editing && card && <button type="button" onClick={() => setEditing(true)} className="note-cards-btn">{t("notes.editor.common.edit")}</button>}
           {!editing && item && <button type="button" onClick={() => navigate(`/browse?item=${encodeURIComponent(item)}`)} className="note-cards-btn">{t("notes.editor.card.inBrowse")}</button>}
-          <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.card.removeTitle")}>✕</button>
+          {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.card.removeTitle")}>✕</button>}
         </span>
       </div>
-      {editing ? (
+      {editing && editable ? (
         <Form initial={card} defaultDeck={defaultDeck} onSave={save} onCancel={() => (item ? setEditing(false) : deleteNode())} />
-      ) : missing ? (
+      ) : missing || !item ? (
         <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.card.deleted")}</div>
       ) : card?.cardId ? (
         <iframe key={key} ref={frame} src={withBase(`/embed?card=${card.cardId}&host=note&title=${encodeURIComponent(t("notes.editor.card.frameTitle"))}`)} title={t("notes.editor.card.frameTitle")} className="note-cards-frame" style={{ height: rs.height ?? h }} />
       ) : (
         <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.common.loading")}</div>
       )}
-      {rs.handles}
+      {editable && rs.handles}
     </NodeViewWrapper>
   );
 }

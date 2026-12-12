@@ -2,6 +2,7 @@
 // the work in Web Workers; each run streams its output back here by id. With a server the frame is loaded
 // from /frame/run; the serverless builds make it here (JavaScript only: Python's files come from a server).
 import { runFrameHtml, runLanguage } from "../../../src/core/run-frame.ts";
+import { currentFrameNonce, stampScriptNonce } from "@/lib/frame-nonce";
 import { isLocal } from "@/lib/transport";
 import { withBase } from "@/lib/router";
 
@@ -34,7 +35,7 @@ function boot(): Promise<HTMLIFrameElement> {
       if (rest.type === "done") listeners.delete(id);
     };
     window.addEventListener("message", onMsg);
-    if (isLocal()) f.srcdoc = runFrameHtml(null);
+    if (isLocal()) f.srcdoc = stampScriptNonce(runFrameHtml(null), currentFrameNonce());
     else f.src = withBase("/frame/run");
     document.body.appendChild(f);
     frame = f;

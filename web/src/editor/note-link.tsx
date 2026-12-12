@@ -146,13 +146,34 @@ export const NoteLink = Node.create<NoteLinkOptions>({
     };
   },
   parseHTML() {
-    return [{ tag: "a[data-note-link]", getAttrs: (el) => ({ id: (el as HTMLElement).dataset.id || null, title: (el as HTMLElement).dataset.title ?? (el as HTMLElement).textContent ?? "" }) }];
+    return [
+      {
+        tag: "a[data-note-link]",
+        getAttrs: (el) => {
+          const dom = el as HTMLElement;
+          return {
+            id: dom.dataset.id || null,
+            title: dom.dataset.title ?? dom.textContent ?? "",
+            label: dom.dataset.label || null,
+          };
+        },
+      },
+    ];
   },
   renderHTML({ node, HTMLAttributes }) {
-    return ["a", mergeAttributes(HTMLAttributes, { "data-note-link": "", "data-id": node.attrs.id ?? "", "data-title": node.attrs.title }), node.attrs.label || node.attrs.title];
+    return [
+      "a",
+      mergeAttributes(HTMLAttributes, {
+        "data-note-link": "",
+        "data-id": node.attrs.id ?? "",
+        "data-title": node.attrs.title,
+        ...(node.attrs.label ? { "data-label": node.attrs.label } : {}),
+      }),
+      node.attrs.label || node.attrs.title,
+    ];
   },
   renderText({ node }) {
-    return `[[${node.attrs.title}]]`;
+    return node.attrs.label ? `[[${node.attrs.title}|${node.attrs.label}]]` : `[[${node.attrs.title}]]`;
   },
   addNodeView() {
     return ReactNodeViewRenderer(LinkView, { as: "span" });

@@ -175,12 +175,19 @@ class MathWidget extends WidgetType {
     if (!tex) {
       el.textContent = this.preview ? "" : "$\u2009$";
       el.classList.add("cm-md-empty");
-      return el;
+    } else {
+      try {
+        katexImpl?.render(tex, el, { displayMode: this.display, throwOnError: false, strict: "ignore", output: "html" });
+      } catch {
+        el.textContent = tex;
+      }
     }
-    try {
-      katexImpl?.render(tex, el, { displayMode: this.display, throwOnError: false, strict: "ignore", output: "html" });
-    } catch {
-      el.textContent = tex;
+    // CodeMirror measures widget boxes and cannot see vertical margins; wrap block previews in a padded outer box.
+    if (this.block && this.preview) {
+      const box = document.createElement("div");
+      box.className = "cm-md-math-preview-box";
+      box.appendChild(el);
+      return box;
     }
     return el;
   }
@@ -425,19 +432,62 @@ const previewTheme = EditorView.theme({
   ".cm-md-math": { padding: "0 0.05em", cursor: "text" },
   ".cm-md-math-block": { textAlign: "center", padding: "0.3rem 0", overflowX: "auto", overflowY: "hidden", cursor: "text" },
   ".cm-md-math-block .katex-display": { margin: "0" },
-  ".cm-md-math-preview": { margin: "0.15rem 0.8rem 0.35rem", borderRadius: "6px", backgroundColor: "color-mix(in oklab, var(--highlight) 7%, transparent)" },
+  ".cm-md-math-preview-box": { padding: "0.15rem 0.8rem 0.35rem" },
+  ".cm-md-math-preview": { margin: "0", borderRadius: "6px", backgroundColor: "color-mix(in oklab, var(--highlight) 7%, transparent)" },
   ".cm-md-math-src, .cm-md-mathline": { fontFamily: "var(--font-mono)", fontSize: "0.86em", color: "color-mix(in oklab, var(--highlight) 80%, var(--foreground))" },
   ".cm-md-empty": { color: "var(--muted-foreground)" },
 });
 
-/** Mod-B / Mod-I wrap the selection the way most editors do. */
+function starRun(doc: Text, pos: number, step: -1 | 1): number {
+  let n = 0;
+  let i = pos;
+  while (step < 0 ? i > 0 : i < doc.length) {
+    const c = step < 0 ? doc.sliceString(i - 1, i) : doc.sliceString(i, i + 1);
+    if (c !== "*") break;
+    n++;
+    i += step;
+  }
+  return n;
+}
+
+/** Mod-B / Mod-I wrap the selection, or toggle the markers off when already present. */
 function wrap(marker: string) {
+  const len = marker.length;
+  const singleStar = marker === "*";
   return (view: EditorView) => {
+    if (view.state.readOnly) return false;
     view.dispatch(
-      view.state.changeByRange((r) => ({
-        changes: [{ from: r.from, insert: marker }, { from: r.to, insert: marker }],
-        range: EditorSelection.range(r.from + marker.length, r.to + marker.length),
-      })),
+      view.state.changeByRange((r) => {
+        const doc = view.state.doc;
+        const inside = doc.sliceString(r.from, r.to);
+        const insideWrapped =
+          inside.length >= len * 2 &&
+          inside.startsWith(marker) &&
+          inside.endsWith(marker) &&
+          (!singleStar || ((inside.match(/^\*+/)?.[0].length ?? 0) % 2 === 1 && (inside.match(/\*+$/)?.[0].length ?? 0) % 2 === 1));
+        if (insideWrapped) {
+          return {
+            changes: [{ from: r.from, to: r.from + len }, { from: r.to - len, to: r.to }],
+            range: EditorSelection.range(r.from, r.to - len * 2),
+          };
+        }
+        const outsideWrapped =
+          r.from >= len &&
+          doc.sliceString(r.from - len, r.from) === marker &&
+          doc.sliceString(r.to, r.to + len) === marker &&
+          (!singleStar || (starRun(doc, r.from, -1) % 2 === 1 && starRun(doc, r.to, 1) % 2 === 1));
+        if (outsideWrapped) {
+          return {
+            changes: [{ from: r.from - len, to: r.from }, { from: r.to, to: r.to + len }],
+            range: EditorSelection.range(r.from - len, r.to - len),
+          };
+        }
+        return {
+          changes: [{ from: r.from, insert: marker }, { from: r.to, insert: marker }],
+          range: EditorSelection.range(r.from + len, r.to + len),
+        };
+      }),
+      { scrollIntoView: true, userEvent: "input" },
     );
     return true;
   };
@@ -461,7 +511,7 @@ export function createMarkdownEditor(parent: HTMLElement, opts: MarkdownEditorOp
         markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [mathSyntax, ...(opts.syntax ?? [])], addKeymap: true }),
         markdownLanguage.data.of({ closeBrackets: { brackets: ["(", "[", "{"] } }),
         closeBrackets(),
-        Prec.high(keymap.of([{ key: "Mod-b", run: wrap("**") }, { key: "Mod-i", run: wrap("*") }])),
+        keymap.of([{ key: "Mod-b", preventDefault: true, run: wrap("**") }, { key: "Mod-i", preventDefault: true, run: wrap("*") }]),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
         syntaxHighlighting(classHighlighter),
         focusField,

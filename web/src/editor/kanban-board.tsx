@@ -14,9 +14,9 @@ import { cn } from "@/lib/utils";
 import { fmtDate, t as tr, useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue, type PresenceResult } from "@/lib/motion-presence";
 import type { NoteLinkOptions } from "./note-link";
-import { KANBAN_CHANGED, kanbanChanged, latestBoard } from "./kanban-events";
+import { KANBAN_CHANGED, clearLatestBoard, kanbanChanged, latestBoard, markBoardSaved, syncLatestBoard } from "./kanban-events";
 
-export { KANBAN_CHANGED, kanbanChanged, latestBoard };
+export { KANBAN_CHANGED, clearLatestBoard, kanbanChanged, latestBoard, markBoardSaved, syncLatestBoard };
 
 export type CardEditorProps = {
   doc: NoteDoc;
@@ -471,7 +471,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     L.raf = requestAnimationFrame(tick);
   };
 
-  const dropAnim = useRef<{ timer: number; host: HTMLElement } | null>(null);
+  const dropAnim = useRef<{ timer: number; host: HTMLElement; finish: () => void } | null>(null);
   const finish = (cancel = false, silent = false) => {
     const L = live.current;
     live.current = null;
@@ -483,7 +483,10 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     document.body.classList.remove("kb-dragging");
     const d = dragRef.current;
     const host = L.ghost;
+    let ended = false;
     const end = () => {
+      if (ended) return;
+      ended = true;
       if (dropAnim.current?.host === host) dropAnim.current = null;
       host?.remove();
       dragRef.current = null;
@@ -500,6 +503,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
         }
         if (next.cards[d.id]) next.cards[d.id] = { ...next.cards[d.id], updated: nowIso() };
       }
+      boardRef.current = next;
       setDrag(null);
       change.current(next);
       if (L.touch === false && document.activeElement?.closest?.("[data-kc]")) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-kc="${d.id}"]`)?.focus({ preventScroll: true }));
@@ -514,7 +518,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     g.style.transition = "transform 170ms cubic-bezier(.2,.8,.2,1)";
     g.style.transform = "none";
     const timer = window.setTimeout(end, 175);
-    dropAnim.current = { timer, host };
+    dropAnim.current = { timer, host, finish: end };
   };
   const finishRef = useRef(finish);
   finishRef.current = finish;
@@ -565,6 +569,13 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || filtering || readOnly) return;
+    // Commit any in-flight drop animation synchronously before starting another interaction so its timer can't clobber a rapid consecutive drag.
+    if (dropAnim.current) {
+      const anim = dropAnim.current;
+      dropAnim.current = null;
+      clearTimeout(anim.timer);
+      anim.finish();
+    }
     const t = e.target as HTMLElement;
     // Only controls inside the board count (the page around a portal is itself contenteditable).
     const ctl = t.closest("button, input, textarea, select, [contenteditable=true], .kb-addf, .kb-addcolf");

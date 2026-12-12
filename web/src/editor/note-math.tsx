@@ -162,6 +162,7 @@ export const MathBlock = Node.create({
         find: /^\$\$\s$/,
         handler: ({ state, range }) => {
           const $from = state.doc.resolve(range.from);
+          if ($from.parent.type.name !== "paragraph") return null;
           state.tr.replaceWith($from.before(), $from.after(), this.type.create({ latex: "" }));
         },
       }),

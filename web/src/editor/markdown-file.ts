@@ -912,15 +912,38 @@ export function richMarkdownDrawing(opts: RichMarkdownOptions) {
         return;
       }
       case "WikiLink": {
-        const inner = doc.sliceString(from + 2, to - 2);
+        const innerFrom = from + 2;
+        const innerTo = to - 2;
+        const inner = doc.sliceString(innerFrom, innerTo);
         const bar = inner.indexOf("|");
         const target = (bar < 0 ? inner : inner.slice(0, bar)).trim();
         if (cx.touches(from, to)) {
-          cx.push(Decoration.mark({ class: "cm-md-mark" }).range(from, from + 2), Decoration.mark({ class: "cm-md-link", attributes: { "data-md-wiki": target, "data-md-raw": "" } }).range(from + 2, to - 2), Decoration.mark({ class: "cm-md-mark" }).range(to - 2, to));
+          cx.push(Decoration.mark({ class: "cm-md-mark" }).range(from, innerFrom));
+          if (innerFrom < innerTo) cx.push(Decoration.mark({ class: "cm-md-link", attributes: { "data-md-wiki": target, "data-md-raw": "" } }).range(innerFrom, innerTo));
+          cx.push(Decoration.mark({ class: "cm-md-mark" }).range(innerTo, to));
           return false;
         }
-        const shown = bar < 0 ? from + 2 : from + 2 + bar + 1;
-        cx.push(hide.range(from, shown), Decoration.mark({ class: "cm-md-link cm-md-wiki", attributes: { "data-md-wiki": target } }).range(shown, to - 2), hide.range(to - 2, to));
+        if (bar >= 0) {
+          const aliasFrom = innerFrom + bar + 1;
+          const aliasText = inner.slice(bar + 1);
+          if (aliasFrom < innerTo && aliasText.trim().length > 0) {
+            cx.push(hide.range(from, aliasFrom), Decoration.mark({ class: "cm-md-link cm-md-wiki", attributes: { "data-md-wiki": target } }).range(aliasFrom, innerTo), hide.range(innerTo, to));
+            return false;
+          }
+          // Empty or whitespace-only alias (e.g. `[[foo|]]`): fall back to displaying `target` if non-empty, else raw link.
+          const targetEnd = innerFrom + bar;
+          if (bar > 0 && target.length > 0 && innerFrom < targetEnd) {
+            cx.push(hide.range(from, innerFrom), Decoration.mark({ class: "cm-md-link cm-md-wiki", attributes: { "data-md-wiki": target } }).range(innerFrom, targetEnd), hide.range(targetEnd, to));
+            return false;
+          }
+          cx.push(Decoration.mark({ class: "cm-md-mark" }).range(from, innerFrom));
+          if (innerFrom < innerTo) cx.push(Decoration.mark({ class: "cm-md-link", attributes: { "data-md-wiki": target, "data-md-raw": "" } }).range(innerFrom, innerTo));
+          cx.push(Decoration.mark({ class: "cm-md-mark" }).range(innerTo, to));
+          return false;
+        }
+        if (innerFrom < innerTo) {
+          cx.push(hide.range(from, innerFrom), Decoration.mark({ class: "cm-md-link cm-md-wiki", attributes: { "data-md-wiki": target } }).range(innerFrom, innerTo), hide.range(innerTo, to));
+        }
         return false;
       }
       case "WikiEmbed": {
@@ -1026,7 +1049,7 @@ export function richMarkdownDrawing(opts: RichMarkdownOptions) {
       }
       case "Task": {
         const marker = node.node.firstChild;
-        if (marker?.name === "TaskMarker" && /x/i.test(doc.sliceString(marker.from, marker.to))) cx.push(Decoration.mark({ class: "cm-md-done" }).range(marker.to, to));
+        if (marker?.name === "TaskMarker" && to > marker.to && /x/i.test(doc.sliceString(marker.from, marker.to))) cx.push(Decoration.mark({ class: "cm-md-done" }).range(marker.to, to));
         return;
       }
       case "TaskMarker": {
@@ -1146,7 +1169,8 @@ export const richMarkdownTheme = EditorView.theme({
   ".cm-md-cb-fence.cm-md-cb-first": { fontSize: "11.5px", lineHeight: "2", paddingLeft: "12px !important", paddingTop: "4px", paddingBottom: "2px" },
   ".cm-md-cb-fence.cm-md-cb-last": { fontSize: "0.3em", lineHeight: "1", paddingBottom: "1em" },
   ".cm-md-cb-label": { fontFamily: "var(--font-sans)", fontWeight: "500", color: "var(--muted-foreground)", letterSpacing: "0" },
-  ".cm-md-math-preview": { margin: `0 ${GUTTER}` },
+  ".cm-md-math-preview-box": { padding: `0.15rem ${GUTTER} 0.35rem` },
+  ".cm-md-math-preview": { margin: "0" },
 });
 
 export const pageLayoutTheme = EditorView.theme({
@@ -1158,6 +1182,19 @@ export const pageLayoutTheme = EditorView.theme({
   "&:not(.cm-focused) .cm-fat-cursor": { display: "none !important", background: "none !important", outline: "none !important" },
 });
 
+/** Counts consecutive copies of single-char `ch` walking outward from `pos` in direction `step` (-1 or +1). */
+function runLength(doc: MdBuild["doc"], pos: number, ch: string, step: -1 | 1): number {
+  let n = 0;
+  let i = pos;
+  while (step < 0 ? i > 0 : i < doc.length) {
+    const c = step < 0 ? doc.sliceString(i - 1, i) : doc.sliceString(i, i + 1);
+    if (c !== ch) break;
+    n++;
+    i += step;
+  }
+  return n;
+}
+
 /** Ctrl/⌘+B, I, E, U: the marks go around the selection, or come off when they're already there. Nothing selected: an empty pair to type in. */
 function togglePair(open: string, close = open) {
   return (view: EditorView): boolean => {
@@ -1168,8 +1205,19 @@ function togglePair(open: string, close = open) {
       view.state.changeByRange((r) => {
         const doc = view.state.doc;
         const inside = doc.sliceString(r.from, r.to);
-        if (inside.length >= o + c && inside.startsWith(open) && inside.endsWith(close)) return { changes: [{ from: r.from, to: r.from + o }, { from: r.to - c, to: r.to }], range: EditorSelection.range(r.from, r.to - o - c) };
-        if (r.from >= o && doc.sliceString(r.from - o, r.from) === open && doc.sliceString(r.to, r.to + c) === close) return { changes: [{ from: r.from - o, to: r.from }, { from: r.to, to: r.to + c }], range: EditorSelection.range(r.from - o, r.to - o) };
+        const singleStar = open === "*" && close === "*";
+        const insideMatches =
+          inside.length >= o + c &&
+          inside.startsWith(open) &&
+          inside.endsWith(close) &&
+          (!singleStar || ((inside.match(/^\*+/)?.[0].length ?? 0) % 2 === 1 && (inside.match(/\*+$/)?.[0].length ?? 0) % 2 === 1));
+        if (insideMatches) return { changes: [{ from: r.from, to: r.from + o }, { from: r.to - c, to: r.to }], range: EditorSelection.range(r.from, r.to - o - c) };
+        const outsideMatches =
+          r.from >= o &&
+          doc.sliceString(r.from - o, r.from) === open &&
+          doc.sliceString(r.to, r.to + c) === close &&
+          (!singleStar || (runLength(doc, r.from, "*", -1) % 2 === 1 && runLength(doc, r.to, "*", 1) % 2 === 1));
+        if (outsideMatches) return { changes: [{ from: r.from - o, to: r.from }, { from: r.to, to: r.to + c }], range: EditorSelection.range(r.from - o, r.to - o) };
         return { changes: [{ from: r.from, insert: open }, { from: r.to, insert: close }], range: EditorSelection.range(r.from + o, r.to + o) };
       }),
       { scrollIntoView: true, userEvent: "input" },

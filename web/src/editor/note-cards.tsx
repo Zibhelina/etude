@@ -74,14 +74,18 @@ function Setup({ deck, q, n, onDone, onCancel }: { deck: string | null; q: strin
   );
 }
 
-function CardsView({ node, updateAttributes, deleteNode, selected }: NodeViewProps) {
+function CardsView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
   const { t } = useI18n();
+  const editable = editor.isEditable;
   const { deck, q, n } = node.attrs as { deck: string | null; q: string | null; n: number };
-  const [setup, setSetup] = useState(!deck && !q);
+  const [setup, setSetup] = useState(() => editable && !deck && !q);
   const [h, setH] = useState(220);
-  const rs = useResizable(node.attrs, (a) => updateAttributes(a));
+  const rs = useResizable(node.attrs, (a) => editor.isEditable && updateAttributes(a));
   const frame = useRef<HTMLIFrameElement>(null);
   const [key, setKey] = useState(0);
+  useEffect(() => {
+    if (!editable) setSetup(false);
+  }, [editable]);
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow || e.data?.lotus !== 1) return;
@@ -91,6 +95,7 @@ function CardsView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
     return () => window.removeEventListener("message", on);
   }, []);
   const label = q ? t("notes.editor.cards.searchLabel", { query: q }) : deck ? deck.split("::").join(" › ") : t("notes.editor.cards.defaultTitle");
+  const configured = Boolean(deck || q);
   return (
     <NodeViewWrapper ref={rs.box} className={cn(cn("note-cards", selected && "is-on"), rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }} data-drag-handle="">
       <div className="note-cards-head" contentEditable={false}>
@@ -99,28 +104,31 @@ function CardsView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
           <span className="truncate">{label}</span>
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
-          {!setup && <button type="button" onClick={() => setKey((k) => k + 1)} className="note-cards-btn" title={t("notes.editor.cards.startAgain")}>↻</button>}
-          {!setup && <button type="button" onClick={() => setSetup(true)} className="note-cards-btn">{t("notes.editor.cards.change")}</button>}
+          {!setup && configured && <button type="button" onClick={() => setKey((k) => k + 1)} className="note-cards-btn" title={t("notes.editor.cards.startAgain")}>↻</button>}
+          {editable && !setup && <button type="button" onClick={() => setSetup(true)} className="note-cards-btn">{t("notes.editor.cards.change")}</button>}
           {!setup && deck && <button type="button" onClick={() => navigate(`/deck?name=${encodeURIComponent(deck)}`)} className="note-cards-btn">{t("notes.editor.cards.openDeck")}</button>}
-          <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.cards.removeTitle")}>✕</button>
+          {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.cards.removeTitle")}>✕</button>}
         </span>
       </div>
-      {setup ? (
+      {setup && editable ? (
         <Setup
           deck={deck}
           q={q}
           n={n}
           onCancel={() => (deck || q ? setSetup(false) : deleteNode())}
           onDone={(a) => {
+            if (!editor.isEditable) return;
             updateAttributes(a);
             setSetup(false);
             setKey((k) => k + 1);
           }}
         />
-      ) : (
+      ) : configured ? (
         <iframe key={key} ref={frame} src={embedUrl({ deck, q, n })} title={label} className="note-cards-frame" style={{ height: rs.height ?? h }} />
+      ) : (
+        <div className="px-4 py-3 text-[13px] text-muted-foreground">{label}</div>
       )}
-      {rs.handles}
+      {editable && rs.handles}
     </NodeViewWrapper>
   );
 }

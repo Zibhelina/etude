@@ -58,6 +58,7 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
   private currentId: string | null = null;
   private pending: QueuedSave<TPatch> | null = null;
   private handover: QueuedSave<TPatch>[] = [];
+  private failedInFlush: QueuedSave<TPatch>[] = [];
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private inFlight: Promise<void> | null = null;
@@ -145,11 +146,17 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
     }
   }
 
-  /** Queue an edit for the active page; writes after `debounceMs` of quiet. */
-  queue(patch: TPatch) {
+  /** Queue an edit for `targetId` (defaults to the active page); writes after `debounceMs` of quiet, or hands off immediately for non-active targets. */
+  queue(patch: TPatch, targetId?: string) {
     if (this.disposed) return;
-    const target = this.currentId;
+    const target = targetId ?? this.currentId;
     if (!target) return;
+    if (target !== this.currentId) {
+      this.pushHandover({ id: target, patch: { ...patch } });
+      if (this.stateValue !== "error") this.setState("saving");
+      void this.flush({ handoverOnly: true });
+      return;
+    }
     this.pending =
       this.pending?.id === target
         ? { id: target, patch: { ...this.pending.patch, ...patch } }
@@ -194,14 +201,28 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
       return null;
     };
 
-    let run: Promise<void> | null = null;
-    run = (async () => {
+    // Publish the lock before any hook can throw synchronously or re-enter flush.
+    let finish!: () => void, fail!: (error: unknown) => void;
+    const run = new Promise<void>((resolve, reject) => { finish = resolve; fail = reject; });
+    this.inFlight = run;
+    void (async () => {
       const failed: QueuedSave<TPatch>[] = [];
+      this.failedInFlush = failed;
+      const succeeded = new Set<string>();
       let activeErr = false;
       try {
         let job: QueuedSave<TPatch> | null;
         while ((job = nextJob())) {
-          const { id: target, patch: p } = job;
+          let { id: target, patch: p } = job;
+          // If an earlier job for the same target failed earlier in this flush, merge its unsaved fields underneath this newer job and drop the stale retry.
+          for (let fi = 0; fi < failed.length; ) {
+            if (failed[fi].id === target) {
+              p = { ...failed[fi].patch, ...p };
+              failed.splice(fi, 1);
+            } else {
+              fi++;
+            }
+          }
           this.activeTarget = target;
           if (target === this.currentId) this.setState("saving");
           try {
@@ -227,28 +248,50 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
               this.absorb(target, p);
               n = await settle(target, p);
             }
+            // Clear activeTarget before notifying onSaved so callers checking saver.has(target) see only truly newer queued edits.
+            this.activeTarget = null;
+            succeeded.add(target);
             if (n) this.opts.onSaved?.(n, p);
           } catch (e) {
+            this.activeTarget = null;
+            succeeded.delete(target);
             this.opts.onError?.(e, target);
+            // The user may have returned to this page while a newer handover was waiting.
+            const newer = this.handover.find((x) => x.id === target);
+            if (newer) {
+              newer.patch = { ...p, ...newer.patch };
+              continue;
+            }
             if (target === this.currentId) {
+              const queued = this.pending?.id === target ? this.pending.patch : null;
               this.pending = {
                 id: target,
-                patch: { ...p, ...(this.pending?.id === target ? this.pending.patch : {}) },
+                patch: { ...p, ...queued },
               };
+              // A newer edit may already have reached its debounce or unload deadline.
+              if (queued && this.flushIncludePending && !this.debounceTimer) continue;
               stopPending = true;
               activeErr = true;
               this.setState("error");
             } else {
               const tries = (job.tries ?? 0) + 1;
-              if (isRetryableSaveError(e) && tries < this.maxRetries) {
-                failed.push({ id: target, patch: p, tries });
-              }
+              if (isRetryableSaveError(e) && tries < this.maxRetries) failed.push({ id: target, patch: p, tries });
             }
           }
         }
-        // Re-queue retryable background failures without wedging the active page; coalesce behind newer edits.
+        // Re-queue retryable background failures without wedging the active page; coalesce behind newer edits and never push behind an already-succeeded write.
         let maxFailedTries = 0;
+        let requeued = false;
         for (const f of failed) {
+          if (succeeded.has(f.id)) continue;
+          if (this.pending?.id === f.id) {
+            this.pending = {
+              id: f.id,
+              patch: { ...f.patch, ...this.pending.patch },
+            };
+            continue;
+          }
+          requeued = true;
           maxFailedTries = Math.max(maxFailedTries, f.tries ?? 1);
           const i = this.handover.findIndex((x) => x.id === f.id);
           if (i >= 0) {
@@ -261,7 +304,7 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
             this.handover.push(f);
           }
         }
-        if (failed.length && !this.disposed) {
+        if (requeued && !this.disposed) {
           this.scheduleRetry(maxFailedTries);
         }
         if (!activeErr) {
@@ -269,10 +312,10 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
         }
       } finally {
         this.activeTarget = null;
+        this.failedInFlush = [];
         if (this.inFlight === run) this.inFlight = null;
       }
-    })();
-    this.inFlight = run;
+    })().then(finish, fail);
     return run;
   }
 
@@ -292,8 +335,17 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
     return (
       this.activeTarget === target ||
       this.pending?.id === target ||
-      this.handover.some((x) => x.id === target)
+      this.handover.some((x) => x.id === target) ||
+      this.failedInFlush.some((x) => x.id === target)
     );
+  }
+
+  /** True when `target` still has an unsaved patch containing `key` queued in pending or handover. */
+  hasKey(target: string, key: keyof TPatch): boolean {
+    if (this.pending?.id === target && this.pending.patch[key] !== undefined) return true;
+    if (this.handover.some((x) => x.id === target && x.patch[key] !== undefined)) return true;
+    if (this.failedInFlush.some((x) => x.id === target && x.patch[key] !== undefined)) return true;
+    return false;
   }
 
   /** Swap what's waiting to be written (after a merge put a newer page in the editor). */
@@ -305,6 +357,11 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
       for (let i = 0; i < this.handover.length; i++) {
         if (this.handover[i].id === target) {
           this.handover[i] = { ...this.handover[i], patch: { ...this.handover[i].patch, ...patch } };
+        }
+      }
+      for (let i = 0; i < this.failedInFlush.length; i++) {
+        if (this.failedInFlush[i].id === target) {
+          this.failedInFlush[i] = { ...this.failedInFlush[i], patch: { ...this.failedInFlush[i].patch, ...patch } };
         }
       }
     }

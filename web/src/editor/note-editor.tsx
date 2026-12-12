@@ -35,8 +35,9 @@ const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "imag
 
 /** Stores pasted or dropped pictures in the collection's media and puts them in the page. */
 async function insertImages(editor: Editor, files: File[], pos?: number) {
+  if (!editor.isEditable) return;
   for (const f of files) {
-    if (editor.isDestroyed) return;
+    if (editor.isDestroyed || !editor.isEditable) return;
     try {
       const m = await api.uploadMedia(f);
       if (editor.isDestroyed) return;
@@ -409,7 +410,15 @@ function Bubble({ editor, page }: { editor: Editor; page?: { id: string; title: 
   return (
     <BubbleMenu
       editor={editor}
-      shouldShow={({ editor: e, from, to }) => from !== to && !e.isActive("codeBlock") && !("node" in e.state.selection)}
+      shouldShow={({ editor: e, view, from, to }) =>
+        e.isEditable &&
+        view.hasFocus() &&
+        !e.state.selection.empty &&
+        from !== to &&
+        e.state.doc.textBetween(from, to).length > 0 &&
+        !e.isActive("codeBlock") &&
+        !("node" in e.state.selection)
+      }
       className="note-bubble"
     >
       {btn(editor.isActive("bold"), t("notes.editor.format.boldTitle", { shortcut: "Ctrl+B" }), () => editor.chain().focus().toggleBold().run(), Bold)}
@@ -441,7 +450,7 @@ function ColumnsBar({ editor }: { editor: Editor }) {
     <BubbleMenu
       editor={editor}
       pluginKey="columnsBar"
-      shouldShow={({ editor: e }) => e.isActive("columns") && e.state.selection.empty}
+      shouldShow={({ editor: e, view }) => e.isEditable && view.hasFocus() && e.isActive("columns") && e.state.selection.empty}
       options={{ placement: "top" }}
       getReferencedVirtualElement={() => {
         const { $from } = editor.state.selection;
@@ -480,6 +489,7 @@ export interface NoteEditorHandle {
 let lastFocused: Editor | null = null;
 
 function focusEnd(editor: Editor) {
+  if (!editor.isEditable) return;
   // Like Notion: the cursor goes to an empty line at the end, made when the last block has something in it.
   // Focus at once (Tiptap's focus command waits a frame, and the first key typed would be lost).
   const end = editor.state.doc.lastChild;
@@ -777,7 +787,12 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
   }, [editor, findDock]);
   // The role can change while the page is open (the owner made you a viewer, or an editor).
   useEffect(() => {
-    if (editor && editor.isEditable !== editable) editor.setEditable(editable, false);
+    if (editor && editor.isEditable !== editable) {
+      editor.setEditable(editable, false);
+      if (!editor.isDestroyed) {
+        editor.view.dispatch(editor.state.tr.setMeta(EXTERNAL, true).setMeta("addToHistory", false));
+      }
+    }
   }, [editor, editable]);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -789,7 +804,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
     <>
       <Bubble editor={editor} page={page} />
       <ImageBar editor={editor} />
-      <TableControls editor={editor} />
+      {editable && <TableControls editor={editor} />}
       <ColumnsBar editor={editor} />
       <BlockMenu editor={editor} />
       {findDock?.current && (
@@ -806,6 +821,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
         editor={editor}
         className="note-editor"
         onMouseDown={(e) => {
+          if (!editor.isEditable) return;
           // A click in the empty space under the last block puts the cursor at the end (a new line when the
           // page ends in something you can't type after, like code or a picture), the way Notion does.
           const prose = editor.view.dom as HTMLElement;

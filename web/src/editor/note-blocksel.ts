@@ -3,7 +3,7 @@
 // they act together: Tab / Shift+Tab indent and outdent them (also under a list of another kind just above, so
 // to-dos go under a bullet), Ctrl/⌘+Shift+↑/↓ move them, and the grip of any of them drags them all.
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { Fragment, type Node as PMNode, type ResolvedPos } from "@tiptap/pm/model";
 import { liftListItem, sinkListItem } from "@tiptap/pm/schema-list";
@@ -271,7 +271,11 @@ function move(dir: -1 | 1) {
     if (dir < 0) tr.replaceWith(u.start - other.nodeSize, u.end, frag.addToEnd(other));
     else tr.replaceWith(u.start, u.end + other.nodeSize, Fragment.from(other).append(frag));
     const d = dir * other.nodeSize;
-    tr.setSelection(TextSelection.create(tr.doc, s.anchor + d, s.head + d));
+    tr.setSelection(
+      s instanceof NodeSelection
+        ? NodeSelection.create(tr.doc, s.from + d)
+        : TextSelection.create(tr.doc, s.anchor + d, s.head + d),
+    );
     dispatch(tr.scrollIntoView());
     return true;
   };

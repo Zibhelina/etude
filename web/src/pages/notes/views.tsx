@@ -334,10 +334,11 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   // A page kept as a file shows the title it was given, never its file's name; that name is only suggested.
   const onDisk = !!note.local;
   const [titleText, setTitleText] = useState(onDisk ? (note.local?.pageTitle ?? "") : note.title);
-  // Its title changed somewhere else (another device, an agent): follow it, unless it's being typed here.
+  // Its title changed somewhere else (sidebar rename, another device, an agent): follow it, unless it's being typed here.
   useEffect(() => {
-    if (onDisk && document.activeElement !== title.current) setTitleText(note.local?.pageTitle ?? "");
-  }, [note.local?.pageTitle]);
+    if (document.activeElement === title.current) return;
+    setTitleText(onDisk ? (note.local?.pageTitle ?? "") : note.title);
+  }, [onDisk, note.title, note.local?.pageTitle]);
   // A new, empty page starts in its title.
   useEffect(() => {
     if ((onDisk ? !titleText : !note.title) && !note.text && !note.share?.readonly) title.current?.focus();
@@ -358,6 +359,14 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   const kids = tree.get(note.id) ?? [];
   const [icon, setIcon] = useState(note.icon);
   const [look, setLook] = useState<NoteLook>(note.look ?? {});
+  const noteLookKey = JSON.stringify(note.look ?? {});
+  useEffect(() => {
+    setIcon(note.icon);
+  }, [note.icon]);
+  useEffect(() => {
+    setLook(note.look ?? {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noteLookKey]);
   const [iconOpen, setIconOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const setL = (patch: Partial<NoteLook>, save = true) => {
@@ -695,7 +704,7 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
   onBack?: () => void;
 }) {
   const { t } = useI18n();
-  const [board, setBoard] = useState<KanbanBoard>(() => latestBoard(note.id) ?? note.board!);
+  const [board, setBoard] = useState<KanbanBoard>(() => latestBoard(note.id, note.updated) ?? note.board!);
   // A board kept as a file shows the title it was given; its file's name is only suggested (see titleHint).
   const onDisk = !!note.local;
   const [titleText, setTitleText] = useState(onDisk ? (note.local?.pageTitle ?? "") : note.title);
@@ -723,10 +732,10 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
   const change = useCallback(
     (b: KanbanBoard) => {
       setBoard(b);
-      kanbanChanged(note.id, b, me.current);
+      kanbanChanged(note.id, b, me.current, { updated: note.updated, dirty: true });
       onBoard(b);
     },
-    [note.id, onBoard],
+    [note.id, note.updated, onBoard],
   );
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);

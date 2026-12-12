@@ -69,10 +69,101 @@ function themeCss(snap = readThemeSnapshot()): string {
   return `:root{color-scheme:${snap.scheme};${decls}}`;
 }
 
+/**
+ * Injects `inject` at the start of the first real `<head>` in a full HTML document, skipping HTML
+ * comments (`<!-- ... -->`, `<!-->`, `<!--->`, `--!>`), declarations/DOCTYPEs, and quoted attribute
+ * values. If any non-`<html>` content/element (such as `<script>`, `<style>`, `<body>`, or text)
+ * appears before `<head>`, inserts `<head>${inject}</head>` right after `<html>` (or returns `null`
+ * so the caller wraps the document) so CSP is never placed inside a comment or after executable markup.
+ */
+export function injectHtmlHead(src: string, inject: string): string | null {
+  const len = src.length;
+  let i = 0;
+  let htmlOpenEnd = -1;
+  while (i < len) {
+    const lt = src.indexOf("<", i);
+    if (lt < 0) break;
+    // Non-whitespace text before <head> implicitly opens <body> in HTML5; stop looking for <head>.
+    if (src.slice(i, lt).trim().length > 0) break;
+    // HTML comments: <!-- ... -->, <!-- ... --!>, <!-->, <!--->
+    if (src.startsWith("<!--", lt)) {
+      if (src.charCodeAt(lt + 4) === 62 /* > */) {
+        i = lt + 5;
+        continue;
+      }
+      if (src.startsWith("--->", lt + 2)) {
+        i = lt + 6;
+        continue;
+      }
+      const endRe = /--!?>/g;
+      endRe.lastIndex = lt + 4;
+      const m = endRe.exec(src);
+      if (!m) break;
+      i = m.index + m[0].length;
+      continue;
+    }
+    const next = src.charCodeAt(lt + 1);
+    // DOCTYPE, CDATA, bogus comment, or processing instruction
+    if (next === 33 /* ! */ || next === 63 /* ? */) {
+      if (src.startsWith("<![CDATA[", lt)) {
+        const end = src.indexOf("]]>", lt + 9);
+        if (end < 0) break;
+        i = end + 3;
+        continue;
+      }
+      const end = src.indexOf(">", lt + 2);
+      if (end < 0) break;
+      i = end + 1;
+      continue;
+    }
+    let j = lt + 1;
+    const isClose = next === 47 /* / */;
+    if (isClose) j++;
+    const nameStart = j;
+    while (j < len) {
+      const c = src.charCodeAt(j);
+      if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 45) j++;
+      else break;
+    }
+    if (j === nameStart) break;
+    const tagName = src.slice(nameStart, j).toLowerCase();
+    // Advance to the real closing `>` of the tag while respecting single/double quoted attribute values.
+    let quote = 0;
+    while (j < len) {
+      const c = src.charCodeAt(j);
+      if (quote) {
+        if (c === quote) quote = 0;
+      } else if (c === 34 /* " */ || c === 39 /* ' */) {
+        quote = c;
+      } else if (c === 62 /* > */) {
+        break;
+      }
+      j++;
+    }
+    if (j >= len) break;
+    const tagEnd = j + 1;
+    if (!isClose && tagName === "html") {
+      if (htmlOpenEnd < 0) htmlOpenEnd = tagEnd;
+      i = tagEnd;
+      continue;
+    }
+    if (!isClose && tagName === "head") {
+      return src.slice(0, tagEnd) + inject + src.slice(tagEnd);
+    }
+    // Any other tag (including <script>, <style>, <body>, <img>, etc.) before <head> implicitly starts
+    // document head/body in HTML5, so never skip past it to a later <head>.
+    break;
+  }
+  if (htmlOpenEnd >= 0) {
+    return src.slice(0, htmlOpenEnd) + `<head>${inject}</head>` + src.slice(htmlOpenEnd);
+  }
+  return null;
+}
+
 /** The document an HTML block runs as: the app's colours and fonts as CSS variables, live theme updates
  * over postMessage, and a little script that tells the page how tall it is. */
-function htmlDoc(src: string, head = ""): string {
-  const origin = location.origin;
+export function htmlDoc(src: string, head = ""): string {
+  const origin = typeof location !== "undefined" ? location.origin : "http://localhost";
   const csp = [
     "default-src 'none'",
     "script-src 'unsafe-inline' 'unsafe-eval' https: blob: data:",
@@ -83,7 +174,7 @@ function htmlDoc(src: string, head = ""): string {
     "connect-src https:",
     "worker-src blob:",
   ].join("; ");
-  const snap = readThemeSnapshot();
+  const snap = typeof document !== "undefined" ? readThemeSnapshot() : { scheme: "light", vars: {} };
   const fullDoc = /^\s*<!doctype\b|^\s*<html\b/i.test(src);
   const baseBodyCss = fullDoc ? "" : "html,body{margin:0;background:transparent;color:var(--foreground);font-family:var(--font-sans);font-size:15px;line-height:1.5}";
   const themeBridge = `<script>(()=>{const set=(vars,scheme)=>{let el=document.getElementById("etude-host-theme");if(!el){el=document.createElement("style");el.id="etude-host-theme";(document.head||document.documentElement).prepend(el)}const d=Object.entries(vars||{}).filter(([k,v])=>typeof k==="string"&&k.startsWith("--")&&typeof v==="string").map(([k,v])=>k+":"+v).join(";");const sc=scheme==="light"?"light":"dark";el.textContent=":root{color-scheme:"+sc+";"+d+"}";document.documentElement.dataset.etudeHost="1";document.documentElement.dataset.etudeScheme=sc;window.dispatchEvent(new CustomEvent("etude:theme",{detail:{scheme:sc,vars:vars||{}}}))};document.documentElement.dataset.etudeHost="1";document.documentElement.dataset.etudeScheme=${JSON.stringify(snap.scheme)};addEventListener("message",(e)=>{if(e.data&&e.data.etudeTheme===1)set(e.data.vars,e.data.colorScheme)})})()</script>`;
@@ -94,8 +185,9 @@ function htmlDoc(src: string, head = ""): string {
   const inject = `<meta http-equiv="Content-Security-Policy" content="${csp}"><base href="${origin}/"><style id="etude-host-theme">${themeCss(snap)}</style>${baseBodyCss ? `<style>${baseBodyCss}</style>` : ""}${themeBridge}${size}${head}`;
   if (fullDoc) {
     const cleaned = src.replace(/<meta[^>]+http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "").replace(/<base\b[^>]*>/gi, "");
-    const hm = /<head\b[^>]*>/i.exec(cleaned);
-    if (hm) return cleaned.slice(0, hm.index + hm[0].length) + inject + cleaned.slice(hm.index + hm[0].length);
+    const injected = injectHtmlHead(cleaned, inject);
+    if (injected !== null) return injected;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${inject}</head><body>${cleaned}</body></html>`;
   }
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${inject}</head><body>${src}</body></html>`;
 }
@@ -360,22 +452,48 @@ function HtmlView({ node, updateAttributes, deleteNode, selected, editor }: Node
   const [draft, setDraft] = useState(saved || STARTER);
   const [shown, setShown] = useState(saved || STARTER);
   const [run, setRun] = useState(0);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const dirtyRef = useRef(false);
+  const updateRef = useRef(updateAttributes);
+  updateRef.current = updateAttributes;
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
   const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   const room = useWidgetRoom(rs.box, `${shown}${run}`, editing);
+  const flushDraft = useCallback((syncState: boolean) => {
+    if (!dirtyRef.current) return;
+    dirtyRef.current = false;
+    const ed = editorRef.current;
+    if (!ed.isDestroyed && ed.isEditable) {
+      if (syncState) setShown(draftRef.current);
+      updateRef.current({ html: draftRef.current });
+    }
+  }, []);
   useEffect(() => {
     if (!editable) setEditing(false);
   }, [editable]);
   // While editing, the preview follows the code after a short pause; the page keeps it once you stop typing.
   useEffect(() => {
-    if (!editable || draft === shown) return;
-    const t = setTimeout(() => {
-      setShown(draft);
-      updateAttributes({ html: draft });
-    }, 450);
-    return () => clearTimeout(t);
-  }, [editable, draft, shown, updateAttributes]);
+    if (!editable || !dirtyRef.current) return;
+    const tm = setTimeout(() => flushDraft(true), 450);
+    return () => clearTimeout(tm);
+  }, [editable, draft, flushDraft]);
+  // Flush any pending edits on unmount or pagehide so edits made within the 450ms debounce are never discarded.
   useEffect(() => {
-    if (saved && saved !== shown && !editing) (setShown(saved), setDraft(saved));
+    const onHide = () => flushDraft(false);
+    window.addEventListener("pagehide", onHide, true);
+    return () => {
+      window.removeEventListener("pagehide", onHide, true);
+      flushDraft(false);
+    };
+  }, [flushDraft]);
+  useEffect(() => {
+    if (saved && saved !== shown && !editing && !dirtyRef.current) {
+      draftRef.current = saved;
+      setShown(saved);
+      setDraft(saved);
+    }
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <NodeViewWrapper ref={rs.box} className={cn("note-embed note-html", selected && "is-on", rs.resizing && "is-resizing", room.overlay && "is-full")} style={{ width: rs.width ?? undefined, zoom: room.zoom }} data-drag-handle="">
@@ -389,13 +507,38 @@ function HtmlView({ node, updateAttributes, deleteNode, selected, editor }: Node
             <RotateCw className="size-3.5" />
           </button>
           <FullButton room={room} />
-          {editable && <button type="button" onClick={() => setEditing((x) => !x)} className="note-cards-btn">{editing ? t("notes.editor.common.done") : t("notes.editor.common.edit")}</button>}
+          {editable && (
+            <button
+              type="button"
+              onClick={() => {
+                if (editing) {
+                  flushDraft(true);
+                  setEditing(false);
+                } else {
+                  setEditing(true);
+                }
+              }}
+              className="note-cards-btn"
+            >
+              {editing ? t("notes.editor.common.done") : t("notes.editor.common.edit")}
+            </button>
+          )}
           {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.common.remove")}>✕</button>}
         </span>
       </div>
       {editing && editable && (
         <div className="note-embed-code" contentEditable={false} onKeyDown={(e) => e.stopPropagation()} onPaste={(e) => e.stopPropagation()}>
-          <AnyCodeEditor value={draft} onChange={setDraft} language="html" minLines={8} className="px-1 py-1" />
+          <AnyCodeEditor
+            value={draft}
+            onChange={(v) => {
+              draftRef.current = v;
+              dirtyRef.current = true;
+              setDraft(v);
+            }}
+            language="html"
+            minLines={8}
+            className="px-1 py-1"
+          />
         </div>
       )}
       <WidgetFrame room={room} html={shown} run={run} height={rs.height} title={t("notes.editor.embed.htmlBlockTitle")} />

@@ -18,27 +18,35 @@ declare module "@tiptap/core" {
   }
 }
 
-function CalloutView({ node, updateAttributes }: NodeViewProps) {
+function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
   const { t } = useI18n();
+  const editable = editor.isEditable;
   const kind = String(node.attrs.kind ?? "note");
   const at = Math.max(0, CALLOUTS.findIndex((c) => c.kind === kind));
   const c = CALLOUTS[at];
   const label = t(`notes.editor.callout.kind.${c.kind}`);
   return (
     <NodeViewWrapper className="note-callout" data-kind={c.kind}>
-      <button
-        type="button"
-        contentEditable={false}
-        className="note-callout-icon"
-        title={t("notes.editor.callout.changeTitle", { kind: label })}
-        aria-label={t("notes.editor.callout.changeAria", { kind: label })}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          updateAttributes({ kind: CALLOUTS[(at + 1) % CALLOUTS.length].kind });
-        }}
-      >
-        {c.icon}
-      </button>
+      {editable ? (
+        <button
+          type="button"
+          contentEditable={false}
+          className="note-callout-icon"
+          title={t("notes.editor.callout.changeTitle", { kind: label })}
+          aria-label={t("notes.editor.callout.changeAria", { kind: label })}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            if (!editor.isEditable) return;
+            updateAttributes({ kind: CALLOUTS[(at + 1) % CALLOUTS.length].kind });
+          }}
+        >
+          {c.icon}
+        </button>
+      ) : (
+        <span contentEditable={false} className="note-callout-icon" aria-label={label}>
+          {c.icon}
+        </span>
+      )}
       <NodeViewContent className="note-callout-body" />
     </NodeViewWrapper>
   );

@@ -12,7 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 
 type Hover = { pos: number; el: HTMLTableElement; wrap: HTMLElement; row: number; col: number; rows: number; cols: number };
-type Menu = { kind: "row" | "col"; index: number; x: number; y: number; pos: number };
+type Menu = { kind: "row" | "col"; index: number; x: number; y: number; pos: number; el: HTMLTableElement };
 type AddGeom = { left: number; top: number; bottom: number; right: number; height: number };
 type MenuSnap = { menu: Menu; rows: number; cols: number };
 
@@ -28,26 +28,50 @@ function tablePos(editor: Editor, el: HTMLElement): number | null {
   return null;
 }
 
+/** Re-resolves a table node safely from its live DOM element (falling back to `pos`), verifying it is still a `table`. */
+function resolveTable(editor: Editor, pos: number, el?: HTMLTableElement | null) {
+  if (el?.isConnected) {
+    const livePos = tablePos(editor, el);
+    if (livePos !== null) {
+      const t = editor.state.doc.nodeAt(livePos);
+      if (t?.type.name === "table") return { pos: livePos, table: t };
+    }
+  }
+  if (pos >= 0 && pos <= editor.state.doc.content.size) {
+    const t = editor.state.doc.nodeAt(pos);
+    if (t?.type.name === "table") return { pos, table: t };
+  }
+  return null;
+}
+
 /** Puts the cursor in cell (row, col) of the table at `pos`, so the table commands act there. */
 function focusCell(editor: Editor, pos: number, row: number, col: number) {
   const table = editor.state.doc.nodeAt(pos);
-  if (!table) return false;
+  if (!table || table.type.name !== "table") return false;
   const map = TableMap.get(table);
+  if (map.height === 0 || map.width === 0) return false;
   const r = Math.max(0, Math.min(map.height - 1, row));
   const c = Math.max(0, Math.min(map.width - 1, col));
   const cell = pos + 1 + map.map[r * map.width + c];
-  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, cell + 2)));
+  const sel = TextSelection.near(editor.state.doc.resolve(cell + 1));
+  editor.view.dispatch(editor.state.tr.setSelection(sel));
   return true;
 }
 
 /** Selects a whole row or column (shown highlighted while its menu is open). */
-function selectLine(editor: Editor, pos: number, kind: "row" | "col", index: number) {
+function selectLine(editor: Editor, pos: number, kind: "row" | "col", index: number): boolean {
   const table = editor.state.doc.nodeAt(pos);
-  if (!table) return;
+  if (!table || table.type.name !== "table") return false;
   const map = TableMap.get(table);
+  if (map.height === 0 || map.width === 0) return false;
+  const i = kind === "row" ? Math.max(0, Math.min(map.height - 1, index)) : Math.max(0, Math.min(map.width - 1, index));
   const at = (r: number, c: number) => editor.state.doc.resolve(pos + 1 + map.map[r * map.width + c]);
-  const sel = kind === "row" ? CellSelection.create(editor.state.doc, at(index, 0).pos, at(index, map.width - 1).pos) : CellSelection.create(editor.state.doc, at(0, index).pos, at(map.height - 1, index).pos);
+  const sel =
+    kind === "row"
+      ? CellSelection.create(editor.state.doc, at(i, 0).pos, at(i, map.width - 1).pos)
+      : CellSelection.create(editor.state.doc, at(0, i).pos, at(map.height - 1, i).pos);
   editor.view.dispatch(editor.state.tr.setSelection(sel));
+  return true;
 }
 
 export function TableControls({ editor }: { editor: Editor }) {
@@ -59,6 +83,8 @@ export function TableControls({ editor }: { editor: Editor }) {
   const menuBox = useRef<HTMLDivElement>(null);
   const hoverRef = useRef(hover);
   hoverRef.current = hover;
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => dragCleanupRef.current?.(), []);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearHide = useCallback(() => {
     if (hideTimer.current) {
@@ -79,6 +105,10 @@ export function TableControls({ editor }: { editor: Editor }) {
     const root = editor.view.dom.parentElement;
     if (!root) return;
     const move = (e: MouseEvent) => {
+      if (!editor.isEditable) {
+        if (hoverRef.current) setHover(null);
+        return;
+      }
       if (drag || menu) return;
       const t = e.target as HTMLElement;
       if (t.closest?.(".note-tbl-ui")) {
@@ -139,7 +169,13 @@ export function TableControls({ editor }: { editor: Editor }) {
 
   // Redraw on edits and scroll (the table moves).
   useEffect(() => {
-    const f = () => tick((n) => n + 1);
+    const f = () => {
+      if (hoverRef.current && (!editor.isEditable || !hoverRef.current.el.isConnected)) {
+        setHover(null);
+        setMenu(null);
+      }
+      tick((n) => n + 1);
+    };
     editor.on("transaction", f);
     window.addEventListener("scroll", f, true);
     window.addEventListener("resize", f);
@@ -163,39 +199,57 @@ export function TableControls({ editor }: { editor: Editor }) {
   }, [menu]);
 
   const addRow = useCallback(() => {
+    if (!editor.isEditable) return;
     const h = hoverRef.current;
     if (!h) return;
-    const before = editor.state.doc.nodeAt(h.pos);
-    const lastRow = before ? TableMap.get(before).height - 1 : h.rows - 1;
-    focusCell(editor, h.pos, lastRow, 0);
+    const resolved = resolveTable(editor, h.pos, h.el);
+    if (!resolved) {
+      setHover(null);
+      setMenu(null);
+      return;
+    }
+    const lastRow = TableMap.get(resolved.table).height - 1;
+    if (!focusCell(editor, resolved.pos, lastRow, 0)) return;
     editor.chain().focus().addRowAfter().run();
-    const table = editor.state.doc.nodeAt(h.pos);
-    if (table) {
-      const m = TableMap.get(table);
-      focusCell(editor, h.pos, m.height - 1, 0);
-      setHover((cur) => (cur && cur.pos === h.pos ? { ...cur, rows: m.height, cols: m.width } : cur));
+    const after = resolveTable(editor, resolved.pos, h.el);
+    if (after) {
+      const m = TableMap.get(after.table);
+      focusCell(editor, after.pos, m.height - 1, 0);
+      setHover((cur) => (cur && cur.el === h.el ? { ...cur, pos: after.pos, rows: m.height, cols: m.width } : cur));
+    } else {
+      setHover(null);
     }
   }, [editor]);
   const addCol = useCallback(() => {
+    if (!editor.isEditable) return;
     const h = hoverRef.current;
     if (!h) return;
-    const before = editor.state.doc.nodeAt(h.pos);
-    const lastCol = before ? TableMap.get(before).width - 1 : h.cols - 1;
-    focusCell(editor, h.pos, 0, lastCol);
+    const resolved = resolveTable(editor, h.pos, h.el);
+    if (!resolved) {
+      setHover(null);
+      setMenu(null);
+      return;
+    }
+    const lastCol = TableMap.get(resolved.table).width - 1;
+    if (!focusCell(editor, resolved.pos, 0, lastCol)) return;
     editor.chain().focus().addColumnAfter().run();
-    const table = editor.state.doc.nodeAt(h.pos);
-    if (table) {
-      const m = TableMap.get(table);
-      focusCell(editor, h.pos, 0, m.width - 1);
-      setHover((cur) => (cur && cur.pos === h.pos ? { ...cur, rows: m.height, cols: m.width } : cur));
+    const after = resolveTable(editor, resolved.pos, h.el);
+    if (after) {
+      const m = TableMap.get(after.table);
+      focusCell(editor, after.pos, 0, m.width - 1);
+      setHover((cur) => (cur && cur.el === h.el ? { ...cur, pos: after.pos, rows: m.height, cols: m.width } : cur));
+    } else {
+      setHover(null);
     }
   }, [editor]);
 
   // Dragging a row or column grip: follow the pointer, then move it.
   const startDrag = (kind: "row" | "col", from: number) => (e: React.PointerEvent) => {
-    if (e.button !== 0 || !hover) return;
+    if (!editor.isEditable || e.button !== 0 || !hover) return;
     e.preventDefault();
+    dragCleanupRef.current?.();
     const h = hover;
+    const gripEl = e.target as HTMLElement;
     const x0 = e.clientX;
     const y0 = e.clientY;
     let moved = false;
@@ -211,29 +265,51 @@ export function TableControls({ editor }: { editor: Editor }) {
       // `to` is a gap index (0..n); the target row index after removing `from`.
       setDrag({ kind, from, to });
     };
-    const up = () => {
+    const detach = () => {
       window.removeEventListener("pointermove", mv);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      if (dragCleanupRef.current === detach) dragCleanupRef.current = null;
+    };
+    const cancel = () => {
+      detach();
       setDrag(null);
-      if (!moved) {
-        // A click: the menu.
-        const g = (e.target as HTMLElement).getBoundingClientRect();
-        selectLine(editor, h.pos, kind, from);
-        setMenu({ kind, index: from, x: g.left, y: g.bottom + 6, pos: h.pos });
+    };
+    const up = () => {
+      detach();
+      setDrag(null);
+      if (!editor.isEditable) return;
+      const resolved = resolveTable(editor, h.pos, h.el);
+      if (!resolved) {
+        setHover(null);
+        setMenu(null);
         return;
       }
-      const target = to > from ? to - 1 : to;
+      if (!moved) {
+        // A click: the menu.
+        const g = gripEl.getBoundingClientRect();
+        selectLine(editor, resolved.pos, kind, from);
+        setMenu({ kind, index: from, x: g.left, y: g.bottom + 6, pos: resolved.pos, el: h.el });
+        return;
+      }
+      const map = TableMap.get(resolved.table);
+      const max = kind === "row" ? map.height : map.width;
+      if (from < 0 || from >= max) return;
+      const target = Math.max(0, Math.min(max - 1, to > from ? to - 1 : to));
       if (target === from) return;
-      focusCell(editor, h.pos, kind === "row" ? from : 0, kind === "col" ? from : 0);
-      const cmd = kind === "row" ? moveTableRow({ from, to: target, pos: h.pos + 1 }) : moveTableColumn({ from, to: target, pos: h.pos + 1 });
+      if (!focusCell(editor, resolved.pos, kind === "row" ? from : 0, kind === "col" ? from : 0)) return;
+      const cmd = kind === "row" ? moveTableRow({ from, to: target, pos: resolved.pos + 1 }) : moveTableColumn({ from, to: target, pos: resolved.pos + 1 });
       cmd(editor.state, editor.view.dispatch);
       editor.commands.focus();
     };
+    dragCleanupRef.current = detach;
     window.addEventListener("pointermove", mv);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
   };
 
-  const liveHover = hover && hover.el.isConnected ? hover : null;
+  const editable = editor.isEditable;
+  const liveHover = editable && hover && hover.el.isConnected ? hover : null;
   const tb = liveHover ? liveHover.el.getBoundingClientRect() : null;
   const wb = liveHover ? liveHover.wrap.getBoundingClientRect() : null;
   const right = tb && wb ? Math.min(tb.right, wb.right) : 0;
@@ -242,11 +318,11 @@ export function TableControls({ editor }: { editor: Editor }) {
   const addPresence = usePresence(Boolean(liveGeom), 140);
   const shownGeom = useRetainedValue(liveGeom, addPresence.mounted);
 
-  const liveMenu: MenuSnap | null = menu ? { menu, rows: liveHover?.rows ?? hover?.rows ?? 0, cols: liveHover?.cols ?? hover?.cols ?? 0 } : null;
+  const liveMenu: MenuSnap | null = editable && menu ? { menu, rows: liveHover?.rows ?? hover?.rows ?? 0, cols: liveHover?.cols ?? hover?.cols ?? 0 } : null;
   const menuPresence = usePresence(Boolean(liveMenu), EXIT_MS.pop);
   const shownMenu = useRetainedValue(liveMenu, menuPresence.mounted);
 
-  if (!addPresence.mounted && !menuPresence.mounted) return null;
+  if (!editable || (!addPresence.mounted && !menuPresence.mounted)) return null;
 
   const rowEl = liveHover ? liveHover.el.rows[liveHover.row] : undefined;
   const colEl = liveHover ? liveHover.el.rows[0]?.cells[liveHover.col] : undefined;
@@ -265,13 +341,20 @@ export function TableControls({ editor }: { editor: Editor }) {
       marker = <div className="note-tbl-mark" style={{ left: x - 1.5, top: tb.top, width: 3, height: tb.height }} />;
     }
   }
-  const run = (f: () => void) => () => {
-    if (!menu) return;
-    f();
+  const run = (f: (pos: number, map: TableMap) => void) => () => {
+    if (!menu || !editor.isEditable) return;
+    const resolved = resolveTable(editor, menu.pos, menu.el);
     setMenu(null);
+    if (!resolved) {
+      setHover(null);
+      return;
+    }
+    const map = TableMap.get(resolved.table);
+    f(resolved.pos, map);
+    if (!resolveTable(editor, resolved.pos, menu.el)) setHover(null);
     editor.commands.focus();
   };
-  const at = (m: Menu, r: number, c: number) => focusCell(editor, m.pos, r, c);
+  const at = (pos: number, r: number, c: number) => focusCell(editor, pos, r, c);
   const activeMenu = shownMenu?.menu ?? null;
   return createPortal(
     <div
@@ -309,25 +392,25 @@ export function TableControls({ editor }: { editor: Editor }) {
         <div ref={menuBox} className="note-bm" style={{ left: activeMenu.x, top: activeMenu.y }} role="menu" {...menuPresence.props}>
           {activeMenu.kind === "row" ? (
             <>
-              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(activeMenu, activeMenu.index, 0), editor.chain().addRowBefore().run()))}><ArrowUp className="size-4" /> {t("notes.editor.table.insertAbove")}</button>
-              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(activeMenu, activeMenu.index, 0), editor.chain().addRowAfter().run()))}><ArrowDown className="size-4" /> {t("notes.editor.table.insertBelow")}</button>
-              {activeMenu.index > 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableRow({ from: activeMenu.index, to: activeMenu.index - 1, pos: activeMenu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowUp className="size-4" /> {t("notes.editor.table.moveUp")}</button>}
-              {activeMenu.index < shownMenu.rows - 1 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableRow({ from: activeMenu.index, to: activeMenu.index + 1, pos: activeMenu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowDown className="size-4" /> {t("notes.editor.table.moveDown")}</button>}
-              {activeMenu.index === 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(activeMenu, 0, 0), editor.chain().toggleHeaderRow().run()))}><Heading className="size-4" /> {t("notes.editor.table.headerRowToggle")}</button>}
+              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos) => (at(pos, activeMenu.index, 0) && editor.chain().addRowBefore().run()))}><ArrowUp className="size-4" /> {t("notes.editor.table.insertAbove")}</button>
+              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos) => (at(pos, activeMenu.index, 0) && editor.chain().addRowAfter().run()))}><ArrowDown className="size-4" /> {t("notes.editor.table.insertBelow")}</button>
+              {activeMenu.index > 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos, map) => activeMenu.index < map.height && moveTableRow({ from: activeMenu.index, to: activeMenu.index - 1, pos: pos + 1 })(editor.state, editor.view.dispatch))}><ArrowUp className="size-4" /> {t("notes.editor.table.moveUp")}</button>}
+              {activeMenu.index < shownMenu.rows - 1 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos, map) => activeMenu.index + 1 < map.height && moveTableRow({ from: activeMenu.index, to: activeMenu.index + 1, pos: pos + 1 })(editor.state, editor.view.dispatch))}><ArrowDown className="size-4" /> {t("notes.editor.table.moveDown")}</button>}
+              {activeMenu.index === 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos) => (at(pos, 0, 0) && editor.chain().toggleHeaderRow().run()))}><Heading className="size-4" /> {t("notes.editor.table.headerRowToggle")}</button>}
             </>
           ) : (
             <>
-              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(activeMenu, 0, activeMenu.index), editor.chain().addColumnBefore().run()))}><ArrowLeft className="size-4" /> {t("notes.editor.table.insertLeft")}</button>
-              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(activeMenu, 0, activeMenu.index), editor.chain().addColumnAfter().run()))}><ArrowRight className="size-4" /> {t("notes.editor.table.insertRight")}</button>
-              {activeMenu.index > 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableColumn({ from: activeMenu.index, to: activeMenu.index - 1, pos: activeMenu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowLeft className="size-4" /> {t("notes.editor.table.moveLeft")}</button>}
-              {activeMenu.index < shownMenu.cols - 1 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableColumn({ from: activeMenu.index, to: activeMenu.index + 1, pos: activeMenu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowRight className="size-4" /> {t("notes.editor.table.moveRight")}</button>}
-              {activeMenu.index === 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(activeMenu, 0, 0), editor.chain().toggleHeaderColumn().run()))}><Heading className="size-4" /> {t("notes.editor.table.headerColumnToggle")}</button>}
+              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos) => (at(pos, 0, activeMenu.index) && editor.chain().addColumnBefore().run()))}><ArrowLeft className="size-4" /> {t("notes.editor.table.insertLeft")}</button>
+              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos) => (at(pos, 0, activeMenu.index) && editor.chain().addColumnAfter().run()))}><ArrowRight className="size-4" /> {t("notes.editor.table.insertRight")}</button>
+              {activeMenu.index > 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos, map) => activeMenu.index < map.width && moveTableColumn({ from: activeMenu.index, to: activeMenu.index - 1, pos: pos + 1 })(editor.state, editor.view.dispatch))}><ArrowLeft className="size-4" /> {t("notes.editor.table.moveLeft")}</button>}
+              {activeMenu.index < shownMenu.cols - 1 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos, map) => activeMenu.index + 1 < map.width && moveTableColumn({ from: activeMenu.index, to: activeMenu.index + 1, pos: pos + 1 })(editor.state, editor.view.dispatch))}><ArrowRight className="size-4" /> {t("notes.editor.table.moveRight")}</button>}
+              {activeMenu.index === 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos) => (at(pos, 0, 0) && editor.chain().toggleHeaderColumn().run()))}><Heading className="size-4" /> {t("notes.editor.table.headerColumnToggle")}</button>}
             </>
           )}
-          <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (selectLine(editor, activeMenu.pos, activeMenu.kind, activeMenu.index), editor.chain().deleteSelection().run()))}><Eraser className="size-4" /> {t("notes.editor.common.clear")}</button>
+          <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run((pos) => (selectLine(editor, pos, activeMenu.kind, activeMenu.index) && editor.chain().deleteSelection().run()))}><Eraser className="size-4" /> {t("notes.editor.common.clear")}</button>
           <div className="note-bm-sep" />
-          <button type="button" className="note-bm-item is-danger" onMouseDown={stop} onClick={run(() => (at(activeMenu, activeMenu.kind === "row" ? activeMenu.index : 0, activeMenu.kind === "col" ? activeMenu.index : 0), activeMenu.kind === "row" ? editor.chain().deleteRow().run() : editor.chain().deleteColumn().run()))}><Trash2 className="size-4" /> {activeMenu.kind === "row" ? t("notes.editor.table.deleteRow") : t("notes.editor.table.deleteColumn")}</button>
-          <button type="button" className="note-bm-item is-danger" onMouseDown={stop} onClick={run(() => (at(activeMenu, 0, 0), editor.chain().deleteTable().run()))}><Trash2 className="size-4" /> {t("notes.editor.table.deleteTable")}</button>
+          <button type="button" className="note-bm-item is-danger" onMouseDown={stop} onClick={run((pos) => (at(pos, activeMenu.kind === "row" ? activeMenu.index : 0, activeMenu.kind === "col" ? activeMenu.index : 0) && (activeMenu.kind === "row" ? editor.chain().deleteRow().run() : editor.chain().deleteColumn().run())))}><Trash2 className="size-4" /> {activeMenu.kind === "row" ? t("notes.editor.table.deleteRow") : t("notes.editor.table.deleteColumn")}</button>
+          <button type="button" className="note-bm-item is-danger" onMouseDown={stop} onClick={run((pos) => (at(pos, 0, 0) && editor.chain().deleteTable().run()))}><Trash2 className="size-4" /> {t("notes.editor.table.deleteTable")}</button>
         </div>
       )}
     </div>,

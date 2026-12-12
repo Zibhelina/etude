@@ -6,12 +6,13 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Folder, KanbanSquare } from "lucide-react";
-import { api, type KanbanBoard, type Note, type NoteSummary } from "@/lib/api";
+import { api, ApiError, type KanbanBoard, type Note, type NoteSummary } from "@/lib/api";
+import { jsonFetch } from "@/lib/http";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { t as tr, useI18n } from "@/lib/i18n";
 import { KanbanView, type CardEditorProps } from "./kanban-board";
-import { KANBAN_CHANGED, kanbanChanged } from "./kanban-events";
+import { KANBAN_CHANGED, kanbanChanged, latestBoard, markBoardSaved, saveBoardPatch, syncLatestBoard } from "./kanban-events";
 import type { NoteLinkOptions } from "./note-link";
 
 declare module "@tiptap/core" {
@@ -177,31 +178,122 @@ export function useBoardNote(id: string | null) {
   const me = useRef(Math.random().toString(36).slice(2));
   const pending = useRef<KanbanBoard | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const keepaliveReq = useRef(false);
+  const mounted = useRef(true);
+  const saving = useRef(false);
+  const stamp = useRef<string | null>(null);
   const lastEdit = useRef(0);
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
-    if (!id) return setNote(null);
-    api.note(id).then((n) => setNote(n.kind === "kanban" && !n.archived ? (pending.current ? { ...n, board: pending.current } : n) : "missing")).catch(() => setNote("missing"));
+    const seq = ++loadSeq.current;
+    if (!id) {
+      stamp.current = null;
+      return setNote(null);
+    }
+    api
+      .note(id)
+      .then((n) => {
+        if (!mounted.current || seq !== loadSeq.current) return;
+        if (n.kind !== "kanban" || n.archived) {
+          stamp.current = null;
+          setNote("missing");
+          return;
+        }
+        if (pending.current || saving.current) {
+          setNote((cur) => (cur && cur !== "missing" ? { ...n, board: pending.current ?? cur.board } : { ...n, board: pending.current ?? n.board }));
+          return;
+        }
+        stamp.current = n.updated;
+        if (n.board && !syncLatestBoard(n.id, n.board, n.updated)) {
+          setNote({ ...n, board: latestBoard(n.id) ?? n.board });
+          return;
+        }
+        setNote(n);
+      })
+      .catch(() => mounted.current && seq === loadSeq.current && setNote("missing"));
   }, [id]);
   useEffect(load, [load]);
-  const flush = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const b = pending.current;
-    if (!b || !id) return;
-    pending.current = null;
-    try {
-      await api.updateNote(id, { board: b });
-    } catch (e) {
-      toast.error(tr("notes.editor.kanban.saveError", { error: (e as Error).message }));
-    }
-  }, [id]);
-  useEffect(() => () => void flush(), [flush]);
+  const flush = useCallback(
+    (opts?: { keepalive?: boolean }): Promise<void> => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+      if (opts?.keepalive) keepaliveReq.current = true;
+      if (inFlight.current) return inFlight.current;
+      if (!pending.current || !id) return Promise.resolve();
+      const targetId = id;
+      saving.current = true;
+      let run: Promise<void> | null = null;
+      run = (async () => {
+        try {
+          while (pending.current) {
+            const b = pending.current;
+            pending.current = null;
+            const useKeepalive = keepaliveReq.current;
+            keepaliveReq.current = false;
+            try {
+              const n = await saveBoardPatch(targetId, { board: b }, async (patch) => {
+                if (useKeepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
+                  const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(targetId)}`, patch, { keepalive: true });
+                  if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
+                  return data as Note;
+                }
+                return api.updateNote(targetId, patch);
+              });
+              if (!n) continue;
+              stamp.current = n.updated;
+              loadSeq.current++;
+              if (!pending.current) {
+                if (markBoardSaved(targetId, n.updated, n.board ?? b, b) && mounted.current) {
+                  setNote((cur) => (cur && cur !== "missing" ? { ...cur, updated: n.updated, board: n.board ?? b } : cur));
+                }
+              }
+            } catch (e) {
+              if (!pending.current) {
+                pending.current = b;
+                toast.error(tr("notes.editor.kanban.saveError", { error: (e as Error).message }));
+                break;
+              }
+              toast.error(tr("notes.editor.kanban.saveError", { error: (e as Error).message }));
+              if (timer.current) break;
+            }
+          }
+        } finally {
+          if (inFlight.current === run) inFlight.current = null;
+          saving.current = false;
+        }
+      })();
+      inFlight.current = run;
+      return run;
+    },
+    [id],
+  );
+  useEffect(() => {
+    mounted.current = true;
+    const onUnload = () => void flush({ keepalive: true });
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void flush({ keepalive: true });
+    };
+    window.addEventListener("pagehide", onUnload);
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener("pagehide", onUnload);
+      window.removeEventListener("beforeunload", onUnload);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void flush({ keepalive: true });
+    };
+  }, [flush]);
   const change = useCallback(
     (b: KanbanBoard) => {
+      loadSeq.current++;
       setNote((cur) => (cur && cur !== "missing" ? { ...cur, board: b } : cur));
       pending.current = b;
       lastEdit.current = Date.now();
-      if (id) kanbanChanged(id, b, me.current);
+      if (id) kanbanChanged(id, b, me.current, { updated: stamp.current, dirty: true });
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), SAVE_MS);
     },
@@ -213,7 +305,7 @@ export function useBoardNote(id: string | null) {
       const d = (e as CustomEvent).detail as { id: string; board: KanbanBoard; from: string };
       if (d.id === id && d.from !== me.current) setNote((cur) => (cur && cur !== "missing" ? { ...cur, board: d.board } : cur));
     };
-    const back = () => document.visibilityState === "visible" && !pending.current && Date.now() - lastEdit.current > 1500 && load();
+    const back = () => document.visibilityState === "visible" && !pending.current && !saving.current && Date.now() - lastEdit.current > 1500 && load();
     window.addEventListener(KANBAN_CHANGED, h);
     window.addEventListener("focus", back);
     return () => {

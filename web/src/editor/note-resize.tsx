@@ -1,7 +1,7 @@
 // Resizing a block in a page (cards, decks): drag a side edge for the width (the block stays centred) and the
 // bottom edge for the height (taller content scrolls inside). Both are kept on the block; double-click an edge
 // to go back to automatic. Sizes are px; the width never goes past the page column.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
@@ -19,6 +19,8 @@ export function useResizable(attrs: { width?: number | null; height?: number | n
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState<{ width?: number | null; height?: number | null } | null>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cleanupRef.current?.(), []);
   const width = live?.width !== undefined ? live.width : attrs.width ?? null;
   const height = live?.height !== undefined ? live.height : attrs.height ?? null;
 
@@ -28,6 +30,7 @@ export function useResizable(attrs: { width?: number | null; height?: number | n
     e.stopPropagation();
     const el = box.current;
     if (!el) return;
+    cleanupRef.current?.();
     const z = cssZoom(el) || 1;
     const column = ((el.parentElement?.getBoundingClientRect().width ?? 720 * z) / z) || 720;
     const r = el.getBoundingClientRect();
@@ -49,15 +52,26 @@ export function useResizable(attrs: { width?: number | null; height?: number | n
       }
       setLive(next);
     };
-    const up = () => {
+    const detach = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
       document.body.classList.remove("note-resizing-x", "note-resizing-y");
+      if (cleanupRef.current === detach) cleanupRef.current = null;
+    };
+    const up = () => {
+      detach();
       if (Object.keys(next).length) update(next);
       setLive(null);
     };
+    const cancel = () => {
+      detach();
+      setLive(null);
+    };
+    cleanupRef.current = detach;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
   };
 
   const handles = (

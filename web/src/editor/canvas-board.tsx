@@ -109,6 +109,8 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
     last.current = key;
     // Excalidraw fires onChange once on mount after normalizing the initial scene; don't overwrite newer edits with it.
     if (first && elKey === initialEls.current) return;
+    // Capture the target save callback before awaiting async media uploads so switching canvases never writes into the new canvas.
+    const commit = saveRef.current;
     pending.current = pending.current.then(async () => {
       for (const id of used) {
         if (known.current[id]) continue;
@@ -122,7 +124,7 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
       }
       const files: CanvasScene["files"] = {};
       for (const id of used) if (known.current[id]) files[id] = known.current[id];
-      saveRef.current({ type: "excalidraw", version: 2, elements: JSON.parse(JSON.stringify(elements)), appState, files });
+      commit({ type: "excalidraw", version: 2, elements: JSON.parse(JSON.stringify(elements)), appState, files });
     });
   }, []);
 }

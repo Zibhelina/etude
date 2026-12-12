@@ -7,12 +7,13 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Maximize2, Minimize2 } from "lucide-react";
-import { api, type CanvasScene, type Note, type NoteSummary } from "@/lib/api";
+import { api, ApiError, type CanvasScene, type Note, type NoteSummary } from "@/lib/api";
+import { jsonFetch } from "@/lib/http";
 import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { useScheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { t as tr, useI18n } from "@/lib/i18n";
 import { CanvasBoard, loadExcalidraw, sceneForBoard } from "./canvas-board";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
 
@@ -102,6 +103,9 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
   const wrap = useRef<HTMLDivElement>(null);
   const pending = useRef<CanvasScene | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const keepaliveReq = useRef(false);
+  const mounted = useRef(true);
   const stamp = useRef<string | null>(null);
   const saving = useRef(false);
   const inViewRef = useRef(typeof IntersectionObserver === "undefined");
@@ -180,24 +184,76 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
     };
   }, [id]);
 
-  const flush = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const s = pending.current;
-    if (!s || !id) return;
-    pending.current = null;
-    saving.current = true;
-    try {
-      const n = await api.updateNote(id, { scene: s });
-      stamp.current = n.updated;
-      setNote((cur) => (cur && cur !== "missing" ? { ...cur, scene: n.scene, title: n.title, updated: n.updated } : cur));
-    } catch (e) {
-      toast.error(t("notes.editor.canvas.saveError", { error: (e as Error).message }));
-    } finally {
-      saving.current = false;
-    }
-  }, [id]);
-  useEffect(() => () => void flush(), [flush]);
+  const flush = useCallback(
+    (opts?: { keepalive?: boolean }): Promise<void> => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+      if (opts?.keepalive) keepaliveReq.current = true;
+      if (inFlight.current) return inFlight.current;
+      if (!pending.current || !id) return Promise.resolve();
+      const targetId = id;
+      saving.current = true;
+      let run: Promise<void> | null = null;
+      run = (async () => {
+        try {
+          while (pending.current) {
+            const s = pending.current;
+            pending.current = null;
+            const useKeepalive = keepaliveReq.current;
+            keepaliveReq.current = false;
+            try {
+              const patch = { scene: s };
+              let n: Note;
+              if (useKeepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
+                const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(targetId)}`, patch, { keepalive: true });
+                if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
+                n = data as Note;
+              } else {
+                n = await api.updateNote(targetId, patch);
+              }
+              stamp.current = n.updated;
+              if (!pending.current && mounted.current) {
+                setNote((cur) => (cur && cur !== "missing" ? { ...cur, scene: n.scene, title: n.title, updated: n.updated } : cur));
+              }
+            } catch (e) {
+              if (!pending.current) {
+                pending.current = s;
+                toast.error(tr("notes.editor.canvas.saveError", { error: (e as Error).message }));
+                break;
+              }
+              toast.error(tr("notes.editor.canvas.saveError", { error: (e as Error).message }));
+              if (timer.current) break;
+            }
+          }
+        } finally {
+          if (inFlight.current === run) inFlight.current = null;
+          saving.current = false;
+        }
+      })();
+      inFlight.current = run;
+      return run;
+    },
+    [id],
+  );
+  useEffect(() => {
+    mounted.current = true;
+    const onUnload = () => void flush({ keepalive: true });
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void flush({ keepalive: true });
+    };
+    window.addEventListener("pagehide", onUnload);
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener("pagehide", onUnload);
+      window.removeEventListener("beforeunload", onUnload);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void flush({ keepalive: true });
+    };
+  }, [flush]);
 
   const queue = useCallback(
     (s: CanvasScene) => {
@@ -231,7 +287,13 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
       setEditing(false);
       setFull(false);
       void flush().then(() => {
-        if (id) api.note(id).then((n) => setNote(n)).catch(() => {});
+        if (id && !pending.current && !saving.current) {
+          api.note(id).then((n) => {
+            if (!mounted.current || pending.current || saving.current) return;
+            stamp.current = n.updated;
+            setNote(n);
+          }).catch(() => {});
+        }
       });
     };
     const down = (e: PointerEvent) => {

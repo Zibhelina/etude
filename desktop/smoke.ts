@@ -33,6 +33,7 @@ function check(what: string, ok: boolean) {
 }
 
 check(`the app's Node runs the CLI (${version})`, JSON.parse(etude("version")).version === version);
+check("bundled skills ship", existsSync(join(app, "skill", "etude-tutor", "SKILL.md")));
 check("a pack imports", JSON.parse(etude("pack", "import", join(app, "examples", "showcase.pack.json"), "--compact"))[0].decks > 0);
 
 const port = 4699;

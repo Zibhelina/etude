@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.8.15
+
+- **Desktop packaging fix:** bundled `skill/` and the Etudim widget CSS/runtime modules (`web/src/lib/widget-ui-css.ts`, `web/src/lib/etude-widgets-runtime.ts`) into packaged desktop installers and added a packaged skill smoke check.
+
 ## 3.8.14
 
 - **Direct-entry onboarding & frictionless no-AI flashcard composer:** redesigned the Day-1 experience so new users can build and review real cards immediately without configuring AI, added guided card, cloze, image-occlusion, and paste-list editors with scoped first-review queues, removed automatic tutorial deck imports, and refreshed the early-user invite card.

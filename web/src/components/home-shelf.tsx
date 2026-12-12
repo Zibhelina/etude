@@ -69,7 +69,7 @@ export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(i
           const full = byId.get(note.id);
           const parent = full?.parentId ? byId.get(full.parentId) : undefined;
           return (
-            <NotePreviewCard key={note.id} note={full ?? note} preview={previews.get(note.id)} where={parent && display(parent)}
+            <NotePreviewCard key={note.id} note={full ?? note} preview={previews.get(note.id)} where={parent ? display(parent) : ""}
               onOpen={notebook?.onOpen ?? onOpen} onPin={(on) => void pin(note.id, on)} pinBusy={busy.has(note.id)} />
           );
         })}

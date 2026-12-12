@@ -467,7 +467,7 @@ export function DesktopHome() {
     : caughtUp ? t("home.caughtUp.practiceAhead")
     : notesOnly ? t(latest ? "home.notesOnly.openLatestNote" : "home.notesOnly.newNote")
     : t(today.done ? "home.hero.continueCta" : "home.hero.startCta");
-  const deckCount = today.warmupDeckCount ?? decks.length;
+  const deckCount = returning ? today.warmupDeckCount : decks.length + (studying ? today.extraDueDecksCount : 0);
   const minutes = returning ? 4 : today.estimatedMinutes;
   const duration = `≈ ${t("stats.duration.minutes", { count: minutes, n: fmtNumber(minutes) })}`;
   const studyTitle = returning ? t("home.returning.headlineB")
@@ -478,6 +478,7 @@ export function DesktopHome() {
       aria-keyshortcuts={native ? undefined : "R"}>
       {caughtUp ? <ArrowRight size={17} /> : notesOnly ? <FileText size={17} /> : <Play size={15} fill="currentColor" />}
       <span>{primaryLabel}</span>
+      {!native && !phone && <kbd aria-hidden="true">R</kbd>}
     </button>
   );
 
@@ -540,15 +541,6 @@ export function DesktopHome() {
         <div className="home-desk">
           <div className="home-focus" data-studying={studying}>
             {blank && (
-              <button type="button" className="home-tour" aria-label={primaryLabel}
-                onClick={triggerPrimaryAction} disabled={tourBusy}>
-                <HomeShowcase />
-              </button>
-            )}
-            {!blank && !notesOnly && decks.length > 0 && (
-              <HomeHand decks={decks} title={deckTitle} reviews={returning} onSelect={openDeck} />
-            )}
-            {blank && (
               <>
                 <h1>{t("home.blank.headline")}</h1>
                 <p className="home-copy">{t("home.blank.body")}</p>
@@ -556,12 +548,14 @@ export function DesktopHome() {
             )}
             {studying && (
               <>
-                <h1 className="home-session">
-                  <span className="sr-only">{t(st === "early" ? "home.hero.earlyKicker" : "home.hero.seasonedKicker")} </span>
-                  <HomeRings today={today} />
-                  <span>{studyTitle}</span>
+                <div className="home-session">
+                  <h1>
+                    <span className="sr-only">{t(st === "early" ? "home.hero.earlyKicker" : "home.hero.seasonedKicker")} </span>
+                    <HomeRings today={today} />
+                    <span>{studyTitle}</span>
+                  </h1>
                   <span className="home-duration"><Clock3 size={16} />{duration}</span>
-                </h1>
+                </div>
                 <HomeBreakdown review={today.dueReview} learning={today.dueLearning} news={today.dueNew} />
               </>
             )}
@@ -596,6 +590,15 @@ export function DesktopHome() {
               </>
             )}
 
+            {blank && (
+              <button type="button" className="home-tour" aria-label={primaryLabel}
+                onClick={triggerPrimaryAction} disabled={tourBusy}>
+                <HomeShowcase />
+              </button>
+            )}
+            {!blank && !notesOnly && decks.length > 0 && (
+              <HomeHand decks={decks} deckCount={deckCount} title={deckTitle} reviews={returning} tomorrow={caughtUp} onSelect={openDeck} />
+            )}
             <div className="home-launch">
               {returning ? (
                 <div className="home-split">
@@ -640,7 +643,7 @@ export function DesktopHome() {
               )}
             </div>
           </div>
-          <HomeCalendar summary={summary} studyTitle={studyTitle} duration={duration} onStudy={triggerPrimaryAction} />
+          <HomeCalendar summary={summary} />
         </div>
 
         {(blank || discoveryExpanded) && (

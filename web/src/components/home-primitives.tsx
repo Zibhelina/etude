@@ -252,8 +252,10 @@ const frame = (
   </g>
 );
 
-export function HomeHand({ decks, title, reviews, onSelect }: {
+export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect }: {
   decks: HomeDeckRow[];
+  deckCount: number;
+  tomorrow: boolean;
   title: string;
   reviews: boolean;
   onSelect(deck: HomeDeckRow): void;
@@ -262,6 +264,9 @@ export function HomeHand({ decks, title, reviews, onSelect }: {
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
   const cards = decks.slice(0, 4);
+  const extra = deckCount - cards.length;
+  const caption = tomorrow ? title : extra > 0
+    ? `+${t("editor.common.deckCount", { count: extra, n: fmtNumber(extra) })}` : null;
   const active = cards.find((deck) => deck.id === (hovered ?? focused));
   const count = (deck: HomeDeckRow) => t(reviews ? "editor.common.reviewCount" : "home.upcoming.cardsTotal",
     { count: deck.due, n: fmtNumber(deck.due) });
@@ -303,8 +308,10 @@ export function HomeHand({ decks, title, reviews, onSelect }: {
           );
         })}
       </div>
-      <div className="home-readout truncate" aria-live="polite">
-        {active && `${active.leaf} · ${count(active)}`}
+      <div className="home-readout" aria-live="polite" aria-atomic="true">
+        <span key={active?.id ?? "rest"} className="home-caption">
+          {active ? <><span className="truncate">{active.leaf}</span> · {count(active)}</> : caption}
+        </span>
       </div>
     </div>
   );

@@ -27,12 +27,7 @@ function DayRow({ title, detail, color, onOpen }: {
   );
 }
 
-export function HomeCalendar({ summary, studyTitle, duration, onStudy }: {
-  summary: HomeSummary;
-  studyTitle?: string;
-  duration: string;
-  onStudy(): void;
-}) {
+export function HomeCalendar({ summary }: { summary: HomeSummary }) {
   const { t, locale, fmtDate, fmtTime, fmtNumber } = useI18n();
   const today = dayKey(new Date());
   const [selection, setSelection] = useState<string | null>(null);
@@ -61,9 +56,8 @@ export function HomeCalendar({ summary, studyTitle, duration, onStudy }: {
   const days = useMemo(() => homeCalendarDays({ startDay, endDay }, loaded ?? {}, summary.upcoming),
     [startDay, endDay, loaded, summary.upcoming]);
   const dots: Record<string, string[]> = {};
-  if (studyTitle) dots[today] = ["var(--primary)"];
   for (const [key, rows] of days) {
-    dots[key] = [...new Set([...(dots[key] ?? []), ...rows.map(appointmentColor)])].slice(0, 3);
+    dots[key] = [...new Set(rows.map(appointmentColor))].slice(0, 3);
   }
   const rows = days.get(selected) ?? [];
   const isToday = selected === today;
@@ -87,10 +81,6 @@ export function HomeCalendar({ summary, studyTitle, duration, onStudy }: {
           </button>
         </div>
         <div className="home-day-list" aria-live="polite">
-          {isToday && studyTitle && (
-            <DayRow title={studyTitle} detail={`${t("home.calendar.dueCards")} · ${duration}`}
-              color="var(--primary)" onOpen={onStudy} />
-          )}
           {rows.map((item) => {
             const time = item.kind !== "task" && item.at
               ? fmtTime(item.at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : null;
@@ -108,7 +98,7 @@ export function HomeCalendar({ summary, studyTitle, duration, onStudy }: {
                 }} />
             );
           })}
-          {!rows.length && !(isToday && studyTitle) && (
+          {!rows.length && (
             <div className="home-day-empty">
               <Calendar size={19} aria-hidden="true" />
               <div>

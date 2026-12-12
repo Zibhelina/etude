@@ -129,9 +129,17 @@
   .nav-brand.wordmark-lockup {
     gap: 0.4rem;
   }
-  .nav-brand .brand-mark {
+  .nav.nav-over-art .nav-brand.wordmark-lockup {
+    gap: 0;
+  }
+  .nav-brand .brand-mark,
+  .nav-brand .brand-mark-slot,
+  .nav-brand .brand-mark-slot svg {
     width: 1.42rem;
     height: 1.42rem;
+  }
+  .nav.nav-over-art .nav-brand .brand-mark-slot {
+    width: 0;
   }
 
   .nav-end {
@@ -522,65 +530,6 @@
 }
 
 /* ============================================================================
-   3. NATIVE iOS BOTTOM SHEET TRY-MODAL (<= 768px)
-   ============================================================================ */
-@media (max-width: 768px) {
-  .try-modal {
-    border-radius: 22px 22px 0 0;
-    border-top: 1px solid var(--border-strong);
-  }
-  .try-modal-in::before {
-    width: 2.2rem;
-    height: 3.5px;
-    margin: 0.55rem auto 0.2rem;
-    opacity: 0.55;
-  }
-  .try-modal-head {
-    padding: 0.45rem 1.15rem 0.7rem;
-  }
-  .try-modal-title h3 {
-    font-size: 1.05rem;
-    font-weight: 600;
-  }
-  .try-modal-close {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-color: transparent;
-    background: var(--surface);
-  }
-  .try-modal-title .ex-chips {
-    gap: 0.4rem;
-    padding: 0.1rem 1.85rem 0.1rem 1.15rem;
-    margin-inline: -1.15rem;
-    width: calc(100% + 2.3rem);
-    max-width: calc(100% + 2.3rem);
-  }
-  .try-modal-title .ex-chip {
-    min-height: 2.35rem;
-    padding: 0.34rem 0.78rem;
-    border-radius: 9px;
-    border-color: transparent;
-    background: var(--surface);
-    font-size: 0.81rem;
-  }
-  .try-modal-title .ex-chip[aria-selected="true"] {
-    background: var(--foreground);
-    color: var(--background);
-  }
-  .try-modal-foot {
-    padding: 0.75rem 1.15rem 0.9rem;
-  }
-  .try-modal-foot .rep-actions button {
-    min-height: 2.75rem;
-    font-size: 0.87rem;
-  }
-  .try-modal-foot .rep-actions a {
-    min-height: 2.75rem;
-    font-size: 0.84rem;
-  }
-}
-
-/* ============================================================================
    3B. MINI-GAME TAB STRIP (<= 760px): Untruncated flex scroll rail, >= 44px tall
    ============================================================================ */
 @media (max-width: 760px) {
@@ -674,30 +623,30 @@
   :root,
   [data-theme="light"] {
     --mob-gutter: 1.25rem;
-    --background: #ffffff;
-    --foreground: #0d0d0d;
-    --secondary-ink: #303238;
-    --muted-foreground: #555963;
-    --surface: #f7f6f3;
-    --card: #ffffff;
-    --border: rgba(13, 13, 13, 0.09);
-    --divider: rgba(13, 13, 13, 0.08);
-    --border-strong: rgba(13, 13, 13, 0.19);
-    --brand: #3d8973;
-    --brand-soft: rgba(61, 137, 115, 0.10);
+    --background: #faf9f5;
+    --foreground: #151b1b;
+    --secondary-ink: #373e3e;
+    --muted-foreground: #51595b;
+    --surface: #f3f2ec;
+    --card: #fffefa;
+    --border: rgba(21, 25, 25, 0.13);
+    --divider: rgba(21, 25, 25, 0.10);
+    --border-strong: rgba(21, 25, 25, 0.28);
+    --brand: #286d68;
+    --brand-soft: rgba(40, 109, 104, 0.11);
   }
   [data-theme="dark"] {
-    --background: #000000;
-    --foreground: #ffffff;
-    --secondary-ink: #d4d8df;
-    --muted-foreground: #8f96a3;
-    --surface: #0d0e11;
-    --card: #0a0b0e;
-    --border: rgba(255, 255, 255, 0.09);
-    --divider: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.18);
+    --background: #101314;
+    --foreground: #f5f5ef;
+    --secondary-ink: #d6dbd9;
+    --muted-foreground: #a5aeac;
+    --surface: #191d1f;
+    --card: #191d1f;
+    --border: rgba(255, 255, 255, 0.14);
+    --divider: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.24);
     --brand: #7db0b3;
-    --brand-soft: rgba(125, 176, 179, 0.14);
+    --brand-soft: rgba(125, 176, 179, 0.16);
   }
 
   /* Zero iOS auto-zoom on form inputs */
@@ -714,14 +663,14 @@
 
   /* ----- RAZOR-CLEAN 3-ELEMENT NOTION TOP BAR OVER PURE OLED BLACK ----- */
   .nav {
-    background: color-mix(in oklab, #ffffff 88%, transparent);
+    background: color-mix(in oklab, #faf9f5 88%, transparent);
     border-bottom: 1px solid transparent;
   }
   .nav.scrolled {
     border-bottom-color: var(--divider);
   }
   [data-theme="dark"] .nav {
-    background: color-mix(in oklab, #000000 84%, transparent);
+    background: color-mix(in oklab, #101314 86%, transparent);
     border-bottom-color: transparent;
   }
   [data-theme="dark"] .nav.scrolled {
@@ -839,21 +788,18 @@
   .section {
     padding: 2.85rem 0;
   }
-  .sec-head-left,
-  #practice .sec-head-left {
+  .sec-head-left {
     margin-bottom: 1.25rem;
     gap: 0.45rem;
   }
-  .sec-h2,
-  #practice .sec-h2 {
+  .sec-h2 {
     font-size: clamp(1.62rem, 6.8vw, 2rem);
     font-weight: 600;
     line-height: 1.08;
     letter-spacing: -0.036em;
     text-wrap: balance;
   }
-  .sec-lead,
-  #practice .sec-lead {
+  .sec-lead {
     margin-top: 0.55rem;
     font-size: 0.96rem;
     line-height: 1.52;
@@ -1451,9 +1397,10 @@
     transition: box-shadow 0.28s var(--ease), border-color 0.28s var(--ease), background-color 0.28s var(--ease);
   }
   #architecture .arch-mod.is-active .arch-mod-ic {
-    border-color: color-mix(in oklab, var(--mod-tint, var(--brand)) 44%, transparent);
-    background: color-mix(in oklab, var(--mod-tint, var(--brand)) 16%, var(--card));
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--mod-tint, var(--brand)) 18%, transparent);
+    border-color: var(--brand-border);
+    background: var(--brand-soft);
+    color: var(--brand);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 16%, transparent);
   }
   #architecture .arch-mod-title {
     font-size: 0.84rem;
@@ -1623,101 +1570,7 @@
     background: var(--brand);
   }
 
-  /* ----- ACT 5 (#market): Notion Screen 2 Dramatic Tall Carousel + Right-Aligned <- -> Controls ----- */
-  .gallery-rail {
-    margin-inline: -1.25rem;
-    padding: 0.1rem 1.25rem 0.35rem;
-    scroll-padding-inline: 1.25rem;
-    gap: 0.75rem;
-  }
-  .gal-card {
-    width: 78vw;
-    max-width: 19rem;
-    height: 23.5rem;
-    border-radius: 20px;
-    transition: transform 0.18s var(--ease);
-  }
-  .gal-card:active {
-    transform: scale(0.985);
-  }
-  .gal-scrim {
-    background: linear-gradient(180deg, rgba(8, 10, 12, 0.5) 0%, rgba(8, 10, 12, 0.06) 44%, rgba(8, 10, 12, 0.86) 100%);
-  }
-  .gal-title {
-    padding: 1.1rem 1.15rem 0;
-    font-size: 1.2rem;
-  }
-  .gal-title span {
-    font-size: 0.69rem;
-    padding: 0.18rem 0.54rem;
-  }
-  .gal-foot {
-    left: 1.15rem;
-    right: 1.15rem;
-    bottom: 1.15rem;
-    gap: 0.7rem;
-  }
-  .gal-foot p {
-    font-size: 0.9rem;
-    line-height: 1.46;
-  }
-  .gal-cta-pill {
-    height: 2.3rem;
-    padding: 0 1rem;
-    font-size: 0.81rem;
-    font-weight: 600;
-  }
-  .gallery-controls {
-    margin-top: 0.85rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .gallery-controls .ctrl-circle {
-    display: inline-grid;
-    place-items: center;
-    position: relative;
-    flex: none;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    background: var(--card);
-    color: var(--foreground);
-    transition: background-color 0.16s var(--ease), border-color 0.16s var(--ease), transform 0.14s var(--ease);
-  }
-  .gallery-controls .ctrl-circle::after {
-    content: "";
-    position: absolute;
-    inset: -2px;
-  }
-  .gallery-controls .ctrl-circle:active {
-    transform: scale(0.95);
-    background: var(--surface);
-  }
-  .gal-dots {
-    margin-right: auto;
-    gap: 0.4rem;
-  }
-  .gal-dot {
-    position: relative;
-    width: 6px;
-    height: 6px;
-    transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s var(--ease);
-  }
-  .gal-dot::after {
-    content: "";
-    position: absolute;
-    inset: -14px -9px;
-  }
-  .gal-dot[aria-current="true"] {
-    width: 22px;
-    background: var(--brand);
-  }
-
   .market-wrap {
-    margin-top: 2.25rem;
     padding-top: 0;
     border-top: 0;
   }
@@ -2772,7 +2625,6 @@
   }
   .tri-cols,
   #architecture .arch-pillars,
-  .gallery-rail,
   .market-grid,
   .cmp-links,
   .plans-grid,
@@ -2794,6 +2646,210 @@
 }
 
 /* ============================================================================
+   7B. ART-ANCHORED HERO, FILM, CRAFT & CLOSING CTA (MOBILE REFLOW)
+   ============================================================================ */
+@media (max-width: 979px) {
+  .hero-art {
+    margin-top: -3.4rem;
+    padding-top: 3.4rem;
+  }
+  .nav.nav-over-art,
+  [data-theme="dark"] .nav.nav-over-art {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom-color: transparent;
+  }
+  .nav.nav-over-art::before {
+    display: block;
+    bottom: -1.8rem;
+  }
+  .nav.nav-over-art .nav-mobile-app,
+  [data-theme="dark"] .nav.nav-over-art .nav-mobile-app {
+    background: rgba(8, 32, 35, 0.42);
+    color: #fbfcf6;
+    border-color: rgba(255, 255, 255, 0.36);
+  }
+  .nav.nav-over-art .btn-primary.btn-sm.nav-dl,
+  [data-theme="dark"] .nav.nav-over-art .btn-primary.btn-sm.nav-dl {
+    background: #f6f6ef;
+    color: #0f2423;
+    border-color: transparent;
+  }
+  .nav.nav-over-art .theme-toggle,
+  .nav.nav-over-art .nav-menu-btn {
+    color: #fbfcf6;
+  }
+  html.nav-locked .nav.nav-over-art {
+    background: var(--background);
+    border-bottom-color: var(--divider);
+  }
+  html.nav-locked .nav.nav-over-art::before {
+    display: none;
+  }
+}
+
+@media (max-width: 740px) {
+  .hero-art {
+    margin-top: -3.4rem;
+    padding-top: 0;
+  }
+  .hero-art,
+  .craft-band,
+  .cta-art {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    padding: 0;
+  }
+  .hero-art::before,
+  .craft-band::before,
+  .cta-art::before {
+    display: none;
+  }
+  .hero-art .art-bg,
+  .craft-band .art-bg,
+  .cta-art .art-bg {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    height: auto;
+  }
+  .hero-art .art-bg img {
+    height: clamp(300px, 88vw, 420px);
+    object-position: 24% 18%;
+  }
+  .craft-band .art-bg img {
+    height: clamp(240px, 64vw, 330px);
+    object-position: 25% 40%;
+  }
+  .cta-art .art-bg img {
+    height: clamp(220px, 60vw, 300px);
+    object-position: 22% bottom;
+  }
+  .hero-art .art-bg::after,
+  .craft-band .art-bg::after,
+  .cta-art .art-bg::after {
+    content: "";
+    position: absolute;
+    inset: 60% 0 0;
+    pointer-events: none;
+  }
+  .hero-art .art-bg::after,
+  .cta-art .art-bg::after {
+    background: linear-gradient(transparent, #0d2b2e);
+  }
+  .craft-band .art-bg::after {
+    background: linear-gradient(transparent, #132225);
+  }
+  .hero-art-copy,
+  .art-band-copy,
+  .cta-art-copy {
+    grid-column: auto;
+    padding: 0.35rem 1.25rem 2.35rem;
+    max-width: none;
+  }
+  .hero-art .hero-h1 {
+    font-size: clamp(2.55rem, 11.2vw, 3.35rem);
+    line-height: 0.99;
+    letter-spacing: -0.052em;
+    max-width: none;
+  }
+  .craft-band h2,
+  .cta-art h2 {
+    font-size: clamp(2rem, 8.8vw, 2.65rem);
+    max-width: none;
+  }
+  .hero-art .hero-sub,
+  .art-band-sub,
+  .cta-art .cta-sub {
+    margin-top: 0.9rem;
+    font-size: 0.96rem;
+    max-width: 34ch;
+  }
+  .hero-art .hero-cta,
+  .cta-art .hero-cta {
+    margin-top: 1.35rem;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .hero-art .hero-cta .btn-lg,
+  .cta-art .hero-cta .btn-lg {
+    border-radius: 9px;
+    min-height: 2.85rem;
+    height: auto;
+    padding: 0.65rem 1.15rem;
+    font-size: 0.9rem;
+  }
+  .hero-art .hero-cta .cta-dl,
+  .cta-art .hero-cta .cta-dl,
+  [data-theme="dark"] .hero-art .hero-cta .cta-dl,
+  [data-theme="dark"] .cta-art .hero-cta .cta-dl {
+    background: #f6f6ef;
+    color: #0f2423;
+    border-color: transparent;
+  }
+  .hero-art .hero-cta .cta-web,
+  .cta-art .hero-cta .cta-web,
+  [data-theme="dark"] .hero-art .hero-cta .cta-web,
+  [data-theme="dark"] .cta-art .hero-cta .cta-web {
+    background: rgba(9, 28, 30, 0.34);
+    color: #fbfcf6;
+    border: 1px solid rgba(255, 255, 255, 0.48);
+  }
+  .hero-art .hero-trust,
+  .cta-art .cta-trust,
+  .art-band-meta {
+    margin-top: 0.95rem;
+    font-size: 0.8rem;
+  }
+  .hero-art .film-watch-btn {
+    margin-top: 1.35rem;
+    font-size: 0.88rem;
+  }
+}
+
+@media (max-width: 979px) and (orientation: portrait) {
+  .film-band {
+    min-height: auto;
+    padding-block: 4rem 2.25rem;
+  }
+  .film-band .wrap { padding-inline: clamp(1rem, 5.2vw, 2rem); }
+  .film-media { border-radius: 14px; }
+  .film-media :is(.yt-facade, .yt-player):focus-visible { outline-offset: -4px; }
+  .film-copy {
+    flex-direction: column;
+    align-items: start;
+    gap: 0.75rem;
+    margin-bottom: 1.35rem;
+  }
+  .film-copy .sec-h2 {
+    font-size: clamp(2rem, 9.5vw, 3rem);
+    line-height: 1.03;
+  }
+  .film-copy .sec-lead {
+    font-size: clamp(0.95rem, 4.1vw, 1.08rem);
+    text-align: left;
+    max-width: 36ch;
+  }
+}
+
+@media (max-height: 510px) and (orientation: landscape) {
+  .film-band .wrap {
+    max-width: calc((100svh - 5.5rem) * 16 / 9);
+    padding: 0;
+  }
+  .film-copy { flex-direction: column; align-items: start; }
+  .film-copy .sec-h2 { font-size: 9cqw; }
+  .film-copy .sec-lead { max-width: 36ch; text-align: left; }
+}
+
+@media (max-width: 359px) {
+  .film-media .yt-vol-wrap:focus-within .yt-vol { width: 3rem; }
+}
+
+/* ============================================================================
    8. REDUCED MOTION RESPECT
    ============================================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -2801,8 +2857,6 @@
   .nav-menu-btn,
   .nav .nav-mobile-app,
   .hero-cta .btn-lg,
-  .gal-card,
-  .gal-dot,
   .arch-dot,
   .arch-mob-pause,
   #architecture .arch-stage .arch-node,

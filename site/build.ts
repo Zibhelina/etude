@@ -358,7 +358,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     });
     if (siteP) {
       next = next
-        .replace(/\b(href|src|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|favicon\.ico|favicon-48x48\.png|favicon-192x192\.png|apple-touch-icon\.png|icon-512\.png|app\/|llms\.txt|llms-full\.txt|docs\/)/g, `$1="${siteP}$2`)
+        .replace(/\b(href|src|srcset|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|favicon\.ico|favicon-48x48\.png|favicon-192x192\.png|apple-touch-icon\.png|icon-512\.png|app\/|llms\.txt|llms-full\.txt|docs\/)/g, `$1="${siteP}$2`)
         .replace(/\bhref="(terms|privacy|refunds|creators)(#[^"]*)?"/g, `href="${siteP}$1$2"`);
     }
     if (locP) {
@@ -692,9 +692,11 @@ const deckFiles = new Map<string, DeckFile>(
 );
 REPERTOIRE.find(([g]) => g === "Play & listen")![1].push(["flippy", "Shoot the invaders", "Flippy Bit: flip eight bits until they spell the hex number falling at you. A drill, measured in invaders.", ["flippy.hex"]]);
 REPERTOIRE.splice(REPERTOIRE.findIndex(([g]) => g === "Code"), 0, ["Explore", [
+  ["anatomy-3d", "Anatomy 3D", "Rotate the skull and heart to find a structure or identify the highlighted part.", deckFiles.get("anatomy-3d")!.items.map(i => i.id)],
   ["country-map", "Find it on the map", "Name the country that's lit up, or find the one that's named. Zoom and pan like a real map.", ["geo.country.can", "geo.country.jpn", "geo.country.ita", "geo.country.egy", "geo.country.per", "geo.country.mng"]],
   ["element", "Read the table", "Tap an element on a blank periodic table, name a lit cell, or give its family and configuration.", ["pt.locate.fe", "pt.identify.ne", "pt.name.au", "pt.family.w", "pt.config.c", "pt.numbers.c"]],
 ]]);
+REPERTOIRE.find(([g]) => g === "Recall")![1].push(["de-vocab-market", "German", "Listen to German nouns and practice meanings, articles and plurals with Victor Bonato’s A1 deck.", deckFiles.get("de-vocab-market")!.items.map(i => i.id)]);
 const deckItem = (id: string) => [...deckFiles.values()].flatMap((d) => d.items).find((i) => i.id === id);
 // A type from the examples folder or from site/decks/, with the asset hashes its frame needs.
 function loadSiteType(type: string): { def: any; assets?: { type: string; files: { name: string; hash: string }[] } } {
@@ -703,13 +705,19 @@ function loadSiteType(type: string): { def: any; assets?: { type: string; files:
   const files = d.assets.map((name) => ({ name, hash: createHash("sha256").update(readFileSync(join(here, "src/type-assets", type, name))).digest("hex") }));
   return { def: d.type, assets: { type, files } };
 }
-// The country map has two faces (name it / find it); the site picks one per item.
-const FACE: Record<string, string> = { "geo.country.jpn": "locate", "geo.country.egy": "locate", "geo.country.mng": "locate" };
+// Pick one face per example in decks that test the same item several ways.
+const FACE: Record<string, string> = {
+  "geo.country.jpn": "locate", "geo.country.egy": "locate", "geo.country.mng": "locate",
+  "german-vocab-a1-anki-PKw_VqYT1_": "t0", // die Zeit, meaning
+  "german-vocab-a1-anki-CV2ubhn_.G": "t1", // das Jahr, recall
+  "german-vocab-a1-anki-tu4_C___25": "t0", // der Hund, meaning
+  "german-vocab-a1-anki-nw__a_6W_-": "t3", // der Baum, plural
+};
 
 // In the repertoire the card has most of the content width; keep tall visuals compact and harmonize
 // micro-UI (circular map controls, bold readable map prompt, scoped map pill, refined inline blanks & underlines).
 const galleryFit = `<style>${readFileSync(join(here, "src/assets/card-preview.css"), "utf8")}
-body{font-size:14.5px!important;line-height:1.5!important}#card{gap:0.82rem!important}.prose{font-size:0.95rem!important}.prose p{margin:0.35em 0!important}.ch-board svg{max-width:17.5rem!important}.uc-stage{max-width:240px!important}.gw-svg{max-width:255px!important;max-height:205px!important}.pl-stage{max-width:265px!important}.st-staff svg{max-width:18rem!important}.cm-svg{height:255px!important}canvas{max-height:225px!important}body[data-mode=result] .ch-board svg{max-width:14rem!important}.cm-stage{border-radius:14px!important}.cm-zoom{gap:0.34rem!important;right:0.55rem!important;top:0.55rem!important}.cm-zoom button{width:2rem!important;height:2rem!important;border-radius:999px!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background-color 0.14s,transform 0.14s}.cm-zoom button:hover{transform:scale(1.06)}.cm-eyebrow{font-size:1.12rem!important;font-weight:700!important;letter-spacing:-0.025em!important;text-transform:none!important;color:var(--foreground)!important;line-height:1.22!important}[data-face="locate"] .cm-eyebrow{font-size:0.72rem!important;font-weight:600!important;letter-spacing:0.07em!important;text-transform:uppercase!important;color:var(--muted-foreground)!important}.cm-ask,.e-prompt,.e-q{font-weight:700!important;letter-spacing:-0.022em!important}.cm-input{border-radius:999px!important;padding:0.62rem 1.15rem!important;font-size:0.94rem!important;border:1px solid color-mix(in oklab,var(--foreground) 14%,transparent)!important;background:color-mix(in oklab,var(--foreground) 3%,transparent)!important;transition:border-color 0.16s,box-shadow 0.16s}.cm-input:focus{border-color:var(--highlight)!important;box-shadow:0 0 0 3px color-mix(in oklab,var(--highlight) 20%,transparent)!important}.cm-hint{font-size:0.76rem!important;opacity:0.72}.blank .e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 30%,transparent)!important;border-radius:5px 5px 1px 1px!important;background:color-mix(in oklab,var(--foreground) 6%,transparent)!important;padding:1px 8px!important;min-width:2.6em;font:500 0.8em/1.35 var(--font-sans)!important;transition:border-color 0.15s,background-color 0.15s}.blank .e-input:focus{border-bottom-color:var(--highlight)!important;background:color-mix(in oklab,var(--highlight) 12%,transparent)!important;box-shadow:none!important;outline:none!important}#answer.e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 22%,transparent)!important;border-radius:0!important;background:transparent!important;padding:0.45rem 0.2rem!important;box-shadow:none!important;transition:border-color 0.16s}#answer.e-input:focus{border-bottom-color:var(--highlight)!important;box-shadow:none!important;outline:none!important}</style>`;
+body{font-size:14.5px!important;line-height:1.5!important}#card{gap:0.82rem!important}.prose{font-size:0.95rem!important}.prose p{margin:0.35em 0!important}.ch-board svg{max-width:17.5rem!important}.uc-stage{max-width:240px!important}.gw-svg{max-width:255px!important;max-height:205px!important}.pl-stage{max-width:265px!important}.st-staff svg{max-width:18rem!important}.cm-svg{height:255px!important}canvas:not(.fb-canvas,.a3-canvas){max-height:225px!important}.fb-stage{max-width:340px!important}body[data-mode=result] .ch-board svg{max-width:14rem!important}.cm-stage{border-radius:14px!important}.cm-zoom{gap:0.34rem!important;right:0.55rem!important;top:0.55rem!important}.cm-zoom button{width:2rem!important;height:2rem!important;border-radius:999px!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background-color 0.14s,transform 0.14s}.cm-zoom button:hover{transform:scale(1.06)}.cm-eyebrow{font-size:1.12rem!important;font-weight:700!important;letter-spacing:-0.025em!important;text-transform:none!important;color:var(--foreground)!important;line-height:1.22!important}[data-face="locate"] .cm-eyebrow{font-size:0.72rem!important;font-weight:600!important;letter-spacing:0.07em!important;text-transform:uppercase!important;color:var(--muted-foreground)!important}.cm-ask,.e-prompt,.e-q{font-weight:700!important;letter-spacing:-0.022em!important}.cm-input{border-radius:999px!important;padding:0.62rem 1.15rem!important;font-size:0.94rem!important;border:1px solid color-mix(in oklab,var(--foreground) 14%,transparent)!important;background:color-mix(in oklab,var(--foreground) 3%,transparent)!important;transition:border-color 0.16s,box-shadow 0.16s}.cm-input:focus{border-color:var(--highlight)!important;box-shadow:0 0 0 3px color-mix(in oklab,var(--highlight) 20%,transparent)!important}.cm-hint{font-size:0.76rem!important;opacity:0.72}.blank .e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 30%,transparent)!important;border-radius:5px 5px 1px 1px!important;background:color-mix(in oklab,var(--foreground) 6%,transparent)!important;padding:1px 8px!important;min-width:2.6em;font:500 0.8em/1.35 var(--font-sans)!important;transition:border-color 0.15s,background-color 0.15s}.blank .e-input:focus{border-bottom-color:var(--highlight)!important;background:color-mix(in oklab,var(--highlight) 12%,transparent)!important;box-shadow:none!important;outline:none!important}#answer.e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 22%,transparent)!important;border-radius:0!important;background:transparent!important;padding:0.45rem 0.2rem!important;box-shadow:none!important;transition:border-color 0.16s}#answer.e-input:focus{border-bottom-color:var(--highlight)!important;box-shadow:none!important;outline:none!important}</style>`;
 // A card focuses its first input when it mounts. Down here that would pull the keyboard (and on a
 // phone, the on-screen keyboard) into a card the visitor only scrolled past, so focus waits until
 // the page says they picked it.
@@ -717,7 +725,10 @@ const holdFocus = `<script>(() => { let ok = false; const f = HTMLElement.protot
 mkdirSync(join(out, "frames/gallery"), { recursive: true });
 const gallery = REPERTOIRE.flatMap(([group, entries]) => entries.map(([type, label, desc, ids]) => {
   const { def, assets } = loadSiteType(type);
+  const credit = type === "anatomy-3d" ? "BodyParts3D · © The Database Center for Life Science · CC BY 4.0"
+    : type === "de-vocab-market" ? "German Vocabulary A1 · Victor Bonato" : "";
   const html = cardFrame(def, "__BASE__", assets)
+    .replace("</body>", credit ? `<footer class="e-muted demo-credit">${credit}</footer></body>` : "</body>")
     .replace('<base href="__BASE__">', `<base href="../../">${fontFace}`)
     .replace("</head>", `${galleryFit}\n<script src="assets/demo-driver.js"></script>\n${holdFocus}\n</head>`)
     .replaceAll("__BASE__", "./");
@@ -732,7 +743,7 @@ const gallery = REPERTOIRE.flatMap(([group, entries]) => entries.map(([type, lab
   });
   const g = def.grader as { kind: string; code?: string };
   const prep = def.prepare ?? "";
-  return {
+  const entry = {
     group,
     label,
     type: def.id,
@@ -753,6 +764,13 @@ const gallery = REPERTOIRE.flatMap(([group, entries]) => entries.map(([type, lab
     again: items.length > 1 || items.some((i) => typeof i.fields.generator === "string") || /\brng\.(int|float|pick|bool|next)\b/.test(prep) ? "variant" : /\brng\.shuffle\b/.test(prep) ? "shuffle" : "reset",
     items,
   };
+  // Keep asset-backed demos' items and scripts off the landing page until the tab opens.
+  if (!assets?.files.length) return entry;
+  const { items: examples, grade, prepare, ...preview } = entry;
+  const data = JSON.stringify({ items: examples, grade, prepare });
+  const path = `frames/gallery/${def.id}.json`;
+  writeFileSync(join(out, path), data);
+  return { ...preview, data: `${path}?v=${createHash("sha256").update(data).digest("hex").slice(0, 8)}` };
 }));
 const allTypes = [join(root, "types"), join(root, "examples/showcase/types")].flatMap((d) => readdirSync(d).filter((t: string) => existsSync(join(d, t, "type.json"))));
 const missing = allTypes.filter((t) => !gallery.some((e) => e.type === t));
@@ -861,11 +879,27 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   });
 }
 
+// One on-demand ES module for both practice plots. Keep it out of the landing page's module graph.
+{
+  const { build } = await import("vite");
+  await build({
+    configFile: false, publicDir: false,
+    build: {
+      outDir: join(out, "assets"), emptyOutDir: false, modulePreload: false,
+      lib: { entry: join(here, "etudim/cards.js"), formats: ["es"], fileName: () => "etudim-cards.js" },
+      rolldownOptions: { output: { minify: true, comments: { legal: true } } },
+    },
+  });
+}
+
 // Content-hash cache busting (?v=<sha8>) so returning visitors never mix fresh HTML with stale cached CSS/JS/icons.
 {
   const hashOf = (rel: string) =>
     createHash("sha256").update(readFileSync(join(out, rel))).digest("hex").slice(0, 8);
   const dataV = hashOf("data.js");
+  const showcasePath = join(out, "assets/showcase.js");
+  const plotsV = hashOf("assets/etudim-cards.js");
+  writeFileSync(showcasePath, readFileSync(showcasePath, "utf8").replace('"./etudim-cards.js"', `"./etudim-cards.js?v=${plotsV}"`));
   const siteJsPath = join(out, "assets/site.js");
   if (existsSync(siteJsPath)) {
     writeFileSync(siteJsPath, readFileSync(siteJsPath, "utf8").replaceAll('"../data.js"', `"../data.js?v=${dataV}"`));
@@ -882,8 +916,9 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   const mgPath = join(out, "assets/minigames.js");
   if (existsSync(mgPath)) {
     let mgSrc = readFileSync(mgPath, "utf8");
-    for (const mod of ["game-mst.js", "game-optics.js", "game-glider.js"]) {
+    for (const mod of ["game-piano.js", "game-algo-boss.js", "game-kanji.js"]) {
       const game = join(out, "assets/games", mod);
+      if (!existsSync(game)) continue;
       writeFileSync(game, readFileSync(game, "utf8").replaceAll('"./board.js"', `"./board.js?v=${boardV}"`));
       const v = hashOf(`assets/games/${mod}`);
       if (v) mgSrc = mgSrc.replaceAll(`"./games/${mod}"`, `"./games/${mod}?v=${v}"`);

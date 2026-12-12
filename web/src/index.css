@@ -6239,16 +6239,27 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  border: 1px solid var(--et-tile-border);
+  border: 1px solid color-mix(in oklab, var(--fan-tint, var(--et-tile-border)) 28%, var(--et-tile-border));
   border-radius: inherit;
   box-shadow: var(--home-shadow), inset 0 1px var(--et-glass-shine);
-  background: var(--home-paper);
+  background: color-mix(in oklab, var(--fan-tint, transparent) 16%, var(--home-paper));
   color: var(--foreground);
   transition: transform 280ms var(--et-spring), color 180ms, background-color 180ms, border-color 180ms;
 }
-.home-cover:nth-child(2) .home-face { background: var(--et-tile-elevated); }
-.home-cover:nth-child(3) .home-face { background: color-mix(in srgb, var(--home-paper) 94%, var(--foreground)); }
-.home-cover:last-child .home-face { background: var(--home-front); color: var(--home-front-ink); }
+.home-cover:nth-child(2) .home-face { background: color-mix(in oklab, var(--fan-tint, transparent) 18%, var(--et-tile-elevated)); }
+.home-cover:nth-child(3) .home-face { background: color-mix(in oklab, var(--fan-tint, transparent) 19%, color-mix(in srgb, var(--home-paper) 94%, var(--foreground))); }
+.home-cover:last-child .home-face {
+  background: var(--home-front);
+  border-color: color-mix(in oklab, var(--home-front) 80%, var(--foreground));
+  color: var(--home-front-ink);
+}
+.home-cover:not(:last-child) .home-subject {
+  color: color-mix(in oklab, var(--fan-tint, var(--foreground)) 68%, var(--foreground));
+}
+.home-cover:not(:last-child) .home-engraving {
+  color: color-mix(in oklab, var(--fan-tint, var(--foreground)) 72%, var(--foreground));
+  opacity: .28;
+}
 .home-cover-count {
   position: absolute;
   top: 2.8cqi;

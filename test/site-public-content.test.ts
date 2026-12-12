@@ -26,6 +26,17 @@ test("site rejects unpublished assets even without a demo entry", (t) => {
   assert.throws(() => checkPublicContent(site), /unapproved public assets/);
 });
 
+test("the anatomy preview excludes other items and scenes from the same pack", (t) => {
+  const site = fixture(t);
+  const scenes = join(site, "src/type-assets/anatomy-3d");
+  mkdirSync(scenes, { recursive: true });
+  writeFileSync(join(scenes, "scene-extra.bin"), "private");
+  assert.throws(() => checkPublicContent(site), /unapproved public assets/);
+  const items = Array.from({ length: 4 }, (_, i) => ({ id: `extra.${i}` }));
+  writeFileSync(join(site, "decks/anatomy-3d.json"), JSON.stringify({ type: { id: "anatomy-3d" }, items }));
+  assert.throws(() => checkPublicContent(site), /four anatomy demo items/);
+});
+
 test("site checks the actual type instead of trusting the demo filename", (t) => {
   const site = fixture(t);
   writeFileSync(join(site, "decks", "element.json"), JSON.stringify({ type: { id: "unreleased" } }));

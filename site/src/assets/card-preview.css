@@ -26,3 +26,11 @@ body[data-mode=answer] .ch-board { max-width:340px }
   .prose .katex { white-space:nowrap }
   .answer-box ~ .e-reveal .e-answer .katex-display .katex { font-size:4.2vw }
 }
+.demo-credit { margin-top: .9rem; font-size: .72rem; line-height: 1.45 }
+.a3-stage { height: clamp(262px,78vw,306px); aspect-ratio: auto }
+.a3-work { padding-bottom: 0 }
+.a3-hint {
+  background: color-mix(in oklab, var(--card) 90%, transparent);
+  padding: .18rem .6rem; border-radius: 1rem; bottom: .15rem;
+  width: max-content; max-width: 95%; white-space: normal; text-align: center;
+}

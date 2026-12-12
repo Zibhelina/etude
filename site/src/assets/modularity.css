@@ -11,12 +11,13 @@
   --arch-hub-shadow: 0 12px 28px -12px rgba(13, 13, 13, 0.16), 0 0 0 6px var(--background);
   --arch-mod-bg: color-mix(in oklab, var(--surface) 64%, var(--card));
   --arch-mod-border: color-mix(in oklab, var(--border) 78%, transparent);
-  --arch-check-bg: #2a7f5f;
-  --arch-check-fg: #ffffff;
-  --arch-dot-1: #3d8973;
-  --arch-dot-2: #2f6db8;
-  --arch-dot-3: #c06c14;
-  --arch-dot-4: #5d979c;
+  --arch-check-bg: transparent;
+  --arch-check-border: var(--border-strong);
+  --arch-check-fg: var(--muted-foreground);
+  --arch-dot-1: var(--brand);
+  --arch-dot-2: rgba(13, 13, 13, 0.34);
+  --arch-dot-3: var(--brand);
+  --arch-dot-4: rgba(13, 13, 13, 0.34);
 }
 
 [data-theme="dark"] #architecture {
@@ -25,14 +26,15 @@
   --arch-card-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.035);
   --arch-os-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.03);
   --arch-hub-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.72), 0 0 0 6px var(--background);
-  --arch-mod-bg: #171a20;
-  --arch-mod-border: rgba(255, 255, 255, 0.07);
-  --arch-check-bg: #3f9b76;
-  --arch-check-fg: #0b120f;
-  --arch-dot-1: #7db0b3;
-  --arch-dot-2: #7aaef0;
-  --arch-dot-3: #e7a455;
-  --arch-dot-4: #5cc49a;
+  --arch-mod-bg: var(--secondary);
+  --arch-mod-border: var(--border);
+  --arch-check-bg: transparent;
+  --arch-check-border: rgba(255, 255, 255, 0.14);
+  --arch-check-fg: rgba(255, 255, 255, 0.45);
+  --arch-dot-1: var(--brand);
+  --arch-dot-2: rgba(255, 255, 255, 0.38);
+  --arch-dot-3: var(--brand);
+  --arch-dot-4: rgba(255, 255, 255, 0.38);
 }
 
 /* ----------------------------------------------------- Top Editorial Header */
@@ -251,7 +253,7 @@
 }
 
 [data-theme="dark"] .arch-node.is-active {
-  background: #161a20;
+  background: color-mix(in oklab, var(--brand) 10%, var(--surface));
 }
 
 .arch-node-ic {
@@ -261,10 +263,10 @@
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in oklab, var(--node-tint, var(--brand)) 18%, transparent);
-  background: color-mix(in oklab, var(--node-tint, var(--brand)) 10%, var(--surface));
-  color: var(--node-tint, var(--brand));
-  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease), transform 0.18s var(--ease);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--secondary-ink);
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease), transform 0.18s var(--ease);
 }
 
 .arch-node-ic svg {
@@ -272,9 +274,15 @@
   height: 1.06rem;
 }
 
+.arch-node:hover .arch-node-ic {
+  color: var(--foreground);
+  border-color: var(--border-strong);
+}
+
 .arch-node.is-active .arch-node-ic {
-  background: color-mix(in oklab, var(--node-tint, var(--brand)) 16%, var(--surface));
-  border-color: color-mix(in oklab, var(--node-tint, var(--brand)) 34%, transparent);
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand);
 }
 
 .arch-node-copy {
@@ -310,19 +318,23 @@
   display: grid;
   place-items: center;
   background: var(--arch-check-bg);
+  border: 1px solid var(--arch-check-border);
   color: var(--arch-check-fg);
-  opacity: 0.86;
-  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+  opacity: 0.78;
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
 }
 
 .arch-node-check svg {
-  width: 0.72rem;
-  height: 0.72rem;
+  width: 0.68rem;
+  height: 0.68rem;
 }
 
 .arch-node.is-active .arch-node-check {
   opacity: 1;
-  transform: scale(1.06);
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand);
+  transform: scale(1.04);
 }
 
 /* Subtle quiet footer strip under the 5 rows (Notion "and hundreds more" rhythm) */
@@ -432,8 +444,8 @@
 }
 
 [data-theme="dark"] .arch-hub {
-  background: #171a20;
-  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--surface);
+  border-color: var(--border-strong);
 }
 
 .arch-stage.has-active .arch-hub {
@@ -471,7 +483,7 @@
 }
 
 [data-theme="dark"] .arch-os {
-  background: #121419;
+  background: var(--surface);
 }
 
 .arch-os-head {
@@ -557,7 +569,7 @@
 }
 
 [data-theme="dark"] .arch-mod.is-active {
-  background: color-mix(in oklab, var(--brand) 10%, #15191f);
+  background: color-mix(in oklab, var(--brand) 10%, var(--secondary));
   border-color: color-mix(in oklab, var(--brand) 58%, transparent);
   box-shadow:
     0 8px 24px -12px rgba(0, 0, 0, 0.5),
@@ -578,9 +590,21 @@
   flex: none;
   display: grid;
   place-items: center;
-  background: color-mix(in oklab, var(--mod-tint, var(--brand)) 12%, var(--card));
-  color: var(--mod-tint, var(--brand));
-  border: 1px solid color-mix(in oklab, var(--mod-tint, var(--brand)) 20%, transparent);
+  background: var(--surface);
+  color: var(--secondary-ink);
+  border: 1px solid var(--border);
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.arch-mod:hover .arch-mod-ic {
+  color: var(--foreground);
+  border-color: var(--border-strong);
+}
+
+.arch-mod.is-active .arch-mod-ic {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand);
 }
 
 .arch-mod-ic svg {
@@ -615,9 +639,7 @@
 }
 
 .arch-mod-bars {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
+  display: none;
 }
 
 .arch-mod-bars i {

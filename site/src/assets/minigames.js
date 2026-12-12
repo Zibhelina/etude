@@ -1,14 +1,14 @@
-import { mountGame as mountMST } from "./games/game-mst.js";
-import { mountGame as mountOptics } from "./games/game-optics.js";
-import { mountGame as mountGlider } from "./games/game-glider.js";
+import { mountGame as mountPiano } from "./games/game-piano.js";
+import { mountGame as mountAlgoBoss } from "./games/game-algo-boss.js";
+import { mountGame as mountKanji } from "./games/game-kanji.js";
 
 const MOUNTERS = {
-  mst: mountMST,
-  optics: mountOptics,
-  glider: mountGlider,
+  piano: mountPiano,
+  algo: mountAlgoBoss,
+  kanji: mountKanji,
 };
 
-const DEFAULT_KIND = "mst";
+const DEFAULT_KIND = "piano";
 
 export function initMiniGames(root, PT = false) {
   if (!root) return;

@@ -88,26 +88,146 @@ export function HomeProgress({ done, due }: { done: number; due: number }) {
   );
 }
 
-function DeckRowGlyph({ icon }: { icon: string | null }) {
+type DeckMotif = "physics" | "code" | "kanji" | "language" | "math" | "music" | "anatomy" | "chess";
+
+const DECK_MOTIF_STYLES: Record<DeckMotif, { tint: string; engraving: number }> = {
+  physics:  { tint: "#5d97b8", engraving: 0 },
+  code:     { tint: "#8c7cc8", engraving: 1 },
+  kanji:    { tint: "#c98b5b", engraving: 2 },
+  language: { tint: "#5fa38d", engraving: 3 },
+  math:     { tint: "#6ba892", engraving: 3 },
+  music:    { tint: "#c47d96", engraving: 0 },
+  anatomy:  { tint: "#c7746d", engraving: 2 },
+  chess:    { tint: "#b89c5d", engraving: 1 },
+};
+
+const SLOT_MOTIFS: DeckMotif[] = ["kanji", "physics", "code", "language", "math", "music", "anatomy", "chess"];
+
+function detectDeckMotif(name: string, slot: number, used?: Set<DeckMotif>): DeckMotif {
+  const s = name.toLowerCase();
+  let preferred: DeckMotif;
+  if (/phys|opti|chem|mech|wave|thermo|astro|bio|sci|fís|quím/.test(s)) preferred = "physics";
+  else if (/algo|code|comp|net|prog|rust|python|js|ts|sql|graph|cs|data|sys/.test(s)) preferred = "code";
+  else if (/jap|kanji|chin|hanzi|kor|hangul/.test(s)) preferred = "kanji";
+  else if (/span|germ|deutsch|fren|lang|vocab|engl|port|ital|latin|idiom/.test(s)) preferred = "language";
+  else if (/math|calc|alg|geom|stat|prob|lin|matr|cálc/.test(s)) preferred = "math";
+  else if (/mus|piano|chord|staff|ear|harm|mús/.test(s)) preferred = "music";
+  else if (/anat|med|heart|skull|neur|clin|saúde/.test(s)) preferred = "anatomy";
+  else if (/chess|xadrez|tact|open|endgame/.test(s)) preferred = "chess";
+  else preferred = SLOT_MOTIFS[slot % SLOT_MOTIFS.length];
+
+  if (!used) return preferred;
+  if (!used.has(preferred)) {
+    used.add(preferred);
+    return preferred;
+  }
+  const fallback = SLOT_MOTIFS.find((m) => !used.has(m)) ?? preferred;
+  used.add(fallback);
+  return fallback;
+}
+
+function SubjectGlyph({ motif }: { motif: DeckMotif }) {
+  switch (motif) {
+    case "physics":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(30 12 12)" />
+          <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-30 12 12)" />
+          <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "code":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="6" cy="12" r="2.2" />
+          <circle cx="17.5" cy="6.5" r="2.2" />
+          <circle cx="17.5" cy="17.5" r="2.2" />
+          <path d="M8.1 11l7.3-3.5M8.1 13l7.3 3.5" />
+        </svg>
+      );
+    case "kanji":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4.5 6.5h15M12 3.5v3M8 6.5c.8 4.4 3.6 8.3 8.5 11M16 6.5c-1.2 4.7-4.4 8.6-9.5 11" />
+        </svg>
+      );
+    case "language":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" />
+          <ellipse cx="12" cy="12" rx="4" ry="8.5" />
+          <path d="M4 9.2h16M4 14.8h16" />
+        </svg>
+      );
+    case "math":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M17.5 5.5h-10l5.5 6.5-5.5 6.5h10" />
+        </svg>
+      );
+    case "music":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 18V6.5l10-2V16" />
+          <circle cx="6.5" cy="18" r="2.5" />
+          <circle cx="16.5" cy="16" r="2.5" />
+        </svg>
+      );
+    case "anatomy":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 20s-7-4.4-7-10.2A4.3 4.3 0 0 1 12 6.8a4.3 4.3 0 0 1 7 3c0 5.8-7 10.2-7 10.2Z" />
+          <path d="M8.5 12h2l1.2-2.2 1.5 4.2 1.1-2h1.7" />
+        </svg>
+      );
+    case "chess":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6.5 19.5h11M8 16.5h8l-1-6.5 2-2.5-3.5-3L10 6l-1.5 2.5 2.5 1-3 7Z" />
+        </svg>
+      );
+  }
+}
+
+function DeckRowGlyph({ icon, name = "", slot = 0, motif }: { icon: string | null; name?: string; slot?: number; motif?: DeckMotif }) {
   const parsed = parseDeckIcon(icon);
   if (parsed?.kind === "emoji") return <span aria-hidden="true">{parsed.emoji}</span>;
   if (parsed) return <img src={parsed.src} alt="" className="size-5 rounded object-cover" draggable={false} />;
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45" aria-hidden="true">
-      <rect x="2" y="6.5" width="16" height="11.5" rx="2.5" />
-      <path d="M4.5 4h11M7 1.5h6" strokeLinecap="round" />
-    </svg>
-  );
+  return <SubjectGlyph motif={motif ?? detectDeckMotif(name, slot)} />;
 }
 
-const engravings = Array.from({ length: 4 }, (_, i) => (
-  <svg className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".6" aria-hidden="true">
-    {Array.from({ length: 23 }, (_, j) => {
-      const f = j / 22;
-      return <path key={j} d={`M-5 ${Math.round(12 + 52*f + i*2)} C32 ${Math.round(-6 + 109*f)},77 ${Math.round(78 - 80*f)},138 ${Math.round(22 + 41*f)}`} />;
+const engravings = [
+  // 0 · Harmonic phase waves (Physics / Music)
+  <svg key="w" className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".65" aria-hidden="true">
+    {Array.from({ length: 18 }, (_, j) => {
+      const f = j / 17;
+      return <path key={j} d={`M-5 ${Math.round(14 + 50 * f)} C34 ${Math.round(-4 + 98 * f)},78 ${Math.round(76 - 76 * f)},138 ${Math.round(24 + 38 * f)}`} />;
     })}
-  </svg>
-));
+  </svg>,
+  // 1 · Geometric graph lattice (Code / Algorithms / Chess)
+  <svg key="g" className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".65" aria-hidden="true">
+    <path d="M-4 62 24 38 56 54 88 26 118 46 138 22M24 38 52 18 88 26M56 54 84 68 118 46M-4 32 24 38M52 18 56 54M88 26 84 68" />
+    <path d="M-4 48 38 64 70 40 104 60 138 42" strokeDasharray="2 3" opacity=".7" />
+    {[[24,38],[56,54],[88,26],[118,46],[52,18],[84,68],[70,40],[38,64]].map(([cx, cy], k) => (
+      <circle key={k} cx={cx} cy={cy} r="2.1" fill="currentColor" stroke="none" />
+    ))}
+  </svg>,
+  // 2 · Concentric astrolabe arcs (Languages / Anatomy)
+  <svg key="o" className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".65" aria-hidden="true">
+    {Array.from({ length: 10 }, (_, j) => (
+      <circle key={j} cx="96" cy="74" r={16 + j * 10.5} />
+    ))}
+    <path d="M12 72 96 10M36 72 128 24" strokeDasharray="2 3" opacity=".65" />
+  </svg>,
+  // 3 · Topographic math isolines (Math / General)
+  <svg key="c" className="home-engraving" viewBox="0 0 132 72" fill="none" stroke="currentColor" strokeWidth=".65" aria-hidden="true">
+    {Array.from({ length: 12 }, (_, j) => {
+      const f = j / 11;
+      const y = 76 - j * 5.2;
+      return <path key={j} d={`M-6 ${y.toFixed(1)} Q ${32 + f * 18} ${(y - 26 + f * 8).toFixed(1)}, 68 ${(y - 8).toFixed(1)} T 138 ${(y - 14 + f * 6).toFixed(1)}`} />;
+    })}
+  </svg>,
+];
 
 export function HomeHand({ decks, title, reviews, onSelect }: {
   decks: HomeDeckRow[];
@@ -122,14 +242,19 @@ export function HomeHand({ decks, title, reviews, onSelect }: {
   const active = cards.find((deck) => deck.id === (hovered ?? focused));
   const count = (deck: HomeDeckRow) => t(reviews ? "editor.common.reviewCount" : "home.upcoming.cardsTotal",
     { count: deck.due, n: fmtNumber(deck.due) });
+  const usedMotifs = new Set<DeckMotif>();
+  const cardMotifs = cards.map((deck, i) => detectDeckMotif(deck.name, i, usedMotifs));
   return (
     <div className="home-hand">
       <div role="group" aria-label={title} className="home-fan" data-inspecting={!!active}>
         {cards.map((deck, i) => {
           const number = fmtNumber(deck.due);
+          const motif = cardMotifs[i];
+          const { tint, engraving } = DECK_MOTIF_STYLES[motif];
           return (
             <button type="button" className="home-cover" key={deck.id}
-              style={{ "--k": i - (cards.length - 1) / 2, "--digits": number.length } as CSSProperties}
+              data-motif={motif}
+              style={{ "--k": i - (cards.length - 1) / 2, "--digits": number.length, "--fan-tint": tint } as CSSProperties}
               aria-label={`${deck.name} · ${count(deck)}`} data-lift={deck === active}
               onPointerEnter={(e) => { if (e.pointerType !== "touch") setHovered(deck.id); }}
               onPointerLeave={() => setHovered(undefined)}
@@ -143,8 +268,8 @@ export function HomeHand({ decks, title, reviews, onSelect }: {
               onClick={() => onSelect(deck)}>
               <span className="home-face">
                 <span className="home-cover-count">{number}</span>
-                <span className="home-subject"><DeckRowGlyph icon={deck.icon} /></span>
-                {engravings[i]}
+                <span className="home-subject"><DeckRowGlyph icon={deck.icon} name={deck.name} slot={i} motif={motif} /></span>
+                {engravings[engraving]}
               </span>
             </button>
           );

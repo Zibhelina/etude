@@ -558,7 +558,7 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
   it("P1-32: TypesPage search clips overflow and drops right padding when collapsed", () => {
     const src = readWeb("pages/types.tsx");
     assert.match(src, /types-search relative flex h-11 items-center overflow-hidden/);
-    assert.match(src, /searching \|\| query \? "pl-10 pr-10" : "pl-10 pr-0 sm:pr-10"/);
+    assert.match(src, /searching \|\| query \? "p[ls]-10 p[re]-10" : "p[ls]-10 p[re]-0 (?:phone:p[re]-10 )?sm:p[re]-10"/);
   });
 
   it("P2-37 & P2-45: live-reload, chat-sidebar, view-remote use appPath() and contentEditable guard", () => {

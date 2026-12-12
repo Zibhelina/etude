@@ -7064,5 +7064,16 @@
   "decks.skin.art.engraved-architecture": "건축",
   "decks.skin.art.engraved-strategy": "법과 전략",
   "decks.skin.art.engraved-navigation": "항해",
-  "decks.skin.art.engraved-origami": "종이접기"
+  "decks.skin.art.engraved-origami": "종이접기",
+  "localAgents.found": "이 컴퓨터에서 발견한 에이전트",
+  "localAgents.title": "코딩 및 채팅용 로컬 에이전트",
+  "localAgents.description": "본인 계정으로 로그인한 공식 로컬 CLI와 ACP를 통해 API 키 없이 Claude, Google 또는 ChatGPT 구독을 사용하세요.",
+  "localAgents.hint": "로그인한 CLI 사용 · API 키 불필요",
+  "localAgents.connect": "연결",
+  "localAgents.connected": "연결됨",
+  "localAgents.recheck": "다시 확인",
+  "localAgents.adapter": "ACP 어댑터 설치",
+  "localAgents.missing": "이 컴퓨터에서 지원되는 에이전트를 찾지 못했습니다.",
+  "localAgents.failed": "연결하지 못했습니다. CLI 설치 상태를 확인하고 다시 시도하세요.",
+  "localAgents.scanFailed": "로컬 에이전트를 검색하지 못했습니다. 다시 시도하세요."
 }

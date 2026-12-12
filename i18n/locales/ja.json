@@ -7064,5 +7064,16 @@
   "decks.skin.art.engraved-architecture": "建築",
   "decks.skin.art.engraved-strategy": "法学と戦略",
   "decks.skin.art.engraved-navigation": "航海",
-  "decks.skin.art.engraved-origami": "折り紙"
+  "decks.skin.art.engraved-origami": "折り紙",
+  "localAgents.found": "このコンピューターで検出",
+  "localAgents.title": "コーディングとチャット用のローカルエージェント",
+  "localAgents.description": "ログイン済みの公式ローカル CLI と ACP を通じて、API キーなしで Claude、Google、ChatGPT のサブスクリプションを利用できます。",
+  "localAgents.hint": "ログイン済みの CLI を使用。API キーは不要です",
+  "localAgents.connect": "接続",
+  "localAgents.connected": "接続済み",
+  "localAgents.recheck": "再確認",
+  "localAgents.adapter": "ACP アダプターをインストール",
+  "localAgents.missing": "このコンピューターに対応するエージェントが見つかりませんでした。",
+  "localAgents.failed": "接続できませんでした。CLI のインストールを確認して、もう一度お試しください。",
+  "localAgents.scanFailed": "ローカルエージェントを検索できませんでした。もう一度お試しください。"
 }

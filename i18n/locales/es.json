@@ -7794,5 +7794,16 @@
   "decks.skin.art.engraved-architecture": "Arquitectura",
   "decks.skin.art.engraved-strategy": "Derecho y estrategia",
   "decks.skin.art.engraved-navigation": "Navegación",
-  "decks.skin.art.engraved-origami": "Origami"
+  "decks.skin.art.engraved-origami": "Origami",
+  "localAgents.found": "En este equipo",
+  "localAgents.title": "Agentes locales de programación y chat",
+  "localAgents.description": "Usa tu suscripción de Claude, Google o ChatGPT con tu propia sesión en la CLI oficial local a través de ACP, sin clave de API.",
+  "localAgents.hint": "Usa tu sesión de la CLI, sin clave de API",
+  "localAgents.connect": "Conectar",
+  "localAgents.connected": "Conectado",
+  "localAgents.recheck": "Volver a buscar",
+  "localAgents.adapter": "Instala el adaptador ACP",
+  "localAgents.missing": "No se encontraron agentes compatibles en este equipo.",
+  "localAgents.failed": "No se pudo conectar. Comprueba la instalación de la CLI e inténtalo de nuevo.",
+  "localAgents.scanFailed": "No se pudieron buscar agentes locales. Inténtalo de nuevo."
 }

@@ -9927,16 +9927,20 @@ Your agent profiles, Minimi first, with the default one marked.
 An external agent's profile is `available: false` on a device where that agent isn't set up (the agents list itself never syncs).
 
 ```
-etude agents list
+etude agents list [flags]
 ```
 
 *read-only*
 
-Output: { default, profiles: [{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }] }
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--local` | boolean | Include local CLI and ACP adapter availability, without starting them. |
+
+Output: { default, profiles: [{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }], local?: [{ id, ready, baseInstalled, needs? }] }
 
 ```sh
 etude agents
-etude agents list
+etude agents list --local
 ```
 
 ### etude agents show
@@ -10039,11 +10043,13 @@ etude agents edit <id> [flags]
 | `--external <AGENT>` | string | Brain: an existing entry in this computer's ai.agents, by id (advanced; --hermes sets one up for you). |
 | `--cwd <DIR>` | string | For an external agent: its working folder on this computer (a full path or ~/…, or `none` to use your home folder). |
 | `--harness <NAME=AGENT> (repeatable)` | string | For an external brain: a harness it can also run in, as Name=agent (an entry in ai.agents), picked per chat in the message box. Repeat for several, list its own agent too to name it (Hermes=tutor), or `none` to keep only its own agent. |
+| `--connect <PRESET>` | string | Enable the assistant and connect a detected local agent (antigravity, claude, codex, gemini, hermes). Use alone. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
 Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ```sh
+etude agents edit tutor --connect gemini
 etude agents edit minimi --personality "Speaks only in haiku."
 etude agents edit tutor --avatar ~/tutor-v2.png
 etude agents edit tutor --clips ~/tutor-clips

@@ -7429,5 +7429,16 @@
   "decks.skin.art.engraved-architecture": "Architectuur",
   "decks.skin.art.engraved-strategy": "Recht & strategie",
   "decks.skin.art.engraved-navigation": "Navigatie",
-  "decks.skin.art.engraved-origami": "Origami"
+  "decks.skin.art.engraved-origami": "Origami",
+  "localAgents.found": "Gevonden op deze computer",
+  "localAgents.title": "Lokale agents voor programmeren en chatten",
+  "localAgents.description": "Gebruik je Claude-, Google- of ChatGPT-abonnement via ACP met je eigen account in de officiële lokale CLI, zonder API-sleutel.",
+  "localAgents.hint": "Gebruikt je CLI-sessie, zonder API-sleutel",
+  "localAgents.connect": "Verbinden",
+  "localAgents.connected": "Verbonden",
+  "localAgents.recheck": "Opnieuw zoeken",
+  "localAgents.adapter": "Installeer de ACP-adapter",
+  "localAgents.missing": "Geen ondersteunde agents gevonden op deze computer.",
+  "localAgents.failed": "Verbinden mislukt. Controleer de CLI-installatie en probeer het opnieuw.",
+  "localAgents.scanFailed": "Zoeken naar lokale agents mislukt. Probeer het opnieuw."
 }

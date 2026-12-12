@@ -34,7 +34,7 @@ import { HARNESS_PRESETS, mediaUrl, MINIMI_PROFILE_ID, profilesApi, useAgentProf
 import { cn } from "@/lib/utils";
 import minimiLook from "@/assets/minimi/look.webp";
 import { holidayArt } from "@/lib/holiday";
-import { ACP_PRESETS } from "../../../src/core/acp-agents.ts";
+import { ACP_PRESETS, type LocalAgentDiscovery } from "../../../src/core/acp-agents.ts";
 import {
   CLIP_FILE_NAMES,
   CLIP_NAMES,
@@ -53,7 +53,7 @@ type Models = {
   default: string | null;
   groups: ModelGroup[];
 };
-type Hermes = { installed: boolean; available: boolean; profiles: string[]; presets?: Partial<Record<HarnessPresetId, boolean>> };
+type Hermes = LocalAgentDiscovery;
 type BrainGroupSeg = "chatgpt" | "api" | "local";
 type Seg = "harness" | BrainGroupSeg;
 
@@ -162,17 +162,15 @@ function brainWords(pick: BrainPick, models: Models | null): string {
 }
 
 /** The Ask part of Settings → AI: the agents, then the providers their models run on. */
-export function AskSettings({ saved }: { saved: SettingsResponse }) {
+export function AskSettings({ saved, hermes }: { saved: SettingsResponse; hermes: Hermes | null }) {
   const { t } = useI18n();
   const { profiles, default: def } = useAgentProfiles();
   const [models, setModels] = useState<Models | null>(null);
-  const [hermes, setHermes] = useState<Hermes | null>(null);
   const [adding, setAdding] = useState(false);
   const loadModels = (force = false) => agentApi.models(force).then(setModels, () => setModels({ configured: false, default: null, groups: [] }));
   useEffect(() => {
     if (saved.ai.assistantEnabled === false) return;
     void loadModels();
-    if (!isNativeApp()) void profilesApi.hermes().then(setHermes);
     const onKeys = () => void loadModels(true);
     window.addEventListener(AI_KEYS_EVENT, onKeys);
     return () => window.removeEventListener(AI_KEYS_EVENT, onKeys);
@@ -635,7 +633,7 @@ function HarnessBrain({
         })}
       </div>
 
-      {hermes && !hermes.available ? (
+      {serverless() || (hermes && !hermes.available) ? (
         <p className="text-[12.5px] text-muted-foreground">{t("settings.agents.harness.desktopNote")}</p>
       ) : (
         <p className="text-[12.5px] leading-relaxed text-muted-foreground">

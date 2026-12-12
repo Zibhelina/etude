@@ -7064,5 +7064,16 @@
   "decks.skin.art.engraved-architecture": "建築",
   "decks.skin.art.engraved-strategy": "法律與策略",
   "decks.skin.art.engraved-navigation": "航海",
-  "decks.skin.art.engraved-origami": "摺紙"
+  "decks.skin.art.engraved-origami": "摺紙",
+  "localAgents.found": "在這台電腦上找到的代理程式",
+  "localAgents.title": "本機程式設計與聊天代理程式",
+  "localAgents.description": "透過 ACP 使用已登入個人帳號的本機官方 CLI，即可使用你的 Claude、Google 或 ChatGPT 訂閱，不需 API 金鑰。",
+  "localAgents.hint": "使用已登入的 CLI，不需 API 金鑰",
+  "localAgents.connect": "連線",
+  "localAgents.connected": "已連線",
+  "localAgents.recheck": "重新檢查",
+  "localAgents.adapter": "安裝 ACP 轉接器",
+  "localAgents.missing": "這台電腦上找不到支援的代理程式。",
+  "localAgents.failed": "無法連線。請確認 CLI 已正確安裝，然後再試一次。",
+  "localAgents.scanFailed": "無法搜尋本機代理程式，請再試一次。"
 }

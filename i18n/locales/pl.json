@@ -8159,5 +8159,16 @@
   "decks.skin.art.engraved-architecture": "Architektura",
   "decks.skin.art.engraved-strategy": "Prawo i strategia",
   "decks.skin.art.engraved-navigation": "Nawigacja",
-  "decks.skin.art.engraved-origami": "Origami"
+  "decks.skin.art.engraved-origami": "Origami",
+  "localAgents.found": "Znaleziono na tym komputerze",
+  "localAgents.title": "Lokalni agenci do programowania i rozmów",
+  "localAgents.description": "Korzystaj z subskrypcji Claude, Google lub ChatGPT przez ACP na swoim koncie w oficjalnym lokalnym CLI, bez klucza API.",
+  "localAgents.hint": "Korzysta z Twojej sesji CLI bez klucza API",
+  "localAgents.connect": "Połącz",
+  "localAgents.connected": "Połączono",
+  "localAgents.recheck": "Sprawdź ponownie",
+  "localAgents.adapter": "Zainstaluj adapter ACP",
+  "localAgents.missing": "Nie znaleziono obsługiwanych agentów na tym komputerze.",
+  "localAgents.failed": "Nie udało się połączyć. Sprawdź instalację CLI i spróbuj ponownie.",
+  "localAgents.scanFailed": "Nie udało się wyszukać lokalnych agentów. Spróbuj ponownie."
 }

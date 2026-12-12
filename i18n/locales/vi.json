@@ -7064,5 +7064,16 @@
   "decks.skin.art.engraved-architecture": "Kiến trúc",
   "decks.skin.art.engraved-strategy": "Luật & chiến lược",
   "decks.skin.art.engraved-navigation": "Hàng hải",
-  "decks.skin.art.engraved-origami": "Origami"
+  "decks.skin.art.engraved-origami": "Origami",
+  "localAgents.found": "Tìm thấy trên máy tính này",
+  "localAgents.title": "Trợ lý lập trình và trò chuyện trên máy",
+  "localAgents.description": "Dùng gói Claude, Google hoặc ChatGPT qua ACP bằng tài khoản của bạn trong CLI chính thức trên máy mà không cần khóa API.",
+  "localAgents.hint": "Dùng phiên đăng nhập CLI, không cần khóa API",
+  "localAgents.connect": "Kết nối",
+  "localAgents.connected": "Đã kết nối",
+  "localAgents.recheck": "Kiểm tra lại",
+  "localAgents.adapter": "Cài bộ chuyển đổi ACP",
+  "localAgents.missing": "Không tìm thấy trợ lý được hỗ trợ trên máy tính này.",
+  "localAgents.failed": "Không thể kết nối. Hãy kiểm tra bản cài đặt CLI và thử lại.",
+  "localAgents.scanFailed": "Không thể tìm trợ lý trên máy. Hãy thử lại."
 }

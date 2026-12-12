@@ -56,8 +56,8 @@ import { Adaptive, annotateVariants, placementSession, variantPrior, type AdaptC
 import { Prereqs } from "./prereqs.ts";
 import { canonicalJson, deckParts, hashString, interleave, parse, sameAuthor } from "./util.ts";
 import { compile, isMediaRef, itemSearchText, QueryError, stripHtml, type Compiled } from "./query.ts";
-import { ACP_PRESETS, checkAgents, type AcpAgentDef } from "./acp-agents.ts";
-import { checkProfile, checkProfiles, cleanCwd, clipFiles, clipProblem, HARNESS_PRESETS, isModelRef, MINIMI_PROFILE, MINIMI_PROFILE_ID, pickToBrain, ProfileError, profileId, viaLabel, viaOf, type AgentClips, type AgentProfile, type HarnessPresetId } from "./agent-profiles.ts";
+import { ACP_PRESETS, checkAgents, freeAgentId, type AcpAgentDef } from "./acp-agents.ts";
+import { checkProfile, checkProfiles, cleanCwd, clipFiles, clipProblem, HARNESS_PRESETS, harnessesOf, isModelRef, MINIMI_PROFILE, MINIMI_PROFILE_ID, pickToBrain, ProfileError, profileId, viaLabel, viaOf, type AgentClips, type AgentProfile, type HarnessPresetId } from "./agent-profiles.ts";
 import { AGENT_EFFORTS, aiEditFields, aiFeedback, aiProviderId, aiProviderName, aiVerdict, AiError, DEFAULT_AI, type AiSettings, type ChatProvider, type GradingContext } from "./ai.ts";
 import { AI_PROVIDER_ID, isLocalUrl } from "./ai-providers.ts";
 import {
@@ -1048,6 +1048,41 @@ export class Etude {
     }
     const next = this.updateSettings({ agentProfiles: after, ai: { ...s.ai, agents } });
     return next.agentProfiles.find((x) => x.id === cur.id)!;
+  }
+
+  /** Like setAgentBrain, but keep other harnesses and enable Ask in the same validated settings write. */
+  connectLocalAgent(id: string, preset: HarnessPresetId, hermesProfile: string, validate: (def: AcpAgentDef) => void): Settings {
+    const cur = this.agentProfile(id);
+    const s = this.settings();
+    const agents = s.ai.agents ?? [];
+    const b = cur.brain;
+    const current = b.kind === "external" ? agents.find((a) => a.id === b.agent) : undefined;
+    const siblings = harnessesOf(b);
+    const matches = (a: AcpAgentDef) => viaOf(a) === preset;
+    // Prefer this card's setup, then an existing device entry (including its environment and folder).
+    const existing = (current && matches(current) ? current : undefined)
+      ?? agents.find((a) => matches(a) && siblings.some((h) => h.agent === a.id))
+      ?? agents.find(matches);
+    const profile = existing?.args[0] === "-p" ? existing.args[1] : hermesProfile;
+    const agentId = existing?.id ?? freeAgentId(agents.some((a) => a.id === cur.id) ? preset : cur.id, agents.map((a) => a.id));
+    const pick = preset === "hermes" ? { kind: "hermes", profile } : { kind: "agent", preset };
+    let picked: ReturnType<typeof pickToBrain>;
+    try {
+      picked = pickToBrain(agentId, cur.name, pick);
+    } catch (e) {
+      if (e instanceof ProfileError) throw new EtudeError(e.message);
+      throw e;
+    }
+    const { brain, agent } = picked;
+    if (!agent || brain.kind !== "external") throw new EtudeError("Invalid local agent");
+    validate(existing ?? agent);
+    if (!siblings.length && current) siblings.push({ agent: current.id, name: viaLabel(viaOf(current), current.name) });
+    const others = siblings.filter((h) => h.agent !== agentId);
+    if (others.length) brain.harnesses = [{ agent: agentId, name: viaLabel(preset, agent.name) }, ...others];
+    return this.updateSettings({
+      ai: { ...s.ai, assistantEnabled: true, agents: existing ? agents : [...agents, agent] },
+      agentProfiles: s.agentProfiles.map((p) => p.id === cur.id ? { ...p, brain } : p),
+    });
   }
 
   /** Sets or clears the working folder for an external profile's agent (and its harnesses) on this computer. */

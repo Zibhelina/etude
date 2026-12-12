@@ -35,7 +35,7 @@ import { chatGptStatus, listChatGptModels } from "./chatgpt.ts";
 import { llmTurn, type LlmMessage, type ToolCall, type ToolSpec } from "./agent-llm.ts";
 import type { Etude } from "./engine.ts";
 import { personaPrompt } from "./minimi.ts";
-import { acpAvailable, type AcpAgentDef } from "./acp-agents.ts";
+import { acpAvailable, detectLocalAgents, type AcpAgentDef, type LocalAgentDiscovery } from "./acp-agents.ts";
 import { harnessesOf, HERMES_PROFILE, MINIMI_PROFILE_ID, viaOf, type AgentProfile, type ExternalVia } from "./agent-profiles.ts";
 import type { AcpCommand, AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpPool, AcpSessionInfo } from "./acp.ts";
 import { keepShown, localPath, showGuide, shownRefs, SHOW_MIME } from "./agent-show.ts";
@@ -150,8 +150,13 @@ function hasBin(cmd: string, path = process.env.PATH ?? "", cwd = homedir()): bo
   const exe = process.platform === "win32" ? [`${cmd}.exe`, `${cmd}.cmd`, cmd] : [cmd];
   return dirs.some((dir) => exe.some((x) => {
     try {
-      const s = statSync(resolve(cwd, dir, x));
-      return s.isFile() && (process.platform === "win32" || (s.mode & 0o111) !== 0);
+      const file = resolve(cwd, dir, x);
+      if (!statSync(file).isFile()) return false;
+      if (process.platform !== "win32") {
+        const fs = process.getBuiltinModule("node:fs");
+        fs.accessSync(file, fs.constants.X_OK);
+      }
+      return true;
     } catch {
       return false;
     }
@@ -743,18 +748,9 @@ export class Agent {
   }
 
   /** Whether Hermes and the other built-in ACP adapters are installed here (on PATH), plus Hermes profiles. */
-  hermes(): { installed: boolean; available: boolean; profiles: string[]; presets: Record<"hermes" | "antigravity" | "claude" | "codex" | "gemini", boolean> } {
-    const none = { hermes: false, antigravity: false, claude: false, codex: false, gemini: false };
-    if (!acpAvailable()) return { installed: false, available: false, profiles: [], presets: none };
-
-    const installed = hasBin("hermes");
-    const presets = {
-      hermes: installed,
-      antigravity: hasBin("agy"),
-      claude: hasBin("claude-agent-acp"),
-      codex: hasBin("codex-acp"),
-      gemini: hasBin("gemini"),
-    };
+  hermes(): LocalAgentDiscovery {
+    const discovery = detectLocalAgents(hasBin);
+    if (!discovery.available) return discovery;
     // HERMES_HOME can be one profile's own folder (…/.hermes/profiles/<name>): its profiles are two levels up.
     let home = process.env.HERMES_HOME || join(homedir(), ".hermes");
     if (basename(dirname(home)) === "profiles") home = dirname(dirname(home));
@@ -766,7 +762,19 @@ export class Agent {
         .sort();
     } catch {}
     if (existsSync(home) && !profiles.includes("default")) profiles.unshift("default");
-    return { installed, available: true, profiles, presets };
+    return { ...discovery, profiles };
+  }
+
+  /** Recheck the installation on click, including any device-specific PATH or working folder. */
+  connectLocalAgent(id: string, preset: string) {
+    const { detected, profiles } = this.hermes();
+    const found = detected.find((d) => d.id === preset && d.ready);
+    if (!found) throw new AgentError("Local agent is not installed", 409);
+    const profile = profiles.includes("default") ? "default" : profiles[0] ?? "default";
+    return this.etude.connectLocalAgent(id, found.id, profile, (def) => {
+      const cwd = def.cwd ? this.checkCwd(def.cwd) : homedir();
+      if (!hasBin(def.command, def.env?.PATH, cwd)) throw new AgentError("Configured agent is unavailable", 409);
+    });
   }
 
   /**

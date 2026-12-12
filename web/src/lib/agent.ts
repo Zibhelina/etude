@@ -1,4 +1,5 @@
 // Client for the in-app assistant: conversations, attachments, and the streamed turn.
+import type { LocalAgentDiscovery } from "../../../src/core/acp-agents.ts";
 import { useCallback, useEffect, useState } from "react";
 import { apiToken, etudeFetch, isLocal } from "./transport";
 import { safeJsonParse } from "./http";
@@ -291,6 +292,7 @@ export function useAgentReadiness(target: AgentTarget | null = {}) {
 }
 
 export const agentApi = {
+  hermes: (signal?: AbortSignal) => call<LocalAgentDiscovery>("GET", "/api/agent/hermes", undefined, signal),
   models: (force = false) => call<{ configured: boolean; default: string | null; groups: ModelGroup[] }>("GET", `/api/agent/models${force ? "?force=1" : ""}`),
   localProgress: (model?: string | null) => call<LocalProgress>("GET", `/api/agent/local-progress${model ? `?model=${enc(model)}` : ""}`),
   list: () => {

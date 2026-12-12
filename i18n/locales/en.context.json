@@ -30545,5 +30545,49 @@
   "decks.skin.art.engraved-origami": {
     "description": "Name of a built-in deck cover: Origami",
     "kind": "label"
+  },
+  "localAgents.found": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Found on this computer",
+    "kind": "heading"
+  },
+  "localAgents.title": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Local coding & chat agents",
+    "kind": "heading"
+  },
+  "localAgents.description": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Use your Claude, Google or ChatGPT plan via ACP with your login in the official local CLI — no API key needed.",
+    "kind": "description"
+  },
+  "localAgents.hint": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Uses your signed-in CLI — no API key",
+    "kind": "description"
+  },
+  "localAgents.connect": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Connect",
+    "kind": "button"
+  },
+  "localAgents.connected": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Connected",
+    "kind": "label"
+  },
+  "localAgents.recheck": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Recheck",
+    "kind": "button"
+  },
+  "localAgents.adapter": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Install the ACP adapter",
+    "kind": "label"
+  },
+  "localAgents.missing": {
+    "description": "Desktop local agent setup in Etudex and AI settings. No supported agents found on this computer.",
+    "kind": "description"
+  },
+  "localAgents.failed": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Couldn’t connect. Check the CLI installation and try again.",
+    "kind": "error"
+  },
+  "localAgents.scanFailed": {
+    "description": "Desktop local agent setup in Etudex and AI settings. Couldn’t check for local agents. Try again.",
+    "kind": "error"
   }
 }

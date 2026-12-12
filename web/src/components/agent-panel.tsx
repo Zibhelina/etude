@@ -42,6 +42,7 @@ import { useFunMode } from "@/lib/fun";
 import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { AgentAvatar, AgentSwitcher, openAgentSettings } from "@/components/agent-avatar";
 import { currentView, look } from "@/lib/screen";
+import { LaunchpadAgents } from "@/components/local-agents";
 import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-consent";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { PointMenu } from "@/components/point-menu";
@@ -2398,6 +2399,7 @@ function AgentLaunchpad({ chat, onSetup }: { chat: ReturnType<typeof useAgentCha
                 <Button variant={retryable ? "ghost" : "default"} className={button} onClick={onSetup}>{t("wave1.setupAi")}</Button>
                 <Button variant="outline" className={button} disabled={loading} onClick={makeCard}>{t("wave1.makeCard")}</Button>
               </div>
+              {(status === "off" || status === "unconfigured") && <LaunchpadAgents profile={profile} onConnected={() => pickProfile(profile.id)} />}
               {status !== "off" && profiles.profiles.length > 1 && <AgentSwitcher current={profile} onPick={pickProfile} className="min-h-11" />}
             </>
           )}

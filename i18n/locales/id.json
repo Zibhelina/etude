@@ -7064,5 +7064,16 @@
   "decks.skin.art.engraved-architecture": "Arsitektur",
   "decks.skin.art.engraved-strategy": "Hukum & strategi",
   "decks.skin.art.engraved-navigation": "Navigasi",
-  "decks.skin.art.engraved-origami": "Origami"
+  "decks.skin.art.engraved-origami": "Origami",
+  "localAgents.found": "Ditemukan di komputer ini",
+  "localAgents.title": "Agen lokal untuk pemrograman dan obrolan",
+  "localAgents.description": "Gunakan langganan Claude, Google, atau ChatGPT melalui CLI resmi di komputer ini via ACP dengan akun Anda sendiri, tanpa kunci API.",
+  "localAgents.hint": "Memakai sesi login CLI Anda tanpa kunci API",
+  "localAgents.connect": "Hubungkan",
+  "localAgents.connected": "Terhubung",
+  "localAgents.recheck": "Periksa lagi",
+  "localAgents.adapter": "Instal adaptor ACP",
+  "localAgents.missing": "Tidak ada agen yang didukung di komputer ini.",
+  "localAgents.failed": "Gagal terhubung. Periksa instalasi CLI dan coba lagi.",
+  "localAgents.scanFailed": "Gagal mencari agen lokal. Coba lagi."
 }

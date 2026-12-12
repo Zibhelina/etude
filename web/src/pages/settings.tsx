@@ -930,6 +930,11 @@ export function SettingsPage() {
             saved={saved}
             errors={shown}
             onChange={(ai) => setDraft({ ...draft, ai })}
+            onConnected={() => {
+              // The connection is already saved. Keep unsaved grading and study edits in the draft.
+              setSaved((s) => s && { ...s, ai: { ...s.ai, assistantEnabled: true } });
+              setDraft((d) => d && { ...d, ai: { ...d.ai, assistantEnabled: true } });
+            }}
           />
         );
       case "appearance":

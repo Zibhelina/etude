@@ -8159,5 +8159,16 @@
   "decks.skin.art.engraved-architecture": "Архітектура",
   "decks.skin.art.engraved-strategy": "Право і стратегія",
   "decks.skin.art.engraved-navigation": "Навігація",
-  "decks.skin.art.engraved-origami": "Оригамі"
+  "decks.skin.art.engraved-origami": "Оригамі",
+  "localAgents.found": "Знайдено на цьому комп’ютері",
+  "localAgents.title": "Локальні агенти для коду й спілкування",
+  "localAgents.description": "Використовуйте підписку Claude, Google або ChatGPT через ACP із власним обліковим записом в офіційному локальному CLI без ключа API.",
+  "localAgents.hint": "Використовує ваш сеанс CLI без ключа API",
+  "localAgents.connect": "Підключити",
+  "localAgents.connected": "Підключено",
+  "localAgents.recheck": "Перевірити знову",
+  "localAgents.adapter": "Установіть адаптер ACP",
+  "localAgents.missing": "На цьому комп’ютері не знайдено підтримуваних агентів.",
+  "localAgents.failed": "Не вдалося підключитися. Перевірте встановлення CLI та спробуйте ще раз.",
+  "localAgents.scanFailed": "Не вдалося виконати пошук локальних агентів. Спробуйте ще раз."
 }

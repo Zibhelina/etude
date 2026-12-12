@@ -89,7 +89,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
     }
     return c.json(agent.profiles());
   });
-  app.get("/api/agent/hermes", (c) => c.json(agent.hermes()));
+  app.get("/api/agent/hermes", (c) => c.json(agent.hermes(), 200, { "Cache-Control": "no-store" }));
   app.get("/api/agent/conversations/:id", (c) => {
     const id = c.req.param("id");
     return c.json({ ...agent.conversation(id), running: agent.runningTurn(id), tasks: agent.backgroundTasks(id) });

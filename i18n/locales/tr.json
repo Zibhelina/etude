@@ -7429,5 +7429,16 @@
   "decks.skin.art.engraved-architecture": "Mimarlık",
   "decks.skin.art.engraved-strategy": "Hukuk ve strateji",
   "decks.skin.art.engraved-navigation": "Denizcilik",
-  "decks.skin.art.engraved-origami": "Origami"
+  "decks.skin.art.engraved-origami": "Origami",
+  "localAgents.found": "Bu bilgisayarda bulunanlar",
+  "localAgents.title": "Kodlama ve sohbet için yerel ajanlar",
+  "localAgents.description": "Claude, Google veya ChatGPT aboneliğinizi ACP üzerinden resmi yerel CLI’da kendi hesabınızla, API anahtarı olmadan kullanın.",
+  "localAgents.hint": "CLI oturumunuzu kullanır, API anahtarı gerekmez",
+  "localAgents.connect": "Bağlan",
+  "localAgents.connected": "Bağlı",
+  "localAgents.recheck": "Tekrar kontrol et",
+  "localAgents.adapter": "ACP bağdaştırıcısını yükleyin",
+  "localAgents.missing": "Bu bilgisayarda desteklenen bir ajan bulunamadı.",
+  "localAgents.failed": "Bağlantı kurulamadı. CLI kurulumunu kontrol edip tekrar deneyin.",
+  "localAgents.scanFailed": "Yerel ajanlar aranamadı. Tekrar deneyin."
 }

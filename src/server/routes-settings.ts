@@ -174,7 +174,17 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   app.post("/api/ai/consent", async (c) => (etude.agreeToAi((await body(c)).provider), c.json(etude.aiConsentStatus(askProviders()))));
   app.post("/api/ai/consent/withdraw", async (c) => (etude.withdrawAiConsent((await body(c)).provider), c.json(etude.aiConsentStatus(askProviders()))));
   app.patch("/api/settings", async (c) => {
-    const next = etude.updateSettings(await body(c));
+    const patch = await body(c);
+    // Connect is a single device-side write, not a stale client copy of profiles or credentials.
+    if (patch.connectLocalAgent !== undefined) {
+      const agent = agentFor(etude);
+      const { profile, preset } = patch.connectLocalAgent ?? {};
+      if (typeof profile !== "string" || typeof preset !== "string") throw new EtudeError("Expected profile and preset");
+      agent.connectLocalAgent(profile, preset);
+      agent.clearModelCache();
+      return c.json(agent.profiles());
+    }
+    const next = etude.updateSettings(patch);
     agentFor(etude).clearModelCache();
     // A Privacy toggle turned off drops what was waiting to be sent, at once.
     telemetryFor(etude).applyPrefs();

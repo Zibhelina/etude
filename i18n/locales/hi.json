@@ -7429,5 +7429,16 @@
   "decks.skin.art.engraved-architecture": "वास्तुकला",
   "decks.skin.art.engraved-strategy": "विधि और रणनीति",
   "decks.skin.art.engraved-navigation": "नौवहन",
-  "decks.skin.art.engraved-origami": "ओरिगामी"
+  "decks.skin.art.engraved-origami": "ओरिगामी",
+  "localAgents.found": "इस कंप्यूटर पर मिले",
+  "localAgents.title": "कोडिंग और चैट के लिए स्थानीय एजेंट",
+  "localAgents.description": "अपने लॉगिन से आधिकारिक स्थानीय CLI में ACP के ज़रिए अपना Claude, Google या ChatGPT सब्सक्रिप्शन इस्तेमाल करें, बिना API कुंजी के।",
+  "localAgents.hint": "CLI में आपका लॉगिन इस्तेमाल होगा, API कुंजी नहीं",
+  "localAgents.connect": "कनेक्ट करें",
+  "localAgents.connected": "कनेक्ट हो गया",
+  "localAgents.recheck": "फिर जाँचें",
+  "localAgents.adapter": "ACP अडैप्टर इंस्टॉल करें",
+  "localAgents.missing": "इस कंप्यूटर पर कोई समर्थित एजेंट नहीं मिला।",
+  "localAgents.failed": "कनेक्ट नहीं हो सका। CLI का इंस्टॉलेशन जाँचें और फिर कोशिश करें।",
+  "localAgents.scanFailed": "स्थानीय एजेंट नहीं खोज पाए। फिर कोशिश करें।"
 }

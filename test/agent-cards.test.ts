@@ -273,6 +273,13 @@ test("cards: Hermes on this computer is found on PATH, its profiles from ~/.herm
     available: true,
     profiles: ["default", "bob", "coach"],
     presets: { hermes: true, antigravity: false, claude: false, codex: true, gemini: false },
+    detected: [
+      { id: "antigravity", ready: false, baseInstalled: false },
+      { id: "claude", ready: false, baseInstalled: false },
+      { id: "codex", ready: true, baseInstalled: false },
+      { id: "gemini", ready: false, baseInstalled: false },
+      { id: "hermes", ready: true, baseInstalled: true },
+    ],
   });
   // Started from inside a Hermes profile (HERMES_HOME is that profile's folder): the same list.
   process.env.HERMES_HOME = join(home, "profiles", "coach");

@@ -26,6 +26,15 @@ export interface AcpAgentDef {
 
 export type AcpPresetId = "hermes" | "antigravity" | "gemini" | "claude" | "codex" | "custom";
 
+export type LocalPresetId = Exclude<AcpPresetId, "custom">;
+export interface LocalAgentDiscovery {
+  available: boolean;
+  installed: boolean;
+  profiles: string[];
+  presets: Record<LocalPresetId, boolean>;
+  detected: { id: LocalPresetId; ready: boolean; baseInstalled: boolean; needs?: string }[];
+}
+
 export interface AcpPreset {
   id: AcpPresetId;
   label: string;
@@ -67,6 +76,21 @@ export const ACP_PRESETS: AcpPreset[] = [
   },
   { id: "custom", label: "Custom command", hint: "Any program that speaks ACP on stdin and stdout.", make: () => ({ name: "Agent", command: "", args: [], preset: "custom" }) },
 ];
+
+/** Only ever look up fixed preset names, never a command from settings. */
+export function detectLocalAgents(hasBin: (command: string) => boolean): LocalAgentDiscovery {
+  const presets = { hermes: false, antigravity: false, claude: false, codex: false, gemini: false };
+  if (!acpAvailable()) return { installed: false, available: false, profiles: [], presets, detected: [] };
+  const detected: LocalAgentDiscovery["detected"] = [];
+  for (const id of ["antigravity", "claude", "codex", "gemini", "hermes"] as const) {
+    const preset = ACP_PRESETS.find((p) => p.id === id)!;
+    const ready = hasBin(preset.make().command);
+    presets[id] = ready;
+    const baseInstalled = preset.needs ? hasBin(id) : ready;
+    detected.push({ id, ready, baseInstalled, ...(!ready && baseInstalled && preset.needs ? { needs: preset.needs } : {}) });
+  }
+  return { installed: presets.hermes, available: true, profiles: [], presets, detected };
+}
 
 /** A free id for a new agent: the preset's word, then -2, -3… */
 export function freeAgentId(base: string, taken: Iterable<string>): string {

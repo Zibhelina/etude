@@ -7064,5 +7064,16 @@
   "decks.skin.art.engraved-architecture": "建筑",
   "decks.skin.art.engraved-strategy": "法律与策略",
   "decks.skin.art.engraved-navigation": "航海",
-  "decks.skin.art.engraved-origami": "折纸"
+  "decks.skin.art.engraved-origami": "折纸",
+  "localAgents.found": "在这台电脑上找到的智能体",
+  "localAgents.title": "本地编程与聊天智能体",
+  "localAgents.description": "通过 ACP 使用已登录个人账号的本地官方 CLI，即可使用你的 Claude、Google 或 ChatGPT 订阅，无需 API 密钥。",
+  "localAgents.hint": "使用已登录的 CLI，无需 API 密钥",
+  "localAgents.connect": "连接",
+  "localAgents.connected": "已连接",
+  "localAgents.recheck": "重新检查",
+  "localAgents.adapter": "安装 ACP 适配器",
+  "localAgents.missing": "这台电脑上没有找到支持的智能体。",
+  "localAgents.failed": "无法连接。请检查 CLI 是否安装正确，然后重试。",
+  "localAgents.scanFailed": "无法查找本地智能体，请重试。"
 }

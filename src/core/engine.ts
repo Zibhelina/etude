@@ -4794,7 +4794,7 @@ export class Etude {
    * What's coming and what's late: the exam deadlines of active decks and the open kanban cards with a due day
    * (src/core/agenda.ts). Read-only, and without the study queues the deck tree counts.
    */
-  agenda(opts: { past?: boolean } = {}): Agenda {
+  agenda(opts: { past?: boolean; now?: Date } = {}): Agenda {
     const decks = this.orderedDecks();
     const totals = new Map(
       this.db
@@ -4802,7 +4802,7 @@ export class Etude {
         .map((r) => [r.deck_id, r]),
     );
     return buildAgenda({
-      now: now(),
+      now: opts.now ?? now(),
       past: opts.past,
       boards: this.notes.liveBoards(),
       decks: decks.map((d) => {

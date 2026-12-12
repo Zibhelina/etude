@@ -1230,7 +1230,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
 
   // 7. Upcoming timeline (next 7 days only: exams, calendar events, kanban due tasks; max 5).
   const upcoming: HomeUpcomingItem[] = [];
-  const agenda = etude.agenda({ past: false });
+  const agenda = etude.agenda({ past: false, now: t });
   for (const item of agenda.items) {
     const d = dayDiff(todayCalDay, item.date);
     if (d < 0 || d > 7) continue;

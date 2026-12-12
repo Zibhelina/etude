@@ -189,10 +189,15 @@ export function parse(input) {
     i++;
     if (peek()?.k === "{") {
       i++;
+      let depth = 1;
       let text = "";
-      while (peek() && peek().k !== "}") { const u = toks[i++]; text += u.raw ?? u.v ?? ""; }
-      take("}", "}");
-      return text;
+      while (peek()) {
+        const u = toks[i++];
+        if (u.k === "{") { depth++; text += "{"; continue; }
+        if (u.k === "}") { depth--; if (depth === 0) return text; text += "}"; continue; }
+        text += u.raw ?? u.v ?? (u.k === "frac" ? "\\frac" : u.k === "sqrt" ? "\\sqrt" : u.k);
+      }
+      fail("expected }");
     }
     const t = toks[i++];
     if (!t || !(t.k === "num" || t.k === "id")) fail("bad subscript");
@@ -243,7 +248,19 @@ export function parse(input) {
       case "fn": {
         let base = null;
         let exp = null;
-        if (t.v === "log") { const b = subscript(); if (b != null) base = parse(b); }
+        if (t.v === "log" && isOp(peek(), "_")) {
+          if (peek(1)?.k === "{") {
+            i += 2;
+            base = sum();
+            take("}", "}");
+          } else if (peek(1)?.k === "const") {
+            i++;
+            base = { t: "const", n: toks[i++].v };
+          } else {
+            const b = subscript();
+            if (b != null) base = parse(b);
+          }
+        }
         if (isOp(peek(), "^")) { i++; exp = exponent(); }
         const a = fnArgument();
         const inverse = exp && exp.t === "neg" && exp.a.t === "num" && exp.a.v === 1 && ["sin", "cos", "tan"].includes(t.v);
@@ -422,7 +439,7 @@ export function canonical(node) {
     case "var": return node.n;
     case "add": case "sub": case "neg": {
       const ts = terms(node, 1, []);
-      if (ts.length === 1 && node.t === "neg") return `neg(${ts[0].slice(1)})`;
+      if (ts.length === 1) return ts[0][0] === "-" ? `neg(${ts[0].slice(1)})` : ts[0].slice(1);
       return `sum(${ts.sort().join(",")})`;
     }
     case "mul": return `prod(${factors(node, []).sort().join(",")})`;
@@ -460,26 +477,60 @@ function prng(seed) {
 
 const close = (x, y, tol) => x === y || Math.abs(x - y) <= tol * Math.max(1, Math.abs(x), Math.abs(y));
 
-/** Random points to compare at: a mixed range first, then positive values for logs and roots. */
-function* samples(vars, count) {
+function hasNode(node, type) {
+  if (!node || typeof node !== "object") return false;
+  if (node.t === type) return true;
+  return ["a", "b", "n", "base"].some((k) => hasNode(node[k], type)) || (node.items ?? []).some((it) => hasNode(it, type));
+}
+
+/** Random points to compare at: mixed range, small positives, larger positives for shifted logs/roots, plus integers for factorials. */
+function* samples(vars, count, includeInts = false) {
   const rnd = prng(0x5eed);
   const names = [...vars];
   for (let k = 0; k < count; k++) {
     const env = {};
-    const positive = k >= count / 2;
-    for (const n of names) env[n] = positive ? 0.05 + rnd() * 3.95 : -3.7 + rnd() * 7.4;
+    for (const n of names) {
+      // Interleave ranges so the early success threshold sees both sides of shifted roots and absolute values.
+      env[n] = k % 3 === 0 ? -3.7 + rnd() * 7.4 : k % 3 === 1 ? 0.05 + rnd() * 3.95 : (k % 2 ? -1 : 1) * (4.5 + rnd() * 45.5);
+    }
     yield env;
+  }
+  if (includeInts) {
+    if (names.length === 1) {
+      for (let m = 1; m <= 14; m++) yield { [names[0]]: m };
+    } else {
+      for (let k = 0; k < 24; k++) {
+        const env = {};
+        for (const n of names) env[n] = 1 + Math.floor(rnd() * 12);
+        yield env;
+      }
+    }
   }
 }
 
+function explicitInfinity(n) {
+  while (n.t === "paren" || n.t === "neg") n = n.a;
+  return n.t === "const" && n.n === "inf";
+}
+
 function sameFunction(f, g, vars, tol) {
+  if (!vars.size) {
+    const x = evaluate(f, {}), y = evaluate(g, {});
+    if (Number.isFinite(x) && Number.isFinite(y)) return close(x, y, tol);
+    return x === y && explicitInfinity(f) && explicitInfinity(g);
+  }
+  const cf = canonical(f);
+  if (cf !== "?" && cf === canonical(g)) return true;
+  const ints = hasNode(f, "fact") || hasNode(g, "fact");
   let valid = 0;
-  for (const env of samples(vars, 48)) {
+  for (const env of samples(vars, 72, ints)) {
     const x = evaluate(f, env), y = evaluate(g, env);
     const fx = Number.isFinite(x), fy = Number.isFinite(y);
     if (fx && fy) {
       if (!close(x, y, tol)) return false;
       valid++;
+    } else if ((x === Infinity && y === -Infinity) || (x === -Infinity && y === Infinity)) {
+      return false;
     } else if (fx !== fy) {
       // Defined on one side only. Rounding near a pole can do this, so allow a near-infinite value.
       const v = fx ? x : y;
@@ -491,9 +542,16 @@ function sameFunction(f, g, vars, tol) {
 }
 
 function proportional(f, g, vars, tol) {
+  if (!vars.size) {
+    const x = evaluate(f, {}), y = evaluate(g, {});
+    return Number.isFinite(x) && Number.isFinite(y) && (Math.abs(x) < 1e-12) === (Math.abs(y) < 1e-12);
+  }
+  const cf = canonical(f);
+  if (cf !== "?" && cf === canonical(g)) return true;
+  const ints = hasNode(f, "fact") || hasNode(g, "fact");
   let ratio = null;
   let valid = 0;
-  for (const env of samples(vars, 48)) {
+  for (const env of samples(vars, 72, ints)) {
     const x = evaluate(f, env), y = evaluate(g, env);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
     if (Math.abs(y) < 1e-12 || Math.abs(x) < 1e-12) {
@@ -540,6 +598,7 @@ export function equivalent(a, b, opts = {}) {
     return { equal: ok, score: ok ? 1 : 0 };
   }
   if (A.t === "eq" && B.t === "eq") {
+    if (vars.size && canonical(A) === canonical(B)) return { equal: true, score: 1 };
     const ok = proportional({ t: "sub", a: A.a, b: A.b }, { t: "sub", a: B.a, b: B.b }, vars, tol);
     return { equal: ok, score: ok ? 1 : 0 };
   }

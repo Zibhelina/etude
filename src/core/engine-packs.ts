@@ -27,6 +27,7 @@ export interface AssetDelta {
 export interface PackHost {
   db: Db;
   mediaDir: string;
+  dayStartHour(): number;
   storeMedia(name: string, data: Uint8Array, opts?: { dryRun?: boolean }): { url: string };
   saveScheduler(def: SchedulerDef): { result: "created" | "updated" | "unchanged"; scheduler: SchedulerDef };
   savePreset(p: Preset): Preset;
@@ -224,7 +225,7 @@ export function importAnki(host: PackHost, source: string | Buffer, opts: { dryR
   const scheduling = opts.scheduling !== false;
   const prefix = opts.deckPrefix?.trim();
   if (prefix && !/^[\w .:&/-]+$/.test(prefix)) throw new EtudeError(`invalid deck prefix "${prefix}"`);
-  const plan = convertCollection(collection, { deckPrefix: prefix || undefined, scheduling, media: pkg.media });
+  const plan = convertCollection(collection, { deckPrefix: prefix || undefined, scheduling, media: pkg.media, dayStartHour: host.dayStartHour() });
 
   const report = {
     format: pkg.format,
@@ -275,8 +276,9 @@ export function importAnki(host: PackHost, source: string | Buffer, opts: { dryR
       host.updateDeck(d.name, patch);
       report.decks++;
     }
+    const base = (host.db.get("SELECT COALESCE(MAX(ord), 0) AS n FROM items")!.n as number) + 1;
     plan.items.forEach((it, i) => {
-      const r = host.upsertItem({ id: it.id, type: it.type, deck: it.deck, fields: it.fields, tags: it.tags, source: it.source }, { ord: i + 1 });
+      const r = host.upsertItem({ id: it.id, type: it.type, deck: it.deck, fields: it.fields, tags: it.tags, source: it.source }, { ord: base + i });
       report.items[r]++;
       for (const card of cardsByItem.get(it.id) ?? []) {
         const row = host.db.get<{ id: number; reviewed: number }>(
@@ -358,8 +360,9 @@ export function paidContent(db: Db): { items: Set<string>; types: Set<string> } 
     if (Array.isArray(rec.items)) for (const x of rec.items) items.add(String(x));
     else
       for (const top of rec.ids ?? []) {
-        const escaped = String(top).replace(/[\\%_]/g, "\\$&");
-        for (const r of db.all("SELECT i.id FROM items i JOIN decks d ON d.id = i.deck_id WHERE d.name = ? OR d.name LIKE ? ESCAPE '\\'", top, `${escaped}::%`)) items.add(r.id as string);
+        const name = String(top);
+        const prefix = `${name}::`;
+        for (const r of db.all("SELECT i.id FROM items i JOIN decks d ON d.id = i.deck_id WHERE d.name = ? OR substr(d.name, 1, length(?)) = ?", name, prefix, prefix)) items.add(r.id as string);
       }
     for (const t of rec.types ?? []) types.add(String(t));
   }

@@ -32,7 +32,7 @@ const render = () => {
   }
   const showPreview = (expression) => {
     const text = etude.escape(etude.t("card.math.readsAs", "reads as {expression}", { expression: "\u0000" }));
-    preview.innerHTML = `<span class="mx-reads" data-i18n-slots="card.math.readsAs" data-i18n-fallback="reads as {expression}">${text.replace("\u0000", `<span class="mx-expression" data-i18n-slot="expression">${etude.tex(expression)}</span>`)}</span>`;
+    preview.innerHTML = `<span class="mx-reads" data-i18n-slots="card.math.readsAs" data-i18n-fallback="reads as {expression}">${text.replace("\u0000", () => `<span class="mx-expression" data-i18n-slot="expression">${etude.tex(expression)}</span>`)}</span>`;
   };
   try {
     showPreview(math.toLatex(math.parse(src)));
@@ -128,7 +128,7 @@ toggle.addEventListener("click", () => {
   pad.hidden = !pad.hidden;
   toggle.setAttribute("aria-pressed", String(!pad.hidden));
   if (!pad.hidden) requestAnimationFrame(sizePad);
-  input.focus();
+  if (!(window.parent !== window && navigator.userActivation && !navigator.userActivation.hasBeenActive && !document.hasFocus())) input.focus();
 });
 new ResizeObserver(() => { if (!pad.hidden) sizePad(); }).observe(pad);
 
@@ -157,7 +157,7 @@ etude.onResult(({ grade, key, answer }) => {
   if (yours) {
     const cls = s == null ? "" : s >= 1 ? "ok" : s > 0 ? "part" : "no";
     yours.innerHTML = given
-      ? `<span data-i18n-slots="card.math.youWrote" data-i18n-fallback="You wrote {answer}">${etude.escape(etude.t("card.math.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b data-i18n-slot="answer" class="${cls}">${shown(given)}</b>`)}</span>`
+      ? `<span data-i18n-slots="card.math.youWrote" data-i18n-fallback="You wrote {answer}">${etude.escape(etude.t("card.math.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", () => `<b data-i18n-slot="answer" class="${cls}">${shown(given)}</b>`)}</span>`
       : document.body.dataset.preview
         ? ""
         : `<span data-i18n="card.math.noAnswer">${etude.escape(etude.t("card.math.noAnswer", "You didn’t answer"))}</span>`;

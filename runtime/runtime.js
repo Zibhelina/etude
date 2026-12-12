@@ -25,7 +25,10 @@ const MATH = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<![\\$\w])\$
 
 function renderMath(src, display) {
   try {
-    return katex.renderToString(src, { displayMode: display, throwOnError: false, strict: "ignore", output: "html" });
+    const html = katex.renderToString(src, { displayMode: display, throwOnError: false, strict: "ignore", output: "html" });
+    // Keep the TeX source for dock/sticky prompts while stripping cloze blank markers so cloze/card.js won't corrupt the attribute.
+    const texAttr = String(src ?? "").replace(/\{\\text\{ETUDEBLANK[A-Z]+X\}\}|ETUDEBLANK[A-Z]+X/g, "___");
+    return html.replace('<span class="katex">', () => `<span class="katex" data-etude-tex="${escapeHtml(texAttr)}">`);
   } catch {
     return escapeHtml(src);
   }
@@ -83,9 +86,9 @@ function expand(template, data) {
       const v = get(k);
       return v == null || v === "" || v === false || (Array.isArray(v) && !v.length) ? "" : body;
     })
-    .replace(/\{\{md:([\w.]+)\}\}/g, (_, k) => md(get(k)))
-    .replace(/\{\{mdi:([\w.]+)\}\}/g, (_, k) => md(get(k), { inline: true }))
-    .replace(/\{\{([\w.]+)\}\}/g, (_, k) => escapeHtml(get(k)));
+    .replace(/\{\{(?:(md|mdi):)?([\w.]+)\}\}/g, (_, mode, k) =>
+      mode === "md" ? md(get(k)) : mode === "mdi" ? md(get(k), { inline: true }) : escapeHtml(get(k)),
+    );
 }
 
 // ---------- the API a card script receives ----------
@@ -553,6 +556,7 @@ function watchFields() {
 
 function focusCard(root) {
   if (!root) return;
+  if (parent !== window && navigator.userActivation && !navigator.userActivation.hasBeenActive && !document.hasFocus()) return;
   for (const selector of ["[autofocus], [data-autofocus]", "input, textarea, [contenteditable]", "button"]) {
     for (const el of root.querySelectorAll(selector)) {
       if (el.matches(":disabled, [readonly]") || el.closest("[inert]") || !el.getClientRects().length || getComputedStyle(el).visibility !== "visible") continue;

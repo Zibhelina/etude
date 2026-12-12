@@ -185,7 +185,7 @@ export interface SpreadBacklogResult {
   count: number;
   days: number;
   token: string;
-  previous: { cardId: number; due: string; syncDue?: string | null; syncDueAt?: string | null }[];
+  previous: { cardId: number; due: string; spreadDue?: string; syncDue?: string | null; syncDueAt?: string | null }[];
 }
 
 // Local-only visit storage: strictly excluded from `src/core/sync/log.ts` TABLES so older clients never see an unknown sync table.
@@ -287,14 +287,22 @@ export function spreadBacklog(etude: Etude, opts: { days?: number; now?: Date } 
     if (!watchCache.has(deck)) watchCache.set(deck, etude.configFor(deck).mode === "watch");
     return watchCache.get(deck)!;
   };
-  const eligible = rows.filter((r) => !isWatch(r.deck));
-
   const cfgs = new Map<string, PresetConfig>();
   const cfgOf = (deck: string, type: string) => {
     const key = `${deck}\0${type}`;
     if (!cfgs.has(key)) cfgs.set(key, etude.cardConfig(deck, type));
     return cfgs.get(key)!;
   };
+  const isScript = (cfg: PresetConfig) => {
+    if (!cfg.scheduler || cfg.scheduler === "fsrs") return false;
+    try {
+      etude.scheduler(cfg.scheduler);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const eligible = rows.filter((r) => !isWatch(r.deck) && !isScript(cfgOf(r.deck, r.type)));
 
   // Order by descending FSRS retrievability so easiest-to-recover cards stay in today's bucket.
   const ranked = eligible
@@ -311,22 +319,23 @@ export function spreadBacklog(etude: Etude, opts: { days?: number; now?: Date } 
   etude.db.tx(() => {
     for (let idx = 0; idx < total; idx++) {
       const c = ranked[idx].card;
-      previous.push({
-        cardId: c.id,
-        due: c.due,
-        ...(syncInstalled ? { syncDue: c.sync_due ?? null, syncDueAt: c.sync_due_at ?? null } : {}),
-      });
       // Bucket 0 stays due today; buckets 1..days-1 land on subsequent study days (DST-safe local calendar arithmetic).
       const bucket = Math.floor((idx * days) / total);
       const nextDue = new Date(
         dayStartDate.getFullYear(),
         dayStartDate.getMonth(),
         dayStartDate.getDate() + bucket,
-        dayStartDate.getHours(),
+        hour,
         1,
         0,
         0,
       ).toISOString();
+      previous.push({
+        cardId: c.id,
+        due: c.due,
+        spreadDue: nextDue,
+        ...(syncInstalled ? { syncDue: c.sync_due ?? null, syncDueAt: c.sync_due_at ?? null } : {}),
+      });
       etude.db.run("UPDATE cards SET due = ? WHERE id = ?", nextDue, c.id);
       if (syncInstalled) {
         etude.db.run("UPDATE cards SET sync_due = ?, sync_due_at = ? WHERE id = ?", nextDue, stampIso, c.id);
@@ -359,8 +368,10 @@ export function undoSpreadBacklog(
   let restored = 0;
   etude.db.tx(() => {
     for (const item of list) {
-      if (!Number.isInteger(item.cardId) || typeof item.due !== "string") continue;
-      const res = etude.db.run("UPDATE cards SET due = ? WHERE id = ?", item.due, item.cardId);
+      if (!item || !Number.isInteger(item.cardId) || typeof item.due !== "string" || !Number.isFinite(Date.parse(item.due))) continue;
+      // A review or a manual reschedule since the spread wins over a late Undo.
+      const res = etude.db.run("UPDATE cards SET due = ? WHERE id = ? AND due = coalesce(?,due)", item.due, item.cardId, item.spreadDue ?? null);
+      if (!res.changes) continue;
       if (syncInstalled) {
         etude.db.run(
           "UPDATE cards SET sync_due = ?, sync_due_at = ? WHERE id = ?",
@@ -369,7 +380,7 @@ export function undoSpreadBacklog(
           item.cardId,
         );
       }
-      if (res.changes) restored++;
+      restored++;
     }
   });
   if (typeof input.token === "string") map.delete(input.token);
@@ -495,7 +506,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   const dayStartIso = dayStartDate.toISOString();
   const tomorrowDate = etude.nextDayStart(t, hour);
   const tomorrowIso = tomorrowDate.toISOString();
-  const dayAfterTomorrowIso = new Date(tomorrowDate.getTime() + 86_400_000).toISOString();
+  const dayAfterTomorrowIso = etude.nextDayStart(tomorrowDate, hour).toISOString();
   const aheadIso = new Date(t.getTime() + settings.learnAheadMinutes * 60_000).toISOString();
   const todayKey = sched.studyDayKey(dayStartDate);
   const todayCalDay = localDay(t);
@@ -613,6 +624,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     tomorrowDue: number;
     doneNew: number;
     doneRev: number;
+    cappedDue: number;
     lastMutationAt: string | null;
     createdToday: boolean;
   };
@@ -637,6 +649,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
         tomorrowDue: 0,
         doneNew: 0,
         doneRev: 0,
+        cappedDue: 0,
         lastMutationAt: null,
         createdToday: false,
       });
@@ -658,14 +671,18 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
       root.overdueReview += Number(a.overdue_review ?? 0);
       root.tomorrowDue += Number(a.tomorrow_due ?? 0);
     }
-    const rev = todayRevByDeck.get(a.deck_id);
-    if (rev) {
-      root.doneNew += rev.doneNew;
-      root.doneRev += rev.doneRev;
-      if (rev.lastTs && (!root.lastMutationAt || rev.lastTs > root.lastMutationAt)) root.lastMutationAt = rev.lastTs;
-    }
     if (a.last_updated && (!root.lastMutationAt || a.last_updated > root.lastMutationAt)) root.lastMutationAt = a.last_updated;
     if (a.last_created && a.last_created >= dayStartIso) root.createdToday = true;
+  }
+
+  for (const [deckId, rev] of todayRevByDeck.entries()) {
+    const d = deckById.get(deckId);
+    if (!d) continue;
+    const root = roots.get(rootNameOf(d.name));
+    if (!root) continue;
+    root.doneNew += rev.doneNew;
+    root.doneRev += rev.doneRev;
+    if (rev.lastTs && (!root.lastMutationAt || rev.lastTs > root.lastMutationAt)) root.lastMutationAt = rev.lastTs;
   }
 
   let dueReview = 0;
@@ -693,6 +710,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     }
     const newCap = Math.min(r.rawNew, newRoom);
     const totalDue = revCap + r.dueLearning + newCap;
+    r.cappedDue = totalDue;
 
     dueReview += revCap;
     dueLearning += r.dueLearning;
@@ -751,12 +769,12 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     daysSinceLastReview = Math.max(0, dayDiff(lastDayKey, todayKey));
   }
 
-  // Distinct active study days (fast scan over indexed ts values).
+  // Distinct active study days (fast scan over indexed ts values; minute precision preserves half/quarter-hour UTC offsets).
   const activeDaySet = new Set<string>();
   for (const row of db.all<{ d: string }>(
-    "SELECT DISTINCT substr(ts, 1, 13) AS d FROM reviews WHERE practice = 0",
+    "SELECT DISTINCT substr(ts, 1, 16) AS d FROM reviews WHERE practice = 0",
   )) {
-    const dt = new Date(row.d + ":00:00Z");
+    const dt = new Date(row.d + ":00Z");
     if (!Number.isNaN(dt.getTime())) activeDaySet.add(sched.studyDayKey(etude.dayStart(dt, hour)));
   }
   const activeDays = activeDaySet.size;
@@ -881,7 +899,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   let latestNote: { id: string; title: string } | null = null;
 
   if (hasNotesTable) {
-    const noteRows = db.all<{
+    type NoteRow = {
       id: string;
       kind: string;
       title: string;
@@ -892,13 +910,26 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
       file: string | null;
       created: string;
       updated: string;
-    }>(
-      `SELECT id, kind, title, icon, doc, text, scene, file, created, updated
-       FROM notes
-       WHERE archived = 0 AND kind IN ('page', 'canvas', 'pdf')
-       ORDER BY updated DESC
-       LIMIT 32`,
-    );
+    };
+    const noteRows = hasVisits
+      ? db.all<NoteRow>(
+          `SELECT n.id, n.kind, n.title, n.icon, n.doc, n.text, n.scene, n.file, n.created, n.updated
+           FROM notes n
+           LEFT JOIN local_home_visits v1 ON v1.kind = n.kind AND v1.id = n.id AND v1.dwell_ms >= ?
+           LEFT JOIN local_home_visits v2 ON v2.kind = 'page' AND v2.id = n.id AND v2.dwell_ms >= ?
+           WHERE n.archived = 0 AND n.kind IN ('page', 'canvas', 'pdf')
+           ORDER BY MAX(COALESCE(n.updated, ''), COALESCE(v1.visited_at, ''), COALESCE(v2.visited_at, '')) DESC
+           LIMIT 32`,
+          HOME_MIN_DWELL_MS,
+          HOME_MIN_DWELL_MS,
+        )
+      : db.all<NoteRow>(
+          `SELECT id, kind, title, icon, doc, text, scene, file, created, updated
+           FROM notes
+           WHERE archived = 0 AND kind IN ('page', 'canvas', 'pdf')
+           ORDER BY updated DESC
+           LIMIT 32`,
+        );
 
     const rankedNotes = noteRows
       .map((n) => {
@@ -966,13 +997,24 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   }
 
   if (hasAgentTables) {
-    const convRows = db.all<{ id: string; title: string; created: string; updated: string }>(
-      `SELECT c.id, c.title, c.created, c.updated
-       FROM agent_conversations c
-       WHERE EXISTS (SELECT 1 FROM agent_messages m WHERE m.conversation_id = c.id AND m.undone = 0)
-       ORDER BY c.updated DESC
-       LIMIT 8`,
-    );
+    type ConvRow = { id: string; title: string; created: string; updated: string };
+    const convRows = hasVisits
+      ? db.all<ConvRow>(
+          `SELECT c.id, c.title, c.created, c.updated
+           FROM agent_conversations c
+           LEFT JOIN local_home_visits v ON v.kind = 'chat' AND v.id = c.id AND v.dwell_ms >= ?
+           WHERE EXISTS (SELECT 1 FROM agent_messages m WHERE m.conversation_id = c.id AND m.undone = 0)
+           ORDER BY MAX(COALESCE(c.updated, ''), COALESCE(v.visited_at, '')) DESC
+           LIMIT 8`,
+          HOME_MIN_DWELL_MS,
+        )
+      : db.all<ConvRow>(
+          `SELECT c.id, c.title, c.created, c.updated
+           FROM agent_conversations c
+           WHERE EXISTS (SELECT 1 FROM agent_messages m WHERE m.conversation_id = c.id AND m.undone = 0)
+           ORDER BY c.updated DESC
+           LIMIT 8`,
+        );
     const rankedChats = convRows
       .map((c) => {
         const v = visits.get(`chat:${c.id}`);
@@ -1020,7 +1062,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
 
     for (const { r, ts } of rankedDecks) {
       if (jumpBackIn.length >= 4) break;
-      const due = r.dueLearning + r.rawReview + r.rawNew;
+      const due = r.cappedDue;
       const studied = Math.max(0, r.cards - r.unseen);
       const progressPct = r.cards > 0 ? Math.round((studied / r.cards) * 100) : 0;
       jumpBackIn.push({

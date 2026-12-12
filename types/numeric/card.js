@@ -39,7 +39,7 @@ etude.onResult(({ grade, key }) => {
     const given = String(el.value ?? "").trim();
     // What you wrote, struck through when it's wrong; then the expected value, big.
     part.querySelector(".ex-yours").innerHTML = given
-      ? `<span data-i18n-slots="card.numeric.youWrote" data-i18n-fallback="You wrote {answer}">${etude.escape(etude.t("card.numeric.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b data-i18n-slot="answer" class="${ok ? "ok" : "no"}">${etude.escape(given)}${/[a-zµμ%]/i.test(given) ? "" : unit}</b>`)}</span>`
+      ? `<span data-i18n-slots="card.numeric.youWrote" data-i18n-fallback="You wrote {answer}">${etude.escape(etude.t("card.numeric.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", () => `<b data-i18n-slot="answer" class="${ok ? "ok" : "no"}">${etude.escape(given)}${/[a-zµμ%]/i.test(given) ? "" : unit}</b>`)}</span>`
       : document.body.dataset.preview
         ? ""
         : `<span data-i18n="card.numeric.leftBlank">${etude.escape(etude.t("card.numeric.leftBlank", "You left it blank"))}</span>`;

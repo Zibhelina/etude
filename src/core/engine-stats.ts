@@ -54,11 +54,12 @@ export function archiveSummary(host: StatsHost) {
   const tomorrow = host.nextDayStart(t);
   const byDay = new Map<string, boolean>();
   return roots.map((r) => {
-    const like = r.name.replace(/[\\%_]/g, "\\$&") + "::%";
+    const prefix = r.name + "::";
     const cards = host.db.all<CardRow & { deck: string; type: string }>(
-      "SELECT c.*, d.name AS deck, i.type FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE i.archived = 0 AND (d.name = ? OR d.name LIKE ? ESCAPE '\\')",
+      "SELECT c.*, d.name AS deck, i.type FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE i.archived = 0 AND (d.name = ? OR substr(d.name, 1, length(?)) = ?)",
       r.name,
-      like,
+      prefix,
+      prefix,
     );
     const studied: { at: number; f: ReturnType<typeof sched.toFsrs>; e: ReturnType<typeof sched.engine> }[] = [];
     let last = 0, due = 0;
@@ -324,11 +325,7 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
     return `${ds.getFullYear()}-${String(ds.getMonth() + 1).padStart(2, "0")}-${String(ds.getDate()).padStart(2, "0")}`;
   };
   // Calendar days can be 23 or 25 hours long, so step by date, not by 24 h.
-  const dayAt = (offset: number) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + offset);
-    return d;
-  };
+  const dayAt = (offset: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset, dayHour);
   const since = dayAt(-(days - 1));
   const since30 = dayAt(-29);
   const rvFrom = `FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id`;
@@ -371,9 +368,21 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
       if (r.rating > 1) passed++;
     }
   }
-  // Consecutive study days ending today (or yesterday, if today has nothing yet).
+  // Consecutive study days ending today (or yesterday, if today has nothing yet),
+  // across all non-practice reviews matching the scope so a short `days` window never caps the streak.
+  const streakDays = new Set<string>(byDay.keys());
+  if (days < 2 || streakDays.has(dayKey(today)) || streakDays.has(dayKey(dayAt(-1)))) {
+    for (const r of host.db.all<{ m: string }>(
+      `SELECT DISTINCT substr(r.ts, 1, 16) AS m ${rvFrom} WHERE r.ts < ? AND r.practice = 0 AND ${where}`,
+      sinceIso,
+      ...params,
+    )) {
+      const dt = new Date(r.m + ":00Z");
+      if (!Number.isNaN(dt.getTime())) streakDays.add(dayKey(dt));
+    }
+  }
   let streak = 0;
-  for (let i = byDay.has(dayKey(today)) ? 0 : -1; byDay.has(dayKey(dayAt(i))); i--) streak++;
+  for (let i = streakDays.has(dayKey(today)) ? 0 : -1; streakDays.has(dayKey(dayAt(i))); i--) streak++;
 
   // Grading verdicts from answered attempts (practice included: a verdict is a verdict).
   const verdicts = { correct: 0, partial: 0, incorrect: 0, ungraded: 0 };

@@ -170,12 +170,12 @@ export class Activity {
     this.prune(p, at.getTime());
     const dayHour = this.e.settings().dayStartHour;
     const today = this.e.dayStart(at, dayHour);
-    const start = new Date(today);
-    start.setDate(start.getDate() - (days - 1));
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1), dayHour, 0, 0, 0);
     const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const dayList: { day: string; ms: number; typed: number; words: number; pasted: number }[] = [];
     const byDay = new Map<string, (typeof dayList)[number]>();
-    for (let d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) {
+    for (let i = 0; i < days; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i, dayHour, 0, 0, 0);
       const row = { day: key(d), ms: 0, typed: 0, words: 0, pasted: 0 };
       dayList.push(row);
       byDay.set(row.day, row);

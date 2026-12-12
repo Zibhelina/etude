@@ -123,19 +123,33 @@ function openCopy(buf: Buffer): { db: DatabaseSync | SqlConnection; close: () =>
   }
   const dir = mkdtempSync(join(tmpdir(), "etude-anki-"));
   const file = join(dir, "collection.db");
-  writeFileSync(file, buf);
-  const patch = new DatabaseSync(file);
-  patch.enableDefensive(false);
-  patch.exec("PRAGMA writable_schema = ON");
-  patch.prepare(UNICASE_PATCH).run();
-  patch.exec("PRAGMA writable_schema = OFF");
-  patch.close();
-  const db = new DatabaseSync(file, { readOnly: true });
+  let patch: DatabaseSync | null = null;
+  let db: DatabaseSync | null = null;
+  try {
+    writeFileSync(file, buf);
+    patch = new DatabaseSync(file);
+    patch.enableDefensive(false);
+    patch.exec("PRAGMA writable_schema = ON");
+    patch.prepare(UNICASE_PATCH).run();
+    patch.exec("PRAGMA writable_schema = OFF");
+    patch.close();
+    patch = null;
+    db = new DatabaseSync(file, { readOnly: true });
+  } catch (err) {
+    try { patch?.close(); } catch {}
+    try { db?.close(); } catch {}
+    try { rmSync(dir, { recursive: true, force: true }); } catch {}
+    throw err;
+  }
+  const reader = db;
   return {
-    db,
+    db: reader,
     close: () => {
-      db.close();
-      rmSync(dir, { recursive: true, force: true });
+      try {
+        reader.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     },
   };
 }

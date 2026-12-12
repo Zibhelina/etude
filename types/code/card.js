@@ -21,7 +21,7 @@ const refreshEditorLocale = () => editor.setAriaLabel(etude.t("card.editor.codeA
 etude.onLocale(refreshEditorLocale);
 refreshEditorLocale();
 host.querySelector(".e-editor-loading")?.remove();
-if (etude.mode === "answer") editor.focus();
+if (etude.mode === "answer" && !(window.parent !== window && navigator.userActivation && !navigator.userActivation.hasBeenActive && !document.hasFocus())) editor.focus();
 
 etude.onResult(async ({ grade, key }) => {
   editor.setReadOnly(true);

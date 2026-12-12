@@ -17,7 +17,7 @@ import type { SqlConnection, SqlValue as SQLInputValue } from "./sql.ts";
 
 export class QueryError extends Error {}
 
-type Token = { kind: "term"; text: string; neg: boolean } | { kind: "or" } | { kind: "open"; neg: boolean } | { kind: "close" };
+type Token = { kind: "term"; text: string; neg: boolean; quoted: boolean } | { kind: "or" } | { kind: "open"; neg: boolean } | { kind: "close" };
 
 function tokenize(q: string): Token[] {
   const out: Token[] = [];
@@ -30,16 +30,24 @@ function tokenize(q: string): Token[] {
     if (q[i] === "(") { out.push({ kind: "open", neg }); i++; continue; }
     if (q[i] === ")") { out.push({ kind: "close" }); i++; continue; }
     let text = "";
+    let quoted = false;
+    let firstQuoteAt = -1;
     while (i < q.length && !/[\s()]/.test(q[i])) {
       if (q[i] === '"') {
+        if (firstQuoteAt === -1) firstQuoteAt = text.length;
+        quoted = true;
         const end = q.indexOf('"', i + 1);
         if (end === -1) throw new QueryError("unclosed quote");
         text += q.slice(i + 1, end);
         i = end + 1;
       } else text += q[i++];
     }
-    if (!neg && (text === "OR" || text === "or")) out.push({ kind: "or" });
-    else if (text) out.push({ kind: "term", text, neg });
+    if (!neg && !quoted && (text === "OR" || text === "or")) out.push({ kind: "or" });
+    else if (text) {
+      const colonAt = text.indexOf(":");
+      const quotedKey = quoted && (colonAt === -1 || firstQuoteAt <= colonAt);
+      out.push({ kind: "term", text, neg, quoted: quotedKey });
+    }
   }
   return out;
 }
@@ -119,6 +127,8 @@ export interface SearchLookup {
   fieldNames?(key: string): string[];
   /** Ids of the cards `is:leftover` finds. */
   leftoverCards?(): number[];
+  /** Unrated scripts keep their exact due time even in review. */
+  laterTimedReviews?(): number[];
   /** Start of the next study day: `is:due` takes a review card due before it, as the study queue does. Without it, `now`. */
   tomorrow?: Date;
 }
@@ -132,8 +142,8 @@ export function compile(query: string, now = new Date(), lookup: SearchLookup = 
   const words: string[] = [];
   let negated = 0;
 
-  const term = (text: string, neg: boolean): string => {
-    const m = /^([A-Za-z_]\w*):(.*)$/.exec(text);
+  const term = (text: string, neg: boolean, quoted: boolean): string => {
+    const m = quoted ? null : /^([A-Za-z_]\w*):(.*)$/.exec(text);
     if (!m) {
       if (!neg && !negated) words.push(text);
       params.push(`%${like(fold(text))}%`, `%${like(text)}%`);
@@ -163,8 +173,13 @@ export function compile(query: string, now = new Date(), lookup: SearchLookup = 
           case "learn": return "c.state IN (1, 3)";
           case "review": return "c.state = 2";
           case "relearning": return "c.state = 3";
-          // As the queue: a review card on its study day, a learning card at its time.
-          case "due": params.push((lookup.tomorrow ?? now).toISOString(), iso); return "((c.state = 2 AND c.due < ?) OR (c.state IN (1, 3) AND c.due <= ?))";
+          case "due": {
+            const later = lookup.laterTimedReviews?.();
+            params.push((lookup.tomorrow ?? now).toISOString());
+            if (later?.length) params.push(JSON.stringify(later));
+            params.push(iso);
+            return `((c.state = 2 AND c.due < ?${later?.length ? " AND c.id NOT IN (SELECT value FROM json_each(?))" : ""}) OR (c.state IN (1, 3) AND c.due <= ?))`;
+          }
           case "suspended": return "c.suspended = 1";
           case "buried": params.push(iso); return "(c.buried_until IS NOT NULL AND c.buried_until > ?)";
           case "archived": mentionsArchived = true; return "i.archived = 1";
@@ -179,23 +194,39 @@ export function compile(query: string, now = new Date(), lookup: SearchLookup = 
       case "prop": {
         const p = /^([a-z]+)(<=|>=|!=|=|<|>)(-?\d+(?:\.\d+)?)$/i.exec(val);
         if (!p) throw new QueryError(`bad prop:${val}`);
-        const [, name, op, num] = p;
+        const [, rawName, op, num] = p;
+        const name = rawName.toLowerCase();
+        const n = Number(num);
+        if (!Number.isFinite(n)) throw new QueryError(`bad prop:${val}`);
         if (name === "due") {
-          params.push(new Date(now.getTime() + Number(num) * 86400_000).toISOString());
+          const ms = now.getTime() + n * 86400_000;
+          const dt = new Date(ms);
+          if (!Number.isFinite(ms) || Number.isNaN(dt.getTime())) throw new QueryError(`bad prop:${val}`);
+          params.push(dt.toISOString());
           return `(c.state != 0 AND c.due ${op === "=" ? "<=" : op} ?)`;
         }
-        const col = PROPS[name.toLowerCase()];
-        if (!col) throw new QueryError(`unknown prop ${name}`);
-        params.push(Number(num));
+        if (!Object.hasOwn(PROPS, name)) throw new QueryError(`unknown prop ${rawName}`);
+        const col = PROPS[name];
+        params.push(n);
         return `${col} ${op} ?`;
       }
       case "rated": {
-        const [days, rating] = val.split(":");
+        const parts = val.split(":");
+        if (parts.length > 2) throw new QueryError(`bad rated:${val}`);
+        const [days, rating] = parts;
         const n = Number(days);
-        if (!Number.isFinite(n) || n <= 0) throw new QueryError(`bad rated:${val}`);
-        params.push(new Date(now.getTime() - n * 86400_000).toISOString());
+        if (!days || !Number.isFinite(n) || n <= 0) throw new QueryError(`bad rated:${val}`);
+        const ms = now.getTime() - n * 86400_000;
+        const dt = new Date(ms);
+        if (!Number.isFinite(ms) || Number.isNaN(dt.getTime())) throw new QueryError(`bad rated:${val}`);
+        params.push(dt.toISOString());
         let extra = "";
-        if (rating) { params.push(Number(rating)); extra = " AND r.rating = ?"; }
+        if (rating !== undefined) {
+          const r = Number(rating);
+          if (!rating || !Number.isInteger(r) || r < 1 || r > 4) throw new QueryError(`bad rated:${val}`);
+          params.push(r);
+          extra = " AND r.rating = ?";
+        }
         return `EXISTS (SELECT 1 FROM reviews r WHERE r.card_id = c.id AND r.ts >= ?${extra})`;
       }
       default: {
@@ -215,7 +246,7 @@ export function compile(query: string, now = new Date(), lookup: SearchLookup = 
   const unit = (): string | null => {
     const t = tokens[pos];
     if (!t) return null;
-    if (t.kind === "term") { pos++; const s = term(t.text, t.neg); return t.neg ? `NOT ${s}` : s; }
+    if (t.kind === "term") { pos++; const s = term(t.text, t.neg, t.quoted); return t.neg ? `NOT ${s}` : s; }
     if (t.kind === "open") {
       pos++;
       if (t.neg) negated++;

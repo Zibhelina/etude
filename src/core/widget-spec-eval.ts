@@ -148,12 +148,12 @@ export function evaluateExpr(
 
   function parseMulDiv(depth: number): number {
     if (depth > MAX_DEPTH) throw new Error("Expression too deeply nested");
-    let left = parsePow(depth + 1);
+    let left = parseUnary(depth + 1);
     while (true) {
       const t = peek();
       if (t?.type === "op" && (t.value === "*" || t.value === "/" || t.value === "%")) {
         consume();
-        const right = parsePow(depth + 1);
+        const right = parseUnary(depth + 1);
         if (t.value === "*") left = left * right;
         else if (t.value === "/") left = right === 0 ? 0 : left / right;
         else left = right === 0 ? 0 : left % right;
@@ -164,18 +164,6 @@ export function evaluateExpr(
     return left;
   }
 
-  function parsePow(depth: number): number {
-    if (depth > MAX_DEPTH) throw new Error("Expression too deeply nested");
-    const base = parseUnary(depth + 1);
-    const t = peek();
-    if (t?.type === "op" && t.value === "^") {
-      consume();
-      const exp = parsePow(depth + 1);
-      return Math.pow(base, exp);
-    }
-    return base;
-  }
-
   function parseUnary(depth: number): number {
     if (depth > MAX_DEPTH) throw new Error("Expression too deeply nested");
     const t = peek();
@@ -184,7 +172,19 @@ export function evaluateExpr(
       const val = parseUnary(depth + 1);
       return t.value === "-" ? -val : val;
     }
-    return parsePrimary(depth + 1);
+    return parsePow(depth + 1);
+  }
+
+  function parsePow(depth: number): number {
+    if (depth > MAX_DEPTH) throw new Error("Expression too deeply nested");
+    const base = parsePrimary(depth + 1);
+    const t = peek();
+    if (t?.type === "op" && t.value === "^") {
+      consume();
+      const exp = parseUnary(depth + 1);
+      return Math.pow(base, exp);
+    }
+    return base;
   }
 
   function parsePrimary(depth: number): number {

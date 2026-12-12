@@ -270,12 +270,35 @@ class WasmConnection implements SqlConnection {
 
   /** `ATTACH` for an image in memory: there are no files for ATTACH to open here. */
   attachImage(schema: string, bytes: Uint8Array) {
-    this.db.exec(`ATTACH DATABASE ':memory:' AS "${schema.replace(/"/g, '""')}"`);
-    const { capi, wasm } = this.s;
-    const p = wasm.allocFromTypedArray(bytes);
-    const flags = capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE;
-    const rc = capi.sqlite3_deserialize(this.db.pointer, schema, p, bytes.length, bytes.length, flags);
-    if (rc) throw sqlError(this.s, this.db, new Error(`could not attach the image (sqlite rc ${rc})`));
+    // Validate SQLite header before attaching so corrupt bytes never poison an attached schema slot.
+    if (bytes.length > 0) {
+      const MAGIC = "SQLite format 3\0";
+      const okMagic = bytes.length >= 100 && MAGIC.split("").every((ch, i) => bytes[i] === ch.charCodeAt(0));
+      const rawPs = okMagic ? (bytes[16] << 8) | bytes[17] : 0;
+      const ps = rawPs === 1 ? 65536 : rawPs;
+      if (!okMagic || ps < 512 || ps > 65536 || (ps & (ps - 1)) !== 0 || bytes.length < ps) {
+        throw sqlError(this.s, this.db, new Error("file is not a database"));
+      }
+    }
+    const quoted = `"${schema.replace(/"/g, '""')}"`;
+    this.db.exec(`ATTACH DATABASE ':memory:' AS ${quoted}`);
+    try {
+      const { capi, wasm } = this.s;
+      if (bytes[18] === 2 || bytes[19] === 2) {
+        bytes = bytes.slice();
+        bytes[18] = 1;
+        bytes[19] = 1;
+      }
+      const p = wasm.allocFromTypedArray(bytes);
+      const flags = capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE;
+      const rc = capi.sqlite3_deserialize(this.db.pointer, schema, p, bytes.length, bytes.length, flags);
+      if (rc) throw sqlError(this.s, this.db, new Error(`could not attach the image (sqlite rc ${rc})`));
+    } catch (err) {
+      try {
+        this.db.exec(`DETACH DATABASE ${quoted}`);
+      } catch {}
+      throw err;
+    }
   }
 
   close(): void {

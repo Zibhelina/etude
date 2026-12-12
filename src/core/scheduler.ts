@@ -83,7 +83,8 @@ export function capToDeadline(due: Date, now: Date, cfg: PresetConfig): Date {
   if (due <= latest) return due;
   // Split the time left in half so a well-known card still gets one more look before the exam.
   const half = new Date(now.getTime() + (deadline.getTime() - now.getTime()) / 2);
-  return latest > now ? (half < latest ? half : latest) : half;
+  const target = latest > now ? (half < latest ? half : latest) : half;
+  return due < target ? due : target;
 }
 
 export interface ScheduleResult {
@@ -194,7 +195,7 @@ export function studyDayStart(at: Date, dayStartHour: number, utc = false): Date
     if (d > at) d.setUTCDate(d.getUTCDate() - 1);
   } else {
     d.setHours(dayStartHour, 0, 0, 0);
-    if (d > at) d.setDate(d.getDate() - 1);
+    if (d > at) return new Date(at.getFullYear(), at.getMonth(), at.getDate() - 1, dayStartHour);
   }
   return d;
 }

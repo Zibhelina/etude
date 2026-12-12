@@ -38,6 +38,7 @@ const inline = (el) => styleOf(el).display.startsWith("inline");
 const words = (n) => {
   if (n.nodeType === 3) return !!n.textContent.trim();
   if (n.nodeType !== 1 || n.matches(UNSAID) || styleOf(n).display === "none") return false;
+  if (n.classList.contains("katex")) return true;
   return [...n.childNodes].some(words);
 };
 const rectsOf = (n) => {
@@ -118,6 +119,7 @@ function wordsBeside(box, inner, visible) {
     if (n === inner) continue;
     if (n.nodeType === 3 && n.textContent.trim()) return true;
     if (n.nodeType !== 1 || n.matches(UNSAID) || layered(n) || !visible(n)) continue;
+    if (n.classList.contains("katex")) return true;
     if (wordsBeside(n, inner, visible)) return true;
   }
   return false;
@@ -180,7 +182,9 @@ export function promptOf(root, skip = [], visible = shown, until = null) {
       if (n.nodeType !== 1 || skip.includes(n) || n.matches(UNSAID) || layered(n) || !visible(n)) continue;
       // KaTeX keeps the formula's source beside what it draws: say it as written.
       if (n.classList.contains("katex")) {
-        words += ` ${n.querySelector("annotation")?.textContent ?? ""} `;
+        const tex = n.getAttribute("data-etude-tex") || n.querySelector("annotation")?.textContent || "";
+        if (tex) owner ??= block;
+        words += ` ${tex} `;
         continue;
       }
       if (n.localName === "br") {
@@ -411,8 +415,9 @@ export function stickyPromptOf(root, visible = shown) {
         }
         if (n.matches(UNSAID) || layered(n) || !visible(n)) continue;
         if (n.classList.contains("katex")) {
-          owner ??= block;
-          words += ` ${n.querySelector("annotation")?.textContent ?? ""} `;
+          const tex = n.getAttribute("data-etude-tex") || n.querySelector("annotation")?.textContent || "";
+          if (tex) owner ??= block === root ? n : block;
+          words += ` ${tex} `;
           continue;
         }
         if (n.localName === "br") {

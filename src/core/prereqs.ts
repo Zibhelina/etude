@@ -196,7 +196,7 @@ export class Prereqs {
     for (const r of db.all<{ item_id: string; tag: string }>(
       "SELECT t.item_id, t.tag FROM item_tags t JOIN items i ON i.id = t.item_id JOIN decks d ON d.id = i.deck_id WHERE i.archived = 0 AND d.archived = 0 AND (t.tag LIKE 'concept::%' OR t.tag LIKE 'needs::%') ORDER BY t.tag",
     )) {
-      const concept = r.tag.startsWith(CONCEPT);
+      const concept = r.tag.toLowerCase().startsWith(CONCEPT);
       const path = r.tag.slice(concept ? CONCEPT.length : NEEDS.length);
       if (!path) continue;
       const m = concept ? itemConcepts : itemNeeds;

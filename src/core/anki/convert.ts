@@ -71,6 +71,7 @@ export interface ImportPlan {
 
 export interface ConvertOptions {
   deckPrefix?: string;
+  dayStartHour?: number;
   scheduling: boolean;
   media: Map<string, () => Buffer>;
 }
@@ -117,13 +118,35 @@ function mediaUrl(name: string) {
   return `/media/anki/${encodeURIComponent(name)}`;
 }
 
+function resolveMediaName(raw: string, media: Map<string, () => Buffer>): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (media.has(trimmed)) return trimmed;
+  try {
+    const decoded = decodeURIComponent(trimmed);
+    if (media.has(decoded)) return decoded;
+  } catch {
+    // Malformed percent-encoding: leave untouched.
+  }
+  return null;
+}
+
 function rewriteMedia(html: string, media: Map<string, () => Buffer>): string {
   if (!media.size) return html;
-  const known = (u: string) => media.has(u.trim());
+  const resolve = (u: string) => resolveMediaName(u, media);
   return html
-    .replace(/\[sound:([^\]]+)\]/gi, (m, name: string) => (known(name) ? `<audio controls preload="none" src="${mediaUrl(name)}"></audio>` : m))
-    .replace(/\b(src|href)\s*=\s*(["'])([^"']+)\2/gi, (m, attr: string, q: string, url: string) => (known(url) ? `${attr}=${q}${mediaUrl(url)}${q}` : m))
-    .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (m, q: string, url: string) => (known(url) ? `url(${q}${mediaUrl(url)}${q})` : m));
+    .replace(/\[sound:([^\]]+)\]/gi, (m, name: string) => {
+      const resolved = resolve(name);
+      return resolved ? `<audio controls preload="none" src="${mediaUrl(resolved)}"></audio>` : m;
+    })
+    .replace(/\b(src|href)\s*=\s*(["'])([^"']+)\2/gi, (m, attr: string, q: string, url: string) => {
+      const resolved = resolve(url);
+      return resolved ? `${attr}=${q}${mediaUrl(resolved)}${q}` : m;
+    })
+    .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (m, q: string, url: string) => {
+      const resolved = resolve(url);
+      return resolved ? `url(${q}${mediaUrl(resolved)}${q})` : m;
+    });
 }
 
 // ------------------------------------------------------------------ rendering (runs in prepare)
@@ -355,7 +378,7 @@ if (HAS_TYPE) {
     etude.setReady(false);
     input.addEventListener("input", () => etude.setReady(input.value.trim().length > 0));
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); etude.submit(); } });
-    input.focus();
+    if (!(window.parent !== window && navigator.userActivation && !navigator.userActivation.hasBeenActive && !document.hasFocus())) input.focus();
   }
 }
 etude.onResult(({ key, answer }) => show((key || {}).answerHtml, answer));
@@ -442,7 +465,7 @@ function buildType(nt: AnkiNotetype, ids: Map<number, string>, used: Set<string>
     cloze: nt.cloze,
   };
 
-  const prepare = RENDERER.replace("__ANKI__", JSON.stringify(data));
+  const prepare = RENDERER.replace("__ANKI__", () => JSON.stringify(data));
 
   // Cloze types get one face per cloze number used; standard ones only the templates that can exist.
   let facesWhen: string | undefined;
@@ -527,14 +550,8 @@ function presetConfig(cfg: AnkiDeckConfig | undefined): Partial<PresetConfig> {
 
 /** Review-card due dates are day numbers counted from the collection's creation day. */
 function dayDate(created: number, day: number, dayStartHour: number): Date {
-  const d = new Date((created + day * 86_400) * 1000);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), dayStartHour, 0, 0, 0);
-}
-
-function addDays(d: Date, days: number) {
-  const x = new Date(d);
-  x.setDate(x.getDate() + days);
-  return x;
+  const d = new Date(created * 1000);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, dayStartHour);
 }
 
 const isDayDue = (c: AnkiCard) => c.queue === 2 || c.queue === 3 || c.type === 2;
@@ -588,22 +605,26 @@ function planCard(
     row = { ...row, ...next };
   }
 
-  const due = isDayDue(card)
-    ? dayDate(created, card.originalDeckId ? card.originalDue : card.due, dayStartHour)
-    : new Date((card.originalDeckId ? card.originalDue : card.due) * 1000);
+  const state = card.type === 2 ? 2 : card.type === 3 ? 3 : card.type === 1 ? 1 : 0;
+  const due =
+    state === 0
+      ? new Date()
+      : isDayDue(card)
+        ? dayDate(created, card.originalDeckId ? card.originalDue : card.due, dayStartHour)
+        : new Date((card.originalDeckId ? card.originalDue : card.due) * 1000);
   const dueIso = (Number.isNaN(due.getTime()) ? new Date() : due).toISOString();
 
-  const state = card.type === 2 ? 2 : card.type === 3 ? 3 : card.type === 1 ? 1 : 0;
   const fsrs = fsrsState(card);
   const lastReview = fsrs ? new Date(fsrs.lrt * 1000).toISOString() : (row.last_review ?? null);
   const stability = fsrs ? fsrs.s : row.stability;
   const difficulty = fsrs ? fsrs.d : row.difficulty;
   const totalSteps = state === 3 ? cfg.relearningSteps.length : cfg.learningSteps.length;
-  const learningSteps = state === 1 || state === 3 ? Math.max(0, totalSteps - Math.max(0, card.left)) : 0;
+  const remainingSteps = card.left > 0 ? card.left % 1000 : 0;
+  const learningSteps = state === 1 || state === 3 ? Math.max(0, totalSteps - remainingSteps) : 0;
 
   const buried = card.queue === -2 || card.queue === -3;
-  const tomorrow = addDays(new Date(), 1);
-  const buriedUntil = buried ? new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), dayStartHour, 0, 0, 0).toISOString() : null;
+  const today = sched.studyDayStart(new Date(), dayStartHour);
+  const buriedUntil = buried ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, dayStartHour).toISOString() : null;
 
   return {
     itemId,
@@ -734,7 +755,7 @@ export function convertCollection(col: AnkiCollection, opts: ConvertOptions): Im
     cardsByNote.set(c.noteId, list);
   }
 
-  const dayStartHour = 4;
+  const dayStartHour = opts.dayStartHour ?? 4;
   let skippedReviews = 0;
   const homeDeckOf = (note: AnkiNote) => {
     const noteCards = cardsByNote.get(note.id) ?? [];

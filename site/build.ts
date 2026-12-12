@@ -268,7 +268,8 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       `<a href="${pageRelHref(slug, currentLoc, null)}" hreflang="en" lang="en"${currentLoc === null ? ' aria-current="page"' : ""} onclick="try{localStorage.setItem('etude.site.lang','en')}catch{}">English</a>`,
       ...siteLocales.map((loc) => {
         const s = localeStrings.get(loc);
-        return `<a href="${pageRelHref(slug, currentLoc, loc)}" hreflang="${loc}" lang="${loc}"${currentLoc === loc ? ' aria-current="page"' : ""} onclick="try{localStorage.setItem('etude.site.lang',${JSON.stringify(loc)})}catch{}">${attr(s.nativeName ?? loc)}</a>`;
+        const locJs = loc.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        return `<a href="${pageRelHref(slug, currentLoc, loc)}" hreflang="${attr(loc)}" lang="${attr(loc)}"${currentLoc === loc ? ' aria-current="page"' : ""} onclick="try{localStorage.setItem('etude.site.lang','${attr(locJs)}')}catch{}">${attr(s.nativeName ?? loc)}</a>`;
       }),
     ];
     return `<span class="footer-langs" aria-label="${attr(ariaLabel)}">${items.join("")}</span>`;

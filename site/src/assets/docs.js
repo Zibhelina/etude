@@ -170,8 +170,13 @@ const CANONICAL_URL = document.querySelector('link[rel="canonical"]')?.getAttrib
   function loadIndex() {
     if (!indexPromise) {
       indexPromise = fetch(`${DOCS_ROOT}search-index.json`)
-        .then((r) => (r.ok ? r.json() : []))
-        .catch(() => []);
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .then((index) => {
+          if (Array.isArray(index)) return index;
+          indexPromise = null;
+          return [];
+        });
     }
     return indexPromise;
   }
@@ -181,12 +186,20 @@ const CANONICAL_URL = document.querySelector('link[rel="canonical"]')?.getAttrib
   }
 
   function highlight(text, terms) {
-    let out = escapeHtml(text);
-    for (const t of terms) {
-      if (t.length < 2) continue;
-      const re = new RegExp(`(${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
-      out = out.replace(re, "<mark>$1</mark>");
+    const raw = String(text ?? "");
+    const clean = [...new Set((terms || []).filter((t) => typeof t === "string" && t.length >= 2))]
+      .sort((a, b) => b.length - a.length);
+    if (!clean.length) return escapeHtml(raw);
+    const re = new RegExp(clean.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
+    let out = "";
+    let last = 0;
+    for (const m of raw.matchAll(re)) {
+      const idx = m.index ?? 0;
+      if (idx > last) out += escapeHtml(raw.slice(last, idx));
+      out += `<mark>${escapeHtml(m[0])}</mark>`;
+      last = idx + m[0].length;
     }
+    if (last < raw.length) out += escapeHtml(raw.slice(last));
     return out;
   }
 

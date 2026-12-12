@@ -900,7 +900,15 @@ if (exam) {
     const grid = $("[data-market-grid]", box), count = $("[data-market-count]", box), tabs = $$("[data-kind]", box);
     const RAW = "https://raw.githubusercontent.com/Zibhelina/etude-market/main";
     let entries = [], kind = box.querySelector('[data-kind][aria-selected="true"]')?.dataset.kind ?? "deck";
-    const v = (t, k, d) => t?.vars?.[k] ?? d;
+    const SAFE_COLOR_RE = /^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]{1,32}|(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\([#a-zA-Z0-9,.%\s/+_-]+\)|color-mix\([#a-zA-Z0-9(),.%\s/+_-]+\))$/;
+    const safeColor = (val, fallback) => {
+      if (typeof val !== "string") return fallback;
+      const s = val.trim();
+      if (!s || s.length > 128) return fallback;
+      if (/(?:url|expression|import|javascript|var)\s*\(/i.test(s) || /[<>;"'\\{}]/.test(s)) return fallback;
+      return SAFE_COLOR_RE.test(s) ? s : fallback;
+    };
+    const v = (t, k, d) => safeColor(t?.vars?.[k], d);
 
     // Preview cards for the Courses modality (already built into Etude, arriving on Market soon)
     const COURSES_PREVIEW = PT ? [
@@ -922,9 +930,9 @@ if (exam) {
       const muted = v(t, "--muted-foreground", "#8e94a0");
       const hl = v(t, "--highlight", v(t, "--primary", "#7db0b3"));
       const border = v(t, "--border", "rgba(255,255,255,0.1)");
-      const cNew = v(t, "--new", v(t, "--easy", "#64a8f0"));
-      const cLearn = v(t, "--learn", v(t, "--hard", "#e79658"));
-      const cRev = v(t, "--review", v(t, "--good", "#5bc295"));
+      const cNew = esc(v(t, "--new", v(t, "--easy", "#64a8f0")));
+      const cLearn = esc(v(t, "--learn", v(t, "--hard", "#e79658")));
+      const cRev = esc(v(t, "--review", v(t, "--good", "#5bc295")));
       const s = `--t-bg:${bg};--t-side:${side};--t-card:${card};--t-fg:${fg};--t-muted:${muted};--t-hl:${hl};--t-border:${border}`;
       const rings = `<svg viewBox="0 0 46 46" width="44" height="44" style="flex:none" aria-hidden="true">
         <circle cx="23" cy="23" r="19" fill="none" stroke="${cNew}" stroke-opacity="0.2" stroke-width="3.6"/>
@@ -934,7 +942,7 @@ if (exam) {
         <circle cx="23" cy="23" r="9" fill="none" stroke="${cRev}" stroke-opacity="0.2" stroke-width="3.6"/>
         <circle cx="23" cy="23" r="9" fill="none" stroke="${cRev}" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="36 57" transform="rotate(-90 23 23)"/>
       </svg>`;
-      const rates = ["--again", "--hard", "--good", "--easy"].map((k) => `<i style="background:${v(t, k, "#888")}"></i>`).join("");
+      const rates = ["--again", "--hard", "--good", "--easy"].map((k) => `<i style="background:${esc(v(t, k, "#888"))}"></i>`).join("");
       return `<div class="mk-theme" style="${esc(s)}" aria-hidden="true">
         <div class="rail"><span class="rail-dot"></span><i class="act"></i><i></i><i></i><i></i></div>
         <div class="pane">

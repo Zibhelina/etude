@@ -62,14 +62,19 @@ $("[data-theme-toggle]")?.addEventListener("click", (e) => {
   const drawer = $("[data-nav-drawer]");
   if (toggle && drawer) {
     if (!drawer.firstElementChild) {
+      const escAttr = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const links = $$(".nav-links a")
-        .map((a) => `<a href="${a.getAttribute("href")}" data-nav-link><span>${a.textContent}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>`)
+        .map((a) => `<a href="${escAttr(a.getAttribute("href") || "")}" data-nav-link><span>${escAttr(a.textContent || "")}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>`)
         .join("");
       const footerLangs = $$(".footer-langs a");
       const langLinks = footerLangs.length
-        ? footerLangs.map((a) => `<a href="${a.getAttribute("href")}" hreflang="${a.getAttribute("hreflang") || ""}" lang="${a.getAttribute("lang") || ""}"${a.getAttribute("aria-current") ? ' aria-current="page"' : ""} onclick="${a.getAttribute("onclick") || ""}">${(a.getAttribute("lang") || "").toLowerCase().startsWith("pt") ? "PT-BR" : "EN"}</a>`).join("")
-        : `<a href="${SITE_ROOT || "./"}" aria-current="page">EN</a>`;
-      const appHref = $(".nav-open")?.getAttribute("href") || `${SITE_ROOT}app/`;
+        ? footerLangs.map((a) => {
+          const oc = a.getAttribute("onclick");
+          const ocAttr = oc ? ` onclick="${escAttr(oc)}"` : "";
+          return `<a href="${escAttr(a.getAttribute("href") || "")}" hreflang="${escAttr(a.getAttribute("hreflang") || "")}" lang="${escAttr(a.getAttribute("lang") || "")}"${a.getAttribute("aria-current") ? ' aria-current="page"' : ""}${ocAttr}>${(a.getAttribute("lang") || "").toLowerCase().startsWith("pt") ? "PT-BR" : "EN"}</a>`;
+        }).join("")
+        : `<a href="${escAttr(SITE_ROOT || "./")}" aria-current="page">EN</a>`;
+      const appHref = escAttr($(".nav-open")?.getAttribute("href") || `${SITE_ROOT}app/`);
       drawer.innerHTML = `<div class="nav-drawer-backdrop" data-nav-close></div>
         <div class="nav-drawer-panel" role="dialog" aria-modal="true" aria-label="${PT ? "Menu de navegação" : "Navigation menu"}">
           <nav class="nav-drawer-links" aria-label="${PT ? "Seções" : "Sections"}">${links}</nav>

@@ -61,7 +61,7 @@ const escAttr = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const escHtml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const stripTags = (s: string) =>
   s
@@ -103,39 +103,59 @@ function parseFrontMatter(raw: string, fileLabel: string) {
   return { meta, body: raw.slice(m[0].length).trim() };
 }
 
+function replaceTokens(
+  raw: string,
+  re: RegExp,
+  renderMatch: (m: RegExpExecArray) => string,
+): string {
+  let out = "";
+  let last = 0;
+  for (const m of raw.matchAll(re)) {
+    const idx = m.index ?? 0;
+    if (idx > last) out += escHtml(raw.slice(last, idx));
+    out += renderMatch(m);
+    last = idx + m[0].length;
+  }
+  if (last < raw.length) out += escHtml(raw.slice(last));
+  return out;
+}
+
 // Lightweight build-time syntax highlighter (zero external deps, clean semantic spans)
-function highlightCode(raw: string, langRaw: string): string {
+export function highlightCode(raw: string, langRaw: string): string {
   const lang = (langRaw || "").toLowerCase().trim();
-  const code = escHtml(raw);
-  if (!lang || lang === "text" || lang === "plain" || lang === "txt") return code;
+  if (!lang || lang === "text" || lang === "plain" || lang === "txt") return escHtml(raw);
 
   if (lang === "json" || lang === "jsonc") {
-    return code.replace(
-      /(&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;)\s*(:)|(&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;)|\b(true|false|null)\b|\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|(\/\/[^\n]*)/g,
-      (m, key, colon, str, kw, num, com) => {
-        if (key) return `<span class="tok-key">${key}</span>${colon}`;
-        if (str) return `<span class="tok-str">${str}</span>`;
-        if (kw) return `<span class="tok-kw">${kw}</span>`;
-        if (num) return `<span class="tok-num">${num}</span>`;
-        if (com) return `<span class="tok-com">${com}</span>`;
-        return m;
+    return replaceTokens(
+      raw,
+      /("(?:\\.|[^"\\\n])*")(\s*:)|("(?:\\.|[^"\\\n])*")|(\/\/[^\n]*)|\b(true|false|null)\b|(?<![\w])(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b/g,
+      (m) => {
+        const [, key, colon, str, com, kw, num] = m;
+        if (key) return `<span class="tok-key">${escHtml(key)}</span>${escHtml(colon)}`;
+        if (str) return `<span class="tok-str">${escHtml(str)}</span>`;
+        if (com) return `<span class="tok-com">${escHtml(com)}</span>`;
+        if (kw) return `<span class="tok-kw">${escHtml(kw)}</span>`;
+        if (num) return `<span class="tok-num">${escHtml(num)}</span>`;
+        return escHtml(m[0]);
       },
     );
   }
 
   if (lang === "sh" || lang === "bash" || lang === "shell" || lang === "zsh") {
-    return code
+    return raw
       .split("\n")
       .map((line) => {
-        if (/^\s*#/.test(line)) return `<span class="tok-com">${line}</span>`;
-        return line.replace(
-          /(&quot;[^&]*?&quot;|&#39;[^&]*?&#39;|'[^']*?')|(\s--?[a-zA-Z0-9_-]+)|(\b(?:etude|npm|npx|node|git|claude|curl|brew|winget|export|cd|mkdir|cat|echo)\b)|(#[^\n]*$)/g,
-          (m, str, flag, cmd, com) => {
-            if (str) return `<span class="tok-str">${str}</span>`;
-            if (flag) return `<span class="tok-key">${flag}</span>`;
-            if (cmd) return `<span class="tok-fn">${cmd}</span>`;
-            if (com) return `<span class="tok-com">${com}</span>`;
-            return m;
+        if (/^\s*#/.test(line)) return `<span class="tok-com">${escHtml(line)}</span>`;
+        return replaceTokens(
+          line,
+          /("(?:\\.|[^"\\])*"|'[^']*')|((?:^|\s)#[^\n]*$)|(\s--?[a-zA-Z0-9_-]+)|(\b(?:etude|npm|npx|node|git|claude|curl|brew|winget|export|cd|mkdir|cat|echo)\b)/g,
+          (m) => {
+            const [, str, com, flag, cmd] = m;
+            if (str) return `<span class="tok-str">${escHtml(str)}</span>`;
+            if (com) return `<span class="tok-com">${escHtml(com)}</span>`;
+            if (flag) return `<span class="tok-key">${escHtml(flag)}</span>`;
+            if (cmd) return `<span class="tok-fn">${escHtml(cmd)}</span>`;
+            return escHtml(m[0]);
           },
         );
       })
@@ -143,55 +163,63 @@ function highlightCode(raw: string, langRaw: string): string {
   }
 
   if (lang === "js" || lang === "javascript" || lang === "ts" || lang === "typescript") {
-    return code.replace(
-      /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;|'[^'\n]*'|`[^`]*`)|\b(const|let|var|function|return|if|else|for|of|in|while|async|await|export|import|from|default|type|interface|new|throw|try|catch|true|false|null|undefined)\b|\b(\d+(?:\.\d+)?)\b/g,
-      (m, com, str, kw, num) => {
-        if (com) return `<span class="tok-com">${com}</span>`;
-        if (str) return `<span class="tok-str">${str}</span>`;
-        if (kw) return `<span class="tok-kw">${kw}</span>`;
-        if (num) return `<span class="tok-num">${num}</span>`;
-        return m;
+    return replaceTokens(
+      raw,
+      /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\b(const|let|var|function|return|if|else|for|of|in|while|async|await|export|import|from|default|type|interface|new|throw|try|catch|true|false|null|undefined)\b|\b(\d+(?:\.\d+)?)\b/g,
+      (m) => {
+        const [, com, str, kw, num] = m;
+        if (com) return `<span class="tok-com">${escHtml(com)}</span>`;
+        if (str) return `<span class="tok-str">${escHtml(str)}</span>`;
+        if (kw) return `<span class="tok-kw">${escHtml(kw)}</span>`;
+        if (num) return `<span class="tok-num">${escHtml(num)}</span>`;
+        return escHtml(m[0]);
       },
     );
   }
 
   if (lang === "http") {
-    return code.replace(
+    return replaceTokens(
+      raw,
       /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b|(\/api\/[^\s]*|\/embed[^\s]*|\/frame[^\s]*)|^([A-Za-z-]+)(:)/gm,
-      (m, method, path, header, colon) => {
-        if (method) return `<span class="tok-kw">${method}</span>`;
-        if (path) return `<span class="tok-fn">${path}</span>`;
-        if (header) return `<span class="tok-key">${header}</span>${colon}`;
-        return m;
+      (m) => {
+        const [, method, path, header, colon] = m;
+        if (method) return `<span class="tok-kw">${escHtml(method)}</span>`;
+        if (path) return `<span class="tok-fn">${escHtml(path)}</span>`;
+        if (header) return `<span class="tok-key">${escHtml(header)}</span>${escHtml(colon)}`;
+        return escHtml(m[0]);
       },
     );
   }
 
   if (lang === "html" || lang === "xml") {
-    return code.replace(
-      /(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?[a-zA-Z0-9-]+)|(\s[a-zA-Z0-9:-]+)(=)(&quot;[^&]*?&quot;)/g,
-      (m, com, tag, attrName, eq, val) => {
-        if (com) return `<span class="tok-com">${com}</span>`;
-        if (tag) return `<span class="tok-kw">${tag}</span>`;
-        if (attrName) return `<span class="tok-key">${attrName}</span>${eq}<span class="tok-str">${val}</span>`;
-        return m;
+    return replaceTokens(
+      raw,
+      /(<!--[\s\S]*?-->)|(<\/?[a-zA-Z0-9-]+)|(\s[a-zA-Z0-9:-]+)(=)("[^"]*"|'[^']*')/g,
+      (m) => {
+        const [, com, tag, attrName, eq, val] = m;
+        if (com) return `<span class="tok-com">${escHtml(com)}</span>`;
+        if (tag) return `<span class="tok-kw">${escHtml(tag)}</span>`;
+        if (attrName) return `<span class="tok-key">${escHtml(attrName)}</span>${escHtml(eq)}<span class="tok-str">${escHtml(val)}</span>`;
+        return escHtml(m[0]);
       },
     );
   }
 
   if (lang === "css") {
-    return code.replace(
+    return replaceTokens(
+      raw,
       /(\/\*[\s\S]*?\*\/)|(--[a-zA-Z0-9-]+)|([a-z-]+)(\s*:)/g,
-      (m, com, varName, prop, colon) => {
-        if (com) return `<span class="tok-com">${com}</span>`;
-        if (varName) return `<span class="tok-fn">${varName}</span>`;
-        if (prop) return `<span class="tok-key">${prop}</span>${colon}`;
-        return m;
+      (m) => {
+        const [, com, varName, prop, colon] = m;
+        if (com) return `<span class="tok-com">${escHtml(com)}</span>`;
+        if (varName) return `<span class="tok-fn">${escHtml(varName)}</span>`;
+        if (prop) return `<span class="tok-key">${escHtml(prop)}</span>${escHtml(colon)}`;
+        return escHtml(m[0]);
       },
     );
   }
 
-  return code;
+  return escHtml(raw);
 }
 
 const CALLOUT_ICONS: Record<string, { label: string; cls: string; svg: string }> = {

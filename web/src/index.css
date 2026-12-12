@@ -1147,13 +1147,11 @@ html[data-keyboard="open"] [data-shell-tabs] { display: none; }
   transition: transform 260ms var(--ni-spring);
 }
 
-/* Library: leaning book snaps upright, neighboring books lift like pulling a volume off the shelf. */
-.sb-item .ni-lib-lean { transform-origin: 83.33% 83.33%; }
-.sb-item .ni-lib-3 { transform-origin: 50% 83.33%; }
-.sb-item .ni-lib-2 { transform-origin: 33.33% 83.33%; }
-.sb-item:is(:hover, :focus-visible) .ni-lib-lean { transform: translate3d(0, -4.2%, 0) rotate(-15deg); }
-.sb-item:is(:hover, :focus-visible) .ni-lib-3 { transform: translate3d(0, -9%, 0); transition-delay: 18ms; }
-.sb-item:is(:hover, :focus-visible) .ni-lib-2 { transform: translate3d(0, -4.5%, 0); transition-delay: 36ms; }
+/* Decks: back flashcard fans out gently while the front card shifts like a hand of cards. */
+.sb-item .ni-lib-back { transform-origin: 42% 52%; }
+.sb-item .ni-lib-front { transform-origin: 50% 62%; }
+.sb-item:is(:hover, :focus-visible) .ni-lib-back { transform: translate3d(2%, -5%, 0) rotate(5deg); }
+.sb-item:is(:hover, :focus-visible) .ni-lib-front { transform: translate3d(0, 2%, 0) rotate(-2deg); transition-delay: 18ms; }
 
 /* Notebook: page tilts lightly while its two lines extend smoothly (pure transitions, zero keyframe snap-back). */
 .sb-item .ni-notes-doc { transform-origin: 50% 50%; }

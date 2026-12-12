@@ -37,13 +37,15 @@ export const HomeIcon = ({ className, strokeWidth }: P) => (
   </Glyph>
 );
 
-/** Books on a shelf, the last one leaning. */
+/** Layered flashcards deck: a tilted card peeking behind a crisp front card. */
 export const LibraryIcon = ({ className, strokeWidth }: P) => (
   <Layers className={className}>
-    <Part strokeWidth={strokeWidth}><path d="M4 4v16" /></Part>
-    <Part className="ni-lib-2" strokeWidth={strokeWidth}><path d="M8 8v12" /></Part>
-    <Part className="ni-lib-3" strokeWidth={strokeWidth}><path d="M12 6v14" /></Part>
-    <Part className="ni-lib-lean" strokeWidth={strokeWidth}><path d="m16 6 4 14" /></Part>
+    <Part className="ni-lib-back" strokeWidth={strokeWidth}>
+      <path d="M6.2 8.4 15.1 4.3a2.1 2.1 0 0 1 2.79 1.03l1.74 3.77" />
+    </Part>
+    <Part className="ni-lib-front" strokeWidth={strokeWidth}>
+      <rect x="3.5" y="8.4" width="16.8" height="12.1" rx="2.5" />
+    </Part>
   </Layers>
 );
 

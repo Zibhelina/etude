@@ -145,6 +145,7 @@ export class FolderFiles {
   constructor(db: Db, folders: Folders) {
     this.db = db;
     this.folders = folders;
+    this.folders.beforeMove = (from, toDir) => this.assertMoveAllowed(from, toDir);
   }
 
   private schema() {
@@ -313,6 +314,36 @@ export class FolderFiles {
       this.db.run("UPDATE local_sync_links SET folder = ?, rel = ? WHERE sync_id = ?", b.folder, b.rel + row.rel.slice(a.rel.length), row.sync_id);
     }
     this.changed();
+  }
+  /** Before a folder is moved: refuses moving a synced folder (or an ancestor of one) inside another synced folder. */
+  assertMoveAllowed(from: string, toDir: string) {
+    if (!this.has()) return;
+    const rows = this.linkRows();
+    if (!rows.length) return;
+    const real = (p: string) => {
+      try {
+        return fs.realpathSync(p);
+      } catch {
+        return resolve(p);
+      }
+    };
+    const fromPath = real(this.folders.pathOf(from));
+    const toPath = real(this.folders.pathOf(toDir));
+    const moving: string[] = [];
+    const others: string[] = [];
+    for (const row of rows) {
+      const root = this.placeOf(row)?.root;
+      if (!root) continue;
+      const r = real(root);
+      if (inside(r, fromPath)) moving.push(r);
+      else others.push(r);
+    }
+    if (!moving.length) return;
+    for (const o of others) {
+      if (inside(toPath, o)) {
+        throw new EtudeError(`can't move a synced folder inside another synced folder (${o})`, 409);
+      }
+    }
   }
   /** Before a folder leaves the Notebook: nothing in it may still be carried (the pass would have nowhere to look). */
   assertNoneIn(folderId: string) {

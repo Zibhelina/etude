@@ -183,7 +183,7 @@ function touch(p: string, gone = false) {
   (gone ? removed : dirty).add(p);
   (gone ? dirty : removed).delete(p);
   if (flushTimer) clearTimeout(flushTimer);
-  flushTimer = setTimeout(() => void flush(), 150);
+  flushTimer = setTimeout(() => void flush().catch(() => {}), 150);
 }
 
 /** Every file under `prefix`, with its path relative to it (for backups). */
@@ -242,18 +242,33 @@ export async function mountOpfs(prefix: string, opts: { root?: () => Promise<Fil
 export function flush(): Promise<void> {
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = null;
-  const write = [...dirty];
-  const gone = [...removed];
-  dirty.clear();
-  removed.clear();
   // A flush that failed doesn't stop the ones after it: the files it didn't write go with the next.
   flushing = flushing.catch(() => {}).then(async () => {
-    // Not opened again for a removal: most are of files that never reached the disk (a download's partial file).
-    for (const p of gone) await withFolder(p, false, (dir, name) => dir.removeEntry(name, { recursive: true }), false).catch(() => {});
+    // Snapshot only after the preceding flush has requeued failures. A newer write
+    // must still be visible when an older delete decides whether to retry.
+    const write = [...dirty];
+    const gone = [...removed];
+    dirty.clear();
+    removed.clear();
     let failed: unknown = null;
+    for (const p of gone) {
+      try {
+        await withFolder(p, false, (dir, name) => dir.removeEntry(name, { recursive: true }), true);
+      } catch (e) {
+        if ((e as Error)?.name !== "NotFoundError") {
+          failed ??= e;
+          if (!isFile(p)) removed.add(p);
+        }
+      }
+    }
     for (const p of write) {
       const data = files.get(p);
       if (!data) continue;
+      // A retried recursive deletion must run before any recreated descendants.
+      if (failed && [...removed].some((dir) => p.startsWith(dir + "/"))) {
+        dirty.add(p);
+        continue;
+      }
       try {
         await withFolder(p, true, async (dir, name) => {
           const w = await ((await dir.getFileHandle(name, { create: true })) as any).createWritable();
@@ -262,7 +277,7 @@ export function flush(): Promise<void> {
         });
       } catch (e) {
         failed ??= e;
-        if (!removed.has(p)) dirty.add(p);
+        if (files.has(p)) dirty.add(p);
       }
     }
     if (failed) throw failed;
@@ -294,8 +309,7 @@ export function readFileSync(path: string | number, opts?: unknown): any {
   const data = contents(p);
   if (!data) throw err(dirs.has(p) ? "EISDIR" : "ENOENT", "open", p);
   const enc = typeof opts === "string" ? opts : (opts as { encoding?: string } | undefined)?.encoding;
-  const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-  return enc ? buf.toString(enc as BufferEncoding) : buf;
+  return enc ? Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString(enc as BufferEncoding) : Buffer.from(data);
 }
 
 /** `node:fs/promises`' readFile: a file on disk that isn't ready, or whose snapshot stopped reading, gets one first. */
@@ -313,12 +327,13 @@ export async function readFile(path: string, opts?: unknown): Promise<any> {
 
 export function writeFileSync(path: string, data: unknown, opts?: unknown) {
   const p = norm(path);
-  pending.delete(p);
   const flag = typeof opts === "object" && opts ? (opts as { flag?: string }).flag : undefined;
+  if (dirs.has(p)) throw err("EISDIR", "open", p);
   if (flag === "wx" && isFile(p)) throw err("EEXIST", "open", p);
   if (!dirs.has(parent(p))) throw err("ENOENT", "open", p);
   const added = !isFile(p);
-  files.set(p, bytes(data).slice());
+  files.set(p, new Uint8Array(bytes(data)));
+  pending.delete(p);
   onDisk.delete(p);
   if (added) changed(p, parent(p));
   else changed(p);
@@ -341,6 +356,9 @@ export function renameSync(from: string, to: string) {
   const b = norm(to);
   const data = contents(a);
   if (!data) throw err("ENOENT", "rename", a);
+  if (a === b) return;
+  if (dirs.has(b)) throw err("EISDIR", "rename", b);
+  if (!dirs.has(parent(b))) throw err("ENOENT", "rename", b);
   files.delete(a);
   onDisk.delete(a);
   files.set(b, data);
@@ -433,7 +451,7 @@ export function openSync(path: string, _flags?: unknown) {
 }
 export function writeSync(fd: number, data: unknown) {
   const b = bytes(data);
-  fds.get(fd)!.chunks.push(b);
+  fds.get(fd)!.chunks.push(new Uint8Array(b));
   return b.length;
 }
 export const fsyncSync = () => {};

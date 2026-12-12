@@ -8,26 +8,33 @@
 //    copy of the app instead.
 //  - Everything else (the Market on GitHub, AI providers, Sync) goes straight to the network.
 //
-// __BASE__ and __BUILD__ are filled in by the build (vite.config.ts).
+// BASE, BUILD and PRECACHE are filled in by the build (vite.config.ts).
 const BASE = "__BASE__";
 const CACHE = "etude-web-__BUILD__";
 const SHELL = `${BASE}/`;
+const PRECACHE = /*__PRECACHE__*/ [];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((c) => c.addAll([SHELL, `${BASE}/csp-boot.js`, `${BASE}/theme-boot.js`]))
-      .then(() => self.skipWaiting()),
-  );
+  const urls = [...new Set([SHELL, `${BASE}/csp-boot.js`, `${BASE}/theme-boot.js`, ...PRECACHE])];
+  // Do not force skipWaiting() on update so open tabs on the previous build keep their controller and cached chunks.
+  // On first install (no active controller), the worker activates automatically without skipWaiting().
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(urls)));
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("etude-web-") && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+    (async () => {
+      const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const old = (await caches.keys()).filter((k) => k.startsWith("etude-web-") && k !== CACHE);
+      // Avoid deleting the previous build's cache while window clients are still open and may load lazy chunks from it.
+      const toDelete = clients.length === 0 ? old : old.slice(0, Math.max(0, old.length - 1));
+      await Promise.all(toDelete.map((k) => caches.delete(k)));
+      if (old.length === 0 || clients.length === 0) await self.clients.claim();
+    })(),
   );
 });
 
@@ -47,37 +54,42 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith(`${BASE}/`)) event.respondWith(fresh(req));
 });
 
+// A cache miss or storage failure must still allow an online visit.
+async function remember(cache, key, res) {
+  if (cache && res.ok) await cache.put(key, res.clone()).catch(() => {});
+}
+
 async function page(req) {
-  const cache = await caches.open(CACHE);
+  const cache = await caches.open(CACHE).catch(() => null);
   try {
     const res = await fetch(req);
     if (res.ok) {
-      if (new URL(req.url).pathname === SHELL) await cache.put(SHELL, res.clone());
+      if (new URL(req.url).pathname === SHELL) await remember(cache, SHELL, res);
       return res;
     }
     // One of the app's own screens (/app/study?deck=…): the host has no such file, the app does.
-    return (await cache.match(SHELL)) ?? res;
+    return (await cache?.match(SHELL).catch(() => null)) ?? res;
   } catch {
-    return (await cache.match(SHELL)) ?? Response.error();
+    return (await cache?.match(SHELL).catch(() => null)) ?? Response.error();
   }
 }
 
 async function built(req) {
-  const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
+  const cache = await caches.open(CACHE).catch(() => null);
+  const hit = (await cache?.match(req).catch(() => null)) ?? (await caches.match(req).catch(() => null));
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) await cache.put(req, res.clone());
+  await remember(cache, req, res);
   return res;
 }
 
 async function fresh(req) {
-  const cache = await caches.open(CACHE);
+  const cache = await caches.open(CACHE).catch(() => null);
   try {
     const res = await fetch(req);
-    if (res.ok) await cache.put(req, res.clone());
+    await remember(cache, req, res);
     return res;
   } catch {
-    return (await cache.match(req)) ?? Response.error();
+    return (await cache?.match(req).catch(() => null)) ?? Response.error();
   }
 }

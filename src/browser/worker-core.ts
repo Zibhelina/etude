@@ -8,7 +8,7 @@ import { allReady, existsSync, filesUnder, flush, mkdirSync, mountOpfs, readFile
 import { zipSync, type Zippable } from "fflate";
 import { Buffer } from "buffer";
 import { localCourseFrame, localFrame, localPluginFrame } from "./frame-local.ts";
-import { readBackup } from "./backup-zip.ts";
+import { readBackup, safeBackupMediaPath } from "./backup-zip.ts";
 import { keyNameProblem } from "../core/env-names.ts";
 
 const DATA = "/etude/data";
@@ -71,7 +71,10 @@ async function restore(bytes: Uint8Array): Promise<{ media: number }> {
   try {
     const tables = (probe.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name);
     if (!tables.includes("items") || !tables.includes("cards")) throw new Error("that backup has no Etude collection in it");
-    for (const t of tables) if (t.startsWith("sync_")) probe.exec(`DELETE FROM "${t}"`);
+    const qId = (s: string) => `"${s.replaceAll('"', '""')}"`;
+    const triggers = (probe.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_%'").all() as { name: string }[]).map((r) => r.name);
+    for (const tr of triggers) probe.exec(`DROP TRIGGER IF EXISTS ${qId(tr)}`);
+    for (const t of tables) if (t.startsWith("sync_")) probe.exec(`DROP TABLE IF EXISTS ${qId(t)}`);
     clean = probe.serialize!();
   } finally {
     probe.close();
@@ -88,7 +91,7 @@ async function restore(bytes: Uint8Array): Promise<{ media: number }> {
   for (const [name, data] of Object.entries(files)) {
     if (!name.startsWith("media/") || name.endsWith("/")) continue;
     const rel = name.slice("media/".length);
-    if (rel.split("/").some((p) => p === ".." || p === "")) continue;
+    if (!safeBackupMediaPath(rel)) continue;
     const at = `${mediaDir}/${rel}`;
     mkdirSync(at.replace(/\/[^/]*$/, ""));
     writeFileSync(at, data);

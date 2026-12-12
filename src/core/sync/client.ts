@@ -467,7 +467,8 @@ export class SyncClient {
    */
   private async assets(t:Transport,key:SyncKeys) {
     const db=this.e.db;
-    const wanted=db.all(`SELECT DISTINCT json_extract(value,'$') hash FROM sync_registers WHERE tbl='type_assets' AND field='/hash' AND key NOT IN (SELECT key FROM sync_deleted WHERE tbl='type_assets') AND json_extract(value,'$') NOT IN (${STORED})`).map(r=>r.hash as string);
+    const stored=new Set(db.all(STORED).map(r=>r.hash as string));
+    const wanted=[...new Set([...rows(db,"type_assets").values()].map(r=>r.hash).filter((h):h is string=>typeof h==="string"&&!stored.has(h)))];
     const unsent=db.all(`SELECT DISTINCT hash FROM type_assets WHERE hash NOT IN (${STORED})`).map(r=>r.hash as string);
     const jobs:(()=>Promise<void>)[]=[];
     for(const hash of unsent) jobs.push(async()=>{

@@ -10,6 +10,7 @@ import { accountFor, AccountError } from "../account.ts";
 import { mergeDocs } from "../doc-merge.ts";
 import { decryptBlob, decryptEvent, encryptBlob, encryptEvent, randomBytes, sha256Hex, syncKeys, toB64, fromB64, type SyncKeys } from "../sync/crypto.ts";
 import { writeAtomic } from "../sync/client.ts";
+import { muted } from "../sync/log.ts";
 import { presenceColor } from "./colors.ts";
 import { decryptMeta, encryptMeta, generateIdentity, newSpaceKey, unwrapSpaceKey, wrapSpaceKey, type Identity } from "./crypto.ts";
 import { canonical, installShareTables, mediaOf, SHARE_AUTHOR_SCHEMA, shareIndex, shareTables, spaceNotes, stateHash, stateOf, type NoteState } from "./local.ts";
@@ -210,6 +211,10 @@ export class ShareClient {
 
   private get db() {
     return this.e.db;
+  }
+  /** Mutes personal Sync capture triggers while applying shared-space changes so shared writes/deletes never leak into personal Sync. */
+  private muteSync<T>(fn: () => T): T {
+    return this.db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_control'") ? muted(this.db, fn) : fn();
   }
   private account = () => accountFor(this.e);
   signedIn = () => !!this.account().token();
@@ -441,13 +446,15 @@ export class ShareClient {
     if (!r.root_id && s.role !== "owner" && this.db.get("SELECT 1 FROM notes WHERE id = ?", meta.root)) {
       throw new EtudeError("a note with this shared space's id already exists here", 409);
     }
-    this.db.tx(() => {
-      if (!this.db.get("SELECT 1 FROM notes WHERE id = ?", meta.root)) {
-        this.e.notes.writeSynced(meta.root, { kind: "folder", parentId: parent, title: meta.name, icon: null, look: {}, archived: false, doc: null, scene: null, content: null, file: null });
-        this.received++;
-      }
-      this.db.run("UPDATE share_spaces SET root_id = ?, name = ? WHERE id = ?", meta.root, meta.name, s.id);
-    });
+    this.db.tx(() =>
+      this.muteSync(() => {
+        if (!this.db.get("SELECT 1 FROM notes WHERE id = ?", meta.root)) {
+          this.e.notes.writeSynced(meta.root, { kind: "folder", parentId: parent, title: meta.name, icon: null, look: {}, archived: false, doc: null, scene: null, content: null, file: null });
+          this.received++;
+        }
+        this.db.run("UPDATE share_spaces SET root_id = ?, name = ? WHERE id = ?", meta.root, meta.name, s.id);
+      }),
+    );
   }
 
   async decline(spaceId: string) {
@@ -594,7 +601,20 @@ export class ShareClient {
     const meta = { name: r.name ?? "", root: r.root_id! };
     const s = await this.transport.rotate(spaceId, { epoch, meta: { epoch, ct: await encryptMeta(await syncKeys(key), spaceId, meta) }, keys });
     await this.keepKey(spaceId, epoch, key);
-    this.db.run("UPDATE share_spaces SET epoch = ?, rotate = 0 WHERE id = ?", s.epoch, spaceId);
+    this.db.tx(() => {
+      this.db.run("UPDATE share_spaces SET epoch = ?, rotate = 0 WHERE id = ?", s.epoch, spaceId);
+      // Force live notes and media to be re-emitted under the new epoch so new invitees and new devices
+      // (which only receive >= s.epoch keys) get full state and media without needing revoked pre-rotation keys.
+      this.db.run("UPDATE share_state SET hash = '' WHERE space_id = ?", spaceId);
+      this.db.run("DELETE FROM share_media WHERE space_id = ? AND epoch < ?", spaceId, s.epoch);
+    });
+    this.prints.delete(spaceId);
+    if (r.root_id) {
+      const fresh = this.spaceRow(spaceId);
+      await this.push(fresh, async () => s.keys).catch((err) => {
+        if (!offline(err)) throw err;
+      });
+    }
   }
 
   // ── the automatic pass ───────────────────────────────────────
@@ -705,7 +725,7 @@ export class ShareClient {
   /** A cheap fingerprint of the space's notes: when it moves, something may need sending. */
   private fingerprint(rootId: string): { print: string; newest: string } {
     const r = this.db.get(
-      `WITH RECURSIVE down(id) AS (SELECT id FROM notes WHERE id = ? UNION ALL SELECT n.id FROM notes n JOIN down ON n.parent_id = down.id)
+      `WITH RECURSIVE down(id) AS (SELECT id FROM notes WHERE id = ? UNION SELECT n.id FROM notes n JOIN down ON n.parent_id = down.id)
        SELECT count(*) || ':' || coalesce(group_concat(n.id || ',' || coalesce(n.parent_id, '') || ',' || n.position || ',' || n.archived || ',' || n.updated, ';'), '') AS f, coalesce(max(n.updated), '') AS newest FROM notes n JOIN down ON n.id = down.id`,
       rootId,
     )!;
@@ -763,6 +783,14 @@ export class ShareClient {
 
   private async pull(r: SpaceRow, wrapsOf: () => Promise<Record<string, string> | undefined>) {
     let cursor = r.cursor;
+    let hasCurrentKey: boolean | null = null;
+    const holdsCurrentKey = async () => {
+      if (hasCurrentKey !== null) return hasCurrentKey;
+      let cur = await this.keys(r.id, r.epoch);
+      if (!cur) cur = await this.keys(r.id, r.epoch, await wrapsOf());
+      hasCurrentKey = !!cur;
+      return hasCurrentKey;
+    };
     for (;;) {
       const page = await this.transport.pull(r.id, cursor);
       const events: Applied[] = [];
@@ -772,6 +800,9 @@ export class ShareClient {
         let keys = await this.keys(r.id, raw.epoch);
         if (!keys) keys = await this.keys(r.id, raw.epoch, await wrapsOf());
         if (!keys) {
+          // Pre-rotation event from a revoked epoch: if this device already holds the current epoch key, it joined
+          // after rotation and will never receive older keys; post-rotation events at >= r.epoch carry full state.
+          if (raw.epoch < r.epoch && (await holdsCurrentKey())) continue;
           // Not wrapped for this device yet (a new device, or invited before it had a key): stop here until it is.
           if (events.length) await this.apply(r, events);
           this.db.run("UPDATE share_spaces SET cursor = ? WHERE id = ?", raw.seq - 1, r.id);
@@ -782,6 +813,7 @@ export class ShareClient {
           let bk = await this.keys(r.id, ev.stateBlob.epoch);
           if (!bk) bk = await this.keys(r.id, ev.stateBlob.epoch, await wrapsOf());
           if (!bk) {
+            if (ev.stateBlob.epoch < r.epoch && (await holdsCurrentKey())) continue;
             // Hold cursor before this event until the blob's epoch key arrives instead of silently skipping the note update.
             if (events.length) await this.apply(r, events);
             this.db.run("UPDATE share_spaces SET cursor = ? WHERE id = ?", raw.seq - 1, r.id);
@@ -805,97 +837,104 @@ export class ShareClient {
     const media: Record<string, { blob: string; epoch: number }> = {};
     const notes = this.e.notes;
     let skipped: string | null = null;
-    this.db.tx(() => {
-      const inSpace = new Set(spaceNotes(this.db, root));
-      /** The parent this device can use: the one named when it's in the space and makes no loop, else the root. */
-      const parentFor = (id: string, want: string | null) => {
-        if (id === root) return undefined;
-        if (!want || !inSpace.has(want) || want === id) return root;
-        for (let p: string | null = want, n = 0; p && n < 10_000; p = this.row(p)?.parent_id ?? null, n++) if (p === id) return root;
-        return want;
-      };
-      const write = (id: string, s: NoteState) => {
-        const parent = parentFor(id, s.parent);
-        notes.writeSynced(id, { ...s, parentId: parent, position: id === root ? undefined : parent === s.parent ? s.position : undefined });
-        inSpace.add(id);
-        this.received++;
-      };
-      const localState = (id: string) => {
-        const row = this.row(id);
-        return row ? stateOf(row, root) : null;
-      };
-      const one = (seq: number, ev: ShareEvent) => {
-        const id = ev.note;
-        const row = this.row(id);
-        if (row && !inSpace.has(id)) {
-          // A note here that isn't in this space: a private note never takes a space's writes. Ours that left it stays out.
-          return;
-        }
-        const st = this.stateRow(r.id, id);
-        const local = row ? stateOf(row, root) : null;
-        const lh = local ? stateHash(local) : null;
-        // Edited here since the last state both sides agreed on.
-        const dirty = !!local && !!st && lh !== st.hash;
-        if (ev.op === "delete") {
-          if (id === root) return;
-          if (!row || !st) {
-            if (!row) this.db.run("DELETE FROM share_state WHERE space_id = ? AND note_id = ?", r.id, id);
+    this.db.tx(() =>
+      this.muteSync(() => {
+        const inSpace = new Set(spaceNotes(this.db, root));
+        /** The parent this device can use: the one named when it's in the space and makes no loop, else the root. */
+        const parentFor = (id: string, want: string | null) => {
+          if (id === root) return undefined;
+          if (!want || !inSpace.has(want) || want === id) return root;
+          for (let p: string | null = want, n = 0; p && n < 10_000; p = this.row(p)?.parent_id ?? null, n++) if (p === id) return root;
+          return want;
+        };
+        const write = (id: string, s: NoteState) => {
+          const parent = parentFor(id, s.parent);
+          notes.writeSynced(id, { ...s, parentId: parent, position: id === root ? undefined : parent === s.parent ? s.position : undefined });
+          inSpace.add(id);
+          this.received++;
+        };
+        const localState = (id: string) => {
+          const row = this.row(id);
+          return row ? stateOf(row, root) : null;
+        };
+        const one = (seq: number, ev: ShareEvent) => {
+          const id = ev.note;
+          const row = this.row(id);
+          if (row && !inSpace.has(id)) {
+            // A note here that isn't in this space: a private note never takes a space's writes. Ours that left it stays out.
             return;
           }
-          // An edit here outlives a delete there: it goes up again.
-          if (dirty) return;
-          for (const c of this.db.all<{ id: string }>("SELECT id FROM notes WHERE parent_id = ?", id)) this.db.run("UPDATE notes SET parent_id = ? WHERE id = ?", root, c.id);
-          this.db.run("DELETE FROM notes WHERE id = ?", id);
-          this.db.run("DELETE FROM share_state WHERE space_id = ? AND note_id = ?", r.id, id);
-          inSpace.delete(id);
-          this.received++;
-          return;
-        }
-        const remote = ev.state!;
-        Object.assign(media, remote.media ?? {});
-        const rh = stateHash(remote);
-        const syncedVersion = st?.base ? stateHash(JSON.parse(st.base)) : null;
-        if (local && lh === rh) {
-          this.setState(r.id, id, remote, lh, seq);
-          return;
-        }
-        if (!local || !st || (!dirty && ev.base === syncedVersion) || (!dirty && !st.base)) {
+          const st = this.stateRow(r.id, id);
+          const local = row ? stateOf(row, root) : null;
+          const lh = local ? stateHash(local) : null;
+          // Edited here since the last state both sides agreed on (viewers never have local edits).
+          const dirty = r.role !== "view" && !!local && !!st && lh !== st.hash;
+          if (ev.op === "delete") {
+            if (id === root) return;
+            if (!row || !st) {
+              if (!row) this.db.run("DELETE FROM share_state WHERE space_id = ? AND note_id = ?", r.id, id);
+              return;
+            }
+            // An edit here outlives a delete there: it goes up again.
+            if (dirty) return;
+            for (const c of this.db.all<{ id: string }>("SELECT id FROM notes WHERE parent_id = ?", id)) this.db.run("UPDATE notes SET parent_id = ? WHERE id = ?", root, c.id);
+            this.db.run("DELETE FROM notes WHERE id = ?", id);
+            this.db.run("DELETE FROM share_state WHERE space_id = ? AND note_id = ?", r.id, id);
+            inSpace.delete(id);
+            this.received++;
+            return;
+          }
+          const remote = ev.state!;
+          Object.assign(media, remote.media ?? {});
+          const rh = stateHash(remote);
+          const syncedVersion = st?.base ? stateHash(JSON.parse(st.base)) : null;
+          if (local && lh === rh) {
+            this.setState(r.id, id, remote, lh, seq);
+            return;
+          }
+          if (!local || !st || (!dirty && ev.base === syncedVersion) || (!dirty && !st.base)) {
+            write(id, remote);
+            this.setState(r.id, id, remote, stateHash(localState(id)!), seq);
+            return;
+          }
+          // Edited on both sides since a common state: merge. The side the server saw first goes first.
+          const anc = this.history(r.id, id, ev.base) ?? (st.base ? (JSON.parse(st.base) as NoteState) : remote);
+          const mine = local;
+          const mineSeq = dirty ? Infinity : (st.seq ?? 0);
+          const merged = mineSeq < seq ? mergeStates(anc, mine, remote) : mergeStates(anc, remote, mine);
           write(id, remote);
           this.setState(r.id, id, remote, stateHash(localState(id)!), seq);
-          return;
+          if (stateHash(merged) !== rh) {
+            write(id, merged);
+            // Viewers never push, so record the deterministic merged state in share_state (while keeping `remote`
+            // in share_history above) so they stay clean for subsequent edits and deletes.
+            if (r.role === "view") this.setState(r.id, id, merged, stateHash(localState(id)!), seq);
+          }
+        };
+        const names = new Map((this.members.get(r.id) ?? []).map((m) => [m.email.toLowerCase(), m.name]));
+        const me = this.account().email()?.toLowerCase() ?? null;
+        for (const { seq, ev, author, at } of events)
+          try {
+            one(seq, ev);
+            // Who changed it last, for "Edited by …": a note that changed from a remote event only.
+            if (author && this.row(ev.note)) this.setAuthor(r.id, ev.note, { email: author, name: names.get(author.toLowerCase()) ?? null, at: at ?? isoNow(), self: author.toLowerCase() === me });
+          } catch (err) {
+            if (err instanceof KeyWaiting) throw err;
+            // A state this version can't take (or a member's malformed event) is skipped so it can't stall the space cursor.
+            skipped = err instanceof Error ? err.message : String(err);
+          }
+        // Notes that came before their parent sit under the root until it's here.
+        for (const s of this.db.all<StateRow>("SELECT note_id, hash, base, seq FROM share_state WHERE space_id = ?", r.id)) {
+          if (!s.base || s.note_id === root) continue;
+          const want = (JSON.parse(s.base) as NoteState).parent;
+          const row = this.row(s.note_id);
+          if (!row || !want || row.parent_id === want || row.parent_id !== root || !inSpace.has(want)) continue;
+          if (stateHash(stateOf(row, root)) !== s.hash || parentFor(s.note_id, want) !== want) continue;
+          this.db.run("UPDATE notes SET parent_id = ?, position = ?, updated = ? WHERE id = ?", want, (JSON.parse(s.base) as NoteState).position, isoNow(), s.note_id);
+          this.db.run("UPDATE share_state SET hash = ? WHERE space_id = ? AND note_id = ?", stateHash(stateOf(this.row(s.note_id), root)), r.id, s.note_id);
         }
-        // Edited on both sides since a common state: merge. The side the server saw first goes first.
-        const anc = this.history(r.id, id, ev.base) ?? (st.base ? (JSON.parse(st.base) as NoteState) : remote);
-        const mine = local;
-        const mineSeq = dirty ? Infinity : (st.seq ?? 0);
-        const merged = mineSeq < seq ? mergeStates(anc, mine, remote) : mergeStates(anc, remote, mine);
-        write(id, remote);
-        this.setState(r.id, id, remote, stateHash(localState(id)!), seq);
-        if (stateHash(merged) !== rh) write(id, merged);
-      };
-      const names = new Map((this.members.get(r.id) ?? []).map((m) => [m.email.toLowerCase(), m.name]));
-      const me = this.account().email()?.toLowerCase() ?? null;
-      for (const { seq, ev, author, at } of events)
-        try {
-          one(seq, ev);
-          // Who changed it last, for "Edited by …": a note that changed from a remote event only.
-          if (author && this.row(ev.note)) this.setAuthor(r.id, ev.note, { email: author, name: names.get(author.toLowerCase()) ?? null, at: at ?? isoNow(), self: author.toLowerCase() === me });
-        } catch (err) {
-          if (err instanceof KeyWaiting) throw err;
-          // A state this version can't take (or a member's malformed event) is skipped so it can't stall the space cursor.
-          skipped = err instanceof Error ? err.message : String(err);
-        }
-      // Notes that came before their parent sit under the root until it's here.
-      for (const s of this.db.all<StateRow>("SELECT note_id, hash, base, seq FROM share_state WHERE space_id = ?", r.id)) {
-        if (!s.base || s.note_id === root) continue;
-        const want = (JSON.parse(s.base) as NoteState).parent;
-        const row = this.row(s.note_id);
-        if (!row || !want || row.parent_id === want || row.parent_id !== root || !inSpace.has(want)) continue;
-        if (stateHash(stateOf(row, root)) !== s.hash || parentFor(s.note_id, want) !== want) continue;
-        this.db.run("UPDATE notes SET parent_id = ?, position = ?, updated = ? WHERE id = ?", want, (JSON.parse(s.base) as NoteState).position, isoNow(), s.note_id);
-        this.db.run("UPDATE share_state SET hash = ? WHERE space_id = ? AND note_id = ?", stateHash(stateOf(this.row(s.note_id), root)), r.id, s.note_id);
-      }
-    });
+      }),
+    );
     await this.fetchMedia(r, media);
     if (skipped) this.skipped.set(r.id, `a change couldn't be applied here: ${skipped}`);
   }
@@ -914,7 +953,10 @@ export class ShareClient {
         mkdirSync(dirname(path), { recursive: true });
         writeAtomic(path, plain);
       }
-      this.db.run("INSERT OR IGNORE INTO share_media (space_id, file, blob, epoch) VALUES (?, ?, ?, ?)", r.id, file, m.blob, m.epoch);
+      this.db.run(
+        "INSERT INTO share_media (space_id, file, blob, epoch) VALUES (?, ?, ?, ?) ON CONFLICT(space_id, file) DO UPDATE SET blob = excluded.blob, epoch = excluded.epoch WHERE excluded.epoch > share_media.epoch",
+        r.id, file, m.blob, m.epoch,
+      );
     }
   }
 
@@ -1142,10 +1184,10 @@ export class ShareClient {
 
   private async uploadMedia(r: SpaceRow, keys: SyncKeys, file: string): Promise<{ blob: string; epoch: number } | null> {
     const have = this.db.get("SELECT blob, epoch FROM share_media WHERE space_id = ? AND file = ?", r.id, file);
-    // A file sent under an older key stays readable by everyone still here; only new files use the new key.
-    if (have) return { blob: have.blob, epoch: have.epoch };
+    // Reuse only blobs encrypted under the current epoch; after a rotation, re-encrypt under the new epoch so new members can fetch them.
+    if (have && have.epoch >= r.epoch) return { blob: have.blob, epoch: have.epoch };
     const path = join(this.e.mediaDir, file);
-    if (!existsSync(path)) return null;
+    if (!existsSync(path)) return have ? { blob: have.blob, epoch: have.epoch } : null;
     const { hash, ciphertext } = await encryptBlob(keys, new Uint8Array(readFileSync(path)));
     await this.transport.putBlob(r.id, hash, ciphertext);
     this.db.run("INSERT OR REPLACE INTO share_media (space_id, file, blob, epoch) VALUES (?, ?, ?, ?)", r.id, file, hash, r.epoch);

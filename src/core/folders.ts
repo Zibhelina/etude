@@ -250,9 +250,10 @@ export class Folders {
   private readonly db: Db;
   private readonly mediaDir: string;
   private ready = false;
-  /** Set by the collection: how Sync stands for a path (src/core/sync/folder-files.ts), and a say before a folder closes. */
+  /** Set by the collection: how Sync stands for a path (src/core/sync/folder-files.ts), and guards before close or move. */
   syncState: ((id: string) => "root" | "inside" | null) | null = null;
   beforeClose: ((folderId: string) => void) | null = null;
+  beforeMove: ((from: string, toDir: string) => void) | null = null;
   /** Told when a file or folder was renamed or moved from here (`to` null: to the trash), so a synced folder's place follows it. */
   afterMove: ((from: string, to: string | null) => void) | null = null;
   private names = new Map<string, { at: number; files: string[]; partial: boolean; building?: Promise<void>; drop?: ReturnType<typeof setTimeout> }>();
@@ -511,9 +512,35 @@ export class Folders {
     );
   }
 
+  private realRootOf(folder: LocalFolder): string {
+    const root = resolve(folder.path);
+    try {
+      return fs.realpathSync(root);
+    } catch {
+      return root;
+    }
+  }
+
+  private withinRoot(entryPath: string, realRoot: string): boolean {
+    try {
+      const real = fs.realpathSync(entryPath);
+      return real === realRoot || real.startsWith(realRoot.endsWith(sep) ? realRoot : realRoot + sep);
+    } catch {
+      return false;
+    }
+  }
+
   private count(folder: LocalFolder, full: string): number {
     try {
-      return fs.readdirSync(full).filter((n) => this.shown(folder, String(n))).length;
+      const realRoot = this.realRootOf(folder);
+      let n = 0;
+      for (const d of fs.readdirSync(full, { withFileTypes: true })) {
+        const name = String(d.name);
+        if (!this.shown(folder, name)) continue;
+        if (d.isSymbolicLink() && !this.withinRoot(join(full, name), realRoot)) continue;
+        n++;
+      }
+      return n;
     } catch {
       return 0;
     }
@@ -534,16 +561,20 @@ export class Folders {
    * since) follows, by name.
    */
   private listed(folder: LocalFolder, rel: string, full: string): { name: string; st: fs.Stats; dir: boolean }[] {
-    let names: string[];
+    let entries: fs.Dirent[];
     try {
-      names = fs.readdirSync(full).map(String);
+      entries = fs.readdirSync(full, { withFileTypes: true });
     } catch (e) {
       throw new EtudeError(`can't read ${rel || folder.name}: ${reason(e)}`, 404);
     }
+    const realRoot = this.realRootOf(folder);
     const found: { name: string; st: fs.Stats; dir: boolean }[] = [];
-    for (const name of names) {
+    for (const d of entries) {
+      const name = String(d.name);
       if (!this.shown(folder, name)) continue;
-      const st = statOrNull(join(full, name));
+      const entryPath = join(full, name);
+      if (d.isSymbolicLink() && !this.withinRoot(entryPath, realRoot)) continue;
+      const st = statOrNull(entryPath);
       if (st) found.push({ name, st, dir: st.isDirectory() });
     }
     found.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || (a.name < b.name ? -1 : 1));
@@ -828,14 +859,17 @@ export class Folders {
     return this.get(id);
   }
 
-  /** A new name in the same folder. A Markdown file keeps its extension when the new name leaves it out. */
+  /** A new name in the same folder. Markdown and .etude files keep their own extension family when omitted. */
   rename(id: string, title: unknown): LocalNote {
     const { folder, rel, full } = this.at(id);
     if (!rel) return this.get(fsId(this.edit(folder.id, { name: String(title ?? "") }).id));
     const old = basename(full);
     let name = cleanName(title);
-    const ext = TITLED.exec(old)?.[0];
-    if (ext && !TITLED.test(name)) name += ext;
+    const st = statOrNull(full);
+    if (st && !st.isDirectory()) {
+      if (PAGE.test(old) && !PAGE.test(name)) name += PAGE.exec(old)![0];
+      else if (MARKDOWN.test(old) && !MARKDOWN.test(name)) name += MARKDOWN.exec(old)![0];
+    }
     if (name === old) return this.get(id);
     return this.relocate(id, fsId(folder.id, parentRel(rel)), name);
   }
@@ -864,6 +898,7 @@ export class Folders {
     const there = statOrNull(target);
     // On a disk that ignores case, a new capital in the name is the same file: let it through.
     if (there && !(there.ino && there.ino === statOrNull(from.full)?.ino && target.toLowerCase() === from.full.toLowerCase())) throw new EtudeError(`"${safeName}" is already there`, 409);
+    this.beforeMove?.(id, toDirId);
     try {
       fs.renameSync(from.full, target);
     } catch (e) {

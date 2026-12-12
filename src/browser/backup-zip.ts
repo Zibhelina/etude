@@ -7,7 +7,14 @@ export const BACKUP_LIMITS = { file: 1024 ** 3, total: 2 * 1024 ** 3, entries: 2
 
 class TooLarge extends Error {}
 
-const ours = (name: string) => name === "etude.db" || name === "etude-backup.json" || (name.startsWith("media/") && !name.endsWith("/"));
+/** Safe relative path under media/ inside a backup zip: rejects empty, ".", "..", and backslash segments. */
+export const safeBackupMediaPath = (rel: string): boolean =>
+  rel.length > 0 && !rel.includes("\\") && !rel.split("/").some((p) => p === "" || p === "." || p === "..");
+
+const ours = (name: string) =>
+  name === "etude.db" ||
+  name === "etude-backup.json" ||
+  (name.startsWith("media/") && !name.endsWith("/") && safeBackupMediaPath(name.slice("media/".length)));
 
 /** The backup's files (etude.db, etude-backup.json, media/…); anything else in the zip is skipped. */
 export function readBackup(bytes: Uint8Array, limits = BACKUP_LIMITS): Record<string, Uint8Array> {

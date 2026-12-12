@@ -41,5 +41,5 @@ else {
 // The web edition (etude.study/app/) keeps itself on the device so it opens offline (sw.js).
 const webBase = String(import.meta.env.VITE_APP_BASE ?? "");
 if (webBase && !native && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register(`${webBase}/sw.js`, { scope: `${webBase}/` }).catch((e) => console.warn("service worker:", e));
+  navigator.serviceWorker.register(`${webBase}/sw.js`, { scope: `${webBase}/`, updateViaCache: "none" }).catch((e) => console.warn("service worker:", e));
 }

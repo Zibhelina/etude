@@ -25,8 +25,79 @@ const scanWebApp = {
   },
 };
 
+type BundleItem = {
+  type?: string;
+  fileName?: string;
+  isEntry?: boolean;
+  facadeModuleId?: string | null;
+  imports?: string[];
+  dynamicImports?: string[];
+  viteMetadata?: { importedCss?: Set<string>; importedAssets?: Set<string> };
+  source?: string | Uint8Array;
+};
+
+/** Collects the core boot assets (entry JS/CSS, main app chunk, worker JS, SQLite WASM) to precache in sw.js. */
+export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: string): string[] {
+  const prefix = base.replace(/\/+$/, "");
+  const files = new Set<string>();
+  const addChunk = (fileName: string) => {
+    if (files.has(fileName)) return;
+    const item = bundle[fileName];
+    if (!item || item.type !== "chunk") return;
+    files.add(fileName);
+    for (const imp of item.imports ?? []) addChunk(imp);
+    for (const css of item.viteMetadata?.importedCss ?? []) files.add(css);
+    for (const asset of item.viteMetadata?.importedAssets ?? []) {
+      if (/\.(css|wasm)$/i.test(asset)) files.add(asset);
+    }
+  };
+  for (const [name, item] of Object.entries(bundle)) {
+    if (item.type === "chunk" && (item.isEntry || (item.facadeModuleId && /[\\/]web[\\/]src[\\/]main\.tsx$/.test(item.facadeModuleId)))) {
+      addChunk(name);
+    }
+  }
+  const workerQueue: string[] = [];
+  for (const [name, item] of Object.entries(bundle)) {
+    if (item.type !== "asset") continue;
+    if (/(^|\/)sqlite3[^/]*\.wasm$/i.test(name)) files.add(name);
+    if (/(^|\/)worker(?:-[^/]*)?\.js$/i.test(name)) workerQueue.push(name);
+  }
+  const seenAssets = new Set<string>();
+  while (workerQueue.length) {
+    const cur = workerQueue.shift()!;
+    if (seenAssets.has(cur)) continue;
+    seenAssets.add(cur);
+    const item = bundle[cur];
+    if (!item) continue;
+    if (item.type === "chunk") {
+      addChunk(cur);
+      continue;
+    }
+    files.add(cur);
+    if (!cur.endsWith(".js")) continue;
+    const text = typeof item.source === "string" ? item.source : item.source ? new TextDecoder().decode(item.source) : "";
+    const dir = cur.includes("/") ? cur.slice(0, cur.lastIndexOf("/") + 1) : "";
+    for (const m of text.matchAll(/(["'`])(\.?\/[^"'`\s]+\.(?:js|wasm|css))\1/g)) {
+      const ref = m[2];
+      if (!ref.startsWith("./") && !ref.startsWith(prefix + "/")) continue;
+      const target = ref.startsWith("./") ? dir + ref.slice(2) : ref.slice(prefix.length + 1);
+      if (bundle[target] && !seenAssets.has(target)) workerQueue.push(target);
+    }
+  }
+  return [...files].sort().map((f) => `${prefix}/${f.replace(/^\/+/, "")}`);
+}
+
+export function renderServiceWorker(template: string, base: string, bundle: Record<string, BundleItem>): string {
+  const buildId = createHash("sha256").update(Object.keys(bundle).sort().join("\n")).digest("hex").slice(0, 12);
+  const precache = collectPrecacheAssets(bundle, base);
+  return template
+    .replace(/__BASE__/g, base)
+    .replace(/__BUILD__/g, buildId)
+    .replace("const PRECACHE = /*__PRECACHE__*/ [];", () => `const PRECACHE = ${JSON.stringify(precache)};`);
+}
+
 // The web edition is also an installable app (Add to Home Screen) that opens offline: a manifest
-// scoped to its path, and the service worker in ./sw.js, stamped with this build's id.
+// scoped to its path, and the service worker in ./sw.js, stamped with this build's id and core precache list.
 const webEdition = {
   name: "etude-web-edition",
   apply: "build" as const,
@@ -37,8 +108,7 @@ const webEdition = {
   },
   generateBundle(_: unknown, bundle: Record<string, unknown>) {
     if (!webBase) return;
-    const build = createHash("sha256").update(Object.keys(bundle).sort().join("\n")).digest("hex").slice(0, 12);
-    const sw = readFileSync(here("./sw.js"), "utf8").replace(/__BASE__/g, webBase).replace(/__BUILD__/g, build);
+    const sw = renderServiceWorker(readFileSync(here("./sw.js"), "utf8"), webBase, bundle as Record<string, BundleItem>);
     (this as any).emitFile({ type: "asset", fileName: "sw.js", source: sw });
     const manifest = {
       name: "Etude",

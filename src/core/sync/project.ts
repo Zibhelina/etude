@@ -3,8 +3,16 @@ import type { Db, Row } from "../db.ts";
 import { compactMessageContent, expandMessageContent, muted, referring, rowFor, rows, safeSettings, TABLES } from "./log.ts";
 import { emptyCard } from "../scheduler.ts";
 
-/** Bump when the projection or the canonical replay changes what it writes, so every device rebuilds once. 2: FSRS replay keeps the deck's fuzz. 3: a script's random draws depend on the card. */
-export const VERSION = 3;
+/** Bump when projection or canonical replay changes. Version 4 repairs note parents, deck name collisions and daily script counts. */
+export const VERSION = 4;
+
+function uniqueDeckName(names: Set<string>, name: string, key: string) {
+  const suffix = `${name} [${key.slice(0, 8)}]`;
+  let candidate = name;
+  for (let n = 1; names.has(candidate); n++) candidate = n === 1 ? suffix : `${suffix} (${n})`;
+  names.add(candidate);
+  return candidate;
+}
 
 /**
  * What the relational view was last built against: this code, the tables it knows and the shipped types and schedulers.
@@ -30,7 +38,22 @@ function writer(db: Db) {
   };
 }
 const jsonCols = (r: any) => Object.fromEntries(Object.entries(r).map(([k,v]) => [k,["fields","config","def"].includes(k) ? JSON.stringify(clean(v)) : v]));
-const itemTags = (r: Row) => Object.keys(r.tags ?? {}).filter(t => r.tags[t] === true).sort();
+const itemTags = (r: Row) => Object.keys(r.tags ?? {}).filter(t => Object.hasOwn(r.tags, t) && r.tags[t] === true).sort();
+
+/** Checks that a rebuilt row (including a resurrected natural-key row) has all required NOT NULL columns before writing. */
+function hasRequiredColumns(table: string, r: Row | null): r is Row {
+  if (!r) return false;
+  switch (table) {
+    case "presets": return r.id != null && r.name != null;
+    case "types":
+    case "schedulers": return r.def != null && r.updated != null;
+    case "type_folders": return r.path != null;
+    case "type_placement": return r.type_id != null && r.folder != null;
+    case "tag_meta": return r.tag != null;
+    case "type_assets": return r.type_id != null && r.name != null && r.hash != null && r.size != null;
+    default: return true;
+  }
+}
 
 /** Another device (or anyone holding the vault key) wrote these settings: only the synced keys are taken, each through the checks a local change gets. */
 function applySettings(e: Etude, r: Row) {
@@ -121,19 +144,88 @@ function mergeMessageContent(role: string, incoming: string, local?: string | nu
   return expandMessageContent(role, incoming);
 }
 
+/** Notes currently owned by an active shared space (its live tree and tracked state). Personal Sync leaves them alone. */
+function activeSharedNotes(db: Db): Set<string> {
+  const out = new Set<string>();
+  if (!db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='share_spaces'")) return out;
+  for (const r of db.all<{ note_id: string }>(
+    "SELECT st.note_id FROM share_state st JOIN share_spaces sp ON sp.id=st.space_id WHERE sp.status='active'",
+  )) out.add(r.note_id);
+  for (const r of db.all<{ id: string }>(
+    `WITH RECURSIVE down(id) AS (
+       SELECT root_id FROM share_spaces WHERE status='active' AND root_id IS NOT NULL
+       UNION
+       SELECT n.id FROM notes n JOIN down ON n.parent_id=down.id
+     ) SELECT id FROM down`,
+  )) out.add(r.id);
+  return out;
+}
+
+/** Breaks any parent_id cycles deterministically by detaching the lexicographically smallest note id in each cycle. */
+function breakNoteCycles(db: Db) {
+  const parents = new Map<string, string | null>(
+    db.all<{ id: string; parent_id: string | null }>("SELECT id, parent_id FROM notes WHERE parent_id IS NOT NULL")
+      .map(r => [r.id, r.parent_id]),
+  );
+  if (!parents.size) return;
+  const state = new Map<string, number>(); // 0 = unvisited, 1 = on path, 2 = verified acyclic
+  for (const start of [...parents.keys()].sort()) {
+    if (state.get(start) === 2) continue;
+    const path: string[] = [];
+    const index = new Map<string, number>();
+    let cur: string | null | undefined = start;
+    while (cur && parents.has(cur) && state.get(cur) !== 2) {
+      const seenAt = index.get(cur);
+      if (seenAt !== undefined) {
+        const cycle = path.slice(seenAt);
+        const victim = cycle.reduce((min, id) => (id < min ? id : min), cycle[0]);
+        db.run("UPDATE notes SET parent_id=NULL WHERE id=?", victim);
+        parents.delete(victim);
+        break;
+      }
+      index.set(cur, path.length);
+      path.push(cur);
+      state.set(cur, 1);
+      cur = parents.get(cur);
+    }
+    for (const id of path) state.set(id, 2);
+  }
+}
+
 /**
  * Notes from the registers. A note with no registers stays as it is (made before Sync carried notes and not sent yet,
- * or in a shared space, which keeps its own); a deleted one goes, with what it holds. A note whose folder isn't here
- * sits at the top until the folder comes.
+ * or in a shared space, which keeps its own); a deleted one goes without cascade-deleting live children created on
+ * another device. A note whose folder isn't here sits at the top until the folder comes, and concurrent move cycles
+ * are broken deterministically.
  */
 function projectNotes(e: Etude, keys: Iterable<string>, all: Map<string, Row> | null) {
   const db = e.db, notes = e.notes;
+  const shared = activeSharedNotes(db);
   for (const key of keys) {
+    if (shared.has(key)) continue;
     const r = all ? all.get(key) ?? null : rowFor(db, "notes", key);
-    if (r) notes.writeFromSync(key, r);
-    else if (db.get("SELECT 1 FROM sync_deleted WHERE tbl='notes' AND key=?", key)) db.run("DELETE FROM notes WHERE id=?", key);
+    // A folder may have become shared while another personal device was offline.
+    if (r) notes.writeFromSync(key, shared.has(r.parent_id) ? { ...r, parent_id: null } : r);
+    else if (db.get("SELECT 1 FROM sync_deleted WHERE tbl='notes' AND key=?", key)) {
+      // Detach children before deleting so SQLite ON DELETE CASCADE never wipes live children created concurrently elsewhere.
+      db.run("UPDATE notes SET parent_id=NULL WHERE parent_id=?", key);
+      // Full rebuilds run with foreign keys off, including the cascade on note_links.
+      db.run("DELETE FROM note_links WHERE from_id=?", key);
+      db.run("DELETE FROM notes WHERE id=?", key);
+    }
   }
   db.run("UPDATE notes SET parent_id=NULL WHERE parent_id IS NOT NULL AND parent_id NOT IN (SELECT id FROM notes)");
+  // A missing parent or a cycle can leave a note temporarily detached. Reconsider its
+  // register even when only the parent changed in this batch.
+  if (!all) for (const r of db.all(
+    `SELECT n.id, p.id AS parent FROM notes n
+       JOIN sync_registers g ON g.tbl='notes' AND g.key=n.id AND g.field='/parent_id'
+       JOIN notes p ON p.id=json_extract(g.value,'$')
+      WHERE n.parent_id IS NULL AND n.id<>p.id`,
+  )) {
+    if (!shared.has(r.id) && !shared.has(r.parent)) db.run("UPDATE notes SET parent_id=? WHERE id=?", r.parent, r.id);
+  }
+  breakNoteCycles(db);
 }
 
 /** Dirty keys the projection handles: the tables, and cards whose schedule changed here. Media keys are the media step's. */
@@ -174,14 +266,13 @@ export function project(e: Etude) {
       for (const t of ["reviews","attempts","cards","item_tags","items","decks","presets","type_assets","type_folders","type_placement","tag_meta"]) db.run(`DELETE FROM ${t}`);
       for (const t of ["types","schedulers"]) db.run(`DELETE FROM ${t} WHERE builtin=0`);
       for (const t of ["presets","types","schedulers","type_folders","type_placement","tag_meta"]) for (const [key,r] of data.get(t)!) {
+        if (!hasRequiredColumns(t, r)) continue;
         if (t === "types" || t === "schedulers") r.id = key;
         insert(t,jsonCols(r));
       }
       const names = new Set<string>();
       for (const [k,r] of data.get("decks")!) {
-        let name = r.name;
-        if (names.has(name)) name += ` [${k.slice(0,8)}]`;
-        names.add(name);
+        const name = uniqueDeckName(names, r.name, k);
         insert("decks",{...jsonCols(r),id:ids.get("decks")!.get(k),sync_id:k,name,preset_id:r.preset_id && data.get("presets")!.has(r.preset_id) ? r.preset_id : null});
       }
       const liveItems = new Set<string>();
@@ -194,7 +285,7 @@ export function project(e: Etude) {
       }
       const liveCards = new Set<string>();
       for (const [k,r] of data.get("cards")!) {
-        if (!liveItems.has(r.item_id)) continue;
+        if (!liveItems.has(r.item_id) || r.face == null) continue;
         const created = data.get("items")!.get(r.item_id)!.created;
         insert("cards",{...emptyCard(new Date(created)),...r,id:ids.get("cards")!.get(k),sync_id:k,sched_state:null});
         liveCards.add(k);
@@ -212,10 +303,10 @@ export function project(e: Etude) {
       for (const [key,r] of data.get("settings")!) if (key === "settings") applySettings(e, r);
       const tombstoned = db.all("SELECT key FROM sync_deleted WHERE tbl='notes'").map(r => r.key as string);
       projectNotes(e, [...data.get("notes")!.keys(), ...tombstoned], data.get("notes")!);
-      // Ask chats: preserve local ACP session bindings on conversations, and local tool traces/snapshots on messages.
+      // Ask chats: preserve local ACP session bindings and cwd on conversations, and local tool traces/snapshots on messages.
       // Unsent local chats (pre-upgrade) survive because only tombstoned rows are removed.
-      const priorConv = new Map<string, { acp_agent: string | null; acp_session: string | null }>(
-        db.all("SELECT id,acp_agent,acp_session FROM agent_conversations").map(r => [r.id as string, { acp_agent: r.acp_agent ?? null, acp_session: r.acp_session ?? null }]),
+      const priorConv = new Map<string, { acp_agent: string | null; acp_session: string | null; cwd: string | null }>(
+        db.all("SELECT id,acp_agent,acp_session,cwd FROM agent_conversations").map(r => [r.id as string, { acp_agent: r.acp_agent ?? null, acp_session: r.acp_session ?? null, cwd: r.cwd ?? null }]),
       );
       const priorMsg = new Map<string, { id: number; content: string; snapshot: string | null }>(
         db.all("SELECT id,sync_id,content,snapshot FROM agent_messages WHERE sync_id IS NOT NULL").map(r => [r.sync_id as string, { id: r.id as number, content: r.content as string, snapshot: r.snapshot ?? null }]),
@@ -228,7 +319,7 @@ export function project(e: Etude) {
       for (const [k, r] of data.get("agent_conversations")!) {
         if (r.created == null || r.updated == null) continue;
         const old = priorConv.get(k);
-        insert("agent_conversations", { ...r, id: k, acp_agent: old?.acp_agent ?? null, acp_session: old?.acp_session ?? null });
+        insert("agent_conversations", { ...r, id: k, acp_agent: old?.acp_agent ?? null, acp_session: old?.acp_session ?? null, cwd: old?.cwd ?? null });
       }
       for (const r of db.all("SELECT key FROM sync_deleted WHERE tbl='agent_messages'")) {
         db.run("DELETE FROM agent_messages WHERE sync_id=?", r.key);
@@ -248,6 +339,7 @@ export function project(e: Etude) {
       }
       const waiting: string[] = [];
       for (const [key,r] of data.get("type_assets")!) {
+        if (!hasRequiredColumns("type_assets", r)) continue;
         const bytes = syncedBytes(db, r.hash) ?? own.get(r.hash);
         if (bytes) insert("type_assets",{...r,bytes});
         else waiting.push(key);
@@ -298,7 +390,7 @@ export function projectDirty(e: Etude) {
       const r = rowFor(db, t, key);
       const where = `${pk[t]}=?${t === "types" || t === "schedulers" ? " AND builtin=0" : ""}`;
       const old = db.get(`SELECT * FROM ${t} WHERE ${pk[t]}=?`, key);
-      if (r) { if (t === "types" || t === "schedulers") r.id = key; upsert(t, jsonCols(r)); }
+      if (hasRequiredColumns(t, r)) { if (t === "types" || t === "schedulers") r.id = key; upsert(t, jsonCols(r)); }
       else db.run(`DELETE FROM ${t} WHERE ${where}`, key);
       const now = db.get(`SELECT * FROM ${t} WHERE ${pk[t]}=?`, key);
       if (t === "presets") {
@@ -329,10 +421,7 @@ export function projectDirty(e: Etude) {
       }
       const names = new Set<string>(), want = new Map<string, string>();
       for (const r of db.all("SELECT key,value FROM sync_registers WHERE tbl='decks' AND field='/name' AND key NOT IN (SELECT key FROM sync_deleted WHERE tbl='decks') ORDER BY key")) {
-        let name = JSON.parse(r.value);
-        if (names.has(name)) name += ` [${r.key.slice(0,8)}]`;
-        names.add(name);
-        want.set(r.key, name);
+        want.set(r.key, uniqueDeckName(names, JSON.parse(r.value), r.key));
       }
       const renamed = db.all("SELECT sync_id,name FROM decks").filter(d => want.has(d.sync_id) && want.get(d.sync_id) !== d.name);
       // Names are unique: clear the old ones before any deck takes another's.
@@ -369,7 +458,7 @@ export function projectDirty(e: Etude) {
     for (const key of sorted("cards")) {
       const r = rowFor(db, "cards", key);
       const old = db.get("SELECT id FROM cards WHERE sync_id=?", key);
-      const item = r?.item_id != null ? db.get("SELECT created FROM items WHERE id=?", r.item_id) : undefined;
+      const item = r?.item_id != null && r.face != null ? db.get("SELECT created FROM items WHERE id=?", r.item_id) : undefined;
       if (item) {
         const id = old?.id ?? ++cardMax;
         upsert("cards", { ...emptyCard(new Date(item.created)), ...r, id, sync_id: key, sched_state: null });
@@ -432,10 +521,10 @@ export function projectDirty(e: Etude) {
     if (dirty.get("notes")!.size) projectNotes(e, sorted("notes"), null);
     for (const key of sorted("agent_conversations")) {
       const r = rowFor(db, "agent_conversations", key);
-      const old = db.get("SELECT id,acp_agent,acp_session FROM agent_conversations WHERE id=?", key);
+      const old = db.get("SELECT id,acp_agent,acp_session,cwd FROM agent_conversations WHERE id=?", key);
       const live = !!(r && r.created != null && r.updated != null);
       if (live) {
-        upsert("agent_conversations", { ...r, id: key, acp_agent: old?.acp_agent ?? null, acp_session: old?.acp_session ?? null });
+        upsert("agent_conversations", { ...r, id: key, acp_agent: old?.acp_agent ?? null, acp_session: old?.acp_session ?? null, cwd: old?.cwd ?? null });
       } else if (old) {
         db.run("DELETE FROM agent_messages WHERE conversation_id=?", key);
         db.run("DELETE FROM agent_conversations WHERE id=?", key);
@@ -461,7 +550,7 @@ export function projectDirty(e: Etude) {
     const waiting: string[] = [];
     for (const key of sorted("type_assets")) {
       const r = rowFor(db, "type_assets", key);
-      if (r) {
+      if (hasRequiredColumns("type_assets", r)) {
         // This device's own copy until its upload puts the bytes in sync_blobs; neither: the row waits as it is.
         const bytes = syncedBytes(db, r.hash) ?? db.get("SELECT bytes FROM type_assets WHERE hash=? LIMIT 1", r.hash)?.bytes;
         if (bytes) upsert("type_assets", { ...r, bytes });

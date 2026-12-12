@@ -194,7 +194,7 @@ function rowExpr(db: Db, table: string, prefix: string) {
     !(UUID_TABLES.includes(table) && c === "id") &&
     !(table === "cards" && c === "id") &&
     !(table === "type_assets" && c === "bytes") &&
-    !(table === "agent_conversations" && (c === "acp_agent" || c === "acp_session")) &&
+    !(table === "agent_conversations" && (c === "acp_agent" || c === "acp_session" || c === "cwd")) &&
     !(table === "agent_messages" && c === "snapshot"),
   );
   return `json_object(${cols.flatMap(c => {
@@ -238,7 +238,23 @@ export function install(db: Db) {
   }
   for (const table of UUID_TABLES) {
     if (!db.all(`PRAGMA table_info(${table})`).some(r => r.name === "sync_id")) db.sql.exec(`ALTER TABLE ${table} ADD COLUMN sync_id TEXT`);
-    db.run(`UPDATE ${table} SET sync_id=${table === "cards" ? "json_array(item_id,face)" : "lower(hex(randomblob(16)))"} WHERE sync_id IS NULL`);
+    if (table === "cards") {
+      // Assign the natural [item_id, face] identity unless another card already holds it (self-heals duplicate faces).
+      const used = new Set(db.all("SELECT sync_id FROM cards WHERE sync_id IS NOT NULL").map(r => r.sync_id as string));
+      for (const c of db.all("SELECT id,json_array(item_id,face) AS nat FROM cards WHERE sync_id IS NULL ORDER BY id")) {
+        const nat = c.nat as string;
+        if (!used.has(nat)) {
+          db.run("UPDATE cards SET sync_id=? WHERE id=?", nat, c.id);
+          used.add(nat);
+        } else {
+          const rand = db.get("SELECT lower(hex(randomblob(16))) AS id")!.id as string;
+          db.run("UPDATE cards SET sync_id=? WHERE id=?", rand, c.id);
+          used.add(rand);
+        }
+      }
+    } else {
+      db.run(`UPDATE ${table} SET sync_id=lower(hex(randomblob(16))) WHERE sync_id IS NULL`);
+    }
     db.sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS sync_${table}_uid ON ${table}(sync_id)`);
   }
   for (const col of ["sync_reset", "sync_due", "sync_due_at"]) if (!db.all("PRAGMA table_info(cards)").some(r=>r.name===col)) db.sql.exec(`ALTER TABLE cards ADD COLUMN ${col} TEXT`);
@@ -252,6 +268,14 @@ export function install(db: Db) {
   });
   // Before the card trigger listed its columns, every review fired it.
   if (!db.get("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='sync_cards_update' AND sql LIKE '%UPDATE OF%'")) db.sql.exec("DROP TRIGGER IF EXISTS sync_cards_update");
+  // Rebuild sync_cards_insert if it lacks the duplicate sync_id collision fallback.
+  if (!db.get("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='sync_cards_insert' AND sql LIKE '%EXISTS(%'")) db.sql.exec("DROP TRIGGER IF EXISTS sync_cards_insert");
+  // Rebuild agent_conversations triggers if they still capture machine-local cwd.
+  for (const op of ["insert", "update", "delete"]) {
+    if (db.get("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name=? AND sql LIKE '%''cwd''%'", `sync_agent_conversations_${op}`)) {
+      db.sql.exec(`DROP TRIGGER IF EXISTS sync_agent_conversations_${op}`);
+    }
+  }
   for (const table of TABLES) {
     for (const op of ["INSERT", "UPDATE", "DELETE"]) {
       const p = op === "DELETE" ? "OLD" : "NEW";
@@ -259,7 +283,11 @@ export function install(db: Db) {
       const row = rowExpr(db, table, p);
       const uid = UUID_TABLES.includes(table);
       // INSERT assigns an identity before capturing the row. Its internal UPDATE is suppressed by the null identity.
-      const assign = uid && op === "INSERT" ? `UPDATE ${table} SET sync_id=${table === "cards" ? "json_array(item_id,face)" : "lower(hex(randomblob(16)))"} WHERE id=NEW.id AND sync_id IS NULL;` : "";
+      const assign = uid && op === "INSERT"
+        ? table === "cards"
+          ? "UPDATE cards SET sync_id=CASE WHEN EXISTS(SELECT 1 FROM cards WHERE sync_id=json_array(NEW.item_id,NEW.face)) THEN lower(hex(randomblob(16))) ELSE json_array(NEW.item_id,NEW.face) END WHERE id=NEW.id AND sync_id IS NULL;"
+          : `UPDATE ${table} SET sync_id=lower(hex(randomblob(16))) WHERE id=NEW.id AND sync_id IS NULL;`
+        : "";
       const selectRow = uid && op === "INSERT" ? rowExpr(db, table, "s") : row;
       const selectKey = uid && op === "INSERT" ? "s.sync_id" : key;
       const from = uid && op === "INSERT" ? ` FROM ${table} s WHERE s.id=NEW.id` : "";
@@ -373,13 +401,14 @@ export function localEvent(db: Db, table: string, key: string, fields: Record<st
  */
 function sharedNotes(db: Db): (id: string) => boolean {
   if (!db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='share_spaces'")) return () => false;
-  const known = new Set(db.all("SELECT note_id FROM share_state").map(r => r.note_id as string));
-  const roots = new Set(db.all("SELECT root_id FROM share_spaces WHERE root_id IS NOT NULL").map(r => r.root_id as string));
-  const parent = (id: string) => db.get("SELECT parent_id FROM notes WHERE id=?", id)?.parent_id as string | null | undefined;
-  return id => {
-    for (let at: string | null | undefined = id, n = 0; at && n < 256; at = parent(at), n++) if (known.has(at) || roots.has(at)) return true;
-    return false;
-  };
+  const known = new Set(db.all<{ id: string }>(
+    `WITH RECURSIVE down(id) AS (
+       SELECT note_id FROM share_state
+       UNION SELECT root_id FROM share_spaces WHERE root_id IS NOT NULL
+       UNION SELECT n.id FROM notes n JOIN down ON n.parent_id=down.id
+     ) SELECT id FROM down`,
+  ).map(r => r.id));
+  return id => known.has(id);
 }
 /** Many writes to one note between syncs (an editor saves every few seconds) go up as one change: from its first value to its last. */
 function coalesceNotes(rows: Row[]): Row[] {
@@ -427,50 +456,84 @@ export function receive(db: Db, eventId: string, event: Change) {
   });
   return true;
 }
-const UNSAFE = ["__proto__", "constructor", "prototype"];
-/** Sets one register on a row being rebuilt. Fields come in length order, so parents come before their leaves. */
+/** Tables keyed by reusable natural keys (not fresh UUIDs), where recreating after deletion resurrects the row when registers have stamp > delStamp. */
+const RESURRECTABLE = new Set(["type_placement", "type_folders", "type_assets", "types", "schedulers", "cards", "tag_meta", "presets"]);
+
+/** Sets one register on a row being rebuilt. Uses Object.hasOwn + Object.defineProperty so keys like __proto__/constructor/prototype stay safe own data properties without polluting Object.prototype. */
 function assign(row: Row, field: string, value: string) {
   const parts = field.split("/").slice(1).map((s: string) => s.replaceAll("~1", "/").replaceAll("~0", "~"));
+  if (!parts.length) return;
+  const v = JSON.parse(value);
+  // A removed descendant must not recreate its parent over a scalar or an array.
+  if (v?.__etude_sync_deleted__ === true) return;
   let obj = row;
-  for (const p of parts.slice(0,-1)) {
-    if (UNSAFE.includes(p)) throw new Error("invalid sync field");
-    if (!obj[p] || typeof obj[p] !== "object" || Array.isArray(obj[p])) obj[p] = {};
-    obj = obj[p];
+  for (const p of parts.slice(0, -1)) {
+    let next = Object.hasOwn(obj, p) ? obj[p] : undefined;
+    if (!next || typeof next !== "object" || Array.isArray(next)) {
+      next = {};
+      Object.defineProperty(obj, p, { value: next, enumerable: true, writable: true, configurable: true });
+    }
+    obj = next;
   }
   const leaf = parts.at(-1)!;
-  if (UNSAFE.includes(leaf)) throw new Error("invalid sync field");
-  const v = JSON.parse(value);
-  if (v?.__etude_sync_deleted__ === true) delete obj[leaf];
-  else obj[leaf] = v;
+  Object.defineProperty(obj, leaf, { value: v, enumerable: true, writable: true, configurable: true });
 }
 /** Every live row of a table, rebuilt from its registers, in key order. */
 export function rows(db: Db, table: string): Map<string, Row> {
+  const deleted = new Map<string, Stamp>(
+    db.all("SELECT key,stamp FROM sync_deleted WHERE tbl=?", table).map(r => [r.key as string, JSON.parse(r.stamp) as Stamp]),
+  );
+  const resurrectable = RESURRECTABLE.has(table);
   const out = new Map<string, Row>();
-  for (const r of db.all("SELECT key,field,value FROM sync_registers WHERE tbl=? ORDER BY key,length(field),field", table)) {
-    const row = out.get(r.key) ?? {};
-    out.set(r.key, row);
+  for (const r of db.all("SELECT key,field,value,stamp FROM sync_registers WHERE tbl=? ORDER BY key,length(field),field", table)) {
+    const delStamp = deleted.get(r.key);
+    if (delStamp) {
+      if (!resurrectable) continue;
+      if (compare(JSON.parse(r.stamp), delStamp) <= 0) continue;
+    }
+    let row = out.get(r.key);
+    if (!row) {
+      row = {};
+      out.set(r.key, row);
+    }
     assign(row, r.field, r.value);
   }
-  for (const r of db.all("SELECT key FROM sync_deleted WHERE tbl=?", table)) out.delete(r.key);
   return out;
 }
 /** One row rebuilt from its registers, or null when it has none or was deleted. Builds the same object `rows` does. */
 export function rowFor(db: Db, table: string, key: string): Row | null {
-  if (db.get("SELECT 1 FROM sync_deleted WHERE tbl=? AND key=?", table, key)) return null;
-  const regs = db.all("SELECT field,value FROM sync_registers WHERE tbl=? AND key=? ORDER BY length(field),field", table, key);
-  if (!regs.length) return null;
-  const row: Row = {};
-  for (const r of regs) assign(row, r.field, r.value);
+  const del = db.get("SELECT stamp FROM sync_deleted WHERE tbl=? AND key=?", table, key);
+  const delStamp = del ? (JSON.parse(del.stamp) as Stamp) : null;
+  if (delStamp && !RESURRECTABLE.has(table)) return null;
+  const regs = db.all("SELECT field,value,stamp FROM sync_registers WHERE tbl=? AND key=? ORDER BY length(field),field", table, key);
+  let row: Row | null = null;
+  for (const r of regs) {
+    if (delStamp && compare(JSON.parse(r.stamp), delStamp) <= 0) continue;
+    if (!row) row = {};
+    assign(row, r.field, r.value);
+  }
   return row;
 }
 /**
- * Whether a key of `table` is deleted for good: tombstoned, or deleted here and waiting in the outbox (the next drain
- * tombstones it). Null when Sync was never set up on this collection, which has no tombstones.
+ * Whether a key of `table` is deleted for good: tombstoned (and not resurrected for natural-key tables), or deleted
+ * here and waiting in the outbox (the next drain tombstones it). Null when Sync was never set up on this collection.
  */
 export function deletedKeys(db: Db, table: string): ((key: string) => boolean) | null {
   if (!db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_deleted'")) return null;
-  const pending = new Set(db.all("SELECT key FROM sync_outbox WHERE tbl=? AND value IS NULL", table).map(r => r.key as string));
-  return key => pending.has(key) || !!db.get("SELECT 1 FROM sync_deleted WHERE tbl=? AND key=?", table, key);
+  const outboxLast = new Map<string, string | null>();
+  for (const r of db.all("SELECT key,value FROM sync_outbox WHERE tbl=? ORDER BY seq", table)) outboxLast.set(r.key as string, r.value as string | null);
+  const resurrectable = RESURRECTABLE.has(table);
+  return key => {
+    if (outboxLast.has(key)) {
+      if (outboxLast.get(key) === null) return true;
+      if (resurrectable) return false;
+    }
+    const del = db.get("SELECT stamp FROM sync_deleted WHERE tbl=? AND key=?", table, key);
+    if (!del) return false;
+    if (!resurrectable) return true;
+    const delStamp = JSON.parse(del.stamp) as Stamp;
+    return !db.all("SELECT stamp FROM sync_registers WHERE tbl=? AND key=?", table, key).some(r => compare(JSON.parse(r.stamp), delStamp) > 0);
+  };
 }
 /** Keys of `table` whose register `field` points at `target`. */
 export function referring(db: Db, table: string, field: string, target: string): string[] {

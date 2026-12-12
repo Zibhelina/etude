@@ -46,16 +46,20 @@ export function shareIndex(db: Db, ids?: string[]): Map<string, NoteShare> {
   if (!shareTables(db) || (ids && !ids.length)) return out;
   const rows = ids
     ? db.all<Row>(
-        `WITH RECURSIVE up(id, start, depth) AS (
-           SELECT id, id, 0 FROM notes WHERE id IN (${ids.map(() => "?").join(",")})
-           UNION ALL SELECT n.parent_id, up.start, up.depth + 1 FROM notes n JOIN up ON n.id = up.id WHERE n.parent_id IS NOT NULL)
+        `WITH RECURSIVE up(id, start, depth, path) AS (
+           SELECT id, id, 0, '|' || id || '|' FROM notes WHERE id IN (${ids.map(() => "?").join(",")})
+           UNION ALL SELECT n.parent_id, up.start, up.depth + 1, up.path || n.parent_id || '|'
+             FROM notes n JOIN up ON n.id = up.id
+            WHERE n.parent_id IS NOT NULL AND instr(up.path, '|' || n.parent_id || '|') = 0)
          SELECT up.start AS note, s.id AS space, s.role, s.status, up.depth FROM up JOIN share_spaces s ON s.root_id = up.id ORDER BY up.depth DESC`,
         ...ids,
       )
     : db.all<Row>(
-        `WITH RECURSIVE down(id, space, role, status, depth) AS (
-           SELECT n.id, s.id, s.role, s.status, 0 FROM share_spaces s JOIN notes n ON n.id = s.root_id
-           UNION ALL SELECT n.id, down.space, down.role, down.status, down.depth + 1 FROM notes n JOIN down ON n.parent_id = down.id)
+        `WITH RECURSIVE down(id, space, role, status, depth, path) AS (
+           SELECT n.id, s.id, s.role, s.status, 0, '|' || n.id || '|' FROM share_spaces s JOIN notes n ON n.id = s.root_id
+           UNION ALL SELECT n.id, down.space, down.role, down.status, down.depth + 1, down.path || n.id || '|'
+             FROM notes n JOIN down ON n.parent_id = down.id
+            WHERE instr(down.path, '|' || n.id || '|') = 0)
          SELECT id AS note, space, role, status, depth FROM down ORDER BY depth DESC`,
       );
   // Spaces don't nest, but a later (nearer) row wins anyway.
@@ -76,9 +80,11 @@ export function shareIndex(db: Db, ids?: string[]): Map<string, NoteShare> {
 export function spaceNotes(db: Db, rootId: string): string[] {
   return db
     .all<{ id: string }>(
-      `WITH RECURSIVE down(id, depth, pos) AS (
-         SELECT id, 0, '' FROM notes WHERE id = ?
-         UNION ALL SELECT n.id, down.depth + 1, down.pos || printf('%08d', n.position) || n.id FROM notes n JOIN down ON n.parent_id = down.id)
+      `WITH RECURSIVE down(id, depth, pos, path) AS (
+         SELECT id, 0, '', '|' || id || '|' FROM notes WHERE id = ?
+         UNION ALL SELECT n.id, down.depth + 1, down.pos || printf('%08d', n.position) || n.id, down.path || n.id || '|'
+           FROM notes n JOIN down ON n.parent_id = down.id
+          WHERE instr(down.path, '|' || n.id || '|') = 0)
        SELECT id FROM down ORDER BY depth, pos`,
       rootId,
     )
@@ -99,6 +105,14 @@ export function installShareGuard(notes: Notes, db: Db) {
       const removed = !!s.removed;
       if (removed && (op === "delete" || op === "archive")) continue;
       throw new EtudeError(removed ? "you no longer have access to this shared folder: it's a read-only copy now" : VIEW_ONLY, 403);
+    }
+  };
+  notes.moveGuard = (_id, parent, subtree) => {
+    if (!parent || !shareTables(db)) return;
+    if (!shareIndex(db, [parent]).has(parent)) return;
+    const roots = new Set(db.all<{ root_id: string }>("SELECT root_id FROM share_spaces WHERE root_id IS NOT NULL").map((r) => r.root_id));
+    if (subtree.some((x) => roots.has(x))) {
+      throw new EtudeError("shared folders don't nest: a shared folder can't go inside another shared folder", 409);
     }
   };
   notes.shareOf = (ids) => shareIndex(db, ids ?? undefined);

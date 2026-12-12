@@ -65,10 +65,23 @@ export async function bringIntoNotebook(e: Etude, fileIds: string[], parentId: s
     }
     if (!(["etude", "markdown", "text", "web", "pdf"] as string[]).includes(src.local.type)) unsupported.push(`${src.local.name} (${src.local.type === "other" ? "not text" : src.local.type})`);
   };
-  const roots: Planned[] = [];
-  for (const id of new Set(fileIds)) {
+  const unique: LocalSummary[] = [];
+  const seenIds = new Set<string>();
+  for (const id of fileIds) {
     const src = e.folders.summary(id);
     if (!src.local.path) throw new EtudeError("that's the open folder itself: take a folder inside it, or close it");
+    if (seenIds.has(src.id)) continue;
+    seenIds.add(src.id);
+    unique.push(src);
+  }
+  // Drop any entry strictly inside another selected directory so it is neither duplicated nor trashed twice.
+  const dirIds = new Set(unique.filter((s) => s.kind === "folder").map((s) => s.id));
+  const top = unique.filter((s) => {
+    for (const d of dirIds) if (s.id !== d && s.id.startsWith(d + "/")) return false;
+    return true;
+  });
+  const roots: Planned[] = [];
+  for (const src of top) {
     const before = plan.length;
     walk(src, null);
     roots.push(plan[before]);

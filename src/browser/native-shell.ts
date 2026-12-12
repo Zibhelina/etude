@@ -28,7 +28,7 @@ export function routeOf(url: string): string | null {
   else if (u.protocol === "https:" && u.host === "etude.study" && (u.pathname === "/app" || u.pathname.startsWith("/app/"))) path = u.pathname.slice(4) || "/";
   else return null;
   // Only the app's own screens; anything else lands on Decks.
-  const known = /^\/(|decks?|study|watch|browse|stats|types|market|settings|more)(\/.*)?$/;
+  const known = /^\/(|decks?|study|watch|browse|stats|types|market|settings|more|notes|calendar|agenda|course|start|home|plugin)(\/.*)?$/;
   return (known.test(path) ? path : "/") + u.search;
 }
 

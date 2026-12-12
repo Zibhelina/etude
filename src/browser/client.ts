@@ -13,6 +13,7 @@ const LOCK = "etude-collection";
 /** `native`: in the phone apps, answers the worker's requests for native HTTP, storage and sign-in. */
 export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "android" | "web" } = {}) {
   let worker: Worker | null = null;
+  let workerError: Error | null = null;
   let n = 0;
   type Pending = {
     resolve: (v: any) => void;
@@ -92,6 +93,24 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
     p.resolve(d.value);
   };
 
+  const failAll = (err: Error) => {
+    workerError ??= err;
+    worker?.terminate();
+    worker = null;
+    for (const [id, p] of [...pending]) {
+      pending.delete(id);
+      p.cleanup?.();
+      if (p.stream && !p.closed) {
+        p.closed = true;
+        try {
+          p.stream.error(err);
+        } catch {}
+      } else {
+        p.reject(err);
+      }
+    }
+  };
+
   const started = takeCollection(async () => {
     // Another tab asked for the collection: write out what's pending, then stop.
     const w = worker;
@@ -105,10 +124,19 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
       }),
       new Promise((r) => setTimeout(r, 2000)),
     ]);
+    w.onerror = null;
+    w.onmessageerror = null;
     w.terminate();
   }).then(() => {
     worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = onmessage;
+    worker.onerror = (ev: ErrorEvent) => {
+      const msg = ev?.message || (ev?.error instanceof Error ? ev.error.message : "core worker crashed");
+      failAll(new Error(`Etude worker error: ${msg}`));
+    };
+    worker.onmessageerror = () => {
+      failAll(new Error("Etude worker message could not be deserialized"));
+    };
     // First message, before any call: whether the app hands the worker a native host.
     // Also where it runs, for anonymous error reports (src/core/telemetry.ts); an automated browser sends none.
     worker.postMessage({ hello: { native: !!opts.native, platform: opts.platform ?? "web", automated: !!(globalThis.navigator as { webdriver?: boolean } | undefined)?.webdriver || /HeadlessChrome/.test(globalThis.navigator?.userAgent ?? "") } });
@@ -116,8 +144,10 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
   });
 
   const send = async <T>(msg: Record<string, unknown>, transfer: Transferable[] = [], signal?: AbortSignal) => {
+    if (workerError) throw workerError;
     if (signal?.aborted) throw abortError(signal);
     const w = await started;
+    if (workerError) throw workerError;
     if (signal?.aborted) throw abortError(signal);
     if (worker !== w) return new Promise<T>(() => {}); // this tab let go; the page is covered
     const id = ++n;
@@ -140,7 +170,13 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
         entry.cleanup = () => signal.removeEventListener("abort", onAbort);
       }
       pending.set(id, entry);
-      w.postMessage({ id, ...msg }, transfer);
+      try {
+        w.postMessage({ id, ...msg }, transfer);
+      } catch (err) {
+        pending.delete(id);
+        entry.cleanup?.();
+        reject(err);
+      }
     });
   };
   return {
@@ -153,12 +189,12 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
     async fetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
       const signal = init.signal ?? (input instanceof Request ? input.signal : undefined);
       if (signal?.aborted) throw abortError(signal);
-      const req = new Request(new URL(String(input instanceof Request ? input.url : input), location.href), init);
+      const req = new Request(input instanceof Request ? input : new URL(String(input), location.href), init);
       const body = req.method === "GET" || req.method === "HEAD" ? null : await req.arrayBuffer();
       const out = await send<any>({ http: { method: req.method, url: req.url, headers: Object.fromEntries(req.headers.entries()), body } }, body ? [body] : [], signal ?? undefined);
       if (out instanceof Response) return out;
       const status = out.status;
-      return new Response(status === 204 || status === 304 ? null : out.body, { status, headers: out.headers });
+      return new Response(req.method === "HEAD" || status === 204 || status === 205 || status === 304 ? null : out.body, { status, headers: out.headers });
     },
   };
 }

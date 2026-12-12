@@ -73,9 +73,13 @@ export class FolderTransport implements Transport {
   async pull(_cursor:string,seen:(id:string)=>boolean=()=>false) {
     const events:WireEvent[]=[];
     const root=join(this.folder,"events");
-    if (existsSync(root)) for (const dev of readdirSync(root)) if (VALID.test(dev)) for (const file of readdirSync(join(root,dev))) {
-      const id=file.slice(0,-5).replaceAll("~",":");
-      if (file.endsWith(".json") && VALID.test(id) && !seen(id)) events.push(JSON.parse(readFileSync(join(root,dev,file),"utf8")));
+    if (existsSync(root)) for (const dev of readdirSync(root,{withFileTypes:true})) {
+      if (!dev.isDirectory() || !VALID.test(dev.name)) continue;
+      for (const file of readdirSync(join(root,dev.name),{withFileTypes:true})) {
+        if (!file.isFile() || !file.name.endsWith(".json")) continue;
+        const id=file.name.slice(0,-5).replaceAll("~",":");
+        if (VALID.test(id) && !seen(id)) events.push(JSON.parse(readFileSync(join(root,dev.name,file.name),"utf8")));
+      }
     }
     return {events,cursor:"",more:false};
   }

@@ -104,7 +104,7 @@ test("App Store review invariants: no external AI purchase steering, iOS restore
   assert.doesNotMatch(notes, /notes\.empty\.betaNote/);
 
   // 5. Desktop leaks hidden on native/phone + AI consent in settings-agents + visible theme export errors
-  assert.match(app, /if \(phone && path === "\/agents"\) navigate\("\/ask", \{ replace: true \}\)/);
+  assert.match(app, /if \(phone && isEtudexPath\(path\)\) navigate\("\/ask", \{ replace: true \}\)/);
   assert.match(appearance, /!editing && !phone && <WorkspaceSidebarBlock \/>/);
   assert.doesNotMatch(appearance, /saveBlobFile[\s\S]{0,120}\.catch\(\(\) => \{\}\)/);
   assert.match(appearance, /saveBlobFile[\s\S]{0,160}toast\.error\(/);

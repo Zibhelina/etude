@@ -366,9 +366,9 @@ These work on every command, before or after the command words.
   - [`view pages`](#view-pages) Show or hide Notes' page tree under the Notes row in the sidebar.
   - [`view panel`](#view-panel) Open or close the Ask side panel.
   - [`view sidebar-items`](#view-sidebar-items) Inspect or change which desktop sidebar items are visible on the open window (at least one item always stays visible).
-  - [`view workspace`](#view-workspace) Show the current workspace focus preset, or switch to study, agents, calendar, flashcards, or notes.
-  - [`view home`](#view-home) Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, agents -> /agents, agenda/calendar -> /agenda).
-  - [`view go`](#view-go) Go to another screen of the app: home (/start), library (/), notes, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
+  - [`view workspace`](#view-workspace) Show the current workspace focus preset, or switch to study, agents (Etudex), calendar, flashcards, or notes.
+  - [`view home`](#view-home) Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).
+  - [`view go`](#view-go) Go to another screen of the app: home (/start), library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
 - **type**: Card types: fields, template (HTML/CSS/JS), prepare script and grader (`etude type` alone runs `list`)
   - [`type list`](#type-list) Card types with their grader, item count and whether they are shipped, edited or custom.
   - [`type decks`](#type-decks) Where a type is used: each deck holding its items (archived ones left out), with item and card counts, most cards first.
@@ -4517,7 +4517,7 @@ etude view sidebar-items --reset
 
 <a id="view-workspace"></a>
 
-Show the current workspace focus preset, or switch to study, agents, calendar, flashcards, or notes.
+Show the current workspace focus preset, or switch to study, agents (Etudex), calendar, flashcards, or notes.
 
 ```
 etude view workspace [preset] [flags]
@@ -4527,7 +4527,7 @@ etude view workspace [preset] [flags]
 
 | Argument | Description |
 | --- | --- |
-| `preset` (optional) | Workspace preset: study, agents, calendar, flashcards, or notes. Leave out to inspect the current workspace. |
+| `preset` (optional) | Workspace preset: study, agents (Etudex), calendar, flashcards, or notes. Leave out to inspect the current workspace. |
 
 | Flag | Type | Description |
 | --- | --- | --- |
@@ -4546,7 +4546,7 @@ etude view workspace study
 
 <a id="view-home"></a>
 
-Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, agents -> /agents, agenda/calendar -> /agenda).
+Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).
 
 ```
 etude view home [route] [flags]
@@ -4556,7 +4556,7 @@ etude view home [route] [flags]
 
 | Argument | Description |
 | --- | --- |
-| `route` (optional) | Startup home: home (/start), library (/), notes (/notes), agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home. |
+| `route` (optional) | Startup home: home (/start), library (/), notes (/notes), etudex/agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home. |
 
 | Flag | Type | Description |
 | --- | --- | --- |
@@ -4576,7 +4576,7 @@ etude view home agenda
 
 <a id="view-go"></a>
 
-Go to another screen of the app: home (/start), library (/), notes, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
+Go to another screen of the app: home (/start), library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
 
 ```
 etude view go <route>
@@ -4586,7 +4586,7 @@ etude view go <route>
 
 | Argument | Description |
 | --- | --- |
-| `route` | A screen name (home, start, library, notes, …) or a path like /study?deck=Networking. |
+| `route` | A screen name (home, start, library, notes, etudex, …) or a path like /study?deck=Networking. |
 
 Output: { done, view }
 

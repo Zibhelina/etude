@@ -4222,7 +4222,7 @@ html[data-reduce-motion="on"] .ob-ticket-card, html[data-reduce-motion="on"] .ob
 @media (prefers-reduced-motion: reduce) { .lib-bar-fill { transition: none; animation: none; } }
 /* ---------------------------------------------------------------- Notes (beta) */
 .sb-beta { margin-left: auto; font: 650 10px/1 var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); border: 1px solid var(--border); border-radius: 999px; padding: 3px 6px 2px; }
-.notes-shell { display: flex; min-height: 100dvh; margin-bottom: -8rem; }
+.notes-shell { display: flex; min-height: 100dvh; }
 /* The sidebar is as wide as you drag it (lib/sidebar-slot.ts); while dragging nothing animates. */
 .shell-sb { position: sticky; }
 .shell-sb .sb-who { width: calc(var(--sbw, 232px) - 122px); }
@@ -4709,11 +4709,11 @@ body.note-image-lightbox-open .note-img-bar { opacity: 0 !important; pointer-eve
 .note-cover:hover .note-cover-hint, .note-cover-acts:has([data-state=open]) .note-cover-hint { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .note-page:has(.note-cover) .note-topbar { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .note-page:has(.note-cover) .note-topbar > * { background-color: rgb(16 18 24 / 0.30); background-image: linear-gradient(170deg, rgb(255 255 255 / 0.14) 0%, rgb(255 255 255 / 0.03) 50%, rgb(255 255 255 / 0.06) 100%); border: 1px solid rgb(255 255 255 / 0.20); border-radius: 999px; padding: 3px 8px 3px 12px; backdrop-filter: blur(16px) saturate(140%) brightness(0.96); -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(0.96); box-shadow: 0 4px 16px rgb(0 0 0 / 0.20), inset 0 1px 0.5px rgb(255 255 255 / 0.26); color: rgb(255 255 255 / 0.96); text-shadow: 0 1px 2px rgb(0 0 0 / 0.20); }
-.note-page:has(.note-cover) .note-topbar > * button, .note-page:has(.note-cover) .note-topbar > * svg, .note-page:has(.note-cover) .note-topbar .note-save { color: rgb(255 255 255 / 0.92); opacity: 1; }
+.note-page:has(.note-cover) .note-topbar > * button, .note-page:has(.note-cover) .note-topbar > * svg, .note-page:has(.note-cover) .note-topbar > nav span, .note-page:has(.note-cover) .note-topbar .note-save { color: rgb(255 255 255 / 0.94); opacity: 1; }
 .note-topbar > span:last-child { margin-left: auto; }
 .note-back { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; height: 32px; padding: 0 10px 0 4px; font-size: 14px; color: var(--muted-foreground); border-radius: 10px; }
 .note-back:hover { color: var(--foreground); }
-.note-page:has(.note-cover) .note-topbar > .note-back { padding: 0 10px 0 4px; color: var(--foreground); }
+.note-page:has(.note-cover) .note-topbar > .note-back { padding: 0 10px 0 4px; }
 .note-page:has(.note-cover) .note-topbar > nav:empty { display: none; }
 /* In-flow ancestor path aligned to the reading column (no cover), or smoked-glass pill inside cover. */
 .note-path {
@@ -5115,17 +5115,23 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tab-swatch.is-on { box-shadow: 0 0 0 2px var(--popover, var(--card)), 0 0 0 4px var(--tg); }
 .note-tab-swatch:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
 .note-tab-dot { display: inline-block; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
-.note-tab-plus { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted-foreground); opacity: 0.78; transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
-.note-topbar:hover .note-tab-plus, .note-tab-plus:hover, .note-tab-plus:focus-visible { opacity: 1; }
-.note-tab-plus:hover { background: var(--sidebar-accent); color: var(--foreground); transform: scale(1.05); }
-.note-tab-plus:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
+.note-tab-plus, .note-drawer-btn { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted-foreground); opacity: 0.78; transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
+.note-topbar:hover .note-tab-plus, .note-tab-plus:hover, .note-tab-plus:focus-visible,
+.note-topbar:hover .note-drawer-btn, .note-drawer-btn:hover, .note-drawer-btn:focus-visible { opacity: 1; }
+.note-tab-plus:hover, .note-drawer-btn:hover { background: var(--sidebar-accent); color: var(--foreground); transform: scale(1.05); }
+.note-tab-plus:active, .note-drawer-btn:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
 /* After a group label the bar's 12px gap reads as a hole: the + sits 6px off it. */
+.note-drawer-btn + .note-tabs { margin-left: 0; }
+.note-drawer-btn + .note-tab-plus { margin-left: -6px; }
 .note-tabs + .note-tab-plus { margin-left: -8px; }
 .note-tabs:has(> .note-tab-group:last-child) + .note-tab-plus { margin-left: -6px; }
-.note-page:has(.note-cover) .note-topbar > .note-tab-plus { padding: 0; border-radius: 8px; background: color-mix(in oklab, var(--background) 82%, transparent); }
-@media (hover: none) { .note-tab-plus { opacity: 1; } }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-tab-plus,
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-drawer-btn { padding: 0; border-radius: 999px; opacity: 1; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-tab-plus:hover,
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-drawer-btn:hover { background-color: rgb(255 255 255 / 0.16); border-color: rgb(255 255 255 / 0.32); color: rgb(255 255 255 / 0.98); }
+@media (hover: none) { .note-tab-plus, .note-drawer-btn { opacity: 1; } }
 .note-page { position: relative; }
-@media (prefers-reduced-motion: reduce) { .note-tab, .note-tab-x, .note-tab-plus { transition: none; } .note-tab.is-fresh, .note-tab.is-opening, .note-tab.is-opening > *, .note-tab.is-closing, .note-tab.is-closing > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .note-tab, .note-tab-x, .note-tab-plus, .note-drawer-btn { transition: none; } .note-tab.is-fresh, .note-tab.is-opening, .note-tab.is-opening > *, .note-tab.is-closing, .note-tab.is-closing > * { animation: none; } }
 /* Notes: canvases (Excalidraw). A canvas note fills the screen under its top bar; in a page it's a block. */
 .note-canvas-page { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
 /* With page tabs over it the canvas is that much shorter, so the window doesn't scroll and hide its toolbar. */
@@ -5307,8 +5313,9 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 /* With two or more tabs the top bar is a solid band and the cover starts under it, so the tabs never sit on the picture. */
 .note-page.has-tabs:has(.note-cover) .note-topbar { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .note-page.has-tabs:has(.note-cover) .note-topbar > * { background: none; background-image: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; color: inherit; text-shadow: none; }
-.note-page.has-tabs:has(.note-cover) .note-topbar > * button, .note-page.has-tabs:has(.note-cover) .note-topbar > * svg { color: inherit; }
-.note-page.has-tabs:has(.note-cover) .note-topbar > .note-tab-plus { border-radius: 8px; }
+.note-page.has-tabs:has(.note-cover) .note-topbar > * button, .note-page.has-tabs:has(.note-cover) .note-topbar > * svg, .note-page.has-tabs:has(.note-cover) .note-topbar > nav span { color: inherit; }
+.note-page.has-tabs:has(.note-cover) .note-topbar > .note-tab-plus,
+.note-page.has-tabs:has(.note-cover) .note-topbar > .note-drawer-btn { border-radius: 8px; }
 .note-page.has-tabs:has(.note-cover) .note-topbar .note-save { opacity: 0.6; color: var(--muted-foreground); }
 .note-page.has-tabs .note-cover { margin-top: 0; }
 
@@ -5981,12 +5988,19 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .note-portal.is-bare:is(:fullscreen, .is-full) > .note-embed-head { position: static; height: 38px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; opacity: 1; pointer-events: auto; }
 .note-portal.is-bare:is(:fullscreen, .is-full) > .note-embed-head > button:first-child { max-width: none; }
 
-/* Screens in tabs (desktops): Library, Browse, Stats, Agents… drawn inside a Notebook pane, under its tab bar.
-   A study session scrolls inside a paint-contained shell the height of the pane, so its fixed bottom bar stays
-   pinned to the bottom of the pane instead of scrolling with the content or pinning to the window. */
+/* Persistent Workbench layer on desktop: stays mounted warm behind App Rooms without collapsing ResizeObservers
+   (never display: none) and without adding ghost scroll height to the active App Room. */
+.workbench-layer { position: relative; min-height: 100dvh; }
+.workbench-layer.is-backgrounded { position: fixed; top: 0; right: var(--agent-offset, 0px); bottom: 0; left: var(--sb-offset, 0px); visibility: hidden; pointer-events: none; z-index: -1; overflow: hidden; }
+
+/* Screens in tabs (desktops, opt-in split panes) AND full-viewport App Rooms (.is-room).
+   A study session scrolls inside a paint-contained shell so its fixed bottom bar stays pinned inside the room/pane
+   instead of scrolling with the content or pinning over the Sidebar / AgentPanel. */
 .screen-study { position: relative; height: calc(100dvh - 48px); overflow: hidden; contain: layout paint; }
+.screen-study.is-room { height: 100dvh; }
 .screen-study-scroll { height: 100%; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }
 .screen-fill { position: relative; height: calc(100dvh - 48px); overflow: hidden; }
+.screen-fill.is-room { height: 100dvh; }
 .screen-study .min-h-dvh { min-height: 100%; }
 .notes-split.is-multi .note-pane:has(> :is(.screen-study, .screen-fill)) { height: 100%; }
 .notes-split.is-multi :is(.screen-study, .screen-fill) { height: calc(100% - 48px); }

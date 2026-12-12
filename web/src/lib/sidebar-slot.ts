@@ -21,9 +21,12 @@ const readW = () => {
   return Number.isFinite(v) && v > 0 ? clampW(v) : SB_DEFAULT;
 };
 
+export type SidebarDrawerKind = "notes" | "agents";
+
 const state = {
   width: typeof localStorage === "undefined" ? SB_DEFAULT : readW(),
   pagesOpen: typeof localStorage === "undefined" ? true : localStorage.getItem(PAGES_KEY) !== "0",
+  dockedDrawer: null as SidebarDrawerKind | null,
   slot: null as HTMLElement | null,
   actions: null as ((a: NotesAction) => void) | null,
   pending: null as NotesAction | null,
@@ -84,6 +87,19 @@ export function setNotesView(v: NotesView) {
   emit();
 }
 export const useNotesView = () => useSyncExternalStore(sub, () => view);
+
+export function setDockedDrawer(kind: SidebarDrawerKind | null) {
+  if (state.dockedDrawer === kind) return;
+  state.dockedDrawer = kind;
+  emit();
+}
+export const useDockedDrawer = () => useSyncExternalStore(sub, () => state.dockedDrawer);
+
+/** Toggles the docked Notebook or Agents drawer from the Workbench topbar (iPad / touch / mouse discoverability). */
+export const TOGGLE_DRAWER_EVENT = "etude:toggle-drawer";
+export function toggleSidebarDrawer(kind: SidebarDrawerKind) {
+  window.dispatchEvent(new CustomEvent<SidebarDrawerKind>(TOGGLE_DRAWER_EVENT, { detail: kind }));
+}
 
 /** Opens the app sidebar with Notes' chats in it (from a chat whose sidebar is folded away). App listens. */
 export const SHOW_CHATS_EVENT = "etude:show-chats";

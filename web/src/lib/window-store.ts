@@ -9,7 +9,7 @@
 
 const FLAG = "etude.window";
 /** Keys that belong to one window. */
-const OWN = ["etude.notes.layout", "etude.agent.docked", "etude.web.tabs"];
+const OWN = ["etude.notes.layout", "etude.etudex.layout", "etude.agent.docked", "etude.web.tabs"];
 
 function decide(): boolean {
   if (typeof window === "undefined") return false;

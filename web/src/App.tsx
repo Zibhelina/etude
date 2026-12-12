@@ -1,5 +1,5 @@
 import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { tabShortcut } from "@/lib/tab-keys";
@@ -24,6 +24,7 @@ import { MarketPage } from "@/pages/market";
 import { CoursePage } from "@/pages/course";
 import { parsePluginScreenRoute, PluginScreenPage } from "@/pages/plugin-screen";
 import { NotesPage } from "@/pages/notes";
+import { EtudexPage } from "@/pages/etudex";
 import { AGENT_SHORTCUT, AgentLauncher, AgentPanel, DockHost, WITH_KEY, announceDataChange, useAgentPanel } from "@/components/agent-panel";
 import { MinimiCorner, placeMinimiAt } from "@/components/minimi";
 import { AppContextMenu } from "@/components/app-context-menu";
@@ -52,12 +53,13 @@ import { usePluginUiState } from "@/lib/plugin-ui";
 import { isNativeApp } from "@/lib/platform";
 import { TooSmall, useTooSmall } from "@/components/too-small";
 import { reportShell, setShellHandler } from "@/lib/view-remote";
-import { setNotesPagesOpen, SHOW_CHATS_EVENT, useNotesPagesOpen } from "@/lib/sidebar-slot";
+import { setNotesPagesOpen, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, useNotesPagesOpen } from "@/lib/sidebar-slot";
 import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, needsAsyncDesktopHomeMigration, setWorkspaceHome, useSidebarPrefs, WORKSPACE_HOME_CHOICES, WORKSPACE_PRESETS_BY_ID, type WorkspaceHomeChoice } from "@/lib/sidebar-prefs";
 import { useHomeDwell } from "@/lib/dwell";
 import { refreshSidebarDueBadge } from "@/lib/home";
-import { isScreenPath } from "@/lib/screen-tabs";
+import { isScreenTab } from "@/lib/screen-tabs";
 import { isChatTab } from "@/lib/agent-dock";
+import { isEtudexPath, isNotesPath, isStartTabId } from "@/lib/workbench-nav";
 import { ScreenDataKey } from "@/components/screen-view";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
@@ -110,12 +112,14 @@ const RAIL_ONLY = "(max-width: 739px)";
 /** Which screen a path is, for the screen entrance animation: a deck and its Library are different screens, /types/x stays /types. */
 const tabOf = (p: string) => (p.startsWith("/types") ? "/types" : p);
 const isStudy = (s: string) => s === "/study" || s === "/watch";
+const isFillRoom = (s: string) => s === "/browse" || s === "/agenda" || s === "/calendar" || s === "/course" || s.startsWith("/plugin/");
 
 /**
  * Changing screens: swaps immediately with a crisp GPU-composited liquid spring entrance (no fade-out stall),
- * resetting scroll to top on screen change.
+ * resetting scroll to top on screen change. On desktop, study/fill App Rooms fit 100dvh cleanly while normal
+ * rooms scroll with the window.
  */
-function ScreenSwap({ path, page }: { path: string; page: React.ReactNode }) {
+function ScreenSwap({ path, page, dataKey = 0, roomMode = "scroll" }: { path: string; page: React.ReactNode; dataKey?: number; roomMode?: "scroll" | "study" | "fill" }) {
   const screen = tabOf(path);
   const screenRef = useRef(screen);
   screenRef.current = screen;
@@ -123,6 +127,9 @@ function ScreenSwap({ path, page }: { path: string; page: React.ReactNode }) {
     navScroll.top = (to) => {
       const next = tabOf(new URL(to, location.origin).pathname);
       if (next === screenRef.current || isStudy(next)) window.scrollTo(0, 0);
+    };
+    return () => {
+      navScroll.top = () => {};
     };
   }, []);
   useLayoutEffect(() => {
@@ -135,9 +142,24 @@ function ScreenSwap({ path, page }: { path: string; page: React.ReactNode }) {
     const t = setTimeout(() => setFresh(false), 2400);
     return () => clearTimeout(t);
   }, [screen]);
+  const content = <Fragment key={screen === "/settings" ? screen : `${screen}:${dataKey}`}>{page}</Fragment>;
+  if (roomMode === "study") {
+    return (
+      <div key={screen} className={cn("page-in et-screen-in screen-study is-room", fresh && "is-fresh")} data-app-room={screen}>
+        <div className="screen-study-scroll" data-study-scroll>{content}</div>
+      </div>
+    );
+  }
+  if (roomMode === "fill") {
+    return (
+      <div key={screen} className={cn("page-in et-screen-in screen-fill is-room", fresh && "is-fresh")} data-app-room={screen}>
+        {content}
+      </div>
+    );
+  }
   return (
-    <div key={screen} className={cn("page-in et-screen-in", fresh && "is-fresh")}>
-      {page}
+    <div key={screen} className={cn("page-in et-screen-in", fresh && "is-fresh")} data-app-room={screen}>
+      {content}
     </div>
   );
 }
@@ -234,7 +256,7 @@ export function App() {
   const awaitingDesktopMigration =
     !initialHomeDone && bareRoot && !onboardingChecked && needsAsyncDesktopHomeMigration({ phone });
   const workspaceHome = getWorkspaceHome();
-  const resolvedHome = phone && workspaceHome === "/agents" ? "/ask" : workspaceHome;
+  const resolvedHome = phone && isEtudexPath(workspaceHome) ? "/ask" : workspaceHome;
   const pendingHome =
     !initialHomeDone &&
     !awaitingDesktopMigration &&
@@ -245,7 +267,7 @@ export function App() {
   useLayoutEffect(() => {
     if (initialHomeDone || awaitingDesktopMigration) return;
     initialHomeDone = true;
-    if (pendingHome) navigate(pendingHome, { replace: true });
+    if (pendingHome) navigate(pendingHome, { replace: true, top: true });
   }, [awaitingDesktopMigration, pendingHome]);
   const small = useTooSmall();
   // Fun mode on desktop and iPad: ⌘J and a tap on Minimi open his mini chat; the side panel is one click away from it.
@@ -268,15 +290,19 @@ export function App() {
   funRef.current = { fun: seated, phone, minimiOff };
   // With Minimi put away, ⌘J opens the side panel: his mini chat would have nobody to sit beside.
   const agent = useAgentPanel(() => funRef.current.fun && !funRef.current.phone && !funRef.current.minimiOff && !studyingRef.current);
+  const onNotes = !phone && isNotesPath(path);
+  const onEtudex = !phone && isEtudexPath(path);
+  const onWorkbench = onNotes || onEtudex;
+  const showAgentPanel = agent.open && !onEtudex;
   const narrow = useMedia(NARROW);
   const railOnly = useMedia(RAIL_ONLY);
-  const [sbMode, setSbMode] = useSidebar((agent.open && narrow) || railOnly);
+  const [sbMode, setSbMode] = useSidebar((showAgentPanel && narrow) || railOnly);
   useEffect(() => void loadFunMode(), []);
   useEffect(() => void loadHoliday(), []);
   useEffect(() => void loadMinimiFace(), []);
-  // On phone layout, /agents maps cleanly to /ask so the Agents preset never dead-ends.
+  // On phone layout, /agents and /etudex map cleanly to /ask so the Etudex preset never dead-ends.
   useEffect(() => {
-    if (phone && path === "/agents") navigate("/ask", { replace: true });
+    if (phone && isEtudexPath(path)) navigate("/ask", { replace: true });
   }, [phone, path]);
   // On phone layout, /ask opens the Ask sheet and normalizes the underlying route to "/".
   useEffect(() => {
@@ -296,7 +322,7 @@ export function App() {
     }
     if (path === "/notes") {
       const noteId = params.get("id");
-      if (noteId && !noteId.startsWith("fs:") && !isChatTab(noteId)) {
+      if (noteId && !noteId.startsWith("fs:") && !isChatTab(noteId) && !isStartTabId(noteId) && !isScreenTab(noteId)) {
         return { kind: "page" as const, id: noteId };
       }
     }
@@ -318,7 +344,7 @@ export function App() {
       } else if (k === "h" && gAt > 0 && nowMs - gAt <= 600) {
         gAt = 0;
         e.preventDefault();
-        navigate("/start");
+        navigate("/start", { top: true });
       } else {
         gAt = 0;
       }
@@ -335,19 +361,13 @@ export function App() {
     const { pluginId, screenId } = pluginUi.homeScreen;
     const sum = pluginUi.summaries.find((s) => s.pluginId === pluginId);
     if (!sum || !sum.screens.some((s) => s.id === screenId)) return;
-    navigate(`/plugin/${encodeURIComponent(pluginId)}/${encodeURIComponent(screenId)}`, { replace: true });
+    navigate(`/plugin/${encodeURIComponent(pluginId)}/${encodeURIComponent(screenId)}`, { replace: true, top: true });
   }, [pendingHome, awaitingDesktopMigration, path, params, pluginUi.safeMode, pluginUi.homeScreen, pluginUi.summaries]);
   const studying = path === "/study" || path === "/watch";
-  // Desktops: every screen (Library, Browse, a study session…) is a tab among the Notebook's panes. Phones keep
-  // their screens one at a time, and a study session fills the phone.
-  const inTabs = !phone && isScreenPath(path);
   const fullStudy = studying && phone;
-  const onNotes = path === "/notes";
   const notesId = useRef<string | null>(null);
-  if (onNotes) notesId.current = params.get("id");
-  useLayoutEffect(() => {
-    if (!phone) navScroll.top = () => {};
-  }, [phone]);
+  if (path === "/notes") notesId.current = params.get("id");
+  const desktopRoomMode: "scroll" | "study" | "fill" = !phone && !onWorkbench ? (studying ? "study" : isFillRoom(path) ? "fill" : "scroll") : "scroll";
   const studyingRef = useRef(studying);
   studyingRef.current = studying;
   useEffect(() => {
@@ -416,15 +436,15 @@ export function App() {
   useEffect(() => {
     if (dataKey > 0) refreshSidebarDueBadge();
   }, [dataKey]);
-  const panelPresence = usePresence(agent.open, EXIT_MS.drawer);
-  const launcherVisible = !agent.open && !phone && !minimiOff && path !== "/start" && path !== "/course" && !seated;
+  const panelPresence = usePresence(showAgentPanel, EXIT_MS.drawer);
+  const launcherVisible = !agent.open && !onEtudex && !phone && !minimiOff && path !== "/start" && path !== "/course" && !seated;
   const launcherPresence = usePresence(launcherVisible, 160);
   const shellRendered = !pendingHome && !awaitingDesktopMigration && path !== "/embed" && !fullStudy;
   const shellHydratedRef = useRef(false);
   useEffect(() => {
     if (shellRendered) shellHydratedRef.current = true;
   }, [shellRendered]);
-  const miniPresence = usePresence(agent.mini, 245);
+  const miniPresence = usePresence(agent.mini && !onEtudex, 245);
   const onboardingPresence = usePresence(onboarding, EXIT_MS.modal);
   // A launch that showed first-run setup asked there already: no AI consent sheet after it.
   const sawOnboarding = useRef(false);
@@ -454,7 +474,7 @@ export function App() {
       if (c.action === "sidebar") shellRef.current.setSbMode(c.mode);
       else if (c.action === "pages") setNotesPagesOpen(c.open);
       else if (c.action === "panel") shellRef.current.setOpen(c.open);
-      else if (c.action === "go") navigate(c.route);
+      else if (c.action === "go") navigate(c.route, { top: true });
       else if (c.action === "sidebar-items") {
         applySidebarItemsPatch({ show: c.show, hide: c.hide, only: c.only, reset: c.reset });
         pushPrefs();
@@ -462,7 +482,7 @@ export function App() {
         if (!(c.preset in WORKSPACE_PRESETS_BY_ID)) throw new Error(`unknown workspace preset "${String(c.preset)}"`);
         applyWorkspacePreset(c.preset);
         const home = getWorkspaceHome();
-        if (c.go) navigate(home);
+        if (c.go) navigate(home, { top: true });
         pushPrefs(c.go ? home : undefined);
       } else if (c.action === "workspace-home") {
         if (!(WORKSPACE_HOME_CHOICES as readonly string[]).includes(c.home)) {
@@ -473,17 +493,23 @@ export function App() {
           throw new Error(`cannot set startup home to hidden sidebar item "${home}" (show it first)`);
         }
         setWorkspaceHome(home);
-        if (c.go) navigate(home);
+        if (c.go) navigate(home, { top: true });
         pushPrefs(c.go ? home : undefined);
       }
     });
     return () => setShellHandler(null);
   }, []);
-  // A chat asked for the list of chats while the sidebar was folded: open it (Notes' part shows them).
+  // A chat or Workbench topbar toggle asked for a drawer while the sidebar was completely hidden: surface the rail.
   useEffect(() => {
-    const h = () => shellRef.current.setSbMode("open");
+    const h = () => {
+      if (shellRef.current.sidebar === "none") shellRef.current.setSbMode("rail");
+    };
     window.addEventListener(SHOW_CHATS_EVENT, h);
-    return () => window.removeEventListener(SHOW_CHATS_EVENT, h);
+    window.addEventListener(TOGGLE_DRAWER_EVENT, h);
+    return () => {
+      window.removeEventListener(SHOW_CHATS_EVENT, h);
+      window.removeEventListener(TOGGLE_DRAWER_EVENT, h);
+    };
   }, []);
   useEffect(() => {
     if (path !== "/embed") {
@@ -510,7 +536,7 @@ export function App() {
     );
   }
   let page: React.ReactNode;
-  if (inTabs) page = null;
+  if (onWorkbench) page = null;
   else if (path === "/watch") {
     const deck = params.get("deck") ?? undefined;
     const q = params.get("q") ?? undefined;
@@ -556,7 +582,7 @@ export function App() {
           sidebar={fullStudy ? null : sbMode}
           onSidebar={setSbMode}
           extra={(x, y) =>
-            minimiOff && path !== "/start" && !agent.open && !studying
+            minimiOff && path !== "/start" && !onEtudex && !agent.open && !studying
               ? [seated ? { label: t("shell.context.showAgent", { name: lead.name }), onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) } : { label: t("shell.context.showAskButton"), onSelect: () => setMinimiHidden(false) }]
               : []
           }
@@ -568,23 +594,54 @@ export function App() {
         <div
           data-shell-root
           className="flex min-h-dvh"
-          data-agent-open={agent.open}
-          style={{ "--agent-offset": panelPresence.mounted ? `${agent.width}px` : "0px" } as React.CSSProperties}
+          data-agent-open={showAgentPanel}
+          style={{ "--agent-offset": !onEtudex && panelPresence.mounted ? `${agent.width}px` : "0px" } as React.CSSProperties}
         >
-          {!phone && <Sidebar path={onNotes && isChatTab(params.get("id")) ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
+          {!phone && <Sidebar path={path === "/etudex" ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
           {!phone && sbMode === "none" && <SidebarEdge onMode={setSbMode} />}
           {/* Room under the last row for the corner Minimi or ε, and on a phone for the tab island and its fade. */}
           <ScreenDataKey.Provider value={dataKey}>
-          <main key={phone ? dataKey : 0} className={cn("min-w-0 flex-1", phone && (path === "/course" || path === "/agenda" || path === "/calendar") ? "pb-0 phone:overflow-x-clip" : "pb-32 phone:overflow-x-clip phone:pb-[calc(var(--tabbar-h)+2.5rem)]")}>
-            {phone && <ScreenSwap path={path} page={page} />}
+          <main
+            key={phone ? dataKey : 0}
+            className={cn(
+              "min-w-0 flex-1",
+              phone
+                ? path === "/course" || path === "/agenda" || path === "/calendar"
+                  ? "pb-0 phone:overflow-x-clip"
+                  : "pb-32 phone:overflow-x-clip phone:pb-[calc(var(--tabbar-h)+2.5rem)]"
+                : onWorkbench || desktopRoomMode !== "scroll"
+                  ? "pb-0"
+                  : "pb-32",
+            )}
+          >
+            {(phone || !onWorkbench) && <ScreenSwap path={path} page={page} dataKey={phone ? 0 : dataKey} roomMode={phone ? "scroll" : desktopRoomMode} />}
             {!phone && (
-              <div hidden={!onNotes && !inTabs} className="page-in et-screen-in">
-                <NotesPage id={onNotes ? notesId.current : null} route={inTabs ? route : null} active={onNotes || inTabs} deferTutorial={!onboardingChecked || onboarding || !onNotes} />
+              <div
+                data-workbench-layer="notes"
+                className={cn("workbench-layer", onNotes ? "page-in et-screen-in" : "is-backgrounded")}
+                aria-hidden={!onNotes || undefined}
+                inert={!onNotes || undefined}
+              >
+                <NotesPage
+                  id={onNotes ? notesId.current : null}
+                  active={onNotes}
+                  deferTutorial={!onboardingChecked || onboarding || !onNotes}
+                />
+              </div>
+            )}
+            {!phone && (
+              <div
+                data-workbench-layer="etudex"
+                className={cn("workbench-layer", onEtudex ? "page-in et-screen-in" : "is-backgrounded")}
+                aria-hidden={!onEtudex || undefined}
+                inert={!onEtudex || undefined}
+              >
+                <EtudexPage active={onEtudex} />
               </div>
             )}
           </main>
           </ScreenDataKey.Provider>
-          {panelPresence.mounted && (
+          {!onEtudex && panelPresence.mounted && (
             <AgentPanel
               closing={panelPresence.closing}
               animateOpen={shellHydratedRef.current}
@@ -599,7 +656,7 @@ export function App() {
               }}
             />
           )}
-          {!panelPresence.mounted && !phone && !minimiOff && path !== "/start" && path !== "/course" && seated && (
+          {!onEtudex && !panelPresence.mounted && !phone && !minimiOff && path !== "/start" && path !== "/course" && seated && (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={() => agent.setMini((m) => !m)} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
               {miniPresence.mounted && (
@@ -616,7 +673,7 @@ export function App() {
               )}
             </>
           )}
-          {launcherPresence.mounted && (
+          {!onEtudex && launcherPresence.mounted && (
             <AgentLauncher
               profile={lead}
               closing={launcherPresence.closing}

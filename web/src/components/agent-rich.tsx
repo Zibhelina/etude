@@ -3,7 +3,7 @@
 // this, and the words the agent is told, are in src/core/agent-show.ts.
 import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, FileText, Loader2, PanelRight, Pause, Pencil, Play, SquarePen, X } from "lucide-react";
+import { BookOpen, Check, FileText, Loader2, PanelRight, Pause, Pencil, Play, SquarePen, X } from "lucide-react";
 import { Markdown } from "@/components/markdown";
 import { HtmlFrame, PdfDocument } from "@/editor/note-embed";
 import { NoteEditor, type NoteEditorHandle } from "@/editor/note-editor";
@@ -29,6 +29,8 @@ export interface RichHost {
   message?: number;
   /** A widget or a finished card session sends this as the user's next message. */
   send?(text: string): void;
+  /** True when this chat is docked inside the full-screen Etudex room rather than the right-side sidebar. */
+  docked?: boolean;
 }
 
 export const RichContext = createContext<RichHost>({ conv: "" });
@@ -1360,19 +1362,33 @@ export const RichBlock = memo(
 );
 
 export const OPEN_NOTE_EVENT = "etude:open-note";
-export type OpenNoteDetail = { note: string; side: "left" | "right" | "top" | "bottom"; conv: string; mode?: "split" | "tab"; handled?: boolean };
+export type OpenNoteDetail = {
+  note: string;
+  side: "left" | "right" | "top" | "bottom";
+  conv: string;
+  mode?: "split" | "tab";
+  /** True when auto-opening from full-screen Etudex: prepares the tab silently in Notebook without navigating away. */
+  background?: boolean;
+  handled?: boolean;
+};
 const OPENED_KEY = "etude.agent.opened";
 
-/** A note the reply opens beside the chat (`::open{note side}`): it opens once, when the reply first shows,
- *  and the row under it opens it again. Off the Notebook, the note opens on its own. */
+/** A note the reply opens (`::open{note side}`):
+ *  - From the right-side Etudex sidebar, opens the note immediately in Notebook beside the sidebar.
+ *  - From full-screen Etudex (/agents), auto-opens silently in Notebook (`background: true`) without leaving Etudex;
+ *    explicitly clicking the rendered button always redirects straight to that tab in Notebook (`background: false`). */
 function OpenNote({ seg }: { seg: Extract<Seg, { kind: "open" }> }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const host = useContext(RichContext);
-  const open = useCallback(() => {
-    const detail: OpenNoteDetail = { note: seg.note, side: seg.side, conv: host.conv };
-    window.dispatchEvent(new CustomEvent(OPEN_NOTE_EVENT, { detail }));
-    if (!detail.handled) navigate(`/notes?id=${encodeURIComponent(seg.note)}`);
-  }, [seg.note, seg.side, host.conv]);
+  const inEtudex = !!host.docked;
+  const dispatchOpen = useCallback(
+    (background: boolean) => {
+      const detail: OpenNoteDetail = { note: seg.note, side: seg.side, conv: host.conv, background };
+      window.dispatchEvent(new CustomEvent(OPEN_NOTE_EVENT, { detail }));
+      if (!detail.handled && !background) navigate(`/notes?id=${encodeURIComponent(seg.note)}`);
+    },
+    [seg.note, seg.side, host.conv],
+  );
   useEffect(() => {
     const key = `${host.conv}|${seg.note}|${seg.side}`;
     const parsed = safeJsonParse<unknown>(localStorage.getItem(OPENED_KEY));
@@ -1381,10 +1397,13 @@ function OpenNote({ seg }: { seg: Extract<Seg, { kind: "open" }> }) {
     try {
       localStorage.setItem(OPENED_KEY, JSON.stringify([...done, key].slice(-200)));
     } catch {}
-    open();
+    dispatchOpen(!!host.docked);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const openLabel =
-    seg.side === "left"
+  const openLabel = inEtudex
+    ? locale.startsWith("pt")
+      ? "Abrir no Caderno"
+      : "Open in Notebook"
+    : seg.side === "left"
       ? t("agent.rich.openedLeft")
       : seg.side === "top"
         ? t("agent.rich.openedTop")
@@ -1392,8 +1411,13 @@ function OpenNote({ seg }: { seg: Extract<Seg, { kind: "open" }> }) {
           ? t("agent.rich.openedBottom")
           : t("agent.rich.openedRight");
   return (
-    <button type="button" onClick={open} data-agent-open={seg.note} className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2">
-      <PanelRight className="size-3.5" />
+    <button
+      type="button"
+      onClick={() => dispatchOpen(false)}
+      data-agent-open={seg.note}
+      className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2"
+    >
+      {inEtudex ? <BookOpen className="size-3.5" /> : <PanelRight className="size-3.5" />}
       {openLabel}
     </button>
   );
@@ -1484,7 +1508,7 @@ export const RichMarkdown = memo(function RichMarkdown({ text, className }: { te
       }
       if (!id) return;
       e.preventDefault();
-      const detail: OpenNoteDetail = { note: id, side: "right", conv: host.conv, mode: "tab" };
+      const detail: OpenNoteDetail = { note: id, side: "right", conv: host.conv, mode: "tab", background: false };
       window.dispatchEvent(new CustomEvent(OPEN_NOTE_EVENT, { detail }));
       if (!detail.handled) navigate(`/notes?id=${encodeURIComponent(id)}`);
     },

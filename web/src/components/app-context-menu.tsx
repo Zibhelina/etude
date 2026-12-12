@@ -151,7 +151,7 @@ export function AppContextMenu({ path, sidebar, onSidebar, extra }: { path: stri
         const href = link.href;
         const inside = new URL(href, location.href).origin === location.origin;
         items.push(
-          { label: t("shell.context.openLink"), onSelect: () => (inside ? navigate(new URL(href).pathname + new URL(href).search) : void window.open(href, "_blank", "noopener")) },
+          { label: t("shell.context.openLink"), onSelect: () => (inside ? navigate(new URL(href).pathname + new URL(href).search, { top: true }) : void window.open(href, "_blank", "noopener")) },
           { label: t("shell.sidebar.menu.openNewTab"), onSelect: () => void window.open(href, "_blank", "noopener") },
           { label: t("shell.context.copyLinkAddress"), onSelect: () => void writeClip(href) },
         );
@@ -181,7 +181,7 @@ export function AppContextMenu({ path, sidebar, onSidebar, extra }: { path: stri
           { label: path === "/notes" ? t("shell.context.findPage") : t("shell.context.findDeck"), hint: k("K"), onSelect: () => press("k") },
         );
         if (path === "/notes") items.push({ label: t("shell.sidebar.notes.newPage"), hint: mac ? "⌘⌥N" : "Ctrl+Alt+N", onSelect: () => void runNotesAction("new") });
-        else items.push({ label: t("shell.context.openNotebook"), onSelect: () => navigate("/notes") });
+        else items.push({ label: t("shell.context.openNotebook"), onSelect: () => navigate("/notes", { top: true }) });
         if (canOpenWindows()) items.push(newWindow(path));
         if (sidebar) {
           items.push("sep");

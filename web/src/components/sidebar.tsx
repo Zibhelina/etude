@@ -1,9 +1,9 @@
 // The desktop and iPad sidebar ("Panel"): attached full height on the left, the wordmark and its toggle on top,
 // the screens in two groups (Study, Make), and at the bottom the update button and who you are with Sync's state.
 // Collapsed it folds to a rail of icons, in one motion (see Sidebar). Only desktops (the desktop app, browsers, iPad) get it, at any width; phones get the tab island.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, FilePlus2, FolderPlus, Pin, Waypoints } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, FilePlus2, FolderPlus, Pin, Waypoints } from "lucide-react";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarIcon } from "@/components/sidebar-icon";
@@ -44,7 +44,9 @@ import {
   useSidebarPrefs,
   type SidebarRoute,
 } from "@/lib/sidebar-prefs";
-import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, SHOW_CHATS_EVENT, runNotesAction, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useNotesPagesOpen, useSidebarWidth, type NotesAction } from "@/lib/sidebar-slot";
+import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useSidebarWidth, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
+import { useWorkbenchStatus } from "@/lib/workbench-status";
+import { isEtudexPath, isNotesPath, planSidebarClick, type SidebarClickIntent } from "@/lib/workbench-nav";
 
 type Item = { to: string; label: string; labelKey?: string; beta?: boolean; icon: (p: { className?: string }) => React.ReactNode; match(p: string): boolean };
 
@@ -56,7 +58,7 @@ export const NAV_GROUPS: { label: string; labelKey: string; items: Item[] }[] = 
       { to: "/start", label: "Home", labelKey: "shell.nav.home", icon: HomeIcon, match: (p) => p === "/start" },
       { to: "/", label: "Library", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p) => p === "/" || p === "/deck" },
       { to: "/notes", label: "Notebook", labelKey: "shell.nav.notebook", icon: NotesIcon, match: (p) => p === "/notes" },
-      { to: "/agents", label: "Agents", labelKey: "shell.nav.agents", icon: AgentsIcon, match: (p) => p === "/agents" },
+      { to: "/agents", label: "Etudex", labelKey: "shell.nav.agents", icon: AgentsIcon, match: (p) => p === "/agents" || p === "/etudex" },
       { to: "/browse", label: "Browse", labelKey: "shell.nav.browse", icon: BrowseIcon, match: (p) => p === "/browse" },
       { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p) => p === "/stats" },
       { to: "/agenda", label: "Calendar", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" || p === "/calendar" },
@@ -123,12 +125,22 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
   const { t } = useI18n();
   const collapsed = mode !== "open";
   const none = mode === "none";
-  const onToggle = () => onMode(collapsed ? "open" : "rail");
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const onModeRef = useRef(onMode);
+  onModeRef.current = onMode;
+  const autoFoldedForDockRef = useRef(false);
+  const onToggle = () => {
+    autoFoldedForDockRef.current = false;
+    onMode(collapsed ? "open" : "rail");
+  };
   const hide = collapsed ? { "aria-hidden": true, tabIndex: -1 } : {};
   const width = useSidebarWidth();
-  const pagesOpen = useNotesPagesOpen();
   const prefs = useSidebarPrefs();
   const libraryBadge = useSidebarDueBadge();
+  const wbStatus = useWorkbenchStatus();
+  const onNotes = isNotesPath(path);
+  const onEtudex = isEtudexPath(path);
   useEffect(() => {
     refreshSidebarDueBadge();
     const onFocus = () => refreshSidebarDueBadge();
@@ -152,7 +164,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
   //   it only disappears once the pointer moves outside.
   // - Click on Notebook / Agents: navigates straight to that screen's main page (Notebook home / blank chat).
   // - Pin inside the peek header (or Ctrl+Shift+S): docks side-by-side beside the main sidebar without overlapping.
-  type DrawerKind = "notes" | "agents";
+  type DrawerKind = SidebarDrawerKind;
   const [docked, setDocked] = useState<DrawerKind | null>(null);
   const [dockMounted, setDockMounted] = useState<DrawerKind | null>(null);
   const [dockVisible, setDockVisible] = useState(false);
@@ -225,19 +237,37 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     setPeek(null);
   }, [clearTimers]);
 
+  const maybeRestoreAfterDock = useCallback(() => {
+    if (autoFoldedForDockRef.current && modeRef.current === "rail" && window.innerWidth >= 740) {
+      autoFoldedForDockRef.current = false;
+      onModeRef.current("open");
+      return;
+    }
+    autoFoldedForDockRef.current = false;
+  }, []);
+
+  const maybeFoldForNarrowDock = useCallback(() => {
+    if (window.innerWidth < 1080 && modeRef.current === "open") {
+      autoFoldedForDockRef.current = true;
+      onModeRef.current("rail");
+    }
+  }, []);
+
   const closeDock = useCallback(() => {
     clearTimers();
     setDocked(null);
-  }, [clearTimers]);
+    maybeRestoreAfterDock();
+  }, [clearTimers, maybeRestoreAfterDock]);
 
   const dockDrawer = useCallback(
     (kind: DrawerKind) => {
       clearTimers();
       anchorRef.current = null;
       setPeek(null);
+      maybeFoldForNarrowDock();
       setDocked(kind);
     },
-    [clearTimers],
+    [clearTimers, maybeFoldForNarrowDock],
   );
 
   const toggleDock = useCallback(
@@ -245,9 +275,16 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
       clearTimers();
       anchorRef.current = null;
       setPeek(null);
-      setDocked((cur) => (cur === kind ? null : kind));
+      const closing = dockedRef.current === kind;
+      if (closing) {
+        setDocked(null);
+        maybeRestoreAfterDock();
+      } else {
+        maybeFoldForNarrowDock();
+        setDocked(kind);
+      }
     },
-    [clearTimers],
+    [clearTimers, maybeFoldForNarrowDock, maybeRestoreAfterDock],
   );
 
   const cancelPeekClose = useCallback(() => {
@@ -504,11 +541,32 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     }
   }, [hiddenSet, docked, peek, closeDock, closePeek]);
 
-  // Ctrl+Shift+S from a docked chat toggles the docked Agents sidebar.
+  // Keep sidebar-slot's docked-drawer store and CSS --sb-offset in sync with live sidebar + docked drawer geometry.
+  useEffect(() => {
+    setDockedDrawer(docked);
+    setNotesPagesOpen(docked === "notes");
+  }, [docked]);
+  useEffect(() => () => setDockedDrawer(null), []);
+  useLayoutEffect(() => {
+    const root = sidebarRef.current?.closest<HTMLElement>("[data-shell-root]");
+    if (!root) return;
+    const total = shown + (dockVisible ? shownDrawerW : 0);
+    root.style.setProperty("--sb-offset", `${total}px`);
+  }, [shown, dockVisible, shownDrawerW]);
+
+  // Ctrl+Shift+S from a docked chat or topbar drawer toggle toggles the corresponding docked drawer.
   useEffect(() => {
     const onShowChats = () => toggleDock("agents");
+    const onToggleDrawer = (e: Event) => {
+      const kind = (e as CustomEvent<DrawerKind>).detail;
+      if (kind === "notes" || kind === "agents") toggleDock(kind);
+    };
     window.addEventListener(SHOW_CHATS_EVENT, onShowChats);
-    return () => window.removeEventListener(SHOW_CHATS_EVENT, onShowChats);
+    window.addEventListener(TOGGLE_DRAWER_EVENT, onToggleDrawer);
+    return () => {
+      window.removeEventListener(SHOW_CHATS_EVENT, onShowChats);
+      window.removeEventListener(TOGGLE_DRAWER_EVENT, onToggleDrawer);
+    };
   }, [toggleDock]);
 
   // Close peek immediately on Escape or outside click.
@@ -532,10 +590,11 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     };
   }, [peek, closePeek, hasOpenOverlay, isInOverlay]);
 
-  const runNoteDrawerAction = (a: NotesAction) => {
+  const runNoteDrawerAction = (a: NotesAction, isDocked = false) => {
+    if (!isDocked && a !== "new-folder" && a !== "fold-all") closePeek();
     if (!runNotesAction(a)) {
       setNotesPagesOpen(true);
-      navigate("/notes");
+      navigate("/notes", { top: true });
     }
   };
 
@@ -560,7 +619,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                 onClick={isDocked ? closeDock : () => dockDrawer("notes")}
                 className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
               >
-                {isDocked ? <SidebarIcon className="size-[19px]" /> : <Pin className="size-[16px]" />}
+                {isDocked ? <ChevronLeft className="size-[18px]" strokeWidth={1.9} /> : <Pin className="size-[16px]" />}
               </button>
               <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                 {t("shell.nav.notebook")}
@@ -569,7 +628,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                 type="button"
                 aria-label={t("shell.sidebar.notes.newPage")}
                 title={`${t("shell.sidebar.notes.newPage")} (${mac ? "⌘⌥N" : "Ctrl+Alt+N"})`}
-                onClick={() => runNoteDrawerAction("new")}
+                onClick={() => runNoteDrawerAction("new", isDocked)}
                 className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
               >
                 <FilePlus2 className="size-[17px]" strokeWidth={1.85} />
@@ -578,7 +637,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                 type="button"
                 aria-label={t("shell.sidebar.notes.newFolder")}
                 title={t("shell.sidebar.notes.newFolder")}
-                onClick={() => runNoteDrawerAction("new-folder")}
+                onClick={() => runNoteDrawerAction("new-folder", isDocked)}
                 className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
               >
                 <FolderPlus className="size-[17px]" strokeWidth={1.85} />
@@ -622,7 +681,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
             visible={agentsOn}
             onClose={isDocked ? closeDock : closePeek}
             onHeaderAction={isDocked ? closeDock : () => dockDrawer("agents")}
-            headerIcon={isDocked ? <SidebarIcon className="size-[19px]" /> : <Pin className="size-[16px]" />}
+            headerIcon={isDocked ? <ChevronLeft className="size-[18px]" strokeWidth={1.9} /> : <Pin className="size-[16px]" />}
             headerActionLabel={isDocked ? t("agent.sidebar.closeSidebarAria") : "Pin sidebar"}
             closeOnPick={!isDocked}
           />
@@ -648,7 +707,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     >
       {!none && <ResizeGrip collapsed={collapsed} width={width} onToggle={onToggle} onDrag={setDrag} />}
       <div className="relative mb-3.5 h-10 shrink-0">
-        <button {...hide} onClick={() => navigate(prefs.home || "/")} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 flex w-[144px] items-center rounded-[12px] pl-2.5 text-left outline-ring focus-visible:outline-2">
+        <button {...hide} onClick={() => navigate(prefs.home || "/", { top: true })} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 flex w-[144px] items-center rounded-[12px] pl-2.5 text-left outline-ring focus-visible:outline-2">
           <Wordmark withMark className="text-[1.35rem] leading-none whitespace-nowrap" markClassName="size-[26px] shrink-0" />
         </button>
         <Tooltip>
@@ -684,56 +743,155 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
               const drawerKind: DrawerKind | null = isNotes ? "notes" : isAgents ? "agents" : null;
               const drawerOn = drawerKind !== null && (docked === drawerKind || peek === drawerKind);
               const itemLabel = n.labelKey ? t(n.labelKey) : n.label;
+              const tipLabel =
+                isNotes && !onNotes && wbStatus.openDocs > 0
+                  ? `${itemLabel} · ${wbStatus.openDocs}`
+                  : isAgents && !onEtudex && wbStatus.busyChats > 0
+                    ? `${itemLabel} · ${t("agent.sidebar.writingReplyAria")}`
+                    : isAgents && !onEtudex && wbStatus.openChats > 0
+                      ? `${itemLabel} · ${wbStatus.openChats}`
+                      : itemLabel;
+              const syncDrawerForRoute = (target: string) => {
+                if (target === "/notes" && dockedRef.current === "agents") dockDrawer("notes");
+                else if ((target === "/agents" || target === "/etudex") && dockedRef.current === "notes") dockDrawer("agents");
+              };
+              const runNav = (intent: SidebarClickIntent) => {
+                closePeek();
+                const action = planSidebarClick({ route: n.to, intent, currentPath: path });
+                if (action.kind === "navigate") {
+                  syncDrawerForRoute(action.to);
+                  navigate(action.to, { top: true });
+                  return;
+                }
+                if (action.kind === "toggle-drawer") {
+                  toggleDock(action.drawer);
+                  return;
+                }
+                if (action.kind === "open-start") {
+                  syncDrawerForRoute("/notes");
+                  if (!openScreen("/notes", action.mode)) navigate("/notes", { top: true });
+                  return;
+                }
+                if (action.kind === "open-new-chat") {
+                  syncDrawerForRoute("/agents");
+                  if (!openScreen("/agents", action.mode)) navigate("/agents", { top: true });
+                  return;
+                }
+                if (action.kind === "open-screen-side") {
+                  if (!openScreen(action.route, "side")) navigate(action.route, { top: true });
+                }
+              };
               const button = (
                 <div
                   ref={drawerKind ? (el) => { triggerRefs.current[drawerKind] = el; } : undefined}
                   data-nav-route={n.to}
                   className="group/sbrow relative flex w-full shrink-0 items-center"
-                  onMouseEnter={drawerKind ? (e) => schedulePeekOpen(drawerKind, e) : undefined}
-                  onMouseLeave={
-                    drawerKind
-                      ? () => {
-                          if (openTimerRef.current !== null && peekStateRef.current !== drawerKind) {
-                            window.clearTimeout(openTimerRef.current);
-                            openTimerRef.current = null;
-                          }
-                        }
-                      : undefined
-                  }
                 >
                   <button
                     onClick={(e) => {
-                      const modSplit = (e.metaKey || e.ctrlKey) && e.shiftKey;
-                      const how: ScreenOpen = modSplit ? "side" : "new";
-                      closePeek();
-                      if (openScreen(n.to, how)) return;
-                      navigate(n.to);
+                      const mod = e.metaKey || e.ctrlKey;
+                      const intent: SidebarClickIntent = mod && e.shiftKey ? "side" : mod ? "new" : "plain";
+                      runNav(intent);
                     }}
                     onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-                    onAuxClick={(e) => e.button === 1 && void (closePeek(), openScreen(n.to, "new") || navigate(n.to))}
+                    onAuxClick={(e) => {
+                      if (e.button !== 1) return;
+                      runNav("new");
+                    }}
                     aria-label={itemLabel}
                     aria-current={on ? "page" : undefined}
                     aria-expanded={drawerKind ? drawerOn : undefined}
                     data-sidebar-flyout-trigger={drawerKind ?? undefined}
                     data-track={`nav.${n.to === "/" ? "library" : n.to.slice(1)}`}
-                    className="sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap text-muted-foreground outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2"
+                    className={cn(
+                      "sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
+                      on ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground",
+                    )}
                   >
-                    <n.icon className="size-5 shrink-0" />
+                    <span className="relative flex shrink-0">
+                      <n.icon className="size-5 shrink-0" />
+                      {isNotes && !onNotes && wbStatus.openDocs > 0 && (
+                        <span
+                          aria-hidden
+                          data-sidebar-open-docs-rail
+                          className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/45 ring-2 ring-sidebar"
+                        />
+                      )}
+                      {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
+                        <span
+                          aria-hidden
+                          data-sidebar-agents-busy-rail
+                          className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+                        />
+                      )}
+                      {isAgents && !onEtudex && wbStatus.busyChats === 0 && wbStatus.openChats > 0 && (
+                        <span
+                          aria-hidden
+                          data-sidebar-open-chats-rail
+                          className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/45 ring-2 ring-sidebar"
+                        />
+                      )}
+                    </span>
                     <span className="sb-fade sb-slide flex-1 text-left">{itemLabel}</span>
                     {n.to === "/" && libraryBadge && (
                       <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-due-badge>
                         {libraryBadge}
                       </span>
                     )}
+                    {isNotes && !onNotes && wbStatus.openDocs > 0 && (
+                      <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-open-docs>
+                        {wbStatus.openDocs}
+                      </span>
+                    )}
+                    {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
+                      <span
+                        className="sb-fade ml-auto size-2 shrink-0 rounded-full bg-primary"
+                        data-sidebar-agents-busy
+                        role="status"
+                        aria-label={t("agent.sidebar.writingReplyAria")}
+                        title={t("agent.sidebar.writingReplyAria")}
+                      />
+                    )}
+                    {isAgents && !onEtudex && wbStatus.busyChats === 0 && wbStatus.openChats > 0 && (
+                      <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-open-chats>
+                        {wbStatus.openChats}
+                      </span>
+                    )}
+                    {drawerKind && (() => {
+                      const hasBadge =
+                        (isNotes && !onNotes && wbStatus.openDocs > 0) ||
+                        (isAgents && !onEtudex && (wbStatus.busyChats > 0 || wbStatus.openChats > 0));
+                      return docked === drawerKind ? (
+                        <ChevronLeft
+                          aria-hidden
+                          data-sidebar-drawer-chevron={drawerKind}
+                          className={cn(
+                            "sb-fade size-3.5 shrink-0 text-muted-foreground/70 transition-colors group-hover/sbrow:text-foreground",
+                            !hasBadge && "ml-auto",
+                          )}
+                          strokeWidth={2}
+                        />
+                      ) : (
+                        <ChevronRight
+                          aria-hidden
+                          data-sidebar-drawer-chevron={drawerKind}
+                          className={cn(
+                            "sb-fade size-3.5 shrink-0 text-muted-foreground/50 transition-colors group-hover/sbrow:text-muted-foreground",
+                            !hasBadge && "ml-auto",
+                          )}
+                          strokeWidth={2}
+                        />
+                      );
+                    })()}
                     {n.beta && <span className="sb-fade sb-beta">{t("shell.sidebar.beta")}</span>}
                   </button>
                 </div>
               );
               return (
                 <div key={n.to} className="contents">
-                  <Tip show={collapsed && !peek && !docked} label={itemLabel}>
+                  <Tip show={collapsed && !peek && !docked} label={tipLabel}>
                     {isNotes ? (
-                      <NotesMenu pagesOpen={pagesOpen} label={itemLabel} onOpenMenu={closePeek}>{button}</NotesMenu>
+                      <NotesMenu docked={docked === "notes"} onToggleDock={() => toggleDock("notes")} label={itemLabel} onOpenMenu={closePeek}>{button}</NotesMenu>
                     ) : (
                       <ScreenMenu to={n.to as SidebarRoute} label={itemLabel} onOpenMenu={closePeek}>{button}</ScreenMenu>
                     )}
@@ -900,16 +1058,19 @@ function SidebarItemVisibilityActions({ to, label }: { to: SidebarRoute; label: 
   );
 }
 
-/** Right-click a screen: where it opens, plus sidebar visibility controls. */
+/** Right-click an App Room (or Agents): opt-in split in Workbench, plus sidebar visibility controls. */
 function ScreenMenu({ to, label, onOpenMenu, children }: { to: SidebarRoute; label: string; onOpenMenu(): void; children: React.ReactElement }) {
   const { t } = useI18n();
-  const go = (how: ScreenOpen) => void (openScreen(to, how) || navigate(to));
+  const go = (how: ScreenOpen) => void (openScreen(to, how) || navigate(to, { top: true }));
   return (
     <ContextMenu onOpenChange={(open) => open && onOpenMenu()}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <ContextMenuItem onSelect={() => go("new")}>{t("shell.sidebar.menu.openNewTab")}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => go("here")}>{t("shell.sidebar.menu.openHere")}</ContextMenuItem>
+        {to === "/agents" && (
+          <ContextMenuItem onSelect={() => go("new")}>
+            {t("agent.newChat")} <span className="ml-auto text-[12px] text-muted-foreground">{mac ? t("shell.sidebar.menu.modClickMac") : t("shell.sidebar.menu.modClick")}</span>
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onSelect={() => go("side")}>
           {t("shell.sidebar.menu.openToSide")} <span className="ml-auto text-[12px] text-muted-foreground">{mac ? t("shell.sidebar.menu.modShiftClickMac") : t("shell.sidebar.menu.modShiftClick")}</span>
         </ContextMenuItem>
@@ -919,13 +1080,13 @@ function ScreenMenu({ to, label, onOpenMenu, children }: { to: SidebarRoute; lab
   );
 }
 
-/** Right-click Notes: what used to be the buttons on its row. From another tab, Notes opens and then does it. */
-function NotesMenu({ pagesOpen, label, onOpenMenu, children }: { pagesOpen: boolean; label: string; onOpenMenu(): void; children: React.ReactElement }) {
+/** Right-click Notes: what used to be the buttons on its row. From another screen, Notes opens and then does it. */
+function NotesMenu({ docked, onToggleDock, label, onOpenMenu, children }: { docked: boolean; onToggleDock(): void; label: string; onOpenMenu(): void; children: React.ReactElement }) {
   const { t } = useI18n();
   const run = (a: NotesAction) => {
     if (!runNotesAction(a)) {
       setNotesPagesOpen(true);
-      navigate("/notes");
+      navigate("/notes", { top: true });
     }
   };
   return (
@@ -946,13 +1107,8 @@ function NotesMenu({ pagesOpen, label, onOpenMenu, children }: { pagesOpen: bool
         <ContextMenuItem onSelect={() => run("import-vault")}>{t("shell.sidebar.notes.importVault")}</ContextMenuItem>
         {!isLocal() && <ContextMenuItem onSelect={() => run("open-folder")}>{t("shell.sidebar.notes.openFolder")}</ContextMenuItem>}
         <ContextMenuSeparator />
-        <ContextMenuItem
-          onSelect={() => {
-            if (location.pathname.endsWith("/notes") || pagesOpen) setNotesPagesOpen(!pagesOpen);
-            else run("fold-all");
-          }}
-        >
-          {pagesOpen ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.notes.showPages")}
+        <ContextMenuItem onSelect={onToggleDock}>
+          {docked ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.notes.showPages")}
         </ContextMenuItem>
         <ContextMenuItem onSelect={() => run("fold-all")}>{t("shell.sidebar.notes.foldAll")}</ContextMenuItem>
         <ContextMenuSeparator />
@@ -1268,11 +1424,14 @@ function ProfileRow({ collapsed, settingsOn }: { collapsed: boolean; settingsOn:
       <Tip show={collapsed} label={settingsLabel}>
         <button
           onClick={(e) => {
-            const how: ScreenOpen = (e.metaKey || e.ctrlKey) && e.shiftKey ? "side" : "new";
-            if (!openScreen("/settings", how)) navigate("/settings");
+            if ((e.metaKey || e.ctrlKey) && e.shiftKey) {
+              if (!openScreen("/settings", "side")) navigate("/settings", { top: true });
+              return;
+            }
+            navigate("/settings", { top: true });
           }}
           onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-          onAuxClick={(e) => e.button === 1 && void (openScreen("/settings", "new") || navigate("/settings"))}
+          onAuxClick={(e) => e.button === 1 && navigate("/settings", { top: true })}
           aria-label={settingsLabel}
           aria-current={settingsOn ? "page" : undefined}
           title={collapsed ? undefined : [d.email, d.when].filter(Boolean).join(" · ") || undefined}

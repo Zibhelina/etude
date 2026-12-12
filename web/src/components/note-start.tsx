@@ -412,11 +412,13 @@ export interface StartActions {
   web?(): void;
 }
 
-export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }: {
+export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate, onPin, actions }: {
   /** The top bar (tabs and +), the same as a page's. */
   bar: ReactNode;
   list: NoteSummary[];
   phone?: boolean;
+  /** Focus the search box on mount (false while mounted warm behind an App Room). */
+  autoFocus?: boolean;
   /** Open in this tab, or in a new one ("new": go there; "background": stay). */
   onOpen(id: string, tab?: "new" | "background"): void;
   /** A new page with this title, here or in a new tab. */
@@ -431,8 +433,8 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
   const resRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    if (!phone) box.current?.focus({ preventScroll: true });
-  }, [phone]);
+    if (!phone && autoFocus) box.current?.focus({ preventScroll: true });
+  }, [phone, autoFocus]);
   const by = useMemo(() => new Map(list.map((n) => [n.id, n])), [list]);
   const pathOf = (n: NoteSummary) => buildCrumbs(by, n.parentId).map(display).join(" › ");
 

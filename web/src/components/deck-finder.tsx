@@ -32,11 +32,11 @@ import { isNativeApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { DeckBadge } from "@/components/deck-icon";
-import { HomeIcon } from "@/components/nav-icons";
+import { AgentsIcon, HomeIcon } from "@/components/nav-icons";
 import { toast } from "sonner";
 import { WEB_HOME, canWebTabs, isWebTab, webTabs, webTitle } from "@/lib/web-tabs";
 import { applyView, viewNow } from "@/lib/view-remote";
-import { chatTabId, dock } from "@/lib/agent-dock";
+import { openScreen } from "@/lib/screen-tabs";
 import { chatToPanel } from "@/components/agent-panel";
 import { PlacePicker, canPlaceLive, type Place } from "@/components/place-picker";
 import { EXIT_MS, prefersReducedMotion, usePresence, useRetainedValue } from "@/lib/motion-presence";
@@ -243,19 +243,12 @@ function buildCommands(pluginCommands: PluginCommand[] = []): Command[] {
     {
       id: "chat",
       label: t("decks.finder.cmdNewChat"),
-      also: "new chat ask agent minimi conversation conversa",
+      also: "new chat ask agent etudex minimi conversation conversa",
       icon: MessageSquarePlus,
       quick: true,
-      place: {
-        what: t("decks.finder.cmdNewChat"),
-        panel: true,
-        initial: "right",
-        open: async (p) => {
-          const chat = { key: Math.random().toString(36).slice(2, 9), conv: null };
-          if ("panel" in p) return chatToPanel(chat);
-          dock.add(chat);
-          await applyView({ action: "open", note: chatTabId(chat.key), ...where(p) });
-        },
+      run: () => {
+        if (isPhone()) chatToPanel({ key: Math.random().toString(36).slice(2, 9), conv: null });
+        else if (!openScreen("/agents", "new")) navigate("/agents", { top: true });
       },
     },
     {
@@ -309,6 +302,7 @@ function buildCommands(pluginCommands: PluginCommand[] = []): Command[] {
     { id: "go-settings", label: t("decks.finder.cmdGoSettings"), also: "settings preferences options configuracoes", hint: screenHint, icon: Settings, quick: true, run: go("/settings") },
     { id: "go-library", label: t("decks.finder.cmdGoLibrary"), also: "library decks home biblioteca", hint: screenHint, icon: Layers, run: go("/") },
     { id: "go-notes", label: t("decks.finder.cmdGoNotebook"), also: "notebook notes pages caderno notas", hint: screenHint, icon: BookOpen, run: go("/notes") },
+    { id: "go-etudex", label: "Go to Etudex", also: "etudex agents chat ai assistant agentes conversa", hint: screenHint, icon: AgentsIcon, run: go("/agents") },
     { id: "go-browse", label: t("decks.finder.cmdGoBrowse"), also: "browse cards search explorar", hint: screenHint, icon: Search, run: go("/browse") },
     { id: "go-stats", label: t("decks.finder.cmdGoStats"), also: "stats statistics charts estatisticas", hint: screenHint, icon: BarChart3, run: go("/stats") },
     { id: "go-agenda", label: t("decks.finder.cmdGoAgenda"), also: "agenda calendar exams deadlines due tasks calendario", hint: screenHint, icon: Calendar, run: go("/agenda") },
@@ -717,7 +711,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
     }
     closeTimerRef.current = window.setTimeout(finishClose, EXIT_MS.modal + 32);
   };
-  const goPage = (n: NoteSummary) => close(() => navigate(`/notes?id=${enc(n.id)}`));
+  const goPage = (n: NoteSummary) => close(() => navigate(`/notes?id=${enc(n.id)}`, { top: true }));
   /** Tab on a page: pick where it opens. */
   const placePage = (n: NoteSummary) =>
     setPlacing({ what: n.title.trim() || tr("decks.finder.untitled"), open: async (p) => void ("pane" in p && (await applyView({ action: "open", note: n.id, ...where(p) }))) });
@@ -744,7 +738,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
       : d.mode === "watch"
         ? `/watch?deck=${enc(d.name)}`
         : `/study?deck=${enc(d.name)}${todo(d) ? "" : "&ahead=1"}`;
-    close(() => navigate(to));
+    close(() => navigate(to, { top: true }));
   };
 
   const scopeTabs = useMemo<{ id: Scope; label: string; count?: number }[]>(() => {

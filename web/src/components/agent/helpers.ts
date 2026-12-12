@@ -74,7 +74,7 @@ export async function refreshPage(onChanged: (final: boolean) => void, final: bo
     const name = new URLSearchParams(location.search).get("name") ?? "";
     const decks = await api.decks().catch(() => null);
     if (decks && !decks.some((d) => d.name === name)) {
-      navigate("/");
+      navigate("/", { top: true });
       return;
     }
   }
@@ -248,7 +248,7 @@ export function splitEmphasis(text: string, target?: string): [string, string, s
 }
 
 export function openAiSettings() {
-  navigate("/settings#ai");
+  navigate("/settings#ai", { top: true });
 }
 
 /** Pages that keep their own state reload on `focus`; this also lets App remount the page after a turn. */

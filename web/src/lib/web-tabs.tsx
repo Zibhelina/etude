@@ -190,7 +190,7 @@ export function webGo(id: string, input: string) {
  * The layer the pages live in, over the Notebook. `open` is every web tab in its panes; a page whose tab isn't in
  * front (or whose Notebook isn't on screen) stays loaded and hidden.
  */
-export function WebLayer({ open }: { open: string[] }) {
+export function WebLayer({ open, active = true }: { open: string[]; active?: boolean }) {
   useWebScheme();
   const layer = useRef<HTMLDivElement>(null);
   // The pages go in once the layer is in the page (a ref isn't set yet when its children's effects run).
@@ -212,8 +212,16 @@ export function WebLayer({ open }: { open: string[] }) {
     for (const [e, f] of evs) document.addEventListener(e, f, true);
     return () => evs.forEach(([e, f]) => document.removeEventListener(e, f, true));
   }, [host]);
-  // Every frame while web tabs exist, each page sits over its tab's box (clipped to its pane), or hides.
+  // Every frame while web tabs exist and the Workbench is active, each page sits over its tab's box (clipped to its pane), or hides.
   useEffect(() => {
+    if (!active) {
+      for (const v of views.values()) {
+        if (v.dataset.box === "hidden") continue;
+        v.dataset.box = "hidden";
+        Object.assign(v.style, { visibility: "hidden", width: "0px", height: "0px" });
+      }
+      return;
+    }
     if (!host || !hasIds || views.size === 0) return;
     let raf = 0;
     const place = () => {
@@ -240,7 +248,7 @@ export function WebLayer({ open }: { open: string[] }) {
     };
     raf = requestAnimationFrame(place);
     return () => cancelAnimationFrame(raf);
-  }, [host, hasIds]);
+  }, [host, hasIds, active]);
   return (
     <div ref={setLayerRef} className="web-layer">
       {host && ids.map((id) => <WebFrame key={id} id={id} host={host} />)}

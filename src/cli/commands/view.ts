@@ -40,6 +40,8 @@ const SIDEBAR_ROUTE_ALIASES: Record<string, SidebarRoute> = {
   notebook: "/notes",
   "/agents": "/agents",
   agents: "/agents",
+  "/etudex": "/agents",
+  etudex: "/agents",
   "/browse": "/browse",
   browse: "/browse",
   "/stats": "/stats",
@@ -69,6 +71,8 @@ const HOME_ROUTE_ALIASES: Record<string, WorkspaceHomeChoice> = {
   notebook: "/notes",
   "/agents": "/agents",
   agents: "/agents",
+  "/etudex": "/agents",
+  etudex: "/agents",
   "/agenda": "/agenda",
   agenda: "/agenda",
   "/calendar": "/agenda",
@@ -512,8 +516,8 @@ command({
 
 command({
   name: "view workspace",
-  summary: "Show the current workspace focus preset, or switch to study, agents, calendar, flashcards, or notes.",
-  args: [{ name: "preset", description: "Workspace preset: study, agents, calendar, flashcards, or notes. Leave out to inspect the current workspace." }],
+  summary: "Show the current workspace focus preset, or switch to study, agents (Etudex), calendar, flashcards, or notes.",
+  args: [{ name: "preset", description: "Workspace preset: study, agents (Etudex), calendar, flashcards, or notes. Leave out to inspect the current workspace." }],
   flags: [{ name: "go", type: "boolean", description: "Also navigate the open window to that preset's default home route." }],
   writes: true,
   examples: ["etude view workspace", "etude view workspace agents", "etude view workspace calendar --go", "etude view workspace study"],
@@ -526,10 +530,11 @@ command({
       const snap = sidebarSnapshot(liveState(ctx));
       return { mode: snap.mode, home: snap.home, visible: snap.visible, hidden: snap.hidden };
     }
-    if (!(WORKSPACE_PRESET_IDS as readonly string[]).includes(raw)) {
+    const normalized = raw === "etudex" ? "agents" : raw;
+    if (!(WORKSPACE_PRESET_IDS as readonly string[]).includes(normalized)) {
       throw new CliError(`preset is one of ${WORKSPACE_PRESET_IDS.join(", ")}`);
     }
-    const preset = raw as WorkspacePresetId;
+    const preset = normalized as WorkspacePresetId;
     const res = await send(ctx, { action: "workspace", preset, ...(go ? { go: true } : {}) });
     const snap = sidebarSnapshot(res.view);
     return { done: res.done, ...(res.note ? { note: res.note } : {}), mode: snap.mode, home: snap.home, visible: snap.visible, hidden: snap.hidden };
@@ -538,8 +543,8 @@ command({
 
 command({
   name: "view home",
-  summary: "Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, agents -> /agents, agenda/calendar -> /agenda).",
-  args: [{ name: "route", description: "Startup home: home (/start), library (/), notes (/notes), agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home." }],
+  summary: "Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).",
+  args: [{ name: "route", description: "Startup home: home (/start), library (/), notes (/notes), etudex/agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home." }],
   flags: [{ name: "go", type: "boolean", description: "Also navigate the open window to that home route right now." }],
   writes: true,
   examples: ["etude view home", "etude view home start", "etude view home library --go", "etude view home notes", "etude view home agenda"],
@@ -555,7 +560,7 @@ command({
     }
     const home = HOME_ROUTE_ALIASES[raw];
     if (!home) {
-      throw new CliError(`startup home is one of ${WORKSPACE_HOME_CHOICES.join(", ")} (or home, start, library, notes, agents, agenda, calendar)`);
+      throw new CliError(`startup home is one of ${WORKSPACE_HOME_CHOICES.join(", ")} (or home, start, library, notes, etudex, agents, agenda, calendar)`);
     }
     const curSnap = sidebarSnapshot(cur);
     if (curSnap.hidden.includes(home)) {
@@ -569,8 +574,8 @@ command({
 
 command({
   name: "view go",
-  summary: "Go to another screen of the app: home (/start), library (/), notes, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
-  args: [{ name: "route", description: "A screen name (home, start, library, notes, …) or a path like /study?deck=Networking.", required: true }],
+  summary: "Go to another screen of the app: home (/start), library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
+  args: [{ name: "route", description: "A screen name (home, start, library, notes, etudex, …) or a path like /study?deck=Networking.", required: true }],
   writes: true,
   examples: ["etude view go home", "etude view go start", "etude view go library", "etude view go stats", "etude view go agents", "etude view go calendar", "etude view go notes", 'etude view go "/browse?q=tag:week3"'],
   output: "{ done, view }",
@@ -584,7 +589,7 @@ command({
           ? "/"
           : lower === "calendar" || lower === "/calendar" || lower === "agenda"
             ? "/agenda"
-            : lower === "agents"
+            : lower === "agents" || lower === "etudex" || lower === "/etudex"
               ? "/agents"
               : lower === "notebook"
                 ? "/notes"

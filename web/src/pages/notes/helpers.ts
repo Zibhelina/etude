@@ -12,6 +12,7 @@ import {
   MAX_PANES,
   normalizeLayout,
   panes,
+  prune,
   single,
   type Layout,
   type Rect,
@@ -19,6 +20,12 @@ import {
   type TabDrop,
 } from "@/lib/note-layout";
 import { isExtraWindow, windowStore } from "@/lib/window-store";
+import {
+  ETUDEX_LAYOUT_KEY,
+  migrateChatsFromNotesLayout,
+  migrateLegacyWorkbenchLayout,
+  WORKBENCH_MIGRATED_KEY,
+} from "@/lib/workbench-nav";
 import { wrapsByDefault } from "@/editor/file-editor";
 
 export const OPEN_KEY = "etude.notes.open";
@@ -139,7 +146,35 @@ export function loadOpenSet(): Set<string> {
   return new Set();
 }
 
-export function loadLayout(): Layout {
+/**
+ * One-time migration copying any legacy `chat:*` tabs out of `"etude.notes.layout"` into
+ * `"etude.etudex.layout"` (only when `"etude.etudex.layout"` does not exist yet), then pruning
+ * them from Notebook's saved layout so users keep their open chats on upgrade.
+ */
+export function ensureChatsMigratedFromNotesLayout(): void {
+  try {
+    const raw = normalizeLayout(safeJsonParse(windowStore.get(LAYOUT_KEY)));
+    if (!raw) return;
+    const { notesLayout, etudexLayout, movedChatTabs } = migrateChatsFromNotesLayout(raw);
+    if (movedChatTabs.length === 0) return;
+    const existingEtudex = normalizeLayout(safeJsonParse(windowStore.get(ETUDEX_LAYOUT_KEY)));
+    if (!existingEtudex && etudexLayout) {
+      windowStore.set(ETUDEX_LAYOUT_KEY, JSON.stringify(etudexLayout));
+    }
+    windowStore.set(LAYOUT_KEY, JSON.stringify(notesLayout));
+  } catch {}
+}
+
+export function loadEtudexLayout(): Layout {
+  ensureChatsMigratedFromNotesLayout();
+  try {
+    const v = normalizeLayout(safeJsonParse(windowStore.get(ETUDEX_LAYOUT_KEY)));
+    if (v) return prune(v, isChatTab);
+  } catch {}
+  return single([]);
+}
+
+function loadRawLayout(): Layout {
   try {
     const v = normalizeLayout(safeJsonParse(windowStore.get(LAYOUT_KEY)));
     if (v) return v;
@@ -150,6 +185,30 @@ export function loadLayout(): Layout {
     if (Array.isArray(old)) return single(old.filter((x): x is string => typeof x === "string"));
   } catch {}
   return single([]);
+}
+
+export function loadLayout(migrateLegacy = false): Layout {
+  ensureChatsMigratedFromNotesLayout();
+  let layout = loadRawLayout();
+  if (migrateLegacy) {
+    try {
+      if (windowStore.get(WORKBENCH_MIGRATED_KEY) !== "1") {
+        const { layout: migrated, changed } = migrateLegacyWorkbenchLayout(layout);
+        windowStore.set(WORKBENCH_MIGRATED_KEY, "1");
+        if (changed) {
+          layout = migrated;
+          windowStore.set(LAYOUT_KEY, JSON.stringify(migrated));
+        }
+      }
+    } catch {}
+  }
+  const cleaned = prune(layout, (tid) => !isChatTab(tid));
+  if (cleaned !== layout) {
+    try {
+      windowStore.set(LAYOUT_KEY, JSON.stringify(cleaned));
+    } catch {}
+  }
+  return cleaned;
 }
 
 /** Per-file wrap choice; files without one wrap when they read like prose (.tex, .txt). */

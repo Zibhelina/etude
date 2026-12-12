@@ -69,7 +69,7 @@ async function run(c: ViewCommand & { seq: number }) {
   const h = SHELL.has(c.action) ? shellHandler : handler;
   if (!h) {
     waiting.push(c);
-    if (!SHELL.has(c.action)) navigate("/notes");
+    if (!SHELL.has(c.action)) navigate("/notes", { top: true });
     return;
   }
   try {
@@ -198,7 +198,7 @@ export async function applyView(c: ViewCommand) {
   const h = SHELL.has(c.action) ? shellHandler : handler;
   if (!h) {
     waiting.push({ ...c, seq: -1 });
-    if (!SHELL.has(c.action)) navigate("/notes");
+    if (!SHELL.has(c.action)) navigate("/notes", { top: true });
     return;
   }
   await h(c);

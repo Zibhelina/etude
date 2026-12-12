@@ -18,12 +18,13 @@ import { ArrowUp, ChevronLeft, ChevronsRight, CornerDownRight, CornerUpRight, Lo
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { OPEN_NOTE_EVENT, RichContext, type OpenNoteDetail } from "@/components/agent-rich";
+import { RichContext } from "@/components/agent-rich";
 import { Markdown } from "@/components/markdown";
 import { extractRangeText, formatQuotedMessage, rangeHasKatex } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
 import { agentApi, agentKeptSession, btwQuestion, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
+import { isEtudexPath, isWorkbenchPath } from "@/lib/workbench-nav";
 import { holdReload } from "@/lib/live-reload";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
@@ -51,7 +52,7 @@ import { applyComposerCorrection } from "@/lib/composer-spellcheck";
 import { useComposerSpellcheck } from "@/lib/spell-client";
 import { useSpellPrefs } from "@/lib/spell-prefs";
 import { SHOW_CHATS_EVENT } from "@/lib/sidebar-slot";
-import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, chatTabId, takeChatRequest, type ChatChange, dock, dockNode, notebookSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
+import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, etudexSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
 import { t, useI18n } from "@/lib/i18n";
 import {
   AGENT_SHORTCUT,
@@ -164,6 +165,8 @@ export function useAgentPanel(preferMini: () => boolean = () => false) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") {
+        // Inside full-screen Etudex (/agents), the redundant right sidebar is suppressed; never mutate agent.open invisibly.
+        if (isEtudexPath(appPath())) return;
         e.preventDefault();
         if (openNow.current) setOpen(false);
         else if (prefer.current()) setMini((m) => !m);
@@ -1031,7 +1034,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           if (replay || state.detached) break;
           if (e.action === "navigate" && e.path) {
             cancelRefresh();
-            navigate(e.path);
+            navigate(e.path, { top: true });
             if (phone) toast(t("agent.nav.openedToast", { name: pageLabel(e.path).name }), { action: { label: t("agent.nav.closeChat"), onClick: onClose } });
           } else {
             cancelRefresh();
@@ -1387,7 +1390,7 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
   const d = useDock();
   const phone = usePhone();
   const onConv = useCallback((key: string, conv: string | null) => dock.setConv(key, conv), []);
-  const onOpenNew = useCallback((conv: string) => notebookSide()?.open({ key: tabKey(), conv }, undefined), []);
+  const onOpenNew = useCallback((conv: string) => etudexSide()?.open({ key: tabKey(), conv }, undefined), []);
   if (phone) return null;
   return (
     <>
@@ -1591,15 +1594,15 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
   metasRef.current = metas;
   const startDrag = (t: PanelTab, e: React.PointerEvent) => {
     if (phone || e.button !== 0) return;
-    notebookSide()?.dragIn({ key: t.key, conv: t.conv }, metasRef.current[t.key], e, () => close(t.key));
+    etudexSide()?.dragIn({ key: t.key, conv: t.conv }, metasRef.current[t.key], e, () => close(t.key));
   };
   const openAsPage = (t: PanelTab) => {
     const chat = { key: t.key, conv: t.conv };
-    const nb = notebookSide();
-    if (nb) nb.open(chat, metasRef.current[t.key]);
+    const ex = etudexSide();
+    if (ex) ex.open(chat, metasRef.current[t.key]);
     else {
       dock.addWaiting(chat, metasRef.current[t.key]);
-      navigate("/notes");
+      navigate("/agents", { top: true });
     }
     close(t.key);
   };
@@ -1636,7 +1639,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     const h = (e: KeyboardEvent) => {
       if (closingRef.current) return;
       const k = tabShortcut(e);
-      if (k && (inAskPanel() || !appPath().startsWith("/notes"))) {
+      if (k && (inAskPanel() || !isWorkbenchPath(appPath()))) {
         e.preventDefault();
         if (k === "new") add();
         else if (k === "close") byHand.current(activeRef.current);
@@ -1861,16 +1864,22 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const { t } = useI18n();
   const interactive = active && !closing;
   const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  // A side chat (/btw): in the Notebook, a tab beside this chat (a new pane on its right when it's alone); in the panel, a tab of its own.
+  // A side chat (/btw): in Etudex, a tab beside this chat (a new pane on its right when it's alone); in the panel, a tab of its own.
   const onSide = useCallback(
     (side: Conversation, from: string) => {
       if (docked) {
         const key = tabKey();
-        dock.add({ key, conv: side.id }, { title: side.title, profile: side.profile, busy: true });
-        const detail: OpenNoteDetail = { note: chatTabId(key), side: "right", conv: from, mode: "tab" };
-        window.dispatchEvent(new CustomEvent(OPEN_NOTE_EVENT, { detail }));
-        if (detail.handled) return;
-        dock.remove(key);
+        const chat = { key, conv: side.id };
+        const meta = { title: side.title, profile: side.profile, busy: true };
+        const ex = etudexSide();
+        if (ex?.openBeside) {
+          ex.openBeside(chat, meta, from);
+          return;
+        }
+        if (ex) {
+          ex.open(chat, meta);
+          return;
+        }
       }
       if (onOpenNew) onOpenNew(side.id);
       else chatToPanel({ key: tabKey(), conv: side.id });
@@ -1883,7 +1892,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const stopStick = useCallback(() => {
     stick.current = false;
   }, [stick]);
-  const host = useMemo(() => ({ conv: conv?.id ?? "", send: suggest }), [conv?.id, suggest]); // eslint-disable-line react-hooks/exhaustive-deps
+  const host = useMemo(() => ({ conv: conv?.id ?? "", send: suggest, docked: !!docked }), [conv?.id, suggest, docked]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = conv?.title || "";
   useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0 }), [tab.key, title, profile.id, busy, chat.bgTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coming to the front: its history catches up with the other tabs (composer stays passive unless it has a draft).

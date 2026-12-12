@@ -9,8 +9,8 @@ import { getPluginScreenTitle } from "@/lib/plugin-ui";
 export const SCREEN_PREFIX = "screen:";
 export const isScreenTab = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(SCREEN_PREFIX);
 
-/** Routes that live in a tab on a desktop: every screen but an embed. */
-export const isScreenPath = (path: string) => path !== "/notes" && path !== "/embed";
+/** Routes that live in a split ScreenPane tab on desktop: every App Room except Notebook, Etudex, and embed. */
+export const isScreenPath = (path: string) => path !== "/notes" && path !== "/agents" && path !== "/etudex" && path !== "/embed";
 
 const KEY = "etude.screens";
 function saved(): Record<string, string> {
@@ -70,6 +70,7 @@ const NAMES: Record<string, string> = {
   "/settings": "shell.nav.settings",
   "/types": "notes.screen.cardTypes",
   "/agents": "shell.nav.agents",
+  "/etudex": "shell.nav.agents",
   "/more": "notes.screen.more",
   "/study": "notes.screen.study",
   "/watch": "notes.screen.watch",
@@ -102,12 +103,20 @@ export function screenTitle(route: string | null): string {
 }
 
 // How a screen opens from the sidebar: in the tab in front (a plain click), in a new tab beside it, or in a pane to
-// the side. The Notebook registers what that means while it's mounted.
+// the side. Notebook registers `/notes` & App Room splits; Etudex registers `/agents` & `/etudex`.
 export type ScreenOpen = "here" | "new" | "side";
 let opener: ((route: string, how: ScreenOpen) => void) | null = null;
+let etudexOpener: ((route: string, how: ScreenOpen) => void) | null = null;
 export const registerScreenOpener = (fn: typeof opener) => void (opener = fn);
-/** Returns false when no Notebook is there to do it (a phone): then the caller just goes to the route. */
+export const registerEtudexOpener = (fn: typeof etudexOpener) => void (etudexOpener = fn);
+/** Returns false when no desktop room handler is mounted (e.g. phone): then the caller navigates directly. */
 export function openScreen(route: string, how: ScreenOpen): boolean {
+  const screen = screenOf(route);
+  if (screen === "/agents" || screen === "/etudex") {
+    if (!etudexOpener) return false;
+    etudexOpener(route, how);
+    return true;
+  }
   if (!opener) return false;
   opener(route, how);
   return true;

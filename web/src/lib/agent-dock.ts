@@ -119,28 +119,33 @@ export function dockNode(key: string): HTMLElement {
   return n;
 }
 
-// ---- dragging between the panel and the Notebook. Each side says what it can take while it's on screen.
+// ---- dragging & opening chats between the right sidebar and Etudex (/agents). Each side says what it can take.
 
 export interface DragStart {
   clientX: number;
   clientY: number;
   button: number;
 }
-interface NotebookSide {
-  /** A panel tab being dragged: the Notebook follows the pointer and, dropped on a pane, calls `taken`. */
+export interface EtudexSide {
+  /** A panel tab being dragged: Etudex follows the pointer and, dropped on a pane, calls `taken`. */
   dragIn(chat: DockedChat, meta: ChatMeta | undefined, e: DragStart, taken: () => void): void;
-  /** A chat opened as a page: a new tab in the focused pane. */
+  /** A chat opened in full-screen Etudex: activates if already open, or opens a tab in the focused pane. */
   open(chat: DockedChat, meta: ChatMeta | undefined): void;
+  /** A side chat (/btw) opened beside an existing docked chat in Etudex. */
+  openBeside?(chat: DockedChat, meta: ChatMeta | undefined, fromConv: string): void;
 }
 interface PanelSide {
-  /** A chat coming back from the Notebook as a tab of the panel. */
+  /** A chat coming back from Etudex as a tab of the right sidebar panel. */
   take(chat: DockedChat): void;
 }
-let notebook: NotebookSide | null = null;
+let etudex: EtudexSide | null = null;
 let panel: PanelSide | null = null;
-export const registerNotebook = (n: NotebookSide | null) => void (notebook = n);
+export const registerEtudex = (e: EtudexSide | null) => void (etudex = e);
+export const etudexSide = () => etudex;
+/** Backwards-compatible alias forwarding to Etudex so existing callers open chats cleanly in /agents. */
+export const registerNotebook = (n: EtudexSide | null) => void (etudex = n);
 export const registerPanel = (p: PanelSide | null) => void (panel = p);
-export const notebookSide = () => notebook;
+export const notebookSide = () => etudex;
 export const panelSide = () => panel;
 
 // ---- the Notebook's chat list talking to a chat that's open in a tab.

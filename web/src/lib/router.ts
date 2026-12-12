@@ -19,18 +19,81 @@ export const withBase = (to: string) => (BASE && to.startsWith("/") ? BASE + to 
 const currentHref = () => appPath() + location.search + location.hash;
 let lastHref = currentHref();
 const listeners = new Set<() => void>();
+const beforeNavigateListeners = new Set<(to: string, cur: string) => void>();
 const notify = () => {
   lastHref = currentHref();
   listeners.forEach((l) => l());
 };
-window.addEventListener("popstate", notify);
+window.addEventListener("popstate", () => {
+  const next = currentHref();
+  if (next !== lastHref) {
+    for (const fn of beforeNavigateListeners) fn(next, lastHref);
+  }
+  notify();
+});
+
+/** Runs right before window navigation mutates history/notifies listeners (used to snapshot Workbench scroll). */
+export function addBeforeNavigate(fn: (to: string, cur: string) => void): () => void {
+  beforeNavigateListeners.add(fn);
+  return () => {
+    beforeNavigateListeners.delete(fn);
+  };
+}
+
+// Opt-in split ScreenPanes inside the Workbench keep their own internal link/button navigation inside that
+// ScreenPane without kicking the user out of the Workbench into a full-width App Room.
+export type ScreenPaneNavigator = (paneTabId: string, to: string, opts: { replace?: boolean }) => boolean;
+let screenPaneNavigator: ScreenPaneNavigator | null = null;
+let scopedScreenPane: string | null = null;
+let scopeToken = 0;
+let lastPointerScreenPane: string | null = null;
+
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      const el = (e.target as Element | null)?.closest?.<HTMLElement>("[data-screen-pane]");
+      lastPointerScreenPane = el?.dataset.screenPane ?? null;
+    },
+    true,
+  );
+}
+
+export function registerScreenPaneNavigator(fn: ScreenPaneNavigator | null): void {
+  screenPaneNavigator = fn;
+}
+
+export function enterScreenPaneScope(paneTabId: string): void {
+  const token = ++scopeToken;
+  scopedScreenPane = paneTabId;
+  queueMicrotask(() => {
+    if (scopeToken === token) scopedScreenPane = null;
+  });
+}
+
+export function clearScreenPanePointer(paneTabId: string): void {
+  if (lastPointerScreenPane === paneTabId) lastPointerScreenPane = null;
+  if (scopedScreenPane === paneTabId) scopedScreenPane = null;
+}
 
 /** Called after every navigation; the app swaps it to scroll only once the old screen has faded out. */
 export const navScroll = { top: (_to: string) => window.scrollTo(0, 0) };
 
-export function navigate(to: string, opts: { replace?: boolean } = {}) {
+export function navigate(to: string, opts: { replace?: boolean; top?: boolean } = {}) {
+  if (!opts.top && screenPaneNavigator && appPath() === "/notes") {
+    const destPath = new URL(to, location.origin).pathname;
+    if (destPath !== "/notes" && destPath !== "/agents" && destPath !== "/etudex" && destPath !== "/embed") {
+      const activePane =
+        typeof document !== "undefined"
+          ? (document.activeElement?.closest<HTMLElement>("[data-screen-pane]")?.dataset.screenPane ?? null)
+          : null;
+      const targetPane = scopedScreenPane ?? activePane ?? lastPointerScreenPane;
+      if (targetPane && screenPaneNavigator(targetPane, to, opts)) return;
+    }
+  }
   const cur = currentHref();
   if (to !== cur) {
+    for (const fn of beforeNavigateListeners) fn(to, cur);
     if (opts.replace) history.replaceState(null, "", withBase(to));
     else history.pushState(null, "", withBase(to));
   } else if (to === lastHref) {

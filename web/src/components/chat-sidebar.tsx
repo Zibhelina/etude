@@ -6,9 +6,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { agentApi, agentKeptSession, DATA_EVENT, type Conversation } from "@/lib/agent";
-import { announceChat, CHAT_CHANGED_EVENT, chatTabId, dock, notebookSide, requestChat, useDock } from "@/lib/agent-dock";
+import { announceChat, CHAT_CHANGED_EVENT, dock, etudexSide, requestChat, useDock } from "@/lib/agent-dock";
 import { openScreen } from "@/lib/screen-tabs";
 import { appPath, navigate } from "@/lib/router";
+import { isEtudexPath } from "@/lib/workbench-nav";
 import { tabKey } from "@/components/agent/helpers";
 import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
@@ -438,7 +439,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
             {showPeople && (
               <section className="pt-2">
                 <div className="flex items-center justify-between px-2.5 pb-1.5">
-                  <h3 className="text-[11px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">{t("shell.nav.agents")}</h3>
+                  <h3 className="text-[11px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">{t("settings.agents.title")}</h3>
                   {!embedded && (
                     <button type="button" aria-label={t("agent.sidebar.agentsAndModels")} title={t("agent.sidebar.agentsAndModels")} className="grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2" onClick={onSettings}>
                       <SlidersHorizontal className="size-3.5" strokeWidth={1.9} />
@@ -592,8 +593,8 @@ export function SidebarChatsPanel({
   const active = frontChat?.conv ?? null;
   const current = profileFrom(profiles, convs.find((c) => c.id === active)?.profile ?? null);
 
-  const ensureNotebook = () => {
-    if (!appPath().startsWith("/notes")) navigate("/notes");
+  const ensureEtudex = () => {
+    if (!isEtudexPath(appPath())) navigate("/agents", { top: true });
   };
 
   const maybeClose = () => {
@@ -601,32 +602,33 @@ export function SidebarChatsPanel({
   };
 
   const openConvInTab = (convId: string, forceNew = false) => {
+    const c = convs.find((x) => x.id === convId);
+    const meta = c ? { title: c.title, profile: c.profile, busy: running.includes(c.id) } : undefined;
     if (!forceNew) {
-      const already = docked.chats.find((c) => c.conv === convId);
+      const already = docked.chats.find((ch) => ch.conv === convId);
       if (already) {
-        const nb = notebookSide();
-        if (nb) nb.open(already, docked.metas[already.key]);
-        else navigate(`/notes?id=${encodeURIComponent(chatTabId(already.key))}`);
-        ensureNotebook();
+        const ex = etudexSide();
+        if (ex) ex.open(already, docked.metas[already.key]);
+        else ensureEtudex();
         maybeClose();
         return;
       }
-      if (frontChat && appPath().startsWith("/notes")) {
+      if (frontChat && (isEtudexPath(appPath()) || frontChat.conv === null)) {
         requestChat(frontChat.key, { open: convId });
+        const ex = etudexSide();
+        if (ex) ex.open(frontChat, meta ?? docked.metas[frontChat.key]);
+        else ensureEtudex();
         maybeClose();
         return;
       }
     }
     const key = tabKey();
-    const c = convs.find((x) => x.id === convId);
-    const meta = c ? { title: c.title, profile: c.profile, busy: running.includes(c.id) } : undefined;
-    const nb = notebookSide();
-    if (nb) {
-      nb.open({ key, conv: convId }, meta);
-      ensureNotebook();
+    const ex = etudexSide();
+    if (ex) {
+      ex.open({ key, conv: convId }, meta);
     } else {
       dock.addWaiting({ key, conv: convId }, meta);
-      navigate("/notes");
+      navigate("/agents", { top: true });
     }
     maybeClose();
   };
@@ -635,9 +637,7 @@ export function SidebarChatsPanel({
     if (!openScreen("/agents", "new")) {
       const key = tabKey();
       dock.addWaiting({ key, conv: null });
-      navigate("/notes");
-    } else {
-      ensureNotebook();
+      navigate("/agents", { top: true });
     }
     maybeClose();
   };
@@ -645,13 +645,12 @@ export function SidebarChatsPanel({
   const openNewWithProfile = (profileId: string) => {
     const key = tabKey();
     requestChat(key, { with: profileId });
-    const nb = notebookSide();
-    if (nb) {
-      nb.open({ key, conv: null }, { title: "", profile: profileId, busy: false });
-      ensureNotebook();
+    const ex = etudexSide();
+    if (ex) {
+      ex.open({ key, conv: null }, { title: "", profile: profileId, busy: false });
     } else {
       dock.addWaiting({ key, conv: null }, { title: "", profile: profileId, busy: false });
-      navigate("/notes");
+      navigate("/agents", { top: true });
     }
     maybeClose();
   };
@@ -687,7 +686,7 @@ export function SidebarChatsPanel({
       }}
       onOpenNew={(id) => openConvInTab(id, true)}
       onSettings={() => {
-        if (!openScreen("/settings#ai-agents", "new")) navigate("/settings#ai-agents");
+        navigate("/settings#ai-agents", { top: true });
         onClose();
       }}
     />

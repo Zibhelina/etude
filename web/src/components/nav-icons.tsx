@@ -176,7 +176,7 @@ export function screenIcon(route: string, className?: string) {
     : path === "/market" ? MarketIcon
     : path === "/settings" ? SettingsIcon
     : path === "/more" ? MoreIcon
-    : path === "/agents" ? AgentsIcon
+    : path === "/agents" || path === "/etudex" ? AgentsIcon
     : path === "/study" || path === "/watch" ? StudyIcon
     : LibraryIcon;
   return <I className={className} />;

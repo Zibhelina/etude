@@ -57,9 +57,9 @@ function neighbour(ps: MapPane[], from: MapPane, dir: Side): MapPane | undefined
 }
 const opposite: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
-/** The Notebook's panes on screen, in the order they're numbered; empty when the Notebook isn't showing. */
+/** The Notebook's visible panes on screen, in the order they're numbered; empty when the Notebook isn't showing. */
 function paneEls(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>("section[data-pane]")];
+  return [...document.querySelectorAll<HTMLElement>("section[data-pane]")].filter((el) => !el.closest(".is-backgrounded"));
 }
 /** Whether the place can be shown on the real panes (the Notebook is on screen, its panes match what it reported). */
 export function canPlaceLive(): boolean {

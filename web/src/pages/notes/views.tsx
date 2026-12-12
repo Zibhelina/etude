@@ -33,7 +33,7 @@ import { t, useI18n } from "@/lib/i18n";
 import { EditedBy, ShareBits, ShareCtx, useReadOnly } from "@/components/note-share";
 import { chatKey, dock, dockNode, useDock } from "@/lib/agent-dock";
 import { screenTabs, screenTitle, useScreenRoutes } from "@/lib/screen-tabs";
-import { navigate, ReplaceRouteContext } from "@/lib/router";
+import { clearScreenPanePointer, enterScreenPaneScope, ReplaceRouteContext } from "@/lib/router";
 import { ScreenView } from "@/components/screen-view";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { profileFrom, useAgentProfiles } from "@/lib/agent-profiles";
@@ -45,6 +45,8 @@ import { buildCrumbs, display, fallbackIcon, isFile, isFolder, isMarkdownFile, i
 export const NoteTabsCtx = createContext<React.ReactNode>(null);
 /** The + that shows when you hover the top bar: a new page in a new tab. */
 export const NotePlusCtx = createContext<React.ReactNode>(null);
+/** Desktop / iPad sidebar-tree drawer toggle on the left of the top bar when no drawer is docked. */
+export const NoteDrawerCtx = createContext<React.ReactNode>(null);
 
 // ---------------------------------------------------------------- shared breadcrumbs
 
@@ -66,20 +68,34 @@ export function NoteBreadcrumbs({
 }) {
   const { t } = useI18n();
   const navRef = useRef<HTMLElement>(null);
-  const [narrow, setNarrow] = useState(false);
+  const [hostWidth, setHostWidth] = useState(0);
 
   useEffect(() => {
     const el = navRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const host = el.parentElement ?? el;
-    const update = () => setNarrow(host.clientWidth > 0 && host.clientWidth < 520);
+    const update = () => setHostWidth(host.clientWidth);
     update();
     const ro = new ResizeObserver(update);
     ro.observe(host);
     return () => ro.disconnect();
   }, []);
 
+  const narrow = hostWidth > 0 && hostWidth < 520;
+  const compact = hostWidth > 0 && hostWidth < 380;
+
   const { head, middle, tail } = useMemo(() => {
+    // Tight pane widths (e.g. split pane or iPad with docked drawer): collapse ancestors into the menu so titles never crush to 1 letter.
+    if (compact && current != null && crumbs.length >= 1) {
+      return { head: null as NoteSummary | null, middle: crumbs, tail: [] as NoteSummary[] };
+    }
+    if ((compact || narrow) && crumbs.length >= 2) {
+      return {
+        head: null as NoteSummary | null,
+        middle: crumbs.slice(0, -1),
+        tail: crumbs.slice(-1),
+      };
+    }
     const totalChars = crumbs.reduce((n, c) => n + display(c).length, 0) + (current?.length ?? 0);
     const shouldCollapse =
       crumbs.length >= 4 ||
@@ -93,14 +109,14 @@ export function NoteBreadcrumbs({
       middle: crumbs.slice(1, Math.max(1, crumbs.length - keepTail)),
       tail: crumbs.slice(Math.max(1, crumbs.length - keepTail)),
     };
-  }, [crumbs, current, narrow]);
+  }, [crumbs, current, narrow, compact]);
 
   const crumbItem = (c: NoteSummary, showSep: boolean) => (
     <span key={c.id} className="flex min-w-0 shrink items-center gap-0.5">
       <button
         type="button"
         title={display(c)}
-        className="max-w-[180px] truncate rounded-md px-1.5 py-0.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground outline-ring focus-visible:outline-2"
+        className="max-w-[160px] min-w-[3.5ch] truncate rounded-md px-1.5 py-0.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground outline-ring focus-visible:outline-2"
         onClick={() => onPick(c.id)}
       >
         {display(c)}
@@ -138,7 +154,7 @@ export function NoteBreadcrumbs({
         </span>
       )}
       {tail.map((c, i) => crumbItem(c, i < tail.length - 1 || current != null))}
-      {current != null && <span className={cn("min-w-0 truncate px-1.5 text-foreground/80", currentClassName)}>{current}</span>}
+      {current != null && <span className={cn("min-w-[6ch] max-w-full truncate px-1.5 text-foreground/80", currentClassName)}>{current}</span>}
     </nav>
   );
 }
@@ -166,6 +182,9 @@ export function FolderView({ folder, kids, onPick, onAdd, onAddMarkdown, onAddFo
   const folderDesc = kids.length
     ? t(folder.local ? "notes.folder.descLocal" : "notes.folder.descCollection", { count: kids.length, n: fmtNumber(kids.length) })
     : t(folder.local ? "notes.folder.descLocalEmpty" : "notes.folder.descCollectionEmpty");
+  const strip = useContext(NoteTabsCtx);
+  const plus = useContext(NotePlusCtx);
+  const drawer = useContext(NoteDrawerCtx);
   return (
     <article className="note-page">
       <div className="note-topbar">
@@ -174,8 +193,9 @@ export function FolderView({ folder, kids, onPick, onAdd, onAddMarkdown, onAddFo
             <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
           </button>
         )}
-        {useContext(NoteTabsCtx)}
-        {useContext(NotePlusCtx)}
+        {drawer}
+        {strip ?? <span className="ns-tabname"><span className="truncate">{display(folder)}</span></span>}
+        {plus}
         <span className="flex-1" />
         <span className="flex shrink-0 items-center gap-2">
           <ShareBits note={folder} />
@@ -393,6 +413,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   const dragCover = useCoverDrag(look.cover, (y, done) => look.cover?.kind === "image" && setL({ cover: { ...look.cover, y: Math.round(y * 10) / 10 } }, done));
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
+  const drawer = useContext(NoteDrawerCtx);
   const shareNow = useContext(ShareCtx)?.shareOf(note.id) ?? note.share;
   const showPath = !!strip && crumbs.length > 0;
   const lookClass = cn("note-sheet", look.width && look.width !== "normal" && `is-${look.width}`, look.font && `font-${look.font}`, look.size && `size-${look.size}`, look.cover && "has-cover", icon && "has-icon", showPath && !look.cover && "has-path");
@@ -404,7 +425,8 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
             <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
           </button>
         )}
-        {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={crumbs.length > 0 ? display({ title: titleText }) : null} onPick={onPick} />}
+        {drawer}
+        {strip ?? (crumbs.length > 0 ? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: titleText })} onPick={onPick} /> : null)}
         {plus}
         <span className="flex shrink-0 items-center gap-2">
           <EditedBy note={note} />
@@ -659,12 +681,14 @@ export function CanvasView({ note, all, onScene, saveState, onPick }: {
   const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
+  const drawer = useContext(NoteDrawerCtx);
   const ro = useReadOnly(note);
   const canvasShared = !!(useContext(ShareCtx)?.shareOf(note.id) ?? note.share);
   return (
     <article className="note-page note-canvas-page">
       <div className="note-topbar">
-        {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={crumbs.length > 0 ? display({ title: noteTitle }) : null} onPick={onPick} />}
+        {drawer}
+        {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: noteTitle, kind: "canvas" })} onPick={onPick} />}
         {plus}
         <span className="flex-1" />
         <span className="flex shrink-0 items-center gap-2">
@@ -739,6 +763,7 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
   );
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
+  const drawer = useContext(NoteDrawerCtx);
   const ro = useReadOnly(note);
   const used = board.labels.filter((l) => Object.values(board.cards).some((c) => c.labels.includes(l.id)));
   const toggleLabel = (id: string) =>
@@ -755,6 +780,7 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
             <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
           </button>
         )}
+        {drawer}
         {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: titleText, kind: "kanban" })} onPick={onPick} />}
         {plus}
         <span className="flex-1" />
@@ -843,9 +869,11 @@ export function PdfNoteView({ note, all, onPick }: { note: Note; all: NoteSummar
   const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
+  const drawer = useContext(NoteDrawerCtx);
   return (
     <article className="note-page note-canvas-page note-pdf-note">
       <div className="note-topbar">
+        {drawer}
         {strip}
         {!strip && <NoteBreadcrumbs crumbs={crumbs} current={display(note)} onPick={onPick} />}
         {plus}
@@ -920,6 +948,7 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
   const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
+  const drawer = useContext(NoteDrawerCtx);
   const ro = useReadOnly(note) || !!note.local?.locked;
   const path = diskPath(note, all);
   useLayoutEffect(() => {
@@ -1054,6 +1083,7 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
             <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
           </button>
         )}
+        {drawer}
         {strip}
         {!strip && <NoteBreadcrumbs crumbs={crumbs} current={(live ? note.title : fileName) || t("notes.untitled.file")} onPick={onPick} currentClassName={!live ? "note-file-name" : undefined} />}
         {plus}
@@ -1126,6 +1156,7 @@ export function WebNoteView({ note, all, saveState, onPick, onContent, onBack }:
   const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
+  const drawer = useContext(NoteDrawerCtx);
   // It follows the code after a short pause, so it doesn't restart on every key.
   useEffect(() => {
     if (html === shown) return;
@@ -1150,6 +1181,7 @@ export function WebNoteView({ note, all, saveState, onPick, onContent, onBack }:
             <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
           </button>
         )}
+        {drawer}
         {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: noteTitle, kind: "web" })} onPick={onPick} />}
         {plus}
         <span className="flex-1" />
@@ -1246,36 +1278,45 @@ export function NewFileDialog({ open, onClose, onCreate }: { open: boolean; onCl
 
 // ---------------------------------------------------------------- embedded screen & chat tabs
 
-/** A screen (Library, Browse, Stats…) in a tab: the pane's top bar with its tabs, then the screen. */
-export function ScreenPane({ id, focused = true, strip, plus }: { id: string; focused?: boolean; strip: React.ReactNode; plus: React.ReactNode }) {
+/** A screen (Library, Browse, Stats…) in a split Workbench tab: keeps its own route & internal navigation inside this pane. */
+export function ScreenPane({ id, drawer, strip, plus }: { id: string; focused?: boolean; drawer?: React.ReactNode; strip: React.ReactNode; plus: React.ReactNode }) {
   const routes = useScreenRoutes();
   const route = routes[id] ?? "/";
-  const focusedRef = useRef(focused);
-  focusedRef.current = focused;
   const replaceRoute = useCallback(
     (to: string) => {
       screenTabs.go(id, to);
-      if (focusedRef.current) navigate(to, { replace: true });
     },
     [id],
   );
+  useEffect(() => () => clearScreenPanePointer(id), [id]);
+  const scope = useCallback(() => enterScreenPaneScope(id), [id]);
   const top = (
     <div className="note-topbar">
-      {strip ?? <span className="ns-tabname">{screenTitle(route)}</span>}
+      {drawer}
+      {strip ?? <span className="ns-tabname"><span className="truncate">{screenTitle(route)}</span></span>}
       {plus}
       <span />
     </div>
   );
   return (
     <ReplaceRouteContext.Provider value={replaceRoute}>
-      <ScreenView route={route} top={top} />
+      <div
+        data-screen-pane={id}
+        className="contents"
+        onClickCapture={scope}
+        onKeyDownCapture={scope}
+        onSubmitCapture={scope}
+        onChangeCapture={scope}
+      >
+        <ScreenView route={route} top={top} />
+      </div>
     </ReplaceRouteContext.Provider>
   );
 }
 
 /** A chat open as a tab: the pane's top bar, and under it the chat's own box (kept mounted in its pane while
  *  backgrounded so widget iframes never reload and scroll position never jumps on tab switch). */
-export function ChatPage({ id, active = true, strip, plus, onFocus }: { id: string; active?: boolean; strip: React.ReactNode; plus: React.ReactNode; onFocus(): void }) {
+export function ChatPage({ id, active = true, roomActive = true, drawer, strip, plus, onFocus }: { id: string; active?: boolean; roomActive?: boolean; drawer?: React.ReactNode; strip: React.ReactNode; plus: React.ReactNode; onFocus(): void }) {
   const { t } = useI18n();
   const key = chatKey(id);
   const meta = useDock().metas[key];
@@ -1309,7 +1350,7 @@ export function ChatPage({ id, active = true, strip, plus, onFocus }: { id: stri
   }, [key]);
   useLayoutEffect(() => {
     const box = pageRef.current;
-    dock.setShown(key, active);
+    dock.setShown(key, active && roomActive);
     if (!box) return;
     if (active) {
       box.style.height = "";
@@ -1322,16 +1363,17 @@ export function ChatPage({ id, active = true, strip, plus, onFocus }: { id: stri
       box.style.height = paneH > 0 ? `calc(${paneH}px / var(--pane-zoom, 1))` : "";
       box.inert = true;
     }
-  }, [key, active]);
+  }, [key, active, roomActive]);
   const slot = useCallback((el: HTMLElement | null) => dock.setSlot(key, active ? el : null), [key, active]);
   return (
     <div ref={pageRef} className={cn("note-canvas-page note-chat-page", !active && "is-hidden")} aria-hidden={!active || undefined}>
       <div className="note-topbar">
         {active ? (
           <>
+            {drawer}
             {strip ?? (
               <span className="ns-tabname">
-                <AgentAvatar profile={profileFrom(profiles, meta?.profile || null)} size={16} /> {meta?.title || t("notes.tabs.newChat")}
+                <AgentAvatar profile={profileFrom(profiles, meta?.profile || null)} size={16} /> <span className="truncate">{meta?.title || t("notes.tabs.newChat")}</span>
               </span>
             )}
             {plus}

@@ -125,17 +125,13 @@ try {
   await chip.click();
   await tab("inside").waitFor();
   assert.equal(await tab("inside").evaluate((el: HTMLElement) => el.style.getPropertyValue("--tg")), "var(--nc-pink)");
-  // …and so does a visit to another screen (opened as a screen tab).
-  await page.getByRole("button", { name: "Stats", exact: true }).first().click({ modifiers: ["Control"] });
+  // …and so does a visit to a full-width App Room and back to the Workbench.
+  await page.getByRole("button", { name: "Stats", exact: true }).first().click();
   await page.waitForURL(/\/stats/);
-  const statsTab = page.locator('.note-tab[data-tab^="screen:"]');
-  await statsTab.waitFor();
   await page.getByRole("button", { name: "Notebook", exact: true }).first().click();
   await tab("inside").waitFor();
   assert.equal(await page.locator(".note-tab.in-group").count(), 2);
   assert.equal(await tab("third").getAttribute("data-pinned"), "true");
-  await statsTab.locator(".note-tab-x").click({ force: true });
-  await statsTab.waitFor({ state: "detached" });
 
   // ---- drag and drop: a tab onto the label joins; onto a tab outside, it leaves; a folded group takes it too.
   const mid = async (loc: any, fx = 0.5) => {

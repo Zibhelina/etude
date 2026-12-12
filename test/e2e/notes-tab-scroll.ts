@@ -208,27 +208,22 @@ try {
   });
   assert.ok(Math.abs(afterChatTop - beforeRectTop) <= 4, `Alpha stayed static after Chat tab round-trip: before=${beforeRectTop} after=${afterChatTop}`);
 
-  // 3. Single-pane: Page A -> Screen tab (Settings) -> Page A -> Settings.
+  // 3. Single-pane: Page A -> App Room (Settings) -> Page A.
   await page.locator("[data-shell-profile-button]").first().click();
-  await page.locator("[data-screen='/settings']").first().waitFor();
+  await page.waitForURL(/\/settings/);
   await sleep(300);
   await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" as ScrollBehavior }));
   await sleep(250);
   const settingsY = await page.evaluate(() => Math.round(window.scrollY));
   assert.ok(settingsY >= 200, `Settings scrolled down (${settingsY})`);
-  await tab(ids.alpha).click();
+  await page.locator('[data-shell-sidebar] button[aria-label="Notebook"]').first().click();
   await page.locator("[data-pane] .ProseMirror h2", { hasText: "Alpha Section 32" }).first().waitFor();
   await sleep(400);
   const afterScreenTop = await page.evaluate(() => {
     const h = [...document.querySelectorAll<HTMLElement>(".note-prose h2")].find((x) => x.textContent?.trim() === "Alpha Section 32");
     return h ? Math.round(h.getBoundingClientRect().top) : -9999;
   });
-  assert.ok(Math.abs(afterScreenTop - beforeRectTop) <= 4, `Alpha stayed static after Screen tab round-trip: before=${beforeRectTop} after=${afterScreenTop}`);
-  await page.locator('.note-tab[data-tab^="screen:"]').first().click();
-  await page.locator("[data-screen='/settings']").first().waitFor();
-  await sleep(350);
-  const settingsBackY = await page.evaluate(() => Math.round(window.scrollY));
-  assert.ok(Math.abs(settingsBackY - settingsY) <= 10, `Settings tab restored scroll: expected=${settingsY} got=${settingsBackY}`);
+  assert.ok(Math.abs(afterScreenTop - beforeRectTop) <= 4, `Alpha stayed static after App Room round-trip: before=${beforeRectTop} after=${afterScreenTop}`);
 
   // 4. Single-pane: Markdown FileView (.cm-scroller) round-trip (verify same line at same screen y).
   await tab(ids.md).click();

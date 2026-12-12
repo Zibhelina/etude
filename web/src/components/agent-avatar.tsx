@@ -16,7 +16,7 @@ import { agentProfileNote } from "@/lib/agent-profile-note";
 
 /** Settings → AI → Agents. */
 export function openAgentSettings() {
-  navigate("/settings#ai-agents");
+  navigate("/settings#ai-agents", { top: true });
 }
 
 /** Display name for an agent profile: hides the legacy "Minimi" name while Minimi is retired. */

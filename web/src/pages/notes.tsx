@@ -12,7 +12,7 @@ import { jsonFetch } from "@/lib/http";
 import { fmtFixedPercent, fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { NoteSaver, type SaveHooks as SaverHooks, type SaveState } from "@/lib/note-saver";
 import { api, ApiError, isFsId, type FolderStamps, type ViewTarget, type ViewCommand, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
-import { appPath, navigate } from "@/lib/router";
+import { addBeforeNavigate, appPath, navigate, registerScreenPaneNavigator } from "@/lib/router";
 import { usePhone } from "@/lib/phone";
 import type { NoteEditorHandle } from "@/editor/note-editor";
 import { merge3, mergeDocs } from "../../../src/core/doc-merge.ts";
@@ -31,12 +31,21 @@ import { openPresence, usePresencePoll } from "@/lib/presence";
 import { shareApi } from "@/lib/share";
 import { registerNotesActions, setNotesPagesOpen, setNotesView, useNotesSlot } from "@/lib/sidebar-slot";
 import { HomeNotebookContext } from "@/components/home-shelf";
-import { NoteStart, StartTabIcon, isStartTab, newStartTab, startShortcut } from "@/components/note-start";
+import { getWorkspaceHome } from "@/lib/sidebar-prefs";
+import { computeNotebookStatus, setNotebookStatus } from "@/lib/workbench-status";
+import {
+  findBestDocTab,
+  findExistingStartTab,
+  isEtudexPath,
+  isNotesPath,
+  planCloseLastTab,
+  shouldShowPaneTabs,
+} from "@/lib/workbench-nav";
+import { NoteStart, isStartTab, newStartTab, startShortcut } from "@/components/note-start";
 import { reportView, setViewHandler } from "@/lib/view-remote";
 import { OPEN_NOTE_EVENT, type OpenNoteDetail } from "@/components/agent-rich";
-import { chatKey, chatTabId, dock, dockState, isChatTab, registerNotebook, requestChat, takeWaiting, type ChatMeta, type DockedChat } from "@/lib/agent-dock";
-import { isScreenTab, registerScreenOpener, screenTabs, screenOf, useScreenRoutes, type ScreenOpen } from "@/lib/screen-tabs";
-import { chatToPanel } from "@/components/agent-panel";
+import { isChatTab } from "@/lib/agent-dock";
+import { isScreenTab, openScreen, registerScreenOpener, screenTabs, screenOf, useScreenRoutes, type ScreenOpen } from "@/lib/screen-tabs";
 import { useNoteTreeDrag, type Placement } from "@/components/note-tree-drag";
 import { useScreenLines } from "@/lib/screen";
 import { inAskPanel, tabShortcut, type TabShortcut } from "@/lib/tab-keys";
@@ -71,11 +80,11 @@ import { TreeRow, type MenuEntry, type RenameProps, type SelectProps, type TabMo
 import { groupLabel, NoteTabs, type GroupActions, type IconActions } from "./notes/note-tabs";
 import {
   CanvasView,
-  ChatPage,
   FileView,
   FolderView,
   KanbanNoteView,
   NewFileDialog,
+  NoteDrawerCtx,
   NotePlusCtx,
   NoteTabsCtx,
   PageView,
@@ -182,12 +191,12 @@ async function importPicked(files: FileList, parentId: string | null) {
 
 // ---------------------------------------------------------------- a pane
 
-/** What every pane needs from the screen. */
-/** Creates a fresh docked blank AI chat tab and registers it with the dock. */
-function newBlankChat() {
-  const key = Math.random().toString(36).slice(2, 9);
-  dock.add({ key, conv: null });
-  return chatTabId(key);
+/** Leaf subscriber keeping Notebook's open-document count synced independently for the sidebar badge. */
+function NotebookStatusSync({ layout }: { layout: Layout }) {
+  useEffect(() => {
+    setNotebookStatus(computeNotebookStatus(layout));
+  }, [layout]);
+  return null;
 }
 
 type PaneCtx = {
@@ -232,20 +241,24 @@ type PaneCtx = {
 };
 
 /** One open page and its own top bar, editor and saving. With one pane it scrolls with the window, as before. */
-function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, strip, plus }: {
+function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActive, multi, zoom, drawer, strip, plus }: {
   pane: string;
   noteId: string | null;
   tabs: string[];
   ctx: PaneCtx;
   focused: boolean;
   activePane: boolean;
+  workbenchActive: boolean;
   multi: boolean;
   zoom: number;
+  drawer: React.ReactNode;
   strip: React.ReactNode;
   plus: React.ReactNode;
 }) {
   const { t: tr } = useI18n();
   const { list, tree, phone } = ctx;
+  const workbenchActiveRef = useRef(workbenchActive);
+  workbenchActiveRef.current = workbenchActive;
   const screenRoutes = useScreenRoutes();
   const paneRef = useRef<HTMLElement>(null);
   const [note, setNote] = useState<Note | null>(null);
@@ -618,7 +631,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
   // A page saved somewhere else (the CLI, an agent, another window) shows up here on its own, without reopening it.
   const isPage = !!loaded && loaded.id === noteId && loaded.kind === "page";
   useEffect(() => {
-    if (!isPage || !noteId || isLocal()) return;
+    if (!isPage || !noteId || isLocal() || !workbenchActive) return;
     let live = true;
     let checking = false;
     const check = async () => {
@@ -650,6 +663,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
         checking = false;
       }
     };
+    void check();
     const timer = setInterval(() => void check(), 2000);
     const now = () => void check();
     window.addEventListener("focus", now);
@@ -660,13 +674,13 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
       window.removeEventListener("focus", now);
       document.removeEventListener("visibilitychange", now);
     };
-  }, [isPage, noteId, takeTheirs]);
+  }, [isPage, noteId, takeTheirs, workbenchActive]);
   // A board, file, web file or canvas changed somewhere else (the CLI, an agent, another window) shows up here too.
   // A board takes the new version in place, like a change from one of its portals; the others open again on it.
   // Nothing is taken while this pane has a change of its own waiting to be written.
   const watchOther = !!loaded && loaded.id === noteId && (loaded.kind === "kanban" || loaded.kind === "file" || loaded.kind === "web" || loaded.kind === "canvas");
   useEffect(() => {
-    if (!watchOther || !noteId || isLocal()) return;
+    if (!watchOther || !noteId || isLocal() || !workbenchActive) return;
     let live = true;
     let checking = false;
     const check = async () => {
@@ -705,6 +719,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
         checking = false;
       }
     };
+    void check();
     const timer = setInterval(() => void check(), 2000);
     const now = () => void check();
     window.addEventListener("focus", now);
@@ -715,7 +730,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
       window.removeEventListener("focus", now);
       document.removeEventListener("visibilitychange", now);
     };
-  }, [watchOther, noteId]);
+  }, [watchOther, noteId, workbenchActive]);
   useEffect(() => {
     ctx.flushers.add(saver.flush);
     return () => void ctx.flushers.delete(saver.flush);
@@ -795,7 +810,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
     (includeAnchor = true) => {
       const el = paneRef.current;
       const { scrollKey: key, ready: isReady, multi: isMulti } = latestScrollRef.current;
-      if (phone || !el || !key || !isReady || restoringScrollRef.current || committedScrollKeyRef.current !== key) return;
+      if (phone || !workbenchActiveRef.current || !el || !key || !isReady || restoringScrollRef.current || committedScrollKeyRef.current !== key) return;
       const snap = capturePaneScroll(el, isMulti, includeAnchor);
       if (snap) tabScroll.save(pane, key, snap);
     },
@@ -810,7 +825,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
     };
   }, [ctx.captureScroll, pane, phone, captureNow]);
   useEffect(() => {
-    if (phone || !scrollKey || !scrollReady) return;
+    if (phone || !workbenchActive || !scrollKey || !scrollReady) return;
     const el = paneRef.current;
     if (!el) return;
     const scroller = primaryScroller(el, multi);
@@ -842,9 +857,9 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
       scroller?.removeEventListener("scroll", onScroll);
       el.removeEventListener("scroll", onScroll, true);
     };
-  }, [pane, phone, multi, scrollKey, scrollReady]);
+  }, [pane, phone, workbenchActive, multi, scrollKey, scrollReady]);
   useLayoutEffect(() => {
-    if (phone || !scrollKey) return;
+    if (phone || !workbenchActive || !scrollKey) return;
     const el = paneRef.current;
     if (!el) return;
     if (!scrollReady) {
@@ -865,7 +880,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
     return () => {
       cancel();
     };
-  }, [pane, phone, scrollKey, scrollReady, multi]);
+  }, [pane, phone, workbenchActive, scrollKey, scrollReady, multi]);
   const back = phone ? () => navigate("/notes") : undefined;
   // The top bar of a file from disk that isn't text: its tabs (or its name), nothing to save.
   const localTop = (n: Note) => (
@@ -875,6 +890,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
           <ChevronRight className="size-4 rotate-180" /> {tr("notes.notebook")}
         </button>
       )}
+      {drawer}
       {strip ?? <span className="ns-tabname">{n.local?.name ?? display(n)}</span>}
       {plus}
       <span className="flex-1" />
@@ -888,6 +904,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
           <ChevronRight className="size-4 rotate-180" /> {tr("notes.notebook")}
         </button>
       )}
+      {drawer}
       {strip ?? (row ? <span className="ns-tabname">{tabDisplay(row)}</span> : null)}
       {plus}
       <span className="flex-1" />
@@ -906,6 +923,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
   }, [zoom]);
   return (
     <PaneIdCtx.Provider value={pane}>
+    <NoteDrawerCtx.Provider value={drawer}>
     <NoteTabsCtx.Provider value={strip}>
       <NotePlusCtx.Provider value={plus}>
         <section
@@ -924,25 +942,15 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
               {fmtFixedPercent(zoom, 0)}
             </button>
           )}
-          {tabs.filter(isChatTab).map((tid) => (
-            <ChatPage
-              key={tid}
-              id={tid}
-              active={tid === noteId}
-              strip={tid === noteId ? strip : null}
-              plus={tid === noteId ? plus : null}
-              onFocus={() => ctx.focus(pane)}
-            />
-          ))}
           {isScreenTab(noteId) ? (
             <HomeNotebookContext.Provider value={{
               list: ctx.startList,
               onOpen: (oid, tab) => ctx.pick(pane, oid, tab ?? "replace"),
               onPin: (oid, on) => ctx.setPinned([oid], on),
             }}>
-              <ScreenPane id={noteId} focused={activePane} strip={strip} plus={plus} />
+              <ScreenPane id={noteId} focused={activePane} drawer={drawer} strip={strip} plus={plus} />
             </HomeNotebookContext.Provider>
-          ) : isChatTab(noteId) && tabs.includes(noteId) ? null : isWebTab(noteId) ? (
+          ) : isWebTab(noteId) ? (
             <WebPage
               key={noteId}
               id={noteId}
@@ -950,6 +958,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
               onFocus={() => ctx.focus(pane)}
               top={
                 <div className="note-topbar">
+                  {drawer}
                   {strip ?? <span className="ns-tabname">{webTitle(webTabs.get(noteId))}</span>}
                   {plus}
                   <span />
@@ -962,9 +971,11 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
                 key={noteId}
                 list={ctx.startList ?? list}
                 phone={phone}
+                autoFocus={workbenchActive}
                 bar={
                   <div className="note-topbar">
-                    {strip ?? <span className="ns-tabname"><StartTabIcon /> {tr("notes.tabs.newTab")}</span>}
+                    {drawer}
+                    {strip}
                     {plus}
                     <span />
                   </div>
@@ -973,7 +984,9 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
                 onCreate={(title, nt) => void ctx.createFromStart(pane, title, nt)}
                 onPin={(n, on) => void ctx.setPinned([n.id], on)}
                 actions={{
-                  chat: () => ctx.pick(pane, newBlankChat(), "replace"),
+                  chat: () => {
+                    if (!openScreen("/agents", "new")) navigate("/agents", { top: true });
+                  },
                   page: () => void ctx.add(null),
                   canvas: () => void ctx.add(null, "canvas"),
                   file: ctx.newFile,
@@ -1161,6 +1174,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
         </section>
       </NotePlusCtx.Provider>
     </NoteTabsCtx.Provider>
+    </NoteDrawerCtx.Provider>
     </PaneIdCtx.Provider>
   );
 }
@@ -1172,22 +1186,21 @@ let revealedPage: string | null = null;
 
 export function NotesPage({
   id,
-  route = null,
   active = true,
   deferTutorial = false,
 }: {
   id: string | null;
-  /** A screen's route (Library, Browse…) the window's address is on, shown in a tab. */
-  route?: string | null;
   active?: boolean;
   /** Wait until first-run onboarding check completes so tutorial deck import does not suppress onboarding. */
   deferTutorial?: boolean;
 }) {
   const { t: tr, fmtNumber } = useI18n();
-  const routeRef = useRef(route);
-  routeRef.current = route;
   const activeRef = useRef(active);
   activeRef.current = active;
+  const wasActiveRef = useRef(active);
+  useEffect(() => {
+    wasActiveRef.current = active;
+  }, [active]);
   const phone = usePhone();
   const [dbList, setList] = useState<NoteSummary[] | null>(null);
   // Folders on this computer, open in the Notebook: their own rows, and what's inside each folder that was listed.
@@ -1308,9 +1321,8 @@ export function NotesPage({
   // The first time Notes opens on a collection it gets the tutorial (once: archived or deleted, it stays gone).
   const seeded = useRef<{ root: string; start: string | null } | null>(null);
   const tutorialTried = useRef(false);
-  const onNotesScreen = route === null;
   useEffect(() => {
-    if (deferTutorial || !onNotesScreen) {
+    if (deferTutorial || !active) {
       void reload().catch(() => {});
       return;
     }
@@ -1321,7 +1333,7 @@ export function NotesPage({
       .then((r) => void (r.added && r.root && (seeded.current = { root: r.root, start: r.start })), () => {})
       .then(reload)
       .catch((e) => toast.error((e as Error).message));
-  }, [deferTutorial, onNotesScreen, reload]);
+  }, [deferTutorial, active, reload]);
   // A canvas made from a page's /canvas block shows up in the tree.
   useEffect(() => {
     const h = () => void reload().catch(() => {});
@@ -1399,10 +1411,31 @@ export function NotesPage({
   }, [reload, share.refresh]);
 
   // ---- panes and their tabs. Desktop only: a phone shows one page at a time, from the address.
-  const [layout, setLayout] = useState<Layout>(loadLayout);
+  const [layout, setLayout] = useState<Layout>(() => loadLayout(!phone));
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   useEffect(() => windowStore.set(LAYOUT_KEY, JSON.stringify(layout)), [layout]);
+  // Capture exact pre-mutation Notebook scroll right before navigating away to Etudex or an App Room.
+  useEffect(() => {
+    if (phone) return;
+    return addBeforeNavigate((to) => {
+      if (!activeRef.current) return;
+      const destPath = new URL(to, location.origin).pathname;
+      if (!isNotesPath(destPath)) captureAllScrolls();
+    });
+  }, [phone, captureAllScrolls]);
+  // Opt-in split ScreenPanes inside the Workbench keep their own internal links inside that ScreenPane.
+  useEffect(() => {
+    if (phone) return;
+    registerScreenPaneNavigator((paneTabId, to) => {
+      if (!activeRef.current || !screenTabs.has(paneTabId)) return false;
+      const live = panes(layoutRef.current.root).some((p) => p.active === paneTabId);
+      if (!live) return false;
+      screenTabs.go(paneTabId, to);
+      return true;
+    });
+    return () => registerScreenPaneNavigator(null);
+  }, [phone]);
   const multi = !phone && count(layout.root) > 1;
   const current = phone ? id : (focusedPane(layout)?.active ?? null);
   const openShared = !!current && !!shareBy.get(current);
@@ -1466,42 +1499,61 @@ export function NotesPage({
       : shownPaneList.map((p, i) => {
           const webName = (t: string) => `the web page "${webTitle(webTabs.get(t))}" (${webTabs.get(t)?.url || "blank"})`;
           const tabs = p.tabs.filter((t) => !isStartTab(t)).map((t) => (isWebTab(t) ? webName(t) : noteName(t))).filter(Boolean);
-          const front = isChatTab(p.active) ? "an Ask chat" : isWebTab(p.active) ? webName(p.active) : p.active && !isStartTab(p.active) ? noteName(p.active) : p.active ? "a New tab (start page)" : "nothing";
+          const front = isWebTab(p.active) ? webName(p.active) : p.active && !isStartTab(p.active) ? noteName(p.active) : p.active ? "a New tab (start page)" : "nothing";
           const which = shownPaneList.length > 1 ? `Notebook pane ${i + 1} of ${shownPaneList.length}${layout.focus === p.id ? " (focused)" : ""}` : "Notebook";
           return `${which}: showing ${front}${tabs.length > 1 ? `; tabs open: ${tabs.join(", ")}` : ""}`;
         }),
   );
 
   // The address opens a page in the focused pane (a plain click in the sidebar, a link, Ctrl+K), or goes to the
-  // pane where it's already open. With nothing open, the first page opens.
+  // pane where it's already open. With nothing open, ONE NoteStart opens (never duplicating NoteStart).
   const lastId = useRef<string | null | undefined>(undefined);
+  const preserveFocusOnSurface = useRef(false);
   useEffect(() => {
-    if (phone || !list) return;
-    // The Notebook stays mounted behind the other screens: a load on Decks or Settings stays there.
-    if (!active) return;
-    // A screen's address is the screen tabs' business (below).
-    if (route) return void (lastId.current = undefined);
-    if (lastId.current === id) return;
-    lastId.current = id;
+    if (phone) return;
+    // Notebook stays mounted warm behind Etudex and App Rooms: never mutate layout or URL while backgrounded.
+    if (!active) {
+      lastId.current = undefined;
+      return;
+    }
+    if (!list) return;
+    const effectiveId = isChatTab(id) ? null : id;
+    if (lastId.current === effectiveId) return;
+    lastId.current = effectiveId;
     const l = layoutRef.current;
-    // No page in the address (Notebook clicked in the sidebar): the panes, tabs and front pages are as they were
-    // left. With a screen in front, the Notebook brings a page forward: one in that pane, else in another pane,
-    // else a New tab beside it. The New tab is only for a Notebook with nothing open.
-    if (!id && panes(l.root).some((p) => p.tabs.length > 0)) {
-      let front = focusedPane(l)?.active ?? null;
-      if (isScreenTab(front) || isChatTab(front)) {
-        captureAllScrolls();
-        const isPage = (t: string) => !isScreenTab(t) && !isChatTab(t);
-        const here = focusedPane(l)!;
-        const other = panes(l.root).find((p) => p.id !== l.focus && p.active && isPage(p.active));
-        const inPane = [...here.tabs].reverse().find(isPage);
-        if (inPane) {
-          setLayout((x) => activate(x, here.id, inPane));
-          front = inPane;
-        } else if (other) {
-          setLayout((x) => focusLayout(x, other.id));
-          front = other.active;
+    const captureIfLive = () => {
+      if (wasActiveRef.current) captureAllScrolls();
+    };
+    if (!effectiveId) {
+      const focused = focusedPane(l);
+      let front = focused?.active ?? null;
+      if (preserveFocusOnSurface.current) {
+        preserveFocusOnSurface.current = false;
+        if (front && !isChatTab(front)) {
+          lastId.current = front;
+          lastActive.current = front;
+          navigate(`/notes?id=${encodeURIComponent(front)}`, { replace: true, top: true });
+          return;
+        }
+      }
+      if (front && !isScreenTab(front) && !isChatTab(front)) {
+        lastId.current = front;
+        navigate(`/notes?id=${encodeURIComponent(front)}`, { replace: true, top: true });
+        return;
+      }
+      const bestDoc = findBestDocTab(l);
+      if (bestDoc) {
+        captureIfLive();
+        setLayout((x) => activate(x, bestDoc.paneId, bestDoc.tabId));
+        front = bestDoc.tabId;
+      } else {
+        const existingStart = findExistingStartTab(l);
+        if (existingStart) {
+          captureIfLive();
+          setLayout((x) => activate(x, existingStart.paneId, existingStart.tabId));
+          front = existingStart.tabId;
         } else {
+          captureIfLive();
           const t = newStartTab();
           setLayout((x) => openIn(x, x.focus, t, "new"));
           front = t;
@@ -1509,18 +1561,19 @@ export function NotesPage({
       }
       if (front) {
         lastId.current = front;
-        navigate(`/notes?id=${encodeURIComponent(front)}`, { replace: true });
+        navigate(`/notes?id=${encodeURIComponent(front)}`, { replace: true, top: true });
       }
       return;
     }
-    // Nothing open: a New tab.
-    const target = id ?? panes(l.root).flatMap((p) => p.tabs).find(isStartTab) ?? newStartTab();
-    captureAllScrolls();
-    setLayout((l) => {
-      const owner = panes(l.root).find((p) => p.tabs.includes(target));
-      return owner ? activate(l, owner.id, target) : openIn(l, l.focus, target, id ? "replace" : "new");
+    captureIfLive();
+    setLayout((x) => {
+      const owner = panes(x.root).find((p) => p.tabs.includes(effectiveId));
+      if (owner) return activate(x, owner.id, effectiveId);
+      const front = focusedPane(x)?.active ?? null;
+      const mode = isScreenTab(front) ? "new" : "replace";
+      return openIn(x, x.focus, effectiveId, mode);
     });
-  }, [id, list, phone, active, route]);
+  }, [id, list, phone, active, captureAllScrolls]);
   // Just added: its folder unfolds and Start here opens, unless the address asked for something else: another page,
   // or a screen (a link to a Market entry or a deck opened for the first time goes where it points).
   useEffect(() => {
@@ -1529,97 +1582,35 @@ export function NotesPage({
     seeded.current = null;
     setOpen(s.root, true);
     const at = appPath() + location.search + location.hash;
-    if (!id && s.start && (at === "/" || at === "/notes")) navigate(`/notes?id=${encodeURIComponent(s.start)}`, { replace: true });
+    if (!id && s.start && (at === "/" || at === "/notes")) navigate(`/notes?id=${encodeURIComponent(s.start)}`, { replace: true, top: true });
   }, [list]);
-  // …and the address follows the focused pane's page, so a reload comes back to it.
   const lastActive = useRef(current);
-  useEffect(() => {
-    if (phone || lastActive.current === current) return;
-    lastActive.current = current;
-    lastId.current = current;
-    // A screen in front: the address is its route (Library, a deck, Browse's search).
-    if (isScreenTab(current)) {
-      const r = screenTabs.route(current) ?? "/";
-      if (r !== routeRef.current) navigate(r, { replace: true });
-      return;
-    }
-    if (current !== id || routeRef.current) navigate(current ? `/notes?id=${encodeURIComponent(current)}` : "/notes", { replace: true });
-  }, [current, phone]);
-  // The address went to a screen (the sidebar, a link, a button inside a screen, Back): the screen tab in front of
-  // the focused pane goes there, the way a browser tab does. A chat in front keeps its place: the screen opens in
-  // the pane beside it, or in a new tab next to it. Agents opens a chat tab directly (the blank chat start screen).
-  useEffect(() => {
-    if (phone || !route || !active) return;
-    const l = layoutRef.current;
-    const front = findPane(l.root, l.focus)?.active ?? null;
-    if (screenOf(route) === "/agents") {
-      captureAllScrolls();
-      if (isChatTab(front)) {
-        const k = chatKey(front);
-        if (dockState().chats.find((c) => c.key === k)?.conv) requestChat(k, { open: null });
-        navigate(`/notes?id=${encodeURIComponent(front)}`, { replace: true });
-        return;
-      }
-      const there = panes(l.root).find((p) => p.active && isChatTab(p.active));
-      if (there?.active) {
-        setLayout((x) => focusLayout(x, there.id));
-        navigate(`/notes?id=${encodeURIComponent(there.active)}`, { replace: true });
-        return;
-      }
-      const same = findPane(l.root, l.focus)?.tabs.find(isChatTab);
-      if (same) {
-        setLayout((x) => activate(x, x.focus, same));
-        navigate(`/notes?id=${encodeURIComponent(same)}`, { replace: true });
-        return;
-      }
-      const tab = newBlankChat();
-      setLayout((x) => openIn(x, x.focus, tab, front ? "replace" : "new"));
-      navigate(`/notes?id=${encodeURIComponent(tab)}`, { replace: true });
-      return;
-    }
-    const stays = (t: string | null) => isChatTab(t);
-    captureAllScrolls();
-    if (isScreenTab(front) && !stays(front)) return screenTabs.go(front, route);
-    // Already in front of another pane (the focus moved there): nothing to open.
-    const there = panes(l.root).find((p) => p.active && isScreenTab(p.active) && screenTabs.route(p.active) === route);
-    if (there) return setLayout((x) => focusLayout(x, there.id));
-    // The same screen already among this pane's tabs (Back to where it was): that tab comes forward.
-    const same = findPane(l.root, l.focus)?.tabs.find((t) => isScreenTab(t) && screenTabs.route(t) === route && !stays(front));
-    if (same) return setLayout((x) => activate(x, x.focus, same));
-    const fresh = () => screenTabs.create(route);
-    if (stays(front)) {
-      const other = panes(l.root).find((p) => p.id !== l.focus && !stays(p.active));
-      if (other) {
-        if (isScreenTab(other.active)) {
-          screenTabs.go(other.active, route);
-          return setLayout((x) => focusLayout(x, other.id));
-        }
-        const tab = fresh();
-        return setLayout((x) => focusLayout(openIn(x, other.id, tab, "replace"), other.id));
-      }
-      const tab = fresh();
-      return setLayout((x) => openIn(x, x.focus, tab, "new"));
-    }
-    const tab = fresh();
-    setLayout((x) => openIn(x, x.focus, tab, front ? "replace" : "new"));
-  }, [route, active, phone]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Any saved /agents screen tab from before Agents opened a chat directly becomes a blank chat tab in place.
+  // …and the address follows the focused pane's tab ONLY while Notebook is active (never hijacking Etudex or App Room URLs).
   useEffect(() => {
     if (phone) return;
-    const isOld = (t: string) => isScreenTab(t) && screenOf(screenTabs.route(t) ?? "/") === "/agents";
-    if (!panes(layout.root).some((p) => p.tabs.some(isOld))) return;
-    setLayout((l) => {
-      const old = panes(l.root).flatMap((p) => p.tabs.filter(isOld));
-      return old.length ? old.reduce((acc, t) => renameTab(acc, t, newBlankChat()), l) : l;
-    });
+    if (!active) {
+      lastActive.current = current;
+      return;
+    }
+    if (lastActive.current === current) return;
+    lastActive.current = current;
+    lastId.current = current;
+    if (current !== id) navigate(current ? `/notes?id=${encodeURIComponent(current)}` : "/notes", { replace: true, top: true });
+  }, [current, phone, active, id]);
+  // Prune any legacy /agents or /etudex screen tabs or stray chat:* tabs from Notebook (chats live strictly in Etudex).
+  useEffect(() => {
+    if (phone) return;
+    const isForbidden = (t: string) => isChatTab(t) || (isScreenTab(t) && isEtudexPath(screenOf(screenTabs.route(t) ?? "/")));
+    if (!panes(layout.root).some((p) => p.tabs.some(isForbidden))) return;
+    setLayout((l) => prune(l, (t) => !isForbidden(t)));
   }, [layout, phone]);
   // Opening a note tells the server, for the start page's Jump back in (folders don't count, the server knows).
   useEffect(() => {
-    if (!current || isStartTab(current) || isChatTab(current) || isWebTab(current) || isScreenTab(current)) return;
+    if (!active || !current || isStartTab(current) || isChatTab(current) || isWebTab(current) || isScreenTab(current)) return;
     let live = true;
     api.noteOpened(current).then((n) => live && (patchRow(n.id, { opened: n.opened }), isFsId(n.id) && void reloadMarked().catch(() => {})), () => {});
     return () => void (live = false);
-  }, [current]);
+  }, [active, current]);
   // Pages that were archived or deleted leave their tabs.
   useEffect(() => {
     if (!list) return;
@@ -1635,25 +1626,19 @@ export function NotesPage({
       return !!kids && !kids.some((n) => n.id === x);
     };
     setLayout((l) => {
-      const keep = (x: string) => ids.has(x) || isStartTab(x) || (isScreenTab(x) && screenTabs.has(x)) || (isChatTab(x) && dock.has(chatKey(x))) || (isWebTab(x) && webTabs.has(x)) || (isFsId(x) && !diskGone(x));
+      const keep = (x: string) => ids.has(x) || isStartTab(x) || (isScreenTab(x) && screenTabs.has(x) && !isEtudexPath(screenOf(screenTabs.route(x) ?? "/"))) || (isWebTab(x) && webTabs.has(x)) || (isFsId(x) && !diskGone(x));
       for (const p of panes(l.root)) for (const t of p.tabs) if (!keep(t)) tabScroll.clear(p.id, t);
       const next = prune(l, keep);
-      if (!phone && list.length > 0 && count(next.root) === 1) {
+      if (!phone && activeRef.current && list.length > 0 && count(next.root) === 1) {
         const only = panes(next.root)[0];
         if (only.tabs.length === 0) return openIn(next, only.id, newStartTab(), "new");
       }
       return next;
     });
   }, [list]);
-  // Chats open here as tabs: one sent over from another screen opens now, and one whose tab closed leaves.
+  // Keep web tabs and split screen tabs in sync with Notebook's open tabs (Etudex owns docked chats).
   useEffect(() => {
     if (phone) return;
-    const coming = takeWaiting().map(chatTabId);
-    if (coming.length) {
-      captureAllScrolls();
-      return setLayout((l) => coming.reduce((acc, t) => (panes(acc.root).some((p) => p.tabs.includes(t)) ? acc : openIn(acc, acc.focus, t, "new")), l));
-    }
-    dock.keep(new Set(panes(layout.root).flatMap((p) => p.tabs).filter(isChatTab).map(chatKey)));
     // A web tab that closed forgets its page (in the desktop app; elsewhere they stay for when it's opened there).
     if (canWebTabs()) webTabs.keep(new Set(panes(layout.root).flatMap((p) => p.tabs).filter(isWebTab)));
     // A screen tab that closed forgets its route.
@@ -1690,7 +1675,9 @@ export function NotesPage({
       setLayout((l) => {
         const owner = panes(l.root).find((p) => p.tabs.includes(pid));
         if (owner) return mode === "background" ? l : activate(l, owner.id, pid);
-        const next = openIn(l, pane, pid, mode);
+        const front = findPane(l.root, pane)?.active ?? null;
+        const effectiveMode = mode === "replace" && (isChatTab(front) || isScreenTab(front)) ? "new" : mode;
+        const next = openIn(l, pane, pid, effectiveMode);
         return mode === "background" ? next : focusLayout(next, pane);
       });
     },
@@ -1701,13 +1688,21 @@ export function NotesPage({
   const closeTabIn = useCallback((pane: string, tid: string) => {
     captureAllScrolls();
     tabScroll.clear(pane, tid);
-    setLayout((l) => {
-      const p = findPane(l.root, pane);
-      if (!p) return l;
-      // Closing the last tab leaves a New tab, like a browser.
-      if (count(l.root) === 1 && p.tabs.length <= 1) return isStartTab(tid) ? l : openIn(l, pane, newStartTab(), "replace");
-      return closeLayoutTab(l, pane, tid);
-    });
+    const curLayout = layoutRef.current;
+    const curPane = findPane(curLayout.root, pane);
+    if (!curPane) return;
+    if (count(curLayout.root) === 1 && curPane.tabs.length <= 1) {
+      const action = planCloseLastTab(tid, getWorkspaceHome());
+      if (action.kind === "noop") return;
+      if (action.kind === "leave-workbench") {
+        setLayout((l) => closeLayoutTab(l, pane, tid));
+        if (activeRef.current) navigate(action.to, { top: true });
+        return;
+      }
+      setLayout((l) => openIn(l, pane, newStartTab(), "replace"));
+      return;
+    }
+    setLayout((l) => closeLayoutTab(l, pane, tid));
   }, [captureAllScrolls]);
 
   /** Tabs showing something that's gone (a file moved to the trash, or anything in a folder that was) close. A pane left with none shows the start page. */
@@ -1734,7 +1729,9 @@ export function NotesPage({
     const l = layoutRef.current;
     const target = beside ?? l.focus;
     const owner = panes(l.root).find((p) => p.tabs.includes(pid));
-    return owner ? moveTab(l, owner.id, pid, { pane: target, side }) : openSplit(l, target, pid, side);
+    if (owner) return moveTab(l, owner.id, pid, { pane: target, side });
+    if (count(l.root) === 1 && panes(l.root)[0].tabs.length === 0) return openIn(l, l.focus, pid, "new");
+    return openSplit(l, target, pid, side);
   };
   const openSide = async (pid: string, side: Side, beside?: string) => {
     if (!sideLayout(pid, side, beside)) {
@@ -1744,51 +1741,71 @@ export function NotesPage({
     captureAllScrolls();
     await flushAll();
     const next = sideLayout(pid, side, beside);
-    if (next) setLayout(() => next);
+    if (next) {
+      setLayout(() => next);
+      if (!activeRef.current) {
+        lastActive.current = pid;
+        lastId.current = pid;
+        navigate(`/notes?id=${encodeURIComponent(pid)}`, { top: true });
+      }
+    }
   };
 
-  // A reply that opens a note beside its chat (::open{note side} or clicking a linked file/note in a reply):
-  // split mode opens a dedicated pane; tab mode activates the note if already open, else opens a tab in the
-  // adjacent pane (or splits right when alone).
+  // A reply that opens a note (::open{note=...} or clicking a /notes?id=... link in Etudex or the right sidebar):
+  // - background: true (auto ::open from full-screen Etudex) silently opens/prepares the tab in Notebook WITHOUT navigating away.
+  // - background: false/undefined opens/focuses the note tab in Notebook AND navigates to /notes?id=... when Notebook isn't active.
   const openSideRef = useRef(openSide);
   openSideRef.current = openSide;
-  const openTabBesideRef = useRef<(pid: string, beside?: string) => void>(() => {});
-  openTabBesideRef.current = (pid, beside) => {
-    captureAllScrolls();
+  const openNoteFromChatRef = useRef<(pid: string, opts?: { background?: boolean; side?: Side; split?: boolean }) => void>(() => {});
+  openNoteFromChatRef.current = (pid, opts) => {
+    const bg = !!opts?.background;
+    if (!bg && activeRef.current) captureAllScrolls();
     const l = layoutRef.current;
     const ps = panes(l.root);
-    const show = () => !activeRef.current && navigate(`/notes?id=${encodeURIComponent(pid)}`);
+    const show = () => {
+      if (!bg && !activeRef.current) {
+        lastActive.current = pid;
+        lastId.current = pid;
+        navigate(`/notes?id=${encodeURIComponent(pid)}`, { top: true });
+      }
+    };
     const owner = ps.find((p) => p.tabs.includes(pid));
     if (owner) {
       setLayout((x) => focusLayout(activate(x, owner.id, pid), owner.id));
       return show();
     }
-    const src = beside && findPane(l.root, beside) ? beside : null;
-    const boxes = rects(l.root).panes;
-    const me = boxes.find((r) => r.id === src);
-    const others = boxes.filter((r) => r.id !== src);
-    if (!src) pickIn(l.focus, pid, "new");
-    else if (others.length && me) {
-      const d = (r: Rect) => Math.hypot(r.x + r.w / 2 - (me.x + me.w / 2), r.y + r.h / 2 - (me.y + me.h / 2)) - (r.x >= me.x + me.w - 0.01 ? 10 : 0);
-      pickIn(others.reduce((a, b) => (d(b) < d(a) ? b : a)).id, pid, "new");
-    } else if (openSplit(l, src, pid, "right")) void flushAll().then(() => setLayout((x) => openSplit(x, src, pid, "right") ?? openIn(x, src, pid, "new")));
-    else pickIn(src, pid, "new");
+    if (!bg && opts?.split && opts.side && activeRef.current && sideLayout(pid, opts.side)) {
+      void openSideRef.current(pid, opts.side);
+      return;
+    }
+    setLayout((x) => {
+      const existing = panes(x.root).find((p) => p.tabs.includes(pid));
+      if (existing) return focusLayout(activate(x, existing.id, pid), existing.id);
+      const focused = focusedPane(x);
+      const mode = isStartTab(focused?.active) ? "replace" : "new";
+      return focusLayout(openIn(x, x.focus, pid, mode), x.focus);
+    });
     show();
   };
   useEffect(() => {
+    if (phone) return;
     const h = (e: Event) => {
       const d = (e as CustomEvent<OpenNoteDetail>).detail;
-      if (!d?.note) return;
+      if (!d?.note || isChatTab(d.note)) return;
       d.handled = true;
-      const chat = dockState().chats.find((c) => c.conv && c.conv === d.conv);
-      const beside = chat ? panes(layoutRef.current.root).find((p) => p.tabs.includes(chatTabId(chat.key)))?.id : undefined;
       void reloadFor(d.note)
         .catch(() => {})
-        .then(() => (d.mode === "tab" ? openTabBesideRef.current(d.note, beside) : openSideRef.current(d.note, d.side, beside)));
+        .then(() =>
+          openNoteFromChatRef.current(d.note, {
+            background: d.background,
+            side: d.side,
+            split: d.mode !== "tab",
+          }),
+        );
     };
     window.addEventListener(OPEN_NOTE_EVENT, h);
     return () => window.removeEventListener(OPEN_NOTE_EVENT, h);
-  }, [reloadFor]);
+  }, [phone, reloadFor]);
 
   // Web links (desktop app): a link clicked in Etude opens as a web tab beside where it was clicked: in the pane next
   // to it, or in a new one on its right when it's alone; from the side panel, in the focused pane. A page's own
@@ -1799,8 +1816,14 @@ export function NotesPage({
     const l = layoutRef.current;
     const ps = panes(l.root);
     const there = webTabs.find(url, ps.flatMap((p) => p.tabs));
-    // Off the Notebook (a chat in the side panel on another screen), the Notebook comes up showing it.
-    const show = (tab: string) => !active && navigate(`/notes?id=${encodeURIComponent(tab)}`);
+    // Off the Workbench (a chat in the side panel on an App Room), the Workbench surfaces showing it.
+    const show = (tab: string) => {
+      if (!activeRef.current) {
+        lastActive.current = tab;
+        lastId.current = tab;
+        navigate(`/notes?id=${encodeURIComponent(tab)}`, { top: true });
+      }
+    };
     if (there) {
       const owner = ps.find((p) => p.tabs.includes(there))!;
       setLayout((x) => focusLayout(activate(x, owner.id, there), owner.id));
@@ -1875,10 +1898,8 @@ export function NotesPage({
 
   // `etude view` (the CLI, an agent over MCP): what the Notebook shows, and changing it the way a person can.
   const viewTab = (t: string, p?: PaneNode) => {
-    const base = isChatTab(t)
-      ? { id: t, kind: "chat", title: dockState().metas[chatKey(t)]?.title || "Ask chat" }
-      : isWebTab(t)
-        ? { id: t, kind: "web", title: webTitle(webTabs.get(t)), url: webTabs.get(t)?.url ?? "" }
+    const base = isWebTab(t)
+      ? { id: t, kind: "web", title: webTitle(webTabs.get(t)), url: webTabs.get(t)?.url ?? "" }
       : isStartTab(t)
         ? { id: t, kind: "new", title: "New tab" }
         : byIdRef.current.get(t)
@@ -1928,14 +1949,6 @@ export function NotesPage({
     if (tabDrag.line) lastDropLineRef.current = tabDrag.line;
   }
   const dragEnded = useRef(0);
-  /** A chat's tab goes back to the side panel (which opens for it). */
-  const chatToSide = (pane: string, tid: string) => {
-    const chat = dockState().chats.find((c) => c.key === chatKey(tid));
-    if (!chat) return;
-    dock.remove(chat.key);
-    closeTabIn(pane, tid);
-    chatToPanel(chat);
-  };
   const tabDragCleanupRef = useRef<(() => void) | null>(null);
   const splitResizeCleanupRef = useRef<(() => void) | null>(null);
   useEffect(
@@ -2017,9 +2030,9 @@ export function NotesPage({
   const startTabDrag = (pane: string, note: string, e: React.PointerEvent<HTMLElement>) => {
     if (phone || e.button !== 0) return;
     const n = listRef.current?.find((x) => x.id === note);
-    const label = n ? tabDisplay(n) : isChatTab(note) ? dockState().metas[chatKey(note)]?.title || tr("notes.tabs.newChat") : tr("notes.kind.page");
+    const label = n ? tabDisplay(n) : tr("notes.kind.page");
     runTabDrag(pane, note, label, e, (drop) => {
-      if (drop === "panel") return chatToSide(pane, note);
+      if (drop === "panel") return;
       captureAllScrolls();
       void flushAll().then(() => setLayout((l) => moveTab(l, pane, note, drop) ?? l));
     });
@@ -2033,28 +2046,6 @@ export function NotesPage({
       void flushAll().then(() => setLayout((l) => moveGroup(l, pane, g.id, drop) ?? l));
     });
   };
-  // The side panel's chats can come here: dragged onto a pane (its tabs, its middle, or an edge to split), or opened as a page.
-  const fromPanel = useRef<{ dragIn(chat: DockedChat, meta: ChatMeta | undefined, e: { clientX: number; clientY: number }, taken: () => void): void; open(chat: DockedChat, meta: ChatMeta | undefined): void }>(null!);
-  fromPanel.current = {
-    dragIn: (chat, meta, e, taken) =>
-      runTabDrag(null, chatTabId(chat.key), meta?.title || tr("notes.tabs.newChat"), e, (drop) => {
-        if (drop === "panel") return;
-        captureAllScrolls();
-        dock.add(chat, meta);
-        taken();
-        void flushAll().then(() => setLayout((l) => dropPage(l, chatTabId(chat.key), drop) ?? l));
-      }),
-    open: (chat, meta) => {
-      captureAllScrolls();
-      dock.add(chat, meta);
-      setLayout((l) => openIn(l, l.focus, chatTabId(chat.key), "new"));
-    },
-  };
-  useEffect(() => {
-    if (phone) return;
-    registerNotebook({ dragIn: (...a) => fromPanel.current.dragIn(...a), open: (...a) => fromPanel.current.open(...a) });
-    return () => registerNotebook(null);
-  }, [phone]);
 
   // Dragging the line between two panes resizes them; double-click puts it back in the middle.
   const area = useRef<HTMLDivElement>(null);
@@ -2755,12 +2746,11 @@ export function NotesPage({
       "sep",
       { label: tr("notes.menu.splitRight"), disabled: !sideLayout(tid, "right", pane), onSelect: () => void openSide(tid, "right", pane) },
       { label: tr("notes.menu.splitDown"), disabled: !sideLayout(tid, "bottom", pane), onSelect: () => void openSide(tid, "bottom", pane) },
-      ...(isChatTab(tid) ? [{ label: tr("notes.menu.moveToSidePanel"), onSelect: () => chatToSide(pane, tid) }] : []),
-      // A page or file (chats and web pages live in this window).
-      ...(canOpenWindows() && !isChatTab(tid) && !isWebTab(tid) && !isStartTab(tid) ? [{ label: tr("notes.menu.openInNewWindow"), onSelect: () => openNewWindow(`/notes?id=${encodeURIComponent(tid)}`) }] : []),
+      // A page or file (web pages live in this window).
+      ...(canOpenWindows() && !isWebTab(tid) && !isStartTab(tid) ? [{ label: tr("notes.menu.openInNewWindow"), onSelect: () => openNewWindow(`/notes?id=${encodeURIComponent(tid)}`) }] : []),
       ...(isWebTab(tid) && webTabs.get(tid)?.url ? [{ label: tr("notes.web.openInBrowser"), onSelect: () => void webBridge()?.outside(webTabs.get(tid)!.url) }] : []),
       "sep",
-      { label: tr("notes.menu.close"), disabled: !multi && !others, onSelect: () => closeTabIn(pane, tid) },
+      { label: tr("notes.menu.close"), disabled: !multi && !others && getWorkspaceHome() === "/notes" && isStartTab(tid), onSelect: () => closeTabIn(pane, tid) },
       {
         label: tr("notes.menu.closeOtherTabs"),
         disabled: !others,
@@ -2911,47 +2901,72 @@ export function NotesPage({
       <input ref={pdfInput} type="file" className="hidden" accept=".pdf,application/pdf" multiple onChange={(e) => void addPdfs(e.target.files, pdfParent.current).finally(() => (e.target.value = ""))} />
     </>
   );
-  // From another screen, a page picked in the sidebar opens and brings you to the Notebook.
+  // From an App Room, a page picked in the sidebar drawer opens and surfaces the Workbench.
   const pickFromAway = (pid: string, tab?: TabMode) => {
     pick(pid, tab);
-    navigate(`/notes?id=${encodeURIComponent(pid)}`);
+    lastActive.current = pid;
+    lastId.current = pid;
+    navigate(`/notes?id=${encodeURIComponent(pid)}`, { top: true });
   };
-  // The sidebar always shows the pages now; the chats live on the Agents screen and in each chat's own list.
+  // The sidebar always shows the pages now; the chats live in the Agents drawer and chat tabs.
   useEffect(() => setNotesView("pages"), []);
-  // The sidebar's screens: a plain click opens a new tab (replacing an empty New tab if one is in front);
-  // Ctrl/⌘+Shift-click or its menu opens in a pane to the side, and right-click → Open here navigates in place.
-  // Agents always opens a fresh blank AI chat tab; Notebook opens a new Notebook tab.
+  const surfaceWorkbenchTab = (tabId: string) => {
+    lastActive.current = tabId;
+    lastId.current = tabId;
+    navigate(`/notes?id=${encodeURIComponent(tabId)}`, { top: true });
+  };
+  const openTabToSide = (tabId: string) => {
+    if (activeRef.current) captureAllScrolls();
+    const cur = layoutRef.current;
+    const isEmpty = count(cur.root) === 1 && panes(cur.root)[0].tabs.length === 0;
+    if (isEmpty) {
+      setLayout((x) => focusLayout(openIn(x, x.focus, tabId, "new"), x.focus));
+    } else {
+      const next = openSplit(cur, cur.focus, tabId, "right");
+      if (next) setLayout(() => next);
+      else {
+        toast(tr("notes.toast.maxPanesSplit"));
+        setLayout((x) => focusLayout(tabToEnd(ungroupTab(openIn(x, x.focus, tabId, "new"), x.focus, tabId), x.focus, tabId), x.focus));
+      }
+    }
+    surfaceWorkbenchTab(tabId);
+  };
+  const openTabInFocused = (tabId: string, mode: "replace" | "new") => {
+    if (activeRef.current) captureAllScrolls();
+    setLayout((x) => {
+      const opened = openIn(x, x.focus, tabId, mode);
+      const placed = mode === "new" ? tabToEnd(ungroupTab(opened, x.focus, tabId), x.focus, tabId) : opened;
+      return focusLayout(placed, x.focus);
+    });
+    surfaceWorkbenchTab(tabId);
+  };
+  // ScreenMenu & sidebar opener for Notebook (/notes) and opt-in App Room splits inside Notebook.
+  // Etudex (/agents, /etudex) registers its own independent opener in etudex.tsx.
   const openScreenRef = useRef<(route: string, how: ScreenOpen) => void>(() => {});
   openScreenRef.current = (r, how) => {
-    if (how === "here") return navigate(r);
+    if (how === "here") return navigate(r, { top: true });
     const screen = screenOf(r);
-    const makeTab = () => (screen === "/agents" ? newBlankChat() : screen === "/notes" ? newStartTab() : screenTabs.create(r));
-    if (how === "new") {
-      captureAllScrolls();
-      setLayout((x) => {
-        const front = findPane(x.root, x.focus)?.active ?? null;
-        if (screen === "/notes" && isStartTab(front)) return focusLayout(x, x.focus);
-        const tab = makeTab();
-        const mode = isStartTab(front) ? "replace" : "new";
-        const opened = openIn(x, x.focus, tab, mode);
-        const placed = mode === "new" ? tabToEnd(ungroupTab(opened, x.focus, tab), x.focus, tab) : opened;
-        return focusLayout(placed, x.focus);
-      });
+    if (isEtudexPath(screen)) {
+      navigate("/agents", { top: true });
       return;
     }
-    captureAllScrolls();
-    const tab = makeTab();
-    const next = openSplit(layoutRef.current, layoutRef.current.focus, tab, "right");
-    if (next) setLayout(() => next);
-    else {
-      toast(tr("notes.toast.maxPanesSplit"));
-      setLayout((x) => focusLayout(openIn(x, x.focus, tab, "new"), x.focus));
+    if (how === "new") {
+      if (screen === "/notes") {
+        openTabInFocused(newStartTab(), "new");
+        return;
+      }
+      navigate(r, { top: true });
+      return;
     }
+    const tab = screen === "/notes" ? newStartTab() : screenTabs.create(r);
+    openTabToSide(tab);
   };
   useEffect(() => {
     if (phone) return;
     registerScreenOpener((r, how) => openScreenRef.current(r, how));
-    return () => registerScreenOpener(null);
+    return () => {
+      registerScreenOpener(null);
+    };
   }, [phone]);
   const sidebarTree =
     inSidebar &&
@@ -2995,6 +3010,7 @@ export function NotesPage({
   };
 
   // `etude view`: each command does what the same click, drag or menu item does.
+  // When invoked while Workbench is backgrounded behind an App Room, surface /notes so remote commands are never silent.
   viewRun.current = async (c) => {
     const ps = () => panes(layoutRef.current.root);
     const paneOf = (t: ViewTarget | undefined): string | undefined => {
@@ -3020,154 +3036,211 @@ export function NotesPage({
       if (!isGroupColor(v)) throw new Error(`a group colour is one of ${GROUP_COLORS.join(", ")}, or #rrggbb`);
       return v;
     };
-    switch (c.action) {
-      case "open": {
-        const beside = c.beside ? must(c.beside) : undefined;
-        // As a tab at a chosen place in the strip: in front of `before`, or at the end (null).
-        const at = c.where === "tab" && c.before !== undefined ? beside ?? layoutRef.current.focus : null;
-        if (at && c.before && !findPane(layoutRef.current.root, at)?.tabs.includes(c.before)) throw new Error("the tab to open it in front of isn't in that pane");
-        const place = (id: string) =>
-          at &&
-          setLayout((l) => (findPane(l.root, at)?.tabs.includes(id) && id !== c.before ? (moveTab(l, at, id, { pane: at, before: c.before ?? null }) ?? l) : l));
-        if (!c.note) {
-          const pane = beside ?? layoutRef.current.focus;
-          if (at) {
+    const surface = (hintTab?: string | null) => {
+      if (activeRef.current) return;
+      if (hintTab) {
+        lastActive.current = hintTab;
+        lastId.current = hintTab;
+        navigate(`/notes?id=${encodeURIComponent(hintTab)}`, { top: true });
+      } else {
+        preserveFocusOnSurface.current = true;
+        lastActive.current = null;
+        lastId.current = undefined;
+        navigate("/notes", { top: true });
+      }
+    };
+    const exec = async (): Promise<string | null | undefined> => {
+      switch (c.action) {
+        case "open": {
+          const beside = c.beside ? must(c.beside) : undefined;
+          // As a tab at a chosen place in the strip: in front of `before`, or at the end (null).
+          const at = c.where === "tab" && c.before !== undefined ? beside ?? layoutRef.current.focus : null;
+          if (at && c.before && !findPane(layoutRef.current.root, at)?.tabs.includes(c.before)) throw new Error("the tab to open it in front of isn't in that pane");
+          const place = (id: string) =>
+            at &&
+            setLayout((l) => (findPane(l.root, at)?.tabs.includes(id) && id !== c.before ? (moveTab(l, at, id, { pane: at, before: c.before ?? null }) ?? l) : l));
+          if (!c.note) {
+            const pane = beside ?? layoutRef.current.focus;
+            if (at) {
+              const t = newStartTab();
+              pickIn(pane, t, "new");
+              setLayout((l) => ungroupTab(l, pane, t));
+              place(t);
+              return t;
+            }
+            if (c.where === "tab" || c.where === "replace") {
+              const t = newStartTab();
+              pickIn(pane, t, "new");
+              setLayout((l) => tabToEnd(ungroupTab(l, pane, t), pane, t));
+              return t;
+            }
             const t = newStartTab();
-            pickIn(pane, t, "new");
-            setLayout((l) => ungroupTab(l, pane, t));
-            return void place(t);
+            const splitNext = sideLayout(t, c.where, pane);
+            if (!splitNext) throw new Error(count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it can't split there");
+            captureAllScrolls();
+            setLayout(() => splitNext);
+            return t;
           }
-          if (c.where === "tab" || c.where === "replace") return newTab(pane);
-          const t = newStartTab();
-          if (!sideLayout(t, c.where, pane)) throw new Error(count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it can't split there");
+          if (!isChatTab(c.note) && !isStartTab(c.note) && !isWebTab(c.note) && !byIdRef.current.has(c.note))
+            await reloadFor(c.note).catch(() => {});
+          if (c.where === "tab" || c.where === "replace") {
+            const pane = beside ?? layoutRef.current.focus;
+            pickIn(pane, c.note, c.where === "tab" ? "new" : "replace");
+            place(c.note);
+            return c.note;
+          }
+          if (!sideLayout(c.note, c.where, beside)) throw new Error(count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it's already open there on its own");
+          await openSide(c.note, c.where, beside);
+          return c.note;
+        }
+        case "close": {
+          const pane = must(c.target, "tab");
+          if ("note" in c.target) {
+            closeTabIn(pane, c.target.note);
+            return undefined;
+          }
+          const tabs = [...(findPane(layoutRef.current.root, pane)?.tabs ?? [])];
+          if (!tabs.length) return undefined;
           captureAllScrolls();
-          return void setLayout(() => sideLayout(t, c.where as Side, pane)!);
+          for (const t of tabs) tabScroll.clear(pane, t);
+          if (count(layoutRef.current.root) === 1) {
+            const action = planCloseLastTab(tabs[tabs.length - 1], getWorkspaceHome());
+            if (action.kind === "noop") return undefined;
+            if (action.kind === "leave-workbench") {
+              setLayout((l) => tabs.reduce((acc, t) => closeLayoutTab(acc, pane, t), l));
+              if (activeRef.current) navigate(action.to, { top: true });
+              return undefined;
+            }
+            setLayout((l) => openIn(tabs.reduce((acc, t) => closeLayoutTab(acc, pane, t), l), pane, newStartTab(), "replace"));
+            return undefined;
+          }
+          setLayout((l) => tabs.reduce((acc, t) => closeLayoutTab(acc, pane, t), l));
+          return undefined;
         }
-        if (!isChatTab(c.note) && !isStartTab(c.note) && !isWebTab(c.note) && !byIdRef.current.has(c.note))
-          await reloadFor(c.note).catch(() => {});
-        if (c.where === "tab" || c.where === "replace") {
-          const pane = beside ?? layoutRef.current.focus;
-          pickIn(pane, c.note, c.where === "tab" ? "new" : "replace");
-          return void place(c.note);
-        }
-        if (!sideLayout(c.note, c.where, beside)) throw new Error(count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it's already open there on its own");
-        return openSide(c.note, c.where, beside);
-      }
-      case "close": {
-        const pane = must(c.target, "tab");
-        if ("note" in c.target) return closeTabIn(pane, c.target.note);
-        for (const t of [...(findPane(layoutRef.current.root, pane)?.tabs ?? [])]) closeTabIn(pane, t);
-        return;
-      }
-      case "close-others": {
-        const pane = tabPane(c.tab);
-        captureAllScrolls();
-        return void setLayout((l) => {
-          const p = findPane(l.root, pane);
-          const drop = (p?.tabs ?? []).filter((t) => t !== c.tab && !isPinned(p, t));
-          for (const t of drop) tabScroll.clear(pane, t);
-          return drop.reduce((acc, t) => closeLayoutTab(acc, pane, t), activate(l, pane, c.tab));
-        });
-      }
-      case "focus": {
-        const pane = must(c.target, "tab");
-        if ("note" in c.target) captureAllScrolls();
-        return void setLayout((l) => ("note" in c.target ? activate(l, pane, c.target.note) : focusLayout(l, pane)));
-      }
-      case "pin": {
-        const pane = tabPane(c.tab);
-        return void setLayout((l) => pinTab(l, pane, c.tab, c.on));
-      }
-      case "icon": {
-        const pane = tabPane(c.tab);
-        if (!isPinned(findPane(layoutRef.current.root, pane), c.tab)) throw new Error("only a pinned tab has an icon of its own: pin it first");
-        return void setLayout((l) => setTabIcon(l, pane, c.tab, c.icon));
-      }
-      case "move": {
-        const from = tabPane(c.tab);
-        if ("panel" in c.to) {
-          if (!isChatTab(c.tab)) throw new Error("only an Ask chat goes to the side panel");
-          return chatToSide(from, c.tab);
-        }
-        const to = must(c.to);
-        const drop: TabDrop = c.side ? { pane: to, side: c.side } : { pane: to, before: c.before ?? null };
-        captureAllScrolls();
-        await flushAll();
-        const next = moveTab(layoutRef.current, from, c.tab, drop);
-        if (!next) throw new Error(c.side ? (count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it can't split there") : "it can't go there");
-        return void setLayout(() => next);
-      }
-      case "group": {
-        if (!c.tabs.length) throw new Error("give the tabs to group");
-        const pane = tabPane(c.tabs[0]);
-        const p = findPane(layoutRef.current.root, pane);
-        const away = c.tabs.filter((t) => !p?.tabs.includes(t));
-        if (away.length) throw new Error(`a group lives in one pane; move ${away.join(", ")} there first`);
-        if (c.group) {
-          const at = groupAt(c.group);
-          if (at.pane !== pane) throw new Error("that group is in another pane; move the tabs there first");
-          return void setLayout((l) => groupTabs(l, pane, c.tabs, at.g.id));
-        }
-        const gid = newGroupId();
-        return void setLayout((l) => groupTabs(l, pane, c.tabs, gid, { name: c.name, color: colour(c.color) }));
-      }
-      case "group-edit": {
-        const at = groupAt(c.group);
-        const patch = { ...(c.name !== undefined ? { name: c.name } : {}), ...(c.color !== undefined ? { color: colour(c.color)! } : {}), ...(c.collapsed !== undefined ? { collapsed: c.collapsed } : {}) };
-        return void setLayout((l) => editGroup(l, at.pane, at.g.id, patch));
-      }
-      case "ungroup": {
-        if (c.tab) {
+        case "close-others": {
           const pane = tabPane(c.tab);
-          if (!groupOf(findPane(layoutRef.current.root, pane), c.tab)) throw new Error("that tab isn't in a group");
-          return void setLayout((l) => ungroupTab(l, pane, c.tab!));
+          captureAllScrolls();
+          setLayout((l) => {
+            const p = findPane(l.root, pane);
+            const drop = (p?.tabs ?? []).filter((t) => t !== c.tab && !isPinned(p, t));
+            for (const t of drop) tabScroll.clear(pane, t);
+            return drop.reduce((acc, t) => closeLayoutTab(acc, pane, t), activate(l, pane, c.tab));
+          });
+          return c.tab;
         }
-        const at = groupAt(c.group ?? "");
-        return void setLayout((l) => ungroup(l, at.pane, at.g.id));
+        case "focus": {
+          const pane = must(c.target, "tab");
+          if ("note" in c.target) captureAllScrolls();
+          setLayout((l) => ("note" in c.target ? activate(l, pane, c.target.note) : focusLayout(l, pane)));
+          return "note" in c.target ? c.target.note : findPane(layoutRef.current.root, pane)?.active ?? undefined;
+        }
+        case "pin": {
+          const pane = tabPane(c.tab);
+          setLayout((l) => pinTab(l, pane, c.tab, c.on));
+          return undefined;
+        }
+        case "icon": {
+          const pane = tabPane(c.tab);
+          if (!isPinned(findPane(layoutRef.current.root, pane), c.tab)) throw new Error("only a pinned tab has an icon of its own: pin it first");
+          setLayout((l) => setTabIcon(l, pane, c.tab, c.icon));
+          return undefined;
+        }
+        case "move": {
+          const from = tabPane(c.tab);
+          if ("panel" in c.to) {
+            throw new Error("Ask chats live in Etudex (/agents), not Notebook");
+          }
+          const to = must(c.to);
+          const drop: TabDrop = c.side ? { pane: to, side: c.side } : { pane: to, before: c.before ?? null };
+          captureAllScrolls();
+          await flushAll();
+          const next = moveTab(layoutRef.current, from, c.tab, drop);
+          if (!next) throw new Error(c.side ? (count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it can't split there") : "it can't go there");
+          setLayout(() => next);
+          return c.tab;
+        }
+        case "group": {
+          if (!c.tabs.length) throw new Error("give the tabs to group");
+          const pane = tabPane(c.tabs[0]);
+          const p = findPane(layoutRef.current.root, pane);
+          const away = c.tabs.filter((t) => !p?.tabs.includes(t));
+          if (away.length) throw new Error(`a group lives in one pane; move ${away.join(", ")} there first`);
+          if (c.group) {
+            const at = groupAt(c.group);
+            if (at.pane !== pane) throw new Error("that group is in another pane; move the tabs there first");
+            setLayout((l) => groupTabs(l, pane, c.tabs, at.g.id));
+            return undefined;
+          }
+          const gid = newGroupId();
+          setLayout((l) => groupTabs(l, pane, c.tabs, gid, { name: c.name, color: colour(c.color) }));
+          return undefined;
+        }
+        case "group-edit": {
+          const at = groupAt(c.group);
+          const patch = { ...(c.name !== undefined ? { name: c.name } : {}), ...(c.color !== undefined ? { color: colour(c.color)! } : {}), ...(c.collapsed !== undefined ? { collapsed: c.collapsed } : {}) };
+          setLayout((l) => editGroup(l, at.pane, at.g.id, patch));
+          return undefined;
+        }
+        case "ungroup": {
+          if (c.tab) {
+            const pane = tabPane(c.tab);
+            if (!groupOf(findPane(layoutRef.current.root, pane), c.tab)) throw new Error("that tab isn't in a group");
+            setLayout((l) => ungroupTab(l, pane, c.tab!));
+            return undefined;
+          }
+          const at = groupAt(c.group ?? "");
+          setLayout((l) => ungroup(l, at.pane, at.g.id));
+          return undefined;
+        }
+        case "group-close": {
+          const at = groupAt(c.group);
+          for (const t of at.g.tabs) closeTabIn(at.pane, t);
+          return undefined;
+        }
+        case "group-move": {
+          const at = groupAt(c.group);
+          const to = must(c.to);
+          captureAllScrolls();
+          await flushAll();
+          const next = moveGroup(layoutRef.current, at.pane, at.g.id, { pane: to, before: c.before ?? null });
+          if (!next) throw new Error("the group can't go there");
+          setLayout(() => next);
+          return undefined;
+        }
+        case "resize": {
+          const pane = must(c.target);
+          // The split right above the pane, by its path from the root; the pane's side of it gets the share.
+          const walk = (n: LayoutNode, path: string): { path: string; first: boolean } | null => {
+            if (n.k === "pane") return null;
+            if (n.a.k === "pane" && n.a.id === pane) return { path, first: true };
+            if (n.b.k === "pane" && n.b.id === pane) return { path, first: false };
+            return walk(n.a, path + "a") ?? walk(n.b, path + "b");
+          };
+          const at = walk(layoutRef.current.root, "");
+          if (!at) throw new Error("that pane is alone: there's nothing to resize it against");
+          const size = Math.min(0.95, Math.max(0.05, c.size));
+          setLayout((l) => ({ ...l, root: setRatio(l.root, at.path, at.first ? size : 1 - size) }));
+          return undefined;
+        }
+        case "zoom": {
+          const pane = must(c.target);
+          const z = c.zoom;
+          setLayout((l) => setPaneZoom(l, pane, typeof z === "number" ? z : nextZoom(paneZoom(findPane(l.root, pane)), z === "in" ? 1 : z === "out" ? -1 : 0)));
+          return undefined;
+        }
+        default:
+          throw new Error(`the Notebook doesn't know ${c.action}`);
       }
-      case "group-close": {
-        const at = groupAt(c.group);
-        for (const t of at.g.tabs) closeTabIn(at.pane, t);
-        return;
-      }
-      case "group-move": {
-        const at = groupAt(c.group);
-        const to = must(c.to);
-        captureAllScrolls();
-        await flushAll();
-        const next = moveGroup(layoutRef.current, at.pane, at.g.id, { pane: to, before: c.before ?? null });
-        if (!next) throw new Error("the group can't go there");
-        return void setLayout(() => next);
-      }
-      case "resize": {
-        const pane = must(c.target);
-        // The split right above the pane, by its path from the root; the pane's side of it gets the share.
-        const walk = (n: LayoutNode, path: string): { path: string; first: boolean } | null => {
-          if (n.k === "pane") return null;
-          if (n.a.k === "pane" && n.a.id === pane) return { path, first: true };
-          if (n.b.k === "pane" && n.b.id === pane) return { path, first: false };
-          return walk(n.a, path + "a") ?? walk(n.b, path + "b");
-        };
-        const at = walk(layoutRef.current.root, "");
-        if (!at) throw new Error("that pane is alone: there's nothing to resize it against");
-        const size = Math.min(0.95, Math.max(0.05, c.size));
-        return void setLayout((l) => ({ ...l, root: setRatio(l.root, at.path, at.first ? size : 1 - size) }));
-      }
-      case "zoom": {
-        const pane = must(c.target);
-        const z = c.zoom;
-        return void setLayout((l) => setPaneZoom(l, pane, typeof z === "number" ? z : nextZoom(paneZoom(findPane(l.root, pane)), z === "in" ? 1 : z === "out" ? -1 : 0)));
-      }
-      default:
-        throw new Error(`the Notebook doesn't know ${c.action}`);
-    }
+    };
+    const hint = await exec();
+    surface(hint);
   };
   // Zoom just the focused pane (Ctrl/⌘ + − 0), apart from the rest of the window. The desktop app's View menu asks
   // through globalThis.etudePaneZoom and zooms the whole window when it answers false (another screen, a phone).
   const zoomPane = useCallback((pane: string, by: ZoomBy) => setLayout((l) => (findPane(l.root, pane) ? setPaneZoom(l, pane, nextZoom(paneZoom(findPane(l.root, pane)), by)) : l)), []);
   const zoomFocused = useRef<(by: ZoomBy, from: "key" | "menu") => boolean>(() => false);
   zoomFocused.current = (by, from) => {
-    if (phone) return false;
+    if (phone || !activeRef.current) return false;
     const p = findPane(layoutRef.current.root, layoutRef.current.focus);
     if (!p) return false;
     const kind = p.active ? byIdRef.current.get(p.active)?.kind : undefined;
@@ -3190,7 +3263,7 @@ export function NotesPage({
     let keyAt = 0;
     let menuAt = 0;
     const key = (e: KeyboardEvent) => {
-      if (!e.isTrusted) return;
+      if (!e.isTrusted || !activeRef.current) return;
       const by = zoomKey(e);
       if (by === null || e.defaultPrevented) return;
       if (performance.now() - menuAt < 400) return void e.preventDefault(); // the menu just did it
@@ -3217,7 +3290,7 @@ export function NotesPage({
       else setLayout((l) => setPaneZoom(l, pane, start * scale));
     };
     const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey || e.metaKey || phone) return;
+      if (!e.ctrlKey || e.metaKey || phone || !activeRef.current) return;
       const el = (e.target as Element | null)?.closest?.<HTMLElement>("section[data-pane]");
       if (!el) return;
       const pane = el.dataset.pane!;
@@ -3250,7 +3323,7 @@ export function NotesPage({
     // The menu's Zoom In/Out/Actual Size; a key press this page already took counts as done.
     const g = globalThis as { etudePaneZoom?: (by: ZoomBy) => boolean };
     g.etudePaneZoom = (by) => {
-      if (document.activeElement?.closest?.("[data-agent-panel]")) return false;
+      if (!activeRef.current || document.activeElement?.closest?.("[data-agent-panel]")) return false;
       if (performance.now() - keyAt < 400) return !phone;
       const done = zoomFocused.current(by, "menu");
       if (done) menuAt = performance.now();
@@ -3332,8 +3405,9 @@ export function NotesPage({
   return (
     <ShareCtx.Provider value={shareCtx}>
     <div className="notes-shell">
+      {!phone && <NotebookStatusSync layout={layout} />}
       {pickers}
-      {canWebTabs() && !phone && <WebLayer open={webTabIds} />}
+      {canWebTabs() && !phone && <WebLayer open={webTabIds} active={active} />}
       <ShareDialog noteId={sharing} noteTitle={sharingNote ? display(sharingNote) : ""} status={share.status} onClose={() => setSharing(null)} onChanged={shareChanged} />
       <OpenFolderDialog
         open={folderDialog}
@@ -3496,8 +3570,9 @@ export function NotesPage({
         <div ref={area} className={cn("notes-split", multi && "is-multi")} data-panes={shownPanes.length}>
           {shownPanes.map((p) => {
             const g = geo?.panes.find((r) => r.id === p.id);
-            // Desktop always shows the tab strip (even for one tab) so tabs and + are immediately clear.
-            const strip = phone ? null : (
+            // Progressive tab bar: single unpinned, ungrouped tab hides Chrome tab pills and renders a clean minimal topbar.
+            const showTabs = !phone && shouldShowPaneTabs(p, multi);
+            const strip = showTabs ? (
               <NoteTabs
                 pane={p.id}
                 node={p}
@@ -3512,7 +3587,8 @@ export function NotesPage({
                 menu={(t) => tabMenu(p.id, t)}
                 dragging={tabDrag?.pane === p.id ? tabDrag.note : null}
               />
-            );
+            ) : null;
+            const drawerBtn = null;
             const plus = phone ? null : (
               <ContextMenu>
                 <ContextMenuTrigger asChild>
@@ -3523,9 +3599,7 @@ export function NotesPage({
                 <ContextMenuContent className="w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
                   <ContextMenuItem onSelect={() => newTab(p.id)}>{tr("notes.tabs.newTab")}</ContextMenuItem>
                   <ContextMenuItem onSelect={() => {
-                    const tab = newBlankChat();
-                    pickIn(p.id, tab, "new");
-                    setLayout((l) => tabToEnd(ungroupTab(l, p.id, tab), p.id, tab));
+                    if (!openScreen("/agents", "new")) navigate("/agents", { top: true });
                   }}>{tr("agent.newChat")}</ContextMenuItem>
                   <ContextMenuSeparator />
                   <ContextMenuItem onSelect={() => void add(null)}>{tr("shell.sidebar.notes.newPage")}</ContextMenuItem>
@@ -3539,7 +3613,7 @@ export function NotesPage({
                 className={cn("note-pane-box", g && g.x > 0.001 && "has-left", g && g.y > 0.001 && "has-top")}
                 style={g ? { left: `${g.x * 100}%`, top: `${g.y * 100}%`, width: `${g.w * 100}%`, height: `${g.h * 100}%` } : undefined}
               >
-                <NotePane pane={p.id} noteId={p.active} tabs={p.tabs} ctx={ctx} focused={multi && layout.focus === p.id} activePane={layout.focus === p.id} multi={multi} zoom={paneZoom(p)} strip={strip} plus={plus} />
+                <NotePane pane={p.id} noteId={p.active} tabs={p.tabs} ctx={ctx} focused={multi && layout.focus === p.id} activePane={layout.focus === p.id} workbenchActive={active} multi={multi} zoom={paneZoom(p)} drawer={drawerBtn} strip={strip} plus={plus} />
               </div>
             );
           })}

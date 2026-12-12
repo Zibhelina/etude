@@ -60,8 +60,8 @@ function page(route: string, t: ReturnType<typeof useI18n>["t"]): React.ReactNod
   if (pluginScreen) {
     return <PluginScreenPage key={`p|${pluginScreen.pluginId}|${pluginScreen.screenId}`} pluginId={pluginScreen.pluginId} screenId={pluginScreen.screenId} />;
   }
-  // /agents opens a chat tab directly (handled in NotesPage).
-  if (path === "/agents") return null;
+  // /agents and /etudex live in the dedicated Etudex desktop room.
+  if (path === "/agents" || path === "/etudex") return null;
   return <DecksPage key={`lib|${path}`} archived={path === "/archive"} />;
 }
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
   SIDEBAR_HIDDEN_KEY,
+  SIDEBAR_ITEM_BY_ROUTE,
   SIDEBAR_ROUTES,
   WORKSPACE_HOME_KEY,
   WORKSPACE_HOME_MIGRATED_KEY,
@@ -334,5 +335,12 @@ describe("sidebar-prefs store", () => {
     store.setItem(WORKSPACE_HOME_KEY, "/notes");
     syncSidebarPrefsFromStorage();
     assert.equal(needsAsyncDesktopHomeMigration({ phone: false }), false);
+  });
+
+  it("exposes Etudex labels on the /agents sidebar item and agents preset while preserving route & preset IDs", () => {
+    assert.equal(SIDEBAR_ITEM_BY_ROUTE["/agents"].label, "Etudex");
+    assert.equal(WORKSPACE_PRESETS_BY_ID.agents.label, "Etudex");
+    assert.equal(WORKSPACE_PRESETS_BY_ID.agents.shortLabel, "Etudex");
+    assert.equal(WORKSPACE_PRESETS_BY_ID.agents.onboardingTitle, "Etudex");
   });
 });

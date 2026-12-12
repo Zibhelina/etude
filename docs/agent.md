@@ -5,7 +5,7 @@ A chat inside Etude that can do anything the CLI can: make decks from your notes
 ## Using it
 
 - Open it with the round button in the bottom-right corner, or <kbd>Ctrl</kbd>+<kbd>J</kbd> (<kbd>⌘</kbd>+<kbd>J</kbd> on a Mac). <kbd>Esc</kbd> closes it. It isn't shown while you practice.
-- On a computer the panel sits on the right and pushes the page over; drag its left edge to resize it. On a phone it opens full screen.
+- On a computer you can use Ask either in the right-side Etudex sidebar (available beside Notebook, Home, Library, Calendar, Stats, Browse, Study, etc.; drag its left edge to resize) or in the dedicated full-screen **Etudex** workspace (`/agents`, alias `/etudex`) with independent multi-pane chat tabs and split panes. On a phone it opens full screen.
 - Pick who you talk to with the picture and name at the top of the chat (see Agents below). Picking someone else starts a new chat with them; each chat keeps its agent, and History shows each chat's picture.
 - When the agent's brain is a model, pick the model under the message box. The choice belongs to the conversation, and new chats start with the last one you picked.
 - Write prompts in the live-markdown CodeMirror 6 composer, or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> (<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> on a Mac) to pop it out into a fullscreen page editor without losing cursor position or undo history. An offline 18-locale typing corrector offers Tab-accept fixes, copying rendered KaTeX preserves its LaTeX source on paste, selecting text in any reply offers a one-click **Reply** quote, and a right-edge query-nav rail lets you jump between your messages in long chats.
@@ -116,7 +116,7 @@ A model brain gets five core tools, plus two screen-inspection tools when the me
 - `etude_run(argv, json? | stdin?)` runs one CLI command in-process on the open collection, the same code path as the `etude` binary, and returns its JSON output and exit code.
 - `read_attachment(id, page? | offset?)` reads an attachment: PDF text by page, other text in 12,000-character chunks. Images go to vision models directly and are also stored as collection media so cards can use them.
 - `plan(steps)` shows and updates a multi-step checklist (`pending`, `in_progress`, `completed`) for complex requests (doesn't count toward the 25-tool-call turn limit).
-- `ui(action, path?)` navigates the app (`/start`, `/`, `/deck?name=…`, `/browse?q=…`, `/types`, `/types/<id>`, `/market`, `/stats`, `/calendar`, `/agenda`, `/agents`, `/settings`, `/study?deck=…`, `/study?mode=warmup`, `/notes?id=…`) or refreshes the current page.
+- `ui(action, path?)` navigates the app (`/start`, `/`, `/deck?name=…`, `/browse?q=…`, `/types`, `/types/<id>`, `/market`, `/stats`, `/calendar`, `/agenda`, `/agents` (Etudex, alias `/etudex`), `/settings`, `/study?deck=…`, `/study?mode=warmup`, `/notes?id=…`) or refreshes the current page.
 - `read_screen()` (app only) reads the text currently visible in the Etude window — open page, tabs, panes, card and dialogs — leaving out private fields and answers while a card is being answered.
 - `screenshot()` (app + vision models only) captures a JPEG image of the Etude window (excluding the Ask panel itself, never the rest of the computer) for layout, drawings, canvases, PDFs, or images.
 

@@ -375,6 +375,8 @@ export class Notes {
   private readonly db: Db;
   /** Runs before the user's own writes with the notes they touch; throws to refuse (sharing installs it: view-only spaces). */
   writeGuard: ((ids: string[], op: WriteOp) => void) | null = null;
+  /** Runs before `move(id, parentId)` with the moved subtree and target parent; throws to refuse (sharing prevents nesting spaces). */
+  moveGuard: ((id: string, parentId: string | null, subtree: string[]) => void) | null = null;
   /** Which notes sit in a shared space (all of them with null). */
   shareOf: ((ids: string[] | null) => Map<string, NoteShare>) | null = null;
   constructor(db: Db) {
@@ -413,13 +415,22 @@ export class Notes {
       by.get(p)!.push(r);
     }
     const out: NoteSummary[] = [];
+    const seen = new Set<string>();
     const walk = (p: string | null) => {
       for (const r of by.get(p) ?? []) {
+        if (seen.has(r.id)) continue;
+        seen.add(r.id);
         out.push(r);
         walk(r.id);
       }
     };
     walk(null);
+    for (const r of rows) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      out.push(r);
+      walk(r.id);
+    }
     return out;
   }
 
@@ -663,8 +674,12 @@ export class Notes {
       const parent = parentId || null;
       this.guard([id, parent]);
       if (parent) {
-        for (let p: string | null = parent; p; p = this.db.get("SELECT parent_id FROM notes WHERE id = ?", p)?.parent_id ?? null)
+        const seen = new Set<string>();
+        for (let p: string | null = parent; p && !seen.has(p); p = this.db.get("SELECT parent_id FROM notes WHERE id = ?", p)?.parent_id ?? null) {
+          seen.add(p);
           if (p === id) throw new EtudeError("a page can't go inside itself");
+        }
+        if (this.moveGuard) this.moveGuard(id, parent, [id, ...this.descendants(id)]);
       }
       const sibs = this.db.all<{ id: string }>("SELECT id FROM notes WHERE parent_id IS ? AND id != ? AND archived = 0 ORDER BY position, created", parent, id).map((r) => r.id);
       const at = index === undefined || !Number.isFinite(index) ? sibs.length : Math.max(0, Math.min(sibs.length, Math.trunc(index)));
@@ -995,7 +1010,7 @@ export class Notes {
       const file = kind === "pdf" ? checkPdfFile(r.file) : null;
       const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : docText(doc as DocNode);
       const stamp = (v: unknown) => (typeof v === "string" && v ? v : now());
-      cols = { kind, parent_id: typeof r.parent_id === "string" ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene ? JSON.stringify(scene) : board ? JSON.stringify(board) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
+      cols = { kind, parent_id: typeof r.parent_id === "string" && r.parent_id !== id ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene ? JSON.stringify(scene) : board ? JSON.stringify(board) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
       links = board ? boardDocs(board) : (doc as DocNode);
     } catch {
       return false;
@@ -1008,8 +1023,11 @@ export class Notes {
 
   private descendants(id: string): string[] {
     const out: string[] = [];
+    const seen = new Set<string>([id]);
     const walk = (p: string) => {
       for (const r of this.db.all<{ id: string }>("SELECT id FROM notes WHERE parent_id = ?", p)) {
+        if (seen.has(r.id)) continue;
+        seen.add(r.id);
         out.push(r.id);
         walk(r.id);
       }

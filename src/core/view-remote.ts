@@ -166,11 +166,12 @@ export function viewCommandsAfter(dir: string, after: number): { seq: number; co
   return { seq: all.at(-1)?.seq ?? 0, commands: all.filter((c) => c.seq > after && now - Date.parse(c.at) < VIEW_COMMAND_TTL_MS) };
 }
 
-/** The queue file's change time, so a waiting request can tell cheaply when something arrived. */
-export function viewQueueStamp(dir: string): number {
+/** The queue file's composite stat stamp, so a waiting request can tell cheaply when something arrived. */
+export function viewQueueStamp(dir: string): string {
   try {
-    return statSync(join(dir, "commands.jsonl")).mtimeMs;
+    const st = statSync(join(dir, "commands.jsonl"));
+    return `${st.mtimeMs}:${st.size}:${st.ino}`;
   } catch {
-    return 0;
+    return "";
   }
 }

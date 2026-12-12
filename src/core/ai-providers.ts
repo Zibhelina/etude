@@ -1,7 +1,7 @@
 // Who AI grading and Ask send cards and answers to, plus the catalog of direct API and local providers.
 // No Node imports: the web app and browser build use this directly too.
 
-type ProviderLike = { kind: string; url?: string } | null | undefined;
+type ProviderLike = { kind: string; url?: string; baseUrl?: string; server?: string } | null | undefined;
 
 export type DirectProviderId = "anthropic" | "openai" | "gemini" | "groq" | "deepseek" | "xai";
 
@@ -226,21 +226,42 @@ const NAMES: Record<string, string> = {
   "etude-cloud": "Etude AI (hosted)",
 };
 
-/** "chatgpt", "etude-cloud", the host a provider posts to ("openrouter.ai", "api.anthropic.com"), or null when nothing leaves this machine. */
-export function aiProviderId(p: ProviderLike): string | null {
-  if (!p) return null;
-  if (p.kind === "chatgpt") return "chatgpt";
-  if (p.kind === "etude-cloud") return "etude-cloud";
-  const url = p.url ?? (p.kind === "anthropic" ? "https://api.anthropic.com/v1/messages" : undefined);
-  // The "llm" decision kind has no URL of its own: it asks the chat model.
-  if (!url) return null;
-  let host: string;
+function extractHost(url: string): string | null {
   try {
-    host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, "") || null;
   } catch {
     return null;
   }
-  if (!host || host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "::1") return null;
+}
+
+function isLocalHost(host: string): boolean {
+  return host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "::1";
+}
+
+/** "chatgpt", "etude-cloud", the host a provider posts to ("openrouter.ai", "api.anthropic.com"), or null when nothing leaves this machine. */
+export function aiProviderId(p: ProviderLike): string | null {
+  if (!p) return null;
+  if (p.kind === "chatgpt") {
+    const customUrl = p.baseUrl?.trim();
+    if (!customUrl) return "chatgpt";
+    const host = extractHost(customUrl);
+    if (!host) return "chatgpt:invalid";
+    if (host === "api.openai.com" || isLocalHost(host)) return "chatgpt";
+    return `chatgpt:${host}`;
+  }
+  if (p.kind === "etude-cloud") {
+    const customUrl = p.server?.trim();
+    if (!customUrl) return "etude-cloud";
+    const host = extractHost(customUrl);
+    if (!host) return "etude-cloud:invalid";
+    if (host === "sync.etude.study" || isLocalHost(host)) return "etude-cloud";
+    return `etude-cloud:${host}`;
+  }
+  const url = p.url ?? (p.kind === "anthropic" ? "https://api.anthropic.com/v1/messages" : undefined);
+  // The "llm" decision kind has no URL of its own: it asks the chat model.
+  if (!url) return null;
+  const host = extractHost(url);
+  if (!host || isLocalHost(host)) return null;
   return host;
 }
 

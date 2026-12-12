@@ -128,9 +128,9 @@ export class AiConsentError extends AiError {
 }
 
 /** Throws before anything is sent to a provider missing from `opts.consent`, when the caller passes one. */
-function allowed(p: { kind: string; url?: string }, opts: AiRunOptions) {
+function allowed(p: { kind: string; url?: string; baseUrl?: string; server?: string }, opts: AiRunOptions) {
   const id = aiProviderId(p);
-  if (id && opts.consent && !opts.consent[id]) throw new AiConsentError(id);
+  if (id && opts.consent && !(Object.hasOwn(opts.consent, id) && opts.consent[id])) throw new AiConsentError(id);
 }
 
 export interface GradingContext {
@@ -466,14 +466,58 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
   return { text: text.trim(), model: reply.model ?? p.model, ms: Date.now() - t0, cost: reply.usage?.cost as number | undefined, credits: undefined };
 }
 
-function parseJson(text: string): any {
-  const m = /\{[\s\S]*\}/.exec(text);
-  if (!m) throw new AiError(`expected JSON, got: ${text.slice(0, 200)}`);
+function parseJsonObject(candidate: string): Record<string, any> | null {
   try {
-    return JSON.parse(m[0]);
+    const parsed = JSON.parse(candidate);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
   } catch {
-    throw new AiError(`bad JSON from model: ${text.slice(0, 200)}`);
+    return null;
   }
+}
+
+export function parseJson(text: string): any {
+  const direct = parseJsonObject(text.trim());
+  if (direct) return direct;
+
+  const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let fm: RegExpExecArray | null;
+  while ((fm = fenceRe.exec(text)) !== null) {
+    const fenced = parseJsonObject(fm[1].trim());
+    if (fenced) return fenced;
+  }
+
+  let sawBrace = false;
+  for (let start = 0; start < text.length; start++) {
+    if (text[start] !== "{") continue;
+    sawBrace = true;
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === "{") {
+        depth++;
+      } else if (ch === "}") {
+        depth--;
+        if (depth === 0) {
+          const parsed = parseJsonObject(text.slice(start, i + 1));
+          if (parsed) return parsed;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!sawBrace) throw new AiError(`expected JSON, got: ${text.slice(0, 200)}`);
+  throw new AiError(`bad JSON from model: ${text.slice(0, 200)}`);
 }
 
 /** Verdict and feedback in one call from a chat model; used for images and when no decision model is set. */

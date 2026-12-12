@@ -384,6 +384,45 @@ interface TurnStream {
   over: boolean;
 }
 
+/**
+ * Drops any assistant tool-call batch whose `toolCalls` lack complete matching `role: "tool"`
+ * results immediately following it, and drops stray `role: "tool"` messages without an active batch.
+ */
+export function sanitizeLlmHistory(msgs: LlmMessage[]): LlmMessage[] {
+  const out: LlmMessage[] = [];
+  let i = 0;
+  while (i < msgs.length) {
+    const m = msgs[i];
+    if (m.role === "assistant" && m.toolCalls?.length) {
+      const needed = new Set(m.toolCalls.map((c) => c.id));
+      const matched = new Map<string, LlmMessage>();
+      let j = i + 1;
+      while (j < msgs.length && msgs[j].role === "tool") {
+        const t = msgs[j] as Extract<LlmMessage, { role: "tool" }>;
+        if (needed.has(t.toolCallId) && !matched.has(t.toolCallId)) {
+          matched.set(t.toolCallId, t);
+        }
+        j++;
+      }
+      if (matched.size === needed.size) {
+        out.push(m);
+        for (const c of m.toolCalls) out.push(matched.get(c.id)!);
+      } else if (j < msgs.length && m.content.trim()) {
+        out.push({ role: "assistant", content: m.content });
+      }
+      i = j;
+      continue;
+    }
+    if (m.role === "tool") {
+      i++;
+      continue;
+    }
+    out.push(m);
+    i++;
+  }
+  return out;
+}
+
 /** A message as the app and the CLI see it: a side chat's copy of the main chat stays on the server. */
 function shownMessage(m: AgentMessage): AgentMessage {
   const c = m.content as UserContent;
@@ -499,7 +538,7 @@ export class Agent {
   /** Sets or clears a conversation's working folder; resets any open ACP session so the next turn starts there. */
   setConversationCwd(id: string, cwd: string | null): Conversation {
     const conv = this.conversation(id);
-    if (this.runningTurn(id)) throw new AgentError("wait for the reply to finish, then change the folder", 409);
+    if (this.isBusy(id)) throw new AgentError("wait for the reply to finish, then change the folder", 409);
     const profile = this.profileOf(conv.profile);
     if (profile.brain.kind !== "external") throw new AgentError("only external agents have a working folder", 400);
     const next = cwd && cwd.trim() ? this.checkCwd(cwd) : null;
@@ -720,7 +759,7 @@ export class Agent {
    */
   async deleteConversation(id: string): Promise<{ deleted: string; agentSession?: { id: string; deleted: boolean; error?: string } }> {
     this.conversation(id);
-    if (this.runningTurn(id)) throw new AgentError("wait for the reply to finish, then delete the chat", 409);
+    if (this.isBusy(id)) throw new AgentError("wait for the reply to finish, then delete the chat", 409);
     const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", id) ?? {};
     this.store.run("DELETE FROM agent_conversations WHERE id = ?", id);
     this.store.setKv(`compact:${id}`, null);
@@ -1488,6 +1527,11 @@ export class Agent {
     return null;
   }
 
+  /** True while a conversation has a running turn or is preparing one before `turns.set`. */
+  private isBusy(convId: string): boolean {
+    return !!this.runningTurn(convId) || this.starting.has(convId);
+  }
+
   /**
    * Follows a turn from another connection (the window reloaded mid-reply): `on` gets everything it said so far with
    * `replay` true, then each new event, ending with `done`. A look already answered isn't replayed. Null when the turn
@@ -1730,7 +1774,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         out.push({ role: "user", content: this.userText(c, convId) });
       } else {
         const c = m.content as AssistantContent;
-        out.push(...(c.llm ?? []));
+        out.push(...sanitizeLlmHistory(c.llm ?? []));
         const cutNote = c.cut ? "\n\n(Etude restarted before this reply finished; it stops here.)" : "";
         out.push({ role: "assistant", content: c.text ? c.text + cutNote : (c.error ? `(error: ${c.error})` : c.stopped ? "(stopped)" : "") + cutNote + (m.undone ? "\n\n(The user undid the changes made in this reply.)" : "") });
       }
@@ -1882,7 +1926,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   private consentFor(provider: ChatProvider | null): { provider: string; name: string; message: string } | null {
     if (!this.etude.requireAiConsent || !provider) return null;
     const id = aiProviderId(provider);
-    if (!id || this.etude.settings().aiConsent[id]) return null;
+    const consent = this.etude.settings().aiConsent;
+    if (!id || (Object.hasOwn(consent, id) && consent[id])) return null;
     const name = aiProviderName(id);
     return { provider: id, name, message: `Etude needs your OK before it sends your messages to ${name}. Agree when the app asks, or in Settings → AI grading.` };
   }
@@ -1907,7 +1952,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   /** Runs one user turn to the end. Events go to `emit`; the returned promise resolves with the saved reply. */
   async send(convId: string, input: SendInput, emit: (e: AgentEvent) => void = () => {}): Promise<AgentMessage> {
     const conv = this.conversation(convId);
-    if (this.runningTurn(convId) || this.starting.has(convId)) throw new AgentError("the agent is still working on this conversation", 409);
+    if (this.isBusy(convId)) throw new AgentError("the agent is still working on this conversation", 409);
     // Reserve the conversation synchronously before any `await` (e.g. PDF preparation) so concurrent turns can't race.
     this.starting.add(convId);
     let text: string;
@@ -1940,18 +1985,28 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       if (pick && pick !== conv.model) this.setConversationModel(convId, pick);
       if (agentDef && model !== conv.model) this.store.run("UPDATE agent_conversations SET model = ? WHERE id = ?", model, convId);
       // An edit of the first message starts the chat over, so an automatic title follows the new words.
-      let restart = false;
+      let replacedBtw: SideOrigin | null = null;
       if (input.replace !== undefined) {
+        // Read raw message content before rewind() so server-only `btw.context` is preserved.
+        const raw = this.store.get("SELECT role, content FROM agent_messages WHERE id = ? AND conversation_id = ?", input.replace, convId) as { role: string; content: string } | undefined;
+        if (raw?.role === "user") {
+          try {
+            const parsed = JSON.parse(raw.content) as UserContent;
+            if (parsed.btw && typeof parsed.btw.from === "string") replacedBtw = parsed.btw;
+          } catch {}
+        }
         this.rewind(convId, input.replace);
-        restart = conv.autoTitle && !this.store.get("SELECT 1 AS x FROM agent_messages WHERE conversation_id = ? LIMIT 1", convId);
       }
 
+      const isEmpty = !this.store.get("SELECT 1 AS x FROM agent_messages WHERE conversation_id = ? LIMIT 1", convId);
+      const restart = input.replace !== undefined && conv.autoTitle && isEmpty;
       history = this.history(convId);
-      const origin = conv.messages.length ? null : this.pendingOrigin(convId);
+      const pending = isEmpty ? this.pendingOrigin(convId) : null;
+      const origin = replacedBtw ?? pending;
       userContent = { text, attachments: metas, ...(origin ? { btw: origin } : {}) };
       const t = now();
       uid = Number(this.store.run("INSERT INTO agent_messages (conversation_id, role, content, created) VALUES (?, 'user', ?, ?)", convId, JSON.stringify(userContent), t).lastInsertRowid);
-      if (origin) this.store.setKv(`btw:${convId}`, null);
+      if (pending) this.store.setKv(`btw:${convId}`, null);
       if (!conv.title || restart) this.store.run("UPDATE agent_conversations SET title = ? WHERE id = ?", (text || metas[0]?.name || "New chat").replace(/\s+/g, " ").slice(0, 60), convId);
       this.store.run("UPDATE agent_conversations SET updated = ? WHERE id = ?", t, convId);
 
@@ -2065,15 +2120,17 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           // half done (a call with no result), so later turns hear only its words.
           llm: cut
             ? []
-            : messages.slice(startLen).map((m) => {
-                if (m.role === "tool") return { ...m, content: truncate(m.content, 2000) };
-                if (m.role === "user" && m.images?.length) {
-                  return m.content === SHOT_NOTE
-                    ? { role: "user" as const, content: `${SHOT_NOTE} (not kept after this reply)` }
-                    : { role: "user" as const, content: m.content };
-                }
-                return m;
-              }),
+            : sanitizeLlmHistory(
+                messages.slice(startLen).map((m) => {
+                  if (m.role === "tool") return { ...m, content: truncate(m.content, 2000) };
+                  if (m.role === "user" && m.images?.length) {
+                    return m.content === SHOT_NOTE
+                      ? { role: "user" as const, content: `${SHOT_NOTE} (not kept after this reply)` }
+                      : { role: "user" as const, content: m.content };
+                  }
+                  return m;
+                }),
+              ),
           model: modelName || (provider && "model" in provider && provider.model ? provider.model : ""),
           ms: Date.now() - t0,
           changed: changed && !!snapshot,
@@ -2149,7 +2206,6 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
             finalText = res.text;
             break;
           }
-          messages.push({ role: "assistant", content: res.text, toolCalls: res.toolCalls });
           // Calls in one step run together when none of them writes or asks the user; otherwise in order.
           const shots: string[] = [];
           const runOne = async (call: ToolCall): Promise<string> => {
@@ -2177,7 +2233,11 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
             outputs = [];
             for (const call of res.toolCalls) outputs.push(await runOne(call));
           }
-          res.toolCalls.forEach((call, i) => messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: outputs[i] }));
+          // Push assistant toolCalls atomically with their tool results so an abort/error never leaves orphaned calls.
+          messages.push(
+            { role: "assistant", content: res.text, toolCalls: res.toolCalls },
+            ...res.toolCalls.map((call, i): LlmMessage => ({ role: "tool", toolCallId: call.id, name: call.name, content: outputs[i] })),
+          );
           // Tool results are text, so a screenshot reaches the model as a picture in the next message.
           if (shots.length) messages.push({ role: "user", content: SHOT_NOTE, images: shots });
           const steered = steers.length > 0;
@@ -2480,10 +2540,12 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       const it = toolFrom({ ...req.toolCall, status: undefined });
       // The permission picked for Ask answers for the user: everything, or everything that isn't dangerous.
       const level = this.permission();
-      const auto = input.autoConfirm !== undefined ? input.autoConfirm : level === "allow" || (level === "dangerous" && !acpDangerous(req.toolCall)) ? true : undefined;
+      const ownAutoConfirm = Object.hasOwn(input, "autoConfirm") ? input.autoConfirm : undefined;
+      const auto = ownAutoConfirm !== undefined ? ownAutoConfirm : level === "allow" || (level === "dangerous" && !acpDangerous(req.toolCall)) ? true : undefined;
       if (auto !== undefined) {
         const pick = auto === true ? allowOpt : rejectOpt;
         it.status = auto === true ? "running" : "denied";
+        if (auto === true && it.writes) beforeWrite();
         emit({ type: it.status === "running" ? "tool_start" : "tool_end", item: { ...it } });
         return pick ? { outcome: "selected", optionId: pick.id } : { outcome: "cancelled" };
       }
@@ -2492,9 +2554,28 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       it.summary = `${name} wants to run ${it.label}.`;
       it.target = it.label;
       if (req.toolCall?.rawInput !== undefined) it.preview = truncate(typeof req.toolCall.rawInput === "string" ? req.toolCall.rawInput : JSON.stringify(req.toolCall.rawInput, null, 2), 3000);
+      if (settled || signal.aborted) return { outcome: "cancelled" };
+      let onAbort: (() => void) | undefined;
+      const choiceP = new Promise<{ allow: boolean; optionId?: string }>((resolve) => {
+        let done = false;
+        const finish = (allow: boolean, optionId?: string) => {
+          if (done) return;
+          done = true;
+          resolve({ allow, optionId });
+        };
+        turn.pending.set(it.id, { item: it, resolve: finish });
+        onAbort = () => finish(false);
+        if (signal.aborted) finish(false);
+        else signal.addEventListener("abort", onAbort, { once: true });
+      });
       emit({ type: "confirm", item: { ...it } });
-      const choice = await new Promise<{ allow: boolean; optionId?: string }>((resolve) => turn.pending.set(it.id, { item: it, resolve: (allow, optionId) => resolve({ allow, optionId }) }));
-      turn.pending.delete(it.id);
+      let choice: { allow: boolean; optionId?: string };
+      try {
+        choice = await choiceP;
+      } finally {
+        turn.pending.delete(it.id);
+        if (onAbort) signal.removeEventListener("abort", onAbort);
+      }
       if (settled) return { outcome: "cancelled" };
       const picked = choice.optionId ? options.find((o) => o.id === choice.optionId) : choice.allow ? allowOpt : rejectOpt;
       const allowed = !signal.aborted && !!picked && picked.kind.startsWith("allow");
@@ -2708,9 +2789,10 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const agentId = this.chatAgent(profile, conv);
     const def = this.agentDefs().find((a) => a.id === agentId);
     if (!def) throw new AgentError(`${profile.name}'s agent isn't set up on this computer`, 404);
-    const busy = [...this.turns.values()].some((t) => {
+    const activeConvIds = new Set<string>([...[...this.turns.values()].map((t) => t.conversationId), ...this.starting]);
+    const busy = (convId ? this.isBusy(convId) : false) || [...activeConvIds].some((cid) => {
       try {
-        const tc = this.conversation(t.conversationId);
+        const tc = this.conversation(cid);
         const p = this.profileOf(tc.profile);
         return p.brain.kind === "external" && this.chatAgent(p, tc) === def.id;
       } catch {
@@ -2732,7 +2814,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
    * with code "confirm_pick" and the agent's warning; `confirmed` sends it again, answering yes. */
   async setControl(convId: string, id: string, value: string, confirmed = false): Promise<ChatControls> {
     const conv = this.conversation(convId);
-    if (this.runningTurn(convId)) throw new AgentError("wait for the reply to finish, then change it", 409);
+    if (this.isBusy(convId)) throw new AgentError("wait for the reply to finish, then change it", 409);
     const profile = this.profileOf(conv.profile);
     if (profile.brain.kind !== "external") throw new AgentError("this chat's model is picked in the model menu", 400);
     if (id === "harness") {
@@ -2921,12 +3003,21 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     let parsedInv: ReturnType<typeof parseInvocation> = null;
     if (cmd && !isHelp) {
       let refusal: string | null = null;
+      let parseErr: string | null = null;
       try {
         parsedInv = parseInvocation(argv);
-        if (parsedInv) refusal = agentRefusal({ cmd: parsedInv.cmd, values: parsedInv.values, named: parsedInv.named, extra: parsedInv.extra, attachmentDir: this.attachmentDir });
-      } catch {
-        // Still enforce command-level guards even when argument parsing fails.
-        refusal = agentRefusal({ cmd, values: {}, named: {}, attachmentDir: this.attachmentDir });
+      } catch (e) {
+        parseErr = (e as Error)?.message || "invalid arguments";
+      }
+      try {
+        if (parsedInv) {
+          refusal = agentRefusal({ cmd: parsedInv.cmd, values: parsedInv.values, named: parsedInv.named, extra: parsedInv.extra, attachmentDir: this.attachmentDir });
+        } else {
+          // Still enforce command-level guards even when argument parsing fails.
+          refusal = agentRefusal({ cmd, values: {}, named: {}, attachmentDir: this.attachmentDir });
+        }
+      } catch (e) {
+        refusal = `command guard failed: ${(e as Error)?.message || String(e)}`;
       }
       if (refusal) {
         item.status = "denied";
@@ -2934,6 +3025,13 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         emit({ type: "tool_start", item });
         emit({ type: "tool_end", item });
         return { output: `${item.output} Don't work around this; tell the user.`, wrote: false };
+      }
+      if (parseErr || !parsedInv) {
+        item.status = "error";
+        item.output = parseErr || "couldn't parse command arguments";
+        emit({ type: "tool_start", item });
+        emit({ type: "tool_end", item });
+        return { output: item.output, wrote: false };
       }
     }
     const dry = !!parsedInv?.values["dry-run"];
@@ -2949,11 +3047,17 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     };
 
     // What gets asked first: always what the command itself marks (deletes, resets); under "ask", every change.
-    const level: AgentPermission = input.autoConfirm === true ? "allow" : this.permission();
+    const ownAutoConfirm = Object.hasOwn(input, "autoConfirm") ? input.autoConfirm : undefined;
+    const level: AgentPermission = ownAutoConfirm === true ? "allow" : this.permission();
     if (cmd && (cmd.confirm || (level === "ask" && writes)) && !dry && !isHelp) {
       const clean = argv.filter((a) => a !== "--yes" && a !== "-y");
       if (cmd.dryRun) {
         const p = await exec([...clean, "--dry-run"]);
+        if (turn.abort.signal.aborted) {
+          item.status = "denied";
+          item.output = "Stopped.";
+          throw new AiError("stopped");
+        }
         item.preview = truncate((p.out || p.err).trim(), 3000);
         let parsed: any = null;
         try {
@@ -2973,19 +3077,47 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         item.action = c.action;
         if (c.target) item.target = c.target;
       }
+      if (turn.abort.signal.aborted) {
+        item.status = "denied";
+        item.output = "Stopped.";
+        throw new AiError("stopped");
+      }
       if (!item.summary && !cmd.confirm) {
         const c = consequence(this.etude, cmd.name, clean, null, null);
         item.summary = c.summary;
         item.action = c.action;
       }
       let allow: boolean;
-      if (input.autoConfirm === "deny") allow = false;
+      if (ownAutoConfirm === "deny") allow = false;
       else if (level === "allow") allow = true;
       else {
         item.status = "waiting";
+        let onAbort: (() => void) | undefined;
+        const allowP = new Promise<boolean>((resolve) => {
+          let done = false;
+          const finish = (ok: boolean) => {
+            if (done) return;
+            done = true;
+            resolve(ok);
+          };
+          turn.pending.set(call.id, { item, resolve: finish });
+          onAbort = () => finish(false);
+          if (turn.abort.signal.aborted) finish(false);
+          else turn.abort.signal.addEventListener("abort", onAbort, { once: true });
+        });
         emit({ type: "confirm", item });
-        allow = await new Promise<boolean>((resolve) => turn.pending.set(call.id, { item, resolve }));
-        turn.pending.delete(call.id);
+        try {
+          allow = await allowP;
+        } finally {
+          turn.pending.delete(call.id);
+          if (onAbort) turn.abort.signal.removeEventListener("abort", onAbort);
+        }
+        if (turn.abort.signal.aborted) {
+          item.status = "denied";
+          item.output = "Stopped.";
+          emit({ type: "tool_end", item });
+          throw new AiError("stopped");
+        }
       }
       if (!allow) {
         item.status = "denied";

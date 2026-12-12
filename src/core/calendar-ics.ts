@@ -204,10 +204,12 @@ function stableFallbackUid(startAt: string, title: string, index: number): strin
 }
 
 /** Parses an RFC 5545 iCalendar string into calendar metadata and normalized VEVENT entries. */
-export function parseIcs(text: string): ParsedIcsCalendar {
+export function parseIcs(text: string, opts: { requireComplete?: boolean } = {}): ParsedIcsCalendar {
   if (typeof text !== "string") throw new EtudeError("iCalendar text must be a string", 400);
   const lines = unfoldIcs(text);
   const stack: string[] = [];
+  let complete = false;
+  const malformed = () => { throw new EtudeError("incomplete or invalid calendar feed", 502); };
 
   let calName: string | null = null;
   let calDesc: string | null = null;
@@ -252,6 +254,7 @@ export function parseIcs(text: string): ParsedIcsCalendar {
 
   const commitEvent = () => {
     if (!cur || !cur.dtstart) {
+      if (opts.requireComplete) malformed();
       cur = null;
       return;
     }
@@ -303,11 +306,17 @@ export function parseIcs(text: string): ParsedIcsCalendar {
 
   for (const rawLine of lines) {
     const parsed = parseContentLine(rawLine);
-    if (!parsed) continue;
+    if (!parsed) {
+      if (opts.requireComplete && rawLine.trim()) malformed();
+      continue;
+    }
     const { name, params, value } = parsed;
+    if (opts.requireComplete && !stack.length && name !== "BEGIN") malformed();
 
     if (name === "BEGIN") {
       const comp = value.trim().toUpperCase();
+      if (opts.requireComplete && ((!stack.length && comp !== "VCALENDAR") ||
+        (comp === "VCALENDAR" && stack.length) || (comp === "VEVENT" && stack.length !== 1))) malformed();
       stack.push(comp);
       if (comp === "VEVENT" && stack.length === 2 && stack[0] === "VCALENDAR") {
         cur = {
@@ -335,6 +344,8 @@ export function parseIcs(text: string): ParsedIcsCalendar {
 
     if (name === "END") {
       const comp = value.trim().toUpperCase();
+      if (opts.requireComplete && stack.at(-1) !== comp) malformed();
+      if (comp === "VCALENDAR" && stack.length === 1) complete = true;
       if (comp === "VALARM" && inAlarm) {
         commitAlarm();
         inAlarm = false;
@@ -397,6 +408,7 @@ export function parseIcs(text: string): ParsedIcsCalendar {
         break;
       case "RECURRENCE-ID": {
         const rec = parseIcsDateToken(value, params, calTz);
+        if (!rec && opts.requireComplete) malformed();
         if (rec) cur.recurrenceId = rec.value;
         break;
       }
@@ -415,6 +427,7 @@ export function parseIcs(text: string): ParsedIcsCalendar {
     }
   }
 
+  if (opts.requireComplete && (!complete || stack.length)) malformed();
   return { name: calName, description: calDesc, timezone: calTz, events };
 }
 

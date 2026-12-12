@@ -11,6 +11,7 @@ import {
   parseIcs,
   parseSubscriptionUrl,
   type DnsLookupFn,
+  type ParsedIcsCalendar,
 } from "./calendar-ics.ts";
 import {
   addDays,
@@ -284,6 +285,14 @@ function normalizeDayKey(raw: string, label: string): string {
 
 function normalizeOccurrenceKey(raw: string, allDay: boolean): string {
   return allDay ? normalizeDayKey(raw, "occurrenceKey") : normalizeIsoTimestamp(raw, "occurrenceKey");
+}
+
+/** Preserves the master occurrence-key format (day key vs ISO timestamp) even when an override toggles `allDay`. */
+function normalizeRecurrenceId(raw: string, fallbackAllDay: boolean): string {
+  const s = String(raw ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return normalizeDayKey(s, "recurrenceId");
+  if (/^\d{4}-\d{2}-\d{2}[T\s]/.test(s)) return normalizeIsoTimestamp(s, "recurrenceId");
+  return normalizeOccurrenceKey(s, fallbackAllDay);
 }
 
 function normalizeExdates(raw: unknown, allDay: boolean): string[] {
@@ -625,7 +634,18 @@ export function expandRRule(
         return formatDay(w.year, w.month, w.day);
       })();
 
-  if (until.day && until.day < masterStartDay) return [];
+  // Convert UTC UNTIL timestamp to wall-clock day in the event's timezone so day-key guards
+  // never cut off timed occurrences ahead of UTC; considerDay() enforces the exact occStartMs <= until.ms bound.
+  const untilWallDay =
+    !event.allDay && until.ms !== null
+      ? (() => {
+          const w = utcToWallClock(until.ms, tz);
+          const wall = formatDay(w.year, w.month, w.day);
+          return tz ? wall : addDays(wall, 1);
+        })()
+      : until.day;
+
+  if (untilWallDay && untilWallDay < masterStartDay) return [];
   if (masterStartDay > scanEndDay) return [];
 
   /** Returns `false` when iteration should stop completely (COUNT, UNTIL, range end, or maxOcc reached). */
@@ -682,7 +702,7 @@ export function expandRRule(
       const dayKey = addDays(masterStartDay, step * rule.interval);
       step++;
       if (dayKey > scanEndDay) break;
-      if (until.day && dayKey > until.day) break;
+      if (untilWallDay && dayKey > untilWallDay) break;
       const p = parseDay(dayKey);
       if (byMonthSet && !byMonthSet.has(p.month)) continue;
       if (byDowSet && !byDowSet.has(dayOfWeek(p.year, p.month, p.day))) continue;
@@ -710,7 +730,7 @@ export function expandRRule(
       const weekStart = addDays(firstWeekStart, weekIdx * rule.interval * 7);
       weekIdx++;
       if (weekStart > scanEndDay) break;
-      if (until.day && weekStart > until.day) break;
+      if (untilWallDay && weekStart > untilWallDay) break;
       for (const dow of targetDows) {
         const dayKey = addDays(weekStart, (dow - rule.wkst + 7) % 7);
         if (dayKey > scanEndDay) break outerWeekly;
@@ -739,7 +759,7 @@ export function expandRRule(
       const month = (total % 12) + 1;
       const monthFirst = formatDay(year, month, 1);
       if (monthFirst > scanEndDay) break;
-      if (until.day && monthFirst > until.day) break;
+      if (untilWallDay && monthFirst > untilWallDay) break;
       if (byMonthSet && !byMonthSet.has(month)) continue;
       for (const d of monthDayCandidates(year, month, rule, startWall.day)) {
         const dayKey = formatDay(year, month, d);
@@ -759,7 +779,7 @@ export function expandRRule(
       yIdx++;
       const yearFirst = formatDay(year, 1, 1);
       if (yearFirst > scanEndDay) break;
-      if (until.day && yearFirst > until.day) break;
+      if (untilWallDay && yearFirst > untilWallDay) break;
 
       if (!rule.byMonth && rule.byDay && !rule.byMonthDay) {
         for (const dayKey of yearByDayCandidates(year, rule.byDay)) {
@@ -871,6 +891,7 @@ export interface CalendarStoreOpts {
 
 /** Local-first store for calendars, recurring events, `.ics` interop, subscriptions, and due-card forecasts. */
 export class CalendarStore {
+  private readonly refreshes = new Map<string, symbol>();
   private readonly db: Db;
   private readonly getDayStartHour: () => number;
   private readonly getNow: () => Date;
@@ -1201,7 +1222,7 @@ export class CalendarStore {
     const timezone = normalizeTimezone(input.timezone, allDay);
     const rrule = normalizeRRule(input.rrule);
     const exdates = normalizeExdates(input.exdates, allDay);
-    const recurrenceId = input.recurrenceId ? normalizeOccurrenceKey(input.recurrenceId, allDay) : null;
+    const recurrenceId = input.recurrenceId ? normalizeRecurrenceId(input.recurrenceId, allDay) : null;
     if (recurrenceId && rrule) throw new EtudeError("an override event (recurrenceId) cannot carry an rrule", 400);
     const status: EventStatus = input.status ?? "confirmed";
     if (!VALID_STATUS.has(status)) throw new EtudeError(`invalid event status: "${status}"`, 400);
@@ -1345,6 +1366,19 @@ export class CalendarStore {
     if (target.recurrenceId) {
       const master = this.findMaster(target.calendarId, target.uid);
       if (scope === "this" || !master) {
+        const destCalId = patch.calendarId !== undefined ? this.getCalendar(patch.calendarId).id : target.calendarId;
+        if (destCalId !== target.calendarId) {
+          return this.db.tx(() => {
+            if (master && !master.exdates.includes(target.recurrenceId!)) {
+              const nextEx = [...master.exdates, target.recurrenceId!].sort();
+              this.db.run("UPDATE calendar_events SET exdates = ?, updated_at = ? WHERE id = ?", JSON.stringify(nextEx), this.nowIso(), master.id);
+            }
+            this.writeEventRow(target, patch, { allowRRule: false });
+            const freshUid = `${randomUUID()}@etude.study`;
+            this.db.run("UPDATE calendar_events SET uid = ?, recurrence_id = NULL, rrule = NULL WHERE id = ?", freshUid, target.id);
+            return this.getEvent(target.id);
+          });
+        }
         return this.writeEventRow(target, patch, { allowRRule: false });
       }
       return this.updateEvent(master.id, patch, scope, occurrenceKey ?? target.recurrenceId);
@@ -1398,8 +1432,15 @@ export class CalendarStore {
 
     if (scope === "this") {
       return this.db.tx(() => {
-        // Remove from exdates if previously excluded so the new override becomes visible.
-        if (target.exdates.includes(occKey)) {
+        const destCalId = patch.calendarId !== undefined ? this.getCalendar(patch.calendarId).id : target.calendarId;
+        const movingCalendar = destCalId !== target.calendarId;
+        if (movingCalendar) {
+          if (!target.exdates.includes(occKey)) {
+            const nextEx = [...target.exdates, occKey].sort();
+            this.db.run("UPDATE calendar_events SET exdates = ?, updated_at = ? WHERE id = ?", JSON.stringify(nextEx), this.nowIso(), target.id);
+          }
+        } else if (target.exdates.includes(occKey)) {
+          // Remove from exdates if previously excluded so the new override becomes visible.
           const nextEx = target.exdates.filter((x) => x !== occKey);
           this.db.run("UPDATE calendar_events SET exdates = ?, updated_at = ? WHERE id = ?", JSON.stringify(nextEx), this.nowIso(), target.id);
         }
@@ -1410,7 +1451,12 @@ export class CalendarStore {
           occKey,
         );
         if (existingRow) {
-          return this.writeEventRow(rowToEvent(existingRow), patch, { allowRRule: false });
+          this.writeEventRow(rowToEvent(existingRow), patch, { allowRRule: false });
+          if (movingCalendar) {
+            const freshUid = `${randomUUID()}@etude.study`;
+            this.db.run("UPDATE calendar_events SET uid = ?, recurrence_id = NULL, rrule = NULL WHERE id = ?", freshUid, existingRow.id);
+          }
+          return this.getEvent(existingRow.id);
         }
         const defaultEnd = target.allDay
           ? addDays(occKey, Math.max(1, diffDays(target.startAt, target.endAt)))
@@ -1437,8 +1483,8 @@ export class CalendarStore {
               : new Date(Date.parse(nextStart) + 3_600_000).toISOString();
         }
         return this.createEvent({
-          calendarId: patch.calendarId ?? target.calendarId,
-          uid: target.uid,
+          calendarId: destCalId,
+          uid: movingCalendar ? undefined : target.uid,
           title: patch.title ?? target.title,
           description: patch.description ?? target.description,
           location: patch.location ?? target.location,
@@ -1449,7 +1495,7 @@ export class CalendarStore {
           timezone: patch.timezone !== undefined ? patch.timezone : nextAllDay ? "" : target.timezone,
           rrule: null,
           exdates: [],
-          recurrenceId: occKey,
+          recurrenceId: movingCalendar ? null : occKey,
           status: patch.status ?? target.status,
           color: patch.color !== undefined ? patch.color : target.color,
           reminders: patch.reminders ?? target.reminders,
@@ -1623,14 +1669,21 @@ export class CalendarStore {
     } else {
       cal = this.ensureDefaultCalendar();
     }
+    return this.upsertParsedIcs(cal, parsed);
+  }
 
+  private upsertParsedIcs(cal: Calendar, parsed: ParsedIcsCalendar, opts: { pruneMissing?: boolean } = {}): IcsImportResult {
     let created = 0;
     let updated = 0;
     let skipped = 0;
     const ts = this.nowIso();
+    const eventKey = (uid: string, recurrenceId: string | null) =>
+      `${uid.length}:${uid}:${recurrenceId === null ? "M" : `O:${recurrenceId}`}`;
+    const seenKeys = new Set<string>();
 
     this.db.tx(() => {
       for (const ev of parsed.events) {
+        seenKeys.add(eventKey(ev.uid, ev.recurrenceId ?? null));
         let rrule: string | null = null;
         if (ev.rrule) {
           try {
@@ -1712,7 +1765,7 @@ export class CalendarStore {
             randomUUID(),
             cal.id,
             ev.uid,
-            ev.title.slice(0, MAX_TITLE_LEN),
+            title,
             ev.description,
             ev.location,
             ev.url,
@@ -1730,6 +1783,22 @@ export class CalendarStore {
             ts,
           );
           created++;
+        }
+      }
+      if (opts.pruneMissing) {
+        const rows = this.db.all<{ id: string; uid: string; recurrence_id: string | null; tracked: number }>(
+          `SELECT e.id, e.uid, e.recurrence_id, f.event_id IS NOT NULL AS tracked
+             FROM calendar_events e LEFT JOIN calendar_feed_events f ON f.event_id=e.id AND f.calendar_id=e.calendar_id
+            WHERE e.calendar_id = ?`,
+          cal.id,
+        );
+        for (const row of rows) {
+          const seen = seenKeys.has(eventKey(row.uid, row.recurrence_id));
+          if (seen && !row.tracked) {
+            this.db.run("INSERT OR REPLACE INTO calendar_feed_events(event_id,calendar_id) VALUES(?,?)", row.id, cal.id);
+          } else if (!seen && row.tracked) {
+            this.db.run("DELETE FROM calendar_events WHERE id = ?", row.id);
+          }
         }
       }
     });
@@ -1783,12 +1852,19 @@ export class CalendarStore {
     if (cal.source !== "ics" || !cal.sourceUrl) {
       throw new EtudeError(`calendar "${cal.name}" is not an .ics subscription`, 400);
     }
+    const refresh = Symbol();
+    this.refreshes.set(id, refresh);
     try {
       const text = await fetchSubscribedIcs(cal.sourceUrl, opts);
-      const parsed = parseIcs(text);
-      const result = this.importIcs({ calendarId: cal.id, ics: text });
+      const current = this.getCalendar(id);
+      if (this.refreshes.get(id) !== refresh || current.sourceUrl !== cal.sourceUrl) {
+        throw new EtudeError("calendar refresh superseded", 409);
+      }
+      if (!text.trim()) throw new EtudeError("ics content cannot be empty", 400);
+      const parsed = parseIcs(text, { requireComplete: true });
+      const result = this.upsertParsedIcs(current, parsed, { pruneMissing: true });
       const ts = this.nowIso();
-      const nextName = adoptFeedName && parsed.name ? parsed.name.slice(0, MAX_NAME_LEN) : cal.name;
+      const nextName = adoptFeedName && parsed.name && current.name === cal.name ? parsed.name.slice(0, MAX_NAME_LEN) : current.name;
       this.db.run(
         "UPDATE calendars SET name = ?, last_synced_at = ?, sync_error = NULL, updated_at = ? WHERE id = ?",
         nextName,
@@ -1799,8 +1875,12 @@ export class CalendarStore {
       return { ...result, calendar: this.getCalendar(cal.id) };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.db.run("UPDATE calendars SET sync_error = ?, updated_at = ? WHERE id = ?", msg.slice(0, 500), this.nowIso(), cal.id);
+      if (this.refreshes.get(id) === refresh) {
+        this.db.run("UPDATE calendars SET sync_error = ?, updated_at = ? WHERE id = ? AND source_url = ?", msg.slice(0, 500), this.nowIso(), cal.id, cal.sourceUrl);
+      }
       throw err;
+    } finally {
+      if (this.refreshes.get(id) === refresh) this.refreshes.delete(id);
     }
   }
 

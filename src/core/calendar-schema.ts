@@ -57,6 +57,12 @@ CREATE INDEX IF NOT EXISTS calendar_events_calendar ON calendar_events(calendar_
 CREATE INDEX IF NOT EXISTS calendar_events_uid ON calendar_events(uid);
 CREATE INDEX IF NOT EXISTS calendar_events_range ON calendar_events(start_at, end_at);
 CREATE INDEX IF NOT EXISTS calendar_events_lookup ON calendar_events(calendar_id, uid, recurrence_id);
+
+-- Only rows seen in a successful feed refresh are eligible for subscription pruning.
+CREATE TABLE IF NOT EXISTS calendar_feed_events (
+  event_id TEXT PRIMARY KEY REFERENCES calendar_events(id) ON DELETE CASCADE,
+  calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE
+);
 `;
 
 /** Creates the calendar tables and indexes idempotently (compatible with node:sqlite and sqlite-wasm). */

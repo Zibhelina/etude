@@ -11,11 +11,15 @@ import { EtudeError } from "./errors.ts";
 export function notePaths(list: NoteSummary[]): Map<string, string> {
   const by = new Map(list.map((n) => [n.id, n]));
   const out = new Map<string, string>();
+  const visiting = new Set<string>();
   const pathOf = (n: NoteSummary): string => {
     const known = out.get(n.id);
     if (known !== undefined) return known;
+    if (visiting.has(n.id)) return n.title;
+    visiting.add(n.id);
     const parent = n.parentId ? by.get(n.parentId) : undefined;
-    const p = parent ? `${pathOf(parent)}/${n.title}` : n.title;
+    const p = parent && !visiting.has(parent.id) ? `${pathOf(parent)}/${n.title}` : n.title;
+    visiting.delete(n.id);
     out.set(n.id, p);
     return p;
   };
@@ -35,12 +39,17 @@ export function findByPath(list: NoteSummary[], ref: string): NoteSummary[] {
     if (!kids.has(k)) kids.set(k, []);
     kids.get(k)!.push(n);
   }
-  const walk = (rest: string, parent: string | null, eq: (a: string, b: string) => boolean): NoteSummary[] => {
+  const walk = (rest: string, parent: string | null, eq: (a: string, b: string) => boolean, seen = new Set<string>()): NoteSummary[] => {
     const hits: NoteSummary[] = [];
     for (const c of kids.get(parent) ?? []) {
+      if (seen.has(c.id)) continue;
       if (eq(rest, c.title)) hits.push(c);
       const head = rest.slice(0, c.title.length);
-      if (rest.length > c.title.length && rest[c.title.length] === "/" && eq(head, c.title)) hits.push(...walk(rest.slice(c.title.length + 1), c.id, eq));
+      if (rest.length > c.title.length && rest[c.title.length] === "/" && eq(head, c.title)) {
+        seen.add(c.id);
+        hits.push(...walk(rest.slice(c.title.length + 1), c.id, eq, seen));
+        seen.delete(c.id);
+      }
     }
     return hits;
   };
@@ -60,16 +69,19 @@ export function treeText(list: NoteSummary[], opts: { root?: string | null; dept
   }
   const lines: string[] = [];
   const max = opts.depth ?? Infinity;
+  const seen = new Set<string>();
   const walk = (parent: string | null, depth: number) => {
     if (depth >= max) return;
     for (const n of kids.get(parent) ?? []) {
+      if (seen.has(n.id)) continue;
+      seen.add(n.id);
       lines.push(`${"  ".repeat(depth)}${n.title}${KIND_MARK[n.kind] ?? ""}  ${n.id.slice(0, 8)}`);
       walk(n.id, depth + 1);
     }
   };
   if (opts.root) {
     const r = list.find((n) => n.id === opts.root);
-    if (r) lines.push(`${r.title}${KIND_MARK[r.kind] ?? ""}  ${r.id.slice(0, 8)}`);
+    if (r) (seen.add(r.id), lines.push(`${r.title}${KIND_MARK[r.kind] ?? ""}  ${r.id.slice(0, 8)}`));
     walk(opts.root, 1);
   } else walk(null, 0);
   return lines.join("\n");

@@ -555,10 +555,6 @@ export class AcpConnection {
     const id = typeof u.toolCallId === "string" && u.toolCallId ? u.toolCallId : "";
     if (!id) return;
     const st = typeof u.status === "string" ? u.status : "";
-    const rawTitle = u.args?.toolSummary || u.rawInput?.toolSummary || u.title || u.name || u.kind || "Background process";
-    const title = String(rawTitle).replace(/\s+/g, " ").trim().slice(0, 120) || "Background process";
-    const name = String(u.name ?? u.kind ?? "tool").slice(0, 60);
-    const kind = typeof u.kind === "string" ? u.kind : undefined;
     if (st === "in_progress" || st === "pending") {
       let m = this.activeTools.get(sessionId);
       if (!m) {
@@ -566,6 +562,10 @@ export class AcpConnection {
         this.activeTools.set(sessionId, m);
       }
       const prev = m.get(id);
+      const rawTitle = u.args?.toolSummary || u.rawInput?.toolSummary || u.title || prev?.title || u.name || u.kind || "Background process";
+      const title = String(rawTitle).replace(/\s+/g, " ").trim().slice(0, 120) || prev?.title || "Background process";
+      const name = String(u.name ?? prev?.name ?? u.kind ?? "tool").slice(0, 60);
+      const kind = typeof u.kind === "string" ? u.kind : undefined;
       const outOfTurn = !this.turns.has(sessionId);
       const background = prev ? prev.background || (outOfTurn && st === "in_progress") : outOfTurn && st === "in_progress";
       m.set(id, { id, name, title, ...(kind ? { kind } : prev?.kind ? { kind: prev.kind } : {}), startedAt: prev?.startedAt ?? Date.now(), status: st, background });
@@ -597,22 +597,24 @@ export class AcpConnection {
         cur = next;
       }
     } finally {
-      this.turns.delete(sessionId);
-      const m = this.activeTools.get(sessionId);
-      if (m) {
-        let changed = false;
-        for (const [id, t] of [...m]) {
-          if (settled && t.status === "in_progress") {
-            if (!t.background) {
-              t.background = true;
-              changed = true;
+      if (this.turns.get(sessionId) === entry) {
+        this.turns.delete(sessionId);
+        const m = this.activeTools.get(sessionId);
+        if (m) {
+          let changed = false;
+          for (const [id, t] of [...m]) {
+            if (settled && t.status === "in_progress") {
+              if (!t.background) {
+                t.background = true;
+                changed = true;
+              }
+            } else if (!t.background) {
+              m.delete(id);
             }
-          } else if (!t.background) {
-            m.delete(id);
           }
+          if (m.size === 0) this.activeTools.delete(sessionId);
+          if (changed) this.notifyTasks(sessionId);
         }
-        if (m.size === 0) this.activeTools.delete(sessionId);
-        if (changed) this.notifyTasks(sessionId);
       }
     }
   }

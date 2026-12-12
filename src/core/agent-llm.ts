@@ -65,30 +65,44 @@ async function readSse(body: ReadableStream<Uint8Array>, on: (data: any) => bool
   const abort = () => reader.cancel().catch(() => {});
   signal?.addEventListener("abort", abort, { once: true });
   let doneReading = false;
+  const processBlock = (block: string): boolean => {
+    for (const line of block.split(/\r?\n/)) {
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      let data: any;
+      try {
+        data = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+      if (on(data) === true) return true;
+    }
+    return false;
+  };
   try {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) {
         doneReading = true;
+        if (!signal?.aborted) {
+          buffer += decoder.decode();
+          let m: RegExpExecArray | null;
+          while ((m = /\r?\n\r?\n/.exec(buffer)) !== null) {
+            const block = buffer.slice(0, m.index);
+            buffer = buffer.slice(m.index + m[0].length);
+            if (processBlock(block)) return;
+          }
+          if (buffer.trim()) processBlock(buffer);
+        }
         break;
       }
       buffer += decoder.decode(value, { stream: true });
-      let cut: number;
-      while ((cut = buffer.search(/\r?\n\r?\n/)) >= 0) {
-        const block = buffer.slice(0, cut);
-        buffer = buffer.slice(cut + (buffer[cut] === "\r" ? 4 : 2));
-        for (const line of block.split(/\r?\n/)) {
-          if (!line.startsWith("data:")) continue;
-          const payload = line.slice(5).trim();
-          if (!payload || payload === "[DONE]") continue;
-          let data: any;
-          try {
-            data = JSON.parse(payload);
-          } catch {
-            continue;
-          }
-          if (on(data) === true) return;
-        }
+      let m: RegExpExecArray | null;
+      while ((m = /\r?\n\r?\n/.exec(buffer)) !== null) {
+        const block = buffer.slice(0, m.index);
+        buffer = buffer.slice(m.index + m[0].length);
+        if (processBlock(block)) return;
       }
     }
   } finally {

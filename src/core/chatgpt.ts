@@ -1017,28 +1017,43 @@ export async function chatGptResponses(req: ResponsesRequest): Promise<Responses
         break;
     }
   };
+  const processBlock = (block: string) => {
+    for (const line of block.split(/\r?\n/)) {
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        handle(JSON.parse(payload));
+      } catch (e) {
+        if (e instanceof ChatGptError) failure = e;
+        else failure = new ChatGptError(`couldn't read ChatGPT's stream: ${(e as Error).message}`, "bad_stream");
+      }
+      if (failure) break;
+    }
+  };
   // A reader loop: WebKit's ReadableStream has no async iterator.
   const reader = res.body.getReader();
   for (;;) {
     const { done, value: chunk } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(chunk, { stream: true });
-    let cut: number;
-    while ((cut = buffer.search(/\r?\n\r?\n/)) >= 0) {
-      const block = buffer.slice(0, cut);
-      buffer = buffer.slice(cut + (buffer[cut] === "\r" ? 4 : 2));
-      for (const line of block.split(/\r?\n/)) {
-        if (!line.startsWith("data:")) continue;
-        const payload = line.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        try {
-          handle(JSON.parse(payload));
-        } catch (e) {
-          if (e instanceof ChatGptError) failure = e;
-          else failure = new ChatGptError(`couldn't read ChatGPT's stream: ${(e as Error).message}`, "bad_stream");
-        }
+    if (done) {
+      buffer += decoder.decode();
+      let m: RegExpExecArray | null;
+      while ((m = /\r?\n\r?\n/.exec(buffer)) !== null) {
+        const block = buffer.slice(0, m.index);
+        buffer = buffer.slice(m.index + m[0].length);
+        processBlock(block);
+        if (failure || completed) break;
       }
-      if (failure) break;
+      if (!failure && !completed && buffer.trim()) processBlock(buffer);
+      break;
+    }
+    buffer += decoder.decode(chunk, { stream: true });
+    let m: RegExpExecArray | null;
+    while ((m = /\r?\n\r?\n/.exec(buffer)) !== null) {
+      const block = buffer.slice(0, m.index);
+      buffer = buffer.slice(m.index + m[0].length);
+      processBlock(block);
+      if (failure || completed) break;
     }
     if (failure || completed) break;
   }

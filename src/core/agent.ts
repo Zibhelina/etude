@@ -2650,6 +2650,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   /** Sessions opened to read an agent's pickers before any chat needed one; the next new chat with that agent and cwd takes it. */
   private spare = new Map<string, { sessionId: string; cwd: string }>();
+  /** In-flight warm session opens keyed by connection + cwd so concurrent controls requests never spawn duplicate ACP sessions. */
+  private warming = new WeakMap<AcpConnection, Map<string, Promise<string>>>();
 
   /** The chat's own session with its agent: still open in this process, reloaded if the agent can, else a new one. */
   private async acpSession(def: AcpAgentDef, convId: string): Promise<{ conn: AcpConnection; init: Awaited<ReturnType<AcpConnection["start"]>>; sessionId: string; fresh: boolean; customCwd?: string }> {
@@ -2767,14 +2769,34 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         const c: AcpConnection = (await this.pool()).get(def);
         await c.start();
         const warmCwd = typeof row.cwd === "string" && row.cwd.trim() ? agentCwd({ cwd: row.cwd }) : agentCwd(def);
-        const waiting = this.spare.get(def.id);
-        let sid = waiting && waiting.cwd === warmCwd && c.sessions.has(waiting.sessionId) ? waiting.sessionId : undefined;
+        const inflight = this.warming.get(c)?.get(warmCwd);
+        let sid: string | undefined;
+        if (inflight) {
+          sid = await inflight;
+        } else {
+          const waiting = this.spare.get(def.id);
+          sid = waiting && waiting.cwd === warmCwd && c.sessions.has(waiting.sessionId) ? waiting.sessionId : undefined;
+        }
         if (!sid) {
-          sid = await c.newSession(warmCwd, [etudeMcpServer(this.etude.path, this.etude.home)]);
-          this.spare.set(def.id, { sessionId: sid, cwd: warmCwd });
-          // Agents list their slash commands just after the session opens (Claude Code, Hermes): wait a moment for them.
-          const opened = sid;
-          for (let i = 0; i < 30 && !c.sessionInfo.get(opened)?.commandList; i++) await new Promise((r) => setTimeout(r, 100));
+          let pending = this.warming.get(c);
+          if (!pending) {
+            pending = new Map();
+            this.warming.set(c, pending);
+          }
+          let opening = pending.get(warmCwd);
+          if (!opening) {
+            opening = (async () => {
+              const opened = await c.newSession(warmCwd, [etudeMcpServer(this.etude.path, this.etude.home)]);
+              this.spare.set(def.id, { sessionId: opened, cwd: warmCwd });
+              // Agents list their slash commands just after the session opens (Claude Code, Hermes): wait a moment for them.
+              for (let i = 0; i < 30 && !c.sessionInfo.get(opened)?.commandList; i++) await new Promise((r) => setTimeout(r, 100));
+              return opened;
+            })().finally(() => {
+              if (pending.get(warmCwd) === opening) pending.delete(warmCwd);
+            });
+            pending.set(warmCwd, opening);
+          }
+          sid = await opening;
         }
         kept = sessionOptionsOf(c.sessionInfo.get(sid));
         this.rememberControls(def, kept);

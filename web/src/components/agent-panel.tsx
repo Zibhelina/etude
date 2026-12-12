@@ -465,14 +465,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       return;
     }
     let on = true;
+    const ac = new AbortController();
     const seq = ++controlsSeq.current;
     setOffered(null);
     setUsage(null);
-    if (!convId) setPicks({});
+    if (!convId) setPicks((prev) => (Object.keys(prev).length ? {} : prev));
     const harness = convId ? picksRef.current.harness : undefined;
     const run = () => {
       agentApi
-        .controls(convId, profile.id, true, harness)
+        .controls(convId, profile.id, true, harness, ac.signal)
         .then((c) => {
           if (!on || seq !== controlsSeq.current) return;
           setOffered(c);
@@ -480,11 +481,12 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         })
         .catch(() => {});
     };
-    // Debounce empty-chat profile switches so spinning through agents on the coin only warms the one you land on.
-    const t = !convId && !first ? window.setTimeout(run, 280) : null;
+    // Debounce empty-chat profile switches longer than a ~467ms coin flip so spinning through agents on the coin only warms the one you land on.
+    const t = !convId && !first ? window.setTimeout(run, 650) : null;
     if (t == null) run();
     return () => {
       on = false;
+      ac.abort();
       if (t != null) window.clearTimeout(t);
     };
   }, [convId, profile.id]);
@@ -512,7 +514,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const bgTasks = convId && isExternalChat && bgState.convId === convId ? bgState.tasks : [];
   useEffect(() => {
     if (!convId || !isExternalChat) {
-      setBgState({ convId: "", tasks: [] });
+      setBgState((prev) => (prev.convId === "" && prev.tasks.length === 0 ? prev : { convId: "", tasks: [] }));
       return;
     }
     const ctl = new AbortController();
@@ -694,7 +696,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     setPendingCwd(null);
     setLive(null);
     setResume(null);
-    setBgState({ convId: "", tasks: [] });
+    setBgState((prev) => (prev.convId === "" && prev.tasks.length === 0 ? prev : { convId: "", tasks: [] }));
     kept.current.set(null);
   }, []);
 

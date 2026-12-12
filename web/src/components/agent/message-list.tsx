@@ -324,7 +324,7 @@ export const EmptyState = memo(function EmptyState({
   const nextAfterBanner = useMemo(() => {
     if (!profile || !onPickProfile) return null;
     const avail = profiles.filter((p) => p.available);
-    if (avail.length <= 1) return null;
+    if (!avail.length) return null;
     const idx = avail.findIndex((p) => p.id === profile.id);
     const next = avail[(idx + 1) % avail.length];
     return next && next.id !== profile.id ? next : null;

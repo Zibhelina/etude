@@ -336,3 +336,16 @@ test("an agent's pickers: read, picked before the first message, changed after, 
   a.closeAgents();
   e.close();
 });
+
+test("concurrent warm controls requests share a single ACP session", async () => {
+  const { e, a } = await setup();
+  const results = await Promise.all(Array.from({ length: 6 }, () => a.controls(null, "p-fake", true)));
+  for (const r of results) {
+    assert.deepEqual(r.controls.map((c) => c.id), ["edit_approval_policy", "model", "reasoning_effort"]);
+  }
+  const conn = (a as any).acp?.peek("fake");
+  assert.ok(conn);
+  assert.equal(conn.sessions.size, 1);
+  a.closeAgents();
+  e.close();
+});

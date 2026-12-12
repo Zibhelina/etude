@@ -66,27 +66,45 @@ export const AgentCoin = memo(function AgentCoin({
   const cycle = useMemo(() => profiles.filter((p) => p.available), [profiles]);
   const [activeSide, setActiveSide] = useState<0 | 1>(0);
   const [faces, setFaces] = useState<[ProfileView, ProfileView]>([profile, profile]);
+  const [settleSeq, setSettleSeq] = useState(0);
+  const facesRef = useRef<[ProfileView, ProfileView]>(faces);
+  const setFacesSynced = (updater: (prev: [ProfileView, ProfileView]) => [ProfileView, ProfileView]) => {
+    const next = updater(facesRef.current);
+    if (next === facesRef.current) return;
+    facesRef.current = next;
+    setFaces(next);
+  };
   const btnRef = useRef<HTMLButtonElement>(null);
   const tiltRef = useRef<HTMLSpanElement>(null);
   const rotorRef = useRef<HTMLSpanElement>(null);
   const angleRef = useRef(0);
   const targetRef = useRef(0);
+  const targetSlotRef = useRef(0);
   const velRef = useRef(0);
   const flipRafRef = useRef(0);
   const flippingRef = useRef(false);
+  const pendingProfileIdRef = useRef<string | null>(null);
+  const deferredFaceRef = useRef<{ side: 0 | 1; swapAt: number; profile: ProfileView } | null>(null);
   const onFlipChangeRef = useRef(onFlipChange);
   onFlipChangeRef.current = onFlipChange;
 
   // Keep the target face synced when the profile changes externally (switcher dropdown or tab switch).
   useEffect(() => {
-    setFaces((prev) => {
+    if (pendingProfileIdRef.current === profile.id) {
+      pendingProfileIdRef.current = null;
+    } else if (!flippingRef.current) {
+      pendingProfileIdRef.current = null;
+    }
+    if (pendingProfileIdRef.current && pendingProfileIdRef.current !== profile.id) return;
+    if (deferredFaceRef.current) return;
+    setFacesSynced((prev) => {
       const cur = prev[activeSide];
       if (cur.id === profile.id && cur.avatar === profile.avatar && cur.name === profile.name) return prev;
       const next: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
       next[activeSide] = profile;
       return next;
     });
-  }, [profile, activeSide]);
+  }, [profile, activeSide, settleSeq]);
 
   useEffect(() => () => {
     if (flipRafRef.current) cancelAnimationFrame(flipRafRef.current);
@@ -163,31 +181,40 @@ export const AgentCoin = memo(function AgentCoin({
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", reset);
       window.removeEventListener("blur", reset);
-      if (raf) cancelAnimationFrame(raf);
+      reset();
     };
   }, [disabled]);
 
+  const pickNextInCycle = (baseId: string) => {
+    if (!cycle.length) return null;
+    const idx = cycle.findIndex((p) => p.id === baseId);
+    const candidate = cycle[(idx + 1) % cycle.length];
+    return candidate && candidate.id !== baseId ? candidate : null;
+  };
+
   const nextProfile = useMemo(() => {
-    if (cycle.length <= 1) return null;
+    if (!cycle.length) return null;
     const idx = cycle.findIndex((p) => p.id === profile.id);
     const candidate = cycle[(idx + 1) % cycle.length];
     return candidate && candidate.id !== profile.id ? candidate : null;
   }, [cycle, profile.id]);
 
-  const startSpin = (newTarget: number, kick: boolean) => {
-    targetRef.current = newTarget;
-    if (kick && velRef.current < 360) velRef.current = 360;
+  const startSpin = (newSlot: number, kick: boolean) => {
+    targetSlotRef.current = newSlot;
+    targetRef.current = newSlot * 180;
+    if (kick && velRef.current < 480) velRef.current = 480;
     if (!flippingRef.current) {
       flippingRef.current = true;
       onFlipChangeRef.current?.(true);
     }
     if (flipRafRef.current) return;
     let lastTs = 0;
-    const K = 250;
-    const C = 23;
+    // Near-critically damped spring (zeta ~ 0.92): crisp turn without backward wobble on rapid clicks.
+    const K = 320;
+    const C = 33;
     const step = (ts: number) => {
       flipRafRef.current = 0;
-      const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.05) : 1 / 60;
+      const dt = lastTs ? Math.min(Math.max((ts - lastTs) / 1000, 0), 0.05) : 1 / 60;
       lastTs = ts;
       // Sub-step so spring dynamics stay identical across 60Hz–240Hz displays.
       const subSteps = Math.max(1, Math.ceil(dt * 120));
@@ -199,17 +226,39 @@ export const AgentCoin = memo(function AgentCoin({
         v += (K * (target - x) - C * v) * h;
         x += v * h;
       }
-      if (Math.abs(target - x) < 0.25 && Math.abs(v) < 2) {
+      if (deferredFaceRef.current && x >= deferredFaceRef.current.swapAt) {
+        const pendingFace = deferredFaceRef.current;
+        deferredFaceRef.current = null;
+        setFacesSynced((prev) => {
+          const updated: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
+          updated[pendingFace.side] = pendingFace.profile;
+          return updated;
+        });
+      }
+      if (Math.abs(target - x) < 0.35 && Math.abs(v) < 3) {
+        if (deferredFaceRef.current) {
+          const pendingFace = deferredFaceRef.current;
+          deferredFaceRef.current = null;
+          setFacesSynced((prev) => {
+            const updated: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
+            updated[pendingFace.side] = pendingFace.profile;
+            return updated;
+          });
+        }
         // Normalize settled angle to 0° or 180° so rapid flips never accumulate huge transforms.
-        const settled = ((Math.round(target / 180) % 2) + 2) % 2 === 0 ? 0 : 180;
+        const settledSlot = ((targetSlotRef.current % 2) + 2) % 2;
+        const settled = settledSlot * 180;
         angleRef.current = settled;
         targetRef.current = settled;
+        targetSlotRef.current = settledSlot;
         velRef.current = 0;
+        pendingProfileIdRef.current = null;
         if (rotorRef.current) rotorRef.current.style.transform = `rotateY(${settled}deg)`;
         if (flippingRef.current) {
           flippingRef.current = false;
           onFlipChangeRef.current?.(false);
         }
+        setSettleSeq((n) => n + 1);
         return;
       }
       angleRef.current = x;
@@ -223,38 +272,70 @@ export const AgentCoin = memo(function AgentCoin({
   const flip = () => {
     if (disabled) return;
     const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (nextProfile && onPick) {
+    const baseId = pendingProfileIdRef.current ?? profile.id;
+    const picked = pickNextInCycle(baseId);
+
+    if (picked && onPick) {
+      pendingProfileIdRef.current = picked.id;
       if (reduced) {
-        setFaces((prev) => {
+        if (flipRafRef.current) {
+          cancelAnimationFrame(flipRafRef.current);
+          flipRafRef.current = 0;
+        }
+        deferredFaceRef.current = null;
+        const settled = activeSide * 180;
+        angleRef.current = settled;
+        targetRef.current = settled;
+        targetSlotRef.current = activeSide;
+        velRef.current = 0;
+        if (rotorRef.current) rotorRef.current.style.transform = `rotateY(${settled}deg)`;
+        if (flippingRef.current) {
+          flippingRef.current = false;
+          onFlipChangeRef.current?.(false);
+        }
+        setFacesSynced((prev) => {
           const updated: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
-          updated[activeSide] = nextProfile;
+          updated[activeSide] = picked;
           return updated;
         });
-        onPick(nextProfile.id);
+        onPick(picked.id);
         return;
       }
-      // Write the incoming profile onto whichever face is currently hidden from the camera
-      // and cap target lead to one half-turn ahead, preventing lag debt or mid-air face flashes.
+      // Reuse the hidden face if it already holds the next profile so rapid clicks never duplicate the same
+      // profile onto both faces; otherwise advance at least one half-turn, capped at +2 slots ahead.
       const curSlot = Math.floor((angleRef.current + 90) / 180);
       const facingSide: 0 | 1 = ((curSlot % 2) + 2) % 2 === 0 ? 0 : 1;
       const hiddenSide: 0 | 1 = facingSide === 0 ? 1 : 0;
       const wasFlipping = flippingRef.current;
-      setFaces((prev) => {
-        const updated: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
-        if (!wasFlipping) updated[facingSide] = profile;
-        updated[hiddenSide] = nextProfile;
-        return updated;
-      });
-      setActiveSide(hiddenSide);
-      startSpin((curSlot + 1) * 180, wasFlipping);
-      onPick(nextProfile.id);
+      const nextSlot =
+        facesRef.current[hiddenSide].id === picked.id
+          ? curSlot + 1
+          : Math.min(curSlot + 2, Math.max(curSlot + 1, targetSlotRef.current + 1));
+      const targetSide: 0 | 1 = ((nextSlot % 2) + 2) % 2 === 0 ? 0 : 1;
+      if (targetSide === facingSide) {
+        // Wait until the visible face turns edge-on (past curSlot * 180 + 90°) before swapping it.
+        deferredFaceRef.current = { side: targetSide, swapAt: curSlot * 180 + 90, profile: picked };
+      } else {
+        deferredFaceRef.current = null;
+        setFacesSynced((prev) => {
+          const updated: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
+          if (!wasFlipping) updated[facingSide] = profile;
+          updated[targetSide] = picked;
+          return updated;
+        });
+      }
+      setActiveSide(targetSide);
+      startSpin(nextSlot, wasFlipping);
+      onPick(picked.id);
     } else if (!reduced) {
       // Only one available agent: full 360° coin spin landing back on itself.
+      deferredFaceRef.current = null;
       const curSlot = Math.floor((angleRef.current + 90) / 180);
-      const nextSide: 0 | 1 = (((curSlot + 2) % 2) + 2) % 2 === 0 ? 0 : 1;
-      setFaces([profile, profile]);
+      const nextSlot = curSlot + 2;
+      const nextSide: 0 | 1 = ((nextSlot % 2) + 2) % 2 === 0 ? 0 : 1;
+      setFacesSynced(() => [profile, profile]);
       setActiveSide(nextSide);
-      startSpin((curSlot + 2) * 180, flippingRef.current);
+      startSpin(nextSlot, flippingRef.current);
     }
   };
 
@@ -270,7 +351,7 @@ export const AgentCoin = memo(function AgentCoin({
       aria-label={label}
       title={title}
       data-agent-coin={profile.id}
-      className="agent-coin-btn relative shrink-0 cursor-pointer rounded-full outline-ring focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-default disabled:opacity-60"
+      className="agent-coin-btn relative shrink-0 cursor-pointer rounded-full outline-ring select-none focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-default disabled:opacity-60"
       style={{ width: size, height: size }}
     >
       <span ref={tiltRef} className="agent-coin-tilt block size-full">

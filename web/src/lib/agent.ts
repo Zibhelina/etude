@@ -219,8 +219,13 @@ function agentHttpError(res: Response, data: AgentErrorData | null): Error {
   return Object.assign(new Error(translateApiError(message, code)), code ? { code } : {}, data?.provider ? { provider: data.provider } : {});
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await etudeFetch(path, { method, headers: headers(body !== undefined || method !== "GET"), body: body !== undefined ? JSON.stringify(body) : method !== "GET" ? "{}" : undefined });
+async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await etudeFetch(path, {
+    method,
+    headers: headers(body !== undefined || method !== "GET"),
+    body: body !== undefined ? JSON.stringify(body) : method !== "GET" ? "{}" : undefined,
+    ...(signal ? { signal } : {}),
+  });
   const text = await res.text();
   const data = safeJsonParse<T & AgentErrorData>(text);
   if (!res.ok) throw agentHttpError(res, data);
@@ -253,7 +258,8 @@ export const agentApi = {
   pin: (id: string, pinned: boolean) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { pinned }),
   search: (q: string) => call<{ results: { id: string; snippet: string; role: "title" | "user" | "assistant" }[] }>("GET", `/api/agent/conversations/search?q=${enc(q)}`),
   rename: (id: string, title: string) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { title }),
-  controls: (conv: string | null, profile: string, warm = false, harness?: string) => call<ChatControls>("GET", `/api/agent/controls?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}${warm ? "&warm=1" : ""}${harness ? `&harness=${enc(harness)}` : ""}`),
+  controls: (conv: string | null, profile: string, warm = false, harness?: string, signal?: AbortSignal) =>
+    call<ChatControls>("GET", `/api/agent/controls?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}${warm ? "&warm=1" : ""}${harness ? `&harness=${enc(harness)}` : ""}`, undefined, signal),
   refreshControls: (conv: string | null, profile: string) => call<ChatControls>("POST", `/api/agent/controls/refresh?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}`),
   setControl: (conv: string, id: string, value: string, confirmed = false) => call<ChatControls>("PUT", `/api/agent/conversations/${enc(conv)}/controls/${enc(id)}`, { value, ...(confirmed ? { confirmed } : {}) }),
   confirm: (turn: string, callId: string, allow: boolean, optionId?: string) => call("POST", `/api/agent/turns/${enc(turn)}/confirm`, { callId, allow, ...(optionId ? { optionId } : {}) }),

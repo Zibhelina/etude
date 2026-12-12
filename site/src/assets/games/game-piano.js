@@ -504,6 +504,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   const on = (target, event, handler) => target.addEventListener(event, handler, { signal });
   const piano = instrument(assetBase, signal);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const touch = matchMedia("(max-width: 979px) and (hover: none), (max-width: 640px)");
   const solved = new Set(), held = new Map(), keymap = new Map();
   const flashes = new Map(), effects = [];
   const LEARN = 0, RHYTHM = 1, LISTEN = 2;
@@ -519,7 +520,9 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   };
 
   function keyboard() {
-    [lo, hi] = width && width <= 500 ? [[57, 77], [48, 67], [57, 81]][level] : piece.range;
+    // Include every melody pitch, bounded by natural keys on both sides.
+    const compactRanges = touch.matches ? [[60, 77], [55, 67], [65, 81]] : [[57, 77], [48, 67], [57, 81]];
+    [lo, hi] = width && width <= 500 ? compactRanges[level] : piece.range;
     lanes = layout(...piece.range, [65, 60, 67][level]);
     keymap.clear();
     keys.replaceChildren();
@@ -540,8 +543,8 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       el.style.width = `${k.w * 100}%`;
       if (k.m % 12 === 0) el.dataset.c = "";
       el.dataset.note = k.m;
-      el.setAttribute("aria-label", `${name(k.m)} · ${k.cap}`);
-      el.innerHTML = `<span>${k.cap}</span>${k.black ? "" : `<b>${name(k.m, k.m % 12 === 0)}</b>`}`;
+      el.setAttribute("aria-label", touch.matches ? name(k.m) : `${name(k.m)} · ${k.cap}`);
+      el.innerHTML = touch.matches ? (k.black ? "" : `<b>${name(k.m)}</b>`) : `<span>${k.cap}</span>${k.black ? "" : `<b>${name(k.m, k.m % 12 === 0)}</b>`}`;
       keys.append(el);
       k.el = el;
       keymap.set(k.cap.toLowerCase(), k.m);
@@ -563,8 +566,9 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     if (run.done) help.textContent = piece.title;
     else if (!n) help.textContent = t("Last chord", "Acorde final");
     else {
-      const hint = demo ? t("Join in on", "Entre em") : mode === LEARN ? t("Press", "Toque em") : t("On the line", "Na linha");
-      help.innerHTML = `${hint} ${name(n.m)} <b>(${lanes.get(n.m).cap})</b>`;
+      const hint = demo ? t("Join in on", "Entre em") : mode === LEARN ? t(touch.matches ? "Tap" : "Press", "Toque em") : t("On the line", "Na linha");
+      if (touch.matches) help.textContent = `${hint} ${name(n.m)}`;
+      else help.innerHTML = `${hint} ${name(n.m)} <b>(${lanes.get(n.m).cap})</b>`;
     }
   }
 
@@ -650,7 +654,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
         k.state = state;
         k.el.className = "ph-key " + (k.black ? "ph-black " : "") + state;
         k.el.setAttribute("aria-pressed", !!down && f.kind !== "miss");
-        if (!k.black) k.el.lastElementChild.textContent = name(k.m, prompt || k.m % 12 === 0);
+        if (!k.black) k.el.lastElementChild.textContent = name(k.m, touch.matches || prompt || k.m % 12 === 0);
       }
     }
   }
@@ -1264,6 +1268,14 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     }
   }
 
+  on(touch, "change", () => {
+    releaseAll();
+    flashes.clear();
+    effects.length = 0;
+    keyboard();
+    updateKeys(performance.now());
+    status();
+  });
   reset(0, LEARN);
   resize();
   const size = new ResizeObserver(resize);

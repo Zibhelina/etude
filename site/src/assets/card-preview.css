@@ -34,3 +34,18 @@ body[data-mode=answer] .ch-board { max-width:340px }
   padding: .18rem .6rem; border-radius: 1rem; bottom: .15rem;
   width: max-content; max-width: 95%; white-space: normal; text-align: center;
 }
+
+@media (max-width: 979px) {
+  [data-compact] :is(.desktop-help, .iv-help, .iv-opt .e-key, .ty-hint, .bl-hint .kb, .tl-hint .kb, .ch-undo kbd, .sp-sub kbd, [data-i18n-slots="card.code.runShortcut"]) {
+    display: none;
+  }
+  [data-compact] .touch-help { margin: 0; font-size: .82rem; line-height: 1.5; }
+  [data-compact] .cd-kb.kb { flex-wrap: wrap; gap: 7px; }
+  [data-compact] .cd-kb.kb .kb-oct { flex-basis: 100%; max-width: 300px; }
+  [data-compact] .cd-bar button, [data-compact] .a3-work button { min-height: 44px; }
+  [data-compact] .pad .tools { flex-wrap: wrap; gap: 4px 2px; }
+  [data-compact] .pad .swatches { flex-wrap: wrap; justify-content: center; }
+  [data-compact] .sp-form { display: flex; gap: 8px; }
+  [data-compact] .sp-input { min-width: 0; }
+  [data-compact] .sp-input:disabled + button { display: none; }
+}

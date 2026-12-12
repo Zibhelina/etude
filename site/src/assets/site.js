@@ -27,6 +27,7 @@ if (SITE_I18N?.repertoire) {
 }
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const compact = matchMedia("(max-width: 979px)");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const tex = (s, display = false) => katex.renderToString(s, { throwOnError: false, displayMode: display, output: "html" });
 
@@ -480,6 +481,9 @@ function createCardRunner(box) {
     shortcutCheck();
   });
 
+  const syncLayout = () => post({ type: "demo-layout", compact: compact.matches });
+  compact.addEventListener("change", syncLayout);
+
   function clear() {
     clearTimeout(loadWatch);
     clearTimeout(loadingDelay);
@@ -494,14 +498,14 @@ function createCardRunner(box) {
     loader.classList.add("hide");
   }
 
-  function openSubject(sub, name, { silent = false } = {}) {
+  function openSubject(sub, name, { silent = false, initial } = {}) {
     types = SUBJECTS[sub];
     variantIdx.clear();
     $("[data-subject]", box).textContent = name;
     chips.innerHTML = types.map(t =>
       `<button role="tab" type="button" class="ex-chip" id="tab-${t}" aria-controls="practice-card" data-ex-type="${t}">${labels[t]}</button>`
     ).join("");
-    openType(types[0], { silent });
+    openType(initial ?? types[0], { silent });
   }
 
   async function openType(type, { fresh = false, silent = false } = {}) {
@@ -527,6 +531,7 @@ function createCardRunner(box) {
     $(".ex-count", box).textContent = `${pad(types.indexOf(type) + 1)} / ${pad(types.length)}`;
     ratings.hidden = advance.hidden = true;
     box.dataset.card = type;
+    if (compact.matches) $("[data-subject]", box).textContent = labels[type];
     verdictEl.replaceChildren();
     checkBtn.hidden = !!entry?.auto;
     checkBtn.disabled = !custom;
@@ -671,6 +676,7 @@ function createCardRunner(box) {
       clearTimeout(loadWatch);
       cur.phase = "answer";
       clearTimeout(loadingDelay);
+      if (compact.matches) syncLayout();
       cur.frame.classList.remove("loading");
       loader.classList.add("hide");
       verdictEl.replaceChildren();
@@ -1127,6 +1133,27 @@ function initPractice(gallery) {
   };
   let active, live = false, turning = false, trigger;
 
+  const list = $("[data-disc-types]", gallery);
+  function renderTypes() {
+    const types = SUBJECTS[active];
+    const options = compact.matches
+      ? types.map(t => `<button type="button" data-open-card="${t}">${esc(labels[t])}</button>`).join("")
+      : types.map(t => labels[t]).join(" · ");
+    list.innerHTML = `<strong>${types.length} cards</strong> ${options}`;
+    list.scrollLeft = 0;
+  }
+  compact.addEventListener("change", () => {
+    renderTypes();
+    if (live) {
+      const pick = picks.find(b => b.dataset.discPick === active);
+      $("[data-subject]", stage).textContent = compact.matches ? labels[stage.dataset.card] : pick.textContent;
+    }
+  });
+  list.addEventListener("click", e => {
+    const button = e.target.closest("[data-open-card]");
+    if (button) flip(true, button, button.dataset.openCard);
+  });
+
   function select(pick) {
     const sub = pick.dataset.discPick;
     if (turning) return;
@@ -1137,9 +1164,12 @@ function initPractice(gallery) {
     const animate = active && !reduced;
     active = sub;
     picks.forEach(b => b.setAttribute("aria-pressed", String(b === pick)));
-    const name = pick.textContent, types = SUBJECTS[sub];
-    const list = $("[data-disc-types]", gallery);
-    list.innerHTML = `<strong>${types.length} cards</strong> ${types.map(t => labels[t]).join(" · ")}`;
+    const name = pick.textContent;
+    renderTypes();
+    if (compact.matches) {
+      const rail = $(".mdisc-subjects", gallery);
+      rail.scrollTo({ left: pick.offsetLeft - (rail.clientWidth - pick.offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
+    }
     const metaEl = $("[data-disc-meta]", cover);
     const titleEl = $("[data-disc-title]", cover);
     const promptEl = $("[data-disc-prompt]", cover);
@@ -1174,7 +1204,7 @@ function initPractice(gallery) {
     }
   }
 
-  async function flip(open, from) {
+  async function flip(open, from, initial) {
     if (turning || live === open) return;
     turning = true;
     const specimen = $(".mdisc-specimen", gallery);
@@ -1183,7 +1213,7 @@ function initPractice(gallery) {
     if (open) {
       trigger = from;
       stage.hidden = false;
-      runner.openSubject(active, picks.find(b => b.dataset.discPick === active).textContent, { silent: true });
+      runner.openSubject(active, picks.find(b => b.dataset.discPick === active).textContent, { silent: true, initial });
     }
     cover.inert = stage.inert = true;
     cover.style.visibility = "";
@@ -1258,7 +1288,8 @@ function initPractice(gallery) {
         stage.scrollIntoView({ block: box.height > innerHeight - 90 ? "start" : "nearest", behavior: reduced ? "instant" : "smooth" });
       }
     }
-    (live ? $("[aria-selected=true]", stage) : trigger).focus({ preventScroll: true });
+    const focus = live ? $("[aria-selected=true]", stage) : trigger;
+    (focus?.isConnected ? focus : plate).focus({ preventScroll: true });
   }
   picks.forEach(pick => pick.addEventListener("click", () => select(pick)));
   select(picks[0]);
@@ -2003,6 +2034,18 @@ $$("[data-yt-embed]").forEach((box) => {
     wakeHud(1150);
   }, { once: true });
 });
+
+// Keep the import format with its label on a second line on phones.
+{
+  const trust = $(".hero-trust");
+  if (trust) {
+    const text = trust.textContent;
+    const phone = matchMedia("(max-width: 459px), (max-width: 915px) and (orientation: landscape)");
+    const wrap = () => { trust.textContent = phone.matches ? text.replace(/ · ([^·]+)$/, "\n$1") : text; };
+    if (phone.matches) wrap();
+    phone.addEventListener("change", wrap);
+  }
+}
 
 // Dynamic transparent navbar at the top over the crane hero (zero separator; switches to frosted bar on scroll)
 // On the hero screen only "etude" shows; scrolling down opens the folding origami crane logo beside it.

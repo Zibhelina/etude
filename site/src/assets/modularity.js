@@ -364,7 +364,10 @@ export function initArchitecture(root, PT = false) {
           <svg class="arch-vbridge" viewBox="0 0 24 120" preserveAspectRatio="none">
             <line x1="12" y1="0" x2="12" y2="120" />
           </svg>
-          <svg class="arch-mob-conduit" data-arch-mob-conduit aria-hidden="true"></svg>
+          <svg class="arch-mob-conduit" viewBox="0 0 8 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M4 0V100" stroke="currentColor" opacity=".4"/>
+            <path d="M4 0V100" stroke="currentColor" stroke-width="2" stroke-dasharray="7 43"/>
+          </svg>
           <div class="arch-hub" data-arch-hub>
             <img class="arch-hub-mark" src="${esc(hubSrc)}" alt="" width="44" height="44" decoding="async">
           </div>
@@ -429,8 +432,6 @@ export function initArchitecture(root, PT = false) {
 
   const stage = root.querySelector("[data-arch-stage]");
   const svg = root.querySelector("[data-arch-wires]");
-  const hubColEl = root.querySelector("[data-arch-hub-col]");
-  const mobSvg = root.querySelector("[data-arch-mob-conduit]");
   const mobPauseBtn = root.querySelector("[data-arch-mob-pause]");
   const hubEl = root.querySelector("[data-arch-hub]");
   const osEl = root.querySelector("[data-arch-os]");
@@ -443,7 +444,7 @@ export function initArchitecture(root, PT = false) {
   // Port mapping: 4 evenly balanced outgoing ports on .arch-os left edge
   const OUT_FRACS = [0.17, 0.39, 0.61, 0.83];
   const MOD_ORDER = ["notes", "cards", "memory", "agents"];
-  const mobileMQ = matchMedia("(max-width: 640px)");
+  const mobileMQ = matchMedia("(max-width: 979px)");
 
   // Wire element references rebuilt on resize
   const wireRefs = {
@@ -457,47 +458,22 @@ export function initArchitecture(root, PT = false) {
     outDot: new Map(),
   };
 
-  // Mobile radial conduit references (<= 640px)
-  const mobRefs = {
-    width: 0,
-    inBase: new Map(),
-    inHi: new Map(),
-    inDot: new Map(),
-    outBase: new Map(),
-    outHi: new Map(),
-    outDot: new Map(),
-  };
-
   let pinned = null; // { kind: 'node' | 'mod', id: string } | null
   let hovered = null; // { kind: 'node' | 'mod', id: string } | null
 
-  // Mobile 3D deck state (strictly active <= 640px)
-  let deckIndex = 0;
+  let mobileIndex = 0;
   let userPaused = reduced;
   let inView = true;
   let cycleTimer = 0;
 
   function activeSelection() {
     if (mobileMQ.matches) {
-      return { kind: "node", id: copy.nodes[deckIndex]?.id ?? copy.nodes[0].id };
+      return { kind: "node", id: copy.nodes[mobileIndex]?.id ?? copy.nodes[0].id };
     }
     return hovered ?? pinned;
   }
 
-  function syncDeckPositions() {
-    const total = nodeEls.length;
-    if (!mobileMQ.matches) {
-      nodeEls.forEach((el) => el.removeAttribute("data-deck-pos"));
-      return;
-    }
-    nodeEls.forEach((el, idx) => {
-      const pos = (idx - deckIndex + total) % total;
-      el.dataset.deckPos = String(pos);
-    });
-  }
-
   function applyState() {
-    syncDeckPositions();
     const sel = activeSelection();
     const activeNodes = new Set();
     const activeMods = new Set();
@@ -543,7 +519,7 @@ export function initArchitecture(root, PT = false) {
     modEls.forEach((el) => {
       const id = el.dataset.archMod;
       el.classList.toggle("is-active", activeMods.has(id));
-      const pressed = !mobileMQ.matches && pinned?.kind === "mod" && pinned.id === id;
+      const pressed = mobileMQ.matches ? activeMods.has(id) : pinned?.kind === "mod" && pinned.id === id;
       el.setAttribute("aria-pressed", String(pressed));
     });
 
@@ -557,25 +533,6 @@ export function initArchitecture(root, PT = false) {
     for (const [id, el] of wireRefs.outPort) el.classList.toggle("is-active", activeMods.has(id));
     for (const [id, el] of wireRefs.outDot) el.classList.toggle("is-active", activeMods.has(id));
 
-    for (const [id, el] of mobRefs.inBase) el.classList.toggle("is-active", activeNodes.has(id));
-    for (const [id, el] of mobRefs.inHi) {
-      el.classList.toggle("is-active", activeNodes.has(id));
-      el.style.stroke = activeTint;
-    }
-    for (const [id, el] of mobRefs.inDot) {
-      el.classList.toggle("is-active", activeNodes.has(id));
-      el.setAttribute("fill", activeTint);
-    }
-
-    for (const [id, el] of mobRefs.outBase) el.classList.toggle("is-active", activeMods.has(id));
-    for (const [id, el] of mobRefs.outHi) {
-      el.classList.toggle("is-active", activeMods.has(id));
-      el.style.stroke = activeTint;
-    }
-    for (const [id, el] of mobRefs.outDot) {
-      el.classList.toggle("is-active", activeMods.has(id));
-      el.setAttribute("fill", activeTint);
-    }
   }
 
   function addMotionDot(parent, pathId, color, durSec, beginSec, cls, radius = 3.2) {
@@ -701,127 +658,36 @@ export function initArchitecture(root, PT = false) {
   }
 
   function syncMobPlayback() {
-    const shouldPlay = mobileMQ.matches && !reduced && !userPaused && inView && !document.hidden;
+    const shouldPlay = mobileMQ.matches && !userPaused && inView && !document.hidden;
     stage.classList.toggle("is-mob-paused", !shouldPlay);
-    if (mobSvg) {
-      try {
-        if (shouldPlay) mobSvg.unpauseAnimations?.();
-        else mobSvg.pauseAnimations?.();
-      } catch {}
-    }
     if (cycleTimer) {
       clearInterval(cycleTimer);
       cycleTimer = 0;
     }
     if (shouldPlay) {
       cycleTimer = window.setInterval(() => {
-        deckIndex = (deckIndex + 1) % copy.nodes.length;
+        mobileIndex = (mobileIndex + 1) % copy.nodes.length;
         applyState();
       }, 2800);
     }
   }
 
-  function drawMobConduit() {
-    if (!mobSvg || !mobileMQ.matches || getComputedStyle(mobSvg).display === "none") return;
-
-    const rect = (hubColEl || stage).getBoundingClientRect();
-    const w = Math.max(240, Math.round(rect.width));
-    const h = 142;
-    if (mobRefs.width === w && mobSvg.childNodes.length > 0) {
-      applyState();
-      return;
-    }
-    mobRefs.width = w;
-
-    const cx = w / 2;
-    const cy = h / 2;
-    const topFracs = [0.09, 0.295, 0.5, 0.705, 0.91];
-    const botFracs = [0.14, 0.38, 0.62, 0.86];
-
-    mobSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    mobSvg.replaceChildren();
-
-    mobRefs.inBase.clear();
-    mobRefs.inHi.clear();
-    mobRefs.inDot.clear();
-    mobRefs.outBase.clear();
-    mobRefs.outHi.clear();
-    mobRefs.outDot.clear();
-
-    const defs = svgEl("defs");
-    const gBase = svgEl("g");
-    const gHi = svgEl("g");
-    const gDots = svgEl("g");
-    mobSvg.append(defs, gBase, gHi, gDots);
-
-    // 5 Top converging radial dotted rays (bottom of 3D deck -> circular hub)
-    copy.nodes.forEach((n, idx) => {
-      const x1 = w * topFracs[idx];
-      const d = `M ${x1.toFixed(1)} 0 L ${cx.toFixed(1)} ${cy.toFixed(1)}`;
-      const pid = `arch-mob-in-${idx}`;
-      defs.appendChild(svgEl("path", { id: pid, d }));
-
-      const base = svgEl("path", { d, class: "arch-mob-ray" });
-      const hi = svgEl("path", { d, class: "arch-mob-ray-hi" });
-      gBase.appendChild(base);
-      gHi.appendChild(hi);
-      mobRefs.inBase.set(n.id, base);
-      mobRefs.inHi.set(n.id, hi);
-
-      if (reduced) {
-        const dot = svgEl("circle", {
-          cx: ((x1 + cx) / 2).toFixed(1),
-          cy: (cy * 0.52).toFixed(1),
-          r: 3.2,
-          fill: n.tint,
-          class: "arch-mob-dot is-focus",
-        });
-        gDots.appendChild(dot);
-        mobRefs.inDot.set(n.id, dot);
-      } else {
-        const dot = addMotionDot(gDots, pid, n.tint, 2.3, -0.35 * idx, "arch-mob-dot is-focus", 3.2);
-        mobRefs.inDot.set(n.id, dot);
-      }
-    });
-
-    // 4 Bottom fanning radial dotted rays (circular hub -> Workspace OS card)
-    MOD_ORDER.forEach((modId, idx) => {
-      const x2 = w * botFracs[idx];
-      const d = `M ${cx.toFixed(1)} ${cy.toFixed(1)} L ${x2.toFixed(1)} ${h}`;
-      const pid = `arch-mob-out-${idx}`;
-      defs.appendChild(svgEl("path", { id: pid, d }));
-
-      const base = svgEl("path", { d, class: "arch-mob-ray" });
-      const hi = svgEl("path", { d, class: "arch-mob-ray-hi" });
-      gBase.appendChild(base);
-      gHi.appendChild(hi);
-      mobRefs.outBase.set(modId, base);
-      mobRefs.outHi.set(modId, hi);
-
-      if (reduced) {
-        const dot = svgEl("circle", {
-          cx: ((cx + x2) / 2).toFixed(1),
-          cy: (cy + (h - cy) * 0.48).toFixed(1),
-          r: 3.2,
-          fill: "var(--brand)",
-          class: "arch-mob-dot is-focus",
-        });
-        gDots.appendChild(dot);
-        mobRefs.outDot.set(modId, dot);
-      } else {
-        const dot = addMotionDot(gDots, pid, "var(--brand)", 2.3, -1.1 - 0.25 * idx, "arch-mob-dot is-focus", 3.2);
-        mobRefs.outDot.set(modId, dot);
-      }
-    });
-
-    // Subtle ambient accent dots on non-active rays (Notion Screen 3 feel)
-    if (!reduced) {
-      addMotionDot(gDots, "arch-mob-in-2", "var(--arch-dot-2)", 4.2, -1.4, "arch-mob-dot is-ambient", 3.1);
-      addMotionDot(gDots, "arch-mob-out-3", "var(--arch-dot-4)", 4.6, -2.5, "arch-mob-dot is-ambient", 3.1);
-    }
-
-    applyState();
+  function pauseMobile(paused) {
+    userPaused = paused;
+    mobPauseBtn.setAttribute("aria-pressed", String(paused));
+    mobPauseBtn.setAttribute("aria-label", paused ? copy.playLabel : copy.pauseLabel);
+    mobPauseBtn.innerHTML = paused ? ICONS.play : ICONS.pause;
     syncMobPlayback();
+  }
+
+  function selectMobile(idx) {
+    mobileIndex = idx;
+    applyState();
+    pauseMobile(true);
+    if (!reduced) {
+      const signal = stage.querySelector(".arch-mob-conduit path + path");
+      signal.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -100 }], 660);
+    }
   }
 
   // Wire up pointer + keyboard interactions
@@ -853,9 +719,7 @@ export function initArchitecture(root, PT = false) {
     });
     el.addEventListener("click", () => {
       if (mobileMQ.matches) {
-        deckIndex = el.dataset.deckPos === "0" ? (deckIndex + 1) % copy.nodes.length : idx;
-        applyState();
-        syncMobPlayback();
+        selectMobile(idx);
         return;
       }
       pinned = pinned?.kind === "node" && pinned.id === id ? null : { kind: "node", id };
@@ -895,11 +759,7 @@ export function initArchitecture(root, PT = false) {
         const m = modById.get(id);
         const srcId = m?.sources?.[0];
         const srcNode = srcId ? nodeById.get(srcId) : null;
-        if (srcNode) {
-          deckIndex = srcNode.idx;
-          applyState();
-          syncMobPlayback();
-        }
+        if (srcNode) selectMobile(srcNode.idx);
         return;
       }
       pinned = pinned?.kind === "mod" && pinned.id === id ? null : { kind: "mod", id };
@@ -908,15 +768,7 @@ export function initArchitecture(root, PT = false) {
     });
   });
 
-  if (mobPauseBtn) {
-    mobPauseBtn.addEventListener("click", () => {
-      userPaused = !userPaused;
-      mobPauseBtn.setAttribute("aria-pressed", String(userPaused));
-      mobPauseBtn.setAttribute("aria-label", userPaused ? copy.playLabel : copy.pauseLabel);
-      mobPauseBtn.innerHTML = userPaused ? ICONS.play : ICONS.pause;
-      syncMobPlayback();
-    });
-  }
+  mobPauseBtn.addEventListener("click", () => pauseMobile(!userPaused));
 
   stage.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && (pinned || hovered)) {
@@ -933,7 +785,7 @@ export function initArchitecture(root, PT = false) {
     raf = requestAnimationFrame(() => {
       raf = 0;
       if (mobileMQ.matches) {
-        drawMobConduit();
+        applyState();
       } else {
         drawWires();
         syncMobPlayback();

@@ -16,8 +16,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="favicon-192x192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/art/hero-crane.webp" as="image" type="image/webp" media="(min-width: 741px)" fetchpriority="high">
-<link rel="preload" href="assets/art/hero-crane-mobile.webp" as="image" type="image/webp" media="(max-width: 740px)" fetchpriority="high">
+<link rel="preload" href="assets/art/hero-crane.webp" as="image" type="image/webp" media="(min-width: 741px), (min-width: 560px) and (orientation: landscape)" fetchpriority="high">
+<link rel="preload" href="assets/art/hero-crane-mobile.webp" as="image" type="image/webp" media="(max-width: 559px), (max-width: 740px) and (orientation: portrait)" fetchpriority="high">
 <link rel="preload" href="runtime/vendor/fonts/KaTeX_Main-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="runtime/vendor/fonts/KaTeX_Main-Italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="runtime/vendor/fonts/KaTeX_Math-Italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -108,7 +108,7 @@
   <!-- ======================================== ACT 1: HERO (CRANE HORIZON) -->
   <section class="hero hero-art">
     <picture class="art-bg" aria-hidden="true">
-      <source media="(max-width: 740px)" srcset="assets/art/hero-crane-mobile.webp">
+      <source media="(max-width: 559px), (max-width: 740px) and (orientation: portrait)" srcset="assets/art/hero-crane-mobile.webp">
       <img src="assets/art/hero-crane.webp" alt="" width="2688" height="1512" fetchpriority="high" decoding="async">
     </picture>
     <div class="hero-art-copy">
@@ -772,7 +772,7 @@
           <span class="cta-desk">Download</span><span class="cta-mob">Desktop app</span>
         </a>
         <a class="btn btn-lg cta-web" href="app/">
-          <span>Try web app</span>
+          <span class="cta-desk">Try web app</span><span class="cta-mob">Open web app</span>
           <svg class="btn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
         </a>
       </div>

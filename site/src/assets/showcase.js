@@ -115,11 +115,19 @@ export function initWorkspace(root, pt) {
     return `${dir}/ws-${p.id}-${th.id}.webp`;
   }
 
-  // Replace stage interior with clean real-screenshot frame + existing local vault inspector
+  // Replace stage interior with clean real-screenshot frame + mobile expand control + existing local vault inspector
+  const expandLabel = t("Expand", "Ampliar");
+  const closeLabel = t("Close preview", "Fechar prévia");
+  const zoomInLabel = t("Zoom 2×", "Zoom 2×");
+  const zoomOutLabel = t("Fit screen", "Ajustar tela");
   stage.innerHTML = `
     <div class="ws-shot-wrap">
       <img class="ws-real-shot ws-shot-prev" alt="" width="2048" height="1248" decoding="async" hidden>
       <img class="ws-real-shot ws-shot-next" alt="" width="2048" height="1248" decoding="async" hidden>
+      <button type="button" class="ws-expand-btn" data-act="expand" aria-label="${expandLabel}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        <span>${expandLabel}</span>
+      </button>
     </div>
     <div class="vault" hidden></div>
   `;
@@ -134,6 +142,112 @@ export function initWorkspace(root, pt) {
     for (const [k, val] of Object.entries(v)) stage.style.setProperty(`--${k}`, val);
     stage.dataset.scheme = th.scheme;
   }
+
+  const closeup = matchMedia("(max-width: 700px)");
+  const lbMedia = matchMedia("(max-width: 979px)");
+  let lightbox = null;
+  let lbImg = null;
+  let lbTitle = null;
+  let lbZoomBtn = null;
+  let lbStage = null;
+  let lbZoomed = false;
+  let lbOpener = null;
+
+  function setLightboxZoom(on) {
+    lbZoomed = on;
+    if (!lightbox || !lbStage || !lbZoomBtn) return;
+    lightbox.classList.toggle("is-zoomed", on);
+    lbZoomBtn.textContent = on ? zoomOutLabel : zoomInLabel;
+    lbZoomBtn.setAttribute("aria-pressed", String(on));
+    if (on) {
+      requestAnimationFrame(() => {
+        lbStage.scrollLeft = Math.max(0, (lbStage.scrollWidth - lbStage.clientWidth) / 2);
+        lbStage.scrollTop = Math.max(0, (lbStage.scrollHeight - lbStage.clientHeight) / 2);
+      });
+    } else {
+      lbStage.scrollLeft = 0;
+      lbStage.scrollTop = 0;
+    }
+  }
+
+  function closeLightbox() {
+    if (!lightbox || lightbox.hidden) return;
+    lightbox.hidden = true;
+    lightbox.classList.remove("is-open", "is-zoomed");
+    document.documentElement.classList.remove("ws-lb-open");
+    lbZoomed = false;
+    if (lbOpener && closeup.matches && typeof lbOpener.focus === "function") lbOpener.focus({ preventScroll: true });
+    lbOpener = null;
+  }
+
+  lbMedia.addEventListener("change", () => {
+    if (!lbMedia.matches) closeLightbox();
+  });
+
+  function ensureLightbox() {
+    if (lightbox) return lightbox;
+    lightbox = document.createElement("div");
+    lightbox.className = "ws-lightbox";
+    lightbox.hidden = true;
+    lightbox.setAttribute("role", "dialog");
+    lightbox.setAttribute("aria-modal", "true");
+    lightbox.setAttribute("aria-label", t("Workspace preview", "Prévia do espaço de trabalho"));
+    lightbox.innerHTML = `
+      <div class="ws-lb-bar">
+        <span class="ws-lb-title"></span>
+        <div class="ws-lb-actions">
+          <button type="button" class="ws-lb-zoom" aria-pressed="false">${zoomInLabel}</button>
+          <button type="button" class="ws-lb-close" aria-label="${closeLabel}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="ws-lb-stage">
+        <img class="ws-lb-img" alt="" width="2048" height="1248" decoding="async">
+      </div>
+      <p class="ws-lb-hint">${t("Tap image to zoom · Rotate phone for full width", "Toque para dar zoom · Gire o celular para tela cheia")}</p>
+    `;
+    document.body.appendChild(lightbox);
+    lbImg = lightbox.querySelector(".ws-lb-img");
+    lbTitle = lightbox.querySelector(".ws-lb-title");
+    lbZoomBtn = lightbox.querySelector(".ws-lb-zoom");
+    lbStage = lightbox.querySelector(".ws-lb-stage");
+    lightbox.querySelector(".ws-lb-close").addEventListener("click", closeLightbox);
+    lbZoomBtn.addEventListener("click", () => setLightboxZoom(!lbZoomed));
+    lbImg.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setLightboxZoom(!lbZoomed);
+    });
+    lbStage.addEventListener("click", (e) => {
+      if (e.target === lbStage) closeLightbox();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && lightbox && !lightbox.hidden) closeLightbox();
+    });
+    return lightbox;
+  }
+
+  function openLightbox(opener) {
+    if (!closeup.matches || state.files) return;
+    ensureLightbox();
+    const p = presets[state.preset];
+    const th = themes[state.theme];
+    lbOpener = opener || null;
+    lbTitle.textContent = `${p.name} · ${th.name}`;
+    lbImg.src = shotPath(state.preset, state.theme);
+    lbImg.alt = front.alt || `${p.name} — Etude (${th.name})`;
+    lightbox.hidden = false;
+    setLightboxZoom(false);
+    document.documentElement.classList.add("ws-lb-open");
+    requestAnimationFrame(() => { if (!lightbox.hidden) lightbox.classList.add("is-open"); });
+    lightbox.querySelector(".ws-lb-close").focus({ preventScroll: true });
+  }
+
+  shotWrap.addEventListener("click", (e) => {
+    if (!closeup.matches || state.files) return;
+    if (e.target.closest("[data-act='expand']")) return;
+    openLightbox(shotWrap.querySelector(".ws-expand-btn"));
+  });
 
   async function showShot(preset, theme) {
     const id = ++swapId;
@@ -176,6 +290,9 @@ export function initWorkspace(root, pt) {
     const bar = $(".presets");
     const active = bar?.querySelector('[aria-pressed="true"]');
     if (!bar || !active) return;
+    if (closeup.matches && bar.scrollWidth > bar.clientWidth) {
+      bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+    }
     bar.style.setProperty("--active-x", `${active.offsetLeft}px`);
     bar.style.setProperty("--active-size", `${active.offsetWidth}px`);
   }
@@ -312,6 +429,8 @@ export function initWorkspace(root, pt) {
     } else if (cmd === "file") {
       state.file = idx;
       render();
+    } else if (cmd === "expand") {
+      openLightbox(btn);
     }
   });
 
@@ -387,7 +506,7 @@ function matrixTransform(root, index, pt) {
       ${hats.map((v,i) => `<button type="button" data-basis="${i}" style="--vector:var(--${i ? "plot-gold" : "brand"})">${v}<span></span></button>`).join("")}
       <output>det(<i>A</i>) = <span></span></output>
     </div>
-    <p class="lab-help">${pt ? "Arraste as pontas ou selecione um vetor e use as setas." : "Drag the tips or select a vector and use the arrow keys."}</p>`;
+    <p class="lab-help">${pt ? "Arraste as pontas" : "Drag the tips"}<span class="lab-keys">${pt ? " ou selecione um vetor e use as setas" : " or select a vector and use the arrow keys"}</span>.</p>`;
   const handles = [...root.querySelectorAll("[data-basis]")];
   const det = root.querySelector("output span");
   let selected = 0;

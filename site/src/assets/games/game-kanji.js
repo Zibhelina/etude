@@ -504,6 +504,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       <div class="km-row km-tools">
         ${heartsHTML}
         <button type="button" class="km-guide" data-action="guide">${icon("guide")}${guideLabel}</button>
+        <button type="button" data-action="clear" hidden>${tr("Clear", "Limpar")}</button>
         <button type="button" data-action="undo" aria-label="${undoLabel}" title="${undoLabel}">${icon("undo")}</button>
         <button type="button" data-action="mute" aria-label="${soundLabel}" title="${soundLabel}" aria-pressed="false">${icon("sound")}</button>
       </div>
@@ -541,6 +542,15 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const sound = shrineAudio(), listeners = new AbortController();
   const on = (target, event, fn) => target.addEventListener(event, fn, { signal: listeners.signal });
+  const compact = matchMedia("(max-width: 979px)");
+  const clearButton = $("[data-action=clear]");
+  function syncTools() {
+    clearButton.hidden = !compact.matches;
+    undoButton.title = compact.matches ? tr("Undo stroke", "Desfazer traço") : undoLabel;
+    undoButton.setAttribute("aria-label", undoButton.title);
+  }
+  syncTools();
+  on(compact, "change", syncTools);
   const images = {}, requests = [];
   const assets = ["bg", "hand-left", "hand-right", ...sprites.map(s => s.image)];
   for (const name of assets) {
@@ -578,7 +588,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     guideButton.setAttribute("aria-pressed", String(guide || (autoGuide && idle >= 4)));
     const finished = phase === "win" || phase === "over";
     guideButton.disabled = finished;
-    undoButton.disabled = phase !== "play" || (!pen && !count && !wrong);
+    clearButton.disabled = undoButton.disabled = phase !== "play" || (!pen && !count && !wrong);
     $(".km-count").textContent = `${kills}/${levels[level].words.length}`;
     $(".km-combo b").textContent = `×${combo}`;
     $(".km-combo").setAttribute("aria-label", tr(`Combo ${combo}`, `Sequência de ${combo}`));
@@ -764,6 +774,10 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       e.preventDefault();
       undo(e.key === "Escape");
     }
+  });
+  on(clearButton, "click", () => {
+    undo(true);
+    canvas.focus({ preventScroll: true });
   });
   on(undoButton, "click", () => {
     undo(false);

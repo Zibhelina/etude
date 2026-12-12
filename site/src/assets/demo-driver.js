@@ -71,10 +71,62 @@
     fire("mouseup", p.x, p.y, t);
     fire("click", p.x, p.y, t);
   }
+  // An iframe's viewport is the card width. Only the host knows when the site is compact.
+  function layout(compact) {
+    const root = document.documentElement;
+    if (root.hasAttribute("data-compact") === compact) return;
+    root.toggleAttribute("data-compact", compact);
+    if (!compact) {
+      document.querySelectorAll(".touch-only").forEach(el => el.remove());
+      return;
+    }
+    const pt = document.documentElement.lang.startsWith("pt");
+    // Some phone number pads have no return key. Use the card's own submission handler.
+    const input = document.querySelector(".sp-input");
+    if (input) {
+      const label = document.createElement("strong");
+      label.className = "touch-only";
+      label.textContent = pt ? "Avançar" : "Next";
+      document.querySelector(".sp-sub kbd")?.after(label);
+      const next = document.createElement("button");
+      next.type = "button";
+      next.className = "touch-only e-btn primary";
+      next.textContent = label.textContent;
+      next.addEventListener("click", () => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+        input.focus();
+      });
+      input.after(next);
+    }
+    const hints = [
+      [".gw-help", "Tap nodes in visiting order. Tap the last one again to undo.", "Toque nos nós em ordem de visita. Para desfazer, toque no último novamente."],
+      [".uc-hint", "Drag or tap the circle. It snaps to 15° steps.", "Toque ou arraste no círculo em passos de 15°."],
+      [".es-hint", "Drag the slider to estimate.", "Arraste o controle para estimar."],
+      [".pl-hint", "Tap to place a point, drag to move it, tap it again to remove it.", "Toque para marcar um ponto, arraste para movê-lo e toque de novo para removê-lo."],
+      [".st-help", "Tap a key.", "Toque em uma tecla."],
+      [".pt-help:has(kbd)", "Tap a cell, then Check.", "Toque em uma célula e depois em Conferir."],
+      [".bh-help", "Tap a line to mark it, again to unmark.", "Toque em uma linha para marcar ou desmarcar."],
+      [".bt-help", "Tap a switch to flip it.", "Toque para inverter um bit."],
+      [".co-hint", "Hex pairs represent red, green and blue, from 00 to FF.", "Os pares hexadecimais representam vermelho, verde e azul, de 00 a FF."],
+      [".fb-hint", "Tap the bits to match the invader’s number.", "Toque nos bits para formar o número do invasor."],
+      [".blocks + .help", "Drag to reorder.", "Arraste para reordenar."],
+    ];
+    for (const [selector, en, br] of hints) {
+      const hint = document.querySelector(selector);
+      if (!hint) continue;
+      const short = document.createElement("p");
+      short.className = "touch-only touch-help only-answer e-muted";
+      short.textContent = pt ? br : en;
+      hint.classList.add("desktop-help");
+      hint.after(short);
+    }
+  }
+
   addEventListener("message", async (e) => {
     const m = e.data;
     if (e.source !== parent || !m || m.etude !== 1) return;
-    if (m.type === "demo-where") parent.postMessage({ etude: 1, type: "demo-ack", id: m.id, point: point(m.step) }, "*");
+    if (m.type === "demo-layout") layout(m.compact);
+    else if (m.type === "demo-where") parent.postMessage({ etude: 1, type: "demo-ack", id: m.id, point: point(m.step) }, "*");
     else if (m.type === "demo-do") { await run(m.step); parent.postMessage({ etude: 1, type: "demo-ack", id: m.id }, "*"); }
   });
 })();

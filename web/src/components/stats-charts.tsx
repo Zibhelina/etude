@@ -40,7 +40,7 @@ export function ChartTip({ tip, width }: { tip: Tip; width: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [tipWidth, setTipWidth] = useState(0);
   useLayoutEffect(() => {
-    if (tip && ref.current) setTipWidth(ref.current.getBoundingClientRect().width);
+    if (tip && ref.current) setTipWidth(ref.current.offsetWidth);
   }, [tip, width]);
   if (!tip) return null;
   const half = Math.min(tipWidth || 140, width) / 2;
@@ -53,9 +53,6 @@ export function ChartTip({ tip, width }: { tip: Tip; width: number }) {
     </div>
   );
 }
-
-/** How a recall value reads against the target: green at or above, amber a little under, red well under. */
-export const recallFill = (v: number, target: number) => (v >= target - 0.005 ? "var(--good)" : v >= target - 0.1 ? "var(--hard)" : "var(--learn)");
 
 // ------------------------------------------------------------------ bars
 
@@ -102,9 +99,9 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
 
   const compact = n <= 10;
   const pb = 24;
-  const pt = mark ? 28 : 24;
-  const gap = n > 60 ? 1.5 : n > 20 ? 3 : n > 12 ? 4.5 : 8;
-  const bw = Math.max(1.5, (W - gap * (n - 1)) / n);
+  const pt = mark ? 40 : 24;
+  const gap = Math.min(W / n * 0.42, n > 60 ? 1.5 : n > 20 ? 3 : n > 12 ? 7 : 10);
+  const bw = (W - gap * (n - 1)) / n;
   const topR = Math.min(compact ? 4.5 : 3, bw / 3);
   const hasAny = values.some((v) => v > 0);
   // Capping only makes sense when there's something after the first bar to keep readable.
@@ -114,10 +111,12 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
   const cut = capFirst && values[0] > mx;
   const avail = height - pb - pt;
   const baseY = height - pb;
-  const scaleMax = cut ? rest : mx;
-  const fmtScale = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : fmtNumber(Math.round(v)));
+  // The cut bar gets headroom, but guides and every other bar share one scale.
+  const scaleMax = capFirst ? rest : mx;
+  const fmtScale = (v: number) => fmtNumber(Math.round(v * 10) / 10);
   const activeLines = selected !== null && selected < n ? tipOf(selected) : null;
-  const hideTopScale = Boolean(n > 0 && showValues?.(n - 1) && values[n - 1] >= scaleMax * 0.72);
+  const hideScale = values.slice(-Math.ceil(40 / (bw + gap))).some((v) => v >= scaleMax * 0.35);
+  let labelEnd = -1;
 
   return (
     <div
@@ -132,7 +131,7 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
         <button
           type="button"
           onClick={() => setSelected(null)}
-          className="mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--et-tile-border)] bg-foreground/[0.04] px-3 py-1.5 text-left text-[12.5px] transition-colors hover:bg-foreground/[0.07]"
+          className="mb-2.5 flex w-full items-center justify-between gap-2 border-b py-2 text-left text-[13px]"
         >
           <span className="font-semibold text-foreground">{activeLines[0]}</span>
           <span className="tabular truncate text-muted-foreground">
@@ -150,7 +149,7 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
           <svg width={W} height={height} className="block overflow-visible" role="img" aria-label={label}>
           {/* Clean architectural horizontal guides & anchored baseline */}
           {[0, 0.5, 1].map((f) => {
-            const gy = Math.round(baseY - avail * f) + 0.5;
+            const gy = Math.round(baseY - avail * f * scaleMax / mx) + 0.5;
             return (
               <line
                 key={f}
@@ -159,23 +158,14 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
                 y1={gy}
                 y2={gy}
                 stroke="var(--foreground)"
-                strokeOpacity={f === 0 ? 0.14 : 0.07}
+                strokeOpacity={f === 0 ? 0.2 : 0.18}
                 strokeDasharray={f === 0 ? undefined : "2 4"}
               />
             );
           })}
-          {hasAny && scaleMax >= 2 && (
-            <>
-              {!hideTopScale && (
-                <text x={W} y={pt - 5} textAnchor="end" fontSize={10} fill="var(--muted-foreground)" opacity={0.65}>
-                  {fmtScale(scaleMax)}
-                </text>
-              )}
-              <text x={W} y={Math.round(baseY - avail * 0.5) - 4} textAnchor="end" fontSize={10} fill="var(--muted-foreground)" opacity={0.5}>
-                {fmtScale(scaleMax / 2)}
-              </text>
-            </>
-          )}
+          {hasAny && scaleMax >= 2 && !hideScale && [0.5, 1].map((f) => (
+            <text key={f} x={W} y={baseY - avail * f * scaleMax / mx - 5} textAnchor="end">{fmtScale(scaleMax * f)}</text>
+          ))}
 
           {values.map((v, i) => {
             const x = i * (bw + gap);
@@ -184,7 +174,10 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
             const isHov = hovered === i;
             const bh = v > 0 ? Math.max(4, (avail * Math.min(v, mx)) / mx) : 0;
             const y = baseY - bh;
-            const textX = startLabels ? x : x + bw / 2;
+            const half = (labels[i]?.length ?? 0) * 3.6;
+            const textX = Math.min(W - half, Math.max(half, startLabels ? x + half : x + bw / 2));
+            const fits = labels[i] && textX - half >= labelEnd;
+            if (fits) labelEnd = textX + half + 3;
             const opacity =
               selected !== null
                 ? isSel || isHov
@@ -195,11 +188,7 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
                     ? 1
                     : 0.58
                   : 1;
-            const fill = isHot
-              ? "var(--highlight)"
-              : isSel || isHov
-                ? "var(--foreground)"
-                : "color-mix(in oklab, var(--foreground) 34%, transparent)";
+            const fill = isHot ? "var(--primary)" : isSel || isHov ? "var(--foreground)" : "var(--stats-ink-bar)";
 
             return (
               <g
@@ -215,12 +204,10 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
               >
                 <rect x={x - gap / 2} y={0} width={bw + gap} height={height} fill="transparent" />
                 {v > 0 ? (
-                  <path
-                    className="stats-grow"
-                    style={{ transformOrigin: `0 ${baseY}px`, animationDelay: `${Math.min(i, 24) * 14}ms` }}
-                    d={topRoundedBar(x, y, bw, bh, topR)}
-                    fill={fill}
-                  />
+                  <g className="stats-grow" style={{ transformOrigin: `0 ${baseY}px`, animationDelay: `${Math.min(i, 24) * 12}ms` }}>
+                    <path d={topRoundedBar(x, y, bw, bh, topR)} fill={fill} />
+                    {cut && i === 0 && <path d={`M0 ${y + 20}L${bw} ${y + 12}`} stroke="var(--background)" strokeWidth={4} />}
+                  </g>
                 ) : (
                   <rect
                     x={x}
@@ -232,26 +219,22 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
                     fillOpacity={isSel || isHov ? 0.35 : 0.12}
                   />
                 )}
-                {(showValues?.(i) || isSel || (i === 0 && cut)) && v > 0 && (
+                {((showValues?.(i) && String(v).length * 7 <= bw + gap) || isSel || (i === 0 && cut)) && v > 0 && (
                   <text
-                    x={x + bw / 2}
+                    x={Math.max(String(v).length * 3.5, Math.min(W - String(v).length * 3.5, x + bw / 2))}
                     y={y - 6}
                     textAnchor="middle"
-                    fontSize={11}
-                    fontWeight={isHot || isSel ? 700 : 600}
-                    fill={isHot ? "var(--highlight)" : isSel ? "var(--foreground)" : "var(--muted-foreground)"}
+                    className={isHot || isSel ? "lab" : ""}
                   >
                     {v}
                   </text>
                 )}
-                {labels[i] && (
+                {fits && (
                   <text
                     x={textX}
                     y={height - 5}
-                    textAnchor={startLabels ? "start" : "middle"}
-                    fontSize={11}
-                    fontWeight={strong?.(i) || isSel ? 600 : 500}
-                    fill={strong?.(i) || isSel ? "var(--foreground)" : "var(--muted-foreground)"}
+                    textAnchor="middle"
+                    className={strong?.(i) || isSel ? "lab" : ""}
                   >
                     {labels[i]}
                   </text>
@@ -292,42 +275,40 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
 
 // ------------------------------------------------------------------ gauge
 
-/** Recall on a 50–100% track with tick labels and the target as a small notch above the bar. */
+/** Keep endpoints inside the plot, even in narrow split panes. */
 export function Gauge({ value, target }: { value: number; target: number }) {
   const { t } = useI18n();
   const [ref, w] = useWidth<HTMLDivElement>();
-  const W = w || 400, h = 60, y = 30, lo = 0.5;
-  const x = (v: number) => Math.round(10 + ((W - 20) * (Math.max(lo, Math.min(1, v)) - lo)) / (1 - lo));
-  const T = x(target), R = Math.max(x(value), 24);
+  const W = w || 400;
+  const x = (v: number) => 1 + (W - 2) * Math.max(0, Math.min(1, (v - 0.5) * 2));
+  const ticks = W < 300 ? 25 : 50;
   return (
     <div ref={ref} className="stats-chart w-full">
-      {w > 0 ? (
-        <svg width={W} height={h} className="block overflow-visible" role="img" aria-label={t("stats.chart.gaugeAria", { recall: (value * 100).toFixed(0), target: Math.round(target * 100) })}>
-          <rect x={10} y={y - 7} width={W - 20} height={14} rx={7} fill="var(--stats-track)" />
-          <rect className="stats-grow-x" style={{ transformOrigin: `10px ${y}px` }} x={10} y={y - 7} width={R - 10} height={14} rx={7} fill={recallFill(value, target)} />
-          <path d={`M${T - 6},${y - 16} L${T + 6},${y - 16} L${T},${y - 9} Z`} fill="var(--foreground)" />
-          <text x={T} y={y - 20} textAnchor="middle" className="lab">{t("stats.chart.target")}</text>
-          {[0.5, 0.6, 0.7, 0.8, 0.9, 1].map((v) => (
-            <text key={v} x={v === 0.5 ? x(v) - 6 : v === 1 ? x(v) + 6 : x(v)} y={h - 2} textAnchor={v === 0.5 ? "start" : v === 1 ? "end" : "middle"} className={Math.abs(v - target) < 0.001 ? "lab" : ""}>
-              {fmtFixedPercent(v, 0)}
-            </text>
-          ))}
-        </svg>
-      ) : (
-        <div style={{ height: h }} />
-      )}
+      <svg width="100%" height={48} role="img" aria-label={t("stats.chart.gaugeAria", { recall: (value * 100).toFixed(0), target: Math.round(target * 100) })}>
+        <title>{t("stats.chart.target")} · {fmtFixedPercent(target, 0)}</title>
+        {Array.from({ length: ticks + 1 }, (_, i) => {
+          const at = 0.5 + i / (2 * ticks);
+          const major = i % (ticks / 5) === 0;
+          return <line key={i} x1={x(at)} x2={x(at)} y1={major ? 6 : 10} y2={24} stroke={at <= value ? "var(--primary)" : "var(--stats-ink-bar)"} strokeWidth={2} />;
+        })}
+        <path d={`M${x(target)} 1V27`} stroke="var(--foreground)" strokeWidth={2} />
+        <circle cx={x(target)} cy={3} r={3} fill="var(--foreground)" />
+        {(W < 300 ? [0.5, 0.75, 1] : [0.5, 0.6, 0.7, 0.8, 0.9, 1]).map((v) => (
+          <text key={v} x={x(v)} y={43} textAnchor={v === 0.5 ? "start" : v === 1 ? "end" : "middle"} className={Math.abs(v - target) < 0.001 ? "lab" : ""}>{fmtFixedPercent(v, 0)}</text>
+        ))}
+      </svg>
     </div>
   );
 }
 
-/** A recall bar for a list row: 50–100% like the gauge, target as a small grey notch above it. */
+/** Same cropped scale as the gauge; keep a visible stub below its floor. */
 export function TargetBar({ value, target }: { value: number; target: number }) {
   const { t } = useI18n();
   const at = (v: number) => Math.max(0, Math.min(1, (v - 0.5) / 0.5)) * 100;
   return (
     <div className="relative h-2 rounded-full bg-[var(--stats-track)]" role="img" aria-label={t("stats.chart.targetBarAria", { recall: Math.round(value * 100), target: Math.round(target * 100) })}>
-      <i className="stats-grow-x absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(4, at(value))}%`, background: recallFill(value, target) }} />
-      <b className="absolute -top-[9px] -ml-[5px] size-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-muted-foreground" style={{ left: `${at(target)}%` }} />
+      <i className="stats-grow-x absolute inset-y-0 left-0 min-w-[5px] rounded-full bg-primary" style={{ width: `${at(value)}%` }} />
+      <b className="absolute -top-1 -ml-px h-4 w-[2px] bg-foreground/80" style={{ left: `${at(target)}%` }} />
     </div>
   );
 }
@@ -335,6 +316,8 @@ export function TargetBar({ value, target }: { value: number; target: number }) 
 // ------------------------------------------------------------ stacked bar
 
 export type Part = { key: string; label: string; value: number; color: string; hint?: string; onPick?(): void };
+
+const partColor = (part: Part) => `color-mix(in oklab, ${part.color} 72%, var(--muted-foreground))`;
 
 /** One bar split into parts with straight joins (rounded only at the ends). */
 export function StackBar({ parts, big, label }: { parts: Part[]; big?: boolean; label: string }) {
@@ -344,14 +327,14 @@ export function StackBar({ parts, big, label }: { parts: Part[]; big?: boolean; 
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div ref={ref} className="relative" onPointerLeave={() => setTip(null)}>
-      <div className={cn("flex overflow-hidden rounded-full bg-[var(--stats-track)]", big ? "h-[18px]" : "h-3")} role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
+      <div className={cn("flex overflow-hidden rounded-full bg-[var(--stats-track)]", big ? "h-3" : "h-2")} role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
         {total > 0 &&
           parts.map((p) =>
             p.value ? (
               <i
                 key={p.key}
                 className={cn("block h-full", p.onPick && "cursor-pointer hover:brightness-110")}
-                style={{ flex: p.value, background: p.color }}
+                style={{ flex: p.value, background: partColor(p) }}
                 onClick={p.onPick}
                 onPointerEnter={(e) => {
                   const z = cssZoom(ref.current!) || 1;
@@ -372,12 +355,12 @@ export function Keys({ parts, show = "count" }: { parts: Part[]; show?: "count" 
   useI18n();
   const total = parts.reduce((a, p) => a + p.value, 0) || 1;
   return (
-    <div className="mt-3.5 grid grid-cols-2 gap-x-3.5 gap-y-2 text-[12.5px] text-muted-foreground @min-[420px]:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] max-md:text-[13px]">
+    <div className="mt-3.5 grid grid-cols-2 gap-x-3.5 gap-y-2 text-[12.5px] text-muted-foreground @min-[570px]:grid-cols-[repeat(auto-fit,minmax(128px,1fr))] max-md:text-[13px]">
       {parts.map((p) => {
         const Tag = p.onPick ? "button" : "span";
         return (
           <Tag key={p.key} {...(p.onPick ? { type: "button" as const, onClick: p.onPick } : {})} title={p.hint} className={cn("inline-flex items-center gap-1.5 text-left", p.onPick && "hover:text-foreground", !p.value && "opacity-50")}>
-            <i className="inline-block size-2.5 shrink-0 rounded-[3px] max-md:size-3" style={{ background: p.color }} />
+            <i className="inline-block size-2.5 shrink-0 rounded-[3px] max-md:size-3" style={{ background: partColor(p) }} />
             {p.label} <b className="tabular font-semibold text-foreground">{show === "share" ? fmtFixedPercent(p.value / total, 0) : fmtNumber(p.value)}</b>
           </Tag>
         );
@@ -388,7 +371,7 @@ export function Keys({ parts, show = "count" }: { parts: Part[]; show?: "count" 
 
 // ---------------------------------------------------------------- heatmap
 
-const HEAT = ["var(--stats-track)", "color-mix(in oklab, var(--highlight) 30%, var(--card))", "color-mix(in oklab, var(--highlight) 55%, var(--card))", "color-mix(in oklab, var(--highlight) 80%, var(--card))", "var(--highlight)"];
+const HEAT = ["var(--stats-track)", ...[36, 56, 78, 100].map((n) => `color-mix(in oklab, var(--primary) ${n}%, var(--background))`)];
 
 /**
  * One column per week (Monday first), newest on the right, starting a little before the first study day.
@@ -407,7 +390,7 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
   const fit = Math.floor((W - L + G) / ((phone ? 14 : 9) + G));
   const want = Math.floor((W - L + G) / ((phone ? 16 : 17) + G));
   const cols = Math.max(4, Math.min(maxWeeks, fit, Math.max(Math.max(12, activeWeeks), want)));
-  const C = Math.max(9, Math.floor((W - L + G) / cols - G));
+  const C = Math.max(1, (W - L + G - 1) / cols - G);
   const start = new Date(end);
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (cols - 1) * 7);
   const max = Math.max(1, ...days.map((d) => act(d)));
@@ -423,7 +406,7 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
       const k = dayKey(d), e = byDay.get(k), v = act(e), x = L + c * (C + G), y = T + r * (C + G);
       if (r === 0 && d.getMonth() !== lastM) {
         lastM = d.getMonth();
-        if (c < cols - 1 && c - lastC >= 3) {
+        if (c - lastC >= 3 && x + 22 <= W) {
           months.push(<text key={`m${c}`} x={x} y={10}>{fmtDate(d, { month: "short" })}</text>);
           lastC = c;
         }
@@ -447,7 +430,7 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
         <svg width={W} height={T + 7 * (C + G)} className="block overflow-visible" role="img" aria-label={t("stats.heatmap.aria", { weeks: fmtNumber(cols), total: fmtNumber(total), count: active, days: fmtNumber(active) })}>
           {months}
           {weekdayLabels.map((l, k) => (
-            <text key={k} x={0} y={T + (1 + 2 * k) * (C + G) + C - 2}>{l}</text>
+            <text key={k} x={0} y={T + 2 * k * (C + G) + C / 2 + 4}>{l}</text>
           ))}
           {cells}
         </svg>

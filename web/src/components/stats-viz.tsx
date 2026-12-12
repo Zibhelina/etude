@@ -1,8 +1,8 @@
 // The Stats line charts: the forgetting curve, a measured card's runs, and the small labelled histogram.
-import { useState } from "react";
+import { useId, useState } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
-import { ChartTip, recallFill, useWidth } from "@/components/stats-charts";
+import { ChartTip, useWidth } from "@/components/stats-charts";
 import { fmtDate, fmtFixed, fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 
 const spanWord = (days: number) => {
@@ -37,15 +37,24 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
   const { t } = useI18n();
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const W = w || 600, h = height, pl = 40, pr = 12, pt = 14, pb = 26;
+  const fillId = useId();
+  const W = w || 600, h = height, pl = 42, pr = 8, pt = 23, pb = 30;
   const pts = curve.filter((p) => p.days <= maxT);
+  if (!pts.length) return null;
   const mn = Math.max(0, Math.floor(Math.min(target, ...pts.map((p) => p.recall)) * 20 - 1) / 20);
   const X = (t: number) => pl + ((W - pl - pr) * t) / maxT;
   const Y = (r: number) => pt + (h - pt - pb) * (1 - (r - mn) / (1 - mn));
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${X(p.days).toFixed(1)},${Y(p.recall).toFixed(1)}`).join("");
+  // Quadratics through successive midpoints keep a monotone prediction smooth without overshoot.
+  const line = pts.map(({ days, recall }, i) => {
+    const next = pts[i + 1];
+    const point = `${X(days)},${Y(recall)}`;
+    if (!i || !next) return `${i ? "L" : "M"}${point}`;
+    return `Q${point} ${X((days + next.days) / 2)},${Y((recall + next.recall) / 2)}`;
+  }).join("");
   const area = `${line}L${X(pts[pts.length - 1].days)},${Y(mn)}L${X(0)},${Y(mn)}Z`;
   const yt: number[] = [];
-  for (let v = Math.ceil(mn * 10) / 10; v <= 1.001; v += 0.1) yt.push(Math.round(v * 10) / 10);
+  const step = mn < 0.4 ? 0.2 : mn > 0.8 ? 0.05 : 0.1;
+  for (let v = 1; v >= mn - 0.001; v -= step) yt.push(Math.round(v * 100) / 100);
   const xt: [number, string][] = [];
   let lastX = -99;
   for (const tick of [
@@ -56,7 +65,8 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
     [60, t("stats.span.months", { count: 2, n: fmtNumber(2) })],
   ] as [number, string][]) {
     if (tick[0] > maxT) continue;
-    if (X(tick[0]) - lastX >= 70) {
+    if (tick[0] !== maxT && X(maxT) - X(tick[0]) < 100) continue;
+    if (X(tick[0]) - lastX >= 80 || tick[0] === maxT) {
       xt.push(tick);
       lastX = X(tick[0]);
     }
@@ -71,41 +81,37 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
     setHover(best);
   };
   return (
-    <div ref={ref} className="stats-chart relative w-full">
+    <div ref={ref} className="stats-chart relative mt-3 w-full">
       {w > 0 ? (
         <svg width={W} height={h} className="block touch-pan-y overflow-visible" role="img" aria-label={t("stats.curve.aria", { from: Math.round(curve[0].recall * 100), to: Math.round(pts[pts.length - 1].recall * 100), count: maxT, days: fmtNumber(maxT) })} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           <defs>
-            <linearGradient id="stats-curve-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="var(--foreground)" stopOpacity={0.1} />
-              <stop offset="1" stopColor="var(--foreground)" stopOpacity={0} />
+            <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--primary)" stopOpacity={0.28} />
+              <stop offset="1" stopColor="var(--primary)" stopOpacity={0.015} />
             </linearGradient>
           </defs>
           {yt.map((v) => (
             <g key={v}>
-              <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--border)" />
+              <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--foreground)" strokeOpacity={0.2} strokeDasharray="2 4" />
               <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{fmtFixedPercent(v, 0)}</text>
             </g>
           ))}
-          <line x1={pl} x2={W - pr} y1={Y(target)} y2={Y(target)} stroke="var(--good)" strokeWidth={1.5} strokeDasharray="5 4" />
-          <text x={W - pr} y={Y(target) - 6} textAnchor="end" className="lab" style={{ fill: "var(--good)" }}>{t("stats.chart.target")}</text>
-          <path d={area} fill="url(#stats-curve-fill)" />
-          <path d={line} fill="none" stroke="var(--foreground)" strokeWidth={2.2} strokeLinejoin="round" />
+          <line x1={pl} x2={W - pr} y1={Y(target)} y2={Y(target)} stroke="var(--muted-foreground)" strokeDasharray="5 5" />
+          <text x={W - pr} y={Y(target) - 7} textAnchor="end">{t("stats.chart.target")} · {fmtFixedPercent(target, 0)}</text>
+          <path d={area} fill={`url(#${fillId})`} />
+          <path d={line} fill="none" stroke="var(--primary)" strokeWidth={2.5} strokeLinejoin="round" />
+          <circle cx={X(0)} cy={Y(pts[0].recall)} r={4.5} fill="var(--primary)" stroke="var(--stats-stage)" strokeWidth={2} />
           {xt.map(([t, l]) => (
             <text key={t} x={X(t)} y={h - 6} textAnchor={t === 0 ? "start" : t === maxT ? "end" : "middle"}>{l}</text>
           ))}
           {cross != null && cross > 0 && cross <= maxT && (
             <g>
               <line x1={X(cross)} x2={X(cross)} y1={Y(target)} y2={h - pb} stroke="var(--foreground)" strokeDasharray="3 3" opacity={0.5} />
-              <circle cx={X(cross)} cy={Y(target)} r={5} fill="var(--card)" stroke="var(--foreground)" strokeWidth={2} />
-              <text x={X(cross) + 8} y={Y(target) - 8} className="lab">{spanWord(cross)}</text>
+              <circle cx={X(cross)} cy={Y(target)} r={4} fill="var(--stats-stage)" stroke="var(--primary)" strokeWidth={2} />
+              <text x={X(cross) + (cross > maxT / 2 ? -8 : 8)} textAnchor={cross > maxT / 2 ? "end" : "start"} y={Y(target) + 19} className="lab">{spanWord(cross)}</text>
             </g>
           )}
-          {p30 && (
-            <g>
-              <circle cx={X(30)} cy={Y(p30.recall)} r={4} fill={recallFill(p30.recall, target)} />
-              <text x={X(30) + 8} y={Y(p30.recall) - 9} className="lab">{fmtFixedPercent(p30.recall, 0)}</text>
-            </g>
-          )}
+          {p30 && <circle cx={X(30)} cy={Y(p30.recall)} r={4.5} fill="var(--stats-stage)" stroke="var(--primary)" strokeWidth={2} />}
           {hp && (
             <g pointerEvents="none">
               <line x1={X(hp.days)} x2={X(hp.days)} y1={pt} y2={h - pb} stroke="var(--foreground)" strokeOpacity={0.2} />
@@ -117,6 +123,19 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
         <div style={{ height: h }} />
       )}
       {hp && <ChartTip tip={{ x: X(hp.days), y: Y(hp.recall), lines: [hp.days === 0 ? t("stats.curve.now") : t("stats.curve.inDays", { count: hp.days, n: fmtNumber(hp.days) }), t("stats.curve.avgRecall", { pct: fmtFixedPercent(hp.recall, 1) })] }} width={W} />}
+      {p30 && (
+        <div className="mt-4 flex justify-between gap-3">
+          {[pts[0], p30].map((p) => (
+            <div key={p.days} className={cn("flex flex-col gap-1", p.days ? "items-end" : "text-[var(--stats-accent)]")}>
+              <strong className="stats-heading text-[clamp(30px,8cqw,40px)] leading-tight whitespace-nowrap">{fmtFixedPercent(p.recall, 0)}</strong>
+              <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                <i className={cn("w-5 border-t-2", p.days ? "border-dashed border-muted-foreground" : "border-primary")} />
+                {p.days ? t("stats.curve.inDays", { count: p.days, n: fmtNumber(p.days) }) : t("stats.curve.now")}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -140,7 +159,7 @@ export function Histogram({ bars, height = 130, label, onPick }: { bars: { key: 
           <span key={b.key} className="min-w-0 flex-1 break-words text-center leading-tight">{b.label ?? ""}</span>
         ))}
       </div>
-      <div className="mt-1 h-4 text-xs text-muted-foreground">{hover != null ? bars[hover].tip : "\u00a0"}</div>
+      <div className="mt-1 min-h-4 text-xs text-muted-foreground">{hover != null ? bars[hover].tip : "\u00a0"}</div>
     </div>
   );
 }
@@ -175,7 +194,7 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
         <svg width={W} height={height} className="block overflow-visible" role="img" aria-label={t("stats.progress.aria", { count: n, n: fmtNumber(n), best: fmt(best) })}>
           {ticks.map((v) => (
             <g key={v}>
-              <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--border)" />
+              <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--foreground)" strokeOpacity={0.2} strokeDasharray="2 4" />
               <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{fmtFixed(v, tickDigits)}</text>
             </g>
           ))}
@@ -184,9 +203,9 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
               <title>{t("stats.progress.runTip", { n: fmtNumber(i + 1), date: day(points[i].at), value: fmt(v) })}</title>
             </circle>
           ))}
-          {n > 1 && <path d={avg.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")} fill="none" stroke="var(--foreground)" strokeWidth={2.2} strokeLinejoin="round" />}
+          {n > 1 && <path d={avg.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")} fill="none" stroke="var(--primary)" strokeWidth={2.2} strokeLinejoin="round" />}
           <circle cx={X(bi)} cy={Y(best)} r={6} fill="var(--highlight)" />
-          <text x={X(bi)} y={Y(best) - 10} textAnchor="middle" className="lab">{t("stats.progress.best")}</text>
+          <text x={X(bi)} y={Y(best) - 10} textAnchor={bi === n - 1 && n > 1 ? "end" : "middle"} className="lab">{t("stats.progress.best")}</text>
           <text x={pl} y={height - 5}>{n > 1 ? t("stats.progress.firstRun") : day(points[0].at)}</text>
           {n > 1 && <text x={W - pr} y={height - 5} textAnchor="end">{t("stats.progress.lastRun")}</text>}
         </svg>

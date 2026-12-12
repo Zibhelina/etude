@@ -16,12 +16,15 @@ import { safeDecodeURIComponent } from "@/lib/http";
 import { cssZoom } from "@/lib/pane-zoom";
 import { t } from "@/lib/i18n";
 import {
-  computeResizedWidth,
+  computeImageResize,
+  IMAGE_MAX_HEIGHT,
+  IMAGE_MIN_HEIGHT,
   IMAGE_WIDTH_PRESETS,
-  parseMarkdownAltWidth,
+  parseMarkdownAltSize,
   presetWidthPx,
-  setMarkdownImageWidth,
+  setMarkdownImageSize,
   type ImageResizeEdge,
+  type ImageResizeResult,
 } from "./image-resize-math";
 
 export interface RichMarkdownOptions {
@@ -191,10 +194,12 @@ function nthIndexOf(haystack: string, needle: string, occ: number): number {
 }
 
 class ImageWidget extends WidgetType {
+  private dragCleanup: (() => void) | null = null;
   constructor(
     readonly src: string,
     readonly alt: string,
     readonly width: number | null,
+    readonly height: number | null,
     readonly block: boolean,
     readonly raw: string,
     readonly occ: number,
@@ -206,6 +211,7 @@ class ImageWidget extends WidgetType {
       o.src === this.src &&
       o.alt === this.alt &&
       o.width === this.width &&
+      o.height === this.height &&
       o.block === this.block &&
       o.raw === this.raw &&
       o.occ === this.occ
@@ -216,12 +222,37 @@ class ImageWidget extends WidgetType {
     wrap.className = this.block ? "cm-md-img cm-md-img-block" : "cm-md-img";
     const frame = document.createElement("span");
     frame.className = this.block ? "cm-md-img-frame is-active" : "cm-md-img-frame";
-    if (this.width) frame.style.width = `${this.width}px`;
-
     const img = document.createElement("img");
     img.alt = this.alt;
     img.draggable = false;
-    if (this.width) img.style.width = "100%";
+
+    const applyBox = (w: number | null, h: number | null, livePx = false) => {
+      const cropped = h != null;
+      frame.classList.toggle("is-cropped", cropped);
+      if (cropped) {
+        if (livePx && w != null) {
+          frame.style.width = `${w}px`;
+          frame.style.height = `${h}px`;
+          frame.style.aspectRatio = "";
+        } else if (w != null) {
+          frame.style.width = `${w}px`;
+          frame.style.height = "";
+          frame.style.aspectRatio = `${w} / ${h}`;
+        } else {
+          frame.style.width = "100%";
+          frame.style.height = `${h}px`;
+          frame.style.aspectRatio = "";
+        }
+        img.style.width = "";
+      } else {
+        frame.style.width = w != null ? `${w}px` : "";
+        frame.style.height = "";
+        frame.style.aspectRatio = "";
+        img.style.width = w != null ? "100%" : "";
+      }
+    };
+    applyBox(this.width, this.height);
+
     // The picture arrives after the line was measured: the editor measures again, or clicks and arrow keys below
     // it would land a few lines off.
     img.onload = () => {
@@ -248,7 +279,7 @@ class ImageWidget extends WidgetType {
       return Math.max(80, host.getBoundingClientRect().width / z - padX);
     };
 
-    const commitWidth = (nextWidth: number | null) => {
+    const commitSize = (nextWidth: number | null, nextHeight: number | null) => {
       if (view.state.readOnly) return;
       let pos: number;
       try {
@@ -261,7 +292,7 @@ class ImageWidget extends WidgetType {
       if (hit < 0) return;
       const from = line.from + hit;
       const to = from + this.raw.length;
-      const nextRaw = setMarkdownImageWidth(this.raw, nextWidth);
+      const nextRaw = setMarkdownImageSize(this.raw, nextWidth, nextHeight);
       if (nextRaw === this.raw) return;
       view.dispatch({ changes: { from, to, insert: nextRaw } });
       view.requestMeasure();
@@ -292,6 +323,7 @@ class ImageWidget extends WidgetType {
         if (view.state.readOnly || e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
+        this.dragCleanup?.();
 
         const handle = e.currentTarget as HTMLElement;
         try {
@@ -304,56 +336,112 @@ class ImageWidget extends WidgetType {
         const w0 = rect.width / z;
         const h0 = rect.height / z || w0;
         const naturalW = img.naturalWidth > 0 ? img.naturalWidth : null;
+        const naturalH = img.naturalHeight > 0 ? img.naturalHeight : null;
         const x0 = e.clientX;
         const y0 = e.clientY;
-        const cursorClass = edge === "corner-br" ? "note-resizing-nwse" : "note-resizing-x";
+        const cursorClass =
+          edge === "corner-br"
+            ? "note-resizing-nwse"
+            : edge === "corner-bl"
+              ? "note-resizing-nesw"
+              : edge === "bottom"
+                ? "note-resizing-y"
+                : "note-resizing-x";
 
-        let latestWidth: number | null = null;
+        let latest: ImageResizeResult | null = null;
+        let moved = false;
+        let cancelled = false;
+        let lastX = x0;
+        let lastY = y0;
         frame.classList.add("is-resizing");
+        handle.classList.add("is-active");
         document.body.classList.add(cursorClass, "note-resizing-img");
 
-        const move = (ev: PointerEvent) => {
-          const res = computeResizedWidth({
+        const applyAt = (clientX: number, clientY: number, shiftKey: boolean, altKey: boolean) => {
+          lastX = clientX;
+          lastY = clientY;
+          if (Math.abs(clientX - x0) > 2 || Math.abs(clientY - y0) > 2) moved = true;
+          const res = computeImageResize({
             edge,
             align: "left",
             startWidth: w0,
             startHeight: h0,
-            dx: (ev.clientX - x0) / z,
-            dy: (ev.clientY - y0) / z,
+            hadCustomHeight: this.height != null,
+            dx: (clientX - x0) / z,
+            dy: (clientY - y0) / z,
             columnWidth: col,
             naturalWidth: naturalW,
-            snap: !ev.altKey,
+            naturalHeight: naturalH,
+            lockAspect: shiftKey,
+            snap: !altKey,
           });
-          latestWidth = res.width;
-          frame.style.width = `${res.width}px`;
-          img.style.width = "100%";
-          badge.textContent = `${res.width} px · ${res.percent}%`;
+          latest = res;
+          applyBox(res.width, res.cropped ? res.height : null, true);
+          badge.textContent = res.cropped ? `${res.width} × ${res.height}` : `${res.width} px · ${res.percent}%`;
           badge.style.display = "";
           view.requestMeasure();
+        };
+
+        const move = (ev: PointerEvent) => {
+          applyAt(ev.clientX, ev.clientY, ev.shiftKey, ev.altKey);
+        };
+
+        const onKey = (ev: KeyboardEvent) => {
+          if (ev.key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            cancelled = true;
+            finish();
+            return;
+          }
+          if ((ev.key === "Shift" || ev.key === "Alt") && moved) {
+            applyAt(lastX, lastY, ev.shiftKey, ev.altKey);
+          }
+        };
+
+        const cancel = () => {
+          cancelled = true;
+          finish();
         };
 
         const finish = () => {
           window.removeEventListener("pointermove", move);
           window.removeEventListener("pointerup", finish);
-          window.removeEventListener("pointercancel", finish);
+          window.removeEventListener("pointercancel", cancel);
+          window.removeEventListener("keydown", onKey, true);
+          window.removeEventListener("keyup", onKey, true);
           frame.classList.remove("is-resizing");
+          handle.classList.remove("is-active");
           document.body.classList.remove(cursorClass, "note-resizing-img");
           badge.style.display = "none";
           try {
             if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
           } catch {}
-          if (latestWidth != null) {
-            const next = latestWidth >= Math.round(col) - 2 && (naturalW == null || naturalW >= col - 4) ? null : latestWidth;
-            commitWidth(next);
+          this.dragCleanup = null;
+          if (cancelled || !moved || !latest) {
+            applyBox(this.width, this.height);
+            view.requestMeasure();
+            return;
           }
+          const fillsCol = latest.width >= Math.round(col) - 2 && (naturalW == null || naturalW >= col - 4);
+          const nextW =
+            edge === "bottom" && this.width == null && w0 >= col - 4 && (naturalW == null || naturalW >= col - 4)
+              ? null
+              : fillsCol
+                ? null
+                : latest.width;
+          commitSize(nextW, latest.persistHeight);
         };
 
+        this.dragCleanup = cancel;
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", finish);
-        window.addEventListener("pointercancel", finish);
+        window.addEventListener("pointercancel", cancel);
+        window.addEventListener("keydown", onKey, true);
+        window.addEventListener("keyup", onKey, true);
       };
 
-      const makeHandle = (cls: string, edge: ImageResizeEdge) => {
+      const makeHandle = (cls: string, edge: ImageResizeEdge, dblResetHeightOnly = false) => {
         const h = document.createElement("span");
         h.className = cls;
         h.title = resizeTitle;
@@ -363,13 +451,13 @@ class ImageWidget extends WidgetType {
         h.addEventListener("dblclick", (e) => {
           e.preventDefault();
           e.stopPropagation();
-          commitWidth(null);
+          commitSize(dblResetHeightOnly ? this.width : null, null);
         });
         return h;
       };
 
-      frame.appendChild(makeHandle("note-img-rs note-img-rs-l", "left"));
       frame.appendChild(makeHandle("note-img-rs note-img-rs-r", "right"));
+      frame.appendChild(makeHandle("note-img-rs note-img-rs-b", "bottom", true));
       frame.appendChild(makeHandle("note-img-rs-corner is-br", "corner-br"));
       frame.appendChild(badge);
 
@@ -395,8 +483,17 @@ class ImageWidget extends WidgetType {
           e.stopPropagation();
           const z = cssZoom(frame) || 1;
           const col = measureCol(z);
+          const fRect = frame.getBoundingClientRect();
+          const curW = fRect.width / z || col;
+          const curH = fRect.height / z || this.height || 0;
           const naturalW = img.naturalWidth > 0 ? img.naturalWidth : null;
-          commitWidth(presetWidthPx(pct, col, naturalW));
+          const nextW = presetWidthPx(pct, col, naturalW);
+          const targetW = nextW ?? col;
+          const nextH =
+            this.height != null && curW > 0 && curH > 0
+              ? Math.min(IMAGE_MAX_HEIGHT, Math.max(IMAGE_MIN_HEIGHT, Math.round(curH * (targetW / curW))))
+              : null;
+          commitSize(nextW, nextH);
         });
         presetButtons.push({ pct, el: btn });
         bar.appendChild(btn);
@@ -408,11 +505,11 @@ class ImageWidget extends WidgetType {
       reset.textContent = "↺";
       reset.title = t("notes.editor.image.originalSize");
       reset.setAttribute("aria-label", t("notes.editor.image.originalSize"));
-      reset.disabled = this.width == null;
+      reset.disabled = this.width == null && this.height == null;
       reset.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        commitWidth(null);
+        commitSize(null, null);
       });
       bar.appendChild(reset);
       frame.appendChild(bar);
@@ -421,6 +518,9 @@ class ImageWidget extends WidgetType {
     }
 
     return wrap;
+  }
+  destroy() {
+    this.dragCleanup?.();
   }
   ignoreEvent(event: Event) {
     const el = event.target as HTMLElement | null;
@@ -952,16 +1052,16 @@ export function richMarkdownDrawing(opts: RichMarkdownOptions) {
         const parts = inner.split("|").map((s) => s.trim());
         const target = parts[0] ?? "";
         const last = parts.length > 1 ? parts[parts.length - 1] : "";
-        const width = /^\d+(?:x\d+)?$/.test(last) ? parseInt(last, 10) : null;
+        const { width, height } = parseMarkdownAltSize(`|${last}`);
         const src = IMAGE.test(target.split("#")[0]) ? image(target) : null;
         const line = doc.lineAt(from);
         const occ = occurrenceBefore(line.text, raw, from - line.from);
         if (cx.touches(from, to)) {
           cx.push(Decoration.mark({ class: "cm-md-mark" }).range(from, to));
-          if (src) cx.push(Decoration.widget({ widget: new ImageWidget(src, target, width, true, raw, occ), block: true, side: 1 }).range(doc.lineAt(to).to));
+          if (src) cx.push(Decoration.widget({ widget: new ImageWidget(src, target, width, height, true, raw, occ), block: true, side: 1 }).range(doc.lineAt(to).to));
           return false;
         }
-        if (src) cx.push(Decoration.replace({ widget: new ImageWidget(src, target, width, false, raw, occ) }).range(from, to));
+        if (src) cx.push(Decoration.replace({ widget: new ImageWidget(src, target, width, height, false, raw, occ) }).range(from, to));
         else cx.push(Decoration.replace({ widget: new ChipWidget(target, "cm-md-embed", { "data-md-wiki": target }) }).range(from, to));
         return false;
       }
@@ -970,16 +1070,16 @@ export function richMarkdownDrawing(opts: RichMarkdownOptions) {
         for (let c = node.node.firstChild; c; c = c.nextSibling) if (c.name === "URL") url = doc.sliceString(c.from, c.to);
         const raw = doc.sliceString(from, to);
         const rawAlt = /^!\[([^\]]*)\]/.exec(raw)?.[1] ?? "";
-        const { alt, width: w } = parseMarkdownAltWidth(rawAlt);
+        const { alt, width: w, height: h } = parseMarkdownAltSize(rawAlt);
         const src = url ? image(url.replace(/^<|>$/g, "")) : null;
         if (!src) return;
         const line = doc.lineAt(from);
         const occ = occurrenceBefore(line.text, raw, from - line.from);
         if (cx.touches(from, to)) {
-          cx.push(Decoration.widget({ widget: new ImageWidget(src, alt, w, true, raw, occ), block: true, side: 1 }).range(doc.lineAt(to).to));
+          cx.push(Decoration.widget({ widget: new ImageWidget(src, alt, w, h, true, raw, occ), block: true, side: 1 }).range(doc.lineAt(to).to));
           return;
         }
-        cx.push(Decoration.replace({ widget: new ImageWidget(src, alt, w, false, raw, occ) }).range(from, to));
+        cx.push(Decoration.replace({ widget: new ImageWidget(src, alt, w, h, false, raw, occ) }).range(from, to));
         return false;
       }
       case "Link": {
@@ -1115,7 +1215,11 @@ export const richMarkdownTheme = EditorView.theme({
   ".cm-md-embed::before": { content: '"↗"', marginRight: "0.35em", opacity: "0.7" },
   ".cm-md-img img": { display: "block", maxWidth: "100%", height: "auto", borderRadius: "8px", verticalAlign: "middle" },
   ".cm-md-img-frame": { position: "relative", display: "inline-block", maxWidth: "100%", lineHeight: "0", borderRadius: "8px", verticalAlign: "middle" },
-  ".cm-md-img-frame:hover > .note-img-rs, .cm-md-img-frame:hover > .note-img-rs-corner, .cm-md-img-frame.is-active > .note-img-rs, .cm-md-img-frame.is-active > .note-img-rs-corner, .cm-md-img-frame.is-resizing > .note-img-rs, .cm-md-img-frame.is-resizing > .note-img-rs-corner": { opacity: "1" },
+  ".cm-md-img-frame.is-cropped": { overflow: "hidden" },
+  ".cm-md-img-frame.is-cropped img": { position: "absolute", inset: "0", width: "100%", height: "100%", maxWidth: "none", objectFit: "cover", objectPosition: "center", borderRadius: "0" },
+  ".cm-md-img-frame > .note-img-rs:hover::after, .cm-md-img-frame > .note-img-rs.is-active::after": { opacity: "1" },
+  ".cm-md-img-frame > .note-img-rs-corner:hover, .cm-md-img-frame > .note-img-rs-corner.is-active": { opacity: "1" },
+  ".cm-md-img-frame.is-resizing > .note-img-rs:not(.is-active)::after, .cm-md-img-frame.is-resizing > .note-img-rs-corner:not(.is-active)": { opacity: "0 !important" },
   ".cm-md-img-bar": { position: "absolute", top: "8px", left: "8px", zIndex: "6", display: "inline-flex", alignItems: "center", gap: "2px", padding: "3px", borderRadius: "9px", border: "1px solid var(--et-glass-border)", backgroundColor: "var(--et-glass-bg-strong)", boxShadow: "var(--et-glass-shadow)", backdropFilter: "blur(14px) saturate(150%)", WebkitBackdropFilter: "blur(14px) saturate(150%)", opacity: "0", pointerEvents: "none", transition: "opacity 120ms", lineHeight: "1" },
   ".cm-md-img-frame:hover > .cm-md-img-bar, .cm-md-img-frame.is-active > .cm-md-img-bar": { opacity: "1", pointerEvents: "auto" },
   ".cm-md-img-frame.is-resizing > .cm-md-img-bar": { opacity: "0", pointerEvents: "none" },

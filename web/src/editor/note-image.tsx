@@ -15,13 +15,22 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import {
-  computeResizedWidth,
+  columnWeightsFromWidths,
+  computeCropPan,
+  computeImageResize,
+  IMAGE_MAX_HEIGHT,
+  IMAGE_MIN_HEIGHT,
   IMAGE_WIDTH_PRESETS,
   normalizeImageAlign,
+  normalizeImageCropPos,
+  normalizeImageHeight,
   normalizeImageWidth,
   presetWidthPx,
+  type CropPanResult,
   type ImageAlign,
   type ImageResizeEdge,
+  type ImageResizeResult,
+  type RowColumnsContext,
 } from "./image-resize-math";
 
 const IMG_LAYOUT_EVENT = "etude:note-img-layout";
@@ -184,6 +193,9 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
   const alt = (node.attrs.alt as string | null) ?? "";
   const title = (node.attrs.title as string | null) ?? undefined;
   const savedWidth = normalizeImageWidth(node.attrs.width);
+  const savedHeight = normalizeImageHeight(node.attrs.height);
+  const savedCropX = normalizeImageCropPos(node.attrs.cropX);
+  const savedCropY = normalizeImageCropPos(node.attrs.cropY);
   const align: ImageAlign = normalizeImageAlign(node.attrs.align) ?? "left";
   const resolvedSrc = useImageBlobSrc(src);
 
@@ -191,17 +203,21 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
   const frameRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
+  const panCleanupRef = useRef<(() => void) | null>(null);
   const justResizedRef = useRef(false);
   const justResizedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasSelectedOnDownRef = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(() => (src ? imageSizeCache.get(src) ?? null : null));
-  const [live, setLive] = useState<{ width: number; percent: number; snappedTo: string | null } | null>(null);
+  const [live, setLive] = useState<ImageResizeResult | null>(null);
+  const [liveEdge, setLiveEdge] = useState<ImageResizeEdge | null>(null);
+  const [livePan, setLivePan] = useState<{ cropX: number; cropY: number } | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   useEffect(
     () => () => {
       dragCleanupRef.current?.();
+      panCleanupRef.current?.();
       if (justResizedTimerRef.current) clearTimeout(justResizedTimerRef.current);
     },
     [],
@@ -220,20 +236,42 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     }
   }, [resolvedSrc, src]);
 
-  // Notify the floating ImageBar synchronously after alignment/width commits to DOM so it tracks with 0ms delay.
+  // Notify the floating ImageBar synchronously after alignment/size commits to DOM so it tracks with 0ms delay.
   useLayoutEffect(() => {
     window.dispatchEvent(new Event(IMG_LAYOUT_EVENT));
-  }, [align, savedWidth, loaded]);
+  }, [align, savedWidth, savedHeight, loaded]);
 
   const cached = src && savedWidth == null ? imageSizeCache.get(src) : undefined;
   const displayWidth = live ? live.width : savedWidth;
-  const corner: "corner-bl" | "corner-br" = align === "right" ? "corner-bl" : "corner-br";
+  const displayHeight = live ? (live.cropped ? live.height : null) : savedHeight;
+  const isCropped = displayHeight != null;
+  const hasPanSlack = (() => {
+    if (!isCropped || displayHeight == null) return false;
+    if (!naturalSize) return true;
+    const fw = displayWidth ?? (frameRef.current?.clientWidth || 0);
+    const fh = displayWidth != null ? displayHeight : frameRef.current?.clientHeight || displayHeight;
+    if (fw <= 0 || fh <= 0) return true;
+    const p = computeCropPan({
+      startX: 50,
+      startY: 50,
+      dx: 0,
+      dy: 0,
+      frameWidth: fw,
+      frameHeight: fh,
+      naturalWidth: naturalSize.w,
+      naturalHeight: naturalSize.h,
+      snap: false,
+    });
+    return p.canPanX || p.canPanY;
+  })();
+  const canPan = Boolean(editable && selected && hasPanSlack);
   const resizeTitle = t("notes.editor.image.resizeTitle");
 
   const startResize = (edge: ImageResizeEdge) => (e: React.PointerEvent<HTMLSpanElement>) => {
     if (!editable || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    dragCleanupRef.current?.();
 
     const pos = typeof getPos === "function" ? getPos() : undefined;
     if (typeof pos === "number") {
@@ -256,46 +294,135 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     const rect = frame.getBoundingClientRect();
     const w0 = rect.width / z;
     const h0 = rect.height / z || w0;
-    const naturalW = img && img.naturalWidth > 0 ? img.naturalWidth : cached?.w ?? null;
+    const naturalW = img && img.naturalWidth > 0 ? img.naturalWidth : naturalSize?.w ?? cached?.w ?? null;
+    const naturalH = img && img.naturalHeight > 0 ? img.naturalHeight : naturalSize?.h ?? cached?.h ?? null;
     const x0 = e.clientX;
     const y0 = e.clientY;
 
+    // Detect enclosing horizontal columns row so dragging can borrow available space & shrink neighbor columns.
+    const myColEl = block.closest<HTMLElement>(".note-col");
+    const rowEl = myColEl?.parentElement?.classList.contains("note-cols") ? myColEl.parentElement : null;
+    const colEls = rowEl ? Array.from(rowEl.querySelectorAll<HTMLElement>(":scope > .note-col")) : [];
+    const myColIndex = myColEl ? colEls.indexOf(myColEl) : -1;
+    const isHorizontalRow =
+      colEls.length >= 2 &&
+      myColIndex >= 0 &&
+      Math.abs(colEls[0].getBoundingClientRect().top - colEls[1].getBoundingClientRect().top) <= 12;
+
+    const savedColInline = isHorizontalRow ? colEls.map((c) => c.style.getPropertyValue("--col-w")) : [];
+    const rowColumns: RowColumnsContext | null = isHorizontalRow
+      ? {
+          widths: colEls.map((c) => c.getBoundingClientRect().width / z),
+          index: myColIndex,
+          contentWidths: colEls.map((c, idx) => {
+            if (idx === myColIndex) return w0;
+            const f = c.querySelector<HTMLElement>(".note-img-frame");
+            return f ? f.getBoundingClientRect().width / z : null;
+          }),
+        }
+      : null;
+    const siblingHeights: number[] = isHorizontalRow
+      ? colEls.flatMap((c, idx) =>
+          idx === myColIndex
+            ? []
+            : Array.from(c.querySelectorAll<HTMLElement>(".note-img-frame")).map((f) => f.getBoundingClientRect().height / z),
+        )
+      : [];
+
+    const restoreColInline = () => {
+      if (!isHorizontalRow) return;
+      colEls.forEach((c, i) => {
+        if (savedColInline[i]) c.style.setProperty("--col-w", savedColInline[i]);
+        else c.style.removeProperty("--col-w");
+      });
+    };
+
     let moved = false;
-    let latest: { width: number; percent: number; snappedTo: string | null } | null = null;
+    let cancelled = false;
+    let latest: ImageResizeResult | null = null;
+    let lastClientX = x0;
+    let lastClientY = y0;
     const cursorClass =
       edge === "corner-br"
         ? "note-resizing-nwse"
         : edge === "corner-bl"
           ? "note-resizing-nesw"
-          : "note-resizing-x";
+          : edge === "bottom"
+            ? "note-resizing-y"
+            : "note-resizing-x";
+    setLiveEdge(edge);
     document.body.classList.add(cursorClass, "note-resizing-img");
 
-    const move = (ev: PointerEvent) => {
-      if (Math.abs(ev.clientX - x0) > 2 || Math.abs(ev.clientY - y0) > 2) moved = true;
-      const res = computeResizedWidth({
+    const applyAt = (clientX: number, clientY: number, shiftKey: boolean, altKey: boolean) => {
+      lastClientX = clientX;
+      lastClientY = clientY;
+      if (Math.abs(clientX - x0) > 2 || Math.abs(clientY - y0) > 2) moved = true;
+      const res = computeImageResize({
         edge,
         align,
         startWidth: w0,
         startHeight: h0,
-        dx: (ev.clientX - x0) / z,
-        dy: (ev.clientY - y0) / z,
+        hadCustomHeight: savedHeight != null,
+        dx: (clientX - x0) / z,
+        dy: (clientY - y0) / z,
         columnWidth: col,
+        rowColumns,
         naturalWidth: naturalW,
-        snap: !ev.altKey,
+        naturalHeight: naturalH,
+        siblingHeights,
+        lockAspect: shiftKey,
+        snap: !altKey,
       });
       latest = res;
+      if (isHorizontalRow) {
+        if (res.columnWidths) {
+          const weights = columnWeightsFromWidths(res.columnWidths);
+          colEls.forEach((c, i) => {
+            const w = weights[i];
+            if (w != null) c.style.setProperty("--col-w", String(w));
+            else c.style.removeProperty("--col-w");
+          });
+        } else {
+          restoreColInline();
+        }
+      }
       setLive(res);
+    };
+
+    const move = (ev: PointerEvent) => {
+      applyAt(ev.clientX, ev.clientY, ev.shiftKey, ev.altKey);
+    };
+
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        cancelled = true;
+        finish();
+        return;
+      }
+      if ((ev.key === "Shift" || ev.key === "Alt") && moved) {
+        applyAt(lastClientX, lastClientY, ev.shiftKey, ev.altKey);
+      }
     };
 
     const cleanup = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
       document.body.classList.remove(cursorClass, "note-resizing-img");
+      restoreColInline();
       try {
         if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
       } catch {}
       dragCleanupRef.current = null;
+    };
+
+    const cancel = () => {
+      cancelled = true;
+      finish();
     };
 
     const finish = () => {
@@ -307,27 +434,91 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
           justResizedRef.current = false;
         }, 250);
       }
-      if (latest) {
-        // Keep full-width images responsive when they naturally fill the column.
-        const nextWidth = latest.width >= Math.round(col) - 2 && (naturalW == null || naturalW >= col - 4) ? null : latest.width;
-        updateAttributes({ width: nextWidth, height: null });
+      if (!cancelled && latest && moved) {
+        const effCol = latest.effectiveColumnWidth;
+        const fillsCol = latest.width >= Math.round(effCol) - 2 && (naturalW == null || naturalW >= effCol - 4);
+        const nextWidth =
+          edge === "bottom" && !latest.columnWidths && savedWidth == null && w0 >= col - 4 && (naturalW == null || naturalW >= col - 4)
+            ? null
+            : fillsCol
+              ? null
+              : latest.width;
+        const nextHeight = latest.persistHeight;
+
+        const imgPos = typeof getPos === "function" ? getPos() : undefined;
+        if (latest.columnWidths && isHorizontalRow && typeof imgPos === "number") {
+          const { doc } = editor.state;
+          const imgNode = doc.nodeAt(imgPos);
+          const $pos = doc.resolve(imgPos);
+          let rowPos = -1;
+          for (let d = $pos.depth; d > 0; d--) {
+            if ($pos.node(d).type.name === "columns") {
+              rowPos = $pos.before(d);
+              break;
+            }
+          }
+          const rowNode = rowPos >= 0 ? doc.nodeAt(rowPos) : null;
+          if (imgNode && rowNode && rowNode.type.name === "columns" && rowNode.childCount === latest.columnWidths.length) {
+            const weights = columnWeightsFromWidths(latest.columnWidths);
+            const tr = editor.state.tr;
+            let cPos = rowPos + 1;
+            rowNode.forEach((colNode, _offset, i) => {
+              const nextColW = weights[i] ?? null;
+              if ((colNode.attrs.width ?? null) !== nextColW) {
+                tr.setNodeMarkup(cPos, undefined, { ...colNode.attrs, width: nextColW });
+              }
+              cPos += colNode.nodeSize;
+            });
+            tr.setNodeMarkup(imgPos, undefined, {
+              ...imgNode.attrs,
+              width: nextWidth,
+              height: nextHeight,
+              ...(nextHeight == null ? { cropX: null, cropY: null } : {}),
+            });
+            try {
+              tr.setSelection(NodeSelection.create(tr.doc, imgPos));
+            } catch {}
+            editor.view.dispatch(tr);
+          } else {
+            updateAttributes({
+              width: nextWidth,
+              height: nextHeight,
+              ...(nextHeight == null ? { cropX: null, cropY: null } : {}),
+            });
+          }
+        } else {
+          updateAttributes({
+            width: nextWidth,
+            height: nextHeight,
+            ...(nextHeight == null ? { cropX: null, cropY: null } : {}),
+          });
+        }
       }
       setLive(null);
+      setLiveEdge(null);
       window.dispatchEvent(new Event(IMG_LAYOUT_EVENT));
     };
 
-    dragCleanupRef.current?.();
-    dragCleanupRef.current = cleanup;
+    dragCleanupRef.current = cancel;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
   };
 
   const resetSize = (e: React.MouseEvent) => {
     if (!editable) return;
     e.preventDefault();
     e.stopPropagation();
-    updateAttributes({ width: null, height: null });
+    updateAttributes({ width: null, height: null, cropX: null, cropY: null });
+  };
+
+  const resetHeight = (e: React.MouseEvent) => {
+    if (!editable) return;
+    e.preventDefault();
+    e.stopPropagation();
+    updateAttributes({ height: null, cropX: null, cropY: null });
   };
 
   const onFramePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -342,17 +533,135 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     }
     const pos = typeof getPos === "function" ? getPos() : undefined;
     const cur = editor.state.selection;
-    wasSelectedOnDownRef.current =
+    const alreadySelected =
       editor.view.hasFocus() &&
       typeof pos === "number" &&
       cur instanceof NodeSelection &&
       cur.from === pos;
+    wasSelectedOnDownRef.current = alreadySelected;
+
+    // When a cropped image is already selected, dragging directly on it pans/reframes its focal point (1:1);
+    // clicking without dragging (<= 3px) still opens the uncropped semi-fullscreen lightbox.
+    if (!alreadySelected || !isCropped || e.button !== 0) return;
+
+    const frame = frameRef.current;
+    const img = imgRef.current;
+    if (!frame) return;
+    const z = cssZoom(frame) || 1;
+    const rect = frame.getBoundingClientRect();
+    const fw = rect.width / z;
+    const fh = rect.height / z;
+    const naturalW = img && img.naturalWidth > 0 ? img.naturalWidth : naturalSize?.w ?? cached?.w ?? null;
+    const naturalH = img && img.naturalHeight > 0 ? img.naturalHeight : naturalSize?.h ?? cached?.h ?? null;
+    if (!naturalW || !naturalH) return;
+
+    const probe = computeCropPan({
+      startX: savedCropX ?? 50,
+      startY: savedCropY ?? 50,
+      dx: 0,
+      dy: 0,
+      frameWidth: fw,
+      frameHeight: fh,
+      naturalWidth: naturalW,
+      naturalHeight: naturalH,
+      snap: false,
+    });
+    if (!probe.canPanX && !probe.canPanY) return;
+
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const startX = savedCropX ?? 50;
+    const startY = savedCropY ?? 50;
+    let moved = false;
+    let cancelled = false;
+    let latest: CropPanResult | null = null;
+
+    const move = (ev: PointerEvent) => {
+      const dx = (ev.clientX - x0) / z;
+      const dy = (ev.clientY - y0) / z;
+      if (!moved) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 3) return;
+        moved = true;
+        document.body.classList.add("note-panning-img");
+        try {
+          frame.setPointerCapture(e.pointerId);
+        } catch {}
+      }
+      const res = computeCropPan({
+        startX,
+        startY,
+        dx,
+        dy,
+        frameWidth: fw,
+        frameHeight: fh,
+        naturalWidth: naturalW,
+        naturalHeight: naturalH,
+        snap: !ev.altKey,
+      });
+      latest = res;
+      setLivePan({ cropX: res.cropX, cropY: res.cropY });
+    };
+
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      cancelled = true;
+      finish();
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", onKey, true);
+      document.body.classList.remove("note-panning-img");
+      try {
+        if (frame.hasPointerCapture(e.pointerId)) frame.releasePointerCapture(e.pointerId);
+      } catch {}
+      panCleanupRef.current = null;
+    };
+
+    const cancel = () => {
+      cancelled = true;
+      finish();
+    };
+
+    const finish = () => {
+      cleanup();
+      if (moved) {
+        wasSelectedOnDownRef.current = false;
+        justResizedRef.current = true;
+        if (justResizedTimerRef.current) clearTimeout(justResizedTimerRef.current);
+        justResizedTimerRef.current = setTimeout(() => {
+          justResizedRef.current = false;
+        }, 250);
+        if (!cancelled && latest) {
+          updateAttributes({ cropX: latest.persistX, cropY: latest.persistY });
+        }
+      }
+      setLivePan(null);
+    };
+
+    panCleanupRef.current?.();
+    panCleanupRef.current = cancel;
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", onKey, true);
   };
 
   const onFrameClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement | null;
     if (target?.closest?.(".note-img-rs, .note-img-rs-corner")) return;
-    if (justResizedRef.current || document.body.classList.contains("note-resizing-img") || document.body.classList.contains("note-dragging-block")) return;
+    if (
+      justResizedRef.current ||
+      document.body.classList.contains("note-resizing-img") ||
+      document.body.classList.contains("note-panning-img") ||
+      document.body.classList.contains("note-dragging-block")
+    ) {
+      return;
+    }
 
     // 1st click selects the image (showing outline + size/align toolbar); 2nd click (while selected, or
     // double-click, or 1st click in read-only mode) opens the 100% semi-fullscreen preview.
@@ -376,8 +685,24 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
 
   const closeLightbox = useCallback(() => setLightboxOpen(false), []);
 
-  const imgStyle: React.CSSProperties | undefined =
-    !loaded && cached && displayWidth == null
+  const frameStyle: React.CSSProperties | undefined = isCropped
+    ? live
+      ? { width: `${live.width}px`, height: `${live.height}px` }
+      : displayWidth != null
+        ? { width: `${displayWidth}px`, aspectRatio: `${displayWidth} / ${displayHeight}` }
+        : { width: "100%", height: `${displayHeight}px` }
+    : displayWidth != null
+      ? { width: `${displayWidth}px` }
+      : undefined;
+
+  const displayCropX = livePan ? livePan.cropX : savedCropX ?? 50;
+  const displayCropY = livePan ? livePan.cropY : savedCropY ?? 50;
+
+  const imgStyle: React.CSSProperties | undefined = isCropped
+    ? displayCropX !== 50 || displayCropY !== 50
+      ? { objectPosition: `${displayCropX}% ${displayCropY}%` }
+      : undefined
+    : !loaded && cached && displayWidth == null
       ? { aspectRatio: `${cached.w} / ${cached.h}`, width: `min(100%, ${cached.w}px)` }
       : displayWidth != null
         ? { width: "100%" }
@@ -398,13 +723,33 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     >
       <div
         ref={frameRef}
-        className={cn("note-img-frame", editable && "is-draggable", selected && "is-on", live && "is-resizing")}
-        style={displayWidth != null ? { width: `${displayWidth}px` } : undefined}
-        draggable={editable}
+        className={cn(
+          "note-img-frame",
+          isCropped && "is-cropped",
+          canPan && "is-pannable",
+          editable && !canPan && "is-draggable",
+          selected && "is-on",
+          live && "is-resizing",
+          livePan && "is-panning",
+        )}
+        style={frameStyle}
+        draggable={editable && !canPan}
         data-drag-handle=""
+        onMouseDown={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (canPan && !target?.closest?.(".note-img-rs, .note-img-rs-corner")) {
+            e.preventDefault();
+          }
+        }}
         onDragStart={(e) => {
           const target = e.target as HTMLElement | null;
-          if (!editable || target?.closest?.(".note-img-rs, .note-img-rs-corner") || document.body.classList.contains("note-resizing-img")) {
+          if (
+            !editable ||
+            canPan ||
+            target?.closest?.(".note-img-rs, .note-img-rs-corner") ||
+            document.body.classList.contains("note-resizing-img") ||
+            document.body.classList.contains("note-panning-img")
+          ) {
             e.preventDefault();
           }
         }}
@@ -437,8 +782,11 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
               aria-orientation="vertical"
               aria-label={resizeTitle}
               title={resizeTitle}
-              className="note-img-rs note-img-rs-l"
-              onMouseDown={(e) => e.stopPropagation()}
+              className={cn("note-img-rs note-img-rs-l", liveEdge === "left" && "is-active")}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
               onClick={(e) => e.stopPropagation()}
               onPointerDown={startResize("left")}
               onDoubleClick={resetSize}
@@ -450,8 +798,11 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
               aria-orientation="vertical"
               aria-label={resizeTitle}
               title={resizeTitle}
-              className="note-img-rs note-img-rs-r"
-              onMouseDown={(e) => e.stopPropagation()}
+              className={cn("note-img-rs note-img-rs-r", liveEdge === "right" && "is-active")}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
               onClick={(e) => e.stopPropagation()}
               onPointerDown={startResize("right")}
               onDoubleClick={resetSize}
@@ -459,19 +810,51 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
             <span
               contentEditable={false}
               draggable={false}
+              role="separator"
+              aria-orientation="horizontal"
               aria-label={resizeTitle}
               title={resizeTitle}
-              className={cn("note-img-rs-corner", corner === "corner-bl" ? "is-bl" : "is-br")}
-              onMouseDown={(e) => e.stopPropagation()}
+              className={cn("note-img-rs note-img-rs-b", liveEdge === "bottom" && "is-active")}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
               onClick={(e) => e.stopPropagation()}
-              onPointerDown={startResize(corner)}
-              onDoubleClick={resetSize}
+              onPointerDown={startResize("bottom")}
+              onDoubleClick={resetHeight}
             />
+            {(
+              [
+                ["corner-bl", "is-bl"],
+                ["corner-br", "is-br"],
+              ] as const
+            ).map(([edgeId, cls]) => (
+              <span
+                key={edgeId}
+                contentEditable={false}
+                draggable={false}
+                aria-label={resizeTitle}
+                title={resizeTitle}
+                className={cn("note-img-rs-corner", cls, liveEdge === edgeId && "is-active")}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={startResize(edgeId)}
+                onDoubleClick={resetSize}
+              />
+            ))}
           </>
         )}
         {live && (
           <div className="note-img-badge" contentEditable={false} aria-live="polite">
-            {live.width} px · {live.percent}%
+            {live.cropped ? `${live.width} × ${live.height}` : `${live.width} px · ${live.percent}%`}
+          </div>
+        )}
+        {livePan && !live && (
+          <div className="note-img-badge" contentEditable={false} aria-live="polite">
+            {Math.round(livePan.cropX)}% · {Math.round(livePan.cropY)}%
           </div>
         )}
       </div>
@@ -520,6 +903,9 @@ export function ImageBar({ editor }: { editor: Editor }) {
   const imgPos = nodeSel ? nodeSel.from : null;
   const imgNode = nodeSel ? nodeSel.node : null;
   const savedWidth = imgNode ? normalizeImageWidth(imgNode.attrs.width) : null;
+  const savedHeight = imgNode ? normalizeImageHeight(imgNode.attrs.height) : null;
+  const savedCropX = imgNode ? normalizeImageCropPos(imgNode.attrs.cropX) : null;
+  const savedCropY = imgNode ? normalizeImageCropPos(imgNode.attrs.cropY) : null;
   const align: ImageAlign = imgNode ? normalizeImageAlign(imgNode.attrs.align) ?? "left" : "left";
   const visible = Boolean(editor.isEditable && focused && imgNode && imgPos !== null);
 
@@ -533,9 +919,11 @@ export function ImageBar({ editor }: { editor: Editor }) {
     const img = frame.querySelector<HTMLImageElement>("img");
     const z = cssZoom(frame) || 1;
     const col = dom.getBoundingClientRect().width / z || 720;
-    const curW = frame.getBoundingClientRect().width / z || col;
+    const fRect = frame.getBoundingClientRect();
+    const curW = fRect.width / z || col;
+    const curH = fRect.height / z || 0;
     const naturalW = img && img.naturalWidth > 0 ? img.naturalWidth : null;
-    return { col, curW, naturalW, frame, dom };
+    return { col, curW, curH, naturalW, frame, dom };
   }, [editor]);
 
   const reposition = useCallback(() => {
@@ -586,7 +974,13 @@ export function ImageBar({ editor }: { editor: Editor }) {
       if (!editor.view.dom.contains(target) || !target.closest(".note-img-frame")) setFocused(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.body.classList.contains("note-image-lightbox-open")) {
+      if (
+        e.key === "Escape" &&
+        !document.body.classList.contains("note-image-lightbox-open") &&
+        !document.body.classList.contains("note-resizing-img") &&
+        !document.body.classList.contains("note-panning-img") &&
+        !document.body.classList.contains("note-resizing-x")
+      ) {
         (editor.view.dom as HTMLElement).blur();
         setFocused(false);
       }
@@ -604,7 +998,7 @@ export function ImageBar({ editor }: { editor: Editor }) {
       document.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [visible, imgPos, savedWidth, align, metrics, reposition, editor]);
+  }, [visible, imgPos, savedWidth, savedHeight, align, metrics, reposition, editor]);
 
   if (!visible) return null;
 
@@ -633,8 +1027,14 @@ export function ImageBar({ editor }: { editor: Editor }) {
   const applyPreset = (pct: number) => {
     const info = metrics();
     if (!info) return;
-    const next = presetWidthPx(pct, info.col, info.naturalW);
-    patchImage({ width: next, height: null });
+    const nextW = presetWidthPx(pct, info.col, info.naturalW);
+    const targetW = nextW ?? info.col;
+    const baseH = info.curH > 0 ? info.curH : savedHeight ?? 0;
+    const nextH =
+      savedHeight != null && info.curW > 0 && baseH > 0
+        ? Math.min(IMAGE_MAX_HEIGHT, Math.max(IMAGE_MIN_HEIGHT, Math.round(baseH * (targetW / info.curW))))
+        : null;
+    patchImage({ width: nextW, height: nextH });
   };
 
   const applyAlign = (next: ImageAlign) => {
@@ -642,7 +1042,7 @@ export function ImageBar({ editor }: { editor: Editor }) {
   };
 
   const resetOriginal = () => {
-    patchImage({ width: null, height: null });
+    patchImage({ width: null, height: null, cropX: null, cropY: null });
   };
 
   const stop = (e: React.MouseEvent) => e.preventDefault();
@@ -680,7 +1080,7 @@ export function ImageBar({ editor }: { editor: Editor }) {
         type="button"
         aria-label={t("notes.editor.image.originalSize")}
         title={t("notes.editor.image.originalSize")}
-        disabled={savedWidth == null}
+        disabled={savedWidth == null && savedHeight == null && savedCropX == null && savedCropY == null}
         onMouseDown={stop}
         onClick={resetOriginal}
         className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
@@ -732,6 +1132,30 @@ export const NoteImage = Image.extend({
         renderHTML: (attrs: Record<string, any>) => {
           const w = normalizeImageWidth(attrs.width);
           return w ? { width: String(w) } : {};
+        },
+      },
+      height: {
+        default: null,
+        parseHTML: (el: HTMLElement) => normalizeImageHeight(el.getAttribute("height") ?? el.dataset.height),
+        renderHTML: (attrs: Record<string, any>) => {
+          const h = normalizeImageHeight(attrs.height);
+          return h ? { height: String(h) } : {};
+        },
+      },
+      cropX: {
+        default: null,
+        parseHTML: (el: HTMLElement) => normalizeImageCropPos(el.getAttribute("data-crop-x")),
+        renderHTML: (attrs: Record<string, any>) => {
+          const x = normalizeImageCropPos(attrs.cropX);
+          return x != null ? { "data-crop-x": String(x) } : {};
+        },
+      },
+      cropY: {
+        default: null,
+        parseHTML: (el: HTMLElement) => normalizeImageCropPos(el.getAttribute("data-crop-y")),
+        renderHTML: (attrs: Record<string, any>) => {
+          const y = normalizeImageCropPos(attrs.cropY);
+          return y != null ? { "data-crop-y": String(y) } : {};
         },
       },
       align: {

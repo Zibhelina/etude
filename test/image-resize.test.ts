@@ -2,12 +2,24 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Schema } from "@tiptap/pm/model";
 import {
+  columnWeightsFromWidths,
+  computeColumnResize,
+  computeCropPan,
+  computeDividerResize,
+  computeImageResize,
   computeResizedWidth,
+  IMAGE_MIN_HEIGHT,
   IMAGE_MIN_WIDTH,
+  normalizeColumnWidth,
   normalizeImageAlign,
+  normalizeImageCropPos,
+  normalizeImageHeight,
   normalizeImageWidth,
+  normalizeRowColumnWeights,
+  parseMarkdownAltSize,
   parseMarkdownAltWidth,
   presetWidthPx,
+  setMarkdownImageSize,
   setMarkdownImageWidth,
 } from "../web/src/editor/image-resize-math.ts";
 import { isNoOpTarget, moved, trailingEmptyStart } from "../web/src/editor/note-handle-logic.ts";
@@ -138,6 +150,388 @@ describe("image resize math", () => {
     assert.equal(normalizeImageAlign("left"), null);
     assert.equal(normalizeImageWidth("420"), 420);
     assert.equal(normalizeImageWidth(0), null);
+    assert.equal(normalizeImageHeight("260"), 260);
+    assert.equal(normalizeImageHeight(-10), null);
+    assert.equal(normalizeColumnWidth("1.5"), 1.5);
+    assert.equal(normalizeColumnWidth(0.01), null);
+  });
+
+  it("supports unlocked width/height cropping without Shift and aspect-locked scaling with Shift", () => {
+    // Side drag without Shift: width changes, height stays fixed (cropped)
+    const freeSide = computeImageResize({
+      edge: "right",
+      align: "left",
+      startWidth: 300,
+      startHeight: 400,
+      dx: 120,
+      dy: 0,
+      columnWidth: 720,
+      naturalWidth: 900,
+      naturalHeight: 1200,
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(freeSide.width, 420);
+    assert.equal(freeSide.height, 400);
+    assert.equal(freeSide.persistHeight, 400);
+    assert.equal(freeSide.cropped, true);
+
+    // Side drag with Shift: aspect ratio locked, stays uncropped
+    const lockedSide = computeImageResize({
+      edge: "right",
+      align: "left",
+      startWidth: 300,
+      startHeight: 400,
+      dx: 120,
+      dy: 0,
+      columnWidth: 720,
+      naturalWidth: 900,
+      naturalHeight: 1200,
+      lockAspect: true,
+      snap: false,
+    });
+    assert.equal(lockedSide.width, 420);
+    assert.equal(lockedSide.height, 560);
+    assert.equal(lockedSide.persistHeight, null);
+    assert.equal(lockedSide.cropped, false);
+
+    // Bottom drag without Shift: height changes, width stays fixed, snaps to sibling height
+    const freeBottom = computeImageResize({
+      edge: "bottom",
+      align: "left",
+      startWidth: 314,
+      startHeight: 420,
+      dx: 0,
+      dy: -162, // 258 is within 6px of sibling 260
+      columnWidth: 314,
+      naturalWidth: 900,
+      naturalHeight: 1200,
+      siblingHeights: [260],
+      lockAspect: false,
+      snap: true,
+    });
+    assert.equal(freeBottom.width, 314);
+    assert.equal(freeBottom.height, 260);
+    assert.equal(freeBottom.persistHeight, 260);
+    assert.equal(freeBottom.snappedTo, "match");
+
+    // Dragging bottom back near natural uncropped height snaps and clears crop
+    const uncroppedSnap = computeImageResize({
+      edge: "bottom",
+      align: "left",
+      startWidth: 300,
+      startHeight: 200,
+      hadCustomHeight: true,
+      dx: 0,
+      dy: 197, // 397 is within 6px of natural height 400 for width 300 (3:4 image)
+      columnWidth: 720,
+      naturalWidth: 900,
+      naturalHeight: 1200,
+      lockAspect: false,
+      snap: true,
+    });
+    assert.equal(uncroppedSnap.height, 400);
+    assert.equal(uncroppedSnap.persistHeight, null);
+    assert.equal(uncroppedSnap.cropped, false);
+
+    // Corner drag without Shift: independent W and H crop
+    const freeCorner = computeImageResize({
+      edge: "corner-br",
+      align: "left",
+      startWidth: 300,
+      startHeight: 400,
+      dx: 100,
+      dy: -150,
+      columnWidth: 720,
+      naturalWidth: 900,
+      naturalHeight: 1200,
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(freeCorner.width, 400);
+    assert.equal(freeCorner.height, 250);
+    assert.equal(freeCorner.persistHeight, 250);
+    assert.equal(freeCorner.cropped, true);
+
+    // Bottom-left corner on col[1] (align="left"): shifts left divider 1:1 and moves bottom edge 1:1 while right edge stays fixed
+    const bottomLeftCol1 = computeImageResize({
+      edge: "corner-bl",
+      align: "left",
+      startWidth: 200,
+      startHeight: 300,
+      dx: -50,
+      dy: 40,
+      columnWidth: 314,
+      rowColumns: { widths: [314, 314], index: 1, contentWidths: [114, 200] },
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(bottomLeftCol1.width, 250);
+    assert.equal(bottomLeftCol1.height, 340);
+    assert.deepEqual(bottomLeftCol1.columnWidths, [264, 364]);
+    assert.equal(bottomLeftCol1.columnWidths![0] + bottomLeftCol1.width, 514);
+
+    // Bottom drag with Shift: scales width proportionally with height
+    const lockedBottom = computeImageResize({
+      edge: "bottom",
+      align: "left",
+      startWidth: 300,
+      startHeight: 400,
+      dx: 0,
+      dy: -100,
+      columnWidth: 720,
+      naturalWidth: 900,
+      naturalHeight: 1200,
+      lockAspect: true,
+      snap: false,
+    });
+    assert.equal(lockedBottom.height, 300);
+    assert.equal(lockedBottom.width, 225);
+    assert.equal(lockedBottom.persistHeight, null);
+
+    // Minimum height floor on free crop
+    const minBottom = computeImageResize({
+      edge: "bottom",
+      align: "left",
+      startWidth: 300,
+      startHeight: 200,
+      dx: 0,
+      dy: -500,
+      columnWidth: 720,
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(minBottom.height, IMAGE_MIN_HEIGHT);
+  });
+
+  it("grows into neighbor column available space, shrinks sibling columns, and restores on shrink", () => {
+    // Two-column layout scenario: left col 314px (narrow 114px), right col 314px (full 314px).
+    // Dragging the right image's left handle leftward absorbs empty space and snaps flush at 514px.
+    const flush = computeImageResize({
+      edge: "left",
+      align: "left",
+      startWidth: 314,
+      startHeight: 420,
+      dx: -198, // 512 is within 6px of 514 flush point (314 + (314 - 114))
+      dy: 0,
+      columnWidth: 314,
+      rowColumns: { widths: [314, 314], index: 1, contentWidths: [114, 314] },
+      naturalWidth: 900,
+      naturalHeight: 1200,
+      lockAspect: false,
+      snap: true,
+    });
+    assert.equal(flush.width, 514);
+    assert.equal(flush.snappedTo, "fit");
+    assert.deepEqual(flush.columnWidths, [114, 514]);
+
+    // Dragging even further shrinks left column down to 80px minimum
+    const maxGrow = computeImageResize({
+      edge: "left",
+      align: "left",
+      startWidth: 314,
+      startHeight: 420,
+      dx: -400,
+      dy: 0,
+      columnWidth: 314,
+      rowColumns: { widths: [314, 314], index: 1, contentWidths: [114, 314] },
+      naturalWidth: 900,
+      naturalHeight: 1200,
+      lockAspect: true,
+      snap: false,
+    });
+    assert.equal(maxGrow.width, 548);
+    assert.deepEqual(maxGrow.columnWidths, [80, 548]);
+
+    // Shrinking an expanded column returns space to its compressed neighbor back to equal share
+    const shrinkBack = computeColumnResize({
+      colWidths: [114, 514],
+      colIndex: 1,
+      targetWidth: 220,
+      direction: "left",
+    });
+    assert.equal(shrinkBack.changed, true);
+    assert.deepEqual(shrinkBack.colWidths, [314, 314]);
+    assert.equal(shrinkBack.imageWidth, 220);
+
+    // 3-column borrow stays strictly on the drag side so dragging right never pulls the left column
+    const threeColMid = computeColumnResize({
+      colWidths: [200, 200, 200],
+      colIndex: 1,
+      targetWidth: 380,
+      direction: "right",
+    });
+    assert.deepEqual(threeColMid.colWidths, [200, 320, 80]);
+    assert.equal(threeColMid.imageWidth, 320);
+
+    // Dragging col 0 rightward can still borrow across multiple same-side columns (col 1 then col 2)
+    const threeColFirst = computeColumnResize({
+      colWidths: [200, 200, 200],
+      colIndex: 0,
+      targetWidth: 500,
+      direction: "right",
+    });
+    assert.deepEqual(threeColFirst.colWidths, [440, 80, 80]);
+
+    // Left handle of a left-aligned image in col 1 (even narrower than its column!) tracks the left divider 1:1
+    // in BOTH directions while keeping the right edge completely stationary.
+    const leftGrowNarrow = computeImageResize({
+      edge: "left",
+      align: "left",
+      startWidth: 200,
+      startHeight: 400,
+      dx: -60,
+      dy: 0,
+      columnWidth: 314,
+      rowColumns: { widths: [314, 314], index: 1, contentWidths: [114, 200] },
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(leftGrowNarrow.width, 260);
+    assert.deepEqual(leftGrowNarrow.columnWidths, [254, 374]);
+    // Right edge screen X invariant: col0 + width stayed 314 + 200 = 514 === 254 + 260
+    assert.equal(leftGrowNarrow.columnWidths![0] + leftGrowNarrow.width, 514);
+
+    const leftShrinkNarrow = computeImageResize({
+      edge: "left",
+      align: "left",
+      startWidth: 200,
+      startHeight: 400,
+      dx: 60,
+      dy: 0,
+      columnWidth: 314,
+      rowColumns: { widths: [314, 314], index: 1, contentWidths: [114, 200] },
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(leftShrinkNarrow.width, 140);
+    assert.deepEqual(leftShrinkNarrow.columnWidths, [374, 254]);
+    assert.equal(leftShrinkNarrow.columnWidths![0] + leftShrinkNarrow.width, 514);
+
+    // Dragging left handle right on an equal-width full-column image shrinks from the LEFT divider, not the right edge
+    const leftShrinkEqual = computeImageResize({
+      edge: "left",
+      align: "left",
+      startWidth: 314,
+      startHeight: 400,
+      dx: 60,
+      dy: 0,
+      columnWidth: 314,
+      rowColumns: { widths: [314, 314], index: 1, contentWidths: [114, 314] },
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(leftShrinkEqual.width, 254);
+    assert.deepEqual(leftShrinkEqual.columnWidths, [374, 254]);
+
+    // Dragging right handle of rightmost col[1] NEVER steals from or returns space to col[0]
+    const rightHandleShrinkExpanded = computeImageResize({
+      edge: "right",
+      align: "left",
+      startWidth: 514,
+      startHeight: 400,
+      dx: -100,
+      dy: 0,
+      columnWidth: 514,
+      rowColumns: { widths: [114, 514], index: 1, contentWidths: [114, 514] },
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(rightHandleShrinkExpanded.width, 414);
+    assert.equal(rightHandleShrinkExpanded.columnWidths, null);
+
+    // Right handle of a right-aligned image in col 0 mirrors divider tracking with left edge pinned
+    const rightAlignDivider = computeImageResize({
+      edge: "right",
+      align: "right",
+      startWidth: 200,
+      startHeight: 300,
+      dx: 50,
+      dy: 0,
+      columnWidth: 314,
+      rowColumns: { widths: [314, 314], index: 0, contentWidths: [200, 200] },
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(rightAlignDivider.width, 250);
+    assert.deepEqual(rightAlignDivider.columnWidths, [364, 264]);
+
+    // Pinned edge against page margin cannot move the opposite edge
+    const pinnedStandalone = computeImageResize({
+      edge: "left",
+      align: "left",
+      startWidth: 300,
+      startHeight: 200,
+      dx: -80,
+      dy: 0,
+      columnWidth: 720,
+      lockAspect: false,
+      snap: false,
+    });
+    assert.equal(pinnedStandalone.width, 300);
+    assert.equal(pinnedStandalone.columnWidths, null);
+
+    // Divider resize snaps cleanly to equal split and normalizes weights (even 2px off-equal stays non-null)
+    const divSnap = computeDividerResize([200, 400], 0, 97, true);
+    assert.deepEqual(divSnap, [300, 300]);
+    assert.deepEqual(columnWeightsFromWidths([300, 300]), [null, null]);
+    assert.notDeepEqual(columnWeightsFromWidths([312, 316]), [null, null]);
+    assert.deepEqual(columnWeightsFromWidths([150, 450]), [0.5, 1.5]);
+    assert.deepEqual(normalizeRowColumnWeights([0.5, 1.0]), [0.6667, 1.3333]);
+  });
+
+  it("pans cropped images 1:1 with cursor drag, clamps to edges, and soft-snaps to center", () => {
+    // 720x960 image in 514x259 frame -> scale=514/720, renderedH=685.33, slackY=426.33
+    const down = computeCropPan({
+      startX: 50,
+      startY: 50,
+      dx: 40,
+      dy: 100, // drag down 100px -> reveals upper part of image (smaller cropY)
+      frameWidth: 514,
+      frameHeight: 259,
+      naturalWidth: 720,
+      naturalHeight: 960,
+      snap: false,
+    });
+    assert.equal(down.canPanX, false);
+    assert.equal(down.canPanY, true);
+    assert.equal(down.cropX, 50);
+    assert.equal(down.persistX, null);
+    assert.ok(Math.abs(down.cropY - 26.5) < 0.2, `Expected ~26.5%, got ${down.cropY}`);
+    assert.equal(down.persistY, down.cropY);
+
+    // Clamps cleanly to 0% at top edge and 100% at bottom edge (0 must persist, not turn null)
+    const topEdge = computeCropPan({
+      startX: 50,
+      startY: 50,
+      dx: 0,
+      dy: 500,
+      frameWidth: 514,
+      frameHeight: 259,
+      naturalWidth: 720,
+      naturalHeight: 960,
+      snap: false,
+    });
+    assert.equal(topEdge.cropY, 0);
+    assert.equal(topEdge.persistY, 0);
+
+    // Soft-snaps back to center 50% (clearing persistY to null) when within 4px
+    const centerSnap = computeCropPan({
+      startX: 50,
+      startY: 40,
+      dx: 0,
+      dy: -40, // ~2.6px away from exact center
+      frameWidth: 514,
+      frameHeight: 259,
+      naturalWidth: 720,
+      naturalHeight: 960,
+      snap: true,
+    });
+    assert.equal(centerSnap.cropY, 50);
+    assert.equal(centerSnap.persistY, null);
+    assert.equal(normalizeImageCropPos(0), 0);
+    assert.equal(normalizeImageCropPos(50), null);
+    assert.equal(normalizeImageCropPos(120), null);
   });
 });
 
@@ -156,19 +550,26 @@ describe("markdown image width syntax and round-tripping", () => {
     assert.equal(setMarkdownImageWidth("![|420](wiz.jpg)", null), "![](wiz.jpg)");
     assert.equal(setMarkdownImageWidth('![Wizard|300](wiz.jpg "ref")', 500), '![Wizard|500](wiz.jpg "ref")');
 
+    assert.equal(setMarkdownImageSize("![Wizard](wiz.jpg)", 420, 260), "![Wizard|420x260](wiz.jpg)");
+    assert.equal(setMarkdownImageSize("![Wizard|420x260](wiz.jpg)", null, 260), "![Wizard|x260](wiz.jpg)");
+    assert.equal(setMarkdownImageSize("![[sketch.png|300]]", 420, 260), "![[sketch.png|420x260]]");
+    assert.equal(setMarkdownImageSize("![[sketch.png|420x260]]", null, null), "![[sketch.png]]");
+
     assert.deepEqual(parseMarkdownAltWidth("Wizard|420"), { alt: "Wizard", width: 420 });
     assert.deepEqual(parseMarkdownAltWidth("|320x200"), { alt: "", width: 320 });
     assert.deepEqual(parseMarkdownAltWidth("plain alt"), { alt: "plain alt", width: null });
+    assert.deepEqual(parseMarkdownAltSize("Wizard|420x260"), { alt: "Wizard", width: 420, height: 260 });
+    assert.deepEqual(parseMarkdownAltSize("|x260"), { alt: "", width: null, height: 260 });
   });
 
-  it("preserves image width across markdownToDoc, docToMarkdown, docToHtml, and blockList exactness", () => {
-    const doc = markdownToDoc("![Wizard|420](https://example.com/wiz.jpg)\n\n![[ref.png|300]]", {
+  it("preserves image width, height, and column weights across markdownToDoc, docToMarkdown, docToHtml, and blockList exactness", () => {
+    const doc = markdownToDoc("![Wizard|420x260](https://example.com/wiz.jpg)\n\n![[ref.png|300]]", {
       media: (t) => `/media/files/${t}`,
     });
     assert.equal(doc.content?.length, 2);
     assert.deepEqual(doc.content?.[0], {
       type: "image",
-      attrs: { src: "https://example.com/wiz.jpg", alt: "Wizard", width: 420 },
+      attrs: { src: "https://example.com/wiz.jpg", alt: "Wizard", width: 420, height: 260 },
     });
     assert.deepEqual(doc.content?.[1], {
       type: "image",
@@ -176,21 +577,31 @@ describe("markdown image width syntax and round-tripping", () => {
     });
 
     const md = docToMarkdown(doc);
-    assert.equal(md.trim(), "![Wizard|420](https://example.com/wiz.jpg)\n\n![ref.png|300](/media/files/ref.png)");
+    assert.equal(md.trim(), "![Wizard|420x260](https://example.com/wiz.jpg)\n\n![ref.png|300](/media/files/ref.png)");
 
     const alignedDoc = {
       type: "doc",
       content: [
-        { type: "image", attrs: { src: "https://example.com/wiz.jpg", alt: "Wizard", width: 420 } },
+        { type: "image", attrs: { src: "https://example.com/wiz.jpg", alt: "Wizard", width: 420, height: 260, cropY: 18.5 } },
         { type: "image", attrs: { src: "https://example.com/wiz.jpg", alt: "Wizard", width: 420, align: "center" } },
+        {
+          type: "columns",
+          content: [
+            { type: "column", attrs: { width: 0.5 }, content: [{ type: "paragraph" }] },
+            { type: "column", attrs: { width: 1.5 }, content: [{ type: "paragraph" }] },
+          ],
+        },
       ],
     };
     const html = docToHtml(alignedDoc, "Design");
-    assert.match(html, /width="420"/);
+    assert.match(html, /width="420" height="260"/);
+    assert.match(html, /object-fit:cover;object-position:50% 18\.5%/);
     assert.match(html, /text-align:center/);
+    assert.match(html, /flex:0\.5 1 0%/);
+    assert.match(html, /flex:1\.5 1 0%/);
 
     const list = blockList(alignedDoc);
-    assert.equal(list[0].exact, true);
+    assert.equal(list[0].exact, false);
     assert.equal(list[1].exact, false);
   });
 });

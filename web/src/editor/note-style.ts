@@ -2,9 +2,17 @@
 // Colours are named (red, blue…) and stored as theme variables (var(--nc-red)), so a page reads well in light
 // and dark and pasted styles from other sites don't come in. Only the values below are kept.
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { TextStyle } from "@tiptap/extension-text-style";
 import TextAlign from "@tiptap/extension-text-align";
+import { cssZoom } from "@/lib/pane-zoom";
+import { t as tr } from "@/lib/i18n";
+import {
+  columnWeightsFromWidths,
+  computeDividerResize,
+  normalizeColumnWidth,
+  normalizeRowColumnWeights,
+} from "./image-resize-math";
 
 export const COLORS = [
   { id: "gray", label: "Gray" },
@@ -97,8 +105,51 @@ export const Column = Node.create({
   content: "block+",
   isolating: true,
   defining: true,
+  addAttributes() {
+    return {
+      width: {
+        default: null,
+        parseHTML: (el: HTMLElement) =>
+          normalizeColumnWidth(el.getAttribute("data-width") ?? el.style.getPropertyValue("--col-w")),
+        renderHTML: (attrs: Record<string, any>) => {
+          const w = normalizeColumnWidth(attrs.width);
+          return w != null ? { "data-width": String(w), style: `--col-w: ${w}` } : {};
+        },
+      },
+    };
+  },
   parseHTML: () => [{ tag: "div[data-column]" }],
   renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-column": "", class: "note-col" }), 0],
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement("div");
+      dom.setAttribute("data-column", "");
+      dom.className = "note-col";
+      const sync = (n: typeof node) => {
+        const w = normalizeColumnWidth(n.attrs.width);
+        if (w != null) {
+          dom.setAttribute("data-width", String(w));
+          dom.style.setProperty("--col-w", String(w));
+        } else {
+          dom.removeAttribute("data-width");
+          dom.style.removeProperty("--col-w");
+        }
+      };
+      sync(node);
+      return {
+        dom,
+        contentDOM: dom,
+        update(updatedNode) {
+          if (updatedNode.type !== node.type) return false;
+          sync(updatedNode);
+          return true;
+        },
+        ignoreMutation(mutation) {
+          return mutation.type === "attributes" && mutation.target === dom && (mutation.attributeName === "style" || mutation.attributeName === "data-width");
+        },
+      };
+    };
+  },
 });
 
 export const Columns = Node.create({
@@ -108,6 +159,237 @@ export const Columns = Node.create({
   defining: true,
   parseHTML: () => [{ tag: "div[data-columns]" }],
   renderHTML: ({ node, HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-columns": node.childCount, class: "note-cols" }), 0],
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey("noteColumnDivider"),
+        view(view) {
+          const host = view.dom.parentElement;
+          if (!host) return {};
+          host.classList.add("note-handle-host");
+          const bar = document.createElement("div");
+          bar.className = "note-col-divider";
+          bar.contentEditable = "false";
+          bar.setAttribute("role", "separator");
+          bar.setAttribute("aria-orientation", "vertical");
+          bar.title = tr("notes.editor.resize.widthTitle");
+          host.append(bar);
+
+          let active: { rowEl: HTMLElement; idx: number } | null = null;
+          let dragging = false;
+          let dragCleanup: (() => void) | null = null;
+
+          const hide = () => {
+            if (dragging) return;
+            active = null;
+            bar.classList.remove("is-on");
+          };
+
+          const place = (rowEl: HTMLElement, cols: HTMLElement[], idx: number) => {
+            const hr = host.getBoundingClientRect();
+            const rr = rowEl.getBoundingClientRect();
+            const rA = cols[idx].getBoundingClientRect();
+            const rB = cols[idx + 1].getBoundingClientRect();
+            const z = cssZoom(host) || 1;
+            const midX = (rA.right + rB.left) / 2;
+            bar.style.transform = `translate(${(midX - hr.left) / z - 5}px, ${(rr.top - hr.top) / z}px)`;
+            bar.style.height = `${Math.max(24, rr.height / z)}px`;
+            bar.classList.add("is-on");
+            active = { rowEl, idx };
+          };
+
+          const resolveRowPos = (rowEl: HTMLElement): number | null => {
+            try {
+              const firstCol = rowEl.querySelector<HTMLElement>(":scope > .note-col");
+              const inside = view.posAtDOM(firstCol ?? rowEl, 0);
+              const $p = view.state.doc.resolve(inside);
+              for (let d = $p.depth; d > 0; d--) {
+                if ($p.node(d).type.name === "columns") return $p.before(d);
+              }
+            } catch {}
+            return null;
+          };
+
+          const commitWeights = (rowEl: HTMLElement, weights: (number | null)[]) => {
+            const rowPos = resolveRowPos(rowEl);
+            if (rowPos == null) return;
+            const rowNode = view.state.doc.nodeAt(rowPos);
+            if (!rowNode || rowNode.type.name !== "columns" || rowNode.childCount !== weights.length) return;
+            const trDoc = view.state.tr;
+            let pos = rowPos + 1;
+            let changed = false;
+            rowNode.forEach((col, _offset, i) => {
+              const nextW = weights[i] ?? null;
+              if ((col.attrs.width ?? null) !== nextW) {
+                trDoc.setNodeMarkup(pos, undefined, { ...col.attrs, width: nextW });
+                changed = true;
+              }
+              pos += col.nodeSize;
+            });
+            if (changed) view.dispatch(trDoc);
+          };
+
+          const onMove = (e: MouseEvent) => {
+            if (dragging || !view.editable) return;
+            if (
+              document.body.classList.contains("note-resizing-img") ||
+              document.body.classList.contains("note-panning-img") ||
+              document.body.classList.contains("note-dragging-block")
+            ) {
+              hide();
+              return;
+            }
+            const target = e.target as HTMLElement | null;
+            if (target === bar || bar.contains(target)) return;
+            const rowEl = target?.closest<HTMLElement>(".note-cols") ?? null;
+            if (!rowEl || !view.dom.contains(rowEl)) {
+              hide();
+              return;
+            }
+            const cols = Array.from(rowEl.querySelectorAll<HTMLElement>(":scope > .note-col"));
+            if (cols.length < 2) {
+              hide();
+              return;
+            }
+            // Stacked on narrow screens -> no horizontal divider.
+            if (Math.abs(cols[0].getBoundingClientRect().top - cols[1].getBoundingClientRect().top) > 12) {
+              hide();
+              return;
+            }
+            for (let i = 0; i < cols.length - 1; i++) {
+              const rA = cols[i].getBoundingClientRect();
+              const rB = cols[i + 1].getBoundingClientRect();
+              const mid = (rA.right + rB.left) / 2;
+              if (Math.abs(e.clientX - mid) <= 11) {
+                place(rowEl, cols, i);
+                return;
+              }
+            }
+            hide();
+          };
+
+          const onLeave = (e: MouseEvent) => {
+            const rel = e.relatedTarget as globalThis.Node | null;
+            if (rel && (host.contains(rel) || bar.contains(rel))) return;
+            hide();
+          };
+
+          const onPointerDown = (e: PointerEvent) => {
+            if (!active || !view.editable || e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const { rowEl, idx } = active;
+            const cols = Array.from(rowEl.querySelectorAll<HTMLElement>(":scope > .note-col"));
+            if (cols.length < 2 || idx >= cols.length - 1) return;
+
+            try {
+              bar.setPointerCapture(e.pointerId);
+            } catch {}
+
+            const z = cssZoom(host) || 1;
+            dragCleanup?.();
+            const colWidths0 = cols.map((c) => c.getBoundingClientRect().width / z);
+            const savedInline = cols.map((c) => c.style.getPropertyValue("--col-w"));
+            const x0 = e.clientX;
+            let latestWeights: (number | null)[] | null = null;
+            dragging = true;
+            bar.classList.add("is-drag");
+            document.body.classList.add("note-resizing-x");
+
+            const restoreInline = () => {
+              cols.forEach((c, i) => {
+                if (savedInline[i]) c.style.setProperty("--col-w", savedInline[i]);
+                else c.style.removeProperty("--col-w");
+              });
+            };
+
+            const move = (ev: PointerEvent) => {
+              const nextCols = computeDividerResize(colWidths0, idx, (ev.clientX - x0) / z, !ev.altKey);
+              const weights = columnWeightsFromWidths(nextCols);
+              latestWeights = weights;
+              cols.forEach((c, i) => {
+                const w = weights[i];
+                if (w != null) c.style.setProperty("--col-w", String(w));
+                else c.style.removeProperty("--col-w");
+              });
+              place(rowEl, cols, idx);
+              window.dispatchEvent(new Event("etude:note-img-layout"));
+            };
+
+            const cleanup = () => {
+              dragging = false;
+              bar.classList.remove("is-drag");
+              document.body.classList.remove("note-resizing-x");
+              window.removeEventListener("pointermove", move);
+              window.removeEventListener("pointerup", finish);
+              window.removeEventListener("pointercancel", cancel);
+              window.removeEventListener("keydown", onKey, true);
+              try {
+                if (bar.hasPointerCapture(e.pointerId)) bar.releasePointerCapture(e.pointerId);
+              } catch {}
+              dragCleanup = null;
+            };
+
+            const cancel = () => {
+              cleanup();
+              restoreInline();
+              window.dispatchEvent(new Event("etude:note-img-layout"));
+            };
+
+            const finish = () => {
+              cleanup();
+              restoreInline();
+              if (latestWeights) commitWeights(rowEl, latestWeights);
+              window.dispatchEvent(new Event("etude:note-img-layout"));
+            };
+
+            const onKey = (ev: KeyboardEvent) => {
+              if (ev.key !== "Escape") return;
+              ev.preventDefault();
+              ev.stopPropagation();
+              cancel();
+            };
+
+            dragCleanup = cancel;
+            window.addEventListener("pointermove", move);
+            window.addEventListener("pointerup", finish);
+            window.addEventListener("pointercancel", cancel);
+            window.addEventListener("keydown", onKey, true);
+          };
+
+          const onDblClick = (e: MouseEvent) => {
+            if (!active || !view.editable) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const cols = Array.from(active.rowEl.querySelectorAll<HTMLElement>(":scope > .note-col"));
+            if (cols.length >= 2) commitWeights(active.rowEl, cols.map(() => null));
+          };
+
+          host.addEventListener("mousemove", onMove);
+          host.addEventListener("mouseleave", onLeave);
+          bar.addEventListener("pointerdown", onPointerDown);
+          bar.addEventListener("dblclick", onDblClick);
+          return {
+            update() {
+              if (!active || dragging) return;
+              if (!view.editable || !active.rowEl.isConnected) return void hide();
+              const cols = Array.from(active.rowEl.querySelectorAll<HTMLElement>(":scope > .note-col"));
+              if (cols.length < 2 || active.idx >= cols.length - 1) hide();
+              else place(active.rowEl, cols, active.idx);
+            },
+            destroy() {
+              dragCleanup?.();
+              host.removeEventListener("mousemove", onMove);
+              host.removeEventListener("mouseleave", onLeave);
+              bar.removeEventListener("pointerdown", onPointerDown);
+              bar.removeEventListener("dblclick", onDblClick);
+              bar.remove();
+            },
+          };
+        },
+      }),
+    ];
+  },
   addCommands() {
     const findCols = (state: any): { pos: number; node: any; at: number } | null => {
       const { $from } = state.selection;
@@ -164,7 +446,13 @@ export const Columns = Node.create({
             if (merged.length < 2) {
               const blocks = merged.flatMap((col: any) => col.content.content);
               tr.replaceWith(c.pos, c.pos + c.node.nodeSize, blocks.length ? blocks : [state.schema.nodes.paragraph.create()]);
-            } else tr.replaceWith(c.pos, c.pos + c.node.nodeSize, c.node.type.create(c.node.attrs, merged));
+            } else {
+              const weights = normalizeRowColumnWeights(merged.map((col: any) => col.attrs?.width));
+              const normalized = merged.map((col: any, i: number) =>
+                (col.attrs?.width ?? null) === weights[i] ? col : col.type.create({ ...col.attrs, width: weights[i] }, col.content),
+              );
+              tr.replaceWith(c.pos, c.pos + c.node.nodeSize, c.node.type.create(c.node.attrs, normalized));
+            }
           }
           return true;
         },

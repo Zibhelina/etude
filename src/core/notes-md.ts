@@ -58,12 +58,21 @@ function linkText(s: string, marks: Mark[], ctx: MdContext): DocNode[] {
       if (src) {
         const parts = label ? label.split("|").map((p) => p.trim()) : [];
         let width: number | null = null;
-        if (parts.length && /^\d+(?:x\d+)?$/.test(parts[parts.length - 1])) {
-          const parsed = parseInt(parts.pop()!, 10);
-          if (Number.isFinite(parsed) && parsed > 0) width = parsed;
+        let height: number | null = null;
+        const sizeMatch = parts.length ? /^(?:(\d+)(?:x(\d+))?|x(\d+))$/.exec(parts[parts.length - 1]) : null;
+        if (sizeMatch) {
+          parts.pop();
+          const pw = sizeMatch[1] ? parseInt(sizeMatch[1], 10) : null;
+          const phRaw = sizeMatch[2] ?? sizeMatch[3];
+          const ph = phRaw ? parseInt(phRaw, 10) : null;
+          if (pw && Number.isFinite(pw) && pw > 0) width = pw;
+          if (ph && Number.isFinite(ph) && ph > 0) height = ph;
         }
         const alt = parts.join("|") || target;
-        out.push({ type: "image", attrs: width ? { src, alt, width } : { src, alt } });
+        const attrs: Record<string, unknown> = { src, alt };
+        if (width) attrs.width = width;
+        if (height) attrs.height = height;
+        out.push({ type: "image", attrs });
       }
       else out.push(...text(m[0], marks));
       continue;
@@ -121,10 +130,15 @@ function inline(tokens: Token[] | undefined, marks: Mark[], ctx: MdContext): Doc
         const src = /^https?:/i.test(im.href) ? im.href : ctx.media?.(safeDecodeUri(im.href)) ?? null;
         if (src) {
           const rawAlt = im.text || "";
-          const wm = /^(.*?)\|\s*(\d+)(?:x\d+)?\s*$/.exec(rawAlt);
-          const width = wm ? parseInt(wm[2], 10) : null;
+          const wm = /^(.*?)\|\s*(?:(\d+)(?:x(\d+))?|x(\d+))\s*$/.exec(rawAlt);
+          const width = wm && wm[2] ? parseInt(wm[2], 10) : null;
+          const hRaw = wm ? (wm[3] ?? wm[4]) : null;
+          const height = hRaw ? parseInt(hRaw, 10) : null;
           const alt = wm ? wm[1].trim() || null : rawAlt || null;
-          out.push({ type: "image", attrs: width && width > 0 ? { src, alt, width } : { src, alt } });
+          const attrs: Record<string, unknown> = { src, alt };
+          if (width && width > 0) attrs.width = width;
+          if (height && height > 0) attrs.height = height;
+          out.push({ type: "image", attrs });
         }
         break;
       }
@@ -441,8 +455,10 @@ function blockMd(n: DocNode, indent = ""): string {
       return "---";
     case "image": {
       const w = typeof n.attrs?.width === "number" && Number.isFinite(n.attrs.width) && n.attrs.width > 0 ? Math.round(n.attrs.width) : null;
+      const h = typeof n.attrs?.height === "number" && Number.isFinite(n.attrs.height) && n.attrs.height > 0 ? Math.round(n.attrs.height) : null;
       const alt = n.attrs?.alt ?? "";
-      return `![${w ? `${alt}|${w}` : alt}](${n.attrs?.src})`;
+      const sz = w && h ? `${w}x${h}` : w ? String(w) : h ? `x${h}` : null;
+      return `![${sz ? `${alt}|${sz}` : alt}](${n.attrs?.src})`;
     }
     case "canvasEmbed":
       return n.attrs?.title ? `[[${n.attrs.title}]]` : "";
@@ -552,8 +568,10 @@ function blockHtml(n: DocNode): string {
       return `<p${alignAttr(n)}>${inlineHtml(kids)}</p>`;
     case "columns":
       return `<div class="cols">${inner()}</div>`;
-    case "column":
-      return `<div>${inner()}</div>`;
+    case "column": {
+      const cw = typeof n.attrs?.width === "number" && Number.isFinite(n.attrs.width) && n.attrs.width >= 0.05 && n.attrs.width <= 4 ? Math.round(n.attrs.width * 10000) / 10000 : null;
+      return cw != null ? `<div style="flex:${cw} 1 0%">${inner()}</div>` : `<div>${inner()}</div>`;
+    }
     case "blockquote":
       return `<blockquote>${inner()}</blockquote>`;
     case "codeBlock":
@@ -562,8 +580,17 @@ function blockHtml(n: DocNode): string {
       return "<hr>";
     case "image": {
       const w = typeof n.attrs?.width === "number" && Number.isFinite(n.attrs.width) && n.attrs.width > 0 ? Math.round(n.attrs.width) : null;
+      const h = typeof n.attrs?.height === "number" && Number.isFinite(n.attrs.height) && n.attrs.height > 0 ? Math.round(n.attrs.height) : null;
+      const cx = typeof n.attrs?.cropX === "number" && Number.isFinite(n.attrs.cropX) && n.attrs.cropX >= 0 && n.attrs.cropX <= 100 ? Math.round(n.attrs.cropX * 10) / 10 : null;
+      const cy = typeof n.attrs?.cropY === "number" && Number.isFinite(n.attrs.cropY) && n.attrs.cropY >= 0 && n.attrs.cropY <= 100 ? Math.round(n.attrs.cropY * 10) / 10 : null;
+      const pos = cx != null || cy != null ? `;object-position:${cx ?? 50}% ${cy ?? 50}%` : "";
       const align = n.attrs?.align === "center" || n.attrs?.align === "right" ? n.attrs.align : null;
-      const img = `<img src="${esc(String(n.attrs?.src ?? ""))}" alt="${esc(String(n.attrs?.alt ?? ""))}"${w ? ` width="${w}"` : ""}>`;
+      const style = h
+        ? w
+          ? ` style="width:${w}px;max-width:100%;height:auto;aspect-ratio:${w}/${h};object-fit:cover${pos}"`
+          : ` style="width:100%;height:${h}px;object-fit:cover${pos}"`
+        : "";
+      const img = `<img src="${esc(String(n.attrs?.src ?? ""))}" alt="${esc(String(n.attrs?.alt ?? ""))}"${w ? ` width="${w}"` : ""}${h ? ` height="${h}"` : ""}${style}>`;
       return align ? `<div style="text-align:${align}">${img}</div>` : img;
     }
     case "canvasEmbed":
@@ -616,7 +643,7 @@ function blockHtml(n: DocNode): string {
 export function docToHtml(doc: DocNode, title = ""): string {
   return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.css"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.js"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body)"></script>
-<style>body{font:16px/1.65 Inter,system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 20px;color:#1b1b1a}pre{background:#f6f6f5;padding:1em;border-radius:8px;overflow-x:auto}code{font-family:"JetBrains Mono",monospace;font-size:.88em}blockquote{border-left:3px solid #1b1b1a;margin-left:0;padding-left:1em}ul.tasks{list-style:none;padding-left:.2em}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px 10px}.callout{background:#f6f6f5;border-radius:8px;padding:10px 14px}.note-link{text-decoration:underline}.cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:28px}</style>
+<style>body{font:16px/1.65 Inter,system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 20px;color:#1b1b1a}pre{background:#f6f6f5;padding:1em;border-radius:8px;overflow-x:auto}code{font-family:"JetBrains Mono",monospace;font-size:.88em}blockquote{border-left:3px solid #1b1b1a;margin-left:0;padding-left:1em}ul.tasks{list-style:none;padding-left:.2em}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px 10px}.callout{background:#f6f6f5;border-radius:8px;padding:10px 14px}.note-link{text-decoration:underline}.cols{display:flex;gap:28px}.cols>div{flex:1 1 0%;min-width:0}</style>
 </head><body>${title ? `<h1>${esc(title)}</h1>` : ""}${(doc.content ?? []).map(blockHtml).join("\n")}</body></html>
 `;
 }

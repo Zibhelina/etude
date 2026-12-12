@@ -589,6 +589,15 @@ export const BlockHandle = Extension.create({
           };
           const onMove = (e: MouseEvent) => {
             if (dragFrom !== null || pressing || !view.editable) return;
+            if (
+              document.body.classList.contains("note-resizing-img") ||
+              document.body.classList.contains("note-panning-img") ||
+              document.body.classList.contains("note-resizing-x") ||
+              document.body.classList.contains("note-resizing-y")
+            ) {
+              hide();
+              return;
+            }
             if (hideTimer) clearTimeout(hideTimer);
             if (el.contains(e.target as globalThis.Node) || e.target === colGrip || colGrip.contains(e.target as globalThis.Node)) return;
             const b = itemAt(view, e.clientX, e.clientY) ?? blockAt(view, e.clientX, e.clientY);
@@ -612,6 +621,7 @@ export const BlockHandle = Extension.create({
           zone.addEventListener("mouseleave", onLeave);
           const onKey = () => hide();
           view.dom.addEventListener("keydown", onKey);
+          window.addEventListener("etude:note-img-layout", hide);
 
           const grip = el.querySelector<HTMLButtonElement>(".note-handle-grip")!;
           const press = () => {
@@ -766,7 +776,11 @@ export const BlockHandle = Extension.create({
             // Dragging an image directly (from its frame or NodeView wrapper) moves it through the same
             // block/column pipeline as the ⋮⋮ grip, never falling through to ProseMirror's native drag.
             const target = e.target as HTMLElement | null;
-            if (target?.closest?.(".note-img-rs, .note-img-rs-corner") || document.body.classList.contains("note-resizing-img")) {
+            if (
+              target?.closest?.(".note-img-rs, .note-img-rs-corner") ||
+              document.body.classList.contains("note-resizing-img") ||
+              document.body.classList.contains("note-panning-img")
+            ) {
               e.preventDefault();
               e.stopPropagation();
               return;
@@ -832,6 +846,7 @@ export const BlockHandle = Extension.create({
               dropZone.removeEventListener("dragleave", onDragLeave, true);
               dropZone.removeEventListener("dragover", onDragOver, true);
               view.dom.removeEventListener("keydown", onKey);
+              window.removeEventListener("etude:note-img-layout", hide);
               el.remove();
               line.remove();
               colGrip.remove();

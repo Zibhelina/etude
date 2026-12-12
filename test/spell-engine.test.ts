@@ -530,13 +530,21 @@ describe("SpellEngine multilingual suggestions & code-switching", () => {
     assert.equal(engine.suggest("poruqe", 6, { languages: langs })?.suggestion, "porque");
     // Unaccented transposition in latin-fold recovers accented word
     assert.equal(engine.suggest("espcao", 6, { languages: langs })?.suggestion, "espaço");
-    // General distance-1 requires length >= 5 && afterBoundary
-    assert.equal(engine.suggest("seperate", 8, { languages: langs }), null);
+    // Dead-end non-prefix typos suggest on pause without waiting for Space, while valid prefixes stay quiet
+    assert.equal(engine.suggest("seperate", 8, { languages: langs })?.suggestion, "separate");
     assert.equal(engine.suggest("seperate ", 9, { languages: langs })?.suggestion, "separate");
-    // Distance-2 requires length >= 7 && afterBoundary && high zipf >= 42
-    assert.equal(engine.suggest("enviroment", 10, { languages: langs }), null);
+    // A missing internal letter in a frequent long word is safe before a space. An unfinished prefix isn't.
+    assert.equal(engine.suggest("enviroment", 10, { languages: langs })?.suggestion, "environment");
+    assert.equal(engine.suggest("environmen", 10, { languages: langs }), null);
+    // Distance-2 works on dead-end prefixes (length >= 6, high zipf >= 42) and after boundary
+    assert.equal(engine.suggest("envronmnt", 9, { languages: langs })?.suggestion, "environment");
     assert.equal(engine.suggest("envronmnt ", 10, { languages: langs })?.suggestion, "environment");
     assert.equal(engine.suggest("develpment ", 11, { languages: langs })?.suggestion, "development");
+    // Trailing keysmash on a frequent base word is stripped cleanly without mangling derived words
+    assert.equal(engine.suggest("environmentdkj", 14, { languages: langs })?.suggestion, "environment");
+    assert.equal(engine.suggest("environmentdkj ", 15, { languages: langs })?.suggestion, "environment");
+    assert.equal(engine.suggest("environmenting ", 15, { languages: langs }), null);
+    assert.equal(engine.suggest("Gud ", 4, { languages: langs })?.suggestion, "Good");
     // Low-zipf word (rareword zipf=32 < 42) must NOT trigger distance-2 correction
     assert.equal(engine.suggest("rxrewxrd ", 9, { languages: langs }), null);
     // Ambiguous distance-1 tie (band 52 vs bank 50 -> gap 2 < 6) suppressed
@@ -551,6 +559,39 @@ describe("SpellEngine multilingual suggestions & code-switching", () => {
     // Grapheme-safe Devanagari distance (किताब vs कताब = 1 grapheme edit; missing vowel matra ो)
     assert.equal(damerauLevenshtein("किताब", "कताब", 2, "indic"), 1);
     assert.equal(engine.suggest("उपयगिता ", 8, { languages: ["hi"] })?.suggestion, "उपयोगिता");
+  });
+
+  it("suggests high-confidence missing letters on pause and inside earlier words", () => {
+    const e = new SpellEngine();
+    e.loadPack(parseSpellDict("en", "plain", EN_DICT + "\n[words]\nfunction\t48\nprogramming\t44"));
+    e.loadPack(parseSpellDict("pt-BR", "latin-fold", PT_DICT + "\n[words]\nfuncionando\t42\nconserta\t31"));
+    for (const languages of [["en", "pt-BR"], ["pt-BR", "en"]] as const) {
+      for (const [word, want] of [["fucionando", "funcionando"], ["programing", "programming"], ["functon", "function"]]) {
+        const text = "fix isso " + word;
+        for (const suffix of ["", " ", ". ", "?! ", ",  "]) {
+          const result = e.suggest(text + suffix, text.length + suffix.length, { languages });
+          assert.equal(result?.suggestion, want);
+          assert.equal(result?.original, word);
+        }
+        assert.equal(e.suggest(text + " now", text.length - 2, { languages })?.suggestion, want);
+        assert.equal(e.suggest(text, text.length, { languages, typos: false }), null);
+        assert.equal(e.suggest(text, text.length, { languages, dismissed: new Set([word]) }), null);
+        assert.equal(e.suggest(text, text.length, { languages, ignored: new Set([word]) }), null);
+      }
+      for (const word of ["funcionando", "function", "conserta", "programming", "programmin", "rareord", "ask Functon", "src/functon", "test-functon", "functon.ts", "myFuncton", "functon2", "functon_id", "https://example.test/functon"]) {
+        assert.equal(e.suggest(word, word.length, { languages }), null, word);
+      }
+    }
+  });
+
+  it("counts missing accents as Portuguese context while protecting valid English and slang", () => {
+    const languages = ["en", "pt-BR"] as const;
+    for (const [text, want] of [["nao ta ", "tá"], ["voce ja ", "já"], ["nao esta, ", "está"]]) {
+      assert.equal(engine.suggest(text, text.length, { languages })?.suggestion, want, text);
+    }
+    for (const text of ["I want to ", "I ate ", "nao ta", "ta ", "to ", "vc ", "tb ", "pq ", "tbm ", "blz ", "kk ", "kdkdkdk ", "pra ", "pro "]) {
+      assert.equal(engine.suggest(text, text.length, { languages }), null, text);
+    }
   });
 
   it("supports loadPack, hasLocale, and unloadLocale cleanly", () => {
@@ -588,6 +629,16 @@ describe("spell-prefs auto-seeding & actions", () => {
     );
     assert.deepEqual(resolveAutoSpellLanguages("en", ["zh-Hant-TW", "in-ID", "ko"]), ["en", "id"]);
     assert.deepEqual(resolveAutoSpellLanguages("sv-SE", ["nb-NO"]), ["en"]);
+  });
+
+  it("respects single-language auto detection and explicit custom preferences", () => {
+    assert.deepEqual(resolveAutoSpellLanguages("en", ["en-US", "en"]), ["en"]);
+    assert.deepEqual(resolveAutoSpellLanguages("pt-BR", ["pt-PT"]), ["pt-BR"]);
+    assert.deepEqual(resolveAutoSpellLanguages("fr", ["fr-FR"]), ["fr"]);
+    const prefs = { ...getSpellPrefs(), mode: "custom" as const };
+    assert.deepEqual(effectiveSpellLanguages({ ...prefs, languages: ["en", "pt-BR"] }, "en", ["en"]), ["en", "pt-BR"]);
+    assert.deepEqual(effectiveSpellLanguages({ ...prefs, languages: ["en"] }, "pt-BR", ["pt"]), ["en"]);
+    assert.deepEqual(effectiveSpellLanguages({ ...prefs, languages: ["pt-BR"] }, "en", ["en"]), ["pt-BR"]);
   });
 
   it("manages custom languages (min-1 guard), auto-off sub-toggles, and ignored words", () => {

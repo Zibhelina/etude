@@ -1,10 +1,15 @@
 // Main-thread singleton & React hooks for the offline multilingual spelling Web Worker.
 // Never spawns a Worker on app boot; initializes lazily on first preload or composer query.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { PlannedLocale } from "../../../src/i18n/locales.ts";
 import { useI18n } from "@/lib/i18n";
-import { findComposerCorrection, type ComposerCorrection } from "./composer-spellcheck.ts";
-import { WORD_CHAR_RE } from "./spell-engine.ts";
+import {
+  completedSpellText,
+  findComposerCorrection,
+  isCorrectionStillAligned,
+  SPELL_BOUNDARY_RE,
+  type ComposerCorrection,
+} from "./composer-spellcheck.ts";
 import {
   SUPPORTED_SPELL_LOCALES,
   effectiveSpellLanguages,
@@ -29,7 +34,6 @@ export interface SpellManifestEntry {
 export type SpellManifest = Partial<Record<PlannedLocale, SpellManifestEntry>>;
 
 const SUPPORTED_SET = new Set<string>(SUPPORTED_SPELL_LOCALES);
-const BOUNDARY_RE = /[ ,.;:!?)]/;
 
 export function resolveSpellBaseUrl(
   rawBase: string | undefined,
@@ -337,30 +341,47 @@ export function querySpellCorrection(params: SpellQueryParams): Promise<Composer
   });
 }
 
-function isCorrectionStillAligned(
-  correction: ComposerCorrection,
+function useSpellQuery(
   text: string,
   caret: number,
-  dismissed?: ReadonlySet<string>,
-): boolean {
-  if (correction.start < 0 || correction.end > text.length || correction.start >= correction.end) {
-    return false;
-  }
-  if (text.slice(correction.start, correction.end) !== correction.original) return false;
-  if (dismissed?.has(correction.original.toLowerCase())) return false;
-  // Drop immediately if the user kept typing letters past the original span.
-  if (correction.end < text.length && WORD_CHAR_RE.test(text[correction.end])) return false;
-  if (correction.start > 0 && WORD_CHAR_RE.test(text[correction.start - 1])) return false;
-  if (caret < correction.start || caret > correction.end + 1) return false;
-  if (caret === correction.end + 1 && !BOUNDARY_RE.test(text[correction.end] ?? "")) return false;
-  return true;
+  options: Omit<SpellQueryParams, "text" | "caret">,
+  readySig: string,
+  skip = false,
+): { hit: ComposerCorrection | null; settled: boolean } {
+  const queryKey = `${text}\0${caret}\0${readySig}\0${options.languages.join(",")}\0${options.accents ? 1 : 0}${options.typos ? 1 : 0}`;
+  const [state, setState] = useState<{ key: string; hit: ComposerCorrection | null }>({ key: "", hit: null });
+  useEffect(() => {
+    if (!text || caret <= 0) {
+      setState({ key: queryKey, hit: null });
+      return;
+    }
+    // At a space the completed query takes over. Keep an aligned hit until its reply arrives.
+    if (skip) return;
+    let cancelled = false;
+    const run = () => {
+      void querySpellCorrection({ ...options, text, caret }).then((result) => {
+        if (!cancelled) setState({ key: queryKey, hit: result });
+      });
+    };
+    let timer: number | undefined;
+    if (SPELL_BOUNDARY_RE.test(text[caret - 1])) run();
+    else timer = window.setTimeout(run, 60);
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [text, caret, options, readySig, skip, queryKey]);
+
+  const settled = state.key === queryKey;
+  const { hit } = state;
+  if (!hit || !isCorrectionStillAligned(hit, text, caret)) return { hit: null, settled };
+  if (!options.languages.includes(hit.lang as PlannedLocale)) return { hit: null, settled };
+  if (hit.kind === "diacritic" ? !options.accents : !options.typos) return { hit: null, settled };
+  const key = hit.original.toLowerCase();
+  if (options.dismissed?.has(key) || options.ignored?.includes(key)) return { hit: null, settled };
+  return { hit, settled };
 }
 
-/**
- * Reactive composer spellcheck hook backed by the lazy offline Web Worker.
- * Fires immediately (0ms) on word boundaries and debounces mid-word edits (60ms),
- * discarding stale replies via a monotonic request id.
- */
 export function useComposerSpellcheck({
   text,
   caret,
@@ -380,78 +401,28 @@ export function useComposerSpellcheck({
     () => effectiveSpellLanguages(prefs, locale),
     [prefs, locale],
   );
-  const langsKey = effectiveLangs.join(",");
   const readySig = effectiveLangs
     .map((l) => (statuses[l]?.status === "ready" ? "1" : "0"))
     .join("");
-  const ignoredKey = prefs.ignored.join("\0");
-
-  const [rawCorrection, setRawCorrection] = useState<ComposerCorrection | null>(null);
-  const reqIdRef = useRef(0);
-
   const enabled = active && prefs.enabled && (prefs.accents || prefs.typos);
+  const options = useMemo(() => ({
+    languages: effectiveLangs,
+    accents: prefs.accents,
+    typos: prefs.typos,
+    ignored: prefs.ignored,
+    dismissed,
+  }), [effectiveLangs, prefs, dismissed]);
 
   useEffect(() => {
-    if (!enabled) return;
-    preloadSpellLanguages(effectiveLangs);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, langsKey]);
+    if (enabled) preloadSpellLanguages(effectiveLangs);
+  }, [enabled, effectiveLangs]);
 
-  useEffect(() => {
-    const reqId = ++reqIdRef.current;
-    if (!enabled || !text || caret <= 0) {
-      setRawCorrection((prev) => (prev ? null : prev));
-      return;
-    }
-
-    if (typeof Worker === "undefined") {
-      const hit = syncFallbackQuery({
-        text,
-        caret,
-        languages: effectiveLangs,
-        accents: prefs.accents,
-        typos: prefs.typos,
-        dismissed,
-        ignored: prefs.ignored,
-      });
-      setRawCorrection(hit);
-      return;
-    }
-
-    const isBoundary = caret > 0 && caret <= text.length && BOUNDARY_RE.test(text[caret - 1]);
-    const delay = isBoundary ? 0 : 60;
-
-    const run = () => {
-      void querySpellCorrection({
-        text,
-        caret,
-        languages: effectiveLangs,
-        accents: prefs.accents,
-        typos: prefs.typos,
-        dismissed,
-        ignored: prefs.ignored,
-      }).then((hit) => {
-        if (reqIdRef.current !== reqId) return;
-        setRawCorrection(hit);
-      });
-    };
-
-    if (delay === 0) {
-      run();
-      return () => {
-        reqIdRef.current += 1;
-      };
-    }
-    const timer = window.setTimeout(run, delay);
-    return () => {
-      window.clearTimeout(timer);
-      reqIdRef.current += 1;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, text, caret, langsKey, readySig, prefs.accents, prefs.typos, dismissed, ignoredKey]);
-
-  if (!enabled || !rawCorrection) return null;
-  if (!isCorrectionStillAligned(rawCorrection, text, caret, dismissed)) return null;
-  if (prefs.ignored.includes(rawCorrection.original.toLowerCase())) return null;
-  return rawCorrection;
+  // Keep the boundary request alive through the next word, even while the worker builds its index.
+  const completed = enabled ? completedSpellText(text, caret) : "";
+  const previous = useSpellQuery(completed, completed.length, options, readySig);
+  const atSpace = text === completed;
+  const current = useSpellQuery(enabled ? text : "", caret, options, readySig, atSpace);
+  return atSpace
+    ? (previous.settled ? previous.hit : previous.hit ?? current.hit)
+    : current.hit ?? previous.hit;
 }

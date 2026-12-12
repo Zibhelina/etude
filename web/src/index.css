@@ -2377,19 +2377,17 @@ html:not(.dark) .achat-spell-flash {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: 24px;
   max-width: 100%;
-  padding: 0 5px 0 9px;
-  border-radius: 9px;
-  border: 1px solid var(--et-glass-border);
-  background: var(--et-glass-bg-strong);
-  box-shadow: var(--et-glass-shadow);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  padding: 0 7px 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--et-tile-border);
+  background: var(--popover);
+  box-shadow: none;
   color: var(--foreground);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1;
-  font-weight: 560;
+  font-weight: 520;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -2397,23 +2395,23 @@ html:not(.dark) .achat-spell-flash {
   transition: background-color 120ms ease, border-color 120ms ease, transform 110ms var(--et-liquid-quick);
 }
 .dark .achat-spell-chip {
-  background: color-mix(in oklab, var(--foreground) 6.5%, var(--card));
-  border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
-  box-shadow: var(--et-glass-shadow-lg);
+  background: var(--popover);
+  border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+  box-shadow: none;
 }
 .achat-spell-chip:hover {
-  background: color-mix(in oklab, var(--foreground) 6%, var(--et-glass-bg-strong));
-  border-color: color-mix(in oklab, var(--foreground) 18%, transparent);
+  background: color-mix(in oklab, var(--foreground) 5%, var(--popover));
+  border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
 }
 .dark .achat-spell-chip:hover {
-  background: color-mix(in oklab, var(--foreground) 10.5%, var(--card));
-  border-color: color-mix(in oklab, var(--foreground) 24%, transparent);
+  background: color-mix(in oklab, var(--foreground) 7%, var(--popover));
+  border-color: color-mix(in oklab, var(--foreground) 18%, transparent);
 }
 .achat-spell-chip:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 .achat-spell-pop[data-ready="true"] .achat-spell-chip {
-  animation: achat-spell-in 140ms var(--et-spring) backwards;
+  animation: achat-spell-in 120ms var(--et-spring) backwards;
 }
 .achat-spell-pop[data-ready="true"][data-side="bottom"] .achat-spell-chip {
   animation-name: achat-spell-in-down;
@@ -2428,22 +2426,24 @@ html:not(.dark) .achat-spell-flash {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 5px;
-  border: 1px solid color-mix(in oklab, var(--foreground) 11%, transparent);
-  background: color-mix(in oklab, var(--foreground) 5%, transparent);
-  box-shadow: inset 0 -0.5px 0 color-mix(in oklab, var(--foreground) 8%, transparent);
+  height: auto;
+  padding: 0 0 0 6px;
+  border: 0;
+  border-left: 1px solid var(--et-hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--muted-foreground);
   font-family: var(--font-sans);
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.01em;
-  transition: color 120ms ease, border-color 120ms ease;
+  opacity: 0.78;
+  transition: color 120ms ease, opacity 120ms ease;
 }
 .achat-spell-chip:hover .achat-spell-kbd {
   color: var(--foreground);
-  border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+  opacity: 1;
 }
 @keyframes achat-spell-in {
   from {
@@ -2551,7 +2551,8 @@ html:not(.dark) .achat-spell-flash {
   .achat-spell-pop,
   .achat-spell-pop[data-glide="true"],
   .achat-spell-mark,
-  .achat-spell-chip {
+  .achat-spell-chip,
+  .achat-spell-kbd {
     transition: none;
     animation: none;
   }

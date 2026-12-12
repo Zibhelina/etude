@@ -46,8 +46,8 @@ interface MirrorSpan {
   flashId?: number;
 }
 
-/** 9px chip padding-left + 1px glass border so the candidate's first letter aligns directly over the target word. */
-const TEXT_INSET_X = 10;
+/** 8px chip padding-left + 1px border so the candidate's first letter aligns directly over the target word. */
+const TEXT_INSET_X = 9;
 
 function buildMirrorSpans(
   textLength: number,
@@ -218,7 +218,7 @@ export function ComposerSpellField({
       const inView = wordBottom > 2 && wordTop < textareaEl.clientHeight - 2;
 
       const popW = popEl.offsetWidth || 80;
-      const popH = popEl.offsetHeight || 28;
+      const popH = popEl.offsetHeight || 24;
       const x = Math.round(
         Math.max(4, Math.min(wordLeft - TEXT_INSET_X, stageEl.clientWidth - popW - 4)),
       );

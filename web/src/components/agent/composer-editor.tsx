@@ -35,7 +35,7 @@ export interface ComposerEditorHandle {
   focus(): void;
   focusEnd(): void;
   blur(): void;
-  replaceRange(from: number, to: number, insert: string): void;
+  replaceRange(from: number, to: number, insert: string, caret: number): void;
   getValue(): string;
   getSelection(): { from: number; to: number };
   getScrollElement(): HTMLElement | null;
@@ -333,7 +333,7 @@ interface SpellGhost {
   id: number;
 }
 
-const TEXT_INSET_X = 10;
+const TEXT_INSET_X = 9;
 
 export function ComposerEditor({
   ref,
@@ -414,7 +414,7 @@ export function ComposerEditor({
     expanded,
     phone,
     placeholder,
-    hasSpell: Boolean(validCorrection),
+    hasSpell: Boolean(validCorrection && pos?.inView),
   });
   cbRef.current = {
     onChange,
@@ -432,10 +432,11 @@ export function ComposerEditor({
     expanded,
     phone,
     placeholder,
-    hasSpell: Boolean(validCorrection),
+    hasSpell: Boolean(validCorrection && pos?.inView),
   };
 
   const canExpandRef = useRef(false);
+  const reparentRafRef = useRef(0);
   const lastPosRef = useRef<(PopPos & { word: string }) | null>(null);
   const ghostIdRef = useRef(0);
   const ghostTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -496,14 +497,16 @@ export function ComposerEditor({
       blur() {
         viewRef.current?.contentDOM.blur();
       },
-      replaceRange(from: number, to: number, insert: string) {
+      replaceRange(from: number, to: number, insert: string, caret: number) {
         const v = viewRef.current;
         if (!v) return;
         const clampedFrom = Math.max(0, Math.min(v.state.doc.length, from));
         const clampedTo = Math.max(clampedFrom, Math.min(v.state.doc.length, to));
+        const nextLen = v.state.doc.length - (clampedTo - clampedFrom) + insert.length;
+        const clampedCaret = Math.max(0, Math.min(nextLen, caret));
         v.dispatch({
           changes: { from: clampedFrom, to: clampedTo, insert },
-          selection: { anchor: clampedFrom + insert.length },
+          selection: { anchor: clampedCaret },
           scrollIntoView: true,
           userEvent: "input.spell",
         });
@@ -703,12 +706,20 @@ export function ComposerEditor({
             cbRef.current.onSelectionChange?.({ from: s.from, to: s.to });
             return false;
           },
-          focus() {
+          focus(_e, view) {
+            const { from, to } = view.state.selection.main;
+            cbRef.current.onSelectionChange?.({ from, to });
             cbRef.current.onFocusChange?.(true);
             return false;
           },
-          blur() {
-            cbRef.current.onFocusChange?.(false);
+          blur(_e, view) {
+            // Moving the editor between hosts blurs it until the next frame. Rebuilding the
+            // first word's decoration during that focus change can reset Chromium's selection.
+            queueMicrotask(() => {
+              if (viewRef.current === view && !view.hasFocus && !reparentRafRef.current) {
+                cbRef.current.onFocusChange?.(false);
+              }
+            });
             return false;
           },
         })),
@@ -787,7 +798,6 @@ export function ComposerEditor({
   }, [disabled]);
 
   // Reparent the persistent EditorView DOM between inline pill and fullscreen portal without losing history or cursor.
-  const reparentRafRef = useRef(0);
   useLayoutEffect(() => {
     const v = viewRef.current;
     if (!v) return;
@@ -812,6 +822,11 @@ export function ComposerEditor({
       if (viewRef.current !== v) return;
       v.requestMeasure();
       v.focus();
+      queueMicrotask(() => {
+        if (viewRef.current === v && !v.hasFocus && document.activeElement !== v.contentDOM) {
+          cbRef.current.onFocusChange?.(false);
+        }
+      });
     });
   }, [expanded, fullscreenHost, compactStyle, phone, themeFor, attrsFor, checkExpandable]);
 
@@ -849,7 +864,11 @@ export function ComposerEditor({
         const coords = v.coordsAtPos(Math.min(validCorrection.start, v.state.doc.length));
         if (coords) rect = { left: coords.left, top: coords.top, bottom: coords.bottom };
       }
-      if (!rect) return;
+      if (!rect) {
+        lastPosRef.current = null;
+        setPos(null);
+        return;
+      }
 
       const wordLeft = (rect.left - stageRect.left) / scale;
       const wordTop = (rect.top - stageRect.top) / scale;
@@ -857,7 +876,7 @@ export function ComposerEditor({
       const inView = rect.bottom > scrollerRect.top + 2 && rect.top < scrollerRect.bottom - 2;
 
       const popW = popEl.offsetWidth || 80;
-      const popH = popEl.offsetHeight || 28;
+      const popH = popEl.offsetHeight || 24;
       const x = Math.round(Math.max(4, Math.min(wordLeft - TEXT_INSET_X, stageEl.clientWidth - popW - 4)));
       let side: "top" | "bottom" = "top";
       let y = Math.round(wordTop - popH - 5);

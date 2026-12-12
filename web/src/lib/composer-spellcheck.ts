@@ -62,7 +62,7 @@ const PT_SIGNALS = new Set([
   "coisa", "coisas", "tempo", "vez", "vezes", "jeito", "forma", "modo", "tipo", "coisa", "aqui",
   "la", "lá", "quem", "qual", "quais", "quanto", "quanta", "porque", "porquê", "sao", "são",
   "estao", "estão", "foi", "era", "vai", "vou", "vamos", "tenho", "tinha", "teve", "tive",
-  "conserta", "consertar", "adicionar", "tirar", "colocar", "botar", "abrir", "fechar", "salvar",
+  "conserta", "consertar", "conserte", "consertando", "implemente", "adicionar", "tirar", "colocar", "botar", "abrir", "fechar", "salvar",
   "mostrar", "esconder", "aparece", "aparecer", "sumir", "some", "funciona", "funcionar",
   "misturo", "misturar", "odeio", "perdendo", "perder", "acentuacao", "acentuação", "ingles",
   "inglês", "portugues", "português", "tentando", "tento", "conseguindo", "pinnado", "fixado",
@@ -123,7 +123,7 @@ const EN_AND_TECH_ALLOW = new Set([
   "folder", "vault", "tree", "pane", "split", "group", "stack", "grid", "flex", "block", "inline",
   "portal", "iframe", "widget", "plugin", "theme", "token", "style", "class", "props", "state",
   "hook", "effect", "memo", "callback", "context", "store", "cache", "queue", "batch", "stream",
-  "async", "await", "promise", "worker", "thread", "process", "socket", "server", "client",
+  "async", "await", "backend", "frontend", "refactor", "refactoring", "refactorings", "deployable", "debuggable", "promise", "worker", "thread", "process", "socket", "server", "client",
   "route", "router", "query", "params", "header", "cookie", "session", "auth", "oauth", "login",
   "logout", "signup", "profile", "account", "billing", "webhook", "deploy", "release", "commit",
   "branch", "merge", "rebase", "stash", "patch", "diff", "clone", "fetch", "pull", "push", "remote",
@@ -216,6 +216,11 @@ const EN_AND_TECH_ALLOW = new Set([
   "pinnado", "scrollar", "scrollando", "debugar", "debugando", "buildar", "buildando", "commitar",
   "commitando", "pushar", "pushando", "mergiar", "mergear", "deployar", "renderizar", "typecheckar",
 ]);
+
+/** Keep valid chat and technical vocabulary out of fuzzy matching, even outside the top 30k. */
+export function isComposerVocabularyWord(low: string): boolean {
+  return EN_AND_TECH_ALLOW.has(low) || PT_SIGNALS.has(low);
+}
 
 // ---------------------------------------------------------------- PT diacritic restoration (unambiguous)
 
@@ -1415,7 +1420,7 @@ const EN_CORE_VOCAB = [
   "object", "offline", "online", "option", "order", "other", "outside", "overflow", "package",
   "panel", "parent", "parse", "paste", "patch", "pattern", "people", "pinned", "place", "please",
   "plugin", "point", "pointer", "popover", "portal", "position", "possible", "prefer", "press",
-  "pretty", "prevent", "print", "private", "probably", "problem", "process", "profile", "program",
+  "pretty", "prevent", "print", "private", "probably", "problem", "process", "profile", "program", "programming",
   "project", "prompt", "public", "query", "question", "quick", "rather", "really", "reason",
   "receive", "recent", "record", "refresh", "release", "reload", "remember", "remote", "remove",
   "rename", "render", "replace", "reply", "report", "request", "reset", "resize", "resolve",
@@ -1501,27 +1506,30 @@ function isAdjacentTransposition(a: string, b: string): boolean {
 
 // ---------------------------------------------------------------- Context & safety guards
 
-function isInsideCodeOrSpecial(text: string, start: number, end: number): boolean {
+export function isInsideCodeOrSpecial(text: string, start: number, end: number): boolean {
   const before = text.slice(0, start);
-  // Inside fenced code block (odd count of ``` before word)
   const fences = before.match(/```/g);
   if (fences && fences.length % 2 === 1) return true;
-  // Inside inline backtick code span (odd count of ` since last fence)
+
   const lastFence = before.lastIndexOf("```");
   const tail = lastFence >= 0 ? before.slice(lastFence + 3) : before;
   const ticks = tail.match(/`/g);
   if (ticks && ticks.length % 2 === 1) return true;
-  // Slash command at start of input
+
   if (start === 1 && text[0] === "/") return true;
-  // Attached to URL, path, mention, hashtag, identifier, or dot-extension
+  if (start >= 2 && text[start - 1] === "/" && text[start - 2] === "\n") return true;
+
   const prevChar = start > 0 ? text[start - 1] : "";
   const nextChar = end < text.length ? text[end] : "";
-  if (/[/@#_\\]/.test(prevChar)) return true;
-  if (/[_\\/]/.test(nextChar)) return true;
+  if (/[/@#_\\]/.test(prevChar) || /\p{N}/u.test(prevChar)) return true;
+  if (/[_\\/@]/.test(nextChar) || /\p{N}/u.test(nextChar)) return true;
+
+  if (prevChar === "-" || (nextChar === "-" && WORD_CHAR_RE.test(text[end + 1] ?? ""))) return true;
   if (prevChar === "." && start >= 2 && /[a-zA-Z0-9]/.test(text[start - 2])) return true;
   if (nextChar === "." && end + 1 < text.length && /[a-zA-Z0-9]/.test(text[end + 1])) return true;
-  // URL scheme right before token
-  if (/(?:https?|ftp|file):\/\/\S*$/.test(before)) return true;
+
+  if (/(?:https?|ftp|file):\/\/\S*$/i.test(before)) return true;
+  if (/(?:^|\s)www\.\S*$/i.test(before)) return true;
   return false;
 }
 
@@ -1563,28 +1571,50 @@ interface WordSpan {
   afterBoundary: boolean;
 }
 
-const WORD_CHAR = /[\p{L}']/u;
+export const WORD_CHAR_RE = /[\p{L}\p{M}']/u;
+export const SPELL_BOUNDARY_RE = /[ \t,.;:!?)\]”"…]/;
 
-function extractTargetWord(text: string, caret: number): WordSpan | null {
+export function extractTargetWord(text: string, caret: number): WordSpan | null {
   const c = Math.max(0, Math.min(caret, text.length));
-  // Case 1: caret is inside or immediately at the end of a word.
-  if (c > 0 && WORD_CHAR.test(text[c - 1])) {
-    let start = c;
-    let end = c;
-    while (start > 0 && WORD_CHAR.test(text[start - 1])) start--;
-    while (end < text.length && WORD_CHAR.test(text[end])) end++;
-    const word = text.slice(start, end);
-    return { start, end, word, afterBoundary: c < text.length && !WORD_CHAR.test(text[c]) && c === end };
+  let end = c;
+  while (end > 0 && SPELL_BOUNDARY_RE.test(text[end - 1])) end--;
+  if (!end || !WORD_CHAR_RE.test(text[end - 1])) return null;
+  let start = end;
+  while (start > 0 && WORD_CHAR_RE.test(text[start - 1])) start--;
+  if (end === c) {
+    while (end < text.length && WORD_CHAR_RE.test(text[end])) end++;
   }
-  // Case 2: caret is right after a single space or light punctuation following a finished word.
-  if (c >= 2 && /[ ,.;:!?)]/.test(text[c - 1]) && WORD_CHAR.test(text[c - 2])) {
-    const end = c - 1;
-    let start = end;
-    while (start > 0 && WORD_CHAR.test(text[start - 1])) start--;
-    const word = text.slice(start, end);
-    return { start, end, word, afterBoundary: true };
+  const afterBoundary = end < text.length && (SPELL_BOUNDARY_RE.test(text[end]) || text[end] === "\n");
+  while (start < end && text[start] === "'") start++;
+  while (end > start && text[end - 1] === "'") end--;
+  return start < end ? { start, end, word: text.slice(start, end), afterBoundary } : null;
+}
+
+/** Keep the last completed word eligible while the next word is being typed at the end of the draft. */
+export function completedSpellText(text: string, caret: number): string {
+  if (caret !== text.length) return "";
+  let end = caret;
+  while (end > 0 && WORD_CHAR_RE.test(text[end - 1])) end--;
+  return end > 0 && /[ \t]/.test(text[end - 1]) ? text.slice(0, end) : "";
+}
+
+export function isCorrectionStillAligned(correction: ComposerCorrection, text: string, caret: number): boolean {
+  const { start, end, original } = correction;
+  if (start < 0 || end > text.length || start >= end || text.slice(start, end) !== original) return false;
+  if (caret < start || caret > text.length || (start > 0 && WORD_CHAR_RE.test(text[start - 1]) && text[start - 1] !== "'")) return false;
+  if (end < text.length && WORD_CHAR_RE.test(text[end]) && text[end] !== "'") return false;
+  if (isInsideCodeOrSpecial(text, start, end)) return false;
+  if (caret <= end) return true;
+  for (let i = end; i < caret; i++) {
+    if (!SPELL_BOUNDARY_RE.test(text[i]) && !(i === end && text[i] === "'")) return false;
   }
-  return null;
+  return true;
+}
+
+/** A long word missing an internal letter is unlikely to be an unfinished prefix. */
+export function isMissingInternalLetter(typed: string, candidate: string): boolean {
+  return typed.length >= 7 && candidate.length === typed.length + 1 &&
+    !candidate.startsWith(typed) && !candidate.endsWith(typed);
 }
 
 // ---------------------------------------------------------------- Public API
@@ -1703,7 +1733,7 @@ export function findComposerCorrection(
     };
   }
 
-  // 7. Distance-1 fuzzy typo fallback (only after boundary OR length >= 5, never on valid words or accented words).
+  // 7. Distance-1 fuzzy typo fallback, never on valid words or accented words.
   if (low.length >= 4 && !hasDiacritics(low) && !VALID_WORDS.has(low)) {
     const allowGeneralEdit = low.length >= 5 && afterBoundary;
     const matchList = (vocab: string[]) => {
@@ -1713,7 +1743,7 @@ export function findComposerCorrection(
         if (Math.abs(plain.length - low.length) > 1) continue;
         if (isAdjacentTransposition(low, plain)) {
           hits.push(candidate);
-        } else if (allowGeneralEdit && isEditDistanceOne(low, plain)) {
+        } else if ((allowGeneralEdit || isMissingInternalLetter(low, plain)) && isEditDistanceOne(low, plain)) {
           hits.push(candidate);
         }
       }

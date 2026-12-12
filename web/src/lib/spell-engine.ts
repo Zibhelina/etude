@@ -4,6 +4,11 @@
 import type { PlannedLocale } from "../../../src/i18n/locales.ts";
 import {
   applyComposerCorrection,
+  extractTargetWord,
+  isComposerVocabularyWord,
+  isInsideCodeOrSpecial,
+  isMissingInternalLetter,
+  WORD_CHAR_RE,
   type ComposerCorrection,
   type CorrectionKind,
   type CorrectionLang,
@@ -43,8 +48,7 @@ export const SPELL_LOCALE_MODE: Record<PlannedLocale, SpellLocaleMode> = {
 };
 
 /** Matches any Unicode letter, combining mark (including Devanagari matras), or apostrophe. */
-export const WORD_CHAR_RE = /[\p{L}\p{M}']/u;
-const BOUNDARY_CHAR_RE = /[ ,.;:!?)]/;
+export { WORD_CHAR_RE };
 const LETTER_RE = /\p{L}/u;
 const COMBINING_MARK_RE = /\p{Mn}/gu;
 const ANY_DIACRITIC_RE = /\p{M}/u;
@@ -57,9 +61,167 @@ const SENTENCE_BREAK_RE = /[.?!;\n]/;
 const SYMSPELL_MAX_WORDS = 18_000;
 const SYMSPELL_PREFIX_LEN = 7;
 const SYMSPELL_DIST2_MIN_ZIPF = 42;
-const SYMSPELL_TIE_ZIPF_GAP = 6;
+const SYMSPELL_TIE_RANK_GAP = 0.065;
+const SYMSPELL_ZIPF_WEIGHT = 0.012;
+const KEYSMASH_MIN_PREFIX_ZIPF = 42;
 const LATIN_FOLD_RATIO = 4.0;
 const VI_FOLD_RATIO = 12.0;
+
+/** High-confidence unambiguous typos not yet present in v1 .dict packs. */
+const SUPPLEMENTAL_TYPOS: Partial<Record<PlannedLocale, Readonly<Record<string, string>>>> = {
+  en: {
+    gud: "good",
+    helo: "hello",
+    yuo: "you",
+    wiht: "with",
+    jsut: "just",
+    thier: "their",
+    untill: "until",
+    togehter: "together",
+  },
+  "pt-BR": {
+    brigdo: "obrigado",
+    amnha: "amanhã",
+    consertndo: "consertando",
+  },
+};
+
+/** QWERTY adjacency map for weighted single-letter substitution cost. */
+const QWERTY_NEIGHBORS: Record<string, string> = {
+  q: "wa",
+  w: "qeas",
+  e: "wrsd",
+  r: "etdf",
+  t: "ryfg",
+  y: "tugh",
+  u: "yihj",
+  i: "uojk",
+  o: "ipkl",
+  p: "ol",
+  a: "qwsz",
+  s: "qweadzx",
+  d: "wersfxc",
+  f: "ertdgcv",
+  g: "rtyfhvb",
+  h: "tyugjbn",
+  j: "yuihknm",
+  k: "uiojlm",
+  l: "iopk",
+  z: "asx",
+  x: "zsdc",
+  c: "xdfv",
+  v: "cfgb",
+  b: "vghn",
+  n: "bhjm",
+  m: "njk",
+};
+
+/** Productive derivational/inflectional suffixes never stripped as trailing keysmash. */
+const PRODUCTIVE_SUFFIXES = new Set([
+  "es", "ed", "er", "ly", "al", "ic", "en", "fy", "or", "am",
+  "ing", "ion", "ity", "ive", "ous", "ful", "ist", "ism", "ize", "ise", "ish", "ary", "ory",
+  "ers", "est", "ram", "vam", "mos", "dor",
+  "ings", "ized", "izes", "ised", "ises", "ally", "ical", "ance", "ence",
+  "tion", "sion", "ment", "ness", "able", "ible", "less", "ship", "ward",
+  "ar", "ir", "os", "as", "is", "ns", "ao", "oe", "ez", "ia",
+  "ado", "ada", "ido", "ida", "ndo", "cao", "sao", "oes", "ais", "eis", "ois", "uis", "ear", "iar",
+  "ando", "endo", "indo", "inho", "inha", "avel", "ivel", "eiro", "eira", "aria", "agem",
+  "avam", "aram", "eram", "iram", "dora", "mente",
+]);
+
+function isQwertyNeighbor(a: string, b: string): boolean {
+  const row = QWERTY_NEIGHBORS[a];
+  return row !== undefined && row.includes(b);
+}
+
+/**
+ * Classifies a Damerau-Levenshtein match into a weighted typo cost so obvious mechanical
+ * errors (transpositions, doubled letters, trailing stray keys, nearby QWERTY keys) beat
+ * implausible far-keyboard edits and break singular/plural Zipf ties cleanly.
+ */
+function weightedEditCost(
+  typed: string,
+  cand: string,
+  dist: number,
+  mode: SpellLocaleMode,
+): number {
+  if (mode === "indic") return dist;
+  if (dist === 1) {
+    if (isAdjacentTransposition(typed, cand, mode)) return 0.6;
+    const lt = typed.length;
+    const lc = cand.length;
+    let cost = 1.0;
+    if (lt === lc) {
+      let diff = -1;
+      for (let i = 0; i < lt; i++) {
+        if (typed.charCodeAt(i) !== cand.charCodeAt(i)) {
+          diff = i;
+          break;
+        }
+      }
+      if (diff >= 0) {
+        cost = isQwertyNeighbor(typed[diff], cand[diff]) ? 0.86 : 1.14;
+        if (diff === 0) cost += 0.24;
+      }
+      return cost;
+    }
+    if (lt === lc + 1) {
+      // Extra typed character
+      let i = 0;
+      while (i < lc && typed.charCodeAt(i) === cand.charCodeAt(i)) i++;
+      if (i === lc) {
+        // Extra char at end: doubled final letter (coisaa -> coisa) or stray key (diferentej -> diferente)
+        if (lc > 0 && typed.charCodeAt(lc) === typed.charCodeAt(lc - 1)) return 0.68;
+        return typed[lc] === "s" ? 0.92 : 0.78;
+      }
+      // Doubled internal letter (e.g. helllo -> hello)
+      if ((i > 0 && typed.charCodeAt(i) === typed.charCodeAt(i - 1)) || typed.charCodeAt(i) === typed.charCodeAt(i + 1)) {
+        return 0.68;
+      }
+      return i === 0 ? 1.24 : 0.94;
+    }
+    if (lc === lt + 1) {
+      // Missing character from candidate
+      let i = 0;
+      while (i < lt && typed.charCodeAt(i) === cand.charCodeAt(i)) i++;
+      // Missing doubled letter (helo -> hello, tomorow -> tomorrow, programing -> programming)
+      if ((i > 0 && cand.charCodeAt(i) === cand.charCodeAt(i - 1)) || (i + 1 < lc && cand.charCodeAt(i) === cand.charCodeAt(i + 1))) {
+        return 0.68;
+      }
+      if (i > 0 && i < lt) return 0.84;
+      return i === 0 ? 1.24 : 0.96;
+    }
+    return cost;
+  }
+  // dist === 2
+  let cost = typed.startsWith(cand) ? 1.62 : 2.0;
+  if (typed.length > 0 && cand.length > 0 && typed.charCodeAt(0) !== cand.charCodeAt(0)) {
+    const initialSwap =
+      typed.length > 1 &&
+      cand.length > 1 &&
+      typed.charCodeAt(0) === cand.charCodeAt(1) &&
+      typed.charCodeAt(1) === cand.charCodeAt(0);
+    if (!initialSwap) cost += 0.24;
+  }
+  return cost;
+}
+
+/** O(log N) check whether `prefix` is a strict prefix of any key in `sortedKeys`. */
+function hasLongerPrefix(sortedKeys: readonly string[], prefix: string): boolean {
+  let lo = 0;
+  let hi = sortedKeys.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sortedKeys[mid] < prefix) lo = mid + 1;
+    else hi = mid;
+  }
+  for (let i = lo; i < sortedKeys.length; i++) {
+    const k = sortedKeys[i];
+    if (!k.startsWith(prefix)) return false;
+    if (k.length > prefix.length) return true;
+  }
+  return false;
+}
 
 /** Universal casual chat abbreviations that should never be flagged across languages. */
 const CHAT_SLANG_ALLOW = new Set<string>([
@@ -552,6 +714,8 @@ interface FoldCandidate {
 interface SymSpellIndex {
   words: string[];
   keys: string[];
+  sortedKeys: string[];
+  exactKeyIdx: Map<string, number>;
   keyLens: Int32Array;
   zipfs: Int32Array;
   deletes: Map<string, number | number[]>;
@@ -679,9 +843,11 @@ function buildSymSpellIndex(loc: IndexedLocale): SymSpellIndex {
   const zipfsList: number[] = [];
   const seenLow = new Set<string>();
   const deletes = new Map<string, number | number[]>();
+  const exactKeyIdx = new Map<string, number>();
+  const allPrefixKeys = new Set<string>();
   const useFold = mode === "latin-fold" || mode === "cyrillic-yo";
 
-  for (let i = 0; i < limit; i++) {
+  for (let i = 0; i < sorted.length; i++) {
     const entry = sorted[i];
     const low = normalizeLower(entry.word);
     if (seenLow.has(low)) continue;
@@ -692,17 +858,21 @@ function buildSymSpellIndex(loc: IndexedLocale): SymSpellIndex {
     const units = isIndic ? splitUnits(key, mode) : null;
     const keyLen = units ? units.length : key.length;
     if (keyLen < 4) continue;
+    allPrefixKeys.add(key);
+
+    if (i >= limit) continue;
 
     const idx = words.length;
     words.push(entry.word);
     keys.push(key);
+    if (!exactKeyIdx.has(key)) exactKeyIdx.set(key, idx);
     lens.push(keyLen);
     zipfsList.push(entry.zipf);
 
-    // Distance-2 corrections only ever trigger for length >= 7 queries against zipf >= 42 words
-    // (minimum matching dict word length is 7 - 2 = 5). Skipping depth-2 keys on low-frequency
-    // words cuts index build time and RAM by ~4x with zero recall loss.
-    const depth: 1 | 2 = entry.zipf >= SYMSPELL_DIST2_MIN_ZIPF && keyLen >= 5 ? 2 : 1;
+    // Distance-2 corrections trigger for length >= 6 queries against zipf >= 42 words
+    // (minimum matching dict word length is 6 - 2 = 4). Skipping depth-2 keys on low-frequency
+    // words keeps index build time and RAM lean without losing real recall.
+    const depth: 1 | 2 = entry.zipf >= SYMSPELL_DIST2_MIN_ZIPF && keyLen >= 4 ? 2 : 1;
     if (units) {
       emitDeletesUnits(units, depth, (k) => addDeleteKey(deletes, k, idx));
     } else {
@@ -711,9 +881,13 @@ function buildSymSpellIndex(loc: IndexedLocale): SymSpellIndex {
     }
   }
 
+  const sortedKeys = [...allPrefixKeys].sort();
+
   return {
     words,
     keys,
+    sortedKeys,
+    exactKeyIdx,
     keyLens: Int32Array.from(lens),
     zipfs: Int32Array.from(zipfsList),
     deletes,
@@ -768,51 +942,10 @@ function indexPack(pack: ParsedSpellDict): IndexedLocale {
 
 // ---------------------------------------------------------------- Extraction & guards
 
-interface WordSpan {
-  start: number;
-  end: number;
-  word: string;
-  afterBoundary: boolean;
-}
-
 function trimOuterApostrophes(text: string, start: number, end: number): { start: number; end: number } | null {
   while (start < end && text[start] === "'") start++;
   while (end > start && text[end - 1] === "'") end--;
   return start < end ? { start, end } : null;
-}
-
-function extractTargetWord(text: string, caret: number): WordSpan | null {
-  const c = Math.max(0, Math.min(caret, text.length));
-  if (c > 0 && WORD_CHAR_RE.test(text[c - 1])) {
-    let start = c;
-    let end = c;
-    while (start > 0 && WORD_CHAR_RE.test(text[start - 1])) start--;
-    while (end < text.length && WORD_CHAR_RE.test(text[end])) end++;
-    const trimmed = trimOuterApostrophes(text, start, end);
-    if (!trimmed) return null;
-    const afterBoundary =
-      c === end && c < text.length && !WORD_CHAR_RE.test(text[c]);
-    return {
-      start: trimmed.start,
-      end: trimmed.end,
-      word: text.slice(trimmed.start, trimmed.end),
-      afterBoundary,
-    };
-  }
-  if (c >= 2 && BOUNDARY_CHAR_RE.test(text[c - 1]) && WORD_CHAR_RE.test(text[c - 2])) {
-    const end = c - 1;
-    let start = end;
-    while (start > 0 && WORD_CHAR_RE.test(text[start - 1])) start--;
-    const trimmed = trimOuterApostrophes(text, start, end);
-    if (!trimmed) return null;
-    return {
-      start: trimmed.start,
-      end: trimmed.end,
-      word: text.slice(trimmed.start, trimmed.end),
-      afterBoundary: true,
-    };
-  }
-  return null;
 }
 
 function extractPrevAdjacentWord(text: string, wordStart: number): { start: number; end: number; word: string } | null {
@@ -825,32 +958,6 @@ function extractPrevAdjacentWord(text: string, wordStart: number): { start: numb
   const trimmed = trimOuterApostrophes(text, start, end);
   if (!trimmed) return null;
   return { start: trimmed.start, end: trimmed.end, word: text.slice(trimmed.start, trimmed.end) };
-}
-
-function isInsideCodeOrSpecial(text: string, start: number, end: number): boolean {
-  const before = text.slice(0, start);
-  const fences = before.match(/```/g);
-  if (fences && fences.length % 2 === 1) return true;
-
-  const lastFence = before.lastIndexOf("```");
-  const tail = lastFence >= 0 ? before.slice(lastFence + 3) : before;
-  const ticks = tail.match(/`/g);
-  if (ticks && ticks.length % 2 === 1) return true;
-
-  if (start === 1 && text[0] === "/") return true;
-  if (start >= 2 && text[start - 1] === "/" && text[start - 2] === "\n") return true;
-
-  const prevChar = start > 0 ? text[start - 1] : "";
-  const nextChar = end < text.length ? text[end] : "";
-  if (/[/@#_\\]/.test(prevChar) || DIGIT_RE.test(prevChar)) return true;
-  if (/[_\\/@]/.test(nextChar) || DIGIT_RE.test(nextChar)) return true;
-
-  if (prevChar === "." && start >= 2 && /[a-zA-Z0-9]/.test(text[start - 2])) return true;
-  if (nextChar === "." && end + 1 < text.length && /[a-zA-Z0-9]/.test(text[end + 1])) return true;
-
-  if (/(?:https?|ftp|file):\/\/\S*$/i.test(before)) return true;
-  if (/(?:^|\s)www\.\S*$/i.test(before)) return true;
-  return false;
 }
 
 function isUnsafeToken(word: string): boolean {
@@ -918,6 +1025,7 @@ function scoreLocalContext(
   for (const l of active) scores.set(l.locale, 0);
   if (active.length === 0) return scores;
 
+  const pt = active.find((loc) => loc.locale === "pt-BR");
   const beforeSlice = text.slice(Math.max(0, start - 160), start);
   const afterSlice = text.slice(end, Math.min(text.length, end + 160));
   const beforeRaw = (beforeSlice.match(TOKEN_SCAN_RE) ?? []).slice(-4);
@@ -936,6 +1044,10 @@ function scoreLocalContext(
         hits++;
         if (hits > 1) break;
       }
+    }
+    // Unaccented Portuguese (e.g. "nao ta") is context too, unless a dictionary owns the plain word.
+    if (!hits && pt && topFoldWinner(pt.foldMap.get(clean), clean, LATIN_FOLD_RATIO)) {
+      scores.set("pt-BR", (scores.get("pt-BR") ?? 0) + weight + 2);
     }
     const hasAccent = ANY_DIACRITIC_RE.test(clean.normalize("NFD"));
     if (hits === 1 && hit) {
@@ -1290,7 +1402,7 @@ export class SpellEngine {
 
       let bestTypo: { locale: PlannedLocale; replacement: string; score: number } | null = null;
       for (const loc of active) {
-        const repl = loc.typos.get(low);
+        const repl = loc.typos.get(low) ?? SUPPLEMENTAL_TYPOS[loc.locale]?.[low];
         if (!repl || normalizeLower(repl) === low) continue;
         const myScore = scores.get(loc.locale) ?? 0;
         if (!bestTypo || myScore > bestTypo.score) {
@@ -1380,17 +1492,38 @@ export class SpellEngine {
       }
     }
 
-    // 8. Tier 2 — SymSpell Typo Correction (Edit Distance <= 2).
-    if (typos) {
+    // 8. Tier 2 — SymSpell Typo Correction (Weighted Edit Distance <= 2 + trailing keysmash).
+    if (typos && !isComposerVocabularyWord(low)) {
       const allCaps = isAllCapsLetters(word);
       const midSentenceCap =
         !allCaps && UPPER_START_RE.test(word) && !isSentenceStart(text, start);
+
+      // Lazily ensure SymSpell indices and check if the typed token could still be
+      // a valid prefix of a longer word in ANY active language (e.g. "comp" -> "computer").
+      // When it's a dead-end prefix (e.g. "morningdk", "becuse", "palavrax", "helol"),
+      // we don't need to wait for Space before suggesting the fix.
+      let isKnownPrefix = false;
+      if (!afterBoundary && low.length >= 4) {
+        for (const loc of active) {
+          const sym = (loc.sym ??= buildSymSpellIndex(loc));
+          if (sym.sortedKeys.length === 0) continue;
+          const useFold = loc.mode === "latin-fold" || loc.mode === "cyrillic-yo";
+          const qk = useFold ? (foldForLocale(word, loc.mode, loc.locale) ?? low) : low;
+          if (hasLongerPrefix(sym.sortedKeys, qk)) {
+            isKnownPrefix = true;
+            break;
+          }
+        }
+      }
+      const allowCompletedEdits = afterBoundary || !isKnownPrefix;
 
       interface SymHit {
         locale: PlannedLocale;
         word: string;
         low: string;
         dist: number;
+        cost: number;
+        rank: number;
         zipf: number;
         score: number;
       }
@@ -1406,8 +1539,8 @@ export class SpellEngine {
         const queryLen = queryUnits ? queryUnits.length : queryKey.length;
         if (queryLen < 4) continue;
 
-        const allowDist2 = queryLen >= 7 && afterBoundary;
-        const allowGeneralDist1 = queryLen >= 5 && afterBoundary;
+        const allowDist2 = queryLen >= 6 && allowCompletedEdits;
+        const allowGeneralDist1 = queryLen >= 4 && allowCompletedEdits;
         const maxD: 1 | 2 = allowDist2 ? 2 : 1;
 
         const sym = (loc.sym ??= buildSymSpellIndex(loc));
@@ -1420,8 +1553,16 @@ export class SpellEngine {
         }
         const epoch = sym.epoch;
 
-        let best: { word: string; low: string; dist: number; zipf: number } | null = null;
-        let second: { word: string; low: string; dist: number; zipf: number } | null = null;
+        interface LocalCand {
+          word: string;
+          low: string;
+          dist: number;
+          cost: number;
+          rank: number;
+          zipf: number;
+        }
+        let best: LocalCand | null = null;
+        let second: LocalCand | null = null;
 
         const checkIdx = (idx: number) => {
           if (sym.seenEpoch[idx] === epoch) return;
@@ -1444,24 +1585,38 @@ export class SpellEngine {
           const d = damerauLevenshtein(queryKey, candKey, effectiveMax, loc.mode);
           if (d === 0 || d > effectiveMax) return;
 
-          if (d === 1 && !allowGeneralDist1) {
-            if (!isAdjacentTransposition(queryKey, candKey, loc.mode)) return;
+          if (d === 1) {
+            if (!allowGeneralDist1) {
+              const missingLetter = candZipf >= SYMSPELL_DIST2_MIN_ZIPF && isMissingInternalLetter(queryKey, candKey);
+              if (!missingLetter && !isAdjacentTransposition(queryKey, candKey, loc.mode)) return;
+            } else if (!afterBoundary && candZipf < SYMSPELL_DIST2_MIN_ZIPF && !isAdjacentTransposition(queryKey, candKey, loc.mode)) {
+              return;
+            } else if (queryLen === 4 && candZipf < 46 && !isAdjacentTransposition(queryKey, candKey, loc.mode)) {
+              return;
+            }
           }
-          if (d === 2 && (!allowDist2 || candZipf < SYMSPELL_DIST2_MIN_ZIPF)) {
-            return;
+          if (d === 2) {
+            if (!allowDist2 || candZipf < SYMSPELL_DIST2_MIN_ZIPF) return;
+            if (queryKey.startsWith(candKey) && PRODUCTIVE_SUFFIXES.has(queryKey.slice(candKey.length))) {
+              return;
+            }
           }
 
           const candLow = normalizeLower(candWord);
           if (candLow === low) return;
 
-          if (!best || d < best.dist || (d === best.dist && candZipf > best.zipf)) {
+          const cost = weightedEditCost(queryKey, candKey, d, loc.mode);
+          const rank = cost - (candZipf - 45) * SYMSPELL_ZIPF_WEIGHT;
+          const cand: LocalCand = { word: candWord, low: candLow, dist: d, cost, rank, zipf: candZipf };
+
+          if (!best || d < best.dist || (d === best.dist && rank < best.rank)) {
             if (best && best.low !== candLow) second = best;
-            best = { word: candWord, low: candLow, dist: d, zipf: candZipf };
+            best = cand;
           } else if (
             candLow !== best.low &&
-            (!second || d < second.dist || (d === second.dist && candZipf > second.zipf))
+            (!second || d < second.dist || (d === second.dist && rank < second.rank))
           ) {
-            second = { word: candWord, low: candLow, dist: d, zipf: candZipf };
+            second = cand;
           }
         };
 
@@ -1485,10 +1640,10 @@ export class SpellEngine {
         }
 
         if (!best) continue;
-        // Suppress ambiguous ties at the same edit distance.
-        const b = best as { word: string; low: string; dist: number; zipf: number };
-        const s = second as { word: string; low: string; dist: number; zipf: number } | null;
-        if (s && s.dist === b.dist && b.zipf - s.zipf < SYMSPELL_TIE_ZIPF_GAP) {
+        // Suppress genuinely ambiguous ties at the same edit distance.
+        const b = best as LocalCand;
+        const s = second as LocalCand | null;
+        if (s && s.dist === b.dist && s.rank - b.rank < SYMSPELL_TIE_RANK_GAP) {
           continue;
         }
         perLocaleHits.push({
@@ -1496,16 +1651,18 @@ export class SpellEngine {
           word: b.word,
           low: b.low,
           dist: b.dist,
+          cost: b.cost,
+          rank: b.rank,
           zipf: b.zipf,
           score: scores.get(loc.locale) ?? 0,
         });
       }
 
       if (perLocaleHits.length > 0) {
+        const effectiveScore = (h: SymHit) => h.rank - Math.min(h.score, 8) * 0.06;
         perLocaleHits.sort((a, b) => {
           if (a.dist !== b.dist) return a.dist - b.dist;
-          if (a.score !== b.score) return b.score - a.score;
-          return b.zipf - a.zipf;
+          return effectiveScore(a) - effectiveScore(b);
         });
         const top = perLocaleHits[0];
         const runner = perLocaleHits[1];
@@ -1513,8 +1670,7 @@ export class SpellEngine {
           runner &&
           runner.low !== top.low &&
           runner.dist === top.dist &&
-          runner.score === top.score &&
-          top.zipf - runner.zipf < SYMSPELL_TIE_ZIPF_GAP
+          effectiveScore(runner) - effectiveScore(top) < SYMSPELL_TIE_RANK_GAP
         ) {
           return null;
         }
@@ -1526,6 +1682,64 @@ export class SpellEngine {
           lang: top.locale,
           kind: "typo",
         };
+      }
+
+      // 8B. Trailing keysmash rescue (e.g. "morningdkj" -> "morning", "funcionandoasdf" -> "funcionando").
+      // Only fires on dead-end unknown tokens >= 7 chars whose prefix (>= 5 chars) is a high-frequency
+      // valid word and whose 2-4 char tail is neither a valid word nor a productive suffix.
+      if (allowCompletedEdits && word.length >= 7) {
+        let bestSmash: { locale: PlannedLocale; word: string; cut: number; zipf: number; score: number } | null = null;
+        for (const loc of active) {
+          if (midSentenceCap && loc.locale !== "de") continue;
+          if (loc.mode === "indic") continue;
+          const sym = (loc.sym ??= buildSymSpellIndex(loc));
+          if (sym.exactKeyIdx.size === 0) continue;
+          const useFold = loc.mode === "latin-fold" || loc.mode === "cyrillic-yo";
+          const queryKey = useFold ? (foldForLocale(word, loc.mode, loc.locale) ?? low) : low;
+          if (queryKey.length < 7) continue;
+
+          for (let cut = 2; cut <= 4; cut++) {
+            const prefixLen = queryKey.length - cut;
+            if (prefixLen < 5) break;
+            const prefix = queryKey.slice(0, prefixLen);
+            const tail = queryKey.slice(prefixLen);
+            if (PRODUCTIVE_SUFFIXES.has(tail)) continue;
+            let tailIsWord = false;
+            for (const other of active) {
+              if (other.validWords.has(tail)) {
+                tailIsWord = true;
+                break;
+              }
+            }
+            if (tailIsWord) continue;
+
+            const idx = sym.exactKeyIdx.get(prefix);
+            if (idx === undefined) continue;
+            const candWord = sym.words[idx];
+            if (midSentenceCap && !UPPER_START_RE.test(candWord)) continue;
+            const candZipf = sym.zipfs[idx];
+            if (candZipf < KEYSMASH_MIN_PREFIX_ZIPF) continue;
+            const score = scores.get(loc.locale) ?? 0;
+            if (
+              !bestSmash ||
+              cut < bestSmash.cut ||
+              (cut === bestSmash.cut && (score > bestSmash.score || (score === bestSmash.score && candZipf > bestSmash.zipf)))
+            ) {
+              bestSmash = { locale: loc.locale, word: candWord, cut, zipf: candZipf, score };
+            }
+            break;
+          }
+        }
+        if (bestSmash) {
+          return {
+            start,
+            end,
+            original: word,
+            suggestion: matchCase(word, bestSmash.word, bestSmash.locale),
+            lang: bestSmash.locale,
+            kind: "typo",
+          };
+        }
       }
     }
 

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { applyComposerCorrection, findComposerCorrection } from "../web/src/lib/composer-spellcheck.ts";
+import { applyComposerCorrection, completedSpellText, findComposerCorrection, isCorrectionStillAligned } from "../web/src/lib/composer-spellcheck.ts";
 
 describe("composer bilingual spellcheck (PT + EN)", () => {
   it("restores Portuguese diacritics and cedillas on demand", () => {
@@ -120,5 +120,47 @@ describe("composer bilingual spellcheck (PT + EN)", () => {
       text: "digitando acentuação ",
       caret: "digitando acentuação ".length,
     });
+  });
+
+  it("keeps the completed word through one following word and preserves the insertion point", () => {
+    const prefix = "fix the functon, ";
+    const hit = findComposerCorrection(prefix, prefix.length)!;
+    assert.equal(hit.suggestion, "function");
+    for (const suffix of ["", "p", "pl", "please"]) {
+      const text = prefix + suffix;
+      const completed = completedSpellText(text, text.length);
+      assert.equal(completed, prefix);
+      assert.ok(isCorrectionStillAligned(hit, completed, completed.length));
+      const expected = "fix the function, " + suffix;
+      assert.deepEqual(applyComposerCorrection(text, text.length, hit), { text: expected, caret: expected.length });
+    }
+    assert.equal(completedSpellText(prefix + "please", prefix.length - 4), "");
+    assert.equal(completedSpellText("teh\nnext", 8), "");
+    const next = prefix + "please ";
+    assert.equal(isCorrectionStillAligned(hit, next, next.length), false);
+  });
+
+  it("shares punctuation, earlier edits and stale-token guards with the worker", () => {
+    for (const [typed, want] of [["voce", "você"], ["fucionando", "funcionando"], ["programing", "programming"]]) {
+      for (const suffix of ["", " ", ", ", ".  ", "!?", "… ", ") "]) {
+        const text = typed + suffix;
+        const hit = findComposerCorrection(text, text.length)!;
+        assert.equal(hit?.suggestion, want, text);
+        assert.ok(isCorrectionStillAligned(hit, text, text.length));
+        assert.deepEqual(applyComposerCorrection(text, text.length, hit), { text: want + suffix, caret: want.length + suffix.length });
+      }
+    }
+    const earlier = "a functon here";
+    const hit = findComposerCorrection(earlier, 5)!;
+    assert.deepEqual(applyComposerCorrection(earlier, 5, hit), { text: "a function here", caret: 10 });
+    for (const text of ["a function", "a functons", "a functon.ts", "a functon_id", "a functon2", "a functon-name", "@/functon"]) {
+      assert.equal(isCorrectionStillAligned(hit, text, 5), false, text);
+      assert.equal(findComposerCorrection(text, 5), null, text);
+    }
+    const quoted = "say 'teh' ";
+    const qHit = findComposerCorrection(quoted, quoted.length)!;
+    assert.equal(qHit?.suggestion, "the");
+    assert.ok(isCorrectionStillAligned(qHit, quoted, quoted.length));
+    assert.deepEqual(applyComposerCorrection(quoted, quoted.length, qHit), { text: "say 'the' ", caret: 10 });
   });
 });

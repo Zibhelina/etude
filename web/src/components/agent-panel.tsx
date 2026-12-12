@@ -2489,7 +2489,7 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
     if (el) {
       applyingSpellRef.current = true;
       try {
-        el.replaceRange(spellCorrection.start, spellCorrection.end, spellCorrection.suggestion);
+        el.replaceRange(spellCorrection.start, spellCorrection.end, spellCorrection.suggestion, nextCaret);
       } finally {
         applyingSpellRef.current = false;
       }
@@ -3165,6 +3165,7 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
                 type="button"
                 aria-label={t("agent.composer.collapseAria")}
                 data-agent-composer-collapse
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setExpanded(false)}
                 className="achat-fs-collapse outline-ring focus-visible:outline-2"
               >

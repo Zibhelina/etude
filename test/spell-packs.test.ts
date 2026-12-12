@@ -73,6 +73,15 @@ describe("offline spell dictionary packs (v1)", () => {
       ["acentuacao", "acentuação"],
       ["cabecalho", "cabeçalho"],
       ["nao", "não"],
+      ["O spell check nao ta ", "tá"],
+      ["isso nao ta fucionando", "funcionando"],
+      ["funcionando ", null],
+      ["conserta ", null],
+      ["consertando ", null],
+      ["conserte ", null],
+      ["implemente ", null],
+      ["async ", null],
+      ["backend ", null],
       ["voce", "você"],
       ["ingles", "inglês"],
       ["portugues", "português"],
@@ -91,6 +100,8 @@ describe("offline spell dictionary packs (v1)", () => {
       ["becuase", "because"],
       ["seperate", "separate"],
       ["teh ", "the"],
+      ["fix essa functon, ", "function"],
+      ["programing", "programming"],
       ["wierd", "weird"],
       ["thier", "their"],
       ["shoudl", "should"],
@@ -118,6 +129,20 @@ describe("offline spell dictionary packs (v1)", () => {
       ["pretty cool eh ", null],
       ["particular", null],
       ["tmb", null],
+      // Prefixes of valid 18k-30k dictionary words stay quiet mid-word
+      ["dependenci", null],
+      ["directori", null],
+      ["clippi", null],
+      // Inflected words outside top-30k are not truncated by trailing-keysmash rescue
+      ["serialized ", null],
+      ["serializes ", null],
+      ["commitam ", null],
+      // Keysmash and weighted-edit fixes on real packs
+      ["Gud morningdkj", "morning"],
+      ["diferentej", "diferente"],
+      ["coisaa", "coisa"],
+      ["helol ", "hello"],
+      ["coias ", "coisa"],
     ];
     for (const [text, want] of expected) {
       const hit = ask(bi, text);

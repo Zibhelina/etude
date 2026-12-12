@@ -531,6 +531,8 @@
   "shell.context.hideSidebar": "Ocultar a barra lateral",
   "shell.context.showAgent": "Mostrar {name}",
   "shell.context.showAskButton": "Mostrar botão de perguntas",
+  "shell.context.hideAgent": "Ocultar {name}",
+  "shell.context.hideAskButton": "Ocultar botão de perguntas",
   "shell.update.availableAria": "Atualização disponível",
   "shell.update.availableCount": {
     "zero": "{n} atualizações disponíveis",

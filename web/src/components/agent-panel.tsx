@@ -42,6 +42,7 @@ import { AgentAvatar, AgentSwitcher, openAgentSettings } from "@/components/agen
 import { currentView, look } from "@/lib/screen";
 import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-consent";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { PointMenu } from "@/components/point-menu";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { QueryRail } from "@/components/agent/query-rail";
@@ -192,19 +193,24 @@ export function useAgentPanel(preferMini: () => boolean = () => false) {
 export function AgentLauncher({ onOpen, profile, closing = false, animateEnter = false, presenceProps }: { onOpen(): void; profile?: ProfileView; closing?: boolean; animateEnter?: boolean; presenceProps?: PresenceProps }) {
   const { t } = useI18n();
   const fun = useFunMode();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const other = profile && !(profile.id === MINIMI_PROFILE_ID && !fun) ? profile : null;
   const targetName = other ? other.name : "Etude";
-  // Right-click hides it on this device, like the corner Minimi (same flag); right-clicking an empty spot brings it back.
-  const hide = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  // Right-click opens a menu to hide it on this device (same flag as Minimi); right-clicking an empty spot brings it back.
+  const hide = () => {
     setMinimiHidden(true);
     toast(t("agent.launcher.hiddenToast"), {
       description: t("agent.launcher.hiddenToastDesc", { shortcut: AGENT_SHORTCUT }),
       action: { label: t("agent.action.undo"), onClick: () => setMinimiHidden(false) },
     });
   };
+  const onContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({ x: e.clientX, y: e.clientY });
+  };
   return (
+    <>
     <div
       className={cn(
         "pointer-events-none fixed right-5 bottom-5 z-30 flex flex-row-reverse items-center gap-2.5 phone:right-3 phone:bottom-[calc(var(--tabbar-h)+0.5rem)]",
@@ -215,16 +221,16 @@ export function AgentLauncher({ onOpen, profile, closing = false, animateEnter =
       <button
         type="button"
         onClick={onOpen}
-        onContextMenu={hide}
+        onContextMenu={onContextMenu}
         disabled={closing}
         aria-label={t("agent.launcher.askWithShortcutAria", { name: targetName, shortcut: AGENT_SHORTCUT })}
         data-agent-launcher
         className={cn(
-          "peer grid size-[48px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full border border-border bg-card transition-[border-color,transform] duration-150 outline-ring hover:border-foreground/25 active:scale-[0.96] focus-visible:border-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none",
+          "peer grid size-[56px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-card ring-2 ring-primary transition-[transform,filter] duration-150 outline-ring hover:brightness-105 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-4 motion-reduce:transition-none",
           closing ? "pointer-events-none" : "pointer-events-auto",
         )}
       >
-        {other && other.avatar !== "minimi" ? <AgentAvatar profile={other} size={46} className="!shadow-none" /> : <Logo className="size-[26px]" />}
+        {other && other.avatar !== "minimi" ? <AgentAvatar profile={other} size={56} className="!shadow-none" /> : <Logo className="size-[30px]" />}
       </button>
       <span
         aria-hidden="true"
@@ -234,6 +240,14 @@ export function AgentLauncher({ onOpen, profile, closing = false, animateEnter =
         <kbd className="ml-2.5 !font-sans !text-[12px] font-medium text-muted-foreground">{AGENT_SHORTCUT}</kbd>
       </span>
     </div>
+    <PointMenu
+      open={Boolean(menu)}
+      x={menu?.x ?? 0}
+      y={menu?.y ?? 0}
+      items={[{ label: t("shell.context.hideAskButton"), onSelect: hide }]}
+      onClose={() => setMenu(null)}
+    />
+    </>
   );
 }
 

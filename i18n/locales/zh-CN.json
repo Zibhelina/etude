@@ -3532,6 +3532,8 @@
   "shell.context.hideSidebar": "隐藏侧边栏",
   "shell.context.showAgent": "显示 {name}",
   "shell.context.showAskButton": "显示提问按钮",
+  "shell.context.hideAgent": "隐藏 {name}",
+  "shell.context.hideAskButton": "隐藏提问按钮",
   "shell.update.availableAria": "有可用更新",
   "shell.update.availableCount": {
     "other": "有 {n} 项可用更新"

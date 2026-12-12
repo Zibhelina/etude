@@ -3974,6 +3974,8 @@
   "shell.context.hideSidebar": "Nascondi barra laterale",
   "shell.context.showAgent": "Mostra {name}",
   "shell.context.showAskButton": "Mostra pulsante Chiedi",
+  "shell.context.hideAgent": "Nascondi {name}",
+  "shell.context.hideAskButton": "Nascondi pulsante Chiedi",
   "shell.update.availableAria": "Aggiornamento disponibile",
   "shell.update.availableCount": {
     "one": "{n} aggiornamento disponibile",

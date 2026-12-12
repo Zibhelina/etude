@@ -3532,6 +3532,8 @@
   "shell.context.hideSidebar": "Sembunyikan bilah sisi",
   "shell.context.showAgent": "Tampilkan {name}",
   "shell.context.showAskButton": "Tampilkan tombol Tanya",
+  "shell.context.hideAgent": "Sembunyikan {name}",
+  "shell.context.hideAskButton": "Sembunyikan tombol Tanya",
   "shell.update.availableAria": "Pembaruan tersedia",
   "shell.update.availableCount": {
     "other": "{n} pembaruan tersedia"

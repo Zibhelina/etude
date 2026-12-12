@@ -3753,6 +3753,8 @@
   "shell.context.hideSidebar": "Kenar çubuğunu gizle",
   "shell.context.showAgent": "Göster: {name}",
   "shell.context.showAskButton": "Sor düğmesini göster",
+  "shell.context.hideAgent": "Gizle: {name}",
+  "shell.context.hideAskButton": "Sor düğmesini gizle",
   "shell.update.availableAria": "Güncelleme mevcut",
   "shell.update.availableCount": {
     "one": "{n} güncelleme mevcut",

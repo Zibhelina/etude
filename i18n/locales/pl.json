@@ -4195,6 +4195,8 @@
   "shell.context.hideSidebar": "Ukryj pasek boczny",
   "shell.context.showAgent": "Pokaż {name}",
   "shell.context.showAskButton": "Pokaż przycisk Zapytaj",
+  "shell.context.hideAgent": "Ukryj {name}",
+  "shell.context.hideAskButton": "Ukryj przycisk Zapytaj",
   "shell.update.availableAria": "Dostępna aktualizacja",
   "shell.update.availableCount": {
     "one": "Dostępna {n} aktualizacja",

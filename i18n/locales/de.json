@@ -3753,6 +3753,8 @@
   "shell.context.hideSidebar": "Seitenleiste ausblenden",
   "shell.context.showAgent": "{name} anzeigen",
   "shell.context.showAskButton": "Frage-Button einblenden",
+  "shell.context.hideAgent": "{name} ausblenden",
+  "shell.context.hideAskButton": "Frage-Button ausblenden",
   "shell.update.availableAria": "Update verfügbar",
   "shell.update.availableCount": {
     "one": "{n} Update verfügbar",

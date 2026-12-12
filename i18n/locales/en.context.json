@@ -15700,6 +15700,18 @@
     "kind": "menu",
     "maxChars": 28
   },
+  "shell.context.hideAgent": {
+    "description": "Right-click context menu item on an empty page area to hide the corner agent/mascot.",
+    "kind": "menu",
+    "vars": {
+      "name": "Agent or mascot name, e.g. Minimi"
+    }
+  },
+  "shell.context.hideAskButton": {
+    "description": "Right-click context menu item to hide the floating round Ask button.",
+    "kind": "menu",
+    "maxChars": 28
+  },
   "shell.update.availableAria": {
     "description": "Accessible label for the accent indicator dot showing an app update is available.",
     "kind": "aria"

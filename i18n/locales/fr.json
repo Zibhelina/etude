@@ -3974,6 +3974,8 @@
   "shell.context.hideSidebar": "Masquer la barre latérale",
   "shell.context.showAgent": "Afficher {name}",
   "shell.context.showAskButton": "Afficher le bouton Demander",
+  "shell.context.hideAgent": "Masquer {name}",
+  "shell.context.hideAskButton": "Masquer le bouton Demander",
   "shell.update.availableAria": "Mise à jour disponible",
   "shell.update.availableCount": {
     "one": "{n} mise à jour disponible",

@@ -285,7 +285,7 @@ export function App() {
   const byDefault = profileFrom(profiles, null);
   const talking = chatWith ? profileFrom(profiles, chatWith) : null;
   const lead = talking && hasBody(talking) ? talking : byDefault;
-  const seated = path !== "/start" && hasBody(lead);
+  const seated = hasBody(lead);
   const funRef = useRef({ fun: seated, phone, minimiOff });
   funRef.current = { fun: seated, phone, minimiOff };
   // With Minimi put away, ⌘J opens the side panel: his mini chat would have nobody to sit beside.
@@ -437,7 +437,7 @@ export function App() {
     if (dataKey > 0) refreshSidebarDueBadge();
   }, [dataKey]);
   const panelPresence = usePresence(showAgentPanel, EXIT_MS.drawer);
-  const launcherVisible = !agent.open && !onEtudex && !phone && !minimiOff && path !== "/start" && path !== "/course" && !seated;
+  const launcherVisible = !agent.open && !onEtudex && !phone && !minimiOff && path !== "/course" && !seated;
   const launcherPresence = usePresence(launcherVisible, 160);
   const shellRendered = !pendingHome && !awaitingDesktopMigration && path !== "/embed" && !fullStudy;
   const shellHydratedRef = useRef(false);
@@ -582,8 +582,10 @@ export function App() {
           sidebar={fullStudy ? null : sbMode}
           onSidebar={setSbMode}
           extra={(x, y) =>
-            minimiOff && path !== "/start" && !onEtudex && !agent.open && !studying
-              ? [seated ? { label: t("shell.context.showAgent", { name: lead.name }), onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) } : { label: t("shell.context.showAskButton"), onSelect: () => setMinimiHidden(false) }]
+            !studying
+              ? minimiOff
+                ? [seated ? { label: t("shell.context.showAgent", { name: lead.name }), onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) } : { label: t("shell.context.showAskButton"), onSelect: () => setMinimiHidden(false) }]
+                : [seated ? { label: t("shell.context.hideAgent", { name: lead.name }), onSelect: () => setMinimiHidden(true) } : { label: t("shell.context.hideAskButton"), onSelect: () => setMinimiHidden(true) }]
               : []
           }
         />
@@ -656,7 +658,7 @@ export function App() {
               }}
             />
           )}
-          {!onEtudex && !panelPresence.mounted && !phone && !minimiOff && path !== "/start" && path !== "/course" && seated && (
+          {!onEtudex && !panelPresence.mounted && !phone && !minimiOff && path !== "/course" && seated && (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={() => agent.setMini((m) => !m)} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
               {miniPresence.mounted && (

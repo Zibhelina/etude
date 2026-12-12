@@ -356,8 +356,8 @@ export const EmptyState = memo(function EmptyState({
             profile={profile}
             onPick={onPickProfile}
             onFlipChange={onFlipChange}
-            size={72}
-            avatarClassName="ring-2 ring-primary/90 ring-offset-[3px] ring-offset-background"
+            size={68}
+            avatarClassName="!shadow-none ring-2 ring-primary"
           />
         ) : (
           <Logo tile className="size-16 rounded-[18px] ring-2 ring-primary/85 ring-offset-[3px] ring-offset-background" />

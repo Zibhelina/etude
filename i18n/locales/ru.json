@@ -4195,6 +4195,8 @@
   "shell.context.hideSidebar": "Скрыть боковую панель",
   "shell.context.showAgent": "Показать {name}",
   "shell.context.showAskButton": "Показать кнопку «Спросить»",
+  "shell.context.hideAgent": "Скрыть {name}",
+  "shell.context.hideAskButton": "Скрыть кнопку «Спросить»",
   "shell.update.availableAria": "Доступно обновление",
   "shell.update.availableCount": {
     "one": "Доступно {n} обновление",

@@ -3532,6 +3532,8 @@
   "shell.context.hideSidebar": "Ẩn thanh bên",
   "shell.context.showAgent": "Hiện {name}",
   "shell.context.showAskButton": "Hiện nút Hỏi",
+  "shell.context.hideAgent": "Ẩn {name}",
+  "shell.context.hideAskButton": "Ẩn nút Hỏi",
   "shell.update.availableAria": "Có bản cập nhật",
   "shell.update.availableCount": {
     "other": "Có {n} bản cập nhật"

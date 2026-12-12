@@ -3753,6 +3753,8 @@
   "shell.context.hideSidebar": "Hide the sidebar",
   "shell.context.showAgent": "Show {name}",
   "shell.context.showAskButton": "Show Ask button",
+  "shell.context.hideAgent": "Hide {name}",
+  "shell.context.hideAskButton": "Hide Ask button",
   "shell.update.availableAria": "Update available",
   "shell.update.availableCount": {
     "one": "{n} update available",

@@ -3753,6 +3753,8 @@
   "shell.context.hideSidebar": "Zijbalk verbergen",
   "shell.context.showAgent": "{name} tonen",
   "shell.context.showAskButton": "Vraag-knop tonen",
+  "shell.context.hideAgent": "{name} verbergen",
+  "shell.context.hideAskButton": "Vraag-knop verbergen",
   "shell.update.availableAria": "Update beschikbaar",
   "shell.update.availableCount": {
     "one": "{n} update beschikbaar",

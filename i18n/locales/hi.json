@@ -3753,6 +3753,8 @@
   "shell.context.hideSidebar": "साइडबार छिपाएँ",
   "shell.context.showAgent": "{name} दिखाएँ",
   "shell.context.showAskButton": "पूछें बटन दिखाएँ",
+  "shell.context.hideAgent": "{name} छिपाएँ",
+  "shell.context.hideAskButton": "पूछें बटन छिपाएँ",
   "shell.update.availableAria": "अपडेट उपलब्ध है",
   "shell.update.availableCount": {
     "one": "{n} अपडेट उपलब्ध",

@@ -3532,6 +3532,8 @@
   "shell.context.hideSidebar": "サイドバーを隠す",
   "shell.context.showAgent": "{name} を表示",
   "shell.context.showAskButton": "質問ボタンを表示",
+  "shell.context.hideAgent": "{name} を非表示",
+  "shell.context.hideAskButton": "質問ボタンを非表示",
   "shell.update.availableAria": "アップデートがあります",
   "shell.update.availableCount": {
     "other": "{n}件のアップデートがあります"

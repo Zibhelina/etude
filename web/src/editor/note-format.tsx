@@ -363,6 +363,37 @@ export function BlockMenu({ editor }: { editor: Editor }) {
           <div className="note-bm-sep" />
         </>
       )}
+      {node.type.name === "image" && (
+        <>
+          <div className="note-fmt-head">{t("notes.editor.blockMenu.align")}</div>
+          <div className="note-bm-aligns">
+            {ALIGNS.slice(0, 3).map((a) => {
+              const aLabel = t(`notes.editor.format.align.${a.id}`);
+              const cur = node.attrs.align ?? "left";
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  title={aLabel}
+                  aria-label={aLabel}
+                  aria-pressed={cur === a.id}
+                  onMouseDown={stop}
+                  onClick={run(() => {
+                    const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, align: a.id === "left" ? null : a.id });
+                    tr.setSelection(NodeSelection.create(tr.doc, pos));
+                    editor.view.dispatch(tr);
+                    editor.view.focus();
+                  })}
+                  className={cn("note-bm-align", cur === a.id && "is-on")}
+                >
+                  <a.Icon className="size-4" />
+                </button>
+              );
+            })}
+          </div>
+          <div className="note-bm-sep" />
+        </>
+      )}
       {!inColumns && !isItem && node.type.name !== "columns" &&
         item(t("notes.editor.blockMenu.twoColumns"), Columns2, () => {
           const tr = editor.state.tr;

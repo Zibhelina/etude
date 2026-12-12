@@ -13,7 +13,16 @@ import { createMarkdownEditor, mdNodes, type Katex, type MdBuild } from "./markd
 import { loadVim, replaceKeymap, saveOf, type FileEditorHandle } from "./file-editor";
 import { isPseudocode, renderPseudocodeHtml, renderPseudocodeLineHtml, tokenizePseudocodeLine, type PseudoMathRender } from "./pseudocode";
 import { safeDecodeURIComponent } from "@/lib/http";
+import { cssZoom } from "@/lib/pane-zoom";
 import { t } from "@/lib/i18n";
+import {
+  computeResizedWidth,
+  IMAGE_WIDTH_PRESETS,
+  parseMarkdownAltWidth,
+  presetWidthPx,
+  setMarkdownImageWidth,
+  type ImageResizeEdge,
+} from "./image-resize-math";
 
 export interface RichMarkdownOptions {
   katex?: Katex;
@@ -154,23 +163,71 @@ export const noteSyntax: MarkdownConfig = {
 
 // ---------------------------------------------------------------- widgets
 
+/** Count how many times `needle` occurs in `haystack` strictly before `offset`. */
+function occurrenceBefore(haystack: string, needle: string, offset: number): number {
+  if (!needle) return 0;
+  let count = 0;
+  let idx = 0;
+  while (idx < offset) {
+    const hit = haystack.indexOf(needle, idx);
+    if (hit < 0 || hit >= offset) break;
+    count++;
+    idx = hit + needle.length;
+  }
+  return count;
+}
+
+/** Locate the `occ`-th occurrence of `needle` in `haystack`, falling back to the first match. */
+function nthIndexOf(haystack: string, needle: string, occ: number): number {
+  if (!needle) return -1;
+  let idx = 0;
+  for (let i = 0; i <= occ; i++) {
+    const hit = haystack.indexOf(needle, idx);
+    if (hit < 0) return i === 0 ? -1 : haystack.indexOf(needle);
+    if (i === occ) return hit;
+    idx = hit + needle.length;
+  }
+  return -1;
+}
+
 class ImageWidget extends WidgetType {
-  constructor(readonly src: string, readonly alt: string, readonly width: number | null, readonly block: boolean) {
+  constructor(
+    readonly src: string,
+    readonly alt: string,
+    readonly width: number | null,
+    readonly block: boolean,
+    readonly raw: string,
+    readonly occ: number,
+  ) {
     super();
   }
   eq(o: ImageWidget) {
-    return o.src === this.src && o.alt === this.alt && o.width === this.width && o.block === this.block;
+    return (
+      o.src === this.src &&
+      o.alt === this.alt &&
+      o.width === this.width &&
+      o.block === this.block &&
+      o.raw === this.raw &&
+      o.occ === this.occ
+    );
   }
   toDOM(view: EditorView) {
     const wrap = document.createElement(this.block ? "div" : "span");
     wrap.className = this.block ? "cm-md-img cm-md-img-block" : "cm-md-img";
+    const frame = document.createElement("span");
+    frame.className = this.block ? "cm-md-img-frame is-active" : "cm-md-img-frame";
+    if (this.width) frame.style.width = `${this.width}px`;
+
     const img = document.createElement("img");
     img.alt = this.alt;
     img.draggable = false;
-    if (this.width) img.style.width = `${this.width}px`;
+    if (this.width) img.style.width = "100%";
     // The picture arrives after the line was measured: the editor measures again, or clicks and arrow keys below
     // it would land a few lines off.
-    img.onload = () => view.requestMeasure();
+    img.onload = () => {
+      syncActivePreset();
+      view.requestMeasure();
+    };
     // A picture that isn't there shows its name, the way the file names it.
     img.onerror = () => {
       wrap.classList.add("is-missing");
@@ -178,11 +235,196 @@ class ImageWidget extends WidgetType {
       view.requestMeasure();
     };
     img.src = this.src;
-    wrap.appendChild(img);
+    frame.appendChild(img);
+    wrap.appendChild(frame);
+
+    const measureCol = (z: number) => {
+      const host = this.block
+        ? wrap
+        : wrap.closest<HTMLElement>(".cm-line") ?? wrap.closest<HTMLElement>(".cm-content");
+      if (!host) return 720;
+      const cs = getComputedStyle(host);
+      const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      return Math.max(80, host.getBoundingClientRect().width / z - padX);
+    };
+
+    const commitWidth = (nextWidth: number | null) => {
+      if (view.state.readOnly) return;
+      let pos: number;
+      try {
+        pos = view.posAtDOM(wrap);
+      } catch {
+        return;
+      }
+      const line = view.state.doc.lineAt(pos);
+      const hit = nthIndexOf(line.text, this.raw, this.occ);
+      if (hit < 0) return;
+      const from = line.from + hit;
+      const to = from + this.raw.length;
+      const nextRaw = setMarkdownImageWidth(this.raw, nextWidth);
+      if (nextRaw === this.raw) return;
+      view.dispatch({ changes: { from, to, insert: nextRaw } });
+      view.requestMeasure();
+    };
+
+    const presetButtons: { pct: number; el: HTMLButtonElement }[] = [];
+    const syncActivePreset = () => {
+      if (!presetButtons.length) return;
+      const z = cssZoom(frame) || 1;
+      const col = measureCol(z);
+      const curW = frame.getBoundingClientRect().width / z;
+      if (curW <= 0) return;
+      const pct = Math.round((curW / col) * 100);
+      for (const b of presetButtons) {
+        const on = Math.abs(pct - b.pct) <= 2;
+        b.el.classList.toggle("is-on", on);
+        b.el.setAttribute("aria-pressed", String(on));
+      }
+    };
+
+    if (!view.state.readOnly) {
+      const resizeTitle = t("notes.editor.image.resizeTitle");
+      const badge = document.createElement("span");
+      badge.className = "note-img-badge";
+      badge.style.display = "none";
+
+      const startResize = (edge: ImageResizeEdge) => (e: PointerEvent) => {
+        if (view.state.readOnly || e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const handle = e.currentTarget as HTMLElement;
+        try {
+          handle.setPointerCapture(e.pointerId);
+        } catch {}
+
+        const z = cssZoom(frame) || 1;
+        const col = measureCol(z);
+        const rect = frame.getBoundingClientRect();
+        const w0 = rect.width / z;
+        const h0 = rect.height / z || w0;
+        const naturalW = img.naturalWidth > 0 ? img.naturalWidth : null;
+        const x0 = e.clientX;
+        const y0 = e.clientY;
+        const cursorClass = edge === "corner-br" ? "note-resizing-nwse" : "note-resizing-x";
+
+        let latestWidth: number | null = null;
+        frame.classList.add("is-resizing");
+        document.body.classList.add(cursorClass, "note-resizing-img");
+
+        const move = (ev: PointerEvent) => {
+          const res = computeResizedWidth({
+            edge,
+            align: "left",
+            startWidth: w0,
+            startHeight: h0,
+            dx: (ev.clientX - x0) / z,
+            dy: (ev.clientY - y0) / z,
+            columnWidth: col,
+            naturalWidth: naturalW,
+            snap: !ev.altKey,
+          });
+          latestWidth = res.width;
+          frame.style.width = `${res.width}px`;
+          img.style.width = "100%";
+          badge.textContent = `${res.width} px · ${res.percent}%`;
+          badge.style.display = "";
+          view.requestMeasure();
+        };
+
+        const finish = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", finish);
+          window.removeEventListener("pointercancel", finish);
+          frame.classList.remove("is-resizing");
+          document.body.classList.remove(cursorClass, "note-resizing-img");
+          badge.style.display = "none";
+          try {
+            if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+          } catch {}
+          if (latestWidth != null) {
+            const next = latestWidth >= Math.round(col) - 2 && (naturalW == null || naturalW >= col - 4) ? null : latestWidth;
+            commitWidth(next);
+          }
+        };
+
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", finish);
+        window.addEventListener("pointercancel", finish);
+      };
+
+      const makeHandle = (cls: string, edge: ImageResizeEdge) => {
+        const h = document.createElement("span");
+        h.className = cls;
+        h.title = resizeTitle;
+        h.setAttribute("aria-label", resizeTitle);
+        h.addEventListener("mousedown", (e) => e.stopPropagation());
+        h.addEventListener("pointerdown", startResize(edge));
+        h.addEventListener("dblclick", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          commitWidth(null);
+        });
+        return h;
+      };
+
+      frame.appendChild(makeHandle("note-img-rs note-img-rs-l", "left"));
+      frame.appendChild(makeHandle("note-img-rs note-img-rs-r", "right"));
+      frame.appendChild(makeHandle("note-img-rs-corner is-br", "corner-br"));
+      frame.appendChild(badge);
+
+      const bar = document.createElement("span");
+      bar.className = "cm-md-img-bar";
+      bar.setAttribute("role", "toolbar");
+      bar.setAttribute("aria-label", t("notes.editor.image.toolbarAria"));
+      bar.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      for (const pct of IMAGE_WIDTH_PRESETS) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cm-md-img-btn";
+        btn.textContent = `${pct}%`;
+        const label = t("notes.editor.image.widthPercent", { percent: pct });
+        btn.title = label;
+        btn.setAttribute("aria-label", label);
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const z = cssZoom(frame) || 1;
+          const col = measureCol(z);
+          const naturalW = img.naturalWidth > 0 ? img.naturalWidth : null;
+          commitWidth(presetWidthPx(pct, col, naturalW));
+        });
+        presetButtons.push({ pct, el: btn });
+        bar.appendChild(btn);
+      }
+
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.className = "cm-md-img-btn cm-md-img-reset";
+      reset.textContent = "↺";
+      reset.title = t("notes.editor.image.originalSize");
+      reset.setAttribute("aria-label", t("notes.editor.image.originalSize"));
+      reset.disabled = this.width == null;
+      reset.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        commitWidth(null);
+      });
+      bar.appendChild(reset);
+      frame.appendChild(bar);
+      frame.addEventListener("pointerenter", syncActivePreset);
+      if (this.block) requestAnimationFrame(syncActivePreset);
+    }
+
     return wrap;
   }
-  ignoreEvent() {
-    return false;
+  ignoreEvent(event: Event) {
+    const el = event.target as HTMLElement | null;
+    return !!el?.closest?.(".note-img-rs, .note-img-rs-corner, .cm-md-img-bar");
   }
 }
 
@@ -682,33 +924,39 @@ export function richMarkdownDrawing(opts: RichMarkdownOptions) {
         return false;
       }
       case "WikiEmbed": {
+        const raw = doc.sliceString(from, to);
         const inner = doc.sliceString(from + 3, to - 2);
-        const [target, size] = inner.split("|").map((s) => s.trim());
-        const width = /^\d+/.test(size ?? "") ? parseInt(size, 10) : null;
+        const parts = inner.split("|").map((s) => s.trim());
+        const target = parts[0] ?? "";
+        const last = parts.length > 1 ? parts[parts.length - 1] : "";
+        const width = /^\d+(?:x\d+)?$/.test(last) ? parseInt(last, 10) : null;
         const src = IMAGE.test(target.split("#")[0]) ? image(target) : null;
+        const line = doc.lineAt(from);
+        const occ = occurrenceBefore(line.text, raw, from - line.from);
         if (cx.touches(from, to)) {
           cx.push(Decoration.mark({ class: "cm-md-mark" }).range(from, to));
-          if (src) cx.push(Decoration.widget({ widget: new ImageWidget(src, target, width, true), block: true, side: 1 }).range(doc.lineAt(to).to));
+          if (src) cx.push(Decoration.widget({ widget: new ImageWidget(src, target, width, true, raw, occ), block: true, side: 1 }).range(doc.lineAt(to).to));
           return false;
         }
-        if (src) cx.push(Decoration.replace({ widget: new ImageWidget(src, target, width, false) }).range(from, to));
+        if (src) cx.push(Decoration.replace({ widget: new ImageWidget(src, target, width, false, raw, occ) }).range(from, to));
         else cx.push(Decoration.replace({ widget: new ChipWidget(target, "cm-md-embed", { "data-md-wiki": target }) }).range(from, to));
         return false;
       }
       case "Image": {
         let url = "";
         for (let c = node.node.firstChild; c; c = c.nextSibling) if (c.name === "URL") url = doc.sliceString(c.from, c.to);
-        const text = doc.sliceString(from, to);
-        const alt = /^!\[([^\]]*)\]/.exec(text)?.[1] ?? "";
-        const width = /\|(\d+)/.exec(alt)?.[1];
+        const raw = doc.sliceString(from, to);
+        const rawAlt = /^!\[([^\]]*)\]/.exec(raw)?.[1] ?? "";
+        const { alt, width: w } = parseMarkdownAltWidth(rawAlt);
         const src = url ? image(url.replace(/^<|>$/g, "")) : null;
         if (!src) return;
-        const w = width ? parseInt(width, 10) : null;
+        const line = doc.lineAt(from);
+        const occ = occurrenceBefore(line.text, raw, from - line.from);
         if (cx.touches(from, to)) {
-          cx.push(Decoration.widget({ widget: new ImageWidget(src, alt, w, true), block: true, side: 1 }).range(doc.lineAt(to).to));
+          cx.push(Decoration.widget({ widget: new ImageWidget(src, alt, w, true, raw, occ), block: true, side: 1 }).range(doc.lineAt(to).to));
           return;
         }
-        cx.push(Decoration.replace({ widget: new ImageWidget(src, alt.replace(/\|\d+.*$/, ""), w, false) }).range(from, to));
+        cx.push(Decoration.replace({ widget: new ImageWidget(src, alt, w, false, raw, occ) }).range(from, to));
         return false;
       }
       case "Link": {
@@ -842,7 +1090,17 @@ export const richMarkdownTheme = EditorView.theme({
   ".cm-md-code": { fontFamily: "var(--font-mono)", fontSize: "0.86em", backgroundColor: "var(--muted)", color: "color-mix(in oklab, var(--danger) 70%, var(--foreground))", padding: "0.12em 0.36em", borderRadius: "5px" },
   ".cm-md-embed": { display: "inline-flex", alignItems: "center", padding: "0.05em 0.5em", borderRadius: "6px", border: "1px solid var(--border)", fontSize: "0.92em" },
   ".cm-md-embed::before": { content: '"↗"', marginRight: "0.35em", opacity: "0.7" },
-  ".cm-md-img img": { maxWidth: "100%", borderRadius: "8px", verticalAlign: "middle" },
+  ".cm-md-img img": { display: "block", maxWidth: "100%", height: "auto", borderRadius: "8px", verticalAlign: "middle" },
+  ".cm-md-img-frame": { position: "relative", display: "inline-block", maxWidth: "100%", lineHeight: "0", borderRadius: "8px", verticalAlign: "middle" },
+  ".cm-md-img-frame:hover > .note-img-rs, .cm-md-img-frame:hover > .note-img-rs-corner, .cm-md-img-frame.is-active > .note-img-rs, .cm-md-img-frame.is-active > .note-img-rs-corner, .cm-md-img-frame.is-resizing > .note-img-rs, .cm-md-img-frame.is-resizing > .note-img-rs-corner": { opacity: "1" },
+  ".cm-md-img-bar": { position: "absolute", top: "8px", left: "8px", zIndex: "6", display: "inline-flex", alignItems: "center", gap: "2px", padding: "3px", borderRadius: "9px", border: "1px solid var(--et-glass-border)", backgroundColor: "var(--et-glass-bg-strong)", boxShadow: "var(--et-glass-shadow)", backdropFilter: "blur(14px) saturate(150%)", WebkitBackdropFilter: "blur(14px) saturate(150%)", opacity: "0", pointerEvents: "none", transition: "opacity 120ms", lineHeight: "1" },
+  ".cm-md-img-frame:hover > .cm-md-img-bar, .cm-md-img-frame.is-active > .cm-md-img-bar": { opacity: "1", pointerEvents: "auto" },
+  ".cm-md-img-frame.is-resizing > .cm-md-img-bar": { opacity: "0", pointerEvents: "none" },
+  ".cm-md-img-btn": { height: "24px", padding: "0 7px", borderRadius: "6px", border: "0", background: "transparent", color: "var(--muted-foreground)", font: "500 11.5px/1 var(--font-sans)", fontVariantNumeric: "tabular-nums", cursor: "pointer" },
+  ".cm-md-img-btn:hover": { backgroundColor: "var(--accent)", color: "var(--foreground)" },
+  ".cm-md-img-btn.is-on": { backgroundColor: "var(--accent)", color: "var(--foreground)" },
+  ".cm-md-img-btn:disabled": { opacity: "0.35", pointerEvents: "none" },
+  ".cm-md-img-reset": { padding: "0 6px", fontSize: "13px" },
   ".cm-md-img-block": { display: "block", padding: `0.3em ${GUTTER}` },
   ".cm-md-img.is-missing": { color: "var(--muted-foreground)", fontSize: "0.88em", fontStyle: "italic" },
   ".cm-md-hl": { backgroundColor: "color-mix(in oklab, var(--warning) 32%, transparent)", borderRadius: "3px", padding: "0 2px" },

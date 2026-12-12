@@ -85,6 +85,9 @@ function itemAt(view: EditorView, x: number, y: number): { pos: number; dom: HTM
 export function blockAt(view: EditorView, x: number, y: number): { pos: number; dom: HTMLElement } | null {
   const box = view.dom.getBoundingClientRect();
   if (y < box.top || y > box.bottom) return null;
+  // Direct hit on an image block (including the empty horizontal space beside a resized image).
+  const imgHit = imageBlockAtPoint(view, x, y);
+  if (imgHit) return { pos: imgHit.pos, dom: imgHit.dom };
   // Probe a little inside the text column so the gutter on the left still finds the block beside it.
   const hit = view.posAtCoords({ left: Math.min(Math.max(x, box.left + 24), box.right - 8), top: y });
   if (!hit) return null;
@@ -114,6 +117,66 @@ export function blockAt(view: EditorView, x: number, y: number): { pos: number; 
   const pos = $p.before(depth);
   const dom = view.nodeDOM(pos) as HTMLElement | null;
   return dom && dom.nodeType === 1 ? { pos, dom } : null;
+}
+
+/** Locate an image block (top-level or inside a column) whose DOM contains `frame`. */
+function imageBlockAtFrame(view: EditorView, frame: HTMLElement): { pos: number; dom: HTMLElement; node: PMNode } | null {
+  const doc = view.state.doc;
+  let found: { pos: number; dom: HTMLElement; node: PMNode } | null = null;
+  const check = (node: PMNode, pos: number) => {
+    if (node.type.name !== "image") return;
+    const dom = view.nodeDOM(pos) as HTMLElement | null;
+    if (dom && (dom === frame || dom.contains(frame))) found = { pos, dom, node };
+  };
+  let p = 0;
+  doc.forEach((child) => {
+    if (found) return;
+    if (child.type.name === "image") check(child, p);
+    else if (child.type.name === "columns") {
+      let cp = p + 1;
+      child.forEach((col) => {
+        let bp = cp + 1;
+        col.forEach((b) => {
+          if (!found && b.type.name === "image") check(b, bp);
+          bp += b.nodeSize;
+        });
+        cp += col.nodeSize;
+      });
+    }
+    p += child.nodeSize;
+  });
+  return found;
+}
+
+/** Locate an image block (top-level or inside a column) whose bounding box covers (x, y). */
+function imageBlockAtPoint(view: EditorView, x: number, y: number): { pos: number; dom: HTMLElement; node: PMNode } | null {
+  const doc = view.state.doc;
+  let found: { pos: number; dom: HTMLElement; node: PMNode } | null = null;
+  const check = (node: PMNode, pos: number) => {
+    if (node.type.name !== "image") return;
+    const dom = view.nodeDOM(pos) as HTMLElement | null;
+    if (!dom) return;
+    const r = dom.getBoundingClientRect();
+    if (y >= r.top && y <= r.bottom && x >= r.left - 32 && x <= r.right + 16) found = { pos, dom, node };
+  };
+  let p = 0;
+  doc.forEach((child) => {
+    if (found) return;
+    if (child.type.name === "image") check(child, p);
+    else if (child.type.name === "columns") {
+      let cp = p + 1;
+      child.forEach((col) => {
+        let bp = cp + 1;
+        col.forEach((b) => {
+          if (!found && b.type.name === "image") check(b, bp);
+          bp += b.nodeSize;
+        });
+        cp += col.nodeSize;
+      });
+    }
+    p += child.nodeSize;
+  });
+  return found;
 }
 
 /** The column (inside a row) around a DOM element, with its position. */
@@ -201,20 +264,45 @@ function targetAt(view: EditorView, x: number, y: number, src: Moving): { tgt: T
   const r = b.dom.getBoundingClientRect();
   const $b = doc.resolve(b.pos);
   const inColumn = $b.parent.type.name === "column";
-  // Only right at an edge (or past it) makes columns, so an ordinary drag up or down never does by accident.
-  const zone = (w: number) => Math.min(26, w * 0.1);
+  // Only right at an edge (or past it) makes columns for text blocks, so an ordinary drag up or down never does by
+  // accident. Images get a wider side zone (and the empty space beside a resized image counts) so placing pictures
+  // side by side feels natural.
+  const imgDrag = src.node.type.name === "image" || node.type.name === "image";
+  const zone = (w: number) => (imgDrag ? Math.min(110, Math.max(36, w * 0.26)) : Math.min(26, w * 0.1));
+  const colZone = (w: number) => (imgDrag ? Math.min(72, Math.max(30, w * 0.25)) : Math.min(26, w * 0.1));
   // Sides: beside a column (join its row) or beside a top-level block (make a row).
   if (!isRow) {
     const col = inColumn ? columnOf(view, b.dom) : null;
     if (col) {
       const cr = col.dom.getBoundingClientRect();
+      const colNode = doc.nodeAt(col.pos);
+      const sameSingle =
+        src.kind === "block" &&
+        colNode != null &&
+        colNode.childCount === 1 &&
+        src.pos > col.pos &&
+        src.pos < col.pos + colNode.nodeSize;
       const sameRow = src.kind === "column" && doc.resolve(src.pos).before() === col.rowPos;
       const full = col.count >= 4 && !sameRow;
-      const side = x < cr.left + zone(cr.width) ? "left" : x > cr.right - zone(cr.width) ? "right" : null;
-      if (side && !full && col.pos !== src.pos) return { tgt: { kind: "sideCol", pos: col.pos, side }, line: { left: side === "left" ? cr.left - 14 : cr.right + 11, top: cr.top, width: 3, height: cr.height } };
+      const side = x < cr.left + colZone(cr.width) ? "left" : x > cr.right - colZone(cr.width) ? "right" : null;
+      if (side && !full && col.pos !== src.pos && !sameSingle) return { tgt: { kind: "sideCol", pos: col.pos, side }, line: { left: side === "left" ? cr.left - 14 : cr.right + 11, top: cr.top, width: 3, height: cr.height } };
     } else if (node.type.name !== "columns" && b.pos !== src.pos) {
-      const side = x < r.left + zone(r.width) ? "left" : x > r.right - zone(r.width) ? "right" : null;
-      if (side) return { tgt: { kind: "sideBlock", pos: b.pos, side }, line: { left: side === "left" ? r.left - 4 : r.right + 1, top: r.top, width: 3, height: r.height } };
+      const frame = node.type.name === "image" ? b.dom.querySelector<HTMLElement>(".note-img-frame") : null;
+      if (frame) {
+        const fr = frame.getBoundingClientRect();
+        const fZone = Math.min(110, Math.max(36, fr.width * 0.28));
+        const side = x < fr.left + fZone ? "left" : x > fr.right - fZone ? "right" : null;
+        if (side) {
+          const lineLeft =
+            side === "left"
+              ? fr.left > r.left + 16 ? fr.left - 12 : r.left - 5
+              : fr.right < r.right - 16 ? fr.right + 9 : r.right + 2;
+          return { tgt: { kind: "sideBlock", pos: b.pos, side }, line: { left: lineLeft, top: fr.top, width: 3, height: fr.height } };
+        }
+      } else {
+        const side = x < r.left + zone(r.width) ? "left" : x > r.right - zone(r.width) ? "right" : null;
+        if (side) return { tgt: { kind: "sideBlock", pos: b.pos, side }, line: { left: side === "left" ? r.left - 4 : r.right + 1, top: r.top, width: 3, height: r.height } };
+      }
     }
   }
   // Between blocks (a whole row only lands between top-level blocks).
@@ -481,6 +569,7 @@ export const BlockHandle = Extension.create({
           });
           const endDrag = () => {
             pressing = false;
+            document.body.classList.remove("note-dragging-block");
             view.dom.querySelectorAll(".note-dragging").forEach((n) => n.classList.remove("note-dragging"));
             dragFrom = null;
             moving = null;
@@ -494,6 +583,10 @@ export const BlockHandle = Extension.create({
           };
           grip.addEventListener("dragend", endDrag);
           colGrip.addEventListener("dragend", endDrag);
+          const onDirectDragEnd = () => {
+            if (moving) endDrag();
+          };
+          view.dom.addEventListener("dragend", onDirectDragEnd);
           const onDragOver = (e: DragEvent) => {
             if (!moving) return;
             e.preventDefault();
@@ -536,7 +629,32 @@ export const BlockHandle = Extension.create({
           // Any drag that starts in the page (a grip, a column's grip, a picture, selected text) scrolls it near the
           // pane's top and bottom, so it can reach the part of the page that's off screen.
           let stopScroll: (() => void) | null = null;
-          const onDragStart = () => {
+          const onDragStart = (e: DragEvent) => {
+            // Dragging an image directly moves it through the same block/column pipeline as the ⋮⋮ grip.
+            const target = e.target as HTMLElement | null;
+            const imgFrame = view.editable && !moving ? target?.closest?.(".note-img-frame") as HTMLElement | null : null;
+            if (imgFrame && view.dom.contains(imgFrame) && e.dataTransfer && !target?.closest?.(".note-img-rs, .note-img-rs-corner") && !document.body.classList.contains("note-resizing-img")) {
+              const hit = imageBlockAtFrame(view, imgFrame);
+              if (hit && validPos(hit.pos)) {
+                e.stopPropagation();
+                const sel = NodeSelection.create(view.state.doc, hit.pos);
+                view.dispatch(view.state.tr.setSelection(sel));
+                dragFrom = hit.pos;
+                moving = { pos: hit.pos, node: hit.node, kind: "block" };
+                const slice = sel.content();
+                const { dom, text } = view.serializeForClipboard(slice);
+                e.dataTransfer.clearData();
+                e.dataTransfer.setData("text/html", dom.innerHTML);
+                e.dataTransfer.setData("text/plain", text);
+                e.dataTransfer.effectAllowed = "move";
+                const fr = imgFrame.getBoundingClientRect();
+                e.dataTransfer.setDragImage(imgFrame, Math.min(fr.width / 2, Math.max(12, e.clientX - fr.left)), Math.min(fr.height / 2, Math.max(12, e.clientY - fr.top)));
+                imgFrame.classList.add("note-dragging");
+                document.body.classList.add("note-dragging-block");
+                view.dragging = { slice, move: true, node: sel } as any;
+                el.classList.add("is-drag");
+              }
+            }
             stopScroll?.();
             const scroller = scrollerOf(host);
             const isDoc = scroller === document.scrollingElement || scroller === document.documentElement;
@@ -556,6 +674,7 @@ export const BlockHandle = Extension.create({
               stopScroll?.();
               window.removeEventListener(I18N_EVENT, applyLabels);
               host.removeEventListener("dragstart", onDragStart, true);
+              view.dom.removeEventListener("dragend", onDirectDragEnd);
               zone.removeEventListener("mousemove", onMove);
               zone.removeEventListener("mouseleave", onLeave);
               host.removeEventListener("drop", onDrop, true);

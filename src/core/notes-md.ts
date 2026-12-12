@@ -55,7 +55,16 @@ function linkText(s: string, marks: Mark[], ctx: MdContext): DocNode[] {
     const label = m[4] ? m[4].slice(1).trim() : "";
     if (m[1]) {
       const src = ctx.media?.(target) ?? null;
-      if (src) out.push({ type: "image", attrs: { src, alt: label && !/^\d+(x\d+)?$/.test(label) ? label : target } });
+      if (src) {
+        const parts = label ? label.split("|").map((p) => p.trim()) : [];
+        let width: number | null = null;
+        if (parts.length && /^\d+(?:x\d+)?$/.test(parts[parts.length - 1])) {
+          const parsed = parseInt(parts.pop()!, 10);
+          if (Number.isFinite(parsed) && parsed > 0) width = parsed;
+        }
+        const alt = parts.join("|") || target;
+        out.push({ type: "image", attrs: width ? { src, alt, width } : { src, alt } });
+      }
       else out.push(...text(m[0], marks));
       continue;
     }
@@ -110,7 +119,13 @@ function inline(tokens: Token[] | undefined, marks: Mark[], ctx: MdContext): Doc
       case "image": {
         const im = t as Tokens.Image;
         const src = /^https?:/i.test(im.href) ? im.href : ctx.media?.(decodeURIComponent(im.href)) ?? null;
-        if (src) out.push({ type: "image", attrs: { src, alt: im.text || null } });
+        if (src) {
+          const rawAlt = im.text || "";
+          const wm = /^(.*?)\|\s*(\d+)(?:x\d+)?\s*$/.exec(rawAlt);
+          const width = wm ? parseInt(wm[2], 10) : null;
+          const alt = wm ? wm[1].trim() || null : rawAlt || null;
+          out.push({ type: "image", attrs: width && width > 0 ? { src, alt, width } : { src, alt } });
+        }
         break;
       }
       case "html":
@@ -308,8 +323,11 @@ function blockMd(n: DocNode, indent = ""): string {
       return "```" + (n.attrs?.language ?? "") + "\n" + kids.map((k) => k.text ?? "").join("") + "\n```";
     case "horizontalRule":
       return "---";
-    case "image":
-      return `![${n.attrs?.alt ?? ""}](${n.attrs?.src})`;
+    case "image": {
+      const w = typeof n.attrs?.width === "number" && Number.isFinite(n.attrs.width) && n.attrs.width > 0 ? Math.round(n.attrs.width) : null;
+      const alt = n.attrs?.alt ?? "";
+      return `![${w ? `${alt}|${w}` : alt}](${n.attrs?.src})`;
+    }
     case "canvasEmbed":
       return n.attrs?.title ? `[[${n.attrs.title}]]` : "";
     case "portal":
@@ -426,8 +444,12 @@ function blockHtml(n: DocNode): string {
       return `<pre><code${n.attrs?.language ? ` class="language-${esc(String(n.attrs.language))}"` : ""}>${esc(kids.map((k) => k.text ?? "").join(""))}</code></pre>`;
     case "horizontalRule":
       return "<hr>";
-    case "image":
-      return `<img src="${esc(String(n.attrs?.src ?? ""))}" alt="${esc(String(n.attrs?.alt ?? ""))}">`;
+    case "image": {
+      const w = typeof n.attrs?.width === "number" && Number.isFinite(n.attrs.width) && n.attrs.width > 0 ? Math.round(n.attrs.width) : null;
+      const align = n.attrs?.align === "center" || n.attrs?.align === "right" ? n.attrs.align : null;
+      const img = `<img src="${esc(String(n.attrs?.src ?? ""))}" alt="${esc(String(n.attrs?.alt ?? ""))}"${w ? ` width="${w}"` : ""}>`;
+      return align ? `<div style="text-align:${align}">${img}</div>` : img;
+    }
     case "canvasEmbed":
       return `<p class="canvas">🎨 ${esc(String(n.attrs?.title || "Canvas"))}</p>`;
     case "portal":

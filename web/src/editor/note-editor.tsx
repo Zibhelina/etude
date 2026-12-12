@@ -12,7 +12,7 @@ import { TodoPop } from "./note-todo";
 import { ListTurn } from "./note-list-turn";
 import { DividerDashes } from "./note-divider";
 import Placeholder from "@tiptap/extension-placeholder";
-import Image from "@tiptap/extension-image";
+import { ImageBar, NoteImage } from "./note-image";
 import { NoteLink, type NoteLinkOptions } from "./note-link";
 import { MathBlock, MathInline } from "./note-math";
 import { Callout } from "./note-callout";
@@ -28,8 +28,6 @@ import { Details, DetailsContent } from "@tiptap/extension-details";
 import { NoteDetailsSummary, ToggleTurn } from "./note-toggle";
 import FileHandler from "@tiptap/extension-file-handler";
 import { api } from "@/lib/api";
-import { acquireBlobUrl, ownPath } from "@/lib/local-url";
-import { isLocal } from "@/lib/transport";
 import { toast } from "sonner";
 import { t as tr, useI18n } from "@/lib/i18n";
 
@@ -387,78 +385,6 @@ function RunOutput({ state, onClear }: { state: RunState; onClear(): void }) {
   );
 }
 
-/** Remembers natural dimensions of loaded images so remounting a note reserves the exact box before decode. */
-const imageSizeCache = new Map<string, { w: number; h: number }>();
-function rememberImageSize(src: string, w: number, h: number) {
-  if (w <= 0 || h <= 0) return;
-  imageSizeCache.delete(src);
-  imageSizeCache.set(src, { w, h });
-  while (imageSizeCache.size > 256) {
-    const oldest = imageSizeCache.keys().next().value;
-    if (oldest === undefined) break;
-    imageSizeCache.delete(oldest);
-  }
-}
-
-/** A picture as a plain <img> (so selection and styles stay as they were), its src through the core when there's no server. */
-function imageView({ node }: { node: { type: unknown; attrs: Record<string, any> } }) {
-  const img = document.createElement("img");
-  let shown: string | null = null;
-  let held: { release: () => void } | null = null;
-  const clearReserve = () => {
-    img.style.aspectRatio = "";
-    img.style.width = "";
-  };
-  const onLoad = () => {
-    if (shown && img.naturalWidth > 0 && img.naturalHeight > 0) rememberImageSize(shown, img.naturalWidth, img.naturalHeight);
-    clearReserve();
-  };
-  img.addEventListener("load", onLoad);
-  img.addEventListener("error", clearReserve);
-  const release = () => {
-    held?.release();
-    held = null;
-  };
-  const set = (attrs: Record<string, any>) => {
-    for (const k of ["alt", "title", "width", "height"]) attrs[k] == null ? img.removeAttribute(k) : img.setAttribute(k, String(attrs[k]));
-    const src = (attrs.src as string | null) ?? null;
-    if (src === shown) return;
-    shown = src;
-    release();
-    const cached = src && attrs.width == null && attrs.height == null ? imageSizeCache.get(src) : undefined;
-    if (cached) {
-      img.style.aspectRatio = `${cached.w} / ${cached.h}`;
-      img.style.width = `min(100%, ${cached.w}px)`;
-    } else {
-      clearReserve();
-    }
-    const own = isLocal() ? ownPath(src) : null;
-    if (!own) {
-      if (src) img.setAttribute("src", src);
-      else img.removeAttribute("src");
-      if (img.complete && img.naturalWidth > 0) onLoad();
-      return;
-    }
-    img.removeAttribute("src");
-    const handle = acquireBlobUrl(own);
-    held = handle;
-    handle.promise.then((u) => shown === src && img.setAttribute("src", u), () => {
-      if (shown === src) clearReserve();
-    });
-  };
-  set(node.attrs);
-  return {
-    dom: img,
-    update: (n: { type: unknown; attrs: Record<string, any> }) => n.type === node.type && (set(n.attrs), true),
-    destroy: () => {
-      shown = null;
-      img.removeEventListener("load", onLoad);
-      img.removeEventListener("error", clearReserve);
-      release();
-    },
-  };
-}
-
 const CodeBlockWithLang = CodeBlock.extend({
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);
@@ -680,17 +606,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
         onPaste: (e: Editor, files: File[]) => void insertImages(e, files),
         onDrop: (e: Editor, files: File[], pos: number) => void insertImages(e, files, pos),
       }),
-      // Only images in the collection's media or on the web, never data: or javascript: URLs.
-      Image.extend({
-        addAttributes() { return { ...this.parent?.(), src: { default: null, parseHTML: (el: HTMLElement) => { const s = el.getAttribute("src") || el.getAttribute("data-etude-src") || ""; return /^(\/media\/files\/|https:\/\/)/.test(s) ? s : null; } } }; },
-        // A picture in the media shows in the web edition too, where there is no server to ask for it.
-        addNodeView() { return imageView as any; },
-        // Wherever the plain markup is used instead, the web edition's media URL waits in data-etude-src (no server to ask).
-        renderHTML({ HTMLAttributes }) {
-          const src = HTMLAttributes.src as string | undefined;
-          return ["img", isLocal() && ownPath(src) ? { ...HTMLAttributes, src: undefined, "data-etude-src": src } : HTMLAttributes];
-        },
-      }).configure({ inline: false }),
+      NoteImage,
       NotePresence.configure({ page: () => (sharedRef.current ? (pageRef.current ?? null) : null) }),
       NoteLink.configure({
         pages: (q: string) => linkRef.current.pages(q),
@@ -872,6 +788,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
   return (
     <>
       <Bubble editor={editor} page={page} />
+      <ImageBar editor={editor} />
       <TableControls editor={editor} />
       <ColumnsBar editor={editor} />
       <BlockMenu editor={editor} />

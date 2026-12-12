@@ -19188,6 +19188,25 @@
     "description": "Notes editor: resize. Used in web/src/editor/note-resize.tsx.",
     "kind": "tooltip"
   },
+  "notes.editor.image.originalSize": {
+    "description": "Notes editor: image toolbar button tooltip and aria-label restoring the image to its original automatic width. Used in web/src/editor/note-image.tsx and web/src/editor/markdown-file.ts.",
+    "kind": "tooltip"
+  },
+  "notes.editor.image.resizeTitle": {
+    "description": "Notes editor: image resize handle tooltip and aria-label. Used in web/src/editor/note-image.tsx and web/src/editor/markdown-file.ts.",
+    "kind": "tooltip"
+  },
+  "notes.editor.image.toolbarAria": {
+    "description": "Notes editor: image size and alignment floating toolbar accessible label. Used in web/src/editor/note-image.tsx and web/src/editor/markdown-file.ts.",
+    "kind": "label"
+  },
+  "notes.editor.image.widthPercent": {
+    "description": "Notes editor: image width percentage preset button tooltip and aria-label ({percent} is 25, 50, 75, or 100). Used in web/src/editor/note-image.tsx and web/src/editor/markdown-file.ts.",
+    "kind": "tooltip",
+    "vars": {
+      "percent": "Percentage width preset (25, 50, 75, or 100)."
+    }
+  },
   "notes.editor.slash.blocksHeader": {
     "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
     "kind": "label"

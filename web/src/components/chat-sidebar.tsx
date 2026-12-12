@@ -8,7 +8,7 @@ import { AgentAvatar } from "@/components/agent-avatar";
 import { agentApi, agentKeptSession, DATA_EVENT, type Conversation } from "@/lib/agent";
 import { announceChat, CHAT_CHANGED_EVENT, chatTabId, dock, notebookSide, requestChat, useDock } from "@/lib/agent-dock";
 import { openScreen } from "@/lib/screen-tabs";
-import { navigate } from "@/lib/router";
+import { appPath, navigate } from "@/lib/router";
 import { tabKey } from "@/components/agent/helpers";
 import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
@@ -593,7 +593,7 @@ export function SidebarChatsPanel({
   const current = profileFrom(profiles, convs.find((c) => c.id === active)?.profile ?? null);
 
   const ensureNotebook = () => {
-    if (!location.pathname.startsWith("/notes")) navigate("/notes");
+    if (!appPath().startsWith("/notes")) navigate("/notes");
   };
 
   const maybeClose = () => {
@@ -611,7 +611,7 @@ export function SidebarChatsPanel({
         maybeClose();
         return;
       }
-      if (frontChat && location.pathname.startsWith("/notes")) {
+      if (frontChat && appPath().startsWith("/notes")) {
         requestChat(frontChat.key, { open: convId });
         maybeClose();
         return;
@@ -687,7 +687,7 @@ export function SidebarChatsPanel({
       }}
       onOpenNew={(id) => openConvInTab(id, true)}
       onSettings={() => {
-        if (!openScreen("/settings?tab=ai", "new")) navigate("/settings?tab=ai");
+        if (!openScreen("/settings#ai-agents", "new")) navigate("/settings#ai-agents");
         onClose();
       }}
     />

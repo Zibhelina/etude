@@ -99,8 +99,15 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const titleRef = useRef("");
   /** Cards finished before the current round ("N more" starts a new round). */
   const doneBefore = useRef(0);
+  const cardGenRef = useRef(0);
+  useEffect(() => {
+    return () => {
+      cardGenRef.current += 1;
+    };
+  }, []);
 
   const reset = () => {
+    cardGenRef.current += 1;
     setResult(null);
     setRetry(null);
     setAttemptId(null);
@@ -163,10 +170,14 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   }, [card?.itemId]);
 
   const askFeedback = useCallback(async (id: number) => {
+    const gen = cardGenRef.current;
     setFeedback({ loading: true });
     try {
-      setFeedback({ text: (await api.feedback(id)).feedback });
+      const res = await api.feedback(id);
+      if (gen !== cardGenRef.current) return;
+      setFeedback({ text: res.feedback });
     } catch (e) {
+      if (gen !== cardGenRef.current) return;
       setFeedback({ error: (e as Error).message });
     }
   }, []);

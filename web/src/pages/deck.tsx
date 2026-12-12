@@ -241,20 +241,27 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
   const searchRef = useRef<HTMLInputElement>(null);
 
   const scoped = query.trim() ? `deck:"${deck}" (${query.trim()})` : `deck:"${deck}"`;
+  const runSeq = useRef(0);
   const run = useCallback(async () => {
+    const seq = ++runSeq.current;
     try {
       const r = await api.search(scoped, { limit, order });
+      if (runSeq.current !== seq) return;
       setRows(r.rows);
       setTotal(r.total);
       setError(null);
     } catch (e) {
+      if (runSeq.current !== seq) return;
       setError((e as Error).message.replace(/^search: /, ""));
     }
   }, [scoped, limit, order]);
 
   useEffect(() => {
-    const t = setTimeout(run, 180);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => void run(), 180);
+    return () => {
+      clearTimeout(t);
+      runSeq.current++;
+    };
   }, [run]);
   useEffect(() => setLimit(CARDS_PAGE), [query, order]);
   // A selection made under another search would act on cards that are no longer listed.

@@ -170,7 +170,8 @@ test("the iPhone app asks once per provider before the first answer goes (first-
   // Ask: a message the engine held back asks, I agree sends the same message, Not now keeps the draft.
   const panel = read("web/src/components/agent-panel.tsx");
   assert.match(panel, /const provider = asksAiConsent\(\) \? consentProvider\(e\) : null;/);
-  assert.match(panel, /setAtts\(done\);\n\s*consent\.confirm\(\[provider\], \(\) => void deliver\(msg, done, undefined, replace\), true\);/);
+  assert.match(panel, /setAtts\(done\);/);
+  assert.match(panel, /consent\.confirm\(\[provider\], \(\) => void deliver\(msg, done, undefined, replace\), true\);/);
   assert.match(read("web/src/components/minimi-chat.tsx"), /\{chat\.consentDialog\}/);
   assert.match(panel, /\{chat\.consentDialog\}/);
 });

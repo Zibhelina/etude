@@ -278,6 +278,13 @@ export function App() {
   useEffect(() => {
     if (phone && path === "/agents") navigate("/ask", { replace: true });
   }, [phone, path]);
+  // On phone layout, /ask opens the Ask sheet and normalizes the underlying route to "/".
+  useEffect(() => {
+    if (phone && path === "/ask") {
+      agent.setOpen(true);
+      navigate("/", { replace: true });
+    }
+  }, [phone, path, agent.setOpen]);
   useEffect(() => {
     trackScreen(screenFromPath(path));
   }, [path]);
@@ -507,7 +514,7 @@ export function App() {
   else if (path === "/home") page = <DeckHomePage key={params.get("deck")} name={params.get("deck") ?? ""} />;
   else if (path === "/browse") page = <BrowsePage initialQuery={params.get("q") ?? ""} openItem={params.get("item")} />;
   else if (path.startsWith("/types")) page = <TypesPage id={path.split("/")[2] ? safeDecodeURIComponent(path.split("/")[2]) : null} />;
-  else if (path === "/stats") page = <StatsPage deck={params.get("deck") ?? undefined} />;
+  else if (path === "/stats") page = <StatsPage key={params.get("deck") ?? "__all"} deck={params.get("deck") ?? undefined} />;
   else if (path === "/agenda" || path === "/calendar") page = <AgendaPage />;
   else if (path === "/settings") page = <SettingsPage />;
   else if (path === "/market") page = <MarketPage />;

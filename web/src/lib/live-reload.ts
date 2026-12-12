@@ -5,6 +5,7 @@
 // The open tabs, page and route come back as they were: they live in the URL and localStorage.
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { appPath } from "@/lib/router";
 import { isLocal } from "@/lib/transport";
 import { t } from "@/lib/i18n";
 
@@ -31,10 +32,13 @@ const touch = () => void (lastInput = Date.now());
 function safe(): boolean {
   if ([...holds].some((busy) => busy())) return false;
   if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return false;
-  const a = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
-  if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit"].includes(a.type))) && a.value) return false;
+  const a = document.activeElement as (HTMLElement & { value?: string; type?: string }) | null;
+  if (a) {
+    if ((a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit"].includes(a.type ?? ""))) && a.value) return false;
+    if (a.isContentEditable && (a.textContent ?? "").trim().length > 0) return false;
+  }
   if (document.visibilityState === "hidden") return true;
-  const quiet = /^\/(study|watch)\b/.test(location.pathname) ? 30_000 : 5_000;
+  const quiet = /^\/(study|watch)\b/.test(appPath()) ? 30_000 : 5_000;
   return Date.now() - lastInput >= quiet;
 }
 

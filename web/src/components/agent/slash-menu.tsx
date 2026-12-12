@@ -32,6 +32,9 @@ export function useSlashMenu({ commands, text, setText, run, focus }: { commands
   const shown = useMemo(() => (query === null ? [] : rankCommands(commands, query)), [commands, query]);
   const exact = shown.length === 1 && shown[0].name.toLowerCase() === query?.toLowerCase();
   const open = query !== null && shown.length > 0 && closedFor !== text && !exact;
+  useEffect(() => {
+    if (closedFor !== null && text !== closedFor) setClosedFor(null);
+  }, [text, closedFor]);
   useEffect(() => setIndex(0), [query]);
   useEffect(() => {
     if (!open) return;

@@ -103,7 +103,7 @@ function useSidebarCollapsed(): boolean {
 }
 
 export function DesktopHome() {
-  const { t, fmtDate, fmtNumber } = useI18n();
+  const { t, locale, fmtDate, fmtNumber } = useI18n();
   const native = isNativeApp();
   const phone = usePhone();
   const sidebarCollapsed = useSidebarCollapsed();
@@ -286,7 +286,17 @@ export function DesktopHome() {
       if (!summary) return;
       setPausingDeck(deckName);
       try {
-        await api.updateDeck(deckName, { config: { todayLimits: { day: summary.today.day, newPerDay: 0 } } });
+        const detail = await api.deck(deckName);
+        await api.updateDeck(deckName, {
+          config: {
+            ...detail.config,
+            todayLimits: {
+              ...(detail.config.todayLimits?.day === summary.today.day ? detail.config.todayLimits : {}),
+              day: summary.today.day,
+              newPerDay: 0,
+            },
+          },
+        });
         setTriageDecks((rows) => rows?.map((d) => d.name === deckName ? { ...d, new: 0 } : d) ?? null);
         announceDataChange();
         toast.success(t("home.returning.pausedNewToast", { deck: deckName.split("::").pop() ?? deckName }));
@@ -370,7 +380,7 @@ export function DesktopHome() {
     const h = new Date().getHours();
     const bucket = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
     return t(`home.greeting.${bucket}Named`, { name: summary.greetingName });
-  }, [summary, t]);
+  }, [summary, locale, t]);
 
   if (loading && !summary) return <HomeLoadingSkeleton />;
   if (error && !summary) {

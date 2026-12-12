@@ -151,7 +151,7 @@ export function PluginHost() {
   const [plugins, setPlugins] = useState<InstalledPluginInfo[]>([]);
   const [floating, setFloating] = useState<Record<string, FloatingState>>({});
   const pluginsRef = useRef<Map<string, InstalledPluginInfo>>(new Map());
-  const hydratedUiRef = useRef<Set<string>>(new Set());
+  const hydratedUiRef = useRef<Map<string, string>>(new Map());
   const controllerFrames = useRef<Map<string, HTMLIFrameElement>>(new Map());
   const viewFrames = useRef<Map<string, HTMLIFrameElement>>(new Map());
   const floatingRef = useRef(floating);
@@ -204,15 +204,17 @@ export function PluginHost() {
           setPluginManifestStyle(p.id, "");
         }
 
-        const hydrateKey = `${p.id}:${p.hash}`;
-        if (perms.has("storage") && !hydratedUiRef.current.has(hydrateKey)) {
-          hydratedUiRef.current.add(hydrateKey);
+        const hydrateSig = `${p.hash}:${perms.has("ui.style") ? 1 : 0}:${perms.has("ui.layout") ? 1 : 0}`;
+        if (!perms.has("storage")) {
+          hydratedUiRef.current.delete(p.id);
+        } else if (hydratedUiRef.current.get(p.id) !== hydrateSig) {
+          hydratedUiRef.current.set(p.id, hydrateSig);
           if (perms.has("ui.style") && !getPluginRuntimeStyle(p.id)) {
             void api
               .pluginKvGet(p.id, UI_STYLE_KV_KEY)
               .then((r) => {
                 const cur = pluginsRef.current.get(p.id);
-                if (typeof r.value === "string" && r.value && cur?.granted.includes("ui.style") && !getPluginRuntimeStyle(p.id)) {
+                if (typeof r.value === "string" && r.value && cur?.hash === p.hash && cur.granted.includes("ui.style") && !getPluginRuntimeStyle(p.id)) {
                   setPluginRuntimeStyle(p.id, r.value);
                 }
               })
@@ -227,7 +229,8 @@ export function PluginHost() {
                   r.value &&
                   typeof r.value === "object" &&
                   !Array.isArray(r.value) &&
-                  cur?.granted.includes("ui.layout") &&
+                  cur?.hash === p.hash &&
+                  cur.granted.includes("ui.layout") &&
                   Object.keys(getPluginRuntimeLayout(p.id)).length === 0
                 ) {
                   setPluginRuntimeLayout(p.id, r.value);

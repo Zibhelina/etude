@@ -251,7 +251,7 @@ function FileLink({ src, name }: { src: string; name: string }) {
 // The frame a widget runs in speaks to the chat through etude.send (and hermes.send, so a widget written for
 // Lotus works as it is), and automatically loads Etude's native Widget UI Kit (.ew-* classes, Computer Modern
 // math fonts, and flat zero-specificity base controls).
-const BRIDGE_SCRIPT = `<script>(()=>{const send=t=>{if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return;parent.postMessage({etudeEmbed:1,send:String(t)},"*")};window.etude=Object.assign(window.etude||{},{send});window.hermes=Object.assign(window.hermes||{},{send});addEventListener("click",e=>{const el=e.target&&e.target.closest&&e.target.closest("[data-etude-send],[data-hermes-send]");if(el)send(el.getAttribute("data-etude-send")||el.getAttribute("data-hermes-send"))})})()</script>`;
+const BRIDGE_SCRIPT = `<script>(()=>{const send=t=>{if(navigator.userActivation&&!navigator.userActivation.isActive)return;parent.postMessage({etudeEmbed:1,send:String(t)},"*")};window.etude=Object.assign(window.etude||{},{send});window.hermes=Object.assign(window.hermes||{},{send});addEventListener("click",e=>{const el=e.target&&e.target.closest&&e.target.closest("[data-etude-send],[data-hermes-send]");if(el)send(el.getAttribute("data-etude-send")||el.getAttribute("data-hermes-send"))})})()</script>`;
 
 function useSend() {
   const host = useContext(RichContext);
@@ -265,8 +265,8 @@ function useSend() {
  *  Inside a card (`!bare`): flatten inner `.ew-surface` cards so nested card-in-a-card borders never appear. */
 const BARE = `<style>body{padding:0}</style>`;
 
-function widgetBridge(bare: boolean): string {
-  return widgetLookCss() + BRIDGE_SCRIPT + (bare ? BARE : IN_CARD_FLATTEN_CSS);
+function widgetBridge(bare: boolean, allowSend = true): string {
+  return widgetLookCss() + (allowSend ? BRIDGE_SCRIPT : "") + (bare ? BARE : IN_CARD_FLATTEN_CSS);
 }
 
 const DECLARATIVE_SPEC_KINDS = new Set([
@@ -382,13 +382,78 @@ function SpecWidget({ spec, height, bare = true }: { spec: Record<string, unknow
   return <HtmlWidget html={html} height={height} bare={bare} />;
 }
 
-function HtmlWidget({ html, height, bare = false }: { html: string; height?: number; bare?: boolean }) {
+/** Host-side gate for widget postMessage `send` requests: requires user activation / recent widget interaction + cooldown. */
+export function canWidgetAutoSend(opts: {
+  now: number;
+  mountedAt: number;
+  lastInteractAt: number;
+  lastSentAt: number;
+  userActivationActive: boolean;
+  frameFocused: boolean;
+}): boolean {
+  const recentlyInteracted = opts.lastInteractAt > 0 && opts.now - opts.lastInteractAt <= 5_000;
+  const activated = recentlyInteracted || (opts.userActivationActive && (opts.frameFocused || opts.now - opts.mountedAt >= 1_500));
+  if (!activated) return false;
+  if (opts.lastSentAt > 0 && opts.now - opts.lastSentAt < 1_000) return false;
+  return true;
+}
+
+function HtmlWidget({ html, height, bare = false, allowSend = true }: { html: string; height?: number; bare?: boolean; allowSend?: boolean }) {
   const { t } = useI18n();
   const send = useSend();
-  const head = useMemo(() => widgetBridge(bare), [bare]);
+  const head = useMemo(() => widgetBridge(bare, allowSend), [bare, allowSend]);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const mountedAtRef = useRef(Date.now());
+  const lastInteractRef = useRef(0);
+  const lastSentRef = useRef(0);
+
+  // Clicking inside a sandboxed iframe focuses the iframe and blurs the host window; record that as a widget interaction.
+  useEffect(() => {
+    if (!allowSend) return;
+    const onBlur = () => {
+      if (wrapRef.current && document.activeElement && wrapRef.current.contains(document.activeElement)) {
+        lastInteractRef.current = Date.now();
+      }
+    };
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [allowSend]);
+
+  const handleMessage = allowSend
+    ? (d: Record<string, unknown>) => {
+        if (!("send" in d)) return;
+        const now = Date.now();
+        const frameFocused = Boolean(wrapRef.current && document.activeElement && wrapRef.current.contains(document.activeElement));
+        const userActivationActive =
+          typeof navigator !== "undefined" && "userActivation" in navigator && navigator.userActivation
+            ? Boolean(navigator.userActivation.isActive)
+            : frameFocused;
+        if (
+          !canWidgetAutoSend({
+            now,
+            mountedAt: mountedAtRef.current,
+            lastInteractAt: lastInteractRef.current,
+            lastSentAt: lastSentRef.current,
+            userActivationActive,
+            frameFocused,
+          })
+        ) {
+          return;
+        }
+        lastSentRef.current = now;
+        send(d.send);
+      }
+    : undefined;
+
   return (
-    <div className={bare ? "achat-bare" : "achat-card"} data-agent-widget>
-      <HtmlFrame html={html} height={height ?? null} title={t("agent.rich.widgetTitle")} head={head} onMessage={(d) => "send" in d && send(d.send)} />
+    <div
+      ref={wrapRef}
+      className={bare ? "achat-bare" : "achat-card"}
+      data-agent-widget
+      onPointerDownCapture={allowSend ? () => { lastInteractRef.current = Date.now(); } : undefined}
+      onKeyDownCapture={allowSend ? () => { lastInteractRef.current = Date.now(); } : undefined}
+    >
+      <HtmlFrame html={html} height={height ?? null} title={t("agent.rich.widgetTitle")} head={head} onMessage={handleMessage} />
     </div>
   );
 }
@@ -400,7 +465,7 @@ function cacheFileHtml(src: string, html: string) {
   while (fileHtmlCache.size > 60) fileHtmlCache.delete(fileHtmlCache.keys().next().value!);
 }
 
-function FileWidget({ src, height, bare = false }: { src: string; height?: number; bare?: boolean }) {
+function FileWidget({ src, height, bare = false, allowSend = false }: { src: string; height?: number; bare?: boolean; allowSend?: boolean }) {
   const [html, setHtml] = useState<string | null>(() => fileHtmlCache.get(src) ?? null);
   const [err, setErr] = useState(false);
   useEffect(() => {
@@ -421,7 +486,7 @@ function FileWidget({ src, height, bare = false }: { src: string; height?: numbe
   }, [src]);
   if (err) return <Missing name={fileName(src)} />;
   if (html == null) return <Pending what="widget" />;
-  return <HtmlWidget html={html} height={height} bare={bare} />;
+  return <HtmlWidget html={html} height={height} bare={bare} allowSend={allowSend} />;
 }
 
 /** A page from somewhere else (or Etude's own /embed). It can size itself and send a summary the way Lotus widgets do. */
@@ -484,7 +549,7 @@ function Widget({ body, bare = true }: { body: string; bare?: boolean }) {
       // let HtmlFrame auto-size to the full rendered widget so sliders/captions never clip or scroll.
       if (typeof j.kind === "string" && DECLARATIVE_SPEC_KINDS.has(j.kind)) return <SpecWidget spec={j} bare={asked ?? true} />;
       if (typeof j.html === "string") return <HtmlWidget html={j.html} height={height} bare={b} />;
-      if (typeof j.file === "string" && isLocalPath(j.file)) return <FileWidget src={shownUrl(host, j.file)} height={height} bare={b} />;
+      if (typeof j.file === "string" && isLocalPath(j.file)) return <FileWidget src={shownUrl(host, j.file)} height={height} bare={b} allowSend />;
       if (typeof j.url === "string") return <UrlWidget url={j.url} height={height} bare={b} />;
     } catch {}
   }

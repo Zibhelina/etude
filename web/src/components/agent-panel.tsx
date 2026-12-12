@@ -24,6 +24,7 @@ import { extractRangeText, formatQuotedMessage, rangeHasKatex } from "@/lib/sele
 import { Logo } from "@/components/logo";
 import { agentApi, agentKeptSession, btwQuestion, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
+import { holdReload } from "@/lib/live-reload";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { refreshTheme } from "@/lib/theme";
@@ -97,6 +98,7 @@ const NATIVE_ATTACH = isNativeApp() ? "image/*,application/pdf,text/*,.md,.csv,.
 const ASK_EVENT = "etude:ask";
 // Home and starter actions open Ask and prefill the composer (or focus a conversation) without ever auto-sending.
 const ASK_PREFILL_EVENT = "etude:ask-prefill";
+const TAB_PREFILL_EVENT = "etude:tab-prefill";
 const OPEN_EVENT = "etude:agent-open";
 let asked: string | null = null;
 let askedPrefill: { text: string; convId?: string | null } | null = null;
@@ -599,10 +601,16 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     };
   }, [active, conv?.id, scrollToBottom]);
 
+  // Hold auto live-reload while this Ask tab has an unsent draft or an active streaming turn.
+  const reloadBusyRef = useRef(false);
+  reloadBusyRef.current = Boolean(text.trim() || quote || atts.length > 0 || live || resume);
+  useEffect(() => holdReload(() => reloadBusyRef.current), []);
+
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || !activeRef.current) return;
-      if (document.querySelector("[role=dialog][data-state=open], [data-slot=popover-content], [role=listbox]")) return;
+      if (document.querySelector("[role=dialog][data-state=open]:not([data-minimi-chat]), [role=alertdialog][data-state=open], [data-slot=popover-content], [role=listbox], [data-voice-bar]")) return;
+      e.preventDefault();
       onClose();
     };
     window.addEventListener("keydown", h);
@@ -742,6 +750,12 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
             });
           }
         } catch (e) {
+          setPicks((p) => {
+            if (p[id] !== value) return p;
+            const next = { ...p };
+            delete next[id];
+            return next;
+          });
           if (!cancelled) toast.error((e as Error).message);
         }
       }
@@ -1159,11 +1173,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         if (replace === undefined) {
           setText(draft ? draft.raw : msg);
           if (draft?.quoted) setQuote(draft.quoted);
+          if (done.length) setAtts(done);
         }
         // The iPhone app: its provider wasn't agreed to, so nothing went. Ask; I agree sends it, Not now keeps the draft.
         const provider = asksAiConsent() ? consentProvider(e) : null;
         if (provider) {
-          if (replace === undefined) setAtts(done);
           consent.confirm([provider], () => void deliver(msg, done, undefined, replace), true);
           return;
         }
@@ -1387,20 +1401,38 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     const s = savedTabs();
     if (asked != null || askedPrefill != null) {
       const targetConv = askedPrefill?.convId ?? null;
-      const cur = s.tabs.find((t) => t.key === s.active)!;
+      const cur = s.tabs.find((tab) => tab.key === s.active)!;
       if (targetConv) {
-        const existing = s.tabs.find((t) => t.conv === targetConv);
+        const existing = s.tabs.find((tab) => tab.conv === targetConv);
         if (existing) {
           s.active = existing.key;
+          askTab.current = s.active;
+        } else if (!cur.conv) {
+          cur.conv = targetConv;
+          s.active = cur.key;
+          askTab.current = s.active;
+        } else if (s.tabs.length >= MAX_TABS) {
+          asked = null;
+          askedPrefill = null;
+          queueMicrotask(() => toast(t("agent.tabs.limitToast")));
         } else {
           s.tabs.push({ key: tabKey(), conv: targetConv });
           s.active = s.tabs[s.tabs.length - 1].key;
+          askTab.current = s.active;
         }
       } else if (cur.conv) {
-        s.tabs.push({ key: tabKey(), conv: null });
-        s.active = s.tabs[s.tabs.length - 1].key;
+        if (s.tabs.length >= MAX_TABS) {
+          asked = null;
+          askedPrefill = null;
+          queueMicrotask(() => toast(t("agent.tabs.limitToast")));
+        } else {
+          s.tabs.push({ key: tabKey(), conv: null });
+          s.active = s.tabs[s.tabs.length - 1].key;
+          askTab.current = s.active;
+        }
+      } else {
+        askTab.current = s.active;
       }
-      askTab.current = s.active;
     }
     return s;
   });
@@ -1431,19 +1463,35 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     setUnread((u) => (u[key] ? { ...u, [key]: false } : u));
   }, []);
   const add = useCallback((ask = false) => {
+    const curTabs = tabsRef.current;
+    const cur = curTabs.find((tab) => tab.key === activeRef.current);
+    if (!(cur && !cur.conv && ask) && curTabs.length >= MAX_TABS) {
+      if (ask) {
+        asked = null;
+        askedPrefill = null;
+      }
+      toast(t("agent.tabs.limitToast"));
+      return;
+    }
     setState((s) => {
       // An empty tab that's already there is the new chat.
-      const cur = s.tabs.find((t) => t.key === s.active);
+      const c = s.tabs.find((tab) => tab.key === s.active);
       const key = tabKey();
-      if (ask) askTab.current = key;
-      if (cur && !cur.conv && ask) return { tabs: s.tabs.map((t) => (t === cur ? { key, conv: null } : t)), active: key };
+      if (c && !c.conv && ask) {
+        askTab.current = key;
+        return { tabs: s.tabs.map((tab) => (tab === c ? { key, conv: null } : tab)), active: key };
+      }
       if (s.tabs.length >= MAX_TABS) {
-        toast(t("agent.tabs.limitToast"));
+        if (ask) {
+          asked = null;
+          askedPrefill = null;
+        }
         return s;
       }
+      if (ask) askTab.current = key;
       return { tabs: [...s.tabs, { key, conv: null }], active: key };
     });
-  }, []);
+  }, [t]);
   const close = useCallback((key: string) => {
     setState((s) => {
       const i = s.tabs.findIndex((t) => t.key === key);
@@ -1552,8 +1600,10 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
         const target = askedPrefill.convId;
         const existing = tabsRef.current.find((tab) => tab.conv === target);
         if (existing) {
+          const prefillText = askedPrefill.text;
           askedPrefill = null;
           show(existing.key);
+          window.dispatchEvent(new CustomEvent(TAB_PREFILL_EVENT, { detail: { key: existing.key, text: prefillText } }));
           return;
         }
       }
@@ -1573,7 +1623,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     const h = (e: KeyboardEvent) => {
       if (closingRef.current) return;
       const k = tabShortcut(e);
-      if (k && (inAskPanel() || !location.pathname.startsWith("/notes"))) {
+      if (k && (inAskPanel() || !appPath().startsWith("/notes"))) {
         e.preventDefault();
         if (k === "new") add();
         else if (k === "close") byHand.current(activeRef.current);
@@ -1779,6 +1829,17 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
     if (!active) return;
     loadList();
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Prefill routed to this already-open conversation tab from another screen (e.g. Home -> Ask card).
+  useEffect(() => {
+    const onTabPrefill = (e: Event) => {
+      const d = (e as CustomEvent<{ key: string; text: string }>).detail;
+      if (!d || d.key !== tab.key) return;
+      if (d.text) chat.setText(d.text);
+      requestAnimationFrame(() => chat.input.current?.focus());
+    };
+    window.addEventListener(TAB_PREFILL_EVENT, onTabPrefill);
+    return () => window.removeEventListener(TAB_PREFILL_EVENT, onTabPrefill);
+  }, [tab.key, chat.setText, chat.input]);
   const remove = async (id: string) => {
     await removeConv(id);
     onDeleted(id);
@@ -2392,6 +2453,9 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
   const [voiceStartOnPick, setVoiceStartOnPick] = useState(false);
   const voiceConsent = useAiConsent();
   const activeRecRef = useRef<ActiveRecording | null>(null);
+  const startingRecRef = useRef(false);
+  const recMountedRef = useRef(true);
+  const recGenRef = useRef(0);
   const lastBarTickRef = useRef(0);
   const textRef = useRef(text);
   textRef.current = text;
@@ -2402,6 +2466,8 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
   }, []);
 
   const cancelDictation = useCallback(() => {
+    recGenRef.current += 1;
+    startingRecRef.current = false;
     activeRecRef.current?.cancel();
     activeRecRef.current = null;
     setVoiceBars(EMPTY_VOICE_BARS);
@@ -2409,7 +2475,11 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
   }, []);
 
   useEffect(() => {
+    recMountedRef.current = true;
     return () => {
+      recMountedRef.current = false;
+      recGenRef.current += 1;
+      startingRecRef.current = false;
       activeRecRef.current?.cancel();
       activeRecRef.current = null;
     };
@@ -2429,21 +2499,34 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
   }, [voiceState, cancelDictation]);
 
   const beginRecording = useCallback(async () => {
-    if (voiceState !== "idle") return;
+    if (voiceState !== "idle" || startingRecRef.current || activeRecRef.current) return;
+    startingRecRef.current = true;
+    const gen = ++recGenRef.current;
     try {
       lastBarTickRef.current = 0;
       setVoiceBars(EMPTY_VOICE_BARS);
       const rec = await startVoiceRecording((lvl) => {
+        if (!recMountedRef.current || recGenRef.current !== gen) return;
         const now = performance.now();
         if (now - lastBarTickRef.current < 58) return;
         lastBarTickRef.current = now;
         setVoiceBars((prev) => [...prev.slice(1), lvl]);
       });
+      if (!recMountedRef.current || recGenRef.current !== gen) {
+        rec.cancel();
+        return;
+      }
       activeRecRef.current = rec;
       input.current?.blur();
       setVoiceState("recording");
     } catch (e) {
-      toast.error("Couldn't start dictation", { description: (e as Error).message || "Microphone access was denied." });
+      if (recMountedRef.current && recGenRef.current === gen) {
+        toast.error("Couldn't start dictation", { description: (e as Error).message || "Microphone access was denied." });
+      }
+    } finally {
+      if (recGenRef.current === gen) {
+        startingRecRef.current = false;
+      }
     }
   }, [voiceState, input]);
 
@@ -2559,7 +2642,7 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
         if (
           voiceDialogOpen ||
           voiceState === "recording" ||
-          document.querySelector("[data-voice-dialog], [role=dialog][data-state=open]:not([data-agent-composer-fullscreen])")
+          document.querySelector("[data-voice-dialog], [role=dialog][data-state=open]:not([data-agent-composer-fullscreen]):not([data-minimi-chat]), [role=alertdialog][data-state=open]")
         ) {
           return;
         }
@@ -2801,7 +2884,7 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
       if (
         voiceDialogOpen ||
         voiceState === "recording" ||
-        document.querySelector("[data-voice-dialog], [role=dialog][data-state=open]:not([data-agent-composer-fullscreen])")
+        document.querySelector("[data-voice-dialog], [role=dialog][data-state=open]:not([data-agent-composer-fullscreen]):not([data-minimi-chat]), [role=alertdialog][data-state=open]")
       ) {
         return false;
       }

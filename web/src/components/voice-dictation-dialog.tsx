@@ -106,7 +106,10 @@ export function VoiceDictationDialog({
     setKeyDraft("");
     void load();
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        onClose();
+      }
     };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
@@ -213,6 +216,7 @@ export function VoiceDictationDialog({
       role="dialog"
       aria-modal="true"
       aria-label="Voice dictation"
+      data-state={presence.state}
       aria-hidden={presence.closing || undefined}
       inert={presence.closing || undefined}
       data-voice-dialog
@@ -586,7 +590,10 @@ export function ReadAloudDialog({
     setDraftVoice(selectedVoice);
     void load();
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        onClose();
+      }
     };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
@@ -659,6 +666,7 @@ export function ReadAloudDialog({
       role="dialog"
       aria-modal="true"
       aria-label="Read aloud"
+      data-state={presence.state}
       aria-hidden={presence.closing || undefined}
       inert={presence.closing || undefined}
       data-tts-dialog

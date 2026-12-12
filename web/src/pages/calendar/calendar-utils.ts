@@ -479,6 +479,24 @@ export interface PackedTimedEvent {
   colCount: number;
 }
 
+/** Converts an in-day timestamp to local wall-clock minutes (0..1440), preserving grid position across DST shifts. */
+function wallClockMinutes(ms: number, dayStart: number, dayEnd: number): number {
+  if (ms <= dayStart) return 0;
+  if (ms >= dayEnd) return 1440;
+  const d = new Date(ms);
+  return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+}
+
+/** Converts a local day key and wall-clock minutes (0..1440) to an ISO timestamp, DST-safe. */
+export function wallClockIsoOnDay(day: string, minutes: number): string {
+  const d = fromDayKey(day);
+  const clamped = Math.max(0, Math.min(1440, Math.round(minutes)));
+  if (clamped === 1440) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).toISOString();
+  }
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(clamped / 60), clamped % 60, 0, 0).toISOString();
+}
+
 /**
  * Packs overlapping timed events on a single day into clean side-by-side columns.
  * Connected components of overlapping intervals are computed independently so isolated
@@ -498,8 +516,8 @@ export function packTimedEvents(events: CalendarOccurrence[], day: string): Pack
     } else if (e <= dayStart || s >= dayEnd) {
       continue;
     }
-    const startMin = Math.max(0, Math.min(1440 - 15, (Math.max(s, dayStart) - dayStart) / 60_000));
-    const actualEndMin = Math.max(startMin, Math.min(1440, (Math.min(e, dayEnd) - dayStart) / 60_000));
+    const startMin = Math.max(0, Math.min(1440 - 15, wallClockMinutes(s, dayStart, dayEnd)));
+    const actualEndMin = Math.max(startMin, Math.min(1440, wallClockMinutes(e, dayStart, dayEnd)));
     // Give short/0-min events a minimum 24-minute collision footprint so labels stay legible.
     const endMin = Math.min(1440, Math.max(actualEndMin, startMin + 24));
     items.push({ event: ev, startMin, endMin, actualEndMin });
@@ -675,7 +693,19 @@ export function rruleToDraft(rrule: string | null | undefined, startDateKey: str
     count = Math.max(1, Number(parts.get("COUNT")) || 10);
   } else if (parts.has("UNTIL")) {
     const u = parts.get("UNTIL")!;
-    if (/^\d{8}/.test(u)) {
+    const utcMatch = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(u);
+    if (utcMatch) {
+      endKind = "until";
+      const ms = Date.UTC(
+        Number(utcMatch[1]),
+        Number(utcMatch[2]) - 1,
+        Number(utcMatch[3]),
+        Number(utcMatch[4]),
+        Number(utcMatch[5]),
+        Number(utcMatch[6]),
+      );
+      untilDate = dayKey(new Date(ms));
+    } else if (/^\d{8}/.test(u)) {
       endKind = "until";
       untilDate = `${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`;
     }
@@ -721,8 +751,20 @@ export function draftToRRule(draft: RepeatDraft, allDay: boolean): string | null
   if (draft.endKind === "count") {
     parts.push(`COUNT=${Math.max(1, Math.round(draft.count || 1))}`);
   } else if (draft.endKind === "until" && /^\d{4}-\d{2}-\d{2}$/.test(draft.untilDate)) {
-    const compact = draft.untilDate.replace(/-/g, "");
-    parts.push(allDay ? `UNTIL=${compact}` : `UNTIL=${compact}T235959Z`);
+    if (allDay) {
+      parts.push(`UNTIL=${draft.untilDate.replace(/-/g, "")}`);
+    } else {
+      const [y, m, d] = draft.untilDate.split("-").map(Number);
+      const endLocal = new Date(y, m - 1, d, 23, 59, 59);
+      const utcStamp =
+        `${String(endLocal.getUTCFullYear()).padStart(4, "0")}` +
+        `${pad2(endLocal.getUTCMonth() + 1)}` +
+        `${pad2(endLocal.getUTCDate())}T` +
+        `${pad2(endLocal.getUTCHours())}` +
+        `${pad2(endLocal.getUTCMinutes())}` +
+        `${pad2(endLocal.getUTCSeconds())}Z`;
+      parts.push(`UNTIL=${utcStamp}`);
+    }
   }
   return parts.join(";");
 }
@@ -760,7 +802,20 @@ export function describeRRule(rrule: string | null | undefined, locale: string):
   if (parts.has("COUNT")) text += `, ${parts.get("COUNT")} times`;
   else if (parts.has("UNTIL")) {
     const u = parts.get("UNTIL")!;
-    if (/^\d{8}/.test(u)) {
+    const utcMatch = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(u);
+    if (utcMatch) {
+      const d = new Date(
+        Date.UTC(
+          Number(utcMatch[1]),
+          Number(utcMatch[2]) - 1,
+          Number(utcMatch[3]),
+          Number(utcMatch[4]),
+          Number(utcMatch[5]),
+          Number(utcMatch[6]),
+        ),
+      );
+      text += `, until ${new Intl.DateTimeFormat(safeTag(locale), { month: "short", day: "numeric", year: "numeric" }).format(d)}`;
+    } else if (/^\d{8}/.test(u)) {
       const d = fromDayKey(`${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`);
       text += `, until ${new Intl.DateTimeFormat(safeTag(locale), { month: "short", day: "numeric", year: "numeric" }).format(d)}`;
     }

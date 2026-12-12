@@ -218,11 +218,19 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
+      if (e.defaultPrevented || e.isComposing) return;
+      if (rootRef.current?.closest(".notes-split.is-multi .note-pane:not(.is-focus)")) return;
+      if (document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"]), [role="menu"]:not([data-state="closed"])')) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("[data-agent-panel], [data-minimi-chat], .cm-editor, .excalidraw, select")) return;
       const field = t?.closest("input, textarea, [contenteditable]") as HTMLInputElement | null;
       const arrow = e.key === "ArrowRight" || e.key === "ArrowLeft";
       if (field && !(arrow && !(field.isContentEditable ? field.textContent : field.value))) return;
-      if (e.key === "Escape") return navigate("/");
+      if (e.key === "Escape") {
+        e.preventDefault();
+        navigate("/");
+        return;
+      }
       if (e.key === "ArrowRight") return next();
       if (e.key === "ArrowLeft") return prev();
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") return onKey("Mod+Enter");

@@ -48,21 +48,32 @@ export function StatsPage({ deck }: { deck?: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.decks().then(setDecks).catch(() => {});
+    let alive = true;
+    api.decks().then((list) => alive && setDecks(list)).catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, []);
   useEffect(() => {
+    let alive = true;
     setStats(null);
+    setError(null);
     api
       .stats({ deck }, WEEKS * 7)
       .then((s) => {
+        if (!alive) return;
         setStats(s);
         setError(null);
       })
       .catch((e) => {
+        if (!alive) return;
         const msg = translateApiError((e as Error).message, (e as { code?: string }).code);
         setError(msg);
         toast.error(msg);
       });
+    return () => {
+      alive = false;
+    };
   }, [deck]);
 
   const empty = stats ? stats.schedulers.reduce((a, x) => a + x.cards, 0) === 0 : false;
@@ -211,8 +222,19 @@ function Concepts({ deck }: { deck: string }) {
   const { t } = useI18n();
   const [map, setMap] = useState<ConceptMap | null>(null);
   useEffect(() => {
+    let alive = true;
     setMap(null);
-    api.concepts(deck).then(setMap, () => setMap(null));
+    api.concepts(deck).then(
+      (m) => {
+        if (alive) setMap(m);
+      },
+      () => {
+        if (alive) setMap(null);
+      },
+    );
+    return () => {
+      alive = false;
+    };
   }, [deck]);
   if (!map?.prerequisites || !map.concepts.length) return null;
   const name = (p: string) => (p.split("::").pop() ?? p).replace(/[-_]+/g, " ");
@@ -1314,8 +1336,19 @@ function Skills({ deck }: { deck: string }) {
   const { t } = useI18n();
   const [summary, setSummary] = useState<LearnerSummary | null>(null);
   useEffect(() => {
+    let alive = true;
     setSummary(null);
-    api.skills(deck).then(setSummary, () => setSummary(null));
+    api.skills(deck).then(
+      (s) => {
+        if (alive) setSummary(s);
+      },
+      () => {
+        if (alive) setSummary(null);
+      },
+    );
+    return () => {
+      alive = false;
+    };
   }, [deck]);
   if (!summary?.adaptive) return null;
   const p = (x: number | null) => (x == null ? "–" : fmtFixedPercent(x, 0));

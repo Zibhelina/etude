@@ -240,6 +240,15 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const slotRef = useRef<HTMLDivElement>(null);
   const askInput = useRef<HTMLInputElement>(null);
   const quiet = useRef(0);
+  const cardGenRef = useRef(0);
+  const askAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    return () => {
+      cardGenRef.current += 1;
+      askAbortRef.current?.abort();
+      askAbortRef.current = null;
+    };
+  }, []);
 
   // On a phone a card's one text field shows at the bottom of the screen, where Check was (runtime/dock.js).
   // While it's being typed in, the card's question is pinned to the top in place of the header and the card
@@ -259,6 +268,10 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   }, []);
 
   const resetCard = () => {
+    cardGenRef.current += 1;
+    askAbortRef.current?.abort();
+    askAbortRef.current = null;
+    setAsking(false);
     setResult(null);
     setRetry(null);
     setAttemptId(null);
@@ -350,13 +363,16 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
 
   const holdCard = useGlide(() => (currentKeyRef.current ? cardEls.current.get(currentKeyRef.current) : null));
   const askFeedback = useCallback(async (id: number) => {
+    const gen = cardGenRef.current;
     holdCard();
     setFeedback({ loading: true });
     try {
       const f = await api.feedback(id);
+      if (gen !== cardGenRef.current) return;
       holdCard();
       setFeedback({ text: f.feedback });
     } catch (e) {
+      if (gen !== cardGenRef.current) return;
       const msg = (e as Error).message;
       notifyEtudeAiQuotaExhausted(msg);
       setFeedback({ error: msg });
@@ -792,22 +808,37 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
 
   const ensureConv = async () => {
     if (conv.current) return conv.current;
+    const gen = cardGenRef.current;
     const m = await agentApi.models();
+    if (gen !== cardGenRef.current) throw new Error("cancelled");
     if (!m.configured || !m.default) throw new Error(t("study.chat.aiNotConfigured"));
     const c = await agentApi.create(m.default);
+    if (gen !== cardGenRef.current) throw new Error("cancelled");
     conv.current = { id: c.id, model: m.default, primed: false };
     return conv.current;
   };
 
   const askSend = useCallback(async (q: string) => {
     if (!card || asking) return;
+    const gen = cardGenRef.current;
+    askAbortRef.current?.abort();
+    const ctl = new AbortController();
+    askAbortRef.current = ctl;
     setAsking(true);
     quiet.current = Date.now() + 900;
     setChat((m) => [...m, { me: true, text: q }, { text: "", typing: true }]);
-    requestAnimationFrame(() => { sizePad(); glide(maxScroll()); });
-    const setLast = (f: (m: ChatMsg) => ChatMsg) => setChat((all) => [...all.slice(0, -1), f(all[all.length - 1])]);
+    requestAnimationFrame(() => {
+      if (gen !== cardGenRef.current) return;
+      sizePad();
+      glide(maxScroll());
+    });
+    const setLast = (f: (m: ChatMsg) => ChatMsg) => {
+      if (gen !== cardGenRef.current) return;
+      setChat((all) => (all.length ? [...all.slice(0, -1), f(all[all.length - 1])] : all));
+    };
     try {
       const c = await ensureConv();
+      if (gen !== cardGenRef.current || ctl.signal.aborted) return;
       let text = q;
       if (!c.primed) {
         // The first question carries the card, so the assistant knows what's being asked about.
@@ -825,37 +856,55 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       }
       let acc = "";
       let failed = "";
-      await agentApi.send(c.id, { text, attachments: attached ? [attached.id] : [], model: c.model, page: appPath() + location.search, view: currentView() }, (e) => {
-        if (e.type === "text") {
-          acc += e.delta;
-          setLast((m) => ({ ...m, text: acc }));
-        } else if (e.type === "error") failed = e.error;
-        else if (e.type === "done") {
-          const content = e.message.content as { text?: string; error?: string };
-          if (content.text) acc = content.text;
-          if (content.error && !acc) failed = content.error;
-        }
-      });
+      await agentApi.send(
+        c.id,
+        { text, attachments: attached ? [attached.id] : [], model: c.model, page: appPath() + location.search, view: currentView() },
+        (e) => {
+          if (gen !== cardGenRef.current || ctl.signal.aborted) return;
+          if (e.type === "text") {
+            acc += e.delta;
+            setLast((m) => ({ ...m, text: acc }));
+          } else if (e.type === "error") failed = e.error;
+          else if (e.type === "done") {
+            const content = e.message.content as { text?: string; error?: string };
+            if (content.text) acc = content.text;
+            if (content.error && !acc) failed = content.error;
+          }
+        },
+        ctl.signal,
+      );
+      if (gen !== cardGenRef.current || ctl.signal.aborted) return;
       c.primed = true;
       setAttached(null);
       if (failed && !acc) notifyEtudeAiQuotaExhausted(failed);
       setLast(() => (failed && !acc ? { text: t("study.chat.answerError", { error: failed }), rawError: failed, error: true } : { text: acc || "…" }));
     } catch (e) {
+      if (gen !== cardGenRef.current || ctl.signal.aborted) return;
       const msg = (e as Error).message;
       notifyEtudeAiQuotaExhausted(msg);
       setLast(() => ({ text: msg, error: true }));
     } finally {
-      setAsking(false);
-      requestAnimationFrame(() => { sizePad(); glide(maxScroll()); });
+      if (askAbortRef.current === ctl) askAbortRef.current = null;
+      if (gen === cardGenRef.current) {
+        setAsking(false);
+        requestAnimationFrame(() => {
+          if (gen !== cardGenRef.current) return;
+          sizePad();
+          glide(maxScroll());
+        });
+      }
     }
   }, [card, asking, attached, result, feedback?.text, sizePad]);
 
   const askAttach = useCallback(async (f: File) => {
+    const gen = cardGenRef.current;
     try {
       const c = await ensureConv();
       const meta = await agentApi.upload(c.id, f);
+      if (gen !== cardGenRef.current) return;
       setAttached({ id: meta.id, name: meta.name });
     } catch (e) {
+      if (gen !== cardGenRef.current) return;
       toast.error((e as Error).message);
     }
   }, []);
@@ -905,11 +954,20 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (rootRef.current?.closest(".notes-split.is-multi .note-pane:not(.is-focus)")) return;
+      if (document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"]), [role="menu"]:not([data-state="closed"])')) return;
       if (e.repeat && (["u", "U", "r", "R", "=", "-", "@", "!"].includes(e.key) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"))) return;
-      const t = e.target as HTMLElement;
-      if (t?.closest("input, textarea, [contenteditable]")) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable], [data-agent-panel], [data-minimi-chat], .cm-editor, .excalidraw")) return;
       if (e.key === " " && t?.closest("button")) e.preventDefault();
-      if (e.key === "Escape") return chatting ? backToRating() : focused ? leaveFocus() : navigate("/");
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (chatting) backToRating();
+        else if (focused) leaveFocus();
+        else navigate("/");
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") return onKey("Mod+Enter");
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
         e.preventDefault();

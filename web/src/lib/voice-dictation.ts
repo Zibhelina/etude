@@ -535,10 +535,11 @@ export async function fetchTtsCatalog(): Promise<TtsCatalog> {
   return { hasKey, models: sortTtsModels(FALLBACK_TTS_MODELS) };
 }
 
-export async function synthesizeSpeech(opts: { text: string; model: string; voice?: string | null }): Promise<Blob> {
+export async function synthesizeSpeech(opts: { text: string; model: string; voice?: string | null; signal?: AbortSignal }): Promise<Blob> {
   const res = await etudeFetch("/api/agent/tts/speak", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    signal: opts.signal,
     body: JSON.stringify({
       text: opts.text,
       model: opts.model,

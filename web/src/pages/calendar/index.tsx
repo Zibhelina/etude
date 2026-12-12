@@ -122,7 +122,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return (
     el.isContentEditable ||
     /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) ||
-    Boolean(el.closest?.("[contenteditable=true], .cm-editor, iframe, .excalidraw"))
+    Boolean(el.closest?.("[contenteditable=true], .cm-editor, iframe, .excalidraw, [data-agent-panel], [data-minimi-chat]"))
   );
 }
 
@@ -434,28 +434,34 @@ export function CalendarPage() {
     };
   }, [searchQuery, agendaItems, calMap, tag]);
 
-  // Keyboard shortcuts (inactive while typing or when a dialog is open).
+  // Keyboard shortcuts (inactive while typing, unfocused in split view, or when a dialog is open).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.isComposing) return;
+      if (shellRef.current?.closest(".notes-split.is-multi .note-pane:not(.is-focus)")) return;
+      const hasOverlay = !!document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"]), [role="menu"]:not([data-state="closed"])');
       if (e.key === "Escape") {
         if (popover) {
+          e.preventDefault();
           setPopover(null);
           return;
         }
+        if (hasOverlay) return;
         if (searchOpen || mobileSearchOpen) {
+          e.preventDefault();
           setSearchOpen(false);
           setMobileSearchOpen(false);
           searchRef.current?.blur();
           return;
         }
         if (isRailOverlay && railOpen) {
+          e.preventDefault();
           setRailOpen(false);
         }
         return;
       }
       if (isTypingTarget(e.target)) return;
-      if (document.querySelector('[role="dialog"]')) return;
+      if (hasOverlay) return;
 
       const low = e.key.toLowerCase();
       if (low === "d") {

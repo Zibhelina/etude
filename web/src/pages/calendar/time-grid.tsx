@@ -21,6 +21,7 @@ import {
   packSpanBars,
   packTimedEvents,
   safeTag,
+  wallClockIsoOnDay,
   type OverlayPrefs,
   type SpanBarItem,
 } from "./calendar-utils";
@@ -212,10 +213,7 @@ export function TimeGrid({
     return { col, min };
   };
 
-  const toIsoOnCol = (colIdx: number, minutes: number) => {
-    const d = fromDayKey(dayKeys[colIdx]);
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, Math.round(minutes), 0, 0).toISOString();
-  };
+  const toIsoOnCol = (colIdx: number, minutes: number) => wallClockIsoOnDay(dayKeys[colIdx], minutes);
 
   // Global pointer move/up listeners only while a drag is active.
   useEffect(() => {

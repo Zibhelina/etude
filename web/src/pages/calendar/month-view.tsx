@@ -149,6 +149,17 @@ export function MonthView({
 
   const overflowPresence = usePresence(Boolean(overflow), EXIT_MS.pop);
   const shownOverflow = useRetainedValue(overflow, overflowPresence.mounted);
+  useEffect(() => {
+    if (!overflow) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOverflow(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [overflow]);
   const overflowItems = shownOverflow ? allByDay.get(shownOverflow.day) ?? [] : [];
   const overflowPos = shownOverflow
     ? {
@@ -586,6 +597,7 @@ export function MonthView({
             role="dialog"
             aria-label={`Events on ${shownOverflow.day}`}
             {...overflowPresence.props}
+            data-state={overflow ? "open" : overflowPresence.state}
           >
             <div className="mb-2 flex items-center justify-between">
               <button

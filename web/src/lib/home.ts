@@ -1,9 +1,8 @@
 // Client types, API helpers, discovery collapse preferences, and Library sidebar due-badge state for Home.
 import { useSyncExternalStore } from "react";
-import { jsonFetch } from "./http";
-import { withBase } from "./router";
-import type { HomeRecentItem } from "./home-notes";
-export type { HomeRecentItem } from "./home-notes";
+import { jsonFetch } from "./http.ts";
+import type { HomeRecentItem } from "./home-notes.ts";
+export type { HomeRecentItem } from "./home-notes.ts";
 
 export type HomeState = "blank" | "early" | "seasoned" | "caught_up" | "returning";
 
@@ -79,14 +78,14 @@ export interface SpreadBacklogResult {
   count: number;
   days: number;
   token: string;
-  previous: { cardId: number; due: string; syncDue?: string | null; syncDueAt?: string | null }[];
+  previous: { cardId: number; due: string; spreadDue?: string; syncDue?: string | null; syncDueAt?: string | null }[];
 }
 
 const EARLY_HIDE_KEY = "etude.home.hideEarlyDiscovery";
 const SEASONED_SHOW_KEY = "etude.home.showSeasonedDiscovery";
 
 async function callHome<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
-  const { res, data } = await jsonFetch<T & { error?: string }>(method, withBase(path), body);
+  const { res, data } = await jsonFetch<T & { error?: string }>(method, path, body);
   if (!res.ok) {
     throw new Error((data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : null) || `${res.status} ${res.statusText}`);
   }

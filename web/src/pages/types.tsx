@@ -266,7 +266,7 @@ function TypeLibrary() {
 
       {/* search, filters and grouping */}
       <div className="mt-6 flex flex-wrap items-center gap-2.5">
-        <label className={cn("types-search relative flex h-11 items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)]", searching || query ? "w-full sm:w-64" : "w-11 sm:w-64")}>
+        <label className={cn("types-search relative flex h-11 items-center overflow-hidden rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)]", searching || query ? "w-full sm:w-64" : "w-11 sm:w-64")}>
           <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground" />
           <input
             ref={search}
@@ -282,7 +282,10 @@ function TypeLibrary() {
             }}
             placeholder={tr("editor.types.searchPlaceholder")}
             aria-label={tr("editor.types.searchPlaceholder")}
-            className="h-full w-full min-w-0 rounded-full bg-transparent pr-10 pl-10 text-[15px] outline-none placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
+            className={cn(
+              "h-full w-full min-w-0 rounded-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground",
+              searching || query ? "pl-10 pr-10" : "pl-10 pr-0 sm:pr-10",
+            )}
           />
           {query && (
             <button className="absolute right-1.5 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label={tr("editor.common.clearSearch")}><X className="size-4" /></button>

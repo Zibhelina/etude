@@ -245,9 +245,11 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const listRef = useRef<HTMLDivElement>(null);
   // The card drawer's width: dragged by its left edge, remembered per device size, double-click resets.
   const drawerRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const [pageEl, setPageEl] = useState<HTMLDivElement | null>(null);
   const setPageNode = useCallback((el: HTMLDivElement | null) => {
+    rootRef.current = el;
     pageRef.current = el;
     setPageEl(el);
   }, []);
@@ -387,9 +389,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (rootRef.current?.closest(".notes-split.is-multi .note-pane:not(.is-focus)")) return;
       const t = e.target as HTMLElement | null;
+      if (t?.closest("[data-agent-panel], [data-minimi-chat], .excalidraw")) return;
       const typing = !!t?.closest("input, textarea, select, [contenteditable=true], .cm-editor");
-      const overlay = !!document.querySelector("[role=dialog], [role=menu], [role=alertdialog]");
+      const overlay = !!document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="menu"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])');
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchRef.current?.focus();
@@ -397,9 +402,21 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         return;
       }
       if (e.key === "Escape" && !overlay) {
-        if (typing && t === searchRef.current) return void searchRef.current?.blur();
-        if (selecting) return endSelect();
-        if (selected) return setSelected(null);
+        if (typing && t === searchRef.current) {
+          e.preventDefault();
+          searchRef.current?.blur();
+          return;
+        }
+        if (selecting) {
+          e.preventDefault();
+          endSelect();
+          return;
+        }
+        if (selected) {
+          e.preventDefault();
+          setSelected(null);
+          return;
+        }
         return;
       }
       if (typing || overlay || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -710,7 +727,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   // An empty library: one page, no split, search or chips.
   if (library === 0 && !rows.length)
     return (
-      <div className={cn(H, "overflow-y-auto")}>
+      <div ref={rootRef} className={cn(H, "overflow-y-auto")}>
         <div className={cn("browse-page mx-auto w-full max-w-5xl pb-24", phone ? "px-5 pt-[calc(0.5rem+env(safe-area-inset-top))]" : "px-4 pt-6 sm:px-8 sm:pt-10")}>
           {header}
           <div className="flex flex-col items-center gap-2.5 px-5 pt-[90px] pb-10 text-center text-[14.5px] text-muted-foreground max-md:pt-[70px]">
@@ -730,7 +747,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   // Nothing matches the search: one column with the message under the search.
   if (loaded && !rows.length && !error && library !== 0 && !phone)
     return (
-      <div className={cn(H, "overflow-y-auto")}>
+      <div ref={rootRef} className={cn(H, "overflow-y-auto")}>
         <div className="browse-page mx-auto w-full max-w-5xl px-4 pt-6 pb-24 sm:px-8 sm:pt-10">
           {header}{desktopFilterBar}{noMatch}
         </div>
@@ -766,7 +783,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   // Phones: the list, then the card as its own page.
   if (phone)
     return (
-      <div className={cn(H, "flex min-w-0")}>
+      <div ref={rootRef} className={cn(H, "flex min-w-0")}>
         {!selected && (
           <section className="block min-h-0 w-full min-w-0 overflow-y-auto px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] [&>*]:shrink-0">
             <PhoneBrowseNav current="cards" />

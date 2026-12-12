@@ -31,14 +31,25 @@ export type SpellManifest = Partial<Record<PlannedLocale, SpellManifestEntry>>;
 const SUPPORTED_SET = new Set<string>(SUPPORTED_SPELL_LOCALES);
 const BOUNDARY_RE = /[ ,.;:!?)]/;
 
-function computeBaseUrl(): string {
-  const base = import.meta.env.BASE_URL || "./";
-  const origin =
-    typeof globalThis.location !== "undefined" && globalThis.location.href
-      ? globalThis.location.href
-      : "http://localhost/";
-  const href = new URL(base, origin).href;
+export function resolveSpellBaseUrl(
+  rawBase: string | undefined,
+  loc?: { href?: string; origin?: string } | null,
+): string {
+  const base = rawBase || "./";
+  const anchor = base.startsWith(".")
+    ? loc?.origin && loc.origin !== "null"
+      ? `${loc.origin}/`
+      : loc?.href || "http://localhost/"
+    : loc?.href || (loc?.origin && loc.origin !== "null" ? `${loc.origin}/` : "http://localhost/");
+  const href = new URL(base, anchor).href;
   return href.endsWith("/") ? href : `${href}/`;
+}
+
+function computeBaseUrl(): string {
+  return resolveSpellBaseUrl(
+    import.meta.env.BASE_URL,
+    typeof globalThis.location !== "undefined" ? globalThis.location : null,
+  );
 }
 
 // ---------------------------------------------------------------- Status store

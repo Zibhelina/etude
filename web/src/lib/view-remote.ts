@@ -4,7 +4,7 @@
 // app goes to the Notebook.
 import { api, type ViewCommand, type ViewShell } from "@/lib/api";
 import { isRealtimeConnected, onRealtimeState, subscribeView } from "@/lib/realtime";
-import { navigate } from "@/lib/router";
+import { appPath, navigate } from "@/lib/router";
 import { isLocal } from "@/lib/transport";
 
 type Handler = (cmd: ViewCommand) => Promise<void> | void;
@@ -13,7 +13,7 @@ let shellHandler: Handler | null = null;
 let waiting: (ViewCommand & { seq: number })[] = [];
 let applied: number | undefined;
 let failed: { seq: number; error: string } | undefined;
-let route = typeof location === "undefined" ? "/" : location.pathname + location.search;
+let route = typeof location === "undefined" ? "/" : appPath() + location.search;
 let panes: unknown[] = [];
 let shell: ViewShell | undefined;
 let heard = false;

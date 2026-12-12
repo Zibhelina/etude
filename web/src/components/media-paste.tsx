@@ -18,9 +18,8 @@ export function MediaPasteProvider({ children, onPendingChange }: { children: Re
   }, []);
   const copy = useCallback<ImportPaste>((data, format) => {
     let paste;
-    try { paste = readMediaPaste(data); } catch (e) {
-      toast.error(t("media.paste.failed"), { description: (e as Error).message });
-      return Promise.reject(e);
+    try { paste = readMediaPaste(data); } catch {
+      return null;
     }
     if (!paste) return null;
     pending.current++;

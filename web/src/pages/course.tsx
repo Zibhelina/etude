@@ -72,6 +72,7 @@ export function CoursePage({ id }: { id: string }) {
   courseRef.current = course;
   const saveTimer = useRef<number | null>(null);
   const pendingSave = useRef<Record<string, unknown> | null>(null);
+  const resettingRef = useRef(false);
 
   useEffect(() => {
     if (!id) {
@@ -158,6 +159,7 @@ export function CoursePage({ id }: { id: string }) {
         return;
       }
       if (d.kind === "save" || d.kind === "progress") {
+        if (resettingRef.current) return;
         const s = d.summary && typeof d.summary === "object" ? d.summary : {};
         const next: Record<string, unknown> = {
           ...(d.kind === "save" && d.state && typeof d.state === "object" ? { state: d.state } : {}),
@@ -205,6 +207,12 @@ export function CoursePage({ id }: { id: string }) {
 
   const resetProgress = async () => {
     if (!course) return;
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    pendingSave.current = null;
+    resettingRef.current = true;
     setBusy(true);
     try {
       await api.resetCourseProgress(course.id);
@@ -215,6 +223,7 @@ export function CoursePage({ id }: { id: string }) {
     } catch (e) {
       toast.error(t("decks.courses.resetError"), { description: (e as Error).message });
     } finally {
+      resettingRef.current = false;
       setBusy(false);
     }
   };
@@ -231,6 +240,11 @@ export function CoursePage({ id }: { id: string }) {
 
   const removeCourse = async () => {
     if (!course) return;
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    pendingSave.current = null;
     setBusy(true);
     try {
       await api.removeCourse(course.id);

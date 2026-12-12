@@ -3,6 +3,7 @@
 // screens do: a deck's page per deck, a study session per deck or search.
 import { createContext, useContext } from "react";
 import { LocationContext } from "@/lib/router";
+import { safeDecodeURIComponent } from "@/lib/http";
 import { screenOf } from "@/lib/screen-tabs";
 import { StartPage } from "@/pages/start";
 import { DecksPage } from "@/pages/decks";
@@ -48,7 +49,7 @@ function page(route: string, t: ReturnType<typeof useI18n>["t"]): React.ReactNod
   if (path === "/deck") return <DeckPage key={`d|${params.get("name")}`} name={params.get("name") ?? ""} />;
   if (path === "/home") return <DeckHomePage key={`h|${deck}`} name={deck ?? ""} />;
   if (path === "/browse") return <BrowsePage key="browse" initialQuery={q ?? ""} openItem={params.get("item")} />;
-  if (path.startsWith("/types")) return <TypesPage key="types" id={path.split("/")[2] ? decodeURIComponent(path.split("/")[2]) : null} />;
+  if (path.startsWith("/types")) return <TypesPage key="types" id={path.split("/")[2] ? safeDecodeURIComponent(path.split("/")[2]) : null} />;
   if (path === "/stats") return <StatsPage key={`st|${deck}`} deck={deck} />;
   if (path === "/agenda" || path === "/calendar") return <AgendaPage key="calendar" />;
   if (path === "/settings") return <SettingsPage key="settings" />;

@@ -215,6 +215,16 @@ function dockField(raw: unknown): DockField | null {
   };
 }
 
+/** Only auto-focus a sandboxed card iframe when the host document is focused and has user activation. */
+export function canAutoFocusCardFrame(
+  doc: Pick<Document, "hasFocus" | "visibilityState"> | undefined = typeof document !== "undefined" ? document : undefined,
+  nav: { userActivation?: { hasBeenActive: boolean } } | undefined = typeof navigator !== "undefined" ? navigator : undefined,
+): boolean {
+  if (!doc || doc.visibilityState === "hidden" || !doc.hasFocus()) return false;
+  if (nav?.userActivation) return nav.userActivation.hasBeenActive;
+  return true;
+}
+
 export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(props, ref) {
   const { t: translate } = useI18n();
   const iframe = useRef<HTMLIFrameElement>(null);
@@ -333,7 +343,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
             .catch(() => ({}))
             .then((prefs) => {
               const i18n = cardStrings();
-              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true });
+              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false && canAutoFocusCardFrame(), dock: p.dock === true });
             });
           break;
         case "record": {
@@ -363,7 +373,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
         case "mounted":
           setLoaded(true);
           p.onMounted?.();
-          if ((p.mode ?? "answer") === "answer" && p.autoFocus !== false) {
+          if ((p.mode ?? "answer") === "answer" && p.autoFocus !== false && canAutoFocusCardFrame()) {
             // The card's field is placed on screen by onField, not by the frame scrolling into view.
             iframe.current?.focus({ preventScroll: true });
             post({ type: "focus" });

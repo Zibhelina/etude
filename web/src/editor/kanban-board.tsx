@@ -897,7 +897,7 @@ function CardSheet({
     // Esc closes the card, unless a menu is open over it (the slash menu, a label or colour menu): that closes first.
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (document.querySelector(".note-slash-host:not([data-closing]), [data-radix-popper-content-wrapper]")) return;
+      if (document.body.classList.contains("note-image-lightbox-open") || document.querySelector(".note-slash-host:not([data-closing]), [data-radix-popper-content-wrapper]")) return;
       e.preventDefault();
       e.stopPropagation();
       closeRef.current();

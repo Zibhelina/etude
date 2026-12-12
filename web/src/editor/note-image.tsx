@@ -1,17 +1,19 @@
 // Resizable, alignable image block for native Etude pages: side + corner drag handles with live size readout,
-// double-click reset to original size, and a floating quick bar for width presets (25/50/75/100%) and alignment.
-import { useEffect, useRef, useState } from "react";
+// double-click reset to original size, click-to-preview semi-fullscreen lightbox, and a zero-delay floating
+// quick bar for width presets (25/50/75/100%) and alignment.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
 import Image from "@tiptap/extension-image";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/core";
-import { AlignCenter, AlignLeft, AlignRight, RotateCcw } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, RotateCcw, X } from "lucide-react";
 import { acquireBlobUrl, ownPath } from "@/lib/local-url";
 import { isLocal } from "@/lib/transport";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import {
   computeResizedWidth,
   IMAGE_WIDTH_PRESETS,
@@ -21,6 +23,8 @@ import {
   type ImageAlign,
   type ImageResizeEdge,
 } from "./image-resize-math";
+
+const IMG_LAYOUT_EVENT = "etude:note-img-layout";
 
 /** Remembers natural dimensions of loaded images so remounting a note reserves the exact box before decode. */
 const imageSizeCache = new Map<string, { w: number; h: number }>();
@@ -68,6 +72,111 @@ const ALIGN_BUTTONS: { id: ImageAlign; Icon: typeof AlignLeft }[] = [
   { id: "right", Icon: AlignRight },
 ];
 
+/** Semi-fullscreen lightbox when clicking directly on an image in a note. */
+function NoteImageLightbox({
+  open,
+  src,
+  alt,
+  natural,
+  onClose,
+}: {
+  open: boolean;
+  src: string | undefined;
+  alt: string;
+  natural: { w: number; h: number } | null;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const active = open && Boolean(src);
+  const presence = usePresence(active, EXIT_MS.modal);
+  const shown = useRetainedValue(active && src ? { src, alt, natural } : null, presence.mounted);
+  const [vp, setVp] = useState(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 1280,
+    h: typeof window !== "undefined" ? window.innerHeight : 800,
+  }));
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(natural);
+
+  useEffect(() => {
+    setDims(natural);
+  }, [natural, src]);
+
+  useEffect(() => {
+    if (!active) return;
+    document.body.classList.add("note-image-lightbox-open");
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    onResize();
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.body.classList.remove("note-image-lightbox-open");
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [active, onClose]);
+
+  if (!presence.mounted || !shown) return null;
+
+  const size = dims ?? shown.natural;
+  let boxStyle: React.CSSProperties | undefined;
+  if (size && size.w > 0 && size.h > 0) {
+    const maxW = Math.max(200, vp.w * 0.92);
+    const maxH = Math.max(200, vp.h * 0.92);
+    const scale = Math.min(maxW / size.w, maxH / size.h, 2.5);
+    boxStyle = {
+      width: `${Math.round(size.w * scale)}px`,
+      height: `${Math.round(size.h * scale)}px`,
+    };
+  }
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      data-state={presence.state}
+      data-closing={presence.closing ? "" : undefined}
+      aria-hidden={presence.closing || undefined}
+      inert={presence.closing || undefined}
+      aria-label={shown.alt || t("agent.rich.pictureAria")}
+      className="et-modal-scrim fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center overflow-hidden bg-black/85 p-4 backdrop-blur-sm"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      <img
+        src={shown.src}
+        alt={shown.alt}
+        draggable={false}
+        style={boxStyle}
+        onLoad={(e) => {
+          const el = e.currentTarget;
+          if (el.naturalWidth > 0 && el.naturalHeight > 0) setDims({ w: el.naturalWidth, h: el.naturalHeight });
+        }}
+        onAnimationEnd={presence.onAnimationEnd}
+        className="et-modal-box max-h-[92dvh] max-w-[92vw] min-h-0 min-w-0 rounded-xl object-contain shadow-2xl"
+      />
+      <button
+        type="button"
+        aria-label={t("agent.close")}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
+        className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+      >
+        <X className="size-4" />
+      </button>
+    </div>,
+    document.body,
+  );
+}
+
 function NoteImageView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { t } = useI18n();
   const editable = editor.isEditable;
@@ -82,20 +191,39 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
   const frameRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
+  const justResizedRef = useRef(false);
+  const justResizedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasSelectedOnDownRef = useRef(false);
   const [loaded, setLoaded] = useState(false);
+  const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(() => (src ? imageSizeCache.get(src) ?? null : null));
   const [live, setLive] = useState<{ width: number; percent: number; snappedTo: string | null } | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
-  useEffect(() => () => dragCleanupRef.current?.(), []);
+  useEffect(
+    () => () => {
+      dragCleanupRef.current?.();
+      if (justResizedTimerRef.current) clearTimeout(justResizedTimerRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
-      if (src) rememberImageSize(src, el.naturalWidth, el.naturalHeight);
+      const sz = { w: el.naturalWidth, h: el.naturalHeight };
+      if (src) rememberImageSize(src, sz.w, sz.h);
+      setNaturalSize(sz);
       setLoaded(true);
     } else {
       setLoaded(false);
+      setNaturalSize(src ? imageSizeCache.get(src) ?? null : null);
     }
   }, [resolvedSrc, src]);
+
+  // Notify the floating ImageBar synchronously after alignment/width commits to DOM so it tracks with 0ms delay.
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event(IMG_LAYOUT_EVENT));
+  }, [align, savedWidth, loaded]);
 
   const cached = src && savedWidth == null ? imageSizeCache.get(src) : undefined;
   const displayWidth = live ? live.width : savedWidth;
@@ -108,7 +236,10 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     e.stopPropagation();
 
     const pos = typeof getPos === "function" ? getPos() : undefined;
-    if (typeof pos === "number") editor.commands.setNodeSelection(pos);
+    if (typeof pos === "number") {
+      editor.commands.setNodeSelection(pos);
+      editor.view.focus();
+    }
 
     const frame = frameRef.current;
     const block = blockRef.current;
@@ -129,6 +260,7 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     const x0 = e.clientX;
     const y0 = e.clientY;
 
+    let moved = false;
     let latest: { width: number; percent: number; snappedTo: string | null } | null = null;
     const cursorClass =
       edge === "corner-br"
@@ -139,6 +271,7 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     document.body.classList.add(cursorClass, "note-resizing-img");
 
     const move = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientX - x0) > 2 || Math.abs(ev.clientY - y0) > 2) moved = true;
       const res = computeResizedWidth({
         edge,
         align,
@@ -167,12 +300,20 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
 
     const finish = () => {
       cleanup();
+      if (moved) {
+        justResizedRef.current = true;
+        if (justResizedTimerRef.current) clearTimeout(justResizedTimerRef.current);
+        justResizedTimerRef.current = setTimeout(() => {
+          justResizedRef.current = false;
+        }, 250);
+      }
       if (latest) {
         // Keep full-width images responsive when they naturally fill the column.
         const nextWidth = latest.width >= Math.round(col) - 2 && (naturalW == null || naturalW >= col - 4) ? null : latest.width;
         updateAttributes({ width: nextWidth, height: null });
       }
       setLive(null);
+      window.dispatchEvent(new Event(IMG_LAYOUT_EVENT));
     };
 
     dragCleanupRef.current?.();
@@ -189,11 +330,51 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
     updateAttributes({ width: null, height: null });
   };
 
-  const selectSelf = () => {
-    if (!editable) return;
+  const onFramePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest?.(".note-img-rs, .note-img-rs-corner")) {
+      wasSelectedOnDownRef.current = false;
+      return;
+    }
+    if (!editable) {
+      wasSelectedOnDownRef.current = true;
+      return;
+    }
     const pos = typeof getPos === "function" ? getPos() : undefined;
-    if (typeof pos === "number") editor.commands.setNodeSelection(pos);
+    const cur = editor.state.selection;
+    wasSelectedOnDownRef.current =
+      editor.view.hasFocus() &&
+      typeof pos === "number" &&
+      cur instanceof NodeSelection &&
+      cur.from === pos;
   };
+
+  const onFrameClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest?.(".note-img-rs, .note-img-rs-corner")) return;
+    if (justResizedRef.current || document.body.classList.contains("note-resizing-img") || document.body.classList.contains("note-dragging-block")) return;
+
+    // 1st click selects the image (showing outline + size/align toolbar); 2nd click (while selected, or
+    // double-click, or 1st click in read-only mode) opens the 100% semi-fullscreen preview.
+    if (editable && !wasSelectedOnDownRef.current) {
+      const pos = typeof getPos === "function" ? getPos() : undefined;
+      if (typeof pos === "number") {
+        editor.commands.setNodeSelection(pos);
+        editor.view.focus();
+      }
+      return;
+    }
+
+    if (!resolvedSrc) return;
+    e.preventDefault();
+    e.stopPropagation();
+    wasSelectedOnDownRef.current = false;
+    // Blur editor so the selection toolbar does not linger behind or after closing the semi-fullscreen preview.
+    (editor.view.dom as HTMLElement).blur();
+    setLightboxOpen(true);
+  };
+
+  const closeLightbox = useCallback(() => setLightboxOpen(false), []);
 
   const imgStyle: React.CSSProperties | undefined =
     !loaded && cached && displayWidth == null
@@ -207,6 +388,13 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
       ref={blockRef}
       className={cn("note-img-block", selected && "is-selected", live && "is-resizing")}
       data-align={align}
+      onMouseDown={(e: React.MouseEvent) => {
+        if ((e.target as HTMLElement | null)?.closest?.(".note-img-frame")) return;
+        // Clicking the empty horizontal space beside a resized image deselects it instead of re-focusing it.
+        e.preventDefault();
+        e.stopPropagation();
+        (editor.view.dom as HTMLElement).blur();
+      }}
     >
       <div
         ref={frameRef}
@@ -220,7 +408,8 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
             e.preventDefault();
           }
         }}
-        onClick={selectSelf}
+        onPointerDown={onFramePointerDown}
+        onClick={onFrameClick}
       >
         <img
           ref={imgRef}
@@ -231,7 +420,11 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
           style={imgStyle}
           onLoad={(e) => {
             const el = e.currentTarget;
-            if (src && el.naturalWidth > 0 && el.naturalHeight > 0) rememberImageSize(src, el.naturalWidth, el.naturalHeight);
+            if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+              const sz = { w: el.naturalWidth, h: el.naturalHeight };
+              if (src) rememberImageSize(src, sz.w, sz.h);
+              setNaturalSize(sz);
+            }
             setLoaded(true);
           }}
         />
@@ -246,6 +439,7 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
               title={resizeTitle}
               className="note-img-rs note-img-rs-l"
               onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
               onPointerDown={startResize("left")}
               onDoubleClick={resetSize}
             />
@@ -258,6 +452,7 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
               title={resizeTitle}
               className="note-img-rs note-img-rs-r"
               onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
               onPointerDown={startResize("right")}
               onDoubleClick={resetSize}
             />
@@ -268,6 +463,7 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
               title={resizeTitle}
               className={cn("note-img-rs-corner", corner === "corner-bl" ? "is-bl" : "is-br")}
               onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
               onPointerDown={startResize(corner)}
               onDoubleClick={resetSize}
             />
@@ -279,33 +475,59 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
           </div>
         )}
       </div>
+      <NoteImageLightbox
+        open={lightboxOpen}
+        src={resolvedSrc}
+        alt={alt}
+        natural={naturalSize}
+        onClose={closeLightbox}
+      />
     </NodeViewWrapper>
   );
 }
 
-/** Floating quick bar when an image is selected: width presets (25/50/75/100%), original-size reset, and alignment. */
+/** Zero-delay floating quick bar when an image is selected: width presets (25/50/75/100%), original-size reset,
+ * and alignment. Syncs position synchronously on alignment/width changes and hides immediately when unfocused
+ * or when no image is selected. */
 export function ImageBar({ editor }: { editor: Editor }) {
   const { t } = useI18n();
   const [, bump] = useState(0);
+  const [focused, setFocused] = useState(() => editor.view.hasFocus());
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onUpdate = () => bump((n) => n + 1);
+    const onUpdate = () => {
+      if (editor.isDestroyed) return;
+      setFocused(editor.view.hasFocus());
+      bump((n) => n + 1);
+    };
+    const onFocus = () => setFocused(true);
+    const onBlur = () => setFocused(false);
     editor.on("selectionUpdate", onUpdate);
     editor.on("transaction", onUpdate);
+    editor.on("focus", onFocus);
+    editor.on("blur", onBlur);
     return () => {
       editor.off("selectionUpdate", onUpdate);
       editor.off("transaction", onUpdate);
+      editor.off("focus", onFocus);
+      editor.off("blur", onBlur);
     };
   }, [editor]);
 
   const sel = editor.state.selection;
-  const imgNode = sel instanceof NodeSelection && sel.node.type.name === "image" ? sel.node : null;
+  const nodeSel = sel instanceof NodeSelection && sel.node.type.name === "image" ? sel : null;
+  const imgPos = nodeSel ? nodeSel.from : null;
+  const imgNode = nodeSel ? nodeSel.node : null;
   const savedWidth = imgNode ? normalizeImageWidth(imgNode.attrs.width) : null;
   const align: ImageAlign = imgNode ? normalizeImageAlign(imgNode.attrs.align) ?? "left" : "left";
+  const visible = Boolean(editor.isEditable && focused && imgNode && imgPos !== null);
 
-  const metrics = () => {
-    if (!(sel instanceof NodeSelection) || sel.node.type.name !== "image") return null;
-    const dom = editor.view.nodeDOM(sel.from) as HTMLElement | null;
+  const metrics = useCallback(() => {
+    if (editor.isDestroyed) return null;
+    const cur = editor.state.selection;
+    if (!(cur instanceof NodeSelection) || cur.node.type.name !== "image") return null;
+    const dom = editor.view.nodeDOM(cur.from) as HTMLElement | null;
     if (!dom) return null;
     const frame = dom.querySelector<HTMLElement>(".note-img-frame") ?? dom;
     const img = frame.querySelector<HTMLImageElement>("img");
@@ -313,11 +535,88 @@ export function ImageBar({ editor }: { editor: Editor }) {
     const col = dom.getBoundingClientRect().width / z || 720;
     const curW = frame.getBoundingClientRect().width / z || col;
     const naturalW = img && img.naturalWidth > 0 ? img.naturalWidth : null;
-    return { col, curW, naturalW, frame };
-  };
+    return { col, curW, naturalW, frame, dom };
+  }, [editor]);
 
-  const m = imgNode ? metrics() : null;
-  const curPct = m ? Math.round((m.curW / Math.max(1, m.col)) * 100) : null;
+  const reposition = useCallback(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const info = metrics();
+    if (!info) {
+      bar.style.visibility = "hidden";
+      return;
+    }
+    const fr = info.frame.getBoundingClientRect();
+    if (fr.width <= 0 || fr.height <= 0 || fr.bottom < 48 || fr.top > window.innerHeight) {
+      bar.style.visibility = "hidden";
+      return;
+    }
+    const bw = bar.offsetWidth || 280;
+    const bh = bar.offsetHeight || 38;
+    const left = Math.min(Math.max(8, fr.left + fr.width / 2 - bw / 2), Math.max(8, window.innerWidth - bw - 8));
+    const aboveTop = fr.top - bh - 8;
+    const top = aboveTop >= 56 ? aboveTop : Math.min(Math.max(8, window.innerHeight - bh - 8), fr.bottom + 8);
+    bar.style.left = `${Math.round(left)}px`;
+    bar.style.top = `${Math.round(top)}px`;
+    bar.style.visibility = "visible";
+  }, [metrics]);
+
+  // Synchronously track the image frame on render, align/width changes, ResizeObserver, scroll, and resize.
+  useLayoutEffect(() => {
+    if (!visible) return;
+    reposition();
+    const info = metrics();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(reposition) : null;
+    if (ro && info) {
+      ro.observe(info.frame);
+      ro.observe(info.dom);
+      if (barRef.current) ro.observe(barRef.current);
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (barRef.current?.contains(target)) return;
+      if (info?.frame.contains(target)) return;
+      // Clicking anywhere outside the selected image's frame and toolbar (including the empty space
+      // beside a resized image or outside the editor) hides the bar immediately, without blocking
+      // switching selection to another image frame.
+      if (!editor.view.dom.contains(target) || (target.closest(".note-img-block") && !target.closest(".note-img-frame"))) {
+        (editor.view.dom as HTMLElement).blur();
+      }
+      if (!editor.view.dom.contains(target) || !target.closest(".note-img-frame")) setFocused(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.body.classList.contains("note-image-lightbox-open")) {
+        (editor.view.dom as HTMLElement).blur();
+        setFocused(false);
+      }
+    };
+    window.addEventListener(IMG_LAYOUT_EVENT, reposition);
+    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("resize", reposition);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener(IMG_LAYOUT_EVENT, reposition);
+      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [visible, imgPos, savedWidth, align, metrics, reposition, editor]);
+
+  if (!visible) return null;
+
+  const m = metrics();
+  const effW = m
+    ? savedWidth != null
+      ? Math.min(m.col, savedWidth)
+      : m.naturalW != null
+        ? Math.min(m.col, m.naturalW)
+        : m.curW
+    : null;
+  const curPct = m && effW != null ? Math.round((effW / Math.max(1, m.col)) * 100) : null;
 
   const patchImage = (patch: Record<string, unknown>) => {
     const cur = editor.state.selection;
@@ -327,6 +626,8 @@ export function ImageBar({ editor }: { editor: Editor }) {
     tr.setSelection(NodeSelection.create(tr.doc, pos));
     editor.view.dispatch(tr);
     editor.view.focus();
+    reposition();
+    requestAnimationFrame(reposition);
   };
 
   const applyPreset = (pct: number) => {
@@ -346,28 +647,13 @@ export function ImageBar({ editor }: { editor: Editor }) {
 
   const stop = (e: React.MouseEvent) => e.preventDefault();
 
-  return (
-    <BubbleMenu
-      editor={editor}
-      pluginKey="imageBar"
-      shouldShow={({ editor: e }) =>
-        e.isEditable &&
-        e.isFocused &&
-        e.state.selection instanceof NodeSelection &&
-        e.state.selection.node.type.name === "image"
-      }
-      appendTo={() => document.body}
-      options={{ strategy: "fixed", placement: "top", offset: 8, flip: { padding: 8 }, shift: { padding: 8 } }}
-      getReferencedVirtualElement={() => {
-        const info = metrics();
-        if (!info) return null;
-        return {
-          getBoundingClientRect: () => info.frame.getBoundingClientRect(),
-          getClientRects: () => info.frame.getClientRects(),
-        } as any;
-      }}
-      className="note-bubble note-img-bar"
+  return createPortal(
+    <div
+      ref={barRef}
+      role="toolbar"
       aria-label={t("notes.editor.image.toolbarAria")}
+      className="note-bubble note-img-bar"
+      style={{ visibility: "hidden", left: 0, top: 0 }}
     >
       {IMAGE_WIDTH_PRESETS.map((pct) => {
         const active = curPct != null && Math.abs(curPct - pct) <= 2;
@@ -397,7 +683,7 @@ export function ImageBar({ editor }: { editor: Editor }) {
         disabled={savedWidth == null}
         onMouseDown={stop}
         onClick={resetOriginal}
-        className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-35 disabled:pointer-events-none"
+        className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
       >
         <RotateCcw className="size-3.5" />
       </button>
@@ -423,7 +709,8 @@ export function ImageBar({ editor }: { editor: Editor }) {
           </button>
         );
       })}
-    </BubbleMenu>
+    </div>,
+    document.body,
   );
 }
 

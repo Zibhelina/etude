@@ -5,9 +5,10 @@
 // several blocks selected, the grip of any of them drags them all, and Shift+click on a grip selects up to it.
 import { Extension } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state";
-import { Fragment, type Node as PMNode, type Schema } from "@tiptap/pm/model";
+import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { extendTo, groupAt, moveGroup, type Units } from "./note-blocksel";
+import { isEmptyParagraph, isNoOpTarget, moved, trailingEmptyStart, type Target } from "./note-handle-logic";
 import { cssZoom } from "@/lib/pane-zoom";
 import { scrollerOf, startDragScroll } from "./drag-scroll";
 import { I18N_EVENT, t } from "@/lib/i18n";
@@ -148,27 +149,32 @@ function imageBlockAtFrame(view: EditorView, frame: HTMLElement): { pos: number;
   return found;
 }
 
-/** Locate an image block (top-level or inside a column) whose bounding box covers (x, y). */
-function imageBlockAtPoint(view: EditorView, x: number, y: number): { pos: number; dom: HTMLElement; node: PMNode } | null {
+/** Locate an image block (top-level or inside a column) whose bounding box covers (x, y).
+ * When `pad` is true (hover grip lookup), also matches the left grip gutter beside the image without
+ * stealing exact hits from a neighboring column. */
+function imageBlockAtPoint(view: EditorView, x: number, y: number, pad = true): { pos: number; dom: HTMLElement; node: PMNode } | null {
   const doc = view.state.doc;
-  let found: { pos: number; dom: HTMLElement; node: PMNode } | null = null;
+  let exact: { pos: number; dom: HTMLElement; node: PMNode } | null = null;
+  let padded: { pos: number; dom: HTMLElement; node: PMNode } | null = null;
   const check = (node: PMNode, pos: number) => {
     if (node.type.name !== "image") return;
     const dom = view.nodeDOM(pos) as HTMLElement | null;
     if (!dom) return;
     const r = dom.getBoundingClientRect();
-    if (y >= r.top && y <= r.bottom && x >= r.left - 32 && x <= r.right + 16) found = { pos, dom, node };
+    if (y < r.top || y > r.bottom) return;
+    if (x >= r.left && x <= r.right) exact = { pos, dom, node };
+    else if (pad && !padded && x >= r.left - 28 && x <= r.right + 4) padded = { pos, dom, node };
   };
   let p = 0;
   doc.forEach((child) => {
-    if (found) return;
+    if (exact) return;
     if (child.type.name === "image") check(child, p);
     else if (child.type.name === "columns") {
       let cp = p + 1;
       child.forEach((col) => {
         let bp = cp + 1;
         col.forEach((b) => {
-          if (!found && b.type.name === "image") check(b, bp);
+          if (!exact && b.type.name === "image") check(b, bp);
           bp += b.nodeSize;
         });
         cp += col.nodeSize;
@@ -176,7 +182,104 @@ function imageBlockAtPoint(view: EditorView, x: number, y: number): { pos: numbe
     }
     p += child.nodeSize;
   });
-  return found;
+  return exact ?? padded;
+}
+
+/** Top-level block whose vertical band holds `y`, or the nearest top-level block when `y` falls in a gap
+ * or above/below the content. */
+function topLevelBlockAtY(view: EditorView, y: number): { pos: number; dom: HTMLElement; node: PMNode; rect: DOMRect; above: boolean; below: boolean } | null {
+  const doc = view.state.doc;
+  let best: { pos: number; dom: HTMLElement; node: PMNode; rect: DOMRect; dist: number; above: boolean; below: boolean } | null = null;
+  let p = 0;
+  doc.forEach((child) => {
+    const dom = view.nodeDOM(p) as HTMLElement | null;
+    if (dom && dom.nodeType === 1) {
+      const rect = dom.getBoundingClientRect();
+      const above = y < rect.top;
+      const below = y > rect.bottom;
+      const dist = above ? rect.top - y : below ? y - rect.bottom : 0;
+      if (!best || dist < best.dist) best = { pos: p, dom, node: child, rect, dist, above, below };
+    }
+    p += child.nodeSize;
+  });
+  return best;
+}
+
+/** When `(x, y)` sits in the vertical band of a top-level columns row and horizontally outside or in a gap
+ * between its columns, returns the column and side it maps to. */
+function columnEdgeOrGapAt(view: EditorView, x: number, y: number): { col: { pos: number; dom: HTMLElement; rowPos: number; count: number }; side: "left" | "right" } | null {
+  const doc = view.state.doc;
+  let p = 0;
+  for (let i = 0; i < doc.childCount; i++) {
+    const child = doc.child(i);
+    if (child.type.name === "columns") {
+      const rowDom = view.nodeDOM(p) as HTMLElement | null;
+      if (rowDom) {
+        const rr = rowDom.getBoundingClientRect();
+        if (y >= rr.top && y <= rr.bottom) {
+          const cols: { pos: number; dom: HTMLElement; rect: DOMRect }[] = [];
+          let cp = p + 1;
+          child.forEach((col) => {
+            const cdom = view.nodeDOM(cp) as HTMLElement | null;
+            if (cdom) cols.push({ pos: cp, dom: cdom, rect: cdom.getBoundingClientRect() });
+            cp += col.nodeSize;
+          });
+          if (cols.length) {
+            if (x < cols[0].rect.left) {
+              return { col: { pos: cols[0].pos, dom: cols[0].dom, rowPos: p, count: child.childCount }, side: "left" };
+            }
+            const last = cols[cols.length - 1];
+            if (x > last.rect.right) {
+              return { col: { pos: last.pos, dom: last.dom, rowPos: p, count: child.childCount }, side: "right" };
+            }
+            for (let k = 0; k < cols.length - 1; k++) {
+              const a = cols[k];
+              const b = cols[k + 1];
+              if (x > a.rect.right && x < b.rect.left) {
+                const mid = (a.rect.right + b.rect.left) / 2;
+                return x <= mid
+                  ? { col: { pos: a.pos, dom: a.dom, rowPos: p, count: child.childCount }, side: "right" }
+                  : { col: { pos: b.pos, dom: b.dom, rowPos: p, count: child.childCount }, side: "left" };
+              }
+            }
+          }
+          return null;
+        }
+      }
+    }
+    p += child.nodeSize;
+  }
+  return null;
+}
+
+/** Block hit-test for drag targeting: clamps horizontal coordinates into the text column so margin drags
+ * still target the adjacent block, and falls back to vertical block geometry across gaps. */
+function blockAtForDrag(view: EditorView, x: number, y: number): { pos: number; dom: HTMLElement } | null {
+  const box = view.dom.getBoundingClientRect();
+  const probeX = Math.min(Math.max(x, box.left + 8), box.right - 8);
+  const imgHit = imageBlockAtPoint(view, probeX, y, false);
+  if (imgHit) return { pos: imgHit.pos, dom: imgHit.dom };
+  if (y >= box.top && y <= box.bottom) {
+    const hit = view.posAtCoords({ left: probeX, top: y });
+    if (hit) {
+      const $p = view.state.doc.resolve(hit.inside >= 0 ? hit.inside : hit.pos);
+      let depth = 0;
+      for (let d = 1; d <= $p.depth; d++) {
+        const parent = $p.node(d - 1).type.name;
+        if (parent === "doc" || (parent === "column" && d === 3)) depth = d;
+      }
+      if (depth) {
+        const pos = $p.before(depth);
+        const dom = view.nodeDOM(pos) as HTMLElement | null;
+        if (dom && dom.nodeType === 1) return { pos, dom };
+      } else if ($p.depth === 0 && $p.nodeAfter) {
+        const dom = view.nodeDOM($p.pos) as HTMLElement | null;
+        if (dom && dom.nodeType === 1) return { pos: $p.pos, dom };
+      }
+    }
+  }
+  const fallback = topLevelBlockAtY(view, y);
+  return fallback ? { pos: fallback.pos, dom: fallback.dom } : null;
 }
 
 /** The column (inside a row) around a DOM element, with its position. */
@@ -193,100 +296,108 @@ function columnOf(view: EditorView, el: Element | null): { pos: number; dom: HTM
 
 // ---------------------------------------------------------------- moving blocks and columns
 
-type Moving = { pos: number; node: PMNode; kind: "block" | "column" | "item" | "group"; units?: Units };
-type Target = { kind: "between"; pos: number } | { kind: "sideCol"; pos: number; side: "left" | "right" } | { kind: "sideBlock"; pos: number; side: "left" | "right" };
+export type Moving = { pos: number; node: PMNode; kind: "block" | "column" | "item" | "group"; units?: Units };
 
-/** The page after moving `src` to `tgt`, rebuilt from the old one. A column dropped between blocks becomes plain
- * blocks again (full width), a block dropped at a side makes or joins a row of columns, and a row left with one
- * column turns back into its blocks. Untouched blocks keep their identity, so cards and equations don't reload. */
-function moved(doc: PMNode, schema: Schema, src: Moving, tgt: Target): PMNode[] | null {
-  const S = schema.nodes;
-  const asBlocks = (): PMNode[] => (src.kind === "column" ? (src.node.content as any).content.slice() : [src.node]);
-  const asColumn = (): PMNode => (src.kind === "column" ? src.node : S.column.create(null, src.node));
-  const touches = (start: number, size: number) => {
-    const end = start + size;
-    const inside = (p: number) => p > start && p < end;
-    return inside(src.pos) || inside(tgt.pos) || (tgt.kind === "between" && tgt.pos === end - 1);
-  };
-  const kids = (container: PMNode, start: number): PMNode[] => {
-    const out: PMNode[] = [];
-    let p = start;
-    container.forEach((child) => {
-      const cp = p;
-      p += child.nodeSize;
-      if (tgt.kind === "between" && tgt.pos === cp) out.push(...asBlocks());
-      if (cp === src.pos) return;
-      let c = child;
-      if (child.type.name === "columns") {
-        if (touches(cp, child.nodeSize)) {
-          const cols = kids(child, cp + 1).filter((k) => k.childCount > 0);
-          if (cols.length >= 2) out.push(child.type.create(child.attrs, cols));
-          else if (cols.length === 1) cols[0].forEach((b) => void out.push(b));
-          return;
-        }
-      } else if (child.type.name === "column") {
-        if (touches(cp, child.nodeSize)) c = child.type.create(child.attrs, kids(child, cp + 1));
-        if (tgt.kind === "sideCol" && tgt.pos === cp) return void out.push(...(tgt.side === "left" ? [asColumn(), c] : [c, asColumn()]));
-        return void out.push(c);
-      }
-      if (tgt.kind === "sideBlock" && tgt.pos === cp) {
-        const pair = [asColumn(), S.column.create(null, c)];
-        return void out.push(S.columns.create(null, tgt.side === "left" ? pair : pair.reverse()));
-      }
-      out.push(c);
-    });
-    if (tgt.kind === "between" && tgt.pos === p) out.push(...asBlocks());
-    return out;
-  };
-  const top = kids(doc, 0);
-  // What was dragged has to have left its old place exactly once, or nothing moves.
-  let seen = 0;
-  const want = src.kind === "column" ? src.node.firstChild : src.node;
-  for (const n of top) n.descendants((d) => void (d === want && seen++)), n === want && seen++;
-  if (seen !== 1) return null;
+/** Stable horizontal marker rectangle for a `between` drop slot: uses the exact midpoint between adjacent
+ * sibling blocks so hovering the bottom of block A and the top of block B draw at the same Y coordinate. */
+function betweenLine(view: EditorView, pos: number, fallback: DOMRect, after: boolean): { left: number; top: number; width: number; height: number } {
   try {
-    doc.type.createChecked(doc.attrs, top.length ? top : [S.paragraph.create()]);
-  } catch {
-    return null;
-  }
-  return top.length ? top : [S.paragraph.create()];
+    const $p = view.state.doc.resolve(pos);
+    const before = $p.nodeBefore;
+    const next = $p.nodeAfter;
+    const beforeDom = before ? (view.nodeDOM(pos - before.nodeSize) as HTMLElement | null) : null;
+    const afterDom = next ? (view.nodeDOM(pos) as HTMLElement | null) : null;
+    if (beforeDom && beforeDom.nodeType === 1 && afterDom && afterDom.nodeType === 1) {
+      const br = beforeDom.getBoundingClientRect();
+      const ar = afterDom.getBoundingClientRect();
+      const left = Math.min(br.left, ar.left);
+      const right = Math.max(br.right, ar.right);
+      return { left, top: (br.bottom + ar.top) / 2 - 1.5, width: right - left, height: 3 };
+    }
+    if (beforeDom && beforeDom.nodeType === 1) {
+      const br = beforeDom.getBoundingClientRect();
+      return { left: br.left, top: br.bottom + 2, width: br.width, height: 3 };
+    }
+    if (afterDom && afterDom.nodeType === 1) {
+      const ar = afterDom.getBoundingClientRect();
+      return { left: ar.left, top: ar.top - 5, width: ar.width, height: 3 };
+    }
+  } catch {}
+  return { left: fallback.left, top: after ? fallback.bottom - 1.5 : fallback.top - 1.5, width: fallback.width, height: 3 };
 }
 
 /** Where something dragged would land at a point: at the side of a column or a block (making columns), or
  * between blocks. `line` is where to draw the marker, in client coordinates. */
 function targetAt(view: EditorView, x: number, y: number, src: Moving): { tgt: Target; line: { left: number; top: number; width: number; height: number } } | null {
   const doc = view.state.doc;
-  const b = blockAt(view, x, y);
+  const isRow = src.node.type.name === "columns";
+  const trailEmpty = trailingEmptyStart(doc);
+
+  const makeBetween = (pos: number, fallback: DOMRect, after: boolean) => {
+    // Collapse drops on or below invisible trailing empty paragraphs to the single slot right below the last
+    // real block, keeping the empty paragraph cleanly at the bottom and preventing multiple phantom lines.
+    const snappedPos = trailEmpty !== null && pos >= trailEmpty ? trailEmpty : pos;
+    const tgt: Target = { kind: "between", pos: snappedPos };
+    if (isNoOpTarget(doc, src, tgt)) return null;
+    return { tgt, line: betweenLine(view, snappedPos, fallback, after) };
+  };
+
+  const vacatesRowCol = (rowPos: number): boolean => {
+    const $s = doc.resolve(src.pos);
+    return (
+      (src.kind === "column" && $s.before() === rowPos) ||
+      (src.kind === "block" && $s.depth >= 2 && $s.parent.type.name === "column" && $s.parent.childCount === 1 && $s.before(1) === rowPos)
+    );
+  };
+
+  // Dragging in the horizontal margin/gap of a columns row targets the adjacent column side directly.
+  if (!isRow) {
+    const edge = columnEdgeOrGapAt(view, x, y);
+    if (edge) {
+      const { col, side } = edge;
+      const full = col.count >= 4 && !vacatesRowCol(col.rowPos);
+      const tgt: Target = { kind: "sideCol", pos: col.pos, side };
+      if (full || isNoOpTarget(doc, src, tgt)) return null;
+      const cr = col.dom.getBoundingClientRect();
+      return { tgt, line: { left: side === "left" ? cr.left - 14 : cr.right + 11, top: cr.top, width: 3, height: cr.height } };
+    }
+  }
+
+  // Dragging clearly above the first block or below the last block lands at the start or end of the page.
+  const topBlock = topLevelBlockAtY(view, y);
+  if (topBlock) {
+    if (topBlock.above && topBlock.pos === 0) return makeBetween(0, topBlock.rect, false);
+    if (topBlock.below && topBlock.pos + topBlock.node.nodeSize === doc.content.size) {
+      return makeBetween(doc.content.size, topBlock.rect, true);
+    }
+  }
+
+  const b = blockAtForDrag(view, x, y);
   if (!b) return null;
   const node = doc.nodeAt(b.pos);
   if (!node) return null;
-  const isRow = src.node.type.name === "columns";
   const r = b.dom.getBoundingClientRect();
   const $b = doc.resolve(b.pos);
   const inColumn = $b.parent.type.name === "column";
   // Only right at an edge (or past it) makes columns for text blocks, so an ordinary drag up or down never does by
   // accident. Images get a wider side zone (and the empty space beside a resized image counts) so placing pictures
-  // side by side feels natural.
+  // side by side feels natural. Empty paragraphs never become columns.
   const imgDrag = src.node.type.name === "image" || node.type.name === "image";
-  const zone = (w: number) => (imgDrag ? Math.min(110, Math.max(36, w * 0.26)) : Math.min(26, w * 0.1));
+  const textZone = (w: number) => (src.node.type.name === "image" ? Math.min(44, w * 0.12) : Math.min(26, w * 0.1));
   const colZone = (w: number) => (imgDrag ? Math.min(72, Math.max(30, w * 0.25)) : Math.min(26, w * 0.1));
   // Sides: beside a column (join its row) or beside a top-level block (make a row).
   if (!isRow) {
     const col = inColumn ? columnOf(view, b.dom) : null;
     if (col) {
       const cr = col.dom.getBoundingClientRect();
-      const colNode = doc.nodeAt(col.pos);
-      const sameSingle =
-        src.kind === "block" &&
-        colNode != null &&
-        colNode.childCount === 1 &&
-        src.pos > col.pos &&
-        src.pos < col.pos + colNode.nodeSize;
-      const sameRow = src.kind === "column" && doc.resolve(src.pos).before() === col.rowPos;
-      const full = col.count >= 4 && !sameRow;
+      const full = col.count >= 4 && !vacatesRowCol(col.rowPos);
       const side = x < cr.left + colZone(cr.width) ? "left" : x > cr.right - colZone(cr.width) ? "right" : null;
-      if (side && !full && col.pos !== src.pos && !sameSingle) return { tgt: { kind: "sideCol", pos: col.pos, side }, line: { left: side === "left" ? cr.left - 14 : cr.right + 11, top: cr.top, width: 3, height: cr.height } };
-    } else if (node.type.name !== "columns" && b.pos !== src.pos) {
+      if (side) {
+        const tgt: Target = { kind: "sideCol", pos: col.pos, side };
+        if (full || isNoOpTarget(doc, src, tgt)) return null;
+        return { tgt, line: { left: side === "left" ? cr.left - 14 : cr.right + 11, top: cr.top, width: 3, height: cr.height } };
+      }
+    } else if (node.type.name !== "columns" && b.pos !== src.pos && !isEmptyParagraph(node)) {
       const frame = node.type.name === "image" ? b.dom.querySelector<HTMLElement>(".note-img-frame") : null;
       if (frame) {
         const fr = frame.getBoundingClientRect();
@@ -300,7 +411,7 @@ function targetAt(view: EditorView, x: number, y: number, src: Moving): { tgt: T
           return { tgt: { kind: "sideBlock", pos: b.pos, side }, line: { left: lineLeft, top: fr.top, width: 3, height: fr.height } };
         }
       } else {
-        const side = x < r.left + zone(r.width) ? "left" : x > r.right - zone(r.width) ? "right" : null;
+        const side = x < r.left + textZone(r.width) ? "left" : x > r.right - textZone(r.width) ? "right" : null;
         if (side) return { tgt: { kind: "sideBlock", pos: b.pos, side }, line: { left: side === "left" ? r.left - 4 : r.right + 1, top: r.top, width: 3, height: r.height } };
       }
     }
@@ -316,7 +427,7 @@ function targetAt(view: EditorView, x: number, y: number, src: Moving): { tgt: T
   }
   const rr = dom.getBoundingClientRect();
   const after = y > rr.top + rr.height / 2;
-  return { tgt: { kind: "between", pos: after ? pos + n.nodeSize : pos }, line: { left: rr.left, top: after ? rr.bottom - 1.5 : rr.top - 1.5, width: rr.width, height: 3 } };
+  return makeBetween(after ? pos + n.nodeSize : pos, rr, after);
 }
 
 /** Where a dragged list item lands: between items of a list of its kind (bullets and numbers mix, to-dos stay
@@ -333,7 +444,7 @@ function itemTargetAt(view: EditorView, x: number, y: number, src: Moving): { po
       return { pos, wrap: false, line: { left: r.left - 4, top: after ? r.bottom - 1.5 : r.top - 1.5, width: r.width + 4, height: 3 } };
     }
   }
-  const b = blockAt(view, x, y);
+  const b = blockAtForDrag(view, x, y);
   if (!b) return null;
   const node = view.state.doc.nodeAt(b.pos);
   if (!node) return null;
@@ -368,8 +479,7 @@ function applyItemMove(view: EditorView, src: Moving, t: { pos: number; wrap: bo
 
 function applyMove(view: EditorView, src: Moving, tgt: Target) {
   const doc = view.state.doc;
-  // Dropping a block right before or after itself changes nothing.
-  if (tgt.kind === "between" && tgt.pos >= src.pos && tgt.pos <= src.pos + src.node.nodeSize && src.kind === "block") return;
+  if (isNoOpTarget(doc, src, tgt)) return;
   const next = moved(doc, view.state.schema, src, tgt);
   if (!next) return;
   const tr = view.state.tr.replaceWith(0, doc.content.size, Fragment.from(next));
@@ -427,7 +537,11 @@ export const BlockHandle = Extension.create({
           let col: { pos: number; dom: HTMLElement } | null = null;
           const placeCol = (c: { pos: number; dom: HTMLElement } | null) => {
             col = c;
-            if (!c) return void colGrip.classList.remove("is-on");
+            if (!c) {
+              colGrip.classList.remove("is-on");
+              colGrip.style.transform = "";
+              return;
+            }
             const hr = host.getBoundingClientRect();
             const r = c.dom.getBoundingClientRect();
             const z = cssZoom(host);
@@ -463,8 +577,15 @@ export const BlockHandle = Extension.create({
             if (hideTimer) clearTimeout(hideTimer);
             hideTimer = null;
             el.classList.remove("is-on");
+            el.style.transform = "";
             at = null;
             placeCol(null);
+          };
+          const clearLine = () => {
+            line.classList.remove("is-on");
+            line.style.transform = "";
+            line.style.width = "0px";
+            line.style.height = "0px";
           };
           const onMove = (e: MouseEvent) => {
             if (dragFrom !== null || pressing || !view.editable) return;
@@ -532,6 +653,7 @@ export const BlockHandle = Extension.create({
                 p += n.nodeSize;
               }
               view.dragging = { slice, move: true } as any;
+              document.body.classList.add("note-dragging-block");
               el.classList.add("is-drag");
               return;
             }
@@ -548,6 +670,7 @@ export const BlockHandle = Extension.create({
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setDragImage(at.dom, 0, 12);
             at.dom.classList.add("note-dragging");
+            document.body.classList.add("note-dragging-block");
             view.dragging = { slice, move: true, node: sel } as any;
             el.classList.add("is-drag");
           });
@@ -563,6 +686,7 @@ export const BlockHandle = Extension.create({
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setDragImage(col.dom, col.dom.getBoundingClientRect().width / 2, 10);
             col.dom.classList.add("note-dragging");
+            document.body.classList.add("note-dragging-block");
             view.dragging = { slice: view.state.doc.slice(col.pos, col.pos + node.nodeSize), move: true } as any;
             colGrip.classList.add("is-drag");
             el.classList.add("is-drag");
@@ -574,7 +698,7 @@ export const BlockHandle = Extension.create({
             dragFrom = null;
             moving = null;
             view.dragging = null;
-            line.classList.remove("is-on");
+            clearLine();
             el.classList.remove("is-drag");
             colGrip.classList.remove("is-drag");
             hide();
@@ -586,21 +710,28 @@ export const BlockHandle = Extension.create({
           const onDirectDragEnd = () => {
             if (moving) endDrag();
           };
-          view.dom.addEventListener("dragend", onDirectDragEnd);
+          window.addEventListener("dragend", onDirectDragEnd, true);
+          const dropZone = (host.closest(".achat-note, .achat-answer-note, .kb-sheet, .note-page, [data-pane]") as HTMLElement | null) ?? zone;
           const onDragOver = (e: DragEvent) => {
             if (!moving) return;
             e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
             // Our own line marks the spot; ProseMirror's drop cursor (a thin white line) must not see this drag,
             // or it stays behind on the page, since our drop and dragend never reach it to clear it.
             e.stopPropagation();
             const d = moving.kind === "item" || moving.kind === "group" ? itemTargetAt(view, e.clientX, e.clientY, moving) : targetAt(view, e.clientX, e.clientY, moving);
-            if (!d) return void line.classList.remove("is-on");
+            if (!d) return void clearLine();
             const hr = host.getBoundingClientRect();
             const z = cssZoom(host);
             line.style.transform = `translate(${(d.line.left - hr.left) / z}px, ${(d.line.top - hr.top) / z}px)`;
             line.style.width = `${d.line.width / z}px`;
             line.style.height = `${d.line.height / z}px`;
             line.classList.add("is-on");
+          };
+          const onDragLeave = (e: DragEvent) => {
+            if (!moving) return;
+            const next = e.relatedTarget as globalThis.Node | null;
+            if (!next || !dropZone.contains(next)) clearLine();
           };
           const onDrop = (e: DragEvent) => {
             if (!moving) return;
@@ -623,17 +754,26 @@ export const BlockHandle = Extension.create({
             endDrag();
             if (d) applyMove(view, m, d.tgt);
           };
-          // Capture, so ProseMirror's own drop (which would paste the slice under the pointer) doesn't run too.
-          host.addEventListener("dragover", onDragOver, true);
-          host.addEventListener("drop", onDrop, true);
+          // Capture on the full page container so dragging below the last block or into the page margins
+          // still drops cleanly, and ProseMirror's own drop never runs alongside ours.
+          dropZone.addEventListener("dragover", onDragOver, true);
+          dropZone.addEventListener("dragleave", onDragLeave, true);
+          dropZone.addEventListener("drop", onDrop, true);
           // Any drag that starts in the page (a grip, a column's grip, a picture, selected text) scrolls it near the
           // pane's top and bottom, so it can reach the part of the page that's off screen.
           let stopScroll: (() => void) | null = null;
           const onDragStart = (e: DragEvent) => {
-            // Dragging an image directly moves it through the same block/column pipeline as the ⋮⋮ grip.
+            // Dragging an image directly (from its frame or NodeView wrapper) moves it through the same
+            // block/column pipeline as the ⋮⋮ grip, never falling through to ProseMirror's native drag.
             const target = e.target as HTMLElement | null;
-            const imgFrame = view.editable && !moving ? target?.closest?.(".note-img-frame") as HTMLElement | null : null;
-            if (imgFrame && view.dom.contains(imgFrame) && e.dataTransfer && !target?.closest?.(".note-img-rs, .note-img-rs-corner") && !document.body.classList.contains("note-resizing-img")) {
+            if (target?.closest?.(".note-img-rs, .note-img-rs-corner") || document.body.classList.contains("note-resizing-img")) {
+              e.preventDefault();
+              e.stopPropagation();
+              return;
+            }
+            const imgEl = view.editable && !moving ? (target?.closest?.(".note-img-frame, .note-img-block, .node-image") as HTMLElement | null) : null;
+            const imgFrame = imgEl ? (imgEl.matches(".note-img-frame") ? imgEl : imgEl.querySelector<HTMLElement>(".note-img-frame") ?? imgEl) : null;
+            if (imgFrame && view.dom.contains(imgFrame) && e.dataTransfer) {
               const hit = imageBlockAtFrame(view, imgFrame);
               if (hit && validPos(hit.pos)) {
                 e.stopPropagation();
@@ -668,17 +808,29 @@ export const BlockHandle = Extension.create({
           };
           host.addEventListener("dragstart", onDragStart, true);
           return {
+            update() {
+              if (!moving && at && !validPos(at.pos)) hide();
+              if (!el.classList.contains("is-on") && el.style.transform) el.style.transform = "";
+              if (!colGrip.classList.contains("is-on") && colGrip.style.transform) colGrip.style.transform = "";
+              if (!line.classList.contains("is-on") && line.style.transform) clearLine();
+            },
             destroy() {
+              if (moving || dragFrom !== null) {
+                document.body.classList.remove("note-dragging-block");
+                moving = null;
+                dragFrom = null;
+              }
               if (hideTimer) clearTimeout(hideTimer);
               hideTimer = null;
               stopScroll?.();
               window.removeEventListener(I18N_EVENT, applyLabels);
               host.removeEventListener("dragstart", onDragStart, true);
-              view.dom.removeEventListener("dragend", onDirectDragEnd);
+              window.removeEventListener("dragend", onDirectDragEnd, true);
               zone.removeEventListener("mousemove", onMove);
               zone.removeEventListener("mouseleave", onLeave);
-              host.removeEventListener("drop", onDrop, true);
-              host.removeEventListener("dragover", onDragOver, true);
+              dropZone.removeEventListener("drop", onDrop, true);
+              dropZone.removeEventListener("dragleave", onDragLeave, true);
+              dropZone.removeEventListener("dragover", onDragOver, true);
               view.dom.removeEventListener("keydown", onKey);
               el.remove();
               line.remove();

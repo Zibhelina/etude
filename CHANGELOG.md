@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.18
+
+- **Notebook & Etudex Tonal Sheet drawers:** redesigned the Notebook and Etudex drawers with the Tonal Sheet layout across docked and hover-peek modes, added an Active section for running and open-tab chats with dynamic time-window grouping, simplified the collapse control and chat rows (hover timestamps and deduplicated consecutive agent avatars), adapted the Etudex agent roster and Notebook quick-create tiles to drawer width, and replaced the Library sidebar glyph with a layered flashcards deck icon.
+- **Screen startup, Home/Stats & heavy Ask chat performance:** sped up screen startup and Home/Stats queries with shared per-request deck read snapshots, cached `/api/stats` and per-deck FSRS recall engines, and lightweight `/api/study/due-badge` and `/api/collection/activity` endpoints; added opt-in compact Ask history (`?compact=1`) with on-demand work disclosure, lazy widget mounting, and a placeholder while HTML sandboxes load so tall frames no longer displace replies; and windowed offscreen Library rows and wide Settings sections while coalescing auto-sync boot pulls and preloaded lazy routes.
+- **Study reliability, ACP/MCP & website updates:** guarded stale card handoff callbacks after rapid Undo and rating actions (with a new Bombadil UI fuzz harness), sent the ACP rendering guide once per retained Ask session, slimmed MCP tool discovery with `structuredContent` and guarded batches, added an Oxlint lint gate and repo invariant tests to CI, and updated `etude.study` with streamlined top navigation and Ko-fi support placements.
+
 ## 3.8.17
 
 - **Market top bar polish:** aligned the Market heading, search pill (with `/` shortcut hint and full-pill focus), utility actions, tabular count badge, and editorial underline category rail across desktop, tablet, and phone while keeping the hero carousel and shelves intact.

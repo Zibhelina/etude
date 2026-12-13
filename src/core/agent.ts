@@ -807,6 +807,7 @@ export class Agent {
     if (!sessionDeleteCommand(def, sessionId) || this.store.get("SELECT 1 AS x FROM agent_conversations WHERE acp_session = ?", sessionId)) return undefined;
     this.acp?.peek(def.id)?.sessions.delete(sessionId);
     this.tutorSent.delete(sessionId);
+    this.guideSent.delete(sessionId);
     for (const [k, v] of this.spare) if (v.sessionId === sessionId) this.spare.delete(k);
     return { id: sessionId, ...(await deleteAgentSession(def, sessionId)) };
   }
@@ -2388,24 +2389,29 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     profile?: AgentProfile,
     view?: ScreenView,
     cwd?: string,
-    opts: boolean | { fresh?: boolean; sessionId?: string } = true,
+    opts: boolean | { fresh?: boolean; sessionId?: string; deferMark?: boolean } = true,
   ): string {
+    const fresh = typeof opts === "boolean" ? opts : (opts.fresh ?? true);
+    const sessionId = typeof opts === "object" && opts ? opts.sessionId : undefined;
+    const deferMark = typeof opts === "object" && !!opts?.deferMark;
     const lines = [
       `You're answering in the Ask panel of Etude, a spaced-repetition, calendar, and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools (home_summary for Home/today, notes_* for Notebook, calendar_read/calendar_write for Calendar/Agenda, etudim/widget_ui for interactive visuals, plugins_info for read-only plugin inspection, etude_help/etude_run for decks, cards, and study) — not any other Etude server you have, which may point at another collection. Today is ${new Date().toISOString().slice(0, 10)}.`,
     ];
     if (cwd) lines.push(`The user opened this chat in the folder ${cwd}: work in that directory.`);
-    lines.push(showGuide(true));
+    const sendGuide = sessionId ? !this.guideSent.has(sessionId) : fresh;
+    if (sendGuide) {
+      lines.push(showGuide(true));
+      if (sessionId && !deferMark) this.guideSent.add(sessionId);
+    }
     const where = this.viewText(page, view);
     if (where) lines.push(where);
     const notes = profile?.personality.trim();
     if (notes) lines.push(`The user's notes for you as "${profile!.name}" (their own words, from Etude's agent settings; how they want you to be here):\n<user-notes>\n${notes}\n</user-notes>`);
     if (profile?.tutor) {
-      const fresh = typeof opts === "boolean" ? opts : (opts.fresh ?? true);
-      const sessionId = typeof opts === "object" && opts ? opts.sessionId : undefined;
       const sendFull = sessionId ? !this.tutorSent.has(sessionId) : fresh;
       if (sendFull) {
         lines.push(`<etude-tutor>\n${tutorPromptText()}\n</etude-tutor>`);
-        if (sessionId) this.tutorSent.add(sessionId);
+        if (sessionId && !deferMark) this.tutorSent.add(sessionId);
       } else {
         lines.push("Etude Tutor mode is active for this profile.");
       }
@@ -2482,9 +2488,18 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
     // The message: a short context block, the user's words, then the attachments the agent can take. One of the
     // agent's slash commands goes alone and first, the way agents look for one.
-    if (fresh) this.tutorSent.delete(sid);
+    if (fresh) {
+      this.tutorSent.delete(sid);
+      this.guideSent.delete(sid);
+    }
+    if (slash && command && /^(clear|compact|compress|new|reset)$/i.test(command)) {
+      this.guideSent.delete(sid);
+      this.tutorSent.delete(sid);
+    }
+    const sentGuide = !slash && !this.guideSent.has(sid);
+    const sentTutor = !slash && !!profile.tutor && !this.tutorSent.has(sid);
     const caps = init.agentCapabilities?.promptCapabilities ?? {};
-    const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view, open.customCwd, { fresh, sessionId: sid }) }];
+    const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view, open.customCwd, { fresh, sessionId: sid, deferMark: true }) }];
     if (before) prompt.push({ type: "text", text: before });
     if (side && !slash) prompt.push({ type: "text", text: side });
     if (words && !slash) prompt.push({ type: "text", text: words });
@@ -2746,6 +2761,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     usage = conn.sessionInfo.get(sid)?.usage ?? usage;
     if (cancelled || r.stopReason === "cancelled") return { text: text.trimStart(), name, stopped: true, usage };
     if (r.stopReason === "refusal") return { text: text.trimStart(), name, error: `${name} declined to answer`, usage };
+    if (sentGuide) this.guideSent.add(sid);
+    if (sentTutor) this.tutorSent.add(sid);
     return { text: text.trimStart(), name, usage };
   }
 
@@ -2755,6 +2772,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   private spare = new Map<string, { sessionId: string; cwd: string }>();
   /** ACP session IDs that have already received the full `<etude-tutor>` playbook. */
   private tutorSent = new Set<string>();
+  /** ACP session IDs that have already received the `showGuide(true)` rendering manual. */
+  private guideSent = new Set<string>();
   /** In-flight warm session opens keyed by connection + cwd so concurrent controls requests never spawn duplicate ACP sessions. */
   private warming = new WeakMap<AcpConnection, Map<string, Promise<string>>>();
 

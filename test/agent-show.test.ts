@@ -349,3 +349,88 @@ test("concurrent warm controls requests share a single ACP session", async () =>
   a.closeAgents();
   e.close();
 });
+
+test("acpContext sends showGuide(true) once per retained session while keeping live state every turn", async () => {
+  const { dir, e, a } = await setup();
+  const ag = a as any;
+  const guide = showGuide(true);
+  const sid = "acp-sess-guide-once";
+
+  // First turn (even with fresh=false, e.g. after a slash command or restart) sends the full guide.
+  const turn1: string = ag.acpContext("/start", "etude_app", undefined, undefined, "/tmp/work", { fresh: false, sessionId: sid });
+  assert.ok(turn1.includes(guide), "first ordinary turn includes full rendering guide");
+  assert.match(turn1, /The MCP server "etude_app"/);
+  assert.match(turn1, /The user is looking at: \/start/);
+  assert.match(turn1, /\/tmp\/work/);
+
+  // Follow-up turn on the same session omits the static guide but keeps collection authority, date, cwd and view.
+  const turn2: string = ag.acpContext("/study", "etude_app", undefined, undefined, "/tmp/work", { fresh: false, sessionId: sid });
+  assert.ok(!turn2.includes(guide), "follow-up turn omits repeated rendering guide");
+  assert.match(turn2, /The MCP server "etude_app"/);
+  assert.match(turn2, /Today is \d{4}-\d{2}-\d{2}\./);
+  assert.match(turn2, /The user is looking at: \/study/);
+  assert.match(turn2, /\/tmp\/work/);
+
+  // deferMark leaves the session unmarked until a caller commits after prompt success (failed/cancelled sends retry with the guide).
+  const sidDeferred = "acp-sess-deferred";
+  const attempt1: string = ag.acpContext("/start", "etude_app", undefined, undefined, undefined, { fresh: true, sessionId: sidDeferred, deferMark: true });
+  assert.ok(attempt1.includes(guide));
+  const retryAfterFail: string = ag.acpContext("/start", "etude_app", undefined, undefined, undefined, { fresh: false, sessionId: sidDeferred, deferMark: true });
+  assert.ok(retryAfterFail.includes(guide), "uncommitted guide is re-sent after a failed send");
+  ag.guideSent.add(sidDeferred);
+  const afterSuccess: string = ag.acpContext("/notes", "etude_app", undefined, undefined, undefined, { fresh: false, sessionId: sidDeferred, deferMark: true });
+  assert.ok(!afterSuccess.includes(guide), "guide is omitted once committed");
+
+  // End-to-end ACP wire check: cancelling in-flight turn 1 keeps guideSent unmarked, retry sends guide,
+  // follow-up turn 2 omits guide, and /compress invalidates so the next turn re-sends guide.
+  const logPath = join(dir, "acp-wire.jsonl");
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, agents: [{ id: "fake", name: "Fakey", command: process.execPath, args: [FAKE], env: { FAKE_ACP_LOG: logPath } }] } });
+  a.closeAgents();
+  const conv = a.createConversation(null, "p-fake");
+
+  let stoppedInFlight = false;
+  await a.send(conv.id, { text: "slow", page: "/start" }, (ev) => {
+    if (!stoppedInFlight && ev.type === "text") {
+      stoppedInFlight = true;
+      a.stop(a.runningTurn(conv.id)!);
+    }
+  });
+  assert.equal(stoppedInFlight, true, "cancellation happened deterministically while conn.prompt was streaming");
+  const row1 = e.db.get("SELECT acp_session FROM agent_conversations WHERE id = ?", conv.id) as { acp_session: string };
+  assert.ok(row1.acp_session);
+  assert.equal(ag.guideSent.has(row1.acp_session), false, "cancelled turn must not mark guideSent");
+
+  await a.send(conv.id, { text: "say first", page: "/decks" });
+  assert.equal(ag.guideSent.has(row1.acp_session), true, "completed turn marks guideSent");
+
+  await a.send(conv.id, { text: "say second", page: "/study" });
+
+  // Advertise /compress on the live session (as Hermes does) and verify it clears guideSent for the next turn.
+  const conn = ag.acp?.peek("fake");
+  const info = conn?.sessionInfo.get(row1.acp_session);
+  assert.ok(info);
+  info.commands = [...(info.commands ?? []), "compress"];
+  await a.send(conv.id, { text: "/compress" });
+  assert.equal(ag.guideSent.has(row1.acp_session), false, "/compress clears guideSent");
+
+  await a.send(conv.id, { text: "say after compress", page: "/notes" });
+
+  const prompts = readFileSync(logPath, "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+    .filter((m) => m.method === "session/prompt")
+    .map((m) => (m.params.prompt as Array<{ type: string; text?: string }>).map((b) => b.text ?? "").join("\n"));
+
+  assert.equal(prompts.length, 5);
+  assert.ok(prompts[0].includes(guide), "cancelled turn 1 carried the full guide");
+  assert.ok(prompts[1].includes(guide), "retry after cancel still carried the full guide");
+  assert.ok(!prompts[2].includes(guide), "follow-up turn 2 omitted the repeated guide");
+  assert.match(prompts[2], /The MCP server "etude_app"/);
+  assert.match(prompts[2], /The user is looking at: \/study/);
+  assert.equal(prompts[3].trim(), "/compress");
+  assert.ok(prompts[4].includes(guide), "turn after /compress re-sent the full guide");
+
+  a.closeAgents();
+  e.close();
+});

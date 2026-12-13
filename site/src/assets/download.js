@@ -99,6 +99,7 @@ $("[data-theme-toggle]")?.addEventListener("click", (e) => {
             <a href="compare">${PT ? "Comparar" : "Compare"}</a>
             <a href="sync">Sync</a>
             <a href="support">${PT ? "Suporte" : "Support"}</a>
+            <a href="https://ko-fi.com/jhca" target="_blank" rel="noopener noreferrer">${PT ? "Doar" : "Donate"}</a>
             <a href="https://github.com/Zibhelina/etude">GitHub</a>
           </div>
         </div>`;
@@ -324,6 +325,19 @@ for (const b of $$(".cmd .copy-btn")) {
         return;
       } catch {}
       if (copyFallback(shareUrl)) showStatus(copiedMsg);
+    });
+  }
+}
+
+// Post-download gentle support notice when a desktop installer link is clicked
+{
+  const thanks = $("[data-dl-thanks]");
+  if (thanks) {
+    $$('.easy-dl a[href*="releases/latest/download"]').forEach((link) => {
+      link.addEventListener("click", () => {
+        link.closest(".easy-dl")?.after(thanks);
+        thanks.hidden = false;
+      });
     });
   }
 }

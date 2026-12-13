@@ -161,7 +161,7 @@
     background: url(../favicon.svg) no-repeat center / contain;
   }
   .nav.nav-over-art .brand-mark-slot svg { visibility: hidden; }
-  .nav .nav-gh, .nav .nav-open, .nav .nav-dl, .nav .nav-support, .nav .theme-toggle { display: none; }
+  .nav .nav-gh, .nav .nav-donate, .nav .nav-open, .nav .nav-dl, .nav .nav-support, .nav .theme-toggle { display: none; }
   .nav-end { gap: 7px; }
   .nav .nav-mobile-app {
     display: inline-flex;
@@ -590,7 +590,7 @@
   .dl-mobile-fold-btn[aria-expanded="true"] svg {
     transform: rotate(180deg);
   }
-  [data-dl-extras="false"] .side,
+  [data-dl-extras="false"] .side > :not(.dl-link-donate),
   [data-dl-extras="false"] .more-ways {
     display: none;
   }
@@ -1827,6 +1827,10 @@
     min-height: 48px; background: var(--foreground); color: var(--background); font-size: 15px; border-radius: 10px;
   }
   .plans-footnote { margin-top: 18px; color: var(--muted-foreground); font-size: 13px; line-height: 1.55; }
+  .plans-donate { margin-top: 18px; padding: 20px 18px; border-radius: 18px; gap: 16px; }
+  .plans-donate-cta { width: 100%; }
+  .plans-donate-btn { width: 100%; justify-content: center; }
+  .dl-thanks-btn { width: 100%; justify-content: center; }
 
   .home-faq-grid { gap: 24px; }
   .home-faq-grid .faq, .pg-section .faq, .cmp-faq-wrap .faq {

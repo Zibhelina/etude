@@ -35,13 +35,13 @@ mkdirSync(out, { recursive: true });
 // Select editorial text, not live demos, controls or navigation.
 function marketingMarkdown(doc: Document, slug: string) {
   const main = doc.querySelector("main")!;
-  main.querySelectorAll("svg, button, .cta, .ps, .plan-badge, .save").forEach(el => el.remove());
+  main.querySelectorAll("svg, button, [hidden], .cta, .ps, .plan-badge, .save").forEach(el => el.remove());
   for (const price of main.querySelectorAll(".plan-price b, .price b")) price.after(" ");
   for (const br of main.querySelectorAll("br")) br.replaceWith(" ");
   for (const link of main.querySelectorAll<HTMLAnchorElement>("a[href]")) link.textContent = `[${link.textContent?.trim()}](${link.href})`;
   const blocks = [`# ${doc.title}`, doc.querySelector<HTMLMetaElement>('meta[name="description"]')!.content];
   const selector = slug === "index"
-    ? "h2, .sec-lead, .hero-sub, #customizable h3, #customizable h3 + p, #practice h3, #practice h3 + p, #compare tr, .mem-a-forecast-note, .mem-a-lead, .art-band-sub, #plans h3, #plans li, .plan-price, .faq summary, .faq p"
+    ? "h2, .sec-lead, .hero-sub, #customizable h3, #customizable h3 + p, #practice h3, #practice h3 + p, #compare tr, .mem-a-forecast-note, .mem-a-lead, .art-band-sub, #plans h3, #plans li, .plan-price, .plans-donate-copy p, .plans-donate-btn, .faq summary, .faq p"
     : "h2, h3, p, li:not(:has(p,h3)), summary, .easy-dl a, .term-install pre";
   for (const node of main.querySelectorAll(selector)) {
     const text = node.textContent?.replace(/\s+/g, " ").trim();
@@ -231,6 +231,8 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       .replace('<a class="btn btn-sm nav-mobile-app" href="app/">Open app</a>', `<a class="btn btn-sm nav-mobile-app" href="app/">${attr(n.mobileApp ?? "Abrir app")}</a>`)
       .replace('<a class="btn btn-primary btn-sm nav-dl" href="download.html">Download</a>', `<a class="btn btn-primary btn-sm nav-dl" href="download.html">${attr(n.download)}</a>`)
       .replace('aria-label="Etude on GitHub"', `aria-label="${attr(n.githubAria)}"`)
+      .replace('aria-label="Support Etude on Ko-fi"', `aria-label="${attr(n.donateAria ?? "Apoiar o Etude no Ko-fi")}"`)
+      .replace('<span>Donate</span></a>', `<span>${attr(n.donate ?? "Doar")}</span></a>`)
       .replaceAll("{{TITLE}}", attr(title))
       .replaceAll("{{DESCRIPTION}}", attr(description))
       .replaceAll("{{SLUG}}", slug.replace(/[^a-z0-9-]/g, "-"))

@@ -37,6 +37,11 @@
   --brand-soft: rgba(40, 109, 104, 0.11);
   --brand-border: rgba(40, 109, 104, 0.32);
   --highlight: #174f4b;
+  --heart: #a83f43;
+  --heart-soft: rgba(168, 63, 67, 0.10);
+  --heart-border: rgba(168, 63, 67, 0.28);
+  --heart-fill: #b54549;
+  --heart-fill-hover: #9f393d;
 
   --border: rgba(21, 25, 25, 0.13);
   --border-strong: rgba(21, 25, 25, 0.30);
@@ -88,6 +93,11 @@
   --muted-foreground: #a5aeac;
   --surface: #191d1f;
   --surface-hover: #282f31;
+  --heart: #e27c7c;
+  --heart-soft: rgba(226, 124, 124, 0.14);
+  --heart-border: rgba(226, 124, 124, 0.28);
+  --heart-fill: #b54549;
+  --heart-fill-hover: #c44f53;
   --card: #191d1f;
   --card-foreground: #f5f5ef;
   --popover: #191d1f;
@@ -291,6 +301,18 @@ h1, h2, h3 { margin: 0; font-family: var(--font-sans); color: var(--foreground);
 @media (min-width: 640px) { .nav-gh { display: inline-flex; } }
 .nav-gh:hover { color: var(--foreground); background: var(--surface); }
 .nav-gh svg { width: 1rem; height: 1rem; }
+.nav-donate {
+  display: none; align-items: center; gap: 0.38rem;
+  height: 2.05rem; padding: 0 0.82rem; border-radius: var(--radius-pill);
+  border: 1px solid var(--border); background: transparent;
+  color: var(--foreground); font-size: 0.84rem; font-weight: 520;
+  white-space: nowrap;
+  transition: color 0.16s, background 0.16s, border-color 0.16s, transform 0.16s;
+}
+@media (min-width: 640px) { .nav-donate { display: inline-flex; } }
+.nav-donate:hover { background: var(--heart-soft); border-color: var(--heart-border); color: var(--foreground); }
+.nav-donate svg { width: 0.9rem; height: 0.9rem; color: var(--heart); transition: transform 0.2s var(--ease), fill 0.16s, color 0.16s; }
+.nav-donate:hover svg { fill: var(--heart); transform: scale(1.08); }
 .theme-toggle {
   width: 2.05rem; height: 2.05rem; border-radius: 50%;
   border: 1px solid transparent; background: transparent;
@@ -1615,6 +1637,66 @@ html.mk-modal-open { overflow: hidden; }
 .plan-card .btn { margin-top: auto; width: 100%; }
 .plans-footnote { margin: 1.45rem 0 0; font-size: 0.88rem; line-height: 1.6; color: var(--secondary-ink); }
 .plans-footnote a { color: var(--foreground); font-weight: 560; text-decoration: underline; text-decoration-color: var(--brand-border); text-underline-offset: 3px; }
+.plans-donate {
+  position: relative; overflow: hidden;
+  margin-top: 1.75rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1.5rem 2.25rem; flex-wrap: wrap;
+  padding: clamp(1.5rem, 3vw, 2.05rem) clamp(1.5rem, 3.2vw, 2.2rem);
+  border-radius: 22px;
+  background:
+    radial-gradient(520px 260px at 0% 0%, rgba(212, 96, 98, 0.13), transparent 70%),
+    radial-gradient(460px 240px at 100% 100%, rgba(72, 146, 142, 0.10), transparent 72%),
+    var(--card);
+  border: 1px solid var(--heart-border);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.22s var(--ease), transform 0.22s var(--ease);
+}
+.plans-donate:hover { border-color: var(--heart); }
+.plans-donate-main { display: flex; flex-direction: column; gap: 0.55rem; flex: 1 1 26rem; min-width: 0; }
+.plans-donate-kicker {
+  display: inline-flex; align-items: center; gap: 0.42rem; align-self: flex-start;
+  font-size: 0.72rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--heart);
+}
+.plans-donate-kicker svg { width: 0.88rem; height: 0.88rem; fill: var(--heart-soft); }
+.plans-donate-copy h3 {
+  margin: 0;
+  font-size: clamp(1.32rem, 2.25vw, 1.7rem); font-weight: 560; line-height: 1.15; letter-spacing: -0.03em;
+  color: var(--foreground);
+}
+.plans-donate-copy h3 em {
+  font-family: "KaTeX_Main", "Latin Modern Roman", Georgia, serif;
+  font-style: italic; font-weight: 400; letter-spacing: -0.01em;
+}
+.plans-donate-copy p {
+  margin: 0.5rem 0 0; font-size: 0.93rem; line-height: 1.58;
+  color: var(--secondary-ink); max-width: 40rem;
+}
+.plans-donate-points {
+  display: flex; flex-wrap: wrap; gap: 0.45rem 0.9rem; margin-top: 0.35rem;
+  font-size: 0.8rem; color: var(--muted-foreground);
+}
+.plans-donate-points span { display: inline-flex; align-items: center; gap: 0.38rem; }
+.plans-donate-points span::before {
+  content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--heart); opacity: 0.85;
+}
+.plans-donate-cta { display: flex; flex-direction: column; align-items: center; gap: 0.48rem; flex: none; }
+.btn.plans-donate-btn,
+[data-theme="dark"] .btn.plans-donate-btn {
+  height: 2.85rem; padding: 0 1.45rem; gap: 0.5rem;
+  background: var(--heart-fill); border-color: transparent; color: #fffefb;
+  font-size: 0.93rem; font-weight: 580;
+  box-shadow: 0 10px 26px -10px rgba(201, 87, 91, 0.55);
+  transition: background 0.18s var(--ease), transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+.btn.plans-donate-btn:hover,
+[data-theme="dark"] .btn.plans-donate-btn:hover {
+  background: var(--heart-fill-hover); color: #ffffff; border-color: transparent;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px -10px rgba(201, 87, 91, 0.65);
+}
+.plans-donate-btn svg { width: 1rem; height: 1rem; color: #fffefb; fill: rgba(255, 254, 251, 0.25); }
+.plans-donate-note { margin: 0; font-size: 0.77rem; color: var(--muted-foreground); }
 
 .cta { position: relative; padding: clamp(4.5rem, 9.5vw, 7rem) 0 clamp(4rem, 8vw, 6rem); text-align: center; overflow: hidden; }
 .cta::before {
@@ -1692,6 +1774,70 @@ html.mk-modal-open { overflow: hidden; }
 .side { display: flex; flex-direction: column; gap: 0.9rem; }
 .dl-link { display: flex; align-items: center; gap: 0.9rem; padding: 1.1rem 1.2rem; border-radius: 18px; background: var(--card); border: 1px solid var(--border); transition: border-color 0.18s, box-shadow 0.18s; }
 .dl-link:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card); }
+.dl-link-donate {
+  flex-direction: column; align-items: stretch; gap: 0.7rem;
+  padding: 1.3rem 1.35rem; border-radius: 20px;
+  background:
+    radial-gradient(320px 180px at 0% 0%, rgba(212, 96, 98, 0.14), transparent 72%),
+    radial-gradient(260px 160px at 100% 100%, rgba(72, 146, 142, 0.09), transparent 72%),
+    var(--card);
+  border-color: var(--heart-border);
+}
+.dl-link-donate:hover { border-color: var(--heart); }
+.dl-link-donate-kicker {
+  display: inline-flex; align-items: center; gap: 0.36rem;
+  font-size: 0.7rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--heart);
+}
+.dl-link-donate-kicker svg { width: 0.84rem; height: 0.84rem; fill: var(--heart-soft); }
+.dl-link-donate-title {
+  display: block; font-size: 1.08rem; font-weight: 580; letter-spacing: -0.02em; line-height: 1.25;
+  color: var(--foreground);
+}
+.dl-link-donate-title em {
+  font-family: "KaTeX_Main", "Latin Modern Roman", Georgia, serif;
+  font-style: italic; font-weight: 400;
+}
+.dl-link-donate-desc {
+  display: block; font-size: 0.84rem; line-height: 1.52; color: var(--secondary-ink);
+}
+.dl-link-donate-cta {
+  margin-top: 0.2rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+  height: 2.35rem; padding: 0 1.05rem; border-radius: var(--radius-pill);
+  background: var(--heart-fill); color: #fffefb;
+  font-size: 0.85rem; font-weight: 580;
+  transition: background 0.18s var(--ease);
+}
+.dl-link-donate:hover .dl-link-donate-cta { background: var(--heart-fill-hover); }
+.dl-link-donate-cta svg { width: 0.9rem; height: 0.9rem; fill: rgba(255, 254, 251, 0.25); }
+.dl-thanks {
+  margin-top: 1.15rem;
+  padding: 0.95rem 1.15rem;
+  border-radius: 14px;
+  background:
+    radial-gradient(280px 120px at 0% 50%, rgba(212, 96, 98, 0.10), transparent 75%),
+    var(--surface);
+  border: 1px solid var(--heart-border);
+  display: flex; align-items: center; justify-content: space-between; gap: 0.8rem 1.1rem; flex-wrap: wrap;
+  font-size: 0.88rem; line-height: 1.5; color: var(--secondary-ink);
+  animation: dl-thanks-in 0.26s var(--ease) both;
+}
+.dl-thanks[hidden] { display: none; }
+.dl-thanks p { margin: 0; flex: 1 1 16rem; font-size: 0.88rem; }
+.dl-thanks b { color: var(--foreground); font-weight: 600; }
+.btn.dl-thanks-btn,
+[data-theme="dark"] .btn.dl-thanks-btn {
+  flex: none; white-space: nowrap;
+  background: var(--heart-fill); border-color: transparent; color: #fffefb;
+}
+.btn.dl-thanks-btn:hover,
+[data-theme="dark"] .btn.dl-thanks-btn:hover { background: var(--heart-fill-hover); border-color: transparent; color: #ffffff; }
+.dl-thanks-btn svg { width: 0.9rem; height: 0.9rem; color: #fffefb; fill: rgba(255, 254, 251, 0.25); }
+@keyframes dl-thanks-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .dl-link .i { width: 2.3rem; height: 2.3rem; border-radius: 11px; background: var(--surface); display: grid; place-items: center; flex: none; }
 .dl-link .i svg { width: 1.1rem; height: 1.1rem; }
 .dl-link b { display: block; font-size: 0.94rem; font-weight: 600; }
@@ -2123,7 +2269,8 @@ html.mk-modal-open { overflow: hidden; }
     padding-right: max(1.15rem, env(safe-area-inset-right));
   }
   .nav .nav-open,
-  .nav .nav-gh { display: none; }
+  .nav .nav-gh,
+  .nav .nav-donate { display: none; }
 
   /* Hero: balanced above-the-fold framing + full-presence 16:10 demo */
   .hero { padding: 1.3rem 0 2.5rem; }
@@ -2525,11 +2672,17 @@ html.mk-modal-open { overflow: hidden; }
 .nav.nav-over-art .nav-links,
 .nav.nav-over-art .nav-links a,
 .nav.nav-over-art .nav-gh,
+.nav.nav-over-art .nav-donate,
 .nav.nav-over-art .theme-toggle,
 .nav.nav-over-art .nav-menu-btn {
   color: #fbfcf6;
   transition: color 0.24s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
+.nav.nav-over-art .nav-donate {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.nav.nav-over-art .nav-donate svg { color: #f6b2b8; }
 .nav.nav-over-art .nav-links a:hover,
 .nav.nav-over-art .nav-links a[aria-current],
 .nav.nav-over-art .nav-gh:hover,
@@ -2538,6 +2691,12 @@ html.mk-modal-open { overflow: hidden; }
   background: rgba(255, 255, 255, 0.14);
   border-color: transparent;
 }
+.nav.nav-over-art .nav-donate:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+.nav.nav-over-art .nav-donate:hover svg { color: #ffc6cc; fill: #ffc6cc; }
 .nav.nav-over-art .nav-open {
   background: transparent;
   color: #fbfcf6;

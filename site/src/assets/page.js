@@ -94,6 +94,7 @@ document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => 
             <a href="${LOCALE_ROOT}compare">${PT ? "Comparar" : "Compare"}</a>
             <a href="${LOCALE_ROOT}sync">Sync</a>
             <a href="${LOCALE_ROOT}support">${PT ? "Suporte" : "Support"}</a>
+            <a href="https://ko-fi.com/jhca" target="_blank" rel="noopener noreferrer">${PT ? "Doar" : "Donate"}</a>
             <a href="https://github.com/Zibhelina/etude">GitHub</a>
           </div>
         </div>`;

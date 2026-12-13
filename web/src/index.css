@@ -3178,6 +3178,12 @@ html:not(.dark) .achat-cm-stage .achat-spell-mark.is-hover {
 /* Focus mode: only the card, with less room around it (none on a phone, below). */
 .st-stage.st-bare { padding: 16px 32px 0; }
 .st-col { margin: auto; width: min(780px, 100%); display: flex; flex-direction: column; gap: 18px; }
+.st-stage.st-game { padding: 0 clamp(8px, 1.6vw, 24px); }
+.st-stage.st-game.st-bare { padding-top: 10px; }
+.st-game .st-col { width: 100%; }
+/* Measure the stage at rest, not partway through the card entrance or a window resize. */
+.st-game .st-in.st-bare-card { animation: none; }
+.st-game .st-frame iframe { transition: none; }
 .st-eyebrow { font-size: 11.5px; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted-foreground); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 20px; }
 .st-eyebrow b { color: var(--foreground); font-weight: 650; }
 .st-eyebrow .hl { color: var(--highlight); }
@@ -3350,7 +3356,7 @@ html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboa
   .st-sticky-q { font-size: 15px; -webkit-line-clamp: 1; }
   .st-back { margin-left: 0; height: 36px; max-width: 55%; }
   .st-stage { padding: 18px 22px 24px; }
-  .st-stage.st-bare { padding: 0; }
+  .st-stage.st-bare, .st-stage.st-game.st-bare { padding: 0; }
   .st-stage.st-bare .st-col > :not(.st-bare-card, .st-stack) { padding-inline: 22px; }
   .st-sheet { display: none; }
   .st-stack { margin-bottom: 0; }

@@ -293,8 +293,12 @@ function createApi(init, assets = { type: "", files: {} }) {
       else api.prefs[key] = v;
       send("set-pref", { key, value: v });
     },
-    /** How much of the screen the card can fill: `{ height }` in CSS pixels, or `{ height: null }` when the page scrolls. */
-    screen: { height: init.screen?.height ?? null },
+    /** Available CSS pixels (null when scrolling) and the host's fullscreen state. */
+    screen: { height: init.screen?.height ?? null, canFullscreen: !!init.screen?.canFullscreen, fullscreen: false },
+    /** Request from a click in a fitScreen game. onScreen reports the actual transition, including Escape. */
+    setFullscreen(active) {
+      if (api.screen.canFullscreen) send("fullscreen", { active: !!active });
+    },
     /** Called with `etude.screen` whenever it changes (focus mode on or off, the window resized). */
     onScreen(fn) {
       screenHandlers.push(fn);
@@ -312,8 +316,8 @@ function createApi(init, assets = { type: "", files: {} }) {
       if (typeof action !== "string" || !/^[a-z0-9][a-z0-9_.:/-]{0,63}$/i.test(action.trim())) return;
       send("track", { action: action.trim().toLowerCase(), props: props && typeof props === "object" && !Array.isArray(props) ? props : undefined });
     },
-    _screen(height) {
-      api.screen = { height: typeof height === "number" && height > 0 ? Math.round(height) : null };
+    _screen(height, fullscreen) {
+      api.screen = { ...api.screen, height: typeof height === "number" && height > 0 ? Math.round(height) : null, fullscreen: !!fullscreen };
       setScreenVar(api.screen.height);
       for (const fn of screenHandlers) fn(api.screen);
     },
@@ -885,7 +889,7 @@ export function boot(main, templateHtml, assets) {
     else if (msg.type === "snapshot") send("snapshot", { req: msg.req, leaves: api && api.morph !== false && !motionReduced() ? serializeLeaves(morphLeaves(api.root)) : null });
     else if (msg.type === "theme") applyTheme(msg.theme);
     else if (msg.type === "locale") api?._locale(msg.locale, msg.strings, msg.stringLocales);
-    else if (msg.type === "screen") api?._screen(msg.height);
+    else if (msg.type === "screen") api?._screen(msg.height, msg.fullscreen);
     else if (msg.type === "focus") {
       if (!dock?.docked) focusCard(api?.root);
     } else if (msg.type === "dock-input") dock?.setValue(msg.value);

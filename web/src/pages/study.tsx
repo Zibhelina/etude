@@ -1138,7 +1138,10 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // A card whose field is down there keeps the bar: the field is in it.
   const docked = phone && !!dock && !pendingSubmission && (phase === "answer" || phase === "grading");
   const idleBar = phase === "grading" || (phase === "answer" && !ready && !pendingSubmission && card?.grader !== "self" && !docked);
-  const showBar = !bare || !idleBar;
+  // Self-submitting games use the whole stage even with the study header visible.
+  const game = fitsScreen && phase === "answer";
+  const fitStage = bare || (game && idleBar);
+  const showBar = !fitStage || !idleBar;
   // A game on a phone gets the whole screen while it's played, with no button over it: it offers its own way
   // out (etude.leaveFocus()).
   const fullBleed = bare && phone && fitsScreen && !showBar;
@@ -1225,7 +1228,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       paper={isPaper}
       style={style}
       className={cn(!live && "st-leaving")}
-      eyebrow={!bare && !(live && staged) && <Eyebrow items={cardEyebrow(c, { ahead: scope.ahead, practice, typeLabel: typeLabel(c.type) })} />}
+      eyebrow={!fitStage && !(live && staged) && <Eyebrow items={cardEyebrow(c, { ahead: scope.ahead, practice, typeLabel: typeLabel(c.type) })} />}
       aside={live && !isPaper && phase === "result" && verdictShown ? <Verdict verdict={verdictShown} score={result?.grade.score} late={lateVerdict} /> : undefined}
       flip={flip?.key === key ? flip.side : "front"}
       back={isPaper && (twoFaced || flip?.key === key) ? (
@@ -1285,13 +1288,14 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         } : undefined}
         onMorph={live ? setLateVerdict : undefined}
         onReady={live ? setReady : undefined}
-        dock={live && phone && c.grader !== "self"}
+        dock={live && phone && !c.fitScreen && c.grader !== "self"}
         onDock={live ? onDock : undefined}
         onPrompt={live ? setCardPrompt : undefined}
         onKey={live ? onKey : undefined}
         onError={live ? (m) => toast.error(t("study.toast.cardError"), { description: m }) : undefined}
-        fitScreen={live && bare}
-        fitTop={live && bare ? fitTop : undefined}
+        allowFullScreen={live && game}
+        fitScreen={live && fitStage}
+        fitTop={live && fitStage ? fitTop : undefined}
         fitMargin={live && bare && !showBar ? (fullBleed ? safeBottom() : phone ? PHONE_FOCUS_STRIP : BARE_BOTTOM) : undefined}
         onLeaveFocus={live ? leaveFocus : undefined}
         onReportProblem={live && c.market ? (kind) => openFeedback({ kind, card: { cardId: c.cardId, market: c.market!, deck: c.deck, title: c.title, side: phase === "result" ? "back" : "front" }, screen: "study" }) : undefined}
@@ -1406,8 +1410,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       {!batch && phase === "done" && (scope.placement ? <PlacementDone deck={scope.deck ?? ""} /> : <Done counts={counts} scope={scope} />)}
 
       {(stageCards.length > 0 || (card && phase !== "done")) && (
-        <main ref={mainRef} inert={!!pendingSubmission} style={phone ? sketchTransform(sk.view, mainRef.current) : undefined} className={cn("st-stage", bare && "st-bare")}>
-          <div className={cn("st-col", bare && "w-full max-w-3xl")}>
+        <main ref={mainRef} inert={!!pendingSubmission} style={phone ? sketchTransform(sk.view, mainRef.current) : undefined} className={cn("st-stage", bare && "st-bare", game && "st-game")}>
+          <div className={cn("st-col", bare && !game && "w-full max-w-3xl")}>
             {guide && card?.grader === "self" && phase === "answer" && <p className="st-guide-recall" role="status">{t("reviewGuide.recall")}</p>}
             {retry && phase === "answer" && <AnswerRetry hint={retry.hint} />}
             {phase === "result" && result?.grade.selfReview && (

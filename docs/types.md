@@ -120,8 +120,9 @@ The body gets `data-mode="answer"` or `data-mode="result"`, so `.only-answer` an
 | `etude.submit(value?)` | submit now, with `value` or `getAnswer()`'s result; ignored outside answer mode or after the first submit |
 | `etude.setReady(bool)` | enable or disable the app's Submit button (enabled by default) |
 | `etude.onResult(fn)` | called with `{ grade, key, answer }` after grading; called at once if the card is already graded |
-| `etude.screen` | `{ height }`: how much of the screen the card can fill, in CSS pixels, while the learner studies in focus mode; `{ height: null }` otherwise (the page scrolls). Also set as the CSS variable `--etude-screen-height` |
-| `etude.onScreen(fn)` | called with `etude.screen` whenever it changes: focus mode turned on or off, the window resized |
+| `etude.screen` | `{ height, canFullscreen, fullscreen }`: available height in CSS pixels in focus mode or during a self-submitting game (`null` when scrolling), whether the host supports fullscreen here, and whether the card is fullscreen. Height is also set as `--etude-screen-height` |
+| `etude.onScreen(fn)` | called with `etude.screen` when the available height or fullscreen state changes, including Escape |
+| `etude.setFullscreen(active)` | From a click in a `fitScreen` game in Study, ask the app to enter or leave fullscreen. Use `etude.onScreen` to update the button after the transition. The game keeps its own fields on phones instead of moving one to the answer bar. |
 | `etude.leaveFocus()` | asks the app to leave focus mode, for a card that offers its own way out (see `fitScreen`) |
 | `etude.reportProblem(kind?)` | opens the app's "Report a problem with this card" dialog, for a game that shows no app buttons; `kind` is `"content"` (default), `"translation"` or `"bug"`. Only cards from Market decks get it; elsewhere it does nothing |
 | `etude.prefs` | what this card type saved for itself with `setPref`, shared by all its cards (an object; `{}` until something is saved) |

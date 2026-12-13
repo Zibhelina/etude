@@ -93,6 +93,8 @@ interface Props {
   autoFocus?: boolean;
   /** Tell the card how much screen height it can fill below its top (`etude.screen`), e.g. in focus mode. */
   fitScreen?: boolean;
+  /** Study opts in only for the active game. The host owns fullscreen, not the sandbox. */
+  allowFullScreen?: boolean;
   /** Pixels kept free under the card when fitting the screen (default 16), e.g. for a button. */
   fitMargin?: number;
   /**
@@ -248,34 +250,45 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
   // The height left on screen from the frame's top to the bottom of the window (less a margin), or null.
   const screenHeight = useCallback(() => {
     const el = iframe.current;
+    if (el && document.fullscreenElement === el) return window.innerHeight;
     if (!latest.current.fitScreen || !el) return null;
     const top = latest.current.fitTop?.() ?? el.getBoundingClientRect().top + window.scrollY;
     return Math.max(200, Math.floor(window.innerHeight - top - FRAME_SLACK - (latest.current.fitMargin ?? 16)));
   }, []);
   // Sent again when the window or the page around the card changes (a banner above it, the bar below it
-  // coming or going), only when the height did change.
+  // coming or going), including fullscreen changes that don't resize the window.
   useEffect(() => {
     if (!loaded) return;
     let sent: number | null | undefined;
+    let wasFullscreen = false;
     const send = () => {
       const h = screenHeight();
-      if (h === sent) return;
+      const fullscreen = !!iframe.current && document.fullscreenElement === iframe.current;
+      if (h === sent && fullscreen === wasFullscreen) return;
       sent = h;
-      post({ type: "screen", height: h });
+      wasFullscreen = fullscreen;
+      post({ type: "screen", height: h, fullscreen });
     };
     send();
-    if (!props.fitScreen) return;
+    if (!props.fitScreen && !props.allowFullScreen) return;
     let raf = 0;
     const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(send); };
     const ro = new ResizeObserver(soon);
     ro.observe(document.body);
+    document.addEventListener("fullscreenchange", soon);
     window.addEventListener("resize", soon);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      document.removeEventListener("fullscreenchange", soon);
       window.removeEventListener("resize", soon);
     };
-  }, [loaded, props.fitScreen, props.fitMargin, post, screenHeight]);
+  }, [loaded, props.fitScreen, props.fitMargin, props.allowFullScreen, post, screenHeight]);
+
+  useEffect(() => {
+    const el = iframe.current;
+    if (!props.allowFullScreen && el && document.fullscreenElement === el) void document.exitFullscreen();
+  }, [props.allowFullScreen]);
 
   // With no server (the core runs in this tab), a served frame can't be loaded by URL: fetch its
   // HTML from the core and show it as srcdoc. The frame then asks for media over postMessage. (A
@@ -351,7 +364,7 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
               if (e.source !== iframe.current?.contentWindow) return;
               const p = latest.current;
               const i18n = cardStrings();
-              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false && canAutoFocusCardFrame(), dock: p.dock === true });
+              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight(), canFullscreen: !!p.allowFullScreen && document.fullscreenEnabled }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false && canAutoFocusCardFrame(), dock: p.dock === true });
             });
           break;
         case "record": {
@@ -423,6 +436,17 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
         case "key":
           p.onKey?.(String(msg.key));
           break;
+        case "fullscreen": {
+          const el = iframe.current;
+          if (!p.allowFullScreen || !el || !document.fullscreenEnabled) break;
+          // Electron grants fullscreen to the app window only. A click in the frame activates its parent too.
+          if (msg.active === true && !document.fullscreenElement && navigator.userActivation?.isActive) {
+            el.requestFullscreen().catch((err) => p.onError?.(String(err)));
+          } else if (msg.active === false && document.fullscreenElement === el) {
+            document.exitFullscreen().catch((err) => p.onError?.(String(err)));
+          }
+          break;
+        }
         case "leave-focus":
           p.onLeaveFocus?.();
           break;

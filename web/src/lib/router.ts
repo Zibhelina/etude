@@ -79,7 +79,7 @@ export function clearScreenPanePointer(paneTabId: string): void {
 /** Called after every navigation; the app swaps it to scroll only once the old screen has faded out. */
 export const navScroll = { top: (_to: string) => window.scrollTo(0, 0) };
 
-export function navigate(to: string, opts: { replace?: boolean; top?: boolean } = {}) {
+export function navigate(to: string, opts: { replace?: boolean; top?: boolean; preserveScroll?: boolean } = {}) {
   if (!opts.top && screenPaneNavigator && appPath() === "/notes") {
     const destPath = new URL(to, location.origin).pathname;
     if (destPath !== "/notes" && destPath !== "/agents" && destPath !== "/etudex" && destPath !== "/embed") {
@@ -100,7 +100,7 @@ export function navigate(to: string, opts: { replace?: boolean; top?: boolean } 
     return;
   }
   notify();
-  navScroll.top(to);
+  if (!opts.preserveScroll) navScroll.top(to);
 }
 
 /**
@@ -115,9 +115,9 @@ export const LocationContext = createContext<string | null>(null);
  * browser URL only when focused) instead of mutating window.location behind the router's back.
  */
 export const ReplaceRouteContext = createContext<((to: string) => void) | null>(null);
-const replaceWindowRoute = (to: string) => navigate(to, { replace: true });
+const replaceWindowRoute = (to: string, opts?: { preserveScroll?: boolean }) => navigate(to, { replace: true, preserveScroll: opts?.preserveScroll });
 
-export function useReplaceRoute(): (to: string) => void {
+export function useReplaceRoute(): typeof replaceWindowRoute {
   return useContext(ReplaceRouteContext) ?? replaceWindowRoute;
 }
 

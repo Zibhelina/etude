@@ -649,7 +649,7 @@ export function SettingsPage() {
   const summary: Record<GroupId, string> = {
     account: signedIn ? email ?? tr("settings.page.signedIn") : tr("settings.page.accountSummary"),
     study: dayOk ? tr("settings.page.dayStarts", { hour: hour12(day) }) : tr("settings.page.dayStartSummary"),
-    ai: gradingOff ? tr("settings.common.off") : preset ? tr(`settings.page.providerSummary.${preset}`) : tr("settings.page.customSetup"),
+    ai: gradingOff ? tr(draft.ai.assistantEnabled !== false ? "shell.nav.agents" : "settings.common.off") : preset ? tr(`settings.page.providerSummary.${preset}`) : tr("settings.page.customSetup"),
     appearance: themeName,
     plugins: tr("settings.page.pluginsSummary"),
     data: tr("settings.page.dataSummary"),

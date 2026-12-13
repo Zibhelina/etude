@@ -33,14 +33,22 @@ function CommandStatus({ cmd }: { cmd: DesktopCommandState | null }) {
   return <p className="text-sm text-muted-foreground">{cmd.note}</p>;
 }
 
+function shellPath(path: string, windows: boolean) {
+  if (/^[a-zA-Z0-9_./:-]+$/.test(path)) return path;
+  return windows ? `'${path.replaceAll("'", "''")}'` : `'${path.replaceAll("'", `'\\''`)}'`;
+}
+
 /** How to hand the collection to an AI agent over MCP: one line per agent, ready to paste. */
 function AgentSetup({ cmd }: { cmd: DesktopCommandState | null }) {
   const { t } = useI18n();
   const bin = cmd?.path && cmd.ours ? cmd.path : "etude";
+  const windows = desktopApp()?.platform === "win32";
+  const command = shellPath(bin, windows);
+  const install = `${windows && command !== bin ? "& " : ""}${command} skill install etude-tutor --target claude`;
   const json = `{\n  "mcpServers": {\n    "etude": { "command": ${JSON.stringify(bin)}, "args": ["mcp"] }\n  }\n}`;
   const lines: [string, string][] = [
-    ["Claude Code", `claude mcp add etude -- ${bin} mcp`],
-    ["Codex", `codex mcp add etude -- ${bin} mcp`],
+    ["Claude Code", `claude mcp add etude -- ${command} mcp`],
+    ["Codex", `codex mcp add etude -- ${command} mcp`],
     [t("settings.desktop.mcp.otherClients"), json],
   ];
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success(t("settings.common.copied")));
@@ -66,13 +74,13 @@ function AgentSetup({ cmd }: { cmd: DesktopCommandState | null }) {
       <div className="flex flex-col gap-1 pt-1">
         <span className="text-[12.5px] text-muted-foreground">{t("settings.desktop.mcp.tutorSkillLabel")}</span>
         <div className="flex items-start gap-2">
-          <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[12px] leading-relaxed">{`${bin} skill install etude-tutor --target claude`}</pre>
+          <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[12px] leading-relaxed">{install}</pre>
           <Button
             variant="ghost"
             size="icon"
             className="phone:size-10 size-8 shrink-0"
             aria-label={t("settings.desktop.mcp.copyAria", { who: t("settings.desktop.mcp.tutorSkillLabel") })}
-            onClick={() => copy(`${bin} skill install etude-tutor --target claude`)}
+            onClick={() => copy(install)}
           >
             <Copy className="size-3.5" />
           </Button>

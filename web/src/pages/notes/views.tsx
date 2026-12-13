@@ -47,6 +47,16 @@ export const NotePlusCtx = createContext<React.ReactNode>(null);
 /** Desktop / iPad sidebar-tree drawer toggle on the left of the top bar when no drawer is docked. */
 export const NoteDrawerCtx = createContext<React.ReactNode>(null);
 
+export function NotebookBack({ onBack }: { onBack?: () => void }) {
+  const { t } = useI18n();
+  if (!onBack) return null;
+  return (
+    <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
+      <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
+    </button>
+  );
+}
+
 // ---------------------------------------------------------------- shared breadcrumbs
 
 /** Ancestor path bar shared by the note views (in the top bar when there are no tabs, or in the corner under them). */
@@ -195,11 +205,7 @@ export function FolderView({ folder, kids, onPick, onAdd, onAddMarkdown, onAddFo
   return (
     <article className="note-page">
       <div className="note-topbar">
-        {onBack && (
-          <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
-            <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
-          </button>
-        )}
+        <NotebookBack onBack={onBack} />
         {drawer}
         {strip ?? <span className="ns-tabname"><span className="truncate">{display(folder)}</span></span>}
         {plus}
@@ -427,11 +433,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   return (
     <article className={cn("note-page", strip && "has-tabs")}>
       <div className="note-topbar">
-        {onBack && (
-          <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
-            <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
-          </button>
-        )}
+        <NotebookBack onBack={onBack} />
         {drawer}
         {strip ?? (crumbs.length > 0 ? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: titleText })} onPick={onPick} /> : null)}
         {plus}
@@ -673,7 +675,8 @@ export function Backlinks({ id, title, onPick }: { id: string; title: string; on
 // ---------------------------------------------------------------- a canvas
 
 /** A canvas note: its title in the top bar and the board filling the rest of the screen. */
-export function CanvasView({ note, all, onScene, saveState, onPick }: {
+export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
+  onBack?: () => void;
   note: Note;
   all: NoteSummary[];
   onTitle(t: string): void;
@@ -694,6 +697,7 @@ export function CanvasView({ note, all, onScene, saveState, onPick }: {
   return (
     <article className="note-page note-canvas-page">
       <div className="note-topbar">
+        <NotebookBack onBack={onBack} />
         {drawer}
         {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: noteTitle, kind: "canvas" })} onPick={onPick} />}
         {plus}
@@ -782,11 +786,7 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
   return (
     <article className="note-page note-canvas-page kb-page">
       <div className="note-topbar">
-        {onBack && (
-          <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
-            <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
-          </button>
-        )}
+        <NotebookBack onBack={onBack} />
         {drawer}
         {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: titleText, kind: "kanban" })} onPick={onPick} />}
         {plus}
@@ -869,7 +869,7 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
 // ---------------------------------------------------------------- a PDF
 
 /** A PDF note: its title in the top bar and the document filling the rest, like opening the file itself. */
-export function PdfNoteView({ note, all, onPick }: { note: Note; all: NoteSummary[]; onPick(id: string): void }) {
+export function PdfNoteView({ note, all, onPick, onBack }: { note: Note; all: NoteSummary[]; onPick(id: string): void; onBack?: () => void }) {
   const { t } = useI18n();
   const url = useEtudeSrc(note.src ?? (note.file ? `/media/${note.file}` : null));
   const [ctl, setCtl] = useState<HTMLSpanElement | null>(null);
@@ -880,6 +880,7 @@ export function PdfNoteView({ note, all, onPick }: { note: Note; all: NoteSummar
   return (
     <article className="note-page note-canvas-page note-pdf-note">
       <div className="note-topbar">
+        <NotebookBack onBack={onBack} />
         {drawer}
         {strip}
         {!strip && <NoteBreadcrumbs crumbs={crumbs} current={display(note)} onPick={onPick} />}
@@ -1085,11 +1086,7 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
   return (
     <article className={cn("note-page note-canvas-page note-file-page", live && "note-md-page")}>
       <div className="note-topbar">
-        {onBack && (
-          <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
-            <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
-          </button>
-        )}
+        <NotebookBack onBack={onBack} />
         {drawer}
         {strip}
         {!strip && <NoteBreadcrumbs crumbs={crumbs} current={(live ? note.title : fileName) || t("notes.untitled.file")} onPick={onPick} currentClassName={!live ? "note-file-name" : undefined} />}
@@ -1183,11 +1180,7 @@ export function WebNoteView({ note, all, saveState, onPick, onContent, onBack }:
   return (
     <article className="note-page note-canvas-page note-web-page">
       <div className="note-topbar">
-        {onBack && (
-          <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
-            <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
-          </button>
-        )}
+        <NotebookBack onBack={onBack} />
         {drawer}
         {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: noteTitle, kind: "web" })} onPick={onPick} />}
         {plus}

@@ -390,7 +390,7 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
     const p = new URLSearchParams(params);
     if (id) p.set("item", id);
     else p.delete("item");
-    replaceRoute(`/deck?${p}`);
+    replaceRoute(`/deck?${p}`, { preserveScroll: true });
   };
 
   useEffect(() => {

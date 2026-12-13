@@ -828,32 +828,31 @@ export class Folders {
     const st = statOrNull(full);
     if (!st) throw new EtudeError(`no file at ${rel} in "${folder.name}"`, 404);
     if (st.isDirectory()) throw new EtudeError(`${rel || folder.name} is a folder`);
-    // A page's file is written as a page (writePage), unless it's one that couldn't be read and is being mended as text.
-    if (PAGE.test(full)) {
-      let readable = true;
-      try {
-        nativeFromText(decodeText(fs.readFileSync(full)) ?? "\u0000");
-      } catch {
-        readable = false;
-      }
-      if (readable) {
-        try {
-          nativeFromText(String(content));
-        } catch (e) {
-          throw new EtudeError(`${basename(full)} is an Etude page: that text isn't one (${(e as Error).message})`);
-        }
-      }
-    }
-    if (st.size > MAX_TEXT_BYTES) throw new EtudeError(`${basename(full)} is too big to edit here (5 MB at most)`, 413);
-    if (new TextEncoder().encode(content).length > MAX_TEXT_BYTES) throw new EtudeError("that's more text than a file here takes (5 MB)", 413);
-    const bytes = fs.readFileSync(full);
+    const bytes = editableBytes(full, st);
     const current = decodeText(bytes);
     if (current === null) throw new EtudeError(`${basename(full)} isn't text Etude can edit`);
     let next = content.replace(/\r\n/g, "\n");
     if (isCrlf(current)) next = next.replace(/\n/g, "\r\n");
     if (next === current) return this.get(id);
+    const text = checkedText((hasBom(bytes) ? "\uFEFF" : "") + next);
+    // A page's file is written as a page (writePage), unless it's one that couldn't be read and is being mended as text.
+    if (PAGE.test(full)) {
+      let readable = true;
+      try {
+        nativeFromText(current);
+      } catch {
+        readable = false;
+      }
+      if (readable) {
+        try {
+          nativeFromText(next);
+        } catch (e) {
+          throw new EtudeError(`${basename(full)} is an Etude page: that text isn't one (${(e as Error).message})`);
+        }
+      }
+    }
     if (opts.base !== undefined && opts.base !== null && String(opts.base) !== iso(st.mtimeMs)) throw new EtudeError("the file changed on disk since it was opened", 409);
-    writeWhole(full, (hasBom(bytes) ? "\uFEFF" : "") + next, st);
+    writeWhole(full, text, st);
     return this.get(id);
   }
 
@@ -901,10 +900,10 @@ export class Folders {
           : kind === "kanban"
             ? { kind, ...head, board: input.board === undefined || input.board === null ? emptyBoard(input.template as never) : checkBoard(input.board, checkDoc) }
             : { kind: "page", ...head, doc: checkDoc(input.doc ?? { type: "doc", content: [] }) };
-      fs.writeFileSync(target, nativeToText(file), { flag: "wx" });
+      fs.writeFileSync(target, checkedText(nativeToText(file)), { flag: "wx" });
     } else {
       if (input.content !== undefined && input.content !== null && typeof input.content !== "string") throw new EtudeError("a file's text is a string");
-      fs.writeFileSync(target, (input.content as string | undefined) ?? "", { flag: "wx" });
+      fs.writeFileSync(target, checkedText((input.content as string | undefined) ?? ""), { flag: "wx" });
     }
     this.dropNames(folder.id);
     return this.get(fsId(folder.id, rel ? `${rel}/${name}` : name));
@@ -920,7 +919,7 @@ export class Folders {
     const st = statOrNull(full);
     if (!st || st.isDirectory()) throw new EtudeError(`no page at ${rel} in "${folder.name}"`, 404);
     if (!PAGE.test(full)) throw new EtudeError(`${basename(full)} isn't an Etude page: its text is what's saved`);
-    const before = decodeText(fs.readFileSync(full));
+    const before = decodeText(editableBytes(full, st));
     if (before === null) throw new EtudeError(`${basename(full)} isn't text`);
     const was = nativeFromText(before);
     if (patch.doc !== undefined && was.kind !== "page") throw new EtudeError(was.kind === "kanban" ? "a kanban board has a board (columns and cards), not a doc" : "a canvas has a scene, not a doc");
@@ -933,8 +932,7 @@ export class Folders {
       look: patch.look === undefined ? was.look : normalizeLook(patch.look ?? {}),
       ...(was.kind === "canvas" ? { scene: patch.scene === undefined ? was.scene : checkScene(patch.scene) } : was.kind === "kanban" ? { board: patch.board === undefined ? was.board : checkBoard(patch.board, checkDoc) } : { doc: patch.doc === undefined ? was.doc : checkDoc(patch.doc) }),
     };
-    const text = nativeToText(next);
-    if (new TextEncoder().encode(text).length > MAX_TEXT_BYTES) throw new EtudeError("that's too big for one file (5 MB at most)", 413);
+    const text = checkedText(nativeToText(next));
     if (text === before) return this.get(id);
     // Only a body is put together with what's on disk; a title, an icon or a look is one value, and the last one wins.
     const body = patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined;
@@ -1284,7 +1282,9 @@ export class Folders {
         for (const rel of (await walk(folder)).files) {
           if (!PAGE.test(rel)) continue;
           try {
-            const text = fs.readFileSync(resolve(folder.path, ...rel.split("/")), "utf8");
+            const path = resolve(folder.path, ...rel.split("/"));
+            if (fs.statSync(path).size > MAX_TEXT_BYTES) continue;
+            const text = fs.readFileSync(path, "utf8");
             if (want.some((n) => text.includes(n))) found.push(rel);
           } catch {}
         }
@@ -1376,6 +1376,16 @@ export function freeName(dir: string, name: string): string {
   throw new EtudeError(`too many files called "${name}"`, 409);
 }
 
+function editableBytes(path: string, st: fs.Stats) {
+  if (st.size > MAX_TEXT_BYTES) throw new EtudeError(`${basename(path)} is too big to edit here (5 MB at most)`, 413);
+  return fs.readFileSync(path);
+}
+
+function checkedText(text: string) {
+  if (Buffer.byteLength(text) > MAX_TEXT_BYTES) throw new EtudeError("that's too big for one file (5 MB at most)", 413);
+  return text;
+}
+
 /**
  * Replaces a file's contents in one step: written beside it and renamed over it, so a crash never leaves half a
  * file. A link keeps pointing where it did, and a file with hard links (or another owner) is written in place.
@@ -1383,25 +1393,31 @@ export function freeName(dir: string, name: string): string {
 function writeWhole(path: string, text: string, st: fs.Stats) {
   const real = fs.realpathSync(path);
   const mine = typeof process.getuid !== "function" || st.uid === process.getuid();
-  if ((st.nlink ?? 1) > 1 || !mine) return fs.writeFileSync(real, text);
+  // When the inode must stay put, only shorten the file after the entire write succeeds.
+  const inPlace = () => {
+    const fd = fs.openSync(real, "r+");
+    try {
+      fs.writeFileSync(fd, text);
+      fs.ftruncateSync(fd, Buffer.byteLength(text));
+    } finally {
+      fs.closeSync(fd);
+    }
+  };
+  if ((st.nlink ?? 1) > 1 || !mine) return inPlace();
   const tmp = join(dirname(real), `.${basename(real)}.${randomUUID().slice(0, 8)}.etude-tmp`);
+  let written = false;
   try {
-    fs.writeFileSync(tmp, text, { mode: st.mode & 0o777, flag: "wx" });
-  } catch {
-    // The folder doesn't take new files (read-only but for this one): write it where it is.
-    return fs.writeFileSync(real, text);
-  }
-  try {
+    fs.writeFileSync(tmp, text, { mode: st.mode & 0o777, flag: "wx", flush: true });
+    written = true;
     fs.renameSync(tmp, real);
   } catch (e) {
+    const code = (e as NodeJS.ErrnoException)?.code;
+    if (!written && code === "EEXIST") throw e;
     try {
       fs.rmSync(tmp, { force: true });
     } catch {}
-    const code = (e as NodeJS.ErrnoException)?.code;
-    // Network mounts (e.g. macOS WebDAV) can refuse rename-over-existing; fall back to writing in place.
-    if (code === "EINVAL" || code === "EXDEV" || code === "EPERM" || code === "EACCES" || code === "ENOTSUP" || code === "EOPNOTSUPP" || code === "EBUSY") {
-      return fs.writeFileSync(real, text);
-    }
+    // Some mounts refuse rename-over-existing. A failed temp write must never touch the original.
+    if (written && (code === "EXDEV" || code === "EPERM")) return inPlace();
     throw e;
   }
 }

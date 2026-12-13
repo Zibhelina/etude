@@ -8,7 +8,7 @@ etude.getAnswer(() => text);
 
 if (kind === "text") {
   const ph = etude.escape(etude.t("card.free.placeholderShort", "Your answer"));
-  box.innerHTML = `<input class="e-input" id="answer" autocomplete="off" placeholder="${ph}" data-i18n-placeholder="card.free.placeholderShort" autofocus>`;
+  box.innerHTML = `<input class="e-input" id="answer" autocomplete="off" placeholder="${ph}" data-i18n-placeholder="card.free.placeholderShort" data-autofocus>`;
   const input = etude.$("#answer");
   input.value = initial;
   input.addEventListener("input", () => { text = input.value; ready(); });
@@ -18,7 +18,7 @@ if (kind === "text") {
   etude.onResult(() => { input.disabled = true; });
 } else if (kind === "plain") {
   const ph = etude.escape(etude.t("card.free.placeholderPlain", "Answer in your own words"));
-  box.innerHTML = `<textarea class="e-textarea" id="answer" rows="5" placeholder="${ph}" data-i18n-placeholder="card.free.placeholderPlain" autofocus></textarea>`;
+  box.innerHTML = `<textarea class="e-textarea" id="answer" rows="5" placeholder="${ph}" data-i18n-placeholder="card.free.placeholderPlain" data-autofocus></textarea>`;
   const input = etude.$("#answer");
   input.value = initial;
   const grow = () => { input.style.height = "auto"; input.style.height = Math.max(input.scrollHeight + 2, 120) + "px"; };
@@ -34,7 +34,6 @@ if (kind === "text") {
   else if (code) etude.$(".answer-box .e-editor-head").remove();
   const opts = {
     value: initial,
-    autofocus: etude.mode === "answer",
     readOnly: etude.mode !== "answer",
     onChange(v) { text = v; ready(); },
   };
@@ -48,7 +47,6 @@ if (kind === "text") {
   etude.onLocale(refreshEditorLocale);
   refreshEditorLocale();
   host.querySelector(".e-editor-loading")?.remove();
-  if (etude.mode === "answer") editor.focus();
   etude.onResult(() => {
     editor.setReadOnly(true);
     etude.$(".answer-box .e-editor").classList.add("is-readonly");

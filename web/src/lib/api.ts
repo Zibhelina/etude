@@ -992,7 +992,7 @@ export const api = {
   /** What's pinned and what was opened last: the collection's notes and the files of folders on this computer. */
   pinnedNotes: () => call<NoteSummary[]>("GET", "/api/notes/pinned"),
   recentNotes: (limit = 10) => call<NoteSummary[]>("GET", `/api/notes/recent${qs({ limit })}`),
-  notePreviews: (ids: string[]) => call<NotePreview[]>("GET", `/api/notes/previews${qs({ ids: ids.join(",") })}`),
+  notePreviews: (ids: string[]) => call<NotePreview[]>("GET", `/api/notes/previews?${new URLSearchParams(ids.map((id) => ["id", id]))}`),
   notesTutorial: () => call<{ added: boolean; reason?: "exists"; root: string | null; start: string | null; notes: number; items: number }>("POST", "/api/notes/tutorial", {}),
   deleteNote: (id: string) => call<{ ids: string[] }>("DELETE", `/api/notes/${encodeURIComponent(id)}`),
   // Folders on this computer, open in the Notebook (the desktop app and `etude serve`).

@@ -1254,6 +1254,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         mode={live && result ? "result" : "answer"}
         result={live ? result : null}
         answer={live ? result?.answer : undefined}
+        autoFocus={live && c.type === "free" && !phone ? true : undefined}
         progress={c.progress}
         onRecord={live ? async (answer, durationMs) => {
           if (cardGen !== cardGenRef.current || busy.current) throw new Error(t("study.embed.saveRatingError"));

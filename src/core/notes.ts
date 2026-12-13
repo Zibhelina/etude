@@ -1101,7 +1101,8 @@ function lookJson(l: unknown): string | null {
   return Object.keys(n).length ? JSON.stringify(n) : null;
 }
 function cleanTitle(t: unknown): string {
-  return String(t ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, MAX_TITLE);
+  const title = String(t ?? "").replace(/[\r\n\t]+/g, " ").trim();
+  return title.slice(0, (title.codePointAt(MAX_TITLE - 1) ?? 0) > 0xffff ? MAX_TITLE - 1 : MAX_TITLE);
 }
 /** A page icon: the same kinds as a deck's picture (art:<id>, emoji:<emoji>, media:files/<image>), or a bare emoji
  * (how the first pages stored it; kept as is). Empty clears it. */

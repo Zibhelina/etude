@@ -582,7 +582,7 @@ function forwardKeys() {
     const typing = e.target instanceof HTMLElement && (e.target.matches("input, textarea, select, [contenteditable]") || e.target.isContentEditable);
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
-      send("key", { key: "Mod+Enter" });
+      if (!e.repeat) send("key", { key: "Mod+Enter" });
       return;
     }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && (document.body.dataset.mode === "result" || !typing)) {
@@ -619,7 +619,10 @@ function forwardKeys() {
     }
     if (typing) return;
     const result = document.body.dataset.mode === "result";
-    if (e.repeat && ["u", "U", "r", "R", "=", "-", "@", "!"].includes(e.key)) return;
+    if (e.repeat) {
+      if (e.key === " ") e.preventDefault();
+      return;
+    }
     const keys = result ? ["1", "2", "3", "4", " ", "Enter", "u", "U", "r", "R", "=", "-", "@", "!"] : [" ", "Enter", "u", "U", "r", "R", "=", "-", "@", "!"];
     if (!keys.includes(e.key)) return;
     // Let the card's own handlers run first; forward only keys the card didn't use.

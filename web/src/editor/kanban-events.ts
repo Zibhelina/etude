@@ -47,6 +47,7 @@ export const latestBoard = (id: string, serverUpdated?: string): KanbanBoard | u
   const entry = LATEST.get(id);
   if (!entry) return undefined;
   if (serverUpdated) {
+    if (id.startsWith("fs:")) return entry.dirty || entry.updated === serverUpdated ? entry.board : undefined;
     if (!entry.dirty && (!entry.updated || serverUpdated > entry.updated)) return undefined;
     if (entry.dirty && entry.updated && serverUpdated > entry.updated) return undefined;
   }
@@ -57,8 +58,10 @@ export const latestBoard = (id: string, serverUpdated?: string): KanbanBoard | u
 export const syncLatestBoard = (id: string, board: KanbanBoard, updated: string, opts?: { force?: boolean }): boolean => {
   const cur = LATEST.get(id);
   if (!opts?.force) {
-    if (cur?.dirty && (!cur.updated || updated <= cur.updated)) return false;
-    if (cur && !cur.dirty && cur.updated && updated < cur.updated) return false;
+    // Restoring a file can move its mtime backwards. Keep pending edits in either direction.
+    const local = id.startsWith("fs:");
+    if (cur?.dirty && (local || !cur.updated || updated <= cur.updated)) return false;
+    if (!local && cur?.updated && updated < cur.updated) return false;
   }
   LATEST.set(id, { board, updated, dirty: false });
   return true;
@@ -67,7 +70,7 @@ export const syncLatestBoard = (id: string, board: KanbanBoard, updated: string,
 /** Marks a board's local edits as persisted at server timestamp `updated`. */
 export const markBoardSaved = (id: string, updated: string, board?: KanbanBoard, sent = board) => {
   const cur = LATEST.get(id);
-  if (cur?.updated && updated < cur.updated) return false;
+  if (cur?.updated && updated < cur.updated && !id.startsWith("fs:")) return false;
   if (cur?.dirty && cur.board !== sent) {
     // Another view has already edited the board we sent.
     cur.updated = updated;

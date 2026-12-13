@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
+import { Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
@@ -90,6 +90,7 @@ import {
   FolderView,
   KanbanNoteView,
   NewFileDialog,
+  NotebookBack,
   NoteDrawerCtx,
   NotePlusCtx,
   NoteTabsCtx,
@@ -103,6 +104,11 @@ import {
 export { titleHint } from "./notes/views";
 
 const SAVE_MS = 600;
+
+// A restored file can have an older modification time. Collection revisions are ordered.
+function noteChanged(id: string, updated: string, current: string) {
+  return isFsId(id) ? updated !== current : updated > current;
+}
 
 // ---------------------------------------------------------------- saving
 
@@ -532,11 +538,17 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
         if (activeCtrl === ctrl) activeCtrl = null;
       }
     };
+    const currentStamp = () =>
+      (base.current?.id === noteId ? base.current.updated : undefined) ??
+      (stamp.current?.id === noteId ? stamp.current.updated : undefined) ??
+      bases.current.get(noteId)?.updated ??
+      cached?.updated;
     const load = async () => {
       let lastErr: unknown = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         if (!live) return;
         const startGen = editGen.current;
+        const startStamp = currentStamp();
         try {
           const fresh = await fetchOnce();
           if (!live) return;
@@ -548,12 +560,8 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
           setLoadError(null);
           if (cached) {
             if (saver.has(noteId) || editGen.current !== startGen) return;
-            const curUpdated =
-              (base.current?.id === fresh.id ? base.current.updated : undefined) ??
-              (stamp.current?.id === fresh.id ? stamp.current.updated : undefined) ??
-              bases.current.get(fresh.id)?.updated ??
-              cached.updated;
-            if (curUpdated && fresh.updated <= curUpdated) {
+            if (currentStamp() !== startStamp) return;
+            if (startStamp && !noteChanged(noteId, fresh.updated, startStamp)) {
               setNote((cur) => (cur?.id === fresh.id ? cur : fresh));
               return;
             }
@@ -722,11 +730,11 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
       checking = true;
       try {
         const { updated } = await api.noteStamp(noteId);
-        if (!live || updated === b.updated || saver.busy() || editGen.current !== startGen) return;
-        if (updated <= (base.current?.id === noteId ? base.current.updated : "")) return;
+        if (!live || !noteChanged(noteId, updated, b.updated) || saver.busy() || editGen.current !== startGen) return;
+        if (base.current !== b) return;
         const latest = await api.note(noteId);
         if (!live || saver.busy() || editGen.current !== startGen) return;
-        if (latest.updated <= (base.current?.id === latest.id ? base.current.updated : "")) return;
+        if (base.current !== b || !noteChanged(noteId, latest.updated, b.updated)) return;
         ctx.cacheNote(latest);
         const doc = takeTheirs(latest);
         ctx.patchRow(latest.id, {
@@ -771,11 +779,11 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
       checking = true;
       try {
         const { updated } = await api.noteStamp(noteId);
-        if (!live || updated === s.updated || saver.busy() || editGen.current !== startGen) return;
-        if (updated <= (stamp.current?.id === noteId ? stamp.current.updated : "")) return;
+        if (!live || !noteChanged(noteId, updated, s.updated) || saver.busy() || editGen.current !== startGen) return;
+        if (stamp.current !== s) return;
         const latest = await api.note(noteId);
         if (!live || saver.busy() || editGen.current !== startGen || latest.id !== noteId) return;
-        if (latest.updated <= (stamp.current?.id === latest.id ? stamp.current.updated : "")) return;
+        if (stamp.current !== s || !noteChanged(noteId, latest.updated, s.updated)) return;
         ctx.cacheNote(latest);
         stamp.current = { id: latest.id, updated: latest.updated };
         bases.current.set(latest.id, {
@@ -965,11 +973,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
   // The top bar of a file from disk that isn't text: its tabs (or its name), nothing to save.
   const localTop = (n: Note) => (
     <div className="note-topbar">
-      {back && (
-        <button type="button" className="note-back" onClick={back} aria-label={tr("notes.view.backToNotebookAria")}>
-          <ChevronRight className="size-4 rotate-180" /> {tr("notes.notebook")}
-        </button>
-      )}
+      <NotebookBack onBack={back} />
       {drawer}
       {strip ?? <span className="ns-tabname">{n.local?.name ?? display(n)}</span>}
       {plus}
@@ -979,11 +983,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
   // Keep the tab bar mounted while a note loads, retries after a network blip, or waits for the list.
   const fallbackTop = (
     <div className="note-topbar">
-      {back && (
-        <button type="button" className="note-back" onClick={back} aria-label={tr("notes.view.backToNotebookAria")}>
-          <ChevronRight className="size-4 rotate-180" /> {tr("notes.notebook")}
-        </button>
-      )}
+      <NotebookBack onBack={back} />
       {drawer}
       {strip ?? (row ? <span className="ns-tabname">{tabDisplay(row)}</span> : null)}
       {plus}
@@ -1120,9 +1120,10 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
               onBoard={(board) => queueSave(shown.id, { board })}
             />
           ) : shown && shown.kind === "pdf" ? (
-            <PdfNoteView key={shown.id} note={shown} all={list ?? []} onPick={onPick} />
+            <PdfNoteView key={shown.id} note={shown} all={list ?? []} onPick={onPick} onBack={back} />
           ) : shown && shown.kind === "canvas" ? (
             <CanvasView
+              onBack={back}
               key={`${shown.id}:${rev}`}
               note={shown}
               all={list ?? []}

@@ -698,7 +698,7 @@ export function rruleToDraft(rrule: string | null | undefined, startDateKey: str
   }
   const interval = Math.max(1, Number(parts.get("INTERVAL") ?? 1) || 1);
   const byDayRaw = parts.get("BYDAY") ? parts.get("BYDAY")!.split(",").filter(Boolean) : [];
-  const hasAdvanced = parts.has("BYMONTHDAY") || parts.has("BYMONTH") || byDayRaw.some((t) => /^[+-]?\d/.test(t));
+  const hasAdvanced = parts.has("BYMONTHDAY") || parts.has("BYMONTH") || parts.has("BYSETPOS") || byDayRaw.some((t) => /^[+-]?\d/.test(t));
   let endKind: RepeatEndKind = "never";
   let untilDate = base.untilDate;
   let count = base.count;
@@ -814,7 +814,12 @@ export function describeRRule(rrule: string | null | undefined, locale: string):
   const labelMap: Record<string, string> = { SU: "Sun", MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat" };
 
   let text = "";
-  if (freq === "DAILY") text = interval === 1 ? "Every day" : `Every ${interval} days`;
+  if (parts.has("BYSETPOS")) {
+    const position = parts.get("BYSETPOS");
+    const weekdays = [...byDay].sort().join(",") === "FR,MO,TH,TU,WE";
+    if (freq !== "MONTHLY" || !weekdays || parts.has("BYMONTHDAY") || parts.has("BYMONTH") || (position !== "1" && position !== "-1")) return rrule;
+    text = `${position === "1" ? "First" : "Last"} weekday of every ${interval === 1 ? "month" : `${interval} months`}`;
+  } else if (freq === "DAILY") text = interval === 1 ? "Every day" : `Every ${interval} days`;
   else if (freq === "WEEKLY") {
     const sorted = [...byDay].sort().join(",");
     if (interval === 1 && sorted === "FR,MO,TH,TU,WE") text = "Every weekday";

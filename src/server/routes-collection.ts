@@ -23,7 +23,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     return c.json([...etude.notes.recent(limit), ...etude.folders.marked("opened", limit)].sort((a, b) => String(b.opened).localeCompare(String(a.opened))).slice(0, Math.max(1, Math.min(200, limit))));
   });
   app.get("/api/notes/previews", (c) => {
-    const ids = String(c.req.query("ids") ?? "").split(",").filter(Boolean);
+    const ids = (c.req.queries("id") ?? c.req.query("ids")?.split(",") ?? []).filter(Boolean);
     return c.json([...etude.notes.previews(ids.filter((i) => !isFsId(i))), ...etude.folders.previews(ids.filter(isFsId))]);
   });
   app.get("/api/notes/search", async (c) => {

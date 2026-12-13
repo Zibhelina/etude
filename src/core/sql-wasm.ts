@@ -95,7 +95,9 @@ class WasmStatement implements SqlStatement {
   all(...params: SqlValue[]): unknown[] {
     return this.step(params, (stmt) => {
       const rows: unknown[] = [];
-      while (stmt.step()) rows.push(row(stmt));
+      // Column names cross the WASM boundary once per result, after the first step can recompile it.
+      const columns: string[] = [];
+      while (stmt.step()) rows.push(row(stmt, columns));
       return rows;
     });
   }
@@ -119,9 +121,9 @@ function bindable(v: SqlValue, i: number): unknown {
 }
 
 /** A row as node:sqlite returns it: a null-prototype object; blobs as Uint8Array, integers as numbers. */
-function row(stmt: any): Record<string, unknown> {
+function row(stmt: any, columns: string[] = []): Record<string, unknown> {
   const out: Record<string, unknown> = Object.create(null);
-  const n = stmt.columnCount;
+  const n = columns.length || stmt.columnCount;
   for (let i = 0; i < n; i++) {
     let v = stmt.get(i);
     if (typeof v === "bigint") {
@@ -130,9 +132,42 @@ function row(stmt: any): Record<string, unknown> {
       }
       v = Number(v);
     }
-    out[stmt.getColumnName(i)] = v;
+    out[columns[i] ??= stmt.getColumnName(i)] = v;
   }
   return out;
+}
+
+// Deserializing a replacement snapshot resets SQLite's data_version. Expose the connection's
+// reload counter through the same one-row virtual table, including pragma_data_version().
+function snapshotVersionTable({ capi, vtab }: Sqlite3, db: Sqlite3, version: () => number) {
+  const active = new Set<number>();
+  const table = vtab.setupModule({
+    catchExceptions: true,
+    methods: {
+      xConnect(handle: number, _aux: number, _argc: number, _argv: number, out: number) {
+        const rc = capi.sqlite3_declare_vtab(handle, "CREATE TABLE x(data_version)");
+        if (!rc) vtab.xVtab.create(out);
+        return rc;
+      },
+      xDisconnect(ptr: number) { vtab.xVtab.dispose(ptr); },
+      xBestIndex() { return 0; },
+      xOpen(_table: number, out: number) { vtab.xCursor.create(out); },
+      xClose(ptr: number) { active.delete(ptr); vtab.xCursor.dispose(ptr); },
+      xFilter(ptr: number) { active.add(ptr); },
+      xNext(ptr: number) { active.delete(ptr); },
+      xEof(ptr: number) { return Number(!active.has(ptr)); },
+      xColumn(_ptr: number, ctx: number) { capi.sqlite3_result_int(ctx, version()); },
+      xRowid(_ptr: number, out: number) { vtab.xRowid(out, 1); },
+    },
+  });
+  try {
+    const rc = capi.sqlite3_create_module(db.pointer, "pragma_data_version", table.pointer, 0);
+    if (rc) throw new Error(`could not register pragma_data_version (sqlite rc ${rc})`);
+    return table;
+  } catch (err) {
+    table.dispose();
+    throw err;
+  }
 }
 
 class WasmConnection implements SqlConnection {
@@ -140,6 +175,7 @@ class WasmConnection implements SqlConnection {
   private readonly db: any;
   private readonly persist?: (bytes: Uint8Array) => void;
   private readonly changed?: () => Uint8Array | null;
+  private readonly versionTable?: { dispose(): void };
   private dirty = false;
 
   constructor(s: Sqlite3, opts: WasmOptions & { db?: any }) {
@@ -147,22 +183,21 @@ class WasmConnection implements SqlConnection {
     this.db = opts.db ?? new s.oo1.DB(":memory:", "c");
     this.persist = opts.persist;
     this.changed = opts.changed;
-    if (opts.bytes?.length) {
-      try {
-        this.load(opts.bytes);
-      } catch (err) {
-        this.db.close();
-        throw err;
-      }
+    try {
+      if (opts.bytes?.length) this.load(opts.bytes);
+      if (this.changed) this.versionTable = snapshotVersionTable(s, this.db, () => 1 + this.reloads);
+    } catch (err) {
+      this.db.close();
+      throw err;
     }
   }
 
-  /** Replaces the in-memory database with these bytes (an SQLite file image). */
   /** See SqlConnection.reloads. */
   reloads = 0;
+
+  /** Replaces the in-memory database with these bytes (an SQLite file image). */
   private load(bytes: Uint8Array) {
     const { capi, wasm } = this.s;
-    this.reloads++;
     this.forget();
     // Header bytes 18-19 say "WAL" (2) for a file node:sqlite wrote; SQLite can't open that from
     // memory, so mark the image as a rollback-journal database (1). The pages are the same.
@@ -182,7 +217,10 @@ class WasmConnection implements SqlConnection {
   private refresh() {
     if (!this.changed || !this.db.pointer || !this.s.capi.sqlite3_get_autocommit(this.db.pointer)) return;
     const bytes = this.changed();
-    if (bytes) this.load(bytes);
+    if (bytes) {
+      this.load(bytes);
+      this.reloads++;
+    }
   }
 
   /** Compiled statements by SQL text, least recently used first, and the ones running now. */
@@ -251,6 +289,7 @@ class WasmConnection implements SqlConnection {
   }
 
   prepare(sql: string): SqlStatement {
+    if (this.changed && /^\s*PRAGMA\s+(?:main\s*\.\s*)?data_version\s*;?\s*$/i.test(sql)) sql = "SELECT data_version FROM pragma_data_version";
     // Compile now so a bad query fails here, the way node:sqlite does.
     this.withStatement(sql, () => undefined);
     return new WasmStatement(this, sql);
@@ -322,6 +361,7 @@ class WasmConnection implements SqlConnection {
     // SQLite rolls back an open transaction on close. Never export its pending pages.
     this.forget();
     this.db.close();
+    this.versionTable?.dispose();
   }
 }
 

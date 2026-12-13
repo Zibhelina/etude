@@ -89,7 +89,7 @@ interface Props {
   onRecord?(answer: unknown, durationMs?: number): Promise<{ attemptId: number | null; reviewId: number | null; grade: Grade; progress: unknown; due: string; state: number }>;
   className?: string;
   minHeight?: number;
-  /** Focus the card when it mounts. Off for embeds that shouldn't steal focus from their host. */
+  /** Focus on mount after user activation. True also allows an idle page, false keeps focus in the host. */
   autoFocus?: boolean;
   /** Tell the card how much screen height it can fill below its top (`etude.screen`), e.g. in focus mode. */
   fitScreen?: boolean;
@@ -215,13 +215,14 @@ function dockField(raw: unknown): DockField | null {
   };
 }
 
-/** Only auto-focus a sandboxed card iframe when the host document is focused and has user activation. */
+/** A directly opened Study answer can take an otherwise idle page's focus before the first keystroke. */
 export function canAutoFocusCardFrame(
   doc: Pick<Document, "hasFocus" | "visibilityState"> | undefined = typeof document !== "undefined" ? document : undefined,
   nav: { userActivation?: { hasBeenActive: boolean } } | undefined = typeof navigator !== "undefined" ? navigator : undefined,
+  idleAnswer = false,
 ): boolean {
   if (!doc || doc.visibilityState === "hidden" || !doc.hasFocus()) return false;
-  if (nav?.userActivation) return nav.userActivation.hasBeenActive;
+  if (nav?.userActivation) return idleAnswer || nav.userActivation.hasBeenActive;
   return true;
 }
 
@@ -377,15 +378,17 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
           saved.catch((e) => p.onError?.(t("study.frame.savePrefError", { error: String(e?.message ?? e) })));
           break;
         }
-        case "mounted":
+        case "mounted": {
           setLoaded(true);
           p.onMounted?.();
-          if ((p.mode ?? "answer") === "answer" && p.autoFocus !== false && canAutoFocusCardFrame()) {
+          const idleAnswer = p.autoFocus === true && document.activeElement === document.body;
+          if ((p.mode ?? "answer") === "answer" && p.autoFocus !== false && canAutoFocusCardFrame(document, navigator, idleAnswer)) {
             // The card's field is placed on screen by onField, not by the frame scrolling into view.
             iframe.current?.focus({ preventScroll: true });
             post({ type: "focus" });
           }
           break;
+        }
         case "audio-srcs":
           if (Array.isArray(msg.srcs)) p.onAudioSrcs?.(msg.srcs.filter((s: unknown): s is string => typeof s === "string"));
           break;

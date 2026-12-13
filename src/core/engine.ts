@@ -605,6 +605,7 @@ export class Etude {
     if (!this.calendarStore) {
       this.calendarStore = new CalendarStore(this.db, {
         dayStartHour: () => this.settings().dayStartHour,
+        dueByDay: (deck, type, cache) => this.dueByDay(deck, type, cache),
         now,
       });
     }
@@ -3966,33 +3967,32 @@ export class Etude {
         doneToday: n.doneToday,
       }));
     const nowIso = iso(now());
-    const cardRows = this.db.all<CardRow & { type: string; fields: string; tags: string; title: string }>(
-      "SELECT c.*, i.type, i.fields, i.tags, i.title FROM cards c JOIN items i ON i.id = c.item_id WHERE i.deck_id = ? AND i.archived = 0 ORDER BY i.ord, c.id",
+    const cardRows = this.db.all<CardRow & { type: string; fields: string; tags: string }>(
+      "SELECT c.*, i.type, i.fields, i.tags FROM cards c JOIN items i ON i.id = c.item_id WHERE i.deck_id = ? AND i.archived = 0 ORDER BY i.ord, c.id",
       row.id,
     );
-    const typeCache = new Map<string, Set<string>>();
-    const privateFieldsOf = (typeId: string) => {
-      let priv = typeCache.get(typeId);
-      if (!priv) {
-        priv = new Set<string>();
-        try {
-          for (const f of this.type(typeId).fields) if (f.private) priv.add(f.name);
-        } catch {}
-        typeCache.set(typeId, priv);
-      }
-      return priv;
-    };
+    const typeCache = new Map<string, { def: CardTypeDef | null; priv: Set<string> }>();
     const cards = cardRows.map((c) => {
-      const raw = parse<Record<string, unknown>>(c.fields, {});
-      const priv = privateFieldsOf(c.type);
+      if (!typeCache.has(c.type)) {
+        let def: CardTypeDef | null = null;
+        try {
+          def = this.type(c.type);
+        } catch {}
+        const priv = new Set(["generator", "demo", "demoGrade"]);
+        for (const f of def?.fields ?? []) if (f.private) priv.add(f.name);
+        typeCache.set(c.type, { def, priv });
+      }
+      const { def, priv } = typeCache.get(c.type)!;
+      const raw = def ? parse<Record<string, unknown>>(c.fields, {}) : {};
       const pub: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(raw)) if (!priv.has(k) && k !== "generator" && k !== "demo" && k !== "demoGrade") pub[k] = v;
+      for (const [k, v] of Object.entries(raw)) if (!priv.has(k)) pub[k] = v;
       return {
         cardId: c.id,
         itemId: c.item_id,
         face: c.face,
         type: c.type,
-        title: c.title || this.titleOf(c.type, raw),
+        // The Browse index can use private answers in its cached title.
+        title: itemTitle(def, pub, false),
         fields: pub,
         tags: parse<string[]>(c.tags, []),
         state: c.state,

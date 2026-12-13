@@ -83,12 +83,17 @@ function checkFields(err: (m: string) => void, warn: (m: string) => void, type: 
         });
       } else if (!isNum(f.answer)) err(`"answer" must be a finite number (got ${f.answer})`);
       break;
-    case "mcq":
+    case "mcq": {
       need("prompt", isStr, "markdown");
       if (!Array.isArray(f.options) || f.options.length < 2) { err("options needs 2+ entries"); break; }
-      if (!f.options.every((o: Json) => isStr(o.text))) err("every option needs text");
-      if (!f.options.some((o: Json) => o.correct === true)) err("no option is marked correct");
+      if (!f.options.every((o: Json) => isStr(o?.text))) err("every option needs text");
+      if (f.multiple !== undefined && typeof f.multiple !== "boolean") err("multiple must be a boolean");
+      if (f.options.some((o: Json) => o?.correct !== undefined && typeof o.correct !== "boolean")) err("option.correct must be a boolean");
+      const correct = f.options.filter((o: Json) => o?.correct === true).length;
+      if (!correct) err("no option is marked correct");
+      if (correct > 1 && f.multiple === false) err("multiple is false but more than one option is marked correct");
       break;
+    }
     case "order":
       need("prompt", isStr, "markdown");
       if (!Array.isArray(f.steps) || f.steps.length < 3 || !f.steps.every(isStr)) err("steps needs 3+ markdown strings");
@@ -102,8 +107,11 @@ function checkFields(err: (m: string) => void, warn: (m: string) => void, type: 
       break;
     case "cloze": {
       need("text", isStr, "markdown");
-      const n = (String(f.text ?? "").match(/\{\{[^}]+\}\}/g) ?? []).length;
-      if (!n) err("cloze text has no {{blanks}}");
+      // Only check for a blank here. A single closing brace may be part of a TeX answer.
+      const text = String(f.text ?? "");
+      const start = text.indexOf("{{");
+      const end = text.indexOf("}}", start + 2);
+      if (start < 0 || end < 0 || !text.slice(start + 2, end).split("::", 1)[0].split("|").some(isStr)) err("cloze text has no {{blanks}}");
       break;
     }
     case "free":

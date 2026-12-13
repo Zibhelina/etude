@@ -12,7 +12,7 @@ import {
   type DatabaseOption,
 } from "../../../../src/core/database.ts";
 import { evaluateFormula, FORMULA_FUNCTIONS } from "../../../../src/core/database-formula.ts";
-import { Choice, colors, dt, Glyph, moved, PropertyChoice, Reorder, tone, useDb, type DatabaseProperty, type PropertyType, glyphs, Pop } from "./shared";
+import { Choice, colors, dt, Glyph, MenuSelect, moved, PropertyChoice, Reorder, tone, useDb, type DatabaseProperty, type PropertyType, glyphs, Pop } from "./shared";
 
 const types: PropertyType[] = [
   "text", "number", "select", "multi_select", "status", "date", "files", "checkbox", "url",
@@ -83,18 +83,17 @@ function Options({ p, patch }: Props) {
       <div className="db-label">{dt("options")}</div>
       {list.map((o, i) => (
         <div className="db-line db-option" key={o.id}>
-          <select
-            aria-label={dt("color")}
+          <MenuSelect
+            name={dt("color")}
             style={{ color: tone(o.color) }}
             value={o.color}
-            onChange={(e) => set(o, { color: e.target.value })}
-          >
-            {colors.map((c) => (
-              <option value={c} key={c} style={{ color: tone(c) }}>
-                ● {dt(c)}
-              </option>
-            ))}
-          </select>
+            options={colors.map((c) => ({
+              value: c,
+              label: "● " + dt(c),
+              style: { color: tone(c) },
+            }))}
+            change={(color) => set(o, { color })}
+          />
           <input aria-label={dt("name")} className="db-grow" value={o.name} onChange={(e) => set(o, { name: e.target.value })} />
           {p.type === "status" && (
             <Choice
@@ -220,19 +219,17 @@ function Controls({ p, patch }: Props) {
         <>
           <label>
             {dt("database")}
-            <select
+            <MenuSelect
+              name={dt("database")}
               value={p.databaseId ?? "self"}
-              onChange={(e) => patch({ databaseId: e.target.value, inverseId: undefined, inverseName: undefined })}
-            >
-              <option value="self">{dt("thisDatabase")}</option>
-              {choices
-                .filter((n) => n.id !== note.id)
-                .map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.title || dt("untitled")}
-                  </option>
-                ))}
-            </select>
+              options={[
+                { value: "self", label: dt("thisDatabase") },
+                ...choices
+                  .filter((n) => n.id !== note.id)
+                  .map((n) => ({ value: n.id, label: n.title || dt("untitled") })),
+              ]}
+              change={(databaseId) => patch({ databaseId, inverseId: undefined, inverseName: undefined })}
+            />
           </label>
           <label>
             <input

@@ -9,6 +9,7 @@ import {
   groupName,
   fieldOrder,
   Glyph,
+  MenuSelect,
   moved,
   Pop,
   PropertyChoice,
@@ -76,14 +77,13 @@ function Rule({ rule, change, quick = false }: { quick?: boolean; rule: Exclude<
             change={(v) => change({ ...rule, value: v })}
           />
         ) : options ? (
-          <select value={value} aria-label={dt("value")} onChange={(e) => change({ ...rule, value: e.target.value })}>
-            <option value="">{dt("choose")}</option>
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
+          <MenuSelect
+            name={dt("value")}
+            value={value}
+            placeholder={dt("choose")}
+            options={options.map((o) => ({ value: o.id, label: o.name }))}
+            change={(v) => change({ ...rule, value: v })}
+          />
         ) : (
           <input
             aria-label={dt("value")}
@@ -470,6 +470,7 @@ function Checklist({ p, rules, change }: {
         );
       })}
       {!shown.length && <span className="db-muted">{dt("noResults")}</span>}
+      <hr className="db-sep" />
       <button className="db-action" onClick={() => change()}>{dt("clearSelection")}</button>
     </div>
   );

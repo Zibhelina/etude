@@ -30,21 +30,31 @@
   min-width:0;max-width:100%;background-color:var(--et-input-bg);border:1px solid var(--et-tile-border);
   border-radius:10px;min-height:var(--touch);padding:6px 10px;font-size:inherit;line-height:1.4;color:var(--foreground);
 }
-.db-ui select {
-  appearance:none;-webkit-appearance:none;cursor:pointer;max-width:100%;text-overflow:ellipsis;
-  padding:6px 32px 6px 11px;
-  background-color:var(--et-input-bg);
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b6b68' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 10px center;background-size:14px 14px;
+.db-ui .db-select-trigger {
+  min-width:0;max-width:100%;height:auto;min-height:var(--touch);padding:5px 10px;gap:8px;
+  border-radius:10px;border:1px solid var(--et-tile-border);background:var(--et-input-bg);
+  color:var(--foreground);font:inherit;font-weight:450;justify-content:space-between;box-shadow:none;
 }
-html.dark .db-ui select {
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 10px center;background-size:14px 14px;
+.db-ui .db-select-trigger:hover:not(:disabled),
+.db-ui .db-select-trigger[aria-expanded=true]:not(:disabled) {
+  background:var(--hover);color:var(--foreground);
 }
-.db-ui option {background:var(--card);color:var(--foreground)}
+.db-ui .db-select-trigger:focus-visible { outline:none;box-shadow:none;border-color:color-mix(in oklab,var(--foreground) 28%,transparent); }
+.db-ui .db-select-trigger [data-slot=select-value] { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.db-ui .db-select-trigger svg { color:var(--quiet);opacity:.8; }
+.db-ui.db-select-pop {
+  background:var(--card);border:1px solid var(--et-tile-border);border-radius:12px;box-shadow:var(--et-glass-shadow);
+  backdrop-filter:none;-webkit-backdrop-filter:none;z-index:120;min-width:max(150px,var(--radix-select-trigger-width));
+  max-height:min(320px,var(--radix-select-content-available-height,60dvh));
+}
+.db-ui.db-select-pop .db-select-item {
+  border-radius:7px;padding:6px 28px 6px 10px;font-size:13.5px;font-weight:440;color:var(--foreground);cursor:pointer;
+}
+.db-ui.db-select-pop .db-select-item:is(:hover,[data-highlighted]) { background:var(--hover);color:var(--foreground); }
+.db-ui.db-select-pop .db-select-item [data-slot=select-item-indicator] svg { color:var(--foreground); }
 .db-ui input[type=checkbox]{width:15px;height:15px;accent-color:var(--primary);cursor:pointer;flex-shrink:0}
 .db-ui label { display:flex;align-items:center;gap:10px;min-height:var(--touch);color:var(--quiet); }
-.db-ui label > :is(input:not([type=checkbox]),select) {margin-left:auto;max-width:65%}
+.db-ui label > :is(input:not([type=checkbox]),select,.db-select-trigger) {margin-left:auto;max-width:65%}
 .db-ui label:has(input[type=checkbox]) {cursor:pointer}
 .db-ui small {display:block;font-size:12px;color:var(--quiet);font-weight:430;}
 .db-ui svg {flex-shrink:0}
@@ -158,6 +168,11 @@ html.dark .db-ui select {
 .db-ui.db-pop button {border-radius:6px;font-size:14px;font-weight:440}
 .db-ui.db-pop button svg {color:var(--quiet)}
 .db-ui.db-pop.db-wide {width:min(520px,calc(100vw - 20px))}
+.db-ui.db-pop.db-calc-pop {width:min(220px,calc(100vw - 20px));max-height:min(340px,62dvh);gap:1px;padding:6px}
+.db-ui.db-pop .db-calc-item {width:100%;min-height:30px;padding:5px 9px;font-size:13.5px;font-weight:440;color:var(--foreground);justify-content:space-between}
+.db-ui.db-pop .db-calc-item[data-selected=true] {font-weight:540}
+.db-ui.db-pop .db-calc-item svg {color:var(--foreground)}
+.db-sep {display:block;width:100%;height:0;margin:4px 0;border:0;border-top:var(--line);border-radius:0;flex:none}
 .db-ui.db-pop>button {justify-content:flex-start;color:var(--foreground)}
 .db-ui.db-pop>.db-primary {color:var(--primary-foreground);justify-content:center}
 .db-dialog[data-slot=dialog-content] {padding:24px;gap:14px;max-height:88dvh;width:min(560px,calc(100vw - 20px));max-width:none}
@@ -167,20 +182,20 @@ html.dark .db-ui select {
 .db-setup .db-action {padding:10px}
 .db-setup .db-options {max-height:46dvh}
 .db-embed>.db-setup {padding:16px;border:var(--line);border-radius:14px}
-.db-sort select {flex:1}
-.db-option select:first-child {width:56px}
-.db-option select {max-width:110px}
+.db-sort .db-select-trigger {flex:1}
+.db-option .db-select-trigger:first-child {width:76px;padding-inline:8px}
+.db-option .db-select-trigger {max-width:128px}
 .db-rules {display:flex;flex:1;min-width:0;flex-direction:column;gap:10px}
 .db-rules .db-rules {background:var(--hover);padding:8px;border-radius:12px}
 .db-rule {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.db-ui .db-rule>:is(input,select) {min-width:92px;flex:1}
+.db-ui .db-rule>:is(input,.db-select-trigger) {min-width:92px;flex:1}
 .db-ui .db-rules .db-line {flex-wrap:wrap}
 .db-chips {display:flex;flex-wrap:wrap;gap:4px}
 .db-ui .db-chips button {background:var(--hover);white-space:normal}
 .db-ui .db-code,.db-ui textarea.db-code {font-family:var(--font-mono);font-size:12px}
 .db-preview-scroll {overflow:auto}
 .db-preview-scroll :is(th,td) {text-align:left;vertical-align:top;max-width:180px;overflow:hidden;text-overflow:ellipsis;padding:8px;border:var(--line);white-space:nowrap}
-.db-preview-scroll select {display:block}
+.db-preview-scroll .db-select-trigger {display:inline-flex;width:100%}
 .db-ui summary {justify-content:flex-start;gap:8px}
 .db-ui summary::before {content:"›";font-size:16px}
 .db-ui details[open]>summary::before {transform:rotate(90deg)}
@@ -363,7 +378,7 @@ html.dark .db-ui select {
 .db-grip {flex:none;width:15px;cursor:grab;color:var(--quiet)}
 .db-ui .db-templates .db-grow {color:var(--foreground);gap:9px}
 .db-ui .db-templates .db-default {margin-left:auto;padding:1px 7px;background:var(--hover);border-radius:9999px;font-size:11px}
-.db-templates>.db-action,.db-checklist>.db-action {margin-top:5px;padding-block:8px;border-top:var(--line)}
+.db-templates>.db-action,.db-checklist>.db-action {padding-block:7px}
 .db-filters {display:flex;flex-wrap:wrap;align-items:center;gap:4px;border-top:var(--line);padding:6px 0;margin:0 var(--margin)}
 .db-ui .db-filters button {font-size:13px;font-weight:480}
 .db-ui .db-filters .db-filter-pill {max-width:min(270px,100%);border-radius:9999px;background:var(--hover);padding-inline:10px;gap:6px}
@@ -397,7 +412,7 @@ html.dark .db-ui select {
 .db-starter strong {font-weight:620;font-size:14.5px}
 .db-ui .db-starter button.db-action {font-size:14px;padding:8px;min-height:max(39px,var(--touch));gap:12px}
 .db-starter .db-action svg {color:var(--quiet)}
-.db-starter .db-label,.db-starter button.db-action:has(small)+button.db-action:not(:has(small)) {border-top:var(--line);margin-top:6px;padding-top:10px}
+.db-starter .db-label {padding:6px 8px 4px}
 .db-starter .db-action:has(small) svg {color:var(--primary)}
 .db-starter small {font-size:11.5px;line-height:1.45}
 .db-inline-start {display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px}

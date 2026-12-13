@@ -6,7 +6,7 @@ import { fsParent, fsAncestors } from "@/components/local-files";
 import { api, isFsId, type Note, type NoteSummary } from "@/lib/api";
 import { addProperty, addRow, emptyDatabase, STARTERS, type DatabaseLayout, type DatabaseStarter } from "../../../../src/core/database.ts";
 import { runNotesAction } from "@/lib/sidebar-slot";
-import { dt, message, Pop, useDb } from "./shared";
+import { dt, MenuSelect, message, Pop, useDb } from "./shared";
 import "./database.css";
 
 export function starterDocument(starter: DatabaseStarter) {
@@ -118,16 +118,19 @@ export function DatabaseSetup({ parentId, pageId, onMade, onClose, onPick, start
           />
           <label>
             {dt("saveIn")}
-            <select value={where ?? ""} onChange={(e) => setFolder(e.target.value || null)}>
-              <option value="">{dt("notebook")}</option>
-              {where && !folders.some((n) => n.id === where) && <option value={where}>{dt("here")}</option>}
-              {folders.map((n) => (
-                <option value={n.id} key={n.id}>
-                  {isFsId(n.id) ? "　".repeat(fsAncestors(n.id).length) : ""}
-                  {n.title || dt("untitled")}
-                </option>
-              ))}
-            </select>
+            <MenuSelect
+              name={dt("saveIn")}
+              value={where ?? ""}
+              options={[
+                { value: "", label: dt("notebook") },
+                ...(where && !folders.some((n) => n.id === where) ? [{ value: where, label: dt("here") }] : []),
+                ...folders.map((n) => ({
+                  value: n.id,
+                  label: (isFsId(n.id) ? "　".repeat(fsAncestors(n.id).length) : "") + (n.title || dt("untitled")),
+                })),
+              ]}
+              change={(next) => setFolder(next || null)}
+            />
           </label>
           <div className="db-options">
             {STARTERS.map((key) => {
@@ -286,6 +289,7 @@ export function Starter({ choose, close, csv, link, busy }: {
           </button>
         </>
       )}
+      {!q && <hr className="db-sep" />}
       <div className="db-label">{dt("suggested")}</div>
       {templates.map((key) => {
         const Icon = icons[key];
@@ -311,6 +315,7 @@ export function Starter({ choose, close, csv, link, busy }: {
         );
       })}
       {!templates.length && <span className="db-muted">{dt("noResults")}</span>}
+      <hr className="db-sep" />
       {link ? <button className="db-action" disabled={busy} onClick={link}><ArrowUpRight size={17} />{dt("linkExisting")}</button> : <LinkRelation close={close} />}
     </aside>
   );

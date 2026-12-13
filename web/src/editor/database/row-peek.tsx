@@ -412,6 +412,7 @@ function Templates({ close, edit }: { close: () => void; edit: (t: DatabaseTempl
         <button className="db-grow" onClick={() => choose(null)}><File size={16} />{dt("empty")}{!current && badge}</button>
         {menu()}
       </div>
+      <hr className="db-sep" />
       <button className="db-action" onClick={() => open({ id: databaseId(), name: "", cover: null, icon: null, props: {}, doc: { type: "doc", content: [] } })}>
         <Plus size={16} />{dt("newTemplate")}
       </button>

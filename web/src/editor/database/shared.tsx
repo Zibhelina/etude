@@ -27,6 +27,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NoteIcon, NoteIconPicker } from "../note-icon";
 import { t } from "@/lib/i18n";
 import type { Note, NoteSummary } from "@/lib/api";
@@ -200,6 +201,56 @@ export function IconPicker({
     </Pop>
   );
 }
+const EMPTY_SELECT = "__db_empty__";
+
+export interface SelectOption {
+  value: string;
+  label: ReactNode;
+  disabled?: boolean;
+  style?: React.CSSProperties;
+}
+
+export function MenuSelect({
+  value,
+  options,
+  change,
+  name,
+  placeholder,
+  style,
+}: {
+  value?: string;
+  options: readonly SelectOption[];
+  change: (value: string) => void;
+  name?: string;
+  placeholder?: string;
+  style?: React.CSSProperties;
+}) {
+  const encoded = value ? value : options.some((o) => o.value === "") ? EMPTY_SELECT : undefined;
+  return (
+    <Select
+      value={encoded}
+      onValueChange={(next) => change(next === EMPTY_SELECT ? "" : next)}
+    >
+      <SelectTrigger aria-label={name} size="sm" className="db-select-trigger" style={style}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent position="popper" align="start" className="db-ui db-select-pop">
+        {options.map((o) => (
+          <SelectItem
+            key={o.value || EMPTY_SELECT}
+            value={o.value || EMPTY_SELECT}
+            disabled={o.disabled}
+            className="db-select-item"
+            style={o.style}
+          >
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function Choice<T extends string>({
   value,
   options,
@@ -215,16 +266,14 @@ export function Choice<T extends string>({
   nullable?: boolean;
   raw?: boolean;
 }) {
-  return (
-    <select aria-label={name} value={value ?? ""} onChange={(e) => change(e.target.value as T)}>
-      {nullable && <option value="">{dt("none")}</option>}
-      {options.map((x) => (
-        <option key={x} value={x}>
-          {raw ? x : dt(name === dt("fit") && x === "cover" ? "fill" : x)}
-        </option>
-      ))}
-    </select>
-  );
+  const items: SelectOption[] = [
+    ...(nullable ? [{ value: "", label: dt("none") }] : []),
+    ...options.map((x) => ({
+      value: x,
+      label: raw ? x : dt(name === dt("fit") && x === "cover" ? "fill" : x),
+    })),
+  ];
+  return <MenuSelect name={name} value={value ?? ""} options={items} change={(next) => change(next as T)} />;
 }
 export function PropertyChoice({
   value,
@@ -239,19 +288,18 @@ export function PropertyChoice({
   name: string;
   nullable?: boolean;
 }) {
+  const items: SelectOption[] = [
+    ...(nullable ? [{ value: "", label: dt("none") }] : []),
+    ...options.map((p) => ({ value: p.id, label: p.name })),
+  ];
   return (
-    <select aria-label={name} value={value ?? ""} onChange={(e) => change(e.target.value)}>
-      {(nullable || !value) && (
-        <option disabled={!nullable} value="">
-          {nullable ? dt("none") : dt("choose")}
-        </option>
-      )}
-      {options.map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.name}
-        </option>
-      ))}
-    </select>
+    <MenuSelect
+      name={name}
+      value={value ?? ""}
+      placeholder={nullable ? dt("none") : dt("choose")}
+      options={items}
+      change={change}
+    />
   );
 }
 export function moved<T>(items: T[], from: number, to: number) {

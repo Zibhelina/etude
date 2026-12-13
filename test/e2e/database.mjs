@@ -291,7 +291,8 @@ async function exercise({ p, tab, shot, root, url, width }) {
   await tab("Gallery");
   const preview = async (mode) => {
     await root.locator('.db-tools [title="View settings"]').click();
-    await p.locator('.db-pop select[aria-label="Preview"]').selectOption(mode);
+    await p.locator('.db-pop [role=combobox][aria-label="Preview"]').click();
+    await p.getByRole("option", { name: mode === "cover" ? "Page cover" : "Page content", exact: true }).click();
     await p.keyboard.press("Escape");
     await saved();
   };
@@ -477,8 +478,12 @@ async function editing(p, url, root, ctx) {
   assert.match(await dialog.locator("output").innerText(), /37/);
   await save();
   await cell(0, "Remaining").getByText("37").waitFor();
+  const pick = async (combobox, label) => {
+    await combobox.click();
+    await p.getByRole("option", { name: label, exact: true }).click();
+  };
   await configure("Project", "Relation");
-  await dialog.getByLabel("Database").selectOption(data.project);
+  await pick(dialog.getByRole("combobox", { name: "Database", exact: true }), "Projects");
   await dialog.getByLabel("Two-way relation").check();
   await save();
   const project = cell(0, "Project");
@@ -491,9 +496,9 @@ async function editing(p, url, root, ctx) {
   const reverse = (await call("notes/" + data.project)).database;
   assert.deepEqual(reverse.rows[0].props[relation.inverseId], [db.rows[0].id]);
   await configure("Hours", "Rollup");
-  await dialog.getByRole("combobox", { name: "Relation", exact: true }).selectOption(relation.id);
-  await dialog.getByRole("combobox", { name: "Property", exact: true }).selectOption("hours");
-  await dialog.getByRole("combobox", { name: "Calculate" }).selectOption("sum");
+  await pick(dialog.getByRole("combobox", { name: "Relation", exact: true }), "Project");
+  await pick(dialog.getByRole("combobox", { name: "Property", exact: true }), "Hours");
+  await pick(dialog.getByRole("combobox", { name: "Calculate" }), "Sum");
   await save();
   assert.equal(await cell(0, "Hours").innerText(), "32");
   await configure("Reference", "Files & media");

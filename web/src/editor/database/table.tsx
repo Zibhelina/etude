@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Archive,
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronsLeft,
@@ -31,7 +32,6 @@ import {
 } from "../../../../src/core/database.ts";
 import { formatValue } from "../../../../src/core/database-query.ts";
 import {
-  Choice,
   dt,
   groupName,
   Glyph,
@@ -364,16 +364,24 @@ function Footer({ values, count }: { values: Record<string, unknown>; count: num
             <Pop
               disabled={readonly}
               label={dt("calculate") + " " + p.name}
+              contentClass="db-calc-pop"
               body={(close) => (
-                <Choice
-                  name={dt("calculate")}
-                  options={AGGREGATIONS.filter((x) => x !== "show_original")}
-                  value={op}
-                  change={(value) => {
-                    setView({ calculations: { ...view.calculations, [p.id]: value } });
-                    close();
-                  }}
-                />
+                <>
+                  {AGGREGATIONS.filter((x) => x !== "show_original").map((item) => (
+                    <button
+                      key={item}
+                      className="db-calc-item"
+                      data-selected={item === op}
+                      onClick={() => {
+                        setView({ calculations: { ...view.calculations, [p.id]: item } });
+                        close();
+                      }}
+                    >
+                      <span className="db-grow">{dt(item)}</span>
+                      {item === op && <Check size={14} />}
+                    </button>
+                  ))}
+                </>
               )}
             >
               <span className={op === "none" ? "db-hover" : ""}>{dt(op === "none" ? "calculate" : op === "count_all" ? "count" : op)}</span>

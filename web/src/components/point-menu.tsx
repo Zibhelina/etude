@@ -1,11 +1,14 @@
 // A small menu that opens where the pointer is (a right-click), for places that aren't one Radix trigger:
 // Minimi in the corner, and the empty page behind everything. Same look as the app's context menus.
 // Closes on Esc, a click outside, scrolling, a resize or losing focus.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 
-export type PointMenuItem = { label: string; onSelect(): void; hint?: string; disabled?: boolean } | "sep";
+export type PointMenuItem =
+  | { label: string; onSelect(): void; hint?: string; disabled?: boolean }
+  | { kind: "custom"; key: string; render(): ReactNode }
+  | "sep";
 
 export function PointMenu({ open = true, x, y, items, onClose }: { open?: boolean; x: number; y: number; items: PointMenuItem[]; onClose(): void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -25,7 +28,7 @@ export function PointMenu({ open = true, x, y, items, onClose }: { open?: boolea
       top: flipY ? Math.max(8, shown.y - h) : shown.y,
       origin: `${flipY ? "bottom" : "top"} ${flipX ? "right" : "left"}`,
     });
-    el.querySelector<HTMLElement>("[role=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
+    el.querySelector<HTMLElement>("[role=slider][tabindex]:not([data-disabled]), [role=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
   }, [open, shown?.x, shown?.y]);
   useEffect(() => {
     if (!open) return;
@@ -70,6 +73,8 @@ export function PointMenu({ open = true, x, y, items, onClose }: { open?: boolea
       {shown.items.map((it, i) =>
         it === "sep" ? (
           <div key={`sep${i}`} role="separator" className="mx-1.5 my-1 h-px bg-[var(--et-hairline)]" />
+        ) : "kind" in it ? (
+          <div key={it.key}>{it.render()}</div>
         ) : (
           <button
             key={it.label}

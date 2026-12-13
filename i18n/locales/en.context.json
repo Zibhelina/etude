@@ -17156,6 +17156,11 @@
     "kind": "menu",
     "maxChars": 28
   },
+  "shell.context.askButtonSize": {
+    "description": "Label and accessible name for the size slider in the floating Ask button's right-click menu.",
+    "kind": "menu",
+    "maxChars": 20
+  },
   "shell.update.availableAria": {
     "description": "Accessible label for the accent indicator dot showing an app update is available.",
     "kind": "aria"

@@ -4116,6 +4116,7 @@
   "shell.context.showAskButton": "Frage-Button einblenden",
   "shell.context.hideAgent": "{name} ausblenden",
   "shell.context.hideAskButton": "Frage-Button ausblenden",
+  "shell.context.askButtonSize": "Größe",
   "shell.update.availableAria": "Update verfügbar",
   "shell.update.availableCount": {
     "one": "{n} Update verfügbar",

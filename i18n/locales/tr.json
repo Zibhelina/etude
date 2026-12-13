@@ -4116,6 +4116,7 @@
   "shell.context.showAskButton": "Sor düğmesini göster",
   "shell.context.hideAgent": "Gizle: {name}",
   "shell.context.hideAskButton": "Sor düğmesini gizle",
+  "shell.context.askButtonSize": "Boyut",
   "shell.update.availableAria": "Güncelleme mevcut",
   "shell.update.availableCount": {
     "one": "{n} güncelleme mevcut",

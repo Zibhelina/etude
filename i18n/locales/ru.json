@@ -4558,6 +4558,7 @@
   "shell.context.showAskButton": "Показать кнопку «Спросить»",
   "shell.context.hideAgent": "Скрыть {name}",
   "shell.context.hideAskButton": "Скрыть кнопку «Спросить»",
+  "shell.context.askButtonSize": "Размер",
   "shell.update.availableAria": "Доступно обновление",
   "shell.update.availableCount": {
     "one": "Доступно {n} обновление",

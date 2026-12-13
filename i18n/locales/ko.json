@@ -3895,6 +3895,7 @@
   "shell.context.showAskButton": "질문 버튼 표시",
   "shell.context.hideAgent": "{name} 숨기기",
   "shell.context.hideAskButton": "질문 버튼 숨기기",
+  "shell.context.askButtonSize": "크기",
   "shell.update.availableAria": "업데이트 사용 가능",
   "shell.update.availableCount": {
     "other": "업데이트 {n}개 사용 가능"

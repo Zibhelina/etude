@@ -4337,6 +4337,7 @@
   "shell.context.showAskButton": "Mostrar botón Preguntar",
   "shell.context.hideAgent": "Ocultar a {name}",
   "shell.context.hideAskButton": "Ocultar botón Preguntar",
+  "shell.context.askButtonSize": "Tamaño",
   "shell.update.availableAria": "Actualización disponible",
   "shell.update.availableCount": {
     "one": "{n} actualización disponible",

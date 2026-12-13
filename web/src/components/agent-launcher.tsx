@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { Logo } from "@/components/logo";
 import { PointMenu } from "@/components/point-menu";
+import { Slider } from "@/components/ui/slider";
 import { useAgentReadiness } from "@/lib/agent";
 import { api } from "@/lib/api";
 import { AGENT_SHORTCUT, ASK_EVENT, ASK_PREFILL_EVENT, OPEN_EVENT, OPEN_KEY, WIDTH_KEY } from "@/lib/agent-events";
@@ -13,6 +14,13 @@ import { useFunMode } from "@/lib/fun";
 import { useI18n } from "@/lib/i18n";
 import { preloadAgentPanel } from "@/lib/lazy-pages";
 import { setMinimiHidden } from "@/lib/minimi-hidden";
+import {
+  LAUNCHER_SIZE_PRESETS,
+  launcherSizeIndex,
+  setAgentLauncherSize,
+  setAgentLauncherSizeIndex,
+  useAgentLauncherSize,
+} from "@/lib/agent-launcher-size";
 import { prefersReducedMotion, type PresenceProps } from "@/lib/motion-presence";
 import { appPath } from "@/lib/router";
 import { track, trackEvent } from "@/lib/telemetry";
@@ -114,6 +122,9 @@ export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: 
 export function AgentLauncher({ onOpen, profile, closing = false, animateEnter = false, presenceProps }: { onOpen(): void; profile?: ProfileView; closing?: boolean; animateEnter?: boolean; presenceProps?: PresenceProps }) {
   const { t } = useI18n();
   const fun = useFunMode();
+  const size = useAgentLauncherSize();
+  const sizeIndex = launcherSizeIndex(size);
+  const currentPreset = LAUNCHER_SIZE_PRESETS[sizeIndex];
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const other = profile && !(profile.id === MINIMI_PROFILE_ID && !fun) ? profile : null;
   const targetName = other ? other.name : "Etude";
@@ -148,26 +159,92 @@ export function AgentLauncher({ onOpen, profile, closing = false, animateEnter =
           disabled={closing}
           aria-label={t("agent.launcher.askWithShortcutAria", { name: targetName, shortcut: AGENT_SHORTCUT })}
           data-agent-launcher
+          data-agent-launcher-size={size}
+          style={{ width: size, height: size }}
           className={cn(
-            "peer grid size-[56px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-card ring-2 ring-primary transition-[transform,filter] duration-150 outline-ring hover:brightness-105 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-4 motion-reduce:transition-none",
+            "peer grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-card ring-2 ring-primary transition-[width,height,transform,filter] duration-150 outline-ring hover:brightness-105 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-4 motion-reduce:transition-none",
             closing ? "pointer-events-none" : "pointer-events-auto",
           )}
         >
-          {other && other.avatar !== "minimi" ? <AgentAvatar profile={other} size={56} className="!shadow-none" /> : <Logo className="size-[30px]" />}
+          {other && other.avatar !== "minimi" ? (
+            <AgentAvatar profile={other} size={size} className="!shadow-none transition-[width,height] duration-150 motion-reduce:transition-none" />
+          ) : (
+            <Logo className="size-[54%]" />
+          )}
         </button>
         <span
           aria-hidden="true"
-          className="pointer-events-none inline-flex h-[36px] translate-x-1.5 items-center rounded-[10px] border border-border bg-card px-3.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-foreground opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.25,0.8,0.25,1)] peer-hover:translate-x-0 peer-hover:opacity-100 peer-focus-visible:translate-x-0 peer-focus-visible:opacity-100 phone:hidden motion-reduce:transition-none"
+          className={cn(
+            "pointer-events-none inline-flex h-[36px] translate-x-1.5 items-center rounded-[10px] border border-border bg-card px-3.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-foreground opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.25,0.8,0.25,1)] phone:hidden motion-reduce:transition-none",
+            !menu && "peer-hover:translate-x-0 peer-hover:opacity-100 peer-focus-visible:translate-x-0 peer-focus-visible:opacity-100",
+          )}
         >
           {t("agent.askName", { name: targetName })}
           <kbd className="ml-2.5 !font-sans !text-[12px] font-medium text-muted-foreground">{AGENT_SHORTCUT}</kbd>
         </span>
       </div>
       <PointMenu
-        open={Boolean(menu)}
+        open={Boolean(menu) && !closing}
         x={menu?.x ?? 0}
         y={menu?.y ?? 0}
-        items={[{ label: t("shell.context.hideAskButton"), onSelect: hide }]}
+        items={[
+          {
+            kind: "custom",
+            key: "ask-button-size",
+            render: () => (
+              <div className="w-[216px] px-2.5 pt-1.5 pb-2 select-none">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-muted-foreground">{t("shell.context.askButtonSize")}</span>
+                  <span className="font-medium text-foreground/85 tabular-nums">{size}px</span>
+                </div>
+                <Slider
+                  min={0}
+                  max={LAUNCHER_SIZE_PRESETS.length - 1}
+                  step={1}
+                  value={[sizeIndex]}
+                  onValueChange={([idx]) => typeof idx === "number" && setAgentLauncherSizeIndex(idx)}
+                  aria-label={t("shell.context.askButtonSize")}
+                  aria-valuetext={`${currentPreset.label} (${size}px)`}
+                  className="mt-2.5 mb-1.5 [&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-thumb]]:size-3.5"
+                />
+                <div className="relative mx-[7px] h-5">
+                  {LAUNCHER_SIZE_PRESETS.map((preset, idx) => {
+                    const active = idx === sizeIndex;
+                    const leftPct = (idx / (LAUNCHER_SIZE_PRESETS.length - 1)) * 100;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setAgentLauncherSize(preset.px)}
+                        style={{ left: `${leftPct}%` }}
+                        className="group absolute top-0 flex -translate-x-1/2 cursor-pointer flex-col items-center gap-0.5 rounded px-1 outline-ring focus-visible:outline-2"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-1 rounded-full transition-colors",
+                            active ? "bg-primary" : "bg-muted-foreground/35 group-hover:bg-muted-foreground/70",
+                          )}
+                        />
+                        <span
+                          className={cn(
+                            "text-[10.5px] leading-none tracking-tight transition-colors",
+                            active ? "font-semibold text-foreground" : "font-medium text-muted-foreground group-hover:text-foreground",
+                          )}
+                        >
+                          {preset.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ),
+          },
+          "sep",
+          { label: t("shell.context.hideAskButton"), onSelect: hide },
+        ]}
         onClose={() => setMenu(null)}
       />
     </>

@@ -3895,6 +3895,7 @@
   "shell.context.showAskButton": "顯示提問按鈕",
   "shell.context.hideAgent": "隱藏 {name}",
   "shell.context.hideAskButton": "隱藏提問按鈕",
+  "shell.context.askButtonSize": "大小",
   "shell.update.availableAria": "有可用更新",
   "shell.update.availableCount": {
     "other": "有 {n} 項可用更新"

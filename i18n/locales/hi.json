@@ -4116,6 +4116,7 @@
   "shell.context.showAskButton": "पूछें बटन दिखाएँ",
   "shell.context.hideAgent": "{name} छिपाएँ",
   "shell.context.hideAskButton": "पूछें बटन छिपाएँ",
+  "shell.context.askButtonSize": "आकार",
   "shell.update.availableAria": "अपडेट उपलब्ध है",
   "shell.update.availableCount": {
     "one": "{n} अपडेट उपलब्ध",

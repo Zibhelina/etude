@@ -4558,6 +4558,7 @@
   "shell.context.showAskButton": "Pokaż przycisk Zapytaj",
   "shell.context.hideAgent": "Ukryj {name}",
   "shell.context.hideAskButton": "Ukryj przycisk Zapytaj",
+  "shell.context.askButtonSize": "Rozmiar",
   "shell.update.availableAria": "Dostępna aktualizacja",
   "shell.update.availableCount": {
     "one": "Dostępna {n} aktualizacja",

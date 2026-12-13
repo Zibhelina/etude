@@ -4116,6 +4116,7 @@
   "shell.context.showAskButton": "Show Ask button",
   "shell.context.hideAgent": "Hide {name}",
   "shell.context.hideAskButton": "Hide Ask button",
+  "shell.context.askButtonSize": "Size",
   "shell.update.availableAria": "Update available",
   "shell.update.availableCount": {
     "one": "{n} update available",

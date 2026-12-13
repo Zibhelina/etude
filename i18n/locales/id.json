@@ -3895,6 +3895,7 @@
   "shell.context.showAskButton": "Tampilkan tombol Tanya",
   "shell.context.hideAgent": "Sembunyikan {name}",
   "shell.context.hideAskButton": "Sembunyikan tombol Tanya",
+  "shell.context.askButtonSize": "Ukuran",
   "shell.update.availableAria": "Pembaruan tersedia",
   "shell.update.availableCount": {
     "other": "{n} pembaruan tersedia"

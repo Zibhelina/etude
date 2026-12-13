@@ -4337,6 +4337,7 @@
   "shell.context.showAskButton": "Mostra pulsante Chiedi",
   "shell.context.hideAgent": "Nascondi {name}",
   "shell.context.hideAskButton": "Nascondi pulsante Chiedi",
+  "shell.context.askButtonSize": "Dimensione",
   "shell.update.availableAria": "Aggiornamento disponibile",
   "shell.update.availableCount": {
     "one": "{n} aggiornamento disponibile",

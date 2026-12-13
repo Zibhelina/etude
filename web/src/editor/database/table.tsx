@@ -6,12 +6,12 @@ import {
   Archive,
   ChevronDown,
   ChevronRight,
+  ChevronsLeft,
   Copy,
   EyeOff,
   Ellipsis,
   Filter,
   GripVertical,
-  PanelRightOpen,
   Pencil,
   Plus,
   Trash2,
@@ -331,7 +331,7 @@ function GridCell({ p, row }: { p: DatabaseProperty; row: DatabaseRow }) {
       )}
       {isTitle && !editing && (
         <button className="db-open" aria-label={dt("openSide")} title={dt("openSide")} onClick={() => open(row.id, true)}>
-          <PanelRightOpen size={14} />
+          <ChevronsLeft size={14} />
           {dt("open")}
         </button>
       )}

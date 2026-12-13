@@ -1,6 +1,7 @@
-import { beginShellMotion } from "./shell-motion";
+import { beginShellMotion } from "./shell-motion.ts";
 
 export interface DragResizeOptions {
+  pointerId?: number;
   /** Initial pointer clientX (or clientY for vertical drags). */
   startCoord: number;
   /** Initial size in px. */
@@ -32,6 +33,9 @@ export function startDragResize(opts: DragResizeOptions): () => void {
   const axis = opts.axis ?? "x";
   const endMotion = beginShellMotion();
   const root = document.documentElement;
+  // Client coordinates include CSS zoom, panel sizes use unscaled layout pixels.
+  const zoom = parseFloat(root.style.zoom) || 1;
+  const owns = (ev: PointerEvent) => opts.pointerId == null || opts.pointerId === ev.pointerId;
   const prevCursor = root.style.cursor;
   const prevUserSelect = root.style.userSelect;
   if (opts.cursor) root.style.cursor = opts.cursor;
@@ -54,7 +58,8 @@ export function startDragResize(opts: DragResizeOptions): () => void {
     }
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("pointercancel", onPointerCancel);
+    window.removeEventListener("blur", onCancel);
     window.removeEventListener("keydown", onKeyDown);
     root.style.cursor = prevCursor;
     root.style.userSelect = prevUserSelect;
@@ -63,16 +68,16 @@ export function startDragResize(opts: DragResizeOptions): () => void {
   };
 
   const onMove = (ev: PointerEvent) => {
-    if (finished) return;
+    if (finished || !owns(ev)) return;
     const coord = axis === "x" ? ev.clientX : ev.clientY;
-    latestSize = opts.clamp(opts.startSize + dir * (coord - opts.startCoord));
+    latestSize = opts.clamp(opts.startSize + dir * (coord - opts.startCoord) / zoom);
     if (rafId === null) {
       rafId = requestAnimationFrame(flushFrame);
     }
   };
 
-  const onUp = () => {
-    if (finished) return;
+  const onUp = (ev: PointerEvent) => {
+    if (finished || !owns(ev)) return;
     finished = true;
     cleanup();
     opts.onFrame(latestSize);
@@ -91,6 +96,10 @@ export function startDragResize(opts: DragResizeOptions): () => void {
     }
   };
 
+  const onPointerCancel = (ev: PointerEvent) => {
+    if (owns(ev)) onCancel();
+  };
+
   const onKeyDown = (ev: KeyboardEvent) => {
     if (ev.key === "Escape") {
       ev.preventDefault();
@@ -100,7 +109,8 @@ export function startDragResize(opts: DragResizeOptions): () => void {
 
   window.addEventListener("pointermove", onMove, { passive: true });
   window.addEventListener("pointerup", onUp);
-  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("pointercancel", onPointerCancel);
+  window.addEventListener("blur", onCancel);
   window.addEventListener("keydown", onKeyDown);
 
   return () => {

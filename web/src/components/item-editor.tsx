@@ -1,5 +1,5 @@
 // The card list rows, bulk actions and item editor shared by Browse and the deck page's Cards tab.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronLeft, Copy, Dices, FolderInput, Loader2, MoreHorizontal, Pause, Play, RotateCcw, Tag, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -265,6 +265,10 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [type, setType] = useState<CardType | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const inspector = useRef<HTMLDivElement>(null);
+  const loadId = useRef(0);
+  const savePending = useRef(false);
   const [saving, setSaving] = useState(false);
   const [mediaPending, setMediaPending] = useState(false);
   const [version, setVersion] = useState(0);
@@ -275,51 +279,64 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
   const fun = useFunMode();
 
   const load = useCallback(async () => {
+    const request = ++loadId.current;
+    setLoadError(null);
     try {
       const it = await api.item(id);
+      if (request !== loadId.current) return;
+      const def = await api.type(it.type);
+      if (request !== loadId.current) return;
       setItem(it);
-      setDraft(draftOf(it));
-      setType(await api.type(it.type));
+      // Scheduling actions refresh the item while its content can still be mid-edit.
+      setDraft((current) => current ?? draftOf(it));
+      setType(def);
     } catch (e) {
-      toast.error((e as Error).message);
+      if (request === loadId.current) setLoadError((e as Error).message);
     }
   }, [id]);
   useEffect(() => {
     load();
+    return () => { loadId.current++; };
   }, [load]);
 
   const dirty = !!item && !!draft && JSON.stringify(draftOf(item)) !== JSON.stringify(draft);
   useEffect(() => onDirtyChange?.(dirty), [dirty]);
 
   const save = useCallback(async () => {
-    if (!item || !draft || mediaPending) return;
+    if (!item || !draft || mediaPending || savePending.current) return;
     const problem = occlusionProblem(type, draft.fields);
     if (problem) return void toast.error(problem);
+    savePending.current = true;
     setSaving(true);
     try {
       const r = await api.saveItem(item.id, { type: item.type, ...draft, archived: item.archived });
       setItem(r.item);
-      setDraft(draftOf(r.item));
+      setDraft((current) => current === draft ? draftOf(r.item) : current);
       setVersion((v) => v + 1);
       toast.success(t("editor.common.saved"));
       onSaved();
     } catch (e) {
       toast.error(t("editor.common.couldNotSave"), { description: (e as Error).message });
     } finally {
+      savePending.current = false;
       setSaving(false);
     }
   }, [item, draft, onSaved, mediaPending, type, t]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      const root = inspector.current;
+      if (e.defaultPrevented || e.isComposing || !root || root.closest("[inert], [aria-hidden=true], .notes-split.is-multi .note-pane:not(.is-focus)")) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t && t !== document.body && !root.contains(t)) return;
+      if (document.querySelector('[role=alertdialog], [role=menu], [role=listbox], [role=dialog]:not(:has(.item-inspector))')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        if (dirty) save();
+        if (dirty && !e.repeat) save();
         return;
       }
       // Space flips the preview, unless you're typing or a dialog is open.
-      const t = e.target as HTMLElement | null;
-      if (e.key === " " && !e.ctrlKey && !e.metaKey && !e.altKey && !t?.closest("input, textarea, select, button, [contenteditable=true], [role=dialog], [role=menu], .cm-editor")) {
+      if (e.key === " " && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !t?.closest("input, textarea, select, button, [contenteditable=true], .cm-editor")) {
         e.preventDefault();
         setFlipped((f) => !f);
       }
@@ -328,50 +345,57 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
     return () => window.removeEventListener("keydown", h);
   }, [dirty, save]);
 
-  if (!item || !draft || !type) return <EtudeLoadingScreen size={88} className="h-full min-h-[60dvh]" />;
+  if (!item || !draft || !type) return loadError != null ? (
+    <div role="alert" className="flex flex-col items-center gap-3 p-6">
+      <p className="text-destructive">{loadError}</p>
+      <Button onClick={load}>{t("compose.retry")}</Button>
+      <Button variant="outline" onClick={onBack}>{t("editor.common.close")}</Button>
+    </div>
+  ) : <EtudeLoadingScreen size={88} className="h-full min-h-[60dvh]" />;
 
+  const action = (run: () => Promise<void>) => () => run().catch((e) => { toast.error((e as Error).message); });
+  const copyId = action(async () => {
+    await navigator.clipboard.writeText(item.id);
+    toast(t("editor.item.copiedIdToast"));
+  });
   const allSuspended = item.cards.every((c) => c.suspended);
-  const archive = async () => {
+  const archive = action(async () => {
     await api.bulkItems(item.archived ? "unarchive" : "archive", [item.id]);
     await load();
     onSaved();
     toast(item.archived ? t("editor.item.unarchivedToast") : t("editor.item.archivedToast"), {
-      action: { label: t("editor.common.undo"), onClick: async () => { await api.bulkItems(item.archived ? "archive" : "unarchive", [item.id]); load(); onSaved(); } },
+      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkItems(item.archived ? "archive" : "unarchive", [item.id]); await load(); onSaved(); }) },
     });
-  };
-  const suspend = async () => {
-    const ids = item.cards.map((c) => c.id);
+  });
+  const suspend = action(async () => {
+    const ids = item.cards.filter((c) => c.suspended === allSuspended).map((c) => c.id);
     await api.bulkCards(allSuspended ? "unsuspend" : "suspend", ids);
     await load();
     onSaved();
     toast(allSuspended ? t("editor.item.unsuspendedToast") : t("editor.item.suspendedToast"), {
-      action: { label: t("editor.common.undo"), onClick: async () => { await api.bulkCards(allSuspended ? "suspend" : "unsuspend", ids); load(); onSaved(); } },
+      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkCards(allSuspended ? "suspend" : "unsuspend", ids); await load(); onSaved(); }) },
     });
-  };
-  const forget = async () => {
+  });
+  const forget = action(async () => {
     await api.bulkCards("reset", item.cards.map((c) => c.id));
     await load();
     onSaved();
     toast(t("editor.item.resetToast"));
-  };
-  const duplicate = async () => {
+  });
+  const duplicate = action(async () => {
     const existing = new Set((await api.search(`id:${item.id}*`, { limit: 1000 })).rows.map((r) => r.itemId));
     let n = 2;
     while (existing.has(`${item.id}-${n}`)) n++;
     const newId = `${item.id}-${n}`;
-    try {
-      await api.createItem(newId, { type: item.type, ...draft });
-      toast.success(t("editor.item.duplicatedToast"));
-      onDuplicate(newId);
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
-  const del = async () => {
+    await api.createItem(newId, { type: item.type, ...draft });
+    toast.success(t("editor.item.duplicatedToast"));
+    onDuplicate(newId);
+  });
+  const del = action(async () => {
     await api.bulkItems("delete", [item.id]);
     toast.success(t("editor.common.deleted"));
     onDeleted();
-  };
+  });
   const practice = () => navigate(`/study?card=${item.cards[0]?.id}&deck=${encodeURIComponent(item.deck)}`);
   const count = item.reviews.length + item.attempts.length;
 
@@ -383,7 +407,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
         <DropdownMenuContent align="end">
           <DropdownMenuItem disabled={mediaPending} onClick={duplicate}><Copy />{t("editor.common.duplicate")}</DropdownMenuItem>
           <DropdownMenuItem onClick={() => navigate(`/types/${encodeURIComponent(item.type)}`)}><Dices />{t("editor.item.editCardType")}</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => { navigator.clipboard.writeText(item.id); toast(t("editor.item.copiedIdToast")); }}><Copy />{t("editor.item.copyId")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={copyId}><Copy />{t("editor.item.copyId")}</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setConfirm("forget")}><RotateCcw />{t("editor.common.startOver")}</DropdownMenuItem>
           <DropdownMenuItem onClick={suspend}><Pause />{allSuspended ? t("editor.common.unsuspend") : t("editor.common.suspend")}</DropdownMenuItem>
           <DropdownMenuItem onClick={archive}>{item.archived ? <ArchiveRestore /> : <Archive />}{item.archived ? t("editor.common.unarchive") : t("editor.common.archive")}</DropdownMenuItem>
@@ -402,7 +426,8 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
   const back = closeAlways || phone;
 
   return (
-    <div className="item-inspector @container/insp min-h-full w-full">
+    <div ref={inspector} className="item-inspector @container/insp min-h-full w-full">
+    {loadError != null && <div role="alert" className="p-3 text-destructive">{loadError} <Button variant="outline" onClick={load}>{t("compose.retry")}</Button></div>}
     <div className={cn("@container mx-auto flex min-h-full w-full flex-col px-[34px] pt-[22px] @max-[44rem]/insp:px-6 @max-[44rem]/insp:pt-[18px] phone:px-5! phone:pt-[calc(0.5rem+env(safe-area-inset-top))]!", closeX ? "max-w-[1100px]" : "max-w-[760px]", phone && !closeAlways && "browse-slide")}>
       {phone && !closeAlways ? (
         <>
@@ -466,7 +491,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
           <div className="text-[13px] text-muted-foreground">
             {renderRich(t, "editor.item.metaLine", { when: relative(item.created) }, {
               type: <button className="font-semibold text-foreground underline-offset-2 hover:underline" onClick={() => navigate(`/types/${encodeURIComponent(item.type)}`)}>{builtinTypeName(type, t)}</button>,
-              id: <button className="font-mono text-xs hover:text-foreground" title={t("editor.item.copyId")} onClick={() => { navigator.clipboard.writeText(item.id); toast(t("editor.item.copiedIdToast")); }}>{item.id}</button>,
+              id: <button className="font-mono text-xs hover:text-foreground" title={t("editor.item.copyId")} onClick={copyId}>{item.id}</button>,
             })}
           </div>
         </div>
@@ -485,7 +510,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
       >
         <span className="text-[13.5px] font-medium text-muted-foreground">{mediaPending ? t("editor.item.copyingMedia") : t("editor.common.unsavedChanges")}</span>
         <div className="flex-1" />
-        <Button variant="outline" className="h-10 rounded-[11px] px-4" disabled={mediaPending} onClick={() => setDraft(draftOf(item))}>{t("editor.common.discard")}</Button>
+        <Button variant="outline" className="h-10 rounded-[11px] px-4" disabled={saving || mediaPending} onClick={() => setDraft(draftOf(item))}>{t("editor.common.discard")}</Button>
         <Button className="h-10 gap-1.5 rounded-[11px] px-[18px] font-semibold" onClick={save} disabled={saving || mediaPending}>{saving && <Loader2 className="size-4 animate-spin" />}{t("editor.common.save")} <kbd className="hidden text-[10px] opacity-70 sm:inline">{navigator.platform.startsWith("Mac") ? "⌘S" : "Ctrl S"}</kbd></Button>
       </div>
 

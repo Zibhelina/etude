@@ -172,15 +172,25 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
   const { t } = useI18n();
   const [ref, w] = useWidth<HTMLDivElement>();
   const W = w || 480, pl = 38, pr = 10, pt = 16, pb = 24;
-  const p = points.map((x) => x.value), n = p.length;
-  const mn = Math.min(...p), mx = Math.max(...p);
-  const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((k) => (mx - mn) / k <= 4) ?? 1000;
-  const t0 = Math.floor(mn / step) * step, t1 = Math.max(t0 + step, Math.ceil((mx + step * 0.3) / step) * step);
-  const ticks: number[] = [];
-  for (let v = t0; v <= t1 + 1e-9; v += step) ticks.push(v);
+  const n = points.length;
+  if (!n) return null;
+  const values = points.map((x) => x.value);
+  const lo = Math.min(...values), hi = Math.max(...values);
+  // Keep the range and rolling sums finite even at the limits of a numeric metric.
+  const scale = Math.max(Math.abs(lo), Math.abs(hi)) > Number.MAX_VALUE / 10 ? 10 : 1;
+  const p = values.map((v) => v / scale);
+  const mn = lo / scale, mx = hi / scale;
+  // A fixed step can require millions of grid lines, or be too small to advance at all.
+  const minimum = Math.max(0.1, (mx - mn) / 4, Math.max(Math.abs(mn), Math.abs(mx)) * Number.EPSILON * 2);
+  const power = 10 ** Math.floor(Math.log10(minimum));
+  const step = [1, 2, 5, 10].map((k) => k * power).find((v) => v >= minimum) ?? minimum;
+  const first = Math.floor(mn / step);
+  const last = Math.max(first + 1, Math.ceil(mx / step + 0.3));
+  const t0 = first * step, t1 = last * step;
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step).filter((v) => Number.isFinite(v * scale));
   const X = (i: number) => pl + (n === 1 ? (W - pl - pr) / 2 : ((W - pl - pr) * i) / (n - 1));
   const Y = (v: number) => pt + (height - pt - pb) * (1 - (v - t0) / (t1 - t0));
-  const best = better === "lower" ? mn : mx, bi = p.lastIndexOf(best);
+  const best = better === "lower" ? lo : hi, bi = values.lastIndexOf(best);
   const avg = p.map((_, i) => {
     const s = p.slice(Math.max(0, i - 4), i + 1);
     return s.reduce((a, b) => a + b, 0) / s.length;
@@ -195,17 +205,17 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
           {ticks.map((v) => (
             <g key={v}>
               <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--foreground)" strokeOpacity={0.2} strokeDasharray="2 4" />
-              <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{fmtFixed(v, tickDigits)}</text>
+              <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{fmtFixed(v * scale, tickDigits)}</text>
             </g>
           ))}
           {p.map((v, i) => (
             <circle key={i} cx={X(i)} cy={Y(v)} r={n > 80 ? 2.2 : 3.2} fill="var(--foreground)" opacity={0.28}>
-              <title>{t("stats.progress.runTip", { n: fmtNumber(i + 1), date: day(points[i].at), value: fmt(v) })}</title>
+              <title>{t("stats.progress.runTip", { n: fmtNumber(i + 1), date: day(points[i].at), value: fmt(values[i]) })}</title>
             </circle>
           ))}
           {n > 1 && <path d={avg.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")} fill="none" stroke="var(--primary)" strokeWidth={2.2} strokeLinejoin="round" />}
-          <circle cx={X(bi)} cy={Y(best)} r={6} fill="var(--highlight)" />
-          <text x={X(bi)} y={Y(best) - 10} textAnchor={bi === n - 1 && n > 1 ? "end" : "middle"} className="lab">{t("stats.progress.best")}</text>
+          <circle cx={X(bi)} cy={Y(p[bi])} r={6} fill="var(--highlight)" />
+          <text x={X(bi)} y={Y(p[bi]) - 10} textAnchor={bi === n - 1 && n > 1 ? "end" : "middle"} className="lab">{t("stats.progress.best")}</text>
           <text x={pl} y={height - 5}>{n > 1 ? t("stats.progress.firstRun") : day(points[0].at)}</text>
           {n > 1 && <text x={W - pr} y={height - 5} textAnchor="end">{t("stats.progress.lastRun")}</text>}
         </svg>

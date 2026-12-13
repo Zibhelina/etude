@@ -161,20 +161,24 @@ export function MarketPage() {
   const [publishing, setPublishing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const loadVersion = useRef(0);
 
   const load = useCallback(async (refresh = false) => {
+    const version = ++loadVersion.current;
     setRefreshing(refresh);
     try {
       const d = await api.market(refresh);
+      if (version !== loadVersion.current) return null;
       setData(d);
       setError(null);
       return d;
     } catch (e) {
-      setError((e as Error).message);
+      if (version === loadVersion.current) setError((e as Error).message);
       return null;
     } finally {
-      setRefreshing(false);
+      if (version === loadVersion.current) setRefreshing(false);
     }
   }, []);
   useEffect(() => {
@@ -367,6 +371,7 @@ export function MarketPage() {
     try {
       const r = await api.marketInstall(f.id, f.kind);
       if (f.kind === "plugin") notifyPluginsChanged();
+      if (f.kind === "deck") announceDataChange();
       toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: f.name }) : t("market.toast.installedEntry", { name: f.name }), {
         description: f.kind === "deck" || f.kind === "course" ? t("market.toast.inLibrary") : undefined,
       });
@@ -382,15 +387,20 @@ export function MarketPage() {
   // "/" searches; Esc takes a theme off, then leaves an entry's page.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      const typing = !!el?.closest?.("input, textarea, select, [contenteditable=true]");
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey) return;
+      if (rootRef.current?.closest("[inert], .notes-split.is-multi .note-pane:not(.is-focus)")) return;
+      const el = e.target instanceof Element ? e.target : document.activeElement;
+      const typing = !!el?.closest("input, textarea, select, [contenteditable], [role=textbox], .cm-editor");
       // An open dialog or menu (the entry's …) takes Escape for itself.
-      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      if (document.querySelector("[role=dialog], [role=alertdialog], [role=menu], [role=listbox], dialog[open]")) return;
       if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && tab === "browse" && !detail) {
         e.preventDefault();
         searchRef.current?.focus();
       } else if (e.key === "Escape") {
-        if (typing) return void el!.blur();
+        if (typing) {
+          if (el === searchRef.current) searchRef.current?.blur();
+          return;
+        }
         if (trying) return void (e.preventDefault(), takeOff());
         if (detail) return void (e.preventDefault(), leaveDetail());
       }
@@ -620,7 +630,7 @@ export function MarketPage() {
   }
 
   return (
-    <Page wide className="mk-page">
+    <Page ref={rootRef} wide className="mk-page">
       {tryBar}
       {want && !detail && data && (!want.startsWith("paid/") || paid.loaded) ? (
         <section className="mk-panel mk-none">
@@ -1209,6 +1219,8 @@ function Yours({ data, showBought, onOpen, onChanged, onThemes }: { data: { sele
     try {
       for (const e of list) {
         const r = await api.marketInstall(e.id, e.kind, { use });
+        if (e.kind === "plugin") notifyPluginsChanged();
+        if (e.kind === "deck") announceDataChange();
         if (use && e.kind === "theme") {
           const themesRes = await api.themes();
           const sel = themesRes.themes.find((x) => x.id === r.ids[0]);
@@ -1285,6 +1297,17 @@ function Yours({ data, showBought, onOpen, onChanged, onThemes }: { data: { sele
 
 // ------------------------------------------------------------------ detail
 
+function installDescription(kind: MarketKind, report: Awaited<ReturnType<typeof api.marketInstall>>["report"], use: boolean) {
+  if (kind === "theme") return use ? t("market.toast.themeOnNow") : t("market.toast.themePickSettings");
+  if (kind === "course") return t("market.toast.courseInLibrary");
+  if (kind === "plugin") return report.pausedForPermissions ? t("market.toast.pluginPaused") : t("market.toast.pluginManage");
+  const { created, updated } = report.items;
+  const typesCreated = report.types.created;
+  return typesCreated
+    ? t("market.toast.itemsAndTypesReport", { count: updated, created: fmtNumber(created), updated: fmtNumber(updated), types: t("market.count.cardTypes", { count: typesCreated, n: fmtNumber(typesCreated) }) })
+    : t("market.toast.itemsReport", { count: updated, created: fmtNumber(created), updated: fmtNumber(updated) });
+}
+
 function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, onTry, onKeep, onBack, onOpen, onInstalled }: { entry: MarketEntry; all: MarketEntry[]; repo: string; inUse: boolean; trying: boolean; signedIn: boolean; menu: React.ReactNode; notice: React.ReactNode; onTry(): void; onKeep(): void; onBack(): void; onOpen(e: MarketEntry): void; onInstalled(): void }) {
   const { t } = useI18n();
   const [file, setFile] = useState<MarketFile | null>(null);
@@ -1313,20 +1336,8 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
         if (sel) applyTheme(sel);
       }
       if (entry.kind === "plugin") notifyPluginsChanged();
-      const created = r.report.items.created;
-      const updated = r.report.items.updated;
-      const typesCreated = r.report.types.created;
       toast.success(r.result === "unchanged" ? t(ALREADY_LATEST_KEY[entry.kind]) : r.result === "updated" ? t("market.toast.updatedEntry", { name: entry.name }) : t("market.toast.installedEntry", { name: entry.name }), {
-        description:
-          entry.kind === "theme"
-            ? use ? t("market.toast.themeOnNow") : t("market.toast.themePickSettings")
-            : entry.kind === "course"
-              ? t("market.toast.courseInLibrary")
-              : entry.kind === "plugin"
-                ? r.report?.pausedForPermissions ? t("market.toast.pluginPaused") : t("market.toast.pluginManage")
-                : typesCreated
-                  ? t("market.toast.itemsAndTypesReport", { count: updated, created: fmtNumber(created), updated: fmtNumber(updated), types: t("market.count.cardTypes", { count: typesCreated, n: fmtNumber(typesCreated) }) })
-                  : t("market.toast.itemsReport", { count: updated, created: fmtNumber(created), updated: fmtNumber(updated) }),
+        description: installDescription(entry.kind, r.report, use),
       });
       setInstallError(null);
       if (entry.kind === "deck") announceDataChange();

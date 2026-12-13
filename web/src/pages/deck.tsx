@@ -327,6 +327,9 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
         if (r.rows.length < chunk || offset >= r.total) break;
       }
       if (runSeq.current !== seq) return;
+      // A new sort page, a move or a suspension can remove selected rows.
+      const visible = new Set(collected.map((r) => r.itemId));
+      setChecked((current) => current.size ? new Set([...current].filter((id) => visible.has(id))) : current);
       setRows(collected);
       setTotal(totalCount);
       setError(null);
@@ -374,9 +377,11 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
   // A selection made under another search would act on cards that are no longer listed.
   useEffect(() => setChecked(new Set()), [query]);
 
+  const metaSeq = useRef(0);
   const reloadMeta = () => {
-    api.decks().then((d) => setDecks(d.map((x) => x.name)));
-    api.tags().then((t) => setTags(t.map((x) => x.tag)));
+    const seq = ++metaSeq.current;
+    api.decks().then((d) => { if (seq === metaSeq.current) setDecks(d.map((x) => x.name)); }).catch(() => {});
+    api.tags().then((t) => { if (seq === metaSeq.current) setTags(t.map((x) => x.tag)); }).catch(() => {});
   };
   useEffect(reloadMeta, [created]);
 
@@ -391,18 +396,22 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
   useEffect(() => {
     if (!active) return;
     const h = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !selected) {
-        e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
-      }
+      if (e.defaultPrevented || e.isComposing || selected || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k") return;
+      if (searchRef.current?.closest("[inert], .notes-split.is-multi .note-pane:not(.is-focus)")) return;
+      if (e.target instanceof Element && e.target !== searchRef.current && e.target.closest("input, textarea, select, [contenteditable], .cm-editor, [data-agent-panel]")) return;
+      if (document.querySelector('[role=dialog], [role=alertdialog], [role=menu], [role=listbox], dialog[open]')) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select();
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [active, selected]);
 
+  const refresh = useRef<() => void>(() => {});
+  refresh.current = () => void run(Math.max(CARDS_PAGE, rows.length));
   const changed = () => {
-    void run(Math.max(CARDS_PAGE, rows.length));
+    refresh.current();
     reloadMeta();
     onChanged();
   };

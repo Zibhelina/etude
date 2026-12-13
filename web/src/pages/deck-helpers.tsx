@@ -24,7 +24,7 @@ export function useLibrary() {
   const inflightRef = useRef<Promise<unknown> | null>(null);
   const lastFetchedAtRef = useRef(0);
 
-  const reload = useCallback(() => {
+  const fetchLibrary = useCallback(() => {
     if (inflightRef.current) return inflightRef.current;
     const p = Promise.all([
       api.decks().then((all) => setDecks(all.filter((d) => !d.archived))),
@@ -47,17 +47,17 @@ export function useLibrary() {
   }, []);
 
   useEffect(() => {
-    void reload();
+    void fetchLibrary();
     const onFocus = () => {
       if (Date.now() - lastFetchedAtRef.current < 5_000) return;
-      void reload();
+      void fetchLibrary();
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [reload]);
-  // A read already in flight can predate a save. Follow it with a fresh snapshot.
-  const afterSave = () => { void (inflightRef.current ? inflightRef.current.then(reload) : reload()); };
-  return { decks, courses, stats, reload, afterSave };
+  }, [fetchLibrary]);
+  // Every mutation (including moves and imports) needs a read started after it finished.
+  const reload = useCallback(() => inflightRef.current ? inflightRef.current.then(fetchLibrary) : fetchLibrary(), [fetchLibrary]);
+  return { decks, courses, stats, reload, afterSave: reload };
 }
 
 /** The date over the title, like "Thursday, Nov 5". */

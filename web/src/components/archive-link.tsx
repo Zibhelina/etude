@@ -2,20 +2,25 @@
 // as the end of the Library and not another deck.
 import { useEffect, useState } from "react";
 import { Archive, ChevronRight } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type DeckNode } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
 /** How many decks are in the Archive, for the link under the list. */
-export function useArchiveCount() {
+export function useArchiveCount(decks: DeckNode[] | null) {
   const [n, setN] = useState<number | null>(null);
   useEffect(() => {
-    const load = () => api.archive().then((a) => setN(a.length)).catch(() => {});
+    if (!decks) return;
+    let request = 0;
+    const load = () => {
+      const id = ++request;
+      void api.archive().then((a) => { if (id === request) setN(a.length); }).catch(() => {});
+    };
     load();
     window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
-  }, []);
+    return () => { request++; window.removeEventListener("focus", load); };
+  }, [decks]);
   return n;
 }
 

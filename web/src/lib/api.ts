@@ -1,6 +1,7 @@
 // Typed client for the Etude API.
 import type { ItemReceipt } from "./composer";
 import { jsonFetch } from "./http";
+import { refreshQueueBadge } from "./home";
 import { withBase } from "./router";
 import { apiToken, withApiToken } from "./transport";
 import type { NoteShare } from "./share";
@@ -908,6 +909,8 @@ function dedupeGet<T>(key: string, ttlMs: number, loader: () => Promise<T>, fres
   if (existing && !fresh) return existing as Promise<T>;
   const p = loader()
     .then((value) => {
+      // A write or a newer refresh can supersede this read before it settles.
+      if (getInflight.get(key) !== p) return value;
       getCache.set(key, { at: Date.now(), value });
       if (key === "settings") lastSettingsSnapshot = value;
       return value;
@@ -922,9 +925,15 @@ function dedupeGet<T>(key: string, ttlMs: number, loader: () => Promise<T>, fres
 export function invalidateApiCache(...keys: string[]) {
   if (!keys.length) {
     getCache.clear();
+    getInflight.clear();
+    lastSettingsSnapshot = null;
     return;
   }
-  for (const k of keys) getCache.delete(k);
+  for (const k of keys) {
+    getCache.delete(k);
+    getInflight.delete(k);
+    if (k === "settings") lastSettingsSnapshot = null;
+  }
 }
 
 /** Most recently fetched `/api/settings` payload (for instant Settings render while revalidating). */
@@ -1020,7 +1029,7 @@ export const api = {
   decks: (archived = false, opts?: { signal?: AbortSignal }) => call<DeckNode[]>("GET", `/api/decks${qs({ archived: archived ? 1 : undefined })}`, undefined, undefined, opts?.signal),
   archive: () => call<ArchivedDeck[]>("GET", "/api/decks/archive"),
   deckUsage: (name: string) => call<{ items: number; cards: number }>("GET", `/api/deck/usage${qs({ name })}`),
-  setDeckArchived: (name: string, archived: boolean) => call<{ decks: string[]; archived: boolean }>("POST", `/api/deck/archive${qs({ name })}`, { archived, subdecks: true }),
+  setDeckArchived: (name: string, archived: boolean) => call<{ decks: string[]; archived: boolean }>("POST", `/api/deck/archive${qs({ name })}`, { archived, subdecks: true }).then(refreshQueueBadge),
   deck: (name: string) => call<DeckDetail>("GET", `/api/deck${qs({ name })}`),
   deckHome: (name: string) => call<DeckHomeData>("GET", `/api/decks/${encodeURIComponent(name)}/home`),
   deckTags: (deck: string) => call<{ tags: string[] }>("GET", `/api/decks/${encodeURIComponent(deck)}/tags`),
@@ -1032,7 +1041,7 @@ export const api = {
   updateDeck: (name: string, patch: Partial<{ name: string; presetId: string | null; config: DeckNode["config"]; description: string; instructions: string; archived: boolean; icon: string | null; skin: string | null }>) =>
     call<DeckNode & { resolved: PresetConfig }>("PATCH", `/api/deck${qs({ name })}`, patch),
   // Mutations must be JSON (the server refuses anything else), so body-less deletes send {}.
-  deleteDeck: (name: string, items = false) => call("DELETE", `/api/deck${qs({ name })}`, { items }),
+  deleteDeck: (name: string, items = false) => call("DELETE", `/api/deck${qs({ name })}`, { items }).then(refreshQueueBadge),
   presets: () => call<{ id: string; name: string; config: Partial<PresetConfig> }[]>("GET", "/api/presets"),
   savePreset: (id: string, name: string, config: Partial<PresetConfig>) => call<Preset>("PUT", `/api/presets/${encodeURIComponent(id)}`, { name, config }),
   deletePreset: (id: string) => call<{ ok: true }>("DELETE", `/api/presets/${encodeURIComponent(id)}`, {}),
@@ -1069,8 +1078,8 @@ export const api = {
   saveItem,
   suggestItemEdit: (id: string, instruction: string, fields: Record<string, unknown>) => call<ItemEditProposal>("POST", `/api/items/${encodeURIComponent(id)}/ai-edit`, { instruction, fields }),
   previewItem: (id: string, seed: number, face = "main") => call<{ view: Record<string, unknown>; key: Record<string, unknown>; seed: number }>("POST", `/api/items/${encodeURIComponent(id)}/preview`, { seed, face }),
-  bulkItems: (action: string, ids: string[], extra: Record<string, unknown> = {}) => call("POST", "/api/items-bulk", { action, ids, ...extra }),
-  bulkCards: (action: string, cardIds: number[]) => call("POST", "/api/cards-bulk", { action, cardIds }),
+  bulkItems: (action: string, ids: string[], extra: Record<string, unknown> = {}) => call("POST", "/api/items-bulk", { action, ids, ...extra }).then(refreshQueueBadge),
+  bulkCards: (action: string, cardIds: number[]) => call("POST", "/api/cards-bulk", { action, cardIds }).then(refreshQueueBadge),
   /** Buries cards or whole notes; returns only newly buried ids so Undo preserves existing burials. */
   buryCards: (cardIds: number[], note: boolean) => call<{ count: number; cardIds: number[] }>("POST", "/api/cards-bulk", { action: note ? "bury-note" : "bury", cardIds }),
   suspendCards: (cardIds: number[], note: boolean) => call<{ count: number; cardIds: number[] }>("POST", "/api/cards-bulk", { action: note ? "suspend-note" : "suspend", cardIds }),
@@ -1268,7 +1277,11 @@ export const api = {
   market: (refresh = false) => call<MarketListing>("GET", `/api/market${refresh ? "?refresh=1" : ""}`).then((d) => ((marketRev = d.generated || marketRev), d)),
   marketEntry: (kind: MarketKind, id: string) => call<MarketFile>("GET", `/api/market/entry/${kind}/${encodeURIComponent(id)}`),
   marketInstall: (id: string, kind: MarketKind, opts: { use?: boolean; dryRun?: boolean } = {}) =>
-    call<{ entry: MarketMeta; result: "created" | "updated" | "unchanged"; ids: string[]; report: any }>("POST", "/api/market/install", { id, kind, ...opts }),
+    call<{ entry: MarketMeta; result: "created" | "updated" | "unchanged"; ids: string[]; report: any }>("POST", "/api/market/install", { id, kind, ...opts }).then((r) => {
+      if (!opts.dryRun && kind === "theme") invalidateApiCache("themes", "settings");
+      if (!opts.dryRun && kind === "plugin") invalidateApiCache("plugins");
+      return r;
+    }),
   /** An <img> can't send the bearer token, so it rides in the query. */
   /** `v` is when the catalog's index was built, so a new cover shows at once instead of a cached old one. */
   marketCoverUrl: (kind: MarketKind, id: string) => `/api/market/cover/${kind}/${encodeURIComponent(id)}${qs({ v: marketRev || undefined, token: apiToken() || undefined })}`,

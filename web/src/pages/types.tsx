@@ -77,6 +77,7 @@ function TypeLibrary() {
   const [dropAt, setDropAt] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [searching, setSearching] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
   const setGrouping = (g: Grouping) => {
@@ -98,9 +99,10 @@ function TypeLibrary() {
   // "/" finds a type.
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (rootRef.current?.closest("[inert], .notes-split.is-multi .note-pane:not(.is-focus)") || document.querySelector("[role=dialog], [role=alertdialog], [role=menu], dialog[open]")) return;
+      const target = e.target instanceof Element ? e.target : document.activeElement;
+      if (target?.closest("input, textarea, select, [contenteditable=true], [role=textbox], .cm-editor, iframe")) return;
       e.preventDefault();
       setSearching(true);
       requestAnimationFrame(() => search.current?.focus());
@@ -254,7 +256,7 @@ function TypeLibrary() {
   const newType = (start?: Start) => setCreating({ start });
 
   return (
-    <div className="types-page mx-auto w-full max-w-[69rem] px-4 pt-5 pb-14 phone:pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-8 sm:pt-9">
+    <div ref={rootRef} className="types-page mx-auto w-full max-w-[69rem] px-4 pt-5 pb-14 phone:pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-8 sm:pt-9">
       <PhoneBrowseNav current="types" />
       <header className="catalog-heading">
         <div>

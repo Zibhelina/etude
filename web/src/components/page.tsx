@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
 /** The page column: one width, one padding. `wide` is for dashboards (Stats). */
-export function Page({ wide, className, children }: { wide?: boolean; className?: string; children: React.ReactNode }) {
-  return <div className={cn("mx-auto w-full px-4 pt-6 pb-10 phone:pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8 sm:pt-10 sm:pb-12", wide ? "max-w-5xl" : "max-w-4xl", className)}>{children}</div>;
+export function Page({ ref, wide, className, children }: { ref?: React.Ref<HTMLDivElement>; wide?: boolean; className?: string; children: React.ReactNode }) {
+  return <div ref={ref} className={cn("mx-auto w-full px-4 pt-6 pb-10 phone:pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8 sm:pt-10 sm:pb-12", wide ? "max-w-5xl" : "max-w-4xl", className)}>{children}</div>;
 }
 
 /** Page titles on a phone are set in Computer Modern, large ("Score", docs/mobile-design.md). */

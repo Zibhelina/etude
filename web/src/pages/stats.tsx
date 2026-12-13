@@ -92,7 +92,7 @@ export function StatsPage({ deck }: { deck?: string }) {
           <EmptyState hasCards={hasCards} paused={suspendedHistory} studyDeck={ready?.name} onMake={() => start()} />
           {!deck && <div className="stats-flow !py-0" data-activity-stats><ActivityStats onlyRecorded /></div>}
         </Stack>
-      ) : <Body stats={stats} deck={deck} />}
+      ) : <Body stats={stats} deck={deck} canStudy={!!ready} />}
     </div>
   );
 }
@@ -335,12 +335,12 @@ type D = ReturnType<typeof derive>;
 
 type StatsTab = "overview" | "memory" | "drills" | "activity";
 
-function Body({ stats: s, deck }: { stats: Stats; deck?: string }) {
+function Body({ stats: s, deck, canStudy }: { stats: Stats; deck?: string; canStudy: boolean }) {
   const d = useMemo(() => derive(s), [s]);
   const kind = s.scheduler ? (s.schedulers.find((x) => x.id === s.scheduler)?.kind ?? (s.scheduler === "fsrs" ? "fsrs" : null)) : null;
   if (kind === "rated") return <RatedBody stats={s} d={d} deck={deck!} summary={s.schedulers[0]} />;
   if (s.scheduler && s.scheduler !== "fsrs") return <DrillBody stats={s} d={d} deck={deck!} />;
-  return <FsrsBody stats={s} d={d} deck={deck} />;
+  return <FsrsBody stats={s} d={d} deck={deck} canStudy={canStudy} />;
 }
 
 function EmptyState({ hasCards, paused, studyDeck, onMake }: { hasCards: boolean; paused: boolean; studyDeck?: string; onMake(): void }) {
@@ -363,7 +363,7 @@ function EmptyState({ hasCards, paused, studyDeck, onMake }: { hasCards: boolean
   );
 }
 
-function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) {
+function FsrsBody({ stats: s, d, deck, canStudy }: { stats: Stats; d: D; deck?: string; canStudy: boolean }) {
   const { t, locale } = useI18n();
   const phone = useNarrow();
   const [tab, setTab] = useState<StatsTab>("overview");
@@ -457,13 +457,13 @@ function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) 
                 </>
               )}
               <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] leading-normal text-muted-foreground">
-                {due > 0 || canLearn ? (
+                {canStudy && (due > 0 || canLearn) ? (
                   <button type="button" className="stats-cta" onClick={() => navigate(studyUrl(deck))}>
                     <Play className="size-[15px] fill-current" />
                     {due ? t("stats.action.reviewCount", { n: num(due) }) : t("stats.today.learnNewCards")}
                   </button>
                 ) : studied > 0 && <span className="font-medium text-foreground">{done ? t("stats.today.allDone") : t("stats.today.nothingWaiting")}</span>}
-                {due > 0 ? (
+                {canStudy && due > 0 ? (
                   <span className="max-w-[18em] flex-1 basis-40 text-pretty">
                     {left < 60 ? t("stats.today.leftMinutes", { count: left, n: num(left) }) : t("stats.today.leftDuration", { duration: fmtDuration(left * 60000) })}
                   </span>

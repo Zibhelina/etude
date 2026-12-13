@@ -467,7 +467,6 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
           () => {},
         );
     }
-    const prev = document.activeElement as HTMLElement | null;
     const html = document.documentElement;
     const overflow = html.style.overflow;
     html.style.overflow = "hidden";
@@ -476,10 +475,15 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
       window.clearTimeout(timeout);
       ctl.abort();
       html.style.overflow = overflow;
-      prev?.focus?.({ preventScroll: true });
     };
   }, [phone]);
-  useLayoutEffect(() => input.current?.focus(), []);
+  useLayoutEffect(() => {
+    const prev = document.activeElement;
+    input.current?.focus();
+    return () => {
+      if (prev instanceof HTMLElement && prev.isConnected) prev.focus({ preventScroll: true });
+    };
+  }, []);
 
   const pluginCommands = usePluginCommands();
   const hasGtPrefix = q.trimStart().startsWith(">");
@@ -786,6 +790,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
   }, [tr, phone, query, deckResults.hits.length, pageResults.length, commandResults.length]);
 
   const onKey = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();

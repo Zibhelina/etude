@@ -1,4 +1,4 @@
-import { shortcutBlocked } from "@/lib/shortcut-blocked";
+import { shortcutBlocked, sidebarShortcut } from "@/lib/shortcut-blocked";
 import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
 import { Activity, Fragment, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
@@ -440,24 +440,12 @@ function useSidebar(auto: boolean) {
     const h = (e: KeyboardEvent) => {
       // Ctrl+T / Ctrl+W belong to the Notebook's and Ask's tabs (even in a canvas); never let the window close.
       if (tabShortcut(e)) e.preventDefault();
-      // Not inside a canvas: Excalidraw uses Ctrl/⌘+[ and ] to move shapes back and forward.
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if ((e.target as HTMLElement | null)?.closest?.(".excalidraw")) return;
-      const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
-      const bracket = e.code === "BracketLeft" ? "[" : e.code === "BracketRight" ? "]" : e.key === "[" || e.key === "]" ? e.key : null;
-      // A bare [ or ] outside a text field, like Linear and Notion, only while the sidebar is on screen
-      // (not in a study session, a dialog or on a phone).
-      const bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !shortcutBlocked(e) && !!document.querySelector<HTMLElement>("[data-shell-sidebar]");
-      if (bracket && !e.shiftKey && (mod || bare)) {
-        e.preventDefault();
-        set.current(bracket === "[" ? "rail" : "open");
-      } else if (mod && (e.key === "<" || e.key === "," || e.code === "Comma" || e.code === "IntlBackslash")) {
-        // The ,< key, with or without Shift (on ISO keyboards < has a key of its own). Ctrl+, first clears the
-        // notifications on screen; with none showing it hides or brings back the sidebar.
-        e.preventDefault();
-        if (e.code === "Comma" && !e.shiftKey && document.querySelector("[data-sonner-toast]")) toast.dismiss();
-        else set.current(shownRef.current === "none" ? "rail" : "none");
-      }
+      const action = sidebarShortcut(e);
+      if (!action) return;
+      e.preventDefault();
+      if (action === "dismiss") toast.dismiss();
+      else if (action === "toggle") set.current(shownRef.current === "none" ? "rail" : "none");
+      else set.current(action);
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);

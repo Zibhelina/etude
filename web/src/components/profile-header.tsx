@@ -298,6 +298,7 @@ export function ProfileHeader({ acct, inner, onSignIn }: { acct: AccountStatus |
                       onChange={(e) => setName(e.target.value)}
                       onBlur={() => void commit()}
                       onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                         if (e.key === "Enter") (e.preventDefault(), input.current?.blur());
                         else if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), (cancelled.current = true), input.current?.blur());
                       }}
@@ -374,29 +375,38 @@ export function BannerDialog({ open, onOpenChange, avatar, saved, letter }: { op
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const blobs = useRef<string[]>([]);
+  const pickVersion = useRef(0);
   useEffect(() => {
     if (!open) return;
     setDraftState(saved);
     setImage(saved?.kind === "image" ? saved : null);
+    return () => { ++pickVersion.current; };
   }, [open]);
   // Draft image URLs live until the dialog closes.
+  const releaseImages = () => {
+    for (const url of blobs.current.splice(0)) URL.revokeObjectURL(url);
+  };
+  useEffect(() => releaseImages, []);
   useEffect(() => {
     if (open) return;
-    const t = window.setTimeout(() => (blobs.current.forEach((u) => URL.revokeObjectURL(u)), (blobs.current = [])), 400);
+    const t = window.setTimeout(releaseImages, 400);
     return () => window.clearTimeout(t);
   }, [open]);
   const setDraft = (d: Draft) => {
+    ++pickVersion.current;
     setDraftState(d);
     if (d?.kind === "image") setImage(d);
   };
   const pick = async (f: File | undefined) => {
     if (!f) return;
+    const version = ++pickVersion.current;
     try {
       const { blob, src } = await readBannerImage(f);
+      if (version !== pickVersion.current) return URL.revokeObjectURL(src);
       blobs.current.push(src);
       setDraft({ kind: "image", src, blob, y: 50 });
     } catch (e) {
-      toast.error((e as Error).message);
+      if (version === pickVersion.current) toast.error((e as Error).message);
     }
   };
   const unchanged = draft?.kind === "image" && "blob" in draft ? false : sameBanner(draft as Banner | null, saved);

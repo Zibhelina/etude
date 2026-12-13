@@ -16,7 +16,7 @@ import { AnswerRetry } from "@/components/answer-retry";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
-import { api, peekSettings, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
+import { api, ApiError, peekSettings, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { studyRemainingCounts } from "@/lib/study-counts";
 import { agentApi, useAgentReadiness } from "@/lib/agent";
 import { cn } from "@/lib/utils";
@@ -133,7 +133,8 @@ function BatchSession({ deck, token, title }: { deck?: string; token: string; ti
 
 function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?: StudyBatch }) {
   const { t, fmtNumber } = useI18n();
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ cardId?: number } | null>(null);
+  const failed = !!failure;
   const [guideActive, setGuideActive] = useState(() => {
     const rows = guideReviews();
     return rows ? rows.length < 2 : !!batch?.firstReview;
@@ -155,6 +156,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const [counts, setCounts] = useState<Counts | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [result, setResult] = useState<CardResult | null>(null);
+  const [pendingSubmission, setPendingSubmission] = useState<{ answer: unknown } | null>(null);
   const [retry, setRetry] = useState<{ hint: string; count: number } | null>(null);
   const [attemptId, setAttemptId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ text?: string; loading?: boolean; error?: string } | null>(null);
@@ -164,6 +166,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const fun = useFunMode();
   const [tools, setTools] = useState(false);
   const [plus, setPlus] = useState(false);
+  const phoneMenuOpen = phone && (plus || tools);
   const plusPresence = usePresence(plus, EXIT_MS.pop);
   const assistant = useAgentReadiness();
   const [feedbackReady, setFeedbackReady] = useState(false);
@@ -327,6 +330,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     askAbortRef.current = null;
     setAsking(false);
     setResult(null);
+    setPendingSubmission(null);
     setRetry(null);
     setAttemptId(null);
     setFeedback(null);
@@ -347,7 +351,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   };
 
   const applyNextResult = useCallback((r: { card: StudyCard | null; counts: Counts | null }) => {
-    setFailed(false);
+    setFailure(null);
     const guide = guideReviews();
     if (guide) setGuideActive(guide.length < 2);
     setCounts(r.counts);
@@ -375,34 +379,38 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     scrollPage(0);
   }, []);
 
-  const fetchNext = useCallback((exclude?: number) => {
+  const fetchNext = useCallback(async (exclude?: number, cardId?: number) => {
     if (batch) return batchNext(batch, exclude);
     const effectiveScope = scope.warmup && scope.limit != null
       ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
       : scope;
+    if (cardId !== undefined) {
+      const [card, counts] = await Promise.all([api.card(cardId), api.counts(effectiveScope)]);
+      return { card, counts };
+    }
     return api.next(effectiveScope, exclude);
   }, [batch, scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
 
-  const loadFailed = useCallback((e: unknown) => {
+  const loadFailed = useCallback((e: unknown, cardId?: number) => {
     resetCard();
     setCard(null);
     setCounts(null);
     setPhase("loading");
-    setFailed(true);
+    setFailure({ cardId });
     if (!batch) toast.error((e as Error).message);
   }, [batch]);
-  const load = useCallback(async (exclude?: number) => {
-    setFailed(false);
+  const load = useCallback(async (exclude?: number, cardId?: number) => {
+    setFailure(null);
     setPhase("loading");
     resetCard();
     setCard(null);
     setReady(true);
     const gen = cardGenRef.current;
     try {
-      const next = await fetchNext(exclude ?? (batch ? batch.history.at(-1)?.cardId : undefined));
+      const next = await fetchNext(exclude ?? (batch ? batch.history.at(-1)?.cardId : undefined), cardId);
       if (gen === cardGenRef.current) applyNextResult(next);
     } catch (e) {
-      if (gen === cardGenRef.current) loadFailed(e);
+      if (gen === cardGenRef.current) loadFailed(e, cardId);
     }
   }, [batch, fetchNext, applyNextResult, loadFailed]);
 
@@ -435,20 +443,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   }, [batch, phase, failed, card, load, applyNextResult]);
 
   useEffect(() => {
-    if (!startCard) {
-      load();
-      return;
-    }
-    // Opened on a specific card (from Browse, or a link): show it first, then continue with the scope.
-    Promise.all([api.card(startCard), api.counts(scope)])
-      .then(([c, cnt]) => {
-        setCard(c);
-        setCounts(cnt);
-        setPhase("answer");
-        shownAt.current = Date.now();
-        recordShown(c, cnt);
-      })
-      .catch((e) => toast.error((e as Error).message));
+    void load(undefined, startCard || undefined);
   }, [load, startCard]);
 
   // Ask Etude hears which card is up. Its answer stays out while it's being answered.
@@ -502,9 +497,12 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     setPhase("grading");
     try {
       const r = await api.submit(card, answer, practice, noAi);
+      if (cardGen !== cardGenRef.current) return;
+      setPendingSubmission(null);
       if (r.retry) {
         flipPending.current = false;
         setFlipping(false);
+        setCard({ ...card, view: r.retry.view });
         setRetry((previous) => ({ hint: r.retry!.hint, count: (previous?.count ?? 0) + 1 }));
         setReady(true);
         setPhase("answer");
@@ -542,6 +540,10 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         }
       }
     } catch (e) {
+      if (cardGen !== cardGenRef.current) return;
+      if (e instanceof ApiError && e.status === 409) return loadFailed(e, card.cardId);
+      // The frame sends an answer only once. Retry the same payload if the request failed.
+      setPendingSubmission({ answer });
       toast.error((e as Error).message);
       flipPending.current = false;
       setFlipping(false);
@@ -550,7 +552,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     } finally {
       busy.current = false;
     }
-  }, [cardGen, card, phase, practice, askFeedback, noAi]);
+  }, [cardGen, card, phase, practice, askFeedback, noAi, loadFailed]);
 
   const focused = focus || (!!card?.fitScreen && fitFocus);
   const bare = focused && !!card && phase !== "done" && phase !== "loading";
@@ -608,6 +610,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // `anyway`: Check in the field the app shows for the card (on a phone) submits even an empty answer.
   const reveal = useCallback((anyway?: boolean) => {
     if (!card || phase !== "answer" || flipping || busy.current) return;
+    if (pendingSubmission) return void onSubmit(pendingSubmission.answer);
     // Cards say when an answer is complete enough to submit (e.g. not an empty box).
     if (!ready && card.grader !== "self" && anyway !== true) return;
     if (twoFaced && currentKey && cardEls.current.get(currentKey)?.querySelector(".st-backface")) {
@@ -622,7 +625,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       }, 1200);
     }
     frame.current?.collect(anyway === true);
-  }, [card, phase, ready, twoFaced, currentKey, flipping]);
+  }, [card, phase, ready, twoFaced, currentKey, flipping, pendingSubmission, onSubmit]);
 
   const recordReview = useCallback((c: StudyCard, receipt: { reviewId: number; due: string }, rated: boolean) => {
     const review = { cardId: c.cardId, reviewId: receipt.reviewId };
@@ -746,30 +749,18 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         return;
       }
       warmupReviewedIds.current.delete(r.cardId);
-      const effectiveScope =
-        scope.warmup && scope.limit != null
-          ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
-          : scope;
-      const c = await api.card(r.cardId);
-      const cnt = await api.counts(effectiveScope);
-      setCounts(cnt);
-      setCard(c);
-      resetCard();
-      setReady(true);
-      setPractice(false);
-      setPhase("answer");
-      shownAt.current = Date.now();
       toast(t("study.toast.undidRating"));
+      await load(undefined, r.cardId);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
       busy.current = false;
     }
-  }, [batch, load, scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
+  }, [batch, load, t]);
 
   /** A drill: record this result, then go straight into another run of the same card. */
   const again = useCallback(async () => {
-    if (!card || phase !== "result" || busy.current) return;
+    if (cardGen !== cardGenRef.current || !card || phase !== "result" || busy.current) return;
     busy.current = true;
     if (studyPrefsRef.current.audioInterruptOnAnswer) {
       frame.current?.stopAudio();
@@ -778,20 +769,13 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     try {
       const receipt = await api.rate(card.cardId, 0, { attemptId: attemptId ?? undefined, durationMs: Date.now() - shownAt.current, practice });
       recordReview(card, receipt, false);
-      const [c, cnt] = await Promise.all([api.card(card.cardId), api.counts(scope)]);
-      setCounts(cnt);
-      setCard(c);
-      resetCard();
-      setReady(false);
-      setPractice(false);
-      setPhase("answer");
-      shownAt.current = Date.now();
+      await load(undefined, card.cardId);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
       busy.current = false;
     }
-  }, [batch, load, recordReview, card, phase, attemptId, practice, scope.deck, scope.q, scope.ahead]);
+  }, [cardGen, load, recordReview, card, phase, attemptId, practice]);
 
   /** Same card, a new random variant, as practice: logged but doesn't move the schedule. */
   const anotherVariant = useCallback(async () => {
@@ -835,15 +819,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
             busy.current = true;
             try {
               await api.bulkCards(how === "bury" ? "unbury" : "unsuspend", r.cardIds);
-              if (batch) return await load();
-              const [c, cnt] = await Promise.all([api.card(shown), api.counts(scope)]);
-              setCard(c);
-              setCounts(cnt);
-              resetCard();
-              setReady(true);
-              setPractice(false);
-              setPhase("answer");
-              shownAt.current = Date.now();
+              await load(undefined, batch ? undefined : shown);
             } catch (e) {
               toast.error((e as Error).message);
             } finally {
@@ -857,7 +833,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     } finally {
       busy.current = false;
     }
-  }, [card, phase, load, scope.deck, scope.q, scope.ahead]);
+  }, [card, phase, load, batch, t]);
 
   // ---------------------------------------------------------------- the follow-up chat
   const hasAsk = assistant.status === "ready" && phase === "result" && !!feedback?.text && !bare && !exiting;
@@ -1066,6 +1042,11 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
 
   // ---------------------------------------------------------------- keys
   const onKey = useCallback((key: string) => {
+    if (cardGen !== cardGenRef.current) return;
+    if (phoneMenuOpen) {
+      if (key === "Escape") { setPlus(false); setTools(false); }
+      return;
+    }
     if (chatting) {
       if (key === "Escape") backToRating();
       return;
@@ -1099,20 +1080,25 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         rate(s);
       }
     }
-  }, [phase, card, reveal, rate, result, undo, setAside, again, chatting, backToRating, flipping, leaveFocus, flip, currentKey, studyPrefs.spaceAnswersCard]);
+  }, [cardGen, phoneMenuOpen, phase, card, reveal, rate, result, undo, setAside, again, chatting, backToRating, flipping, leaveFocus, flip, currentKey, studyPrefs.spaceAnswersCard]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
+      if (rootRef.current?.closest("[inert]")) return;
       if (rootRef.current?.closest(".notes-split.is-multi .note-pane:not(.is-focus)")) return;
       if (document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"]), [role="menu"]:not([data-state="closed"])')) return;
-      if (e.repeat && (["u", "U", "r", "R", "=", "-", "@", "!"].includes(e.key) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"))) return;
-      const t = e.target as HTMLElement | null;
+      const t = e.target instanceof Element ? e.target : document.activeElement;
       if (t?.closest("input, textarea, select, [contenteditable], [data-agent-panel], [data-minimi-chat], .cm-editor, .excalidraw")) return;
-      if ((e.key === " " || e.key === "Enter") && t?.closest("button")) return;
+      if ((e.key === " " || e.key === "Enter") && t?.closest("button, a[href]")) return;
+      if (e.repeat) {
+        if (e.key === " ") e.preventDefault();
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
-        if (chatting) backToRating();
+        if (phoneMenuOpen) onKey("Escape");
+        else if (chatting) backToRating();
         else if (focused) leaveFocus();
         else exit();
         return;
@@ -1129,7 +1115,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [onKey, focused, leaveFocus, chatting, backToRating, exit]);
+  }, [onKey, phoneMenuOpen, focused, leaveFocus, chatting, backToRating, exit]);
 
   const suggested = result?.grade.suggested ?? null;
   const remaining = studyRemainingCounts(counts);
@@ -1150,8 +1136,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // In focus mode the header and the card's badges go, and the bottom bar only shows when it has
   // something to press: not while grading, nor while a card that submits by itself keeps Check disabled.
   // A card whose field is down there keeps the bar: the field is in it.
-  const docked = phone && !!dock && (phase === "answer" || phase === "grading");
-  const idleBar = phase === "grading" || (phase === "answer" && !ready && card?.grader !== "self" && !docked);
+  const docked = phone && !!dock && !pendingSubmission && (phase === "answer" || phase === "grading");
+  const idleBar = phase === "grading" || (phase === "answer" && !ready && !pendingSubmission && card?.grader !== "self" && !docked);
   const showBar = !bare || !idleBar;
   // A game on a phone gets the whole screen while it's played, with no button over it: it offers its own way
   // out (etude.leaveFocus()).
@@ -1249,6 +1235,9 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
           frameKey={`${key}:back`}
           deckName={c.deck}
           view={c.view}
+          mode={live && result ? "result" : "answer"}
+          result={live ? result : null}
+          answer={live ? result?.answer : undefined}
           autoFocus={false}
           onKey={live ? onKey : undefined}
           onSize={live ? (h) => backSized.current?.(h) : undefined}
@@ -1262,9 +1251,14 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         frameKey={key}
         deckName={c.deck}
         view={c.view}
+        mode={live && result ? "result" : "answer"}
+        result={live ? result : null}
+        answer={live ? result?.answer : undefined}
         progress={c.progress}
         onRecord={live ? async (answer, durationMs) => {
+          if (cardGen !== cardGenRef.current || busy.current) throw new Error(t("study.embed.saveRatingError"));
           const r = await api.recordRun(c.cardId, c.seed, answer, { durationMs: durationMs ?? Date.now() - shownAt.current, practice, asOf: c.asOf, noAi });
+          if (cardGen !== cardGenRef.current) return r;
           if (r.grade.selfReview && r.key) {
             const res = { grade: r.grade, key: r.key, answer };
             setAttemptId(r.attemptId);
@@ -1283,7 +1277,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         onSubmit={live ? onSubmit : undefined}
         onAudioSrcs={live ? (srcs) => { frontAudioSrcsRef.current = srcs; } : undefined}
         onMounted={live ? () => {
-          if (c.audioAutoplay && autoplayedFrontKeyRef.current !== key) {
+          if (!result && c.audioAutoplay && autoplayedFrontKeyRef.current !== key) {
             autoplayedFrontKeyRef.current = key;
             frame.current?.playAudio({ scope: "all" });
           }
@@ -1407,11 +1401,11 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
           void load(batch.history.at(-1)?.cardId);
         }} />
       )}
-      {!batch && failed && <div className="st-batch-end"><button className="st-pri" onClick={() => load()}>{t("reviewGuide.retry")}</button></div>}
+      {!batch && failure && <div className="st-batch-end"><button className="st-pri" onClick={() => load(undefined, failure.cardId)}>{t("reviewGuide.retry")}</button></div>}
       {!batch && phase === "done" && (scope.placement ? <PlacementDone deck={scope.deck ?? ""} /> : <Done counts={counts} scope={scope} />)}
 
       {(stageCards.length > 0 || (card && phase !== "done")) && (
-        <main ref={mainRef} style={phone ? sketchTransform(sk.view, mainRef.current) : undefined} className={cn("st-stage", bare && "st-bare")}>
+        <main ref={mainRef} inert={!!pendingSubmission} style={phone ? sketchTransform(sk.view, mainRef.current) : undefined} className={cn("st-stage", bare && "st-bare")}>
           <div className={cn("st-col", bare && "w-full max-w-3xl")}>
             {guide && card?.grader === "self" && phase === "answer" && <p className="st-guide-recall" role="status">{t("reviewGuide.recall")}</p>}
             {retry && phase === "answer" && <AnswerRetry hint={retry.hint} />}
@@ -1524,7 +1518,9 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
                   </button>
                 </div>
               )}
-              {docked && dock ? (
+              {pendingSubmission && phase === "answer" ? (
+                <button className="st-pri" id="study-main" onClick={() => reveal()}>{t("compose.retry")}</button>
+              ) : docked && dock ? (
                 <AnswerField
                   field={dock}
                   value={dockText}

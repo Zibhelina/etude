@@ -117,24 +117,24 @@ function applyNonce(html: string): string {
 }
 
 /** Loads a plugin frame either by URL (desktop server) or fetched srcdoc with nonce (serverless web). */
-export function usePluginFrameSrc(path: string | null) {
-  const [srcDoc, setSrcDoc] = useState<string | null>(null);
+export function usePluginFrameSrc(path: string | null, revision = "") {
+  const [doc, setDoc] = useState<{ path: string; revision: string; html: string } | null>(null);
   const local = isLocal();
   useEffect(() => {
     if (!path || !local) {
-      setSrcDoc(null);
+      setDoc(null);
       return;
     }
     let live = true;
     etudeFetch(path)
       .then((r) => (r.ok ? r.text() : ""))
-      .then((html) => live && setSrcDoc(html ? applyNonce(html) : null))
-      .catch(() => live && setSrcDoc(null));
+      .then((html) => live && setDoc(html ? { path, revision, html: applyNonce(html) } : null))
+      .catch(() => live && setDoc(null));
     return () => {
       live = false;
     };
-  }, [path, local]);
-  return local ? { srcDoc: srcDoc ?? undefined } : { src: path ? frameUrl(path) : undefined };
+  }, [path, local, revision]);
+  return local ? { srcDoc: doc?.path === path && doc.revision === revision ? doc.html : undefined } : { src: path ? frameUrl(path) : undefined };
 }
 
 function matchShortcut(e: KeyboardEvent, shortcut?: string): boolean {
@@ -157,19 +157,24 @@ export function PluginHost() {
   const viewFrames = useRef<Map<string, HTMLIFrameElement>>(new Map());
   const floatingRef = useRef(floating);
   floatingRef.current = floating;
+  const loadVersion = useRef(0);
 
   const loadPlugins = useCallback(async () => {
+    const version = ++loadVersion.current;
     try {
       const res = await api.plugins();
+      if (version !== loadVersion.current) return;
       const enabled = res.plugins.filter((p) => p.enabled);
-      const activeIds = new Set(enabled.map((p) => p.id));
-      for (const prevId of pluginsRef.current.keys()) {
-        if (!activeIds.has(prevId)) {
+      const active = new Map(enabled.map((p) => [p.id, p]));
+      for (const [prevId, prev] of pluginsRef.current) {
+        const next = active.get(prevId);
+        // Commands belong to one controller instance. Its key also changes on permission edits.
+        if (!next || next.hash !== prev.hash || next.granted.join(",") !== prev.granted.join(",")) {
           clearPluginCommands(prevId);
-          hydratedUiRef.current.delete(prevId);
         }
+        if (!next) hydratedUiRef.current.delete(prevId);
       }
-      pluginsRef.current = new Map(enabled.map((p) => [p.id, p]));
+      pluginsRef.current = active;
       prunePluginUi(enabled);
 
       for (const p of enabled) {
@@ -196,7 +201,7 @@ export function PluginHost() {
             .pluginStyles(p.id)
             .then((st) => {
               const cur = pluginsRef.current.get(p.id);
-              if (cur && cur.enabled && cur.granted.includes("ui.style")) {
+              if (cur?.hash === p.hash && cur.granted.includes("ui.style")) {
                 setPluginManifestStyle(p.id, st.css);
               }
             })
@@ -245,7 +250,10 @@ export function PluginHost() {
       setPlugins(enabled);
       setFloating((prev) => {
         const next: Record<string, FloatingState> = {};
-        for (const [id, f] of Object.entries(prev)) if (activeIds.has(id)) next[id] = f;
+        for (const [id, f] of Object.entries(prev)) {
+          const plugin = active.get(id);
+          if (plugin?.granted.includes("ui.floating") && Object.hasOwn(plugin.manifest.views ?? {}, f.view)) next[id] = f;
+        }
         return next;
       });
     } catch {
@@ -257,7 +265,12 @@ export function PluginHost() {
     void loadPlugins();
     const h = () => void loadPlugins();
     window.addEventListener(PLUGINS_EVENT, h);
-    return () => window.removeEventListener(PLUGINS_EVENT, h);
+    return () => {
+      window.removeEventListener(PLUGINS_EVENT, h);
+      ++loadVersion.current;
+      for (const id of pluginsRef.current.keys()) clearPluginCommands(id);
+      pluginsRef.current.clear();
+    };
   }, [loadPlugins]);
 
   // Push live theme CSS variables into all mounted plugin iframes (controllers, floating views, screens).
@@ -683,7 +696,7 @@ export function PluginHost() {
         if (!plugin) return null;
         return (
           <FloatingPanel
-            key={`${f.pluginId}:${f.view}:${plugin.hash}`}
+            key={`${f.pluginId}:${f.view}:${plugin.hash}:${plugin.granted.join(",")}`}
             panel={f}
             plugin={plugin}
             onClose={() => closeFloating(f.pluginId)}
@@ -773,12 +786,15 @@ function FloatingPanel({
     if ((e.target as HTMLElement).closest("button")) return;
     e.preventDefault();
     dragCleanup.current?.();
-    const ox = e.clientX - panel.x;
-    const oy = e.clientY - panel.y;
+    // The viewport may have shrunk since the last drag. Start at the displayed position.
+    const rect = e.currentTarget.parentElement!.getBoundingClientRect();
+    const zoom = parseFloat(document.documentElement.style.zoom) || 1;
+    const ox = e.clientX - rect.left;
+    const oy = e.clientY - rect.top;
     setDragging(true);
     const onMoveEvt = (ev: PointerEvent) => {
-      const nx = clamp(ev.clientX - ox, 8, Math.max(8, window.innerWidth - panel.width - 8));
-      const ny = clamp(ev.clientY - oy, 8, Math.max(8, window.innerHeight - panel.height - 40));
+      const nx = clamp((ev.clientX - ox) / zoom, 8, (window.innerWidth - rect.width) / zoom - 8);
+      const ny = clamp((ev.clientY - oy) / zoom, 8, (window.innerHeight - rect.height) / zoom - 8);
       onMove(nx, ny);
     };
     const cleanup = () => {
@@ -806,9 +822,13 @@ function FloatingPanel({
       className={
         full
           ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-background"
-          : "fixed z-40 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[var(--et-glass-shadow-lg)] backdrop-blur-md"
+          : "fixed z-40 flex max-h-[calc(100%-16px)] max-w-[calc(100%-16px)] flex-col overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[var(--et-glass-shadow-lg)] backdrop-blur-md"
       }
-      style={full ? undefined : { left: panel.x, top: panel.y, width: panel.width }}
+      style={full ? undefined : {
+        left: `clamp(8px, ${panel.x}px, 100% - ${panel.width + 8}px)`,
+        top: `clamp(8px, ${panel.y}px, 100% - 2rem - ${panel.height + 10}px)`,
+        width: panel.width,
+      }}
     >
       <div
         onPointerDown={startDrag}
@@ -850,7 +870,7 @@ function FloatingPanel({
           style={
             full
               ? { width: "100%", height: "100%", flex: 1, display: "block", border: 0 }
-              : { width: panel.width, height: panel.height, display: "block", border: 0, pointerEvents: dragging ? "none" : "auto" }
+              : { width: "100%", height: panel.height, minHeight: 0, display: "block", border: 0, pointerEvents: dragging ? "none" : "auto" }
           }
           {...frameProps}
         />

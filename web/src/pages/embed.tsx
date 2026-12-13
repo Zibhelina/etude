@@ -8,7 +8,7 @@ import { CardFrame, type CardFrameHandle, type CardResult } from "@/components/c
 import { AnswerRetry } from "@/components/answer-retry";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { Markdown } from "@/components/markdown";
-import { api, humanInterval, type Counts, type Rating, type Scope, type StudyCard } from "@/lib/api";
+import { api, ApiError, humanInterval, type Counts, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { studyRemainingCounts } from "@/lib/study-counts";
 import { ratingLabel } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 
 type Phase = "loading" | "answer" | "grading" | "result" | "done" | "error";
 interface Done {
+  cardId: number;
   itemId: string;
   title: string;
   rating: Rating | 0;
@@ -96,6 +97,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CardResult | null>(null);
+  const [pendingSubmission, setPendingSubmission] = useState<{ answer: unknown } | null>(null);
   const [retry, setRetry] = useState<{ hint: string; count: number } | null>(null);
   const [attemptId, setAttemptId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ text?: string; loading?: boolean; error?: string } | null>(null);
@@ -119,6 +121,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const reset = () => {
     cardGenRef.current += 1;
     setResult(null);
+    setPendingSubmission(null);
     setRetry(null);
     setAttemptId(null);
     setFeedback(null);
@@ -129,18 +132,24 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const load = useCallback(async (exclude?: number, count = 0) => {
     setPhase("loading");
     reset();
+    setCard(null);
+    const gen = cardGenRef.current;
     try {
       if (count >= limit) {
-        setCounts(await api.counts(scope));
+        const counts = await api.counts(scope);
+        if (gen !== cardGenRef.current) return;
+        setCounts(counts);
         setPhase("done");
         return;
       }
       const r = await api.next(scope, exclude);
+      if (gen !== cardGenRef.current) return;
       setCounts(r.counts);
       setCard(r.card);
       setPhase(r.card ? "answer" : "done");
       shownAt.current = Date.now();
     } catch (e) {
+      if (gen !== cardGenRef.current) return;
       setError((e as Error).message || t("study.embed.loadCardsError"));
       setPhase("error");
     }
@@ -165,7 +174,8 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
           setPhase("error");
         });
     } else {
-      void load();
+      const count = done.length - doneBefore.current;
+      void load(count ? done.at(-1)?.cardId : undefined, count);
     }
     return () => {
       live = false;
@@ -192,14 +202,18 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
     }
   }, []);
 
+  const gen = cardGenRef.current;
   const onSubmit = useCallback(async (answer: unknown) => {
-    if (!card || busy.current) return;
+    if (!card || gen !== cardGenRef.current || phase !== "answer" || busy.current) return;
     busy.current = true;
     setError(null);
     setPhase("grading");
     try {
       const r = await api.submit(card, answer);
+      if (gen !== cardGenRef.current) return;
+      setPendingSubmission(null);
       if (r.retry) {
+        setCard({ ...card, view: r.retry.view });
         setRetry((previous) => ({ hint: r.retry!.hint, count: (previous?.count ?? 0) + 1 }));
         setReady(true);
         setPhase("answer");
@@ -213,26 +227,34 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
       if (r.grade.feedback && card.showVerdict !== false) setFeedback({ text: r.grade.feedback });
       else if (r.wantsFeedback && r.attemptId !== null) askFeedback(r.attemptId);
     } catch (e) {
+      if (gen !== cardGenRef.current) return;
       setError((e as Error).message || t("study.embed.gradeError"));
+      if (e instanceof ApiError && e.status === 409) {
+        setPhase("error");
+        return;
+      }
+      setPendingSubmission({ answer });
       setPhase("answer");
     } finally {
       busy.current = false;
     }
-  }, [card, askFeedback]);
+  }, [card, askFeedback, gen, phase]);
 
   const check = useCallback(() => {
     if (!card || phase !== "answer") return;
+    if (pendingSubmission) return void onSubmit(pendingSubmission.answer);
     if (!ready && card.grader !== "self") return;
     frame.current?.collect();
-  }, [card, phase, ready]);
+  }, [card, phase, ready, pendingSubmission, onSubmit]);
 
   const rate = useCallback(async (rating: Rating | 0) => {
-    if (!card || phase !== "result" || busy.current) return;
+    if (!card || gen !== cardGenRef.current || phase !== "result" || busy.current) return;
     busy.current = true;
     setError(null);
     try {
       await api.rate(card.cardId, rating, { attemptId: attemptId ?? undefined, durationMs: Date.now() - shownAt.current });
-      const next = [...done, { itemId: card.itemId, title: titleRef.current || card.itemId, rating, verdict: result?.grade.verdict }];
+      if (gen !== cardGenRef.current) return;
+      const next = [...done, { cardId: card.cardId, itemId: card.itemId, title: titleRef.current || card.itemId, rating, verdict: result?.grade.verdict }];
       setDone(next);
       if (cardId) {
         setPhase("done");
@@ -243,7 +265,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
     } finally {
       busy.current = false;
     }
-  }, [card, phase, attemptId, done, result, load, cardId, scope]);
+  }, [gen, card, phase, attemptId, done, result, load, cardId, scope]);
 
   const onKey = useCallback((key: string) => {
     if (phase === "answer" && (key === "Mod+Enter" || ((key === " " || key === "Enter") && card?.grader === "self"))) check();
@@ -257,7 +279,10 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest("input, textarea")) return;
+      if (e.defaultPrevented || e.isComposing || e.repeat || e.altKey) return;
+      const target = e.target instanceof Element ? e.target : document.activeElement;
+      if (target?.closest("input, textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
+      if ((e.key === "Enter" || e.key === " ") && target?.closest("button, a[href]")) return;
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") onKey("Mod+Enter");
       else if (!e.ctrlKey && !e.metaKey && !e.altKey) onKey(e.key);
     };
@@ -341,16 +366,18 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
       ) : card ? (
         <>
           {retry && phase === "answer" && <AnswerRetry hint={retry.hint} />}
-          <CardFrame
-            ref={frame}
-            src={`/frame/${encodeURIComponent(card.type)}?v=${encodeURIComponent(card.typeVersion)}`}
-            frameKey={`${card.cardId}:${card.seed}:${card.typeVersion}:${retry?.count ?? 0}`}
-            view={card.view}
-            autoFocus={done.length > 0}
-            onSubmit={onSubmit}
-            onReady={setReady}
-            onKey={onKey}
-          />
+          <div inert={!!pendingSubmission} className="contents">
+            <CardFrame
+              ref={frame}
+              src={`/frame/${encodeURIComponent(card.type)}?v=${encodeURIComponent(card.typeVersion)}`}
+              frameKey={`${card.cardId}:${card.seed}:${card.typeVersion}:${retry?.count ?? 0}`}
+              view={card.view}
+              autoFocus={done.length > 0}
+              onSubmit={onSubmit}
+              onReady={setReady}
+              onKey={onKey}
+            />
+          </div>
           {phase === "result" && result && (
             <div className="flex flex-col gap-2.5">
               {verdict && (
@@ -377,8 +404,8 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
           {error && <div role="alert" className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-destructive">{error}</div>}
           <div className="flex gap-2">
             {phase !== "result" ? (
-              <Button className="h-10 w-full sm:w-auto sm:min-w-40" disabled={phase === "grading" || (!ready && card.grader !== "self")} onClick={check}>
-                {phase === "grading" ? <><Loader2 className="size-4 animate-spin" /> {t("study.embed.grading")}</> : card.grader === "self" ? t("study.showAnswer") : t("study.check")}
+              <Button className="h-10 w-full sm:w-auto sm:min-w-40" disabled={phase === "grading" || (!pendingSubmission && !ready && card.grader !== "self")} onClick={check}>
+                {phase === "grading" ? <><Loader2 className="size-4 animate-spin" /> {t("study.embed.grading")}</> : pendingSubmission ? t("study.embed.tryAgain") : card.grader === "self" ? t("study.showAnswer") : t("study.check")}
               </Button>
             ) : !card.scheduler.ratings ? (
               <Button className="h-10 w-full sm:w-auto sm:min-w-40" onClick={() => rate(0)}>{t("study.next")}</Button>

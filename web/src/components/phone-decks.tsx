@@ -30,7 +30,7 @@ export function practiceUrl(d: DeckNode) {
 export function PhoneDecks() {
   const { t, fmtNumber: fn } = useI18n();
   const { decks, courses, stats, reload, afterSave } = useLibrary();
-  const archivedCount = useArchiveCount();
+  const archivedCount = useArchiveCount(decks);
   const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState(false);
   const pickFile = useImportPicker(reload);
@@ -79,7 +79,7 @@ export function PhoneDecks() {
         />
       )}
       <CoursesSection courses={courses} phone onChanged={reload} />
-      {decks && (decks.length > 0 || courses.length > 0) && (
+      {decks && (decks.length > 0 || courses.length > 0 || !!archivedCount) && (
         <div className="mx-5 mt-auto pt-8"><ArchiveLink count={archivedCount} /></div>
       )}
 

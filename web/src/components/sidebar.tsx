@@ -68,7 +68,7 @@ import {
   type SidebarLayoutEntry,
   type SidebarRoute,
 } from "@/lib/sidebar-prefs";
-import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useSidebarWidth, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
+import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useDockedDrawer, useSidebarWidth, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { startDragResize } from "@/lib/drag-resize";
 import { useWorkbenchStatus } from "@/lib/workbench-status";
@@ -178,6 +178,15 @@ const DRAWER_WIDTH_KEY = "etude.drawer.width";
 const DRAWER_DEFAULT = 292;
 const DRAWER_MIN = 220;
 const DRAWER_MAX = 540;
+
+function layoutWidth() {
+  return Math.floor(window.innerWidth / (Number.parseFloat(document.documentElement.style.zoom) || 1));
+}
+
+function drawerLimit(viewport: number, sidebar: number, docked: boolean) {
+  const room = viewport - sidebar - (docked ? 300 : 16);
+  return Math.max(DRAWER_MIN, Math.min(DRAWER_MAX, room));
+}
 
 function readDrawerWidth(): number {
   try {
@@ -372,13 +381,25 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   // - Click on Notebook / Agents: navigates straight to that screen's main page (Notebook home / blank chat).
   // - Pin inside the peek header (or Ctrl+Shift+S): docks side-by-side beside the main sidebar without overlapping.
   type DrawerKind = SidebarDrawerKind;
-  const [docked, setDocked] = useState<DrawerKind | null>(null);
+  const docked = useDockedDrawer();
 
   const [peek, setPeek] = useState<DrawerKind | null>(null);
   const [peekMounted, setPeekMounted] = useState<DrawerKind | null>(null);
   const [peekVisible, setPeekVisible] = useState(false);
 
-  const [drawerWidth, setDrawerWidth] = useState<number>(readDrawerWidth);
+  const [preferredDrawerWidth, setDrawerWidth] = useState<number>(readDrawerWidth);
+  const [viewport, setViewport] = useState(layoutWidth);
+  useEffect(() => {
+    const resize = () => setViewport(layoutWidth());
+    window.addEventListener("resize", resize);
+    window.addEventListener("etude:zoom", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("etude:zoom", resize);
+    };
+  }, []);
+  const maxDrawerWidth = drawerLimit(viewport, shown, !!docked);
+  const drawerWidth = Math.min(preferredDrawerWidth, maxDrawerWidth);
   const drawerWidthRef = useRef<number>(drawerWidth);
   drawerWidthRef.current = drawerWidth;
   const isDrawerDraggingRef = useRef<boolean>(false);
@@ -460,9 +481,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   const closeDock = useCallback(() => {
     clearTimers();
     pulseShellMotion(220);
-    setDocked(null);
-    maybeRestoreAfterDock();
-  }, [clearTimers, maybeRestoreAfterDock]);
+    setDockedDrawer(null);
+  }, [clearTimers]);
 
   const dockDrawer = useCallback(
     (kind: DrawerKind) => {
@@ -472,30 +492,17 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       setPeek(null);
       setPeekMounted(null);
       setPeekVisible(false);
-      maybeFoldForNarrowDock();
-      setDocked(kind);
+      setDockedDrawer(kind);
     },
-    [clearTimers, maybeFoldForNarrowDock],
+    [clearTimers],
   );
 
   const toggleDock = useCallback(
     (kind: DrawerKind) => {
-      clearTimers();
-      anchorRef.current = null;
-      pulseShellMotion(180);
-      setPeek(null);
-      setPeekMounted(null);
-      setPeekVisible(false);
-      const closing = dockedRef.current === kind;
-      if (closing) {
-        setDocked(null);
-        maybeRestoreAfterDock();
-      } else {
-        maybeFoldForNarrowDock();
-        setDocked(kind);
-      }
+      if (dockedRef.current === kind) closeDock();
+      else dockDrawer(kind);
     },
-    [clearTimers, maybeFoldForNarrowDock, maybeRestoreAfterDock],
+    [closeDock, dockDrawer],
   );
 
   const cancelPeekClose = useCallback(() => {
@@ -721,11 +728,13 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     if (peek && hiddenSet.has(peek === "notes" ? "/notes" : "/agents")) closePeek();
   }, [hiddenSet, peek, closePeek]);
 
-  // Keep sidebar-slot's docked-drawer store and CSS --sb-offset in sync with live sidebar + docked drawer geometry.
-  useEffect(() => {
-    setDockedDrawer(docked);
-    setNotesPagesOpen(docked === "notes");
-  }, [docked]);
+  // A remote pages command and a pin click both change the same dock.
+  useLayoutEffect(() => {
+    if (docked) {
+      closePeek();
+      maybeFoldForNarrowDock();
+    } else maybeRestoreAfterDock();
+  }, [docked, closePeek, maybeFoldForNarrowDock, maybeRestoreAfterDock]);
   useEffect(() => () => setDockedDrawer(null), []);
   const updateShellOffset = useCallback((sbW: number, drawW: number) => {
     const root = sidebarRef.current?.closest<HTMLElement>("[data-shell-root]");
@@ -1392,6 +1401,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
           targetRef={dockSlotRef}
           draggingRef={isDrawerDraggingRef}
           width={drawerWidth}
+          maxWidth={maxDrawerWidth}
           onLiveWidth={(w) => updateShellOffset(shownRef.current, w)}
           onCommit={commitDrawerWidth}
           onReset={resetDrawerWidth}
@@ -1414,6 +1424,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
             targetRef={peekRef}
             draggingRef={isDrawerDraggingRef}
             width={drawerWidth}
+            maxWidth={maxDrawerWidth}
             onCommit={commitDrawerWidth}
             onReset={resetDrawerWidth}
           />
@@ -1886,6 +1897,7 @@ function ResizeGrip({
     };
 
     dragCleanup.current = startDragResize({
+      pointerId: e.pointerId,
       startCoord: e.clientX,
       startSize: w0,
       direction: isRight ? -1 : 1,
@@ -1956,6 +1968,7 @@ function DrawerResizeGrip({
   targetRef,
   draggingRef,
   width,
+  maxWidth,
   onLiveWidth,
   onCommit,
   onReset,
@@ -1963,6 +1976,7 @@ function DrawerResizeGrip({
   targetRef: React.RefObject<HTMLDivElement | null>;
   draggingRef: React.MutableRefObject<boolean>;
   width: number;
+  maxWidth: number;
   onLiveWidth?(w: number): void;
   onCommit(w: number): void;
   onReset(): void;
@@ -1979,7 +1993,6 @@ function DrawerResizeGrip({
     const host = targetRef.current;
     if (!host) return;
     const w0 = width;
-    const maxW = Math.min(DRAWER_MAX, Math.max(DRAWER_MIN + 40, window.innerWidth - 360));
     const isRight = document.documentElement.getAttribute("data-etude-ui-sidebar") === "right";
     let moved = false;
     setHot(true);
@@ -1995,11 +2008,12 @@ function DrawerResizeGrip({
     };
 
     dragCleanup.current = startDragResize({
+      pointerId: e.pointerId,
       startCoord: e.clientX,
       startSize: w0,
       direction: isRight ? -1 : 1,
       cursor: "col-resize",
-      clamp: (raw) => Math.round(Math.max(DRAWER_MIN, Math.min(maxW, raw))),
+      clamp: (raw) => Math.round(Math.max(DRAWER_MIN, Math.min(maxWidth, raw))),
       onFrame: (next) => {
         if (!moved && Math.abs(next - w0) < 2) return;
         moved = true;
@@ -2033,7 +2047,7 @@ function DrawerResizeGrip({
       aria-label="Resize panel"
       aria-valuenow={width}
       aria-valuemin={DRAWER_MIN}
-      aria-valuemax={DRAWER_MAX}
+      aria-valuemax={maxWidth}
       tabIndex={-1}
       title="Drag to resize · Double-click to reset"
       data-drawer-resize-grip

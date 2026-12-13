@@ -171,6 +171,8 @@ export function badgeFromSummary(summary: HomeSummary): string | null {
 }
 
 export function publishHomeSummary(summary: HomeSummary): void {
+  inflightBadge = null;
+  badgeQueued = false;
   publishBadge(badgeFromSummary(summary));
 }
 
@@ -182,15 +184,32 @@ function publishBadge(next: string | null) {
 }
 
 let inflightBadge: Promise<void> | null = null;
+let badgeQueued = false;
 
 export function refreshSidebarDueBadge(): void {
-  if (inflightBadge) return;
-  inflightBadge = callHome<{ dueTotal: number; returning: boolean }>("GET", "/api/study/due-badge")
-    .then(({ dueTotal, returning }) => publishBadge(returning ? "15+" : dueTotal > 0 ? String(dueTotal) : null))
+  if (inflightBadge) {
+    badgeQueued = true;
+    return;
+  }
+  const request = callHome<{ dueTotal: number; returning: boolean }>("GET", "/api/study/due-badge")
+    .then(({ dueTotal, returning }) => {
+      if (request === inflightBadge && !badgeQueued) publishBadge(returning ? "15+" : dueTotal > 0 ? String(dueTotal) : null);
+    })
     .catch(() => {})
     .finally(() => {
+      if (request !== inflightBadge) return;
       inflightBadge = null;
+      if (badgeQueued) {
+        badgeQueued = false;
+        refreshSidebarDueBadge();
+      }
     });
+  inflightBadge = request;
+}
+
+export function refreshQueueBadge<T>(result: T): T {
+  if (badgeListeners.size) refreshSidebarDueBadge();
+  return result;
 }
 
 export function useSidebarDueBadge(): string | null {

@@ -226,6 +226,11 @@ export function canAutoFocusCardFrame(
 }
 
 export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(props, ref) {
+  // A late init, media fetch or run receipt belongs to the frame that requested it.
+  return <FrameInstance key={props.frameKey} {...props} ref={ref} />;
+});
+
+const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(props, ref) {
   const { t: translate } = useI18n();
   const iframe = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(props.initialHeight ?? props.minHeight ?? 120);
@@ -283,7 +288,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
     etudeFetch(props.src!)
       .then((r) => r.text())
       .then((html) => live && setLocalHtml(html))
-      .catch((e) => latest.current.onError?.(String(e?.message ?? e)));
+      .catch((e) => { if (live) latest.current.onError?.(String(e?.message ?? e)); });
     return () => {
       live = false;
     };
@@ -300,7 +305,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
     api
       .frameDoc(props.html!)
       .then((j) => live && setDocUrl(j.url))
-      .catch((e) => latest.current.onError?.(String(e?.message ?? e)));
+      .catch((e) => { if (live) latest.current.onError?.(String(e?.message ?? e)); });
     return () => {
       live = false;
     };
@@ -342,6 +347,8 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
           prefsFor(typeOfSrc(p.src))
             .catch(() => ({}))
             .then((prefs) => {
+              if (e.source !== iframe.current?.contentWindow) return;
+              const p = latest.current;
               const i18n = cardStrings();
               post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false && canAutoFocusCardFrame(), dock: p.dock === true });
             });
@@ -525,7 +532,6 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
 
   return (
     <iframe
-      key={props.frameKey}
       ref={iframe}
       title={translate("study.frame.title")}
       sandbox="allow-scripts"

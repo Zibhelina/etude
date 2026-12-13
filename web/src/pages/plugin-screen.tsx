@@ -1,6 +1,6 @@
 // Custom full-screen plugin view (`/plugin/:id/:screen`): hosts an enabled plugin's view inside
 // a sandboxed iframe edge-to-edge inside Etude's shell, connected to PluginHost's RPC bridge.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Settings, ShieldAlert } from "lucide-react";
 import { api, type InstalledPluginInfo } from "@/lib/api";
 import { navigate } from "@/lib/router";
@@ -19,15 +19,18 @@ export function PluginScreenPage({ pluginId, screenId }: { pluginId: string; scr
   const [plugin, setPlugin] = useState<InstalledPluginInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [frameEl, setFrameEl] = useState<HTMLIFrameElement | null>(null);
+  const loadVersion = useRef(0);
 
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     try {
       const res = await api.plugins();
+      if (version !== loadVersion.current) return;
       setPlugin(res.plugins.find((p) => p.id === pluginId) ?? null);
     } catch {
-      setPlugin(null);
+      if (version === loadVersion.current) setPlugin(null);
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
   }, [pluginId]);
 
@@ -54,7 +57,8 @@ export function PluginScreenPage({ pluginId, screenId }: { pluginId: string; scr
     canRender && viewExists && viewId
       ? `/frame-plugin/${encodeURIComponent(pluginId)}/view/${encodeURIComponent(viewId)}`
       : null;
-  const frameProps = usePluginFrameSrc(framePath);
+  const frameKey = plugin ? `${plugin.id}:${screenId}:${plugin.hash}:${plugin.granted.join(",")}` : "";
+  const frameProps = usePluginFrameSrc(framePath, frameKey);
 
   return (
     <div className="flex h-full min-h-[calc(100dvh-48px)] w-full flex-col bg-background" data-plugin-screen={`${pluginId}:${screenId}`}>
@@ -156,7 +160,7 @@ export function PluginScreenPage({ pluginId, screenId }: { pluginId: string; scr
         <div className="relative min-h-0 flex-1">
           {(frameProps.src || frameProps.srcDoc) && (
             <iframe
-              key={`${plugin.id}:${screenId}:${plugin.hash}:${plugin.granted.join(",")}`}
+              key={frameKey}
               ref={setFrameEl}
               title={t("shell.plugin.viewTitle", { plugin: plugin.manifest.name, title })}
               sandbox="allow-scripts"

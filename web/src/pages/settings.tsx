@@ -298,6 +298,18 @@ function findRow(page: HTMLElement | null, g: GroupId, label: string): Element |
   );
 }
 
+// Keep edits made while waiting for a read or save, but take untouched fields from the server.
+function mergeSettingsDraft(fresh: SettingsResponse, baseline: SettingsDraft | null, current: SettingsDraft | null) {
+  const next = draftOf(fresh);
+  if (!current || !baseline) return next;
+  for (const key of Object.keys(next) as (keyof SettingsDraft)[]) {
+    if (JSON.stringify(current[key]) !== JSON.stringify(baseline[key])) {
+      Object.assign(next, { [key]: current[key] });
+    }
+  }
+  return next;
+}
+
 export function SettingsPage() {
   useI18n();
   const initialSettings = useMemo(() => peekSettings<SettingsResponse>(), []);
@@ -322,7 +334,7 @@ export function SettingsPage() {
   const [spy, setSpy] = useState<GroupId>(initialGroup ?? "study");
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  const dirtyRef = useRef(false);
+  const loadVersion = useRef(0);
 
   // Mount through the destination, never back out: earlier sections must have
   // their real heights before a jump, and visited editors keep their drafts.
@@ -349,15 +361,17 @@ export function SettingsPage() {
   };
 
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     try {
       const s = (await api.settings({ fresh: true })) as SettingsResponse;
+      if (version !== loadVersion.current) return;
       setSaved(s);
-      if (!dirtyRef.current) setDraft(draftOf(s));
+      setDraft((current) => mergeSettingsDraft(s, initialSettings && draftOf(initialSettings), current));
       setLoadError(null);
     } catch (e) {
-      if (!peekSettings()) setLoadError((e as Error).message);
+      if (version === loadVersion.current && !initialSettings) setLoadError((e as Error).message);
     }
-  }, []);
+  }, [initialSettings]);
   useEffect(() => {
     load();
   }, [load]);
@@ -382,28 +396,29 @@ export function SettingsPage() {
 
   const changes = useMemo(() => saved && draft ? settingsChanges(saved, draft) : null, [saved, draft]);
   const { dirty = false, invalid = false, studyOnly = false, errors = {} } = changes ?? {};
-  dirtyRef.current = dirty;
 
   const save = useCallback(async () => {
-    if (!changes || !draft || !dirty || saving) return;
+    if (!changes || !saved || !draft || !dirty || saving) return;
     if (invalid) {
       toast.error(tr("settings.page.fixHighlighted"));
       return;
     }
+    ++loadVersion.current;
     setSaving(true);
     try {
       await api.saveSettings(changes.patch);
       // Reload so key status covers any new variable names.
       const s = (await api.settings()) as SettingsResponse;
       setSaved(s);
-      setDraft(studyOnly ? { ...draftOf(s), ai: draft.ai } : draftOf(s));
+      const submitted = studyOnly ? { ...draftOf(saved), ...changes.patch } : draft;
+      setDraft((current) => mergeSettingsDraft(s, submitted, current));
       toast.success(tr("settings.page.saved"), studyOnly ? { description: tr("settings.page.aiUnsaved") } : undefined);
     } catch (e) {
       toast.error(tr("settings.common.couldNotSave"), { description: (e as Error).message });
     } finally {
       setSaving(false);
     }
-  }, [changes, draft, dirty, invalid, saving, studyOnly]);
+  }, [changes, saved, draft, dirty, invalid, saving, studyOnly]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -451,6 +466,11 @@ export function SettingsPage() {
 
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || rootRef.current?.closest("[inert], .notes-split.is-multi .note-pane:not(.is-focus)")) return;
+    if (document.querySelector("[role=dialog], [role=alertdialog], [role=menu], dialog[open]")) return;
+    const target = e.target instanceof Element ? e.target : document.activeElement;
+    const typing = !!target?.closest("input, textarea, select, [contenteditable=true], [role=textbox], .cm-editor, iframe");
+    if (typing && !rootRef.current?.contains(target)) return;
     if (e.key === "Tab" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f")) {
       mountThrough(GROUPS.length - 1);
     }
@@ -459,8 +479,6 @@ export function SettingsPage() {
       void save();
       return;
     }
-    const t = e.target as HTMLElement | null;
-    const typing = !!t?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog]");
     if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       searchRef.current?.focus();
@@ -1143,7 +1161,7 @@ export function SettingsPage() {
     >
       <span className="min-w-0 truncate text-sm">{invalid ? <span className="text-destructive">{tr("settings.page.some_fields_need_fixing_ecc2a1")}</span> : <span className="text-muted-foreground">{tr("settings.page.unsaved_changes_a710c2")}</span>}</span>
       <div className="flex-1" />
-      <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => setDraft(draftOf(saved))} tabIndex={dirty ? 0 : -1}>
+      <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={saving} onClick={() => setDraft(draftOf(saved))} tabIndex={dirty ? 0 : -1}>
         <RotateCcw className="size-4" />{tr("settings.page.discard")}
       </Button>
       <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={save} disabled={saving || invalid} tabIndex={dirty ? 0 : -1}>

@@ -40,6 +40,8 @@ export function TypeEditor({ id }: { id: string }) {
   const [summary, setSummary] = useState<TypeSummary | null>(null);
   const [allTypes, setAllTypes] = useState<TypeSummary[]>([]);
   const [missing, setMissing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [sampleFrom, setSampleFrom] = useState<SampleSource>(null);
   // Cards on faces this type no longer makes; checked in the background (it runs facesWhen per item).
   const [leftover, setLeftover] = useState<LeftoverReport | null>(null);
@@ -68,6 +70,7 @@ export function TypeEditor({ id }: { id: string }) {
 
   useEffect(() => {
     let live = true;
+    setLoadError(null);
     (async () => {
       const types = await api.types().catch(() => [] as TypeSummary[]);
       if (!live) return;
@@ -80,7 +83,7 @@ export function TypeEditor({ id }: { id: string }) {
           def = await api.type(id);
         } catch (e) {
           if (!(e instanceof ApiError && e.status === 404)) {
-            toast.error((e as Error).message);
+            if (live) setLoadError((e as Error).message);
             return;
           }
         }
@@ -112,16 +115,16 @@ export function TypeEditor({ id }: { id: string }) {
     return () => {
       live = false;
     };
-  }, [id, pickSample]);
+  }, [id, pickSample, loadAttempt]);
 
   const dirty = !!draft && (isNew || !same(saved!, draft));
 
   // Unsaved new types survive a reload.
   useEffect(() => {
     if (!draft || !isNew) return;
-    const t = setTimeout(() => stashPending({ ...readPending(id), def: draft, sample }), 400);
+    const t = setTimeout(() => stashPending({ ...readPending(id), def: draft, sample }, id), 400);
     return () => clearTimeout(t);
-  }, [draft, sample, isNew]);
+  }, [draft, sample, isNew, id]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -250,7 +253,7 @@ export function TypeEditor({ id }: { id: string }) {
         }
       }
       setSaved(fresh);
-      setDraft(fresh);
+      setDraft((current) => current === draft ? fresh : current);
       toast.success(isNew ? t("editor.typeEditor.createdToast", { name: draft.name }) : t("editor.common.saved"));
       // A save that leaves more cards on faces the type no longer makes asks whether to delete them.
       if (result.leftover && leftover && result.leftover.cards > leftover.cards) setAskPrune(result.leftover);
@@ -283,6 +286,10 @@ export function TypeEditor({ id }: { id: string }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || editorPane.current?.closest("[inert], .notes-split.is-multi .note-pane:not(.is-focus)")) return;
+        if (document.querySelector("[role=dialog], [role=alertdialog], [role=menu], dialog[open]")) return;
+        const target = e.target instanceof Element ? e.target : document.activeElement;
+        if (target?.closest("input, textarea, select, [contenteditable=true], [role=textbox], .cm-editor, iframe") && !editorPane.current?.contains(target)) return;
         e.preventDefault();
         save();
       }
@@ -351,6 +358,13 @@ export function TypeEditor({ id }: { id: string }) {
   const archived = summary?.archived ?? 0;
   const generated = typeof sample.generator === "string" || /\brng\b/.test(draft?.prepare ?? "");
 
+  if (loadError != null) return (
+    <div role="alert" className="flex flex-col items-center gap-4 px-6 py-24">
+      <p className="text-destructive">{loadError}</p>
+      <Button onClick={() => setLoadAttempt((n) => n + 1)}>{t("compose.retry")}</Button>
+      <Button variant="outline" onClick={() => navigate("/types")}>{t("editor.typeEditor.allCardTypes")}</Button>
+    </div>
+  );
   if (missing)
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center gap-4 px-6 py-24 text-center">
@@ -391,11 +405,11 @@ export function TypeEditor({ id }: { id: string }) {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-10" aria-label={t("editor.common.moreActions")}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" disabled={saving} className="size-10" aria-label={t("editor.common.moreActions")}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setDupOpen(true)}><Copy />{t("editor.types.duplicateEllipsis")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => download(`${draft.id}.type.json`, exportShape(draft))}><Download />{t("editor.types.exportJson")}</DropdownMenuItem>
-              {!isNew && items > 0 && <DropdownMenuItem onClick={() => navigate(`/browse?q=${encodeURIComponent(`type:${id}`)}`)}><Plus />{t("editor.typeEditor.itemsOfType")}</DropdownMenuItem>}
+              {!isNew && items > 0 && <DropdownMenuItem onClick={() => go(`/browse?q=${encodeURIComponent(`type:${id}`)}`)}><Plus />{t("editor.typeEditor.itemsOfType")}</DropdownMenuItem>}
               {(summary?.edited || (!isNew && summary?.shipped && !saved?.builtin)) && (
                 <>
                   <DropdownMenuSeparator />
@@ -443,7 +457,7 @@ export function TypeEditor({ id }: { id: string }) {
 
       <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:px-8">
         {/* editor */}
-        <div ref={editorPane} className={cn("min-w-0 px-4 pb-6 pt-4 sm:px-6 lg:block lg:px-0 lg:pt-6", view === "edit" ? "block" : "hidden")}>
+        <div ref={editorPane} inert={saving && isNew && draft.id !== id} className={cn("min-w-0 px-4 pb-6 pt-4 sm:px-6 lg:block lg:px-0 lg:pt-6", view === "edit" ? "block" : "hidden")}>
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList className="grid w-full grid-cols-3 gap-1 group-data-[orientation=horizontal]/tabs:h-auto sm:flex sm:w-fit lg:grid lg:w-full xl:flex xl:w-fit">
               {([
@@ -469,7 +483,7 @@ export function TypeEditor({ id }: { id: string }) {
                 <Field label={t("editor.common.id")} hint={isNew ? t("editor.typeEditor.idHintNew") : t("editor.typeEditor.idHintExisting")}>
                   <Input
                     value={draft.id}
-                    disabled={!isNew}
+                    disabled={!isNew || saving}
                     onChange={(e) => set({ id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 64) })}
                     className={cn("font-mono text-[13px]", isNew && !TYPE_ID.test(draft.id) && "border-destructive")}
                     spellCheck={false}
@@ -695,6 +709,7 @@ export function TypeEditor({ id }: { id: string }) {
       </div>
 
       <div
+        inert={!dirty}
         className={cn(
           "sticky bottom-0 z-10 flex items-center gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur transition-opacity phone:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8",
           dirty ? "opacity-100" : "pointer-events-none opacity-0",
@@ -702,7 +717,7 @@ export function TypeEditor({ id }: { id: string }) {
       >
         <span className="text-sm text-muted-foreground">{isNew ? t("editor.typeEditor.notCreatedYet") : t("editor.common.unsavedChanges")}</span>
         <div className="flex-1" />
-        {!isNew && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setDraft(saved); setSaveErrors([]); }}>{t("editor.common.discard")}</Button>}
+        {!isNew && <Button variant="ghost" size="sm" disabled={saving} className="h-9" onClick={() => { setDraft(saved); setSaveErrors([]); }}>{t("editor.common.discard")}</Button>}
         <Button size="sm" className="h-9 gap-1.5" onClick={save} disabled={saving}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{isNew ? t("editor.typeEditor.createType") : t("editor.common.save")}
           <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>

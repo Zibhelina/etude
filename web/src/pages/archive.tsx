@@ -1,6 +1,6 @@
 // The Archive: decks put away, as boxes. Each box says how much of it is probably still remembered; clicking one
 // opens a drawer (a sheet on phones) with its forgetting curve and Restore. Select several to restore or delete them at once.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArchiveRestore, ArrowDownUp, Check, ChevronLeft, ListChecks, MoreHorizontal, SearchCode, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, type ArchivedDeck } from "@/lib/api";
@@ -79,6 +79,7 @@ export function ArchivePage() {
   const { t } = useI18n();
   const phone = usePhone();
   const [list, setList] = useState<ArchivedDeck[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>(() => (localStorage.getItem("etude.archiveSort") as Sort) || "recent");
   const [open, setOpen] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -87,7 +88,30 @@ export function ArchivePage() {
   const [deleting, setDeleting] = useState<ArchivedDeck[] | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
 
-  const reload = () => api.archive().then(setList).catch((e) => toast.error((e as Error).message));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const loadVersion = useRef(0);
+  const reload = async () => {
+    const version = ++loadVersion.current;
+    setLoadError(null);
+    try {
+      const decks = await api.archive();
+      if (version !== loadVersion.current) return;
+      setList(decks);
+      // A partial bulk delete or a restore in another window can shrink the confirmation.
+      const byName = new Map(decks.map((d) => [d.name, d]));
+      setDeleting((pending) => {
+        const remaining = pending?.flatMap((d) => {
+          const current = byName.get(d.name);
+          return current?.id === d.id ? [current] : [];
+        });
+        return remaining?.length ? remaining : null;
+      });
+      setSel((current) => new Set([...current].filter((name) => byName.has(name))));
+      setOpen((current) => current && byName.has(current) ? current : null);
+    } catch (e) {
+      if (version === loadVersion.current) setLoadError((e as Error).message);
+    }
+  };
   useEffect(() => {
     reload();
     const onFocus = () => reload();
@@ -125,9 +149,10 @@ export function ArchivePage() {
           onClick: async () => {
             try {
               for (const d of ds) await api.setDeckArchived(d.name, true);
-              reload();
             } catch (e) {
               toast.error((e as Error).message);
+            } finally {
+              await reload();
             }
           },
         },
@@ -176,7 +201,9 @@ export function ArchivePage() {
   // Esc closes the drawer (or stops selecting).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || deleting || e.key !== "Escape" || (e.target as HTMLElement).closest?.("input,textarea,[role=dialog],[role=menu]")) return;
+      if (e.defaultPrevented || e.isComposing || deleting || e.key !== "Escape") return;
+      if (rootRef.current?.closest("[inert], .notes-split.is-multi .note-pane:not(.is-focus)")) return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog], [role=menu], [role=listbox]")) return;
       if (open) setOpen(null);
       else if (selecting) { setSelecting(false); setSel(new Set()); }
     };
@@ -185,7 +212,7 @@ export function ArchivePage() {
   }, [open, selecting, deleting]);
 
   return (
-    <div className="archive-root" data-open={drawer || undefined}>
+    <div ref={rootRef} className="archive-root" data-open={drawer || undefined}>
     <Page className={cn("archive-page max-w-[69rem] sm:pt-5", selecting && "pb-28 sm:pb-28")}>
       {!!list?.length && (
         <button onClick={() => navigate("/?library=1")} className="-ml-2 mb-1 inline-flex h-11 items-center gap-1 rounded-full px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
@@ -221,7 +248,11 @@ export function ArchivePage() {
         )}
       </header>
 
-      {!list && <div className="et-shimmer h-48 rounded-[24px]" />}
+      {loadError != null ? (
+        <div role="alert" className="flex items-center gap-3 py-4 text-sm text-destructive">
+          {loadError} <Button variant="outline" onClick={reload}>{t("compose.retry")}</Button>
+        </div>
+      ) : !list && <div className="et-shimmer h-48 rounded-[24px]" />}
       {list && list.length === 0 && <ArchiveEmpty />}
 
       {sorted.length > 0 && (

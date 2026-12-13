@@ -12,7 +12,6 @@ export const SB_MAX = 480;
 export const SB_FOLD = 150;
 
 const WIDTH_KEY = "etude.sidebar.width";
-const PAGES_KEY = "etude.notes.pagesOpen";
 
 export type NotesAction = "new" | "new-canvas" | "new-web" | "new-kanban" | "new-file" | "new-folder" | "add-pdf" | "import-md" | "import-vault" | "open-folder" | "fold-all" | "tutorial";
 
@@ -26,7 +25,6 @@ export type SidebarDrawerKind = "notes" | "agents";
 
 const state = {
   width: typeof localStorage === "undefined" ? SB_DEFAULT : readW(),
-  pagesOpen: typeof localStorage === "undefined" ? true : localStorage.getItem(PAGES_KEY) !== "0",
   dockedDrawer: null as SidebarDrawerKind | null,
   slot: null as HTMLElement | null,
   actions: null as ((a: NotesAction) => void) | null,
@@ -44,11 +42,10 @@ export function setSidebarWidth(w: number) {
 export const useSidebarWidth = () => useSyncExternalStore(sub, () => state.width);
 
 export function setNotesPagesOpen(on: boolean) {
-  state.pagesOpen = on;
-  localStorage.setItem(PAGES_KEY, on ? "1" : "0");
-  emit();
+  if (on) setDockedDrawer("notes");
+  else if (state.dockedDrawer === "notes") setDockedDrawer(null);
 }
-export const useNotesPagesOpen = () => useSyncExternalStore(sub, () => state.pagesOpen);
+export const useNotesPagesOpen = () => useDockedDrawer() === "notes";
 
 /** The sidebar mounts this element under the Notes row; Notes portals its page tree into it. */
 export function setNotesSlot(el: HTMLElement | null) {
@@ -94,7 +91,8 @@ export function setDockedDrawer(kind: SidebarDrawerKind | null) {
   state.dockedDrawer = kind;
   emit();
 }
-export const useDockedDrawer = () => useSyncExternalStore(sub, () => state.dockedDrawer);
+export const getDockedDrawer = () => state.dockedDrawer;
+export const useDockedDrawer = () => useSyncExternalStore(sub, getDockedDrawer);
 
 /** Toggles the docked Notebook or Agents drawer from the Workbench topbar (iPad / touch / mouse discoverability). */
 export const TOGGLE_DRAWER_EVENT = "etude:toggle-drawer";
@@ -105,7 +103,6 @@ export function toggleSidebarDrawer(kind: SidebarDrawerKind) {
 /** Opens the app sidebar with Notes' chats in it (from a chat whose sidebar is folded away). App listens. */
 export const SHOW_CHATS_EVENT = "etude:show-chats";
 export function showNotesChats() {
-  setNotesPagesOpen(true);
   setNotesView("chats");
   window.dispatchEvent(new Event(SHOW_CHATS_EVENT));
 }

@@ -213,8 +213,9 @@ export interface PendingType {
   folder?: string;
 }
 const pendingKey = (id: string) => `etude.pendingType.${id}`;
-export function stashPending(p: PendingType) {
-  sessionStorage.setItem(pendingKey(p.def.id), JSON.stringify(p));
+export function stashPending(p: PendingType, routeId = p.def.id) {
+  // The editable id can change while reload and discard still use the original route.
+  sessionStorage.setItem(pendingKey(routeId), JSON.stringify(p));
 }
 export function readPending(id: string): PendingType | null {
   try {

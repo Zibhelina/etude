@@ -1,5 +1,5 @@
 // Only phones get the dock (lib/device.ts), at any width; a narrow desktop window keeps the sidebar.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { HomeIcon, LibraryIcon, MarketIcon, MoreIcon, NotesIcon, StatsIcon } from "@/components/nav-icons";
 import { DOCK_ROUTES, dockIndex, shellDestination } from "@/lib/shell-navigation";
 import { useCompactNavigation } from "@/lib/sidebar-prefs";
@@ -156,7 +156,7 @@ export function PhoneTitle({ title, kicker, sub, back, actions, className }: {
   }, []);
   return (
     <>
-      <div aria-hidden={!folded} className={cn("score-fold fixed inset-x-0 top-0 z-20 flex h-[calc(3rem+env(safe-area-inset-top))] items-end transition-opacity duration-200 desktop:hidden", folded ? "opacity-100" : "pointer-events-none opacity-0")}>
+      <div aria-hidden={!folded} inert={!folded} className={cn("score-fold fixed inset-x-0 top-0 z-20 flex h-[calc(3rem+env(safe-area-inset-top))] items-end transition-opacity duration-200 desktop:hidden", folded ? "opacity-100" : "pointer-events-none opacity-0")}>
         <div className="flex h-12 w-full items-center gap-1 px-2">
           {back ? (
             <button onClick={back.onClick} className="flex h-10 min-w-10 items-center justify-center rounded-full text-muted-foreground" aria-label={t("shell.phone.backToAria", { label: back.label })}><ChevronLeftIcon /></button>
@@ -214,17 +214,37 @@ export function ActionSheet({ open, onClose, title, description, groups }: { ope
   const [drag, setDrag] = useState(0);
   const [exitDragY, setExitDragY] = useState(0);
   const start = useRef<number | null>(null);
-  useEffect(() => {
+  const sheet = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
     if (!open) return;
+    const prev = document.activeElement;
+    start.current = null;
     setDrag(0);
     setExitDragY(0);
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [open, onClose]);
+    (sheet.current?.querySelector<HTMLButtonElement>("button:enabled") ?? sheet.current)?.focus({ preventScroll: true });
+    return () => {
+      if (prev instanceof HTMLElement && prev.isConnected) prev.focus({ preventScroll: true });
+    };
+  }, [open]);
   if (!presence.mounted) return null;
   return (
     <div
+      ref={sheet}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          onClose();
+        } else if (e.key === "Tab") {
+          const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled");
+          const first = buttons[0], last = buttons[buttons.length - 1];
+          if (!first || e.target === e.currentTarget || e.target === (e.shiftKey ? first : last)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first)?.focus();
+          }
+        }
+      }}
       className="fixed inset-0 z-50"
       role="dialog"
       aria-modal="true"
@@ -241,7 +261,7 @@ export function ActionSheet({ open, onClose, title, description, groups }: { ope
         onClick={onClose}
       />
       <div
-        className="score-sheet absolute inset-x-0 bottom-0 rounded-t-[1.75rem] border-t bg-card px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+        className="score-sheet absolute inset-x-0 bottom-0 max-h-dvh overflow-y-auto overscroll-contain rounded-t-[1.75rem] border-t bg-card px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
         data-state={presence.state}
         data-closing={presence.closing ? "" : undefined}
         onAnimationEnd={presence.onAnimationEnd}

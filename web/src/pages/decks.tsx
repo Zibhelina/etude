@@ -50,8 +50,8 @@ export function DecksPage({ archived = false }: { archived?: boolean }) {
 
 function DesktopDecks() {
   const { t, fmtNumber } = useI18n();
-  const archived = useArchiveCount();
   const { decks, courses, stats, reload, afterSave } = useLibrary();
+  const archived = useArchiveCount(decks);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
       const parsed = safeJsonParse<unknown>(localStorage.getItem("etude.collapsed"));
@@ -107,7 +107,8 @@ function DesktopDecks() {
   const listRef = useRef<HTMLDivElement>(null);
   const dragPillRef = useRef<HTMLDivElement>(null);
   const dragPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const expandTimer = useRef<{ name: string; t: number } | null>(null);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const [drag, setDrag] = useState<{ name: string; drop: Drop | null } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const all = decks ?? [];
@@ -130,6 +131,8 @@ function DesktopDecks() {
     if (parent && collapsed.has(parent)) toggle(parent);
     await moveDeck(all, name, parent, index, (n) => after(focus ? n : undefined));
   };
+  const placeRef = useRef(place);
+  placeRef.current = place;
 
   /** Where a drop at y would put `name`, using pre-captured row rects so hit-testing triggers zero DOM reads per move. */
   const dropAtCached = (
@@ -175,6 +178,12 @@ function DesktopDecks() {
 
   const dragCleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => dragCleanup.current?.(), []);
+  const hover = drag?.drop?.kind === "into" ? drag.drop.parent : null;
+  useEffect(() => {
+    if (!hover || !collapsed.has(hover)) return;
+    const timer = setTimeout(() => toggle(hover), 650);
+    return () => clearTimeout(timer);
+  }, [hover, collapsed]);
 
   const startDrag = (name: string, e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -184,13 +193,20 @@ function DesktopDecks() {
     const x0 = e.clientX;
     const grip = e.currentTarget as HTMLElement;
     grip.setPointerCapture(e.pointerId);
+    const previousSelection = document.body.style.userSelect;
     document.body.style.userSelect = "none";
 
     const zoom = listRef.current ? cssZoom(listRef.current) : 1;
-    let others = visible.filter((d) => !(d.name === name || d.name.startsWith(name + "::")));
+    let captured = visible;
+    let others: typeof visible = [];
+    let sourceTop = 0, sourceBottom = 0;
     let rects: { top: number; bottom: number }[] = [];
     const captureRects = () => {
-      others = visible.filter((d) => !(d.name === name || d.name.startsWith(name + "::")));
+      captured = visibleRef.current;
+      const lifted = captured.filter((d) => d.name === name || d.name.startsWith(name + "::"));
+      sourceTop = rows.current.get(name)?.getBoundingClientRect().top ?? 0;
+      sourceBottom = rows.current.get(lifted.at(-1)?.name ?? name)?.getBoundingClientRect().bottom ?? 0;
+      others = captured.filter((d) => !(d.name === name || d.name.startsWith(name + "::")));
       rects = others.map((d) => {
         const el = rows.current.get(d.name);
         if (!el) return { top: 0, bottom: 0 };
@@ -199,6 +215,8 @@ function DesktopDecks() {
       });
     };
     captureRects();
+    // The dragged subtree stays in flow. Its own last child isn't an append-to-root target.
+    const hitTest = (y: number) => y >= sourceTop && y <= sourceBottom ? null : dropAtCached(name, y, others, rects);
 
     let drop: Drop | null = null;
     let lastY = y0;
@@ -210,7 +228,7 @@ function DesktopDecks() {
 
     const flush = () => {
       rafId = 0;
-      if (dirtyRects) {
+      if (dirtyRects || captured !== visibleRef.current) {
         dirtyRects = false;
         captureRects();
       }
@@ -220,16 +238,7 @@ function DesktopDecks() {
         pill.style.top = `${lastY / zoom}px`;
       }
       dragPosRef.current = { x: lastX / zoom, y: lastY / zoom };
-      const nextDrop = dropAtCached(name, lastY, others, rects);
-      // Hovering on a closed deck opens it after a moment, so you can drop deeper.
-      if (nextDrop?.kind === "into" && collapsed.has(nextDrop.parent)) {
-        if (expandTimer.current?.name !== nextDrop.parent) expandTimer.current = { name: nextDrop.parent, t: performance.now() };
-        else if (performance.now() - expandTimer.current.t > 650) {
-          toggle(nextDrop.parent);
-          expandTimer.current = null;
-          dirtyRects = true;
-        }
-      } else expandTimer.current = null;
+      const nextDrop = hitTest(lastY);
       if (!sameDrop(drop, nextDrop)) {
         drop = nextDrop;
         setDrag((prev) => (prev ? { name: prev.name, drop: nextDrop } : prev));
@@ -241,6 +250,7 @@ function DesktopDecks() {
     };
 
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       lastY = ev.clientY;
       lastX = ev.clientX;
       schedule();
@@ -266,17 +276,24 @@ function DesktopDecks() {
       }
       clearInterval(auto);
       window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("blur", cancel);
       grip.removeEventListener("pointermove", move);
       grip.removeEventListener("pointerup", end);
       grip.removeEventListener("pointercancel", cancel);
-      document.body.style.userSelect = "";
-      expandTimer.current = null;
+      grip.removeEventListener("lostpointercapture", cancel);
+      document.body.style.userSelect = previousSelection;
       if (dragCleanup.current === cleanup) dragCleanup.current = null;
     };
-    const end = () => {
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       cleanup();
+      // Pointerup can precede the scheduled frame or follow a hover expansion.
+      if (ev.clientY !== y0 || drop) {
+        captureRects();
+        drop = hitTest(ev.clientY);
+      }
       setDrag(null);
-      if (drop && !isNoop(name, drop) && !blocked(name, drop)) place(name, drop.parent, drop.index);
+      if (drop && !isNoop(name, drop) && !blocked(name, drop)) placeRef.current(name, drop.parent, drop.index);
       else if (drop && blocked(name, drop)) {
         toast.error(
           drop.parent
@@ -285,15 +302,18 @@ function DesktopDecks() {
         );
       }
     };
-    const cancel = () => {
+    const cancel = (ev: Event) => {
+      if ("pointerId" in ev && ev.pointerId !== e.pointerId) return;
       cleanup();
       setDrag(null);
     };
     dragCleanup.current = cleanup;
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("blur", cancel);
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
     grip.addEventListener("pointercancel", cancel);
+    grip.addEventListener("lostpointercapture", cancel);
     setDrag({ name, drop: null });
   };
   const keyMove = (name: string, e: React.KeyboardEvent) => {
@@ -479,7 +499,7 @@ function DesktopDecks() {
         </section>
       )}
       <CoursesSection courses={courses} onChanged={reload} />
-      {decks && (decks.length > 0 || courses.length > 0) && <ArchiveLink count={archived} className="mt-auto pt-10" />}
+      {decks && (decks.length > 0 || courses.length > 0 || !!archived) && <ArchiveLink count={archived} className="mt-auto pt-10" />}
       {deckActions.deleteDialog}
       {drag && (
         <div

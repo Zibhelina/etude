@@ -1,6 +1,6 @@
 // Phones get their own layout (the "Score" language in docs/mobile-design.md), not a squeezed desktop.
 // Whether this is a phone is decided once, by the device (lib/device.ts), never by the window's width.
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 export { usePhone } from "@/lib/device";
 
 /**
@@ -12,9 +12,10 @@ export function useLongPress(onHold: () => void, ms = 450) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const fired = useRef(false);
   const clear = () => {
-    if (timer.current) window.clearTimeout(timer.current);
+    if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
   };
+  useEffect(() => clear, []);
   return {
     held: () => {
       const f = fired.current;

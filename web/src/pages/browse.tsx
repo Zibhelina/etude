@@ -258,12 +258,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     e.preventDefault();
     resizeCleanup.current?.();
     const drawer = drawerRef.current;
-    const startW = drawer ? Math.round(drawer.getBoundingClientRect().width) : drawerW;
+    const startW = drawer?.offsetWidth || drawerW;
     document.body.classList.add("browse-resizing");
     const applyDom = (w: number) => {
       if (drawer) drawer.style.width = `${w}px`;
     };
     resizeCleanup.current = startDragResize({
+      pointerId: e.pointerId,
       startCoord: e.clientX,
       startSize: startW,
       direction: -1,
@@ -362,7 +363,9 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       setLoadingMore(false);
     }
   }, [loadingMore, rows.length, total, fullQuery, order, reverse]);
-  const refresh = () => run(fullQuery, Math.max(PAGE, rows.length));
+  // A save or Undo can finish after the user has changed the search or sort.
+  const refresh = useRef<() => void>(() => {});
+  refresh.current = () => void run(fullQuery, Math.max(PAGE, rows.length));
 
   // Debounce typing, not opening Browse (including deep links) or switching sort/filter controls.
   const previousQuery = useRef(query);
@@ -384,19 +387,37 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const locUrlRef = useRef("");
   locUrlRef.current = locPath + (locParams.toString() ? `?${locParams}` : "");
 
+  const route = useRef({ initialQuery, openItem });
   useEffect(() => {
+    if (route.current.initialQuery !== initialQuery || route.current.openItem !== openItem) {
+      route.current = { initialQuery, openItem };
+      // A link or history navigation can reuse this screen. Our own URL writes already match.
+      if (query !== initialQuery || selected !== openItem) {
+        setQuery(initialQuery);
+        setSelected(openItem);
+        setCursor(openItem);
+        setChips(new Set());
+        setDeckF("");
+        setTypeF("");
+        setChecked(new Set());
+        setSelecting(false);
+      }
+      return;
+    }
     const p = new URLSearchParams();
     if (query) p.set("q", query);
     if (selected) p.set("item", selected);
     const url = `/browse${p.toString() ? `?${p}` : ""}`;
     if (locUrlRef.current !== url) replaceRoute(url);
-  }, [query, selected, replaceRoute]);
+  }, [initialQuery, openItem, query, selected, replaceRoute]);
 
   const [revision, setRevision] = useState(0);
   useEffect(() => {
-    api.decks().then(setDecks).catch(() => {});
-    api.tags().then((t) => setTags(t.map((x) => x.tag))).catch(() => {});
-    api.types().then(setTypes).catch(() => {});
+    let live = true;
+    api.decks().then((d) => { if (live) setDecks(d); }).catch(() => {});
+    api.tags().then((t) => { if (live) setTags(t.map((x) => x.tag)); }).catch(() => {});
+    api.types().then((types) => { if (live) setTypes(types); }).catch(() => {});
+    return () => { live = false; };
   }, [revision]);
   // An unfiltered page already carries the library total. Refresh a filtered count after edits,
   // even if the previous count was still in flight.
@@ -410,7 +431,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     );
     return () => { live = false; };
   }, [needsCount, revision]);
-  const changed = () => { setLibrary(null); setRevision((r) => r + 1); refresh(); };
+  const changed = () => { setLibrary(null); setRevision((r) => r + 1); refresh.current(); };
   const importFile = useImportPicker(changed);
 
   const items = useMemo(() => groupItems(rows), [rows]);
@@ -496,12 +517,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     const h = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       if (resizeCleanup.current) return;
+      if (rootRef.current?.closest("[inert]")) return;
       if (rootRef.current?.closest(".notes-split.is-multi .note-pane:not(.is-focus)")) return;
-      const t = e.target as HTMLElement | null;
+      const t = e.target instanceof Element ? e.target : null;
       if (t?.closest("[data-agent-panel], [data-minimi-chat], .excalidraw")) return;
       const typing = !!t?.closest("input, textarea, select, [contenteditable=true], .cm-editor");
-      const overlay = !!document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="menu"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])');
-      if (!overlay && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      const overlay = !!document.querySelector(':is([role=dialog], [role=menu], [role=alertdialog], [role=listbox]):not([data-state=closed])');
+      if (!overlay && (!typing || t === searchRef.current) && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchRef.current?.focus();
         searchRef.current?.select();

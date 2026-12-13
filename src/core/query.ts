@@ -80,12 +80,20 @@ export function isMediaRef(s: string): boolean {
   return t ? MEDIA_PATH.test(t) : s.trim() !== "";
 }
 
+/** Keep a local image's caption in the label and search index, without its storage path. */
+export function cardText(text: string): string {
+  return stripHtml(text).replace(/!\[((?:\\.|[^\]\\\r\n])*)\]\(\/media\/(?:files|anki)\/[^\s)]+\)/g, (_, alt: string) => {
+    const label = alt.replace(/\\([\\[\]])/g, "$1");
+    return isMediaRef(label) ? " " : " " + label + " ";
+  });
+}
+
 /** What search matches in one field value: its text, folded, one line per string, without markup or media references. */
 export function searchText(value: unknown): string {
   const out: string[] = [];
   const walk = (v: unknown) => {
     if (typeof v === "string") {
-      const t = stripHtml(v).replace(SOUND, " ").replace(/\s+/g, " ").trim();
+      const t = cardText(v).replace(SOUND, " ").replace(/\s+/g, " ").trim();
       if (t && !isMediaRef(t)) out.push(fold(t));
     } else if (typeof v === "number") out.push(String(v));
     else if (Array.isArray(v)) v.forEach(walk);

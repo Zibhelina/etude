@@ -3,23 +3,68 @@
 // collection isn't here: it lives in the browser's private storage (OPFS), next to this cache.
 //
 //  - Built files (/app/assets/…) have their hash in the name: from the cache, else the network.
-//  - The page (/app/, /app/study?deck=…): the network first, so a new version arrives on the next
-//    visit; offline, or when the static host answers 404 for one of the app's screens, the cached
-//    copy of the app instead.
+//  - The page (/app/, /app/study?deck=…): the installed HTML and its matching assets stay
+//    together. A new version takes over only after its own install completes.
 //  - Everything else (the Market on GitHub, AI providers, Sync) goes straight to the network.
 //
-// BASE, BUILD and PRECACHE are filled in by the build (vite.config.ts).
+// BASE, BUILD, ENTRY, PRECACHE and CATALOGS are filled in by the build (vite.config.ts).
 const BASE = "__BASE__";
 const CACHE = "etude-web-__BUILD__";
 const SHELL = `${BASE}/`;
+const ENTRY = "__ENTRY__";
+const BOOT = [`${BASE}/csp-boot.js`, `${BASE}/theme-boot.js`, `${BASE}/etude-logo-fold.js`];
 const PRECACHE = /*__PRECACHE__*/ [];
+const CATALOGS = /*__CATALOGS__*/ {};
 
 self.addEventListener("install", (event) => {
-  const urls = [...new Set([SHELL, `${BASE}/csp-boot.js`, `${BASE}/theme-boot.js`, `${BASE}/etude-logo-fold.js`, ...PRECACHE])];
+  const language = new URL(location.href).searchParams.get("lang");
+  const urls = new Set([
+    `${BASE}/app.webmanifest`, `${BASE}/favicon.svg`, `${BASE}/apple-touch-icon.png`, `${BASE}/icon-512.png`,
+    ...BOOT, ...PRECACHE,
+  ]);
+  if (language && Object.hasOwn(CATALOGS, language)) {
+    for (const url of CATALOGS[language]) urls.add(url);
+  }
   // Do not force skipWaiting() on update so open tabs on the previous build keep their controller and cached chunks.
   // On first install (no active controller), the worker activates automatically without skipWaiting().
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(urls)));
+  event.waitUntil(install(urls));
 });
+
+async function install(urls) {
+  const shell = await fetch(SHELL, { cache: "reload" });
+  // The host may still be deploying, or serving its HTML fallback for a missing script.
+  if (!shell.ok || !(await shell.clone().text()).includes(`src="${ENTRY}"`)) throw new Error("Incomplete Etude page");
+  // A language change can reuse an active cache. Only discard a failed new build.
+  const existing = (await caches.keys()).includes(CACHE);
+  try {
+    const cache = await caches.open(CACHE);
+    await cacheAssets(cache, urls, existing);
+    if (!existing || !(await cache.match(SHELL))) await cache.put(SHELL, shell);
+  } catch (error) {
+    if (!existing) await caches.delete(CACHE);
+    throw error;
+  }
+}
+
+async function cacheAssets(cache, urls, existing) {
+  if (existing) {
+    await Promise.all([...urls].map(async (url) => {
+      if (await cache.match(url, { ignoreVary: true })) urls.delete(url);
+    }));
+  }
+  await cache.addAll([...urls].map((url) => BOOT.includes(url)
+    ? new Request(new URL(url, location.href), { cache: "reload" })
+    : url));
+  // An SPA fallback can return 200 for any missing chunk, even a lazy screen.
+  await Promise.all([...urls].map(async (url) => {
+    const response = await cache.match(url, { ignoreVary: true });
+    const type = response?.headers.get("content-type")?.toLowerCase() ?? "";
+    if (!response || type.includes("text/html") || (url.endsWith(".js") && !type.includes("javascript"))) {
+      await cache.delete(url);
+      throw new Error("Missing Etude asset " + url);
+    }
+  }));
+}
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
@@ -43,12 +88,15 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  if (req.mode === "navigate" && (url.pathname === BASE || url.pathname.startsWith(`${BASE}/`))) {
+  // A prefetch of the root must not overwrite the installed shell via fresh().
+  const root = url.pathname === SHELL || url.pathname === SHELL + "index.html";
+  const route = url.pathname === BASE || (url.pathname.startsWith(SHELL) && !/\.[a-z\d]+$/i.test(url.pathname));
+  if (root || (req.mode === "navigate" && route)) {
     event.respondWith(page(req));
     return;
   }
-  if (url.pathname.startsWith(`${BASE}/assets/`)) {
-    event.respondWith(built(req));
+  if (BOOT.includes(url.pathname) || url.pathname.startsWith(`${BASE}/assets/`) || url.pathname.startsWith(`${BASE}/excalidraw/fonts/`)) {
+    event.respondWith(built(req, !BOOT.includes(url.pathname)));
     return;
   }
   if (url.pathname.startsWith(`${BASE}/`)) event.respondWith(fresh(req));
@@ -61,22 +109,16 @@ async function remember(cache, key, res) {
 
 async function page(req) {
   const cache = await caches.open(CACHE).catch(() => null);
-  try {
-    const res = await fetch(req);
-    if (res.ok) {
-      if (new URL(req.url).pathname === SHELL) await remember(cache, SHELL, res);
-      return res;
-    }
-    // One of the app's own screens (/app/study?deck=…): the host has no such file, the app does.
-    return (await cache?.match(SHELL).catch(() => null)) ?? res;
-  } catch {
-    return (await cache?.match(SHELL).catch(() => null)) ?? Response.error();
-  }
+  return (await cache?.match(SHELL).catch(() => null)) ?? fetch(req);
 }
 
-async function built(req) {
+async function built(req, allowPrevious) {
   const cache = await caches.open(CACHE).catch(() => null);
-  const hit = (await cache?.match(req).catch(() => null)) ?? (await caches.match(req).catch(() => null));
+  // Module and font requests may include Origin when the install request did not.
+  // Boot scripts have no hash and must come from this build.
+  const options = { ignoreVary: true };
+  const hit = (await cache?.match(req, options).catch(() => null))
+    ?? (allowPrevious && await caches.match(req, options).catch(() => null));
   if (hit) return hit;
   const res = await fetch(req);
   await remember(cache, req, res);

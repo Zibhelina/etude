@@ -256,8 +256,14 @@ function pluginBridgeScript(pluginId: string, mode: "controller" | "view", view:
     commands: Object.freeze({
       register(cmd) {
         if (!cmd || typeof cmd.id !== "string" || typeof cmd.run !== "function") throw new Error("command requires id and run()");
-        cmdHandlers.set(cmd.id, cmd.run);
-        return call("commands.register", [{ id: cmd.id, label: String(cmd.label || cmd.id), shortcut: cmd.shortcut ? String(cmd.shortcut) : undefined, contextMenu: !!cmd.contextMenu }]);
+        const registration = call("commands.register", [{ id: cmd.id, label: String(cmd.label || cmd.id), shortcut: cmd.shortcut ? String(cmd.shortcut) : undefined, contextMenu: !!cmd.contextMenu }]);
+        // Controllers often register commands without awaiting them. Only keep accepted
+        // handlers, and still return the original promise to callers that handle errors.
+        registration.then(
+          () => cmdHandlers.set(cmd.id, cmd.run),
+          (error) => console.warn("Plugin command unavailable", META.pluginId, cmd.id, error.message)
+        );
+        return registration;
       },
     }),
     floating: Object.freeze({

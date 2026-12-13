@@ -29,7 +29,8 @@ try {
       if (route.request().isNavigationRequest()) loads++;
       return route.continue();
     });
-    await page.route(/\/assets\/stats-[^/]+\.js$/, (route: any) => route.fulfill({ status: 404 }), { times: 1 });
+    // The missing chunk stays unavailable through hover preloading and retries until a full reload.
+    await page.route(/\/assets\/stats-[^/]+\.js$/, (route: any) => loads ? route.continue() : route.fulfill({ status: 404 }));
     if (changed) await page.route("**/api/app-build", (route: any) => route.fulfill({ json: { entry: "/assets/index-new.js" } }), { times: 1 });
     await page.goto(`${base}/agents`);
     await page.getByText("Stats", { exact: true }).first().click();

@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { withBase } from "@/lib/router";
 import { currentFrameNonce, stampScriptNonce } from "@/lib/frame-nonce";
 import { isLocal, withApiToken } from "@/lib/transport";
-import { useEtudeSrc } from "@/lib/local-url";
+import { etudeDownload, useEtudeSrc } from "@/lib/local-url";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { AnyCodeEditor } from "@/components/live-editor";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
@@ -935,7 +935,7 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
               <button type="button" className="note-cards-btn" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))} title={t("notes.editor.pdf.zoomOut")}><Minus className="size-3.5" /></button>
               <button type="button" className="note-cards-btn tabular-nums" onClick={() => setZoom(1)} title={t("notes.editor.pdf.fitWidth")}>{fmtPercent(zoom, { maximumFractionDigits: 0 })}</button>
               <button type="button" className="note-cards-btn" onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))} title={t("notes.editor.pdf.zoomIn")}><Plus className="size-3.5" /></button>
-              {url && <a href={url} download={name} className="note-cards-btn flex items-center" title={t("notes.editor.pdf.download")}><Download className="size-3.5" /></a>}
+              {url && <a href={url.startsWith("blob:") && src ? src : url} download={name} onClick={etudeDownload} className="note-cards-btn flex items-center" title={t("notes.editor.pdf.download")}><Download className="size-3.5" /></a>}
             </>
           )}
           {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.common.remove")}>✕</button>}

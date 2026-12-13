@@ -145,3 +145,42 @@ test("pending media paste positions track typing and preserve concurrent edits",
   ranges.cancel();
   assert.equal(ranges.finish(canceled, "IMAGE"), null);
 });
+
+test("a downloaded pack includes only referenced media and restores each file once", async (t) => {
+  const { e } = await setup(t);
+  const target = (await setup(t)).e;
+  const picture = e.storeMedia("picture.png", PNG);
+  const other = e.storeMedia("other.png", Buffer.from("outside this deck"));
+  const audio = e.storeMedia("sound.ogg", Buffer.from("local sound"));
+  const note = e.storeMedia("note.pdf", Buffer.from("local PDF"));
+  const remote = "https://example.org" + other.url;
+  const fields = { front: "Question 日本語\n![picture](" + picture.url + ")", back: remote, clip: audio.url, nested: [picture.url] };
+  e.upsertItem({ id: "qa", deck: "QA::Sub", type: "basic", fields, notes: "[notes](" + note.url + ")" });
+  e.upsertItem({ id: "outside", deck: "Elsewhere", type: "basic", fields: { front: other.url, back: "private" } });
+  assert.equal(e.exportPack({ deck: "QA", includeMedia: false }).mediaFiles, undefined);
+  const pack = await (await createApp(e, { webDist: null }).request("/api/export?deck=QA")).json() as ReturnType<Etude["exportPack"]>;
+  assert.equal(pack.items.length, 1);
+  assert.deepEqual(Object.keys(pack.mediaFiles!).sort(), [audio, picture, note].map((m) => m.file.slice(6)).sort());
+  assert.equal(target.importPack(pack, { dryRun: true }).items.created, 1);
+  assert.equal(existsSync(join(target.mediaDir, picture.file)), false);
+  assert.equal(target.importPack(pack).items.created, 1);
+  assert.equal(target.importPack(pack).items.unchanged, 1);
+  assert.deepEqual(target.item("qa").fields, fields);
+  for (const m of [picture, note, audio]) assert.deepEqual(readFileSync(join(target.mediaDir, m.file)), readFileSync(m.path));
+  assert.equal(existsSync(join(target.mediaDir, other.file)), false);
+});
+
+test("failed imports roll back new pack files while preserving previously stored media", async (t) => {
+  const { e } = await setup(t);
+  const existing = e.storeMedia("a.png", PNG);
+  const data = Buffer.from("new audio");
+  const sound = e.storeMedia("b.mp3", data, { dryRun: true });
+  const mediaFiles = { [existing.file.slice(6)]: PNG.toString("base64"), [sound.file.slice(6)]: data.toString("base64") };
+  const pack = { etude: "pack/1", mediaFiles };
+  for (const invalid of ["", "not base64", PNG.toString("base64")]) {
+    assert.throws(() => e.importPack({ ...pack, mediaFiles: { [sound.file.slice(6)]: invalid } }), /media/);
+  }
+  assert.throws(() => e.importPack({ ...pack, items: [{ type: "missing" }] }), /import failed/);
+  assert.equal(existsSync(sound.path), false);
+  assert.deepEqual(readFileSync(existing.path), PNG);
+});

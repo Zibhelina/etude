@@ -338,6 +338,10 @@ test("src/browser/frame-local.ts: localFrame, localPluginFrame, and localCourseF
       "http://127.0.0.1:4610/",
     );
     const localCard = mod.localFrame(cardHtml);
+    const runtimeStyle = localCard.indexOf("<style>");
+    const themeStyle = localCard.indexOf('<style id="etude-theme">');
+    assert.ok(runtimeStyle >= 0 && runtimeStyle < themeStyle && themeStyle < localCard.indexOf("div{color:red}"),
+      "Card styles must cascade from runtime defaults to theme to template");
     assert.doesNotMatch(localCard, /<link rel="stylesheet" href="[^"]*runtime\//);
     assert.match(localCard, /const \{ boot \} = globalThis\.EtudeRuntime;/);
     assert.match(localCard, /<script type="module" nonce="%ETUDE_NONCE%">/);

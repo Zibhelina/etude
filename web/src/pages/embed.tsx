@@ -12,6 +12,7 @@ import { api, ApiError, humanInterval, type Counts, type Rating, type Scope, typ
 import { studyRemainingCounts } from "@/lib/study-counts";
 import { ratingLabel } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
+import { THEME_EVENT } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 type Phase = "loading" | "answer" | "grading" | "result" | "done" | "error";
@@ -42,8 +43,7 @@ const toHost = (msg: Record<string, unknown>) => host?.postMessage({ lotus: 1, .
 function applyHostTheme(theme: any) {
   // A frame whose color-scheme differs from its host's gets an opaque canvas, so follow the host.
   if (theme?.mode === "light" || theme?.mode === "dark") document.documentElement.style.colorScheme = theme.mode;
-  const c = theme?.colors;
-  if (!c) return;
+  const c = theme?.colors ?? {};
   const root = document.documentElement.style;
   const set = (k: string, v: unknown) => typeof v === "string" && v && root.setProperty(k, v);
   set("--foreground", c.text);
@@ -52,11 +52,15 @@ function applyHostTheme(theme: any) {
   set("--border", c.border);
   set("--card", c.surface);
   set("--popover", c.surfaceRaised);
-  if (theme.typography?.fontSans) root.setProperty("--font-sans", theme.typography.fontSans);
+  if (theme?.typography?.fontSans) root.setProperty("--font-sans", theme.typography.fontSans);
+  // Refresh the inner card frame without resetting the current answer.
+  window.dispatchEvent(new Event(THEME_EVENT));
 }
 
 function useHostBridge() {
   useEffect(() => {
+    // A standalone link has no host surface behind the question.
+    if (!host) return;
     document.documentElement.classList.add("embed");
     if (new URLSearchParams(location.search).get("host") === "note") document.documentElement.classList.add("embed-note");
     let lastHeight = -1;
@@ -82,6 +86,7 @@ function useHostBridge() {
     toHost({ type: "theme-request" });
     report(true);
     return () => {
+      document.documentElement.classList.remove("embed", "embed-note");
       ro.disconnect();
       mo.disconnect();
       window.removeEventListener("message", onMsg);
@@ -102,6 +107,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const [attemptId, setAttemptId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ text?: string; loading?: boolean; error?: string } | null>(null);
   const [ready, setReady] = useState(true);
+  const [mounted, setMounted] = useState(false);
   const [done, setDone] = useState<Done[]>([]);
   const [sent, setSent] = useState(false);
   const [round, setRound] = useState(0);
@@ -126,6 +132,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
     setAttemptId(null);
     setFeedback(null);
     setReady(true);
+    setMounted(false);
     setError(null);
   };
 
@@ -216,6 +223,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
         setCard({ ...card, view: r.retry.view });
         setRetry((previous) => ({ hint: r.retry!.hint, count: (previous?.count ?? 0) + 1 }));
         setReady(true);
+        setMounted(false);
         setPhase("answer");
         return;
       }
@@ -243,9 +251,9 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const check = useCallback(() => {
     if (!card || phase !== "answer") return;
     if (pendingSubmission) return void onSubmit(pendingSubmission.answer);
-    if (!ready && card.grader !== "self") return;
+    if (!mounted || (!ready && card.grader !== "self")) return;
     frame.current?.collect();
-  }, [card, phase, ready, pendingSubmission, onSubmit]);
+  }, [card, phase, ready, mounted, pendingSubmission, onSubmit]);
 
   const rate = useCallback(async (rating: Rating | 0) => {
     if (!card || gen !== cardGenRef.current || phase !== "result" || busy.current) return;
@@ -374,6 +382,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
               view={card.view}
               autoFocus={done.length > 0}
               onSubmit={onSubmit}
+              onMounted={() => setMounted(true)}
               onReady={setReady}
               onKey={onKey}
             />
@@ -404,7 +413,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
           {error && <div role="alert" className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-destructive">{error}</div>}
           <div className="flex gap-2">
             {phase !== "result" ? (
-              <Button className="h-10 w-full sm:w-auto sm:min-w-40" disabled={phase === "grading" || (!pendingSubmission && !ready && card.grader !== "self")} onClick={check}>
+              <Button className="h-10 w-full sm:w-auto sm:min-w-40" disabled={phase === "grading" || (!pendingSubmission && (!mounted || (!ready && card.grader !== "self")))} onClick={check}>
                 {phase === "grading" ? <><Loader2 className="size-4 animate-spin" /> {t("study.embed.grading")}</> : pendingSubmission ? t("study.embed.tryAgain") : card.grader === "self" ? t("study.showAnswer") : t("study.check")}
               </Button>
             ) : !card.scheduler.ratings ? (

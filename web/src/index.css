@@ -3576,6 +3576,7 @@ html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboa
   .browse-bulk { max-width: 100%; }
 }
 html[data-device=phone] .browse-page { padding-inline: 20px; }
+html[data-device=phone] .browse-page[inert] { visibility: hidden; }
 html[data-device=phone] :is(.browse-page, .types-page) { padding-top: calc(8px + env(safe-area-inset-top)); }
 html[data-device=phone] :is(.browse-page, .types-page) [data-browse-nav] { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 :is(.browse-page, .types-page) [data-browse-nav] [role=tablist] { gap: 16px; margin: 0; padding: 0; background: none; }

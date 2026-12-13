@@ -55,6 +55,7 @@ async function insertImages(editor: Editor, files: File[], pos?: number) {
 }
 import { Bold, Check, Code, Eye, Italic, Link2, Loader2, Pencil, Play, Square, Strikethrough, Underline, X } from "lucide-react";
 import { TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import katex from "katex";
 import { runCode, runLanguage } from "./note-run";
 import { NoteCodeHighlight } from "./note-code-highlight";
@@ -550,6 +551,23 @@ export interface NoteEditorHandle {
 /** The page editor typed in last, for Ctrl/⌘+F pressed while nothing on a page has the focus. */
 let lastFocused: Editor | null = null;
 
+// Chrome can deliver the next key before selectionchange after a click, Home/End or an arrow.
+// Split and join commands use the editor state, so a stale caret edits the previous line.
+function syncParagraphCaret(view: EditorView) {
+  const { selection, doc } = view.state;
+  if (view.composing || !view.hasFocus() || !(selection instanceof TextSelection) || !selection.empty) return;
+  const dom = view.dom.ownerDocument.getSelection();
+  if (!dom?.isCollapsed || !dom.focusNode || !view.dom.contains(dom.focusNode)) return;
+  const node = dom.focusNode;
+  const paragraph = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+  if (paragraph?.nodeName !== "P" || paragraph.parentNode !== view.dom) return;
+  const pos = view.posAtDOM(node, dom.focusOffset);
+  if (pos === selection.head || pos < 0 || pos > doc.content.size) return;
+  const target = doc.resolve(pos);
+  if (target.parent.type.name !== "paragraph" || target.parent.textContent !== paragraph.textContent) return;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
+}
+
 function focusEnd(editor: Editor) {
   if (!editor.isEditable) return;
   // Like Notion: the cursor goes to an empty line at the end, made when the last block has something in it.
@@ -712,6 +730,7 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
         return true;
       },
       handleKeyDown(view, e) {
+        if (!e.isComposing && (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete")) syncParagraphCaret(view);
         // A selected canvas block is never replaced by typing: only Delete/Backspace/arrows/Enter act on it.
         const sel = view.state.selection as any;
         if (sel.node?.type?.name === "canvasEmbed" && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return true;

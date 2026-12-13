@@ -8,6 +8,7 @@ import { ChevronRight, ChevronsRight, Code2, Database, FileCode2, FilePlus2, Fol
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
+import { guardLocalSave } from "@/lib/local-save";
 import { jsonFetch } from "@/lib/http";
 import { fmtFixedPercent, fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { NoteSaver, type SaveHooks as SaverHooks, type SaveState } from "@/lib/note-saver";
@@ -48,7 +49,7 @@ import { FirstNote, NoteStart, isStartTab, newStartTab, startShortcut, type Star
 import { reportView, setViewHandler } from "@/lib/view-remote";
 import { OPEN_NOTE_EVENT, type OpenNoteDetail } from "@/components/agent-rich";
 import { isChatTab } from "@/lib/agent-dock";
-import { isScreenTab, openScreen, registerScreenOpener, screenTabs, screenOf, useScreenRoutes, type ScreenOpen } from "@/lib/screen-tabs";
+import { hasScreenGuards, isScreenTab, openScreen, registerScreenOpener, requestScreenExit, screenTabs, screenOf, useScreenRoutes, type ScreenOpen } from "@/lib/screen-tabs";
 import { useNoteTreeDrag, type Placement } from "@/components/note-tree-drag";
 import { useScreenLines } from "@/lib/screen";
 import { inAskPanel, tabShortcut, type TabShortcut } from "@/lib/tab-keys";
@@ -122,6 +123,9 @@ type ResolvedSavePatch = Omit<SavePatch, "doc"> & { doc?: NoteDoc };
 type CachePatch = SavePatch & { updated?: string; local?: Note["local"] };
 type SaveHooks = SaverHooks<Note, SavePatch>;
 
+// A new pane can reopen the same page while its old pane is still flushing edits.
+const closingSavers = new Map<NoteSaver<Note, SavePatch>, Promise<void>>();
+
 /** Keeps a page's edits and writes them a moment after the last one, or at once on flush. Only one write runs at a time so slow saves never collide with themselves. */
 function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void, hooks?: React.MutableRefObject<SaveHooks>) {
   const [state, setState] = useState<SaveState>("saved");
@@ -160,6 +164,7 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
   useEffect(() => {
     saver.revive();
     const onPageHide = () => void saver.flush({ keepalive: true });
+    const unguard = guardLocalSave(() => saver.busy(), onPageHide);
     const onVisibility = () => {
       if (document.visibilityState === "hidden") void saver.flush({ keepalive: true });
     };
@@ -168,7 +173,12 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
     return () => {
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
-      void saver.dispose();
+      const done = saver.dispose();
+      if (saver.busy()) closingSavers.set(saver, done);
+      void done.finally(() => {
+        if (closingSavers.get(saver) === done) closingSavers.delete(saver);
+        unguard();
+      });
     };
   }, [saver]);
   const queue = useCallback((patch: SavePatch, targetId?: string) => saver.queue(patch, targetId), [saver]);
@@ -550,6 +560,10 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
       bases.current.get(noteId)?.updated ??
       cached?.updated;
     const load = async () => {
+      for (const [previous, done] of closingSavers) {
+        if (previous.has(noteId)) await done;
+        if (!live) return;
+      }
       let lastErr: unknown = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         if (!live) return;
@@ -1539,9 +1553,20 @@ export function NotesPage({
   }, [reload, share.refresh]);
 
   // ---- panes and their tabs. Desktop only: a phone shows one page at a time, from the address.
-  const [layout, setLayout] = useState<Layout>(() => loadLayout(!phone));
+  const [layout, applyLayout] = useState<Layout>(() => loadLayout(!phone));
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+  const setLayout = useCallback((update: (current: Layout) => Layout) => {
+    if (!hasScreenGuards()) return applyLayout(update);
+    // Check the proposed change outside React's updater. A split can remove
+    // more than one editor, but simply focusing a neighbour unmounts none.
+    const current = layoutRef.current;
+    const next = update(current);
+    const leaving = panes(current.root).flatMap(({ id, active }) =>
+      isScreenTab(active) && findPane(next.root, id)?.active !== active ? [active] : [],
+    );
+    requestScreenExit(leaving, () => applyLayout((l) => l === current ? next : update(l)));
+  }, []);
   const splitResizingRef = useRef(false);
   useEffect(() => {
     if (!splitResizingRef.current) windowStore.set(LAYOUT_KEY, JSON.stringify(layout));
@@ -1562,7 +1587,7 @@ export function NotesPage({
       if (!activeRef.current || !screenTabs.has(paneTabId)) return false;
       const live = panes(layoutRef.current.root).some((p) => p.active === paneTabId);
       if (!live) return false;
-      screenTabs.go(paneTabId, to);
+      requestScreenExit([paneTabId], () => screenTabs.go(paneTabId, to));
       return true;
     });
     return () => registerScreenPaneNavigator(null);
@@ -1818,8 +1843,10 @@ export function NotesPage({
       const action = planCloseLastTab(tid, getWorkspaceHome());
       if (action.kind === "noop") return;
       if (action.kind === "leave-workbench") {
-        setLayout((l) => closeLayoutTab(l, pane, tid));
-        if (activeRef.current) navigate(action.to, { top: true });
+        requestScreenExit([tid], () => {
+          applyLayout((l) => closeLayoutTab(l, pane, tid));
+          if (activeRef.current) navigate(action.to, { top: true });
+        });
         return;
       }
       setLayout((l) => openIn(l, pane, newStartTab(), "replace"));

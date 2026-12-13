@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { EditorView } from "@codemirror/view";
 import { X } from "lucide-react";
+import { itemEditBase, type ItemEditBase } from "../../../src/core/item-edit.ts";
 import { api, type CardType, type ItemDetail, type ItemReceipt, type TypeSummary } from "@/lib/api";
 import { destination, draftId, receiptGroups, saveRows, type Candidate, type Destination } from "@/lib/composer";
 import { fieldProblem, guidedKind } from "@/lib/guided-fields";
@@ -86,7 +87,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
   const [rows, setRows] = useState<PasteRow[]>(() => [emptyRow()]);
   const [active, setActive] = useState(0);
   const [saved, setSaved] = useState<ItemReceipt[]>([]);
-  const [editing, setEditing] = useState<ItemDetail | null>(null);
+  const [editing, setEditing] = useState<(ItemDetail & { editBase: ItemEditBase }) | null>(null);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -215,7 +216,10 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
   async function editLast() {
     if (!last || lock.current) return;
     lock.current = true; setBusy(true); setError("");
-    try { setEditing(await api.item(last.itemId)); }
+    try {
+      const item = await api.item(last.itemId);
+      setEditing({ ...item, editBase: itemEditBase(item) });
+    }
     catch (e) { setError((e as Error).message); }
     finally { lock.current = false; setBusy(false); }
   }
@@ -233,7 +237,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
     try {
       if (editing) {
         const { id, type, deck, fields, tags, source, notes, archived } = editing;
-        const { item } = await api.saveItem(id, { type, deck, fields, tags, source, notes, archived });
+        const { item } = await api.saveItem(id, { type, deck, fields, tags, source, notes, archived, editBase: editing.editBase });
         setSaved(saved.map((r) => r.itemId === id ? { ...r, deck: item.deck, cardIds: item.cards.map((c) => c.id) } : r));
         setEditing(null); return;
       }
@@ -268,7 +272,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
       else if (!expanded) promote();
       else if (paste) setTab("single");
     } catch (e) {
-      const message = (e as Error).message;
+      const message = editing && (e as { status?: number }).status === 409 ? t("error.conflict") : (e as Error).message;
       setError(message === "Deck is archived" ? t("compose.archived") : message.startsWith("Deck changed.") ? t("compose.changed") : message);
       if ((e as { status?: number }).status === 409) {
         api.decks(true).then(setDecks).catch(() => setLoadError(true));

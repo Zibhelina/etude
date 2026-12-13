@@ -3,7 +3,16 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { desktopEntry, syncAppMenuEntry } from "../desktop/app-menu.ts";
+import { appMenuDataHome, desktopEntry, syncAppMenuEntry } from "../desktop/app-menu.ts";
+
+test("AppImage finds the launcher and icon in the XDG data directory", () => {
+  const home = join(tmpdir(), "test-home");
+  const custom = join(tmpdir(), "Custom data");
+  assert.equal(appMenuDataHome(home, custom), custom);
+  for (const invalid of [undefined, "", "relative/path"]) {
+    assert.equal(appMenuDataHome(home, invalid), join(home, ".local", "share"));
+  }
+});
 
 test("AppImage refreshes a changed or missing icon even when the launcher stays the same", (t) => {
   const root = mkdtempSync(join(tmpdir(), "etude-menu-"));

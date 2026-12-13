@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { importNotionZip, previewNotionZip, type NotionOptions } from "./notion-import.ts";
 import { checkDoc, Notes } from "./notes.ts";
+import { mergeItemEdit, type ItemEdit, type ItemEditBase } from "./item-edit.ts";
 import { DatabaseStore } from "./database-store.ts";
 import { CalendarStore } from "./calendar.ts";
 import { pluginsFor } from "./plugins.ts";
@@ -58,7 +59,7 @@ import type { Learner } from "./learner.ts";
 import { Adaptive, annotateVariants, placementSession, variantPrior, type AdaptContext } from "./adaptive.ts";
 import { Prereqs } from "./prereqs.ts";
 import { canonicalJson, deckParts, hashString, interleave, parse, sameAuthor } from "./util.ts";
-import { compile, isMediaRef, itemSearchText, QueryError, stripHtml, type Compiled } from "./query.ts";
+import { cardText, compile, isMediaRef, itemSearchText, QueryError, type Compiled } from "./query.ts";
 import { ACP_PRESETS, checkAgents, freeAgentId, type AcpAgentDef } from "./acp-agents.ts";
 import { checkProfile, checkProfiles, cleanCwd, clipFiles, clipProblem, HARNESS_PRESETS, harnessesOf, isModelRef, MINIMI_PROFILE, MINIMI_PROFILE_ID, pickToBrain, ProfileError, profileId, viaLabel, viaOf, type AgentClips, type AgentProfile, type HarnessPresetId } from "./agent-profiles.ts";
 import { AGENT_EFFORTS, aiEditFields, aiFeedback, aiProviderId, aiProviderName, aiVerdict, AiError, DEFAULT_AI, type AiSettings, type ChatProvider, type GradingContext } from "./ai.ts";
@@ -478,7 +479,7 @@ const script = (s: string, map: Record<string, string>, mark: string) => ([...s]
 /** One-line plain text from markdown with math: $x^3 \sin x$ reads x³ sin x, cloze blanks show their answer. */
 export function plainLabel(text: string): string {
   // Anki imports keep their HTML.
-  return stripHtml(text)
+  return cardText(text)
     .replace(/```[\s\S]*?```/g, " [code] ")
     .replace(/^[ \t]*>+[ \t]?/gm, "")
     .replace(/\{\{([^}|:]+)[^}]*\}\}/g, "[$1]")
@@ -539,7 +540,7 @@ function leftoversOf<T extends { face: string }>(cards: T[], faces: string[] | n
 /** Bump when `itemTitle` or `itemSearchText` change, so collections rebuild the stored columns on open. */
 export { deckParts };
 
-const ITEM_INDEX_VERSION = "1";
+const ITEM_INDEX_VERSION = "2";
 
 
 /** Checks what prepare returned as `retry`. */
@@ -2990,6 +2991,26 @@ export class Etude {
   }
 
   /** Creates or updates one item. Returns what happened. */
+  /** Only update the item the editor opened. A sync or a second window may have changed it. */
+  editItem(input: ItemEdit & { id: string; type: string; editBase: ItemEditBase }) {
+    const base = input.editBase;
+    for (const part of [base, input]) {
+      if (!part || !part.fields || typeof part.fields !== "object" || Array.isArray(part.fields)
+        || !Array.isArray(part.tags) || !part.tags.every((tag) => typeof tag === "string")
+        || typeof part.source !== "string" || typeof part.notes !== "string" || typeof part.deck !== "string") {
+        throw new EtudeError("Invalid item edit");
+      }
+    }
+    return this.db.tx(() => {
+      const row = this.db.get("SELECT i.*, d.name AS deck FROM items i JOIN decks d ON d.id = i.deck_id WHERE i.id = ?", input.id);
+      const current = row && this.itemFromRow(row);
+      const merged = current && current.type === input.type && current.type === base.type && current.created === base.created
+        ? mergeItemEdit(base, input, current) : null;
+      if (!current || !merged) throw new EtudeError("This changed somewhere else. Reload and try again.", 409);
+      return this.writeItem({ ...current, ...merged }, {});
+    });
+  }
+
   upsertItem(input: ItemInput, opts: { ord?: number } = {}): "created" | "updated" | "unchanged" {
     return this.writeItem(input, { ord: opts.ord });
   }
@@ -5031,7 +5052,7 @@ export class Etude {
     return computePaidContent(this.db);
   }
 
-  exportPack(scope: StudyScope & { name?: string } = {}) {
+  exportPack(scope: StudyScope & { name?: string; includeMedia?: boolean } = {}) {
     return exportCollectionPack(this.packHost, scope);
   }
 }

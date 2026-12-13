@@ -10,6 +10,7 @@ import type { Db, Row } from "./db.ts";
 import type { StudyScope } from "./engine.ts";
 import { EtudeError } from "./errors.ts";
 import type { CardTypeDef, Deck, Item, Preset, PresetConfig, SchedulerDef } from "./model.ts";
+import { MAX_MEDIA_BYTES, mediaType } from "./media.ts";
 import { FSRS } from "./schedulers.ts";
 import { canonicalJson, deckParts, parse } from "./util.ts";
 
@@ -28,7 +29,7 @@ export interface PackHost {
   db: Db;
   mediaDir: string;
   dayStartHour(): number;
-  storeMedia(name: string, data: Uint8Array, opts?: { dryRun?: boolean }): { url: string; path: string; created: boolean };
+  storeMedia(name: string, data: Uint8Array, opts?: { dryRun?: boolean; attachment?: boolean }): { url: string; path: string; created: boolean };
   saveScheduler(def: SchedulerDef): { result: "created" | "updated" | "unchanged"; scheduler: SchedulerDef };
   savePreset(p: Preset): Preset;
   preset(id: string): Preset;
@@ -143,6 +144,65 @@ function unpackMedia(
   return out;
 }
 
+// Anki templates can also point to fonts that arrived alongside their images.
+function packExtension(name: string) {
+  return mediaType(name)?.extension ?? /\.(?:ttf|otf|woff2?)$/i.exec(name)?.[0].toLowerCase();
+}
+
+// Attach each referenced local file once. Anki filenames are collection-specific,
+// so the exported copy uses content-addressed URLs even for those files.
+function packMedia(mediaDir: string, include: boolean) {
+  const files: Record<string, string> = {};
+  const urls = new Map<string, string>();
+  function resolveUrl(url: string, dir: string, encoded: string) {
+    const cached = urls.get(url);
+    if (cached) return cached;
+    let name: string;
+    try {
+      name = decodeURIComponent(encoded);
+    } catch {
+      return url;
+    }
+    if (/[\/\\:\0]/.test(name) || name.includes("..")) return url;
+    const extension = packExtension(name);
+    if (!extension) return url;
+    const parent = join(mediaDir, dir);
+    const path = join(parent, name);
+    if (!existsSync(parent) || !lstatSync(parent).isDirectory() || !existsSync(path) || !lstatSync(path).isFile()) return url;
+    const data = readFileSync(path);
+    if (!data.byteLength || data.byteLength > MAX_MEDIA_BYTES) throw new EtudeError("invalid media size for " + name);
+    const key = hashBytes(data) + extension;
+    if (dir === "files" && name !== key) throw new EtudeError("media content does not match " + name);
+    files[key] ??= data.toString("base64");
+    const local = "/media/files/" + key;
+    urls.set(url, local);
+    return local;
+  }
+  function attach(text: string): string {
+    if (!include || !text.includes("/media/")) return text;
+    return text.replace(/(^|[\s"'(=])(\/media\/(files|anki)\/([A-Za-z0-9_~%!*'().-]+\.[a-zA-Z0-9]+))(?![\w./-])/g, (match, before, url, dir, name) => {
+      if (dir === "files" && !/^[a-f0-9]{64}\.[a-z0-9]+$/.test(name)) return match;
+      return before + resolveUrl(url, dir, name);
+    });
+  }
+  return { files, attach };
+}
+
+function importPackMedia(store: PackHost["storeMedia"], files: unknown, dryRun: boolean) {
+  if (files === undefined) return;
+  if (!files || typeof files !== "object" || Array.isArray(files)) throw new EtudeError("mediaFiles must be an object");
+  for (const [name, encoded] of Object.entries(files)) {
+    const extension = packExtension(name);
+    if (!/^[a-f0-9]{64}\.[a-z0-9]+$/.test(name) || !extension) throw new EtudeError("invalid pack media name");
+    if (typeof encoded !== "string" || !encoded || encoded.length % 4 || encoded.length > Math.ceil(MAX_MEDIA_BYTES / 3) * 4 || !/^[a-zA-Z0-9+/]*={0,2}$/.test(encoded)) {
+      throw new EtudeError("invalid pack media data for " + name);
+    }
+    const data = Buffer.from(encoded, "base64");
+    if (hashBytes(data) + extension !== name) throw new EtudeError("media content does not match " + name);
+    store(name, data, { dryRun, attachment: true });
+  }
+}
+
 /** `ids` imports some of the pack's items under another id (pack id → id here); the Market uses it for ids Sync deleted. */
 export function importPack(host: PackHost, pack: any, opts: { dryRun?: boolean; ids?: Record<string, string> } = {}) {
   if (!pack || pack.etude !== "pack/1") throw new EtudeError('not an Etude pack (expected "etude": "pack/1")');
@@ -165,6 +225,7 @@ export function importPack(host: PackHost, pack: any, opts: { dryRun?: boolean; 
     errors: [] as string[],
   };
   const run = () => {
+    importPackMedia(store, pack.mediaFiles, !!opts.dryRun);
     // Schedulers first: presets and decks may name them.
     for (const sc of pack.schedulers ?? []) report.schedulers[host.saveScheduler(sc).result]++;
     for (const p of pack.presets ?? []) {
@@ -398,7 +459,7 @@ export function paidContent(db: Db): { items: Set<string>; types: Set<string> } 
   return { items, types };
 }
 
-export function exportPack(host: PackHost, scope: StudyScope & { name?: string } = {}) {
+export function exportPack(host: PackHost, scope: StudyScope & { name?: string; includeMedia?: boolean } = {}) {
   const { where, params } = host.scopeWhere(scope);
   const paid = paidContent(host.db);
   // A type can currently generate zero faces. Only a card search requires a matching card.
@@ -425,6 +486,7 @@ export function exportPack(host: PackHost, scope: StudyScope & { name?: string }
     ),
   );
   const schedulers = host.db.all("SELECT id, def FROM schedulers WHERE builtin = 0").filter((r) => schedulerIds.has(r.id)).map((r) => parse(r.def, {}));
+  const { files, attach } = packMedia(host.mediaDir, scope.includeMedia !== false);
   const tagSet = new Set(items.flatMap((i) => parse<string[]>(i.tags, [])));
   const tags = host.db.all("SELECT * FROM tag_meta").filter((t) => tagSet.has(t.tag) && (t.instructions || t.description));
   return {
@@ -432,12 +494,22 @@ export function exportPack(host: PackHost, scope: StudyScope & { name?: string }
     name: scope.name ?? scope.deck ?? "Etude export",
     exported: iso(),
     presets: [...presetIds].map((id) => host.preset(id)),
-    decks: decks.map((d) => ({ name: d.name, ...(d.presetId ? { preset: d.presetId } : {}), ...(Object.keys(d.config).length ? { config: d.config } : {}), description: d.description, instructions: d.instructions })),
+    decks: decks.map((d) => ({ name: d.name, ...(d.presetId ? { preset: d.presetId } : {}), ...(Object.keys(d.config).length ? { config: d.config } : {}), description: attach(d.description), instructions: d.instructions })),
     tags: tags.map((t) => ({ name: t.tag, instructions: t.instructions, description: t.description })),
     ...(schedulers.length ? { schedulers } : {}),
-    types: custom,
+    types: custom.map((type) => ({
+      ...type,
+      ...(type.prepare && { prepare: attach(type.prepare) }),
+      template: {
+        ...type.template,
+        html: attach(type.template.html),
+        ...(type.template.css && { css: attach(type.template.css) }),
+        ...(type.template.js && { js: attach(type.template.js) }),
+      },
+    })),
     // Items of decks bought on the Market are left out; the count says so.
     ...(withheld ? { meta: { withheld: { paidItems: withheld } } } : {}),
-    items: items.map((i) => ({ id: i.id, type: i.type, deck: i.deck, tags: parse(i.tags, []), fields: parse(i.fields, {}), source: i.source, notes: i.notes, ...(i.archived ? { archived: true } : {}) })),
+    items: items.map((i) => ({ id: i.id, type: i.type, deck: i.deck, tags: parse(i.tags, []), fields: parse(attach(i.fields), {}), source: attach(i.source), notes: attach(i.notes), ...(i.archived ? { archived: true } : {}) })),
+    ...(Object.keys(files).length ? { mediaFiles: files } : {}),
   };
 }

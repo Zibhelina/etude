@@ -4,10 +4,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { api, type CourseProgressInfo, type InstalledCourseInfo } from "@/lib/api";
+import { api, type InstalledCourseInfo } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT } from "@/lib/theme";
+import { guardLocalSave } from "@/lib/local-save";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { Button } from "@/components/ui/button";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
@@ -59,6 +60,9 @@ function applyCourseNonce(html: string): string {
   return html.replaceAll("%ETUDE_NONCE%", nonce);
 }
 
+// A lesson can finish saving after the reader returns to the library or reopens the course.
+const progressWrites = new Map<string, Promise<void>>();
+
 export function CoursePage({ id }: { id: string }) {
   const { t } = useI18n();
   const [course, setCourse] = useState<InstalledCourseInfo | null>(null);
@@ -82,8 +86,8 @@ export function CoursePage({ id }: { id: string }) {
     }
     let live = true;
     setError(null);
-    api
-      .course(id)
+    const previous = progressWrites.get(id);
+    (previous ? previous.then(() => api.course(id)) : api.course(id))
       .then((c) => live && setCourse(c))
       .catch((e) => live && setError((e as Error).message));
     return () => {
@@ -140,13 +144,19 @@ export function CoursePage({ id }: { id: string }) {
     if (!pendingSave.current || !id) return;
     const payload = pendingSave.current;
     pendingSave.current = null;
-    void api
-      .saveCourseProgress(id, payload as Parameters<typeof api.saveCourseProgress>[1])
-      .then((prog: CourseProgressInfo) => {
+    const save = () => api.saveCourseProgress(id, payload as Parameters<typeof api.saveCourseProgress>[1]);
+    const previous = progressWrites.get(id);
+    const write = (previous ? previous.then(save) : save())
+      .then((prog) => {
+        if (progressWrites.get(id) !== write || pendingSave.current || resettingRef.current) return;
         setCourse((cur) => (cur ? { ...cur, progress: prog } : cur));
       })
-      .catch(() => {});
-  }, [id]);
+      .catch((error) => { toast.error(t("notes.view.saveError", { error: String(error.message ?? error) })); })
+      .finally(() => {
+        if (progressWrites.get(id) === write) progressWrites.delete(id);
+      });
+    progressWrites.set(id, write);
+  }, [id, t]);
 
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
@@ -195,14 +205,25 @@ export function CoursePage({ id }: { id: string }) {
         }, 350);
       }
     };
+    const unguard = guardLocalSave(() => !!pendingSave.current || progressWrites.has(id), flushSave);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushSave();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flushSave);
     window.addEventListener("message", onMsg);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flushSave);
       window.removeEventListener("message", onMsg);
       if (saveTimer.current !== null) {
         window.clearTimeout(saveTimer.current);
         saveTimer.current = null;
       }
       flushSave();
+      const writing = progressWrites.get(id);
+      if (writing) void writing.finally(unguard);
+      else unguard();
     };
   }, [id, pushTheme, pushState, flushSave]);
 
@@ -216,6 +237,7 @@ export function CoursePage({ id }: { id: string }) {
     resettingRef.current = true;
     setBusy(true);
     try {
+      await progressWrites.get(course.id);
       await api.resetCourseProgress(course.id);
       const fresh = await api.course(course.id);
       setCourse(fresh);
@@ -246,14 +268,17 @@ export function CoursePage({ id }: { id: string }) {
       saveTimer.current = null;
     }
     pendingSave.current = null;
+    resettingRef.current = true;
     setBusy(true);
     try {
+      await progressWrites.get(course.id);
       await api.removeCourse(course.id);
       toast.success(t("decks.courses.removedSuccess", { name: course.manifest.name }));
       navigate("/?library=1");
     } catch (e) {
       toast.error(t("decks.courses.removeError"), { description: (e as Error).message });
     } finally {
+      resettingRef.current = false;
       setBusy(false);
     }
   };
@@ -271,7 +296,7 @@ export function CoursePage({ id }: { id: string }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-dvh" data-course-page={id}>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-[calc(100dvh-var(--tabbar-h))]" data-course-page={id}>
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--et-hairline)] bg-[var(--et-glass-bg)] px-3 backdrop-blur-xl">
         <button
           type="button"

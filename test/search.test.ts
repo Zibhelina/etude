@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
@@ -167,4 +167,26 @@ test("Browse table sorts: title, type, interval and recall, and reverse keeps ne
   const row = e.search("id:junge").rows[0];
   assert.equal(row.interval, null);
   assert.ok(typeof row.updated === "string" && row.updated.length > 0);
+});
+
+test("local Markdown images keep their captions but not the media path in titles and searches", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "etude-image-label-"));
+  const path = join(dir, "etude.db");
+  let e = await Etude.open(path, { home: dir });
+  t.after(() => { e.close(); rmSync(dir, { recursive: true, force: true }); });
+  const url = "/media/files/" + "a".repeat(64) + ".png";
+  const front = "Which app?\n\n![Logo](" + url + ")";
+  e.upsertItem({ id: "picture", type: "basic", deck: "Media", fields: { front, back: "Etude" } });
+  const check = () => {
+    assert.equal(e.searchItems("id:picture").rows[0].title, "Which app? Logo");
+    assert.equal(e.search("aaaaaaaa").total, 0);
+    assert.equal(e.search("front:logo").total, 1);
+    assert.equal(e.item("picture").fields.front, front);
+  };
+  check();
+  e.db.run("UPDATE items SET title = ?, search = ? WHERE id = 'picture'", front, front);
+  e.db.run("UPDATE meta SET value = '1' WHERE key = 'item_index'");
+  e.close();
+  e = await Etude.open(path, { home: dir });
+  check();
 });

@@ -7,6 +7,7 @@ import { RESIZE_ATTRS, useResizable } from "./note-resize";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type DeckNode } from "@/lib/api";
+import { itemEditBase, type ItemEditBase } from "../../../src/core/item-edit.ts";
 import { navigate, withBase } from "@/lib/router";
 import { LiveMarkdown } from "@/components/live-editor";
 import { cn } from "@/lib/utils";
@@ -165,7 +166,7 @@ function CardView({ node, updateAttributes, deleteNode, extension, selected, edi
   const editable = editor.isEditable;
   const opts = extension.options as NoteCardOptions;
   const item = node.attrs.item as string | null;
-  const [card, setCard] = useState<{ cardId: number; type: Kind; fields: Fields; deck: string } | null>(null);
+  const [card, setCard] = useState<(ItemEditBase & { cardId: number; type: Kind }) | null>(null);
   const [editing, setEditing] = useState(() => editable && !item);
   const [missing, setMissing] = useState(false);
   const [h, setH] = useState(200);
@@ -182,7 +183,7 @@ function CardView({ node, updateAttributes, deleteNode, extension, selected, edi
     let live = true;
     api
       .item(item)
-      .then((it) => live && setCard({ cardId: it.cards[0]?.id, type: it.type as Kind, fields: it.fields, deck: it.deck }))
+      .then((it) => live && setCard({ ...itemEditBase(it), cardId: it.cards[0]?.id, type: it.type as Kind }))
       .catch(() => live && setMissing(true));
     return () => void (live = false);
   }, [item, key]);
@@ -198,12 +199,18 @@ function CardView({ node, updateAttributes, deleteNode, extension, selected, edi
     if (!editor.isEditable) return;
     const id = item ?? `note-${(page?.id ?? "x").slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`;
     try {
-      await api.saveItem(id, { type: v.type, deck: v.deck, fields: v.fields, tags: ["notes"], source: page ? `note:${page.id}` : "" });
-      if (!item) updateAttributes({ item: id });
+      if (item) {
+        if (!card) return;
+        await api.saveItem(id, { ...v, tags: card.tags, source: card.source, notes: card.notes, editBase: itemEditBase(card) });
+      } else {
+        await api.createItem(id, { ...v, tags: ["notes"], source: page ? `note:${page.id}` : "" });
+        updateAttributes({ item: id });
+      }
       setEditing(false);
       setKey((k) => k + 1);
     } catch (e) {
-      toast.error(t("notes.editor.card.saveError", { error: (e as Error).message }));
+      const error = (e as { status?: number }).status === 409 ? t("error.conflict") : (e as Error).message;
+      toast.error(t("notes.editor.card.saveError", { error }));
     }
   };
   const kindLabel = card?.type && KINDS.some((k) => k.id === card.type) ? t(`notes.editor.card.kind.${card.type}`) : t("notes.editor.card.defaultKind");

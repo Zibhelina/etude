@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Download, File as FileIcon, FolderOpen } from "lucide-react";
 import { api, isFsId, type Note, type NoteSummary, type SyncedFolder } from "@/lib/api";
-import { useEtudeSrc } from "@/lib/local-url";
+import { etudeDownload, useEtudeSrc } from "@/lib/local-url";
 import { fmtNumber, t, useI18n } from "@/lib/i18n";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useRetainedValue } from "@/lib/motion-presence";
@@ -301,7 +301,7 @@ export function LocalOtherView({ note, top, path }: { note: Note; top: React.Rea
             {path}
           </button>
         )}
-        <a className="lib-raised mt-2 inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]" href={api.noteExportUrl(note.id, "md")} download={name}>
+        <a className="lib-raised mt-2 inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]" href={api.noteExportUrl(note.id, "md")} download={name} onClick={etudeDownload}>
           <Download className="size-4" /> {t("notes.local.download")}
         </a>
       </div>

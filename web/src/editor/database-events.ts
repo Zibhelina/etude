@@ -1,6 +1,7 @@
 // A full note and all of its portals share one optimistic draft and one ordered writer.
 import { useEffect, useSyncExternalStore } from "react";
 import { jsonFetch } from "@/lib/http";
+import { guardLocalSave } from "@/lib/local-save";
 import { api, ApiError, type Note } from "@/lib/api";
 import type { DatabaseDoc } from "../../../src/core/database.ts";
 import { toast } from "sonner";
@@ -14,12 +15,23 @@ type Draft = {
   listeners: Set<() => void>;
   timer?: number;
   writing?: Promise<void>;
+  unguard?: () => void;
 };
 const drafts = new Map<string, Draft>();
 export const DATABASE_CHANGED = "etude:database-changed";
 
 function publish(d: Draft, next: Entry) {
   d.current = next;
+  // The shared draft can outlive the last view while a write is pending or needs a retry.
+  if (next.saving || next.error) {
+    d.unguard ??= guardLocalSave(
+      () => !!(d.current.saving || d.current.error),
+      () => { if (d.current.saving) void flush(d, true); }
+    );
+  } else {
+    d.unguard?.();
+    d.unguard = undefined;
+  }
   d.listeners.forEach((f) => f());
   window.dispatchEvent(new CustomEvent(DATABASE_CHANGED, { detail: next }));
 }
@@ -47,7 +59,7 @@ async function write(id: string, patch: Parameters<typeof api.updateNote>[1], le
 
 async function flush(d: Draft, leaving = false) {
   clearTimeout(d.timer);
-  if (d.writing) return d.writing;
+  if (d.writing || !d.current.saving) return d.writing;
   d.writing = (async () => {
     try {
       while (d.current.saving) {

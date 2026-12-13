@@ -563,7 +563,9 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
       title={translate("study.frame.title")}
       sandbox="allow-scripts"
       src={served ? (docUrl ?? undefined) : props.html !== undefined || local ? undefined : props.src}
-      srcDoc={served ? undefined : localDoc(props.html ?? (local ? (localHtml ?? "") : undefined))}
+      // Leave the initial about:blank in place until the offline HTML arrives.
+      // Replacing an empty srcdoc would consume a Back press in the parent page.
+      srcDoc={served ? undefined : localDoc(props.html ?? (local ? (localHtml ?? undefined) : undefined))}
       // No opacity fade: on macOS WebKit the faded-in card frame could stop painting.
       className={cn("block w-full border-0 bg-transparent", props.className)}
       style={{ height, colorScheme: scheme }}

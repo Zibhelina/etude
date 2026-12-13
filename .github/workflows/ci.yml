@@ -42,3 +42,34 @@ jobs:
       - name: Browser build
         if: matrix.os == 'ubuntu-latest'
         run: npm run build:browser
+      - name: Browser journeys and offline navigation
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 26 && github.repository == 'Zibhelina/etude'
+        timeout-minutes: 10
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+        run: |
+          npm install --prefix "$PLAYWRIGHT_FROM" --no-audit --no-fund playwright-core@1.66.0
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          node test/e2e/browser-routes.mjs
+          node test/fuzz/navigation.mjs browse notes agenda study
+          node test/fuzz/calendar.mjs
+          node test/e2e/browser-review.mjs
+          node test/e2e/browser-calendar.mjs
+          node test/e2e/browser-course.mjs
+          node test/e2e/browser-pack.mjs
+          QA_CARDS=201 QA_IMAGES=8 node test/e2e/browser-backup.mjs
+          node test/e2e/browser-volume.mjs
+          node test/e2e/browser-drafts.mjs
+          node test/fuzz/closing.mjs
+          node test/fuzz/tables.mjs
+          node test/fuzz/preview.mjs
+          CHECK_UNLOAD=1 FUZZ_SEED=2 FUZZ_STEPS=120 node test/fuzz/editor.mjs
+          node test/e2e/first-review.ts
+          node test/e2e/study-handoff.ts
+          node test/e2e/notes-find-delete.ts
+          export ETUDE_BROWSER_OUT="$RUNNER_TEMP/etude-offline"
+          VITE_APP_BASE=/app npm run build:browser
+          node test/e2e/browser-offline.mjs
+          node test/e2e/browser-restart.mjs
+          node test/e2e/browser-update.mjs

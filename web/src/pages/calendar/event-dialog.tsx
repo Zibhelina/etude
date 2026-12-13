@@ -266,6 +266,7 @@ export function EventDialog({
 
   const commitDelete = async (scope: CalendarEditScope) => {
     if (!seed?.event || !onDelete) return;
+    setError(null);
     setBusy(true);
     try {
       await onDelete(seed.event, scope);
@@ -280,7 +281,7 @@ export function EventDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!buildPayload()) return;
+    if (busy || !buildPayload()) return;
     if (isRecurringEdit) {
       setPendingAction("save");
       return;
@@ -307,15 +308,15 @@ export function EventDialog({
   const selectedCal = calendars.find((c) => c.id === calendarId);
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="cal-dialog max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
+    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose()}>
+      <DialogContent showCloseButton={!busy} className="cal-dialog max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold">
             {seed?.mode === "edit" ? "Edit event" : "New event"}
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 pt-1">
+        <form onSubmit={handleSubmit} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
           {/* Title + smart natural-language quick-add suggestion */}
           <div className="flex flex-col gap-1.5">
             <Input
@@ -744,7 +745,7 @@ export function EventDialog({
             className="resize-y text-xs leading-relaxed"
           />
 
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           {/* Inline 3-option scope prompt for recurring saves/deletes */}
           {pendingAction && (

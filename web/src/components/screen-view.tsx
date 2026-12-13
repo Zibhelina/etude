@@ -1,7 +1,8 @@
 // A screen (Library, Browse, Stats, Agents, a study session…) drawn inside a Notebook tab. It reads its own route
 // (LocationContext), so screens in different panes don't see each other's address, and remounts the way App's
 // screens do: a deck's page per deck, a study session per deck or search.
-import { createContext, Suspense, useContext } from "react";
+import { Suspense, useContext } from "react";
+import { ScreenDataKey, screenKey } from "@/lib/screen-refresh";
 import { LocationContext } from "@/lib/router";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { screenOf } from "@/lib/screen-tabs";
@@ -25,9 +26,6 @@ import {
 } from "@/lib/lazy-pages";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-
-/** Bumped by App when a sync or an agent changed the collection: the screens in tabs load their data again. */
-export const ScreenDataKey = createContext(0);
 
 function page(route: string, t: ReturnType<typeof useI18n>["t"]): React.ReactNode {
   const u = new URL(route, "http://x");
@@ -78,8 +76,7 @@ export function ScreenView({ route, top }: { route: string; top: React.ReactNode
     <LocationContext.Provider value={route}>
       {top}
       {/* A study session scrolls inside a paint-contained shell, so its fixed bottom bar stays pinned to the bottom of this pane while the inner box scrolls under it. */}
-      {/* Keep Settings mounted across background ScreenDataKey bumps so syncs or Ask turns don't flash skeletons or discard scroll/drafts. */}
-      <div key={screen === "/settings" || screen === "/start" ? screen : `${screen}:${data}`} className={cn("screen-body page-in", study && "screen-study", fill && "screen-fill")} data-screen={screen}>
+      <div key={screenKey(screen, data)} className={cn("screen-body page-in", study && "screen-study", fill && "screen-fill")} data-screen={screen}>
         <Suspense fallback={null}>
           {study ? <div className="screen-study-scroll" data-study-scroll>{page(route, t)}</div> : page(route, t)}
         </Suspense>

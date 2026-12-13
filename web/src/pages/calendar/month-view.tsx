@@ -26,6 +26,7 @@ import {
 
 interface MonthViewProps {
   anchor: Date;
+  onHighlightDay: (d: Date) => void;
   compact?: boolean;
   locale: string;
   todayKey: string;
@@ -47,6 +48,7 @@ const BAR_H = 22;
 
 export const MonthView = memo(function MonthView({
   anchor,
+  onHighlightDay,
   compact = false,
   locale,
   todayKey,
@@ -68,14 +70,12 @@ export const MonthView = memo(function MonthView({
   const [dropDay, setDropDay] = useState<string | null>(null);
   const [draggingEv, setDraggingEv] = useState<CalendarOccurrence | null>(null);
   const [overflow, setOverflow] = useState<{ day: string; rect: DOMRect } | null>(null);
-  const [selectedDay, setSelectedDay] = useState<string>(() => dayKey(anchor));
+  const selectedDay = dayKey(anchor);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
-
-  useEffect(() => setSelectedDay(dayKey(anchor)), [anchor]);
 
   const weeks = useMemo(() => {
     const all = monthGridDays(year, month, 0);
@@ -258,7 +258,7 @@ export const MonthView = memo(function MonthView({
                       data-selected={isSelected}
                       aria-pressed={isSelected}
                       aria-current={isToday ? "date" : undefined}
-                      onClick={() => setSelectedDay(dk)}
+                      onClick={() => onHighlightDay(d)}
                       onDoubleClick={() => onSelectDay(d)}
                       title={
                         entries.length > 0

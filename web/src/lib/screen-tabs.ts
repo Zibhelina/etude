@@ -1,7 +1,7 @@
 // The app's screens (Library, Browse, Stats, Agents…) as tabs among the Notebook's pages, on desktops. A screen tab
 // keeps the route it shows (a deck's page, a search in Browse); going somewhere from inside it changes its route, so
 // the tab is a little browser of its own. The window's address is the route of the tab in front of the focused pane.
-import { useSyncExternalStore } from "react";
+import { createContext, useSyncExternalStore } from "react";
 import { windowStore } from "@/lib/window-store";
 import { t } from "@/lib/i18n";
 import { getPluginScreenTitle } from "@/lib/plugin-ui";
@@ -38,6 +38,27 @@ function saved(): Record<string, string> {
 let routes: Record<string, string> = typeof localStorage === "undefined" ? {} : saved();
 // Made but not yet in a layout (the layout catches up a render later): `keep` leaves these alone.
 const young = new Set<string>();
+// Screen tabs unmount when hidden. Their editor must be able to defer a tab
+// switch, pane close or in-pane navigation, even when the window URL stays put.
+export const ScreenTabContext = createContext<string | null>(null);
+type ExitGuard = (leave: () => void) => void;
+const exitGuards = new Map<string, ExitGuard>();
+export function guardScreenTab(id: string, guard: ExitGuard) {
+  exitGuards.set(id, guard);
+  return () => {
+    if (exitGuards.get(id) === guard) exitGuards.delete(id);
+  };
+}
+export function hasScreenGuards() {
+  return exitGuards.size > 0;
+}
+export function requestScreenExit(ids: readonly string[], leave: () => void) {
+  for (const [index, id] of ids.entries()) {
+    const guard = exitGuards.get(id);
+    if (guard) return guard(() => requestScreenExit(ids.slice(index + 1), leave));
+  }
+  leave();
+}
 const subs = new Set<() => void>();
 function set(next: Record<string, string>) {
   routes = next;

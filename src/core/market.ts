@@ -872,7 +872,7 @@ export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
     name ||= t.name;
   } else if (kind === "deck") {
     const d = e.deck(ref);
-    content = e.exportPack({ deck: d.name, name: name || d.name });
+    content = e.exportPack({ includeMedia: false, deck: d.name, name: name || d.name });
     if (!content.items.length) throw new MarketError(`deck "${d.name}" has no active items to share`);
     delete content.exported;
     name ||= d.name.split("::").pop()!;
@@ -903,7 +903,7 @@ export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
     const shipped = e.listTypes().find((t) => t.id === ref);
     if (def.builtin && !shipped?.edited) throw new MarketError(`"${def.name}" ships with Etude already; publish your own type`);
     const n = Math.max(0, Math.min(20, input.examples ?? 3));
-    const sample = n ? e.exportPack({ query: `type:${ref}` }) : { items: [], decks: [], presets: [] };
+    const sample = n ? e.exportPack({ includeMedia: false, query: `type:${ref}` }) : { items: [], decks: [], presets: [] };
     const items = sample.items.slice(0, n);
     const used = new Set(items.flatMap((i: any) => i.deck.split("::").map((_: string, k: number, a: string[]) => a.slice(0, k + 1).join("::"))));
     content = {

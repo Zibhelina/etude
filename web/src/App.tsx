@@ -47,7 +47,7 @@ import { refreshSidebarDueBadge } from "@/lib/home";
 import { isScreenTab } from "@/lib/screen-tabs";
 import { isChatTab, useDock } from "@/lib/agent-dock";
 import { isEtudexPath, isNotesPath, isStartTabId } from "@/lib/workbench-nav";
-import { ScreenDataKey } from "@/components/screen-view";
+import { ScreenDataKey, screenKey } from "@/lib/screen-refresh";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { screenFromPath, trackScreen } from "@/lib/telemetry";
@@ -103,8 +103,8 @@ function useCollectionLaunch(skip: boolean, phone: boolean) {
 }
 
 const COLLAPSED_KEY = "etude.sidebar.collapsed";
-/** Pages that only show the collection, so a sync that brought changes can reload them safely. */
-const RELOAD_ON_SYNC = new Set(["/start", "/", "/deck", "/home", "/stats", "/agenda", "/calendar", "/more"]);
+/** Pages that can refresh when sync brings in changes. */
+const RELOAD_ON_SYNC = new Set(["/start", "/", "/deck", "/browse", "/home", "/stats", "/agenda", "/calendar", "/more"]);
 
 const NARROW = "(max-width: 1279px)";
 /** A desktop window this narrow shows the icon rail, whatever the sidebar was left as (it's still a desktop). Just under the iPad mini's 744, so tablets keep the sidebar they had. */
@@ -135,7 +135,7 @@ const ScreenSwap = memo(function ScreenSwap({ path, page, dataKey = 0, roomMode 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
-  const content = <Fragment key={screen === "/settings" ? screen : `${screen}:${dataKey}`}>{page}</Fragment>;
+  const content = <Fragment key={screenKey(screen, dataKey)}>{page}</Fragment>;
   if (roomMode === "study") {
     return (
       <div key={screen} className="page-in et-screen-in screen-study is-room" data-app-room={screen}>
@@ -496,7 +496,8 @@ export function App() {
       : null;
   useLayoutEffect(() => {
     if (path === "/archive") navigate("/?library=1&archive=1", { replace: true, top: true });
-  }, [path]);
+    if (!phone && path === "/ask") navigate("/agents" + location.search + location.hash, { replace: true, top: true });
+  }, [path, phone]);
   useLayoutEffect(() => {
     if (initialHomeDone || awaitingDesktopMigration) return;
     initialHomeDone = true;
@@ -656,7 +657,7 @@ export function App() {
       if (stop || typeof st?.received !== "number") return;
       const before = received.current;
       received.current = st.received;
-      // Changes came in: reload the page's data where nothing is being edited.
+      // Deck and Browse refresh their open editors in place.
       if (before !== null && st.received > before && RELOAD_ON_SYNC.has(pathRef.current)) setDataKey((k) => k + 1);
     };
     void run();
@@ -790,10 +791,11 @@ export function App() {
           {/* Room under the last row for the corner Minimi or ε, and on a phone for the tab island and its fade. */}
           <ScreenDataKey.Provider value={dataKey}>
           <main
+            inert={(phone && showAgentPanel) || undefined}
             className={cn(
               "min-w-0 flex-1",
               phone
-                ? path === "/course" || path === "/agenda" || path === "/calendar"
+                ? path === "/course" || path.startsWith("/plugin/") || path === "/agenda" || path === "/calendar"
                   ? "pb-0 phone:overflow-x-clip"
                   : "pb-32 phone:overflow-x-clip phone:pb-[calc(var(--tabbar-h)+2.5rem)]"
                 : onWorkbench || desktopRoomMode !== "scroll"

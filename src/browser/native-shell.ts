@@ -28,12 +28,18 @@ export function routeOf(url: string): string | null {
   else if (u.protocol === "https:" && u.host === "etude.study" && (u.pathname === "/app" || u.pathname.startsWith("/app/"))) path = u.pathname.slice(4) || "/";
   else return null;
   // Only the app's own screens; anything else lands on Decks.
-  const known = /^\/(|decks?|study|watch|browse|stats|types|market|settings|more|notes|calendar|agenda|course|start|home|plugin)(\/.*)?$/;
-  return (known.test(path) ? path : "/") + u.search;
+  const known = /^\/(decks?|study|watch|browse|stats|types|market|settings|more|notes|calendar|agenda|course|start|home|plugin|archive|ask|agents|etudex)(\/.*)?$/;
+  return path === "/" || known.test(path) ? path + u.search + u.hash : "/" + u.search;
+}
+
+// Decks and Archive share the root pathname, but Archive is a destination of its own.
+export function androidBackAction(url: Pick<Location, "pathname" | "search">, canGoBack: boolean, length: number) {
+  if (url.pathname === "/" && new URLSearchParams(url.search).get("archive") !== "1") return "exit";
+  return canGoBack && length > 1 ? "back" : "home";
 }
 
 function go(path: string) {
-  if (path === location.pathname + location.search) return;
+  if (path === location.pathname + location.search + location.hash) return;
   history.pushState(null, "", path);
   dispatchEvent(new PopStateEvent("popstate"));
 }
@@ -56,13 +62,15 @@ export async function startNativeShell() {
   App.addListener("backButton", ({ canGoBack }) => {
     // Dialogs, popovers and menus (Radix), the phone action sheets, the Market lightbox and the Ask
     // Etude sheet all close on Escape; the event goes from the focused element up to window.
-    const layer = document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [data-agent-panel]');
-    if (layer) {
+    const layer = document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [data-agent-panel]');
+    const inspector = document.querySelector("#browse-inspector:not([inert] *)");
+    if (layer || inspector?.getClientRects().length || document.documentElement.dataset.phoneDrawer === "open") {
       (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
       return;
     }
-    if (canGoBack && history.length > 1 && location.pathname !== "/") history.back();
-    else if (location.pathname !== "/") go("/");
+    const action = androidBackAction(location, canGoBack, history.length);
+    if (action === "back") history.back();
+    else if (action === "home") go("/");
     else App.exitApp();
   });
 

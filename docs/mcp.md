@@ -37,6 +37,7 @@ Options, added after `mcp`:
 - `--db <file>` or the `ETUDE_DB` environment variable: another collection (by default the one the app uses).
 - `--core` or `ETUDE_MCP_PROFILE=core`: lists the 16 everyday tools upfront (`notes_tree`, `notes_search`, `notes_read`, `notes_create`, `notes_append`, `notes_patch`, `notes_canvas`, `notes_edit`, `home_summary`, `calendar_read`, `calendar_write`, `plugins_info`, `widget_ui`, `etudim`, `etude_help`, `etude_run`) to keep the tool schema compact; the 4 deferred tools (`notes_block`, `notes_kanban`, `notes_organize`, `notes_view`) remain callable directly by name or through `etude_help` + `etude_run`.
 - `--read-only`: exposes only the 10 read-only tools (`notes_tree`, `notes_search`, `notes_read`, `home_summary`, `calendar_read`, `plugins_info`, `widget_ui`, `etudim` with `save_note` refused, `etude_help`, and `etude_run` restricted to read-only commands, `--help`, and `--dry-run`; `calendar_read`'s `export_ics` stays available as long as it does not write to disk).
+- `--slim` or `ETUDE_MCP_PROFILE=slim`: lists only `etude_help` and `etude_run`. Like `--core`, this changes discovery, not permissions: unlisted tools can still be called by name. Combine with `--read-only` to restrict writes. Explicit profile flags override the environment; `--slim` wins if both flags are given.
 
 ## The tools
 
@@ -66,6 +67,18 @@ Etude exposes **20** MCP tools by default (**16** listed upfront with `--core`, 
 | `etude_run` | Run any permitted Etude CLI command (home, decks, cards, practice/warmup, stats, themes…) and get its JSON. |
 
 Notes can be named by id, the first 8 characters of the id, exact title, path (`Fall 2026/Algorithms/Week 1`), or a local-folder `fs:` id or path inside an open folder.
+
+## Running commands
+
+Pass `etude_run` either `{"argv":["deck","list"]}` or a `batch` of 1–8 steps. Each step takes CLI words, not a shell command. Use `-` for inline input and supply that step's `stdin`. For example, to create a note and check the result in one call:
+
+```json
+{"batch":[{"argv":["note","new","Lab","--md=-"],"stdin":"Measure twice."},{"argv":["note","read","Lab"]}]}
+```
+
+The server validates the entire batch shape before running anything. It checks permissions, flags and confirmation separately for each command, in order. Each step sees previous writes. The response is `{"results":[{"ok":true,"result":...}, ...]}` in request order. On failure, the final entry is `{"ok":false,"error":"..."}` and the tool sets `isError`. Later steps are skipped; earlier writes are not rolled back. Inspect the results before retrying. Do not batch a preview with its confirmation. To use a returned ID, send a second call; there is no interpolation.
+
+After initialization with MCP 2025-06-18 or newer, JSON results also appear in `structuredContent`: objects directly, arrays and primitives under `result`. The first text block keeps the original shape for existing clients. Plain text such as help and Markdown stays text-only; batch results include such text as strings. Earlier protocol versions receive only text and `isError`.
 
 ## Prompts and resources
 

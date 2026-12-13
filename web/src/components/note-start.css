@@ -133,13 +133,13 @@
 .ns-tasks li.is-done { color: var(--muted-foreground); text-decoration: line-through; }
 .ns-tasks li.is-done .ns-box { background: var(--primary); border-color: var(--primary); }
 .ns-tasks li.is-partial .ns-box { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
-.ns-top blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--border); color: var(--muted-foreground); }
+.ns-top blockquote { margin: 0 0 10px; padding: 6px 12px; border: 1px solid var(--border); color: var(--muted-foreground); }
 .ns-top code { font: 0.88em var(--font-mono); padding: 1px 5px; border-radius: 5px; background: var(--muted); }
 .ns-top .ns-a { color: var(--primary); }
 .ns-top .ns-eq { display: block; margin: 6px 0 12px; overflow: hidden; font-size: 17px; }
 .ns-top .ns-eq .katex-display { margin: 0; text-align: left; }
 .ns-code { margin: 0 0 10px; padding: 10px 13px; overflow: hidden; white-space: pre; border-radius: 9px; background: var(--muted); font: 13px/1.6 var(--font-mono); color: var(--foreground); }
-.ns-callout { margin: 0 0 10px; padding: 9px 13px 1px; border-radius: 8px; border-left: 4px solid var(--primary); background: color-mix(in oklab, var(--primary) 10%, transparent); }
+.ns-callout { margin: 0 0 10px; padding: 9px 13px 1px; border-radius: 8px; border: 1px solid var(--primary); background: color-mix(in oklab, var(--primary) 10%, transparent); }
 .ns-callout[data-kind="warning"] { border-color: var(--warning); background: color-mix(in oklab, var(--warning) 12%, transparent); }
 .ns-callout[data-kind="danger"], .ns-callout[data-kind="error"] { border-color: var(--danger); background: color-mix(in oklab, var(--danger) 10%, transparent); }
 .ns-callout[data-kind="info"], .ns-callout[data-kind="note"] { border-color: var(--chart-2); background: color-mix(in oklab, var(--chart-2) 10%, transparent); }

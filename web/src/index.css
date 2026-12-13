@@ -4260,7 +4260,7 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .todo-spark.s1 { background: color-mix(in oklab, var(--primary) 35%, #f2b544); }
 .todo-spark.s2 { background: color-mix(in oklab, var(--primary) 35%, #a98bf0); }
 .todo-strike { border-radius: 1px; }
-.note-prose blockquote { border-left: 3px solid var(--foreground); padding-left: 1em; margin-left: 0.1em; color: color-mix(in oklab, var(--foreground) 85%, transparent); }
+.note-prose blockquote { border: 1px solid var(--border); padding: 0.5em 1em; margin-left: 0.1em; color: color-mix(in oklab, var(--foreground) 85%, transparent); }
 .note-prose hr { border: 0; border-top: 1px solid var(--border); margin: 1.4em 0; }
 .note-prose.ProseMirror-focused hr.ProseMirror-selectednode { border-top-color: var(--highlight); }
 .note-prose a { color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--foreground) 35%, transparent); text-underline-offset: 3px; cursor: text; }

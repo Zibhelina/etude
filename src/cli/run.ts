@@ -15,7 +15,7 @@ import { VERSION } from "./version.ts";
 export { VERSION };
 
 export interface Io {
-  stdout(s: string): void;
+  stdout(s: string, format?: "json"): void;
   stderr(s: string): void;
   /** Reads all of stdin. */
   stdin(): string;
@@ -409,5 +409,5 @@ function print(io: Io, v: unknown, format: string | undefined, pretty: boolean) 
       return;
     }
   }
-  io.stdout(JSON.stringify(v, null, pretty ? 2 : undefined) + "\n");
+  io.stdout(JSON.stringify(v, null, pretty ? 2 : undefined) + "\n", "json");
 }

@@ -24,12 +24,21 @@
 .db-ui .db-date-head > button[aria-pressed=true]:not(:hover) { color:var(--foreground);background:none; }
 .db-ui .db-date-head > button[aria-pressed=true]:hover { color:var(--foreground);background:var(--hover); }
 .db-ui button:active:not(:disabled) { transform:scale(.97); }
-.db-ui :is(button,summary,[role=button],input,textarea,select):focus-visible { outline:2px solid var(--primary);outline-offset:-2px; }
+.db-ui :is(button,summary,[role=button]):focus-visible { outline:2px solid var(--primary);outline-offset:-2px; }
+.db-ui :is(input:not([type=checkbox],[type=file]),textarea,select):focus-visible { outline:none;border-color:var(--primary);box-shadow:0 0 0 1px var(--primary); }
 .db-ui :is(input:not([type=checkbox],[type=file]),textarea,select) {
   min-width:0;max-width:100%;background:var(--et-input-bg);border:1px solid var(--et-tile-border);
   border-radius:10px;min-height:var(--touch);padding:6px 10px;font-size:inherit;line-height:1.4;color:var(--foreground);
 }
-.db-ui select {cursor:pointer;max-width:100%;text-overflow:ellipsis;}
+.db-ui select {
+  appearance:none;-webkit-appearance:none;cursor:pointer;max-width:100%;text-overflow:ellipsis;
+  padding:6px 32px 6px 11px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b6b68' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;background-size:14px 14px;
+}
+html.dark .db-ui select {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
 .db-ui option {background:var(--card);color:var(--foreground)}
 .db-ui input[type=checkbox]{width:15px;height:15px;accent-color:var(--primary);cursor:pointer;flex-shrink:0}
 .db-ui label { display:flex;align-items:center;gap:10px;min-height:var(--touch);color:var(--quiet); }

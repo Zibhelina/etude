@@ -87,7 +87,9 @@ function splitDaySlots<T extends ChatGroupItem>(items: T[], stepIndex = 0): DayS
   const orderedSlots = [...bySlot.entries()].sort((a, b) => b[0] - a[0]);
   const out: DaySlot<T>[] = [];
   for (const [slot, slotItems] of orderedSlots) {
-    if (slotItems.length > CHAT_CHUNK_MAX && stepIndex + 1 < DAY_STEPS_MIN.length) {
+    // The repeated hour on a fall-back day is chronological only as a single bucket.
+    const repeated = step === 60 && new Date(slotItems[0].updated).getTimezoneOffset() !== new Date(slotItems[slotItems.length - 1].updated).getTimezoneOffset();
+    if (!repeated && slotItems.length > CHAT_CHUNK_MAX && stepIndex + 1 < DAY_STEPS_MIN.length) {
       out.push(...splitDaySlots(slotItems, stepIndex + 1));
     } else {
       out.push({ startMin: slot * step, endMin: Math.min(1440, (slot + 1) * step), items: slotItems });

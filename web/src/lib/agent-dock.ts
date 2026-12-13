@@ -26,6 +26,7 @@ interface DockState {
   slots: Record<string, HTMLElement | null>;
   /** Which chats are in front in their pane (the others keep working out of sight). */
   shown: Record<string, boolean>;
+  focused: string | null;
 }
 
 const KEY = "etude.agent.docked";
@@ -37,7 +38,7 @@ function saved(): DockedChat[] {
   return [];
 }
 
-let state: DockState = { chats: typeof localStorage === "undefined" ? [] : saved(), metas: {}, slots: {}, shown: {} };
+let state: DockState = { chats: typeof localStorage === "undefined" ? [] : saved(), metas: {}, slots: {}, shown: {}, focused: null };
 const subs = new Set<() => void>();
 function set(next: DockState) {
   if (next === state) return;
@@ -49,6 +50,9 @@ function set(next: DockState) {
 const subscribe = (f: () => void) => (subs.add(f), () => void subs.delete(f));
 export const useDock = () => useSyncExternalStore(subscribe, () => state);
 export const dockState = () => state;
+export function frontDockedChat({ chats, shown, focused }: DockState) {
+  return chats.find((c) => c.key === focused && shown[c.key]) ?? chats.find((c) => shown[c.key]) ?? null;
+}
 
 // A chat on its way to the Notebook from another screen: the Notebook opens it when it shows.
 let waiting: string[] = [];
@@ -80,7 +84,7 @@ export const dock = {
     const { [key]: _v, ...shown } = state.shown;
     nodes.get(key)?.remove();
     nodes.delete(key);
-    set({ chats: state.chats.filter((c) => c.key !== key), metas, slots, shown });
+    set({ chats: state.chats.filter((c) => c.key !== key), metas, slots, shown, focused: state.focused === key ? null : state.focused });
   },
   /** Chats whose tab is gone (closed in the Notebook) leave. */
   keep(keys: Set<string>) {
@@ -99,6 +103,9 @@ export const dock = {
   setSlot(key: string, el: HTMLElement | null) {
     if ((state.slots[key] ?? null) === el) return;
     set({ ...state, slots: { ...state.slots, [key]: el } });
+  },
+  setFocused(key: string | null) {
+    if (state.focused !== key) set({ ...state, focused: key });
   },
   setShown(key: string, on: boolean) {
     if (!!state.shown[key] === on) return;

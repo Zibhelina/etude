@@ -79,7 +79,8 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile, presencePr
   // The corner shows whoever this chat is with, while it's open (App.tsx).
   useEffect(() => onProfile?.(chat.profile.id), [chat.profile.id]);
   const { conv, profile, live, busy, scroller, fileInput, stick, openConv, addFiles, answer, undo, edit, removeConv, notConfigured, messages, empty, suggest } = chat;
-  const richHost = useMemo(() => ({ conv: conv?.id ?? "", send: suggest }), [conv?.id, suggest]);
+  const richSend = notConfigured || busy || !chat.ready ? undefined : suggest;
+  const richHost = useMemo(() => ({ conv: conv?.id ?? "", send: richSend }), [conv?.id, richSend]);
   const fun = useFunMode();
   const minimi = profile.id === MINIMI_PROFILE_ID;
   const card = useRef<HTMLDivElement>(null);
@@ -176,7 +177,7 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile, presencePr
       )}
 
       <div className="shrink-0 pt-4">
-        <Composer chat={chat} phone={false} below onDelete={conv ? () => (removeConv(conv.id), openConv(null)) : undefined} />
+        <Composer chat={chat} phone={false} below onDelete={conv ? () => void removeConv(conv.id) : undefined} />
       </div>
     </div>
   );

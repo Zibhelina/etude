@@ -66,7 +66,7 @@ export function richSegments(text: string, live = false): Seg[] {
     if (md.join("\n").trim()) out.push({ kind: "md", text: md.join("\n") });
     md = [];
   };
-  const lines = text.split("\n");
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const row = ROW_OPEN.exec(line);
@@ -103,6 +103,9 @@ export function richSegments(text: string, live = false): Seg[] {
       if (boxSegs.length) {
         flush();
         out.push({ kind: "aside", aside: boxSegs, body: richSegments(body.join("\n"), live && k >= lines.length), side: a.side === "left" ? "left" : "right", width });
+      } else if (body.length) {
+        flush();
+        out.push(...richSegments(body.join("\n"), live && k >= lines.length));
       }
       i = k;
       continue;
@@ -325,6 +328,28 @@ function chartColor(v: unknown): string | undefined {
 }
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : NaN);
 
+/** Enclose both extrema. Counting indices avoids stalled additions at large offsets. */
+export function chartTicks(lo: number, hi: number, want = 4): number[] {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
+  if (lo === hi) {
+    const span = Math.max(1, Math.abs(lo) * 0.01);
+    if (Number.isFinite(hi + span)) hi += span;
+    else lo -= span;
+  }
+  const raw = (hi - lo) / want;
+  if (!Number.isFinite(raw) || raw <= 0) return [lo, hi];
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  const first = Math.floor(lo / step);
+  const last = Math.ceil(hi / step);
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || last <= first) return [lo, hi];
+  const out = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+  if (!out.every(Number.isFinite) || out.some((v, i) => i > 0 && v <= out[i - 1])) return [lo, hi];
+  out[0] = Math.min(lo, out[0]);
+  out[out.length - 1] = Math.max(hi, out[out.length - 1]);
+  return out;
+}
+
 /** The forms a chart can be written in, as one. Null when there's nothing to draw. */
 export function chartSpec(body: string): ChartSpec | null {
   let j: any;
@@ -335,7 +360,9 @@ export function chartSpec(body: string): ChartSpec | null {
   }
   if (!j || typeof j !== "object") return null;
   const type = ["line", "bar", "hbar", "area", "pie", "donut", "scatter"].includes(j.type) ? j.type : "bar";
-  let x: string[] = (j.x ?? j.labels ?? j.categories ?? []).map(String);
+  const labels = j.x ?? j.labels ?? j.categories ?? [];
+  if (!Array.isArray(labels)) return null;
+  let x: string[] = labels.map(String);
   let series: Series[] = [];
   const points: NonNullable<ChartSpec["points"]> = [];
   const raw = Array.isArray(j.series) ? j.series : j.data !== undefined ? [{ name: j.name ?? "", data: j.data, color: j.color }] : j.y !== undefined ? [{ name: j.name ?? "", data: j.y, color: j.color }] : j.values !== undefined ? [{ name: j.name ?? "", data: j.values, color: j.color }] : [];
@@ -346,8 +373,9 @@ export function chartSpec(body: string): ChartSpec | null {
     let d = s?.data ?? s?.values ?? s;
     if (d && !Array.isArray(d) && typeof d === "object") {
       // {"A": 1, "B": 2}
-      if (!x.length) x = Object.keys(d);
-      d = Object.values(d);
+      const keys = new Set(x);
+      for (const key of Object.keys(d)) if (!keys.has(key)) x.push(key);
+      d = x.map((key) => Object.hasOwn(d, key) ? d[key] : NaN);
     }
     if (!Array.isArray(d)) continue;
     const mk = (vals: number[]): Series => ({ name, data: vals, ...(color ? { color } : {}), ...(sType ? { type: sType } : {}) });

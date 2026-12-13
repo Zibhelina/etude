@@ -14,7 +14,7 @@ import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
 import { navigate, withBase } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
 import { api, type LocalFolder, type NoteDoc } from "@/lib/api";
-import { answerSpec, chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, shownFileName, type Seg } from "@/lib/agent-rich";
+import { answerSpec, chartSpec, chartTicks, isLocalPath, localFileLinks, PALETTE, richSegments, shownFileName, type Seg } from "@/lib/agent-rich";
 import { IN_CARD_FLATTEN_CSS, widgetLookCss } from "./widget-ui-kit";
 
 export { richSegments };
@@ -506,17 +506,27 @@ function UrlWidget({ url, height, bare = false }: { url: string; height?: number
   const frame = useRef<HTMLIFrameElement>(null);
   const [h, setH] = useState(height ?? 360);
   const own = url.startsWith("/");
+  const lastSent = useRef(0);
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return;
       const d = e.data;
       if (d?.lotus === 1 && d.type === "resize" && typeof d.height === "number" && d.height > 0 && d.view !== 0) setH(Math.max(80, Math.min(1400, d.height)));
-      else if (d?.lotus === 1 && d.type === "submit" && typeof d.text === "string") sendRef.current(d.text);
+      else if (d?.lotus === 1 && d.type === "submit" && typeof d.text === "string") {
+        if (own) {
+          if (e.origin !== location.origin) return;
+        } else {
+          const now = Date.now();
+          if (document.activeElement !== frame.current || !navigator.userActivation?.isActive || now - lastSent.current < 1000) return;
+          lastSent.current = now;
+        }
+        sendRef.current(d.text);
+      }
       else if (d?.etudeEmbed === 1 && typeof d.height === "number" && d.height > 0 && d.view !== 0) setH(Math.max(80, Math.min(1400, d.height)));
     };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
-  }, []);
+  }, [own]);
   // Only Etude's own /embed route runs as the app (normalized via URL to stop /embed/../settings traversal).
   // External URLs must be http(s) and must never share the app's origin when allow-same-origin is granted.
   let safeUrl: string | null = null;
@@ -682,7 +692,8 @@ function AnswerCard({ body }: { body: string }) {
   const hash = useMemo(() => hashStr(body), [body]);
   const initialSaved = useMemo(() => readAnswerState(host.conv, host.message, hash), [host.conv, host.message, hash]);
   const [doc, setDoc] = useState<NoteDoc>(() => initialSaved?.doc ?? initialAnswerDoc(spec.initial));
-  const [submitted, setSubmitted] = useState(() => initialSaved?.submitted ?? false);
+  const [sentDoc, setSentDoc] = useState(() => initialSaved?.submitted ? initialSaved.doc : null);
+  const submitted = !!sentDoc;
   const [editing, setEditing] = useState(() => !(initialSaved?.submitted ?? false));
   const editorRef = useRef<NoteEditorHandle | null>(null);
   const bodyKeyRef = useRef(`${host.conv}|${host.message ?? "live"}|${hash}`);
@@ -698,7 +709,7 @@ function AnswerCard({ body }: { body: string }) {
     const nextDoc = saved?.doc ?? initialAnswerDoc(spec.initial);
     setDoc(nextDoc);
     editorRef.current?.replace(nextDoc);
-    setSubmitted(saved?.submitted ?? false);
+    setSentDoc(saved?.submitted ? nextDoc : null);
     setEditing(!(saved?.submitted ?? false));
   }, [host.conv, host.message, hash, spec.initial]);
 
@@ -706,10 +717,10 @@ function AnswerCard({ body }: { body: string }) {
     if (!host.conv) return;
     try {
       const key = `etude.answer:${host.conv}:${host.message ?? "live"}:${hash}`;
-      sessionStorage.setItem(key, JSON.stringify({ doc, submitted }));
+      sessionStorage.setItem(key, JSON.stringify({ doc: sentDoc ?? doc, submitted }));
       if (host.message != null) sessionStorage.removeItem(`etude.answer:${host.conv}:live:${hash}`);
     } catch {}
-  }, [host.conv, host.message, hash, doc, submitted]);
+  }, [host.conv, host.message, hash, doc, submitted, sentDoc]);
 
   const markdown = useMemo(() => docToMarkdown(doc as any).trim(), [doc]);
   const canSend = Boolean(host.send && markdown.length > 0);
@@ -719,7 +730,7 @@ function AnswerCard({ body }: { body: string }) {
     if (!text || !host.send) return;
     setDoc(latest);
     send(text);
-    setSubmitted(true);
+    setSentDoc(latest);
     setEditing(false);
   }, [doc, host.send, send]);
 
@@ -762,7 +773,11 @@ function AnswerCard({ body }: { body: string }) {
       {!lockedView && (
         <div className="achat-answer-foot">
           {submitted && (
-            <button type="button" onClick={() => setEditing(false)} className="achat-answer-ghost">
+            <button type="button" onClick={() => {
+              setDoc(sentDoc);
+              editorRef.current?.replace(sentDoc);
+              setEditing(false);
+            }} className="achat-answer-ghost">
               {t("agent.rich.answerCancel")}
             </button>
           )}
@@ -796,17 +811,6 @@ function Media({ src, alt }: { src: string; alt: string }) {
 }
 
 // ------------------------------------------------------------------ charts
-
-/** Round steps for an axis from lo to hi. */
-function ticks(lo: number, hi: number, want = 4): number[] {
-  if (lo === hi) hi = lo + 1;
-  const raw = (hi - lo) / want;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
-  const out: number[] = [];
-  for (let v = Math.floor(lo / step) * step; v <= hi + step * 0.5; v += step) out.push(Number(v.toFixed(10)));
-  return out;
-}
 
 const short = (v: number) => {
   const a = Math.abs(v);
@@ -1022,7 +1026,8 @@ function Chart({ body }: { body: string }) {
     if (spec.target) vals.push(spec.target.value);
     const lo0 = vals.length ? Math.min(...vals) : 0;
     const hi0 = vals.length ? Math.max(...vals) : 1;
-    const yt = ticks(hasBars || type === "area" || lo0 >= 0 ? Math.min(0, lo0) : lo0, hi0);
+    const baseline = hasBars || type === "area";
+    const yt = chartTicks(Math.min(0, lo0), baseline ? Math.max(0, hi0) : hi0);
     const lo = yt[0];
     const hi = yt[yt.length - 1];
     const left = 10 + Math.max(...yt.map((t) => tick(t).length)) * 6.5;
@@ -1033,7 +1038,7 @@ function Chart({ body }: { body: string }) {
     const ph = H - top - bottom;
     const Y = (v: number) => top + ph - ((v - lo) / (hi - lo || 1)) * ph;
     const xs = scatter ? pts.flatMap(({ p }) => p.data.map((d) => d[0])) : [];
-    const xt = scatter ? ticks(Math.min(...xs), Math.max(...xs), Math.max(2, Math.floor(pw / 72))) : [];
+    const xt = scatter ? chartTicks(Math.min(...xs), Math.max(...xs), Math.max(2, Math.floor(pw / 72))) : [];
     const band = pw / Math.max(1, n);
     const X = scatter
       ? (v: number) => left + ((v - xt[0]) / (xt[xt.length - 1] - xt[0] || 1)) * pw

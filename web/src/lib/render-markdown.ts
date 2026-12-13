@@ -18,14 +18,16 @@ const TOKEN = /<(?:[^>"']|"[^"]*"|'[^']*')*>|[^<]+|</g;
 
 export function renderMarkdown(text: string, purify: DOMPurify): string {
   const stash: string[] = [];
+  const original: string[] = [];
   const code: string[] = [];
   // Code keeps its dollar signs: set it aside before looking for math. Placeholder lookalikes typed by
   // the user are dropped first so they can't point at another formula.
-  const guarded = text.replace(/[\uE000\uE001\u0001]/g, "").replace(CODE, (m) => `\u0001${code.push(m) - 1}\u0001`);
+  const guarded = text.replace(/\r\n?/g, "\n").replace(/[\uE000\uE001\u0001]/g, "").replace(CODE, (m) => `\u0001${code.push(m) - 1}\u0001`);
   const src = guarded.replace(MATH, (m) => {
     const display = m.startsWith("$$") || m.startsWith("\\[");
     const body = m.startsWith("$$") || m.startsWith("\\[") || m.startsWith("\\(") ? m.slice(2, -2) : m.slice(1, -1);
     // trust: false (the default) keeps \href, \url and \html* commands from producing links or raw HTML.
+    original.push(m);
     stash.push(katex.renderToString(body.trim(), { displayMode: display, throwOnError: false, strict: "ignore", trust: false }));
     return `${OPEN}${stash.length - 1}${CLOSE}`;
   });
@@ -34,5 +36,16 @@ export function renderMarkdown(text: string, purify: DOMPurify): string {
   const clean = sanitizeHtml(purify, html);
   // KaTeX's own markup goes back only where the placeholder sits in text; one that ended up inside a tag
   // (a link target, say) is dropped, so formula HTML never lands in an attribute.
-  return clean.replace(TOKEN, (tok) => (tok.startsWith("<") ? tok.replace(SLOT, "") : tok.replace(SLOT, (_, i) => stash[Number(i)] ?? "")));
+  let codeDepth = 0;
+  return clean.replace(TOKEN, (tok) => {
+    if (tok.startsWith("<")) {
+      if (/^<code[ >]/.test(tok)) codeDepth++;
+      if (tok === "</code>") codeDepth--;
+      return tok.replace(SLOT, "");
+    }
+    // Marked also recognizes indented and nested code that didn't match the fence guard.
+    return tok.replace(SLOT, (_, i) => codeDepth
+      ? (original[Number(i)] ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+      : stash[Number(i)] ?? "");
+  });
 }

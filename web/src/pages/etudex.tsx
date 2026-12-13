@@ -94,6 +94,10 @@ function isSoleBlankChat(p: PaneNode | undefined): boolean {
 /** Leaf subscriber updating the reactive sidebar status store without re-rendering EtudexPage on chat meta ticks. */
 function EtudexStatusSync({ layout }: { layout: Layout }) {
   const d = useDock();
+  const tab = focusedPane(layout).active;
+  useLayoutEffect(() => {
+    dock.setFocused(isChatTab(tab) ? chatKey(tab) : null);
+  }, [tab]);
   useEffect(() => {
     setEtudexStatus(computeEtudexStatus(layout, d.metas, d.chats));
   }, [layout, d.metas, d.chats]);

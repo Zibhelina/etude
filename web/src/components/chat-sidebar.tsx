@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { agentApi, agentKeptSession, DATA_EVENT, type Conversation } from "@/lib/agent";
-import { announceChat, CHAT_CHANGED_EVENT, dock, etudexSide, requestChat, useDock } from "@/lib/agent-dock";
+import { announceChat, CHAT_CHANGED_EVENT, dock, etudexSide, frontDockedChat, requestChat, useDock } from "@/lib/agent-dock";
 import { openScreen } from "@/lib/screen-tabs";
 import { appPath, navigate } from "@/lib/router";
 import { isEtudexPath } from "@/lib/workbench-nav";
@@ -103,10 +103,10 @@ const ChatRow = memo(function ChatRow({
           <span className={cn("block truncate text-[13.5px]", !drawer && (isActive ? "font-semibold text-foreground" : "text-foreground/85"))} data-chat-title>{snippet && searchQuery ? <Marked text={chatTitle} q={searchQuery} /> : chatTitle}</span>
           {snippet && <span className="csb-snippet">{snippet}</span>}
         </span>
-        {(isBusy || isPinned) && (
+        {(drawer || isBusy || isPinned) && (
           <span className="csb-count shrink-0">
             {isBusy ? <Loader2 className="size-3.5 animate-spin text-primary" aria-label={t("agent.sidebar.writingReplyAria")} />
-              : <Pin className="size-3 text-primary" />}
+              : isPinned ? <Pin className="size-3 text-primary" /> : null}
           </span>
         )}
       </button>
@@ -393,6 +393,19 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     [people, showAllPeople, quietIds],
   );
   const shown = useMemo(() => convs.filter((c) => !who || c.profile === who), [convs, who]);
+  // A quiet drawer may have no list changes at all when the local date rolls over.
+  const [today, setToday] = useState(() => new Date().toDateString());
+  useEffect(() => {
+    const next = new Date();
+    next.setHours(24, 0, 0, 0);
+    const check = () => setToday(new Date().toDateString());
+    const timer = window.setTimeout(check, next.getTime() - Date.now());
+    window.addEventListener("focus", check);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [today]);
   const { groups, hasMoreChats, remainingChats } = useMemo(() => {
     const now = new Date();
     if (inFlyout) {
@@ -439,7 +452,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     }
     const remaining = Math.max(0, ordered.length - windowed.length);
     return { groups: out, hasMoreChats: remaining > 0, remainingChats: remaining };
-  }, [shown, pins, locale, visibleLimit, inFlyout, openSet, runningSet]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown, pins, locale, visibleLimit, inFlyout, openSet, runningSet, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
@@ -458,8 +471,15 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     try {
       onRenamedRef.current(await agentApi.pin(c.id, next));
     } catch (e) {
-      setPins((p) => ({ ...p, [c.id]: !next }));
       toast.error(t("agent.sidebar.pinFailed"), { description: (e as Error).message });
+    } finally {
+      // Once the request settles, the list owns the pin again, including changes in other tabs.
+      setPins((p) => {
+        if (p[c.id] !== next) return p;
+        const updated = { ...p };
+        delete updated[c.id];
+        return updated;
+      });
     }
   }, [t]);
   const rename = useCallback(async (c: Conversation, title: string | null) => {
@@ -795,7 +815,7 @@ export function SidebarChatsPanel({
     };
   }, [isShown]);
 
-  const frontChat = docked.chats.find((c) => docked.shown[c.key]) ?? null;
+  const frontChat = frontDockedChat(docked);
   const openChatIds = useMemo(
     () => docked.chats.map((c) => c.conv).filter((id): id is string => typeof id === "string" && id.length > 0),
     [docked.chats],

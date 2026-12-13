@@ -956,7 +956,9 @@ export const MessageView = memo(function MessageView({ m, conv, last, launch, on
   return <AssistantMessageView m={m} conv={conv} last={last} onUndo={onUndo} />;
 });
 
-export const LiveView = memo(function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolItem, allow: boolean, optionId?: string): void }) {
+type AnswerTool = (item: ToolItem, allow: boolean, optionId?: string) => Promise<boolean>;
+
+export const LiveView = memo(function LiveView({ live, onAnswer }: { live: Live; onAnswer: AnswerTool }) {
   const { t } = useI18n();
   const bubble = useContext(BubbleContext);
   const waiting = live.items.some((i) => i.type === "tool" && i.status === "waiting");
@@ -1043,7 +1045,7 @@ function DeferredItems({ message, items }: { message: Message; items: Item[] }) 
   return <Items items={resolved ?? items} pending={resolved ? undefined : pending} />;
 }
 
-export const Items = memo(function Items({ items, onAnswer, live = false, pending }: { items: Item[]; onAnswer?(item: ToolItem, allow: boolean, optionId?: string): void; live?: boolean; pending?: React.ReactNode }) {
+export const Items = memo(function Items({ items, onAnswer, live = false, pending }: { items: Item[]; onAnswer?: AnswerTool; live?: boolean; pending?: React.ReactNode }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   const rich = useContext(RichContext);
@@ -1432,9 +1434,18 @@ function useDangerText() {
   return useReadableOn("--destructive");
 }
 
-export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item: ToolItem, allow: boolean): void }) {
-  const { t } = useI18n();
+function useToolAnswer(item: ToolItem, onAnswer: AnswerTool) {
   const [sent, setSent] = useState(false);
+  const answer = async (allow: boolean, optionId?: string) => {
+    setSent(true);
+    if (!(await onAnswer(item, allow, optionId))) setSent(false);
+  };
+  return { sent, answer };
+}
+
+export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer: AnswerTool }) {
+  const { t } = useI18n();
+  const { sent, answer } = useToolAnswer(item, onAnswer);
   const dangerText = useDangerText();
   const [open, setOpen] = useState(true);
   const label = item.label.replace(/^etude /, "").replace(/ --yes\b/, "");
@@ -1471,10 +1482,10 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
         </div>
       </UiSmoothFold>
       <div className="mt-3 flex justify-end gap-2">
-        <Button size="sm" variant="ghost" disabled={sent} onClick={() => (setSent(true), onAnswer(item, false))}>
+        <Button size="sm" variant="ghost" disabled={sent} onClick={() => answer(false)}>
           {t("agent.confirm.cancel")}
         </Button>
-        <Button size="sm" variant="destructive" disabled={sent} className="bg-destructive hover:bg-destructive/90 dark:bg-destructive" style={{ color: dangerText }} onClick={() => (setSent(true), onAnswer(item, true))}>
+        <Button size="sm" variant="destructive" disabled={sent} className="bg-destructive hover:bg-destructive/90 dark:bg-destructive" style={{ color: dangerText }} onClick={() => answer(true)}>
           {item.action ?? t("agent.confirm.run")}
         </Button>
       </div>
@@ -1483,13 +1494,13 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
 }
 
 /** An external agent asking before a step: what it wants to do, and its own options as buttons. */
-export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(item: ToolItem, allow: boolean, optionId?: string): void }) {
+export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer: AnswerTool }) {
   const { t } = useI18n();
-  const [sent, setSent] = useState(false);
+  const { sent, answer } = useToolAnswer(item, onAnswer);
   const [open, setOpen] = useState(false);
   const bubble = useContext(BubbleContext);
   const options = item.options ?? [];
-  const pick = (o: { id: string; kind: string }) => (setSent(true), onAnswer(item, o.kind.startsWith("allow"), o.id));
+  const pick = (o: { id: string; kind: string }) => answer(o.kind.startsWith("allow"), o.id);
   return (
     <div className={cn("p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.permission.cardAria")} aria-describedby={`pm-${item.id}`} data-agent-permission>
       <p id={`pm-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">

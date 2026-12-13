@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
+import createDOMPurify from "dompurify";
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,8 +12,12 @@ import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import { NoteTaskItem } from "../web/src/editor/note-task-item.ts";
 import { NoteSaver } from "../web/src/lib/note-saver.ts";
+import { buildDrawerChatGroups } from "../web/src/lib/chat-groups.ts";
+import { chartSpec, chartTicks, richSegments } from "../web/src/lib/agent-rich.ts";
+import { renderMarkdown } from "../web/src/lib/render-markdown.ts";
 import { merge3 } from "../src/core/doc-merge.ts";
 
+process.env.TZ = "America/New_York";
 const noop = () => {};
 const dom = new JSDOM("<!doctype html><main></main>", { url: "https://example.test/" });
 const { window } = dom;
@@ -260,4 +265,202 @@ test("archive undo retains later edits and does not duplicate manually restored 
   assert.deepEqual(next.archived, ["4"]);
   assert.equal(restore(next, original, 0, "1"), next);
   assert.deepEqual(restore(edited, { id: "b", cards: ["1", "2"] }, 0, "2").columns[0].cards, ["1", "2", "3"]);
+});
+
+test("drawer replacement follows focus when two panes are visible", () => {
+  const front = webFunction("lib/agent-dock.ts", "frontDockedChat", "// A chat on its way");
+  const state = { chats: [{ key: "a" }, { key: "b" }], shown: { a: true, b: true }, focused: "b" };
+  assert.equal(front(state).key, "b");
+  state.shown.b = false;
+  assert.equal(front(state).key, "a");
+});
+
+test("fall-back hour subdivision never reorders the conversation history", () => {
+  const now = new Date("2025-11-02T06:55:00Z");
+  const items = Array.from({ length: 16 }, (_, i) => ({ id: String(i), updated: new Date(+now - i * 420_000).toISOString() }));
+  const { groups } = buildDrawerChatGroups({
+    now, items, runningIds: new Set(), activeIds: new Set(), visibleLimit: 80, isPinned: () => false,
+    labels: { active: "", pinned: "", today: "", yesterday: "", prev7Days: "", older: "" },
+    fmt: { weekday: String, month: String, monthDay: String },
+  });
+  assert.deepEqual(groups.flatMap((g) => g.items), items);
+});
+
+test("chart bounds, malformed labels and keyed categories", () => {
+  assert.equal(chartSpec('{"x":"day","data":[3]}'), null);
+  const chart = chartSpec('{"series":[{"data":{"a":1,"b":2}},{"data":{"b":3,"a":4,"c":5}}]}')!;
+  assert.deepEqual(chart.x, ["a", "b", "c"]);
+  assert.deepEqual(chart.series[1].data, [4, 3, 5]);
+  for (const [lo, hi] of [[0, 12], [-3, 23], [0, 1e-12], [1e16, 1e16], [1e16, 1e16 + 2]]) {
+    const ticks = chartTicks(lo, hi);
+    assert.ok(ticks.length >= 2 && ticks.length <= 7);
+    assert.ok(ticks[0] <= lo && ticks.at(-1)! >= hi);
+    assert.ok(ticks.every((v, i) => Number.isFinite(v) && (!i || ticks[i - 1] < v)));
+  }
+});
+
+test("an empty aside preserves the following text and rich blocks", () => {
+  assert.deepEqual(richSegments(':::aside\r\n:::\r\nbody\r\n::answer{}\r\n:::clear\r\nend').map((s) => s.kind), ["md", "answer", "md"]);
+});
+
+test("code preserves literal math and escaped markup while the following formula renders", () => {
+  const purify = createDOMPurify(window as any);
+  for (const code of ["  ```txt\n  $x$\n  ```", "    $x$", "> ```\n> $x$\n> ```", "```js\r\n$x$\r\n```"]) {
+    const fragment = JSDOM.fragment(renderMarkdown(code + "\n\n$y$", purify));
+    assert.equal(fragment.querySelector("code")?.textContent?.trim(), "$x$");
+    assert.equal(fragment.querySelectorAll(".katex").length, 1);
+  }
+  const literal = JSDOM.fragment(renderMarkdown("    $<b>x</b>$", purify));
+  assert.equal(literal.querySelector("code")?.textContent?.trim(), "$<b>x</b>$");
+});
+
+test("a stale chat cannot replace its successor, keep reload blocked, or transfer pending files", async () => {
+  const root = createRoot(window.document.querySelector("main")!);
+  const conversation = (id: string) => ({ id, messages: [], profile: "p", running: null });
+  let busy!: () => boolean;
+  let chat: any;
+  let follow!: (event: object) => void;
+  const transport: Record<string, (...args: any[]) => any> = {
+    list: async () => ({ conversations: [] }), models: async () => ({}), controls: async () => ({ controls: [] }),
+    get: async (id) => conversation(id),
+    follow: async (_, fn, signal) => {
+      follow = fn;
+      await new Promise((resolve) => signal.addEventListener("abort", resolve));
+    },
+    send: async (id, _, fn) => fn({ type: "start", turnId: "t", conversation: conversation(id), userMessage: { id: 1 } }),
+    upload: async (id, file) => ({ id: file.name, conversationId: id }),
+    confirm: async () => { throw new Error("offline"); },
+    remove: async () => { throw new Error("offline"); },
+  };
+  const useChat = webFunction("components/agent-panel.tsx", "useAgentChat", "const noop =", {
+    agentApi: transport, usePhone: noop, useAgentProfiles: noop, useAiConsent: () => ({}),
+    profileFrom: () => ({ brain: { kind: "model" }, available: true, id: "p" }), readRecentFolders: () => [],
+    useAgentReadiness: () => ({ status: "ready" }), permissionStore: { subscribe: noop, get: () => "" },
+    holdReload: (check: () => boolean) => { busy = check; }, btwQuestion: () => null,
+    peekAsked: noop, peekAskedPrefill: noop, t: String, appPath: noop, currentView: noop,
+    location: window.location, toast: Object.assign(() => {}, { error: noop }), agentKeptSession: noop, asksAiConsent: () => false,
+  });
+  function Panel() {
+    chat = useChat({ store: { get: () => null, set: noop }, lastWith: false, takeAsk: false, onClose: noop, onChanged: noop, active: false });
+    return null;
+  }
+  await act(async () => root.render(React.createElement(Panel)));
+  try {
+    await act(() => chat.openConv("a"));
+    await act(() => chat.setText("hello"));
+    const recovery = Promise.withResolvers<object>();
+    transport.get = async (id) => id === "a" ? recovery.promise : conversation(id);
+    let sending!: Promise<void>;
+    await act(async () => { sending = chat.send(); });
+    assert.ok(chat.busy);
+    await act(() => chat.openConv("b"));
+    assert.equal(chat.busy, false);
+    await act(async () => { recovery.resolve(conversation("a")); await sending; });
+    assert.equal(chat.conv.id, "b");
+
+    transport.get = async (id) => ({ ...conversation(id), running: "turn" });
+    await act(() => chat.openConv("c"));
+    assert.ok(busy());
+    assert.equal(await chat.answer({ id: "step" }, true), false);
+    transport.confirm = async () => {};
+    assert.equal(await chat.answer({ id: "step" }, true), true);
+    await act(async () => follow({ type: "done", message: { id: 2 } }));
+    assert.equal(chat.busy, false);
+    assert.equal(busy(), false);
+
+    await act(() => chat.openConv("d"));
+    const steering = Promise.withResolvers<object>();
+    transport.steer = () => steering.promise;
+    await act(() => chat.setText("reply"));
+    let steered!: Promise<void>;
+    await act(async () => { steered = chat.steer(); });
+    await act(() => chat.openConv(null));
+    assert.equal(chat.conv, null);
+    await act(async () => { steering.resolve({ steered: false }); await steered; });
+    assert.equal(chat.text, "");
+
+    const creation = Promise.withResolvers<object>();
+    let created = 0;
+    let uploads!: Promise<unknown>;
+    transport.create = () => { created++; return creation.promise; };
+    await act(async () => {
+      uploads = Promise.all(["1", "2"].map((name) => chat.addFiles([{ name, size: 1 }])));
+    });
+    assert.equal(created, 1);
+    assert.equal(chat.ready, false);
+    await act(async () => { creation.resolve(conversation("e")); await uploads; });
+    await act(() => chat.openConv("e"));
+    assert.deepEqual(chat.atts.map((a: any) => a.conversationId), ["e", "e"]);
+    assert.equal(await chat.removeConv("e"), false);
+    assert.equal(chat.conv.id, "e");
+    const upload = Promise.withResolvers<object>();
+    transport.upload = () => upload.promise;
+    await act(async () => { uploads = chat.addFiles([{ name: "3", size: 1 }, { name: "4", size: 1 }]); });
+    await act(async () => chat.pickProfile("q"));
+    await act(async () => { upload.resolve({ id: "3", conversationId: "e" }); await uploads; });
+    assert.equal(chat.atts.length, 0);
+
+    const firstSend = Promise.withResolvers<object>();
+    transport.create = () => firstSend.promise;
+    transport.send = async (_, __, fn) => fn({ type: "done", message: { id: 3 } });
+    await act(() => chat.setText("first"));
+    await act(async () => { sending = chat.send(); });
+    await act(() => chat.setText("second"));
+    await act(async () => { firstSend.resolve(conversation("f")); await sending; });
+    assert.equal(chat.text, "second");
+
+    const start = Promise.withResolvers<void>();
+    transport.send = () => start.promise;
+    transport.upload = async (id, file) => ({ id: file.name, conversationId: id });
+    await act(() => chat.addFiles([{ name: "a", size: 1 }]));
+    await act(async () => { sending = chat.send(); });
+    await act(() => chat.addFiles([{ name: "b", size: 1 }]));
+    await act(async () => { start.reject(new Error("offline")); await sending; });
+    assert.deepEqual(chat.atts.map((a: any) => a.id), ["a", "b"]);
+  } finally {
+    await act(() => root.unmount());
+  }
+});
+
+test("canceling a revised answer preserves the submitted version in storage and in the editor", async () => {
+  const main = window.document.querySelector("main")!;
+  const root = createRoot(main);
+  let edit!: (value: string) => void;
+  const Answer = webFunction("components/agent-rich.tsx", "AnswerCard", "function Media(", {
+    RichContext: React.createContext({ conv: "c", message: 2, send: noop }), useSend: () => noop,
+    sessionStorage: window.sessionStorage, useI18n: () => ({ t: String }), hashStr: () => "h",
+    answerSpec: () => ({}), readAnswerState: () => ({ doc: "sent", submitted: true }), docToMarkdown: String,
+    Check: "i", SquarePen: "i", Pencil: "i", cn: noop, NO_LINKS: {},
+    NoteEditor: (props: any) => { edit = props.onChange; return props.doc; },
+  });
+  await act(() => root.render(React.createElement(Answer, { body: "" })));
+  try {
+    await act(() => main.querySelector<HTMLButtonElement>("[data-answer-edit]")!.click());
+    await act(() => edit("unsent"));
+    const stored = window.sessionStorage.getItem("etude.answer:c:2:h")!;
+    assert.deepEqual(JSON.parse(stored), { doc: "sent", submitted: true });
+    await act(() => main.querySelector<HTMLButtonElement>(".achat-answer-foot .achat-answer-ghost")!.click());
+    assert.equal(main.querySelector(".achat-answer-note")?.textContent, "sent");
+  } finally {
+    await act(() => root.unmount());
+  }
+});
+
+test("failed approval re-enables both decisions until a successful reply", async () => {
+  const root = createRoot(window.document.querySelector("main")!);
+  const useToolAnswer = webFunction("components/agent/message-list.tsx", "useToolAnswer", "export function ConfirmCard");
+  let state: any;
+  function Approval() {
+    state = useToolAnswer({}, async (_: object, allowed: boolean) => !allowed);
+    return null;
+  }
+  await act(() => root.render(React.createElement(Approval)));
+  try {
+    await act(() => state.answer(true));
+    assert.equal(state.sent, false);
+    await act(() => state.answer(false));
+    assert.equal(state.sent, true);
+  } finally {
+    await act(() => root.unmount());
+  }
 });

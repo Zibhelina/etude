@@ -291,6 +291,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const [text, setText] = useState("");
   const [quote, setQuote] = useState<string | null>(null);
   const [atts, setAtts] = useState<(Attachment | { uploading: string; key: string })[]>([]);
+  const nextUploadKey = useRef(0);
   const [live, setLive] = useState<Live | null>(null);
   const liveRef = useRef(live);
   liveRef.current = live;
@@ -325,7 +326,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // Scoped to the conversation that owns them, so tasks from one chat can never leak into a new or switched chat.
   const [bgState, setBgState] = useState<{ convId: string; tasks: BackgroundTask[] }>({ convId: "", tasks: [] });
   const openSeq = useRef(0);
+  const creating = useRef<Promise<Conversation> | null>(null);
+  const starting = useRef(false);
+  const afterReply = useRef<{ text: string; quote: string | null; files: Attachment[] } | null>(null);
   const [opening, setOpening] = useState(() => !!store.get());
+  const openingRef = useRef(opening);
   const scroller = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const input = useRef<ComposerEditorHandle>(null);
@@ -348,29 +353,35 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
    * Opening another chat (or a new one) while a reply is being written: the reply goes on on the server and shows
    * in its own chat when you go back (picked up like after a reload); this window lets go of it.
    */
-  const leaveReply = (to: string | null) => {
-    const s = sending.current;
-    if (!s || s.conv === to) return;
-    s.detached = true;
+  const leaveReply = () => {
+    if (sending.current) sending.current.detached = true;
     sending.current = null;
     sendCtl.current?.abort();
     sendCtl.current = null;
-    setLive((l) => (l && (l.turnId === s.turnId || !l.turnId) ? null : l));
+    setLive(null);
+    setResume(null);
+    creating.current = null;
+    starting.current = false;
+    afterReply.current = null;
+    autoSend.current = false;
+    pendingSend.current = null;
+    setAtts([]);
+    setQuote(null);
   };
 
   const openConv = useCallback(async (id: string | null) => {
+    if (id && id === convRef.current?.id && !openingRef.current) return;
     const seq = ++openSeq.current;
+    openingRef.current = !!id;
     setOpening(!!id);
     setPicks({});
-    leaveReply(id);
-    setQuote(null);
+    leaveReply();
     if (!id) {
       // A new chat stays with whoever you were talking to.
       if (convRef.current) setNextProfile(convRef.current.profile);
       setConv(null);
       setModel(null);
       setPendingCwd(null);
-      setResume(null);
       setBgState({ convId: "", tasks: [] });
       kept.current.set(null);
       return;
@@ -384,15 +395,18 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       setBgState({ convId: c.id, tasks: c.tasks ?? [] });
       kept.current.set(id);
       stick.current = true;
-      if (c.running && liveRef.current?.turnId !== c.running) setResume({ conv: c.id, turn: c.running });
-      else setResume((r) => (r && r.conv !== c.id ? null : r));
+      if (c.running) setResume({ conv: c.id, turn: c.running });
     } catch {
       if (seq !== openSeq.current) return;
+      leaveReply();
       setConv(null);
       setBgState({ convId: "", tasks: [] });
       kept.current.set(null);
     } finally {
-      if (seq === openSeq.current) setOpening(false);
+      if (seq === openSeq.current) {
+        openingRef.current = false;
+        setOpening(false);
+      }
     }
   }, []);
 
@@ -523,7 +537,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         found = await agentApi.follow(
           resume.turn,
           (e, replay) => {
-            if (e.type === "done") ended = true;
+            if (ctl.signal.aborted) return;
+            if (e.type === "done") {
+              ended = true;
+              setResume((r) => r === resume ? null : r);
+            }
             handle(e, replay);
           },
           ctl.signal,
@@ -541,6 +559,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         return;
       }
       ended = true;
+      setResume((r) => r === resume ? null : r);
       setLive((l) => (l?.turnId === state.turnId && !l.user ? null : l));
       if (c) setConv((cur) => (cur?.id === c.id ? c : cur));
       if (state.changed) refreshPage(onChanged, true);
@@ -597,10 +616,16 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
 
-  const ensureConv = async (forSend = false): Promise<string> => {
+  const ensureConv = async (forSend = false): Promise<string | null> => {
     if (conv) return conv.id;
     const chatCwd = profile.brain.kind === "external" ? pendingCwdRef.current : null;
-    const c = await agentApi.create(profile.brain.kind === "model" ? model : null, profile.id, chatCwd);
+    // Pasting several files before the first upload starts must create just one chat.
+    const request = creating.current ??= agentApi.create(profile.brain.kind === "model" ? model : null, profile.id, chatCwd);
+    const c = await request.catch((e) => {
+      if (creating.current === request) creating.current = null;
+      throw e;
+    });
+    if (!mounted.current || creating.current !== request) return null;
     const full = { ...c, messages: [] };
     if (forSend) skipControlsFor.current = c.id;
     setConv(full);
@@ -651,15 +676,14 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   /** Talk to someone else: a new chat with that profile. The old one stays in the history. */
   const pickProfile = useCallback((id: string) => {
     openSeq.current++;
+    openingRef.current = false;
     setOpening(false);
     setPicks({});
     setNextProfile(id);
-    leaveReply(null);
+    leaveReply();
     setConv(null);
     setModel(null);
     setPendingCwd(null);
-    setLive(null);
-    setResume(null);
     setBgState((prev) => (prev.convId === "" && prev.tasks.length === 0 ? prev : { convId: "", tasks: [] }));
     kept.current.set(null);
   }, []);
@@ -782,24 +806,30 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   const addFiles = async (files: File[]) => {
     if (!connected || !files.length) return;
-    let id: string;
+    const seq = openSeq.current;
+    const batch = files.filter((f) => {
+      if (f.size <= 50 * 1024 * 1024) return true;
+      toast.error(t("agent.attach.tooLarge", { name: f.name }));
+      return false;
+    }).map((file) => ({ file, key: `upload-${nextUploadKey.current++}` }));
+    if (!batch.length) return;
+    setAtts((a) => [...a, ...batch.map(({ file, key }) => ({ uploading: file.name || t("agent.attach.pastedImage"), key }))]);
+    let id: string | null;
     try {
       id = await ensureConv();
     } catch (e) {
+      if (!mounted.current || seq !== openSeq.current) return;
+      setAtts((a) => a.filter((x) => !("key" in x && batch.some((f) => f.key === x.key))));
       toast.error((e as Error).message);
       return;
     }
-    for (const f of files) {
-      if (f.size > 50 * 1024 * 1024) {
-        toast.error(t("agent.attach.tooLarge", { name: f.name }));
-        continue;
-      }
-      const key = Math.random().toString(36).slice(2);
-      setAtts((a) => [...a, { uploading: f.name || t("agent.attach.pastedImage"), key }]);
+    for (const { file: f, key } of batch) {
+      if (!id || !mounted.current || seq !== openSeq.current) return;
       try {
         const meta = await agentApi.upload(id, f);
         setAtts((a) => a.map((x) => ("key" in x && x.key === key ? meta : x)));
       } catch (e) {
+        if (!mounted.current || seq !== openSeq.current) return;
         setAtts((a) => a.filter((x) => !("key" in x && x.key === key)));
         toast.error(t("agent.attach.failed", { name: f.name }), { description: (e as Error).message });
       }
@@ -817,11 +847,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     const take = () => {
       const pendingAsk = takeAsked();
       if (pendingAsk != null) {
-        openSeq.current++;
-        setOpening(false);
-        setConv(null);
-        setBgState({ convId: "", tasks: [] });
-        kept.current.set(null);
+        void openConv(null);
         setText(pendingAsk);
         autoSend.current = true;
         requestAnimationFrame(() => input.current?.focus());
@@ -830,15 +856,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       const req = takeAskedPrefill();
       if (req != null) {
         autoSend.current = false;
-        if (req.convId) {
-          void openConv(req.convId);
-        } else {
-          openSeq.current++;
-          setOpening(false);
-          setConv(null);
-          setBgState({ convId: "", tasks: [] });
-          kept.current.set(null);
-        }
+        void openConv(req.convId ?? null);
         if (req.text) setText(req.text);
         requestAnimationFrame(() => input.current?.focus());
       }
@@ -890,7 +908,6 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   };
   const canSteer = sideQuestion === null && busy && (!!text.trim() || steerAtts.length > 0) && !atts.some((a) => "uploading" in a) && !!live?.turnId && !live.lost;
   // Words an agent couldn't take mid-reply: they go as the next message, unless the box changed meanwhile.
-  const afterReply = useRef<string | null>(null);
   const steer = async () => {
     if (!connectedRef.current) return;
     if (sideQuestion !== null) return askSide();
@@ -900,27 +917,28 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     const turnId = live?.turnId;
     const files = steerAtts;
     if ((!msg && !files.length) || !turnId || atts.some((a) => "uploading" in a)) return;
+    const seq = openSeq.current;
     setText("");
     setQuote(null);
     setAtts([]);
     stick.current = true;
     const ok = await agentApi.steer(turnId, msg, files.map((a) => a.id)).then((r) => r.steered, () => false);
-    if (ok) return;
-    setText(raw);
-    if (quoted) setQuote(quoted);
+    if (ok || !mounted.current || seq !== openSeq.current) return;
+    setText((current) => current && raw ? `${raw}\n${current}` : current || raw);
+    if (quoted) setQuote((current) => current ?? quoted);
     setAtts((x) => [...files, ...x]);
-    afterReply.current = raw;
+    afterReply.current = { text: raw, quote: quoted, files };
     toast(t("agent.steer.unsupported", { name: profile.name }), { description: t("agent.steer.unsupportedDesc") });
   };
   useEffect(() => {
     const kept = afterReply.current;
     if (kept == null) return;
-    if (text.trim() !== kept) afterReply.current = null;
+    if (text.trim() !== kept.text || quote !== kept.quote || atts.length !== kept.files.length || atts.some((a, i) => a !== kept.files[i])) afterReply.current = null;
     else if (!busy) {
       afterReply.current = null;
       send();
     }
-  }, [busy, text]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [busy, text, quote, atts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * What a turn's events do to the chat, kept in `state`. A replayed event (picking a turn up after a reload) only
@@ -1108,19 +1126,25 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   /** An edit of one of the user's messages: the chat goes back to just before it and the new words go in its place. The composer keeps its draft. */
   const deliver = async (msg: string, done: Attachment[], draft?: { raw: string; quoted: string | null }, replace?: number) => {
-    if (!connectedRef.current) return;
-    let id: string;
+    if (!connectedRef.current || starting.current || sending.current) return;
+    const seq = openSeq.current;
+    const uploadsAtSend = nextUploadKey.current;
+    starting.current = true;
+    let id: string | null;
     try {
       id = await ensureConv(true);
     } catch (e) {
-      if (mounted.current) toast.error((e as Error).message);
+      if (mounted.current && seq === openSeq.current) toast.error((e as Error).message);
       return;
+    } finally {
+      if (seq === openSeq.current) starting.current = false;
     }
-    if (!mounted.current) return;
+    if (!id || !mounted.current || seq !== openSeq.current) return;
     if (replace === undefined) {
-      setText("");
-      setQuote(null);
-      setAtts([]);
+      // A slow first-chat creation can finish after the user has started the next draft.
+      setText((current) => current.trim() === (draft?.raw ?? msg) ? "" : current);
+      setQuote((current) => current === draft?.quoted ? null : current);
+      setAtts((current) => current.filter((a) => "uploading" in a || !done.includes(a)));
     }
     stick.current = true;
     const state: Live = { turnId: null, user: null, items: [], changed: false, error: null, conv: id };
@@ -1132,7 +1156,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     const { onEvent: handle, cancelRefresh } = turnEvents(state);
     let ended = false;
     const onEvent = (e: AgentEvent) => {
-      if (e.type === "done") ended = true;
+      if (ctl.signal.aborted || state.detached) return;
+      if (e.type === "done") {
+        ended = true;
+        if (sending.current === state) sending.current = null;
+      }
       if (e.type === "start" && replace !== undefined) setConv((c) => (c && c.id === id ? { ...c, messages: c.messages.filter((m) => m.id < replace) } : c));
       handle(e);
     };
@@ -1161,17 +1189,22 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         return;
       }
       if (!state.turnId) {
+        ended = true;
         if (sending.current === state) sending.current = null;
         setLive(null);
         if (replace === undefined) {
-          setText(draft ? draft.raw : msg);
-          if (draft?.quoted) setQuote(draft.quoted);
-          if (done.length) setAtts(done);
+          const unsent = draft?.raw ?? msg;
+          setText((current) => current && unsent && current.trim() !== unsent ? `${unsent}\n${current}` : current || unsent);
+          if (draft?.quoted) setQuote((current) => current ?? draft.quoted);
+          if (nextUploadKey.current !== uploadsAtSend) setAtts((current) => [...done, ...current]);
+          else if (done.length) setAtts(done);
         }
         // The iPhone app: its provider wasn't agreed to, so nothing went. Ask; I agree sends it, Not now keeps the draft.
         const provider = asksAiConsent() ? consentProvider(e) : null;
         if (provider) {
-          consent.confirm([provider], () => void deliver(msg, done, undefined, replace), true);
+          consent.confirm([provider], () => {
+            if (seq === openSeq.current) void deliver(msg, done, draft, replace);
+          }, true);
           return;
         }
         toast.error(t("agent.error.couldNotStart"), { description: (e as Error).message });
@@ -1179,16 +1212,18 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       }
     } finally {
       cancelRefresh();
+      // Retain the controller through recovery so switching chats can still detach this turn.
+      if (!ended && !state.detached && !ctl.signal.aborted && mounted.current) {
+        const c = await savedAfterBreak(id, state, ctl.signal);
+        if (mounted.current && !state.detached && !ctl.signal.aborted) {
+          setLive(null);
+          if (c) setConv(c);
+          if (c?.running) setResume({ conv: id, turn: c.running });
+        }
+      }
       if (sendCtl.current === ctl) sendCtl.current = null;
       if (sending.current === state) sending.current = null;
     }
-    if (ended || state.detached || ctl.signal.aborted || !mounted.current) return;
-    // The stream ended without `done` (the server went away, the connection dropped): take what the server saved, and follow the turn if it's still going.
-    const c = await savedAfterBreak(id, state, ctl.signal);
-    if (!mounted.current || state.detached || ctl.signal.aborted) return;
-    setLive(null);
-    if (c) setConv(c);
-    if (c?.running) setResume({ conv: id, turn: c.running });
   };
 
   /**
@@ -1225,11 +1260,13 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   const answer = useCallback(async (item: ToolItem, allow: boolean, optionId?: string) => {
     const turnId = liveRef.current?.turnId;
-    if (!connectedRef.current || !turnId) return;
+    if (!connectedRef.current || !turnId) return false;
     try {
       await agentApi.confirm(turnId, item.id, allow, optionId);
+      return true;
     } catch (e) {
       toast.error((e as Error).message);
+      return false;
     }
   }, []);
 
@@ -1269,10 +1306,12 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     try {
       const kept = agentKeptSession(await agentApi.remove(id));
       if (kept) toast.warning(kept);
-      if (conv?.id === id) openConv(null);
+      if (convRef.current?.id === id) void openConv(null);
       loadList();
+      return true;
     } catch (e) {
       toast.error((e as Error).message);
+      return false;
     }
   };
 
@@ -2032,7 +2071,8 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const stopStick = useCallback(() => {
     stick.current = false;
   }, [stick]);
-  const host = useMemo(() => ({ conv: conv?.id ?? "", send: notConfigured ? undefined : suggest, docked: !!docked }), [conv?.id, suggest, docked, notConfigured]); // eslint-disable-line react-hooks/exhaustive-deps
+  const richSend = notConfigured || busy || !chat.ready ? undefined : suggest;
+  const host = useMemo(() => ({ conv: conv?.id ?? "", send: richSend, docked: !!docked }), [conv?.id, richSend, docked]);
   const title = conv?.title || "";
   useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0 }), [tab.key, title, profile.id, busy, chat.bgTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coming to the front: its history catches up with the other tabs (composer stays passive unless it has a draft).
@@ -2058,7 +2098,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
     return () => window.removeEventListener(TAB_PREFILL_EVENT, onTabPrefill);
   }, [tab.key, chat.setText, chat.input]);
   const remove = async (id: string) => {
-    await removeConv(id);
+    if (!(await removeConv(id))) return;
     onDeleted(id);
     announceChat({ deleted: id });
   };
@@ -2295,7 +2335,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
                     e.clipboardData.setData("text/plain", clean);
                   }}
                 >
-                  <StaticMessageHistory messages={messages} convId={conv!.id} hasLive={!!live} busy={busy || notConfigured} onUndo={undo} onEdit={edit} />
+                  {conv && <StaticMessageHistory messages={messages} convId={conv.id} hasLive={!!live} busy={busy || notConfigured} onUndo={undo} onEdit={edit} />}
                   {live && (
                     <>
                       {live.user && <MessageView m={live.user} conv={conv?.id ?? ""} launch />}

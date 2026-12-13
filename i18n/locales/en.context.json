@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.active": {
+    "description": "Etudex drawer: chats currently streaming a reply or open in tabs.",
+    "kind": "heading",
+    "maxChars": 20
+  },
   "agent.sidebar.group.older": {
     "description": "Etudex drawer: conversations older than the previous week.",
     "kind": "heading",

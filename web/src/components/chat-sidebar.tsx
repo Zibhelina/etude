@@ -13,6 +13,7 @@ import { openScreen } from "@/lib/screen-tabs";
 import { appPath, navigate } from "@/lib/router";
 import { isEtudexPath } from "@/lib/workbench-nav";
 import { tabKey } from "@/components/agent/helpers";
+import { buildDrawerChatGroups } from "@/lib/chat-groups";
 import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtTime, t, useI18n } from "@/lib/i18n";
@@ -240,7 +241,7 @@ function Marked({ text, q }: { text: string; q: string }) {
   return <>{parts}</>;
 }
 
-export function ChatSidebar({ convs, profiles, active, current, overlay, embedded = false, inFlyout = false, headerIcon, headerActionLabel, noPeople = false, running: runningProp, onClose, onPick, onNew, onNewWith, onDelete, onRenamed, onOpenNew, onSettings }: {
+export function ChatSidebar({ convs, profiles, active, current, overlay, embedded = false, inFlyout = false, headerIcon, headerActionLabel, noPeople = false, running: runningProp, openChatIds, onClose, onPick, onNew, onNewWith, onDelete, onRenamed, onOpenNew, onSettings }: {
   convs: Conversation[];
   profiles: ProfileView[];
   /** The chat open beside it. */
@@ -260,6 +261,8 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   noPeople?: boolean;
   /** Chats writing a reply now, when the caller already knows; else it asks every few seconds. */
   running?: string[];
+  /** Chats currently open in Etudex tabs (grouped into Active alongside running chats in the drawer). */
+  openChatIds?: string[];
   onClose(): void;
   onPick(id: string): void;
   onNew(): void;
@@ -345,6 +348,11 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     return convs.filter((c) => c.title.toLowerCase().includes(lower)).map((c) => ({ id: c.id, role: "title", snippet: c.title }));
   }, [q, search, convs]);
   const runningSet = useMemo(() => new Set(running), [running]);
+  const openSet = useMemo(() => {
+    const s = new Set<string>(openChatIds);
+    if (active) s.add(active);
+    return s;
+  }, [openChatIds, active]);
   const profilesById = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
   const fallbackProfile = useMemo(() => profileFrom({ default: "", profiles }, null), [profiles]);
   const counts = useMemo(() => {
@@ -368,6 +376,30 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   const shown = useMemo(() => convs.filter((c) => !who || c.profile === who), [convs, who]);
   const { groups, hasMoreChats, remainingChats } = useMemo(() => {
     const now = new Date();
+    if (inFlyout) {
+      const { groups: built, remaining } = buildDrawerChatGroups({
+        items: shown,
+        now,
+        activeIds: openSet,
+        runningIds: runningSet,
+        isPinned: pinned,
+        visibleLimit,
+        labels: {
+          active: t("agent.sidebar.group.active"),
+          pinned: t("agent.sidebar.group.pinned"),
+          today: t("agent.sidebar.group.today"),
+          yesterday: t("agent.sidebar.group.yesterday"),
+          prev7Days: t("agent.sidebar.group.prev7Days"),
+          older: t("agent.sidebar.group.older"),
+        },
+        fmt: {
+          weekday: (d) => fmtDate(d, { weekday: "short" }),
+          monthDay: (d) => fmtDate(d, { month: "short", day: "numeric" }),
+          month: (d, includeYear) => fmtDate(d, { month: "long", ...(includeYear ? { year: "numeric" } : {}) }),
+        },
+      });
+      return { groups: built, hasMoreChats: remaining > 0, remainingChats: remaining };
+    }
     const top: Conversation[] = [];
     const rest: Conversation[] = [];
     for (const c of shown) {
@@ -376,19 +408,19 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     }
     const ordered = top.length ? [...top, ...rest] : rest;
     const windowed = ordered.length > visibleLimit ? ordered.slice(0, visibleLimit) : ordered;
-    const out: { label: string; items: Conversation[] }[] = [];
+    const out: { key: string; label: string; items: Conversation[] }[] = [];
     const winPinned = windowed.filter(pinned);
-    if (winPinned.length) out.push({ label: t("agent.sidebar.group.pinned"), items: winPinned });
+    if (winPinned.length) out.push({ key: "pinned", label: t("agent.sidebar.group.pinned"), items: winPinned });
     for (const c of windowed) {
       if (pinned(c)) continue;
-      const label = when(c.updated, now, inFlyout);
+      const label = when(c.updated, now, false);
       const g = out[out.length - 1];
       if (g && g.label === label) g.items.push(c);
-      else out.push({ label, items: [c] });
+      else out.push({ key: label, label, items: [c] });
     }
     const remaining = Math.max(0, ordered.length - windowed.length);
     return { groups: out, hasMoreChats: remaining > 0, remainingChats: remaining };
-  }, [shown, pins, locale, visibleLimit, inFlyout]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown, pins, locale, visibleLimit, inFlyout, openSet, runningSet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
@@ -621,11 +653,11 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
             ) : (
               <>
                 {groups.map((g) => inFlyout ? (
-                  <DrawerSection key={g.label} label={g.label} count={g.items.length}>
+                  <DrawerSection key={g.key} label={g.label} count={g.items.length}>
                     <ul className="csb-list">{g.items.map((c, i) => row(c, undefined, i > 0 && g.items[i - 1].profile === c.profile))}</ul>
                   </DrawerSection>
                 ) : (
-                  <section key={g.label} className="pt-4">
+                  <section key={g.key} className="pt-4">
                     <h3 className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">{g.label}</h3>
                     <ul className="flex flex-col gap-0.5">{g.items.map((c) => row(c))}</ul>
                   </section>
@@ -745,6 +777,10 @@ export function SidebarChatsPanel({
   }, [isShown]);
 
   const frontChat = docked.chats.find((c) => docked.shown[c.key]) ?? null;
+  const openChatIds = useMemo(
+    () => docked.chats.map((c) => c.conv).filter((id): id is string => typeof id === "string" && id.length > 0),
+    [docked.chats],
+  );
   const active = frontChat?.conv ?? null;
   const current = profileFrom(profiles, convs.find((c) => c.id === active)?.profile ?? null);
 
@@ -817,6 +853,7 @@ export function SidebarChatsPanel({
       headerActionLabel={headerActionLabel}
       convs={convs}
       running={running}
+      openChatIds={openChatIds}
       profiles={profiles.profiles}
       active={active}
       current={current}

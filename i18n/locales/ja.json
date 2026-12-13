@@ -1,4 +1,5 @@
 {
+  "agent.sidebar.group.active": "アクティブ",
   "agent.sidebar.group.older": "それ以前",
   "notes.sidebar.search": "ページを検索",
   "notes.sidebar.recent": "最近開いたページ",

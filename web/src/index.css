@@ -1120,7 +1120,7 @@ html[data-keyboard="open"] [data-shell-tabs] { display: none; }
 .shell-sb[data-collapsed] .sb-nav { margin-left: -5px; margin-right: -5px; padding-left: 5px; padding-right: 5px; }
 .shell-sb .sb-item { transition: transform 180ms var(--sb-ease), background-color 150ms ease, color 140ms ease; }
 .shell-sb .sb-item:active { transform: scale(0.98); transition-duration: 100ms, 100ms, 100ms; transition-timing-function: var(--et-liquid-quick), ease, ease; }
-.shell-sb[data-collapsed] .sb-item { padding-left: 14px; padding-right: 14px; }
+.shell-sb[data-collapsed] .sb-item { width: 2.5rem; margin-inline: auto; padding-inline: 0.625rem; border-radius: 7px; }
 
 /* Signature sidebar nav icon micro-animations: promote layers only while hovered/focused so idle icons
    don't retain permanent GPU compositor layers. */

@@ -18,7 +18,7 @@ import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/compo
 import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
-import { DeckCounts, EmptyDecks, NewDeckDialog, todayKicker, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
+import { DeckCounts, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { useI18n } from "@/lib/i18n";
 import { useDeckWindow, WindowedDeck } from "./decks-window";
 
@@ -90,6 +90,12 @@ function DesktopDecks() {
       .filter((d) => !ancestorsOf(d.name).some((n) => names.has(n) && collapsed.has(n)))
       .map((d) => ({ ...d, kids: kids.get(d.name) ?? 0, hasChildren: (kids.get(d.name) ?? 0) > 0 }));
   }, [withDepth, collapsed]);
+
+  // Reserve only the space needed for each mark and its widest visible count.
+  const countTracks = useMemo(() => (["new", "learning", "review"] as const).map((key) => {
+    const max = visible.reduce((n, d) => d.mode === "watch" ? n : Math.max(n, d[key]), 0);
+    return `calc(0.75rem + ${fmtNumber(max).length}ch)`;
+  }).join(" "), [visible, fmtNumber]);
 
   const top = withDepth.filter((d) => d.displayDepth === 0);
   const due = top.filter((d) => d.mode !== "watch").reduce((a, d) => a + work(d), 0);
@@ -358,15 +364,15 @@ function DesktopDecks() {
   ];
 
   return (
-    <Page className="flex max-w-[52rem] flex-col min-h-[calc(100dvh-3rem)]">
+    <Page className="flex max-w-[52rem] @container flex-col min-h-[calc(100dvh-3rem)]">
       <LibraryHeader onImport={reload} onNew={() => setCreating(true)} hasDecks={!!decks?.length} />
       {composer}
       {decks?.length === 0 && <EmptyDecks onMake={() => start()} onNew={() => setCreating(true)} onImport={pickImport} />}
-      {!decks && <div className="et-shimmer h-56 rounded-[24px]" />}
+      {!decks && <div className="et-shimmer h-36 rounded-xl" />}
 
       {decks && decks.length > 0 && (
         <div className="@container" data-loaded-fade>
-          {allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={decks} stats={stats} /> : null}
+          {allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={top} stats={stats} /> : null}
         </div>
       )}
 
@@ -469,7 +475,7 @@ function DesktopDecks() {
                     </div>
                     <div className="ml-auto flex shrink-0 items-center gap-3.5">
                       {note && <span className="hidden text-[12px] whitespace-nowrap text-muted-foreground/75 tabular sm:inline">{note}</span>}
-                      {near && <DeckCounts d={d} className="shrink-0 justify-end" />}
+                      {near && <DeckCounts d={d} tracks={countTracks} className="shrink-0 justify-end" />}
                       {d.cards > 0 ? (
                         <button
                           className={cn("lib-play flex size-[34px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90", !w && !watch && "dim")}
@@ -540,24 +546,20 @@ function DesktopDecks() {
   );
 }
 
-/** Date, title, and the page's actions: search the decks, import, new deck. */
 function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(): void; hasDecks: boolean }) {
   const { t } = useI18n();
   const pick = useImportPicker(onImport);
+  const action = "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium transition-colors hover:bg-accent hover:text-foreground";
   return (
-    <header className="mb-7 flex flex-wrap items-end gap-x-4 gap-y-3">
-      {/* Keeps its width: on a narrow window the buttons go under the title instead of squeezing it. */}
-      <div className="min-w-[11rem] flex-1">
-        <div className="score-kicker font-semibold whitespace-nowrap">{todayKicker()}</div>
-        <h1 className="lib-title mt-1.5 text-[2rem] leading-[1.1] font-semibold">{t("decks.common.decks")}</h1>
-      </div>
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="lib-title text-[2rem] leading-tight font-bold">{t("decks.common.decks")}</h1>
       {hasDecks && (
-        <div className="flex items-center gap-2">
-          <button className="flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
-            <Search className="size-[18px]" />
+        <div className="flex items-center gap-1">
+          <button className={cn(action, "text-muted-foreground")} onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
+            <Search className="size-4" />
           </button>
-          <button onClick={pick} className="lib-raised inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold"><Upload className="size-4" />{t("decks.common.import")}</button>
-          <button onClick={onNew} className="lib-raised inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold"><Plus className="size-4" />{t("decks.common.newDeck")}</button>
+          <button onClick={pick} className={cn(action, "text-muted-foreground")} title={t("decks.common.import")}><Upload className="size-4" /><span className="sr-only @md:not-sr-only">{t("decks.common.import")}</span></button>
+          <button onClick={onNew} className={cn(action, "ml-1 border border-border px-2.5")} title={t("decks.common.newDeck")}><Plus className="size-4" /><span className="sr-only @xs:not-sr-only">{t("decks.common.newDeck")}</span></button>
         </div>
       )}
     </header>

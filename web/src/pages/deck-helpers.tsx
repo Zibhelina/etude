@@ -64,7 +64,7 @@ export function useLibrary() {
 export const todayKicker = () => fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" });
 
 /** New, learning and due as marks with numbers, then a quiet note (subdecks, cards, or nothing due). */
-export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string; className?: string }) {
+export function DeckCounts({ d, note, className, tracks }: { d: DeckNode; note?: string; className?: string; tracks?: string }) {
   const { t: tr, fmtNumber: fn } = useI18n();
   const watch = d.mode === "watch";
   const items = watch
@@ -82,9 +82,14 @@ export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string;
         : tr("decks.common.empty")
       : null;
   return (
-    <span className={cn("flex min-w-0 items-center gap-x-2 overflow-hidden text-[13px] whitespace-nowrap text-muted-foreground tabular", className)}>
+    <span
+      className={cn("flex min-w-0 items-center gap-x-2 overflow-hidden text-[13px] whitespace-nowrap text-muted-foreground tabular", tracks && !lead && "grid font-semibold", className)}
+      style={tracks && !lead ? { gridTemplateColumns: tracks } : undefined}
+    >
       {items.map((i) => (
-        <span key={i.kind} className={cn("inline-flex shrink-0 items-center gap-1 font-semibold", i.cls)} aria-label={tr(i.key, { n: fn(i.v) })}>
+        <span key={i.kind} className={cn("inline-flex shrink-0 items-center gap-1 font-semibold", i.cls)}
+          style={tracks ? { gridColumn: { new: 1, learn: 2, due: 3 }[i.kind] } : undefined}
+          aria-label={tr(i.key, { n: fn(i.v) })}>
           <Mark kind={i.kind} />
           {fn(i.v)}
         </span>

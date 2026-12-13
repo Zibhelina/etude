@@ -3,7 +3,7 @@
 .learn-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.5rem; }
 .learn-heading .sec-h2 { margin: 0; }
 .learn-heading .textlink { font-size: 1.125rem; }
-.learn-band .learn-covers { display: flex; gap: 14px; height: clamp(320px,30vw,390px); overflow: visible; scroll-snap-type: none; }
+.learn-band .learn-covers { display: flex; gap: 14px; height: clamp(416px,39vw,507px); overflow: visible; scroll-snap-type: none; }
 .tutorial-fold { position: relative; isolation: isolate; overflow: hidden; border-radius: 12px; flex: 1 1 0; min-width: 0; background: #14272b; color: #fffdf4; transition: flex-grow .57s cubic-bezier(.22,.72,.18,1); }
 .tutorial-fold.open { flex-grow: 2.55; }
 .tutorial-fold img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 32%; z-index: -2; pointer-events: none; }
@@ -22,7 +22,7 @@
   .tutorial-fold-info { font-size: 15px; }
 }
 @media (max-width: 760px) {
-  .learn-band .learn-covers { flex-direction: column; height: 510px; gap: 10px; }
+  .learn-band .learn-covers { flex-direction: column; height: 657px; gap: 10px; }
   .tutorial-fold.open { flex-grow: 3.3; }
   .tutorial-fold-name { bottom: 14px; font-size: 21px; }
   .tutorial-fold-name em { display: inline; }

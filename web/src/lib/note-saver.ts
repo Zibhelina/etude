@@ -7,6 +7,7 @@ export type SaveState = "saved" | "saving" | "error";
 export type SavePatchLike = {
   doc?: unknown;
   content?: unknown;
+  scene?: unknown;
 };
 
 export interface SaveRequestOptions {
@@ -15,10 +16,10 @@ export interface SaveRequestOptions {
 
 export interface SaveHooks<TNote, TPatch extends SavePatchLike> {
   base?(target: string): string | undefined;
-  conflict?(target: string, patch: TPatch): Promise<TNote | null>;
+  conflict?(target: string, patch: TPatch, absorbLatest: () => void): Promise<TNote | null>;
   /** Same as base/conflict, for a local file on disk whose mtime moved on. */
   fileBase?(target: string): string | undefined;
-  fileConflict?(target: string, patch: TPatch): Promise<TNote | null>;
+  fileConflict?(target: string, patch: TPatch, absorbLatest: () => void): Promise<TNote | null>;
 }
 
 export interface NoteSaverOptions<TNote, TPatch extends SavePatchLike> {
@@ -148,13 +149,14 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
 
   /** Queue an edit for `targetId` (defaults to the active page); writes after `debounceMs` of quiet, or hands off immediately for non-active targets. */
   queue(patch: TPatch, targetId?: string) {
-    if (this.disposed) return;
+    // A completed media upload still has an explicit destination after its pane unmounts.
+    if (this.disposed && (!targetId || patch.scene === undefined)) return;
     const target = targetId ?? this.currentId;
     if (!target) return;
-    if (target !== this.currentId) {
+    if (this.disposed || target !== this.currentId) {
       this.pushHandover({ id: target, patch: { ...patch } });
       if (this.stateValue !== "error") this.setState("saving");
-      void this.flush({ handoverOnly: true });
+      void this.flush({ handoverOnly: true, keepalive: this.disposed });
       return;
     }
     this.pending =
@@ -190,10 +192,9 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
     this.flushIncludePending = !handoverOnly;
     this.flushKeepalive = !!opts?.keepalive;
 
-    let stopPending = false;
     const nextJob = (): QueuedSave<TPatch> | null => {
       if (this.handover.length) return this.handover.shift()!;
-      if (this.flushIncludePending && !stopPending && this.pending && !this.debounceTimer) {
+      if (this.flushIncludePending && this.pending && !this.debounceTimer) {
         const j = this.pending;
         this.pending = null;
         return j;
@@ -218,7 +219,10 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
           const fi = failed.findIndex((entry) => entry.id === target);
           const p = fi < 0 ? job.patch : { ...failed.splice(fi, 1)[0].patch, ...job.patch };
           this.activeTarget = target;
-          if (target === this.currentId) this.setState("saving");
+          if (target === this.currentId) {
+            activeErr = false;
+            this.setState("saving");
+          }
           try {
             const hooks = this.opts.getHooks?.();
             const base =
@@ -240,7 +244,7 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
                     : undefined;
               if (!(errorStatus(e) === 409 && settle)) throw e;
               this.absorb(target, p);
-              n = await settle(target, p);
+              n = await settle(target, p, () => this.absorb(target, p));
             }
             // Clear activeTarget before notifying onSaved so callers checking saver.has(target) see only truly newer queued edits.
             this.activeTarget = null;
@@ -264,7 +268,8 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
               };
               // A newer edit may already have reached its debounce or unload deadline.
               if (queued && this.flushIncludePending && !this.debounceTimer) continue;
-              stopPending = true;
+              // Pause retries until the next full flush, even if it arrives during a handover.
+              this.flushIncludePending = false;
               activeErr = true;
               this.setState("error");
             } else {

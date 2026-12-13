@@ -2,7 +2,7 @@
 // [] to-do, > quote, ``` code, --- divider, **bold**, *italic*, `code`), the "/" menu, a bubble bar for a
 // selection and code blocks coloured by language. The document is ProseMirror JSON, which is what's stored.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { EditorContent, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type Editor, type NodeViewProps } from "@tiptap/react";
+import { EditorContent, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type Editor, type NodeViewProps } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import CodeBlock from "@tiptap/extension-code-block";
@@ -36,19 +36,19 @@ const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "imag
 
 /** Stores pasted or dropped pictures in the collection's media and puts them in the page. */
 async function insertImages(editor: Editor, files: File[], pos?: number) {
-  if (!editor.isEditable) return;
+  const nodes = [];
   for (const f of files) {
     if (editor.isDestroyed || !editor.isEditable) return;
     try {
       const m = await api.uploadMedia(f);
-      if (editor.isDestroyed) return;
-      const node = { type: "image", attrs: { src: m.url, alt: f.name.replace(/\.[^.]+$/, "") } };
-      if (pos === undefined) editor.chain().focus().insertContent(node).run();
-      else editor.chain().focus().insertContentAt(pos, node).run();
+      nodes.push({ type: "image", attrs: { src: m.url, alt: f.name.replace(/\.[^.]+$/, "") } });
     } catch (e) {
       toast.error(tr("notes.editor.common.addFileError", { name: f.name, error: (e as Error).message }));
     }
   }
+  if (!nodes.length || editor.isDestroyed || !editor.isEditable) return;
+  if (pos === undefined) editor.chain().focus().insertContent(nodes).run();
+  else editor.chain().focus().insertContentAt(Math.min(pos, editor.state.doc.content.size), nodes).run();
 }
 import { Bold, Check, Code, Eye, Italic, Link2, Loader2, Pencil, Play, Square, Strikethrough, Underline, X } from "lucide-react";
 import { TextSelection } from "@tiptap/pm/state";
@@ -446,6 +446,13 @@ const CodeBlockWithLang = CodeBlock.extend({
 
 function Bubble({ editor, page }: { editor: Editor; page?: { id: string; title: string } }) {
   const { t } = useI18n();
+  const marks = useEditorState({
+    editor,
+    selector: ({ editor: e }) => e.state.selection.empty ? null : {
+      bold: e.isActive("bold"), italic: e.isActive("italic"), underline: e.isActive("underline"),
+      strike: e.isActive("strike"), code: e.isActive("code"), link: e.isActive("link"),
+    },
+  });
   const btn = (on: boolean, label: string, run: () => void, Icon: typeof Bold) => (
     <button
       type="button"
@@ -473,12 +480,12 @@ function Bubble({ editor, page }: { editor: Editor; page?: { id: string; title: 
       }
       className="note-bubble"
     >
-      {btn(editor.isActive("bold"), t("notes.editor.format.boldTitle", { shortcut: "Ctrl+B" }), () => editor.chain().focus().toggleBold().run(), Bold)}
-      {btn(editor.isActive("italic"), t("notes.editor.format.italicTitle", { shortcut: "Ctrl+I" }), () => editor.chain().focus().toggleItalic().run(), Italic)}
-      {btn(editor.isActive("underline"), t("notes.editor.format.underlineTitle", { shortcut: "Ctrl+U" }), () => editor.chain().focus().toggleUnderline().run(), Underline)}
-      {btn(editor.isActive("strike"), t("notes.editor.format.strikethrough"), () => editor.chain().focus().toggleStrike().run(), Strikethrough)}
-      {btn(editor.isActive("code"), t("notes.editor.format.inlineCodeTitle", { shortcut: "Ctrl+E" }), () => editor.chain().focus().toggleCode().run(), Code)}
-      {btn(editor.isActive("link"), t("notes.editor.format.link"), () => {
+      {btn(!!marks?.bold, t("notes.editor.format.boldTitle", { shortcut: "Ctrl+B" }), () => editor.chain().focus().toggleBold().run(), Bold)}
+      {btn(!!marks?.italic, t("notes.editor.format.italicTitle", { shortcut: "Ctrl+I" }), () => editor.chain().focus().toggleItalic().run(), Italic)}
+      {btn(!!marks?.underline, t("notes.editor.format.underlineTitle", { shortcut: "Ctrl+U" }), () => editor.chain().focus().toggleUnderline().run(), Underline)}
+      {btn(!!marks?.strike, t("notes.editor.format.strikethrough"), () => editor.chain().focus().toggleStrike().run(), Strikethrough)}
+      {btn(!!marks?.code, t("notes.editor.format.inlineCodeTitle", { shortcut: "Ctrl+E" }), () => editor.chain().focus().toggleCode().run(), Code)}
+      {btn(!!marks?.link, t("notes.editor.format.link"), () => {
         if (editor.isActive("link")) return void editor.chain().focus().unsetLink().run();
         const href = window.prompt(t("notes.editor.format.linkPrompt"), "https://");
         if (href && href !== "https://") editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
@@ -727,11 +734,6 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
               }
             }
             (view.dom as HTMLElement).blur();
-            return true;
-          }
-          if (submit.current) {
-            e.preventDefault();
-            submit.current();
             return true;
           }
         }

@@ -92,6 +92,8 @@ export const NoteTaskItem = TaskItem.extend({
         if (!event.altKey) return;
         event.preventDefault();
         togglePartial();
+        // A cancelled native click rolls the checkbox back after the listener returns.
+        queueMicrotask(() => syncState(current));
       });
       checkbox.addEventListener("contextmenu", (event) => {
         if (!editor.isEditable) return;
@@ -101,7 +103,7 @@ export const NoteTaskItem = TaskItem.extend({
 
       checkbox.addEventListener("change", (event) => {
         if (!editor.isEditable && !this.options.onReadOnlyChecked) {
-          syncState(node);
+          syncState(current);
           return;
         }
         const checked = (event.target as HTMLInputElement).checked;
@@ -124,7 +126,7 @@ export const NoteTaskItem = TaskItem.extend({
             .run();
         }
         if (!editor.isEditable && this.options.onReadOnlyChecked) {
-          if (!this.options.onReadOnlyChecked(node, checked)) syncState(node);
+          if (!this.options.onReadOnlyChecked(current, checked)) syncState(current);
         }
       });
 

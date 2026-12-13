@@ -460,47 +460,34 @@ function HtmlView({ node, updateAttributes, deleteNode, selected, editor }: Node
   const editable = editor.isEditable;
   const saved = String(node.attrs.html ?? "");
   const [editing, setEditing] = useState(() => editable && !saved.trim());
+  const savedRef = useRef(saved);
   const [draft, setDraft] = useState(saved || STARTER);
   const [shown, setShown] = useState(saved || STARTER);
   const [run, setRun] = useState(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const dirtyRef = useRef(false);
-  const updateRef = useRef(updateAttributes);
-  updateRef.current = updateAttributes;
-  const editorRef = useRef(editor);
-  editorRef.current = editor;
   const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   const room = useWidgetRoom(rs.box, `${shown}${run}`, editing);
-  const flushDraft = useCallback((syncState: boolean) => {
+  const flushDraft = useCallback((preview: boolean) => {
     if (!dirtyRef.current) return;
     dirtyRef.current = false;
-    const ed = editorRef.current;
-    if (!ed.isDestroyed && ed.isEditable) {
-      if (syncState) setShown(draftRef.current);
-      updateRef.current({ html: draftRef.current });
-    }
+    if (preview) setShown(draftRef.current);
   }, []);
   useEffect(() => {
     if (!editable) setEditing(false);
   }, [editable]);
-  // While editing, the preview follows the code after a short pause; the page keeps it once you stop typing.
+  // The document always has the latest edit. Only restarting the preview is debounced.
   useEffect(() => {
     if (!editable || !dirtyRef.current) return;
     const tm = setTimeout(() => flushDraft(true), 450);
     return () => clearTimeout(tm);
   }, [editable, draft, flushDraft]);
-  // Flush any pending edits on unmount or pagehide so edits made within the 450ms debounce are never discarded.
   useEffect(() => {
-    const onHide = () => flushDraft(false);
-    window.addEventListener("pagehide", onHide, true);
-    return () => {
-      window.removeEventListener("pagehide", onHide, true);
+    if (saved === savedRef.current) return;
+    savedRef.current = saved;
+    if (saved !== draftRef.current) {
       flushDraft(false);
-    };
-  }, [flushDraft]);
-  useEffect(() => {
-    if (saved && saved !== shown && !editing && !dirtyRef.current) {
       draftRef.current = saved;
       setShown(saved);
       setDraft(saved);
@@ -542,9 +529,11 @@ function HtmlView({ node, updateAttributes, deleteNode, selected, editor }: Node
           <AnyCodeEditor
             value={draft}
             onChange={(v) => {
+              if (!editor.isEditable || editor.isDestroyed) return;
               draftRef.current = v;
               dirtyRef.current = true;
               setDraft(v);
+              updateAttributes({ html: v });
             }}
             language="html"
             minLines={8}
@@ -807,7 +796,6 @@ function PdfPage({ doc, n, scale, rasterScale, pdfjs, ratio, base = 612 }: { doc
   const targetRasterScale = rasterScale ?? scale;
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const rendered = useRef<{ doc: any; n: number; scale: number; baseW: number; baseH: number } | null>(null);
   const [size, setSize] = useState<{ w: number; h: number; atScale: number } | null>(null);
   useEffect(() => {
     const el = box.current;
@@ -817,8 +805,16 @@ function PdfPage({ doc, n, scale, rasterScale, pdfjs, ratio, base = 612 }: { doc
     return () => io.disconnect();
   }, []);
   useEffect(() => {
-    if (!visible || !box.current) return;
-    if (rendered.current && rendered.current.doc === doc && rendered.current.n === n && rendered.current.scale === targetRasterScale) return;
+    if (!box.current) return;
+    if (!visible) {
+      // Keep text searchable, but release the full-resolution bitmap outside the overscan area.
+      const canvas = box.current.querySelector("canvas");
+      if (canvas) {
+        canvas.width = canvas.height = 0;
+        canvas.remove();
+      }
+      return;
+    }
     let live = true;
     let task: any = null;
     let text: any = null;
@@ -849,7 +845,6 @@ function PdfPage({ doc, n, scale, rasterScale, pdfjs, ratio, base = 612 }: { doc
       layer.className = "textLayer";
       layer.style.setProperty("--total-scale-factor", String(targetRasterScale));
       box.current.replaceChildren(canvas, layer);
-      rendered.current = { doc, n, scale: targetRasterScale, baseW: vp.width / targetRasterScale, baseH: vp.height / targetRasterScale };
       text = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: vp });
       await text.render().catch(() => {});
     })();

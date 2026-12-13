@@ -87,11 +87,14 @@ export interface BoardChange {
   files: Record<string, { id: string; mimeType: string; dataURL?: string; created?: number }>;
 }
 
+// Only the latest snapshot can complete an upload, including after reopening a canvas.
+const uploading = new Map<string, symbol>();
+
 /**
  * Turns Excalidraw's changes into scenes to save: skips changes that only move the view or the selection, puts
  * new pictures in the media first, and keeps the media names of pictures it already knows.
  */
-export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene) => void) {
+export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene) => void, id?: string) {
   const known = useRef<Record<string, { mimeType: string; media: string; created?: number }>>({ ...(initial?.files ?? {}) });
   const initialEls = useRef<string>(JSON.stringify((initial?.elements ?? []).filter((e) => !e.isDeleted).map((e) => [e.id, e.version, e.versionNonce])));
   const last = useRef<string>("");
@@ -103,30 +106,39 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
     const appState = { viewBackgroundColor: c.appState.viewBackgroundColor, gridSize: c.appState.gridSize ?? null, gridModeEnabled: !!c.appState.gridModeEnabled };
     const used = new Set(elements.filter((e) => e.type === "image" && e.fileId).map((e) => String(e.fileId)));
     const elKey = JSON.stringify(elements.map((e) => [e.id, e.version, e.versionNonce]));
-    const key = JSON.stringify([elKey, appState, [...used].sort()]);
+    const unknown = [...used].filter((file) => !known.current[file]);
+    const key = JSON.stringify([elKey, appState, [...used].sort(), unknown.filter((file) => !c.files[file]?.dataURL)]);
     if (key === last.current) return;
     const first = !last.current;
     last.current = key;
     // Excalidraw fires onChange once on mount after normalizing the initial scene; don't overwrite newer edits with it.
     if (first && elKey === initialEls.current) return;
-    // Capture the target save callback before awaiting async media uploads so switching canvases never writes into the new canvas.
     const commit = saveRef.current;
+    const snapshot = JSON.parse(JSON.stringify(elements));
+    const finish = () => {
+      if (id) uploading.delete(id);
+      const files: CanvasScene["files"] = {};
+      for (const file of used) if (known.current[file]) files[file] = known.current[file];
+      commit({ type: "excalidraw", version: 2, elements: snapshot, appState, files });
+    };
+    if (!unknown.length) return finish();
+    const ticket = Symbol();
+    if (id) uploading.set(id, ticket);
     pending.current = pending.current.then(async () => {
-      for (const id of used) {
-        if (known.current[id]) continue;
-        const f = c.files[id];
+      if (id && uploading.get(id) !== ticket) return;
+      for (const file of unknown) {
+        if (known.current[file]) continue;
+        const f = c.files[file];
         if (!f?.dataURL) continue;
         try {
-          known.current[id] = { mimeType: f.mimeType, media: await storePicture(id, f.mimeType, f.dataURL), created: f.created };
+          known.current[file] = { mimeType: f.mimeType, media: await storePicture(file, f.mimeType, f.dataURL), created: f.created };
         } catch (e) {
           toast.error(t("notes.editor.canvas.keepPictureError", { error: (e as Error).message }));
         }
       }
-      const files: CanvasScene["files"] = {};
-      for (const id of used) if (known.current[id]) files[id] = known.current[id];
-      commit({ type: "excalidraw", version: 2, elements: JSON.parse(JSON.stringify(elements)), appState, files });
+      if (!id || uploading.get(id) === ticket) finish();
     });
-  }, []);
+  }, [id]);
 }
 
 export interface CanvasBoardProps {
@@ -145,6 +157,7 @@ export interface CanvasBoardProps {
   presenceNote?: string;
   /** Session key for restoring pan and zoom across tab switches. */
   stateKey?: string;
+  canvasId?: string;
 }
 
 /** The board, with a quiet placeholder while Excalidraw loads. */
@@ -162,7 +175,7 @@ export function CanvasBoard(props: CanvasBoardProps) {
     // The scene is only read once: after that Excalidraw owns it and reports changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const saver = useSceneSaver(props.scene, props.onChange);
+  const saver = useSceneSaver(props.scene, props.onChange, props.canvasId ?? props.stateKey);
   const loading = (w: string) => <div className="note-canvas-loading" data-wait={w}>{t("notes.editor.canvas.loading")}</div>;
   return (
     <div className={cn("note-canvas-board", props.embedded && "is-embedded", props.className)} data-canvas-board="">

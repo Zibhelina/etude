@@ -108,6 +108,22 @@ function placedCol(b: KanbanBoard, id: string, index: number): KanbanBoard {
   return n;
 }
 
+/** Undo only the archived items, leaving subsequent edits and manual restores alone. */
+export function restoreArchive(board: KanbanBoard, column: KanbanColumn, index: number, cardId?: string): KanbanBoard {
+  const target = board.columns.find((c) => c.id === column.id);
+  if (cardId ? !target || !board.archived.includes(cardId) : !!target) return board;
+  const next = clone(board);
+  if (cardId) {
+    const cards = next.columns.find((c) => c.id === column.id)!.cards;
+    cards.splice(column.cards.indexOf(cardId), 0, cardId);
+  } else {
+    const cards = column.cards.filter((id) => board.archived.includes(id));
+    next.columns.splice(index, 0, { ...column, cards });
+  }
+  next.archived = next.archived.filter((id) => cardId ? id !== cardId : !column.cards.includes(id));
+  return next;
+}
+
 export interface KanbanFilter {
   q: string;
   labels: Set<string>;
@@ -535,15 +551,10 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     document.body.classList.remove("kb-dragging");
     const d = dragRef.current;
     const host = L.ghost;
-    let ended = false;
-    const end = () => {
-      if (ended) return;
-      ended = true;
-      if (dropAnim.current?.host === host) dropAnim.current = null;
-      host?.remove();
-      dragRef.current = null;
-      if (silent) return;
-      if (!d || cancel || d.to === null) return setDrag(null);
+    dragRef.current = null;
+    if (!silent) setDrag(null);
+    // Persist the drop before animating. Closing the tab can cancel the animation.
+    if (d && !cancel && !silent && d.to !== null) {
       const was = d.kind === "card" ? colOfCard(boardRef.current, d.id) : null;
       const next = d.kind === "card" ? placed(boardRef.current, d.id, d.to, d.index) : placedCol(boardRef.current, d.id, d.index);
       if (d.kind === "card") {
@@ -556,9 +567,12 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
         if (next.cards[d.id]) next.cards[d.id] = { ...next.cards[d.id], updated: nowIso() };
       }
       boardRef.current = next;
-      setDrag(null);
       change.current(next);
       if (L.touch === false && document.activeElement?.closest?.("[data-kc]")) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-kc="${d.id}"]`)?.focus({ preventScroll: true }));
+    }
+    const end = () => {
+      if (dropAnim.current?.host === host) dropAnim.current = null;
+      host?.remove();
     };
     const target = d && root.current?.querySelector<HTMLElement>(d.kind === "card" ? `[data-kc="${d.id}"]` : `[data-kcol="${d.id}"]`);
     if (!host || !target || reduced() || cancel || silent) return end();
@@ -602,7 +616,15 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
         });
       }
     };
-    const up = () => finishRef.current();
+    const up = (e: PointerEvent) => {
+      const L = live.current;
+      if (L?.started && (L.moveRaf || e.clientX !== L.x || e.clientY !== L.y)) {
+        L.x = e.clientX;
+        L.y = e.clientY;
+        hitTest();
+      }
+      finishRef.current();
+    };
     const cancel = () => finishRef.current(true);
     const touch = (e: TouchEvent) => live.current?.started && e.preventDefault();
     const key = (e: KeyboardEvent) => e.key === "Escape" && live.current?.started && (e.preventDefault(), finishRef.current(true));
@@ -629,7 +651,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || filtering || readOnly) return;
-    // Commit any in-flight drop animation synchronously before starting another interaction so its timer can't clobber a rapid consecutive drag.
+    // Remove the previous ghost before a consecutive drag.
     if (dropAnim.current) {
       const anim = dropAnim.current;
       dropAnim.current = null;
@@ -666,12 +688,16 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     commit({ ...board, columns: [...board.columns, { id: kanbanId(), name, color: KANBAN_COLORS[(board.columns.length + 1) % KANBAN_COLORS.length], limit: null, done: false, cards: [] }] });
     requestAnimationFrame(() => root.current && (root.current.scrollLeft = root.current.scrollWidth));
   };
+  const undoArchive = (before: KanbanBoard, column: KanbanColumn, cardId?: string) => {
+    const current = latestBoard(boardId) ?? boardRef.current;
+    const next = restoreArchive(current, column, before.columns.indexOf(column), cardId);
+    if (next !== current) commit(next);
+  };
   const archiveColumn = (id: string) => {
     const col = board.columns.find((c) => c.id === id);
     if (!col) return;
-    const prev = board;
     commit({ ...board, columns: board.columns.filter((c) => c.id !== id), archived: [...col.cards, ...board.archived] });
-    toast(t("notes.editor.kanban.archivedColumnToast", { name: col.name || t("notes.editor.common.untitled"), count: col.cards.length, n: fmtNumber(col.cards.length) }), { action: { label: t("notes.editor.common.undo"), onClick: () => change.current(prev) } });
+    toast(t("notes.editor.kanban.archivedColumnToast", { name: col.name || t("notes.editor.common.untitled"), count: col.cards.length, n: fmtNumber(col.cards.length) }), { action: { label: t("notes.editor.common.undo"), onClick: () => undoArchive(board, col) } });
   };
   const sortColumn = (id: string) => {
     snapshot();
@@ -816,6 +842,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
           readOnly={readOnly}
           renderEditor={renderEditor}
           onChange={commit}
+          undoArchive={undoArchive}
           onClose={() => {
             const id = open;
             setOpen(null);
@@ -915,6 +942,7 @@ function CardSheet({
   readOnly,
   renderEditor,
   onChange,
+  undoArchive,
   onClose,
 }: {
   open: boolean;
@@ -929,6 +957,7 @@ function CardSheet({
   readOnly?: boolean;
   renderEditor?(props: CardEditorProps): ReactNode;
   onChange(b: KanbanBoard): void;
+  undoArchive(before: KanbanBoard, column: KanbanColumn, cardId: string): void;
   onClose(): void;
 }) {
   const { t, fmtNumber } = useI18n();
@@ -997,7 +1026,7 @@ function CardSheet({
     b.archived = [cardId, ...b.archived.filter((k) => k !== cardId)];
     change.current(b);
     onClose();
-    toast(t("notes.editor.kanban.cardArchivedToast"), { action: { label: t("notes.editor.common.undo"), onClick: () => change.current(prev) } });
+    toast(t("notes.editor.kanban.cardArchivedToast"), { action: { label: t("notes.editor.common.undo"), onClick: () => col && undoArchive(prev, col, cardId) } });
   };
   const page = useMemo(() => ({ id: boardId, title: boardTitle }), [boardId, boardTitle]);
   const onDoc = useCallback((doc: NoteDoc) => patch({ doc }), [patch]);

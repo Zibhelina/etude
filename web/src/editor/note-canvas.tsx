@@ -259,6 +259,7 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
     (s: CanvasScene) => {
       if (!editableRef.current) return;
       pending.current = s;
+      if (!mounted.current) return void flush({ keepalive: true });
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), SAVE_MS);
     },
@@ -372,7 +373,7 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
         <div className="note-canvas-empty" contentEditable={false} style={{ height }}>{t("notes.editor.common.loading")}</div>
       ) : showBoard ? (
         <div className="note-cards-frame" contentEditable={false} style={full ? undefined : { height }}>
-          <CanvasBoard key={`${id}:${rev}`} scene={note.scene!} onChange={editable ? queue : () => {}} name={title} embedded readOnly={!editable} />
+          <CanvasBoard key={`${id}:${rev}`} canvasId={id} scene={note.scene!} onChange={editable ? queue : () => {}} name={title} embedded readOnly={!editable} />
         </div>
       ) : (
         <button type="button" className="note-cards-frame note-canvas-rest" contentEditable={false} style={{ height }} onClick={() => editable && setEditing(true)} aria-label={editable ? t("notes.editor.canvas.drawOnAria", { title }) : title}>

@@ -371,7 +371,7 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
                         if (mounted.current && !editingRef.current && pending.current === null) setDraft(null);
                       });
                     } else {
-                      setDraft(note.content ?? "");
+                      setDraft((current) => current ?? note.content ?? "");
                       setEditing(true);
                     }
                   }}

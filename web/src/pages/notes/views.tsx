@@ -17,7 +17,6 @@ import { NoteIcon, NoteIconPicker } from "@/editor/note-icon";
 import { CanvasBoard, exportBoard } from "@/editor/canvas-board";
 import { ArchivedList, KANBAN_CHANGED, KanbanView, kanbanChanged, latestBoard, type KanbanFilter } from "@/editor/kanban-board";
 import { HtmlFrame, PdfDocument } from "@/editor/note-embed";
-import { webChanged } from "@/editor/note-portal";
 import { AnyCodeEditor } from "@/components/live-editor";
 import { createFileEditor, fileLanguage, type FileEditorHandle } from "@/editor/file-editor";
 import { createMarkdownFileEditor } from "@/editor/markdown-file";
@@ -1177,8 +1176,8 @@ export function WebNoteView({ note, all, saveState, onPick, onContent, onBack }:
     if (!touched.current && note.content !== null && note.content !== html) (setHtml(note.content), setShown(note.content));
   }, [note.content]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (saveState === "saved" && touched.current) webChanged(note.id);
-  }, [saveState, note.id]);
+    if (saveState === "saved") touched.current = false;
+  }, [saveState]);
   const toggleCode = () => setCode((c) => (localStorage.setItem("etude.web.code", c ? "0" : "1"), !c));
   const ro = useReadOnly(note);
   return (

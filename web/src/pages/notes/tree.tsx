@@ -84,6 +84,7 @@ export interface TreeRowProps {
   kidsLen: number;
   expanded: boolean;
   isCurrent: boolean;
+  tabStop: boolean;
   isEditing: boolean;
   isPicked: boolean;
   isDragged: boolean;
@@ -107,6 +108,7 @@ export const TreeRow = memo(function TreeRow({
   kidsLen,
   expanded,
   isCurrent,
+  tabStop,
   isEditing,
   isPicked,
   isDragged,
@@ -132,7 +134,7 @@ export const TreeRow = memo(function TreeRow({
       <ContextMenuTrigger asChild>
         <div
           role="treeitem"
-          tabIndex={isCurrent ? 0 : -1}
+          tabIndex={tabStop ? 0 : -1}
           aria-selected={isCurrent}
           aria-expanded={hasKids ? expanded : undefined}
           data-note-row={n.id}
@@ -352,9 +354,8 @@ export function VirtualTreeList({
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
-      const rowEl = target.closest<HTMLElement>("[data-note-row]");
-      const rowId = rowEl?.dataset.noteRow;
+      if (e.defaultPrevented || !target.matches("[data-note-row]")) return;
+      const rowId = target.dataset.noteRow;
       if (!rowId) return;
       const idx = rows.findIndex((r) => r.note.id === rowId);
       if (idx < 0) return;
@@ -419,6 +420,10 @@ export function VirtualTreeList({
     [rows, virtual, updateRange, onToggleOpen, onPick],
   );
 
+  const start = Math.min(windowRange.start, rows.length);
+  const end = Math.min(Math.max(windowRange.end, start), rows.length);
+  const slice = virtual ? rows.slice(start, end) : rows;
+  const tabStop = slice.some((r) => r.note.id === current) ? current : slice[0]?.note.id;
   const renderRow = (r: FlatTreeRow) => {
     const id = r.note.id;
     const isPicked = sel.ids.has(id);
@@ -431,6 +436,7 @@ export function VirtualTreeList({
         kidsLen={r.kidsLen}
         expanded={r.expanded}
         isCurrent={current === id}
+        tabStop={tabStop === id}
         isEditing={rename.id === id}
         isPicked={isPicked}
         isDragged={dnd.draggingId === id || (dnd.draggingMany && isPicked)}
@@ -458,9 +464,6 @@ export function VirtualTreeList({
   }
 
   const pitch = pitchRef.current;
-  const start = Math.min(windowRange.start, rows.length);
-  const end = Math.min(Math.max(windowRange.end, start), rows.length);
-  const slice = rows.slice(start, end);
   // Ensure the actively renamed row stays mounted even if momentarily outside the window.
   const pinnedRename =
     rename.id && !slice.some((r) => r.note.id === rename.id)

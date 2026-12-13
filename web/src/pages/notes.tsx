@@ -19,6 +19,7 @@ import { merge3, mergeDocs } from "../../../src/core/doc-merge.ts";
 import { holdReload } from "@/lib/live-reload";
 import { clearLatestBoard, kanbanChanged, latestBoard, markBoardSaved, syncLatestBoard } from "@/editor/kanban-board";
 import { saveBoardPatch } from "@/editor/kanban-events";
+import { webChanged } from "@/editor/note-portal";
 import { uploadPdf } from "@/editor/note-embed";
 import { copyPath, diskPath, FolderSyncDialog, fsAncestors, fsParent, LocalMediaView, LocalOtherView, OpenFolderDialog } from "@/components/local-files";
 import { isTextFile } from "../../../src/core/text-files.ts";
@@ -166,10 +167,16 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
   const busy = useCallback(() => saver.busy(), [saver]);
   const has = useCallback((target: string) => saver.has(target), [saver]);
   const hasKey = useCallback((target: string, key: keyof SavePatch) => saver.hasKey(target, key), [saver]);
-  const repending = useCallback((patch: SavePatch, target?: string) => saver.repending(patch, target), [saver]);
   // A new build of the app waits for this page's edits to be written before the window reloads.
   useEffect(() => holdReload(busy), [busy]);
-  return { queue, flush, state, busy, has, hasKey, repending };
+  return { queue, flush, state, busy, has, hasKey };
+}
+
+// The pane already restored its scroll before the selected tab is reflected in the address.
+function syncNotebookUrl(id: string | null) {
+  const { scrollX: left, scrollY: top } = window;
+  navigate(id ? `/notes?id=${encodeURIComponent(id)}` : "/notes", { replace: true, top: true });
+  if (window.scrollY !== top || window.scrollX !== left) window.scrollTo({ top, left, behavior: "instant" });
 }
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
@@ -355,6 +362,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
           ctx.patchCache(n.id, { board: latestBoard(n.id) });
         } else ctx.cacheNote(n);
       }
+      if (n.kind === "web" && sent.content !== undefined) webChanged(n.id);
       const sentDoc = resolveDoc(sent.doc);
       const prev = bases.current.get(n.id);
       bases.current.set(n.id, {
@@ -630,9 +638,10 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
   }, [loadError]);
   hooks.current = {
     base: (target) => bases.current.get(target)?.updated ?? (base.current?.id === target ? base.current.updated : undefined),
-    conflict: async (target, p) => {
+    conflict: async (target, p, absorbLatest) => {
       for (let i = 0; i < 3; i++) {
         const latest = await api.note(target);
+        absorbLatest();
         const isActive = target === noteIdRef.current && !!edRef.current && base.current?.id === target;
         let doc: NoteDoc | null;
         if (isActive) {
@@ -655,7 +664,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
           return latest;
         }
         p.doc = doc;
-        saver.repending({ doc }, target);
+        ctx.patchCache(target, { doc });
         try {
           return await api.updateNote(target, { ...(p as ResolvedSavePatch), doc, base: latest.updated });
         } catch (e) {
@@ -667,11 +676,13 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
     fileBase: (target) => (isFsId(target) ? (bases.current.get(target)?.updated ?? (stamp.current?.id === target ? stamp.current.updated : undefined)) : undefined),
     // Another program wrote the file while it was being edited here. What was typed and what was written are put
     // together line by line (where both changed the same lines, both stay), shown in the editor, and saved.
-    fileConflict: async (target, p) => {
+    fileConflict: async (target, p, absorbLatest) => {
       const lf = (t: string) => t.replace(/\r\n/g, "\n");
-      let mine = lf(p.content ?? "");
       for (let i = 0; i < 3; i++) {
         const latest = await api.note(target);
+        // Typing can continue during every conflict read, even if the tab has since closed.
+        absorbLatest();
+        let mine = lf(p.content ?? "");
         const theirs = lf(latest.content ?? "");
         const from = bases.current.get(target)?.text ?? (fileText.current?.id === target ? fileText.current.text : theirs);
         const { result, conflicts } = merge3(from.split("\n"), mine.split("\n"), theirs.split("\n"));
@@ -684,7 +695,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
         }
         // A later try writes the text put together, never the one from before.
         p.content = mine;
-        saver.repending({ content: mine }, target);
+        ctx.patchCache(target, { content: mine });
         if (isActive) setNote({ ...latest, content: mine });
         if (i === 0) toast(conflicts ? tr("notes.toast.fileConflictBoth") : tr("notes.toast.fileConflictMerged"));
         if (mine === theirs) return latest;
@@ -1636,13 +1647,13 @@ export function NotesPage({
         if (front && !isChatTab(front)) {
           lastId.current = front;
           lastActive.current = front;
-          navigate(`/notes?id=${encodeURIComponent(front)}`, { replace: true, top: true });
+          syncNotebookUrl(front);
           return;
         }
       }
       if (front && !isScreenTab(front) && !isChatTab(front)) {
         lastId.current = front;
-        navigate(`/notes?id=${encodeURIComponent(front)}`, { replace: true, top: true });
+        syncNotebookUrl(front);
         return;
       }
       const bestDoc = findBestDocTab(l);
@@ -1665,7 +1676,7 @@ export function NotesPage({
       }
       if (front) {
         lastId.current = front;
-        navigate(`/notes?id=${encodeURIComponent(front)}`, { replace: true, top: true });
+        syncNotebookUrl(front);
       }
       return;
     }
@@ -1689,7 +1700,7 @@ export function NotesPage({
     if (lastActive.current === current) return;
     lastActive.current = current;
     lastId.current = current;
-    if (current !== id) navigate(current ? `/notes?id=${encodeURIComponent(current)}` : "/notes", { replace: true, top: true });
+    if (current !== id) syncNotebookUrl(current);
   }, [current, phone, active, id]);
   // Prune any legacy /agents or /etudex screen tabs or stray chat:* tabs from Notebook (chats live strictly in Etudex).
   useEffect(() => {

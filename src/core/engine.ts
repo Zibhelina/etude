@@ -1,6 +1,7 @@
 // The engine: one object that owns the database and every operation on it.
 // The HTTP server and the CLI are thin layers over this class.
-import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { chmodSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { Notes } from "./notes.ts";
 import { CalendarStore } from "./calendar.ts";
 import { pluginsFor } from "./plugins.ts";
@@ -9,7 +10,7 @@ import { buildAgenda, type Agenda } from "./agenda.ts";
 import { agendaToIcs } from "./ics.ts";
 import { FolderFiles } from "./sync/folder-files.ts";
 import { installShareGuard } from "./share/local.ts";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Db, type Row } from "./db.ts";
@@ -722,17 +723,23 @@ export class Etude {
   static async open(path: string, opts: { builtinTypesDir?: string; builtinSchedulersDir?: string; home?: string; requireAiConsent?: boolean } = {}): Promise<Etude> {
     await initSandbox();
     const db = await Db.open(path);
-    const media = path === ":memory:" ? join(process.env.TMPDIR ?? "/tmp", `etude-media-${process.pid}`) : join(dirname(path), "media");
-    const home = resolve(opts.home ?? process.env.ETUDE_HOME ?? join(homedir(), ".etude"));
-    const e = new Etude(db, media, path, home);
-    e.requireAiConsent = !!opts.requireAiConsent;
-    if (path !== ":memory:") keepPrivate([path, `${path}-wal`, `${path}-shm`], [home, media]);
-    e.syncBuiltinTypes(opts.builtinTypesDir ?? BUILTIN_TYPES_DIR);
-    e.syncBuiltinSchedulers(opts.builtinSchedulersDir ?? BUILTIN_SCHEDULERS_DIR);
-    pluginsFor(e);
-    // Rows saved by an older version (still running elsewhere, or restored) have blank titles and search text.
-    e.reindexItems(db.get("SELECT value FROM meta WHERE key = 'item_index'")?.value === ITEM_INDEX_VERSION ? { blank: true } : {});
-    return e;
+    try {
+      const media = path === ":memory:" ? join(tmpdir(), `etude-media-${randomUUID()}`) : join(dirname(path), "media");
+      const home = resolve(opts.home ?? process.env.ETUDE_HOME ?? join(homedir(), ".etude"));
+      const e = new Etude(db, media, path, home);
+      if (path === ":memory:") e.onClose(() => rmSync(media, { recursive: true, force: true }));
+      e.requireAiConsent = !!opts.requireAiConsent;
+      if (path !== ":memory:") keepPrivate([path, `${path}-wal`, `${path}-shm`], [home, media]);
+      e.syncBuiltinTypes(opts.builtinTypesDir ?? BUILTIN_TYPES_DIR);
+      e.syncBuiltinSchedulers(opts.builtinSchedulersDir ?? BUILTIN_SCHEDULERS_DIR);
+      pluginsFor(e);
+      // Rows saved by an older version (still running elsewhere, or restored) have blank titles and search text.
+      e.reindexItems(db.get("SELECT value FROM meta WHERE key = 'item_index'")?.value === ITEM_INDEX_VERSION ? { blank: true } : {});
+      return e;
+    } catch (error) {
+      db.close();
+      throw error;
+    }
   }
 
   close() {

@@ -151,6 +151,7 @@ function base32(bytes: Uint8Array): string {
 }
 function unbase32(s: string): Uint8Array {
   const clean = s.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  if (clean.length * 5 !== (RECOVERY_ENTROPY + RECOVERY_CHECK) * 8) throw new Error("a recovery key has 56 characters");
   const out: number[] = [];
   let bits = 0, value = 0;
   for (const ch of clean) {
@@ -175,7 +176,6 @@ export async function generateRecoveryKey(): Promise<string> {
 /** Parses a typed recovery key (case, dashes and O/0, I/L/1 confusion forgiven) and checks its checksum. */
 export async function parseRecoveryKey(s: string): Promise<Uint8Array> {
   const bytes = unbase32(s);
-  if (bytes.length !== RECOVERY_ENTROPY + RECOVERY_CHECK) throw new Error("a recovery key has 56 characters");
   const entropy = bytes.slice(0, RECOVERY_ENTROPY);
   const check = new Uint8Array(await subtle.digest("SHA-256", buf(entropy))).slice(0, RECOVERY_CHECK);
   if (check.some((b, i) => b !== bytes[RECOVERY_ENTROPY + i])) throw new Error("this recovery key has a typo (checksum doesn't match)");

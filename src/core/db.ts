@@ -163,7 +163,13 @@ export class Db {
 
   /** Opens a collection file (or ":memory:") on node:sqlite or the WebAssembly build. */
   static async open(path: string, driver?: SqlDriver): Promise<Db> {
-    return new Db(await openSql(path, driver));
+    const sql = await openSql(path, driver);
+    try {
+      return new Db(sql);
+    } catch (err) {
+      sql.close();
+      throw err;
+    }
   }
 
   constructor(sql: SqlConnection) {

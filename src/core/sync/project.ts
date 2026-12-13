@@ -273,7 +273,7 @@ export function project(e: Etude) {
       const names = new Set<string>();
       for (const [k,r] of data.get("decks")!) {
         const name = uniqueDeckName(names, r.name, k);
-        insert("decks",{...jsonCols(r),id:ids.get("decks")!.get(k),sync_id:k,name,preset_id:r.preset_id && data.get("presets")!.has(r.preset_id) ? r.preset_id : null});
+        insert("decks",{...jsonCols(r),id:ids.get("decks")!.get(k),sync_id:k,name,preset_id:r.preset_id && hasRequiredColumns("presets", data.get("presets")!.get(r.preset_id) ?? null) ? r.preset_id : null});
       }
       const liveItems = new Set<string>();
       for (const [k,r] of data.get("items")!) {

@@ -251,9 +251,10 @@ export class ShareClient {
   private async secrets(): Promise<Secrets> {
     const f = await this.secretFile();
     try {
-      return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};
-    } catch {
-      return {};
+      return JSON.parse(readFileSync(f, "utf8"));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return {};
+      throw new EtudeError("couldn't read the sharing keys on this device");
     }
   }
   private async saveSecretsNow(s: Secrets) {
@@ -744,12 +745,12 @@ export class ShareClient {
     await this.pull(r, wrapsOf);
     const now = this.spaceRow(spaceId);
     if (now.role !== "view") {
-      if (this.prints.get(spaceId) !== this.fingerprint(now.root_id!).print) {
+      const started = isoNow();
+      const before = this.fingerprint(now.root_id!);
+      if (this.prints.get(spaceId) !== before.print) {
         await this.push(now, wrapsOf);
-        // Kept only when taken after the newest edit's millisecond: an edit in that same millisecond would leave the
-        // print as it was and never be sent.
-        const after = this.fingerprint(now.root_id!);
-        if (after.newest < isoNow()) this.prints.set(spaceId, after.print);
+        // An edit during upload, even in the same millisecond, must get another pass.
+        if (before.newest < started) this.prints.set(spaceId, before.print);
         else this.prints.delete(spaceId);
       }
     } else this.pending.set(spaceId, 0);

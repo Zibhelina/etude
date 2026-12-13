@@ -36,12 +36,16 @@ export function loadSqliteWasm(): Promise<Sqlite3> {
 export function openImageSync(bytes: Uint8Array, patch?: string): SqlConnection {
   if (!loaded) throw new Error("the SQLite WebAssembly module isn't loaded yet");
   const conn = new WasmConnection(loaded, { bytes });
-  if (patch) {
+  if (!patch) return conn;
+  try {
     const db = (conn as any).db;
     loaded.capi.sqlite3_db_config(db.pointer, loaded.capi.SQLITE_DBCONFIG_DEFENSIVE, 0, 0);
     db.exec("PRAGMA writable_schema = ON;" + patch + "PRAGMA writable_schema = OFF;");
     // The schema change only takes effect for statements compiled after a reload of it.
     db.exec("PRAGMA schema_version = " + (Number(db.selectValue("PRAGMA schema_version")) + 1));
+  } catch (err) {
+    conn.close();
+    throw err;
   }
   return conn;
 }
@@ -77,10 +81,15 @@ class WasmStatement implements SqlStatement {
   }
 
   private step<T>(params: SqlValue[], collect: (stmt: any) => T): T {
-    return this.conn.withStatement(this.sql, (stmt) => {
+    let writes = false;
+    const out = this.conn.withStatement(this.sql, (stmt) => {
       if (params.length) stmt.bind(params.map(bindable));
+      writes = this.conn.needsFlush(stmt);
       return collect(stmt);
     });
+    // A write with RETURNING can also run through get/all. Reset finishes it.
+    if (writes) this.conn.afterWrite();
+    return out;
   }
 
   all(...params: SqlValue[]): unknown[] {
@@ -96,12 +105,10 @@ class WasmStatement implements SqlStatement {
   }
 
   run(...params: SqlValue[]): SqlRunResult {
-    const out = this.step(params, (stmt) => {
+    return this.step(params, (stmt) => {
       while (stmt.step()) {}
       return this.conn.counts();
     });
-    this.conn.afterWrite();
-    return out;
   }
 }
 
@@ -140,7 +147,14 @@ class WasmConnection implements SqlConnection {
     this.db = opts.db ?? new s.oo1.DB(":memory:", "c");
     this.persist = opts.persist;
     this.changed = opts.changed;
-    if (opts.bytes && opts.bytes.length) this.load(opts.bytes);
+    if (opts.bytes?.length) {
+      try {
+        this.load(opts.bytes);
+      } catch (err) {
+        this.db.close();
+        throw err;
+      }
+    }
   }
 
   /** Replaces the in-memory database with these bytes (an SQLite file image). */
@@ -228,7 +242,10 @@ class WasmConnection implements SqlConnection {
     try {
       this.db.exec(sql);
     } catch (e) {
-      throw sqlError(this.s, this.db, e);
+      const error = sqlError(this.s, this.db, e);
+      // Earlier statements in this batch may already have committed.
+      if (sql.includes(";")) this.afterWrite();
+      throw error;
     }
     this.afterWrite();
   }
@@ -249,17 +266,16 @@ class WasmConnection implements SqlConnection {
     });
   }
 
-  /** Writes the database out once no transaction is open. */
-  afterWrite() {
-    this.dirty = true;
-    if (!this.persist) return;
-    if (!this.s.capi.sqlite3_get_autocommit(this.db.pointer)) return;
-    this.flush();
+  needsFlush(stmt: any): boolean {
+    // SQLite classifies COMMIT as read-only even when it commits pending writes.
+    return !!this.persist && (this.dirty || !this.s.capi.sqlite3_stmt_readonly(stmt.pointer));
   }
 
-  flush() {
-    if (!this.persist || !this.dirty || !this.db.pointer) return;
-    this.dirty = false;
+  /** Writes the database out once no transaction is open. */
+  afterWrite() {
+    if (!this.persist) return;
+    this.dirty = !this.s.capi.sqlite3_get_autocommit(this.db.pointer);
+    if (this.dirty) return;
     this.persist(this.s.capi.sqlite3_js_db_export(this.db.pointer));
   }
 
@@ -303,7 +319,7 @@ class WasmConnection implements SqlConnection {
 
   close(): void {
     if (!this.db.pointer) return;
-    this.flush();
+    // SQLite rolls back an open transaction on close. Never export its pending pages.
     this.forget();
     this.db.close();
   }
@@ -354,8 +370,13 @@ async function openOpfs(path: string): Promise<SqlConnection> {
   opfsPool ??= installPool(s);
   const pool = await opfsPool;
   const db = new pool.OpfsSAHPoolDb(path);
-  db.exec("PRAGMA journal_mode = DELETE;");
-  return new WasmConnection(s, { db });
+  try {
+    db.exec("PRAGMA journal_mode = DELETE;");
+    return new WasmConnection(s, { db });
+  } catch (err) {
+    db.close();
+    throw err;
+  }
 }
 
 /** In a browser: replaces a collection file in OPFS with an SQLite image (restoring a backup). Close its connection first. */
@@ -378,8 +399,11 @@ export async function openWasm(path: string): Promise<SqlConnection> {
   if (existsSync(path + "-wal")) {
     const { DatabaseSync } = await import("node:sqlite");
     const d = new DatabaseSync(path);
-    d.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;");
-    d.close();
+    try {
+      d.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;");
+    } finally {
+      d.close();
+    }
   }
   // Every write replaces the file by rename, so inode + size + mtime change whenever anyone writes.
   const signature = () => {
@@ -400,8 +424,15 @@ export async function openWasm(path: string): Promise<SqlConnection> {
     bytes,
     persist: (b) => {
       const tmp = `${path}.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`;
-      writeFileSync(tmp, b, { mode: 0o600 });
-      renameSync(tmp, path);
+      try {
+        writeFileSync(tmp, b, { mode: 0o600 });
+        // A transaction works on its own image. Refuse to replace a newer commit.
+        if (signature() !== seen) throw new Error("collection changed during this transaction; retry the operation");
+        renameSync(tmp, path);
+      } catch (err) {
+        rmSync(tmp, { force: true });
+        throw err;
+      }
       rmSync(path + "-wal", { force: true });
       rmSync(path + "-shm", { force: true });
       seen = signature();
@@ -411,8 +442,9 @@ export async function openWasm(path: string): Promise<SqlConnection> {
     changed: () => {
       const now = signature();
       if (!now || now === seen) return null;
+      const bytes = read();
       seen = now;
-      return read();
+      return bytes;
     },
   });
 }

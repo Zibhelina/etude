@@ -133,7 +133,8 @@ async function withFolder<T>(p: string, create: boolean, op: (dir: FileSystemDir
 const dirs = new Set<string>(["/"]);
 const mounts: { prefix: string; root: FileSystemDirectoryHandle; open: () => Promise<FileSystemDirectoryHandle> }[] = [];
 const dirty = new Set<string>();
-const removed = new Set<string>();
+/** A directory must be removed even if a file now takes its place. */
+const removed = new Map<string, "file" | "directory">();
 /** Modification times, as on disk: a file's when it is written, a folder's when an entry is added, removed or renamed in it. Anything older dates from when this page loaded. */
 const times = new Map<string, number>();
 const loaded = Date.now();
@@ -178,10 +179,15 @@ function ensureDir(p: string) {
 function mountOf(p: string) {
   return mounts.find((m) => p === m.prefix || p.startsWith(m.prefix + "/"));
 }
-function touch(p: string, gone = false) {
+function touch(p: string, gone?: "file" | "directory") {
   if (!mountOf(p)) return;
-  (gone ? removed : dirty).add(p);
-  (gone ? dirty : removed).delete(p);
+  if (gone) {
+    dirty.delete(p);
+    if (removed.get(p) !== "directory") removed.set(p, gone);
+  } else {
+    dirty.add(p);
+    if (removed.get(p) !== "directory") removed.delete(p);
+  }
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = setTimeout(() => void flush().catch(() => {}), 150);
 }
@@ -251,13 +257,13 @@ export function flush(): Promise<void> {
     dirty.clear();
     removed.clear();
     let failed: unknown = null;
-    for (const p of gone) {
+    for (const [p, kind] of gone) {
       try {
         await withFolder(p, false, (dir, name) => dir.removeEntry(name, { recursive: true }), true);
       } catch (e) {
         if ((e as Error)?.name !== "NotFoundError") {
           failed ??= e;
-          if (!isFile(p)) removed.add(p);
+          if (kind === "directory" || (!isFile(p) && !removed.has(p))) removed.set(p, kind);
         }
       }
     }
@@ -265,7 +271,7 @@ export function flush(): Promise<void> {
       const data = files.get(p);
       if (!data) continue;
       // A retried recursive deletion must run before any recreated descendants.
-      if (failed && [...removed].some((dir) => p.startsWith(dir + "/"))) {
+      if (failed && [...removed.keys()].some((dir) => p === dir || p.startsWith(dir + "/"))) {
         dirty.add(p);
         continue;
       }
@@ -367,7 +373,7 @@ export function renameSync(from: string, to: string) {
   times.set(b, times.get(a) ?? loaded);
   times.delete(a);
   changed(parent(a), parent(b));
-  touch(a, true);
+  touch(a, "file");
   touch(b);
 }
 
@@ -377,7 +383,7 @@ export function rmSync(path: string, opts: { recursive?: boolean; force?: boolea
   if ([files.delete(p), onDisk.delete(p), pending.delete(p)].includes(true)) {
     times.delete(p);
     changed(parent(p));
-    return touch(p, true);
+    return touch(p, "file");
   }
   if (dirs.has(p)) {
     if (!opts.recursive) throw err("EISDIR", "rm", p);
@@ -387,7 +393,7 @@ export function rmSync(path: string, opts: { recursive?: boolean; force?: boolea
     for (const d of [...dirs]) if (d === p || d.startsWith(p + "/")) dirs.delete(d);
     for (const t of [...times.keys()]) if (t === p || t.startsWith(p + "/")) times.delete(t);
     changed(parent(p));
-    return touch(p, true);
+    return touch(p, "directory");
   }
   if (!opts.force) throw err("ENOENT", "rm", p);
 }

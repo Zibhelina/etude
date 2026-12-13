@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { dirname, join, resolve, sep } from "node:path";
 import type { Etude } from "../engine.ts";
 import { bootstrap, drain, install, localEvent, receive, rowFor, rows, type Change } from "./log.ts";
@@ -49,8 +50,14 @@ const STORED="SELECT hash FROM sync_blobs WHERE bytes IS NOT NULL";
 const BLOB_CONCURRENCY=4;
 /** Runs fn over items a few at a time. The first failure rejects, and the other runners stop after their current item. */
 async function pool<T>(items:T[],limit:number,fn:(item:T)=>Promise<void>) {
-  let next=0,failed=false;
-  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(!failed&&next<items.length){const item=items[next++];try{await fn(item);}catch(e){failed=true;throw e;}}}));
+  let next=0,failed=false,error:unknown;
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(!failed&&next<items.length) {
+      try {await fn(items[next++]);}
+      catch(e) {if(!failed){failed=true;error=e;}}
+    }
+  }));
+  if(failed)throw error;
 }
 
 /** A media path is relative, stays inside the media folder and has no control characters or backslashes. Spaces and accents are fine. */
@@ -205,6 +212,7 @@ export class SyncClient {
   async unlock(input:{password?:string;recovery?:string}) {
     await this.stopMedia();
     const transport=this.transport();const found=await transport.keys();
+    if(!found && this.meta("vault",null))throw new Error("this collection's vault keys are missing; restore them before unlocking Sync");
     let vk:Uint8Array;let recoveryKey:string|undefined;let mode:"password"|"server";
     if(found) {
       if(found.keys.server && transport instanceof CloudTransport) {vk=await transport.serverKey();mode="server";}
@@ -377,7 +385,8 @@ export class SyncClient {
     const p=found.pointer,ref={id:p.id,seq:p.seq};
     if(!Array.isArray(p.parts)||p.parts.length===0)throw new Error("snapshot pointer has no parts");
     const resume=this.meta<{id:string;done:number}|null>("snapshot_progress",null);
-    const from=resume?.id===p.id?resume.done:0;
+    // Even on resume, authenticate the final part before trusting the pointer's sequence.
+    const from=resume?.id===p.id?Math.min(resume.done,p.parts.length-1):0;
     this.step("snapshot",p.size);
     // The next part downloads while this one merges.
     const load=(i:number)=>{const f=t.getBlob(p.parts[i]).then(ct=>(this.moved(ct.length),decryptSnapshotPart(key,ref,i,ct,p.parts[i])));f.catch(()=>{});return f;};
@@ -590,7 +599,6 @@ export class SyncClient {
     // Media files to fetch, by blob, written as soon as their blob arrives.
     const root=resolve(this.e.mediaDir),wanted=new Map<string,string[]>();
     for(const [file,r] of media) if(!gone(file)&&safeMediaPath(file)&&resolve(root,file).startsWith(root+sep)&&onDisk.get(file)!==r.hash&&!edited(file))wanted.set(r.hash,[...wanted.get(r.hash)??[],file]);
-    const write=(file:string,hash:string,bytes:Uint8Array)=>{const path=join(this.e.mediaDir,file);mkdirSync(dirname(path),{recursive:true});writeAtomic(path,bytes);onDisk.set(file,hash);};
     // A file whose blob event hasn't arrived waits for a later sync.
     const fetch=new Map<string,string>();let waiting=false;
     for(const hash of wanted.keys()) {const name=blobs.get(hash)?.name;if(name)fetch.set(hash,name);else waiting=true;}
@@ -599,9 +607,18 @@ export class SyncClient {
       let bytes:Uint8Array|null=await readLocal(hash);
       if(!bytes) {const ciphertext=await t.getBlob(name,stop);this.moved(ciphertext.length,m);bytes=await decryptBlob(key,ciphertext,name);if(await sha256Hex(bytes)!==hash)throw new Error("plaintext blob hash mismatch");}
       go();
-      const files=wanted.get(hash)??[];
-      for(const file of files)write(file,hash,bytes);
-      this.mediaReceived+=files.length;
+      for(const file of wanted.get(hash)??[]) {
+        const path=join(this.e.mediaDir,file);
+        // A local edit or new file during the download must survive for the next pass.
+        if(existsSync(path)&&(!onDisk.has(file)||createHash("sha256").update(readFileSync(path)).digest("hex")!==onDisk.get(file))) {
+          waiting=true;
+          db.run("DELETE FROM sync_media_hashes WHERE file=?",file);
+          continue;
+        }
+        mkdirSync(dirname(path),{recursive:true});
+        writeAtomic(path,bytes);onDisk.set(file,hash);
+        this.mediaReceived++;
+      }
     });
     go();
     const changed=files.filter(([,relative])=>edited(relative));
@@ -609,18 +626,27 @@ export class SyncClient {
     for(const [p,relative] of changed) {const hash=onDisk.get(relative)!;if(!blobs.has(hash))sizes.set(hash,statSync(p).size+BLOB_OVERHEAD);}
     const up=this.step("upload",[...sizes.values()].reduce((a,b)=>a+b,0),m);
     // One upload per distinct file content, a few at a time. A file's event carries the hash of the bytes sent.
-    const firstPath=new Map<string,string>();for(const [p,relative] of changed)if(!firstPath.has(onDisk.get(relative)!))firstPath.set(onDisk.get(relative)!,p);
+    const groups=new Map<string,typeof changed>();
+    for(const file of changed) {
+      const hash=onDisk.get(file[1])!,group=groups.get(hash);
+      if(group)group.push(file);else groups.set(hash,[file]);
+    }
     // This pass's own events are in step as they are made: their marks go with the ones it answers for.
-    const sent=new Map<string,string>(),mine:[string,string][]=[];
-    await pool([...firstPath],BLOB_CONCURRENCY,async([hash,p])=>{
-      go();
-      const bytes=new Uint8Array(await readFile(p)),real=await sha256Hex(bytes);
-      // The blob goes up before the event that names it.
-      if(!blobs.has(real)) {const b=await encryptBlob(key,bytes);await t.putBlob(b.hash,b.ciphertext,stop);this.moved(b.ciphertext.length,m);localEvent(db,"blob",real,{"/name":b.hash});mine.push(["blob",real]);blobs.set(real,{name:b.hash});}
-      sent.set(hash,real);
+    const mine:[string,string][]=[];
+    await pool([...groups],BLOB_CONCURRENCY,async([hash,group])=>{
+      for(const [p,relative] of group) {
+        go();
+        const bytes=new Uint8Array(await readFile(p)),real=await sha256Hex(bytes);
+        // The blob goes up before the event that names it.
+        if(!blobs.has(real)) {const b=await encryptBlob(key,bytes);await t.putBlob(b.hash,b.ciphertext,stop);this.moved(b.ciphertext.length,m);localEvent(db,"blob",real,{"/name":b.hash});mine.push(["blob",real]);blobs.set(real,{name:b.hash});}
+        if(real===hash)break;
+        // This file changed after scanning. Its new bytes can't stand in for the others.
+        onDisk.set(relative,real);
+        db.run("DELETE FROM sync_media_hashes WHERE file=?",relative);
+      }
     });
     go();
-    db.tx(()=>{for(const [,relative] of changed){const hash=sent.get(onDisk.get(relative)!)!;localEvent(db,"media",relative,{"/hash":hash,...(gone(relative)?{"/deleted":false}:{})});onDisk.set(relative,hash);mine.push(["media",relative]);}});
+    db.tx(()=>{for(const [,relative] of changed){const hash=onDisk.get(relative)!;localEvent(db,"media",relative,{"/hash":hash,...(gone(relative)?{"/deleted":false}:{})});mine.push(["media",relative]);}});
     drain(db);
     // The copies of files deleted elsewhere that nothing here uses, unless the file changed since it was read.
     for(const file of drop) {

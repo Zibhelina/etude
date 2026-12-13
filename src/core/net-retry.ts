@@ -22,11 +22,23 @@ export const RETRY_BASE_MS = { value: 400 };
 export async function retryTransient<T>(fn: () => Promise<T>, opts: { retries?: number; signal?: AbortSignal | null } = {}): Promise<T> {
   const retries = opts.retries ?? 3;
   for (let attempt = 0; ; attempt++) {
+    opts.signal?.throwIfAborted();
     try {
       return await fn();
     } catch (err) {
       if (attempt >= retries || opts.signal?.aborted || !isTransient(err)) throw err;
-      await new Promise((r) => setTimeout(r, RETRY_BASE_MS.value * (attempt + 1) * (0.75 + Math.random() / 2)));
+      const signal = opts.signal;
+      await new Promise<void>((resolve, reject) => {
+        const abort = () => {
+          clearTimeout(timer);
+          reject(signal!.reason);
+        };
+        const timer = setTimeout(() => {
+          signal?.removeEventListener("abort", abort);
+          resolve();
+        }, RETRY_BASE_MS.value * (attempt + 1) * (0.75 + Math.random() / 2));
+        signal?.addEventListener("abort", abort, { once: true });
+      });
     }
   }
 }

@@ -127,8 +127,8 @@ test("widgetLookCss defines Computer Modern @font-face, flat :where(button), tok
   assert.match(css, /font-family:"KaTeX_Math".*font-weight:400;font-style:italic.*http:\/\/127\.0\.0\.1:4610\/assets\/KaTeX_Math-Italic\.woff2/);
 
   // Zero-specificity flat controls, never the old 3px Duolingo lip.
-  assert.match(css, /:where\(button\)\{/);
-  assert.match(css, /:where\(button\.primary\)\{/);
+  assert.match(css, /:where\(button\)[,{]/);
+  assert.match(css, /:where\(button\.primary\)[,{]/);
   assert.doesNotMatch(css, /border-bottom-width\s*:\s*3px/);
   assert.doesNotMatch(css, /translateY\(2px\)/);
 
@@ -178,6 +178,9 @@ test("widgetLookCss defines Computer Modern @font-face, flat :where(button), tok
     ".ew-code-num",
     ".ew-code-note",
     ".ew-btn",
+    ".ew-choice-trigger",
+    ".ew-choice-menu",
+    ".ew-math-field",
     ".ew-math",
     ".ew-var",
     ".ew-tuple",

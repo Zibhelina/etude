@@ -146,11 +146,11 @@ Allowed semantic \`tone\` values everywhere: \`"neutral"\`, \`"blue"\`, \`"gold"
 
 const TOKENS_SECTION = `## Aesthetic Contract (Notion x 3Blue1Brown)
 
-1. **Frameless by default:** Use \`.ew-frame\` (transparent canvas + hairline top/bottom rules). NEVER wrap \`.ew-frame\`, \`.ew-root\`, or \`.ew-surface\` inside \`\`\`widget card (no card-in-a-card).
+1. **Frameless by default:** Use \`.ew-frame\` (transparent canvas with a quiet header and caption). NEVER wrap \`.ew-frame\`, \`.ew-root\`, or \`.ew-surface\` inside \`\`\`widget card (no card-in-a-card).
 2. **Calm monochrome + 1 to 2 accents:** Keep 85-90% of the canvas warm neutral ink and hairlines. Reserve \`--ew-blue\` (primary structure/hit) and \`--ew-gold\` (focal ray/highlight) plus \`--ew-peach\`, \`--ew-green\`, or \`--ew-rose\` for intentional meaning only.
 3. **Strict 3-tier typography:**
-   - **UI chrome -> Inter (\`var(--ew-font-ui)\`):** Titles, tabs, buttons, property keys, slider labels.
-   - **Math, variables, tuples, readouts, captions -> Computer Modern (\`var(--ew-font-cm)\`, \`var(--ew-font-math)\`):** Use \`.ew-math\`, \`.ew-var\` (with \`<sub>\`/\`<sup>\`), \`.ew-tuple\`, \`.ew-prop-val\`, \`.ew-readout\`, and \`.ew-caption\`. Never use monospace for math or raw Unicode subscripts like \`v₀\`.
+   - **UI chrome -> Inter (\`var(--ew-font-ui)\`):** Titles, tabs, buttons and fields use \`cv11\` and \`ss01\`.
+   - **Math, variables, tuples, slider labels, property rows, readouts, captions -> Computer Modern (\`var(--ew-font-cm)\`, \`var(--ew-font-math)\`):** Use \`.ew-math\`, \`.ew-var\` (with \`<sub>\`/\`<sup>\`), \`.ew-tuple\`, \`.ew-prop-val\`, \`.ew-readout\`, and \`.ew-caption\`. Never use monospace for math or raw Unicode subscripts like \`v₀\`.
    - **Code only -> Monospace (\`var(--ew-font-mono)\`):** Strictly inside \`.ew-code\` or \`<code>\` for source code, commands, and paths.
 4. **Hard anti-slop bans:**
    - NEVER put hardcoded hex colors in HTML \`style="..."\` attributes; always use CSS tokens (\`var(--ew-blue)\`, \`var(--ew-fg)\`, \`var(--ew-muted)\`).
@@ -161,13 +161,16 @@ const TOKENS_SECTION = `## Aesthetic Contract (Notion x 3Blue1Brown)
 
 ## Design Tokens (\`--ew-*\` & Host Theme)
 
-Host tokens synced live on \`:root\` for dark and light themes:
-- Surfaces & ink: \`--background\`, \`--foreground\`, \`--card\`, \`--popover\`, \`--muted-foreground\`, \`--border\`, \`--accent\`, \`--primary\`, \`--primary-foreground\`
+When \`data-etude-host="1"\` is set, the host supplies live light and dark theme values on \`:root\`. Standalone controls default to mineral teal. Keep the five diagram accents independent of \`--primary\`.
+- Surfaces & ink: \`--background\`, \`--foreground\`, \`--card\`, \`--popover\`, \`--muted\`, \`--muted-foreground\`, \`--border\`, \`--accent\`, \`--primary\`, \`--primary-foreground\`
 
 Widget UI Kit tokens (auto-switching dark / light):
 - Fonts: \`--ew-font-ui\`, \`--ew-font-cm\`, \`--ew-font-math\`, \`--ew-font-mono\`
-- Ink & borders: \`--ew-fg\`, \`--ew-muted\`, \`--ew-border\`, \`--ew-border-strong\`, \`--ew-halo\`
+- Ink & borders: \`--ew-fg\`, \`--ew-muted\`, \`--ew-border\`, \`--ew-hairline\`, \`--ew-border-strong\`, \`--ew-halo\`
 - Subtle surfaces: \`--ew-surface\`, \`--ew-surface-subtle\`, \`--ew-control-bg\`, \`--ew-control-active\`
+- Workspace sizing uses \`--ew-control-h\` (32px), \`--ew-filter-h\` (34px) and \`--ew-text\` (13.5px). Coarse pointers get 44px targets and 16px field text.
+- Use \`--ew-radius-sm\` (8px) for actions, \`--ew-radius-field\` (10px) for fields and \`--ew-radius\` (12px) for panels.
+- Fields use \`--ew-input-bg\`. Hover and selection use \`--ew-hover\` and \`--ew-active-wash\`.
 - Semantic accents (each provides \`-bg\` and \`-bd\`):
   - \`--ew-blue\` / \`--ew-blue-bg\` / \`--ew-blue-bd\`
   - \`--ew-gold\` / \`--ew-gold-bg\` / \`--ew-gold-bd\`
@@ -180,24 +183,28 @@ const COMPONENTS_SECTION = `## Frameless Editorial HTML Classes (\`.ew-*\`)
 Default frameless layout (preferred whenever custom HTML/JS is needed):
 - \`.ew-frame\` — seamless full-width (\`width: 100%\`) transparent container
 - \`.ew-frame-head\` — quiet top bar with \`.ew-frame-titles\` (\`.ew-frame-title\` + optional \`.ew-frame-sub\`) on the left and \`.ew-frame-meta\` or \`.ew-tabs\` on the right
-- \`.ew-tabs\` / \`.ew-tab\` — Etude pill segmented tabs (\`aria-selected="true"\` or \`.is-active\`)
+- \`.ew-tabs\` / \`.ew-tab\` — Workspace ViewTabs with individual 34px pills, a 3px gap and no outer tray or shadow (\`aria-selected="true"\` or \`.is-active\`)
 - \`.ew-frame-stage\` — transparent stage container for \`<svg>\` or \`<canvas>\`
 - \`.ew-frame-split\` / \`.ew-frame-side\` — responsive main stage + right side panel (\`>= 520px\`)
 - \`.ew-props\` / \`.ew-prop-row\` / \`.ew-prop-key\` / \`.ew-prop-val\` — Notion property list with tabular Computer Modern values (\`.is-inline\` for horizontal strip)
-- \`.ew-controls\` / \`.ew-slider-row\` / \`.ew-readout\` — hairline-separated slider rows
+- \`.ew-controls\` / \`.ew-slider-row\` / \`.ew-readout\` — 6px tracks with a white 16px thumb (18px on touch) and tabular values. In custom HTML, update \`--ew-fill\` on the range input to the current percentage.
 - \`.ew-caption\` — Computer Modern editorial caption below the stage
 
-Compact controls & code traces:
-- \`.ew-seg\` / \`.ew-seg-btn\` — compact segmented control (\`aria-pressed="true"\`)
-- \`.ew-btn\` (\`.is-primary\`) and \`.ew-icon-btn\` — flat \`28px\` controls
+### Workspace Controls
+
+- \`.ew-btn\` and plain buttons use a flat outline, 32px height and 8px corners. Use \`.is-primary\` for the focal action and \`.is-ghost\` for quiet actions. Label square \`.ew-icon-btn\` controls with \`aria-label\`. Keep visible keycaps out of buttons.
+- \`.ew-seg\` / \`.ew-seg-btn\` use the same frameless pills as tabs. Set \`aria-pressed="true"\` on the active choice. For custom tabs and segments, keep one tab stop and handle Left, Right, Home and End.
+- Text inputs and selects use 10px corners and the action height. Textareas size to their content rows. Focused controls get a 2px primary outline when navigating by keyboard.
+- \`.ew-controls\`, \`.ew-surface\` and \`.ew-code\` are flat 12px panels. Use one layer. Inside a surface, controls share its border. Inline property rows use 8px corners and tabular values.
+- Coarse pointers get 44px actions, tabs and fields. Controls respect reduced motion.
 - \`.ew-code\` / \`.ew-code-line\` (\`.is-active\`) / \`.ew-code-num\` / \`.ew-code-note\` — monospace code trace with Computer Modern inline notes
-- \`.ew-stepper\` / \`.ew-step-dots\` / \`.ew-step-dot\` — step-through navigation bar
+- \`.ew-stepper\` / \`.ew-step-dots\` / \`.ew-step-dot\` — Prev and Next actions with keyboard-selectable step dots and a tabular counter
 - \`.ew-math\`, \`.ew-var\` (with \`<sub>\`/\`<sup>\`), \`.ew-tuple\` — inline Computer Modern math typography
 
 Offline CLI workflow (optional, for standalone single-file widgets or Typst figures):
 - \`etude-widget-render <spec.json> <out.html>\` — render any JSON spec to a self-contained HTML file
 - \`etude-typst-figure <in.typ> <out.html>\` — compile dark + light Typst/CeTZ figures into a frameless HTML shell
-- \`etude-widget-build <entry.tsx> <out.html>\` — bundle a Tier 2 React + Manim-TS widget into one HTML file
+- \`etude-widget-build <entry.tsx> <out.html>\` — bundle a React + Manim-TS widget into one HTML file
 - \`etude-manim-build <entry.ts> <out.html>\` — bundle a custom TypeScript Manim-TS WebGL2 scene into one HTML file
 - \`etude-widget-check <file.html>\` — deterministic static + headless Chromium overlap, clipping, overflow, and contrast gate`;
 
@@ -212,7 +219,7 @@ const EXAMPLES_SECTION = `## Frameless HTML Copy-Paste Skeleton
     </div>
     <div class="ew-tabs" role="tablist" aria-label="View mode">
       <button class="ew-tab" role="tab" aria-selected="true" data-mode="bent">Bent</button>
-      <button class="ew-tab" role="tab" aria-selected="false" data-mode="flat">Planar</button>
+      <button class="ew-tab" role="tab" tabindex="-1" aria-selected="false" data-mode="flat">Planar</button>
     </div>
   </div>
 
@@ -223,7 +230,7 @@ const EXAMPLES_SECTION = `## Frameless HTML Copy-Paste Skeleton
   <div class="ew-controls">
     <div class="ew-slider-row">
       <label for="lift">Lift <span class="ew-var">z</span></label>
-      <input id="lift" type="range" min="0" max="1.6" step="0.05" value="1.1">
+      <input id="lift" type="range" min="0" max="1.6" step="0.05" value="1.1" style="--ew-fill:68.75%">
       <span class="ew-readout" id="lift-out">+1.10</span>
     </div>
   </div>

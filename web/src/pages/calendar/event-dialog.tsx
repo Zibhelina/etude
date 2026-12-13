@@ -139,7 +139,7 @@ export function EventDialog({
       const isAll = Boolean(seed.allDay);
       const today = dayKey(new Date());
       setTitle(seed.title ?? "");
-      setCalendarId(seed.calendarId ?? defaultCalId);
+      setCalendarId(seed.calendarId ?? "");
       setColor(null);
       setAllDay(isAll);
       if (isAll) {
@@ -171,6 +171,11 @@ export function EventDialog({
       setLinkedNoteId(null);
       setLinkedDeck(null);
     }
+  }, [seed]);
+
+  // Calendars can arrive after the dialog opens. Filling in the default must not reset an in-progress draft.
+  useEffect(() => {
+    if (seed && defaultCalId) setCalendarId((id) => id || defaultCalId);
   }, [seed, defaultCalId]);
 
   // Lightweight natural-language quick-add suggestion (only when creating a new event).
@@ -183,7 +188,8 @@ export function EventDialog({
     if (!quickSuggestion) return;
     setTitle(quickSuggestion.title);
     setStartDate(quickSuggestion.dateKey);
-    setEndDate(quickSuggestion.dateKey);
+    const overnight = quickSuggestion.startTime && quickSuggestion.endTime && quickSuggestion.endTime < quickSuggestion.startTime;
+    setEndDate(overnight ? addDaysKey(quickSuggestion.dateKey, 1) : quickSuggestion.dateKey);
     if (quickSuggestion.allDay) {
       setAllDay(true);
     } else {
@@ -212,8 +218,9 @@ export function EventDialog({
       // Canonical storage convention: all-day endAt is EXCLUSIVE.
       endAt = addDaysKey(incEnd, 1);
     } else {
-      startAt = combineLocalDateTime(startDate, startTime || "09:00");
-      endAt = combineLocalDateTime(endDate || startDate, endTime || startTime || "10:00");
+      const original = seed?.event?.allDay ? undefined : seed?.event;
+      startAt = combineLocalDateTime(startDate, startTime || "09:00", original?.startAt);
+      endAt = combineLocalDateTime(endDate || startDate, endTime || startTime || "10:00", original?.endAt);
       if (Date.parse(endAt) < Date.parse(startAt)) {
         setError("End time must be on or after start time.");
         return null;
@@ -230,7 +237,7 @@ export function EventDialog({
       startAt,
       endAt,
       allDay,
-      timezone: allDay ? "" : localTimezoneName(),
+      timezone: allDay ? "" : seed?.event && !seed.event.allDay ? seed.event.timezone : localTimezoneName(),
       rrule,
       status,
       color,
@@ -395,7 +402,8 @@ export function EventDialog({
                     setStartTime(next);
                     if (startDate === endDate && next > endTime) {
                       const [h, m] = next.split(":").map(Number);
-                      const endMin = Math.min(23 * 60 + 55, h * 60 + m + 60);
+                      const endMin = (h * 60 + m + 60) % 1440;
+                      if (endMin < 60) setEndDate(addDaysKey(startDate, 1));
                       setEndTime(`${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`);
                     }
                   }}

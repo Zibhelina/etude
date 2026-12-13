@@ -2,7 +2,7 @@
 import { useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { dayKey, monthGridDays, safeTag, startOfWeek } from "./calendar-utils";
+import { dayKey, monthGridDays, safeTag } from "./calendar-utils";
 
 interface MiniMonthProps {
   year: number;
@@ -10,7 +10,7 @@ interface MiniMonthProps {
   locale: string;
   todayKey: string;
   selectedKey?: string;
-  highlightWeek?: boolean;
+  highlightedDays?: Date[];
   /** Optional map of YYYY-MM-DD -> count of items (renders a single dot in rail, 1-3 heat dots in heatMode). */
   density?: Record<string, number>;
   dotColors?: Record<string, string[]>;
@@ -29,7 +29,7 @@ export function MiniMonth({
   locale,
   todayKey,
   selectedKey,
-  highlightWeek = false,
+  highlightedDays,
   density,
   dotColors,
   heatMode = false,
@@ -59,13 +59,10 @@ export function MiniMonth({
 
   const currentMonth = todayKey.slice(0, 7) === dayKey(new Date(year, month, 1)).slice(0, 7);
   const weekKeys = useMemo(() => {
-    if (!highlightWeek || !selectedKey) return null;
-    const [y, m, d] = selectedKey.split("-").map(Number);
-    const start = startOfWeek(new Date(y, m - 1, d), 0);
-    const set = new Set<string>();
-    for (let i = 0; i < 7; i++) set.add(dayKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)));
-    return { set, start: dayKey(start), end: dayKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6)) };
-  }, [highlightWeek, selectedKey]);
+    if (!highlightedDays?.length) return null;
+    const keys = highlightedDays.map(dayKey);
+    return { set: new Set(keys), start: keys[0], end: keys.at(-1) };
+  }, [highlightedDays]);
 
   return (
     <div className="cal-mini">

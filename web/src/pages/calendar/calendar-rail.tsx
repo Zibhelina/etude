@@ -1,5 +1,5 @@
 // Collapsible left calendar rail: mini-month picker, My calendars, Etude overlays, .ics import/export.
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import {
   AlertCircle,
@@ -20,14 +20,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { CalendarInfo } from "@/lib/api";
+import { api, type AgendaItem, type CalendarInfo, type CalendarOccurrence } from "@/lib/api";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { MiniMonth } from "./mini-month";
 import {
   EXAM_COLOR,
   TASK_COLOR,
+  eventDaySpan,
   formatSyncStamp,
-  type CalendarView,
+  spanDaysInWindow,
+  viewQueryWindow,
   type OverlayPrefs,
 } from "./calendar-utils";
 
@@ -38,11 +40,14 @@ interface CalendarRailProps {
   locale: string;
   todayKey: string;
   anchor: Date;
-  view: CalendarView;
+  highlightedDays?: Date[];
   calendars: CalendarInfo[];
   overlays: OverlayPrefs;
   showWeekends: boolean;
-  density: Record<string, number>;
+  events: CalendarOccurrence[];
+  agendaItems: AgendaItem[];
+  activeWindow: { start: string; end: string };
+  reloadTick: number;
   syncingIds: Set<string>;
   onSelectDay: (d: Date) => void;
   onToggleCalendar: (cal: CalendarInfo) => void;
@@ -65,11 +70,14 @@ export const CalendarRail = memo(function CalendarRail({
   locale,
   todayKey,
   anchor,
-  view,
+  highlightedDays,
   calendars,
   overlays,
   showWeekends,
-  density,
+  events,
+  agendaItems,
+  activeWindow,
+  reloadTick,
   syncingIds,
   onSelectDay,
   onToggleCalendar,
@@ -93,6 +101,34 @@ export const CalendarRail = memo(function CalendarRail({
     setMiniYear(anchor.getFullYear());
     setMiniMonth(anchor.getMonth());
   }, [anchor]);
+
+  // The grid can show just one day, and the rail can browse a different month.
+  const mini = useMemo(() => viewQueryWindow(new Date(miniYear, miniMonth, 1), "month"), [miniYear, miniMonth]);
+  const covered = activeWindow.start <= mini.start && activeWindow.end >= mini.end;
+  const [extra, setExtra] = useState<CalendarOccurrence[] | null>(null);
+  useEffect(() => {
+    setExtra(null);
+    if (!open || covered) return;
+    let live = true;
+    void api.calendarEvents({ start: mini.start, end: mini.end }).then((res) => {
+      if (live) setExtra(res.events);
+    }).catch(() => {}); // Keep the active view's dots if the extra window is unavailable.
+    return () => { live = false; };
+  }, [open, covered, mini, reloadTick]);
+
+  const density = useMemo(() => {
+    const map: Record<string, number> = {};
+    const visible = new Set(calendars.filter((c) => c.visible).map((c) => c.id));
+    for (const ev of extra ?? events) {
+      if (!visible.has(ev.calendarId)) continue;
+      for (const day of spanDaysInWindow(eventDaySpan(ev), mini)) map[day] = (map[day] ?? 0) + 1;
+    }
+    for (const item of agendaItems) {
+      if (item.kind === "exam" ? !overlays.exams : !overlays.tasks) continue;
+      map[item.date] = (map[item.date] ?? 0) + 1;
+    }
+    return map;
+  }, [extra, events, calendars, mini, agendaItems, overlays.exams, overlays.tasks]);
 
   const localCount = calendars.filter((c) => c.source === "local").length;
   const selectedKey = `${anchor.getFullYear()}-${String(anchor.getMonth() + 1).padStart(2, "0")}-${String(anchor.getDate()).padStart(2, "0")}`;
@@ -120,7 +156,7 @@ export const CalendarRail = memo(function CalendarRail({
           locale={locale}
           todayKey={todayKey}
           selectedKey={selectedKey}
-          highlightWeek={view === "week"}
+          highlightedDays={highlightedDays}
           density={density}
           showNav
           onPrevMonth={() => stepMini(-1)}

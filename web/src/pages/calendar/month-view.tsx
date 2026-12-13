@@ -10,7 +10,6 @@ import {
   TASK_COLOR,
   addDaysKey,
   dayKey,
-  diffDaysKey,
   eventColor,
   eventDaySpan,
   formatShortTime,
@@ -20,6 +19,7 @@ import {
   monthGridDays,
   packSpanBars,
   safeTag,
+  spanDaysInWindow,
   type OverlayPrefs,
   type SpanBarItem,
 } from "./calendar-utils";
@@ -75,17 +75,7 @@ export const MonthView = memo(function MonthView({
     return () => window.clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    const nextKey = dayKey(anchor);
-    setSelectedDay((prev) => {
-      // Keep user's tapped day if it belongs to the same visible month; otherwise snap to anchor/today.
-      const [py, pm] = prev.split("-").map(Number);
-      if (py === year && pm - 1 === month) return prev;
-      const [ty, tm] = todayKey.split("-").map(Number);
-      if (ty === year && tm - 1 === month) return todayKey;
-      return nextKey;
-    });
-  }, [anchor, year, month, todayKey]);
+  useEffect(() => setSelectedDay(dayKey(anchor)), [anchor]);
 
   const weeks = useMemo(() => {
     const all = monthGridDays(year, month, 0);
@@ -108,6 +98,8 @@ export const MonthView = memo(function MonthView({
       else all.set(dk, [entry]);
     };
 
+    const startDay = dayKey(weeks[0][0]);
+    const grid = { startDay, endDay: addDaysKey(startDay, 42) };
     for (const ev of events) {
       const color = eventColor(ev, calMap);
       if (isMultiDaySpan(ev)) {
@@ -122,8 +114,7 @@ export const MonthView = memo(function MonthView({
           event: ev,
         };
         spans.push(bar);
-        const spanDays = Math.min(45, Math.max(1, diffDaysKey(startDay, endDay)));
-        for (let i = 0; i < spanDays; i++) pushAll(addDaysKey(startDay, i), bar);
+        for (const dk of spanDaysInWindow(bar, grid)) pushAll(dk, bar);
       } else {
         const dk = dayKey(new Date(ev.startAt));
         const list = timed.get(dk);
@@ -150,7 +141,7 @@ export const MonthView = memo(function MonthView({
     }
 
     return { spanItems: spans, timedByDay: timed, allByDay: all };
-  }, [events, agendaItems, overlays.exams, overlays.tasks, calMap]);
+  }, [events, agendaItems, overlays.exams, overlays.tasks, calMap, weeks]);
 
   // Pre-pack multi-day spanning bars for all 6 week rows once per data/month change.
   const packedWeeks = useMemo(

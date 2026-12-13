@@ -19,6 +19,7 @@ import {
   fromDayKey,
   isMultiDaySpan,
   isPastOccurrence,
+  moveTimedEvent,
   packSpanBars,
   packTimedEvents,
   safeTag,
@@ -91,6 +92,11 @@ const MAX_COLLAPSED_LANES = 3;
 
 const snap = (min: number) => Math.max(0, Math.min(24 * 60, Math.round(min / SNAP_MIN) * SNAP_MIN));
 
+function createRange(origin: number, current: number) {
+  const start = Math.min(origin, current, 1440 - MIN_DURATION_MIN);
+  return [start, Math.max(origin, current, start + MIN_DURATION_MIN)];
+}
+
 export const TimeGrid = memo(function TimeGrid({
   mode,
   compact = false,
@@ -120,9 +126,14 @@ export const TimeGrid = memo(function TimeGrid({
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const scrolledOnce = useRef(false);
-  const [drag, setDrag] = useState<DragState | null>(null);
+  const [drag, renderDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
-  dragRef.current = drag;
+  const didDrag = useRef(false);
+  const setDrag = (next: DragState | null) => {
+    // Pointerup can precede React's render of the final pointermove.
+    dragRef.current = next;
+    renderDrag(next);
+  };
   const [allDayExpanded, setAllDayExpanded] = useState(false);
 
   // Live current-time tick every 30 s for the horizontal line, dot, gutter pill, and past-event dimming.
@@ -234,7 +245,7 @@ export const TimeGrid = memo(function TimeGrid({
       } else if (cur.kind === "move") {
         const dist = Math.hypot(e.clientX - cur.startX, e.clientY - cur.startY);
         const moved = cur.moved || dist >= 6;
-        const nextStart = Math.max(0, Math.min(1440 - cur.durationMin, snap(min - cur.grabOffsetMin)));
+        const nextStart = Math.max(0, Math.min(1440 - Math.max(MIN_DURATION_MIN, cur.durationMin), snap(min - cur.grabOffsetMin)));
         setDrag({ ...cur, col, startMin: nextStart, moved });
       } else {
         const dist = Math.abs(e.clientY - cur.startY);
@@ -244,30 +255,28 @@ export const TimeGrid = memo(function TimeGrid({
       }
     };
     const onUp = (e: PointerEvent) => {
+      onMove(e);
       const cur = dragRef.current;
       if (!cur || e.pointerId !== cur.pointerId) return;
+      didDrag.current = cur.moved;
       setDrag(null);
       if (cur.kind === "create") {
         if (cur.moved) {
-          const a = Math.min(cur.originMin, cur.currentMin);
-          const b = Math.max(cur.originMin, cur.currentMin);
-          const endMin = b - a >= MIN_DURATION_MIN ? b : Math.min(1440, a + 60);
-          onCreateRange(toIsoOnCol(cur.col, a), toIsoOnCol(cur.col, endMin));
+          const [a, b] = createRange(cur.originMin, cur.currentMin);
+          onCreateRange(toIsoOnCol(cur.col, a), toIsoOnCol(cur.col, b));
         } else if (e.pointerType !== "touch") {
           const startMin = Math.min(1440 - 30, Math.floor(cur.originMin / 30) * 30);
           onCreateRange(toIsoOnCol(cur.col, startMin), toIsoOnCol(cur.col, Math.min(1440, startMin + 60)));
         }
       } else if (cur.kind === "move" && cur.moved) {
-        const newStart = toIsoOnCol(cur.col, cur.startMin);
-        const newEnd = toIsoOnCol(cur.col, cur.startMin + cur.durationMin);
+        const { startAt: newStart, endAt: newEnd } = moveTimedEvent(cur.event, dayKeys[cur.col], cur.startMin);
         if (newStart !== cur.event.startAt || newEnd !== cur.event.endAt) {
           onMoveOrResizeEvent(cur.event, newStart, newEnd);
         }
       } else if (cur.kind === "resize" && cur.moved) {
-        const newStart = toIsoOnCol(cur.col, cur.startMin);
         const newEnd = toIsoOnCol(cur.col, cur.endMin);
-        if (newEnd !== cur.event.endAt) {
-          onMoveOrResizeEvent(cur.event, newStart, newEnd);
+        if (newEnd !== cur.event.endAt && Date.parse(newEnd) >= Date.parse(cur.event.startAt)) {
+          onMoveOrResizeEvent(cur.event, cur.event.startAt, newEnd);
         }
       }
     };
@@ -429,6 +438,7 @@ export const TimeGrid = memo(function TimeGrid({
             ref={stageRef}
             className="cal-cols-stage"
             style={{ gridTemplateColumns: gridTemplate }}
+            onPointerDownCapture={() => { didDrag.current = false; }}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               if ((e.target as HTMLElement).closest(".cal-event-card")) return;
@@ -463,7 +473,9 @@ export const TimeGrid = memo(function TimeGrid({
               const isWeekend = dow === 0 || dow === 6;
               const packed = packedByCol[colIdx];
               const showGhostCreate = drag?.kind === "create" && drag.moved && drag.col === colIdx;
-              const showGhostMove = drag?.kind === "move" && drag.moved && drag.col === colIdx;
+              const moveGhost = drag?.kind === "move" && drag.moved && drag.col === colIdx
+                ? packTimedEvents([{ ...drag.event, ...moveTimedEvent(drag.event, dk, drag.startMin) }], dk, minEventMinutes)[0]
+                : null;
               const showGhostResize = drag?.kind === "resize" && drag.moved && drag.col === colIdx;
 
               return (
@@ -521,7 +533,7 @@ export const TimeGrid = memo(function TimeGrid({
                           if ((e.target as HTMLElement).closest(".cal-resize-handle")) return;
                           e.stopPropagation();
                           const { min } = pointerToSlot(e.clientX, e.clientY);
-                          const durationMin = Math.max(MIN_DURATION_MIN, Math.round((Date.parse(ev.endAt) - Date.parse(ev.startAt)) / 60_000) || 30);
+                          const durationMin = Math.max(0, (Date.parse(ev.endAt) - Date.parse(ev.startAt)) / 60_000);
                           setDrag({
                             kind: "move",
                             pointerId: e.pointerId,
@@ -538,6 +550,7 @@ export const TimeGrid = memo(function TimeGrid({
                         }}
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (e.detail && didDrag.current) return;
                           onClickEvent(ev, e.currentTarget.getBoundingClientRect());
                         }}
                         onKeyDown={(e) => {
@@ -622,8 +635,7 @@ export const TimeGrid = memo(function TimeGrid({
 
                   {/* Drag-to-create ghost */}
                   {showGhostCreate && drag.kind === "create" && (() => {
-                    const a = Math.min(drag.originMin, drag.currentMin);
-                    const b = Math.max(drag.originMin, drag.currentMin, a + MIN_DURATION_MIN);
+                    const [a, b] = createRange(drag.originMin, drag.currentMin);
                     return (
                       <div
                         className="cal-ghost"
@@ -644,20 +656,20 @@ export const TimeGrid = memo(function TimeGrid({
                   })()}
 
                   {/* Drag-to-move ghost */}
-                  {showGhostMove && drag.kind === "move" && (
+                  {moveGhost && drag?.kind === "move" && (
                     <div
                       className="cal-ghost"
                       style={{
                         "--ev-color": drag.color,
-                        top: `${(drag.startMin / 1440) * 100}%`,
-                        height: `${(Math.max(drag.durationMin, minEventMinutes) / 1440) * 100}%`,
+                        top: `${(moveGhost.startMin / 1440) * 100}%`,
+                        height: `${((moveGhost.endMin - moveGhost.startMin) / 1440) * 100}%`,
                         left: 2,
                         right: 2,
                       } as React.CSSProperties}
                     >
                       <div className="cal-event-title">{drag.event.title}</div>
                       <div className="cal-event-meta cal-tabular">
-                        {formatMinutesTime(drag.startMin, tag)} – {formatMinutesTime(drag.startMin + drag.durationMin, tag)}
+                        {formatShortTime(moveGhost.event.startAt, tag)} – {formatShortTime(moveGhost.event.endAt, tag)}
                       </div>
                     </div>
                   )}

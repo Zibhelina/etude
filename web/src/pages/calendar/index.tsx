@@ -50,10 +50,10 @@ import {
   EXAM_COLOR,
   TASK_COLOR,
   addDaysKey,
+  calendarEditPatch,
   dayKey,
   diffDaysKey,
   eventColor,
-  eventDaySpan,
   formatEventWhen,
   formatViewHeading,
   fromDayKey,
@@ -174,7 +174,6 @@ export function CalendarPage() {
   const [events, setEvents] = useState<CalendarOccurrence[]>([]);
   const [forecast, setForecast] = useState<Record<string, number>>({});
   const [agenda, setAgenda] = useState<Agenda | null>(null);
-  const [miniDensity, setMiniDensity] = useState<Record<string, number>>({});
   const [decks, setDecks] = useState<string[]>([]);
   const [notes, setNotes] = useState<{ id: string; title: string }[]>([]);
   const [syncingIds, setSyncingIds] = useState<Set<string>>(() => new Set());
@@ -281,7 +280,17 @@ export function CalendarPage() {
     }
   }, [isRailOverlay]);
 
-  const todayKey = dayKey(new Date());
+  const [todayKey, setTodayKey] = useState(() => dayKey(new Date()));
+  useEffect(() => {
+    const checkDay = () => setTodayKey(dayKey(new Date()));
+    checkDay();
+    const tick = window.setInterval(checkDay, 30_000);
+    window.addEventListener("focus", checkDay);
+    return () => {
+      window.clearInterval(tick);
+      window.removeEventListener("focus", checkDay);
+    };
+  }, []);
 
   const setView = useCallback(
     (next: CalendarView) => {
@@ -364,7 +373,7 @@ export function CalendarPage() {
   // Fetch calendars + active window events + due-card forecast + agenda overlays.
   const win = useMemo(
     () => viewQueryWindow(anchor, view, showPastAgenda, isCompactWeek),
-    [anchor, view, showPastAgenda, isCompactWeek],
+    [anchor, view, showPastAgenda, isCompactWeek, todayKey],
   );
 
   useEffect(() => {
@@ -393,7 +402,7 @@ export function CalendarPage() {
     return () => {
       alive = false;
     };
-  }, [win.start, win.end, overlays.due, view, showPastAgenda, reloadTick]);
+  }, [win.start, win.end, overlays.due, view, showPastAgenda, reloadTick, todayKey]);
 
   // Reload on window focus so CLI/MCP/other-tab changes appear immediately.
   useEffect(() => {
@@ -408,7 +417,7 @@ export function CalendarPage() {
     () => events.filter((ev) => visibleIdSet.has(ev.calendarId)),
     [events, visibleIdSet],
   );
-  const agendaItems = agenda?.items ?? [];
+  const agendaItems = useMemo(() => agenda?.items ?? [], [agenda]);
 
   // A quiet week (or a hidden calendar) doesn't mean the collection has never been used.
   // Home checks all dates. Only ask when the unfiltered calendar and overlays look empty.
@@ -427,25 +436,6 @@ export function CalendarPage() {
     return () => { live = false; };
   }, [maybeUnused, reloadTick]);
   const showHint = maybeUnused && unusedAt === reloadTick;
-
-  // Mini-month event dots around the active anchor's month.
-  useEffect(() => {
-    const map: Record<string, number> = {};
-    const bump = (dk: string) => {
-      map[dk] = (map[dk] ?? 0) + 1;
-    };
-    for (const ev of visibleEvents) {
-      const { startDay, endDay } = eventDaySpan(ev);
-      const span = Math.min(45, Math.max(1, diffDaysKey(startDay, endDay)));
-      for (let i = 0; i < span; i++) bump(addDaysKey(startDay, i));
-    }
-    for (const item of agendaItems) {
-      if (item.kind === "exam" && !overlays.exams) continue;
-      if (item.kind === "task" && !overlays.tasks) continue;
-      bump(item.date);
-    }
-    setMiniDensity(map);
-  }, [visibleEvents, agendaItems, overlays.exams, overlays.tasks]);
 
   // Debounced live search across events (-180d..+365d) + exams + tasks.
   useEffect(() => {
@@ -689,7 +679,7 @@ export function CalendarPage() {
     if (editorSeed?.mode === "edit" && editorSeed.event) {
       const ev = editorSeed.event;
       await api.updateCalendarEvent(ev.id, {
-        ...input,
+        ...calendarEditPatch(ev, input),
         scope,
         occurrenceKey: ev.occurrenceKey,
       });
@@ -1082,15 +1072,18 @@ export function CalendarPage() {
           locale={tag}
           todayKey={todayKey}
           anchor={anchor}
-          view={view}
+          highlightedDays={view === "week" ? weekDays : undefined}
           calendars={calendars}
           overlays={overlays}
           showWeekends={showWeekends}
-          density={miniDensity}
+          events={visibleEvents}
+          agendaItems={agendaItems}
+          activeWindow={win}
+          reloadTick={reloadTick}
           syncingIds={syncingIds}
           onSelectDay={(d) => {
             setAnchor(d);
-            if (view === "year") setView("day");
+            if (view === "year" || view === "agenda") setView("day");
           }}
           onToggleCalendar={(c) => void handleToggleCalendar(c)}
           onCreateCalendar={() => setCalForm({ open: true, editing: null })}

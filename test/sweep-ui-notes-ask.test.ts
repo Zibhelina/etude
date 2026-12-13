@@ -16,8 +16,12 @@ import { buildDrawerChatGroups } from "../web/src/lib/chat-groups.ts";
 import { chartSpec, chartTicks, richSegments } from "../web/src/lib/agent-rich.ts";
 import { renderMarkdown } from "../web/src/lib/render-markdown.ts";
 import { merge3 } from "../src/core/doc-merge.ts";
+import { CalendarStore } from "../src/core/calendar.ts";
+import { Db } from "../src/core/db.ts";
 
 process.env.TZ = "America/New_York";
+const calendarPath = "../web/src/pages/calendar/calendar-utils.ts";
+const calendar = await import(calendarPath);
 const noop = () => {};
 const dom = new JSDOM("<!doctype html><main></main>", { url: "https://example.test/" });
 const { window } = dom;
@@ -313,6 +317,45 @@ test("code preserves literal math and escaped markup while the following formula
   const literal = JSDOM.fragment(renderMarkdown("    $<b>x</b>$", purify));
   assert.equal(literal.querySelector("code")?.textContent?.trim(), "$<b>x</b>$");
 });
+
+test("quick add separates ISO dates from ranges and handles noon and midnight", () => {
+  assert.deepEqual(calendar.parseQuickAdd("Review 2026-01-02 09:00-11:00"), {
+    title: "Review", dateKey: "2026-01-02", startTime: "09:00", endTime: "11:00", allDay: false, matched: true,
+  });
+  assert.equal(calendar.parseQuickAdd("Review 11-12pm").startTime, "11:00");
+  assert.equal(calendar.parseQuickAdd("Review 23:45").endTime, "00:45");
+});
+
+test("calendar drags preserve elapsed time at both clock changes and untouched ambiguous times", () => {
+  const event = { startAt: "2026-01-01T10:00:00Z", endAt: "2026-01-01T12:00:00Z" };
+  assert.deepEqual(calendar.moveTimedEvent(event, "2026-03-08", 90), { startAt: "2026-03-08T06:30:00.000Z", endAt: "2026-03-08T08:30:00.000Z" });
+  assert.deepEqual(calendar.moveTimedEvent(event, "2026-11-01", 90), { startAt: "2026-11-01T05:30:00.000Z", endAt: "2026-11-01T07:30:00.000Z" });
+  const original = "2026-11-01T06:30:32.000Z";
+  assert.equal(calendar.combineLocalDateTime("2026-11-01", "01:30", original), original);
+  assert.deepEqual([...calendar.spanDaysInWindow({ startDay: "2025-01-01", endDay: "2026-03-10" }, { startDay: "2026-03-07", endDay: "2026-03-12" })],
+    ["2026-03-07", "2026-03-08", "2026-03-09"]);
+});
+
+for (const scope of ["all", "following"] as const) {
+  test("a title-only edit retains count and exclusions for scope " + scope, async () => {
+    const db = await Db.open(":memory:");
+    try {
+      const store = new CalendarStore(db);
+      const series = store.createEvent({ title: "Old", allDay: true, startAt: "2026-05-01", rrule: "FREQ=DAILY;COUNT=5" });
+      if (scope === "all") store.updateEvent(series.id, { title: "Override" }, "this", "2026-05-02");
+      store.deleteEvent(series.id, "this", "2026-05-04");
+      const list = () => store.listEvents({ start: "2026-05-01", end: "2026-05-10" });
+      const occurrence = list()[1];
+      const patch = calendar.calendarEditPatch(occurrence, { ...occurrence, title: "New" });
+      assert.deepEqual(patch, { title: "New" });
+      store.updateEvent(occurrence.id, patch, scope, occurrence.occurrenceKey);
+      assert.deepEqual(list().map((ev) => ev.startAt), ["2026-05-01", "2026-05-02", "2026-05-03", "2026-05-05"]);
+      assert.deepEqual(calendar.calendarEditPatch(series, { ...series, rrule: null }), { rrule: null });
+    } finally {
+      db.close();
+    }
+  });
+}
 
 test("a stale chat cannot replace its successor, keep reload blocked, or transfer pending files", async () => {
   const root = createRoot(window.document.querySelector("main")!);

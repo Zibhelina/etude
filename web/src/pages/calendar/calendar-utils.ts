@@ -1,6 +1,6 @@
 // Date formatting, grid math, interval column packing, multi-day lane packing,
 // and RRULE preset helpers for the Calendar UI. Uses Intl.DateTimeFormat exclusively.
-import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
+import type { AgendaItem, CalendarEventInput, CalendarInfo, CalendarOccurrence } from "@/lib/api";
 
 export type CalendarView = "day" | "week" | "month" | "year" | "agenda";
 
@@ -246,7 +246,9 @@ export function localTimeInput(iso: string): string {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
-export function combineLocalDateTime(dateStr: string, timeStr: string): string {
+export function combineLocalDateTime(dateStr: string, timeStr: string, original?: string): string {
+  // The editor only displays minutes. Keep seconds and the side of a repeated DST hour on untouched fields.
+  if (original && dayKey(new Date(original)) === dateStr && localTimeInput(original) === timeStr) return original;
   const [y, m, d] = dateStr.split("-").map(Number);
   const [hh, mm] = timeStr.split(":").map(Number);
   return new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0).toISOString();
@@ -347,12 +349,20 @@ export function parseQuickAdd(raw: string, ref = new Date()): QuickAddParsed | n
   let startTime: string | undefined;
   let endTime: string | undefined;
 
+  // Remove the date before looking for a time range so MM-DD cannot mask a later range.
+  const im = /\b(\d{4}-\d{2}-\d{2})\b/.exec(text);
+  if (im && dayKey(fromDayKey(im[1])) === im[1]) {
+    dateKey = im[1];
+    text = `${text.slice(0, im.index)} ${text.slice(im.index + im[0].length)}`.trim();
+  }
+
   // 1. Time range: "2pm-3pm", "2:30-4pm", "14:00 - 15:30", "from 9am to 10:30am"
   const rangeRe = /\b(?:at\s+|from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i;
   const rm = rangeRe.exec(text);
   if (rm && (rm[3] || rm[6] || rm[2] || rm[5])) {
     const endMer = rm[6];
-    const startMer = rm[3] ?? (endMer && Number(rm[1]) <= 12 ? (Number(rm[1]) > Number(rm[4]) ? (endMer.toLowerCase() === "pm" ? "am" : "pm") : endMer) : undefined);
+    const crossesNoon = Number(rm[1]) % 12 > Number(rm[4]) % 12;
+    const startMer = rm[3] ?? (endMer && Number(rm[1]) <= 12 ? (crossesNoon ? (endMer.toLowerCase() === "pm" ? "am" : "pm") : endMer) : undefined);
     const s = parseClockToken(rm[1], rm[2], startMer);
     const e = parseClockToken(rm[4], rm[5], endMer);
     if (s && e && (e.h * 60 + e.m > s.h * 60 + s.m)) {
@@ -369,7 +379,7 @@ export function parseQuickAdd(raw: string, ref = new Date()): QuickAddParsed | n
     if (sm) {
       const s = sm[1] ? parseClockToken(sm[1], sm[2], sm[3]) : parseClockToken(sm[4], undefined, sm[5]);
       if (s) {
-        const endTotal = Math.min(23 * 60 + 55, s.h * 60 + s.m + 60);
+        const endTotal = (s.h * 60 + s.m + 60) % 1440;
         startTime = `${pad2(s.h)}:${pad2(s.m)}`;
         endTime = `${pad2(Math.floor(endTotal / 60))}:${pad2(endTotal % 60)}`;
         text = `${text.slice(0, sm.index)} ${text.slice(sm.index + sm[0].length)}`.trim();
@@ -377,17 +387,7 @@ export function parseQuickAdd(raw: string, ref = new Date()): QuickAddParsed | n
     }
   }
 
-  // 3. Date phrases: ISO YYYY-MM-DD, today/tomorrow/tmr, Month Day ("Dec 15"), weekday ("next Thu", "Thu")
-  const isoRe = /\b(\d{4}-\d{2}-\d{2})\b/;
-  const im = isoRe.exec(text);
-  if (im) {
-    const d = fromDayKey(im[1]);
-    if (dayKey(d) === im[1]) {
-      dateKey = im[1];
-      text = `${text.slice(0, im.index)} ${text.slice(im.index + im[0].length)}`.trim();
-    }
-  }
-
+  // 3. Date phrases: today/tomorrow/tmr, Month Day ("Dec 15"), weekday ("next Thu", "Thu")
   if (!dateKey) {
     const relRe = /\b(?:on\s+)?(today|tomorrow|tmr|tmrw)\b/i;
     const rel = relRe.exec(text);
@@ -466,6 +466,13 @@ export function eventDaySpan(ev: CalendarOccurrence): { startDay: string; endDay
   return { startDay: sKey, endDay: addDaysKey(dayKey(lastMs), 1) };
 }
 
+/** Enumerate only the part of a span in the visible grid, even when it began months earlier. */
+export function* spanDaysInWindow(span: { startDay: string; endDay: string }, win: { startDay: string; endDay: string }) {
+  const first = span.startDay < win.startDay ? win.startDay : span.startDay;
+  const end = span.endDay > win.endDay ? win.endDay : span.endDay;
+  for (let day = first; day < end; day = addDaysKey(day, 1)) yield day;
+}
+
 // ---------------------------------------------------------------------------
 // Overlapping timed-event column packer (for Day & Week views)
 // ---------------------------------------------------------------------------
@@ -495,6 +502,13 @@ export function wallClockIsoOnDay(day: string, minutes: number): string {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).toISOString();
   }
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(clamped / 60), clamped % 60, 0, 0).toISOString();
+}
+
+/** A drag moves the start on the wall-clock grid but must preserve elapsed duration, including across DST. */
+export function moveTimedEvent(ev: Pick<CalendarOccurrence, "startAt" | "endAt">, day: string, minutes: number) {
+  const duration = Date.parse(ev.endAt) - Date.parse(ev.startAt);
+  const startAt = wallClockIsoOnDay(day, minutes);
+  return { startAt, endAt: new Date(Date.parse(startAt) + duration).toISOString() };
 }
 
 /**
@@ -767,6 +781,24 @@ export function draftToRRule(draft: RepeatDraft, allDay: boolean): string | null
     }
   }
   return parts.join(";");
+}
+
+/** Unchanged rule and start fields must be absent so scoped edits retain counts, skipped dates and overrides. */
+export function calendarEditPatch(ev: CalendarOccurrence, input: CalendarEventInput): Partial<CalendarEventInput> {
+  const patch: Partial<CalendarEventInput> = { ...input };
+  for (const key of Object.keys(input) as (keyof CalendarEventInput)[]) {
+    if (key !== "startAt" && key !== "endAt" && ev[key] === input[key]) delete patch[key];
+  }
+  if (ev.startAt === input.startAt && ev.endAt === input.endAt) {
+    delete patch.startAt;
+    delete patch.endAt;
+  }
+  // Some imported rules cannot be expressed exactly by the editor's controls.
+  const originalDay = ev.allDay ? ev.startAt : dayKey(new Date(ev.startAt));
+  if (ev.isOverride || input.rrule === draftToRRule(rruleToDraft(ev.rrule, originalDay), ev.allDay)) {
+    delete patch.rrule;
+  }
+  return patch;
 }
 
 export function describeRRule(rrule: string | null | undefined, locale: string): string | null {

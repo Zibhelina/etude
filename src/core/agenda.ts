@@ -1,10 +1,11 @@
 // The agenda: what's coming and what's late, from what the collection already holds (deck exam deadlines and the
-// due days of kanban cards). Pure: the engine reads the rows, this turns them into dated items. Days are local.
+// due days of kanban cards and database rows). Pure: the engine reads the rows, this turns them into dated items. Days are local.
 import { deckParts, parse } from "./util.ts";
+import type { DatabaseDoc } from "./database.ts";
 
 export type AgendaItem =
   | { kind: "exam"; date: string; at: string; title: string; deck: string; cards: number; unseen: number }
-  | { kind: "task"; date: string; title: string; noteId: string; board: string; column: string; cardId: string };
+  | { kind: "task"; date: string; title: string; noteId: string; board: string; column: string; cardId: string; propertyId?: string; end?: string };
 
 export interface Agenda {
   /** The local day, YYYY-MM-DD. */
@@ -56,9 +57,36 @@ function exams(decks: AgendaDeck[]): Extract<AgendaItem, { kind: "exam" }>[] {
   return out;
 }
 
+/** A row can have several dates. Preserve the row id for navigation and distinguish each date by property. */
+export function databaseTasks(board: Pick<AgendaBoard, "id" | "title">, d: DatabaseDoc): Extract<AgendaItem, { kind: "task" }>[] {
+  if (!Array.isArray(d.rows) || !Array.isArray(d.properties)) return [];
+  const dates = d.properties.filter((p) => p?.type === "date");
+  const title = d.properties.find((p) => p?.type === "title");
+  const status = d.properties.filter((p) => p?.type === "status" && Array.isArray(p.options));
+  const out: Extract<AgendaItem, { kind: "task" }>[] = [];
+  if (!title || !dates.length) return out;
+  for (const r of d.rows) {
+    if (!r?.props || r.archived || typeof r.id !== "string") continue;
+    if (status.some((p) => p.options!.some((o) => o?.group === "complete" && o.id === r.props[p.id]))) continue;
+    for (const p of dates) {
+      const v = r.props[p.id];
+      if (!v || typeof v !== "object" || Array.isArray(v) || typeof v.start !== "string") continue;
+      const date = v.start.slice(0, 10);
+      const end = typeof v.end === "string" ? v.end.slice(0, 10) : undefined;
+      if (!isDay(date)) continue;
+      out.push({
+        kind: "task", date, ...(isDay(end) && { end }), title: String(r.props[title.id] || "Untitled"),
+        noteId: board.id, board: board.title || "Untitled database", column: String(p.name), cardId: r.id, propertyId: p.id,
+      });
+    }
+  }
+  return out;
+}
+
 /** The cards with a due day in the board's open columns. A board that can't be read gives none. */
 function tasks(board: AgendaBoard): Extract<AgendaItem, { kind: "task" }>[] {
   const b = parse<any>(board.scene, null);
+  if (b?.type === "database") return databaseTasks(board, b);
   if (!b || !Array.isArray(b.columns) || !b.cards || typeof b.cards !== "object") return [];
   const seen = new Set<unknown>(Array.isArray(b.archived) ? b.archived : []);
   const out: Extract<AgendaItem, { kind: "task" }>[] = [];
@@ -88,8 +116,8 @@ function compare(a: AgendaItem, b: AgendaItem): number {
 }
 
 /** Every item by day, then title. Exams that have started are left out unless `past`; late tasks always show. */
-export function buildAgenda(input: { now: Date; decks: AgendaDeck[]; boards: AgendaBoard[]; past?: boolean }): Agenda {
+export function buildAgenda(input: { now: Date; decks: AgendaDeck[]; boards: AgendaBoard[]; localTasks?: ReturnType<typeof databaseTasks>; past?: boolean }): Agenda {
   const t = input.now.getTime();
-  const items: AgendaItem[] = [...exams(input.decks).filter((x) => input.past || new Date(x.at).getTime() > t), ...input.boards.flatMap(tasks)];
+  const items: AgendaItem[] = [...exams(input.decks).filter((x) => input.past || new Date(x.at).getTime() > t), ...input.boards.flatMap(tasks), ...(input.localTasks ?? [])];
   return { today: localDay(input.now), items: items.sort(compare) };
 }

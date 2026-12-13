@@ -6,7 +6,7 @@ export type { HomeRecentItem } from "./home-notes.ts";
 
 export type HomeState = "blank" | "early" | "seasoned" | "caught_up" | "returning";
 
-export type HomeVisitKind = "deck" | "course" | "page" | "canvas" | "pdf" | "chat";
+export type HomeVisitKind = "deck" | "course" | "page" | "database" | "canvas" | "pdf" | "chat";
 
 export interface HomeDeckRow {
   id: string;

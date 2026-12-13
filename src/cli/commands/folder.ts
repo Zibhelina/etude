@@ -166,13 +166,13 @@ command({
 
 command({
   name: "folder new",
-  summary: "A new page, canvas, kanban board, web file, file or folder inside a folder on this computer. A name with an extension (notes.md, main.py) makes that file; a name without one makes an Etude page (Name.etude). --kind canvas or kanban makes that kind of .etude file, --kind web an .html file.",
+  summary: "A new page, canvas, kanban board, database, web file, file or folder inside a folder on this computer. A name with an extension (notes.md, main.py) makes that file; a name without one makes an Etude page (Name.etude). --kind canvas, kanban or database makes that kind of .etude file, --kind web an .html file.",
   args: [
     { name: "file", description: 'The folder it goes in: "Folder name/path/inside", its path on disk, or its fs: id.', required: true },
     { name: "name", description: "Its name. Without one: Untitled.etude, or New folder." },
   ],
   flags: [
-    { name: "kind", type: "string", description: "page, canvas or kanban (each a .etude file), web (an .html file), file (any name) or folder. Left out: by the name, as above.", values: ["page", "canvas", "kanban", "web", "file", "folder"] },
+    { name: "kind", type: "string", description: "page, canvas, kanban or database (each a .etude file), web (an .html file), file (any name) or folder. Left out: by the name, as above.", values: ["page", "canvas", "kanban", "database", "web", "file", "folder"] },
     { name: "content", type: "string", description: "A file's text. `-` reads stdin.", placeholder: "TEXT" },
     { name: "content-file", type: "string", description: "Read a file's text from this file.", placeholder: "PATH" },
     ...mdFlags,
@@ -299,7 +299,7 @@ command({
 
 command({
   name: "folder take",
-  summary: "Move a note of the collection, with what's under it, into a folder on this computer as files: a page, a canvas and a kanban board each become Name.etude, a web file Name.html, a file note the file it names, a PDF note its PDF, a folder a directory (a note with notes under it gets a directory of its name and sits inside; a folder goes into a directory of its name that's already there). Every file is read back before anything changes in the collection; then links to what moved follow it, and the notes that moved are archived (they come back from the Archive).",
+  summary: "Move a note of the collection, with what's under it, into a folder on this computer as files: a page, a canvas, a kanban board and a database each become Name.etude, a web file Name.html, a file note the file it names, a PDF note its PDF, a folder a directory (a note with notes under it gets a directory of its name and sits inside; a folder goes into a directory of its name that's already there). Every file is read back before anything changes in the collection; then links to what moved follow it, and the notes that moved are archived (they come back from the Archive).",
   args: [
     { name: "note", description: "The note: its id, title or path in the Notebook.", required: true },
     { name: "file", description: 'The folder it goes into: "Folder name/path/inside", a path on disk inside an open folder, or an fs: id. Made when it isn\'t there.', required: true },

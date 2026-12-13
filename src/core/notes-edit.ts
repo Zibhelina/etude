@@ -57,7 +57,7 @@ export function findByPath(list: NoteSummary[], ref: string): NoteSummary[] {
   return exact.length ? exact : walk(clean, null, (a, b) => a.toLowerCase() === b.toLowerCase());
 }
 
-const KIND_MARK: Record<string, string> = { folder: "/", canvas: " (canvas)", pdf: " (pdf)", file: " (file)", web: " (web)", kanban: " (kanban)" };
+const KIND_MARK: Record<string, string> = { folder: "/", canvas: " (canvas)", pdf: " (pdf)", file: " (file)", web: " (web)", kanban: " (kanban)", database: " (database)" };
 
 /** The tree as indented lines, `title  id8` each, folders ending in "/". From `root` (its subtree) when given. */
 export function treeText(list: NoteSummary[], opts: { root?: string | null; depth?: number } = {}): string {

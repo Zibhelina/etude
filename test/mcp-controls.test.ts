@@ -25,7 +25,7 @@ function runMcp(home: string, db: string, flags: string[], messages: object[]) {
     .map((line) => JSON.parse(line));
 }
 
-test("MCP tool counts across full (20), --core (16), and --read-only (10) profiles and initialize instructions", async (t) => {
+test("MCP tool counts across full (21), --core (16), and --read-only (11) profiles and initialize instructions", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "etude-mcp-profiles-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = join(dir, "etude.db");
@@ -37,11 +37,12 @@ test("MCP tool counts across full (20), --core (16), and --read-only (10) profil
     { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   ]);
   const fullTools = full[1].result.tools.map((x: { name: string }) => x.name);
-  assert.equal(fullTools.length, 20, `expected 20 full MCP tools, got ${fullTools.length}: ${fullTools.join(", ")}`);
+  assert.equal(fullTools.length, 21, `expected 21 full MCP tools, got ${fullTools.length}: ${fullTools.join(", ")}`);
   assert.ok(fullTools.includes("home_summary"));
   assert.ok(fullTools.includes("widget_ui"));
   assert.ok(fullTools.includes("etudim"));
   assert.ok(fullTools.includes("notes_view"));
+  assert.ok(fullTools.includes("notes_database"));
   assert.ok(fullTools.includes("calendar_read"));
   assert.ok(fullTools.includes("calendar_write"));
   assert.match(full[0].result.instructions, /home_summary/);
@@ -71,12 +72,13 @@ test("MCP tool counts across full (20), --core (16), and --read-only (10) profil
     { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   ]);
   const roTools = ro[1].result.tools.map((x: { name: string }) => x.name);
-  assert.equal(roTools.length, 10, `expected 10 --read-only MCP tools, got ${roTools.length}: ${roTools.join(", ")}`);
+  assert.equal(roTools.length, 11, `expected 11 --read-only MCP tools, got ${roTools.length}: ${roTools.join(", ")}`);
   assert.ok(roTools.includes("home_summary"));
   assert.ok(roTools.includes("etudim"));
   assert.ok(roTools.includes("calendar_read"));
   assert.ok(!roTools.includes("calendar_write"));
   assert.ok(!roTools.includes("notes_create"));
+  assert.ok(roTools.includes("notes_database"));
 });
 
 test("MCP stdio: home_summary, calendar_read (export_ics, calendars, include_cancelled), calendar_write (timezone, default, order), notes_view (home), widget_ui, and --read-only guards", async (t) => {

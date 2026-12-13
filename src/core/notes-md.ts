@@ -16,8 +16,11 @@ type Mark = { type: string; attrs?: Record<string, unknown> };
 
 /** How a [[link]] or an embedded image gets resolved while converting. */
 export interface MdContext {
+  /** Archive importers can resolve a full relative URL before it loses its directory or file extension. */
+  reference?(href: string, label: string, image: boolean): DocNode | undefined;
   /** A page id for a link target title (case-insensitive), or null to keep it as an unresolved link. */
   page?(title: string, path?: string): string | null;
+  wiki?(title: string, label: string): DocNode | undefined;
   /** A served media URL for an image path as written, or null when the file isn't available. */
   media?(path: string): string | null;
 }
@@ -81,6 +84,8 @@ function linkText(s: string, marks: Mark[], ctx: MdContext): DocNode[] {
       out.push(...text(m[0], marks));
       continue;
     }
+    const custom = ctx.wiki?.(target, label);
+    if (custom) { out.push(custom); continue; }
     const id = ctx.page?.(target) ?? null;
     out.push({ type: "noteLink", attrs: { id, title: target, label: label || null } });
   }
@@ -116,6 +121,8 @@ function inline(tokens: Token[] | undefined, marks: Mark[], ctx: MdContext): Doc
         break;
       case "link": {
         const l = t as Tokens.Link;
+        const ref = ctx.reference?.(l.href, decode(l.text), false);
+        if (ref) { out.push(ref); break; }
         if (/^(https?:|mailto:)/i.test(l.href)) out.push(...inline(l.tokens, [...marks, { type: "link", attrs: { href: l.href } }], ctx));
         else {
           // A relative link to another markdown file is a page link.
@@ -128,6 +135,8 @@ function inline(tokens: Token[] | undefined, marks: Mark[], ctx: MdContext): Doc
       }
       case "image": {
         const im = t as Tokens.Image;
+        const ref = ctx.reference?.(im.href, decode(im.text), true);
+        if (ref) { out.push(ref); break; }
         const src = /^https?:/i.test(im.href) ? im.href : ctx.media?.(safeDecodeUri(im.href)) ?? null;
         if (src) {
           const rawAlt = im.text || "";
@@ -397,7 +406,12 @@ export function markdownToDoc(md: string, ctx: MdContext = {}): DocNode {
   const { body } = frontMatter(md.replace(/\r\n?/g, "\n"));
   // Obsidian comments (%% … %%) are private notes in the source; they don't show, except inside code.
   const clean = stripObsidianComments(body);
-  return { type: "doc", content: blocks(marked.lexer(clean, { gfm: true }), ctx) };
+  return { type: "doc", content: markdownBlocks(clean, ctx) };
+}
+
+/** CommonMark + GFM without vault-specific front matter and comment removal. */
+export function markdownBlocks(source: string, ctx: MdContext): DocNode[] {
+  return blocks(marked.lexer(source, { gfm: true }), ctx);
 }
 
 // ---------------------------------------------------------------- out
@@ -465,6 +479,7 @@ function blockMd(n: DocNode, indent = ""): string {
       return n.attrs?.title ? `[[${n.attrs.title}]]` : "";
     case "portal":
     case "kanbanEmbed":
+    case "databaseEmbed":
       return n.attrs?.title ? `[[${n.attrs.title}]]` : "";
     case "mathBlock":
       return `$$\n${n.attrs?.latex ?? ""}\n$$`;
@@ -599,6 +614,8 @@ function blockHtml(n: DocNode): string {
       return `<p class="canvas">🎨 ${esc(String(n.attrs?.title || "Canvas"))}</p>`;
     case "portal":
       return `<p class="portal">◈ ${esc(String(n.attrs?.title || "Portal"))}</p>`;
+    case "databaseEmbed":
+      return `<p class="portal">▦ ${esc(String(n.attrs?.title || "Database"))}</p>`;
     case "kanbanEmbed":
       return `<p class="portal">▥ ${esc(String(n.attrs?.title || "Board"))}</p>`;
     case "mathBlock":

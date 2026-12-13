@@ -301,13 +301,14 @@ These work on every command, before or after the command words.
   - [`note canvas edit`](#note-canvas-edit) Change an element: its words, colours, size, place (--x/--y, or --dx/--dy to nudge), ends (arrows), or bring it to the front or send it to the back. A shape's label and the arrows tied to it follow.
   - [`note canvas delete`](#note-canvas-delete) Remove elements from a canvas, with their labels; arrows that pointed at them stay, let go.
   - [`note canvas batch`](#note-canvas-batch) Apply a JSON list of add, edit and delete operations to a canvas in one save (`as` on add sets a local alias usable in from/to/element).
-  - [`note portal`](#note-portal) Open a portal in a page: a window onto a web file (live), a canvas or a kanban board, at the end of the page or at --at. Edits to the note show through every portal to it.
+  - [`note portal`](#note-portal) Open a portal in a page: a window onto a web file (live), a canvas, a kanban board or a database, at the end of the page or at --at. Edits to the note show through every portal to it.
   - [`note move`](#note-move) Put a page inside another page, or at the top level with --top.
   - [`note archive`](#note-archive) Archive a page and the pages inside it. Nothing is deleted.
   - [`note unarchive`](#note-unarchive) Bring an archived page back, with the pages inside it.
   - [`note delete`](#note-delete) Delete a page for good, with every page inside it.
   - [`note search`](#note-search) Pages whose title or text has every word, title matches first.
   - [`note import`](#note-import) Import markdown files or a whole folder (an Obsidian vault) as pages, PDFs as PDF notes, code and text files (.py, .tex, …) as files, and .excalidraw drawings as canvases.
+  - [`note import-notion`](#note-import-notion) Import a Notion Markdown & CSV ZIP into the Notebook.
   - [`note tutorial`](#note-tutorial) Add the Notes tutorial: a folder of pages that shows what Notes can do, each with a short Try it yourself, and the deck Notes::Notes showcase with its cards.
   - [`note export`](#note-export) A page as Markdown (with [[links]]) or as a standalone HTML file; a canvas as a .excalidraw file; a kanban board as Markdown Obsidian's Kanban plugin opens; a file as its own text.
   - [`note pin`](#note-pin) Pin a page to the start page (a New tab in Notes). Pins show in the order they were made.
@@ -323,6 +324,26 @@ These work on every command, before or after the command words.
   - [`note kanban card`](#note-kanban-card) One card: its column, due day, labels, cover, and its page as Markdown.
   - [`note kanban archive`](#note-kanban-archive) Archive a card (it keeps its page, out of every column), or with --restore bring it back to the first column.
   - [`note kanban column`](#note-kanban-column) Add a column (when no column has this name) or change one: rename it, colour it, give it a limit, make its cards count as done, move it, or remove it (its cards go to the archive).
+  - [`note db create`](#note-db-create) Create a database from a starter or a complete version 1 JSON document.
+  - [`note db show`](#note-db-show) Read a complete database, including archived rows and their pages.
+  - [`note db schema`](#note-db-schema) Read the column definitions, saved views and row templates.
+  - [`note db row-show`](#note-db-row-show) Read one row, including its rich page.
+  - [`note db query`](#note-db-query) Search and evaluate rows, computed values, groups and calculations.
+  - [`note db edit`](#note-db-edit) Change the description, activeViewId or locked setting.
+  - [`note db row-add`](#note-db-row-add) Add a row and its page. Use templateId in --data, null for blank.
+  - [`note db row-edit`](#note-db-row-edit) Change a row. Merge props by property name or id, set archived to archive or restore.
+  - [`note db row-rm`](#note-db-row-rm) Permanently remove the row and page.
+  - [`note db prop-add`](#note-db-prop-add) Add a property. Set options, formats, formulas and relation targets in --data.
+  - [`note db prop-edit`](#note-db-prop-edit) Rename or reconfigure a property.
+  - [`note db prop-rm`](#note-db-prop-rm) Remove a non-title property and its values.
+  - [`note db view-add`](#note-db-view-add) Add and activate a view.
+  - [`note db view-edit`](#note-db-view-edit) Change a view, including its filters, ordering, grouping or layout.
+  - [`note db view-rm`](#note-db-view-rm) Remove one view, keeping its rows.
+  - [`note db template-add`](#note-db-template-add) Save a reusable row page, optionally the default.
+  - [`note db template-edit`](#note-db-template-edit) Edit a row template.
+  - [`note db template-rm`](#note-db-template-rm) Remove a template. Existing rows are unchanged.
+  - [`note db import-csv`](#note-db-import-csv) Append CSV data, matching header names and inferring new properties.
+  - [`note db export`](#note-db-export) Export active rows as CSV or Markdown, or the entire database as JSON.
 - **folder**: Folders on this computer, open in the Notebook: read and changed where they are, nothing copied. Each file keeps its format: Markdown and text as text, a page as a .etude file (`etude folder` alone runs `list`)
   - [`folder list`](#folder-list) The folders open in the Notebook.
   - [`folder open`](#folder-open) Open a folder on this computer in the Notebook. Its files stay where they are; Markdown opens in a live editor, .etude pages in the page editor, code and text in the file editor, PDFs and pictures as themselves.
@@ -332,7 +353,7 @@ These work on every command, before or after the command words.
   - [`folder read`](#folder-read) A file's text exactly as it is on disk, after a line with its place, id and last change. A page (.etude) reads as Markdown, the way `note read` shows one.
   - [`folder write`](#folder-write) Replace a file's text on disk. Line ends and a byte-order mark stay as the file had them. A page (.etude) takes its body as Markdown (--md), which drops what Markdown can't say (columns, portals): for a small change use `folder patch`.
   - [`folder patch`](#folder-patch) Find-and-replace in a file's text on disk, or in a page's (.etude) Markdown, touching only the blocks it changes. The text to find must be there exactly once unless --all.
-  - [`folder new`](#folder-new) A new page, canvas, kanban board, web file, file or folder inside a folder on this computer. A name with an extension (notes.md, main.py) makes that file; a name without one makes an Etude page (Name.etude). --kind canvas or kanban makes that kind of .etude file, --kind web an .html file.
+  - [`folder new`](#folder-new) A new page, canvas, kanban board, database, web file, file or folder inside a folder on this computer. A name with an extension (notes.md, main.py) makes that file; a name without one makes an Etude page (Name.etude). --kind canvas, kanban or database makes that kind of .etude file, --kind web an .html file.
   - [`folder rename`](#folder-rename) Give a file or folder a new name where it is. A Markdown file or a page keeps its extension when the new name leaves it out.
   - [`folder move`](#folder-move) Move a file or folder into another folder on this computer, keeping its name. With --index it goes at that place among what's there, which also works in the folder it's already in: that puts a folder's files in an order of your own (a disk has none, so Etude keeps it for this computer; `folder sort` goes back to names).
   - [`folder sort`](#folder-sort) Put what's in a folder back in the order of its names (folders first), dropping the order it was given by hand.
@@ -340,7 +361,7 @@ These work on every command, before or after the command words.
   - [`folder restore`](#folder-restore) Put something back from a folder's trash where it was.
   - [`folder search`](#folder-search) Files in the open folders by name, then Markdown and text files by the words in them.
   - [`folder where`](#folder-where) The id the Notebook uses for a path on disk (for `etude view open`), or null when no open folder holds it.
-  - [`folder take`](#folder-take) Move a note of the collection, with what's under it, into a folder on this computer as files: a page, a canvas and a kanban board each become Name.etude, a web file Name.html, a file note the file it names, a PDF note its PDF, a folder a directory (a note with notes under it gets a directory of its name and sits inside; a folder goes into a directory of its name that's already there). Every file is read back before anything changes in the collection; then links to what moved follow it, and the notes that moved are archived (they come back from the Archive).
+  - [`folder take`](#folder-take) Move a note of the collection, with what's under it, into a folder on this computer as files: a page, a canvas, a kanban board and a database each become Name.etude, a web file Name.html, a file note the file it names, a PDF note its PDF, a folder a directory (a note with notes under it gets a directory of its name and sits inside; a folder goes into a directory of its name that's already there). Every file is read back before anything changes in the collection; then links to what moved follow it, and the notes that moved are archived (they come back from the Archive).
   - [`folder bring`](#folder-bring) Move files of a folder on this computer into the collection as notes, the other way of `folder take`: a .etude file becomes the page, canvas or board it holds, a Markdown or text file a file note, an .html file a web file, a PDF a PDF note, a directory a folder note with what's in it. Images, sound, video and other binary files have no note kind: a move that holds one is refused before anything changes. The notes are made and read back first; then links to the files follow them and the files go to their folder's trash.
   - [`folder sync list`](#folder-sync-list) The folders Sync carries to your other devices: the ones with a place on this computer (`here`), and the ones other devices carry that aren't on this computer yet (`elsewhere`).
   - [`folder sync on`](#folder-sync-on) Start carrying a folder of this computer to your other devices through Sync. Every file in it travels as it is (not dot-names, the trash, or files over 100 MB). This computer becomes the folder's home: when one file changes in two places, its version keeps the name. --dry-run says how much would travel.
@@ -420,8 +441,8 @@ These work on every command, before or after the command words.
   - [`stats concepts`](#stats-concepts) Concepts in a deck from `concept::` and `needs::` tags: what each needs, how many of its cards are mastered, and whether it's locked.
   - [`stats tags`](#stats-tags) Predicted recall per tag (with parent tags), weakest first.
   - [`stats weak`](#stats-weak) Cards most likely forgotten or most often lapsed: candidates for rewording, splitting or suspending.
-- **agenda**: What's coming and what's late: exam deadlines and kanban due dates (`etude agenda` alone runs `list`)
-  - [`agenda list`](#agenda-list) Exam deadlines of active decks and due kanban cards, by day, late tasks included.
+- **agenda**: What's coming and what's late: exam deadlines and dated tasks (`etude agenda` alone runs `list`)
+  - [`agenda list`](#agenda-list) Exam deadlines of active decks and dates on open kanban cards and database rows, by day, late tasks included.
   - [`agenda export`](#agenda-export) The agenda as an iCalendar (.ics) file, to import into a calendar app.
 - **calendar**: Local-first calendars, recurring events, and .ics import/export/subscriptions (`etude calendar` alone runs `list`)
   - [`calendar list`](#calendar-list) List all calendars (seeds a default Personal calendar on first access).
@@ -2516,6 +2537,7 @@ etude note new <title> [flags]
 | `--scene-file <PATH>` | string | Read the canvas's drawing from a .excalidraw file. |
 | `--file` | boolean | Make a file: plain text kept exactly as written, highlighted by the extension in its title (main.py, report.tex). |
 | `--web` | boolean | Make a web file: your own HTML, CSS and JavaScript, run sandboxed. It opens on its own, and live inside any page through a portal (`--content` is its HTML). |
+| `--database` | boolean | Make a database. Use note db create to choose a starter. |
 | `--kanban` | boolean | Make a kanban board (columns of cards, like Trello). It opens on its own, and live inside any page through a portal. Starts with To do · Doing · Done unless --columns says otherwise. |
 | `--columns <LIST>` | string | A new board's columns, comma separated ("Backlog,This week,Done"); "week" for Mon to Weekend, "none" for no columns. |
 | `--content <TEXT>` | string | A file's text exactly as written, or a web file's HTML. `-` reads stdin. |
@@ -2945,7 +2967,7 @@ etude note canvas batch Board --ops '[{"action":"add","type":"ellipse","as":"a",
 
 <a id="note-portal"></a>
 
-Open a portal in a page: a window onto a web file (live), a canvas or a kanban board, at the end of the page or at --at. Edits to the note show through every portal to it.
+Open a portal in a page: a window onto a web file (live), a canvas, a kanban board or a database, at the end of the page or at --at. Edits to the note show through every portal to it.
 
 ```
 etude note portal <note> <page> [flags]
@@ -2955,7 +2977,7 @@ etude note portal <note> <page> [flags]
 
 | Argument | Description |
 | --- | --- |
-| `note` | The web file, canvas or kanban board: id (or its start), exact title, or path. |
+| `note` | The web file, canvas, kanban board or database: id (or its start), exact title, or path. |
 | `page` | The page the portal goes in: id (or its start), exact title, or path. |
 
 | Flag | Type | Description |
@@ -3114,6 +3136,36 @@ Output: { pages, folders, files, links, unresolved, pdfs, root, ids, media, canv
 etude note import ~/vault
 etude note import week1.md week2.md --parent "Algorithms"
 etude note import board.excalidraw
+```
+
+### etude note import-notion
+
+<a id="note-import-notion"></a>
+
+Import a Notion Markdown & CSV ZIP into the Notebook.
+
+In Notion, export as Markdown & CSV with subpages and all files included. Etude rebuilds pages, databases, row bodies, relations and media. Use --dry-run to preview the contents and warnings without adding notes or files.
+
+```
+etude note import-notion <file> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `file` | The exported .zip file, or - for base64-encoded ZIP bytes on stdin. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--parent <VALUE>` | string | Destination in the collection (note id, title or path). |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { rootId, createdIds, stats, warnings } (with dryRun: true for a preview)
+
+```sh
+etude note import-notion workspace.zip --dry-run --json
+etude note import-notion workspace.zip --parent "Research"
 ```
 
 ### etude note tutorial
@@ -3485,6 +3537,574 @@ etude note kanban column "Sprint" Doing --limit 3
 etude note kanban column "Sprint" Done --done
 ```
 
+### etude note db create
+
+<a id="note-db-create"></a>
+
+Create a database from a starter or a complete version 1 JSON document.
+
+```
+etude note db create <title> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `title` | New database title. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--parent <VALUE>` | string | Parent note or open folder. |
+| `--icon <VALUE>` | string | Note icon. |
+| `--template <blank\|tasks\|study\|reading\|habit>` | string | Starter schema and views. Defaults to blank. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db create "Projects" --template tasks
+etude note db create "Library" --parent Reading --data -
+```
+
+### etude note db show
+
+<a id="note-db-show"></a>
+
+Read a complete database, including archived rows and their pages.
+
+```
+etude note db show <database>
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+Output: DatabaseDoc version 1
+
+```sh
+etude note db show "Projects"
+```
+
+### etude note db schema
+
+<a id="note-db-schema"></a>
+
+Read the column definitions, saved views and row templates.
+
+```
+etude note db schema <database>
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+Output: { properties, views, activeViewId, templates, locked, description }
+
+```sh
+etude note db schema "Projects"
+```
+
+### etude note db row-show
+
+<a id="note-db-row-show"></a>
+
+Read one row, including its rich page.
+
+```
+etude note db row-show <database> <id>
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+Output: { id, icon, cover, props, doc, archived, created, updated, order, uniqueId }
+
+```sh
+etude note db row-show "Projects" r1
+```
+
+### etude note db query
+
+<a id="note-db-query"></a>
+
+Search and evaluate rows, computed values, groups and calculations.
+
+Pass view overrides as --data JSON. Use group, subgroup and calculations for per-group totals. Relation and rollup values use the current linked notes.
+
+```
+etude note db query <database> [flags]
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--view <VALUE>` | string | Saved view id. Defaults to the active view. |
+| `--all` | boolean | Ignore saved view filters and ordering. |
+| `--search <VALUE>` | string | Find text in any property or the row page. |
+| `--archived` | boolean | Only archived rows. |
+| `--filter <VALUE>` | string | JSON rule {propertyId,operator,value} or nested group {op,rules}. |
+| `--sorts <VALUE>` | string | JSON list of {propertyId,direction}. |
+
+Output: { rows, values, errors, groups, calculations }
+
+```sh
+etude note db query Projects --view table --search draft
+etude note db query Projects --filter '{"propertyId":"estimate","operator":">","value":3}'
+```
+
+### etude note db edit
+
+<a id="note-db-edit"></a>
+
+Change the description, activeViewId or locked setting.
+
+```
+etude note db edit <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db edit Projects --data '{"description":"This quarter"}'
+```
+
+### etude note db row-add
+
+<a id="note-db-row-add"></a>
+
+Add a row and its page. Use templateId in --data, null for blank.
+
+```
+etude note db row-add <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--props <VALUE>` | string | JSON cells by property id or name. |
+| `--md <VALUE>` | string | Page as Markdown. A dash reads stdin. |
+| `--title <VALUE>` | string | Row title. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db row-add Projects --title "First draft" --props '{"estimate":2}' --md "Check [[Outline]]"
+```
+
+### etude note db row-edit
+
+<a id="note-db-row-edit"></a>
+
+Change a row. Merge props by property name or id, set archived to archive or restore.
+
+```
+etude note db row-edit <database> <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--props <VALUE>` | string | JSON cells by property id or name. |
+| `--md <VALUE>` | string | Page as Markdown. A dash reads stdin. |
+| `--title <VALUE>` | string | Row title. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db row-edit Projects r1 --props '{"estimate":4}'
+```
+
+### etude note db row-rm
+
+<a id="note-db-row-rm"></a>
+
+Permanently remove the row and page.
+
+```
+etude note db row-rm <database> <id> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db row-rm Projects r1 --yes
+```
+
+### etude note db prop-add
+
+<a id="note-db-prop-add"></a>
+
+Add a property. Set options, formats, formulas and relation targets in --data.
+
+```
+etude note db prop-add <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--name <VALUE>` | string | Display name. |
+| `--type <title\|text\|number\|select\|multi_select\|status\|checkbox\|date\|url\|email\|phone\|files\|relation\|rollup\|formula\|created_time\|last_edited_time\|unique_id>` | string | Property type. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db prop-add Projects --name Budget --type number
+```
+
+### etude note db prop-edit
+
+<a id="note-db-prop-edit"></a>
+
+Rename or reconfigure a property.
+
+```
+etude note db prop-edit <database> <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--name <VALUE>` | string | Display name. |
+| `--type <title\|text\|number\|select\|multi_select\|status\|checkbox\|date\|url\|email\|phone\|files\|relation\|rollup\|formula\|created_time\|last_edited_time\|unique_id>` | string | Property type. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db prop-edit Projects estimate --name Hours
+```
+
+### etude note db prop-rm
+
+<a id="note-db-prop-rm"></a>
+
+Remove a non-title property and its values.
+
+```
+etude note db prop-rm <database> <id> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db prop-rm Projects estimate --yes
+```
+
+### etude note db view-add
+
+<a id="note-db-view-add"></a>
+
+Add and activate a view.
+
+```
+etude note db view-add <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--name <VALUE>` | string | Display name. |
+| `--layout <table\|board\|gallery\|list\|calendar\|timeline>` | string | View layout. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db view-add Projects --name Schedule --layout calendar
+```
+
+### etude note db view-edit
+
+<a id="note-db-view-edit"></a>
+
+Change a view, including its filters, ordering, grouping or layout.
+
+```
+etude note db view-edit <database> <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--name <VALUE>` | string | Display name. |
+| `--layout <table\|board\|gallery\|list\|calendar\|timeline>` | string | View layout. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db view-edit Projects table --data '{"calculations":{"estimate":"sum"}}'
+```
+
+### etude note db view-rm
+
+<a id="note-db-view-rm"></a>
+
+Remove one view, keeping its rows.
+
+```
+etude note db view-rm <database> <id> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db view-rm Projects gallery --yes
+```
+
+### etude note db template-add
+
+<a id="note-db-template-add"></a>
+
+Save a reusable row page, optionally the default.
+
+```
+etude note db template-add <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--props <VALUE>` | string | JSON cells by property id or name. |
+| `--md <VALUE>` | string | Page as Markdown. A dash reads stdin. |
+| `--name <VALUE>` | string | Display name. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db template-add Projects --name Review --data '{"isDefault":true}' --md "## Checklist"
+```
+
+### etude note db template-edit
+
+<a id="note-db-template-edit"></a>
+
+Edit a row template.
+
+```
+etude note db template-edit <database> <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--props <VALUE>` | string | JSON cells by property id or name. |
+| `--md <VALUE>` | string | Page as Markdown. A dash reads stdin. |
+| `--name <VALUE>` | string | Display name. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db template-edit Projects review --name Checklist
+```
+
+### etude note db template-rm
+
+<a id="note-db-template-rm"></a>
+
+Remove a template. Existing rows are unchanged.
+
+```
+etude note db template-rm <database> <id> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db template-rm Projects review --yes
+```
+
+### etude note db import-csv
+
+<a id="note-db-import-csv"></a>
+
+Append CSV data, matching header names and inferring new properties.
+
+```
+etude note db import-csv <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--csv <VALUE>` | string | CSV text, or a dash for stdin. |
+| `--csv-file <VALUE>` | string | CSV file to import. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db import-csv Projects --csv -
+```
+
+### etude note db export
+
+<a id="note-db-export"></a>
+
+Export active rows as CSV or Markdown, or the entire database as JSON.
+
+```
+etude note db export <database> [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--as <csv\|json\|md>` | string | Export format. Default `"csv"`. |
+| `-o, --output <VALUE>` | string | Write to a file instead of stdout. |
+
+Output: CSV, Markdown or JSON text, or { file } with -o
+
+```sh
+etude note db export Projects -o projects.csv
+etude note db export Projects --as md
+```
+
 ## folder
 
 Folders on this computer, open in the Notebook: read and changed where they are, nothing copied. Each file keeps its format: Markdown and text as text, a page as a .etude file.
@@ -3685,7 +4305,7 @@ Output: { id, path, replaced, lines, updated } (a page: blocks, the top-level bl
 
 <a id="folder-new"></a>
 
-A new page, canvas, kanban board, web file, file or folder inside a folder on this computer. A name with an extension (notes.md, main.py) makes that file; a name without one makes an Etude page (Name.etude). --kind canvas or kanban makes that kind of .etude file, --kind web an .html file.
+A new page, canvas, kanban board, database, web file, file or folder inside a folder on this computer. A name with an extension (notes.md, main.py) makes that file; a name without one makes an Etude page (Name.etude). --kind canvas, kanban or database makes that kind of .etude file, --kind web an .html file.
 
 ```
 etude folder new <file> [name] [flags]
@@ -3700,7 +4320,7 @@ etude folder new <file> [name] [flags]
 
 | Flag | Type | Description |
 | --- | --- | --- |
-| `--kind <page\|canvas\|kanban\|web\|file\|folder>` | string | page, canvas or kanban (each a .etude file), web (an .html file), file (any name) or folder. Left out: by the name, as above. |
+| `--kind <page\|canvas\|kanban\|database\|web\|file\|folder>` | string | page, canvas, kanban or database (each a .etude file), web (an .html file), file (any name) or folder. Left out: by the name, as above. |
 | `--content <TEXT>` | string | A file's text. `-` reads stdin. |
 | `--content-file <PATH>` | string | Read a file's text from this file. |
 | `--md <MARKDOWN>` | string | A page's body as Markdown: headings, lists, `- [ ]` to-dos, tables, code, `$math$`, callouts. `-` reads stdin. |
@@ -3879,7 +4499,7 @@ Output: { id } (null when the path isn't in an open folder)
 
 <a id="folder-take"></a>
 
-Move a note of the collection, with what's under it, into a folder on this computer as files: a page, a canvas and a kanban board each become Name.etude, a web file Name.html, a file note the file it names, a PDF note its PDF, a folder a directory (a note with notes under it gets a directory of its name and sits inside; a folder goes into a directory of its name that's already there). Every file is read back before anything changes in the collection; then links to what moved follow it, and the notes that moved are archived (they come back from the Archive).
+Move a note of the collection, with what's under it, into a folder on this computer as files: a page, a canvas, a kanban board and a database each become Name.etude, a web file Name.html, a file note the file it names, a PDF note its PDF, a folder a directory (a note with notes under it gets a directory of its name and sits inside; a folder goes into a directory of its name that's already there). Every file is read back before anything changes in the collection; then links to what moved follow it, and the notes that moved are archived (they come back from the Archive).
 
 ```
 etude folder take <note> <file> [flags]
@@ -5684,7 +6304,7 @@ etude home visit <kind> <id> [flags]
 
 | Argument | Description |
 | --- | --- |
-| `kind` | Item kind: deck, course, page, canvas, pdf, or chat. |
+| `kind` | Item kind: deck, course, page, database, canvas, pdf, or chat. |
 | `id` | Item identifier (note id, deck id/name, course id, or chat id). |
 
 | Flag | Type | Description |
@@ -5848,15 +6468,15 @@ etude stats weak --deck "Networks" --lapses 3
 
 ## agenda
 
-What's coming and what's late: exam deadlines and kanban due dates.
+What's coming and what's late: exam deadlines and dated tasks.
 
 ### etude agenda list
 
 <a id="agenda-list"></a>
 
-Exam deadlines of active decks and due kanban cards, by day, late tasks included.
+Exam deadlines of active decks and dates on open kanban cards and database rows, by day, late tasks included.
 
-An exam is a deck's `deadline` (its own, its preset's or inherited); a subdeck on the same deadline as its parent is listed once, on the parent. A task is a kanban card with a due day, outside done columns, on a board that isn't archived. Boards kept as files in folders on disk aren't included. Days are local.
+An exam is a deck's `deadline` (its own, its preset's or inherited); a subdeck on the same deadline as its parent is listed once, on the parent. A task is an open kanban card with a due day or a dated database row outside completed statuses. Archived notes and rows are omitted. Boards and databases kept as files in folders on disk aren't included. Days are local.
 
 ```
 etude agenda list [flags]
@@ -5869,7 +6489,7 @@ etude agenda list [flags]
 | `--past` | boolean | Also list exams that have passed. |
 | `--kind <exam\|task>` | string | Only exams, or only tasks. |
 
-Output: { today, items: [{ kind: exam, date, at, title, deck, cards, unseen } | { kind: task, date, title, noteId, board, column, cardId }] }, sorted by date then title
+Output: { today, items: [{ kind: exam, date, at, title, deck, cards, unseen } | { kind: task, date, title, noteId, board, column, cardId, propertyId?, end? }] }, sorted by date then title
 
 ```sh
 etude agenda

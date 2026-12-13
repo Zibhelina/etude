@@ -234,7 +234,15 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
         c.req.method === "POST" &&
         (["/api/anki/import", "/api/media"].includes(c.req.path) || /^\/api\/agent\/conversations\/[\w-]+\/attachments$/.test(c.req.path)) &&
         essence === "application/octet-stream";
-      if (essence !== "application/json" && !binary) return c.json({ error: "expected application/json" }, 415);
+      const notion = c.req.method === "POST" && c.req.path === "/api/notes/import/notion";
+      if (notion) {
+        if (!["application/zip", "application/octet-stream", "multipart/form-data"].includes(essence))
+          return c.json({ error: "expected ZIP bytes or a multipart file" }, 415);
+        // A form can be posted by a browser without a CORS preflight.
+        const site = c.req.header("sec-fetch-site");
+        if (essence === "multipart/form-data" && site && !["same-origin", "none"].includes(site) && !isNativeAppOrigin(c.req.header("origin") ?? ""))
+          return c.json({ error: "cross-origin write refused" }, 403);
+      } else if (essence !== "application/json" && !binary) return c.json({ error: "expected application/json" }, 415);
       const origin = c.req.header("origin")?.trim();
       if (origin?.toLowerCase() === "null") return c.json({ error: "cross-origin write refused" }, 403);
       if (origin && !isNativeAppOrigin(origin)) {

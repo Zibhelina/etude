@@ -13,7 +13,7 @@ export const SB_FOLD = 150;
 
 const WIDTH_KEY = "etude.sidebar.width";
 
-export type NotesAction = "new" | "new-canvas" | "new-web" | "new-kanban" | "new-file" | "new-folder" | "add-pdf" | "import-md" | "import-vault" | "open-folder" | "fold-all" | "tutorial";
+export type NotesAction = "new" | "new-canvas" | "new-web" | "new-kanban" | "new-database" | "new-file" | "new-folder" | "add-pdf" | "import-md" | "import-vault" | "import-notion" | "open-folder" | "fold-all" | "tutorial";
 
 const clampW = (w: number) => Math.max(SB_MIN, Math.min(SB_MAX, Math.round(w)));
 const readW = () => {

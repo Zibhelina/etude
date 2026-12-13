@@ -23,7 +23,7 @@ Every file keeps the format it has. Each format has its own editor, and the edit
 
 | File | Opens as |
 |---|---|
-| `.etude` | One of Etude's own kinds, in its own editor: a page (everything a page in the collection can hold), a canvas or a kanban board. **New page**, **New canvas** and **New kanban** in a folder make one. |
+| `.etude` | One of Etude's own kinds, in its own editor: a page (everything a page in the collection can hold), a canvas, a kanban board or a [database](databases.md). **New page**, **New canvas**, **New kanban** and **New database** in a folder make one. |
 | `.html`, `.htm` | A web file: shown live, sandboxed, with its code a click away. **New web file** makes one. |
 | `.md`, `.markdown` | The live Markdown editor: formatting drawn in place, the raw markup back where the cursor is, the file's name as its title. **Source mode** in the file's menu shows the raw text. Ctrl/⌘+B, I and E put bold, italic and code around the selection; Tab steps a list item in. |
 | Code and text (`.py`, `.tex`, `.json`, `.txt`…) | The file editor, highlighted by extension. |
@@ -35,7 +35,7 @@ The Markdown editor understands what a folder of notes uses on top of plain Mark
 
 ## Pages as files
 
-A page made in a folder is a file with a name, `Reading list.etude`, and the sidebar lists it by that name. Inside is JSON: a format number, its kind, its own title, its icon and look, and its body: a page's document tree (the same tree `etude note show` prints for a page in the collection), a canvas's drawing in Excalidraw's element format, or a board's columns and cards. A page or board shows only the title it was given (tabs display the saved `"title"` when present and fall back to the file name without `.etude`). Until it has one, the file's name shows faintly where the title goes: Tab (or → at the end) takes it, and typing anything else makes that the title. A title is saved in the file (`"title"`, left out when there is none) and never renames it; Rename in the sidebar renames the file and keeps the title. A note moved out of the collection into a folder keeps its title as its own, and a page brought back into the collection comes back under its title. Pictures put on a page or a canvas are kept in the collection's media, not beside the file. A canvas drawn from a page that is a file (`/canvas`) is made beside it.
+A page made in a folder is a file with a name, `Reading list.etude`, and the sidebar lists it by that name. Inside is JSON: a format number, its kind, its own title, its icon and look, and its body: a page's document tree (the same tree `etude note show` prints for a page in the collection), a canvas's drawing in Excalidraw's element format, a board's columns and cards, or a database with its properties, views, templates and row pages. A page, database or board shows only the title it was given (tabs display the saved `"title"` when present and fall back to the file name without `.etude`). Until it has one, the file's name shows faintly where the title goes: Tab (or → at the end) takes it, and typing anything else makes that the title. A title is saved in the file (`"title"`, left out when there is none) and never renames it; Rename in the sidebar renames the file and keeps the title. A note moved out of the collection into a folder keeps its title as its own, and a page brought back into the collection comes back under its title. Pictures put on a page or a canvas are kept in the collection's media, not beside the file. A canvas drawn from a page that is a file (`/canvas`) is made beside it.
 
 A `.etude` file Etude can't read as a page (it isn't JSON, or a newer Etude wrote it) opens as its text and says why.
 
@@ -48,7 +48,7 @@ etude folder take "Journal" Notes --dry-run   # what would go where
 etude folder take "Journal" Notes --yes
 ```
 
-The note and everything under it keep their tree. A page, a canvas and a kanban board each become `Name.etude`, a web file `Name.html`, a file note the file it names, a PDF note its PDF, a folder a directory; a note with notes under it gets a directory of its name and sits inside it with them, and a folder goes into a directory of its name when one is already there. Names lose what a disk won't take (`Diary 3/4` becomes `Diary 3-4`). Pins follow, and each file is as old as its note's last change.
+The note and everything under it keep their tree. A page, a canvas, a database and a kanban board each become `Name.etude`, a web file `Name.html`, a file note the file it names, a PDF note its PDF, a folder a directory; a note with notes under it gets a directory of its name and sits inside it with them, and a folder goes into a directory of its name when one is already there. Names lose what a disk won't take (`Diary 3/4` becomes `Diary 3-4`). Pins follow, and each file is as old as its note's last change.
 
 Every file is read back and compared before anything changes in the collection. Then what linked to a note that moved follows it to the file (the other notes that moved, pages already kept as files in an open folder, and notes still in the collection), and the notes that moved go to the Archive, where they can be brought back. `--keep` copies instead and changes nothing in the collection. Notes in a shared space stay where they are.
 
@@ -129,7 +129,7 @@ etude folder bring "Notes/Plan.etude" --dry-run
 etude folder bring "Notes/Plan.etude" --into "Courses"
 ```
 
-A `.etude` file becomes the page, canvas or board it holds, a Markdown or text file a file note with the same name, an `.html` file a web file, a PDF a PDF note, a directory a folder note with what's in it. Images, sound, video and other binary files have no note kind, so a move that holds one is refused before anything changes. The notes are made and read back first; then links to the files follow them, and the files go to the folder's trash (the notes that left the collection wait in the Archive). Neither direction has Undo; the originals are where those two say.
+A `.etude` file becomes the page, canvas, database or board it holds, a Markdown or text file a file note with the same name, an `.html` file a web file, a PDF a PDF note, a directory a folder note with what's in it. Images, sound, video and other binary files have no note kind, so a move that holds one is refused before anything changes. The notes are made and read back first; then links to the files follow them, and the files go to the folder's trash (the notes that left the collection wait in the Archive). Neither direction has Undo; the originals are where those two say.
 
 ## What isn't there yet
 

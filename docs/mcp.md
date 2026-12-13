@@ -1,6 +1,6 @@
 # Etude for AI agents (MCP)
 
-`etude mcp` makes your collection available to any AI agent that speaks the [Model Context Protocol](https://modelcontextprotocol.io): Claude Code, Codex, Claude Desktop, Cursor, Windsurf, Zed, VS Code and others. The agent can find, read, write and edit your notes (pages, files, web files, canvases, kanban boards), organize them, and use everything else in Etude through the CLI.
+`etude mcp` makes your collection available to any AI agent that speaks the [Model Context Protocol](https://modelcontextprotocol.io): Claude Code, Codex, Claude Desktop, Cursor, Windsurf, Zed, VS Code and others. The agent can find, read, write and edit your notes (pages, files, web files, canvases, kanban boards, databases), organize them, and use everything else in Etude through the CLI.
 
 It runs on your computer and talks to the agent over stdio. Nothing goes anywhere else, and each tool call opens the collection, does one thing and closes it, so the app can stay open: a page you have open takes the change live, merged with what you're typing.
 
@@ -35,24 +35,25 @@ Some apps don't see your shell's PATH: use the full path (`which etude`, or the 
 Options, added after `mcp`:
 
 - `--db <file>` or the `ETUDE_DB` environment variable: another collection (by default the one the app uses).
-- `--core` or `ETUDE_MCP_PROFILE=core`: lists the 16 everyday tools upfront (`notes_tree`, `notes_search`, `notes_read`, `notes_create`, `notes_append`, `notes_patch`, `notes_canvas`, `notes_edit`, `home_summary`, `calendar_read`, `calendar_write`, `plugins_info`, `widget_ui`, `etudim`, `etude_help`, `etude_run`) to keep the tool schema compact; the 4 deferred tools (`notes_block`, `notes_kanban`, `notes_organize`, `notes_view`) remain callable directly by name or through `etude_help` + `etude_run`.
-- `--read-only`: exposes only the 10 read-only tools (`notes_tree`, `notes_search`, `notes_read`, `home_summary`, `calendar_read`, `plugins_info`, `widget_ui`, `etudim` with `save_note` refused, `etude_help`, and `etude_run` restricted to read-only commands, `--help`, and `--dry-run`; `calendar_read`'s `export_ics` stays available as long as it does not write to disk).
+- `--core` or `ETUDE_MCP_PROFILE=core`: lists the 16 everyday tools upfront (`notes_tree`, `notes_search`, `notes_read`, `notes_create`, `notes_append`, `notes_patch`, `notes_canvas`, `notes_edit`, `home_summary`, `calendar_read`, `calendar_write`, `plugins_info`, `widget_ui`, `etudim`, `etude_help`, `etude_run`) to keep the tool schema compact; the 5 deferred tools (`notes_block`, `notes_kanban`, `notes_database`, `notes_organize`, `notes_view`) remain callable directly by name or through `etude_help` + `etude_run`.
+- `--read-only`: exposes only the 11 read-only tools (`notes_tree`, `notes_database` for reads and queries, `notes_search`, `notes_read`, `home_summary`, `calendar_read`, `plugins_info`, `widget_ui`, `etudim` with `save_note` refused, `etude_help`, and `etude_run` restricted to read-only commands, `--help`, and `--dry-run`; `calendar_read`'s `export_ics` stays available as long as it does not write to disk).
 - `--slim` or `ETUDE_MCP_PROFILE=slim`: lists only `etude_help` and `etude_run`. Like `--core`, this changes discovery, not permissions: unlisted tools can still be called by name. Combine with `--read-only` to restrict writes. Explicit profile flags override the environment; `--slim` wins if both flags are given.
 
 ## The tools
 
-Etude exposes **20** MCP tools by default (**16** listed upfront with `--core`, **10** with `--read-only`):
+Etude exposes **21** MCP tools by default (**16** listed upfront with `--core`, **11** with `--read-only`):
 
 | Tool | What it does |
 | --- | --- |
 | `notes_tree` | The tree of notes: title, kind and short id of each (or full paths with `paths: true`). |
 | `notes_search` | Notes whose title or text has every word. |
-| `notes_read` | A page as Markdown (or numbered blocks with `blocks: true`), a file's text (or numbered lines with `lines: true`), a canvas's elements, a kanban board, or a folder's contents. |
-| `notes_create` | Create a page (Markdown body including tri-state to-dos `- [ ]` / `- [/]` / `- [x]`, sized images `![alt|320](src)` / `![[img.png|320]]`, and local pictures copied in), folder, file, web file, kanban board, canvas or PDF note. |
+| `notes_read` | A page as Markdown (or numbered blocks with `blocks: true`), a file's text (or numbered lines with `lines: true`), a canvas's elements, a kanban board, a database, or a folder's contents. |
+| `notes_create` | Create a page (Markdown body including tri-state to-dos `- [ ]` / `- [/]` / `- [x]`, sized images `![alt|320](src)` / `![[img.png|320]]`, and local pictures copied in), folder, file, web file, kanban board, database, canvas or PDF note. |
 | `notes_append` | Add to a page (at the end, top, under a heading, or before a block) using Markdown (including `- [/]` partial to-dos and sized images `![alt|320](src)`) or block JSON (for side-by-side `columns`, toggles, image `align`/`width`, and other rich nodes), or add text to a file without touching the rest. |
 | `notes_patch` | Find-and-replace on a page's Markdown (including updating tri-state to-dos `- [ ]` → `- [/]` → `- [x]` and image widths `![alt|320](src)`) or a file's text. Only what it touches changes. |
 | `notes_block` | One block of a page as the editor's JSON: `get`, `set`, `move`, `delete`. For side-by-side `columns`, toggles, callouts, images with `width` and `align` (`left`\|`center`\|`right`), colours, portals, and flashcards. Deferred under `--core`. |
 | `notes_canvas` | List, add, edit, delete, or atomically `batch` canvas elements (in the collection or an open local folder via `fs:` id/path): shapes with labels, text, arrows between shapes, lines, pictures, frames, and `as` aliases inside `batch` ops. |
+| `notes_database` | [Read or edit a database](databases.md), run queries, manage properties, row pages, views and templates, import CSV or export text. Deferred under `--core`. |
 | `notes_kanban` | Work a board: see it, read a card, add, move, edit (due, labels, cover, its page in part or whole), archive and restore cards; add, rename, colour, limit, move and remove columns. Deferred under `--core`. |
 | `notes_edit` | Title, icon, cover, width, font and text size, or a whole new body. |
 | `notes_organize` | Move, archive, unarchive, delete (with `confirm: true`), pin, unpin, and open portals. Deferred under `--core`. |
@@ -77,6 +78,8 @@ Pass `etude_run` either `{"argv":["deck","list"]}` or a `batch` of 1–8 steps. 
 ```
 
 The server validates the entire batch shape before running anything. It checks permissions, flags and confirmation separately for each command, in order. Each step sees previous writes. The response is `{"results":[{"ok":true,"result":...}, ...]}` in request order. On failure, the final entry is `{"ok":false,"error":"..."}` and the tool sets `isError`. Later steps are skipped; earlier writes are not rolled back. Inspect the results before retrying. Do not batch a preview with its confirmation. To use a returned ID, send a second call; there is no interpolation.
+
+To preview a [Notion Markdown & CSV export](databases.md), call `etude_run` with `argv` set to `["note","import-notion","-","--dry-run"]` and the base64-encoded ZIP in `stdin`. Omit `--dry-run` to import and optionally add `--parent` followed by a collection note ID. MCP accepts inline bytes only for this command. For large workspaces, use the Notebook import dialog or pass the ZIP path to the CLI.
 
 After initialization with MCP 2025-06-18 or newer, JSON results also appear in `structuredContent`: objects directly, arrays and primitives under `result`. The first text block keeps the original shape for existing clients. Plain text such as help and Markdown stays text-only; batch results include such text as strings. Earlier protocol versions receive only text and `isError`.
 

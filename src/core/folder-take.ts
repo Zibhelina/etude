@@ -1,5 +1,5 @@
 // Moving notes out of the collection into a folder on this computer (src/core/folders.ts opens it), as files:
-// a page, a canvas and a kanban board each become Name.etude, a file note the file it names, a web file Name.html,
+// a page, a database, a canvas and a kanban board each become Name.etude, a file note the file it names, a web file Name.html,
 // a PDF note its PDF, a folder a directory. The tree is kept: a note with notes under it becomes a directory of its
 // name with the note inside, beside what was under it. A folder whose directory is already there is added to.
 // The order the notes had in the Notebook is kept: each new directory lists its files that way.
@@ -8,6 +8,7 @@
 // the notes that moved (from other notes, and from pages already kept as files) are pointed at the files, and the
 // notes are archived (they come back from the Archive), unless `keep` leaves everything in the collection as it is.
 import fs from "node:fs";
+import { repointDatabase } from "./database-relations.ts";
 import { dirname, join } from "node:path";
 import { EtudeError, type Etude } from "./engine.ts";
 import { cleanTitle, diskName, fsId, nativeFromText, nativeToText, PAGE_EXT, parseFsId, type NativeFile } from "./folders.ts";
@@ -121,7 +122,7 @@ export async function takeIntoFolder(e: Etude, noteRef: string, destRef: string,
       return;
     }
     const titled = n.title.toLowerCase();
-    const ext = kind === "page" || kind === "canvas" || kind === "kanban" ? PAGE_EXT : kind === "pdf" ? ".pdf" : kind === "web" ? (/\.html?$/.test(titled) ? titled.slice(titled.lastIndexOf(".")) : ".html") : "";
+    const ext = kind === "page" || kind === "canvas" || kind === "kanban" || kind === "database" ? PAGE_EXT : kind === "pdf" ? ".pdf" : kind === "web" ? (/\.html?$/.test(titled) ? titled.slice(titled.lastIndexOf(".")) : ".html") : "";
     const base = diskName(ext && titled.endsWith(ext) ? n.title.slice(0, -ext.length) : n.title);
     // With notes under it, it gets a directory of its name, and sits inside with them.
     let into = dir;
@@ -160,18 +161,18 @@ export async function takeIntoFolder(e: Etude, noteRef: string, destRef: string,
     const path = full(p.rel);
     fs.mkdirSync(dirname(path), { recursive: true });
     const kind = n.kind ?? "page";
-    if (kind === "page" || kind === "canvas" || kind === "kanban") {
+    if (kind === "page" || kind === "canvas" || kind === "kanban" || kind === "database") {
       // A page or board keeps the title it had as its own; the file's name comes from it too, but renaming one leaves the other.
       const head = { title: kind === "canvas" ? null : cleanTitle(n.title), icon: n.icon ?? null, look: n.look ?? {} };
-      const body = kind === "canvas" ? repoint(n.scene!, newIds) : kind === "kanban" ? repoint(n.board!, newIds) : repoint(n.doc, newIds);
+      const body = kind === "database" ? repointDatabase(n.database!, (id) => newIds.get(id)) : kind === "canvas" ? repoint(n.scene!, newIds) : kind === "kanban" ? repoint(n.board!, newIds) : repoint(n.doc, newIds);
       report.links += body.changed;
-      const file = (kind === "canvas" ? { kind, ...head, scene: body.value } : kind === "kanban" ? { kind, ...head, board: body.value } : { kind: "page", ...head, doc: body.value }) as NativeFile;
+      const file = (kind === "database" ? { kind, ...head, database: body.value } : kind === "canvas" ? { kind, ...head, scene: body.value } : kind === "kanban" ? { kind, ...head, board: body.value } : { kind: "page", ...head, doc: body.value }) as NativeFile;
       const text = nativeToText(file);
       fs.writeFileSync(path, text, { flag: "wx" });
       checks.push(async () => {
         // Read through the same door the editor uses: the same kind, and the same file to the byte when written again.
         const back = e.folders.get(idOf(p.rel));
-        const again = nativeToText({ kind: back.kind as NativeFile["kind"], title: back.local?.pageTitle ?? null, icon: back.icon ?? null, look: back.look ?? {}, doc: back.doc, scene: back.scene ?? undefined, board: back.board ?? undefined });
+        const again = nativeToText({ kind: back.kind as NativeFile["kind"], title: back.local?.pageTitle ?? null, icon: back.icon ?? null, look: back.look ?? {}, doc: back.doc, scene: back.scene ?? undefined, board: back.board ?? undefined, database: back.database ?? undefined });
         if (back.kind !== kind || again !== text) throw new EtudeError(`${p.rel} didn't read back as the ${kind} it was written from`);
       });
     } else if (kind === "pdf") {
@@ -194,6 +195,7 @@ export async function takeIntoFolder(e: Etude, noteRef: string, destRef: string,
     if (!Number.isNaN(when.getTime())) fs.utimesSync(path, when, when);
   }
   for (const check of checks) await check();
+  e.folders.dropNames(dest.folder);
   // A directory made here lists its files in the Notebook's order; so does one that already had an order of its own
   // (what's new goes after what was there). One that lists by name is left that way.
   for (const [dir, names] of order) {
@@ -210,9 +212,9 @@ export async function takeIntoFolder(e: Etude, noteRef: string, destRef: string,
     try {
       const st = fs.statSync(path);
       const was = nativeFromText(fs.readFileSync(path, "utf8"));
-      const body = was.kind === "canvas" ? repoint(was.scene, newIds) : was.kind === "kanban" ? repoint(was.board, newIds) : repoint(was.doc, newIds);
+      const body = was.kind === "database" ? repointDatabase(was.database!, (id) => newIds.get(id)) : was.kind === "canvas" ? repoint(was.scene, newIds) : was.kind === "kanban" ? repoint(was.board, newIds) : repoint(was.doc, newIds);
       if (!body.changed) continue;
-      e.folders.writePage(id, was.kind === "canvas" ? { scene: body.value } : was.kind === "kanban" ? { board: body.value } : { doc: body.value });
+      e.folders.writePage(id, was.kind === "database" ? { database: body.value } : was.kind === "canvas" ? { scene: body.value } : was.kind === "kanban" ? { board: body.value } : { doc: body.value }, { relocating: true });
       // Following a link isn't an edit: the file keeps its time.
       fs.utimesSync(path, st.atime, st.mtime);
       report.relinked.files++;
@@ -228,7 +230,10 @@ export async function takeIntoFolder(e: Etude, noteRef: string, destRef: string,
       if (moving.has(id)) continue;
       const n = e.notes.get(id);
       if (n.archived || n.share) continue;
-      if (n.kind === "kanban" && n.board) {
+      if (n.kind === "database" && n.database) {
+        const d = repointDatabase(n.database!, (id) => newIds.get(id));
+        if (d.changed) (e.notes.update(id, { database: d.value }, { relocating: true }), report.relinked.notes++);
+      } else if (n.kind === "kanban" && n.board) {
         const b = repoint(n.board, newIds);
         if (b.changed) (e.notes.update(id, { board: b.value }), report.relinked.notes++);
       } else if ((n.kind ?? "page") === "page") {

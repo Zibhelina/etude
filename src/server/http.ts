@@ -47,7 +47,7 @@ export async function body<T = any>(c: Context): Promise<T> {
  * Streams a raw request body into a Buffer, refusing it with 413 as soon as `Content-Length` or the
  * bytes read exceed `maxBytes`.
  */
-export async function readBody(req: Request, maxBytes: number, tooLargeMessage = "request body is too large"): Promise<Buffer> {
+export async function readBody(req: Request, maxBytes: number, tooLargeMessage = "request body is too large"): Promise<Buffer<ArrayBuffer>> {
   const declared = Number(req.headers.get("content-length") ?? NaN);
   if (Number.isFinite(declared) && declared > maxBytes) throw new EtudeError(tooLargeMessage, 413);
   const reader = req.body?.getReader();

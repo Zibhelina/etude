@@ -6,7 +6,7 @@ import { NoteIcon } from "@/editor/note-icon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import {
-  BarChart3,
+  BarChart3, Database,
   BookOpen,
   Calendar,
   ChevronRight,
@@ -888,7 +888,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
             ? tr("decks.finder.kindCanvas")
             : h.n.kind === "web"
               ? tr("decks.finder.kindWeb")
-              : h.n.kind === "kanban"
+              : h.n.kind === "database" ? tr("notes.kind.database") : h.n.kind === "kanban"
                 ? tr("decks.finder.kindKanban")
                 : h.n.kind === "pdf"
                   ? tr("decks.finder.kindPdf")
@@ -908,7 +908,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
           onClick={() => goPage(h.n)}
         >
           <span className="flex size-8 shrink-0 items-center justify-center" aria-hidden>
-            <NoteIcon icon={h.n.icon} size={22} fallback={h.n.kind === "folder" ? "📁" : "📄"} />
+            {h.n.kind === "database" && !h.n.icon ? <Database size={20} /> : <NoteIcon icon={h.n.icon} size={22} fallback={h.n.kind === "folder" ? "📁" : "📄"} />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] text-foreground/85">

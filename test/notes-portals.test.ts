@@ -38,7 +38,7 @@ test("notebook portals: a web file is its own note, HTML kept as written, opened
 
   // Portals open onto web files and canvases, only in pages.
   const other = e.notes.create({ title: "Other" });
-  assert.throws(() => e.notes.portal(page.id, other.id), /onto a web file, a canvas or a kanban board/);
+  assert.throws(() => e.notes.portal(page.id, other.id), /onto a web file, a canvas, a kanban board or a database/);
   assert.throws(() => e.notes.portal(w.id, w.id), /only a page can hold a portal/);
   assert.throws(() => e.notes.portal(page.id, w.id, { height: 5 }), /height/);
   const canvas = e.notes.create({ title: "Sketch", kind: "canvas" });

@@ -2,7 +2,7 @@
 // collection, and a file changed here is the file on disk. Desktop and `etude serve` only (a browser has no disk).
 // Entries look like notes to the app, with ids that say where they are: "fs:<folder id>/<path inside it>".
 // A file keeps the format it has. Markdown and text are edited as text; an .html file is a web file, shown live;
-// a .etude file is one of Etude's own kinds kept as a file (PAGE_EXT below): a page, a canvas or a kanban board.
+// a .etude file is one of Etude's own kinds kept as a file (PAGE_EXT below): a page, a canvas, a kanban board or a database.
 import fs from "node:fs";
 import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
@@ -12,6 +12,9 @@ import type { Db } from "./db.ts";
 import { EtudeError } from "./errors.ts";
 import { checkDoc, checkScene, docText, emptyScene, normalizeLook, type CanvasScene, type DocNode, type Note, type NoteLook, type NoteSummary } from "./notes.ts";
 import { boardText, checkBoard, emptyBoard, type KanbanBoard } from "./kanban.ts";
+import { checkDatabase, databaseText, emptyDatabase, rowTitle, type DatabaseDoc, type DatabaseStarter } from "./database.ts";
+import { movedDatabaseReferences, prepareDatabase, type MirrorDatabase } from "./database-relations.ts";
+import { databaseTasks } from "./agenda.ts";
 import { isTextFile } from "./text-files.ts";
 
 export const FS_PREFIX = "fs:";
@@ -52,8 +55,8 @@ const PAGE = /\.etude$/i;
 const PAGE_FORMAT = 1;
 /** Extensions a title leaves out, and a new name keeps. */
 const TITLED = /\.(md|markdown|etude)$/i;
-export type NativeKind = "page" | "canvas" | "kanban";
-const NATIVE: NativeKind[] = ["page", "canvas", "kanban"];
+export type NativeKind = "page" | "canvas" | "kanban" | "database";
+const NATIVE: NativeKind[] = ["page", "canvas", "kanban", "database"];
 export interface PageFile {
   /** The title the user gave the page (its name on disk is apart; null when none was given). */
   title?: string | null;
@@ -73,10 +76,11 @@ export interface NativeFile {
   scene?: CanvasScene;
   /** A kanban board's. */
   board?: KanbanBoard;
+  database?: DatabaseDoc;
 }
 /** What goes in the file: readable, the kind said first, the same bytes for the same note. */
 export function nativeToText(f: NativeFile): string {
-  const body = f.kind === "canvas" ? { scene: f.scene ?? emptyScene() } : f.kind === "kanban" ? { board: f.board ?? emptyBoard() } : { doc: f.doc ?? { type: "doc", content: [] } };
+  const body = f.kind === "database" ? { database: f.database ?? emptyDatabase() } : f.kind === "canvas" ? { scene: f.scene ?? emptyScene() } : f.kind === "kanban" ? { board: f.board ?? emptyBoard() } : { doc: f.doc ?? { type: "doc", content: [] } };
   return `${JSON.stringify({ etude: PAGE_FORMAT, kind: f.kind, ...(f.title ? { title: f.title } : {}), ...(f.icon ? { icon: f.icon } : {}), ...(Object.keys(f.look).length ? { look: f.look } : {}), ...body }, null, 1)}\n`;
 }
 /** Reads a .etude file. Throws when it isn't one this Etude can read. */
@@ -93,6 +97,7 @@ export function nativeFromText(text: string): NativeFile {
   if (!NATIVE.includes(kind)) throw new EtudeError(`this Etude can't open a "${String(v.kind).slice(0, 20)}" kept as a file yet`);
   const head = { kind, title: cleanTitle(v.title), icon: typeof v.icon === "string" && v.icon ? v.icon : null, look: normalizeLook(v.look ?? {}) };
   if (kind === "canvas") return { ...head, scene: checkScene(v.scene ?? emptyScene()) };
+  if (kind === "database") return { ...head, database: checkDatabase(v.database, checkDoc) };
   if (kind === "kanban") return { ...head, board: checkBoard(v.board ?? emptyBoard(), checkDoc) };
   return { ...head, doc: checkDoc(v.doc ?? { type: "doc", content: [] }) };
 }
@@ -117,9 +122,9 @@ function peekHead(path: string): { kind: NativeKind; pageTitle?: string } {
     const buf = Buffer.alloc(512);
     const n = fs.readSync(fd, buf, 0, 512, 0);
     const raw = buf.toString("utf8", 0, n);
-    const kind = (/"kind"\s*:\s*"(page|canvas|kanban)"/.exec(raw)?.[1] as NativeKind | undefined) ?? "page";
+    const kind = (/"kind"\s*:\s*"(page|canvas|kanban|database)"/.exec(raw)?.[1] as NativeKind | undefined) ?? "page";
     // Only inspect header keys before the body ("doc" / "scene" / "board") so nested block/card titles never match.
-    const bodyAt = raw.search(/"(?:doc|scene|board)"\s*:/);
+    const bodyAt = raw.search(/"(?:doc|scene|board|database)"\s*:/);
     const head = bodyAt >= 0 ? raw.slice(0, bodyAt) : raw;
     const tm = /"title"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(head);
     let pageTitle: string | undefined;
@@ -248,6 +253,8 @@ function cleanName(raw: unknown, what = "name"): string {
 }
 
 export class Folders {
+  mirrorDatabase?: MirrorDatabase;
+  databaseMoved?: (from: string, to: string) => void;
   private readonly db: Db;
   private readonly mediaDir: string;
   private ready = false;
@@ -260,7 +267,11 @@ export class Folders {
   afterMove: ((from: string, to: string | null) => void) | null = null;
   private names = new Map<string, { at: number; files: string[]; partial: boolean; building?: Promise<void>; drop?: ReturnType<typeof setTimeout> }>();
 
-  private dropNames(folderId: string) {
+  private agendaFiles = new Map<string, { at: number; files: Map<string, { mtime: number; items: ReturnType<typeof databaseTasks> }> }>();
+
+  /** Also called after folder take writes native files directly. */
+  dropNames(folderId: string) {
+    this.agendaFiles.delete(folderId);
     const c = this.names.get(folderId);
     if (c?.drop) clearTimeout(c.drop);
     this.names.delete(folderId);
@@ -757,7 +768,7 @@ export class Folders {
   get(id: string): LocalNote {
     const { full } = this.at(id);
     const row = this.summary(id);
-    const base = { ...row, doc: EMPTY_DOC, text: "", scene: null, file: null, board: null };
+    const base = { ...row, doc: EMPTY_DOC, text: "", scene: null, file: null, board: null, database: null };
     if (row.kind === "folder") return { ...base, content: null, src: null };
     const src = `/api/folders/raw?id=${encodeURIComponent(id)}`;
     const local = { ...row.local };
@@ -771,6 +782,7 @@ export class Folders {
         if (f.title) local.pageTitle = f.title;
         const head = { ...base, kind: f.kind, local, icon: f.icon, look: f.look, content: null, src };
         if (f.kind === "canvas") return { ...head, scene: f.scene!, empty: !f.scene!.elements.length };
+        if (f.kind === "database") return { ...head, database: f.database!, text: databaseText(f.database!, docText), empty: !f.database!.rows.length };
         if (f.kind === "kanban") return { ...head, board: f.board!, text: boardText(f.board!, docText), empty: !Object.keys(f.board!.cards).length };
         return { ...head, doc: f.doc!, text: docText(f.doc!), empty: !(f.doc!.content ?? []).length };
       } catch (e) {
@@ -860,7 +872,7 @@ export class Folders {
    * A new page (a .etude file), file or folder inside a folder. A name already taken gets a number when `unique` is
    * set (or no name was given), else it's refused.
    */
-  create(parentId: string, input: { title?: unknown; kind?: unknown; content?: unknown; doc?: unknown; scene?: unknown; board?: unknown; template?: unknown; icon?: unknown; look?: unknown; unique?: boolean }): LocalNote {
+  create(parentId: string, input: { title?: unknown; kind?: unknown; content?: unknown; doc?: unknown; scene?: unknown; board?: unknown; database?: unknown; template?: unknown; icon?: unknown; look?: unknown; unique?: boolean }): LocalNote {
     let { folder, rel, full } = this.at(parentId);
     // Asked for inside a page that is a file (a canvas drawn from the page, a page linked from it): it goes beside it.
     if (rel && statOrNull(full)?.isFile()) {
@@ -869,10 +881,12 @@ export class Folders {
     }
     if (!isDir(full)) throw new EtudeError(`${rel || folder.name} isn't a folder`, 404);
     const kind = String(input.kind ?? "page");
-    if (!["page", "canvas", "kanban", "web", "file", "folder"].includes(kind)) throw new EtudeError(`a ${kind} can't be made in a folder on this computer: make a page, a canvas, a kanban board, a web file, a file or a folder`);
+    if (!["page", "canvas", "kanban", "database", "web", "file", "folder"].includes(kind)) throw new EtudeError(`a ${kind} can't be made in a folder on this computer: make a page, a canvas, a kanban board, a database, a web file, a file or a folder`);
     const native = NATIVE.includes(kind as NativeKind);
+    if (kind !== "database" && input.database !== undefined) throw new EtudeError("only a database has rows");
+    if (kind === "database" && (input.doc !== undefined || input.board !== undefined || input.scene !== undefined)) throw new EtudeError("a database holds its pages in rows");
     const given = String(input.title ?? "").trim();
-    const fallback = { folder: "New folder", page: "Untitled", canvas: "Untitled canvas", kanban: "Untitled board", web: "Untitled.html", file: "untitled.txt" }[kind]!;
+    const fallback = { folder: "New folder", page: "Untitled", canvas: "Untitled canvas", kanban: "Untitled board", database: "Untitled database", web: "Untitled.html", file: "untitled.txt" }[kind]!;
     let name = given || fallback;
     let pageTitle: string | null = null;
     if (native) {
@@ -895,12 +909,24 @@ export class Folders {
       if (input.content !== undefined && input.content !== null) throw new EtudeError(`a ${kind === "kanban" ? "kanban board" : kind} isn't text: make a file for text (name.md, name.txt)`);
       const head = { ...(pageTitle ? { title: pageTitle } : {}), icon: typeof input.icon === "string" && input.icon ? input.icon : null, look: normalizeLook(input.look ?? {}) };
       const file: NativeFile =
-        kind === "canvas"
+        kind === "database"
+          ? { kind, ...head, database: checkDatabase(input.database === undefined ? emptyDatabase(input.template as DatabaseStarter | undefined) : input.database, checkDoc) }
+          : kind === "canvas"
           ? { kind, ...head, scene: input.scene === undefined || input.scene === null ? emptyScene() : checkScene(input.scene) }
           : kind === "kanban"
             ? { kind, ...head, board: input.board === undefined || input.board === null ? emptyBoard(input.template as never) : checkBoard(input.board, checkDoc) }
             : { kind: "page", ...head, doc: checkDoc(input.doc ?? { type: "doc", content: [] }) };
-      fs.writeFileSync(target, checkedText(nativeToText(file)), { flag: "wx" });
+      if (file.database) prepareDatabase(file.database, null);
+      const text = checkedText(nativeToText(file));
+      fs.writeFileSync(target, text, { flag: "wx" });
+      if (file.database && this.mirrorDatabase) {
+        try {
+          this.mirrorDatabase(fsId(folder.id, rel ? `${rel}/${name}` : name), null, file.database);
+        } catch (error) {
+          if (fs.readFileSync(target, "utf8") === text) fs.unlinkSync(target);
+          throw error;
+        }
+      }
     } else {
       if (input.content !== undefined && input.content !== null && typeof input.content !== "string") throw new EtudeError("a file's text is a string");
       fs.writeFileSync(target, checkedText((input.content as string | undefined) ?? ""), { flag: "wx" });
@@ -914,7 +940,7 @@ export class Folders {
    * icon or look, whichever is given. The title is the page's own; renaming the file is `rename`. With `base` (the `updated` the editor read), a body written over a file that changed
    * on disk since is refused with 409, and the editor puts the two together.
    */
-  writePage(id: string, patch: { doc?: unknown; scene?: unknown; board?: unknown; title?: unknown; icon?: unknown; look?: unknown }, opts: { base?: unknown } = {}): LocalNote {
+  writePage(id: string, patch: { doc?: unknown; scene?: unknown; board?: unknown; database?: unknown; title?: unknown; icon?: unknown; look?: unknown }, opts: { base?: unknown; relocating?: boolean; mirrored?: boolean } = {}): LocalNote {
     const { folder, rel, full } = this.at(id);
     const st = statOrNull(full);
     if (!st || st.isDirectory()) throw new EtudeError(`no page at ${rel} in "${folder.name}"`, 404);
@@ -922,6 +948,8 @@ export class Folders {
     const before = decodeText(editableBytes(full, st));
     if (before === null) throw new EtudeError(`${basename(full)} isn't text`);
     const was = nativeFromText(before);
+    if (patch.database !== undefined && was.kind !== "database") throw new EtudeError("only a database has rows");
+    if (patch.doc !== undefined && was.kind === "database") throw new EtudeError("a database holds its pages in rows");
     if (patch.doc !== undefined && was.kind !== "page") throw new EtudeError(was.kind === "kanban" ? "a kanban board has a board (columns and cards), not a doc" : "a canvas has a scene, not a doc");
     if (patch.scene !== undefined && was.kind !== "canvas") throw new EtudeError("only a canvas has a scene");
     if (patch.board !== undefined && was.kind !== "kanban") throw new EtudeError("only a kanban board has a board");
@@ -930,14 +958,37 @@ export class Folders {
       title: patch.title === undefined ? was.title : cleanTitle(patch.title),
       icon: patch.icon === undefined ? was.icon : typeof patch.icon === "string" && patch.icon ? patch.icon : null,
       look: patch.look === undefined ? was.look : normalizeLook(patch.look ?? {}),
-      ...(was.kind === "canvas" ? { scene: patch.scene === undefined ? was.scene : checkScene(patch.scene) } : was.kind === "kanban" ? { board: patch.board === undefined ? was.board : checkBoard(patch.board, checkDoc) } : { doc: patch.doc === undefined ? was.doc : checkDoc(patch.doc) }),
+      ...(was.kind === "database" ? { database: patch.database === undefined ? was.database : checkDatabase(patch.database, checkDoc) } : was.kind === "canvas" ? { scene: patch.scene === undefined ? was.scene : checkScene(patch.scene) } : was.kind === "kanban" ? { board: patch.board === undefined ? was.board : checkBoard(patch.board, checkDoc) } : { doc: patch.doc === undefined ? was.doc : checkDoc(patch.doc) }),
     };
+    if (patch.database !== undefined) prepareDatabase(next.database!, was.database!, opts.relocating);
     const text = checkedText(nativeToText(next));
     if (text === before) return this.get(id);
     // Only a body is put together with what's on disk; a title, an icon or a look is one value, and the last one wins.
-    const body = patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined;
+    const body = patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.database !== undefined;
     if (body && opts.base !== undefined && opts.base !== null && String(opts.base) !== iso(st.mtimeMs)) throw Object.assign(new EtudeError("this page was changed somewhere else since it was opened", 409), { code: "changed" });
     writeWhole(full, text, st);
+    if (was.kind === "database") {
+      // A cell edit and a mirror update can finish inside the same millisecond. Both must invalidate stale bases.
+      const saved = fs.statSync(full);
+      if (Math.round(saved.mtimeMs) <= Math.round(st.mtimeMs)) {
+        try {
+          fs.utimesSync(full, saved.atime, new Date(Math.round(st.mtimeMs) + 1));
+        } catch (error) {
+          // Remote mounts may support writing the file but disallow setting its modification time.
+          if (!["EACCES", "EPERM", "ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EINVAL"].includes(reason(error))) throw error;
+        }
+      }
+      const cached = this.agendaFiles.get(folder.id)?.files.get(id);
+      if (cached) cached.mtime = -1;
+    }
+    if (patch.database !== undefined && !opts.mirrored && !opts.relocating && this.mirrorDatabase) {
+      try {
+        this.mirrorDatabase(id, was.database!, next.database!);
+      } catch (error) {
+        if (fs.readFileSync(full, "utf8") === text) writeWhole(full, before, st);
+        throw error;
+      }
+    }
     return this.get(id);
   }
 
@@ -989,6 +1040,9 @@ export class Folders {
     this.remark(id, next);
     this.dropNames(from.folder.id);
     this.dropNames(to.folder.id);
+    const result = this.get(next);
+    if (result.kind !== "database" && result.kind !== "folder") return result;
+    this.databaseMoved?.(id, next);
     return this.get(next);
   }
 
@@ -1099,6 +1153,11 @@ export class Folders {
             const n = this.get(id);
             if (n.kind === "page") {
               out.push({ id, kind: "page", blocks: ((n.doc.content ?? []) as never[]).slice(0, 6), head: null });
+              continue;
+            }
+            if (n.kind === "database" && n.database) {
+              const d = n.database;
+              out.push({ id, kind: n.kind, blocks: [], head: d.rows.filter((r) => !r.archived).slice(0, 8).map((r) => rowTitle(d, r).slice(0, 160)).join("\n") });
               continue;
             }
             if (n.kind === "canvas" || n.kind === "kanban") {
@@ -1294,6 +1353,87 @@ export class Folders {
     return out;
   }
 
+  /** Agenda is synchronous. Cache the native file list as for search, and keep only dated items between reads. */
+  databaseTasks(): ReturnType<typeof databaseTasks> {
+    if (!HERE || !this.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_folders'")) return [];
+    const ctx = this.makeCtx();
+    const out: ReturnType<typeof databaseTasks> = [];
+    for (const folder of ctx.all) {
+      if (folder.elsewhere || folder.missing) continue;
+      let cache = this.agendaFiles.get(folder.id);
+      if (!cache || Date.now() - cache.at >= 30_000) {
+        const found = mentioning(folder, ['"database"'], true);
+        const files = new Map<string, { mtime: number; items: ReturnType<typeof databaseTasks> }>();
+        for (const rel of found ?? []) {
+          const id = fsId(folder.id, rel);
+          files.set(id, cache?.files.get(id) ?? { mtime: -1, items: [] });
+        }
+        cache = { at: Date.now(), files: found ? files : cache?.files ?? files };
+        this.agendaFiles.set(folder.id, cache);
+      }
+      for (const [id, entry] of cache.files) {
+        try {
+          const st = statOrNull(this.at(id, false, ctx).full);
+          if (!st || !st.isFile() || st.size > MAX_TEXT_BYTES) continue;
+          if (entry.mtime !== st.mtimeMs) {
+            const n = this.get(id);
+            entry.items = n.database ? databaseTasks({ id, title: n.local.pageTitle || n.title }, n.database) : [];
+            entry.mtime = st.mtimeMs;
+          }
+          for (const item of entry.items) out.push({ ...item });
+        } catch (error) {
+          // A file may have moved or become unavailable since the directory was listed.
+          if (!(error instanceof EtudeError)) throw error;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Follow a path stored by an embed or a relation in another local file. */
+  followDatabaseMove(from: string, to: string) {
+    for (const folder of this.list()) {
+      if (folder.elsewhere || folder.missing) continue;
+      for (const rel of mentioning(folder, [JSON.stringify(from).slice(1, -1)], true) ?? []) {
+        const id = fsId(folder.id, rel);
+        try {
+          const n = this.get(id);
+          const patch = movedDatabaseReferences(n, from, to);
+          if (patch) this.writePage(id, patch, { base: n.updated, relocating: true });
+        } catch (error) {
+          // A path may already have changed again or be unavailable. Never overwrite it.
+          if (!(error instanceof EtudeError)) throw error;
+        }
+      }
+    }
+  }
+
+  /** List databases for relation and embed pickers without parsing every native document in the vault. */
+  async databases(): Promise<LocalSummary[]> {
+    if (!HERE) return [];
+    const ctx = this.makeCtx();
+    const rows: LocalSummary[] = [];
+    let count = 0;
+    for (const folder of ctx.all) {
+      if (folder.missing || folder.elsewhere) continue;
+      for (const rel of await this.files(folder)) {
+        if (!PAGE.test(rel)) continue;
+        if (++count % 200 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+        try {
+          const { full } = this.at(fsId(folder.id, rel), false, ctx);
+          const st = statOrNull(full);
+          if (!st?.isFile()) continue;
+          const row = this.row(folder, rel, st, rows.length);
+          if (row.kind === "database") rows.push(row);
+        } catch (error) {
+          // A cached path can disappear or point outside the folder between enumeration and inspection.
+          if (!(error instanceof EtudeError)) throw error;
+        }
+      }
+    }
+    return this.withMarks(rows, ctx);
+  }
+
   /** Files by name, then Markdown and text files by the words in them. */
   async search(q: string, limit = 20): Promise<(LocalSummary & { snippet: string })[]> {
     const query = String(q ?? "").trim();
@@ -1473,14 +1613,15 @@ const MAX_MENTION_BYTES = 32 * 1024 * 1024;
  * The files of a folder (pages, Markdown, web files) with one of `needles` in them, the trash included, or null when
  * they couldn't all be read (ripgrep and the walk both gave up). Synchronous: `media prune` asks while it decides.
  */
-function mentioning(folder: LocalFolder, needles: string[]): string[] | null {
+function mentioning(folder: LocalFolder, needles: string[], nativeOnly = false): string[] | null {
+  const timeout = nativeOnly ? 2000 : 60_000;
   const root = resolve(folder.path);
   const trash = folder.trash.split("/")[0];
   const paths = ["."];
   // ripgrep skips dot-names unless asked, so a hidden trash is named on its own.
-  if (!folder.hidden && trash.startsWith(".") && isDir(join(root, trash))) paths.push(trash);
+  if (!nativeOnly && !folder.hidden && trash.startsWith(".") && isDir(join(root, trash))) paths.push(trash);
   const r = spawnSync("rg", ["-l", "-F", "--no-ignore", "--no-messages", ...(folder.hidden ? ["--hidden", "-g", "!.git"] : []), ...HEAVY.flatMap((h) => ["-g", `!${h}`]),
-    "--iglob", "*.{etude,md,markdown,html,htm}", ...needles.flatMap((n) => ["-e", n]), "--", ...paths], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 60_000 });
+    ...(nativeOnly ? ["--iglob", "*.etude", "-g", `!/${trash}`] : ["--iglob", "*.{etude,md,markdown,html,htm}"]), ...needles.flatMap((n) => ["-e", n]), "--", ...paths], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout });
   // 0: found some; 1: found none; 2: some files couldn't be read (they can't be read here either).
   if (!r.error && r.signal === null && (r.status === 0 || r.status === 1 || (r.status === 2 && r.stdout))) {
     const out = new Set<string>();
@@ -1496,7 +1637,7 @@ function mentioning(folder: LocalFolder, needles: string[]): string[] | null {
   const todo = [""];
   const started = Date.now();
   while (todo.length) {
-    if (Date.now() - started > 60_000) return null;
+    if (Date.now() - started > timeout) return null;
     const rel = todo.pop()!;
     let ents: fs.Dirent[];
     try {
@@ -1506,10 +1647,10 @@ function mentioning(folder: LocalFolder, needles: string[]): string[] | null {
     }
     for (const d of ents) {
       const name = String(d.name);
-      if (name === ".git" || HEAVY.includes(name) || (!folder.hidden && name.startsWith(".") && !(!rel && name === trash))) continue;
+      if ((nativeOnly && !rel && name === trash) || name === ".git" || HEAVY.includes(name) || (!folder.hidden && name.startsWith(".") && !(!rel && name === trash))) continue;
       const p = rel ? `${rel}/${name}` : name;
       if (d.isDirectory()) todo.push(p);
-      else if (d.isFile() && MENTIONING.test(name)) {
+      else if (d.isFile() && (nativeOnly ? PAGE : MENTIONING).test(name)) {
         try {
           const full = join(root, ...p.split("/"));
           if (fs.statSync(full).size <= MAX_MENTION_BYTES) {

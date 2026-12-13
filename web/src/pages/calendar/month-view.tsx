@@ -129,7 +129,7 @@ export const MonthView = memo(function MonthView({
       if (item.kind === "task" && !overlays.tasks) continue;
       const bar: SpanBarItem = {
         kind: "agenda",
-        key: item.kind === "exam" ? `exam:${item.deck}` : `task:${item.noteId}:${item.cardId}`,
+        key: item.kind === "exam" ? `exam:${item.deck}` : `task:${item.noteId}:${item.cardId}:${item.propertyId ?? ""}`,
         title: item.kind === "exam" ? `Exam: ${item.title}` : item.title,
         color: item.kind === "exam" ? EXAM_COLOR : TASK_COLOR,
         startDay: item.date,

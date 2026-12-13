@@ -30,9 +30,12 @@ export function readMediaFile(mediaDir: string, file: string): Uint8Array | null
 }
 
 /** Copies media into the collection. Identical content shares one file. */
-export function storeMedia(mediaDir: string, name: string, data: Uint8Array, opts: { dryRun?: boolean } = {}) {
+export function storeMedia(mediaDir: string, name: string, data: Uint8Array, opts: { dryRun?: boolean; attachment?: boolean } = {}) {
   if (typeof name !== "string" || !name.trim()) throw new EtudeError("a media filename is required");
-  const type = mediaType(name);
+  const type = mediaType(name) ?? (opts.attachment ? {
+    mime: "application/octet-stream", kind: "document" as const,
+    extension: /\.[a-z0-9]{1,10}$/i.exec(name)?.[0].toLowerCase() ?? ".bin",
+  } : null);
   if (!type) throw new EtudeError("unsupported media type; choose an image, audio, video or PDF file");
   if (!data.byteLength) throw new EtudeError("the media file is empty");
   if (data.byteLength > MAX_MEDIA_BYTES) throw new EtudeError("media files must be 100 MiB or smaller");

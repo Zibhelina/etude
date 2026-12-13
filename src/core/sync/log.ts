@@ -2,6 +2,7 @@ import type { Db, Row } from "../db.ts";
 import { ensureAgentSchema } from "../agent-schema.ts";
 import { checkProfiles, MINIMI_PROFILE, MINIMI_PROFILE_ID } from "../agent-profiles.ts";
 import { MINIMI_FACE_DEFAULT } from "../minimi.ts";
+import { relationRegisters } from "../database-relations.ts";
 import { ensureNotesSchema } from "../notes-schema.ts";
 import { DEFAULT_THEME } from "../themes.ts";
 
@@ -351,6 +352,9 @@ function normal(table: string, raw: Row) {
   if (table === "notes") {
     for (const k of Object.keys(r)) if (!NOTE_FIELDS.includes(k)) delete r[k];
     if (!CONTENT_KINDS.includes(r.kind)) delete r.text;
+    if (r.kind === "database" && typeof r.scene === "string" && r.scene.includes('"inverseId"')) {
+      r.databaseRelations = relationRegisters(JSON.parse(r.scene));
+    }
   }
   if (table === "agent_conversations") {
     for (const k of Object.keys(r)) if (!CONV_FIELDS.includes(k)) delete r[k];

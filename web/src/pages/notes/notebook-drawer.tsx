@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import { Columns3, FileText, Folder, FolderPlus, PenTool, Plus } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Columns3, Database, FileText, Folder, FolderInput, FolderPlus, PenTool, Plus } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DrawerSearch, DrawerSection } from "@/components/drawer";
 import { api, isFsId, type NoteSummary } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -13,7 +14,34 @@ const quickCreate = [
   ["new-folder", Folder, "notes.kind.folder", "shell.sidebar.notes.newFolder"],
   ["new-canvas", PenTool, "notes.kind.canvas", "shell.sidebar.notes.newCanvas"],
   ["new-kanban", Columns3, "notes.start.board", "shell.sidebar.notes.newKanban"],
+  ["new-database", Database, "notes.kind.database", "notes.menu.newDatabase"],
 ] as const;
+
+function QuickCreate({ run }: { run: (action: NotesAction) => void }) {
+  const { t, locale } = useI18n();
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current!;
+    const labels = [...el.querySelectorAll("span")];
+    const measure = () => {
+      const needed = labels.reduce((sum, label) => sum + label.offsetWidth + 5, 0);
+      el.classList.toggle("is-compact", needed > el.clientWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const item of [el, ...labels]) observer.observe(item);
+    return () => observer.disconnect();
+  }, [locale]);
+  return (
+    <div ref={bar} className="drawer-bar drawer-create">
+      {quickCreate.map(([action, Icon, label, title]) => (
+        <button type="button" key={action} className="drawer-tile" title={t(title)} aria-label={t(title)} onClick={() => run(action)}>
+          <Icon size={16} /><span>{t(label)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // Search the index, not the expanded rows. The server knows the files in unopened directories.
 function useDrawerSearch(list: NoteSummary[] | null, query: string, hasDisk: boolean) {
@@ -74,6 +102,20 @@ export function NotebookDrawer({ list, rows, local, invites, onPick, ...tree }: 
       <DrawerGlyph note={n} /><span className="truncate">{display(n)}</span>
     </button>
   ));
+  const importMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="drawer-icon" aria-label={t("notes.start.import")} title={t("notes.start.importNotes")}>
+          <FolderInput size={15} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => run("import-md")}>{t("notes.start.importFiles")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run("import-vault")}>{t("notes.start.importVault")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run("import-notion")}>{t("notes.notion.import")}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   const add = (disk: boolean) => {
     const label = disk ? t("shell.sidebar.notes.openFolder") : t("shell.sidebar.notes.newPage");
     return (
@@ -85,13 +127,7 @@ export function NotebookDrawer({ list, rows, local, invites, onPick, ...tree }: 
   return (
     <>
       <DrawerSearch room="notes" label={t("notes.sidebar.search")} value={query} onChange={setQuery} onEnter={() => matches[0] && pick(matches[0].id)} />
-      <div className="drawer-bar">
-        {quickCreate.map(([action, Icon, label, title]) => (
-          <button type="button" key={action} className="drawer-tile" title={t(title)} onClick={() => run(action)}>
-            <Icon size={16} /><span className="truncate">{t(label)}</span>
-          </button>
-        ))}
-      </div>
+      <QuickCreate run={run} />
       <div className="drawer-scroll relative">
         {invites}
         {query.trim() ? (
@@ -101,7 +137,7 @@ export function NotebookDrawer({ list, rows, local, invites, onPick, ...tree }: 
             {pinned.length > 0 && <DrawerSection key="pinned" label={t("notes.start.pinned")} count={pinned.length}>{shortcuts("pin", pinned)}</DrawerSection>}
             {recent.length > 0 && <DrawerSection key="recent" defaultOpen={false} label={t("notes.sidebar.recent")} count={recent.length}>{shortcuts("recent", recent)}</DrawerSection>}
             <div data-note-tree-surface>
-              <DrawerSection label={t("notes.sidebar.workspace")} count={workspace.filter((r) => !r.depth).length} action={add(false)} open={workspaceOpen} onOpenChange={setWorkspaceOpen}>
+              <DrawerSection label={t("notes.sidebar.workspace")} count={workspace.filter((r) => !r.depth).length} action={<>{importMenu}{add(false)}</>} open={workspaceOpen} onOpenChange={setWorkspaceOpen}>
                 {list && !workspace.length ? <p className="sb-pages-empty">{t("notes.sidebar.empty")}</p> : (
                   <div role="tree" aria-label={t("notes.pagesAria")} className="flex flex-col gap-px">
                     <VirtualTreeList {...tree} rows={workspace} inSidebar onPick={pick} />

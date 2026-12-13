@@ -1,7 +1,7 @@
 // Sidebar & mobile page-tree leaf components for the Notebook screen: shared indicator,
 // memoized flat tree rows with lazy menus, lightweight viewport virtualization, and inline rename input.
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Code2, Columns3, FileCode2, FileText, FileType, Folder, FolderOpen, HardDrive, PenTool, MoreHorizontal, Plus, RefreshCw, Users } from "lucide-react";
+import { ChevronRight, Code2, Columns3, Database, FileCode2, FileText, FileType, Folder, FolderOpen, HardDrive, PenTool, MoreHorizontal, Plus, RefreshCw, Users } from "lucide-react";
 import type { NoteSummary } from "@/lib/api";
 import type { GroupColor } from "@/lib/note-layout";
 import { NoteIcon } from "@/editor/note-icon";
@@ -68,7 +68,7 @@ export function SharedMark({ space }: { space: string }) {
 
 export function DrawerGlyph({ note, expanded }: { note: NoteSummary; expanded?: boolean }) {
   const Icon = isFolder(note) ? expanded ? FolderOpen : Folder : note.kind === "canvas" ? PenTool
-    : note.kind === "kanban" ? Columns3 : note.kind === "pdf" ? FileType : isWeb(note) ? Code2
+    : note.kind === "database" ? Database : note.kind === "kanban" ? Columns3 : note.kind === "pdf" ? FileType : isWeb(note) ? Code2
     : isFile(note) && !isMarkdownFile(note) ? FileCode2 : FileText;
   return (
     <span className="note-row-icon" aria-hidden>

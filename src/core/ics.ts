@@ -40,13 +40,13 @@ export function agendaToIcs(items: AgendaItem[], opts: { now: Date; deckId: (dec
   const stamp = utc(opts.now);
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Etude//Agenda//EN", "CALSCALE:GREGORIAN"];
   for (const i of items) {
-    const uid = i.kind === "exam" ? `exam-${uidPart(opts.deckId(i.deck))}` : `task-${uidPart(i.noteId)}/${uidPart(i.cardId)}`;
+    const uid = i.kind === "exam" ? `exam-${uidPart(opts.deckId(i.deck))}` : `task-${uidPart(i.noteId)}/${uidPart(i.cardId)}${i.propertyId ? "/" + uidPart(i.propertyId) : ""}`;
     lines.push("BEGIN:VEVENT", `UID:${uid}@etude.study`, `DTSTAMP:${stamp}`);
     if (i.kind === "exam") {
       const start = new Date(i.at);
       lines.push(`DTSTART:${utc(start)}`, `DTEND:${utc(new Date(start.getTime() + 3600_000))}`, `SUMMARY:${icsText(`Exam: ${i.title}`)}`, `DESCRIPTION:${icsText(i.deck)}`);
     } else {
-      lines.push(`DTSTART;VALUE=DATE:${day(i.date)}`, `DTEND;VALUE=DATE:${day(i.date, 1)}`, `SUMMARY:${icsText(i.title)}`, `DESCRIPTION:${icsText(`${i.board} · ${i.column}`)}`);
+      lines.push(`DTSTART;VALUE=DATE:${day(i.date)}`, `DTEND;VALUE=DATE:${day(i.end ?? i.date, 1)}`, `SUMMARY:${icsText(i.title)}`, `DESCRIPTION:${icsText(`${i.board} · ${i.column}`)}`);
     }
     lines.push("END:VEVENT");
   }

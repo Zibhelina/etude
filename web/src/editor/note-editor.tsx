@@ -21,6 +21,7 @@ import { CardMark, NoteCards } from "./note-cards";
 import { NoteCard } from "./note-card";
 import { CanvasEmbed } from "./note-canvas";
 import { Portal } from "./note-portal";
+import { DatabaseEmbed } from "./note-database";
 import { KanbanEmbed } from "./note-kanban";
 import { NoteEmbeds } from "./note-embed";
 import { FindBar, NoteFind, findShortcut } from "./note-find";
@@ -29,6 +30,8 @@ import { Details, DetailsContent } from "@tiptap/extension-details";
 import { NoteDetailsSummary, ToggleTurn } from "./note-toggle";
 import FileHandler from "@tiptap/extension-file-handler";
 import { api } from "@/lib/api";
+import { isLocal } from "@/lib/transport";
+import { downloadLocalFile } from "@/lib/local-url";
 import { toast } from "sonner";
 import { t as tr, useI18n } from "@/lib/i18n";
 
@@ -642,6 +645,11 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
       NoteCard.configure({ page: () => pageRef.current ?? null }),
       CanvasEmbed.configure({ page: () => pageRef.current ?? null }),
       Portal.configure({ page: () => pageRef.current ?? null }),
+      DatabaseEmbed.configure({
+        page: () => pageRef.current ?? null,
+        links: () => linkRef.current ?? null,
+        renderEditor: (p) => <NoteEditor {...p} />,
+      }),
       KanbanEmbed.configure({
         page: () => pageRef.current ?? null,
         links: () => linkRef.current ?? null,
@@ -692,6 +700,17 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
     editorProps: {
       // No spellcheck, autocorrect or auto-capitals: notes are full of code, formulas and names they'd "fix".
       attributes: { class: "note-prose", "aria-label": tr("notes.editor.pageAria"), spellcheck: "false", autocorrect: "off", autocapitalize: "off" },
+      handleClick(_view, _pos, event) {
+        if (!isLocal()) return false;
+        const link = (event.target as Element | null)?.closest("a");
+        const path = link?.getAttribute("href");
+        if (!path || !/^\/media\/files\/[a-f0-9]{64}\.[a-z0-9]{1,10}$/.test(path)) return false;
+        event.preventDefault();
+        const ext = path.slice(path.lastIndexOf("."));
+        const label = link?.textContent?.trim() || path.slice(path.lastIndexOf("/") + 1);
+        downloadLocalFile(path, label.toLowerCase().endsWith(ext) ? label : label + ext);
+        return true;
+      },
       handleKeyDown(view, e) {
         // A selected canvas block is never replaced by typing: only Delete/Backspace/arrows/Enter act on it.
         const sel = view.state.selection as any;

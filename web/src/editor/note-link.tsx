@@ -9,6 +9,7 @@ import { PluginKey } from "@tiptap/pm/state";
 import { createSuggestionPortal } from "@/editor/suggestion-portal";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { t as tr, useI18n } from "@/lib/i18n";
 
@@ -57,7 +58,8 @@ function LinkView({ node, extension, editor }: NodeViewProps) {
           // A plain click follows the link; Alt/Shift-click puts the cursor there instead.
           if (e.button !== 0 || e.altKey || e.shiftKey) return;
           e.preventDefault();
-          if (id && !missing) opts.open(id);
+          if (id && !missing && node.attrs.rowId) navigate(`/notes?id=${encodeURIComponent(id)}&row=${encodeURIComponent(node.attrs.rowId)}`);
+          else if (id && !missing) opts.open(id);
           else if (editor.isEditable) {
             void opts
               .create(String(node.attrs.title))
@@ -143,6 +145,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       id: { default: null },
       title: { default: "" },
       label: { default: null },
+      rowId: { default: null },
     };
   },
   parseHTML() {
@@ -188,10 +191,11 @@ export const NoteLink = Node.create<NoteLinkOptions>({
   },
   addProseMirrorPlugins() {
     const opts = this.options;
+    const pluginKey = new PluginKey("noteLinkSuggest");
     return [
       Suggestion<Row, Row>({
         editor: this.editor,
-        pluginKey: new PluginKey("noteLinkSuggest"),
+        pluginKey,
         char: "[[",
         allowSpaces: true,
         allowedPrefixes: null,
@@ -226,7 +230,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
           }
         },
         render: () => {
-          const portal = createSuggestionPortal("note-slash-host");
+          const portal = createSuggestionPortal(this.editor, pluginKey);
           const handle: { current: PickerHandle | null } = { current: null };
           let props: SuggestionProps<Row, Row> | null = null;
           const place = (host: HTMLDivElement) => {

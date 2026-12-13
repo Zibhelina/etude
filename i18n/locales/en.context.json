@@ -1,4 +1,1319 @@
 {
+  "notes.notion.ambiguous": {
+    "description": "Notebook · Notion import warning · Ambiguous row kept as a page",
+    "kind": "label"
+  },
+  "notes.notion.unresolved": {
+    "description": "Notebook · Notion import warning · Unresolved relation kept as text",
+    "kind": "label"
+  },
+  "notes.notion.units": {
+    "description": "Notebook · Notion import warning · Mixed units kept as text",
+    "kind": "label"
+  },
+  "notes.notion.missingFiles": {
+    "description": "Notebook · Notion import warning · Missing attachments",
+    "kind": "label"
+  },
+  "notes.notion.emptyFile": {
+    "description": "Notebook · Notion import warning · Skipped empty file",
+    "kind": "label"
+  },
+  "notes.notion.missingLink": {
+    "description": "Notebook · Notion import warning · Missing link",
+    "kind": "label"
+  },
+  "notes.notion.import": {
+    "description": "Notebook · Notion ZIP import · Import from Notion (.zip)",
+    "kind": "label"
+  },
+  "notes.notion.hint": {
+    "description": "Notebook · Notion ZIP import · In Notion: ··· → Export → Markdown & CSV → Include subpages",
+    "kind": "label"
+  },
+  "notes.notion.choose": {
+    "description": "Notebook · Notion ZIP import · Drop a .zip here or choose a file",
+    "kind": "label"
+  },
+  "notes.notion.reading": {
+    "description": "Notebook · Notion ZIP import · Reading export…",
+    "kind": "label"
+  },
+  "notes.notion.change": {
+    "description": "Notebook · Notion ZIP import · Change file",
+    "kind": "label"
+  },
+  "notes.notion.databases": {
+    "description": "Notebook · Notion ZIP import · Databases",
+    "kind": "label"
+  },
+  "notes.notion.rows": {
+    "description": "Notebook · Notion ZIP import · Rows",
+    "kind": "label"
+  },
+  "notes.notion.rowBodies": {
+    "description": "Notebook · Notion ZIP import · Rows with content",
+    "kind": "label"
+  },
+  "notes.notion.relations": {
+    "description": "Notebook · Notion ZIP import · Relations",
+    "kind": "label"
+  },
+  "notes.notion.media": {
+    "description": "Notebook · Notion ZIP import · Media files",
+    "kind": "label"
+  },
+  "notes.notion.destination": {
+    "description": "Notebook · Notion ZIP import · Import into",
+    "kind": "label"
+  },
+  "notes.notion.warnings": {
+    "description": "Notebook · Notion ZIP import · Warnings",
+    "kind": "label"
+  },
+  "notes.notion.invalid": {
+    "description": "Notebook · Notion ZIP import · Choose a .zip file up to 128 MiB.",
+    "kind": "label"
+  },
+  "notes.database.initial.tags": {
+    "description": "Notebook database · default property name · Tags",
+    "kind": "label"
+  },
+  "notes.database.initial.priority": {
+    "description": "Notebook database · default property name · Priority",
+    "kind": "label"
+  },
+  "notes.database.initial.low": {
+    "description": "Notebook database · default option name · Low",
+    "kind": "label"
+  },
+  "notes.database.initial.medium": {
+    "description": "Notebook database · default option name · Medium",
+    "kind": "label"
+  },
+  "notes.database.initial.high": {
+    "description": "Notebook database · default option name · High",
+    "kind": "label"
+  },
+  "notes.database.initial.due": {
+    "description": "Notebook database · default property name · Due date",
+    "kind": "label"
+  },
+  "notes.database.initial.progress": {
+    "description": "Notebook database · default property name · Progress",
+    "kind": "label"
+  },
+  "notes.database.initial.estimate": {
+    "description": "Notebook database · default property name · Estimate",
+    "kind": "label"
+  },
+  "notes.database.initial.done": {
+    "description": "Notebook database · default property name · Done",
+    "kind": "label"
+  },
+  "notes.database.initial.notes": {
+    "description": "Notebook database · default property name · Notes",
+    "kind": "label"
+  },
+  "notes.database.initial.course": {
+    "description": "Notebook database · default property name · Course",
+    "kind": "label"
+  },
+  "notes.database.initial.exam": {
+    "description": "Notebook database · default property name · Exam date",
+    "kind": "label"
+  },
+  "notes.database.initial.mastery": {
+    "description": "Notebook database · default property name · Mastery",
+    "kind": "label"
+  },
+  "notes.database.initial.difficulty": {
+    "description": "Notebook database · default property name · Difficulty",
+    "kind": "label"
+  },
+  "notes.database.initial.easy": {
+    "description": "Notebook database · default option name · Easy",
+    "kind": "label"
+  },
+  "notes.database.initial.moderate": {
+    "description": "Notebook database · default option name · Moderate",
+    "kind": "label"
+  },
+  "notes.database.initial.hard": {
+    "description": "Notebook database · default option name · Hard",
+    "kind": "label"
+  },
+  "notes.database.initial.resources": {
+    "description": "Notebook database · default property name · Resources",
+    "kind": "label"
+  },
+  "notes.database.initial.author": {
+    "description": "Notebook database · default property name · Author",
+    "kind": "label"
+  },
+  "notes.database.initial.book": {
+    "description": "Notebook database · default option name · Book",
+    "kind": "label"
+  },
+  "notes.database.initial.article": {
+    "description": "Notebook database · default option name · Article",
+    "kind": "label"
+  },
+  "notes.database.initial.video": {
+    "description": "Notebook database · default option name · Video",
+    "kind": "label"
+  },
+  "notes.database.initial.podcast": {
+    "description": "Notebook database · default option name · Podcast",
+    "kind": "label"
+  },
+  "notes.database.initial.rating": {
+    "description": "Notebook database · default property name · Rating",
+    "kind": "label"
+  },
+  "notes.database.initial.finished": {
+    "description": "Notebook database · default property name · Finished date",
+    "kind": "label"
+  },
+  "notes.database.initial.category": {
+    "description": "Notebook database · default property name · Category",
+    "kind": "label"
+  },
+  "notes.database.initial.trial": {
+    "description": "Notebook database · default option name · Trial",
+    "kind": "label"
+  },
+  "notes.database.initial.control": {
+    "description": "Notebook database · default option name · Control",
+    "kind": "label"
+  },
+  "notes.database.initial.score": {
+    "description": "Notebook database · default property name · Score",
+    "kind": "label"
+  },
+  "notes.database.initial.baseline": {
+    "description": "Notebook database · default property name · Baseline",
+    "kind": "label"
+  },
+  "notes.database.initial.delta": {
+    "description": "Notebook database · default property name · Delta",
+    "kind": "label"
+  },
+  "notes.database.initial.findings": {
+    "description": "Notebook database · default property name · Findings",
+    "kind": "label"
+  },
+  "notes.database.target": {
+    "description": "Notebook database · Target",
+    "kind": "label"
+  },
+  "notes.database.fill": {
+    "description": "Notebook database · Fill",
+    "kind": "label"
+  },
+  "notes.kind.database": {
+    "description": "Notebook database · Database",
+    "kind": "label"
+  },
+  "notes.kindTag.database": {
+    "description": "Notebook database · DB",
+    "kind": "label"
+  },
+  "notes.untitled.database": {
+    "description": "Notebook database · Untitled database",
+    "kind": "label"
+  },
+  "notes.menu.newDatabase": {
+    "description": "Notebook database · New database",
+    "kind": "label"
+  },
+  "notes.editor.slash.databaseHint": {
+    "description": "Notebook database · Create a database or link a view",
+    "kind": "label"
+  },
+  "notes.database.inlineDatabase": {
+    "description": "Notebook database · Slash command to embed a database in the current page · Database - Inline",
+    "kind": "label"
+  },
+  "notes.database.fullDatabase": {
+    "description": "Notebook database · Slash command to create a database on a new page · Database - Full page",
+    "kind": "label"
+  },
+  "notes.database.tableView": {
+    "description": "Notebook database · Slash command to insert this database view · Table view",
+    "kind": "label"
+  },
+  "notes.database.boardView": {
+    "description": "Notebook database · Slash command to insert this database view · Board view",
+    "kind": "label"
+  },
+  "notes.database.galleryView": {
+    "description": "Notebook database · Slash command to insert this database view · Gallery view",
+    "kind": "label"
+  },
+  "notes.database.listView": {
+    "description": "Notebook database · Slash command to insert this database view · List view",
+    "kind": "label"
+  },
+  "notes.database.calendarView": {
+    "description": "Notebook database · Slash command to insert this database view · Calendar view",
+    "kind": "label"
+  },
+  "notes.database.timelineView": {
+    "description": "Notebook database · Slash command to insert this database view · Timeline view",
+    "kind": "label"
+  },
+  "notes.database.openSide": {
+    "description": "Notebook database · Title cell button tooltip for opening a row in the side panel · Open in side peek",
+    "kind": "label"
+  },
+  "notes.database.insertBelow": {
+    "description": "Notebook database · Row gutter button tooltip for inserting a new row · Insert row below",
+    "kind": "label"
+  },
+  "notes.database.newPage": {
+    "description": "Notebook database · Table footer action to add a row · New page",
+    "kind": "label"
+  },
+  "notes.database.count": {
+    "description": "Notebook database · Table footer calculation label before the number of rows · Count",
+    "kind": "label"
+  },
+  "notes.database.propertyName": {
+    "description": "Notebook database · Placeholder in the new property name input · Type property name…",
+    "kind": "placeholder"
+  },
+  "notes.database.selectType": {
+    "description": "Notebook database · Property type search placeholder · Select type",
+    "kind": "placeholder"
+  },
+  "notes.database.advancedFilter": {
+    "description": "Notebook database · Toggle for nested filtering rules · Advanced filter",
+    "kind": "label"
+  },
+  "notes.database.reset": {
+    "description": "Notebook database · Clear all filters in the current view · Reset",
+    "kind": "label"
+  },
+  "notes.database.clearSelection": {
+    "description": "Notebook database · Clear all selected values in this filter · Clear selection",
+    "kind": "label"
+  },
+  "notes.database.templatesFor": {
+    "description": "Notebook database · Title of the database template menu · Templates for {name}",
+    "kind": "label",
+    "vars": {
+      "name": "Database title"
+    }
+  },
+  "notes.database.defaultBadge": {
+    "description": "Notebook database · Badge on the default template · Default",
+    "kind": "label"
+  },
+  "notes.database.setDefault": {
+    "description": "Notebook database · Make a template the default for new rows · Set as default",
+    "kind": "label"
+  },
+  "notes.database.editTemplate": {
+    "description": "Notebook database · Edit a saved row template · Edit template",
+    "kind": "label"
+  },
+  "notes.database.newEmpty": {
+    "description": "Notebook database · Choose a blank database in the starter panel · New empty database",
+    "kind": "label"
+  },
+  "notes.database.suggested": {
+    "description": "Notebook database · Suggested templates section heading · Suggested",
+    "kind": "label"
+  },
+  "notes.database.linkExisting": {
+    "description": "Notebook database · Connect an inline view to an existing database · Link to existing database",
+    "kind": "label"
+  },
+  "notes.database.openAgenda": {
+    "description": "Notebook database · Open Agenda from a database calendar · Open Agenda",
+    "kind": "label"
+  },
+  "notes.database.filesMedia": {
+    "description": "Notebook database · Property type for files and media attachments · Files & media",
+    "kind": "label"
+  },
+  "notes.database.id": {
+    "description": "Notebook database · Short label for the unique ID property type · ID",
+    "kind": "label"
+  },
+  "notes.database.addOption": {
+    "description": "Notebook database · Add option",
+    "kind": "label"
+  },
+  "notes.database.addProperty": {
+    "description": "Notebook database · Add property",
+    "kind": "label"
+  },
+  "notes.database.addSort": {
+    "description": "Notebook database · Add sort",
+    "kind": "label"
+  },
+  "notes.database.addView": {
+    "description": "Notebook database · Add view",
+    "kind": "label"
+  },
+  "notes.database.apply": {
+    "description": "Notebook database · Apply",
+    "kind": "label"
+  },
+  "notes.database.archive": {
+    "description": "Notebook database · Archive",
+    "kind": "label"
+  },
+  "notes.database.archived": {
+    "description": "Notebook database · Archived",
+    "kind": "label"
+  },
+  "notes.database.calculate": {
+    "description": "Notebook database · Calculate",
+    "kind": "label"
+  },
+  "notes.database.cancel": {
+    "description": "Notebook database · Cancel",
+    "kind": "label"
+  },
+  "notes.database.choose": {
+    "description": "Notebook database · Choose",
+    "kind": "label"
+  },
+  "notes.database.clear": {
+    "description": "Notebook database · Clear",
+    "kind": "label"
+  },
+  "notes.database.close": {
+    "description": "Notebook database · Close",
+    "kind": "label"
+  },
+  "notes.database.color": {
+    "description": "Notebook database · Color",
+    "kind": "label"
+  },
+  "notes.database.copy": {
+    "description": "Notebook database · Copy",
+    "kind": "label"
+  },
+  "notes.database.copyLink": {
+    "description": "Notebook database · Copy link",
+    "kind": "label"
+  },
+  "notes.database.cover": {
+    "description": "Notebook database · Cover",
+    "kind": "label"
+  },
+  "notes.database.create": {
+    "description": "Notebook database · Create",
+    "kind": "label"
+  },
+  "notes.database.currency": {
+    "description": "Notebook database · Currency",
+    "kind": "label"
+  },
+  "notes.database.database": {
+    "description": "Notebook database · Database",
+    "kind": "label"
+  },
+  "notes.database.date": {
+    "description": "Notebook database · Date",
+    "kind": "label"
+  },
+  "notes.database.delete": {
+    "description": "Notebook database · Delete",
+    "kind": "label"
+  },
+  "notes.database.deleteView": {
+    "description": "Notebook database · Delete view",
+    "kind": "label"
+  },
+  "notes.database.description": {
+    "description": "Notebook database · Description",
+    "kind": "label"
+  },
+  "notes.database.direction": {
+    "description": "Notebook database · Direction",
+    "kind": "label"
+  },
+  "notes.database.display": {
+    "description": "Notebook database · Display",
+    "kind": "label"
+  },
+  "notes.database.duplicate": {
+    "description": "Notebook database · Duplicate",
+    "kind": "label"
+  },
+  "notes.database.edit": {
+    "description": "Notebook database · Edit",
+    "kind": "label"
+  },
+  "notes.database.editProperty": {
+    "description": "Notebook database · Edit property",
+    "kind": "label"
+  },
+  "notes.database.empty": {
+    "description": "Notebook database · Empty",
+    "kind": "label"
+  },
+  "notes.database.end": {
+    "description": "Notebook database · End",
+    "kind": "label"
+  },
+  "notes.database.filter": {
+    "description": "Notebook database · Filter",
+    "kind": "label"
+  },
+  "notes.database.format": {
+    "description": "Notebook database · Format",
+    "kind": "label"
+  },
+  "notes.database.formula": {
+    "description": "Notebook database · Formula",
+    "kind": "label"
+  },
+  "notes.database.gradient": {
+    "description": "Notebook database · Gradient",
+    "kind": "label"
+  },
+  "notes.database.group": {
+    "description": "Notebook database · Group",
+    "kind": "label"
+  },
+  "notes.database.hide": {
+    "description": "Notebook database · Hide",
+    "kind": "label"
+  },
+  "notes.database.icon": {
+    "description": "Notebook database · Icon",
+    "kind": "label"
+  },
+  "notes.database.includeTime": {
+    "description": "Notebook database · Include time",
+    "kind": "label"
+  },
+  "notes.database.interval": {
+    "description": "Notebook database · Interval",
+    "kind": "label"
+  },
+  "notes.database.layout": {
+    "description": "Notebook database · Layout",
+    "kind": "label"
+  },
+  "notes.database.next": {
+    "description": "Notebook database · Next",
+    "kind": "label"
+  },
+  "notes.database.none": {
+    "description": "Notebook database · None",
+    "kind": "label"
+  },
+  "notes.database.notebook": {
+    "description": "Notebook database · Notebook",
+    "kind": "label"
+  },
+  "notes.database.open": {
+    "description": "Notebook database · Open",
+    "kind": "label"
+  },
+  "notes.database.options": {
+    "description": "Notebook database · Options",
+    "kind": "label"
+  },
+  "notes.database.order": {
+    "description": "Notebook database · Order",
+    "kind": "label"
+  },
+  "notes.database.prefix": {
+    "description": "Notebook database · Prefix",
+    "kind": "label"
+  },
+  "notes.database.preview": {
+    "description": "Notebook database · Preview",
+    "kind": "label"
+  },
+  "notes.database.previous": {
+    "description": "Notebook database · Previous",
+    "kind": "label"
+  },
+  "notes.database.properties": {
+    "description": "Notebook database · Properties",
+    "kind": "label"
+  },
+  "notes.database.property": {
+    "description": "Notebook database · Property",
+    "kind": "label"
+  },
+  "notes.database.redo": {
+    "description": "Notebook database · Redo",
+    "kind": "label"
+  },
+  "notes.database.related": {
+    "description": "Notebook database · Related",
+    "kind": "label"
+  },
+  "notes.database.relation": {
+    "description": "Notebook database · Relation",
+    "kind": "label"
+  },
+  "notes.database.reload": {
+    "description": "Notebook database · Reload",
+    "kind": "label"
+  },
+  "notes.database.remove": {
+    "description": "Notebook database · Remove",
+    "kind": "label"
+  },
+  "notes.database.removeCover": {
+    "description": "Notebook database · Remove cover",
+    "kind": "label"
+  },
+  "notes.database.rename": {
+    "description": "Notebook database · Rename",
+    "kind": "label"
+  },
+  "notes.database.retry": {
+    "description": "Notebook database · Retry",
+    "kind": "label"
+  },
+  "notes.database.rule": {
+    "description": "Notebook database · Rule",
+    "kind": "label"
+  },
+  "notes.database.save": {
+    "description": "Notebook database · Save",
+    "kind": "label"
+  },
+  "notes.database.saveIn": {
+    "description": "Notebook database · Save in",
+    "kind": "label"
+  },
+  "notes.database.scale": {
+    "description": "Notebook database · Scale",
+    "kind": "label"
+  },
+  "notes.database.search": {
+    "description": "Notebook database · Search",
+    "kind": "label"
+  },
+  "notes.database.selectAll": {
+    "description": "Notebook database · Select all",
+    "kind": "label"
+  },
+  "notes.database.selectRow": {
+    "description": "Notebook database · Select row",
+    "kind": "label"
+  },
+  "notes.database.size": {
+    "description": "Notebook database · Size",
+    "kind": "label"
+  },
+  "notes.database.sort": {
+    "description": "Notebook database · Sort",
+    "kind": "label"
+  },
+  "notes.database.templateName": {
+    "description": "Notebook database · Template name",
+    "kind": "label"
+  },
+  "notes.database.templates": {
+    "description": "Notebook database · Templates",
+    "kind": "label"
+  },
+  "notes.database.today": {
+    "description": "Notebook database · Today",
+    "kind": "label"
+  },
+  "notes.database.tomorrow": {
+    "description": "Notebook database · Tomorrow",
+    "kind": "label"
+  },
+  "notes.database.undo": {
+    "description": "Notebook database · Undo",
+    "kind": "label"
+  },
+  "notes.database.untitled": {
+    "description": "Notebook database · Untitled",
+    "kind": "label"
+  },
+  "notes.database.upload": {
+    "description": "Notebook database · Upload",
+    "kind": "label"
+  },
+  "notes.database.value": {
+    "description": "Notebook database · Value",
+    "kind": "label"
+  },
+  "notes.database.viewSettings": {
+    "description": "Notebook database · View settings",
+    "kind": "label"
+  },
+  "notes.database.restore": {
+    "description": "Notebook database · Restore",
+    "kind": "label"
+  },
+  "notes.database.show": {
+    "description": "Notebook database · Show",
+    "kind": "label"
+  },
+  "notes.database.primary": {
+    "description": "Notebook database · Primary",
+    "kind": "label"
+  },
+  "notes.database.grey": {
+    "description": "Notebook database · Grey",
+    "kind": "label"
+  },
+  "notes.database.blue": {
+    "description": "Notebook database · Blue",
+    "kind": "label"
+  },
+  "notes.database.green": {
+    "description": "Notebook database · Green",
+    "kind": "label"
+  },
+  "notes.database.teal": {
+    "description": "Notebook database · Teal",
+    "kind": "label"
+  },
+  "notes.database.gold": {
+    "description": "Notebook database · Gold",
+    "kind": "label"
+  },
+  "notes.database.orange": {
+    "description": "Notebook database · Orange",
+    "kind": "label"
+  },
+  "notes.database.red": {
+    "description": "Notebook database · Red",
+    "kind": "label"
+  },
+  "notes.database.pink": {
+    "description": "Notebook database · Pink",
+    "kind": "label"
+  },
+  "notes.database.purple": {
+    "description": "Notebook database · Purple",
+    "kind": "label"
+  },
+  "notes.database.integer": {
+    "description": "Notebook database · Integer",
+    "kind": "label"
+  },
+  "notes.database.percent": {
+    "description": "Notebook database · Percent",
+    "kind": "label"
+  },
+  "notes.database.bar": {
+    "description": "Notebook database · Bar",
+    "kind": "label"
+  },
+  "notes.database.ring": {
+    "description": "Notebook database · Ring",
+    "kind": "label"
+  },
+  "notes.database.small": {
+    "description": "Notebook database · Small",
+    "kind": "label"
+  },
+  "notes.database.medium": {
+    "description": "Notebook database · Medium",
+    "kind": "label"
+  },
+  "notes.database.large": {
+    "description": "Notebook database · Large",
+    "kind": "label"
+  },
+  "notes.database.contain": {
+    "description": "Notebook database · Contain",
+    "kind": "label"
+  },
+  "notes.database.content": {
+    "description": "Notebook database · Content",
+    "kind": "label"
+  },
+  "notes.database.manual": {
+    "description": "Notebook database · Manual",
+    "kind": "label"
+  },
+  "notes.database.day": {
+    "description": "Notebook database · Day",
+    "kind": "label"
+  },
+  "notes.database.week": {
+    "description": "Notebook database · Week",
+    "kind": "label"
+  },
+  "notes.database.month": {
+    "description": "Notebook database · Month",
+    "kind": "label"
+  },
+  "notes.database.quarter": {
+    "description": "Notebook database · Quarter",
+    "kind": "label"
+  },
+  "notes.database.year": {
+    "description": "Notebook database · Year",
+    "kind": "label"
+  },
+  "notes.database.relative": {
+    "description": "Notebook database · Relative",
+    "kind": "label"
+  },
+  "notes.database.starter.blank": {
+    "description": "Notebook database · Blank database",
+    "kind": "label"
+  },
+  "notes.database.starter.tasks": {
+    "description": "Notebook database · Tasks & Projects",
+    "kind": "label"
+  },
+  "notes.database.starter.study": {
+    "description": "Notebook database · Course & Study Tracker",
+    "kind": "label"
+  },
+  "notes.database.starter.reading": {
+    "description": "Notebook database · Reading & Media Library",
+    "kind": "label"
+  },
+  "notes.database.starter.habit": {
+    "description": "Notebook database · Research Log",
+    "kind": "label"
+  },
+  "notes.database.hint.blank": {
+    "description": "Notebook database · Title, status, tags and date",
+    "kind": "label"
+  },
+  "notes.database.hint.tasks": {
+    "description": "Notebook database · Priorities, deadlines and progress",
+    "kind": "label"
+  },
+  "notes.database.hint.study": {
+    "description": "Notebook database · Courses, exams and mastery",
+    "kind": "label"
+  },
+  "notes.database.hint.reading": {
+    "description": "Notebook database · Authors, ratings and reading notes",
+    "kind": "label"
+  },
+  "notes.database.hint.habit": {
+    "description": "Notebook database · Compare scores against a baseline",
+    "kind": "label"
+  },
+  "notes.database.emptyTable": {
+    "description": "Notebook database · Add your first row or import a CSV file.",
+    "kind": "description"
+  },
+  "notes.database.reloadWarning": {
+    "description": "Notebook database · Discard your unsaved edits and reload this database?",
+    "kind": "description"
+  },
+  "notes.database.typeWarning": {
+    "description": "Notebook database · Changing the type clears incompatible values. Continue?",
+    "kind": "description"
+  },
+  "notes.database.deleteProperty": {
+    "description": "Notebook database · Delete this property and all its values?",
+    "kind": "description"
+  },
+  "notes.database.deleteTemplate": {
+    "description": "Notebook database · Delete this template?",
+    "kind": "label"
+  },
+  "notes.database.deleteRows": {
+    "description": "Notebook database · Delete the selected pages?",
+    "kind": "label"
+  },
+  "notes.database.replaceBody": {
+    "description": "Notebook database · Replace the page content with this template?",
+    "kind": "description"
+  },
+  "notes.database.unknownProperty": {
+    "description": "Notebook database · Unknown property",
+    "kind": "label"
+  },
+  "notes.database.thisDatabase": {
+    "description": "Notebook database · This database",
+    "kind": "label"
+  },
+  "notes.database.new": {
+    "description": "Notebook database · New",
+    "kind": "label"
+  },
+  "notes.database.linked": {
+    "description": "Notebook database · Link a database",
+    "kind": "label"
+  },
+  "notes.database.here": {
+    "description": "Notebook database · Current folder",
+    "kind": "label"
+  },
+  "notes.database.unavailable": {
+    "description": "Notebook database · Unavailable",
+    "kind": "label"
+  },
+  "notes.database.noResults": {
+    "description": "Notebook database · No matches",
+    "kind": "label"
+  },
+  "notes.database.loading": {
+    "description": "Notebook database · Loading…",
+    "kind": "label"
+  },
+  "notes.database.searchDatabases": {
+    "description": "Notebook database · Search databases",
+    "kind": "label"
+  },
+  "notes.database.findOrCreate": {
+    "description": "Notebook database · Find or create an option",
+    "kind": "label"
+  },
+  "notes.database.addDate": {
+    "description": "Notebook database · Add a date property",
+    "kind": "label"
+  },
+  "notes.database.setProperty": {
+    "description": "Notebook database · Set property",
+    "kind": "label"
+  },
+  "notes.database.twoWay": {
+    "description": "Notebook database · Two-way relation",
+    "kind": "label"
+  },
+  "notes.database.inverse": {
+    "description": "Notebook database · Reverse property",
+    "kind": "label"
+  },
+  "notes.database.noDate": {
+    "description": "Notebook database · No date",
+    "kind": "label"
+  },
+  "notes.database.up": {
+    "description": "Notebook database · Move up",
+    "kind": "label"
+  },
+  "notes.database.down": {
+    "description": "Notebook database · Move down",
+    "kind": "label"
+  },
+  "notes.database.side": {
+    "description": "Notebook database · Side peek",
+    "kind": "label"
+  },
+  "notes.database.center": {
+    "description": "Notebook database · Center peek",
+    "kind": "label"
+  },
+  "notes.database.full": {
+    "description": "Notebook database · Full page",
+    "kind": "label"
+  },
+  "notes.database.more": {
+    "description": "Notebook database · More actions",
+    "kind": "label"
+  },
+  "notes.database.rowActions": {
+    "description": "Notebook database · Page actions",
+    "kind": "label"
+  },
+  "notes.database.copied": {
+    "description": "Notebook database · Link copied",
+    "kind": "label"
+  },
+  "notes.database.default": {
+    "description": "Notebook database · Use as default",
+    "kind": "label"
+  },
+  "notes.database.rail": {
+    "description": "Notebook database · Show table",
+    "kind": "label"
+  },
+  "notes.database.export": {
+    "description": "Notebook database · Export CSV",
+    "kind": "label"
+  },
+  "notes.database.exportJson": {
+    "description": "Notebook database · Export JSON",
+    "kind": "label"
+  },
+  "notes.database.import": {
+    "description": "Notebook database · Import CSV",
+    "kind": "label"
+  },
+  "notes.database.showNumber": {
+    "description": "Notebook database · Show number",
+    "kind": "label"
+  },
+  "notes.database.max": {
+    "description": "Notebook database · Maximum",
+    "kind": "label"
+  },
+  "notes.database.bucket": {
+    "description": "Notebook database · Range size",
+    "kind": "label"
+  },
+  "notes.database.hideEmpty": {
+    "description": "Notebook database · Hide empty groups",
+    "kind": "label"
+  },
+  "notes.database.newTemplate": {
+    "description": "Notebook database · New template",
+    "kind": "label"
+  },
+  "notes.database.saveTemplate": {
+    "description": "Notebook database · Save as template",
+    "kind": "label"
+  },
+  "notes.database.blankRow": {
+    "description": "Notebook database · Blank page",
+    "kind": "label"
+  },
+  "notes.database.addGroup": {
+    "description": "Notebook database · Add group",
+    "kind": "label"
+  },
+  "notes.database.applyTemplate": {
+    "description": "Notebook database · Apply template",
+    "kind": "label"
+  },
+  "notes.database.wrap": {
+    "description": "Notebook database · Wrap cells",
+    "kind": "label"
+  },
+  "notes.database.openDatabase": {
+    "description": "Notebook database · Open database",
+    "kind": "label"
+  },
+  "notes.database.lock": {
+    "description": "Notebook database · Lock database",
+    "kind": "label"
+  },
+  "notes.database.unlock": {
+    "description": "Notebook database · Unlock database",
+    "kind": "label"
+  },
+  "notes.database.fit": {
+    "description": "Notebook database · Image fit",
+    "kind": "label"
+  },
+  "notes.database.type": {
+    "description": "Notebook database · Type",
+    "kind": "label"
+  },
+  "notes.database.condition": {
+    "description": "Notebook database · Condition",
+    "kind": "label"
+  },
+  "notes.database.name": {
+    "description": "Notebook database · Name",
+    "kind": "label"
+  },
+  "notes.database.functions": {
+    "description": "Notebook database · Function reference",
+    "kind": "label"
+  },
+  "notes.database.asc": {
+    "description": "Notebook database · Ascending",
+    "kind": "label"
+  },
+  "notes.database.desc": {
+    "description": "Notebook database · Descending",
+    "kind": "label"
+  },
+  "notes.database.and": {
+    "description": "Notebook database · Match all",
+    "kind": "label"
+  },
+  "notes.database.or": {
+    "description": "Notebook database · Match any",
+    "kind": "label"
+  },
+  "notes.database.match": {
+    "description": "Notebook database · Match",
+    "kind": "label"
+  },
+  "notes.database.url": {
+    "description": "Notebook database · URL",
+    "kind": "label"
+  },
+  "notes.database.unique_id": {
+    "description": "Notebook database · Unique ID",
+    "kind": "label"
+  },
+  "notes.database.subgroup": {
+    "description": "Notebook database · Sub-group",
+    "kind": "label"
+  },
+  "notes.database.multi_select": {
+    "description": "Notebook database · Multi-select",
+    "kind": "label"
+  },
+  "notes.database.todo": {
+    "description": "Notebook database · To-do",
+    "kind": "label"
+  },
+  "notes.database.in_progress": {
+    "description": "Notebook database · In progress",
+    "kind": "label"
+  },
+  "notes.database.complete": {
+    "description": "Notebook database · Complete",
+    "kind": "label"
+  },
+  "notes.database.count_not_empty": {
+    "description": "Notebook database · Count nonempty",
+    "kind": "label"
+  },
+  "notes.database.percent_not_empty": {
+    "description": "Notebook database · Percent nonempty",
+    "kind": "label"
+  },
+  "notes.database.show_original": {
+    "description": "Notebook database · Show original",
+    "kind": "label"
+  },
+  "notes.database.count_all": {
+    "description": "Notebook database · Count all",
+    "kind": "label"
+  },
+  "notes.database.count_values": {
+    "description": "Notebook database · Count values",
+    "kind": "label"
+  },
+  "notes.database.count_unique": {
+    "description": "Notebook database · Count unique",
+    "kind": "label"
+  },
+  "notes.database.count_empty": {
+    "description": "Notebook database · Count empty",
+    "kind": "label"
+  },
+  "notes.database.percent_empty": {
+    "description": "Notebook database · Percent empty",
+    "kind": "label"
+  },
+  "notes.database.sum": {
+    "description": "Notebook database · Sum",
+    "kind": "label"
+  },
+  "notes.database.average": {
+    "description": "Notebook database · Average",
+    "kind": "label"
+  },
+  "notes.database.median": {
+    "description": "Notebook database · Median",
+    "kind": "label"
+  },
+  "notes.database.min": {
+    "description": "Notebook database · Min",
+    "kind": "label"
+  },
+  "notes.database.range": {
+    "description": "Notebook database · Range",
+    "kind": "label"
+  },
+  "notes.database.checked": {
+    "description": "Notebook database · Checked",
+    "kind": "label"
+  },
+  "notes.database.unchecked": {
+    "description": "Notebook database · Unchecked",
+    "kind": "label"
+  },
+  "notes.database.percent_checked": {
+    "description": "Notebook database · Percent checked",
+    "kind": "label"
+  },
+  "notes.database.earliest_date": {
+    "description": "Notebook database · Earliest date",
+    "kind": "label"
+  },
+  "notes.database.latest_date": {
+    "description": "Notebook database · Latest date",
+    "kind": "label"
+  },
+  "notes.database.date_range": {
+    "description": "Notebook database · Date range",
+    "kind": "label"
+  },
+  "notes.database.title": {
+    "description": "Notebook database · Title",
+    "kind": "label"
+  },
+  "notes.database.text": {
+    "description": "Notebook database · Text",
+    "kind": "label"
+  },
+  "notes.database.number": {
+    "description": "Notebook database · Number",
+    "kind": "label"
+  },
+  "notes.database.select": {
+    "description": "Notebook database · Select",
+    "kind": "label"
+  },
+  "notes.database.status": {
+    "description": "Notebook database · Status",
+    "kind": "label"
+  },
+  "notes.database.checkbox": {
+    "description": "Notebook database · Checkbox",
+    "kind": "label"
+  },
+  "notes.database.email": {
+    "description": "Notebook database · Email",
+    "kind": "label"
+  },
+  "notes.database.phone": {
+    "description": "Notebook database · Phone",
+    "kind": "label"
+  },
+  "notes.database.files": {
+    "description": "Notebook database · Files",
+    "kind": "label"
+  },
+  "notes.database.rollup": {
+    "description": "Notebook database · Rollup",
+    "kind": "label"
+  },
+  "notes.database.created_time": {
+    "description": "Notebook database · Created time",
+    "kind": "label"
+  },
+  "notes.database.last_edited_time": {
+    "description": "Notebook database · Last edited time",
+    "kind": "label"
+  },
+  "notes.database.table": {
+    "description": "Notebook database · Table",
+    "kind": "label"
+  },
+  "notes.database.board": {
+    "description": "Notebook database · Board",
+    "kind": "label"
+  },
+  "notes.database.gallery": {
+    "description": "Notebook database · Gallery",
+    "kind": "label"
+  },
+  "notes.database.list": {
+    "description": "Notebook database · List",
+    "kind": "label"
+  },
+  "notes.database.calendar": {
+    "description": "Notebook database · Calendar",
+    "kind": "label"
+  },
+  "notes.database.timeline": {
+    "description": "Notebook database · Timeline",
+    "kind": "label"
+  },
+  "notes.database.yesterday": {
+    "description": "Notebook database · Yesterday",
+    "kind": "label"
+  },
+  "notes.database.past_week": {
+    "description": "Notebook database · Past week",
+    "kind": "label"
+  },
+  "notes.database.next_week": {
+    "description": "Notebook database · Next week",
+    "kind": "label"
+  },
+  "notes.database.past_month": {
+    "description": "Notebook database · Past month",
+    "kind": "label"
+  },
+  "notes.database.next_month": {
+    "description": "Notebook database · Next month",
+    "kind": "label"
+  },
+  "notes.database.is": {
+    "description": "Notebook database · Is",
+    "kind": "label"
+  },
+  "notes.database.is_not": {
+    "description": "Notebook database · Is not",
+    "kind": "label"
+  },
+  "notes.database.contains": {
+    "description": "Notebook database · Contains",
+    "kind": "label"
+  },
+  "notes.database.does_not_contain": {
+    "description": "Notebook database · Does not contain",
+    "kind": "label"
+  },
+  "notes.database.starts_with": {
+    "description": "Notebook database · Starts with",
+    "kind": "label"
+  },
+  "notes.database.ends_with": {
+    "description": "Notebook database · Ends with",
+    "kind": "label"
+  },
+  "notes.database.is_empty": {
+    "description": "Notebook database · Is empty",
+    "kind": "label"
+  },
+  "notes.database.is_not_empty": {
+    "description": "Notebook database · Is not empty",
+    "kind": "label"
+  },
+  "notes.database.=": {
+    "description": "Notebook database · =",
+    "kind": "label"
+  },
+  "notes.database.!=": {
+    "description": "Notebook database · !=",
+    "kind": "label"
+  },
+  "notes.database.>": {
+    "description": "Notebook database · >",
+    "kind": "label"
+  },
+  "notes.database.>=": {
+    "description": "Notebook database · >=",
+    "kind": "label"
+  },
+  "notes.database.<": {
+    "description": "Notebook database · <",
+    "kind": "label"
+  },
+  "notes.database.<=": {
+    "description": "Notebook database · <=",
+    "kind": "label"
+  },
+  "notes.database.before": {
+    "description": "Notebook database · Before",
+    "kind": "label"
+  },
+  "notes.database.after": {
+    "description": "Notebook database · After",
+    "kind": "label"
+  },
+  "notes.database.on_or_before": {
+    "description": "Notebook database · On or before",
+    "kind": "label"
+  },
+  "notes.database.on_or_after": {
+    "description": "Notebook database · On or after",
+    "kind": "label"
+  },
+  "notes.database.is_within": {
+    "description": "Notebook database · Is within",
+    "kind": "label"
+  },
+  "notes.database.is_checked": {
+    "description": "Notebook database · Is checked",
+    "kind": "label"
+  },
+  "notes.database.is_unchecked": {
+    "description": "Notebook database · Is unchecked",
+    "kind": "label"
+  },
   "agent.sidebar.group.active": {
     "description": "Etudex drawer: chats currently streaming a reply or open in tabs.",
     "kind": "heading",
@@ -30631,5 +31946,29 @@
   "agent.starter.explainVisualShort": {
     "description": "Compact text link below the empty Ask composer that prefills requesting a visual explanation",
     "kind": "button"
+  },
+  "notes.notion.tutorialTitle": {
+    "description": "Heading above the numbered 4-step guide for exporting a ZIP archive from Notion inside the import dialog.",
+    "kind": "heading"
+  },
+  "notes.notion.step1": {
+    "description": "Step 1 of the Notion export guide inside the import dialog.",
+    "kind": "body"
+  },
+  "notes.notion.step2": {
+    "description": "Step 2 of the Notion export guide inside the import dialog.",
+    "kind": "body"
+  },
+  "notes.notion.step3": {
+    "description": "Step 3 of the Notion export guide inside the import dialog.",
+    "kind": "body"
+  },
+  "notes.notion.step4": {
+    "description": "Step 4 of the Notion export guide inside the import dialog.",
+    "kind": "body"
+  },
+  "notes.database.starterSearch": {
+    "description": "Placeholder for the search input at the top of the New database starter panel.",
+    "kind": "placeholder"
   }
 }

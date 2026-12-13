@@ -5,6 +5,9 @@ import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
 import { createSuggestionPortal } from "@/editor/suggestion-portal";
 import { useEffect, useRef, useState } from "react";
+import { Database, Table2, type LucideIcon } from "lucide-react";
+import { layouts } from "./database/shared";
+import { LAYOUTS } from "../../../src/core/database.ts";
 import { cn } from "@/lib/utils";
 import { t as tr, useI18n } from "@/lib/i18n";
 import { slashThumb } from "./slash-thumbs";
@@ -23,6 +26,7 @@ import type {} from "./note-card";
 import type {} from "./note-canvas";
 import type {} from "./note-portal";
 import type {} from "./note-kanban";
+import type {} from "./note-database";
 import type {} from "./note-style";
 import type {} from "./note-embed";
 
@@ -41,6 +45,7 @@ export interface SlashItem {
   glyph: string;
   keys: string[];
   shortcut?: string;
+  databaseIcon?: LucideIcon;
   run(editor: Editor, range: Range): void;
 }
 
@@ -76,6 +81,13 @@ export const SLASH_ITEMS: SlashItem[] = [
       input.click();
     } },
   { id: "run", title: "Runnable code", hint: "Python or JavaScript you can run here", titleKey: "notes.editor.slash.run", hintKey: "notes.editor.slash.runHint", glyph: "▶", keys: ["run", "python", "py", "javascript", "js", "repl", "execute"], run: (e, r) => e.chain().focus().deleteRange(r).setCodeBlock({ language: "python" }).run() },
+  { id: "database", title: "Database - Inline", hint: "Database", titleKey: "notes.database.inlineDatabase", hintKey: "notes.kind.database", glyph: "▦", databaseIcon: Database, keys: ["database", "inline", "linked", "db"], run: (e, r) => e.chain().focus().deleteRange(r).insertDatabase().run() },
+  { id: "database-page", title: "Database - Full page", hint: "Database", titleKey: "notes.database.fullDatabase", hintKey: "notes.kind.database", glyph: "▦", databaseIcon: Table2, keys: ["database", "full page", "page", "db"], run: (e, r) => e.chain().focus().deleteRange(r).createDatabase("page").run() },
+  ...LAYOUTS.map((layout): SlashItem => ({
+    id: "database-" + layout, title: layout[0].toUpperCase() + layout.slice(1) + " view", hint: "Database",
+    titleKey: "notes.database." + layout + "View", hintKey: "notes.kind.database", glyph: "▦", databaseIcon: layouts[layout],
+    keys: ["database", "db", layout], run: (e, r) => e.chain().focus().deleteRange(r).createDatabase(layout).run(),
+  })),
   { id: "kanban", title: "Kanban", hint: "A board of cards in columns, like Trello", titleKey: "notes.editor.slash.kanban", hintKey: "notes.editor.slash.kanbanHint", glyph: "▥", keys: ["kanban", "board", "trello", "columns", "tasks", "project", "sprint"], run: (e, r) => e.chain().focus().deleteRange(r).insertKanban().run() },
   { id: "portal", title: "Portal", hint: "A window onto a web file: live here, open it full", titleKey: "notes.editor.slash.portal", hintKey: "notes.editor.slash.portalHint", glyph: "◈", keys: ["portal", "web", "widget", "app", "timeline", "chart", "dashboard", "game", "interactive"], run: (e, r) => e.chain().focus().deleteRange(r).insertPortal().run() },
   { id: "html", title: "HTML", hint: "HTML that lives only in this page, sandboxed", titleKey: "notes.editor.slash.html", hintKey: "notes.editor.slash.htmlHint", glyph: "◇", keys: ["html", "embed", "iframe", "css", "custom"], run: (e, r) => e.chain().focus().deleteRange(r).insertHtmlBlock().run() },
@@ -90,7 +102,7 @@ export function filterSlash(query: string): SlashItem[] {
   const q = query.toLowerCase().trim();
   if (!q) return SLASH_ITEMS;
   return SLASH_ITEMS.filter(
-    (i) => itemTitle(i).toLowerCase().includes(q) || i.title.toLowerCase().includes(q) || i.keys.some((k) => k.startsWith(q)),
+    (i) => itemTitle(i).toLowerCase().includes(q) || i.title.toLowerCase().includes(q) || i.keys.some((k) => k.startsWith(q)) || (!!i.databaseIcon && tr(i.hintKey).toLowerCase().startsWith(q)),
   ).sort(
     (a, b) =>
       Number(!(itemTitle(a).toLowerCase().startsWith(q) || a.title.toLowerCase().startsWith(q))) -
@@ -134,13 +146,22 @@ function Menu({ items, onPick, handle }: { items: SlashItem[]; onPick(i: SlashIt
             e.preventDefault();
             onPick(it);
           }}
-          className={cn("flex w-full items-center gap-3 rounded-[8px] px-2 py-1.5 text-left", i === at && "bg-accent")}
+          className={cn("flex w-full items-center gap-3 rounded-[8px] px-2 py-1.5 text-left", it.databaseIcon && "note-slash-db", i === at && "bg-accent")}
         >
-          <Thumb item={it} on={i === at} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px] leading-tight">{itemTitle(it, t)}</span>
-            <span className="block truncate text-[12px] text-muted-foreground">{t(it.hintKey)}</span>
-          </span>
+          {it.databaseIcon ? (
+            <>
+              <it.databaseIcon size={17} className="shrink-0" />
+              <span className="text-[14px]">{itemTitle(it, t)} <small> · {t(it.hintKey)}</small></span>
+            </>
+          ) : (
+            <>
+              <Thumb item={it} on={i === at} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] leading-tight">{itemTitle(it, t)}</span>
+                <span className="block truncate text-[12px] text-muted-foreground">{t(it.hintKey)}</span>
+              </span>
+            </>
+          )}
           {it.shortcut && <kbd className="text-muted-foreground opacity-70">{it.shortcut}</kbd>}
         </button>
       ))}
@@ -168,10 +189,11 @@ function Thumb({ item, on }: { item: SlashItem; on: boolean }) {
 export const SlashCommand = Extension.create({
   name: "slashCommand",
   addProseMirrorPlugins() {
+    const pluginKey = new PluginKey("slashCommand");
     return [
       Suggestion<SlashItem, SlashItem>({
         editor: this.editor,
-        pluginKey: new PluginKey("slashCommand"),
+        pluginKey,
         char: "/",
         allowedPrefixes: [" "],
         // Not inside code, where / is just a character.
@@ -179,7 +201,7 @@ export const SlashCommand = Extension.create({
         items: ({ query }: { query: string }) => filterSlash(query),
         command: ({ editor, range, props }: { editor: Editor; range: Range; props: SlashItem }) => props.run(editor, range),
         render: () => {
-          const portal = createSuggestionPortal("note-slash-host");
+          const portal = createSuggestionPortal(this.editor, pluginKey);
           const handle: { current: MenuHandle | null } = { current: null };
           let props: SuggestionProps<SlashItem, SlashItem> | null = null;
           const place = (host: HTMLDivElement) => {

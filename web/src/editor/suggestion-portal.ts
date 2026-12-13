@@ -1,6 +1,10 @@
+import type { Editor } from "@tiptap/core";
+import type { PluginKey } from "@tiptap/pm/state";
+import { exitSuggestion } from "@tiptap/suggestion";
 import type { ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EXIT_MS, prefersReducedMotion } from "@/lib/motion-presence";
+import { addBeforeNavigate } from "@/lib/router";
 
 export interface SuggestionPortal {
   readonly host: HTMLDivElement | null;
@@ -9,83 +13,104 @@ export interface SuggestionPortal {
   close(): void;
 }
 
-/**
- * Manages an imperative React portal host for TipTap `Suggestion` plugins (`/` and `[[` menus)
- * with graceful CSS exit animations and collision-free rapid re-triggering.
- */
-export function createSuggestionPortal(hostClassName = "note-slash-host"): SuggestionPortal {
-  let host: HTMLDivElement | null = null;
-  let root: Root | null = null;
-
-  const close = () => {
-    const oldHost = host;
-    const oldRoot = root;
-    host = null;
-    root = null;
-    if (!oldHost && !oldRoot) return;
-
-    const finalize = () => {
-      oldHost?.remove();
-      if (oldRoot) setTimeout(() => oldRoot.unmount(), 0);
-    };
-
-    if (!oldHost || prefersReducedMotion()) {
-      finalize();
-      return;
-    }
-
-    oldHost.setAttribute("data-closing", "");
-    oldHost.setAttribute("aria-hidden", "true");
-    oldHost.inert = true;
-
-    let done = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const finish = () => {
-      if (done) return;
-      done = true;
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
-      }
-      oldHost.removeEventListener("animationend", onEnd);
-      finalize();
-    };
-
-    const onEnd = (e: AnimationEvent) => {
-      if (
-        e.target === oldHost ||
-        (e.target instanceof HTMLElement && e.target.classList.contains("note-slash"))
-      ) {
-        finish();
-      }
-    };
-
-    oldHost.addEventListener("animationend", onEnd);
-    timer = setTimeout(finish, EXIT_MS.pop + 32);
+// The menu lives on document.body, outside its editor's hide/unmount boundary.
+function watchOwner(editor: Editor, host: HTMLElement, dismiss: () => void) {
+  const dom = editor.view.dom;
+  const check = () => {
+    if (
+      !dom.isConnected ||
+      dom.closest(".is-backgrounded, [hidden], [inert], [aria-hidden=true]") ||
+      dom.checkVisibility?.({ visibilityProperty: true }) === false
+    ) dismiss();
   };
+  const focusOut = ({ relatedTarget }: FocusEvent) => {
+    if (relatedTarget instanceof Node && (dom.contains(relatedTarget) || host.contains(relatedTarget))) return;
+    dismiss();
+  };
+  const offRoute = addBeforeNavigate((to, from) => {
+    if (new URL(to, location.origin).pathname !== new URL(from, location.origin).pathname) dismiss();
+  });
+  const observer = new MutationObserver(check);
+  // Watch the ancestor chain, not keystrokes and mutations throughout the document.
+  for (let el: HTMLElement | null = dom; el; el = el.parentElement) {
+    observer.observe(el, {
+      attributeFilter: ["class", "style", "hidden", "inert", "aria-hidden"],
+      childList: el !== dom,
+    });
+  }
+  dom.addEventListener("focusout", focusOut);
+  host.addEventListener("focusout", focusOut);
+  host.addEventListener("dismiss-suggestion", dismiss);
+  editor.on("unmount", dismiss);
+  // Do not dispatch a second transaction from inside the initial plugin update.
+  queueMicrotask(check);
+  return () => {
+    offRoute();
+    observer.disconnect();
+    dom.removeEventListener("focusout", focusOut);
+    host.removeEventListener("focusout", focusOut);
+    host.removeEventListener("dismiss-suggestion", dismiss);
+    editor.off("unmount", dismiss);
+  };
+}
+
+export function createSuggestionPortal(editor: Editor, pluginKey: PluginKey): SuggestionPortal {
+  let active: { host: HTMLDivElement; root: Root; close(): void } | null = null;
 
   return {
     get host() {
-      return host;
+      return active?.host ?? null;
     },
     mount(node, onHost) {
-      if (host || root) close();
-      const nextHost = document.createElement("div");
-      nextHost.className = hostClassName;
-      document.body.appendChild(nextHost);
-      const nextRoot = createRoot(nextHost);
-      host = nextHost;
-      root = nextRoot;
-      nextRoot.render(node);
-      onHost?.(nextHost);
-      return nextHost;
-    },
-    update(node, onHost) {
-      if (!host || !root) return;
+      active?.close();
+      const host = document.createElement("div");
+      host.className = "note-slash-host";
+      document.body.appendChild(host);
+      const root = createRoot(host);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        stopWatching();
+        clearTimeout(timer);
+        host.removeEventListener("animationend", onEnd);
+        host.remove();
+        setTimeout(() => root.unmount(), 0);
+      };
+      const onEnd = (e: AnimationEvent) => {
+        if (e.target === host || (e.target instanceof HTMLElement && e.target.classList.contains("note-slash"))) finish();
+      };
+
+      // Keep watching through the exit animation. Changing rooms must remove
+      // even a fading host immediately, without dismissing a newer suggestion.
+      const stopWatching = watchOwner(editor, host, () => {
+        finish();
+        if (active?.host !== host) return;
+        active = null;
+        if (!editor.isDestroyed) exitSuggestion(editor.view, pluginKey);
+      });
+      const close = () => {
+        active = null;
+        if (prefersReducedMotion()) return finish();
+        host.setAttribute("data-closing", "");
+        host.setAttribute("aria-hidden", "true");
+        host.inert = true;
+        host.addEventListener("animationend", onEnd);
+        timer = setTimeout(finish, EXIT_MS.pop + 32);
+      };
+      active = { host, root, close };
       root.render(node);
       onHost?.(host);
+      return host;
     },
-    close,
+    update(node, onHost) {
+      if (!active) return;
+      active.root.render(node);
+      onHost?.(active.host);
+    },
+    close() {
+      active?.close();
+    },
   };
 }

@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   AlertCircle, ArrowUpRight, AudioLines, Binary, ChevronRight, FileText, FlaskConical,
-  Folder, Globe2, MessageSquare, PenTool, Pin, SquareKanban,
+  Database, Folder, Globe2, MessageSquare, PenTool, Pin, SquareKanban,
 } from "lucide-react";
 import { artUrl, parseDeckIcon } from "@/lib/deck-icons";
 import { useI18n } from "@/lib/i18n";
@@ -385,10 +385,10 @@ function NotebookRow({ note, onOpen }: { note: HomeNote; onOpen(): void }) {
   const { t, fmtNumber } = useI18n();
   const relative = useRelativeEdited();
   const { preview, kind } = note;
-  const Icon = kind === "canvas" ? PenTool : kind === "kanban" ? SquareKanban : kind === "folder" ? Folder : FileText;
+  const Icon = kind === "canvas" ? PenTool : kind === "database" ? Database : kind === "kanban" ? SquareKanban : kind === "folder" ? Folder : FileText;
   const title = note.title || t("notes.untitled.page");
   let detail = "";
-  if (preview?.kind === "page") {
+  if (preview?.kind === "page" || preview?.kind === "database") {
     detail = [preview.heading !== title && preview.heading, preview.excerpt, preview.mathPreview].filter(Boolean).join(" · ");
   } else if (preview?.kind === "canvas") {
     detail = t("home.notebook.canvasItems", { count: preview.itemCount, n: fmtNumber(preview.itemCount) });

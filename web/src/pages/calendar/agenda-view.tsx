@@ -107,7 +107,7 @@ export const AgendaView = memo(function AgendaView({
       } else {
         rows.push({
           kind: "task",
-          key: `task:${item.noteId}:${item.cardId}`,
+          key: `task:${item.noteId}:${item.cardId}:${item.propertyId ?? ""}`,
           date: item.date,
           sortMs: Date.parse(`${item.date}T00:00:00`),
           title: item.title,

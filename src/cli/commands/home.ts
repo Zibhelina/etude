@@ -48,7 +48,7 @@ command({
   name: "home visit",
   summary: "Record a visit to a deck, course, page, canvas, PDF, or chat for Home's Jump Back In list (passive visits under 10s are ignored unless --mutated).",
   args: [
-    { name: "kind", required: true, description: "Item kind: deck, course, page, canvas, pdf, or chat." },
+    { name: "kind", required: true, description: "Item kind: deck, course, page, database, canvas, pdf, or chat." },
     { name: "id", required: true, description: "Item identifier (note id, deck id/name, course id, or chat id)." },
   ],
   flags: [

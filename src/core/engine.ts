@@ -2,7 +2,9 @@
 // The HTTP server and the CLI are thin layers over this class.
 import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, rmSync } from "node:fs";
-import { Notes } from "./notes.ts";
+import { importNotionZip, previewNotionZip, type NotionOptions } from "./notion-import.ts";
+import { checkDoc, Notes } from "./notes.ts";
+import { DatabaseStore } from "./database-store.ts";
 import { CalendarStore } from "./calendar.ts";
 import { pluginsFor } from "./plugins.ts";
 import { Folders } from "./folders.ts";
@@ -589,15 +591,23 @@ export class Etude {
   private typeCache = new Map<string, CardTypeDef>();
   private leftovers: { key: string; cards: LeftoverCard[] } | null = null;
   private readonly adaptive: Adaptive;
+  readonly databases = new DatabaseStore(this, checkDoc);
   private notesStore: Notes | null = null;
   /** Notes (beta): pages in a tree of their own. */
   get notes(): Notes {
     if (!this.notesStore) {
       this.notesStore = new Notes(this.db);
+      this.notesStore.mirrorDatabase = this.databases.mirror.bind(this.databases);
       // View-only shared folders refuse the user's writes, from the app, the CLI or an agent alike.
       installShareGuard(this.notesStore, this.db);
     }
     return this.notesStore;
+  }
+  previewNotionZip(bytes: Uint8Array) {
+    return previewNotionZip(bytes);
+  }
+  importNotionZip(bytes: Uint8Array, options?: NotionOptions) {
+    return importNotionZip(this, bytes, options);
   }
   private calendarStore: CalendarStore | null = null;
   /** Local-first calendars, recurring events, .ics import/export, subscriptions, and due-card forecasts. */
@@ -617,6 +627,8 @@ export class Etude {
     if (!this.foldersStore) {
       const f = (this.foldersStore = new Folders(this.db, { mediaDir: this.mediaDir }));
       const sync = (this.folderSyncStore = new FolderFiles(this.db, f));
+      f.mirrorDatabase = this.databases.mirror.bind(this.databases);
+      f.databaseMoved = this.databases.moved.bind(this.databases);
       f.syncState = (id) => sync.stateOf(id);
       f.beforeClose = (id) => sync.assertNoneIn(id);
       f.afterMove = (from, to) => sync.moved(from, to);
@@ -823,7 +835,7 @@ export class Etude {
   }
 
   /** Copies media into the collection. Identical content shares one file. */
-  storeMedia(name: string, data: Uint8Array, opts: { dryRun?: boolean } = {}) {
+  storeMedia(name: string, data: Uint8Array, opts: { dryRun?: boolean; attachment?: boolean } = {}) {
     return storeMediaFile(this.mediaDir, name, data, opts);
   }
 
@@ -4915,7 +4927,7 @@ export class Etude {
   }
 
   /**
-   * What's coming and what's late: the exam deadlines of active decks and the open kanban cards with a due day
+   * What's coming and what's late: the exam deadlines of active decks and the open kanban cards or database rows with dates
    * (src/core/agenda.ts). Read-only, and without the study queues the deck tree counts.
    */
   agenda(opts: { past?: boolean; now?: Date } = {}): Agenda {
@@ -4933,6 +4945,7 @@ export class Etude {
       now: opts.now ?? now(),
       past: opts.past,
       boards: this.notes.liveBoards(),
+      localTasks: this.folders.databaseTasks(),
       decks: decks.map((d) => {
         let cards = 0, unseen = 0;
         for (const o of decks) if (o.name === d.name || o.name.startsWith(d.name + "::")) {

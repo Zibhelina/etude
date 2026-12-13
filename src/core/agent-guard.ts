@@ -95,6 +95,14 @@ export const AGENT_VIEW_LAYOUT_WRITES = new Set(["view sidebar-items", "view wor
 /** Market commands that speak for the user in public; reading stats and comments stays open. */
 const AGENT_MARKET_SOCIAL_WRITES = new Set(["market vote", "market comment", "market comment-edit", "market comment-delete", "market report", "market block", "market unblock"]);
 
+/** Notebook databases are collection operations. Import and export may also name files. */
+export const DATABASE_READS = ["show", "schema", "query", "row-show", "export"];
+export const DATABASE_WRITES = [
+  "create", "edit", "row-add", "row-edit", "row-rm", "prop-add", "prop-edit", "prop-rm",
+  "view-add", "view-edit", "view-rm", "template-add", "template-edit", "template-rm", "import-csv",
+];
+const DATABASE_COMMANDS = new Set([...DATABASE_READS, ...DATABASE_WRITES].map((verb) => "note db " + verb));
+
 /** Opening and closing a folder from this computer, and what it shows (dot-names, its trash): only the user. */
 const FOLDER_USER_ONLY = new Set(["folder open", "folder close", "folder edit"]);
 
@@ -219,6 +227,7 @@ function sharedUserOnlyRefusal(name: string): string | null {
   const user = `Ask the user to run it themselves if they want it.`;
   const profile = profileCommandRefusal(name);
   if (profile) return profile;
+  if (name.startsWith("note db ") && !DATABASE_COMMANDS.has(name)) return "unknown Notebook database operation";
   if (FOLDER_USER_ONLY.has(name)) return `the assistant can't choose which folders on this computer are open in the Notebook (\`etude ${name}\`). ${user}`;
   if (name === "agent cwd") return `the assistant can't change a chat's working folder on this computer (\`etude ${name}\`). ${user}`;
   if (ACTIVITY_USER_ONLY.has(name)) return `the assistant can't turn Activity on or off, change how long it's kept or delete it (\`etude ${name}\`): that's the user's choice, in Settings → Privacy or with the etude CLI.`;
@@ -253,6 +262,9 @@ export function mcpRefusal(cmd: CommandSpec, values: Record<string, any> = {}, n
   const name = cmd.name;
   const shared = sharedUserOnlyRefusal(name);
   if (shared) return shared;
+  if (name === "note db export" && values.output !== undefined) return "export over MCP returns text only, omit --output";
+  if (name === "note db import-csv" && values["csv-file"] !== undefined && values["csv-file"] !== "-") return "import over MCP takes inline --csv or stdin";
+  if (name === "note import-notion" && named.file !== "-") return "import a Notion ZIP over MCP with - and base64 stdin";
   if (name === "settings chatgpt import" || name === "media prune") return `\`etude ${name}\` isn't available over MCP. Ask the user to run it themselves.`;
   if (name === "etudim render") {
     if (Object.hasOwn(values, "out") && values.out !== undefined) {
@@ -289,6 +301,10 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
   const shared = sharedUserOnlyRefusal(name);
   if (shared) return shared;
 
+  if (name === "note db export" && values.output !== undefined) return "database export returns text only, omit --output";
+  if (name === "note db import-csv" && values["csv-file"] !== undefined && values["csv-file"] !== "-" && !isInsideAttachmentDir(values["csv-file"], attachmentDir)) return "import only an attached CSV or use inline --csv";
+  if (name === "note import-notion" && named.file !== "-" && (typeof named.file !== "string" || !isInsideAttachmentDir(resolve(named.file), attachmentDir)))
+    return "the assistant can only import a Notion ZIP attached to this chat or supplied as base64 on stdin";
   const folder = name === "folder" || name.startsWith("folder ");
 
   // Another catalog or feed: the configured Market is the only one the agent reads.

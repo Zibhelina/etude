@@ -1,4 +1,7 @@
 // Typed client for the Etude API.
+import type { DatabaseDoc, DatabaseStarter } from "../../../src/core/database.ts";
+import type { queryDatabase } from "../../../src/core/database-query.ts";
+import type { NotionImportResult, NotionPreview } from "../../../src/core/notion-types.ts";
 import type { ItemReceipt } from "./composer";
 import { jsonFetch } from "./http";
 import { refreshQueueBadge } from "./home";
@@ -8,6 +11,7 @@ import type { NoteShare } from "./share";
 import { fmtNumber, t, translateApiError } from "./i18n";
 import { localizedKanbanBoard } from "./kanban-template";
 
+export type { NotionImportResult, NotionPreview };
 export type Rating = 1 | 2 | 3 | 4;
 export type Verdict = "correct" | "partial" | "incorrect" | "ungraded";
 
@@ -518,7 +522,7 @@ export interface ItemDetail {
 
 export type AgendaItem =
   | { kind: "exam"; /** Local day, YYYY-MM-DD. */ date: string; at: string; title: string; deck: string; cards: number; unseen: number }
-  | { kind: "task"; date: string; title: string; noteId: string; board: string; column: string; cardId: string };
+  | { kind: "task"; date: string; title: string; noteId: string; board: string; column: string; cardId: string; propertyId?: string };
 export interface Agenda {
   today: string;
   items: AgendaItem[];
@@ -740,7 +744,7 @@ const qs = (o: Record<string, string | number | undefined | null>) => {
 };
 
 /** Activity (src/core/activity.ts): counts per hour and note id or screen; never text. */
-export type ActivityKind = "page" | "file" | "pdf" | "canvas" | "kanban" | "web" | "chat" | "screen";
+export type ActivityKind = "page" | "file" | "pdf" | "canvas" | "kanban" | "database" | "web" | "chat" | "screen";
 export interface ActivityEntry { kind: ActivityKind; ref: string; hour: number; ms: number; typed: number; pasted: number; deleted: number; words: number }
 export interface ActivityStatus { on: boolean; keepDays: number; rows: number; since: string | null }
 export interface ActivitySummary {
@@ -817,7 +821,7 @@ export interface NoteSummary {
   /** A page you write in, a canvas you draw on, or a folder of pages. */
   id: string;
   /** A folder only holds pages; it has no body of its own. */
-  kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban";
+  kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban" | "database";
   parentId: string | null;
   title: string;
   icon: string | null;
@@ -881,10 +885,10 @@ export interface NoteLook {
 export interface NoteDoc { type: string; attrs?: Record<string, unknown>; content?: NoteDoc[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] }
 /** Notes as a graph: pages (and ghosts for links to pages that don't exist yet) and the lines between them. */
 export interface NoteGraph {
-  nodes: { id: string; kind: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban" | "ghost"; title: string; icon: string | null; parentId: string | null; links: number; created: string | null; tags: string[] }[];
+  nodes: { id: string; kind: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban" | "database" | "ghost"; title: string; icon: string | null; parentId: string | null; links: number; created: string | null; tags: string[] }[];
   links: { from: string; to: string; kind: "link" | "parent" }[];
 }
-export interface Note extends NoteSummary { /** A file on this computer: where its bytes are served from. */ src?: string | null; doc: NoteDoc; text: string; scene: CanvasScene | null; /** A PDF note's file in the media (files/<sha>.pdf). */ file: string | null; content: string | null; /** A kanban board's columns and cards. */ board?: KanbanBoard | null }
+export interface Note extends NoteSummary { /** A file on this computer: where its bytes are served from. */ src?: string | null; doc: NoteDoc; text: string; scene: CanvasScene | null; /** A PDF note's file in the media (files/<sha>.pdf). */ file: string | null; content: string | null; /** A kanban board's columns and cards. */ database?: DatabaseDoc; board?: KanbanBoard | null }
 export type KanbanColor = "grey" | "red" | "orange" | "gold" | "green" | "teal" | "blue" | "purple" | "pink";
 export const KANBAN_COLORS: KanbanColor[] = ["grey", "red", "orange", "gold", "green", "teal", "blue", "purple", "pink"];
 export interface KanbanLabel { id: string; name: string; color: KanbanColor }
@@ -955,6 +959,7 @@ function saveItem(id: string, item: ItemWrite & { createOnly?: boolean }) {
 }
 
 export const api = {
+  databases: () => call<NoteSummary[]>("GET", "/api/notes?kind=database"),
   notes: (archived = false, opts?: { signal?: AbortSignal }) => call<NoteSummary[]>("GET", `/api/notes${qs({ archived: archived ? 1 : undefined })}`, undefined, undefined, opts?.signal),
   viewCommands: (after?: number, opts?: { wait?: number; signal?: AbortSignal }) =>
     call<{ seq: number; commands: (ViewCommand & { seq: number })[]; owner?: string | null }>(
@@ -969,9 +974,13 @@ export const api = {
   viewState: (state: { route: string; panes: unknown[]; applied?: number; shell?: ViewShell; failed?: { seq: number; error: string } }) => call<{ ok: true }>("PUT", "/api/view/state", state),
   note: (id: string, opts?: { signal?: AbortSignal }) => call<Note>("GET", `/api/notes/${encodeURIComponent(id)}`, undefined, undefined, opts?.signal),
   searchNotes: (q: string, limit = 20, scope?: "files") => call<(NoteSummary & { snippet: string })[]>("GET", `/api/notes/search${qs({ q, limit, scope })}`),
-  createNote: (input: { /** In a folder on this computer: a name already taken gets a number instead of an error. */ unique?: boolean; title?: string; parentId?: string | null; doc?: NoteDoc; icon?: string | null; after?: string | null; kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban"; scene?: CanvasScene; file?: string; content?: string; board?: KanbanBoard; template?: "basic" | "week" | "empty" }) => call<Note>("POST", "/api/notes", input.kind === "kanban" && input.board === undefined ? { ...input, board: localizedKanbanBoard(input.template ?? "basic", t) } : input),
+  createNote: (input: { /** In a folder on this computer: a name already taken gets a number instead of an error. */ unique?: boolean; title?: string; parentId?: string | null; doc?: NoteDoc; icon?: string | null; after?: string | null; kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban" | "database"; scene?: CanvasScene; file?: string; content?: string; database?: DatabaseDoc; board?: KanbanBoard; template?: DatabaseStarter | "basic" | "week" | "empty" }) => call<Note>("POST", "/api/notes", input.kind === "kanban" && input.board === undefined ? { ...input, board: localizedKanbanBoard(input.template === "week" || input.template === "empty" ? input.template : "basic", t) } : input),
   /** With `base` (the `updated` it last read), a body change refuses with 409 when the page was saved somewhere else since. */
-  updateNote: (id: string, patch: { title?: string; pageTitle?: string | null; doc?: NoteDoc; icon?: string | null; look?: NoteLook; kind?: "page" | "folder"; scene?: CanvasScene; content?: string; board?: KanbanBoard; base?: string }) => call<Note>("PATCH", `/api/notes/${encodeURIComponent(id)}`, patch),
+  databaseQuery: (id: string, query: Parameters<typeof queryDatabase>[1] = {}) => call<ReturnType<typeof queryDatabase>>("POST", `/api/notes/${encodeURIComponent(id)}/database/query`, query),
+  databaseChange: (id: string, part: "rows" | "properties" | "views", action: "POST" | "PATCH" | "DELETE", data?: unknown, key?: string) =>
+    call<Note>(action, `/api/notes/${encodeURIComponent(id)}/database/${part}${key ? "/" + encodeURIComponent(key) : ""}`, data),
+  databaseImport: (id: string, csv: string) => call<Note>("POST", `/api/notes/${encodeURIComponent(id)}/database/import-csv`, { csv }),
+  updateNote: (id: string, patch: { title?: string; pageTitle?: string | null; doc?: NoteDoc; icon?: string | null; look?: NoteLook; kind?: "page" | "folder"; scene?: CanvasScene; content?: string; database?: DatabaseDoc; board?: KanbanBoard; base?: string }) => call<Note>("PATCH", `/api/notes/${encodeURIComponent(id)}`, patch),
   noteStamp: (id: string) => call<{ updated: string }>("GET", `/api/notes/${encodeURIComponent(id)}/stamp`),
   /** The web app build the server hands out now (its entry script), to notice a new one. */
   notesTreeStamp: () => call<{ stamp: string }>("GET", "/api/notes/tree-stamp"),
@@ -986,6 +995,8 @@ export const api = {
   noteBacklinks: (id: string) => call<(NoteSummary & { snippet: string })[]>("GET", `/api/notes/${encodeURIComponent(id)}/backlinks`),
   importNotes: (files: { path: string; text: string }[], media: Record<string, string>, parentId: string | null = null, pdfs: { path: string; file: string }[] = []) =>
     call<{ pages: number; folders: number; files?: number; links: number; unresolved: number; pdfs: number; root: string | null; ids: string[] }>("POST", "/api/notes/import", { files, media, parentId, pdfs }),
+  previewNotionZip: (file: File) => call<NotionPreview>("POST", "/api/notes/import/notion?preview=1", undefined, file),
+  importNotionZip: (file: File, parentId?: string | null) => call<NotionImportResult>("POST", `/api/notes/import/notion${qs({ parentId })}`, undefined, file),
   noteExportUrl: (id: string, format: "md" | "html") => withApiToken(`/api/notes/${encodeURIComponent(id)}/export?format=${format}`),
   pinNote: (id: string, pinned: boolean) => call<NoteSummary>("POST", `/api/notes/${encodeURIComponent(id)}/pin`, { pinned }),
   noteOpened: (id: string) => call<NoteSummary>("POST", `/api/notes/${encodeURIComponent(id)}/opened`),

@@ -14,6 +14,7 @@ import { useEtudeSrc } from "@/lib/local-url";
 import { PatternSvg } from "@/components/profile-header";
 import { NoteEditor, type NoteEditorHandle } from "@/editor/note-editor";
 import { NoteIcon, NoteIconPicker } from "@/editor/note-icon";
+import { DatabaseEditor } from "@/editor/database";
 import { CanvasBoard, exportBoard } from "@/editor/canvas-board";
 import { ArchivedList, KANBAN_CHANGED, KanbanView, kanbanChanged, latestBoard, type KanbanFilter } from "@/editor/kanban-board";
 import { HtmlFrame, PdfDocument } from "@/editor/note-embed";
@@ -719,6 +720,37 @@ export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
         </span>
       </div>
       <CanvasBoard key={`${note.id}:${ro}`} scene={note.scene!} onChange={onScene} name={noteTitle} onApi={(a) => (xapi.current = a)} className="note-canvas-full" readOnly={ro} presenceNote={canvasShared ? note.id : undefined} stateKey={note.id} />
+    </article>
+  );
+}
+
+// ---------------------------------------------------------------- a database
+
+export function DatabaseNoteView({ note, all, links, onPick, onBack, onSaved }: {
+  note: Note;
+  all: NoteSummary[];
+  links: NoteLinkOptions;
+  onPick(id: string): void;
+  onBack?: () => void;
+  onSaved(note: Note): void;
+}) {
+  const strip = useContext(NoteTabsCtx);
+  const drawer = useContext(NoteDrawerCtx);
+  const plus = useContext(NotePlusCtx);
+  return (
+    <article className="note-page note-canvas-page db-page">
+      <div className="note-topbar">
+        {onBack && <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
+          <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
+        </button>}
+        {drawer}
+        {strip ?? <NoteBreadcrumbs crumbs={buildCrumbs(all, note.parentId)} current={display(note)} onPick={onPick} />}
+        {plus}
+        <span className="flex-1" />
+        <EditedBy note={note} />
+        <ShareBits note={note} />
+      </div>
+      <DatabaseEditor source={note} all={all} links={links} onSaved={onSaved} renderEditor={(p) => <NoteEditor {...p} />} />
     </article>
   );
 }

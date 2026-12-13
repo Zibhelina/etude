@@ -666,6 +666,8 @@ function VideoView({ node, updateAttributes, deleteNode, selected, editor }: Nod
         <div className="note-yt" contentEditable={false}>
           <iframe src={player} title={t("notes.editor.embed.video")} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         </div>
+      ) : file && /\.(?:mp3|wav|ogg|flac|m4a|aac)$/i.test(file) ? (
+        <audio src={local} controls preload="metadata" className="w-full" contentEditable={false} />
       ) : (
         <video src={local} controls preload="metadata" className="note-video" contentEditable={false} />
       )}

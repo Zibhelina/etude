@@ -30,6 +30,7 @@ export const GEOMETRY_BLOCK_TYPES = new Set([
   "noteCard",
   "noteCards",
   "canvasEmbed",
+  "databaseEmbed",
   "kanbanEmbed",
   "portal",
   "htmlEmbed",

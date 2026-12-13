@@ -1,9 +1,13 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { command, group, CliError } from "../registry.ts";
+import { command, group, CliError, type Ctx, type FlagSpec } from "../registry.ts";
 import { parseJson, readSource, textInput } from "../input.ts";
 import { isInsideAttachmentDir } from "../../core/agent-guard.ts";
-import { docFromText, isTextFile, sceneFromExcalidraw, type Note } from "../../core/notes.ts";
+import { checkDoc, docFromText, isTextFile, sceneFromExcalidraw, type Note } from "../../core/notes.ts";
+import { checkDatabase, emptyDatabase, LAYOUTS, PROPERTY_TYPES, STARTERS } from "../../core/database.ts";
+import type { DatabaseAction } from "../../core/database-store.ts";
+import { NOTION_MAX_UPLOAD } from "../../core/notion-types.ts";
+import { markdownToDoc } from "../../core/notes-md.ts";
 import { isFsId } from "../../core/folders.ts";
 import { blockList, blocksFromMarkdown, checkBlocks, deleteBlocks, getBlock, insertBlocks, insertText, moveBlocks, notePaths, numberedText, patchDoc, patchText, setBlock, treeText, type MdContext } from "../../core/notes-edit.ts";
 import { addElement, applyCanvasOps, deleteElements, editElement, imageSize, listElements } from "../../core/canvas-edit.ts";
@@ -47,7 +51,7 @@ function updateAny(ctx: any, n: Note & { local?: any }, patch: { title?: string;
   if (!isFsId(n.id)) return ctx.e.notes.update(n.id, { ...patch, base: n.updated });
   if (patch.kind !== undefined) throw new CliError("a file on this computer can't change kind in place");
   let cur: any = n;
-  const isEtude = cur.kind === "page" || cur.kind === "canvas" || cur.kind === "kanban";
+  const isEtude = cur.kind === "page" || cur.kind === "canvas" || cur.kind === "kanban" || cur.kind === "database";
   if (isEtude) {
     if (patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.icon !== undefined || patch.look !== undefined) {
       cur = ctx.e.folders.writePage(cur.id, { doc: patch.doc, scene: patch.scene, board: patch.board, icon: patch.icon, look: patch.look }, { base: n.updated });
@@ -179,7 +183,7 @@ command({
   name: "note new",
   summary: "Make a page, or with --folder a folder that only holds pages, with --file a code or text file (main.py, notes.tex) opened in a plain editor, or with --web a web file (HTML, CSS and JavaScript) you can open through a portal in any page.",
   args: [{ name: "title", description: "Its title.", required: true }],
-  flags: [{ name: "parent", type: "string", description: "Put it inside this page or folder (id, title or path)." }, { name: "folder", type: "boolean", description: "Make a folder: it holds pages and has no body of its own." }, { name: "icon", type: "string", description: "One emoji." }, { name: "canvas", type: "boolean", description: "Make a canvas (a whiteboard you draw on) instead of a page." }, { name: "pdf", type: "string", description: "Make a PDF note from this file: it opens as the document itself. The file goes into the collection's media.", placeholder: "PATH" }, { name: "scene", type: "string", description: "A canvas's drawing as Excalidraw JSON ({ elements, appState, files }, or a whole .excalidraw file). `-` reads stdin.", placeholder: "JSON" }, { name: "scene-file", type: "string", description: "Read the canvas's drawing from a .excalidraw file.", placeholder: "PATH" }, { name: "file", type: "boolean", description: "Make a file: plain text kept exactly as written, highlighted by the extension in its title (main.py, report.tex)." }, { name: "web", type: "boolean", description: "Make a web file: your own HTML, CSS and JavaScript, run sandboxed. It opens on its own, and live inside any page through a portal (`--content` is its HTML)." }, { name: "kanban", type: "boolean", description: "Make a kanban board (columns of cards, like Trello). It opens on its own, and live inside any page through a portal. Starts with To do · Doing · Done unless --columns says otherwise." }, { name: "columns", type: "string", description: "A new board's columns, comma separated (\"Backlog,This week,Done\"); \"week\" for Mon to Weekend, \"none\" for no columns.", placeholder: "LIST" }, ...contentFlags, ...docFlags, ...lookFlags],
+  flags: [{ name: "parent", type: "string", description: "Put it inside this page or folder (id, title or path)." }, { name: "folder", type: "boolean", description: "Make a folder: it holds pages and has no body of its own." }, { name: "icon", type: "string", description: "One emoji." }, { name: "canvas", type: "boolean", description: "Make a canvas (a whiteboard you draw on) instead of a page." }, { name: "pdf", type: "string", description: "Make a PDF note from this file: it opens as the document itself. The file goes into the collection's media.", placeholder: "PATH" }, { name: "scene", type: "string", description: "A canvas's drawing as Excalidraw JSON ({ elements, appState, files }, or a whole .excalidraw file). `-` reads stdin.", placeholder: "JSON" }, { name: "scene-file", type: "string", description: "Read the canvas's drawing from a .excalidraw file.", placeholder: "PATH" }, { name: "file", type: "boolean", description: "Make a file: plain text kept exactly as written, highlighted by the extension in its title (main.py, report.tex)." }, { name: "web", type: "boolean", description: "Make a web file: your own HTML, CSS and JavaScript, run sandboxed. It opens on its own, and live inside any page through a portal (`--content` is its HTML)." }, { name: "database", type: "boolean", description: "Make a database. Use note db create to choose a starter." }, { name: "kanban", type: "boolean", description: "Make a kanban board (columns of cards, like Trello). It opens on its own, and live inside any page through a portal. Starts with To do · Doing · Done unless --columns says otherwise." }, { name: "columns", type: "string", description: "A new board's columns, comma separated (\"Backlog,This week,Done\"); \"week\" for Mon to Weekend, \"none\" for no columns.", placeholder: "LIST" }, ...contentFlags, ...docFlags, ...lookFlags],
   writes: true,
   dryRun: true,
   examples: ['etude note new "Algorithms" --icon 📘', 'etude note new "Week 1" --parent "Fall 2026/Algorithms" --md "# Greedy\\n\\n- exchange argument\\n- [ ] problem set 1"', 'etude note new "Term timeline" --web --content-file timeline.html', 'etude note new "Fall 2026" --folder', 'etude note new main.py --file --content-file ./main.py'],
@@ -191,6 +195,11 @@ command({
       if (ctx.dry) return { dryRun: true, parentId, kind, title: ctx.args.title };
       return ctx.e.folders.create(parentId!, { title: ctx.args.title, kind, icon: ctx.flags.icon ?? null, look: lookOf(ctx), unique: true, ...extra });
     };
+    if (ctx.flags.database) {
+      if (ctx.flags.pdf || ctx.flags.file || ctx.flags.web || ctx.flags.kanban || ctx.flags.canvas || ctx.flags.folder || docOf(ctx) !== undefined || contentOf(ctx) !== undefined) throw new CliError("a database holds its content in rows");
+      if (inFolder) return makeInFolder("database");
+      return ctx.e.notes.create({ title: ctx.args.title, parentId, icon: ctx.flags.icon ?? null, kind: "database", look: lookOf(ctx) });
+    }
     if (ctx.flags.pdf !== undefined) {
       if (inFolder) throw new CliError("a PDF can't be created inside a local folder via note new: copy the PDF file into the folder directly");
       if (docOf(ctx) !== undefined || ctx.flags.canvas) throw new CliError("a PDF note is its file: drop --text/--doc/--canvas");
@@ -290,6 +299,7 @@ command({
       return head + blockList(n.doc, mdContext(ctx)).map((b) => `[${b.n}${b.exact ? "" : "*"}] ${b.exact ? "" : `(${b.type}) `}${b.markdown || "(empty line)"}`.replace(/\n/g, "\n    ")).join("\n");
     }
     if (n.kind === "file" || n.kind === "web") return head + (ctx.flags.lines ? numberedText(n.content ?? "") : n.content ?? "");
+    if (n.kind === "database") return head + ctx.e.databases.export(n.id, "md");
     if (n.kind === "kanban") return head + boardToMarkdown(n.board!, (d) => docToMarkdown(d));
     if (n.kind === "folder") {
       if (isFsId(n.id)) return head + ctx.e.folders.children(n.id).map((c: any) => `${c.kind === "folder" ? `${c.title}/` : c.title} (${c.kind}) · ${c.id}`).join("\n");
@@ -319,7 +329,7 @@ const pathOf = (ctx: any, id: string) => notePaths(ctx.e.notes.list()).get(id);
 const editable = (ctx: any) => {
   const n = resolveAny(ctx, ctx.args.note);
   if (n.kind === "page" || n.kind === "file" || n.kind === "web") return n;
-  const hint = n.kind === "kanban" ? "use note kanban …" : n.kind === "canvas" ? "use note canvas …" : n.kind === "folder" ? "a folder has no body; make a page in it" : "a PDF is its file";
+  const hint = n.kind === "database" ? "use note db …" : n.kind === "kanban" ? "use note kanban …" : n.kind === "canvas" ? "use note canvas …" : n.kind === "folder" ? "a folder has no body; make a page in it" : "a PDF is its file";
   throw new CliError(`"${n.title}" is a ${n.kind}: ${hint}`);
 };
 const pageOf = (ctx: any) => {
@@ -596,9 +606,9 @@ command({
 
 command({
   name: "note portal",
-  summary: "Open a portal in a page: a window onto a web file (live), a canvas or a kanban board, at the end of the page or at --at. Edits to the note show through every portal to it.",
+  summary: "Open a portal in a page: a window onto a web file (live), a canvas, a kanban board or a database, at the end of the page or at --at. Edits to the note show through every portal to it.",
   args: [
-    { name: "note", description: "The web file, canvas or kanban board: id (or its start), exact title, or path.", required: true },
+    { name: "note", description: "The web file, canvas, kanban board or database: id (or its start), exact title, or path.", required: true },
     { name: "page", description: "The page the portal goes in: id (or its start), exact title, or path.", required: true },
   ],
   flags: [
@@ -617,7 +627,7 @@ command({
     const height = ctx.flags.height === undefined ? undefined : Number(ctx.flags.height);
     if (!isFsId(page.id) && !isFsId(target.id)) return ctx.e.notes.portal(page.id, target.id, { at, height });
     if (page.kind !== "page") throw new CliError("only a page can hold a portal");
-    if (target.kind !== "web" && target.kind !== "canvas" && target.kind !== "kanban") throw new CliError("a portal opens onto a web file, a canvas or a kanban board (pages are linked with [[links]])");
+    if (target.kind !== "web" && target.kind !== "canvas" && target.kind !== "kanban" && target.kind !== "database") throw new CliError("a portal opens onto a web file, a canvas, a kanban board or a database (pages are linked with [[links]])");
     if (target.archived) throw new CliError(`"${target.title}" is archived`);
     if (target.id === page.id) throw new CliError("a page can't hold a portal to itself");
     const attrs: Record<string, unknown> = { id: target.id, title: target.title };
@@ -626,7 +636,7 @@ command({
       if (!(h >= 80 && h <= 4000)) throw new CliError("height is 80 to 4000 px");
       attrs.height = h;
     }
-    const block = { type: target.kind === "web" ? "portal" : target.kind === "kanban" ? "kanbanEmbed" : "canvasEmbed", attrs };
+    const block = { type: target.kind === "web" ? "portal" : target.kind === "kanban" ? "kanbanEmbed" : target.kind === "database" ? "databaseEmbed" : "canvasEmbed", attrs };
     const content = [...(page.doc?.content ?? [])];
     const pos = at === undefined ? content.length : Math.max(0, Math.min(content.length, Math.floor(at)));
     content.splice(pos, 0, block);
@@ -772,6 +782,40 @@ command({
 });
 
 command({
+  name: "note import-notion",
+  summary: "Import a Notion Markdown & CSV ZIP into the Notebook.",
+  description: "In Notion, export as Markdown & CSV with subpages and all files included. Etude rebuilds pages, databases, row bodies, relations and media. Use --dry-run to preview the contents and warnings without adding notes or files.",
+  args: [{ name: "file", description: "The exported .zip file, or - for base64-encoded ZIP bytes on stdin.", required: true }],
+  flags: [{ name: "parent", type: "string", description: "Destination in the collection (note id, title or path)." }],
+  writes: true,
+  dryRun: "self",
+  examples: ["etude note import-notion workspace.zip --dry-run --json", 'etude note import-notion workspace.zip --parent "Research"'],
+  output: "{ rootId, createdIds, stats, warnings } (with dryRun: true for a preview)",
+  async run(ctx) {
+    const file = ctx.args.file;
+    const tooLarge = `Notion exports must be ${NOTION_MAX_UPLOAD / 1024 ** 2} MiB or smaller`;
+    let bytes: Buffer;
+    if (file === "-") {
+      const encoded = ctx.stdin().replace(/\s/g, "");
+      if (Buffer.byteLength(encoded, "base64") > NOTION_MAX_UPLOAD) throw new CliError(tooLarge, "validation");
+      if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
+        throw new CliError("pass the Notion ZIP as base64 on stdin", "validation");
+      bytes = Buffer.from(encoded, "base64");
+    } else {
+      const { statSync, readFileSync } = await import("node:fs");
+      const stat = statSync(file, { throwIfNoEntry: false });
+      if (!stat) throw new CliError(`no such file: ${file}`, "not_found");
+      if (!stat.isFile()) throw new CliError("choose a Notion ZIP file", "validation");
+      if (stat.size > NOTION_MAX_UPLOAD) throw new CliError(tooLarge, "validation");
+      bytes = readFileSync(file);
+    }
+    const parentId = ctx.flags.parent ? ctx.e.notes.resolve(ctx.flags.parent).id : null;
+    const result = ctx.e.importNotionZip(bytes, { parentId, dryRun: ctx.dry });
+    return ctx.dry ? { ...result, dryRun: true } : result;
+  },
+});
+
+command({
   name: "note tutorial",
   summary: "Add the Notes tutorial: a folder of pages that shows what Notes can do, each with a short Try it yourself, and the deck Notes::Notes showcase with its cards.",
   description:
@@ -802,7 +846,7 @@ command({
     const n = ctx.e.notes.resolve(ctx.args.note);
     const { sceneToExcalidraw } = await import("../../core/notes.ts");
     const { boardToMarkdown } = await import("../../core/kanban.ts");
-    const out = n.kind === "file" || n.kind === "web" ? (n.content ?? "") : n.kind === "kanban" ? boardToMarkdown(n.board!, (d) => docToMarkdown(d)) : n.kind === "canvas" ? JSON.stringify(sceneToExcalidraw(n.scene!, (m) => ctx.e.readMediaFile(m)), null, 2) : ctx.flags.format === "html" ? docToHtml(n.doc, n.title) : docToMarkdown(n.doc, n.title);
+    const out = n.kind === "database" ? ctx.e.databases.export(n.id, "md") : n.kind === "file" || n.kind === "web" ? (n.content ?? "") : n.kind === "kanban" ? boardToMarkdown(n.board!, (d) => docToMarkdown(d)) : n.kind === "canvas" ? JSON.stringify(sceneToExcalidraw(n.scene!, (m) => ctx.e.readMediaFile(m)), null, 2) : ctx.flags.format === "html" ? docToHtml(n.doc, n.title) : docToMarkdown(n.doc, n.title);
     if (ctx.flags.output) {
       const { writeFileSync } = await import("node:fs");
       writeFileSync(ctx.flags.output, out);
@@ -1086,5 +1130,162 @@ command({
     if (ctx.flags.done && ctx.flags["not-done"]) throw new CliError("--done or --not-done, not both");
     const board = editColumn(n.board, ctx.args.column, { name: ctx.flags.rename, color: ctx.flags.color, limit: ctx.flags.limit === undefined ? undefined : ctx.flags.limit === 0 ? null : ctx.flags.limit, done: ctx.flags.done ? true : ctx.flags["not-done"] ? false : undefined, at: ctx.flags.at, remove: !!ctx.flags.remove });
     return boardBrief(ctx.dry ? { ...n, board } : updateAny(ctx, n, { board }));
+  },
+});
+
+// ---------------------------------------------------------------- databases
+
+const dbArg = { name: "database", description: "Database note id, title, path or open folder file.", required: true };
+const dbKey = { name: "id", description: "Row, property, view or template id from note db show.", required: true };
+const dbData: FlagSpec = { name: "data", type: "string", description: "JSON object. A dash reads stdin.", placeholder: "JSON" };
+const dbOut = "the saved note, including database with properties, rows, views, templates and nextUniqueId";
+function dbInput(ctx: Ctx): Record<string, unknown> {
+  const raw = textInput(ctx, ctx.flags.data, undefined);
+  if (raw === undefined) return {};
+  const data = parseJson(raw, "--data");
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new CliError("--data must be a JSON object");
+  return data;
+}
+function databaseNote(ctx: Ctx) {
+  const n = resolveAny(ctx, ctx.args.database);
+  if (!n.database) throw new CliError(`"${n.title}" is not a database`, "validation");
+  return { ...n, database: n.database };
+}
+
+command({
+  name: "note db create",
+  summary: "Create a database from a starter or a complete version 1 JSON document.",
+  args: [{ name: "title", description: "New database title.", required: true }],
+  flags: [dbData,
+    { name: "parent", type: "string", description: "Parent note or open folder." },
+    { name: "icon", type: "string", description: "Note icon." },
+    { name: "template", type: "string", values: [...STARTERS], description: "Starter schema and views. Defaults to blank." },
+  ],
+  examples: ['etude note db create "Projects" --template tasks', 'etude note db create "Library" --parent Reading --data -'],
+  writes: true, dryRun: "self", output: dbOut,
+  run(ctx) {
+    const parentId = resolveParentId(ctx, ctx.flags.parent);
+    if (ctx.flags.data !== undefined && ctx.flags.template !== undefined) throw new CliError("choose --template or --data");
+    const database = ctx.flags.data === undefined ? emptyDatabase(ctx.flags.template) : checkDatabase(dbInput(ctx), checkDoc);
+    const input = { kind: "database" as const, title: ctx.args.title, icon: ctx.flags.icon, database };
+    if (ctx.dry) return { dryRun: true, parentId, ...input };
+    return isFsId(parentId) ? ctx.e.folders.create(parentId, input) : ctx.e.notes.create({ parentId, ...input });
+  },
+});
+
+command({
+  name: "note db show", summary: "Read a complete database, including archived rows and their pages.",
+  args: [dbArg], examples: ['etude note db show "Projects"'], output: "DatabaseDoc version 1",
+  run: (ctx) => databaseNote(ctx).database,
+});
+command({
+  name: "note db schema", summary: "Read the column definitions, saved views and row templates.",
+  args: [dbArg], examples: ['etude note db schema "Projects"'], output: "{ properties, views, activeViewId, templates, locked, description }",
+  run(ctx) {
+    const { properties, views, activeViewId, templates, locked, description } = databaseNote(ctx).database;
+    return { properties, views, activeViewId, templates, locked: !!locked, description };
+  },
+});
+command({
+  name: "note db row-show", summary: "Read one row, including its rich page.",
+  args: [dbArg, dbKey], examples: ['etude note db row-show "Projects" r1'], output: "{ id, icon, cover, props, doc, archived, created, updated, order, uniqueId }",
+  run(ctx) {
+    const row = databaseNote(ctx).database.rows.find((r) => r.id === ctx.args.id);
+    if (!row) throw new CliError("unknown database row", "not_found");
+    return row;
+  },
+});
+command({
+  name: "note db query", summary: "Search and evaluate rows, computed values, groups and calculations.",
+  args: [dbArg],
+  flags: [dbData,
+    { name: "view", type: "string", description: "Saved view id. Defaults to the active view." },
+    { name: "all", type: "boolean", description: "Ignore saved view filters and ordering." },
+    { name: "search", type: "string", description: "Find text in any property or the row page." },
+    { name: "archived", type: "boolean", description: "Only archived rows." },
+    { name: "filter", type: "string", description: "JSON rule {propertyId,operator,value} or nested group {op,rules}." },
+    { name: "sorts", type: "string", description: "JSON list of {propertyId,direction}." },
+  ],
+  description: "Pass view overrides as --data JSON. Use group, subgroup and calculations for per-group totals. Relation and rollup values use the current linked notes.",
+  examples: ['etude note db query Projects --view table --search draft', 'etude note db query Projects --filter \'{"propertyId":"estimate","operator":">","value":3}\''],
+  output: "{ rows, values, errors, groups, calculations }",
+  run(ctx) {
+    const input = dbInput(ctx);
+    for (const k of ["search", "archived", "all", "view"]) if (ctx.flags[k] !== undefined) input[k] = ctx.flags[k];
+    for (const k of ["filter", "sorts"]) if (ctx.flags[k] !== undefined) input[k] = parseJson(ctx.flags[k], "--" + k);
+    return ctx.e.databases.query(databaseNote(ctx).id, input);
+  },
+});
+
+const dbEdits: Record<DatabaseAction, [string, string]> = {
+  edit: ["Change the description, activeViewId or locked setting.", `--data '{"description":"This quarter"}'`],
+  "row-add": ["Add a row and its page. Use templateId in --data, null for blank.", `--title "First draft" --props '{"estimate":2}' --md "Check [[Outline]]"`],
+  "row-edit": ["Change a row. Merge props by property name or id, set archived to archive or restore.", `r1 --props '{"estimate":4}'`],
+  "row-rm": ["Permanently remove the row and page.", "r1 --yes"],
+  "prop-add": ["Add a property. Set options, formats, formulas and relation targets in --data.", "--name Budget --type number"],
+  "prop-edit": ["Rename or reconfigure a property.", "estimate --name Hours"],
+  "prop-rm": ["Remove a non-title property and its values.", "estimate --yes"],
+  "view-add": ["Add and activate a view.", '--name Schedule --layout calendar'],
+  "view-edit": ["Change a view, including its filters, ordering, grouping or layout.", `table --data '{"calculations":{"estimate":"sum"}}'`],
+  "view-rm": ["Remove one view, keeping its rows.", "gallery --yes"],
+  "template-add": ["Save a reusable row page, optionally the default.", `--name Review --data '{"isDefault":true}' --md "## Checklist"`],
+  "template-edit": ["Edit a row template.", 'review --name Checklist'],
+  "template-rm": ["Remove a template. Existing rows are unchanged.", "review --yes"],
+  "import-csv": ["Append CSV data, matching header names and inferring new properties.", "--csv -"],
+};
+for (const action of Object.keys(dbEdits) as DatabaseAction[]) {
+  const [summary, sample] = dbEdits[action];
+  const remove = action.endsWith("-rm");
+  const flags: FlagSpec[] = [];
+  if (action === "import-csv") {
+    flags.push({ name: "csv", type: "string", description: "CSV text, or a dash for stdin." }, { name: "csv-file", type: "string", description: "CSV file to import." });
+  } else if (!remove) {
+    flags.push(dbData);
+    if (action.startsWith("row-") || action.startsWith("template-")) {
+      flags.push({ name: "props", type: "string", description: "JSON cells by property id or name." }, { name: "md", type: "string", description: "Page as Markdown. A dash reads stdin." });
+    }
+    if (action.startsWith("row-")) flags.push({ name: "title", type: "string", description: "Row title." });
+    else if (action !== "edit") flags.push({ name: "name", type: "string", description: "Display name." });
+    if (action.startsWith("prop-")) flags.push({ name: "type", type: "string", values: [...PROPERTY_TYPES], description: "Property type." });
+    if (action.startsWith("view-")) flags.push({ name: "layout", type: "string", values: [...LAYOUTS], description: "View layout." });
+  }
+  command({
+    name: "note db " + action, summary,
+    args: remove || action.endsWith("-edit") ? [dbArg, dbKey] : [dbArg], flags,
+    writes: true, dryRun: true, confirm: remove,
+    examples: [`etude note db ${action} Projects ${sample}`], output: dbOut,
+    run(ctx) {
+      const n = databaseNote(ctx);
+      const input = dbInput(ctx);
+      for (const k of ["type", "name", "layout"]) if (ctx.flags[k] !== undefined) input[k] = ctx.flags[k];
+      if (ctx.flags.props !== undefined) input.props = parseJson(ctx.flags.props, "--props");
+      if (ctx.flags.title !== undefined) {
+        if (input.props !== undefined && (!input.props || Array.isArray(input.props) || typeof input.props !== "object")) throw new CliError("--props must be a JSON object");
+        input.props = { ...input.props, [n.database.properties.find((p) => p.type === "title")!.id]: ctx.flags.title };
+      }
+      const md = textInput(ctx, ctx.flags.md, undefined);
+      if (md !== undefined) input.doc = markdownToDoc(md, { page: mdContext(ctx).page });
+      if (action === "import-csv") input.csv = textInput(ctx, ctx.flags.csv, ctx.flags["csv-file"]) ?? ctx.stdin();
+      return ctx.e.databases.change(n.id, action, input, ctx.args.id, ctx.dry);
+    },
+  });
+}
+
+command({
+  name: "note db export", summary: "Export active rows as CSV or Markdown, or the entire database as JSON.",
+  args: [dbArg], flags: [
+    { name: "as", type: "string", values: ["csv", "json", "md"], default: "csv", description: "Export format." },
+    { name: "output", short: "o", type: "string", description: "Write to a file instead of stdout." },
+  ],
+  writes: true, examples: ["etude note db export Projects -o projects.csv", "etude note db export Projects --as md"],
+  output: "CSV, Markdown or JSON text, or { file } with -o",
+  async run(ctx) {
+    const text = ctx.e.databases.export(databaseNote(ctx).id, ctx.flags.as);
+    if (ctx.flags.output) {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(ctx.flags.output, text);
+      return { file: ctx.flags.output };
+    }
+    return text;
   },
 });

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { Code2, Ellipsis, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus, Search } from "lucide-react";
+import { Code2, Ellipsis, Database, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus, Search } from "lucide-react";
 import { api, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
@@ -80,6 +80,7 @@ function KindIcon({ n, size = 18 }: { n: PreviewNote; size?: number }) {
   if (n.kind === "folder" && !n.icon) return <Folder style={{ width: size - 2, height: size - 2 }} />;
   if (n.kind === "file" && !n.icon) return <FileCode2 style={{ width: size - 2, height: size - 2 }} />;
   if (n.kind === "web" && !n.icon) return <Code2 style={{ width: size - 2, height: size - 2 }} />;
+  if (n.kind === "database" && !n.icon) return <Database size={size - 2} />;
   if (n.kind === "kanban" && !n.icon) return <SquareKanban style={{ width: size - 2, height: size - 2 }} />;
   return <NoteIcon icon={n.icon} size={size} fallback={fallbackIcon(n)} />;
 }
@@ -229,6 +230,7 @@ function Block({ n }: { n: NoteDoc }) {
       return <p className="ns-details">▸ <Inline nodes={kids[0]?.content} /></p>;
     case "horizontalRule":
       return <hr />;
+    case "databaseEmbed": return <div className="ns-cardblock"><Database size={14} /> {String(n.attrs?.title || t("notes.kind.database"))}</div>;
     case "canvasEmbed":
     case "portal":
     case "htmlEmbed":
@@ -310,6 +312,8 @@ function Peek({ n, p }: { n: PreviewNote; p: NotePreview | undefined }) {
         {p?.head != null && <CodePeek code={p.head.split("\n").slice(0, 8).join("\n") || " "} lang="HTML" />}
       </div>
     );
+  if (n.kind === "database")
+    return <div className="ns-top">{head(true)}{p?.head?.split("\n").slice(0, 6).map((line, i) => <div className="truncate border-b border-border py-1" key={i}>{line}</div>)}</div>;
   if (n.kind === "kanban")
     return (
       <div className="ns-top">
@@ -401,6 +405,7 @@ export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin
 export interface StartActions {
   chat?(): void;
   page(): Promise<void>;
+  database(): void;
   board(): void;
   canvas(): void;
   file(): void;
@@ -409,6 +414,7 @@ export interface StartActions {
   tutorial(): void;
   importMd(): void;
   importVault(): void;
+  importNotion(): void;
   /** Open a folder from this computer, shown as it is (the desktop app and `etude serve`). */
   openFolder?: () => void;
   /** A web page in this tab (the desktop app only; without it there's no Web button). */
@@ -421,7 +427,7 @@ function StartMenus({ actions, first = false }: { actions: StartActions; first?:
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="ns-act" title={t("notes.start.importTooltip")}>
+          <button type="button" className="ns-act" title={t("notes.start.importNotes")}>
             <span className="ns-act-ic" aria-hidden><FolderInput className="size-4" /></span>
             <span className={first ? undefined : "truncate"}>{t(first ? "notes.start.importNotes" : "notes.start.import")}</span>
           </button>
@@ -429,6 +435,7 @@ function StartMenus({ actions, first = false }: { actions: StartActions; first?:
         <DropdownMenuContent align="center" className="w-64 [&_[role=menuitem]]:min-h-11">
           <DropdownMenuItem onSelect={actions.importMd}>{t("notes.start.importFiles")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={actions.importVault}>{t("notes.start.importVault")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={actions.importNotion}>{t("notes.notion.import")}</DropdownMenuItem>
           {actions.openFolder && <DropdownMenuItem onSelect={actions.openFolder}>{t("notes.start.openFolderNoImport")}</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -446,6 +453,7 @@ function StartMenus({ actions, first = false }: { actions: StartActions; first?:
               {actions.web && <DropdownMenuItem onSelect={actions.web}><Globe />{t("notes.kind.web")}</DropdownMenuItem>}
             </>
           )}
+          <DropdownMenuItem onSelect={actions.database}><Database />{t("notes.kind.database")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={actions.board}><SquareKanban />{t("notes.start.board")}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={actions.tutorial}>{t("notes.menu.tutorial")}</DropdownMenuItem>
@@ -562,7 +570,7 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
   // The previews for the cards on screen, in one request; asked again when one of them changes.
   const cardNotes = useMemo(() => [...pinned, ...jump], [pinned, jump]);
   const want = useMemo(
-    () => cardNotes.filter((n) => n.kind === "page" || n.kind === "file" || n.kind === "web" || n.kind === "kanban" || !n.kind),
+    () => cardNotes.filter((n) => n.kind === "page" || n.kind === "file" || n.kind === "web" || n.kind === "kanban" || n.kind === "database" || !n.kind),
     [cardNotes],
   );
   const previews = useNotePreviews(want);
@@ -666,7 +674,7 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
                   <span className="ns-row-ic"><KindIcon n={h.n} /></span>
                   <span className="ns-row-t"><Marked text={display(h.n)} marks={h.marks} /></span>
                   <span className="ns-row-p">{h.path}</span>
-                  <span className="ns-row-w">{h.n.kind === "pdf" ? t("notes.kind.pdf") : h.n.kind === "canvas" ? t("notes.kind.canvas") : h.n.kind === "folder" ? t("notes.kind.folder") : h.n.kind === "file" ? t("notes.kind.file") : h.n.kind === "web" ? t("notes.kind.web") : h.n.kind === "kanban" ? t("notes.kind.kanban") : ""}</span>
+                  <span className="ns-row-w">{h.n.kind === "pdf" ? t("notes.kind.pdf") : h.n.kind === "canvas" ? t("notes.kind.canvas") : h.n.kind === "folder" ? t("notes.kind.folder") : h.n.kind === "file" ? t("notes.kind.file") : h.n.kind === "web" ? t("notes.kind.web") : h.n.kind === "database" ? t("notes.kind.database") : h.n.kind === "kanban" ? t("notes.kind.kanban") : ""}</span>
                 </div>
               ))}
               <div

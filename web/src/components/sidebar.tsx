@@ -146,6 +146,7 @@ function NoteCreationItems({ run, context }: { run(action: NotesAction): void; c
       </Item>
       <Item onSelect={() => run("new-canvas")}>{t("shell.sidebar.notes.newCanvas")}</Item>
       <Item onSelect={() => run("new-web")}>{t("shell.sidebar.notes.newWebFile")}</Item>
+      <Item onSelect={() => run("new-database")}>{t("notes.menu.newDatabase")}</Item>
       <Item onSelect={() => run("new-kanban")}>{t("shell.sidebar.notes.newKanban")}</Item>
       <Item onSelect={() => run("new-file")}>{t("shell.sidebar.notes.newFile")}</Item>
       <Item onSelect={() => run("new-folder")}>{t("shell.sidebar.notes.newFolder")}</Item>
@@ -153,6 +154,7 @@ function NoteCreationItems({ run, context }: { run(action: NotesAction): void; c
       <Separator />
       <Item onSelect={() => run("import-md")}>{t("shell.sidebar.notes.importMd")}</Item>
       <Item onSelect={() => run("import-vault")}>{t("shell.sidebar.notes.importVault")}</Item>
+      <Item onSelect={() => run("import-notion")}>{t("notes.notion.import")}</Item>
       {!isLocal() && <Item onSelect={() => run("open-folder")}>{t("shell.sidebar.notes.openFolder")}</Item>}
     </>
   );

@@ -1,7 +1,7 @@
 // Pane tab strip and tab-group UI for the Notebook screen: custom group colour mixer,
 // collapsible group label chips, and the scrollable tab bar with pinned icons and context menus.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Code2, FileCode2, Loader2, X } from "lucide-react";
+import { Code2, Database, FileCode2, Loader2, X } from "lucide-react";
 import type { NoteSummary } from "@/lib/api";
 import { NoteIcon, NoteIconPicker } from "@/editor/note-icon";
 import { hexToHsv, hsvToHex, useDrag, type Hsv } from "@/components/accent-wheel";
@@ -548,7 +548,7 @@ export function NoteTabs({ pane, node, groupAct, iconAct, tabs, all, current, on
                     </PopoverContent>
                   </Popover>
                 )}
-                <span className="note-tab-icon" aria-hidden>{chat?.busy ? <Loader2 className="size-3.5 animate-spin" /> : own ? <NoteIcon icon={own} size={18} /> : chat ? <AgentAvatar profile={profileFrom(profiles, chat.profile || null)} size={16} /> : screen ? screenIcon(screen, "size-3.5") : isWebTab(tid) ? <WebTabIcon meta={web} /> : start ? <StartTabIcon /> : isFile(n) && !n.icon ? <FileCode2 className="size-3.5" /> : isWeb(n) && !n.icon ? <Code2 className="size-3.5" /> : <NoteIcon icon={n.icon} size={15} />}</span>
+                <span className="note-tab-icon" aria-hidden>{chat?.busy ? <Loader2 className="size-3.5 animate-spin" /> : own ? <NoteIcon icon={own} size={18} /> : chat ? <AgentAvatar profile={profileFrom(profiles, chat.profile || null)} size={16} /> : screen ? screenIcon(screen, "size-3.5") : isWebTab(tid) ? <WebTabIcon meta={web} /> : start ? <StartTabIcon /> : isFile(n) && !n.icon ? <FileCode2 className="size-3.5" /> : isWeb(n) && !n.icon ? <Code2 className="size-3.5" /> : n.kind === "database" && !n.icon ? <Database className="size-3.5" /> : <NoteIcon icon={n.icon} size={15} />}</span>
                 <span className={cn("note-tab-title min-w-0 flex-1 truncate", !n.title.trim() && "text-muted-foreground")}>{title}</span>
                 <button
                   type="button"

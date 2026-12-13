@@ -26,6 +26,7 @@ function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) 
   const kind = String(node.attrs.kind ?? "note");
   const at = Math.max(0, CALLOUTS.findIndex((c) => c.kind === kind));
   const c = CALLOUTS[at];
+  const icon = typeof node.attrs.icon === "string" && node.attrs.icon || c.icon;
   const label = t(`notes.editor.callout.kind.${c.kind}`);
   const resize = useFlexibleBlockResize({
     editor,
@@ -57,14 +58,14 @@ function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) 
             onMouseDown={(e) => {
               e.preventDefault();
               if (!editor.isEditable) return;
-              updateAttributes({ kind: CALLOUTS[(at + 1) % CALLOUTS.length].kind });
+              updateAttributes({ icon: null, kind: CALLOUTS[(at + 1) % CALLOUTS.length].kind });
             }}
           >
-            {c.icon}
+            {icon}
           </button>
         ) : (
           <span contentEditable={false} className="note-callout-icon" aria-label={label}>
-            {c.icon}
+            {icon}
           </span>
         )}
         <NodeViewContent className="note-callout-body" />
@@ -82,6 +83,7 @@ export const Callout = Node.create({
   addAttributes() {
     return {
       kind: { default: "note" },
+      icon: { default: null },
       ...BLOCK_BOX_ATTRS,
     };
   },

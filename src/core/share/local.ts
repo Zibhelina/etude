@@ -160,7 +160,7 @@ export function stateOf(r: any, rootId: string): NoteState {
     archived: !!r.archived,
     doc: parse(r.doc, { type: "doc", content: [] }),
     // A kanban board lives in the scene column too.
-    scene: kind === "canvas" || kind === "kanban" ? parse(r.scene, null) : null,
+    scene: kind === "canvas" || kind === "kanban" || kind === "database" ? parse(r.scene, null) : null,
     content: hasContent(kind) ? String(r.text ?? "") : null,
     file: kind === "pdf" ? (r.file ?? null) : null,
   };

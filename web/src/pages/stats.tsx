@@ -4,7 +4,7 @@
 // (Leitner) has due dates and ratings but no recall, a drill is measured by its runs.
 import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { studyRemainingCounts } from "@/lib/study-counts";
-import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, ChevronDown, Clock3, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Shapes, SquareKanban, Target, Timer, TrendingDown, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, ChevronDown, Clock3, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Shapes, SquareKanban, Database, Target, Timer, TrendingDown, type LucideIcon } from "lucide-react";
 import { useDeckComposer } from "./deck-helpers";
 import "./collection-empty.css";
 import { toast } from "sonner";
@@ -1390,12 +1390,13 @@ function RatedBody({ stats: s, d, deck, summary }: { stats: Stats; d: D; deck: s
 
 // ------------------------------------------------------------------ activity (Settings → Privacy → Activity)
 
-const ACT_ICON: Record<ActivityKind, typeof FileText> = { page: FileText, file: FileCode, pdf: BookOpen, canvas: Shapes, kanban: SquareKanban, web: Globe, chat: MessageCircle, screen: Library };
+const ACT_ICON: Record<ActivityKind, typeof FileText> = { page: FileText, file: FileCode, pdf: BookOpen, canvas: Shapes, kanban: SquareKanban, database: Database, web: Globe, chat: MessageCircle, screen: Library };
 const ACT_KIND_KEY: Record<ActivityKind, string> = {
   page: "stats.activity.kind.page",
   file: "stats.activity.kind.file",
   pdf: "stats.activity.kind.pdf",
   canvas: "stats.activity.kind.canvas",
+  database: "notes.kind.database",
   kanban: "stats.activity.kind.kanban",
   web: "stats.activity.kind.web",
   chat: "stats.activity.kind.chat",
@@ -1405,7 +1406,7 @@ const ACT_KIND_KEY: Record<ActivityKind, string> = {
 const ACT_GROUPS: { key: string; labelKey: string; color: string; kinds?: ActivityKind[]; screens?: string[] }[] = [
   { key: "pages", labelKey: "stats.activity.group.pages", color: "var(--highlight)", kinds: ["page"] },
   { key: "files", labelKey: "stats.activity.group.files", color: "var(--new)", kinds: ["file", "pdf", "web"] },
-  { key: "boards", labelKey: "stats.activity.group.boards", color: "var(--hard)", kinds: ["canvas", "kanban"] },
+  { key: "boards", labelKey: "stats.activity.group.boards", color: "var(--hard)", kinds: ["canvas", "kanban", "database"] },
   { key: "ask", labelKey: "stats.activity.group.ask", color: "var(--learn)", kinds: ["chat"] },
   { key: "study", labelKey: "stats.activity.group.study", color: "color-mix(in oklab, var(--highlight) 50%, var(--card))", screens: ["study", "watch"] },
   { key: "rest", labelKey: "stats.activity.group.rest", color: "var(--stats-ink-bar)", screens: [] },

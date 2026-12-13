@@ -15,10 +15,12 @@ import { dropEmptyText } from "./doc-clean.ts";
 import { findByPath } from "./notes-edit.ts";
 import { boardDocs, boardText, checkBoard, emptyBoard, type KanbanBoard, type KanbanTemplate } from "./kanban.ts";
 import type { DocNode } from "./notes-md.ts";
+import { databaseDocs, databaseText, checkDatabase, emptyDatabase, rowTitle, type DatabaseDoc, type DatabaseStarter } from "./database.ts";
+import { prepareDatabase, projectRelations, type MirrorDatabase } from "./database-relations.ts";
 export type { DocNode };
 
 /** A page you write in, or a folder that only holds pages (it has no body of its own). */
-export type NoteKind = "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban";
+export type NoteKind = "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban" | "database";
 
 export interface NoteSummary {
   id: string;
@@ -67,6 +69,7 @@ export interface Note extends NoteSummary {
   content: string | null;
   /** A kanban board's columns and cards (null on everything else). */
   board: KanbanBoard | null;
+  database: DatabaseDoc | null;
 }
 
 /**
@@ -249,7 +252,7 @@ export function docText(doc: DocNode): string {
     if (n.type === "noteLink") return void line.push(String(n.attrs?.label || n.attrs?.title || ""));
     if (n.type === "mathInline") return void line.push(String(n.attrs?.latex ?? ""));
     if (n.type === "mathBlock") return void out.push(String(n.attrs?.latex ?? ""));
-    if (n.type === "canvasEmbed" || n.type === "portal" || n.type === "kanbanEmbed") return void (n.attrs?.title && out.push(String(n.attrs.title)));
+    if (n.type === "canvasEmbed" || n.type === "portal" || n.type === "kanbanEmbed" || n.type === "databaseEmbed") return void (n.attrs?.title && out.push(String(n.attrs.title)));
     const kids = n.content ?? [];
     if (BLOCKS.has(n.type) && kids.every((k) => k.type === "text" || k.type === "hardBreak" || !BLOCKS.has(k.type))) {
       const l: string[] = [];
@@ -347,9 +350,10 @@ function checkKind(k: unknown): NoteKind {
   if (k === "file") return "file";
   if (k === "web") return "web";
   if (k === "kanban") return "kanban";
-  throw new EtudeError('a note is a "page", a "folder", a "canvas", a "pdf", a "file", a "web" or a "kanban"');
+  if (k === "database") return "database";
+  throw new EtudeError('a note is a "page", a "folder", a "canvas", a "pdf", a "file", a "web", a "kanban" or a "database"');
 }
-const kindOf = (k: unknown): NoteKind => (k === "folder" ? "folder" : k === "canvas" ? "canvas" : k === "pdf" ? "pdf" : k === "file" ? "file" : k === "web" ? "web" : k === "kanban" ? "kanban" : "page");
+const kindOf = (k: unknown): NoteKind => (k === "folder" ? "folder" : k === "canvas" ? "canvas" : k === "pdf" ? "pdf" : k === "file" ? "file" : k === "web" ? "web" : k === "kanban" ? "kanban" : k === "database" ? "database" : "page");
 /** Notes whose body is text kept exactly as written: a file (code, LaTeX) and a web file (its HTML). */
 const hasContent = (k: NoteKind) => k === "file" || k === "web";
 const PDF_FILE = /^files\/[0-9a-f]{64}\.pdf$/;
@@ -391,6 +395,7 @@ export class Notes {
   moveGuard: ((id: string, parentId: string | null, subtree: string[]) => void) | null = null;
   /** Which notes sit in a shared space (all of them with null). */
   shareOf: ((ids: string[] | null) => Map<string, NoteShare>) | null = null;
+  mirrorDatabase?: MirrorDatabase;
   private cachedTreeStamp: { dbStamp: string; stamp: string } | null = null;
   constructor(db: Db) {
     this.db = db;
@@ -452,11 +457,11 @@ export class Notes {
     return out;
   }
 
-  /** Every kanban board that's neither archived nor under an archived note, with its board as stored (unchecked). */
+  /** Every kanban board or database that's neither archived nor under an archived note, with its board as stored (unchecked). */
   liveBoards(): { id: string; title: string; scene: string | null }[] {
     return this.db.all<{ id: string; title: string; scene: string | null }>(
       `WITH RECURSIVE gone(id) AS (SELECT id FROM notes WHERE archived = 1 UNION SELECT n.id FROM notes n JOIN gone g ON n.parent_id = g.id)
-       SELECT id, title, scene FROM notes WHERE kind = 'kanban' AND id NOT IN (SELECT id FROM gone)`,
+       SELECT id, title, scene FROM notes WHERE kind IN ('kanban', 'database') AND id NOT IN (SELECT id FROM gone)`,
     );
   }
 
@@ -469,7 +474,7 @@ export class Notes {
     const doc = JSON.parse(r.doc);
     const summary = row(r);
     if (summary.kind === "page" && summary.empty) summary.empty = emptyPage(doc);
-    return { ...this.annotate([summary])[0], doc, text: r.text, scene: r.kind === "canvas" ? (r.scene ? JSON.parse(r.scene) : emptyScene()) : null, file: r.kind === "pdf" ? (r.file ?? null) : null, content: hasContent(kindOf(r.kind)) ? String(r.text ?? "") : null, board: r.kind === "kanban" ? (r.scene ? JSON.parse(r.scene) : emptyBoard()) : null };
+    return { ...this.annotate([summary])[0], doc, text: r.text, scene: r.kind === "canvas" ? (r.scene ? JSON.parse(r.scene) : emptyScene()) : null, file: r.kind === "pdf" ? (r.file ?? null) : null, content: hasContent(kindOf(r.kind)) ? String(r.text ?? "") : null, board: r.kind === "kanban" ? (r.scene ? JSON.parse(r.scene) : emptyBoard()) : null, database: r.kind === "database" ? JSON.parse(r.scene) : null };
   }
 
   /** Lightweight timestamp lookup without loading or JSON-parsing the note body or canvas scene. */
@@ -522,6 +527,11 @@ export class Notes {
       const kind = kindOf(r.kind);
       if (hasContent(kind)) {
         out.push({ id, kind, blocks: [], head: String(r.text ?? "").split("\n").slice(0, 10).map((l: string) => l.slice(0, 160)).join("\n") });
+        continue;
+      }
+      if (kind === "database") {
+        const d = this.get(id).database!;
+        out.push({ id, kind, blocks: [], head: d.rows.filter((r) => !r.archived).slice(0, 8).map((r) => rowTitle(d, r).slice(0, 160)).join("\n") });
         continue;
       }
       if (kind === "kanban") {
@@ -593,7 +603,7 @@ export class Notes {
     if (parent.archived) throw new EtudeError("restore the parent from the archive first", 409);
   }
 
-  create(input: { title?: string; parentId?: string | null; doc?: unknown; icon?: string | null; look?: unknown; after?: string | null; kind?: NoteKind; scene?: unknown; file?: unknown; content?: unknown; board?: unknown; template?: KanbanTemplate | string[] } = {}): Note {
+  create(input: { title?: string; parentId?: string | null; doc?: unknown; icon?: string | null; look?: unknown; after?: string | null; kind?: NoteKind; scene?: unknown; file?: unknown; content?: unknown; board?: unknown; database?: unknown; template?: KanbanTemplate | DatabaseStarter | string[] } = {}, opts: { relocating?: boolean; id?: string } = {}): Note {
     return this.db.tx(() => {
       const parent = input.parentId || null;
       if (parent) this.checkParent(parent);
@@ -612,9 +622,14 @@ export class Notes {
       const scene = kind === "canvas" ? (input.scene === undefined ? emptyScene() : checkScene(input.scene)) : null;
       if (kind === "kanban" && input.doc !== undefined) throw new EtudeError("a kanban board has a board (columns and cards), not a doc");
       if (kind !== "kanban" && input.board !== undefined) throw new EtudeError('only a kanban board has a board (make it with kind "kanban")');
-      const board = kind === "kanban" ? (input.board === undefined ? emptyBoard(input.template) : checkBoard(input.board, checkDoc)) : null;
+      const board = kind === "kanban" ? (input.board === undefined ? emptyBoard(input.template as KanbanTemplate | string[] | undefined) : checkBoard(input.board, checkDoc)) : null;
+      if (kind === "database" && input.doc !== undefined) throw new EtudeError("a database holds its pages in rows");
+      if (kind !== "database" && input.database !== undefined) throw new EtudeError("only a database has rows");
+      const database = kind === "database" ? checkDatabase(input.database === undefined ? emptyDatabase(input.template as DatabaseStarter | undefined) : input.database, checkDoc) : null;
       const doc = input.doc === undefined ? { type: "doc", content: [] } : checkDoc(input.doc);
-      const id = randomUUID();
+      // Bulk imports reserve ids before resolving forward references.
+      const id = opts.id ?? randomUUID();
+      if (database) prepareDatabase(database, null);
       const t = now();
       let position: number;
       const after = input.after ? this.db.get("SELECT position FROM notes WHERE id = ? AND parent_id IS ?", input.after, parent) : null;
@@ -624,10 +639,11 @@ export class Notes {
       } else position = (this.db.get("SELECT MAX(position) AS p FROM notes WHERE parent_id IS ?", parent)?.p ?? -1) + 1;
       this.db.run(
         "INSERT INTO notes (id, kind, parent_id, title, icon, look, doc, scene, file, text, position, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        id, kind, parent, cleanTitle(input.title ?? ""), cleanIcon(input.icon ?? null), lookJson(input.look), JSON.stringify(doc), scene ? JSON.stringify(scene) : board ? JSON.stringify(board) : null, file, content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : docText(doc as DocNode), position, t, t,
+        id, kind, parent, cleanTitle(input.title ?? ""), cleanIcon(input.icon ?? null), lookJson(input.look), JSON.stringify(doc), scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : database ? databaseText(database, docText) : docText(doc as DocNode), position, t, t,
       );
-      this.writeLinks(id, board ? boardDocs(board) : (doc as DocNode));
+      this.writeLinks(id, board ? boardDocs(board) : database ? databaseDocs(database) : (doc as DocNode));
       this.claimLinks(id);
+      if (database && !opts.relocating) this.mirrorDatabase?.(id, null, database);
       return this.get(id);
     });
   }
@@ -637,14 +653,17 @@ export class Notes {
    * someone else since (the CLI, an agent, another window) refuses with 409, so the open editor can
    * merge instead of writing over it. Without `base` the change always goes in, as before.
    */
-  update(id: string, patch: { title?: string; doc?: unknown; icon?: string | null; look?: unknown; kind?: NoteKind; scene?: unknown; content?: unknown; board?: unknown; base?: unknown }): Note {
+  update(id: string, patch: { title?: string; doc?: unknown; icon?: string | null; look?: unknown; kind?: NoteKind; scene?: unknown; content?: unknown; board?: unknown; database?: unknown; base?: unknown }, opts: { relocating?: boolean; mirrored?: boolean } = {}): Note {
     return this.db.tx(() => {
       const cur = this.get(id);
       this.guard([id]);
       if (patch.base !== undefined && patch.base !== null && typeof patch.base !== "string") throw new EtudeError("base must be the page's updated time");
-      if (typeof patch.base === "string" && (patch.doc !== undefined || patch.scene !== undefined || patch.content !== undefined || patch.board !== undefined) && patch.base !== cur.updated) {
+      if (typeof patch.base === "string" && (patch.doc !== undefined || patch.scene !== undefined || patch.content !== undefined || patch.board !== undefined || patch.database !== undefined) && patch.base !== cur.updated) {
         throw Object.assign(new EtudeError("this page was changed somewhere else since it was opened", 409), { code: "changed" });
       }
+      if (patch.kind !== undefined && (cur.kind === "database") !== (patch.kind === "database")) throw new EtudeError("a database stays a database");
+      if (patch.database !== undefined && cur.kind !== "database") throw new EtudeError("only a database has rows");
+      if (patch.doc !== undefined && cur.kind === "database") throw new EtudeError("a database holds its pages in rows");
       if (patch.scene !== undefined && cur.kind !== "canvas") throw new EtudeError("only a canvas has a scene");
       if (patch.doc !== undefined && cur.kind === "canvas") throw new EtudeError("a canvas has a scene, not a doc");
       if (patch.kind !== undefined && (cur.kind === "canvas") !== (patch.kind === "canvas")) throw new EtudeError("a canvas stays a canvas");
@@ -691,13 +710,21 @@ export class Notes {
         sets.push("scene = ?", "text = ?");
         vals.push(JSON.stringify(board), boardText(board, docText));
       }
+      const database = patch.database === undefined ? null : checkDatabase(patch.database, checkDoc);
+      if (database) {
+        prepareDatabase(database, cur.database, opts.relocating);
+        sets.push("scene = ?", "text = ?");
+        vals.push(JSON.stringify(database), databaseText(database, docText));
+      }
       if (!sets.length) return this.get(id);
       sets.push("updated = ?");
       vals.push(nextRevision(cur.updated));
       this.db.run(`UPDATE notes SET ${sets.join(", ")} WHERE id = ?`, ...vals, id);
       if (validatedDoc) this.writeLinks(id, validatedDoc);
       if (board) this.writeLinks(id, boardDocs(board));
+      if (database) this.writeLinks(id, databaseDocs(database));
       if (patch.title !== undefined) this.claimLinks(id);
+      if (database && !opts.mirrored && !opts.relocating) this.mirrorDatabase?.(id, cur.database, database);
       return this.get(id);
     });
   }
@@ -761,7 +788,7 @@ export class Notes {
       this.guard([pageId]);
       const target = this.get(targetId);
       if (page.kind !== "page") throw new EtudeError("only a page can hold a portal");
-      if (target.kind !== "web" && target.kind !== "canvas" && target.kind !== "kanban") throw new EtudeError("a portal opens onto a web file, a canvas or a kanban board (pages are linked with [[links]])");
+      if (target.kind !== "web" && target.kind !== "canvas" && target.kind !== "kanban" && target.kind !== "database") throw new EtudeError("a portal opens onto a web file, a canvas, a kanban board or a database (pages are linked with [[links]])");
       if (target.archived) throw new EtudeError(`"${target.title}" is archived`);
       if (target.id === page.id) throw new EtudeError("a page can't hold a portal to itself");
       const attrs: Record<string, unknown> = { id: target.id, title: target.title };
@@ -770,7 +797,7 @@ export class Notes {
         if (!(h >= 80 && h <= 4000)) throw new EtudeError("height is 80 to 4000 px");
         attrs.height = h;
       }
-      const block: DocNode = { type: target.kind === "web" ? "portal" : target.kind === "kanban" ? "kanbanEmbed" : "canvasEmbed", attrs };
+      const block: DocNode = { type: target.kind === "web" ? "portal" : target.kind === "kanban" ? "kanbanEmbed" : target.kind === "database" ? "databaseEmbed" : "canvasEmbed", attrs };
       const content = [...(page.doc.content ?? [])];
       const at = opts.at === undefined ? content.length : Math.max(0, Math.min(content.length, Math.floor(opts.at)));
       content.splice(at, 0, block);
@@ -804,7 +831,7 @@ export class Notes {
     const walk = (n: DocNode) => {
       if (n.type === "noteLink") this.db.run("INSERT INTO note_links (from_id, to_id, to_title) VALUES (?, ?, ?)", id, (n.attrs?.id as string) || null, String(n.attrs?.title ?? ""));
       // A portal counts as a link, so a web file or canvas lists the pages it shows in.
-      if ((n.type === "canvasEmbed" || n.type === "portal" || n.type === "kanbanEmbed") && typeof n.attrs?.id === "string" && n.attrs.id) this.db.run("INSERT INTO note_links (from_id, to_id, to_title) VALUES (?, ?, ?)", id, n.attrs.id, String(n.attrs?.title ?? ""));
+      if ((n.type === "canvasEmbed" || n.type === "portal" || n.type === "kanbanEmbed" || n.type === "databaseEmbed") && typeof n.attrs?.id === "string" && n.attrs.id) this.db.run("INSERT INTO note_links (from_id, to_id, to_title) VALUES (?, ?, ?)", id, n.attrs.id, String(n.attrs?.title ?? ""));
       n.content?.forEach(walk);
     };
     walk(doc);
@@ -822,6 +849,15 @@ export class Notes {
       if (s && (s.readonly || shared.get(id)?.space !== s.space)) continue;
       const r = this.db.get("SELECT kind, doc, scene, updated FROM notes WHERE id = ?", from_id);
       if (!r) continue;
+      if (r.kind === "database" && r.scene) {
+        const database = JSON.parse(r.scene) as DatabaseDoc;
+        const docs = databaseDocs(database);
+        if (resolveLinks(docs, (t) => (t.toLowerCase() === title.toLowerCase() ? id : null))) {
+          this.db.run("UPDATE notes SET scene = ?, updated = ? WHERE id = ?", JSON.stringify(database), now(), from_id);
+          this.writeLinks(from_id, docs);
+        }
+        continue;
+      }
       // A board's links are on its cards' pages.
       if (r.kind === "kanban" && r.scene) {
         const board = JSON.parse(r.scene) as KanbanBoard;
@@ -1032,10 +1068,11 @@ export class Notes {
     const doc = kind === "page" && s.doc != null ? checkDoc(s.doc) : { type: "doc", content: [] };
     const scene = kind === "canvas" ? (s.scene == null ? emptyScene() : checkScene(s.scene)) : null;
     const board = kind === "kanban" ? (s.scene == null ? emptyBoard() : checkBoard(s.scene, checkDoc)) : null;
+    const database = kind === "database" ? checkDatabase(s.scene, checkDoc) : null;
     const content = hasContent(kind) ? checkContent(s.content ?? "") : null;
     const file = kind === "pdf" ? checkPdfFile(s.file) : null;
-    const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : docText(doc as DocNode);
-    const cols = { kind, title: cleanTitle(s.title), icon: cleanIcon(s.icon), look: lookJson(s.look), archived: s.archived ? 1 : 0, doc: JSON.stringify(doc), scene: scene ? JSON.stringify(scene) : board ? JSON.stringify(board) : null, file, text, updated: now() };
+    const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : database ? databaseText(database, docText) : docText(doc as DocNode);
+    const cols = { kind, title: cleanTitle(s.title), icon: cleanIcon(s.icon), look: lookJson(s.look), archived: s.archived ? 1 : 0, doc: JSON.stringify(doc), scene: scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, text, updated: now() };
     const previous = this.db.get("SELECT updated FROM notes WHERE id = ?", id);
     if (previous) {
       cols.updated = nextRevision(previous.updated);
@@ -1049,7 +1086,7 @@ export class Notes {
         id, kind, parent, cols.title, cols.icon, cols.look, cols.doc, cols.scene, file, text, Math.trunc(position) || 0, cols.archived, cols.updated, cols.updated,
       );
     }
-    this.writeLinks(id, board ? boardDocs(board) : (doc as DocNode));
+    this.writeLinks(id, board ? boardDocs(board) : database ? databaseDocs(database) : (doc as DocNode));
   }
 
   /**
@@ -1065,12 +1102,14 @@ export class Notes {
       const raw = typeof r.scene === "string" ? JSON.parse(r.scene) : r.scene;
       const scene = kind === "canvas" ? (raw == null ? emptyScene() : checkScene(raw)) : null;
       const board = kind === "kanban" ? (raw == null ? emptyBoard() : checkBoard(raw, checkDoc)) : null;
+      if (kind === "database" && r.databaseRelations) projectRelations(raw, r.databaseRelations);
+      const database = kind === "database" ? checkDatabase(raw, checkDoc) : null;
       const content = hasContent(kind) ? checkContent(r.text ?? "") : null;
       const file = kind === "pdf" ? checkPdfFile(r.file) : null;
-      const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : docText(doc as DocNode);
+      const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : database ? databaseText(database, docText) : docText(doc as DocNode);
       const stamp = (v: unknown) => (typeof v === "string" && v ? v : now());
-      cols = { kind, parent_id: typeof r.parent_id === "string" && r.parent_id !== id ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene ? JSON.stringify(scene) : board ? JSON.stringify(board) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
-      links = board ? boardDocs(board) : (doc as DocNode);
+      cols = { kind, parent_id: typeof r.parent_id === "string" && r.parent_id !== id ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
+      links = board ? boardDocs(board) : database ? databaseDocs(database) : (doc as DocNode);
     } catch {
       return false;
     }

@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { ChevronsRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
+import { ChevronRight, ChevronsRight, Code2, Database, FileCode2, FilePlus2, FolderInput, FolderPlus, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
@@ -18,6 +18,8 @@ import type { NoteEditorHandle } from "@/editor/note-editor";
 import { merge3, mergeDocs } from "../../../src/core/doc-merge.ts";
 import { holdReload } from "@/lib/live-reload";
 import { clearLatestBoard, kanbanChanged, latestBoard, markBoardSaved, syncLatestBoard } from "@/editor/kanban-board";
+import { NotionImportDialog } from "@/components/notion-import-dialog";
+import { CreateDatabaseDialog } from "@/editor/database/setup";
 import { saveBoardPatch } from "@/editor/kanban-events";
 import { webChanged } from "@/editor/note-portal";
 import { uploadPdf } from "@/editor/note-embed";
@@ -88,6 +90,7 @@ import {
   CanvasView,
   FileView,
   FolderView,
+  DatabaseNoteView,
   KanbanNoteView,
   NewFileDialog,
   NotebookBack,
@@ -244,12 +247,13 @@ type PaneCtx = {
   /** A pane's zoom: a step in (1), out (-1), or back to 100% (0). */
   zoom(pane: string, by: ZoomBy): void;
   missing(pane: string, id: string): void;
-  add(parentId: string | null, kind?: "page" | "canvas" | "file" | "web" | "kanban", title?: string, unique?: boolean): Promise<void>;
+  add(parentId: string | null, kind?: "page" | "canvas" | "file" | "web" | "kanban" | "database", title?: string, unique?: boolean): Promise<void>;
   addFolder(parentId: string | null): Promise<void>;
   setKind(n: NoteSummary, kind: "page" | "folder"): Promise<void>;
   setOpen(id: string, on: boolean): void;
   reload(): Promise<void>;
   importVault(): void;
+  importNotion(): void;
   /** Open a folder from this computer (not there in the web edition or on a phone). */
   openFolder?: () => void;
   addTutorial(): void;
@@ -279,6 +283,7 @@ function startActions(ctx: PaneCtx, pane: string): StartActions {
     // Replace the invoking tab. An untitled page starts with focus in its title editor.
     page: () => ctx.createFromStart(pane, "", false),
     canvas: () => void ctx.add(null, "canvas"),
+    database: () => void ctx.add(null, "database"),
     board: () => void ctx.add(null, "kanban"),
     file: ctx.newFile,
     folder: () => void ctx.addFolder(null),
@@ -286,6 +291,7 @@ function startActions(ctx: PaneCtx, pane: string): StartActions {
     tutorial: ctx.addTutorial,
     importMd: ctx.importMd,
     importVault: ctx.importVault,
+    importNotion: ctx.importNotion,
     openFolder: ctx.openFolder,
     web: canWebTabs() ? () => ctx.pick(pane, webTabs.create(WEB_HOME), "replace") : undefined,
   };
@@ -1092,6 +1098,12 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
             />
           ) : shown && isWeb(shown) ? (
             <WebNoteView key={`${shown.id}:${rev}`} note={shown} all={list ?? []} saveState={saver.state} onPick={onPick} onContent={(content) => queueSave(shown.id, { content })} onBack={back} />
+          ) : shown?.kind === "database" && shown.database ? (
+            <DatabaseNoteView key={shown.id} note={shown} all={list ?? []} links={links} onBack={back} onPick={onPick}
+              onSaved={(fresh) => {
+                ctx.cacheNote(fresh);
+                ctx.patchRow(fresh.id, { title: fresh.title, icon: fresh.icon, updated: fresh.updated, ...(fresh.local ? { local: fresh.local } : {}) });
+              }} />
           ) : shown && isKanban(shown) ? (
             <KanbanNoteView
               key={shown.id}
@@ -1265,6 +1277,8 @@ export function NotesPage({
   hasTreeDemandRef.current = hasTreeDemand;
   const [renaming, setRenaming] = useState<string | null>(null);
   // New file asks for its name first: undefined = closed, otherwise the parent it goes in.
+  const [notionOpen, setNotionOpen] = useState(false);
+  const [newDatabaseIn, setNewDatabaseIn] = useState<string | null>();
   const [newFileIn, setNewFileIn] = useState<string | null | undefined>(undefined);
   // A note just made, handed to the pane that opens it so it shows without a reload.
   const primed = useRef(new Map<string, Note>()).current;
@@ -2231,8 +2245,9 @@ export function NotesPage({
     }
   }, [reload, setOpen, phone]);
   const add = useCallback(
-    async (parentId: string | null, kind: "page" | "canvas" | "file" | "web" | "kanban" = "page", title = "", unique = false) => {
+    async (parentId: string | null, kind: "page" | "canvas" | "file" | "web" | "kanban" | "database" = "page", title = "", unique = false) => {
       try {
+        if (kind === "database") return setNewDatabaseIn(parentId);
         const n = await api.createNote({ title, parentId, kind, ...(unique ? { unique: true } : {}) });
         if (parentId) setOpen(parentId, true);
         await reload();
@@ -2696,6 +2711,7 @@ export function NotesPage({
     const make: MenuEntry[] = [
       { label: tr("notes.menu.newPage"), onSelect: () => void add(n.id) },
       { label: tr("notes.menu.newCanvas"), onSelect: () => void add(n.id, "canvas") },
+      { label: tr("notes.menu.newDatabase"), onSelect: () => void add(n.id, "database") },
       { label: tr("notes.menu.newKanban"), onSelect: () => void add(n.id, "kanban") },
       { label: tr("notes.menu.newWebFile"), onSelect: () => void add(n.id, "web") },
       { label: tr("notes.menu.newMarkdownFile"), onSelect: () => void add(n.id, "file", "Untitled.md", true) },
@@ -2771,13 +2787,14 @@ export function NotesPage({
       { label: tr("notes.menu.newCanvasInside"), onSelect: () => void add(n.id, "canvas") },
       { label: tr("notes.menu.newFileInside"), onSelect: () => setNewFileIn(n.id) },
       { label: tr("notes.menu.newWebFileInside"), onSelect: () => void add(n.id, "web") },
+      { label: tr("notes.menu.newDatabase"), onSelect: () => void add(n.id, "database") },
       { label: tr("notes.menu.newKanbanInside"), onSelect: () => void add(n.id, "kanban") },
       { label: tr("notes.menu.newFolderInside"), onSelect: () => void addFolder(n.id) },
       { label: tr("notes.menu.addPdfInside"), onSelect: () => pickPdf(n.id) },
       { label: tr("notes.menu.rename"), onSelect: () => setRenaming(n.id) },
       n.look?.showIcon ? { label: tr("notes.menu.hideIcon"), onSelect: () => void setListIcon(n, false) } : { label: tr("notes.menu.showIcon"), onSelect: () => void setListIcon(n, true) },
       n.pinned ? { label: tr("notes.menu.unpin"), onSelect: () => void setPinned([n.id], false) } : { label: tr("notes.menu.pinToStart"), onSelect: () => void setPinned([n.id], true) },
-      n.kind === "canvas" || n.kind === "pdf" || isFile(n) || isWeb(n) || isKanban(n)
+      n.kind === "canvas" || n.kind === "pdf" || isFile(n) || isWeb(n) || isKanban(n) || n.kind === "database"
         ? "sep"
         : isFolder(n)
         ? { label: tr("notes.menu.turnIntoPage"), onSelect: () => void setKind(n, "page") }
@@ -2944,10 +2961,12 @@ export function NotesPage({
       else if (a === "new-canvas") void add(null, "canvas");
       else if (a === "new-file") setNewFileIn(null);
       else if (a === "new-web") void add(null, "web");
+      else if (a === "new-database") void add(null, "database");
       else if (a === "new-kanban") void add(null, "kanban");
       else if (a === "new-folder") void addFolder(null);
       else if (a === "add-pdf") pickPdf(null);
       else if (a === "import-md") fileInput.current?.click();
+      else if (a === "import-notion") setNotionOpen(true);
       else if (a === "import-vault") folderInput.current?.click();
       else if (a === "open-folder") setFolderDialog(true);
       else if (a === "tutorial") setTutorialAsk(true);
@@ -3483,6 +3502,7 @@ export function NotesPage({
     setOpen,
     reload,
     importVault: () => folderInput.current?.click(),
+    importNotion: () => setNotionOpen(true),
     openFolder: diskOk ? () => setFolderDialog(true) : undefined,
     addTutorial: () => setTutorialAsk(true),
     importMd: () => fileInput.current?.click(),
@@ -3611,6 +3631,24 @@ export function NotesPage({
           else toast(what === "ended" ? tr("notes.toast.folderLeftSync", { name }) : tr("notes.toast.folderStoppedSync", { name }), { description: tr("notes.toast.filesStillOnComputer") });
         }}
       />
+      {notionOpen && (
+        <NotionImportDialog notes={dbList ?? []} onClose={() => setNotionOpen(false)} beforeImport={flushAll}
+          onImported={async (root, parent) => {
+            setNotionOpen(false);
+            if (parent) setOpen(parent, true);
+            setOpen(root, true);
+            await reload();
+            navigate(`/notes?id=${encodeURIComponent(root)}`);
+          }} />
+      )}
+      {newDatabaseIn !== undefined && <CreateDatabaseDialog parentId={newDatabaseIn} onClose={() => setNewDatabaseIn(undefined)}
+        onMade={async (n) => {
+          setNewDatabaseIn(undefined);
+          if (n.parentId) setOpen(n.parentId, true);
+          await reload();
+          primed.set(n.id, n);
+          navigate(`/notes?id=${encodeURIComponent(n.id)}`);
+        }} />}
       <NewFileDialog
         open={newFileIn !== undefined}
         onClose={() => setNewFileIn(undefined)}
@@ -3637,6 +3675,7 @@ export function NotesPage({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
                   <DropdownMenuItem onSelect={() => folderInput.current?.click()}>{tr("notes.menu.importVault")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setNotionOpen(true)}>{tr("notes.notion.import")}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => fileInput.current?.click()}>{tr("notes.menu.importFiles")}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => pickPdf(null)}>{tr("notes.menu.addPdf")}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setTutorialAsk(true)}>{tr("notes.menu.tutorial")}</DropdownMenuItem>
@@ -3681,6 +3720,9 @@ export function NotesPage({
             </button>
             <button type="button" onClick={() => void add(null, "web")} className="note-row note-new">
               <Code2 className="size-3.5" /> {tr("notes.menu.newWebFile")}
+            </button>
+            <button type="button" onClick={() => void add(null, "database")} className="note-row note-new">
+              <Database className="size-3.5" /> {tr("notes.menu.newDatabase")}
             </button>
             <button type="button" onClick={() => void add(null, "kanban")} className="note-row note-new">
               <SquareKanban className="size-3.5" /> {tr("notes.menu.newKanban")}

@@ -121,7 +121,7 @@ export const display = (n: { title: string; kind?: string }) =>
           ? t("notes.untitled.file")
           : n.kind === "web"
             ? t("notes.untitled.web")
-            : n.kind === "kanban"
+            : n.kind === "database" ? t("notes.untitled.database") : n.kind === "kanban"
               ? t("notes.untitled.kanban")
               : t("notes.untitled.page"));
 
@@ -131,7 +131,7 @@ export const tabDisplay = (n: { title: string; kind?: string; local?: { pageTitl
 
 /** A note's glyph when it has no icon of its own. */
 export const fallbackIcon = (n: { kind?: string }) =>
-  n.kind === "canvas" ? "🎨" : n.kind === "pdf" ? "📕" : n.kind === "web" ? "◈" : n.kind === "kanban" ? "▥" : "📄";
+  n.kind === "canvas" ? "🎨" : n.kind === "pdf" ? "📕" : n.kind === "web" ? "◈" : n.kind === "database" ? "▦" : n.kind === "kanban" ? "▥" : "📄";
 
 export const isFolder = (n: { kind?: string } | null | undefined) => n?.kind === "folder";
 export const isFile = (n: { kind?: string } | null | undefined) => n?.kind === "file";
@@ -146,7 +146,7 @@ export const kindTag = (n: { kind?: string }): string | null =>
       ? t("notes.kindTag.canvas")
       : n.kind === "web"
         ? t("notes.kindTag.web")
-        : n.kind === "kanban"
+        : n.kind === "database" ? t("notes.kindTag.database") : n.kind === "kanban"
           ? t("notes.kindTag.kanban")
           : null;
 

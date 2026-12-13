@@ -22,7 +22,7 @@ export type HomeRecentItem =
       updatedAt: string;
     }
   | {
-      kind: "page";
+      kind: "page" | "database";
       id: string;
       title: string;
       icon: string | null;
@@ -60,7 +60,7 @@ export type HomeRecentItem =
       createdToday?: boolean;
     };
 
-type Preview = Extract<HomeRecentItem, { kind: "page" | "canvas" | "pdf" }>;
+type Preview = Extract<HomeRecentItem, { kind: "page" | "database" | "canvas" | "pdf" }>;
 type Pin = { id: string; title: string; kind?: string; updated: string };
 
 export interface HomeNote {
@@ -74,7 +74,7 @@ export interface HomeNote {
 
 function recentPreviews(items: HomeRecentItem[]) {
   return items.filter((item): item is Preview =>
-    item.kind === "page" || item.kind === "canvas" || item.kind === "pdf",
+    item.kind === "page" || item.kind === "database" || item.kind === "canvas" || item.kind === "pdf",
   ).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 

@@ -151,20 +151,21 @@ export function folderRoutes(app: Hono, etude: Etude, body: <T = any>(c: Context
   app.get("/api/notes/:id/backlinks", (c, next) => (fsParam(c) ? c.json([]) : next()));
   app.get("/api/notes/:id/export", (c, next) => {
     const id = fsParam(c);
-    return id ? sendRaw(c, F().raw(id), true) : next();
+    if (!id || (F().summary(id).kind === "database" && c.req.query("format") !== "native")) return next();
+    return sendRaw(c, F().raw(id), true);
   });
   app.patch("/api/notes/:id", async (c, next) => {
     const id = fsParam(c);
     if (!id) return next();
     const b = await body(c);
     let at = id;
-    const page = b.doc !== undefined || b.scene !== undefined || b.board !== undefined || b.pageTitle !== undefined || b.icon !== undefined || b.look !== undefined;
+    const page = b.doc !== undefined || b.scene !== undefined || b.board !== undefined || b.database !== undefined || b.pageTitle !== undefined || b.icon !== undefined || b.look !== undefined;
     if (b.content !== undefined) {
       if (typeof b.content !== "string" || page) throw new EtudeError("file content must be text and cannot be combined with page fields");
       F().write(at, b.content, { base: b.base });
     }
     // A page kept as a file: its document, own title (pageTitle), icon or look. `title` renames the file.
-    if (page) F().writePage(at, { doc: b.doc, scene: b.scene, board: b.board, title: b.pageTitle, icon: b.icon, look: b.look }, { base: b.base });
+    if (page) F().writePage(at, { doc: b.doc, scene: b.scene, board: b.board, database: b.database, title: b.pageTitle, icon: b.icon, look: b.look }, { base: b.base });
     if (typeof b.title === "string") at = F().rename(at, b.title).id;
     return c.json(F().get(at));
   });

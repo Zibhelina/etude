@@ -249,7 +249,10 @@ export function etudeDownload(e: React.MouseEvent<HTMLAnchorElement>) {
   const path = ownPath(a.getAttribute("href"));
   if (!path) return;
   e.preventDefault();
-  const filename = a.getAttribute("download") || path.split("/").pop() || "download";
+  downloadLocalFile(path, a.getAttribute("download") || path.split("/").pop() || "download");
+}
+
+export function downloadLocalFile(path: string, filename: string) {
   void etudeFetch(path)
     .then(async (r) => {
       if (!r.ok) throw new Error(`${r.status}`);

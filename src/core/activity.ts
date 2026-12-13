@@ -13,7 +13,7 @@
 import { EtudeError, type Etude } from "./engine.ts";
 import { isFsId } from "./folders.ts";
 
-export const ACTIVITY_KINDS = ["page", "file", "pdf", "canvas", "kanban", "web", "chat", "screen"] as const;
+export const ACTIVITY_KINDS = ["page", "file", "pdf", "canvas", "kanban", "database", "web", "chat", "screen"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 /** The app's screens by their first path segment; anything else counts as "other". */
 export const ACTIVITY_SCREENS = ["decks", "deck", "study", "browse", "stats", "agenda", "market", "settings", "notes", "types", "watch", "archive", "more", "other"] as const;

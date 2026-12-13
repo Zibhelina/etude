@@ -12,9 +12,9 @@ import { localDay } from "./agenda.ts";
 
 export type HomeState = "blank" | "early" | "seasoned" | "caught_up" | "returning";
 
-export type HomeVisitKind = "deck" | "course" | "page" | "canvas" | "pdf" | "chat";
+export type HomeVisitKind = "deck" | "course" | "page" | "database" | "canvas" | "pdf" | "chat";
 
-const VALID_VISIT_KINDS = new Set<HomeVisitKind>(["deck", "course", "page", "canvas", "pdf", "chat"]);
+const VALID_VISIT_KINDS = new Set<HomeVisitKind>(["deck", "course", "page", "database", "canvas", "pdf", "chat"]);
 
 /** Minimum continuous dwell duration (ms) before a passive view counts as a genuine visit. */
 export const HOME_MIN_DWELL_MS = 10_000;
@@ -92,7 +92,7 @@ export type HomeRecentItem =
       updatedAt: string;
     }
   | {
-      kind: "page";
+      kind: "page" | "database";
       id: string;
       title: string;
       icon: string | null;
@@ -1076,7 +1076,7 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
            FROM notes n
            LEFT JOIN local_home_visits v1 ON v1.kind = n.kind AND v1.id = n.id AND v1.dwell_ms >= ?
            LEFT JOIN local_home_visits v2 ON v2.kind = 'page' AND v2.id = n.id AND v2.dwell_ms >= ?
-           WHERE n.archived = 0 AND n.kind IN ('page', 'canvas', 'pdf')
+           WHERE n.archived = 0 AND n.kind IN ('page', 'database', 'canvas', 'pdf')
            ORDER BY MAX(COALESCE(n.updated, ''), COALESCE(v1.visited_at, ''), COALESCE(v2.visited_at, '')) DESC
            LIMIT 32`,
           HOME_MIN_DWELL_MS,
@@ -1085,7 +1085,7 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
       : db.all<NoteMetaRow>(
           `SELECT id, kind, title, icon, created, updated
            FROM notes
-           WHERE archived = 0 AND kind IN ('page', 'canvas', 'pdf')
+           WHERE archived = 0 AND kind IN ('page', 'database', 'canvas', 'pdf')
            ORDER BY updated DESC
            LIMIT 32`,
         );
@@ -1104,7 +1104,7 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
     }
 
     // Prefer up to 1 page/pdf sheet + 1 canvas sketch (matching the v2 Notebook pair grammar).
-    const firstSheet = rankedNotes.find((x) => x.n.kind === "page" || x.n.kind === "pdf");
+    const firstSheet = rankedNotes.find((x) => x.n.kind === "page" || x.n.kind === "pdf" || x.n.kind === "database");
     const firstCanvas = rankedNotes.find((x) => x.n.kind === "canvas");
     const pickedNotes = [firstSheet, firstCanvas].filter((x): x is NonNullable<typeof x> => !!x);
     if (pickedNotes.length < 2) {
@@ -1127,10 +1127,10 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
 
     for (const { n, rankTs, createdToday } of pickedNotes) {
       const body = bodies.get(n.id);
-      if (n.kind === "page") {
+      if (n.kind === "page" || n.kind === "database") {
         const prev = extractNotePreview(body?.doc ?? null, body?.text ?? null);
         jumpBackIn.push({
-          kind: "page",
+          kind: n.kind,
           id: n.id,
           title: n.title || prev.heading || "Untitled",
           icon: n.icon ?? null,
@@ -1273,7 +1273,7 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
     } else if (item.kind === "task") {
       upcoming.push({
         kind: "task",
-        id: `task:${item.noteId}:${item.cardId}`,
+        id: `task:${item.noteId}:${item.cardId}${item.propertyId ? ":" + item.propertyId : ""}`,
         date: item.date,
         daysUntil: d,
         title: item.title,

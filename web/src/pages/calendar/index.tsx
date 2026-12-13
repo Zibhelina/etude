@@ -29,7 +29,7 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { usePhone } from "@/lib/phone";
-import { navigate } from "@/lib/router";
+import { navigate, useLocation } from "@/lib/router";
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { etudeFetch } from "@/lib/transport";
 import { CalendarRail } from "./calendar-rail";
@@ -163,7 +163,8 @@ export function CalendarPage() {
   const isPhone = usePhone();
   const tag = safeTag(locale);
 
-  const [view, setViewState] = useState<CalendarView>(() => readInitialView(isPhone));
+  const { params } = useLocation();
+  const [view, setViewState] = useState<CalendarView>(() => params.get("view") === "agenda" ? "agenda" : readInitialView(isPhone));
   const [anchor, setAnchor] = useState<Date>(() => new Date());
   const [railOpen, setRailOpen] = useState<boolean>(readRailOpen);
   const [overlays, setOverlays] = useState<OverlayPrefs>(readOverlays);
@@ -473,7 +474,7 @@ export function CalendarPage() {
           if (!text.toLowerCase().includes(low)) continue;
           hits.push({
             kind: "agenda",
-            key: item.kind === "exam" ? `exam:${item.deck}` : `task:${item.noteId}:${item.cardId}`,
+            key: item.kind === "exam" ? `exam:${item.deck}` : `task:${item.noteId}:${item.cardId}:${item.propertyId ?? ""}`,
             title: item.kind === "exam" ? `Exam: ${item.title}` : item.title,
             subtitle: item.date,
             color: item.kind === "exam" ? EXAM_COLOR : TASK_COLOR,
@@ -786,7 +787,7 @@ export function CalendarPage() {
 
   const openAgendaItem = useCallback((item: AgendaItem) => {
     if (item.kind === "exam") navigate(`/deck?name=${encodeURIComponent(item.deck)}`);
-    else if (!isPhone) navigate(`/notes?id=${encodeURIComponent(item.noteId)}`);
+    else if (!isPhone) navigate(`/notes?id=${encodeURIComponent(item.noteId)}${item.propertyId ? "&row=" + encodeURIComponent(item.cardId) : ""}`);
   }, [isPhone]);
 
   const handleOpenStudy = useCallback(() => navigate("/study"), []);

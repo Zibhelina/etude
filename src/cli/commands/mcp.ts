@@ -1,6 +1,6 @@
 // Stdio MCP server. Each CLI step opens and closes the collection so the app can stay open.
 import { command, CliError } from "../registry.ts";
-import { mcpRefusal, PROFILE_WRITES } from "../../core/agent-guard.ts";
+import { DATABASE_READS, DATABASE_WRITES, mcpRefusal, PROFILE_WRITES } from "../../core/agent-guard.ts";
 import { widgetUiGuide } from "../../core/widget-ui-guide.ts";
 import { validateWidgetSpec } from "../../core/widget-spec-schema.ts";
 import { etudimGuide, renderEtudimHtml, validateEtudimSpec } from "../../core/etudim.ts";
@@ -28,7 +28,7 @@ const pos = (v: unknown, name: string): string => {
   if (v === undefined || v === null || v === "") throw new CliError(`${name} is required`);
   return String(v);
 };
-const VALID_NOTE_KINDS = new Set(["page", "folder", "file", "web", "kanban", "canvas", "pdf"]);
+const VALID_NOTE_KINDS = new Set(["page", "folder", "file", "web", "kanban", "database", "canvas", "pdf"]);
 
 const ELEMENT_PROPS: Record<string, Json> = {
   x: num("Left"),
@@ -85,16 +85,17 @@ const TOOLS: Tool[] = [
   },
   {
     name: "notes_create",
-    description: "Create a page (default), folder, file, HTML web note, board, canvas or PDF. Markdown copies local images.",
+    description: "Create a page (default), folder, file, HTML web note, board, database, canvas or PDF. Markdown copies local images.",
     inputSchema: {
       type: "object",
       properties: {
         title: str("Include extension for files"),
         parent: str("Folder/page; default root"),
-        kind: { type: "string", enum: ["page", "folder", "file", "web", "kanban", "canvas", "pdf"] },
+        kind: { type: "string", enum: ["page", "folder", "file", "web", "kanban", "database", "canvas", "pdf"] },
         markdown: str("Page body; tasks - [ ] / - [/] / - [x], images ![alt|320](src)"),
         content: str("File text or HTML"),
         columns: str("Comma-separated column names"),
+        template: str("Database starter"),
         pdf: str("PDF path"),
         icon: str("One emoji"),
       },
@@ -103,6 +104,7 @@ const TOOLS: Tool[] = [
     argv: (a) => {
       const kind = String(a.kind ?? (a.pdf ? "pdf" : a.content !== undefined ? "file" : "page"));
       if (!VALID_NOTE_KINDS.has(kind)) throw new CliError(`no kind ${kind}`);
+      if (kind === "database") return { argv: ["note", "db", "create", ...flag("template", a.template), ...flag("parent", a.parent), ...flag("icon", a.icon), "--", pos(a.title, "title")] };
       const k = kind === "page" ? [] : kind === "file" ? ["--file"] : kind === "pdf" ? [`--pdf=${a.pdf ?? ""}`] : [`--${kind}`];
       const body = kind === "page" && a.markdown !== undefined ? { argv: ["--md=-"], stdin: String(a.markdown) } : (kind === "file" || kind === "web") && a.content !== undefined ? { argv: ["--content=-"], stdin: String(a.content) } : { argv: [] as string[] };
       return { argv: ["note", "new", ...k, ...flag("parent", a.parent), ...flag("icon", a.icon), ...flag("columns", a.columns), ...body.argv, "--", pos(a.title, "title")], stdin: body.stdin };
@@ -269,6 +271,36 @@ const TOOLS: Tool[] = [
       }
     },
     writes: true,
+  },
+  {
+    name: "notes_database",
+    description: "Notebook database by id or title. Pass row {props,doc}, property, view or query as data. Use data.csv for import, data.format for export. Set confirm for removal.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        database: str(), action: { type: "string", enum: [...DATABASE_READS, ...DATABASE_WRITES] },
+        id: str("Row, property, template or view id"), data: { type: "object" }, confirm: bool(),
+      },
+      required: ["database"],
+    },
+    argv: (a) => {
+      const action = String(a.action ?? "show");
+      if (!DATABASE_READS.includes(action) && !DATABASE_WRITES.includes(action)) throw new CliError("unknown database action");
+      const db = pos(a.database, "database");
+      const argv = ["note", "db", action];
+      const data = a.data ?? {};
+      if (!isPlainObj(data)) throw new CliError("data must be an object");
+      if (action === "create") return { argv: [...argv, ...flag("template", data.template), ...flag("parent", data.parent), ...flag("icon", data.icon), "--", db] };
+      if (action === "export") return { argv: [...argv, ...flag("as", data.format), "--", db] };
+      if (action === "import-csv") return { argv: [...argv, "--csv=-", "--", db], stdin: pos(data.csv, "data.csv") };
+      if (action.endsWith("-rm")) {
+        if (a.confirm !== true) throw new CliError("permanent removal needs confirm: true");
+        argv.push("--yes");
+      } else if (!["show", "row-show", "schema"].includes(action)) argv.push("--data=" + JSON.stringify(data));
+      argv.push("--", db);
+      if (action.endsWith("-edit") || action.endsWith("-rm") || action === "row-show") argv.push(pos(a.id, "id"));
+      return { argv };
+    },
   },
   {
     name: "notes_edit",
@@ -772,7 +804,7 @@ const TOOLS: Tool[] = [
   },
 ];
 
-const DEFERRED_TOOLS = new Set(["notes_block", "notes_kanban", "notes_organize", "notes_view"]);
+const DEFERRED_TOOLS = new Set(["notes_block", "notes_kanban", "notes_database", "notes_organize", "notes_view"]);
 type ToolResult = { text: string; isError: boolean; data?: unknown };
 const isPlainObj = (v: unknown): v is Json => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -818,7 +850,12 @@ command({
     const { helpText } = await import("../../core/agent.ts");
     const readOnly = !!ctx.flags["read-only"];
     const profile = ctx.flags.slim ? "slim" : ctx.flags.core ? "core" : process.env.ETUDE_MCP_PROFILE;
-    const tools = TOOLS.filter((t) => !(readOnly && t.writes));
+    const tools = TOOLS.filter((t) => !(readOnly && t.writes)).map((t) => {
+      if (!readOnly || t.name !== "notes_database") return t;
+      const inputSchema = structuredClone(t.inputSchema);
+      inputSchema.properties.action.enum = DATABASE_READS;
+      return { ...t, inputSchema };
+    });
     const listedTools = tools.filter(({ name }) => {
       if (profile === "slim") return name === "etude_help" || name === "etude_run";
       return profile !== "core" || !DEFERRED_TOOLS.has(name);
@@ -955,7 +992,7 @@ command({
         (parsed && (ownVal(parsed.values, "out") || ownVal(parsed.values, "output"))) ||
         (!parsed && flagPart.some((a) => a === "-o" || a === "--out" || a === "--output" || a.startsWith("--out=") || a.startsWith("--output=")))
       );
-      const readOnlySafeTool = name === "calendar_read" && !writesFile;
+      const readOnlySafeTool = (name === "calendar_read" || name === "notes_database" && cmd?.name === "note db export") && !writesFile;
       if (readOnly && !readOnlySafeTool && ((cmd && Object.hasOwn(cmd, "writes") && cmd.writes) || writesFile) && !isDry && !isHelp)
         return { text: `\`etude ${cmd?.name ?? inv.argv.join(" ")}\` writes, and this server is read-only`, isError: true };
       const r = await exec(inv.argv, inv.stdin ?? "");

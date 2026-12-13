@@ -195,6 +195,11 @@ class WasmConnection implements SqlConnection {
   /** See SqlConnection.reloads. */
   reloads = 0;
 
+  /** Mirrors node:sqlite's DatabaseSync.isTransaction for cross-driver parity. */
+  get isTransaction(): boolean {
+    return Boolean(this.db.pointer && !this.s.capi.sqlite3_get_autocommit(this.db.pointer));
+  }
+
   /** Replaces the in-memory database with these bytes (an SQLite file image). */
   private load(bytes: Uint8Array) {
     const { capi, wasm } = this.s;

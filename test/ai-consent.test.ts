@@ -169,7 +169,7 @@ test("the iPhone app asks once per provider before the first answer goes (key sa
   const panel = read("web/src/components/agent-panel.tsx");
   assert.match(panel, /const provider = asksAiConsent\(\) \? consentProvider\(e\) : null;/);
   assert.match(panel, /setAtts\(done\);/);
-  assert.match(panel, /consent\.confirm\(\[provider\], \(\) => void deliver\(msg, done, undefined, replace\), true\);/);
+  assert.match(panel, /consent\.confirm\(\[provider\], \(\) => \{\s*if \(seq === openSeq\.current\) void deliver\(msg, done, draft, replace\);\s*\}, true\);/);
   assert.match(read("web/src/components/minimi-chat.tsx"), /\{chat\.consentDialog\}/);
   assert.match(panel, /\{chat\.consentDialog\}/);
 });

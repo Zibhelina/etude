@@ -23,6 +23,12 @@ function seedStrategy(this: AbstractScheduler): string {
   return fuzzSeed((this.current as KeyedCard).key ?? "", this.current.reps);
 }
 
+// The scheduler parses the numeric part as an integer. Convert fractional steps before handing them off.
+function stepMinutes(step: string): `${number}m` {
+  const unit = step.endsWith("d") ? 1440 : step.endsWith("h") ? 60 : 1;
+  return `${Math.max(1, Math.round(Number(step.slice(0, -1)) * unit))}m`;
+}
+
 export function engine(cfg: PresetConfig): FSRS {
   return fsrs(
     generatorParameters({
@@ -30,8 +36,8 @@ export function engine(cfg: PresetConfig): FSRS {
       maximum_interval: cfg.maximumInterval,
       enable_fuzz: cfg.enableFuzz,
       enable_short_term: cfg.enableShortTerm,
-      learning_steps: cfg.learningSteps as `${number}${"m" | "h" | "d"}`[],
-      relearning_steps: cfg.relearningSteps as `${number}${"m" | "h" | "d"}`[],
+      learning_steps: cfg.learningSteps.map(stepMinutes),
+      relearning_steps: cfg.relearningSteps.map(stepMinutes),
       ...(cfg.weights?.length ? { w: cfg.weights } : {}),
     }),
   ).useStrategy(StrategyMode.SEED, seedStrategy);
@@ -142,11 +148,11 @@ export function replay(
   for (const r of [...reviews].sort((a, b) => a.ts.localeCompare(b.ts))) {
     const at = new Date(r.ts);
     card = { ...f.next(card, at, r.rating as FsrsGrade).card, key };
+    const dueUncapped = card.due.toISOString();
+    card.due = capToDeadline(card.due, at, cfg);
     if (opts?.dayStartHour !== undefined) {
-      const dueUncapped = card.due.toISOString();
-      const capped = capToDeadline(card.due, at, cfg).toISOString();
       const shifted = applyEasyDays(
-        { state: card.state, scheduled_days: card.scheduled_days, due: capped },
+        { state: card.state, scheduled_days: card.scheduled_days, due: card.due.toISOString() },
         dueUncapped,
         at,
         cfg,
@@ -159,8 +165,6 @@ export function replay(
       }
     }
   }
-  const now = new Date();
-  card.due = capToDeadline(card.due, now, cfg);
   return fromFsrs(card);
 }
 
@@ -313,7 +317,7 @@ export function validateConfig(c: Partial<PresetConfig>): string[] {
     if (c[k] !== undefined && (!Array.isArray(c[k]) || !c[k]!.every((s) => typeof s === "string" && /^\d+(\.\d+)?[mhd]$/.test(s)))) e.push(`${k} must look like ["1m", "10m", "1d"]`);
   for (const k of ["newPerDay", "reviewsPerDay", "maximumInterval", "deadlineMargin"] as const)
     if (c[k] !== undefined && !(typeof c[k] === "number" && Number.isFinite(c[k]) && (c[k] as number) >= 0)) e.push(`${k} must be a non-negative number`);
-  if (c.weights !== undefined && c.weights !== null && (!Array.isArray(c.weights) || ![17, 19, 21].includes(c.weights.length)))
+  if (c.weights != null && (!Array.isArray(c.weights) || ![17, 19, 21].includes(c.weights.length) || !c.weights.every(Number.isFinite)))
     e.push("weights must have 17, 19 or 21 numbers");
   if (c.newOrder !== undefined && !["added", "added-desc", "random", "deck"].includes(c.newOrder))
     e.push('newOrder must be "added", "added-desc", "random" or "deck"');

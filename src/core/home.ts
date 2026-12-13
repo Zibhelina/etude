@@ -845,14 +845,13 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
 
     const queue = live.get(r.name);
     if (queue) r.dueLearning = queue.learningSoon;
-    // Tree eligibility can narrow this queue, not reinstate a parent's spent allowance
-    // when the reviewed child has since been suspended or buried.
-    const revCap = Math.min(queue?.review ?? r.rawReview, Math.max(0, revLimit - r.doneRev));
+    // Live queues already account for spent limits, adaptive pace and placement checks.
+    const revCap = queue?.review ?? Math.min(r.rawReview, Math.max(0, revLimit - r.doneRev));
     let newRoom = Math.max(0, newLimit - r.doneNew);
     if (!cfg.newCardsIgnoreReviewLimit) {
       newRoom = Math.min(newRoom, Math.max(0, revLimit - r.doneRev - revCap - r.doneNew));
     }
-    const newCap = Math.min(queue?.new ?? r.rawNew, newRoom);
+    const newCap = queue?.new ?? Math.min(r.rawNew, newRoom);
     const totalDue = revCap + r.dueLearning + newCap;
     r.cappedDue = totalDue;
 

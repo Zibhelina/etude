@@ -146,6 +146,7 @@ const DECK_TREE_MS = 30_000;
 type QueueRow = CardRow & { ord: number; deck: string; type: string };
 /** The cards a deck scope can study and today's answers, read once for many decks (see `queueSource`). */
 type QueueSource = { at: Date; cards(deck: string): QueueRow[]; answers(deck: string): { id: number; face: string; state: number; deck: string }[]; byDay: Map<string, boolean> };
+const clockValue = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;
 const iso = (d = now()) => d.toISOString();
 const json = (v: unknown) => JSON.stringify(v ?? null);
 
@@ -377,6 +378,10 @@ export interface LeftoverReport {
 }
 
 type ItemInput = Partial<Item> & Pick<Item, "id" | "type" | "deck" | "fields">;
+
+type ReviewSnapshot = CardRow & {
+  siblingBurial?: { until: string; previous: { face: string; buried_until: string | null }[] } | null;
+};
 
 export interface StudyScope {
   /** Queue only: intersect after scheduling and daily limits. An empty list selects nothing. */
@@ -674,7 +679,7 @@ export class Etude {
       scriptFor: (cfg) => this.scriptFor(cfg),
       cardWithDeck: (cardId) => this.cardWithDeck(cardId),
       deckName: (deck) => this.deckRow(deck).name,
-      dayStart: (at) => this.dayStart(at),
+      dayStartHour: () => this.settings().dayStartHour,
     });
     this.prereqs = new Prereqs(deckHost);
     this.mediaHost = {
@@ -892,6 +897,8 @@ export class Etude {
     return {
       ...defaults,
       ...s,
+      dayStartHour: clockValue(s.dayStartHour, 23) ? s.dayStartHour : defaults.dayStartHour,
+      learnAheadMinutes: clockValue(s.learnAheadMinutes, 1440) ? s.learnAheadMinutes : defaults.learnAheadMinutes,
       learningSteps: Array.isArray(s.learningSteps) ? [...s.learningSteps] : [...DEFAULT_SETTINGS.learningSteps],
       relearningSteps: Array.isArray(s.relearningSteps) ? [...s.relearningSteps] : [...DEFAULT_SETTINGS.relearningSteps],
       ai: { ...defaults.ai, ...(s.ai ?? {}) },
@@ -956,7 +963,8 @@ export class Etude {
     if (!ONBOARDING_LEVELS.includes(next.onboarding.level)) throw new EtudeError(`onboarding.level must be one of ${ONBOARDING_LEVELS.join(", ")}`);
     if (typeof next.market.url !== "string" || typeof next.market.repo !== "string") throw new EtudeError("market.url and market.repo must be text");
     if (next.market.repo && !/^[\w.-]+\/[\w.-]+$/.test(next.market.repo)) throw new EtudeError("market.repo must look like owner/name");
-    if (!(next.dayStartHour >= 0 && next.dayStartHour < 24)) throw new EtudeError("dayStartHour must be 0 to 23");
+    if (!clockValue(next.dayStartHour, 23)) throw new EtudeError("dayStartHour must be a whole hour from 0 to 23");
+    if (!clockValue(next.learnAheadMinutes, 1440)) throw new EtudeError("learnAheadMinutes must be whole minutes from 0 to 1440");
     if (!(typeof next.newPerDay === "number" && Number.isInteger(next.newPerDay) && next.newPerDay >= 0)) throw new EtudeError("newPerDay must be a whole number, 0 or more");
     if (!(typeof next.reviewsPerDay === "number" && Number.isInteger(next.reviewsPerDay) && next.reviewsPerDay >= 0)) throw new EtudeError("reviewsPerDay must be a whole number, 0 or more");
     const presetErrors = sched.validateConfig({
@@ -1842,11 +1850,66 @@ export class Etude {
     }
   }
 
+  private scheduleReview(c: CardRow, rating: Rating, t: Date, cfg: PresetConfig) {
+    const { next, dueUncapped } = sched.schedule(c, rating, t, cfg);
+    const hasEasyDays = Array.isArray(cfg.easyDays) && cfg.easyDays.length === 7 && cfg.easyDays.some((w) => w < 1);
+    if (next.state === 2 && next.scheduled_days >= 2 && (cfg.enableLoadBalance || hasEasyDays) && next.due === dueUncapped) {
+      const dayStartHour = this.settings().dayStartHour;
+      const countsByDay = new Map<string, number>();
+      if (cfg.enableLoadBalance) {
+        const baseDay = this.dayStart(t, dayStartHour);
+        const baseDays = Math.round(next.scheduled_days);
+        const delta = Math.max(
+          baseDays < 3 ? 0 : baseDays < 7 ? 1 : Math.max(1, Math.min(Math.round(baseDays * 0.05), 14)),
+          hasEasyDays ? 2 : 0,
+        );
+        const boundary = (offset: number) => new Date(baseDay.getFullYear(), baseDay.getMonth(), baseDay.getDate() + offset, dayStartHour);
+        const winStart = boundary(Math.max(1, baseDays - delta));
+        const winEnd = boundary(Math.min(Math.max(1, Math.floor(cfg.maximumInterval)), baseDays + delta) + 1);
+        const dueRows = this.db.all<{ due: string }>(
+          `SELECT c.due FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id
+           WHERE c.state = 2 AND c.suspended = 0 AND i.archived = 0 AND d.archived = 0
+             AND c.id != ? AND c.due >= ? AND c.due < ?`,
+          c.id,
+          iso(winStart),
+          iso(winEnd),
+        );
+        for (const r of dueRows) {
+          const k = sched.studyDayKey(this.dayStart(new Date(r.due), dayStartHour));
+          countsByDay.set(k, (countsByDay.get(k) ?? 0) + 1);
+        }
+      }
+      const chosen = sched.pickBalancedInterval(
+        next.scheduled_days,
+        t,
+        cfg.maximumInterval,
+        cfg.deadline,
+        cfg.deadlineMargin,
+        dayStartHour,
+        countsByDay,
+        cfg.easyDays,
+        cfg.enableLoadBalance,
+      );
+      if (chosen !== next.scheduled_days) {
+        const shifted = new Date(t);
+        shifted.setDate(shifted.getDate() + chosen);
+        next.due = sched.capToDeadline(shifted, t, cfg).toISOString();
+        next.scheduled_days = chosen;
+      }
+    }
+    return next;
+  }
+
   /** What the rating buttons (or the single Next) would do for a card right now. */
   private previewFor(c: CardRow & { deck: string; created?: string }, cfg: PresetConfig, t: Date): { intervals: Record<Rating, string>; scheduler: StudyCard["scheduler"] } {
     const def = this.scriptFor(cfg);
-    if (!def) return { intervals: sched.preview(c, t, cfg), scheduler: { id: FSRS, name: "FSRS", ratings: true, next: null } };
     const out = {} as Record<Rating, string>;
+    if (!def) {
+      const scheduler = { id: FSRS, name: "FSRS", ratings: true, next: null };
+      if (!cfg.enableLoadBalance && !cfg.easyDays?.some((w) => w < 1)) return { intervals: sched.preview(c, t, cfg), scheduler };
+      for (const r of [1, 2, 3, 4] as const) out[r] = this.scheduleReview(c, r, t, cfg).due;
+      return { intervals: out, scheduler };
+    }
     let next: string | null = null;
     try {
       if (def.ratings !== false) for (const r of [1, 2, 3, 4] as Rating[]) out[r] = this.runScheduler(def, cfg, c, { rating: r, score: null, verdict: null, details: null, ms: null, at: iso(t) }, t).due;
@@ -2539,6 +2602,7 @@ export class Etude {
         const split = r.name.lastIndexOf("::");
         const parent = destinations.get(r.name.slice(0, split));
         const name = parent ? parent + r.name.slice(split) : dst + r.name.slice(src.length);
+        if (name.length > 500) throw new EtudeError("deck name is too long (at most 500 characters)");
         const clash = this.db.get<{ id: number; name: string }>(
           "SELECT id, name FROM decks WHERE name = ? COLLATE NOCASE ORDER BY (name = ?) DESC, id LIMIT 1",
           name,
@@ -2572,10 +2636,10 @@ export class Etude {
     const leaf = deckParts(src).at(-1)!;
     const dst = p ? `${p}::${leaf}` : leaf;
     return this.db.tx(() => {
-      if (dst.toLowerCase() !== src.toLowerCase()) {
+      if (dst !== src) {
         if (this.db.get("SELECT 1 FROM decks WHERE name = ? COLLATE NOCASE", dst)) throw new EtudeError(`${p ? `"${p}"` : "The top level"} already has a deck called "${leaf}"`, 409);
         this.renameDeck(src, dst);
-      } else if (dst !== src) this.renameDeck(src, dst);
+      }
       const depth = deckParts(dst).length;
       const siblings = this.orderedDecks()
         .map((r) => r.name as string)
@@ -3154,8 +3218,10 @@ export class Etude {
     let target = newId;
     if (!target) {
       let n = 2;
-      while (this.db.get("SELECT 1 FROM items WHERE id = ?", `${id}-${n}`)) n++;
-      target = `${id}-${n}`;
+      do {
+        const suffix = `-${n++}`;
+        target = id.slice(0, 200 - suffix.length) + suffix;
+      } while (this.db.get("SELECT 1 FROM items WHERE id = ?", target));
     } else if (this.db.get("SELECT 1 FROM items WHERE id = ?", target)) throw new EtudeError(`item "${target}" already exists`, 409);
     this.upsertItem({ id: target, type: it.type, deck: it.deck, fields: it.fields, tags: it.tags, source: it.source, notes: it.notes });
     return target;
@@ -3337,7 +3403,7 @@ export class Etude {
       if ((g.kind === "script" || g.kind === "hybrid") && !selfGraded) {
         try {
           const out = runScript<any>((g as { code: string }).code, { params: ["answer", "view", "key", "fields"], args: { answer: opts.answer, view, key, fields: merged }, where: `${def.id}/grade`, timeoutMs: 1000 });
-          const score = out?.score == null ? null : Math.max(0, Math.min(1, Number(out.score)));
+          const score = this.scriptScore(out?.score);
           grade = { score, verdict: this.verdictOf(score), details: out?.details, feedback: out?.feedback, suggested: null, grader: { kind: "script" } };
           if (typeof out?.retry === "string" && out.retry.trim()) grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "script" }, retry: { hint: retryHint(out.retry, retry) } };
         } catch (e) {
@@ -3351,8 +3417,8 @@ export class Etude {
   // ----------------------------------------------------------------- study
 
   /** `deck`: the deck's name as stored, which a name in another case resolves to. */
-  private scopeWhere(scope: StudyScope): { where: string; params: any[]; cfg: PresetConfig; deck?: string } {
-    const parts: string[] = ["i.archived = 0", "d.archived = 0", "c.suspended = 0"];
+  private scopeWhere(scope: StudyScope): { where: string; activityWhere: string; params: any[]; cfg: PresetConfig; deck?: string } {
+    const parts: string[] = ["i.archived = 0", "d.archived = 0"];
     const params: any[] = [];
     let cfg: PresetConfig;
     let deck: string | undefined;
@@ -3369,7 +3435,9 @@ export class Etude {
       parts.push(`(${c.where})`);
       params.push(...c.params);
     }
-    return { where: parts.join(" AND "), params, cfg, deck };
+    // Suspending a card removes it from the queue without refunding a review already done.
+    const activityWhere = parts.join(" AND ");
+    return { where: activityWhere + " AND c.suspended = 0", activityWhere, params, cfg, deck };
   }
 
   /**
@@ -3446,7 +3514,7 @@ export class Etude {
   private scheduledQueue(scope: StudyScope, src?: QueueSource, reportIds?: Set<number>, countsOnly = false) {
     if (src && (!scope.deck || scope.query || scope.placement || scope.ahead || scope.warmup || scope.noNew || scope.limit != null || scope.order)) src = undefined;
     const t = src?.at ?? now();
-    const { where, params, cfg: scopeCfg, deck } = this.scopeWhere(scope);
+    const { where, activityWhere, params, cfg: scopeCfg, deck } = this.scopeWhere(scope);
     let cfg = scopeCfg;
     const from = "FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
     const rows = src
@@ -3488,7 +3556,7 @@ export class Etude {
           return n;
         }, { new: 0, rev: 0 })
       : this.db.get(
-          `SELECT SUM(r.state = 0) AS new, SUM(r.state = 2) AS rev FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND r.ts >= ? AND ${where}${reportIds ? " AND c.id IN (SELECT value FROM json_each(?))" : ""}`,
+          `SELECT SUM(r.state = 0) AS new, SUM(r.state = 2) AS rev FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND r.ts >= ? AND ${activityWhere}${reportIds ? " AND c.id IN (SELECT value FROM json_each(?))" : ""}`,
           dayStart,
           ...params,
           ...(reportIds ? [json([...reportIds])] : []),
@@ -3497,7 +3565,7 @@ export class Etude {
     const nowIso = iso(t);
     const aheadIso = iso(new Date(t.getTime() + this.settings().learnAheadMinutes * 60_000));
 
-    const root = scope.deck ? this.adaptive.adaptiveRoot(scope.deck) : null;
+    const root = deck ? this.adaptive.adaptiveRoot(deck) : null;
     if (scope.placement) {
       const pick = this.adaptive.placementPick(root, rows, dayStart, placementSession(scope.placement));
       return { learning: [] as typeof rows, reviews: [] as typeof rows, news: pick ? [pick] : [], doneNew, doneRev, cfg, nowIso, nextLater: null as string | null, ahead: false, locked: 0, credited: 0, unlockWith: [] as string[] };
@@ -3510,7 +3578,7 @@ export class Etude {
       return prereqOn.get(deck)!;
     };
     const gated = rows.some((c) => onDeck(c.deck));
-    const gateRoot = gated && cfg.prerequisites && scope.deck ? this.prereqs.root(scope.deck) : null;
+    const gateRoot = gated && cfg.prerequisites && deck ? this.prereqs.root(deck) : null;
     // Tree counts don't depend on order unless a frontier or per-face limit selects among new cards.
     // A mixed subtree takes its mastery threshold from the first gated card.
     const orderNew = !countsOnly || !!root || (gated && !gateRoot) || Object.keys(cfg.newPerFace).length > 0;
@@ -3566,11 +3634,11 @@ export class Etude {
       reviews.sort((a, b) => hashString(day + a.id) - hashString(day + b.id));
     } else if (!countsOnly) reviews.sort((a, b) => a.due.localeCompare(b.due));
     // Today's answers against the limits. An adaptive deck's limits are for all of it, whichever subdeck is open.
-    const limits = root ? this.scopeWhere({ deck: root }) : { where, params, deck };
+    const limits = root ? this.scopeWhere({ deck: root }) : { activityWhere, params, deck };
     const answered = src
       ? src.answers(limits.deck!).filter((r) => r.state === 0 || r.state === 2).map(({ id, face, state }) => ({ id, face, state }))
       : this.db.all<{ id: number; face: string; state: number }>(
-          `SELECT c.id, c.face, r.state FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND r.state IN (0, 2) AND r.ts >= ? AND ${limits.where}`,
+          `SELECT c.id, c.face, r.state FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND r.state IN (0, 2) AND r.ts >= ? AND ${limits.activityWhere}`,
           dayStart,
           ...limits.params,
         );
@@ -3665,7 +3733,7 @@ export class Etude {
    */
   private queueSource(): QueueSource {
     const at = now();
-    const base = "i.archived = 0 AND d.archived = 0 AND c.suspended = 0";
+    const base = "i.archived = 0 AND d.archived = 0";
     const from = "FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
     const byDeck = <T extends { deck: string }>(list: T[]) => {
       const m = new Map<string, T[]>();
@@ -3676,7 +3744,7 @@ export class Etude {
       }
       return m;
     };
-    const cards = byDeck(this.db.all(`SELECT c.*, i.ord, i.type, d.name AS deck ${from} WHERE ${base} AND (c.buried_until IS NULL OR c.buried_until <= ?)`, iso(at)) as QueueRow[]);
+    const cards = byDeck(this.db.all(`SELECT c.*, i.ord, i.type, d.name AS deck ${from} WHERE ${base} AND c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?)`, iso(at)) as QueueRow[]);
     const answers = byDeck(this.db.all<{ id: number; face: string; state: number; deck: string }>(`SELECT c.id, c.face, r.state, d.name AS deck FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND r.ts >= ? AND ${base}`, iso(this.dayStart(at))));
     const lower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
     const names = [...new Set([...cards.keys(), ...answers.keys()])].map((n) => [n, lower(n)] as const);
@@ -3739,8 +3807,8 @@ export class Etude {
 
   /** Prepares a specific card for display. A new seed gives a new variant of generated items. */
   present(cardId: number, seed?: number, opts: { placement?: string | boolean } = {}): StudyCard {
-    const c = this.db.get<CardRow & { type: string; deck: string; tags: string; source: string }>(
-      "SELECT c.*, i.type, i.tags, i.source, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE c.id = ?",
+    const c = this.db.get<CardRow & { type: string; deck: string; tags: string; source: string; created: string }>(
+      "SELECT c.*, i.type, i.tags, i.source, i.created, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE c.id = ?",
       cardId,
     );
     if (!c) throw new EtudeError(`unknown card ${cardId}`, 404);
@@ -4077,6 +4145,13 @@ export class Etude {
     return { card, instructions, answerText, answerImage, ...(prep.retry?.when ? { retryWhen: prep.retry.when } : {}) };
   }
 
+  private scriptScore(value: unknown): number | null {
+    if (value == null) return null;
+    const score = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
+    if (!Number.isFinite(score)) throw new EtudeError("grader score must be a finite number or null");
+    return Math.max(0, Math.min(1, score));
+  }
+
   private verdictOf(score: number | null): Verdict {
     if (score == null) return "ungraded";
     if (score >= 0.999) return "correct";
@@ -4183,7 +4258,7 @@ export class Etude {
             if (typeof scriptOut.retry !== "string" || !scriptOut.retry.trim() || scriptOut.retry.length > 600) throw new EtudeError(`${def.id}/grade: retry must be a hint of up to 600 characters`);
             grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "script", ms: Date.now() - t0 }, retry: { hint: retryHint(scriptOut.retry, prep.retry) } };
           } else {
-            const score = scriptOut.score == null ? null : Math.max(0, Math.min(1, Number(scriptOut.score)));
+            const score = this.scriptScore(scriptOut.score);
             grade = { score, verdict: this.verdictOf(score), feedback: scriptOut.feedback, details: scriptOut.details, suggested: sched.suggestRating(score, cfg), grader: { kind: "script", ms: Date.now() - t0 } };
           }
         } else {
@@ -4331,30 +4406,30 @@ export class Etude {
    * A scheduler without ratings (a drill) takes `0`: the graded result is what's recorded.
    */
   rate(cardId: number, rating: Rating | 0, opts: { attemptId?: number | null; durationMs?: number; practice?: boolean; at?: Date } = {}) {
-    const c = this.cardWithDeck(cardId);
-    const t = opts.at ?? now();
-    const cfg = this.cardConfig(c.deck, c.type);
-    const script = this.scriptFor(cfg);
-    const rated = !script || script.ratings !== false;
-    if (rated && ![1, 2, 3, 4].includes(rating)) throw new EtudeError("rating must be 1 (again), 2 (hard), 3 (good) or 4 (easy)");
-    if (!rated) rating = 0;
-    const before: CardRow = { ...c };
-    for (const k of ["deck", "type", "tags", "item_fields"]) delete (before as any)[k];
-    let grade: Grade | null = null;
-    if (opts.attemptId) {
-      const a = this.db.get("SELECT grade, card_id, review_id FROM attempts WHERE id = ?", opts.attemptId);
-      if (!a || a.card_id !== cardId) throw new EtudeError("attempt does not belong to this card");
-      if (a.review_id) throw new EtudeError("this attempt was already rated", 409);
-      grade = parse<Grade>(a.grade, {} as Grade);
-    }
-    const score = grade?.score ?? null;
-    const durationMs =
-      opts.durationMs == null
-        ? null
-        : cfg.maxAnswerSeconds > 0
-          ? Math.min(opts.durationMs, cfg.maxAnswerSeconds * 1000)
-          : opts.durationMs;
     return this.db.tx(() => {
+      const c = this.cardWithDeck(cardId);
+      const t = opts.at ?? now();
+      const cfg = this.cardConfig(c.deck, c.type);
+      const script = this.scriptFor(cfg);
+      const rated = !script || script.ratings !== false;
+      if (rated && ![1, 2, 3, 4].includes(rating)) throw new EtudeError("rating must be 1 (again), 2 (hard), 3 (good) or 4 (easy)");
+      if (!rated) rating = 0;
+      const before: ReviewSnapshot = { ...c, siblingBurial: null };
+      for (const k of ["deck", "type", "tags", "item_fields"]) delete (before as any)[k];
+      let grade: Grade | null = null;
+      if (opts.attemptId) {
+        const a = this.db.get("SELECT grade, card_id, review_id FROM attempts WHERE id = ?", opts.attemptId);
+        if (!a || a.card_id !== cardId) throw new EtudeError("attempt does not belong to this card");
+        if (a.review_id) throw new EtudeError("this attempt was already rated", 409);
+        grade = parse<Grade>(a.grade, {} as Grade);
+      }
+      const score = grade?.score ?? null;
+      const durationMs =
+        opts.durationMs == null
+          ? null
+          : cfg.maxAnswerSeconds > 0
+            ? Math.min(opts.durationMs, cfg.maxAnswerSeconds * 1000)
+            : opts.durationMs;
       let dueAfter = c.due;
       let nextLapses = c.lapses;
       if (!opts.practice && script) {
@@ -4368,52 +4443,7 @@ export class Etude {
           out.due, days(c.last_review, iso(t)), days(iso(t), out.due), rating === 1 ? 1 : 0, iso(t), json(out.state), cardId,
         );
       } else if (!opts.practice) {
-        const { next, dueUncapped } = sched.schedule(c, rating as Rating, t, cfg);
-        const hasEasyDays = Array.isArray(cfg.easyDays) && cfg.easyDays.length === 7 && cfg.easyDays.some((w) => w < 1);
-        if (next.state === 2 && next.scheduled_days >= 2 && (cfg.enableLoadBalance || hasEasyDays) && next.due === dueUncapped) {
-          const dayStartHour = this.settings().dayStartHour;
-          const countsByDay = new Map<string, number>();
-          if (cfg.enableLoadBalance) {
-            const baseDay = this.dayStart(t, dayStartHour);
-            const baseDays = Math.round(next.scheduled_days);
-            const delta = Math.max(
-              baseDays < 3 ? 0 : baseDays < 7 ? 1 : Math.max(1, Math.min(Math.round(baseDays * 0.05), 14)),
-              hasEasyDays ? 2 : 0,
-            );
-            const boundary = (offset: number) => new Date(baseDay.getFullYear(), baseDay.getMonth(), baseDay.getDate() + offset, dayStartHour);
-            const winStart = boundary(Math.max(1, baseDays - delta));
-            const winEnd = boundary(Math.min(Math.max(1, Math.floor(cfg.maximumInterval)), baseDays + delta) + 1);
-            const dueRows = this.db.all<{ due: string }>(
-              `SELECT c.due FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id
-               WHERE c.state = 2 AND c.suspended = 0 AND i.archived = 0 AND d.archived = 0
-                 AND c.id != ? AND c.due >= ? AND c.due < ?`,
-              cardId,
-              iso(winStart),
-              iso(winEnd),
-            );
-            for (const r of dueRows) {
-              const k = sched.studyDayKey(this.dayStart(new Date(r.due), dayStartHour));
-              countsByDay.set(k, (countsByDay.get(k) ?? 0) + 1);
-            }
-          }
-          const chosen = sched.pickBalancedInterval(
-            next.scheduled_days,
-            t,
-            cfg.maximumInterval,
-            cfg.deadline,
-            cfg.deadlineMargin,
-            dayStartHour,
-            countsByDay,
-            cfg.easyDays,
-            cfg.enableLoadBalance,
-          );
-          if (chosen !== next.scheduled_days) {
-            const shifted = new Date(t);
-            shifted.setDate(shifted.getDate() + chosen);
-            next.due = sched.capToDeadline(shifted, t, cfg).toISOString();
-            next.scheduled_days = chosen;
-          }
-        }
+        const next = this.scheduleReview(c, rating as Rating, t, cfg);
         dueAfter = next.due;
         nextLapses = next.lapses;
         this.db.run(
@@ -4444,8 +4474,15 @@ export class Etude {
         // Learning siblings are never buried: their steps are under a day (a longer step makes the card a review).
         const states = [cfg.burySiblings && 0, cfg.buryReviewSiblings && 2].filter((s) => s !== false);
         if (states.length) {
-          const tomorrow = this.nextDayStart(t);
-          this.db.run(`UPDATE cards SET buried_until = ? WHERE item_id = ? AND id != ? AND state IN (${states.join(", ")})`, iso(tomorrow), c.item_id, cardId);
+          const until = iso(this.nextDayStart(t));
+          const matching = `item_id = ? AND id != ? AND state IN (${states.join(", ")}) AND (buried_until IS NULL OR buried_until < ?)`;
+          const previous = this.db.all<{ face: string; buried_until: string | null }>(
+            `SELECT face, buried_until FROM cards WHERE ${matching}`, c.item_id, cardId, until,
+          );
+          if (previous.length) {
+            before.siblingBurial = { until, previous };
+            this.db.run(`UPDATE cards SET buried_until = ? WHERE ${matching}`, until, c.item_id, cardId, until);
+          }
         }
       }
       const rid = Number(
@@ -4497,12 +4534,21 @@ export class Etude {
         if (hasNewer) {
           this.replaySyncedCards(new Map([[r.card_id, null]]));
         } else {
-          const b = parse<CardRow>(r.card_before, {} as CardRow);
+          const b = parse<ReviewSnapshot>(r.card_before, {} as ReviewSnapshot);
           this.db.run(
             "UPDATE cards SET state = ?, due = ?, stability = ?, difficulty = ?, elapsed_days = ?, scheduled_days = ?, reps = ?, lapses = ?, learning_steps = ?, last_review = ?, sched_state = ?, suspended = ? WHERE id = ?",
             b.state, b.due, b.stability, b.difficulty, b.elapsed_days, b.scheduled_days, b.reps, b.lapses, b.learning_steps, b.last_review, b.sched_state ?? null, b.suspended ?? 0, r.card_id,
           );
-          this.db.run("UPDATE cards SET buried_until = NULL WHERE item_id = ? AND id != ?", itemId, r.card_id);
+          if (b.siblingBurial) {
+            for (const sibling of b.siblingBurial.previous) {
+              this.db.run("UPDATE cards SET buried_until = ? WHERE item_id = ? AND face = ? AND buried_until = ?",
+                sibling.buried_until, itemId, sibling.face, b.siblingBurial.until);
+            }
+          } else if (b.siblingBurial === undefined) {
+            // Older and replayed reviews lack a snapshot. Only undo the matching rollover.
+            this.db.run("UPDATE cards SET buried_until = NULL WHERE item_id = ? AND id != ? AND buried_until = ?",
+              itemId, r.card_id, iso(this.nextDayStart(new Date(r.ts))));
+          }
         }
       }
       return { cardId: r.card_id, itemId };
@@ -4758,7 +4804,8 @@ export class Etude {
       out.applied = true;
       if (opts.reschedule) {
         out.rescheduled = this.replayCards(
-          this.db.all(`SELECT c.*, d.name AS deck, i.type, i.created FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE d.id IN (${marks})`, ...ids),
+          this.db.all(`SELECT c.*, d.name AS deck, i.type, i.created FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE d.id IN (${marks})`, ...ids)
+            .filter((c) => onFsrs(c.deck, c.type)),
         ).rescheduled;
       }
     }
@@ -4796,18 +4843,19 @@ export class Etude {
    * names; siblings left out keep their current relative order after the listed ones.
    */
   reorderDecks(parent: string, order: string[]): string[] {
-    const p = normDeck(parent);
-    if (p) this.deckRow(p);
+    const p: string = normDeck(parent) ? this.deckRow(parent).name : "";
     const depth = p ? deckParts(p).length + 1 : 1;
     const isChild = (n: string) => deckParts(n).length === depth && (!p || n.startsWith(p + "::"));
     const current = this.db
       .all("SELECT id, name, position FROM decks")
       .filter((r) => isChild(r.name))
       .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.name.localeCompare(b.name));
-    const ids = new Map(current.map((r) => [r.name.toLowerCase(), r]));
+    // Match SQLite NOCASE, which folds ASCII only.
+    const key = (name: string) => name.replace(/[A-Z]/g, (c) => c.toLowerCase());
+    const ids = new Map(current.map((r) => [key(r.name), r]));
     const listed: Row[] = [];
     for (const raw of order) {
-      const r = ids.get(normDeck(raw).toLowerCase());
+      const r = ids.get(key(normDeck(raw)));
       if (!r) throw new EtudeError(`"${raw}" isn't a subdeck of ${p ? `"${p}"` : "the top level"}`);
       if (!listed.includes(r)) listed.push(r);
     }
@@ -4824,12 +4872,15 @@ export class Etude {
     const archived = !!opts.archived, t = now().getTime(), hit = this.deckTrees.get(archived);
     // Stamp before reading: another connection may commit while we build the tree.
     const stamp = this.deckRead?.stamp ?? this.db.changeStamp();
-    if (hit && t - hit.at >= 0 && t - hit.at < DECK_TREE_MS && hit.stamp === stamp) return hit.tree;
-    const tree = this.readDecks(() => this.buildDeckTree(archived), true, stamp);
-    this.deckTrees.set(archived, { tree, at: t, stamp });
-    return tree;
+    if (hit && t >= hit.at && t < hit.expires && hit.stamp === stamp) return hit.tree;
+    return this.readDecks(() => {
+      const expires = Math.min(t + DECK_TREE_MS, this.nextDayStart(new Date(t)).getTime());
+      const tree = this.buildDeckTree(archived);
+      this.deckTrees.set(archived, { tree, at: t, expires, stamp });
+      return tree;
+    }, true, stamp);
   }
-  private deckTrees = new Map<boolean, { tree: ReturnType<Etude["buildDeckTree"]>; at: number; stamp: string }>();
+  private deckTrees = new Map<boolean, { tree: ReturnType<Etude["buildDeckTree"]>; at: number; expires: number; stamp: string }>();
 
   private buildDeckTree(archived: boolean) {
     const decks = this.orderedDecks(archived);
@@ -4937,7 +4988,7 @@ export class Etude {
     if (hit && hit.stamp === stamp && hit.dayKey === dayKey && queryFresh) return hit.value;
     const value = computeLibraryStats(this.statsHost, scope, d);
     if (this.libraryStatsCache.size >= 32) this.libraryStatsCache.clear();
-    this.libraryStatsCache.set(key, { stamp: this.db.changeStamp(), dayKey, at: t.getTime(), value });
+    this.libraryStatsCache.set(key, { stamp, dayKey, at: t.getTime(), value });
     return value;
   }
   private libraryStatsCache = new Map<string, { stamp: string; dayKey: string; at: number; value: LibraryStats }>();

@@ -219,7 +219,7 @@ export function compile(query: string, now = new Date(), lookup: SearchLookup = 
         const ms = now.getTime() - n * 86400_000;
         const dt = new Date(ms);
         if (!Number.isFinite(ms) || Number.isNaN(dt.getTime())) throw new QueryError(`bad rated:${val}`);
-        params.push(dt.toISOString());
+        params.push(dt.toISOString(), now.toISOString());
         let extra = "";
         if (rating !== undefined) {
           const r = Number(rating);
@@ -227,7 +227,7 @@ export function compile(query: string, now = new Date(), lookup: SearchLookup = 
           params.push(r);
           extra = " AND r.rating = ?";
         }
-        return `EXISTS (SELECT 1 FROM reviews r WHERE r.card_id = c.id AND r.ts >= ?${extra})`;
+        return `EXISTS (SELECT 1 FROM reviews r WHERE r.card_id = c.id AND r.ts >= ? AND r.ts <= ?${extra})`;
       }
       default: {
         const names = lookup.fieldNames?.(m[1]) ?? [];

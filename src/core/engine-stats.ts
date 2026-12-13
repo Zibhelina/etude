@@ -640,8 +640,8 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
   // Weekly pass rate on review cards and weekly volume, oldest first.
   const weekCount = Math.ceil(days / 7);
   const weeks = Array.from({ length: weekCount }, () => ({ reviews: 0, reviewed: 0, passed: 0, ms: 0 }));
-  const weekMs = 7 * 86400_000;
-  const end = dayAt(1).getTime();
+  const weekOf = new Map<string, number>();
+  for (let i = 0; i < days; i++) weekOf.set(dayKey(dayAt(-i)), weekCount - 1 - Math.floor(i / 7));
   for (const r of rv) {
     if (r.ts < sinceIso) continue;
     const at = new Date(r.ts);
@@ -651,8 +651,8 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
       h.rated++;
       if (r.rating > 1) h.passed++;
     }
-    const w = weekCount - 1 - Math.floor((end - 1 - at.getTime()) / weekMs);
-    if (w < 0 || w >= weekCount) continue;
+    const w = weekOf.get(dayKey(at));
+    if (w === undefined) continue;
     weeks[w].reviews++;
     weeks[w].ms += r.duration_ms ?? 0;
     if (kindOf(r.deck, r.type).kind === "fsrs" && r.state === 2 && r.rating >= 1) {

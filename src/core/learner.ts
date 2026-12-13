@@ -76,9 +76,9 @@ const itemStep = (n: number) => Math.max(0.1, 0.6 / Math.sqrt(1 + n));
 
 /** Elo-style fit over graded attempts in time order: each answer moves the learner's skills and the difficulty of what was shown. */
 export function fitSkills(attempts: GradedAttempt[]): SkillModel {
-  const ability: Record<string, number> = {};
-  const answers: Record<string, number> = {};
-  const recent: Record<string, number[]> = {};
+  const ability: Record<string, number> = Object.create(null);
+  const answers: Record<string, number> = Object.create(null);
+  const recent: Record<string, number[]> = Object.create(null);
   const difficulty = new Map<string, number>();
   const seen = new Map<string, number>();
   for (const a of attempts) {
@@ -97,7 +97,8 @@ export function fitSkills(attempts: GradedAttempt[]): SkillModel {
     difficulty.set(a.key, b - itemStep(n) * (a.score - (first ?? 0.5)));
     seen.set(a.key, n + 1);
   }
-  const success = Object.fromEntries(Object.entries(recent).map(([s, xs]) => [s, xs.reduce((x, y) => x + y, 0) / xs.length]));
+  const success: Record<string, number> = Object.create(null);
+  for (const [s, xs] of Object.entries(recent)) success[s] = xs.reduce((x, y) => x + y, 0) / xs.length;
   return { ability, answers, success, difficulty };
 }
 

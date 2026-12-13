@@ -19,7 +19,7 @@ export interface AdaptiveHost {
   cardWithDeck(cardId: number): CardRow & { deck: string; type: string };
   /** The deck's stored name; throws for an unknown deck. */
   deckName(deck: string): string;
-  dayStart(at: Date): Date;
+  dayStartHour(): number;
 }
 
 /** A placement session's name; `true` (no name) is the session answers had before sessions were named. */
@@ -106,27 +106,16 @@ export class Adaptive {
     return null;
   }
 
-  private rootCache = new Map<string, { stamp: string; version: string; data: RootData }>();
+  private rootCache = new Map<string, { stamp: string; data: RootData }>();
   private paceCache = new Map<string, { key: string; pace: learn.Pace }>();
 
   /** Cards, graded history and estimates for an adaptive root, cached until anything they depend on changes. */
   private rootData(root: string): RootData {
     const cfg = this.host.configFor(root);
-    // Nothing written since the last look, here or by another process: the cached data stands. A deck
-    // tree asks once per subdeck, and the version below costs a pass over every card.
+    // Equal card totals can hide moves, archive changes or edits to level tags.
     const stamp = this.host.changeStamp();
     const hit = this.rootCache.get(root);
     if (hit?.stamp === stamp) return hit.data;
-    // Card states can change without a review (reschedule, reset), so their totals are part of the version.
-    // So are deck, preset and type settings: they decide each card's scheduler.
-    const v = this.host.db.get(
-      "SELECT (SELECT MAX(id) FROM attempts) AS a, (SELECT MAX(id) FROM reviews) AS r, (SELECT COUNT(*) || ':' || TOTAL(state) || ':' || TOTAL(stability) || ':' || TOTAL(suspended) FROM cards) AS c, (SELECT MAX(updated) FROM items) AS i, (SELECT group_concat(COALESCE(preset_id, '') || config, ';') FROM decks) || (SELECT COALESCE(group_concat(config, ';'), '') FROM presets) || (SELECT MAX(updated) FROM types) AS s",
-    )!;
-    const version = JSON.stringify([v.a, v.r, v.c, v.i, v.s, cfg]);
-    if (hit?.version === version) {
-      hit.stamp = stamp;
-      return hit.data;
-    }
     const scope = "(d.name = ? OR d.name LIKE ? ESCAPE '\\')";
     const sp = [root, root.replace(/[\\%_]/g, "\\$&") + "::%"];
     const defs = new Map<string, CardTypeDef | null>();
@@ -150,7 +139,7 @@ export class Adaptive {
     const target = learn.targetOf(cfg);
     const cards = new Map<number, RootCard>();
     for (const r of this.host.db.all(
-      `SELECT c.id, c.item_id, c.face, c.state, c.stability, c.suspended, i.type, i.tags, i.ord, i.archived, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE ${scope} ORDER BY i.ord, c.id`,
+      `SELECT c.id, c.item_id, c.face, c.state, c.stability, c.suspended, i.type, i.tags, i.ord, (i.archived OR d.archived) AS archived, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE ${scope} ORDER BY i.ord, c.id`,
       ...sp,
     )) {
       const tags = parse<string[]>(r.tags, []);
@@ -293,7 +282,7 @@ export class Adaptive {
       }
     }
     const data: RootData = { root, cfg, cards, attempts, model: learn.fitSkills(attempts.map((x) => x.a)), maxTs, known, assumed: assumed.size, seen, scores, placement, placementOf, levels, levelUnseen, passed };
-    this.rootCache.set(root, { stamp, version, data });
+    this.rootCache.set(root, { stamp, data });
     return data;
   }
 
@@ -345,8 +334,9 @@ export class Adaptive {
    * neither that showing nor its later reviews say what new cards cost.
    */
   private paceFor(root: string, cfg: PresetConfig): learn.Pace {
-    const day = this.host.dayStart(new Date());
-    const from = new Date(day.getTime() - 7 * 86400_000).toISOString(), to = day.toISOString();
+    const hour = this.host.dayStartHour();
+    const day = sched.studyDayStart(new Date(), hour);
+    const from = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 7, hour).toISOString(), to = day.toISOString();
     // The same all day until something is written (each subdeck in a deck tree asks).
     const key = `${this.host.changeStamp()}|${to}|${JSON.stringify(cfg)}`;
     const hit = this.paceCache.get(root);
@@ -379,13 +369,15 @@ export class Adaptive {
     // FSRS keeps its reviews near the desired retention; on another scheduler the target success is the aim.
     const goal = young.reviews ? (young.fsrs * cfg.desiredRetention + (young.reviews - young.fsrs) * target) / young.reviews : undefined;
     // Reviews without a recorded duration count as 15 seconds.
-    const rv = this.host.db.get(
-      `SELECT SUM(COALESCE(x.duration_ms, 15000)) AS ms, COUNT(DISTINCT substr(x.ts, 1, 10)) AS days FROM reviews x ${join} WHERE x.practice = 0 AND x.ts >= ? AND x.ts < ? AND ${scope}`,
-      from,
-      to,
-      ...sp,
-    )!;
-    const pace = learn.pace(cfg, { activeDays: Number(rv.days ?? 0), young: { reviews: young.reviews, passed: young.passed, goal }, minutes: Number(rv.ms ?? 0) / 60000, newCards: news });
+    const days = new Set<number>();
+    let ms = 0;
+    for (const r of this.host.db.all<{ ts: string; duration_ms: number | null }>(
+      `SELECT x.ts, x.duration_ms FROM reviews x ${join} WHERE x.practice = 0 AND x.ts >= ? AND x.ts < ? AND ${scope}`, from, to, ...sp,
+    )) {
+      days.add(sched.studyDayStart(new Date(r.ts), hour).getTime());
+      ms += r.duration_ms ?? 15000;
+    }
+    const pace = learn.pace(cfg, { activeDays: days.size, young: { reviews: young.reviews, passed: young.passed, goal }, minutes: ms / 60000, newCards: news });
     this.paceCache.set(root, { key, pace });
     return pace;
   }

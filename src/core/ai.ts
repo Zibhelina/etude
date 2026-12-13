@@ -406,7 +406,7 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
     const text: string = Array.isArray(reply?.content)
       ? reply.content.filter((b: any) => b?.type === "text" && typeof b.text === "string").map((b: any) => b.text).join("")
       : "";
-    if (!text.trim()) throw new AiError("language model returned no text");
+    if (typeof text !== "string" || !text.trim()) throw new AiError("language model returned no text");
     return { text: text.trim(), model: reply.model ?? p.model, ms: Date.now() - t0, cost: undefined, credits: undefined };
   }
   const content: any = image
@@ -433,7 +433,7 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
       p.server,
     );
     const text: string = reply?.choices?.[0]?.message?.content ?? "";
-    if (!text.trim()) throw new AiError("language model returned no text");
+    if (typeof text !== "string" || !text.trim()) throw new AiError("language model returned no text");
     return {
       text: text.trim(),
       model: reply.model ?? p.model ?? DEFAULT_ETUDE_AI_CHAT_MODEL,
@@ -466,7 +466,7 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
     }
   }
   const text: string = reply?.choices?.[0]?.message?.content ?? "";
-  if (!text.trim()) throw new AiError("language model returned no text");
+  if (typeof text !== "string" || !text.trim()) throw new AiError("language model returned no text");
   return { text: text.trim(), model: reply.model ?? p.model, ms: Date.now() - t0, cost: reply.usage?.cost as number | undefined, credits: undefined };
 }
 

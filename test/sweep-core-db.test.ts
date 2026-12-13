@@ -633,3 +633,319 @@ test("Anki failed re-import leaves earlier media files intact", async (t) => {
   assert.deepEqual(readdirSync(dir).sort(), ["beep.mp3", "dot.png"]);
   assert.equal(e.db.get("SELECT COUNT(*) n FROM items")!.n, 0);
 });
+
+function basic(e: Etude, id = "x", deck = "Root", tags: string[] = []) {
+  return e.createItem({ id, deck, type: "basic", fields: { front: id, back: "answer" }, tags }).cardIds[0];
+}
+
+test("a failed subtree rename rolls back even the newly created parent", async (t) => {
+  const e = await collection(t);
+  const child = "Root::" + "c".repeat(490);
+  basic(e, "q", child);
+  assert.throws(() => e.renameDeck("Root", "Parent::Longer"), /too long/);
+  assert.equal(e.item("q").deck, child);
+  assert.throws(() => e.deck("Parent"), /unknown deck/);
+});
+
+test("reorder resolves the stored parent and preserves distinct non-ASCII siblings", async (t) => {
+  const e = await collection(t);
+  e.ensureDeck("Root::É");
+  e.ensureDeck("Root::é");
+  assert.deepEqual(e.reorderDecks("root", ["ROOT::É", "Root::é"]), ["Root::É", "Root::é"]);
+  assert.deepEqual(e.reorderDecks("Root", ["Root::é", "Root::É"]), ["Root::é", "Root::É"]);
+});
+
+test("duplicating a maximum length item reserves space for a unique suffix", async (t) => {
+  const e = await collection(t);
+  const id = "x".repeat(200);
+  basic(e, id);
+  const copy = e.duplicateItem(id);
+  assert.equal(copy.length, 200);
+  assert.notEqual(e.duplicateItem(id), copy);
+  assert.equal(e.item(copy).fields.front, id);
+});
+
+test("a rating validates the attempt again under the write lock", async (t) => {
+  const e = await collection(t);
+  const id = basic(e);
+  const { attemptId } = await e.submit(id, 1, "answer");
+  assert.ok(attemptId);
+  const tx = e.db.tx.bind(e.db);
+  t.mock.method(e.db, "tx", (fn: () => unknown) => {
+    e.rate(id, 3, { attemptId });
+    return tx(fn);
+  }, { times: 1 });
+  assert.throws(() => e.rate(id, 4, { attemptId }), /already rated/);
+  assert.equal(e.db.get("SELECT count(*) AS n FROM reviews")!.n, 1);
+});
+
+test("rating and undo preserve unrelated and longer sibling burials", async (t) => {
+  const e = await collection(t);
+  e.saveType({ id: "multi", name: "Multi", faces: ["a", "b", "c", "d"], fields: [{ name: "front", kind: "text" }], template: { html: "{{front}}" }, grader: { kind: "self" } });
+  const [id, long, manual, fresh] = e.createItem({ id: "multi", type: "multi", fields: { front: "x" }, deck: "Root" }).cardIds;
+  const later = new Date(e.nextDayStart().getTime() + 86400_000);
+  const buried = (card: number) => e.db.get("SELECT buried_until FROM cards WHERE id=?", card)!.buried_until;
+  e.setBuried([long], later);
+  e.rate(id, 3);
+  assert.equal(buried(long), later.toISOString());
+  assert.ok(buried(fresh));
+  e.setBuried([manual], later);
+  e.undo();
+  assert.equal(buried(long), later.toISOString());
+  assert.equal(buried(manual), later.toISOString());
+  assert.equal(buried(fresh), null);
+});
+
+test("rated search excludes future reviews even with a rating filter", async (t) => {
+  const e = await collection(t);
+  e.rate(basic(e, "future"), 4, { at: new Date(Date.now() + 3600_000) });
+  e.rate(basic(e, "past"), 4, { at: new Date(Date.now() - 3600_000) });
+  for (const query of ["rated:1", "rated:1:4"]) assert.deepEqual(e.search(query).rows.map((r) => r.itemId), ["past"]);
+});
+
+function clock(t: TestContext, zone: string, iso: string) {
+  const prior = process.env.TZ;
+  process.env.TZ = zone;
+  t.after(() => { if (prior === undefined) delete process.env.TZ; else process.env.TZ = prior; });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(iso) });
+}
+
+test("weekly totals include the entire first study day across fall back", async (t) => {
+  clock(t, "America/New_York", "2025-11-02T12:00:00-05:00");
+  const e = await collection(t);
+  e.rate(basic(e), 4, { at: new Date("2025-10-27T04:30:00-04:00") });
+  const stats = e.stats({}, 7);
+  assert.equal(stats.weeks[0].reviews, 1);
+});
+
+test("adaptive pace uses seven local study days and groups reviews across midnight", async (t) => {
+  clock(t, "America/New_York", "2025-11-02T12:00:00-05:00");
+  const e = await collection(t);
+  const id = basic(e);
+  e.updateDeck("Root", { config: { adaptivePace: true } });
+  for (const time of ["2025-10-26T04:05:00-04:00", "2025-10-26T23:30:00-04:00", "2025-10-27T02:30:00-04:00"]) {
+    const ts = new Date(time).toISOString();
+    for (let i = 0; i < 10; i++) {
+      e.db.run(`INSERT INTO reviews (card_id, ts, rating, state, card_before, due_after, duration_ms)
+                VALUES (?, ?, 3, 2, '{"stability":2}', ?, 60000)`, id, ts, ts);
+    }
+  }
+  const summary = e.learnerSummary("Root");
+  assert.ok(summary.adaptive);
+  assert.equal(summary.pace?.minutesPerDay, 30);
+});
+
+test("adaptive queues resolve the deck before placement and skip archived levels after a cached read", async (t) => {
+  const e = await collection(t);
+  const first = basic(e, "first", "Root::Old", ["l1"]);
+  const second = basic(e, "second", "Root", ["l2"]);
+  e.updateDeck("Root", { config: { adaptiveChallenge: true, levels: [{ tag: "l1" }, { tag: "l2" }] } });
+  assert.equal(e.queue({ deck: "root", placement: true }).news.length, 1);
+  assert.deepEqual(e.queue({ deck: "Root" }).news.map((c) => c.id), [first]);
+  e.setDeckArchived("Root::Old", true);
+  assert.deepEqual(e.queue({ deck: "Root" }).news.map((c) => c.id), [second]);
+});
+
+test("skill tags matching Object properties are ordinary skill names", async () => {
+  const { fitSkills } = await import("../src/core/learner.ts");
+  const fit = fitSkills([{ cardId: 1, key: "k", skills: ["constructor", "__proto__"], score: 1 }]);
+  for (const key of ["constructor", "__proto__"]) {
+    assert.equal(fit.answers[key], 1);
+    assert.equal(fit.success[key], 1);
+    assert.ok(Number.isFinite(fit.ability[key]));
+  }
+});
+
+test("Study and the deck tree charge suspended answers to the parent allowance", async (t) => {
+  const e = await collection(t);
+  const first = basic(e, "one", "Root::First");
+  basic(e, "two");
+  basic(e, "three");
+  e.updateDeck("Root", { config: { newPerDay: 2 } });
+  e.rate(first, 4);
+  e.setSuspended([first], true);
+  for (const counts of [e.counts({ deck: "Root" }), e.deckTree()[0]]) {
+    assert.equal(counts.new, 1);
+    assert.equal(counts.doneToday, 1);
+  }
+});
+
+test("Home and the due badge include the full adaptive allowance", async (t) => {
+  const { buildHomeSummary, libraryDueBadge } = await import("../src/core/home.ts");
+  const e = await collection(t);
+  for (const id of ["a", "b", "c"]) basic(e, id);
+  e.updateDeck("Root", { config: { adaptivePace: true, newPerDay: 1, newPerDayMin: 3, newPerDayMax: 3 } });
+  assert.equal(e.counts({ deck: "Root" }).new, 3);
+  assert.equal(buildHomeSummary(e).today.dueNew, 3);
+  assert.equal(libraryDueBadge(e).dueTotal, 3);
+});
+
+test("a cached deck tree expires at rollover even inside the usual cache lifetime", async (t) => {
+  clock(t, "UTC", "2025-01-01T03:59:59Z");
+  const e = await collection(t);
+  basic(e);
+  e.updateDeck("Root", { config: { todayLimits: { day: e.studyDay(), newPerDay: 0 } } });
+  assert.equal(e.deckTree()[0].new, 0);
+  t.mock.timers.tick(2000);
+  assert.equal(e.deckTree()[0].new, 1);
+});
+
+test("Leitner Hard clamps the stored box after the box list shrinks", async (t) => {
+  clock(t, "UTC", "2025-01-01T12:00:00Z");
+  const e = await collection(t);
+  const id = basic(e);
+  e.updateDeck("Root", { config: { scheduler: "leitner" } });
+  e.rate(id, 4);
+  e.updateDeck("Root", { config: { scheduler: "leitner", schedulerOptions: { boxes: "5" } } });
+  assert.equal(e.rate(id, 2).due, "2025-01-06T04:00:00.000Z");
+});
+
+test("deadline replay caps at review time even after the exam", async (t) => {
+  clock(t, "UTC", "2025-01-01T12:00:00Z");
+  const e = await collection(t);
+  const id = basic(e);
+  e.updateDeck("Root", { config: { deadline: "2025-01-03T12:00:00Z", deadlineMargin: 6, enableFuzz: false } });
+  const due = e.rate(id, 4).due;
+  t.mock.timers.setTime(Date.parse("2025-01-05T12:00:00Z"));
+  e.reschedule();
+  assert.equal(e.item("x").cards[0].due, due);
+});
+
+test("script previews get the original creation time after a due date change", async (t) => {
+  const e = await collection(t);
+  const id = basic(e);
+  e.saveScheduler({ id: "created", name: "Created", schedule: "return { due: Date.parse(card.created) + 864000000 };" });
+  e.updateDeck("Root", { config: { scheduler: "created" } });
+  e.setDue([id], new Date(Date.now() + 2 * 86400_000));
+  assert.equal(e.present(id).intervals[3], e.rate(id, 3).due);
+});
+
+test("rating previews account for Easy Days and the live load", async (t) => {
+  clock(t, "UTC", "2025-01-01T12:00:00Z");
+  const e = await collection(t);
+  const id = basic(e);
+  const other = basic(e, "other");
+  e.updateDeck("Root", { config: { enableFuzz: false } });
+  const due = new Date(e.present(id).intervals[4]);
+  e.rate(other, 4);
+  e.setDue([other], due);
+  for (const enableLoadBalance of [false, true]) {
+    const easyDays = Array<number>(7).fill(1);
+    if (!enableLoadBalance) easyDays[due.getDay()] = 0;
+    e.updateDeck("Root", { config: { enableFuzz: false, easyDays, enableLoadBalance } });
+    const preview = e.present(id).intervals[4];
+    const result = e.rate(id, 4);
+    assert.notEqual(result.due, due.toISOString());
+    assert.equal(preview, result.due);
+    e.undo();
+  }
+});
+
+test("optimizing a mixed deck leaves a type-selected drill's due date alone", async (t) => {
+  const { defaultWeights } = await import("../src/core/optimize.ts");
+  const e = await collection(t);
+  const weights = defaultWeights();
+  weights.splice(0, 4, 0.05, 0.08, 0.12, 0.20);
+  e.updateDeck(e.ensureDeck("Root"), { config: { weights } });
+  for (let i = 0; i < 100; i++) {
+    const id = basic(e, "q" + i);
+    for (let j = 0; j < 6; j++) {
+      const ts = new Date(Date.UTC(2024, 0, 1 + 2 ** j, 12)).toISOString();
+      e.db.run("INSERT INTO reviews (card_id, ts, rating, state, card_before, due_after) VALUES (?, ?, ?, ?, '{}', ?)",
+        id, ts, j && (i + j) % 11 === 0 ? 1 : 3, j ? 2 : 0, ts);
+    }
+  }
+  e.saveType({ ...e.type("basic"), id: "practice", name: "Practice", scheduler: "drill" });
+  const [id] = e.createItem({ id: "drill", type: "practice", deck: "Root", fields: { front: "q", back: "a" } }).cardIds;
+  e.rate(id, 0);
+  const due = new Date("2040-01-01T12:00:00Z");
+  e.setDue([id], due);
+  const result = await e.optimizeWeights({ deck: "Root" }, { apply: true, reschedule: true });
+  assert.equal(result.rescheduled, 100);
+  assert.equal(e.item("drill").cards[0].due, due.toISOString());
+});
+
+test("moving between distinct accented parents never merges two existing decks", async (t) => {
+  const e = await collection(t);
+  basic(e, "first", "É::Unit");
+  basic(e, "second", "é::Unit");
+  assert.throws(() => e.moveDeck("É::Unit", "é"), /already has/);
+  assert.equal(e.item("first").deck, "É::Unit");
+});
+
+test("invalid clock settings cannot break queue construction or survive a read", async (t) => {
+  const e = await collection(t);
+  basic(e);
+  for (const patch of [{ dayStartHour: 1.5 }, { learnAheadMinutes: NaN }, { learnAheadMinutes: -1 }]) {
+    assert.throws(() => e.updateSettings(patch), /dayStartHour|learnAheadMinutes/);
+  }
+  e.db.setSetting("settings", { dayStartHour: null, learnAheadMinutes: "invalid" });
+  assert.equal(e.settings().dayStartHour, 4);
+  assert.equal(e.queue({}).news.length, 1);
+});
+
+test("fractional learning and relearning steps reach the scheduler in whole minutes", async (t) => {
+  clock(t, "UTC", "2025-01-01T12:00:00Z");
+  const e = await collection(t);
+  const id = basic(e);
+  e.updateDeck("Root", { config: { learningSteps: ["0.5h", "1.5h"], relearningSteps: ["0.25m"] } });
+  assert.equal(e.present(id).intervals[1], "2025-01-01T12:30:00.000Z");
+  assert.equal(e.rate(id, 3).due, "2025-01-01T13:30:00.000Z");
+  e.rate(id, 4);
+  t.mock.timers.tick(86400_000);
+  assert.equal(e.rate(id, 1).due, "2025-01-02T12:01:00.000Z");
+});
+
+test("a non-numeric script grade never suggests a failing rating", async (t) => {
+  const e = await collection(t);
+  e.saveType({ ...e.type("basic"), id: "scored", name: "Scored", grader: { kind: "script", code: "return {score: 'unknown'};" } });
+  const [id] = e.createItem({ id: "x", type: "scored", deck: "Root", fields: { front: "q", back: "a" } }).cardIds;
+  const { grade } = await e.submit(id, 1, "answer");
+  assert.equal(grade.suggested, null);
+  assert.equal(grade.verdict, "ungraded");
+  assert.ok(grade.grader.error);
+});
+
+test("malformed response content falls back to self review without losing the attempt", async (t) => {
+  const e = await collection(t);
+  e.saveType({ ...e.type("basic"), id: "judged", name: "Judged", grader: { kind: "hybrid", code: "return {defer: true};" } });
+  const [id] = e.createItem({ id: "x", type: "judged", deck: "Root", fields: { front: "q", back: "a" } }).cardIds;
+  e.updateSettings({ ai: { ...e.settings().ai, gradingEnabled: true, decision: null, feedback: { kind: "openai-chat", url: "http://127.0.0.1:9/chat", model: "test" } } });
+  t.mock.method(globalThis, "fetch", async () => Response.json({ choices: [{ message: { content: [] } }] }));
+  const { grade, attemptId } = await e.submit(id, 1, "answer");
+  assert.ok(attemptId);
+  assert.equal(grade.verdict, "ungraded");
+  assert.ok(grade.selfReview && grade.grader.error);
+});
+
+test("a case-insensitive deck lookup retains the in-progress concept cap", async (t) => {
+  const e = await collection(t);
+  const first = basic(e, "first", "Root", ["concept::a"]);
+  basic(e, "second", "Root", ["concept::b"]);
+  e.updateDeck("Root", { config: { prerequisites: true, conceptsInProgress: 1 } });
+  e.rate(first, 3);
+  assert.equal(e.counts({ deck: "Root" }).new, 0);
+  assert.equal(e.counts({ deck: "root" }).new, 0);
+});
+
+test("Library does not cache a pre-write result against a post-write stamp", async (t) => {
+  const e = await collection(t);
+  const id = basic(e);
+  const read = e.db.all.bind(e.db);
+  const mock = t.mock.method(e.db, "all", (query: string, ...values: import("../src/core/sql.ts").SqlValue[]) => {
+    const rows = read(query, ...values);
+    if (query.includes("SELECT r.ts, r.rating, r.state, r.duration_ms")) e.rate(id, 4);
+    return rows;
+  });
+  e.libraryStats();
+  mock.mock.restore();
+  assert.equal(e.libraryStats().today.reviews, 1);
+});
+
+test("presets reject invalid weights before they replace working intervals", async (t) => {
+  const e = await collection(t);
+  const weights = Array<number>(21).fill(1);
+  weights[2] = NaN;
+  assert.throws(() => e.savePreset({ id: "broken", name: "Broken", config: { weights } }), /weights/);
+  assert.throws(() => e.preset("broken"), /unknown preset/);
+});

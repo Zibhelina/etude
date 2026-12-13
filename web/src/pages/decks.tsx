@@ -16,7 +16,6 @@ import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/component
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
 import { ArchivePage } from "@/pages/archive";
-import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
 import { DeckCounts, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { useI18n } from "@/lib/i18n";
@@ -44,14 +43,12 @@ function ancestorsOf(name: string) {
 
 export function DecksPage({ archived = false }: { archived?: boolean }) {
   const phone = usePhone();
-  if (archived) return <ArchivePage />;
-  return phone ? <PhoneDecks /> : <DesktopDecks />;
+  return phone ? <PhoneDecks archiveOpen={archived} /> : <DesktopDecks archiveOpen={archived} />;
 }
 
-function DesktopDecks() {
+function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   const { t, fmtNumber } = useI18n();
   const { decks, courses, stats, reload, afterSave } = useLibrary();
-  const archived = useArchiveCount(decks);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
       const parsed = safeJsonParse<unknown>(localStorage.getItem("etude.collapsed"));
@@ -505,7 +502,7 @@ function DesktopDecks() {
         </section>
       )}
       <CoursesSection courses={courses} onChanged={reload} />
-      {decks && (decks.length > 0 || courses.length > 0 || !!archived) && <ArchiveLink count={archived} className="mt-auto pt-10" />}
+      {decks && <ArchivePage initiallyOpen={archiveOpen} decks={decks} onChanged={reload} hideIfEmpty={!decks.length && !courses.length} className="mt-auto pt-8" />}
       {deckActions.deleteDialog}
       {drag && (
         <div

@@ -3730,62 +3730,33 @@ body.browse-resizing iframe { pointer-events: none; }
 }
 /* ---- end Browse ---- */
 /* Catalogue headings and matte specimens share the Browse display scale. */
-.types-page, .archive-page { container-type: inline-size; font-variant-numeric: tabular-nums; }
+.types-page { container-type: inline-size; font-variant-numeric: tabular-nums; }
 .catalog-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .catalog-heading > :first-child { min-width: 0; flex: 1 1 320px; overflow-wrap: anywhere; }
 .catalog-heading h1 { font-size: clamp(32px, 5cqw, 44px); line-height: 1.1; letter-spacing: -.042em; font-weight: 520; }
 .catalog-heading p { margin-top: 8px; max-width: 38rem; font-size: 15px; line-height: 1.5; color: var(--muted-foreground); text-wrap: pretty; }
-.archive-tile, .types-tile {
+.types-tile {
   border-radius: 22px; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border);
   transition: transform 240ms var(--et-spring);
 }
-:is(.archive-tile, .types-tile):has(> button:first-child:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.types-tile:has(> button:first-child:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
-  :is(.archive-tile, .types-tile):hover { border-color: color-mix(in oklab, var(--foreground) 22%, transparent); }
-  :is(.archive-tile, .types-tile):not(:hover, :focus-within) :is(.types-tile-menu, .archive-menu):not([data-state=open]) { opacity: 0; }
+  .types-tile:hover { border-color: color-mix(in oklab, var(--foreground) 22%, transparent); }
+  .types-tile:not(:hover, :focus-within) .types-tile-menu:not([data-state=open]) { opacity: 0; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  html:not([data-reduce-motion="on"]) :is(.archive-tile, .types-tile):not(.on, .chk):hover { transform: translateY(-2px); }
+  html:not([data-reduce-motion="on"]) .types-tile:not(.on, .chk):hover { transform: translateY(-2px); }
 }
 
-/* Archive: resize the grid once, glide only the floating inspector. */
-.archive-root { --drawer-width: 428px; container-type: inline-size; }
-@container (min-width: 760px) {
-  .archive-root[data-open] .archive-page { width: calc(100% - var(--drawer-width)); margin-left: 0; }
-}
-.archive-page .catalog-heading { padding-bottom: 22px; border-bottom: 1px solid var(--et-hairline); margin-bottom: 24px; }
-.archive-tools { display: flex; align-items: center; gap: 10px; max-width: 100%; }
-.archive-tools button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border-radius: 9999px; padding: 4px 14px; font-size: 14px; font-weight: 510; min-height: 44px; }
-.archive-tools button svg { flex: none; }
-.archive-sort { color: var(--muted-foreground); }
-.archive-tools button[aria-pressed] { border: 1px solid var(--et-tile-border); }
-.archive-tools button:hover, .archive-tools button[aria-pressed=true] { color: var(--foreground); background: var(--et-input-bg); }
-.archive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 222px), 1fr)); gap: 16px; }
-.archive-tile { display: flex; position: relative; min-width: 0; }
-.archive-tile.on { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
-.archive-tile.chk { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.archive-entry { display: flex; flex-direction: column; width: 100%; padding: 18px; text-align: start; outline: none; border-radius: inherit; user-select: none; }
-.archive-menu { transition: opacity 150ms; }
+/* Archive rows share the workspace list geometry. */
+.archive-root { --drawer-width: 428px; scroll-margin-block: 4rem; }
+.archive-tools button[aria-pressed=true] { background: var(--et-input-bg); }
 .archive-art img { filter: saturate(.8); }
-.archive-fallback { flex: none; display: grid; place-items: center; border: 1px solid var(--et-hairline); background: var(--et-input-bg); border-radius: 16px; color: var(--muted-foreground); }
-.archive-check { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--muted-foreground); border-radius: 8px; }
-.chk .archive-check { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-.archive-meta, .archive-recall { font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
-.archive-meta { display: flex; flex-direction: column; margin-top: 4px; }
-.archive-recall { margin-top: auto; padding-top: 22px; }
-.archive-meter { display: flex; align-items: end; justify-content: space-between; margin-bottom: 7px; }
-.archive-meter i { width: 2px; height: 12px; background: color-mix(in oklab, var(--foreground) 22%, transparent); }
-.archive-meter i.lit { background: var(--archive-ink); }
-@container (max-width: 590px) {
-  .archive-page .catalog-heading { padding-bottom: 14px; margin-bottom: 16px; }
-  .archive-tools { width: 100%; justify-content: space-between; }
-  .archive-tools .archive-sort { padding-inline-start: 0; }
-  .archive-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .archive-entry { padding: 14px; }
-  .archive-entry .line-clamp-2 { font-size: 15px; }
-}
-@container (max-width: 300px) { .archive-grid { grid-template-columns: minmax(0, 1fr); } }
-.archive-page, .archive-detail { --archive-ink: color-mix(in oklab, var(--primary) 62%, var(--foreground)); }
+.archive-fallback { flex: none; display: grid; place-items: center; color: var(--muted-foreground); }
+.archive-fallback svg { width: 80%; height: 80%; }
+.archive-check { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--muted-foreground); border-radius: 6px; }
+.archive-check.is-checked { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.archive-detail { --archive-ink: color-mix(in oklab, var(--primary) 62%, var(--foreground)); }
 .archive-drawer {
   width: min(var(--drawer-width), 100%); background: var(--et-glass-bg-strong); backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%); border-left: 1px solid var(--et-glass-border);

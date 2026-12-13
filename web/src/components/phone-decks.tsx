@@ -12,7 +12,7 @@ import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from 
 import { ActionSheet, PhoneIconButton, PhoneTitle, type SheetAction } from "@/components/phone-shell";
 import { DeckCounts, EmptyDecks, NewDeckDialog, todayKicker, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { DeckMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
-import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
+import { ArchivePage } from "@/pages/archive";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
 import { CoursesSection } from "@/components/library-courses";
@@ -27,10 +27,9 @@ export function practiceUrl(d: DeckNode) {
   return `/study?deck=${enc(d.name)}${work(d) ? "" : "&ahead=1"}`;
 }
 
-export function PhoneDecks() {
+export function PhoneDecks({ archiveOpen }: { archiveOpen: boolean }) {
   const { t, fmtNumber: fn } = useI18n();
   const { decks, courses, stats, reload, afterSave } = useLibrary();
-  const archivedCount = useArchiveCount(decks);
   const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState(false);
   const pickFile = useImportPicker(reload);
@@ -79,8 +78,8 @@ export function PhoneDecks() {
         />
       )}
       <CoursesSection courses={courses} phone onChanged={reload} />
-      {decks && (decks.length > 0 || courses.length > 0 || !!archivedCount) && (
-        <div className="mx-5 mt-auto pt-8"><ArchiveLink count={archivedCount} /></div>
+      {decks && (
+        <ArchivePage initiallyOpen={archiveOpen} decks={decks} onChanged={reload} hideIfEmpty={!decks.length && !courses.length} className="mx-5 mt-auto pt-8" />
       )}
 
       <ActionSheet

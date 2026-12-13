@@ -1,5 +1,6 @@
-import { useRef, type ComponentProps } from "react";
-import { Search, X } from "lucide-react";
+import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { ChevronRight, Search, X } from "lucide-react";
+import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { RadioGroup } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,4 +83,45 @@ export function ChoiceContent(props: ComponentProps<typeof SelectContent>) {
 
 export function ToolPopover(props: ComponentProps<typeof PopoverContent>) {
   return <PopoverContent data-ui="popover" {...props} />;
+}
+
+export function CompactMenu(props: ComponentProps<typeof DropdownMenuContent>) {
+  return <DropdownMenuContent data-ui="compact-menu" collisionPadding={8} {...props} />;
+}
+
+export function CommandItem({ icon, detail, badge, trailing, children, ...props }: ComponentProps<typeof DropdownMenuItem> & {
+  icon?: ReactNode; detail?: string; badge?: string; trailing?: ReactNode;
+}) {
+  return <DropdownMenuItem {...props}>
+    {icon}<span className="ui-command-name">{children}{detail && <span>{detail}</span>}</span>
+    {badge && <span className="ui-command-badge">{badge}</span>}
+    {trailing && <span className="ui-command-end">{trailing}</span>}
+  </DropdownMenuItem>;
+}
+
+export function ListGroup({ label, children, tools }: { label: string; children: ReactNode; tools?: ReactNode }) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(true);
+  return <section data-ui="list-group" aria-label={label}>
+    <div className="ui-group-heading">
+      <h3><button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+        <ChevronRight size={14} aria-hidden />{label}
+      </button></h3>
+      {tools}
+    </div>
+    <div id={id} hidden={!expanded}>{children}</div>
+  </section>;
+}
+
+/** Keep the secondary action outside the primary target so both are keyboard reachable. */
+export function ListRow({ icon, meta, action, children, ...props }: ComponentProps<"button"> & {
+  icon?: ReactNode; meta?: ReactNode; action?: ReactNode;
+}) {
+  return <div data-ui="list-row">
+    <button type="button" {...props}>
+      {icon}<span className="ui-row-name">{children}</span>
+      {meta && <span className="ui-row-meta">{meta}</span>}
+    </button>
+    {action}
+  </div>;
 }

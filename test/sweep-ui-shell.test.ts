@@ -136,27 +136,46 @@ test("phone sheet wraps keyboard focus, skips disabled actions and restores the 
   assert.equal(document.activeElement, opener);
 });
 
-test("Library mutations refresh after a pending snapshot and expose the last archived deck", async (t) => {
+async function loadArchive(api: object) {
+  const { ListRow } = await load("components/ui/workspace.tsx");
+  return load("pages/archive.tsx", {
+    api, ListRow, leafOf: String, AlertDialog: (p: { open: boolean; children: unknown }) => p.open ? p.children : null,
+    AlertDialogContent: children, AlertDialogFooter: children, AlertDialogAction: "button",
+  });
+}
+
+test("Library refreshes after a pending snapshot and toggles the last archived deck inline", async (t: TestContext) => {
   const first = Promise.withResolvers<object[]>();
   let reads = 0, reload!: () => Promise<void>;
   const api = {
     decks: () => ++reads === 1 ? first.promise : Promise.resolve([]),
-    courses: async () => ({ courses: [] }), libraryStats: async () => null, archive: async () => [{}],
+    courses: async () => ({ courses: [] }), libraryStats: async () => null,
+    archive: async () => [{ name: "A", id: 1, cards: 1, subdecks: [] }],
   };
   const { useLibrary } = await load("pages/deck-helpers.tsx", { api });
-  const archive = await load("components/archive-link.tsx", { api });
+  const { ArchivePage } = await loadArchive(api);
   const { DecksPage } = await load("pages/decks.tsx", {
-    ...archive, useLibrary: () => { const state = useLibrary(); reload = state.reload; return state; },
+    ArchivePage, useLibrary: () => { const state = useLibrary(); reload = state.reload; return state; },
     useDeckActions: () => ({}), useDeckComposer: () => ({}), useMilestone: () => ({}),
   });
   await mount(t)(DecksPage);
+  assert.equal(main.querySelector("[data-archive-link]"), null);
   await act(async () => {
     const refreshed = reload();
     first.resolve([{ name: "A" }]);
     await refreshed;
   });
   assert.equal(reads, 2);
-  assert.ok(find("[data-archive-link]"));
+  const trigger = '[data-ui="list-row"] > button[data-archive-link]';
+  assert.equal(find(trigger).getAttribute("aria-expanded"), "false");
+  assert.equal(main.querySelector("[data-archived], .archive-tools button[aria-pressed]"), null);
+  await click(trigger);
+  assert.equal(find(trigger).getAttribute("aria-expanded"), "true");
+  assert.ok(find('[data-archived="A"] [data-ui="list-row"] > button.archive-entry'));
+  assert.ok(find(".archive-tools button[aria-pressed]"));
+  await click(trigger);
+  assert.equal(find(trigger).getAttribute("aria-expanded"), "false");
+  assert.equal(main.querySelector("[data-archived], .archive-tools button[aria-pressed]"), null);
 });
 
 test("a grip tap keeps a child in place and fast drops use the release position", async (t) => {
@@ -467,21 +486,23 @@ test("Archive retries a failed read and retries only remaining decks after parti
       list = list.filter((d) => d.name !== name);
     },
   };
-  const { ArchivePage } = await load("pages/archive.tsx", {
-    api, leafOf: String, AlertDialog: (p: any) => p.open ? p.children : null, AlertDialogContent: children,
-    AlertDialogFooter: children, AlertDialogAction: "button",
-  });
-  await mount(t)(ArchivePage);
+  const { ArchivePage } = await loadArchive(api);
+  await mount(t)(ArchivePage, { initiallyOpen: true, decks: [] });
+  assert.match(find("[role=alert]").textContent, /offline/);
   await click("[role=alert] button");
+  assert.equal(main.querySelector("[role=alert]"), null);
   await click(".archive-tools button[aria-pressed]");
   await click('[data-archived="A"] .archive-entry');
   await click('[data-archived="B"] .archive-entry');
   await click('[aria-label="decks.archive.deleteForGoodAria"]');
   await click('button[variant="destructive"]');
   assert.deepEqual(removed, ["A", "B"]);
+  assert.equal(main.querySelector('[data-archived="A"]'), null);
+  assert.equal(find('[data-archived="B"] .archive-entry').getAttribute("aria-pressed"), "true");
   await click('button[variant="destructive"]');
   assert.deepEqual(removed, ["A", "B", "B"]);
   assert.equal(main.querySelector(".archive-entry"), null);
+  assert.equal(main.querySelector('button[variant="destructive"]'), null);
 });
 
 test("a late record receipt cannot be delivered to a replacement card frame", async (t) => {

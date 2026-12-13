@@ -301,7 +301,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
     e.preventDefault(); void submit(paste ? "finish" : "next");
   };
   const next = <button className={expanded ? "cc-primary" : ""} aria-keyshortcuts="Control+Enter Meta+Enter" disabled={blocked || !def} onMouseDown={(e) => e.preventDefault()} onClick={() => submit("next")}>
-    {t("compose.next")}{expanded && !phone && <kbd aria-hidden="true">{navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl"} ↵</kbd>}</button>;
+    {t("compose.next")}</button>;
   if (!expanded) return <div ref={setRoot} className="cc-inline" onKeyDownCapture={shortcut}>
     {fields}<div className="cc-context">{picker}<button disabled={blocked} onClick={() => { capture(); promote(); }}>{t("compose.more")}</button></div>
     {status}<div className="cc-actions"><button className="cc-primary" disabled={blocked || !def} onClick={() => submit("study")}>{t("compose.study")}</button>{next}</div>

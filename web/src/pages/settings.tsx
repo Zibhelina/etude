@@ -1159,7 +1159,7 @@ export function SettingsPage() {
         <RotateCcw className="size-4" />{tr("settings.page.discard")}
       </Button>
       <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={save} disabled={saving || invalid} tabIndex={dirty ? 0 : -1}>
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{tr(studyOnly ? "settings.page.saveStudy" : "settings.common.save")} <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>
+        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{tr(studyOnly ? "settings.page.saveStudy" : "settings.common.save")}
       </Button>
     </div>
   );

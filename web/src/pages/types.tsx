@@ -1,7 +1,7 @@
+import { Action, SearchField, PageTitle, ViewOptions } from "@/components/ui/workspace";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Calculator, CodeXml, Copy, Download, FolderInput, FolderOpen, FolderPlus, GalleryVerticalEnd, ListChecks, ListOrdered, MoreHorizontal, PenLine, PenTool, Plus, Search, Sigma, SquareDashed, SquareDashedMousePointer, TextCursorInput, Upload, X } from "lucide-react";
+import { ArrowLeftRight, Calculator, CodeXml, Copy, Download, FolderInput, FolderOpen, FolderPlus, GalleryVerticalEnd, ListChecks, ListOrdered, MoreHorizontal, PenLine, PenTool, Plus, Sigma, SquareDashed, SquareDashedMousePointer, TextCursorInput, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -256,47 +256,40 @@ function TypeLibrary() {
   const newType = (start?: Start) => setCreating({ start });
 
   return (
-    <div ref={rootRef} className="types-page mx-auto w-full max-w-[69rem] px-4 pt-5 pb-14 phone:pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-8 sm:pt-9">
+    <div ref={rootRef} className="ui-page types-page mx-auto w-full max-w-[69rem] px-4 pb-14 sm:px-8">
       <PhoneBrowseNav current="types" />
       <header className="catalog-heading">
         <div>
-          <h1>{tr("editor.types.title")}</h1>
+          <PageTitle>{tr("editor.types.title")}</PageTitle>
           <p className="max-sm:hidden">{tr("editor.types.subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <Button variant="outline" className="h-11 gap-2 rounded-full border-[var(--et-tile-border)] bg-transparent px-4 shadow-none" onClick={() => setImporting(true)}><Upload className="size-4" />{tr("editor.common.import")}</Button>
-          <Button className="h-11 gap-2 rounded-full px-5 max-sm:flex-1" onClick={() => newType()}><Plus className="size-4" strokeWidth={2.4} />{tr("editor.types.newType")}</Button>
+          <Action variant="outline" onClick={() => setImporting(true)}><Upload className="size-4" />{tr("editor.common.import")}</Action>
+          <Action className="max-sm:flex-1" onClick={() => newType()}><Plus className="size-4" strokeWidth={2.4} />{tr("editor.types.newType")}</Action>
         </div>
       </header>
 
       {/* search, filters and grouping */}
       <div className="types-tools">
-        <div role="search" className={cn("types-search relative flex h-11 items-center overflow-hidden rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)]", searching || query ? "w-full sm:w-auto" : "w-11 sm:w-auto")}>
-          <Search className="pointer-events-none absolute start-3.5 size-4 text-muted-foreground" />
-          <input
-            ref={search}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => setSearching(true)}
-            onBlur={() => !query && setSearching(false)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setQuery("");
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            placeholder={tr("editor.types.searchPlaceholder")}
-            aria-label={tr("editor.types.searchPlaceholder")}
-            className={cn(
-              "h-full w-full min-w-0 rounded-full bg-transparent text-base sm:text-[15px] outline-none placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground",
-              searching || query ? "ps-10 pe-10" : "ps-10 pe-0 sm:pe-10",
-            )}
-          />
-          {query && (
-            <button className="absolute end-0 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => { setQuery(""); search.current?.focus(); }} aria-label={tr("editor.common.clearSearch")}><X className="size-4" /></button>
-          )}
-          {!query && !searching && <kbd className="pointer-events-none absolute end-3.5" aria-hidden="true">/</kbd>}
-        </div>
+        <SearchField
+          containerClassName={cn("types-search overflow-hidden", searching || query ? "w-full sm:w-auto" : "w-11 sm:w-auto")}
+          ref={search}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => setSearching(true)}
+          onBlur={() => !query && setSearching(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setQuery("");
+              e.currentTarget.blur();
+            }
+          }}
+          placeholder={tr("editor.types.searchPlaceholder")}
+          aria-label={tr("editor.types.searchPlaceholder")}
+          className="max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
+          aria-keyshortcuts="/"
+          clear={query ? { label: tr("editor.common.clearSearch"), run: () => setQuery("") } : undefined}
+        />
         <div className="types-scope" role="group" aria-label={tr("editor.types.showFilterAria")}>
           {([["all", tr("editor.types.filterAll"), all.length], ["built", tr("editor.types.builtIn"), builtCount], ["yours", tr("editor.types.yours"), yours.length]] as const).map(([k, label, n]) => (
             <button key={k} onClick={() => setChip(k)} aria-pressed={chip === k}>
@@ -307,15 +300,10 @@ function TypeLibrary() {
         {!yoursEmpty && (
           <div className="types-grouping">
             <span className="max-sm:hidden">{tr("editor.types.groupBy")}</span>
-            <div className="types-segments" role="radiogroup" aria-label={tr("editor.types.groupBy")}>
-              {([["format", tr("cardGrouping.format")], ["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]] as const).map(([k, label]) => (
-                <button key={k} role="radio" aria-checked={grouping === k} onClick={() => setGrouping(k)}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ViewOptions label={tr("editor.types.groupBy")} value={grouping} onChange={setGrouping}
+              options={[["format", tr("cardGrouping.format")], ["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]]} />
             {grouping === "folder" && (
-              <Button variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground" onClick={() => setFolderDialog({ mode: "create", parent: "" })} aria-label={tr("editor.folders.newFolderTitle")} title={tr("editor.folders.newFolderTitle")}><FolderPlus className="size-[1.1rem]" /></Button>
+              <Action variant="ghost" icon className="shrink-0" onClick={() => setFolderDialog({ mode: "create", parent: "" })} aria-label={tr("editor.folders.newFolderTitle")} title={tr("editor.folders.newFolderTitle")}><FolderPlus className="size-[1.1rem]" /></Action>
             )}
           </div>
         )}
@@ -323,7 +311,7 @@ function TypeLibrary() {
 
       {!types && (
         <div className="mt-10 grid gap-4 types-grid">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-80 rounded-[22px]" />)}
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-48 rounded-[var(--ui-surface-radius)]" />)}
         </div>
       )}
 
@@ -369,7 +357,7 @@ function TypeLibrary() {
                 <div className="col-span-full flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-8 text-center max-sm:mx-4">
                   <FolderOpen className="size-5 text-muted-foreground/70" />
                   <p className="max-w-xs text-sm text-pretty text-muted-foreground">{tr("editor.types.emptyFolder")}</p>
-                  <Button variant="outline" size="sm" className="min-h-11 gap-1.5" onClick={() => setCreating({ folder: g.folder })}><Plus className="size-4" />{tr("editor.types.newTypeHere")}</Button>
+                  <Action variant="outline" onClick={() => setCreating({ folder: g.folder })}><Plus className="size-4" />{tr("editor.types.newTypeHere")}</Action>
                 </div>
               )}
             </GroupSection>
@@ -506,34 +494,30 @@ function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag
   const how = checkingLabel(t, tr);
   const name = builtinTypeName(t, tr);
   const desc = builtinTypeDesc(t, tr);
+  const count = tr("editor.common.itemCount", { count: t.items, n: fmtNumber(t.items) });
+  const method = isDrill(t) ? `${how} · ${tr("editor.types.drill")}` : how;
+  const hint = [name, !isStockType(t) && typeOrigin(t, tr), desc, method, count].filter(Boolean).join("\n");
   const go = () => navigate(`/types/${encodeURIComponent(t.id)}`);
   return (
-    <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden max-sm:w-[16rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
-      <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} aria-label={tr("editor.types.openTileAria", { name })}>
+    <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden max-sm:w-[13rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
+      <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} title={hint} aria-description={`${count} · ${method}`} aria-label={tr("editor.types.openTileAria", { name })}>
         {Icon ? (
           <div className="types-thumb types-well grid place-items-center" aria-hidden>
-            <span className="types-specimen"><Icon size={30} strokeWidth={1.4} /></span>
+            <span className="types-specimen"><Icon size={24} strokeWidth={1.5} /></span>
           </div>
-        ) : <TypeThumb t={t} className="types-thumb" />}
+        ) : <TypeThumb t={t} base={420} className="types-thumb" />}
         <div className="types-tile-body">
-          <div className="flex flex-wrap items-baseline gap-x-2 pr-9">
-            <span className="text-[17px] leading-snug font-semibold tracking-tight wrap-anywhere">{name}</span>
-            {!isStockType(t) && <span className="text-xs text-muted-foreground">{typeOrigin(t, tr)}</span>}
-          </div>
-          {desc && <p className="mt-1 line-clamp-2 text-sm leading-snug wrap-anywhere text-muted-foreground">{desc}</p>}
-          <div className="types-meta">
-            <span>{how}{isDrill(t) && <> · {tr("editor.types.drill")}</>}</span>
-            <span>{t.items ? tr("editor.common.itemCount", { count: t.items, n: fmtNumber(t.items) }) : tr("editor.types.notUsedYetLower")}</span>
-          </div>
+          <span className="types-name">{name}</span>
+          <span className="types-meta">{count}</span>
         </div>
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="types-tile-menu absolute right-2 size-11 rounded-full text-muted-foreground" aria-label={tr("editor.types.tileActionsAria", { name })}>
+          <Action variant="ghost" icon className="types-tile-menu absolute right-2" aria-label={tr("editor.types.tileActionsAria", { name })}>
             <MoreHorizontal className="size-4" />
-          </Button>
+          </Action>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" data-ui="compact-menu">
           <DropdownMenuItem onClick={onMove}><FolderInput />{tr("editor.types.moveToFolderEllipsis")}</DropdownMenuItem>
           <DropdownMenuItem onClick={onDuplicate}><Copy />{tr("editor.types.duplicateEllipsis")}</DropdownMenuItem>
           <DropdownMenuItem onClick={onExport}><Download />{tr("editor.types.exportJson")}</DropdownMenuItem>
@@ -542,4 +526,3 @@ function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag
     </div>
   );
 }
-

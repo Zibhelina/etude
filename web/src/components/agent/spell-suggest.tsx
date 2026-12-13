@@ -450,7 +450,6 @@ export function ComposerSpellField({
             onClick={onAccept}
           >
             <span className="achat-spell-word">{validCorrection.suggestion}</span>
-            <kbd className="achat-spell-kbd">Tab</kbd>
           </button>
         </div>
       )}
@@ -466,7 +465,6 @@ export function ComposerSpellField({
         >
           <span className="achat-spell-chip is-ghost">
             <span className="achat-spell-word">{ghost.word}</span>
-            <kbd className="achat-spell-kbd">Tab</kbd>
           </span>
         </div>
       )}

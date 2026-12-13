@@ -720,7 +720,6 @@ export function TypeEditor({ id }: { id: string }) {
         {!isNew && <Button variant="ghost" size="sm" disabled={saving} className="h-9" onClick={() => { setDraft(saved); setSaveErrors([]); }}>{t("editor.common.discard")}</Button>}
         <Button size="sm" className="h-9 gap-1.5" onClick={save} disabled={saving}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{isNew ? t("editor.typeEditor.createType") : t("editor.common.save")}
-          <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>
         </Button>
       </div>
 

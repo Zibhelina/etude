@@ -6,11 +6,35 @@ import { HomeNotebookContext } from "@/lib/home-notebook-context";
 import { homeShelfNotes } from "@/lib/home-notes";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
-import { display } from "@/pages/notes/helpers";
 import { HomeSection } from "@/components/home-primitives";
-import { NotePreviewCard, useNotePreviews } from "@/components/note-start";
+import { Action, ListGroup } from "@/components/ui/workspace";
+import { NotePreviewCard, useNotePreviews, type PreviewNote } from "@/components/note-start";
 
 export { HomeNotebookContext };
+
+const initialCards = 4;
+
+function NoteGroup({ notes, pinned, busy, open, pin }: {
+  notes: PreviewNote[]; pinned: boolean; busy: Set<string>;
+  open(id: string, tab?: "new" | "background"): void;
+  pin(id: string, on: boolean): void;
+}) {
+  const { t, fmtNumber } = useI18n();
+  const [all, setAll] = useState(false);
+  const visible = all ? notes : notes.slice(0, initialCards);
+  const previews = useNotePreviews(visible);
+  if (!notes.length) return null;
+  const label = t(pinned ? "notes.start.pinned" : "notes.sidebar.recent");
+  return <ListGroup label={label}>
+    <div className="ns-shelf">
+      {visible.map(note => <NotePreviewCard key={note.id} note={note} preview={previews.get(note.id)}
+        onOpen={open} onPin={on => pin(note.id, on)} pinBusy={busy.has(note.id)} />)}
+    </div>
+    {notes.length > initialCards && <Action variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>
+      {all ? t("stats.action.showFewer") : t("decks.detail.showMore", { n: fmtNumber(notes.length - initialCards) })}
+    </Action>}
+  </ListGroup>;
+}
 
 export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(id: string): void }) {
   const { t } = useI18n();
@@ -34,15 +58,16 @@ export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(i
   }, [inNotebook, items]);
 
   const list = notebook ? notebook.list : standalone;
-  const { visibleNotes, byId } = useMemo(() => {
-    const byId = new Map(list?.map((n) => [n.id, n]));
-    const pins = list?.filter((n) => n.pinned).sort((a, b) => a.pinned!.localeCompare(b.pinned!)) ?? [];
-    const recent = list?.filter((n) => n.opened && !n.pinned && n.kind !== "folder")
-      .sort((a, b) => b.opened!.localeCompare(a.opened!)).slice(0, 12) ?? [];
-    return { byId, visibleNotes: list ? homeShelfNotes(pins, items, recent) : [] };
+  const { pins, recent } = useMemo(() => {
+    if (!list) return { pins: [], recent: [] };
+    const pins = list.filter(n => n.pinned).sort((a, b) => a.pinned!.localeCompare(b.pinned!));
+    const opened = list.filter(n => n.opened && !n.pinned && n.kind !== "folder")
+      .sort((a, b) => b.opened!.localeCompare(a.opened!));
+    const recent: PreviewNote[] = homeShelfNotes(pins, items, opened, pins.length + 12).slice(pins.length);
+    recent.sort((a, b) => (b.opened ?? b.updated).localeCompare(a.opened ?? a.updated));
+    return { pins, recent };
   }, [list, items]);
-  const previews = useNotePreviews(visibleNotes);
-  if (!visibleNotes.length) return null;
+  if (!pins.length && !recent.length) return null;
 
   async function pin(id: string, on: boolean) {
     if (busy.has(id)) return;
@@ -62,17 +87,16 @@ export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(i
     }
   }
 
+  // Standalone Home has no pane to pick a tab in. Carry that intent into Notebook.
+  const open = notebook?.onOpen ?? ((id: string, tab?: "new" | "background") => {
+    if (tab === "new") navigate(`/notes?id=${encodeURIComponent(id)}&tab=new`);
+    else onOpen(id);
+  });
   return (
     <HomeSection title={t("shell.nav.notebook")} link={t("settings.onboarding.openNotebook")} onOpen={() => navigate("/notes")}>
-      <div className="ns-shelf">
-        {visibleNotes.map((note) => {
-          const full = byId.get(note.id);
-          const parent = full?.parentId ? byId.get(full.parentId) : undefined;
-          return (
-            <NotePreviewCard key={note.id} note={full ?? note} preview={previews.get(note.id)} where={parent ? display(parent) : ""}
-              onOpen={notebook?.onOpen ?? onOpen} onPin={(on) => void pin(note.id, on)} pinBusy={busy.has(note.id)} />
-          );
-        })}
+      <div className="home-note-groups">
+        <NoteGroup notes={pins} pinned busy={busy} open={open} pin={pin} />
+        <NoteGroup notes={recent} pinned={false} busy={busy} open={open} pin={pin} />
       </div>
     </HomeSection>
   );

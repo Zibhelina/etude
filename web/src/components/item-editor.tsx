@@ -511,7 +511,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
         <span className="text-[13.5px] font-medium text-muted-foreground">{mediaPending ? t("editor.item.copyingMedia") : t("editor.common.unsavedChanges")}</span>
         <div className="flex-1" />
         <Button variant="outline" className="h-10 rounded-[11px] px-4" disabled={saving || mediaPending} onClick={() => setDraft(draftOf(item))}>{t("editor.common.discard")}</Button>
-        <Button className="h-10 gap-1.5 rounded-[11px] px-[18px] font-semibold" onClick={save} disabled={saving || mediaPending}>{saving && <Loader2 className="size-4 animate-spin" />}{t("editor.common.save")} <kbd className="hidden text-[10px] opacity-70 sm:inline">{navigator.platform.startsWith("Mac") ? "⌘S" : "Ctrl S"}</kbd></Button>
+        <Button className="h-10 gap-1.5 rounded-[11px] px-[18px] font-semibold" onClick={save} disabled={saving || mediaPending}>{saving && <Loader2 className="size-4 animate-spin" />}{t("editor.common.save")}</Button>
       </div>
 
       <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>

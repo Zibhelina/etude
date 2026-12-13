@@ -1382,7 +1382,7 @@ export function NotesPage({
   const [marked, setMarked] = useState<NoteSummary[]>([]);
   const reloadMarked = useCallback(async () => {
     if (isLocal()) return;
-    const [pinned, recent] = await Promise.all([api.pinnedNotes(), api.recentNotes(12)]);
+    const [pinned, recent] = await Promise.all([api.pinnedNotes(), api.recentNotes(36)]);
     const seen = new Set<string>();
     setMarked([...pinned, ...recent].filter((n) => isFsId(n.id) && !seen.has(n.id) && !!seen.add(n.id)));
   }, []);
@@ -1697,11 +1697,13 @@ export function NotesPage({
       return;
     }
     captureIfLive();
+    const newTab = new URLSearchParams(location.search).get("tab") === "new";
+    if (newTab) syncNotebookUrl(effectiveId);
     setLayout((x) => {
       const owner = panes(x.root).find((p) => p.tabs.includes(effectiveId));
       if (owner) return activate(x, owner.id, effectiveId);
       const front = focusedPane(x)?.active ?? null;
-      const mode = isScreenTab(front) ? "new" : "replace";
+      const mode = newTab || isScreenTab(front) ? "new" : "replace";
       return openIn(x, x.focus, effectiveId, mode);
     });
   }, [id, list, phone, active, captureAllScrolls]);

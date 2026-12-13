@@ -1720,7 +1720,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
           <RotateCcw className="size-4" />{t("settings.common.cancel")}
         </Button>
         <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={save} disabled={!canSave || (!dirty && !isNew)}>
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{isNew ? t("settings.appearance.editor.saveAndUse") : t("settings.common.save")} <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{isNew ? t("settings.appearance.editor.saveAndUse") : t("settings.common.save")}
         </Button>
       </div>
     </div>

@@ -501,7 +501,6 @@ export function Ratings({ card, selected, practice, guide, showIntervals = true,
           <span className="nm">{ratingLabel(r)}</span>
           {guide && <span className="st-guide-caption">{t(captions[r])}</span>}
           {(practice || showIntervals) && <small>{practice ? t("study.rating.practice") : humanInterval(card.intervals[r])}</small>}
-          <kbd>{r}</kbd>
         </button>
       ))}
     </div>

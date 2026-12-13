@@ -2,10 +2,10 @@
 // things you can make with their keys, then your pinned pages and what you opened last as cards that show the top
 // of each page. Cards are built from the stored document (a few top-level blocks), never by mounting the editor;
 // canvases and PDFs draw themselves once they scroll into view.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { Code2, Ellipsis, Database, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus } from "lucide-react";
+import { ArrowUpRight, AppWindow, Copy, PinOff, Code2, Ellipsis, Database, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus } from "lucide-react";
 import { api, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
@@ -16,7 +16,12 @@ import { fileLanguage } from "@/editor/file-editor";
 import { NoteIcon } from "@/editor/note-icon";
 import { Preview as CanvasPreview } from "@/editor/note-canvas";
 import { pdfFirstPage } from "@/editor/note-embed";
-import { SearchField } from "@/components/ui/workspace";
+import { Action, ListGroup, SearchField } from "@/components/ui/workspace";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { canOpenWindows, openNewWindow } from "@/lib/window-store";
+import { withBase } from "@/lib/router";
+import { usePhone } from "@/lib/phone";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AgentsIcon } from "@/components/nav-icons";
@@ -75,9 +80,10 @@ function ago(iso: string | null | undefined): string {
   return fmtDate(ts, { month: "short", day: "numeric", year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
-type PreviewNote = Pick<NoteSummary, "id" | "kind" | "icon" | "title" | "updated" | "opened" | "pinned"> & { children?: number };
+export type PreviewNote = Pick<NoteSummary, "id" | "kind" | "icon" | "title" | "updated" | "opened" | "pinned"> & { children?: number };
 
 function KindIcon({ n, size = 18 }: { n: PreviewNote; size?: number }) {
+  if (!n.icon && (!n.kind || n.kind === "page" || n.kind === "pdf")) return <FileText size={size - 2} strokeWidth={1.65} />;
   if (n.kind === "folder" && !n.icon) return <Folder style={{ width: size - 2, height: size - 2 }} />;
   if (n.kind === "file" && !n.icon) return <FileCode2 style={{ width: size - 2, height: size - 2 }} />;
   if (n.kind === "web" && !n.icon) return <Code2 style={{ width: size - 2, height: size - 2 }} />;
@@ -293,6 +299,10 @@ function PdfPeek({ id }: { id: string }) {
 /** The top of the note, small and read-only: icon, title, then its first blocks (or a file's first lines). */
 function Peek({ n, p }: { n: PreviewNote; p: NotePreview | undefined }) {
   const { t, fmtNumber } = useI18n();
+  // A page often starts with its title again. Keep that space for the first paragraph.
+  const first = p?.blocks[0];
+  const repeatsTitle = first?.type === "heading" && first.content?.every(node => node.type === "text")
+    && first.content.map(node => node.text).join("").trim() === display(n).trim();
   const head = (one?: boolean) => (
     <>
       <span className="ns-pic"><KindIcon n={n} size={30} /></span>
@@ -341,7 +351,7 @@ function Peek({ n, p }: { n: PreviewNote; p: NotePreview | undefined }) {
     <div className="ns-top">
       <span className="ns-pic"><KindIcon n={n} size={30} /></span>
       <div className="ns-ttl">{display(n)}</div>
-      {n.kind === "folder" && n.children !== undefined ? <p className="ns-muted">{t("notes.folder.itemsInside", { count: n.children, n: fmtNumber(n.children) })}</p> : p?.blocks.map((b, i) => <Block key={i} n={b} />)}
+      {n.kind === "folder" && n.children !== undefined ? <p className="ns-muted">{t("notes.folder.itemsInside", { count: n.children, n: fmtNumber(n.children) })}</p> : p?.blocks.slice(repeatsTitle ? 1 : 0).map((b, i) => <Block key={i} n={b} />)}
     </div>
   );
 }
@@ -370,35 +380,80 @@ export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin
   const { t } = useI18n();
   const title = display(note);
   const pinned = !!note.pinned;
-  const when = ago(note.opened ?? note.updated);
+  const phone = usePhone();
+  const hint = [title, where, ago(note.opened ?? note.updated)].filter(Boolean).join(" · ");
+  const path = withBase(`/notes?id=${encodeURIComponent(note.id)}`);
+  const pinLabel = t(pinned ? "notes.menu.unpin" : "notes.menu.pinToStart");
+  const togglePin = () => onPin(!pinned);
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(new URL(path, location.href).href);
+      toast.success(t("notes.database.copied"));
+    } catch {
+      toast.error(t("settings.common.copyFailed"));
+    }
+  }
   return (
-    <div className="ns-card" data-note={note.id} title={title} {...dragProps}>
-      <div className="ns-pv" aria-hidden="true">
-        <Peek n={note} p={preview} />
-      </div>
-      <div className="ns-foot">{[when, where ?? t("notes.notebook")].filter(Boolean).join(" · ")}</div>
-      <button
-        type="button"
-        role="link"
-        className="ns-open"
-        aria-label={title}
-        onClick={(e) => onOpen(note.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
-        onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-        onAuxClick={(e) => e.button === 1 && onOpen(note.id, "background")}
-      />
-      <button
-        type="button"
-        className={cn("ns-pin", pinned && "is-on")}
-        aria-label={pinned ? t("notes.start.unpinAria", { title }) : t("notes.start.pinAria", { title })}
-        aria-pressed={pinned}
-        disabled={pinBusy}
-        title={pinned ? t("notes.menu.unpin") : t("notes.menu.pinToStart")}
-        onClick={() => onPin(!pinned)}
-      >
-        <Pin className="size-[15px]" fill={pinned ? "currentColor" : "none"} />
-      </button>
-    </div>
+    <ContextMenu modal={false}>
+      <ContextMenuTrigger asChild>
+        <div className="ns-card" data-note={note.id} title={hint} {...dragProps}>
+          <div className="ns-pv" aria-hidden="true">
+            <Peek n={note} p={preview} />
+          </div>
+          <button
+            type="button"
+            role="link"
+            className="ns-open"
+            aria-haspopup="menu"
+            aria-label={title}
+            onClick={(e) => onOpen(note.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
+            onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+            onAuxClick={(e) => e.button === 1 && onOpen(note.id, "background")}
+          />
+          <button
+            type="button"
+            className={cn("ns-pin", pinned && "is-on")}
+            aria-label={pinned ? t("notes.start.unpinAria", { title }) : t("notes.start.pinAria", { title })}
+            aria-pressed={pinned}
+            disabled={pinBusy}
+            title={pinLabel}
+            onClick={togglePin}
+          >
+            <Pin className="size-[15px]" fill={pinned ? "currentColor" : "none"} />
+          </button>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent data-ui="compact-menu" aria-label={title} className="max-w-(--radix-context-menu-content-available-width)">
+        <ContextMenuItem onSelect={() => onOpen(note.id)}><FileText />{t("notes.common.open")}</ContextMenuItem>
+        {!phone && <ContextMenuItem onSelect={() => onOpen(note.id, "new")}><ArrowUpRight />{t("notes.menu.openInNewTab")}</ContextMenuItem>}
+        {!phone && canOpenWindows() && <ContextMenuItem onSelect={() => openNewWindow(path)}><AppWindow />{t("notes.menu.openInNewWindow")}</ContextMenuItem>}
+        <ContextMenuSeparator />
+        <ContextMenuItem disabled={pinBusy} onSelect={togglePin}>{pinned ? <PinOff /> : <Pin />}{pinLabel}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => void copyLink()}><Copy />{t("notes.database.copyLink")}</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
+}
+
+// Fetch each pair of rows only as it approaches the viewport. The preview API caps each request.
+type GalleryCard = (note: NoteSummary, previews: Map<string, NotePreview>) => ReactNode;
+function GalleryBatch({ notes, card }: { notes: NoteSummary[]; card: GalleryCard }) {
+  const [ref, seen] = useSeen<HTMLDivElement>();
+  const previews = useNotePreviews(seen ? notes.filter(n => n.kind !== "canvas" && n.kind !== "pdf") : []);
+  return <div ref={ref} className="ns-shelf">{notes.map(n => card(n, previews))}</div>;
+}
+
+function GalleryFolder({ name, notes, card }: { name: string; notes: NoteSummary[]; card: GalleryCard }) {
+  const { t, fmtNumber } = useI18n();
+  const [limit, setLimit] = useState(8);
+  const shown = Math.min(limit, notes.length);
+  return <ListGroup label={name} tools={<span className="ns-count">{fmtNumber(notes.length)}</span>}>
+    {Array.from({ length: Math.ceil(shown / 8) }, (_, i) =>
+      <GalleryBatch key={i} notes={notes.slice(i * 8, i * 8 + 8)} card={card} />)}
+    {shown < notes.length && <Action variant="ghost" onClick={() => setLimit(value => value + 8)}>
+      {t("decks.detail.showMore", { n: fmtNumber(Math.min(8, notes.length - shown)) })}
+    </Action>}
+  </ListGroup>;
 }
 
 // ---------------------------------------------------------------- the page
@@ -519,7 +574,6 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
     }
     return m;
   }, [list, by]);
-  const pathOf = useCallback((n: NoteSummary) => pathMap.get(n.id) ?? "", [pathMap]);
 
   const query = q.trim();
   const hits = useMemo(() => {
@@ -561,22 +615,34 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
     }
   };
 
-  // Pinned in pin order; Jump back in = the last four opened that aren't pinned; Earlier = the next six.
-  const pinned = useMemo(() => list.filter((n) => n.pinned).sort((a, b) => a.pinned!.localeCompare(b.pinned!)), [list]);
-  const opened = useMemo(() => list.filter((n) => n.opened && !n.pinned && n.kind !== "folder").sort((a, b) => b.opened!.localeCompare(a.opened!)), [list]);
-  const jump = opened.slice(0, 4);
-  const earlier = opened.slice(4, 10);
-  const nothing = !pinned.length && !opened.length;
-
-  // The previews for the cards on screen, in one request; asked again when one of them changes.
-  const cardNotes = useMemo(() => [...pinned, ...jump], [pinned, jump]);
-  const want = useMemo(
-    () => cardNotes.filter((n) => n.kind === "page" || n.kind === "file" || n.kind === "web" || n.kind === "kanban" || n.kind === "database" || !n.kind),
-    [cardNotes],
-  );
+  const { pinned, jump, folders } = useMemo(() => {
+    const pinned = list.filter(n => n.pinned).sort((a, b) => a.pinned!.localeCompare(b.pinned!));
+    // Files from folded folders have a local path but may have no ancestors in the tree.
+    // Don't read arbitrary, never-opened disk files just because a folder was expanded.
+    const pages = list.filter(n => !n.archived && !n.pinned && n.kind !== "folder" && (!n.local || n.opened));
+    const jump = pages.filter(n => n.opened).sort((a, b) => b.opened!.localeCompare(a.opened!)).slice(0, 4);
+    const featured = new Set(jump.map(n => n.id));
+    const grouped = new Map<string, { id: string; name: string; notes: NoteSummary[] }>();
+    for (const n of pages.sort((a, b) => (b.opened ?? b.updated).localeCompare(a.opened ?? a.updated))) {
+      if (featured.has(n.id)) continue;
+      const directory = n.local?.path.split("/").slice(0, -1).join("/");
+      const id = n.local ? `fs:${n.local.folder}/${directory}` : n.parentId ?? "";
+      let folder = grouped.get(id);
+      if (!folder) {
+        const name = pathMap.get(n.id) || directory?.split("/").join(" › ") || (n.local ? by.get(`fs:${n.local.folder}/`)?.title : undefined);
+        folder = { id, name: name || "", notes: [] };
+        grouped.set(id, folder);
+      }
+      folder.notes.push(n);
+    }
+    return { pinned, jump, folders: [...grouped.values()] };
+  }, [list, by, pathMap]);
+  const nothing = !pinned.length && !jump.length && !folders.length;
+  const [folderLimit, setFolderLimit] = useState(4);
+  const want = [...pinned, ...jump].filter(n => n.kind !== "pdf" && n.kind !== "canvas" && n.kind !== "folder");
   const previews = useNotePreviews(want);
 
-  // Dragging a card or an Earlier row into Pinned pins it; a pinned card dragged back down unpins it.
+  // Dragging a gallery or recent card into Pinned pins it; a pinned card dragged back down unpins it.
   const DND = "application/x-etude-note";
   const [dragFrom, setDragFrom] = useState<"pinned" | "recent" | null>(null);
   const [over, setOver] = useState<"pinned" | "recent" | null>(null);
@@ -610,10 +676,10 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
     },
   });
 
-  const card = (n: NoteSummary) => {
+  const card = (n: NoteSummary, source = previews) => {
     const parent = n.parentId ? by.get(n.parentId) : undefined;
     return (
-      <NotePreviewCard key={n.id} note={n} preview={previews.get(n.id)} where={parent && display(parent)}
+      <NotePreviewCard key={n.id} note={n} preview={source.get(n.id)} where={parent && display(parent)}
         dragProps={dragProps(n)} onOpen={onOpen} onPin={(on) => onPin(n, on)} />
     );
   };
@@ -713,7 +779,7 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
                     <div className="ns-lbl">{t("notes.start.pinned")}</div>
                     {pinned.length ? (
                       <div className="ns-shelf">
-                        {pinned.map(card)}
+                        {pinned.map(n => card(n))}
                         {/* Empty slots close the last row (4 across, 2 when narrow), so Pinned lines up with Jump back in. */}
                         {Array.from({ length: (4 - (pinned.length % 4)) % 4 }, (_, i) => (
                           <div key={`ghost-${i}`} className={cn("ns-ghost", i >= (2 - (pinned.length % 2)) % 2 && "ns-ghost-wide")} aria-hidden>
@@ -732,30 +798,18 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
                   {jump.length > 0 && (
                     <section className={cn("ns-sec ns-drop", dragFrom === "pinned" && "is-target", over === "recent" && "is-over")} aria-label={t("notes.start.jumpBackIn")} {...dropProps("recent")}>
                       <div className="ns-lbl">{t("notes.start.jumpBackIn")}</div>
-                      <div className="ns-shelf">{jump.map(card)}</div>
+                      <div className="ns-shelf">{jump.map(n => card(n))}</div>
                     </section>
                   )}
-                  {earlier.length > 0 && (
-                    <section className="ns-sec ns-earlier" aria-label={t("notes.start.earlier")}>
-                      <div className="ns-lbl">{t("notes.start.earlier")}</div>
-                      <div className="ns-grid2">
-                        {earlier.map((n) => (
-                          <button
-                            key={n.id}
-                            type="button"
-                            className="ns-row"
-                            {...dragProps(n)}
-                            onClick={(e) => onOpen(n.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
-                            onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-                            onAuxClick={(e) => e.button === 1 && onOpen(n.id, "background")}
-                          >
-                            <span className="ns-row-ic"><KindIcon n={n} /></span>
-                            <span className="ns-row-t">{display(n)}</span>
-                            <span className="ns-row-p">{pathOf(n)}</span>
-                            <span className="ns-row-w">{ago(n.opened)}</span>
-                          </button>
-                        ))}
-                      </div>
+                  {folders.length > 0 && (
+                    <section className="ns-sec ns-gallery" aria-label={t("notes.database.gallery")}>
+                      <div className="ns-lbl">{t("notes.database.gallery")}</div>
+                      {folders.slice(0, folderLimit).map(folder => (
+                        <GalleryFolder key={folder.id} name={folder.name || t("notes.graph.notInFolder")} notes={folder.notes} card={card} />
+                      ))}
+                      {folderLimit < folders.length && <Action variant="ghost" onClick={() => setFolderLimit(limit => limit + 4)}>
+                        {t("decks.detail.showMore", { n: fmtNumber(Math.min(4, folders.length - folderLimit)) })}
+                      </Action>}
                     </section>
                   )}
                 </>

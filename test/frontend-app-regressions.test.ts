@@ -555,10 +555,11 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
     assert.match(src, /if \(closedFor !== null && text !== closedFor\) setClosedFor\(null\);/);
   });
 
-  it("P1-32: TypesPage search clips overflow and drops right padding when collapsed", () => {
+  it("P1-32: Types search clips its collapsed content and expands on focus or input", () => {
     const src = readWeb("pages/types.tsx");
-    assert.match(src, /types-search relative flex h-11 items-center overflow-hidden/);
-    assert.match(src, /searching \|\| query \? "p[ls]-10 p[re]-10" : "p[ls]-10 p[re]-0 (?:phone:p[re]-10 )?sm:p[re]-10"/);
+    assert.match(src, /<SearchField\s+containerClassName=\{cn\("types-search overflow-hidden", searching \|\| query \? "w-full sm:w-auto" : "w-11 sm:w-auto"/);
+    assert.match(src, /onFocus=\{\(\) => setSearching\(true\)\}/);
+    assert.match(readWeb("index.css"), /\.types-search:not\(:focus-within\)\.w-11 \{[^}]*padding-inline-end: 0;/);
   });
 
   it("P2-37 & P2-45: live-reload, chat-sidebar, view-remote use appPath() and contentEditable guard", () => {

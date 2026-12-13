@@ -1157,7 +1157,6 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => selectScope(effectiveScope === "commands" ? "all" : "commands")}
               >
-                <kbd className="deck-finder-kbd">&gt;</kbd>
                 <span>{effectiveScope === "commands" ? tr("decks.common.all") : tr("decks.finder.footerCommands")}</span>
               </button>
             </>

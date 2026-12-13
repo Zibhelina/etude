@@ -1,3 +1,4 @@
+import { Action, CommandItem, CompactMenu } from "@/components/ui/workspace";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -14,6 +15,9 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Store,
+  Settings2,
+  Lightbulb,
 } from "lucide-react";
 import type { ComposerHandle } from "@/components/card-composer";
 import { BatchReceipt } from "@/components/batch-receipt";
@@ -39,9 +43,8 @@ import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
 import { isNativeApp } from "@/lib/platform";
 import { useI18n } from "@/lib/i18n";
-import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
+import { openDeckFinder } from "@/components/deck-finder";
 import { announceDataChange } from "@/lib/agent-events";
-import { Button } from "@/components/ui/button";
 
 import { LazyHomeShelf } from "@/lib/lazy-pages";
 const LazyNewItemDialog = lazy(() => import("@/components/item-editor").then((m) => ({ default: m.NewItemDialog })));
@@ -445,7 +448,6 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
       aria-keyshortcuts={native ? undefined : "R"}>
       {lead === "notes" ? <FileText size={17} /> : studying || returning || lead === "watch" ? <Play size={15} fill="currentColor" /> : <ArrowRight size={17} />}
       <span>{primaryLabel}</span>
-      {!native && !phone && <kbd aria-hidden="true">R</kbd>}
     </button>
   );
 
@@ -458,17 +460,13 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
   );
   const showPillars = st === "early" && discoveryExpanded && pillarRows.length > 0;
 
-  const destinations = (
-    <div className="home-destinations">
-      {watchDeck && lead !== "watch" && <button type="button" className="home-tool" onClick={() => navigate(`/watch?deck=${enc(watchDeck)}`)}>
-        <Play size={15} />{t("decks.common.watch")} · {watchDeck}
-      </button>}
-      {course && lead !== "course" && <button type="button" className="home-tool" onClick={() => navigate(`/course?id=${enc(course.id)}`)}>
-        <Layers size={16} />{t("home.entry.course")} · {course.name}
-      </button>}
-      {entry && summary.hasArchive && <button type="button" className="home-tool" onClick={() => navigate("/archive")}>{t("home.entry.archive")}</button>}
-    </div>
-  );
+  const destinations = [];
+  if (watchDeck && lead !== "watch") destinations.push({
+    icon: <Play size={15} />, label: t("decks.common.watch"), name: watchDeck, href: `/watch?deck=${enc(watchDeck)}`,
+  });
+  if (course && lead !== "course") destinations.push({
+    icon: <Layers size={16} />, label: t("home.entry.course"), name: course.name, href: `/course?id=${enc(course.id)}`,
+  });
   const shelf = summary.hasNotes && <Suspense fallback={null}>
     <LazyHomeShelf items={summary.jumpBackIn} onOpen={openNote} />
   </Suspense>;
@@ -487,7 +485,14 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
             setInSession(false);
             if (saved.length) { setReceipt(saved); announceDataChange(); }
           }} />
-        {destinations}
+        <div className="home-destinations">
+          {destinations.map(({ icon, label, name, href }) => (
+            <button key={href} type="button" className="home-tool" onClick={() => navigate(href)}>
+              {icon}{label} · {name}
+            </button>
+          ))}
+          {summary.hasArchive && <button type="button" className="home-tool" onClick={() => navigate("/archive")}>{t("home.entry.archive")}</button>}
+        </div>
         {summary.hasCalendarEvents && <HomeCalendar summary={summary} />}
         {shelf}
       </div>
@@ -497,41 +502,42 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
     <div ref={root} className="home-root" data-home-state={st} data-home-lead={lead}>
       <div className="home-col">
         <header className="home-head">
-          <div className="home-day">
-            <div className="home-greeting">{t("home.returning.headlineA")}</div>
-            <button type="button" className="home-date" onClick={() => navigate("/agenda")} title={t("shell.nav.agenda")}>
-              {date.charAt(0).toUpperCase() + date.slice(1)}
-            </button>
-          </div>
+          <button type="button" className="home-date" onClick={() => navigate("/agenda")} title={t("shell.nav.agenda")}>
+            {date.charAt(0).toUpperCase() + date.slice(1)}
+          </button>
           <div className="home-tools">
             {(sidebarCollapsed || phone) && !native && (
-              <button type="button" className="home-tool home-search" onClick={() => openDeckFinder()}
+              <Action variant="ghost" className="home-tool home-search" onClick={() => openDeckFinder()}
                 aria-label={t("home.header.search")} title={t("home.header.search")}>
-                <Search size={17} /><span>{t("home.header.search")}</span>{!phone && <kbd aria-hidden="true">{FINDER_KEY}</kbd>}
-              </button>
+                <Search size={17} /><span>{t("home.header.search")}</span>
+              </Action>
             )}
-            <button type="button" className="home-tool" onClick={() => void createQuickNote()}
+            <Action variant="ghost" className="home-tool" onClick={() => void createQuickNote()}
               aria-label={t("home.notesOnly.newNote")} title={t("home.notesOnly.newNote")} aria-keyshortcuts={native ? undefined : "N"}>
               <FilePlus2 size={17} /><span>{t("home.actions.note")}</span>
-            </button>
+            </Action>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className="home-tool" aria-label={t("home.header.optionsAria")}>
+                <Action variant="ghost" icon className="home-tool" aria-label={t("home.header.optionsAria")}>
                   <MoreHorizontal size={19} />
-                </button>
+                </Action>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
+              <CompactMenu align="end">
+                {destinations.map(({ icon, label, name, href }) => (
+                  <CommandItem key={href} icon={icon} detail={name} onSelect={() => navigate(href)} title={name}>{label}</CommandItem>
+                ))}
+                {destinations.length > 0 && <DropdownMenuSeparator />}
                 {showSuggestionsToggle && (
-                  <DropdownMenuItem onSelect={toggleDiscovery}>
+                  <CommandItem icon={<Lightbulb />} onSelect={toggleDiscovery}>
                     {discoveryExpanded ? t("home.footer.hideSuggestions") : t("home.footer.showSuggestions")}
-                  </DropdownMenuItem>
+                  </CommandItem>
                 )}
-                <DropdownMenuItem onSelect={openMarket}>{t("home.footer.exploreFreeMarket")}</DropdownMenuItem>
+                <CommandItem icon={<Store />} onSelect={openMarket}>{t("home.footer.exploreFreeMarket")}</CommandItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => navigate("/settings#appearance")}>
+                <CommandItem icon={<Settings2 />} onSelect={() => navigate("/settings#appearance")}>
                   {t("home.menu.defaultStartScreen")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
+                </CommandItem>
+              </CompactMenu>
             </DropdownMenu>
           </div>
         </header>
@@ -620,7 +626,6 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
           <HomeCalendar summary={summary} />
         </div>
 
-        {destinations}
         {showSuggestionsToggle && discoveryExpanded && (
           <div className="home-grid">
             {showPillars && (
@@ -646,12 +651,12 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSpreadOpen(false)} disabled={spreadBusy}>
+            <Action variant="outline" onClick={() => setSpreadOpen(false)} disabled={spreadBusy}>
               {t("decks.common.cancel")}
-            </Button>
-            <Button onClick={() => void handleSpreadBacklog()} disabled={spreadBusy}>
+            </Action>
+            <Action onClick={() => void handleSpreadBacklog()} disabled={spreadBusy}>
               {t("home.returning.spreadDialogConfirm")}
-            </Button>
+            </Action>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -684,17 +689,15 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {d.new > 0 && (
-                        <Button
-                          size="sm"
+                        <Action
                           variant="ghost"
                           disabled={pausingDeck === d.name}
                           onClick={() => void pauseDeckNewToday(d.name)}
                         >
                           {t("home.returning.pauseNewToday")}
-                        </Button>
+                        </Action>
                       )}
-                      <Button
-                        size="sm"
+                      <Action
                         variant="outline"
                         onClick={() => {
                           setTriageOpen(false);
@@ -702,7 +705,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
                         }}
                       >
                         {t("home.returning.studyDeck")}
-                      </Button>
+                      </Action>
                     </div>
                   </div>
                 );

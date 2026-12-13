@@ -1537,19 +1537,18 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
                 />
               ) : (
                 <button className="st-pri" id="study-main" disabled={(phase === "grading" && !flipping) || phase === "loading" || (!ready && card.grader !== "self")} onClick={() => reveal()}>
-                  {phase === "grading" && !flipping ? <><Loader2 className="size-4 animate-spin" /> {t("study.checking")}</> : card.grader === "self" ? <>{t("study.showAnswer")} <kbd>Space</kbd></> : <>{t("study.check")} <kbd>{modKey()} ↵</kbd></>}
+                  {phase === "grading" && !flipping ? <><Loader2 className="size-4 animate-spin" /> {t("study.checking")}</> : card.grader === "self" ? t("study.showAnswer") : t("study.check")}
                 </button>
               )}
             </div>
           ) : !card.scheduler.ratings ? (
             <div className="st-row">
               {!batch && <button className="st-sec" onClick={again}>
-                <RotateCcw className="size-4" /> {t("study.drill.goAgain")} <kbd>R</kbd>
+                <RotateCcw className="size-4" /> {t("study.drill.goAgain")}
               </button>}
               <button className="st-pri" onClick={() => rate(0)}>
                 {t("study.next")}
                 <span className="text-sm font-normal opacity-80">{practice ? t("study.rating.practice") : card.scheduler.next ? (new Date(card.scheduler.next).getTime() <= Date.now() + 60_000 ? t("study.drill.againToday") : t("study.drill.backRelative", { when: relative(card.scheduler.next) })) : ""}</span>
-                <kbd>Space</kbd>
               </button>
             </div>
           ) : (

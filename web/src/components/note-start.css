@@ -57,66 +57,99 @@
 /* sections */
 .ns-sec { margin-top: 30px; }
 .ns-acts + .ns-sec, .ns-acts + .ns-none { margin-top: clamp(72px, 16vh, 180px); }
-.ns-earlier { margin-top: 24px; }
+.ns-gallery [data-ui=list-group] + [data-ui=list-group] { margin-top: 20px; }
+.ns-gallery .ui-group-heading { margin-bottom: 8px; }
+.ns-gallery .ui-group-heading h3 { min-width: 0; }
+.ns-gallery .ui-group-heading button { text-align: start; overflow-wrap: anywhere; }
+.ns-gallery .ui-group-heading svg { flex-shrink: 0; }
+.ns-gallery .ns-count { color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ns-gallery .ns-shelf + .ns-shelf, .ns-gallery [data-ui=action] { margin-top: 12px; }
 .ns-lbl { margin: 0 0 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted-foreground); }
 .ns-none { margin: 30px 4px 0; font-size: 13.5px; color: var(--muted-foreground); }
 .ns-pinnone { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 12px 18px; border: 1px dashed color-mix(in oklab, var(--foreground) 16%, transparent); border-radius: 20px; font-size: 13.5px; color: var(--muted-foreground); }
-.ns-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 14px; }
 
 /* cards */
 .ns-shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-@container (max-width: 760px) { .ns-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (max-width: 600px) { .ns-grid2 { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 660px) { .ns-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 700px) { .ns-act .ns-kb, .ns-act-more { display: none; } }
-.ns-card { position: relative; display: flex; min-width: 0; flex-direction: column; overflow: hidden; border-radius: 22px; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); cursor: pointer; transition: transform 240ms var(--et-spring), border-color 180ms; }
-.ns-card:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--foreground) 20%, transparent); box-shadow: none; }
-.dark .ns-card:hover { box-shadow: none; }
+/* A single sheet of paper, shared by Home and the Notebook start tab. */
+.ns-card {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--et-tile-border);
+  background: color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+  transition: border-color 160ms, background-color 160ms;
+}
+.ns-card:hover, .ns-card[data-state="open"] {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+  background: color-mix(in oklab, var(--foreground) 5%, var(--background));
+}
 .ns-open { position: absolute; inset: 0; border-radius: inherit; cursor: pointer; }
 .ns-open:focus-visible { outline: none; }
 .ns-card:has(.ns-open:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .ns-card, .ns-card:hover { transition: none; transform: none; } }
-.ns-pv { position: relative; height: 168px; overflow: hidden; background: var(--background); border-bottom: 1px solid var(--et-hairline); container-type: inline-size; }
-.ns-pv::after {
-  content: "";
+.ns-pv {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: 148px;
+  max-height: 260px;
+  overflow: hidden;
+  container-type: inline-size;
+  mask-image: linear-gradient(to bottom, black 72%, transparent 99%);
+}
+.ns-pin {
   position: absolute;
-  inset: auto 0 0;
-  height: 72px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    color-mix(in oklab, var(--background) 5%, transparent) 16%,
-    color-mix(in oklab, var(--background) 19%, transparent) 34%,
-    color-mix(in oklab, var(--background) 42%, transparent) 52%,
-    color-mix(in oklab, var(--background) 69%, transparent) 70%,
-    color-mix(in oklab, var(--background) 90%, transparent) 86%,
-    var(--background) 100%
-  );
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms, color 140ms, background-color 140ms;
+}
+.ns-card:hover .ns-pin, .ns-card:focus-within .ns-pin, .ns-pin.is-on { opacity: 1; }
+.ns-pin.is-on { color: var(--primary); }
+.ns-pin:hover { background: var(--muted); color: var(--foreground); }
+.ns-pin:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+@media (hover: none), (pointer: coarse) {
+  .ns-pin { opacity: 1; width: 44px; height: 44px; inset-block-start: 0; inset-inline-end: 0; }
+}
+
+/* Scale rich blocks together, without mounting the editor. */
+.ns-top {
+  --peek-scale: .76;
+  --peek-pad: clamp(12px, 7cqw, 17px);
+  position: absolute;
+  left: var(--peek-pad);
+  top: var(--peek-pad);
+  width: calc((100cqw - 2 * var(--peek-pad)) / var(--peek-scale));
+  transform: scale(var(--peek-scale));
+  transform-origin: 0 0;
+  font: 400 15px/1.55 var(--font-sans);
+  color: var(--foreground);
   pointer-events: none;
 }
-.ns-foot { padding: 11px 16px 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted-foreground); }
-.ns-pin { position: absolute; top: 9px; right: 9px; z-index: 3; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); color: var(--muted-foreground); cursor: pointer; opacity: 0; transition: opacity 0.14s, color 0.14s, transform 200ms var(--et-spring); }
-.ns-card:hover .ns-pin, .ns-card:focus-within .ns-pin, .ns-pin.is-on { opacity: 1; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-.ns-pin:hover { color: var(--foreground); }
-.ns-pin.is-on { color: var(--primary); }
-.ns-pin:focus-visible { opacity: 1; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); outline: 2px solid var(--ring); outline-offset: 1px; }
-@media (hover: none) { .ns-pin { opacity: 1; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); } }
-
-/* the top of the page, at 0.62 */
-.ns-top { position: absolute; left: 14px; top: 14px; width: calc((100cqw - 28px) / 0.62); transform: scale(0.62); transform-origin: 0 0; font: 400 15px/1.6 var(--font-sans); color: var(--foreground); pointer-events: none; }
 .ns-top > * { max-width: 100%; }
-.ns-pic { display: block; margin: 0 0 8px; line-height: 1; }
-.ns-ttl { margin: 0 0 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 750 26px/1.18 var(--font-sans); letter-spacing: -0.02em; }
+.ns-pic { display: flex; align-items: center; height: 26px; margin-bottom: 14px; color: var(--muted-foreground); }
+.ns-ttl { margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font: 620 21px/1.22 var(--font-sans); letter-spacing: -.025em; }
 .ns-mono { font-family: var(--font-mono); font-size: 20px; font-weight: 600; letter-spacing: 0; }
 .ns-top p { margin: 0 0 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: color-mix(in oklab, var(--foreground) 82%, transparent); }
 .ns-top .ns-muted { color: var(--muted-foreground); }
 .ns-top .ns-h { margin: 4px 0 6px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ns-top .ns-h1 { font-size: 22px; }
-.ns-top .ns-h2 { font-size: 19px; }
+.ns-top .ns-h1 { font-size: 19px; }
+.ns-top .ns-h2 { font-size: 18px; }
 .ns-top .ns-h3 { font-size: 16.5px; }
 .ns-top ul, .ns-top ol { margin: 0 0 10px; padding-left: 22px; }
 .ns-top ul { list-style: disc; }
 .ns-top ol { list-style: decimal; }
-.ns-top li { margin: 1px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-top li { margin: 1px 0; }
+.ns-top li:not(.ns-tasks li) .ns-li-t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ns-top ul.ns-tasks { list-style: none; padding-left: 0; }
 .ns-tasks li { display: flex; align-items: center; gap: 8px; }
 .ns-tasks .ns-li-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -147,13 +180,13 @@
 .ns-details { color: var(--foreground); }
 
 /* canvases and PDFs draw themselves */
-.ns-canvas { position: absolute; inset: 66px 12px 12px; }
+.ns-canvas { position: absolute; inset: 76px 12px 12px; }
 .ns-canvas .note-canvas-svg { position: absolute; inset: 0; width: auto; height: auto; padding: 0; }
 .ns-canvas .note-canvas-empty { position: absolute; inset: 0; display: grid; place-items: center; }
 /* The whole drawing, fitted into the card (the SVG keeps its aspect ratio). */
 .ns-canvas .note-canvas-svg svg { display: block; width: 100%; height: 100%; max-width: none; max-height: none; }
 .ns-canvas .note-canvas-empty { font-size: 12.5px; color: var(--muted-foreground); }
-.ns-pdf { position: absolute; inset: 68px 14px 0; overflow: hidden; }
+.ns-pdf { position: absolute; inset: 76px 14px 0; overflow: hidden; }
 .ns-pdf canvas { background: #fff; border-radius: 4px 4px 0 0; box-shadow: 0 0 0 1px var(--border), 0 4px 14px rgb(0 0 0 / 0.12); }
 .ns-pdf canvas { display: block; width: 100% !important; height: auto !important; }
 .ns-kindttl { position: absolute; top: 8px; left: 8px; right: 44px; z-index: 2; display: flex; width: max-content; max-width: calc(100% - 52px); align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 8px; background: color-mix(in oklab, var(--card) 90%, transparent); border: 1px solid var(--border); font-size: 12.5px; font-weight: 600; color: var(--foreground); }
@@ -168,9 +201,9 @@
 .ns-drop.is-over > .ns-pinnone { border-color: var(--primary); border-style: dashed; color: var(--foreground); background: color-mix(in oklab, var(--primary) 8%, transparent); }
 
 /* empty pin slots that close the last row */
-.ns-ghost { display: flex; min-width: 0; min-height: 120px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px; border-radius: 22px; border: 1px dashed color-mix(in oklab, var(--foreground) 16%, transparent); font-size: 12.5px; line-height: 1.35; text-align: center; color: color-mix(in oklab, var(--muted-foreground) 80%, transparent); transition: border-color 0.14s, color 0.14s, background-color 0.14s; }
+.ns-ghost { display: flex; min-width: 0; min-height: 120px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px; border-radius: 10px; border: 1px dashed color-mix(in oklab, var(--foreground) 16%, transparent); font-size: 12.5px; line-height: 1.35; text-align: center; color: color-mix(in oklab, var(--muted-foreground) 80%, transparent); transition: border-color 0.14s, color 0.14s, background-color 0.14s; }
 .ns-ghost svg { opacity: 0.7; }
 .ns-drop.is-target .ns-ghost { border-color: color-mix(in oklab, var(--muted-foreground) 55%, var(--border)); color: var(--muted-foreground); }
 .ns-drop.is-over .ns-ghost { border-color: var(--primary); color: var(--foreground); background: color-mix(in oklab, var(--primary) 6%, transparent); }
-@container (max-width: 760px) { .ns-ghost-wide { display: none; } }
+@container (max-width: 660px) { .ns-ghost-wide { display: none; } }
 .ns-card[draggable="true"], .ns-row[draggable="true"] { -webkit-user-drag: element; }

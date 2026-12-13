@@ -408,7 +408,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
                   <RotateCcw className="size-4" />{card.generated ? t("study.watch.anotherVariant") : t("study.rating.again")}
                 </button>
                 <button className="st-pri" onClick={next}>
-                  {last ? t("study.watch.finish") : t("study.watch.nextCard")} <ArrowRight className="size-4" /><kbd>Space</kbd>
+                  {last ? t("study.watch.finish") : t("study.watch.nextCard")} <ArrowRight className="size-4" />
                 </button>
               </>
             ) : (

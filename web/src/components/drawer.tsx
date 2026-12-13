@@ -58,7 +58,7 @@ export function DrawerSearch({ value, onChange, label, room, onEnter }: {
         <button type="button" className="drawer-icon" aria-label={t("editor.common.clearSearch")} onClick={() => { onChange(""); field.current?.focus(); }}>
           <X className="size-3.5" />
         </button>
-      ) : <kbd aria-hidden>/</kbd>}
+      ) : null}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
+import { accountFor } from "../src/core/account.ts";
 import { syncFor, writeAtomic } from "../src/core/sync/client.ts";
 import { compare, tick, rows, drain, receive, type Change } from "../src/core/sync/log.ts";
 import { project } from "../src/core/sync/project.ts";
@@ -77,6 +78,177 @@ test("keys derived once read and write the same ciphertext as the vault key, inc
   const fresh=await encryptEvent(keys,"x",{a:1});assert.deepEqual(await decryptEvent(vk,"x",fresh),{a:1});
   assert.equal(fromB64(fresh).length,fromB64(await encryptEvent(vk,"x",{a:1})).length);
   const b=await encryptBlob(keys,new TextEncoder().encode("new"));assert.equal(new TextDecoder().decode(await decryptBlob(vk,b.ciphertext,b.hash)),"new");
+});
+const boundError={message:"this collection is bound to another sync destination; use a separate collection"};
+test("an unfinished setup can change servers or folders, directly or after sync off",async()=>{
+  const dir=temp(),e=await Etude.open(join(dir,"a.db"),{home:join(dir,"home")});
+  try {
+    const s=syncFor(e),cloud={server:"https://sync.etude.study"},folder={folder:join(dir,"shared")};
+    const destinations:{server?:string;folder?:string}[]=[{server:"https://other.example.test"},folder,{folder:join(dir,"other")},cloud];
+    for(const turnOff of [false,true]) {
+      s.setup(cloud);
+      for(const dest of destinations) {
+        if(turnOff)await s.off();
+        const st=s.setup(dest);
+        assert.equal(st.configured,true);
+        assert.equal(st.kind,dest.folder?"folder":"cloud");
+        assert.equal(st.server,dest.server);
+        assert.equal(st.folder,dest.folder);
+      }
+    }
+  }finally{e.close();rmSync(dir,{recursive:true,force:true});}
+});
+test("edits queued during cloud setup sync to the chosen folder on the first run",async()=>{
+  const dir=temp(),folder=join(dir,"shared");
+  const a=await Etude.open(join(dir,"a.db"),{home:join(dir,"ha")}),b=await Etude.open(join(dir,"b.db"),{home:join(dir,"hb")});
+  try {
+    const s=syncFor(a),peer=syncFor(b);
+    put(a,"before");
+    s.setup({server:"https://sync.etude.study"});
+    put(a,"queued");put(a,"queued","edited");
+    const queued=a.db.all("SELECT * FROM sync_outbox ORDER BY seq");
+    assert.ok(queued.length);
+    s.setup({folder});
+    assert.deepEqual(a.db.all("SELECT * FROM sync_outbox ORDER BY seq"),queued);
+    await s.unlock({password});
+    assert.equal((await s.now({waitMedia:true})).pending,0);
+    peer.setup({folder});await peer.unlock({password});await peer.now({waitMedia:true});
+    assert.equal(rows(b.db,"items").get("queued")?.fields.front,"edited");
+    assert.deepEqual(b.db.all("SELECT item_id FROM cards ORDER BY item_id").map(r=>r.item_id),["before","queued"]);
+  }finally{a.close();b.close();rmSync(dir,{recursive:true,force:true});}
+});
+test("switching after a cloud probe forgets Sync's sign-in and pending second step but keeps the account",async t=>{
+  const dir=temp(),e=await Etude.open(join(dir,"a.db"),{home:join(dir,"home")});
+  const server="https://a.example.test",email="a@example.test",token="device-token";
+  t.mock.method(globalThis,"fetch",async(url:unknown,init?:RequestInit)=>{
+    switch(url) {
+      case server+"/v1/auth/email/start":return Response.json({});
+      case server+"/v1/auth/email/verify":
+        if(JSON.parse(String(init?.body)).code==="222222")return Response.json({error:{code:"second_factor_required",ticket:"pending"}},{status:401});
+        return Response.json({token,account:{email}});
+      case server+"/v1/vault":return Response.json({hasKeys:true,mode:"server"});
+      case server+"/v1/vault/keys":return Response.json({v:1,server:true});
+      case server+"/v1/vault/server-key":return Response.json({vk:Buffer.from(generateVaultKey()).toString("base64url")});
+      case server+"/v1/server":return Response.json({sync:{withoutPassword:true}});
+      default:throw new Error("unexpected request: "+url);
+    }
+  });
+  try {
+    const s=syncFor(e),account=accountFor(e);
+    for(const dest of [{kind:"folder",folder:join(dir,"shared")},{kind:"cloud",server:"https://b.example.test"}]) {
+      s.setup({server});await s.signin(email);await s.verify("111111");
+      const same=s.setup({server:server+"/"});
+      assert.equal(same.bound,false);
+      assert.equal(same.hasKeys,true);
+      assert.equal(same.mode,"server");
+      assert.equal(same.email,email);
+      assert.equal(same.passwordOptional,true);
+      assert.ok("secondStep" in await s.verify("222222"));
+      const next=s.setup(dest);
+      assert.deepEqual(JSON.parse(e.db.get("SELECT value FROM sync_meta WHERE key='config'")!.value),{...dest,enabled:true});
+      assert.equal(next.signedIn,false);
+      assert.equal(next.email,undefined);
+      assert.deepEqual(readdirSync(join(e.home,"sync")),[]);
+      assert.equal(account.tokenFor(server),token);
+      assert.equal(s.setup({server}).account,true);
+      await assert.rejects(s.secondStep({code:"123456"}),/sign in by email again/);
+      assert.equal((await s.probe()).hasKeys,true);
+      await s.off();
+      assert.equal(s.setup({server}).mode,"server");
+    }
+    await s.unlock({});
+    await s.off();
+    assert.throws(()=>s.setup({server:"https://b.example.test"}),boundError);
+    const again=s.setup({server});
+    assert.ok(again.bound && again.configured && again.signedIn);
+    assert.equal(again.mode,"server");
+  }finally{e.close();rmSync(dir,{recursive:true,force:true});}
+});
+test("late cloud responses cannot put the old destination or credentials back",async t=>{
+  const dir=temp(),e=await Etude.open(join(dir,"a.db"),{home:join(dir,"home")});
+  const server="https://a.example.test",folder=join(dir,"shared"),email="a@example.test";
+  let onLogout:(()=>void)|null=null;
+  t.mock.method(globalThis,"fetch",async(url:unknown)=>{
+    if(onLogout && String(url).endsWith("/v1/auth/logout")){const fn=onLogout;onLogout=null;fn();throw new TypeError("fetch failed");}
+    return Response.json({token:"old",account:{email},hasKeys:true,mode:"server"});
+  });
+  try {
+    const s=syncFor(e);
+    s.setup({server});await s.signin(email);
+    const verify=s.verify("111111");
+    s.setup({folder});
+    await assert.rejects(verify,/destination changed/);
+    assert.equal(s.status().folder,folder);
+    assert.equal(s.status().signedIn,false);
+    accountFor(e).adopt(server,"shared",{email});
+    s.setup({server});
+    const probe=s.probe();
+    const next=s.setup({server:"https://b.example.test"});
+    assert.deepEqual(await probe,next);
+    // Late probe finishing after off() on the same server must not set an error.
+    s.setup({server});
+    const probeBeforeOff=s.probe();
+    await s.off();
+    const afterProbeOff=await probeBeforeOff;
+    assert.equal(afterProbeOff.configured,false);
+    assert.equal(afterProbeOff.error,null);
+    // Offline logout failing after switching destination must not leak error onto the new destination.
+    s.setup({server});await s.signin(email);await s.verify("111111");
+    accountFor(e).adopt("https://other.example.test","other-account",{email:"other@example.test"});
+    onLogout=()=>s.setup({folder});
+    await assert.rejects(s.off(),/destination changed/);
+    assert.equal(s.status().folder,folder);
+    assert.equal(s.status().error,null);
+  }finally{e.close();rmSync(dir,{recursive:true,force:true});}
+});
+test("unlock binds the collection before its first sync and sync off keeps that binding",async()=>{
+  const dir=temp(),e=await Etude.open(join(dir,"a.db"),{home:join(dir,"home")});
+  try {
+    const s=syncFor(e),folder=join(dir,"shared");
+    s.setup({folder});await s.off();
+    assert.equal(s.setup({folder}).configured,true);
+    await s.unlock({password});
+    assert.equal(s.status().bound,true);
+    assert.equal(s.status().lastSync,null);
+    assert.throws(()=>s.setup({server:"https://sync.etude.study"}),boundError);
+    assert.equal(s.setup({folder}).unlocked,true);
+    const {lastSync}=await s.now({waitMedia:true});
+    assert.ok(lastSync);
+    assert.equal((await s.off()).bound,true);
+    assert.throws(()=>s.setup({folder:join(dir,"other")}),boundError);
+    assert.equal(s.status().configured,false);
+    const again=s.setup({folder});
+    assert.equal(again.configured,true);
+    assert.equal(again.lastSync,lastSync);
+    assert.equal(again.unlocked,false);
+    assert.equal((await s.unlock({password})).recoveryKey,undefined);
+  }finally{e.close();rmSync(dir,{recursive:true,force:true});}
+});
+test("each trace of sync history protects the destination even without a vault fingerprint",async()=>{
+  const dir=temp(),e=await Etude.open(join(dir,"a.db"),{home:join(dir,"home")});
+  try {
+    const s=syncFor(e),db=e.db,other={folder:join(dir,"other")};
+    s.setup({server:"https://sync.etude.study"});
+    for(const sql of [
+      "INSERT INTO sync_meta VALUES('cursor','\"\"')",
+      "INSERT INTO sync_meta VALUES('bootstrapped','true')",
+      "INSERT INTO sync_events(id,body) VALUES('id','{}')",
+      "INSERT INTO sync_registers VALUES('items','a','/title','null','[]')",
+      "INSERT INTO sync_deleted VALUES('items','a','[]')",
+      "INSERT INTO sync_blobs VALUES('hash','name',NULL)",
+      "UPDATE sync_meta SET value=json_set(value,'$.lastSync','2026-01-01T00:00:00Z') WHERE key='config'",
+    ]) {
+      db.tx(()=>{
+        db.sql.exec("SAVEPOINT history");
+        db.run(sql);
+        assert.throws(()=>s.setup(other),boundError,sql);
+        db.sql.exec("ROLLBACK TO history; RELEASE history");
+      });
+    }
+    db.run("DELETE FROM sync_meta WHERE key='config'");
+    db.run("INSERT INTO sync_meta VALUES('vault','\"fingerprint\"')");
+    assert.throws(()=>s.setup(other),boundError);
+  }finally{e.close();rmSync(dir,{recursive:true,force:true});}
 });
 test("a review leaves the card out of the outbox; a suspension doesn't; the old card trigger is replaced",async()=>{
   const dir=temp();const file=join(dir,"a.db");let e=await Etude.open(file,{home:join(dir,"home")});

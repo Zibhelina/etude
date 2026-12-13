@@ -45,6 +45,8 @@ Desktop tokens and the unwrapped vault key live in a collection-device-specific 
 
 ## Running
 
+Before the first vault unlock, you can choose another server or folder in Settings → Sync → Other sync options or run `sync setup` again. Local edits stay queued for the first sync. Once the collection opens or creates a vault or records sync history, it stays bound to that destination even after `sync off`. You can set up the same destination again.
+
 A shared folder needs no account. Choose the folder on each desktop, create a Sync password on the first device and unlock the others. The directory contains keys.json, per-device encrypted event files and encrypted blobs. Sync software can copy those files between computers. Browser builds use cloud transport.
 
 For cloud, configure the server URL, sign in by email, paste the code, then start Sync (with or without a Sync password) or unlock the vault. HTTPS is required outside localhost. Browser clients need their exact origin in the server's `ETUDE_CLOUD_ORIGINS`, including the port for local tests. Server CORS exposes ETag for the wrapped-key protocol. Quota and entitlement errors are shown using the server message.
@@ -81,4 +83,4 @@ The integration test credentials and servers must be disposable. Never point the
 
 ## Remaining work
 
-Account deletion and device management need app surfaces. Passkey login and PRF unlock, password-change/reset UI, transport switching and vault migration remain open. Folder setup has desktop paths; no mobile folder-picker bridge exists. The folder transport still lists every event file name on each sync, though it reads only new files. A new device starts from the vault's snapshot on etude-cloud; through a shared folder it still reads the whole log. Compressed event packs and compaction of the log are still proposals in [sync-snapshots.md](sync-snapshots.md). Garbage collection of unused ciphertext blobs, multiple simultaneous browser tabs and a full external crypto review remain open. Docker self-host acceptance and physical-phone acceptance are separate checks.
+Account deletion and device management need app surfaces. Passkey login and PRF unlock, password-change/reset UI, switching transports for a bound collection and vault migration remain open. Folder setup has desktop paths; no mobile folder-picker bridge exists. The folder transport still lists every event file name on each sync, though it reads only new files. A new device starts from the vault's snapshot on etude-cloud; through a shared folder it still reads the whole log. Compressed event packs and compaction of the log are still proposals in [sync-snapshots.md](sync-snapshots.md). Garbage collection of unused ciphertext blobs, multiple simultaneous browser tabs and a full external crypto review remain open. Docker self-host acceptance and physical-phone acceptance are separate checks.

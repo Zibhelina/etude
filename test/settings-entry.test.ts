@@ -44,16 +44,18 @@ for (const key of ["HTMLInputElement", "HTMLElement", "Element", "Node", "Event"
 const calls: unknown[] = [];
 const fixture = {
   browser: false,
+  initialSync: null as Record<string, unknown> | null,
   navigate: (url: string) => calls.push(url),
   account: {
     status: async () => ({ signedIn: false, server: "https://sync.etude.study" }),
     signin: async (email: string) => calls.push(["account", email]),
   },
   jsonFetch: async (method: string, path: string, body: unknown) => {
+    if (method === "GET" && fixture.initialSync) return { res: { ok: true }, data: fixture.initialSync };
     if (method === "POST") calls.push([path, body]);
     const configured = method === "POST";
-    const kind = fixture.browser ? "cloud" : "folder";
-    return { res: { ok: true }, data: { configured, kind: configured ? kind : null, hasKeys: true, pending: 0 } };
+    const kind = (body as { folder?: string })?.folder ? "folder" : "cloud";
+    return { res: { ok: true }, data: { configured, bound: false, kind: configured ? kind : null, hasKeys: true, pending: 0 } };
   },
 };
 Object.assign(globalThis, { fixture });
@@ -111,6 +113,24 @@ test("normal Settings keeps credentials closed; folder setup requires an explici
   await act(async () => button("sync.setup.useThisFolder").click());
   assert.deepEqual(calls, [["/api/sync/setup", { folder: "/example/shared" }]]);
   assert.ok(document.querySelector('input[type="password"]'));
+});
+
+for (const configured of [true, false]) test(`Settings switches unfinished cloud setup to a folder with Sync ${configured ? "on" : "off"}`, async (t) => {
+  const root = createRoot(document.getElementById("root")!);
+  t.after(async () => { fixture.initialSync = null; await act(async () => root.unmount()); });
+  calls.length = 0;
+  fixture.initialSync = { configured, kind: "cloud", server: "https://sync.etude.study", bound: false };
+  await act(async () => root.render(createElement(SyncSection)));
+  await act(async () => button("settings.page.otherSync").click());
+  await fill(document.querySelector('input[autocomplete="off"]')!, "/example/shared");
+  assert.deepEqual(calls, []);
+  await act(async () => button("sync.setup.useThisFolder").click());
+  assert.ok(document.querySelector('input[type="password"]'));
+  assert.deepEqual(calls, [["/api/sync/setup", { folder: "/example/shared" }]]);
+  await act(async () => button("settings.page.otherSync").click());
+  await act(async () => button("sync.action.cancel").click());
+  assert.ok(document.querySelector('input[type="password"]'));
+  assert.equal(calls.length, 1);
 });
 
 test("direct browser entry opens sign-in with a way home and no folder option", async (t) => {

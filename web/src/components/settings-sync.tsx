@@ -29,6 +29,7 @@ const DEFAULT_SERVER = "https://sync.etude.study";
 
 export interface SyncStatus {
   configured: boolean;
+  bound: boolean;
   kind: "folder" | "cloud" | null;
   server?: string;
   folder?: string;
@@ -141,6 +142,15 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
   const [confirmUnprotect, setConfirmUnprotect] = useState(false);
   const [recoveryFor, setRecoveryFor] = useState<"setup" | "protect">("setup");
   const [advanced, setAdvanced] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const choosing = !status?.configured || (switching && !status.bound);
+  const chooseDestination = useCallback(() => {
+    setSwitching(!!status?.configured);
+    if (status?.configured) setFolder("");
+    setOtherEmail(true);
+    setAdvanced(true);
+    setError(null);
+  }, [status?.configured]);
   const [showAccount, setShowAccount] = useState(direct);
   useEffect(() => {
     if (direct) setShowAccount(true);
@@ -149,14 +159,11 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
     const reveal = (event: Event) => {
       const fold = (event as CustomEvent<string>).detail;
       if (fold === "signin") setShowAccount(true);
-      if (fold === "other-sync" && status?.configured !== true) {
-        setOtherEmail(true);
-        setAdvanced(true);
-      }
+      if (fold === "other-sync" && !busy && !status?.bound) chooseDestination();
     };
     window.addEventListener(REVEAL_EVENT, reveal);
     return () => window.removeEventListener(REVEAL_EVENT, reveal);
-  }, [status?.configured]);
+  }, [busy, status?.bound, chooseDestination]);
   const [acctLoaded, setAcctLoaded] = useState(false);
   const seeded = useRef(false);
   const suggested = useRef<string | null>(null);
@@ -335,10 +342,24 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
     }
   };
 
+  const resetSetup = () => {
+    seenPlan.current = false;
+    setSwitching(false);
+    setReauth(false);
+    setCodeSent(false);
+    setSecond(null);
+    setCode("");
+    setPassword("");
+    setConfirm("");
+    setRecoveryInput("");
+    setUseRecovery(false);
+    setWithPassword(false);
+  };
+
   /** Connect to a server (or folder), then send the code for cloud sync. */
   const start = async () => {
     if (busy || !status) return;
-    if (!status.configured) {
+    if (choosing) {
       const f = folder.trim();
       if (!f) {
         if (!email.trim()) {
@@ -359,7 +380,8 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
       const s = await withBusy("setup", () => callSync<SyncStatus>("POST", "/api/sync/setup", f ? { folder: f } : { server: url }));
       if (!s) return;
       setStatus(s);
-      setCodeSent(false);
+      resetSetup();
+      if (f) setEmail("");
       if (s.kind !== "cloud" || s.signedIn) return;
     }
     await signin();
@@ -496,17 +518,8 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
     setConfirmOff(false);
     const s = await withBusy("off", () => callSync<SyncStatus>("POST", "/api/sync/off", {}));
     if (s) {
-      seenPlan.current = false;
       setStatus(s);
-      setReauth(false);
-      setCodeSent(false);
-      setSecond(null);
-      setCode("");
-      setPassword("");
-      setConfirm("");
-      setRecoveryInput("");
-      setUseRecovery(false);
-      setWithPassword(false);
+      resetSetup();
       setProtecting(false);
       setOtherEmail(false);
       setAdvanced(false);
@@ -544,19 +557,17 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
     );
   };
 
-  const stage: Stage = !status
+  const stage: Stage = !status || choosing
     ? "setup"
-    : !status.configured
-      ? "setup"
-      : recoveryKey
-        ? "recovery"
-        : status.kind === "cloud" && (!status.signedIn || reauth)
-          ? codeSent
-            ? "code"
-            : "signin"
-          : !status.unlocked
-            ? "unlock"
-            : "ready";
+    : recoveryKey
+      ? "recovery"
+      : status.kind === "cloud" && (!status.signedIn || reauth)
+        ? codeSent
+          ? "code"
+          : "signin"
+        : !status.unlocked
+          ? "unlock"
+          : "ready";
 
   const newVault = !!status && !status.hasKeys;
   // A vault whose key the server keeps opens after signing in, and a new one starts that way unless a password is asked for.
@@ -609,7 +620,7 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
             : "ready";
   // The plan step shows in the progress only where Sync is bought, and only until it's paid.
   // Before sign-in it shows unless the server is known not to charge (or a folder is the choice).
-  const folderSetup = status?.kind === "folder" || (!status?.configured && !!folder.trim());
+  const folderSetup = choosing ? !!folder.trim() : status?.kind === "folder";
   // Once the plan step was part of this setup it stays in the bar (as done) until the end.
   // Only latch once account status has loaded and billing actually applies so self-hosted or active accounts don't stick.
   const needsBillingStep = !folderSetup && acctLoaded && billingOn && !planActive;
@@ -636,7 +647,7 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
       id="sync-status"
       title={t("sync.title")}
       description={
-        flow === "ready" || !status?.configured
+        flow === "ready" || choosing
           ? undefined
           : endToEnd
             ? t("sync.description.endToEnd")
@@ -667,7 +678,7 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
 
       {status && flow !== "ready" && flow !== "recovery" && (
         <Block>
-          {!changing && !viaAccountSignin && !waitingForAccountOnEmail && !folderSetup && (status.configured || acctSignedIn) && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? t("sync.step.start") : t("sync.step.password")} />}
+          {!changing && !viaAccountSignin && !waitingForAccountOnEmail && !folderSetup && (!choosing || acctSignedIn) && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? t("sync.step.start") : t("sync.step.password")} />}
 
           {waitingForAccountOnEmail && (
             <div className="flex flex-col gap-3">
@@ -676,12 +687,12 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
             </div>
           )}
 
-          {viaAccountSignin && status.configured && (
+          {viaAccountSignin && status.configured && (problem || status.bound) && (
             <div className="flex flex-col items-start gap-4" data-sync-step="account-signin">
               {problem && <Notice>{problem}</Notice>}
-              <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
-                {t("sync.setup.changeServer")}
-              </Button>
+              {status.bound && <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
+                {t("sync.action.signOut")}
+              </Button>}
             </div>
           )}
 
@@ -712,24 +723,24 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
                 void start();
               }}
             >
-              {(status.configured || acctSignedIn) && <StepTitle
-                title={reauth ? t("sync.reauth.title") : t("sync.setup.title")}
+              {(!choosing || acctSignedIn) && <StepTitle
+                title={!choosing && reauth ? t("sync.reauth.title") : t("sync.setup.title")}
                 lead={
                   changing
                     ? t(reauth === "protect" ? "sync.reauth.addPassword" : reauth === "password" ? "sync.reauth.changePassword" : "sync.reauth.removePassword")
-                    : reauth
+                    : !choosing && reauth
                       ? t(serverVault ? "sync.reauth.startSyncing" : "sync.reauth.unlockSync")
-                      : status.configured && status.kind === "cloud" && status.server && status.server !== DEFAULT_SERVER
+                      : !choosing && status.kind === "cloud" && status.server && status.server !== DEFAULT_SERVER
                         ? withInline(t("sync.setup.customServerCodes", { server: "\u0000" }), "\u0000", <span className="font-mono text-[13px] text-foreground/85">{status.server}</span>)
                         : canShowPurchases()
                           ? t("sync.setup.leadWithPricing")
                           : t("sync.setup.leadSimple")
                 }
               />}
-              {(!status.configured ? !folder.trim() : status.kind === "cloud") && (
+              {(choosing ? !folder.trim() : status.kind === "cloud") && (
                 <TextInput label={t("sync.field.email")} type="email" value={email} onChange={setEmail} autoComplete="email" inputMode="email" placeholder={t("sync.field.emailPlaceholder")} />
               )}
-              {!status.configured && (acctSignedIn ? (
+              {choosing && (acctSignedIn ? (
                 <details className="group text-sm" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
                   <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">
                     {t("settings.page.otherSync")}
@@ -741,7 +752,7 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
                   {(busy === "setup" || busy === "signin") && <Loader2 className="size-4 animate-spin" />}
-                  {!status.configured && folder.trim() ? t("sync.setup.useThisFolder") : t("sync.setup.sendCode")}
+                  {choosing && folder.trim() ? t("sync.setup.useThisFolder") : t("sync.setup.sendCode")}
                 </Button>
                 {changing ? (
                   <Button
@@ -757,9 +768,9 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
                   >
                     {t("sync.action.cancel")}
                   </Button>
-                ) : status.configured ? (
-                  <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
-                    {t("sync.setup.changeServer")}
+                ) : !choosing ? (
+                  status.bound && <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
+                    {t("sync.action.signOut")}
                   </Button>
                 ) : otherEmail && (
                   <Button
@@ -769,6 +780,11 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
                     className="phone:h-10 h-8"
                     disabled={!!busy}
                     onClick={() => {
+                      if (switching) {
+                        setServer(status.server ?? acct?.server ?? DEFAULT_SERVER);
+                        setEmail(status.email ?? "");
+                      }
+                      setSwitching(false);
                       setOtherEmail(false);
                       setAdvanced(false);
                       setFolder("");
@@ -999,6 +1015,13 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
                 </p>
               )}
             </form>
+          )}
+          {!status.bound && (!choosing || viaSignedInAccount) && (
+            <div>
+              <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={chooseDestination}>
+                {t("settings.page.otherSync")}
+              </Button>
+            </div>
           )}
         </Block>
       )}

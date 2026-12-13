@@ -92,6 +92,7 @@ class Stopped extends Error { constructor() { super("media sync stopped"); } }
 /** Etude's own Sync server always keeps keys, so that needs no asking (a device set up before it did kept a stale "no"). */
 const keepsKeysAlways=(server?:string)=>server?.replace(/\/+$/,"")===DEFAULT_CLOUD;
 type Config = { kind:"cloud"|"folder";server?:string;folder?:string;email?:string;enabled:boolean;hasKeys?:boolean;mode?:"password"|"server"|null;keepsKeys?:boolean;lastSync?:string };
+const sameDestination=(a:Config,b:Config)=>a.folder===b.folder && a.server===b.server;
 /** pendingSecond: an email sign-in waiting for its second step (two-step sign-in), kept beside the token, short-lived. */
 type Secrets = { token?:string;vk?:string;pendingSecond?:PendingSecondStep };
 const clients=new WeakMap<Etude,SyncClient>();
@@ -134,8 +135,23 @@ export class SyncClient {
   private moved(n:number,m=this.meter) {m.moved(n);}
   /** Bytes the unsent events take on the wire: base64 of the encrypted body. */
   private unsentBytes() {return this.e.db.get("SELECT coalesce(sum(coalesce(length(ciphertext),(length(CAST(body AS BLOB))+29+2)/3*4)),0) n FROM sync_events WHERE sent=0")!.n as number;}
-  status() {const cfg=this.config();const sec=this.secrets();return {configured:!!cfg?.enabled,kind:cfg?.kind??null,server:cfg?.server,folder:cfg?.folder,email:cfg?.email ?? (this.shared()?accountFor(this.e).email():undefined),signedIn:!!this.token(),account:this.shared(),unlocked:!!sec.vk,hasKeys:cfg?.kind==="folder" ? existsSync(join(cfg.folder!,"keys.json")) : !!cfg?.hasKeys,mode:cfg?.kind==="folder" ? "password" : cfg?.mode ?? (cfg?.hasKeys ? "password" : null),passwordOptional:cfg?.kind==="cloud" && (!!cfg.keepsKeys || keepsKeysAlways(cfg.server)),lastSync:cfg?.lastSync??null,busy:this.busy,error:this.error,progress:this.busy?this.meter.view():null,received:this.received,
-    media:{active:!!this.mediaTask,progress:this.mediaTask?this.mediaMeter.view():null,error:this.mediaError,received:this.mediaReceived},pending:this.initialized()?this.e.db.get("SELECT (SELECT count(*) FROM sync_outbox)+(SELECT count(*) FROM sync_events WHERE sent=0) AS n")!.n:0};}
+  /** A setup request can finish after another window or the CLI has changed destinations. */
+  private updateFor(c:Config,write:(current:Config)=>void) {
+    this.e.db.tx(()=>{
+      const current=this.config();
+      if(!current || !sameDestination(current,c) || current.enabled!==c.enabled)throw new Error("sync destination changed");
+      write(current);
+    });
+  }
+  /** The outbox holds local edits for whichever vault is opened first. Even an empty folder cursor records a pull. */
+  private bound(cfg:Config|null) {
+    return cfg?.lastSync!=null || !!this.e.db.get(`SELECT 1 WHERE
+      EXISTS (SELECT 1 FROM sync_meta WHERE key IN ('vault','cursor','bootstrapped')) OR
+      EXISTS (SELECT 1 FROM sync_events) OR EXISTS (SELECT 1 FROM sync_registers) OR
+      EXISTS (SELECT 1 FROM sync_deleted) OR EXISTS (SELECT 1 FROM sync_blobs)`);
+  }
+  status() {const cfg=this.config();const sec=this.secrets();const initialized=this.initialized();return {configured:!!cfg?.enabled,bound:initialized && this.bound(cfg),kind:cfg?.kind??null,server:cfg?.server,folder:cfg?.folder,email:cfg?.email ?? (this.shared()?accountFor(this.e).email():undefined),signedIn:!!this.token(),account:this.shared(),unlocked:!!sec.vk,hasKeys:cfg?.kind==="folder" ? existsSync(join(cfg.folder!,"keys.json")) : !!cfg?.hasKeys,mode:cfg?.kind==="folder" ? "password" : cfg?.mode ?? (cfg?.hasKeys ? "password" : null),passwordOptional:cfg?.kind==="cloud" && (!!cfg.keepsKeys || keepsKeysAlways(cfg.server)),lastSync:cfg?.lastSync??null,busy:this.busy,error:this.error,progress:this.busy?this.meter.view():null,received:this.received,
+    media:{active:!!this.mediaTask,progress:this.mediaTask?this.mediaMeter.view():null,error:this.mediaError,received:this.mediaReceived},pending:initialized?this.e.db.get("SELECT (SELECT count(*) FROM sync_outbox)+(SELECT count(*) FROM sync_events WHERE sent=0) AS n")!.n:0};}
   setup(input:{server?:string;folder?:string}) {
     if(this.busy)throw new Error("wait for sync to finish");
     if (!!input.server === !!input.folder) throw new Error("choose a server or a folder");
@@ -143,26 +159,34 @@ export class SyncClient {
     if(input.server) {const u=new URL(input.server);if(u.protocol!=="https:" && !(u.protocol==="http:" && ["localhost","127.0.0.1","[::1]"].includes(u.hostname)))throw new Error("Sync requires HTTPS outside localhost");if(u.username||u.password||u.search||u.hash)throw new Error("invalid server URL");}
     if(input.folder && !process.versions?.node)throw new Error("folder sync needs the desktop app");
     install(this.e.db);
-    const old=this.config();
     const cfg:Config={kind:input.folder?"folder":"cloud",...(input.folder?{folder:resolve(input.folder)}:{server:input.server!.replace(/\/$/,"")}),enabled:true};
-    if(old && (old.folder!==cfg.folder || old.server!==cfg.server))throw new Error("this collection is bound to another sync destination; use a separate collection");
-    this.set("config",{...old,...cfg});
+    this.e.db.tx(()=>{
+      const old=this.config();
+      if(!old || !sameDestination(old,cfg)) {
+        if(this.bound(old))throw new Error("this collection is bound to another sync destination; use a separate collection");
+        // Forget only this collection's sign-in. The Etude account may share its token.
+        if(old)rmSync(this.secretFile(),{force:true});
+        this.error=null;
+        this.set("config",cfg);
+      } else this.set("config",{...old,...cfg});
+    });
     return this.status();
   }
-  private transport():Transport {const c=this.config();if(!c?.enabled)throw new Error("set up Sync first");if(c.kind==="folder")return new FolderTransport(c.folder!,this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device);const token=this.token();if(!token)throw new Error("sign in first");return new CloudTransport(c.server!,token);}
+  private transport(c=this.config()):Transport {if(!c?.enabled)throw new Error("set up Sync first");if(c.kind==="folder")return new FolderTransport(c.folder!,this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device);const token=this.token();if(!token)throw new Error("sign in first");return new CloudTransport(c.server!,token);}
   /** After setup with the account's token: learn whether the vault already has keys. */
   async probe() {
     const c=this.config();
     if(c?.kind!=="cloud"||!this.token())return this.status();
     try {
-      const t=this.transport() as CloudTransport;
+      const t=this.transport(c) as CloudTransport;
       const v=await (await t.request("/v1/vault")).json() as {hasKeys:boolean;mode?:"password"|"server"|null};
-      this.set("config",{...this.config(),hasKeys:v.hasKeys,mode:v.mode ?? (v.hasKeys?"password":null),keepsKeys:await t.keepsKeys()});
+      const keepsKeys=await t.keepsKeys();
+      this.updateFor(c,current=>this.set("config",{...current,hasKeys:v.hasKeys,mode:v.mode ?? (v.hasKeys?"password":null),keepsKeys}));
       this.error=null;
-    } catch(e) {this.error=(e as Error).message;}
+    } catch(e) {const cur=this.config();if(cur && sameDestination(cur,c) && cur.enabled===c.enabled)this.error=(e as Error).message;}
     return this.status();
   }
-  async signin(email:string) {const c=this.config();if(c?.kind!=="cloud")throw new Error("choose a Sync server first");await new CloudTransport(c.server!,"").json("/v1/auth/email/start",{email});this.set("config",{...c,email});return this.status();}
+  async signin(email:string) {const c=this.config();if(c?.kind!=="cloud")throw new Error("choose a Sync server first");await new CloudTransport(c.server!,"").json("/v1/auth/email/start",{email});this.updateFor(c,current=>this.set("config",{...current,email}));return this.status();}
   /** Redeems the email's 6-digit code (with the address from `signin`) or the link's long token. */
   async verify(input:string) {
     const c=this.config();
@@ -179,7 +203,7 @@ export class SyncClient {
     } catch(e) {
       // Two-step sign-in: the email step only got a ticket; secondStep() finishes with the authenticator or a recovery code.
       const second=secondStepFrom(e);if(!second)throw e;
-      this.saveSecrets({...this.secrets(),pendingSecond:second});
+      this.updateFor(c,()=>this.saveSecrets({...this.secrets(),pendingSecond:second}));
       return {...this.status(),secondStep:{methods:second.methods}};
     }
     return this.signedInWith(c,previous,r);
@@ -192,16 +216,18 @@ export class SyncClient {
     const previous=this.token();
     let r:any;
     try { r=await new CloudTransport(c.server!,previous??"").json("/v1/auth/second-factor",secondStepBody(p.ticket,input)); }
-    catch(e) { if(["ticket_expired","too_many_attempts"].includes((e as any)?.code))this.dropPendingSecond();throw e; }
-    this.dropPendingSecond();
-    return this.signedInWith(c,previous,r);
+    catch(e) { if(["ticket_expired","too_many_attempts"].includes((e as any)?.code))this.updateFor(c,()=>this.dropPendingSecond());throw e; }
+    return this.signedInWith(c,previous,r,true);
   }
   private dropPendingSecond() {const {pendingSecond:_,...rest}=this.secrets();this.saveSecrets(rest);}
-  private async signedInWith(c:Config,previous:string|null|undefined,r:any) {
+  private async signedInWith(c:Config,previous:string|null|undefined,r:any,second=false) {
     const token=r.reauth?previous:r.token;
-    if(!r.reauth)this.saveSecrets({token});
-    accountFor(this.e).adopt(c.server!,token,r.account);
-    this.set("config",{...c,email:r.account.email});
+    this.updateFor(c,current=>{
+      if(!r.reauth)this.saveSecrets({token});
+      else if(second)this.dropPendingSecond();
+      accountFor(this.e).adopt(c.server!,token,r.account);
+      this.set("config",{...current,email:r.account.email});
+    });
     return this.probe();
   }
   /**
@@ -210,8 +236,10 @@ export class SyncClient {
    * the server keeps its key, where the server can.
    */
   async unlock(input:{password?:string;recovery?:string}) {
+    const c=this.config();if(!c?.enabled)throw new Error("set up Sync first");
+    const transport=this.transport(c);
     await this.stopMedia();
-    const transport=this.transport();const found=await transport.keys();
+    const found=await transport.keys();
     if(!found && this.meta("vault",null))throw new Error("this collection's vault keys are missing; restore them before unlocking Sync");
     let vk:Uint8Array;let recoveryKey:string|undefined;let mode:"password"|"server";
     if(found) {
@@ -226,9 +254,12 @@ export class SyncClient {
       if(!(transport instanceof CloudTransport) || !(await transport.keepsKeys()))throw new Error("this server needs a Sync password: use at least 8 characters");
       vk=generateVaultKey();await transport.putServerKey(vk);mode="server";
     }
-    const fingerprint=await sha256Hex(vk);const old=this.meta<string|null>("vault",null);
-    if(old && old!==fingerprint)throw new Error("this collection belongs to another vault; restore into a separate collection");
-    this.set("vault",fingerprint);this.saveSecrets({...this.secrets(),vk:toB64(vk)});this.set("config",{...this.config(),hasKeys:true,mode});
+    const fingerprint=await sha256Hex(vk);
+    this.updateFor(c,current=>{
+      const old=this.meta<string|null>("vault",null);
+      if(old && old!==fingerprint)throw new Error("this collection belongs to another vault; restore into a separate collection");
+      this.set("vault",fingerprint);this.saveSecrets({...this.secrets(),vk:toB64(vk)});this.set("config",{...current,hasKeys:true,mode});
+    });
     return {status:this.status(),...(recoveryKey?{recoveryKey}:{})};
   }
   /** The open vault, its transport and its keys as they are now, for changing how the key is kept. */
@@ -277,7 +308,22 @@ export class SyncClient {
     await transport.putKeys(await rewrapPassword(found.keys,vk,input.password),found.etag);
     return {status:this.status()};
   }
-  async off() {if(this.active)await this.active.catch(()=>{});await this.stopMedia();const c=this.config();if(c?.kind==="cloud" && this.secrets().token && accountFor(this.e).token()!==this.secrets().token) { try { await (this.transport() as CloudTransport).json("/v1/auth/logout",{}); } catch { this.error="Signed out locally. This device could not be revoked on the server while offline."; } } if(c)this.set("config",{...c,enabled:false});if(this.initialized())rmSync(this.secretFile(),{force:true});return this.status();}
+  async off() {
+    if(this.active)await this.active.catch(()=>{});
+    await this.stopMedia();
+    const c=this.config();
+    let revokeError:string|null=null;
+    if(c?.kind==="cloud" && this.secrets().token && accountFor(this.e).token()!==this.secrets().token) {
+      try {await (this.transport(c) as CloudTransport).json("/v1/auth/logout",{});}
+      catch {revokeError="Signed out locally. This device could not be revoked on the server while offline.";}
+    }
+    if(c)this.updateFor(c,current=>{
+      if(revokeError)this.error=revokeError;
+      this.set("config",{...current,enabled:false});
+      rmSync(this.secretFile(),{force:true});
+    });
+    return this.status();
+  }
   /**
    * Syncs the collection and resolves when it is in step; the media follows in the background. `waitMedia` also
    * waits for the media (the CLI, a process that ends) and rejects with its error. `quiet`: an automatic sync,

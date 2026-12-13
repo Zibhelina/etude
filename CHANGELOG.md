@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.19
+
+- **Sync destination switching before vault unlock (#214):** allowed switching between Cloud Sync and Folder Sync (or another server or folder) directly or after `etude sync off` whenever a collection has not yet opened a vault or recorded sync history, exposed **Other sync options** during unfinished setup in Settings → Sync, preserved queued local edits across the switch, cleared prior destination credentials without signing out the shared account, and guarded against stale cloud responses overwriting a newly chosen destination.
+- **Core, SQLite, scheduling & import stability:** preserved SQLite commits, WASM transaction state, and sync data through failed writes and concurrent edits; rolled back media on failed imports and kept hidden files intact during partial local folder moves with cross-platform rename fallbacks; aligned deck operations, study limits, and review forecasts with study-day boundaries and review history; and kept private answers out of Deck Home.
+- **Notebook, Calendar, Ask, Study & Desktop reliability:** preserved Notebook edits during conflict reads, completed pending canvas uploads, and released offscreen PDF bitmaps; fixed calendar recurrence exceptions, overrides, and drags across clock changes; kept Ask chat streams, attachments, approvals, dates, and undo tied to their conversation; guarded held keys, shell focus, and card grading handoffs in Study; and hardened desktop engine recovery and installed CLI startup.
+
 ## 3.8.18
 
 - **Notebook & Etudex Tonal Sheet drawers:** redesigned the Notebook and Etudex drawers with the Tonal Sheet layout across docked and hover-peek modes, added an Active section for running and open-tab chats with dynamic time-window grouping, simplified the collapse control and chat rows (hover timestamps and deduplicated consecutive agent avatars), adapted the Etudex agent roster and Notebook quick-create tiles to drawer width, and replaced the Library sidebar glyph with a layered flashcards deck icon.

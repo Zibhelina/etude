@@ -36,7 +36,7 @@ function locate(argv: string[]): { cmd?: CommandSpec; group?: string; rest: stri
     const name = argv[i].replace(/^-+/, "").split("=")[0];
     const spec = GLOBAL_FLAGS.find((f) => f.name === name || f.short === name);
     pre.push(argv[i]);
-    if (spec && spec.type !== "boolean" && !argv[i].includes("=")) pre.push(argv[++i] ?? "");
+    if (spec && spec.type !== "boolean" && !argv[i].includes("=") && i + 1 < argv.length) pre.push(argv[++i]);
     i++;
   }
   const w1 = argv[i];
@@ -139,8 +139,16 @@ function convert(spec: FlagSpec, raw: string): unknown {
 }
 
 function parse(cmd: CommandSpec, rest: string[], pre: string[]) {
-  const flags = [...flagsOf(cmd), ...GLOBAL_FLAGS];
-  const { args, extra } = normalize([...pre, ...rest], flags, !!cmd.dynamicFlags);
+  // After the command, --json can carry note blocks and --format can select an export format.
+  const local = flagsOf(cmd);
+  const flags = [...local, ...GLOBAL_FLAGS.filter((g) => !local.some((f) => f.name === g.name))];
+  const prefix = normalize(pre, [...local, ...GLOBAL_FLAGS], !!cmd.dynamicFlags);
+  const leading = prefix.args.filter((a) =>
+    !(a === "--json" && local.some((f) => f.name === "json" && f.type !== "boolean")) &&
+    !(a.startsWith("--format=") && local.some((f) => f.name === "format")));
+  const tail = normalize(rest, flags, !!cmd.dynamicFlags);
+  const args = [...leading, ...tail.args];
+  const extra = [...prefix.extra, ...tail.extra];
   const options: Record<string, { type: "string" | "boolean"; multiple?: boolean }> = Object.create(null);
   for (const f of flags) options[f.name] = { type: f.type === "boolean" ? "boolean" : "string", ...(f.multiple ? { multiple: true } : {}) };
   let parsed;
@@ -307,6 +315,7 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
     const loc = locate(argv);
     if (loc.unknown) throw new CliError(`unknown command "${loc.unknown}". Run \`etude --help\` or \`etude commands\`.`);
     if (!loc.cmd) {
+      normalize([...loc.pre, ...loc.rest], GLOBAL_FLAGS, false);
       io.stdout(loc.group ? groupHelp(loc.group) : topHelp(VERSION));
       return 0;
     }
@@ -317,7 +326,7 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
     }
     const { values, named, extra } = parse(cmd, loc.rest, loc.pre);
     const ownVal = (k: string) => (Object.hasOwn(values, k) ? values[k] : undefined);
-    if (ownVal("json")) values.format = "json";
+    const outputFormat = ownVal("json") === true ? "json" : ownVal("format");
     if (ownVal("pretty")) pretty = true;
     if (ownVal("compact")) pretty = false;
     if (cmd.confirm && !ownVal("yes") && !ownVal("dry-run")) throw new CliError(`\`etude ${cmd.name}\` is destructive; add --yes to confirm (or --dry-run to preview)`);
@@ -356,6 +365,13 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
     let result: unknown;
     if (ctx.dry && Object.hasOwn(cmd, "dryRun") && cmd.dryRun === true && etude) {
       const e = etude;
+      // Shared stores cache schema initialization. Rolling it back would leave them pointing at missing tables.
+      if (shared) {
+        const notes = cmd.name.startsWith("note ") || (cmd.name === "etudim render" && values.note);
+        if (notes) void e.notes;
+        if (notes || cmd.name.startsWith("folder ")) e.folders.orderStamp();
+        if (cmd.name.startsWith("calendar ")) void e.calendar;
+      }
       try {
         e.db.tx(() => {
           const r = cmd.run(ctx);
@@ -374,10 +390,10 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
       return 0;
     }
     if (result instanceof Failed) {
-      if (result.output !== undefined) print(io, result.output, ownVal("format"), pretty);
+      if (result.output !== undefined) print(io, result.output, outputFormat, pretty);
       throw result.error;
     }
-    if (result !== undefined) print(io, result, ownVal("format"), pretty);
+    if (result !== undefined) print(io, result, outputFormat, pretty);
     return 0;
   } catch (e) {
     const err = errorCode(e);

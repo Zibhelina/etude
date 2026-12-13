@@ -129,8 +129,8 @@ const TOOLS: Tool[] = [
     description: "Replace exact text from notes_read once (or all). Empty new deletes. For rich blocks (*) prefer notes_block over lossy force.",
     inputSchema: { type: "object", properties: { note: NOTE, old: str(), new: str(), all: bool(), force: bool("Allow lossy Markdown rewrite") }, required: ["note", "old", "new"] },
     argv: (a) => {
-      if (a.old === undefined || a.old === null) throw new CliError("old is required");
-      return { argv: ["note", "patch", `--old=${String(a.old)}`, "--new=-", ...flag("all", a.all), ...flag("force", a.force), "--", pos(a.note, "note")], stdin: String(a.new ?? "") };
+      checkReplacement(a);
+      return { argv: ["note", "patch", `--old=${a.old}`, "--new=-", ...flag("all", a.all), ...flag("force", a.force), "--", pos(a.note, "note")], stdin: a.new };
     },
     writes: true,
   },
@@ -250,10 +250,11 @@ const TOOLS: Tool[] = [
         case "move":
           return { argv: ["note", "kanban", "move", ...flag("at", a.at), "--", b, need("card"), need("column")] };
         case "edit": {
+          if (a.old !== undefined || a.new !== undefined) checkReplacement(a);
           const labels = Array.isArray(a.labels) && !a.labels.length ? ["--no-labels"] : [];
           const body = a.markdown !== undefined ? { argv: ["--md=-"], stdin: String(a.markdown) } : a.append !== undefined ? { argv: ["--append=-"], stdin: String(a.append) } : { argv: [] as string[], stdin: undefined };
           if (a.markdown !== undefined && a.append !== undefined) throw new CliError("markdown replaces the page and append adds to it: pick one");
-          return { argv: ["note", "kanban", "edit", ...flag("title", a.title), ...meta, ...labels, ...(a.old !== undefined ? [`--old=${String(a.old)}`, `--new=${String(a.new ?? "")}`] : []), ...body.argv, "--", b, need("card")], stdin: body.stdin };
+          return { argv: ["note", "kanban", "edit", ...flag("title", a.title), ...meta, ...labels, ...(a.old !== undefined ? [`--old=${a.old}`, `--new=${a.new}`] : []), ...body.argv, "--", b, need("card")], stdin: body.stdin };
         }
         case "archive":
           return { argv: ["note", "kanban", "archive", "--", b, need("card")] };
@@ -316,7 +317,7 @@ const TOOLS: Tool[] = [
         case "move":
           return { argv: ["note", "move", ...(a.top ? ["--top"] : []), ...flag("index", a.index), "--", note, ...(!a.top && a.parent ? [String(a.parent)] : [])] };
         case "delete":
-          if (!a.confirm) throw new CliError("deleting is for good: set confirm: true (archive keeps it)");
+          if (a.confirm !== true) throw new CliError("deleting is for good: set confirm: true (archive keeps it)");
           return { argv: ["note", "delete", "--yes", "--", note] };
         case "portal":
           if (!a.page) throw new CliError("portal needs page");
@@ -629,7 +630,7 @@ const TOOLS: Tool[] = [
             ],
           };
         case "delete_calendar":
-          if (!a.confirm) throw new CliError("deleting a calendar removes all its events: set confirm: true");
+          if (a.confirm !== true) throw new CliError("deleting a calendar removes all its events: set confirm: true");
           return { argv: ["calendar", "delete", "--yes", "--", need("calendar")] };
         case "import_ics": {
           const text = need("ics");
@@ -765,8 +766,8 @@ const TOOLS: Tool[] = [
       },
     },
     argv: (a) => {
-      if (!Array.isArray(a.argv)) throw new CliError("argv must be an array of strings");
-      return { argv: a.argv.map(String).filter((x: string, i: number) => !(i === 0 && x === "etude")), stdin: a.stdin !== undefined && a.stdin !== null ? String(a.stdin) : undefined };
+      if (!validStep(a)) throw new CliError("expected nonempty argv (string array) and optional stdin (string)");
+      return { argv: a.argv[0] === "etude" ? a.argv.slice(1) : a.argv, stdin: a.stdin };
     },
   },
 ];
@@ -779,13 +780,20 @@ function jsonResult(data: Json, isError = false): ToolResult {
   return { text: JSON.stringify(data), isError, data };
 }
 
+function checkReplacement(a: Json) {
+  if (typeof a.old !== "string" || typeof a.new !== "string") throw new CliError('old and new must be strings (use "" to delete)');
+}
+
+function validStep(step: Json): boolean {
+  return Array.isArray(step.argv) && step.argv.every((x: unknown) => typeof x === "string") &&
+    !!step.argv[step.argv[0] === "etude" ? 1 : 0]?.trim() && (step.stdin === undefined || typeof step.stdin === "string");
+}
+
 function batchSteps(a: Json): Json[] {
   if (Object.keys(a).some((k) => k !== "batch")) throw new CliError("Use batch alone, not with argv or stdin");
   if (!Array.isArray(a.batch) || !a.batch.length || a.batch.length > BATCH_LIMIT) throw new CliError(`batch requires 1–${BATCH_LIMIT} steps`);
   for (const [i, step] of a.batch.entries()) {
-    if (!isPlainObj(step) || Object.keys(step).some((k) => k !== "argv" && k !== "stdin") ||
-        !Array.isArray(step.argv) || !step.argv.every((x: unknown) => typeof x === "string") ||
-        !step.argv[step.argv[0] === "etude" ? 1 : 0]?.trim() || (step.stdin !== undefined && typeof step.stdin !== "string")) {
+    if (!isPlainObj(step) || Object.keys(step).some((k) => k !== "argv" && k !== "stdin") || !validStep(step)) {
       throw new CliError(`batch[${i}] must contain nonempty argv (string array) and optional stdin (string) only`);
     }
   }

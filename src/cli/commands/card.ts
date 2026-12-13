@@ -131,7 +131,7 @@ command({
     const selected = resolveCards(ctx, ctx.args.refs);
     const ids = ctx.flags.note ? ctx.e.noteCards(selected) : selected;
     const e = ctx.e;
-    const until = ctx.flags.date || ctx.flags.in ? parseMoment({ date: ctx.flags.date, in: ctx.flags.in }, e.settings().dayStartHour) : new Date(e.dayStart().getTime() + 86400_000);
+    const until = ctx.flags.date || ctx.flags.in ? parseMoment({ date: ctx.flags.date, in: ctx.flags.in }, e.settings().dayStartHour) : e.nextDayStart();
     e.setBuried(ids, until);
     return { count: ids.length, until: until.toISOString(), cards: brief(e, ids) };
   },

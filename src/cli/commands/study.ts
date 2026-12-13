@@ -236,16 +236,18 @@ command({
   async run(ctx) {
     if (ctx.flags.seed === undefined) throw new CliError("--seed is required");
     const cardId = oneCard(ctx, ctx.args.ref);
+    const ratings = ctx.e.cardSchedule(cardId).scheduler.ratings;
+    const requested = ratings && ctx.flags.rate !== "auto" ? parseRating(ctx.flags.rate) : null;
     const answer = shaped(ctx, cardId, ctx.flags.seed, answerOf(ctx, false));
     const r = await ctx.e.submit(cardId, ctx.flags.seed, answer, { noAi: ctx.flags["no-ai"], practice: ctx.flags.practice, asOf: ctx.flags["as-of"], placement: ctx.flags.placement });
     const base = { attemptId: r.attemptId, cardId, answer, grade: r.grade, key: r.key, retry: r.retry };
     if (r.retry) return { ...base, rated: null, needsRating: false };
-    if (!ctx.e.cardSchedule(cardId).scheduler.ratings) {
+    if (!ratings) {
       // A drill records the result itself; there's nothing to choose.
       const rv = ctx.e.rate(cardId, 0, { attemptId: r.attemptId, durationMs: ctx.flags.duration, practice: ctx.flags.practice });
       return { ...base, rated: { reviewId: rv.reviewId, rating: "next", due: rv.due, in: humanSpan(Date.now(), new Date(rv.due).getTime()), state: stateName(rv.state) } };
     }
-    const rating: Rating | null = ctx.flags.rate === "auto" ? r.grade.suggested : parseRating(ctx.flags.rate);
+    const rating: Rating | null = requested ?? r.grade.suggested;
     if (!rating) return { ...base, rated: null, needsRating: true, hint: `no suggested rating (${r.grade.grader.error ? "grading failed" : r.grade.grader.kind + " grader"}); ask the learner, then: etude study rate ${cardId} <1-4> --attempt ${r.attemptId}` };
     const rv = ctx.e.rate(cardId, rating, { attemptId: r.attemptId, durationMs: ctx.flags.duration, practice: ctx.flags.practice });
     return { ...base, rated: { reviewId: rv.reviewId, rating: RATING_NAMES[rating], due: rv.due, in: humanSpan(Date.now(), new Date(rv.due).getTime()), state: stateName(rv.state) } };

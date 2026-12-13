@@ -29,6 +29,7 @@ import {
   type DirectProviderSpec,
 } from "./ai-providers.ts";
 import { accountFor } from "./account.ts";
+import { localDayKey } from "./calendar-time.ts";
 import { cheatSheet } from "./agent-cheatsheet.ts";
 import { agentRefusal } from "./agent-guard.ts";
 import { chatGptStatus, listChatGptModels } from "./chatgpt.ts";
@@ -835,14 +836,14 @@ export class Agent {
   /** Deletes a session no chat uses anymore from the agent's own history, when the agent keeps one (Hermes). */
   private async dropAgentSession(agentId: string | null | undefined, sessionId: string | null | undefined): Promise<{ id: string; deleted: boolean; error?: string } | undefined> {
     const def = agentId && sessionId ? this.agentDefs().find((a) => a.id === agentId) : undefined;
-    if (!def || !sessionId || !acpAvailable() || this.etude.settings().ai.assistantEnabled === false) return undefined;
-    const { deleteAgentSession, sessionDeleteCommand } = await import("./acp.ts");
-    // Another chat on the same session (none should be) keeps it.
-    if (!sessionDeleteCommand(def, sessionId) || this.store.get("SELECT 1 AS x FROM agent_conversations WHERE acp_session = ?", sessionId)) return undefined;
-    this.acp?.peek(def.id)?.sessions.delete(sessionId);
+    if (!agentId || !sessionId || this.store.get("SELECT 1 FROM agent_conversations WHERE acp_agent = ? AND acp_session = ?", agentId, sessionId)) return undefined;
+    this.acp?.peek(agentId)?.forgetSession(sessionId);
     this.tutorSent.delete(sessionId);
     this.guideSent.delete(sessionId);
-    for (const [k, v] of this.spare) if (v.sessionId === sessionId) this.spare.delete(k);
+    if (this.spare.get(agentId)?.sessionId === sessionId) this.spare.delete(agentId);
+    if (!def || !acpAvailable() || this.etude.settings().ai.assistantEnabled === false) return undefined;
+    const { deleteAgentSession, sessionDeleteCommand } = await import("./acp.ts");
+    if (!sessionDeleteCommand(def, sessionId)) return undefined;
     return { id: sessionId, ...(await deleteAgentSession(def, sessionId)) };
   }
 
@@ -1506,12 +1507,10 @@ export class Agent {
     const metaPath = resolve(root, convId, `${id}.json`);
     if (!metaPath.startsWith(root.endsWith(sep) ? root : root + sep) || !existsSync(metaPath)) throw new AgentError(`no attachment "${id}"`, 404);
     const meta = JSON.parse(readFileSync(metaPath, "utf8")) as AttachmentMeta;
-    // Attachments can sync or move across machines with different home paths; fall back to the sibling file next to <id>.json.
-    if (!meta.path || !existsSync(meta.path)) {
-      const file = (meta.path ? meta.path.split(/[\\/]/).pop() : "") || `${meta.id}-${meta.name}`;
-      const sibling = join(dirname(metaPath), basename(file));
-      if (existsSync(sibling)) meta.path = sibling;
-    }
+    // A moved collection may still have a valid absolute path to its old copy.
+    if (meta.id !== id || typeof meta.name !== "string" || /[\\/]/.test(meta.name)) throw new AgentError(`no attachment "${id}"`, 404);
+    meta.path = join(dirname(metaPath), `${id}-${meta.name}`);
+    if (!existsSync(meta.path)) throw new AgentError(`no attachment "${id}"`, 404);
     return meta;
   }
 
@@ -1608,14 +1607,10 @@ export class Agent {
     return changedSinceSnapshot(this.etude.db.sql, file);
   }
 
-  /** Copies every table back from a snapshot, on the open connection. */
-  private restore(file: string) {
-    restoreSnapshot(this.etude.db, file, () => this.etude.invalidateCaches());
-  }
-
   /** Puts the collection back as it was before an assistant turn. Later turns' changes go too. */
   undo(convId: string, messageId?: number): { restored: string; undone: number[] } {
     this.conversationMeta(convId);
+    if (messageId !== undefined && (!Number.isSafeInteger(messageId) || messageId <= 0)) throw new AgentError("messageId must be a positive integer");
     const row = messageId
       ? this.store.get("SELECT * FROM agent_messages WHERE id = ? AND conversation_id = ?", messageId, convId)
       : this.store.get("SELECT * FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' AND snapshot IS NOT NULL AND undone = 0 ORDER BY id DESC LIMIT 1", convId);
@@ -1624,9 +1619,13 @@ export class Agent {
     if (!row.snapshot) throw new AgentError("that reply didn't change anything", 409);
     if (!existsSync(row.snapshot)) throw new AgentError("that snapshot is gone (only the last 10 are kept)", 410);
     if ([...this.turns.values()].length || this.starting.size) throw new AgentError("wait for the agent to finish (or stop it) before undoing", 409);
-    this.restore(row.snapshot);
-    const later = this.store.all("SELECT id FROM agent_messages WHERE role = 'assistant' AND snapshot IS NOT NULL AND undone = 0 AND id >= ?", row.id).map((r) => r.id as number);
-    for (const id of later) this.store.run("UPDATE agent_messages SET undone = 1 WHERE id = ?", id);
+    const later: number[] = [];
+    restoreSnapshot(this.etude.db, row.snapshot, () => this.etude.invalidateCaches(), () => {
+      for (const { id } of this.store.all("SELECT id FROM agent_messages WHERE role = 'assistant' AND snapshot IS NOT NULL AND undone = 0 AND id >= ? ORDER BY id", row.id)) {
+        this.store.run("UPDATE agent_messages SET undone = 1 WHERE id = ?", id);
+        later.push(id);
+      }
+    });
     return { restored: basename(row.snapshot), undone: later };
   }
 
@@ -1750,7 +1749,10 @@ export class Agent {
   confirm(turnId: string, callId: string, allow: boolean, optionId?: string): boolean {
     const p = this.turns.get(turnId)?.pending.get(callId);
     if (!p) return false;
-    if (optionId !== undefined && !p.item.options?.some((o) => o.id === optionId)) return false;
+    if (optionId !== undefined) {
+      const option = p.item.options?.find((o) => o.id === optionId);
+      if (!option || option.kind.startsWith("allow") !== allow) return false;
+    }
     if (this.etude.settings().ai.assistantEnabled === false) p.resolve(false);
     else p.resolve(allow, optionId);
     return true;
@@ -1869,7 +1871,7 @@ ${types}
 Themes installed: ${themes.map((t) => t.id).join(", ")}${market.length ? `\nThemes in the market (not installed): ${market.join(", ")}` : ""}
 Selected theme: ${e.currentTheme().id}
 Decks: ${deckList}
-Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewText(page, view)}` : ""}`;
+Today: ${localDayKey(new Date())}${page || view ? `\n${this.viewText(page, view)}` : ""}`;
   }
 
   /** Model-level history: earlier turns as text plus their tool exchanges. A compacted chat starts with the summary of what came before. Messages from `before` on are left out. */
@@ -2429,7 +2431,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const sessionId = typeof opts === "object" && opts ? opts.sessionId : undefined;
     const deferMark = typeof opts === "object" && !!opts?.deferMark;
     const lines = [
-      `You're answering in the Ask panel of Etude, a spaced-repetition, calendar, and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools (home_summary for Home/today, notes_* for Notebook, calendar_read/calendar_write for Calendar/Agenda, etudim/widget_ui for interactive visuals, plugins_info for read-only plugin inspection, etude_help/etude_run for decks, cards, and study) — not any other Etude server you have, which may point at another collection. Today is ${new Date().toISOString().slice(0, 10)}.`,
+      `You're answering in the Ask panel of Etude, a spaced-repetition, calendar, and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools (home_summary for Home/today, notes_* for Notebook, calendar_read/calendar_write for Calendar/Agenda, etudim/widget_ui for interactive visuals, plugins_info for read-only plugin inspection, etude_help/etude_run for decks, cards, and study) — not any other Etude server you have, which may point at another collection. Today is ${localDayKey(new Date())}.`,
     ];
     if (cwd) lines.push(`The user opened this chat in the folder ${cwd}: work in that directory.`);
     const sendGuide = sessionId ? !this.guideSent.has(sessionId) : fresh;
@@ -2480,7 +2482,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const signal = turn.abort.signal;
     const stoppedEarly = () => ({ text: "", name: this.agentName(def), stopped: true });
     const name0 = def.name;
-    const open = await this.acpSession(def, convId).catch((e) => {
+    const open = await this.acpSession(def, convId, signal).catch((e) => {
       if (signal.aborted) return null;
       throw e;
     });
@@ -2812,11 +2814,14 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   private warming = new WeakMap<AcpConnection, Map<string, Promise<string>>>();
 
   /** The chat's own session with its agent: still open in this process, reloaded if the agent can, else a new one. */
-  private async acpSession(def: AcpAgentDef, convId: string): Promise<{ conn: AcpConnection; init: Awaited<ReturnType<AcpConnection["start"]>>; sessionId: string; fresh: boolean; customCwd?: string }> {
+  private async acpSession(def: AcpAgentDef, convId: string, signal?: AbortSignal): Promise<{ conn: AcpConnection; init: Awaited<ReturnType<AcpConnection["start"]>>; sessionId: string; fresh: boolean; customCwd?: string }> {
     const { agentCwd, etudeMcpServer } = await import("./acp.ts");
-    const conn: AcpConnection = (await this.pool()).get(def);
+    const pool = await this.pool();
+    signal?.throwIfAborted();
+    const conn = pool.get(def);
     this.assertEnabled();
     const init = await conn.start();
+    signal?.throwIfAborted();
     this.assertEnabled();
     const mcp = [etudeMcpServer(this.etude.path, this.etude.home)];
     const row = this.store.get("SELECT acp_agent, acp_session, cwd FROM agent_conversations WHERE id = ?", convId) ?? {};
@@ -2844,6 +2849,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       this.spare.delete(def.id);
       sessionId = waiting.sessionId;
     } else {
+      signal?.throwIfAborted();
       this.assertEnabled();
       sessionId = await conn.newSession(cwd, mcp);
     }
@@ -3077,9 +3083,10 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     try {
       const args = JSON.parse(call.arguments || "{}");
       const argv: string[] = Array.isArray(args.argv) ? args.argv.map(String) : typeof args.argv === "string" ? splitArgs(args.argv) : [];
-      const { resolveCommand } = await import("../cli/run.ts");
-      const cmd = resolveCommand(argv[0] === "etude" ? argv.slice(1) : argv);
-      return !!cmd && (!cmd.writes || argv.includes("--dry-run") || argv.includes("--help")) && !cmd.confirm;
+      const { parseInvocation, wantsHelp } = await import("../cli/run.ts");
+      const argsOnly = argv[0] === "etude" ? argv.slice(1) : argv;
+      const inv = parseInvocation(argsOnly);
+      return !!inv && !inv.cmd.confirm && (!inv.cmd.writes || inv.values["dry-run"] === true || wantsHelp(argsOnly, inv.cmd));
     } catch {
       return false;
     }
@@ -3100,6 +3107,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     } catch {
       return { output: `arguments were not valid JSON: ${call.arguments.slice(0, 200)}`, wrote: false };
     }
+    if (!args || typeof args !== "object" || Array.isArray(args)) return { output: "arguments must be a JSON object", wrote: false };
     if (call.name === "etude_help") {
       const q = typeof args.query === "string" ? args.query : "";
       const item: AgentItem & { type: "tool" } = { type: "tool", id: call.id, tool: "etude_help", label: q ? `help ${q}` : "help", status: "done", lookup: true };
@@ -3245,9 +3253,9 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const ownAutoConfirm = Object.hasOwn(input, "autoConfirm") ? input.autoConfirm : undefined;
     const level: AgentPermission = ownAutoConfirm === true ? "allow" : this.permission();
     if (cmd && (cmd.confirm || (level === "ask" && writes)) && !dry && !isHelp) {
-      const clean = argv.filter((a) => a !== "--yes" && a !== "-y");
+      // A trailing flag after `--` becomes data. Preserve literal values, including "--yes".
       if (cmd.dryRun) {
-        const p = await exec([...clean, "--dry-run"]);
+        const p = await exec(["--dry-run", ...argv]);
         if (turn.abort.signal.aborted) {
           item.status = "denied";
           item.output = "Stopped.";
@@ -3267,7 +3275,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           emit({ type: "tool_end", item });
           return { output: `exit ${p.code} (checked with --dry-run, nothing was changed and the user wasn't asked)\n${truncate((p.out || p.err).trim())}`, wrote: false };
         }
-        const c = consequence(this.etude, cmd.name, clean, parsed, null);
+        const c = consequence(this.etude, cmd.name, argv, parsed, null);
         item.summary = c.summary;
         item.action = c.action;
         if (c.target) item.target = c.target;
@@ -3278,7 +3286,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         throw new AiError("stopped");
       }
       if (!item.summary && !cmd.confirm) {
-        const c = consequence(this.etude, cmd.name, clean, null, null);
+        const c = consequence(this.etude, cmd.name, argv, null, null);
         item.summary = c.summary;
         item.action = c.action;
       }
@@ -3320,7 +3328,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         emit({ type: "tool_end", item });
         return { output: "The user denied this command. Don't run it or work around it; tell them it was not done.", wrote: false };
       }
-      argv = cmd.confirm ? [...clean, "--yes"] : clean;
+      if (cmd.confirm && !parsedInv?.values.yes) argv = argv.includes("--") ? ["--yes", ...argv] : [...argv, "--yes"];
       item.argv = argv;
       item.label = commandLine(argv);
       item.status = "running";

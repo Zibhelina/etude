@@ -186,15 +186,16 @@ command({
     const e = ctx.e;
     const b = brain(ctx.flags);
     const tutor = tutorFlag(ctx.flags);
-    const p = e.addAgentProfile(
-      { id: ctx.flags.id, name: ctx.args.name, avatar: picture(e, ctx.flags.avatar, ctx.dry) ?? null, body: picture(e, ctx.flags.body, ctx.dry, true) ?? null, clips: clips(e, ctx.flags.clips, ctx.dry) ?? null, banner: banner(e, ctx.flags.banner, ctx.dry) ?? null, personality: personality(ctx.flags) ?? "", ...(tutor ? { tutor: true } : {}), brain: b.brain },
-      { makeDefault: !!ctx.flags.default, clipsChecked: ctx.dry },
-    );
-    if (b.pick) e.setAgentBrain(p.id, b.pick);
     const hs = harnesses(ctx.flags.harness);
-    if (hs) e.setAgentHarnesses(p.id, hs);
-    if (ctx.flags.cwd !== undefined) e.setAgentCwd(p.id, ["", "none", "null"].includes(String(ctx.flags.cwd).trim()) ? null : String(ctx.flags.cwd));
-    return shown(e, p.id);
+    const input = { id: ctx.flags.id, name: ctx.args.name, avatar: picture(e, ctx.flags.avatar, ctx.dry) ?? null, body: picture(e, ctx.flags.body, ctx.dry, true) ?? null, clips: clips(e, ctx.flags.clips, ctx.dry) ?? null, banner: banner(e, ctx.flags.banner, ctx.dry) ?? null, personality: personality(ctx.flags) ?? "", ...(tutor ? { tutor: true } : {}), brain: b.brain };
+    const saved = e.db.tx(() => {
+      const p = e.addAgentProfile(input, { makeDefault: !!ctx.flags.default, clipsChecked: ctx.dry });
+      if (b.pick) e.setAgentBrain(p.id, b.pick);
+      if (hs) e.setAgentHarnesses(p.id, hs);
+      if (ctx.flags.cwd !== undefined) e.setAgentCwd(p.id, ["", "none", "null"].includes(String(ctx.flags.cwd).trim()) ? null : String(ctx.flags.cwd));
+      return p.id;
+    });
+    return shown(e, saved);
   },
 });
 
@@ -227,11 +228,14 @@ command({
     const hs = harnesses(ctx.flags.harness);
     const hasCwd = ctx.flags.cwd !== undefined;
     if (Object.values(patch).every((v) => v === undefined) && !b.pick && !hs && !hasCwd) throw new CliError("nothing to change: give --connect, --name, --avatar, --body, --clips, --banner, --personality, --tutor/--no-tutor, --hermes, --provider/--model/--effort, --external, --cwd or --harness", "usage");
-    const id = Object.values(patch).some((v) => v !== undefined) ? e.editAgentProfile(ctx.args.id, patch, { clipsChecked: ctx.dry }).id : e.agentProfile(ctx.args.id).id;
-    if (b.pick) e.setAgentBrain(id, b.pick);
-    if (hs) e.setAgentHarnesses(id, hs);
-    if (hasCwd) e.setAgentCwd(id, ["", "none", "null"].includes(String(ctx.flags.cwd).trim()) ? null : String(ctx.flags.cwd));
-    return shown(e, id);
+    const saved = e.db.tx(() => {
+      const id = Object.values(patch).some((v) => v !== undefined) ? e.editAgentProfile(ctx.args.id, patch, { clipsChecked: ctx.dry }).id : e.agentProfile(ctx.args.id).id;
+      if (b.pick) e.setAgentBrain(id, b.pick);
+      if (hs) e.setAgentHarnesses(id, hs);
+      if (hasCwd) e.setAgentCwd(id, ["", "none", "null"].includes(String(ctx.flags.cwd).trim()) ? null : String(ctx.flags.cwd));
+      return id;
+    });
+    return shown(e, saved);
   },
 });
 

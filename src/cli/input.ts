@@ -1,6 +1,7 @@
 // Turning shell arguments into values: text from flags, files or stdin; key=value pairs;
 // id lists; dates and durations.
 import { existsSync, readFileSync } from "node:fs";
+import { isValidDay } from "../core/calendar-time.ts";
 import { CliError, type Ctx } from "./registry.ts";
 import type { FieldSpec } from "../core/model.ts";
 
@@ -160,15 +161,13 @@ export function parseMoment(opts: { date?: string; in?: string; now?: boolean },
   if (opts.in !== undefined) return new Date(now.getTime() + parseDuration(opts.in));
   const d = opts.date!.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    if (!isValidDay(d)) throw new CliError(`bad date "${d}"`, "validation");
     const [y, mo, da] = d.split("-").map(Number);
     return new Date(y, mo - 1, da, dayStartHour, 0, 0, 0);
   }
   if (/^(today|tomorrow)$/i.test(d)) {
-    const t = new Date(now);
-    if (t.getHours() < dayStartHour) t.setDate(t.getDate() - 1);
-    t.setHours(dayStartHour, 0, 0, 0);
-    if (/tomorrow/i.test(d)) t.setDate(t.getDate() + 1);
-    return t;
+    const offset = Number(/^tomorrow$/i.test(d)) - Number(now.getHours() < dayStartHour);
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, dayStartHour);
   }
   const t = new Date(d);
   if (Number.isNaN(t.getTime())) throw new CliError(`bad date "${d}" (use 2026-10-22 or an ISO date-time)`, "validation");
@@ -179,7 +178,7 @@ export function parseMoment(opts: { date?: string; in?: string; now?: boolean },
 export function parseRating(s: string): 1 | 2 | 3 | 4 {
   const names: Record<string, 1 | 2 | 3 | 4> = { again: 1, hard: 2, good: 3, easy: 4 };
   const r = names[s.toLowerCase()] ?? (/^[1-4]$/.test(s) ? (Number(s) as 1 | 2 | 3 | 4) : undefined);
-  if (!r) throw new CliError(`rating must be 1-4 or again, hard, good, easy (got "${s}")`, "validation");
+  if (typeof r !== "number") throw new CliError(`rating must be 1-4 or again, hard, good, easy (got "${s}")`, "validation");
   return r;
 }
 

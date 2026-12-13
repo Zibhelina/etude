@@ -184,6 +184,7 @@ export function deleteAgentSession(def: AcpAgentDef, sessionId: string, timeoutM
   return new Promise((resolve) => {
     let out = "";
     let done = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const end = (r: { deleted: boolean; error?: string }) => {
       if (done) return;
       done = true;
@@ -196,7 +197,7 @@ export function deleteAgentSession(def: AcpAgentDef, sessionId: string, timeoutM
     } catch (e) {
       return end({ deleted: false, error: (e as Error).message });
     }
-    const timer = setTimeout(() => (child.kill(), end({ deleted: false, error: "the agent didn't answer in time" })), timeoutMs);
+    timer = setTimeout(() => (child.kill(), end({ deleted: false, error: "the agent didn't answer in time" })), timeoutMs);
     child.stdout!.setEncoding("utf8");
     child.stderr!.setEncoding("utf8");
     child.stdout!.on("data", (s: string) => (out = (out + s).slice(-2000)));
@@ -261,9 +262,11 @@ export class AcpConnection {
   /** Starts the agent and runs `initialize` once; later calls share the result. */
   start(): Promise<AcpInit> {
     if (this.started && this.alive) return this.started;
-    this.started = this.boot();
-    this.started.catch(() => this.close());
-    return this.started;
+    const started = this.started = this.boot();
+    started.catch(() => {
+      if (this.started === started) this.close();
+    });
+    return started;
   }
 
   private async boot(): Promise<AcpInit> {
@@ -288,28 +291,29 @@ export class AcpConnection {
     this.child = child;
     track(this);
     child.stdout!.setEncoding("utf8");
-    child.stdout!.on("data", (chunk: string) => this.onData(chunk));
+    child.stdout!.on("data", (chunk: string) => {
+      if (this.child === child) this.onData(chunk);
+    });
     child.stderr!.setEncoding("utf8");
-    child.stderr!.on("data", (s: string) => (this.stderrTail = (this.stderrTail + s).slice(-4000)));
+    child.stderr!.on("data", (s: string) => {
+      if (this.child === child) this.stderrTail = (this.stderrTail + s).slice(-4000);
+    });
     child.stdin!.on("error", () => {});
     const failed = new Promise<never>((_, reject) => {
       child.once("error", (e: NodeJS.ErrnoException) => {
-        this.exited = e.message;
+        if (this.child === child) this.exited = e.message;
         const preset = ACP_PRESETS.find((p) => p.id === def.preset || (p.id !== "custom" && p.make().command === def.command));
         const hint = preset?.needs ? `. Install it with: ${preset.needs}` : "";
         reject(new AcpError(e.code === "ENOENT" ? `couldn't start "${def.command}": it isn't installed or isn't on the PATH${hint}` : `couldn't start "${def.command}": ${e.message}`));
       });
     });
     child.once("exit", (code, signal) => {
+      if (this.child !== child) return;
       this.exited = `exit ${code ?? signal}`;
       untrack(this);
       this.clearAllTasks();
       const why = this.lastError() ?? `${def.name} stopped (${code !== null ? `exit code ${code}` : signal})`;
-      for (const p of this.pending.values()) {
-        p.onSettle?.();
-        p.reject(new AcpError(why));
-      }
-      this.pending.clear();
+      this.rejectPending(why);
     });
     const init = (await Promise.race([
       this.request("initialize", {
@@ -348,7 +352,7 @@ export class AcpConnection {
       } catch {
         continue; // a stray log line on stdout
       }
-      this.onMessage(m);
+      if (m && typeof m === "object" && !Array.isArray(m)) this.onMessage(m);
     }
   }
 
@@ -519,6 +523,13 @@ export class AcpConnection {
     return out;
   }
 
+  forgetSession(sessionId: string) {
+    this.sessions.delete(sessionId);
+    this.sessionOpened.delete(sessionId);
+    this.sessionInfo.delete(sessionId);
+    this.activeTools.delete(sessionId);
+  }
+
   /** Subscribes to a session's slash commands or mode changing outside a pick (the agent sends them when it likes). */
   onSessionInfo(fn: (sessionId: string, info: AcpSessionInfo) => void): () => void {
     this.infoListeners.add(fn);
@@ -591,7 +602,7 @@ export class AcpConnection {
         const r = await cur;
         const next = entry.chained.shift();
         if (!next) {
-          settled = true;
+          settled = r?.stopReason !== "cancelled";
           return { stopReason: r?.stopReason ?? "end_turn" };
         }
         cur = next;
@@ -716,11 +727,21 @@ export class AcpConnection {
     this.notify("session/cancel", { sessionId });
   }
 
+  private rejectPending(why: string) {
+    for (const p of this.pending.values()) {
+      p.onSettle?.();
+      p.reject(new AcpError(why));
+    }
+    this.pending.clear();
+  }
+
   /** Stops the agent and everything it started. */
   close() {
     const child = this.child;
     this.child = null;
     this.started = null;
+    this.buf = "";
+    this.rejectPending(`${this.def.name} stopped`);
     this.sessions.clear();
     this.sessionOpened.clear();
     this.sessionInfo.clear();

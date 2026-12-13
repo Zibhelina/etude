@@ -159,10 +159,10 @@ export function hermesBackgroundTasks(def: AcpAgentDef, sessionId: string): AcpB
           `SELECT delegation_id, dispatched_at, owner_pid, task_json
            FROM async_delegations
            WHERE state IN ('running', 'finalizing')
-             AND (parent_session_id = ? OR origin_session_id = ? OR origin_session LIKE ?)
+             AND (parent_session_id = ? OR origin_session_id = ? OR instr(origin_session, ?) > 0)
            ORDER BY dispatched_at ASC`,
         )
-        .all(sessionId, sessionId, `%${sessionId}%`) as {
+        .all(sessionId, sessionId, sessionId) as {
         delegation_id: string;
         dispatched_at: number;
         owner_pid: number | null;

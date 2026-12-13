@@ -218,7 +218,7 @@ command({
       const patch: { name?: string; description?: string; tags?: string[]; price?: number } = {};
       if (c.flags.name !== undefined) patch.name = c.flags.name;
       if (c.flags.description !== undefined) patch.description = c.flags.description;
-      if (c.flags.tag !== undefined) patch.tags = c.flags.tag;
+      if (c.flags.tag.length) patch.tags = c.flags.tag;
       if (c.flags.price !== undefined) patch.price = cents(c.flags.price);
       const img = cover(c.flags.cover);
       if (!Object.keys(patch).length && !img) throw new AccountError("nothing to change: pass --name, --description, --tag, --price or --cover", 400, "invalid");

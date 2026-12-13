@@ -1,3 +1,5 @@
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { command, group, CliError } from "../registry.ts";
 import { parseJson, readSource, textInput } from "../input.ts";
 import { isInsideAttachmentDir } from "../../core/agent-guard.ts";
@@ -5,6 +7,8 @@ import { docFromText, isTextFile, sceneFromExcalidraw, type Note } from "../../c
 import { isFsId } from "../../core/folders.ts";
 import { blockList, blocksFromMarkdown, checkBlocks, deleteBlocks, getBlock, insertBlocks, insertText, moveBlocks, notePaths, numberedText, patchDoc, patchText, setBlock, treeText, type MdContext } from "../../core/notes-edit.ts";
 import { addElement, applyCanvasOps, deleteElements, editElement, imageSize, listElements } from "../../core/canvas-edit.ts";
+import { addCard, archiveCard, editCard, editColumn, findCard, moveCard } from "../../core/kanban.ts";
+import { addDays, isValidDay, localDayKey } from "../../core/calendar-time.ts";
 
 /** Resolve a collection note or a file inside an open local folder (fs: id, path on disk, or "Folder/path"). */
 function resolveAny(ctx: any, ref: string): Note & { local?: any } {
@@ -40,18 +44,18 @@ function resolveParentId(ctx: any, ref: string | undefined): string | null {
 /** Update a collection note or a local-folder file (.etude page/canvas/kanban or text/web file). */
 function updateAny(ctx: any, n: Note & { local?: any }, patch: { title?: string; icon?: string | null; doc?: any; look?: any; kind?: any; scene?: any; content?: string; board?: any }): Note & { local?: any } {
   if (ctx.dry) return { ...n, ...patch } as any;
-  if (!isFsId(n.id)) return ctx.e.notes.update(n.id, patch);
+  if (!isFsId(n.id)) return ctx.e.notes.update(n.id, { ...patch, base: n.updated });
   if (patch.kind !== undefined) throw new CliError("a file on this computer can't change kind in place");
   let cur: any = n;
   const isEtude = cur.kind === "page" || cur.kind === "canvas" || cur.kind === "kanban";
   if (isEtude) {
     if (patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.icon !== undefined || patch.look !== undefined) {
-      cur = ctx.e.folders.writePage(cur.id, { doc: patch.doc, scene: patch.scene, board: patch.board, icon: patch.icon, look: patch.look });
+      cur = ctx.e.folders.writePage(cur.id, { doc: patch.doc, scene: patch.scene, board: patch.board, icon: patch.icon, look: patch.look }, { base: n.updated });
     }
     if (patch.title !== undefined) cur = ctx.e.folders.rename(cur.id, patch.title);
     return cur;
   }
-  if (patch.content !== undefined) cur = ctx.e.folders.write(cur.id, patch.content);
+  if (patch.content !== undefined) cur = ctx.e.folders.write(cur.id, patch.content, { base: n.updated });
   if (patch.title !== undefined) cur = ctx.e.folders.rename(cur.id, patch.title);
   return cur;
 }
@@ -180,7 +184,7 @@ command({
   dryRun: true,
   examples: ['etude note new "Algorithms" --icon 📘', 'etude note new "Week 1" --parent "Fall 2026/Algorithms" --md "# Greedy\\n\\n- exchange argument\\n- [ ] problem set 1"', 'etude note new "Term timeline" --web --content-file timeline.html', 'etude note new "Fall 2026" --folder', 'etude note new main.py --file --content-file ./main.py'],
   output: "the new page, as `note show` prints it",
-  async run(ctx) {
+  run(ctx) {
     const parentId = resolveParentId(ctx, ctx.flags.parent);
     const inFolder = isFsId(parentId);
     const makeInFolder = (kind: string, extra: Record<string, unknown> = {}) => {
@@ -189,8 +193,6 @@ command({
     };
     if (ctx.flags.pdf !== undefined) {
       if (inFolder) throw new CliError("a PDF can't be created inside a local folder via note new: copy the PDF file into the folder directly");
-      const { existsSync, readFileSync } = await import("node:fs");
-      const { basename } = await import("node:path");
       if (docOf(ctx) !== undefined || ctx.flags.canvas) throw new CliError("a PDF note is its file: drop --text/--doc/--canvas");
       if (!existsSync(ctx.flags.pdf)) throw new CliError(`no such file: ${ctx.flags.pdf}`, "not_found");
       const m = ctx.e.storeMedia(basename(ctx.flags.pdf), readFileSync(ctx.flags.pdf), { dryRun: ctx.dry });
@@ -511,12 +513,11 @@ command({
   dryRun: true,
   examples: ['etude note canvas add Board rectangle --x 0 --y 0 --text "Encode" --background blue', 'etude note canvas add Board arrow --from k3Fh2 --to Qp81a --text "retrieve"', 'etude note canvas add Board text --x 0 --y -60 --text "The study loop" --font-size 28', "etude note canvas add Board image --file diagram.png --x 300 --y 0"],
   output: "{ id, label?, element } (element: the new one, as `note canvas list` shows it)",
-  async run(ctx) {
+  run(ctx) {
     const n = canvasOf(ctx);
     const spec: any = specOf(ctx);
     if (ctx.flags.file !== undefined) {
       if (ctx.args.type !== "image") throw new CliError("--file is for a picture (type image)");
-      const { readFileSync } = await import("node:fs");
       const m = ctx.e.importMedia(ctx.flags.file, { dryRun: ctx.dry });
       if (m.kind !== "image") throw new CliError(`${ctx.flags.file} isn't a picture`);
       let size = null;
@@ -708,9 +709,7 @@ command({
   dryRun: true,
   examples: ["etude note import ~/vault", 'etude note import week1.md week2.md --parent "Algorithms"', "etude note import board.excalidraw"],
   output: "{ pages, folders, files, links, unresolved, pdfs, root, ids, media, canvases }",
-  async run(ctx) {
-    const { existsSync, readdirSync, readFileSync, statSync } = await import("node:fs");
-    const { basename, join, relative, resolve } = await import("node:path");
+  run(ctx) {
     const files: { path: string; text: string }[] = [];
     const images: { rel: string; abs: string }[] = [];
     const pdfFiles: { rel: string; abs: string }[] = [];
@@ -729,16 +728,30 @@ command({
       if (!existsSync(p)) throw new CliError(`no such file or folder: ${p}`, "not_found");
       if (statSync(p).isDirectory()) {
         const base = basename(p);
+        const root = realpathSync(p);
+        const ancestors = new Set<string>();
         const walk = (dir: string) => {
+          const canonical = realpathSync(dir);
+          if (ancestors.has(canonical)) return;
+          ancestors.add(canonical);
           for (const name of readdirSync(dir)) {
             if (name.startsWith(".")) continue;
             const abs = join(dir, name);
             const rel = join(base, relative(p, abs)).replace(/\\/g, "/");
-            if (statSync(abs).isDirectory()) walk(abs);
+            let stat = lstatSync(abs);
+            if (stat.isSymbolicLink()) {
+              if (!existsSync(abs)) continue;
+              const target = relative(root, realpathSync(abs));
+              if (target === ".." || target.startsWith(".." + sep) || isAbsolute(target)) continue;
+              stat = statSync(abs);
+            }
+            if (stat.isDirectory()) walk(abs);
+            else if (!stat.isFile()) continue;
             else if (/\.(md|markdown)$/i.test(name) || isTextFile(name)) files.push({ path: rel, text: readFileSync(abs, "utf8") });
             else if (IMAGE.test(name)) images.push({ rel: relative(p, abs).replace(/\\/g, "/"), abs });
             else if (/\.pdf$/i.test(name)) pdfFiles.push({ rel, abs });
           }
+          ancestors.delete(canonical);
         };
         walk(p);
       } else if (/\.pdf$/i.test(p)) pdfFiles.push({ rel: basename(p), abs: p });
@@ -871,10 +884,9 @@ const dueOf = (v: unknown): string | null | undefined => {
   if (v === undefined) return undefined;
   const s = String(v).trim().toLowerCase();
   if (s === "" || s === "none") return null;
-  const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  if (s === "today") return day(new Date());
-  if (s === "tomorrow") return day(new Date(Date.now() + 864e5));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new CliError("--due is a day: YYYY-MM-DD, today, tomorrow or none");
+  if (s === "today") return localDayKey(new Date());
+  if (s === "tomorrow") return addDays(localDayKey(new Date()), 1);
+  if (!isValidDay(s)) throw new CliError("--due is a day: YYYY-MM-DD, today, tomorrow or none");
   return s;
 };
 const cardFlags = [
@@ -940,8 +952,7 @@ command({
   dryRun: true,
   examples: ['etude note kanban add "Sprint" "Lab 2 · DNS" --column Doing --due 2026-11-08 --label "Networking:blue" --text "- [ ] traces\\n- [ ] Q1–Q9"'],
   output: "{ card, column, board } (the board in short)",
-  async run(ctx) {
-    const { addCard } = await import("../../core/kanban.ts");
+  run(ctx) {
     const n = boardOf(ctx);
     const { board, card } = addCard(n.board, ctx.flags.column, { title: ctx.args.title, due: dueOf(ctx.flags.due) ?? null, labels: ctx.flags.label, cover: coverOf(ctx.flags.cover) ?? null, doc: cardDoc(ctx), at: ctx.flags.at });
     if (ctx.dry) return { card, column: board.columns.find((c) => c.cards.includes(card.id))!.name, board: boardBrief({ ...n, board }) };
@@ -963,8 +974,7 @@ command({
   dryRun: true,
   examples: ['etude note kanban move "Sprint" "Lab 2 · DNS" Done', 'etude note kanban move "Sprint" a1b2c3d4 2 --at 0'],
   output: "the board in short, as `note kanban` prints it",
-  async run(ctx) {
-    const { moveCard } = await import("../../core/kanban.ts");
+  run(ctx) {
     const n = boardOf(ctx);
     const board = moveCard(n.board, ctx.args.card, ctx.args.column, ctx.flags.at);
     return boardBrief(ctx.dry ? { ...n, board } : updateAny(ctx, n, { board }));
@@ -991,8 +1001,7 @@ command({
   dryRun: true,
   examples: ['etude note kanban edit "Sprint" "Lab 2 · DNS" --due tomorrow --label Urgent', 'etude note kanban edit "Sprint" "Lab 2 · DNS" --old "- [ ] Q1–Q9" --new "- [x] Q1–Q9"', 'etude note kanban edit "Sprint" "Lab 2 · DNS" --append "- [ ] write-up"'],
   output: "{ card, board } (the board in short)",
-  async run(ctx) {
-    const { editCard, findCard } = await import("../../core/kanban.ts");
+  run(ctx) {
     const n = boardOf(ctx);
     const card = findCard(n.board, ctx.args.card);
     const id = card.id;
@@ -1024,7 +1033,6 @@ command({
   examples: ['etude note kanban card "Sprint" "Lab 2 · DNS"'],
   output: "{ id, title, column, due, labels, cover, archived, markdown }",
   async run(ctx) {
-    const { findCard } = await import("../../core/kanban.ts");
     const { docToMarkdown } = await import("../../core/notes-md.ts");
     const n = boardOf(ctx);
     const c = findCard(n.board, ctx.args.card);
@@ -1046,8 +1054,7 @@ command({
   writes: true,
   dryRun: true,
   output: "the board in short, as `note kanban` prints it",
-  async run(ctx) {
-    const { archiveCard } = await import("../../core/kanban.ts");
+  run(ctx) {
     const n = boardOf(ctx);
     const board = archiveCard(n.board, ctx.args.card, !ctx.flags.restore);
     return boardBrief(ctx.dry ? { ...n, board } : updateAny(ctx, n, { board }));
@@ -1074,8 +1081,7 @@ command({
   dryRun: true,
   examples: ['etude note kanban column "Sprint" Review --at 2 --color purple', 'etude note kanban column "Sprint" Doing --limit 3', 'etude note kanban column "Sprint" Done --done'],
   output: "the board in short, as `note kanban` prints it",
-  async run(ctx) {
-    const { editColumn } = await import("../../core/kanban.ts");
+  run(ctx) {
     const n = boardOf(ctx);
     if (ctx.flags.done && ctx.flags["not-done"]) throw new CliError("--done or --not-done, not both");
     const board = editColumn(n.board, ctx.args.column, { name: ctx.flags.rename, color: ctx.flags.color, limit: ctx.flags.limit === undefined ? undefined : ctx.flags.limit === 0 ? null : ctx.flags.limit, done: ctx.flags.done ? true : ctx.flags["not-done"] ? false : undefined, at: ctx.flags.at, remove: !!ctx.flags.remove });

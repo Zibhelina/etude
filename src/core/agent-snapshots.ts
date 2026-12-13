@@ -15,10 +15,11 @@ export function createSnapshot(sql: SqlConnection, snapshotDir: string, convId: 
   const file = join(snapshotDir, `${new Date().toISOString().replace(/[:.]/g, "-")}-${convId}-${randomUUID().slice(0, 4)}.db`);
   if (sql.serialize) writeFileSync(file, sql.serialize());
   else sql.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
-  const all = readdirSync(snapshotDir)
-    .filter((f) => f.endsWith(".db"))
+  // Reserve a slot for this snapshot even on a clock rollback or a timestamp tie.
+  const older = readdirSync(snapshotDir)
+    .filter((f) => f.endsWith(".db") && join(snapshotDir, f) !== file)
     .sort();
-  for (const f of all.slice(0, Math.max(0, all.length - KEEP_SNAPSHOTS))) rmSync(join(snapshotDir, f), { force: true });
+  for (const f of older.slice(0, Math.max(0, older.length + 1 - KEEP_SNAPSHOTS))) rmSync(join(snapshotDir, f), { force: true });
   return file;
 }
 
@@ -50,7 +51,7 @@ export function changedSinceSnapshot(db: SqlConnection, file: string): boolean {
 }
 
 /** Copies every non-agent, non-sync table back from a snapshot, on the open connection, then invalidates caches. */
-export function restoreSnapshot(etudeDb: Db, file: string, invalidateCaches: () => void): void {
+export function restoreSnapshot(etudeDb: Db, file: string, invalidateCaches: () => void, beforeCommit?: () => void): void {
   const sync = etudeDb.get("SELECT 1 FROM sqlite_master WHERE name='sync_meta'");
   if (sync) {
     const raw = etudeDb.get("SELECT value FROM sync_meta WHERE key='config'")?.value;
@@ -68,6 +69,8 @@ export function restoreSnapshot(etudeDb: Db, file: string, invalidateCaches: () 
   try {
     const mainTables = (db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((r) => r.name);
     const snapTables = new Set((db.prepare("SELECT name FROM snap.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((r) => r.name));
+    // SQLite accepts a zero-byte file as an empty database.
+    if (!snapTables.has("decks") || !snapTables.has("cards") || !snapTables.has("meta")) throw new AgentError("that snapshot is not a collection", 409);
     db.exec("PRAGMA foreign_keys = OFF");
     let inTx = false;
     try {
@@ -82,6 +85,7 @@ export function restoreSnapshot(etudeDb: Db, file: string, invalidateCaches: () 
         const shared = cols.filter((c) => mainCols.has(c)).join(", ");
         db.exec(`INSERT INTO main."${t}" (${shared}) SELECT ${shared} FROM snap."${t}"`);
       }
+      beforeCommit?.();
       db.exec("COMMIT");
       inTx = false;
     } catch (e) {

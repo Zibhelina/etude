@@ -30,6 +30,8 @@ interface OpenTask extends AcpBackgroundTask {
 }
 
 interface FileState {
+  ino: number;
+  decoder: TextDecoder;
   offset: number;
   rest: string;
   tools: Map<string, { name: string; input: any }>;
@@ -120,16 +122,16 @@ function apply(st: FileState, r: any) {
 
 /** Reads what was appended to a transcript since the last call. */
 function update(path: string): FileState | null {
-  let size: number;
+  let size: number, ino: number;
   try {
-    size = statSync(path).size;
+    ({ size, ino } = statSync(path));
   } catch {
     files.delete(path);
     return null;
   }
   let st = files.get(path);
-  if (!st || size < st.offset) {
-    st = { offset: 0, rest: "", tools: new Map(), open: new Map() };
+  if (!st || ino !== st.ino || size < st.offset) {
+    st = { ino, decoder: new TextDecoder(), offset: 0, rest: "", tools: new Map(), open: new Map() };
     files.set(path, st);
   }
   if (size === st.offset) return st;
@@ -142,7 +144,7 @@ function update(path: string): FileState | null {
       const n = readSync(fd, buf, 0, len, st.offset);
       if (n <= 0) break;
       st.offset += n;
-      const lines = (st.rest + buf.toString("utf8", 0, n)).split("\n");
+      const lines = (st.rest + st.decoder.decode(buf.subarray(0, n), { stream: true })).split("\n");
       st.rest = lines.pop() ?? "";
       for (const line of lines) {
         if (!MARKERS.some((m) => line.includes(m))) continue;
@@ -164,13 +166,14 @@ export function claudeTranscriptPath(def: Pick<AcpAgentDef, "env">, sessionId: s
   const projects = join(claudeConfigDir(def), "projects");
   const direct = join(projects, claudeProjectDirName(cwd), `${sessionId}.jsonl`);
   if (existsSync(direct)) return direct;
-  const known = located.get(sessionId);
+  const key = join(projects, `${sessionId}.jsonl`);
+  const known = located.get(key);
   if (known && existsSync(known)) return known;
   try {
     for (const d of readdirSync(projects)) {
       const p = join(projects, d, `${sessionId}.jsonl`);
       if (existsSync(p)) {
-        located.set(sessionId, p);
+        located.set(key, p);
         return p;
       }
     }

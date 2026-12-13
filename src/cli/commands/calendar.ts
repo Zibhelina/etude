@@ -1,4 +1,5 @@
 import { command, group } from "../registry.ts";
+import { readSource } from "../input.ts";
 import { EtudeError } from "../../core/errors.ts";
 import { resolveQueryRange, type EditScope, type EventStatus } from "../../core/calendar.ts";
 import { addDays, localDayKey } from "../../core/calendar-time.ts";
@@ -6,7 +7,7 @@ import { addDays, localDayKey } from "../../core/calendar-time.ts";
 group({ name: "calendar", summary: "Local-first calendars, recurring events, and .ics import/export/subscriptions", defaultVerb: "list" });
 
 function parseReminderFlags(raw: unknown): number[] | undefined {
-  if (raw === undefined) return undefined;
+  if (raw === undefined || (Array.isArray(raw) && !raw.length)) return undefined;
   const list = Array.isArray(raw) ? raw : [raw];
   const out: number[] = [];
   for (const item of list) {
@@ -122,11 +123,15 @@ command({
   output: "{ events: [occurrence], forecast?: { 'YYYY-MM-DD': number } }",
   run(ctx) {
     const start = ctx.flags.start ? String(ctx.flags.start) : localDayKey(new Date());
-    const end = ctx.flags.end
-      ? String(ctx.flags.end)
-      : /^\d{4}-\d{2}-\d{2}$/.test(start)
-        ? addDays(start, 30)
-        : new Date(Date.parse(start) + 30 * 86_400_000).toISOString();
+    let end = ctx.flags.end;
+    if (!end) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(start)) end = addDays(start, 30);
+      else {
+        const limit = new Date(Date.parse(start) + 30 * 86_400_000);
+        if (!Number.isFinite(limit.getTime())) throw new EtudeError(`invalid start timestamp: "${start}"`, 400);
+        end = limit.toISOString();
+      }
+    }
     const rawCals: string[] | undefined = ctx.flags.calendar?.length
       ? (Array.isArray(ctx.flags.calendar) ? ctx.flags.calendar : [ctx.flags.calendar]).map(String)
       : undefined;
@@ -305,15 +310,8 @@ command({
   dryRun: true,
   examples: ['etude calendar import schedule.ics --name "Term"', "cat export.ics | etude calendar import - --calendar Personal"],
   output: "{ calendar, created, updated, skipped }",
-  async run(ctx) {
-    const file = String(ctx.args.file);
-    let ics: string;
-    if (file === "-") {
-      ics = ctx.stdin();
-    } else {
-      const { readFileSync } = await import("node:fs");
-      ics = readFileSync(file, "utf8");
-    }
+  run(ctx) {
+    const ics = readSource(ctx, ctx.args.file);
     const calendarId = ctx.flags.calendar ? ctx.e.calendar.resolveCalendar(String(ctx.flags.calendar)).id : undefined;
     return ctx.e.calendar.importIcs({
       calendarId,

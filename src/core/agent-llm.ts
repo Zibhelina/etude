@@ -69,7 +69,8 @@ async function readSse(body: ReadableStream<Uint8Array>, on: (data: any) => bool
     for (const line of block.split(/\r?\n/)) {
       if (!line.startsWith("data:")) continue;
       const payload = line.slice(5).trim();
-      if (!payload || payload === "[DONE]") continue;
+      if (!payload) continue;
+      if (payload === "[DONE]") return true;
       let data: any;
       try {
         data = JSON.parse(payload);
@@ -81,6 +82,7 @@ async function readSse(body: ReadableStream<Uint8Array>, on: (data: any) => bool
     return false;
   };
   try {
+    if (signal?.aborted) return;
     for (;;) {
       const { value, done } = await reader.read();
       if (done) {
@@ -529,6 +531,8 @@ async function anthropicTurn(req: LlmRequest, p: Extract<ChatProvider, { kind: "
           case "message_delta":
             if (ev.usage?.output_tokens != null) outputTokens = Number(ev.usage.output_tokens) || outputTokens;
             break;
+          case "message_stop":
+            return true;
           case "error":
             failure = new AiError(String(ev.error?.message ?? JSON.stringify(ev.error ?? ev)).slice(0, 300));
             return true;

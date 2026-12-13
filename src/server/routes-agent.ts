@@ -309,7 +309,8 @@ export function agentRoutes(app: Hono, etude: Etude) {
   });
   app.post("/api/agent/turns/:turn/confirm", async (c) => {
     const b = await body(c);
-    if (!agent.confirm(c.req.param("turn"), String(b.callId ?? ""), !!b.allow, typeof b.optionId === "string" ? b.optionId : undefined)) throw new AgentError("nothing is waiting for that confirmation", 404);
+    if (typeof b.allow !== "boolean" || (b.optionId !== undefined && typeof b.optionId !== "string")) throw new AgentError("give a boolean allow and an optional optionId string");
+    if (!agent.confirm(c.req.param("turn"), String(b.callId ?? ""), b.allow, b.optionId)) throw new AgentError("nothing is waiting for that confirmation", 404);
     return c.json({ ok: true });
   });
   // The app's answer when the model asked to see the screen (read_screen, screenshot).
@@ -383,7 +384,8 @@ export function agentRoutes(app: Hono, etude: Etude) {
   app.put("/api/agent/permission", async (c) => c.json({ permission: agent.setPermission(String((await body(c)).permission ?? "")) }));
   app.post("/api/agent/conversations/:id/undo", async (c) => {
     const b = await body(c);
-    return c.json(agent.undo(c.req.param("id"), b.messageId ? Number(b.messageId) : undefined));
+    const id = typeof b.messageId === "string" && /^\d+$/.test(b.messageId) ? Number(b.messageId) : b.messageId;
+    return c.json(agent.undo(c.req.param("id"), id));
   });
 
   const remoteConsentNeeded = (url: string, what: "audio" | "text") => {

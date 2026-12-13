@@ -1746,8 +1746,10 @@ body.note-dragging .sb-flyout {
 body:not(.note-dragging) .sb-pages-flyout .note-row:hover:not(.is-sel, .is-on), .csb.in-drawer .csb-row:is(:hover,:focus-within):not(.is-on) { background: color-mix(in oklab, var(--foreground) 5%, transparent); }
 .sb-pages-flyout .note-row.is-on, .csb.in-drawer .csb-row.is-on { color: var(--foreground); font-weight: 540; background: color-mix(in oklab, var(--primary) 13%, transparent); }
 .csb.in-drawer .csb-row .csb-row-main { min-height: 33px; padding: 5px 8px; border-radius: inherit; font-weight: inherit; }
+.csb.in-drawer .csb-row-face.is-repeat { opacity: 0; transition: opacity 120ms; }
+.csb.in-drawer .csb-row:is(:hover,:focus-within) .csb-row-face.is-repeat { opacity: 0.72; }
 .csb.in-drawer .csb-row .csb-row-more { transition: opacity 120ms; }
-.csb.in-drawer .csb-count { min-width: 40px; white-space: nowrap; display: flex; justify-content: flex-end; flex: none; font-size: 11px; }
+.csb.in-drawer .csb-count { width: 20px; display: flex; justify-content: flex-end; flex: none; font-size: 11px; }
 .csb.in-drawer .csb-row:focus-within .csb-count { opacity: 0; }
 .csb.in-drawer .csb-row:focus-within .csb-row-more { opacity: 1; }
 @media (pointer: coarse) { .csb.in-drawer .csb-count { visibility: hidden; } }

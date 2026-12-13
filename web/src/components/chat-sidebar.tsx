@@ -58,6 +58,7 @@ const ChatRow = memo(function ChatRow({
   drawer,
   profile,
   showFace,
+  repeatFace,
   isActive,
   isBusy,
   isPinned,
@@ -75,6 +76,7 @@ const ChatRow = memo(function ChatRow({
   drawer: boolean;
   profile: ProfileView;
   showFace: boolean;
+  repeatFace?: boolean;
   isActive: boolean;
   isBusy: boolean;
   isPinned: boolean;
@@ -94,17 +96,16 @@ const ChatRow = memo(function ChatRow({
   if (isEditing) return <RenameField title={chatTitle} onDone={(title) => onFinishRename(conv, title)} />;
   return (
     <li className={cn("csb-row group/row", drawer ? isActive && "is-on" : "!rounded-[12px] transition-colors", !drawer && (isActive ? "!bg-foreground/[0.075]" : "hover:!bg-foreground/[0.045]"), snippet && "has-snippet")} data-chat-row={conv.id}>
-      <button type="button" className={cn("csb-row-main outline-ring focus-visible:outline-2", !drawer && "!min-h-[34px] !rounded-[12px] !py-1.5 !pl-2.5 pr-2.5")} aria-current={isActive ? "true" : undefined} onClick={() => onPick(conv.id)} onDoubleClick={() => onStartEdit(conv.id)} title={drawer && showFace ? `${agentLabel(profile)} · ${chatTitle}` : chatTitle}>
-        {showFace && <AgentAvatar profile={profile} size={18} className="csb-row-face" />}
+      <button type="button" className={cn("csb-row-main outline-ring focus-visible:outline-2", !drawer && "!min-h-[34px] !rounded-[12px] !py-1.5 !pl-2.5 pr-2.5")} aria-current={isActive ? "true" : undefined} onClick={() => onPick(conv.id)} onDoubleClick={() => onStartEdit(conv.id)} title={drawer ? `${showFace ? `${agentLabel(profile)} · ` : ""}${chatTitle} · ${chatTime(conv.updated)}` : chatTitle}>
+        {showFace && <AgentAvatar profile={profile} size={18} className={cn("csb-row-face", repeatFace && "is-repeat")} />}
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[13.5px]", !drawer && (isActive ? "font-semibold text-foreground" : "text-foreground/85"))} data-chat-title>{snippet && searchQuery ? <Marked text={chatTitle} q={searchQuery} /> : chatTitle}</span>
           {snippet && <span className="csb-snippet">{snippet}</span>}
         </span>
-        {(drawer || isBusy || isPinned) && (
+        {(isBusy || isPinned) && (
           <span className="csb-count shrink-0">
             {isBusy ? <Loader2 className="size-3.5 animate-spin text-primary" aria-label={t("agent.sidebar.writingReplyAria")} />
-              : isPinned ? <Pin className="size-3 text-primary" />
-              : <time dateTime={conv.updated}>{chatTime(conv.updated)}</time>}
+              : <Pin className="size-3 text-primary" />}
           </span>
         )}
       </button>
@@ -430,15 +431,16 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     () => (hasOpenNew ? (id: string) => onOpenNewRef.current?.(id) : undefined),
     [hasOpenNew],
   );
-  const showFace = people.length > 1;
+  const showFace = people.length > 1 && !(inFlyout && who);
 
-  const row = (c: Conversation, snippet?: React.ReactNode) => (
+  const row = (c: Conversation, snippet?: React.ReactNode, repeatFace = false) => (
     <ChatRow
       key={c.id}
       conv={c}
       drawer={inFlyout}
       profile={profilesById.get(c.profile) ?? fallbackProfile}
       showFace={showFace}
+      repeatFace={repeatFace}
       isActive={c.id === active}
       isBusy={runningSet.has(c.id)}
       isPinned={pinned(c)}
@@ -620,7 +622,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
               <>
                 {groups.map((g) => inFlyout ? (
                   <DrawerSection key={g.label} label={g.label} count={g.items.length}>
-                    <ul className="csb-list">{g.items.map((c) => row(c))}</ul>
+                    <ul className="csb-list">{g.items.map((c, i) => row(c, undefined, i > 0 && g.items[i - 1].profile === c.profile))}</ul>
                   </DrawerSection>
                 ) : (
                   <section key={g.label} className="pt-4">

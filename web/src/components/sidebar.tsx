@@ -4,7 +4,7 @@
 // Collapsed it folds to a rail of icons, in one motion (see Sidebar). Only desktops (the desktop app, browsers, iPad) get it, at any width; phones get the tab island.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronLeft, ChevronRight, CloudAlert, ChevronsDownUp, PanelLeftClose, Pin, Plus, Waypoints } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ChevronsLeft, CloudAlert, ChevronsDownUp, Pin, Plus, Waypoints } from "lucide-react";
 import { DrawerHeader } from "@/components/drawer";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMoreTools } from "@/components/more-tools";
@@ -785,7 +785,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
         <div className="sb-drawer-stage">
           <div className="sb-drawer-pane" data-pane="notes" data-active="true">
             <DrawerHeader title={t("notes.notebook")} label={isDocked ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.pinNotes")}
-              icon={isDocked ? <PanelLeftClose size={16} /> : <Pin size={16} />} onToggle={isDocked ? closeDock : () => dockDrawer("notes")}>
+              icon={isDocked ? <ChevronsLeft size={16} /> : <Pin size={16} />} onToggle={isDocked ? closeDock : () => dockDrawer("notes")}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button type="button" className="drawer-icon" aria-label={t("editor.common.create")} title={t("editor.common.create")}><Plus size={18} /></button>
@@ -815,7 +815,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
             visible
             onClose={isDocked ? closeDock : closePeek}
             onHeaderAction={isDocked ? closeDock : () => dockDrawer("agents")}
-            headerIcon={isDocked ? <PanelLeftClose size={16} /> : <Pin size={16} />}
+            headerIcon={isDocked ? <ChevronsLeft size={16} /> : <Pin size={16} />}
             headerActionLabel={isDocked ? t("agent.sidebar.closeSidebarAria") : t("shell.sidebar.pin")}
             closeOnPick={!isDocked}
           />

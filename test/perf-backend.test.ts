@@ -326,10 +326,12 @@ test("perf: Calendar SQL date-window filtering uses partial indexes and preserve
     e.upsertItem({ id: `calc-${i}`, type: "basic", deck: "Calc", fields: { front: `Q${i}`, back: `A${i}` } });
   }
   const cIds = e.db.all<{ id: number }>("SELECT id FROM cards ORDER BY id").map((r) => r.id);
-  // Use local noon timestamps relative to current clock so overdue / today / +3d / +30d are unambiguous in any TZ.
+  // Anchor relative days to Etude's study day (shifted by dayStartHour) so the test stays stable between 00:00 and rollover.
   const now = new Date();
+  const rollover = Math.max(0, Math.min(23, Math.floor(e.settings().dayStartHour ?? 4)));
+  const studyAnchor = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() - rollover, now.getMinutes(), now.getSeconds());
   const localDay = (offset: number) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12, 0, 0, 0);
+    const d = new Date(studyAnchor.getFullYear(), studyAnchor.getMonth(), studyAnchor.getDate() + offset, 12, 0, 0, 0);
     return {
       iso: d.toISOString(),
       key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,

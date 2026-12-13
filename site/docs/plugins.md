@@ -117,7 +117,7 @@ Every bridge call from a plugin is enforced by the host against the plugin's **g
 - `fontSans`, `fontSerif`, `fontMono`: strictly whitelisted font-family stacks
 - `tokens`: up to 64 `--[a-z0-9-]+` CSS custom property overrides (safe values only)
 - `hideChrome`: `{ groupLabels?, updateBar?, profileName?, deckIcons?, tabBar? }`
-- `navOrder`: array of built-in routes (`"/"`, `"/notes"`, `"/agents"`, `"/browse"`, `"/stats"`, `"/agenda"`, `"/archive"`, `"/types"`, `"/market"`)
+- `navOrder`: array of built-in routes (`"/"`, `"/notes"`, `"/agents"`, `"/browse"`, `"/stats"`, `"/agenda"`, `"/types"`, `"/market"`)
 - `homeScreen`: `{ view, title? }` (requires `ui.screen`; only activates when the user explicitly opts in under **Settings → Plugins**)
 
 ### Safe CSS sanitizer rules (`ui.style`)
@@ -169,7 +169,7 @@ Every frame receives a frozen `window.etude` bridge (all methods return Promises
 | `etude.ui.setStyle(css)`, `.clearStyle()`, `.getStyle()` | `ui.style` | Apply, clear, or inspect sanitized runtime CSS (returns `{ css, warnings }`). |
 | `etude.ui.setLayout(layout)`, `.clearLayout()`, `.getLayout()` | `ui.layout` | Apply, clear, or inspect validated runtime layout overrides (returns `{ layout, warnings }`). |
 | `etude.ui.openScreen(screenId)` | `ui.screen` | Navigate to `/plugin/<id>/<screenId>`. |
-| `etude.ui.navigate(route)` | Any `ui.*` permission | Navigate to an allowlisted in-app route (`/`, `/notes`, `/agents`, `/browse`, `/stats`, `/agenda`, `/archive`, `/types`, `/market`, `/settings`, `/study`, `/watch`, `/deck?...`, `/home?...`, `/plugin/:id/:screen`). |
+| `etude.ui.navigate(route)` | Any `ui.*` permission | Navigate to an allowlisted in-app route (`/`, `/notes`, `/agents`, `/browse`, `/stats`, `/agenda`, `/types`, `/market`, `/settings`, `/study`, `/watch`, `/deck?...`, `/home?...`, `/plugin/:id/:screen`). |
 | `etude.onUiReset(fn)` | — | Called when the user clicks **Reset all interface styles** in **Settings → Plugins**. |
 | `etude.storage.get(key)`, `.set(key, value)`, `.getAll()` | `storage` | Per-plugin KV store (`null`/`undefined` deletes the key; keys match `^[A-Za-z0-9_.:-]{1,80}$`). |
 | `etude.storage.appendEvent(kind, payload)`, `.listEvents({ kind?, after?, limit? })` | `storage` | Append-only event log per plugin (`limit` up to 500). |

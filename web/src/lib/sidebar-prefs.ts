@@ -11,7 +11,6 @@ export const SIDEBAR_ROUTES = [
   "/browse",
   "/stats",
   "/agenda",
-  "/archive",
   "/types",
   "/market",
 ] as const;
@@ -38,7 +37,6 @@ export const SIDEBAR_ITEMS: readonly SidebarItemMeta[] = [
   { route: "/browse", label: "Browse", labelKey: "shell.nav.browse", group: "study" },
   { route: "/stats", label: "Stats", labelKey: "shell.nav.stats", group: "study" },
   { route: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", group: "study" },
-  { route: "/archive", label: "Archive", labelKey: "shell.nav.archive", group: "study" },
   { route: "/types", label: "Card types", labelKey: "shell.nav.cardTypes", group: "make" },
   { route: "/market", label: "Market", group: "make" },
 ];
@@ -109,7 +107,7 @@ export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
     description: "Local-first Markdown pages, canvases, PDFs, and boards.",
     onboardingTitle: "Note-Taking",
     onboardingHint: "Local-first Markdown pages, canvases, boards, and PDFs.",
-    visible: ["/notes", "/archive"],
+    visible: ["/notes"],
     home: "/notes",
   },
 ];

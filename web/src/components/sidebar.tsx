@@ -18,7 +18,7 @@ import { Wordmark } from "@/components/logo";
 import { SidebarUpdate } from "@/components/update-bar";
 import { SidebarChatsPanel } from "@/components/chat-sidebar";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
-import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, HomeIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, BrowseIcon, HomeIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
 import { refreshSidebarDueBadge, useSidebarDueBadge } from "@/lib/home";
 import { openScreen, type ScreenOpen } from "@/lib/screen-tabs";
 import { ACCOUNT_EVENT, account } from "@/lib/account";
@@ -88,7 +88,6 @@ export const NAV_GROUPS: { label: string; labelKey: string; items: Item[] }[] = 
       { to: "/browse", label: "Browse", labelKey: "shell.nav.browse", icon: BrowseIcon, match: (p) => p === "/browse" },
       { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p) => p === "/stats" },
       { to: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" || p === "/calendar" },
-      { to: "/archive", label: "Archive", labelKey: "shell.nav.archive", icon: ArchiveIcon, match: (p) => p === "/archive" },
     ],
   },
   {

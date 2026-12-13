@@ -201,7 +201,7 @@ test("view sidebar-items: reversible navigation controls reach the sidebar store
 });
 
 test("etude view sidebar-items, workspace, home, show snapshot, and go aliases", async () => {
-  assert.equal(SIDEBAR_ROUTES.length, 10);
+  assert.equal(SIDEBAR_ROUTES.length, 9);
   assert.equal(SIDEBAR_ROUTES[0], "/start");
   assert.deepEqual([...WORKSPACE_HOME_CHOICES], ["/start", "/", "/notes", "/agents", "/agenda"]);
   const s = scratch();
@@ -226,7 +226,7 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       agents: { visible: ["/notes", "/agents"], home: "/agents" },
       calendar: { visible: ["/notes", "/agenda"], home: "/agenda" },
       flashcards: { visible: ["/", "/browse", "/stats", "/market"], home: "/" },
-      notes: { visible: ["/notes", "/archive"], home: "/notes" },
+      notes: { visible: ["/notes"], home: "/notes" },
     };
     const app = setInterval(() => {
       const r = viewCommandsAfter(dir, seen);
@@ -304,11 +304,11 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       const emptyOnly = await cli(s.home, s.db, ["view", "sidebar-items", "--only="]);
       assert.notEqual(emptyOnly.code, 0);
 
-      // --reset restores all 10 items and /start home.
+      // --reset restores all 9 items and /start home.
       const resetRes = await cli(s.home, s.db, ["view", "sidebar-items", "--reset"]);
       assert.equal(resetRes.code, 0, resetRes.err);
       assert.deepEqual(resetRes.json.hidden, []);
-      assert.equal(resetRes.json.visible.length, 10);
+      assert.equal(resetRes.json.visible.length, 9);
       assert.equal(resetRes.json.visible[0], "/start");
       assert.equal(resetRes.json.mode, "study");
       assert.equal(resetRes.json.home, "/start");
@@ -379,7 +379,7 @@ test("MCP notes_view exposes sidebar-items, workspace, and home in schema and ex
         sidebar: "open",
         pages: true,
         panel: false,
-        sidebarHidden: ["/start", "/", "/browse", "/stats", "/agenda", "/archive", "/types", "/market"],
+        sidebarHidden: ["/start", "/", "/browse", "/stats", "/agenda", "/types", "/market"],
         workspaceMode: "agents",
         workspaceHome: "/agents",
       },

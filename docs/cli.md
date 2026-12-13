@@ -390,7 +390,7 @@ These work on every command, before or after the command words.
   - [`view sidebar-items`](#view-sidebar-items) Inspect or change which desktop sidebar items are visible on the open window (at least one item always stays visible).
   - [`view workspace`](#view-workspace) Show the current workspace focus preset, or switch to study, agents (Etudex), calendar, flashcards, or notes.
   - [`view home`](#view-home) Inspect or set the default startup home route (home/start -> /start, decks/library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).
-  - [`view go`](#view-go) Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
+  - [`view go`](#view-go) Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, types, market, settings, or any path.
 - **type**: Card types: fields, template (HTML/CSS/JS), prepare script and grader (`etude type` alone runs `list`)
   - [`type list`](#type-list) Card types with their grader, item count and whether they are shipped, edited or custom.
   - [`type decks`](#type-decks) Where a type is used: each deck holding its items (archived ones left out), with item and card counts, most cards first.
@@ -5164,14 +5164,14 @@ etude view sidebar-items [flags]
 | `--only <ROUTES>` | string | Comma-separated sidebar routes or names to keep visible; hides all others. |
 | `--compact-navigation <on\|off>` | string | Opt into compact navigation or return to the classic shell. Use alone. |
 | `--show-all <on\|off>` | string | Temporarily show every sidebar tool or restore previous visibility. Editing the expanded layout keeps it. Use alone. |
-| `--reset` | boolean | Show all 10 sidebar items and reset workspace mode to study. |
+| `--reset` | boolean | Show all 9 sidebar items and reset workspace mode to study. |
 
 Output: { visible, hidden, mode, home, compactNavigation?, showAllTools? } (plus { done, note? } when updated)
 
 ```sh
 etude view sidebar-items
 etude view sidebar-items --hide=/market --hide=/types
-etude view sidebar-items --show=/agenda --hide=/archive
+etude view sidebar-items --show=/agenda --hide=/stats
 etude view sidebar-items --only=/agents,/notes
 etude view sidebar-items --compact-navigation=on
 etude view sidebar-items --show-all=on
@@ -5242,7 +5242,7 @@ etude view home agenda
 
 <a id="view-go"></a>
 
-Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
+Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, types, market, settings, or any path.
 
 ```
 etude view go <route>

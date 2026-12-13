@@ -14,7 +14,6 @@ export const ALLOWED_NAV_ROUTES = [
   "/browse",
   "/stats",
   "/agenda",
-  "/archive",
   "/types",
   "/market",
 ] as const;
@@ -57,7 +56,6 @@ const STATIC_APP_ROUTES = new Set([
   "/browse",
   "/stats",
   "/agenda",
-  "/archive",
   "/types",
   "/market",
   "/settings",

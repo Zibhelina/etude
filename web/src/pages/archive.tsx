@@ -102,6 +102,9 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
     return () => { loadVersion.current++; window.removeEventListener("focus", onFocus); };
   }, [decks]);
   useEffect(() => {
+    if (initiallyOpen) setExpanded(true);
+  }, [initiallyOpen]);
+  useEffect(() => {
     if (!expanded) return;
     const frame = window.requestAnimationFrame(() => rootRef.current?.scrollIntoView?.({ block: "nearest" }));
     return () => window.cancelAnimationFrame(frame);

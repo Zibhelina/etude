@@ -17,7 +17,7 @@ await withLaunch(async ({ page, base, e }) => {
   await text('Cancel').click();
   for (const [route, label] of [
     ['notes', 'Write your first note.'], ['stats', 'Your progress starts with one review.'],
-    ['agenda', 'Choose a time to plan a study session.'], ['archive', 'Decks you archive appear here.'],
+    ['agenda', 'Choose a time to plan a study session.'], ['?library=1&archive=1', 'Decks you archive appear here.'],
     ['browse', 'No cards yet'],
   ]) {
     await page.goto(base + route);

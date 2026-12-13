@@ -1,7 +1,7 @@
 import type { SidebarRoute } from "./sidebar-prefs.ts";
 
 export const DOCK_ROUTES = ["/start", "/", "/notes", "/more"] as const;
-export const TOOL_ROUTES = ["/browse", "/stats", "/agenda", "/archive", "/types", "/market", "/agents"] as const;
+export const TOOL_ROUTES = ["/browse", "/stats", "/agenda", "/types", "/market", "/agents"] as const;
 
 /** Keep route IDs stable for preferences, keyboard shortcuts and plugins. */
 export function shellDestination(route: string) {

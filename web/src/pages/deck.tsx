@@ -138,7 +138,7 @@ export function DeckPage({ name }: { name: string }) {
   const parts = deck.name.split("::");
   const work = node ? node.new + node.learning + node.review : 0;
   const back = parts.length > 1 ? parts.slice(0, -1).join("::") : "";
-  const breadcrumb = <Breadcrumb items={[{ label: deck.archived ? t("decks.common.archive") : t("decks.common.decks"), onClick: () => navigate(deck.archived ? "/archive" : "/?library=1") }, ...parts.slice(0, -1).map((p, i) => ({ label: p, onClick: () => navigate(`/deck?name=${enc(parts.slice(0, i + 1).join("::"))}`) }))]} />;
+  const breadcrumb = <Breadcrumb items={[{ label: deck.archived ? t("decks.common.archive") : t("decks.common.decks"), onClick: () => navigate(deck.archived ? "/?library=1&archive=1" : "/?library=1") }, ...parts.slice(0, -1).map((p, i) => ({ label: p, onClick: () => navigate(`/deck?name=${enc(parts.slice(0, i + 1).join("::"))}`) }))]} />;
   const updateSkin = (skin: string | null) => setDeck((d) => d && { ...d, config: { ...d.config, skin } });
   const empty = node?.cards === 0;
   const firstCard = empty && !deck.archived && (
@@ -223,7 +223,7 @@ export function DeckPage({ name }: { name: string }) {
     return page(
       <>
         <PhoneTitle
-          back={{ label: deck.archived ? t("decks.common.archive") : back ? leafOf(back) : t("decks.common.decks"), onClick: () => navigate(deck.archived ? "/archive" : back ? `/deck?name=${enc(back)}` : "/?library=1") }}
+          back={{ label: deck.archived ? t("decks.common.archive") : back ? leafOf(back) : t("decks.common.decks"), onClick: () => navigate(deck.archived ? "/?library=1&archive=1" : back ? `/deck?name=${enc(back)}` : "/?library=1") }}
           kicker={parts.length > 2 ? parts.slice(0, -2).join(" › ") : undefined}
           title={leafOf(deck.name)}
           className="pb-1 [&_h1]:hidden"
@@ -1008,7 +1008,7 @@ function DangerZone({ deck, decks, hasChildren, onMoved }: { deck: DeckFull; dec
   const [moving, setMoving] = useState(false);
   const parent = parentOf(deck.name);
   const topClash = !!parent && clashes(decks, deck.name, "");
-  const deckActions = useDeckActions(() => navigate(deck.archived ? "/archive" : "/?library=1"));
+  const deckActions = useDeckActions(() => navigate(deck.archived ? "/?library=1&archive=1" : "/?library=1"));
   return (
     <div className="flex flex-col gap-8">
       <Section title={t("decks.detail.manageElsewhere")}>

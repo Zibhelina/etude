@@ -5,7 +5,7 @@ import { SIDEBAR_ROUTES } from "../web/src/lib/sidebar-prefs.ts";
 
 test("the four dock slots and first-level tools cover every sidebar destination, including Etudex", () => {
   assert.deepEqual(DOCK_ROUTES, ["/start", "/", "/notes", "/more"]);
-  assert.deepEqual(moreRoutes([]), ["/browse", "/stats", "/agenda", "/archive", "/types", "/market", "/agents"]);
+  assert.deepEqual(moreRoutes([]), ["/browse", "/stats", "/agenda", "/types", "/market", "/agents"]);
   assert.deepEqual(new Set([...DOCK_ROUTES.slice(0, 3), ...moreRoutes([])]), new Set(SIDEBAR_ROUTES));
   assert.equal(shellDestination("/"), "/?library=1");
   for (const route of SIDEBAR_ROUTES.filter((r) => r !== "/")) assert.equal(shellDestination(route), route);

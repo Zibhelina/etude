@@ -111,7 +111,7 @@ etude view show
 etude view open "Algorithms/Week 1" --where right     # open beside the focused pane
 etude view go home                                    # home/start (/start), library (/), notes, agents, calendar, agenda, stats...
 etude view workspace study --go                       # presets: study, agents, calendar, flashcards, notes
-etude view sidebar-items --hide /market               # customize the 10 desktop sidebar items (--show/--hide/--only/--reset)
+etude view sidebar-items --hide /market               # customize the 9 desktop sidebar items (--show/--hide/--only/--reset)
 etude view home start --go                            # set default startup screen: start, library, notes, agents, agenda
 ```
 

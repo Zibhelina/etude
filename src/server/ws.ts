@@ -2,6 +2,7 @@
 // Used for Etude's multiplexed realtime channel (/api/ws) so desktop and browser clients
 // never exhaust Chromium's 6-connection-per-origin HTTP/1.1 pool with SSE / long-polls.
 import { createHash } from "node:crypto";
+import { isUtf8 } from "node:buffer";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 
@@ -46,6 +47,7 @@ function rejectUpgrade(socket: Duplex, status: number, message: string) {
               ? "Misdirected Request"
               : "Error";
   const body = JSON.stringify({ error: message });
+  socket.once("error", () => socket.destroy());
   try {
     socket.end(
       `HTTP/1.1 ${status} ${reason}\r\n` +
@@ -311,14 +313,14 @@ class SocketWsConnection implements WsConnection {
           this.close(1009, "message too large");
           return;
         }
-        this.fragChunks.push(payload);
+        if (payload.length) this.fragChunks.push(payload);
         if (fin) {
           const op = this.fragOpcode;
           const full = Buffer.concat(this.fragChunks);
           this.fragOpcode = null;
           this.fragChunks = [];
           this.fragBytes = 0;
-          if (op === 0x1) this.dispatchText(full.toString("utf8"));
+          if (op === 0x1) this.dispatchText(full);
         }
         continue;
       }
@@ -337,7 +339,7 @@ class SocketWsConnection implements WsConnection {
         this.fragBytes = payload.length;
         continue;
       }
-      if (opcode === 0x1) this.dispatchText(payload.toString("utf8"));
+      if (opcode === 0x1) this.dispatchText(payload);
     }
 
     if (offset > 0 && !this.isClosed) {
@@ -345,7 +347,9 @@ class SocketWsConnection implements WsConnection {
     }
   }
 
-  private dispatchText(text: string) {
+  private dispatchText(payload: Buffer) {
+    if (!isUtf8(payload)) return this.close(1007, "invalid text");
+    const text = payload.toString("utf8");
     for (const fn of [...this.messageHandlers]) {
       if (this.isClosed) break;
       try {
@@ -381,7 +385,7 @@ export function attachWsServer(server: UpgradeEmitter, opts: WsServerOptions): (
     const upgrade = String(req.headers.upgrade ?? "").toLowerCase();
     const version = String(req.headers["sec-websocket-version"] ?? "");
     const key = String(req.headers["sec-websocket-key"] ?? "").trim();
-    if (upgrade !== "websocket" || version !== "13" || !key) {
+    if (upgrade !== "websocket" || version !== "13" || !/^[A-Za-z0-9+/]{22}==$/.test(key)) {
       return rejectUpgrade(socket, 400, "invalid websocket upgrade");
     }
 

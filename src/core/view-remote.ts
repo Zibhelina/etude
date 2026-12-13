@@ -128,10 +128,13 @@ export function readViewState(dir: string): (ViewState & { live: boolean }) | nu
 }
 
 export function writeViewState(dir: string, s: Omit<ViewState, "at">): void {
-  const f = join(dir, "state.json");
+  replaceFile(join(dir, "state.json"), JSON.stringify({ ...s, at: new Date().toISOString() }));
+}
+
+function replaceFile(f: string, contents: string) {
   const tmp = `${f}.${randomBytes(6).toString("hex")}.tmp`;
   try {
-    writeFileSync(tmp, JSON.stringify({ ...s, at: new Date().toISOString() }), { mode: 0o600 });
+    writeFileSync(tmp, contents, { mode: 0o600 });
     renameSync(tmp, f);
   } catch (e) {
     rmSync(tmp, { force: true });
@@ -160,7 +163,7 @@ export function pushViewCommand(dir: string, cmd: ViewCommand): number {
   const all = queued(dir);
   const seq = (all.at(-1)?.seq ?? 0) + 1;
   const line = JSON.stringify({ ...cmd, seq, at: new Date().toISOString() });
-  if (all.length > 200) writeFileSync(f, all.slice(-50).map((c) => JSON.stringify(c) + "\n").join("") + line + "\n", { mode: 0o600 });
+  if (all.length > 200) replaceFile(f, all.slice(-50).map((c) => JSON.stringify(c) + "\n").join("") + line + "\n");
   else appendFileSync(f, line + "\n", { mode: 0o600 });
   return seq;
 }

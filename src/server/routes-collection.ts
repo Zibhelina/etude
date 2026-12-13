@@ -3,7 +3,7 @@
 import type { Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { isFsId } from "../core/folders.ts";
-import { body } from "./http.ts";
+import { body, optionalFlag, positiveId } from "./http.ts";
 
 export function collectionRoutes(app: Hono, etude: Etude) {
   // ----------------------------------------------------------- occlusion
@@ -209,7 +209,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   app.get("/api/types/:id/usage", (c) => c.json(etude.typeUsage(c.req.param("id"))));
   app.get("/api/types/:id/decks", (c) => c.json(etude.typeDecks(c.req.param("id"))));
   app.delete("/api/types/:id", async (c) => {
-    const r = etude.deleteType(c.req.param("id"), { items: !!(await body(c)).items });
+    const r = etude.deleteType(c.req.param("id"), { items: optionalFlag((await body(c)).items, "items") });
     return c.json({ ok: true, ...r });
   });
   app.post("/api/types/:id/reset", (c) => {
@@ -296,8 +296,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   app.post("/api/cards-bulk", async (c) => {
     const b = await body(c);
     if (!Array.isArray(b.cardIds)) throw new EtudeError("cardIds must be an array", 400);
-    let ids: number[] = b.cardIds.map(Number);
-    if (!ids.every((n) => Number.isFinite(n))) throw new EtudeError("cardIds must contain valid numbers", 400);
+    let ids: number[] = b.cardIds.map((id: unknown) => positiveId(id, "cardIds"));
     switch (b.action) {
       case "suspend": ids = etude.setSuspended(ids, true); break;
       case "suspend-note": ids = etude.setSuspended(etude.noteCards(ids), true); break;

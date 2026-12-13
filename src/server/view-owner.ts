@@ -45,6 +45,6 @@ export function onViewOwnerChange(etude: Etude, fn: (owner: string | null) => vo
   set.add(fn);
   return () => {
     set!.delete(fn);
-    if (set!.size === 0) listeners.delete(etude);
+    if (set!.size === 0 && listeners.get(etude) === set) listeners.delete(etude);
   };
 }

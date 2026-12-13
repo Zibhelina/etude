@@ -5,7 +5,7 @@ import type { Rating } from "../core/model.ts";
 import { agentFor } from "../core/agent.ts";
 import { activityFor } from "../core/activity.ts";
 import { buildHomeSummary, collectionActivity, libraryDueBadge, recordHomeVisit, spreadBacklog, undoSpreadBacklog } from "../core/home.ts";
-import { body } from "./http.ts";
+import { body, optionalFlag, positiveId } from "./http.ts";
 import { scopeOf } from "./route-ctx.ts";
 
 /** POST is for bounded batches. A missing list must never silently select the whole collection. */
@@ -74,24 +74,23 @@ export function studyRoutes(app: Hono, etude: Etude) {
   app.get("/api/study/card/:cardId", (c) => c.json(etude.present(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));
   app.post("/api/study/submit", async (c) => {
     const b = await body(c);
-    return c.json(await etude.submit(Number(b.cardId), Number(b.seed), b.answer ?? null, { noAi: !!b.noAi, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined, placement: typeof b.placement === "string" ? b.placement : !!b.placement }));
+    return c.json(await etude.submit(positiveId(b.cardId, "cardId"), Number(b.seed), b.answer ?? null, { noAi: !!b.noAi, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined, placement: typeof b.placement === "string" ? b.placement : !!b.placement }));
   });
   app.post("/api/study/record", async (c) => {
     const b = await body(c);
-    const cardId = Number(b.cardId);
+    const cardId = positiveId(b.cardId, "cardId");
     const seed = Number(b.seed);
-    if (!Number.isInteger(cardId) || cardId <= 0) throw new EtudeError("cardId must be a positive integer");
     if (!Number.isInteger(seed)) throw new EtudeError("seed must be an integer");
     const durationMs = typeof b.durationMs === "number" && Number.isFinite(b.durationMs) ? Math.max(0, Math.round(b.durationMs)) : undefined;
     return c.json(await etude.recordRun(cardId, seed, b.answer ?? null, { durationMs, noAi: !!b.noAi, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined }));
   });
   app.post("/api/study/feedback", async (c) => {
     const b = await body(c);
-    return c.json(await etude.feedback(Number(b.attemptId), { noAi: !!b.noAi }));
+    return c.json(await etude.feedback(positiveId(b.attemptId, "attemptId"), { noAi: !!b.noAi }));
   });
   app.post("/api/study/rate", async (c) => {
     const b = await body(c);
-    return c.json(etude.rate(Number(b.cardId), Number(b.rating ?? 0) as Rating | 0, { attemptId: b.attemptId ? Number(b.attemptId) : undefined, durationMs: b.durationMs, practice: !!b.practice }));
+    return c.json(etude.rate(positiveId(b.cardId, "cardId"), Number(b.rating ?? 0) as Rating | 0, { attemptId: b.attemptId ? positiveId(b.attemptId, "attemptId") : undefined, durationMs: b.durationMs, practice: !!b.practice }));
   });
   app.post("/api/study/undo", async (c) => {
     const b = c.req.raw.body ? await body(c) : {};
@@ -106,13 +105,13 @@ export function studyRoutes(app: Hono, etude: Etude) {
   app.get("/api/watch/card/:cardId", (c) => c.json(etude.watchCard(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));
   app.post("/api/watch/grade", async (c) => {
     const b = await body(c);
-    return c.json(await etude.watchGrade(Number(b.cardId), Number(b.seed), b.answer, { ai: !!b.ai && !b.noAi }));
+    return c.json(await etude.watchGrade(positiveId(b.cardId, "cardId"), Number(b.seed), b.answer, { ai: !!b.ai && !b.noAi }));
   });
   app.post("/api/reschedule", async (c) => c.json(etude.reschedule(await body(c))));
   app.post("/api/optimize", async (c) => {
     const b = await body(c);
     const target = b.preset ? { preset: String(b.preset) } : { deck: String(b.deck ?? "") };
-    return c.json(await etude.optimizeWeights(target, { apply: !!b.apply, reschedule: !!b.reschedule }));
+    return c.json(await etude.optimizeWeights(target, { apply: optionalFlag(b.apply, "apply"), reschedule: optionalFlag(b.reschedule, "reschedule") }));
   });
 
   // ------------------------------------------------------- stats, agenda

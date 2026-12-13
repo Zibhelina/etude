@@ -156,7 +156,8 @@ function color(v: unknown): string | undefined {
 async function send(ctx: Ctx, cmd: ViewCommand) {
   const before = liveState(ctx);
   const d = dir(ctx);
-  const seq = pushViewCommand(d, cmd);
+  // Serialize sequence allocation and queue trimming across CLI and MCP processes.
+  const seq = ctx.e.db.tx(() => pushViewCommand(d, cmd));
   for (let i = 0; i < 30; i++) {
     await new Promise((r) => setTimeout(r, 100));
     const s = readViewState(d);

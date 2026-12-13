@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import fs, { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import http, { type RequestOptions } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Readable } from "node:stream";
+import { Duplex, Readable } from "node:stream";
 import { test, type TestContext } from "node:test";
 import { run as cliRun } from "../src/cli/run.ts";
 import { accountFor } from "../src/core/account.ts";
@@ -23,7 +24,11 @@ import { addCard, checkBoard, emptyBoard, findCard } from "../src/core/kanban.ts
 import { checkDoc, emptyScene } from "../src/core/notes.ts";
 import { patchDoc } from "../src/core/notes-edit.ts";
 import { docToMarkdown, markdownToDoc } from "../src/core/notes-md.ts";
+import { pushViewCommand, viewCommandsAfter, viewDir, writeViewState } from "../src/core/view-remote.ts";
 import { createApp } from "../src/server/app.ts";
+import { attachRealtimeWs } from "../src/server/realtime.ts";
+import { onViewOwnerChange, setViewOwner } from "../src/server/view-owner.ts";
+import { attachWsServer } from "../src/server/ws.ts";
 
 async function collection(t: TestContext) {
   const dir = mkdtempSync(join(import.meta.dirname, ".sweep-"));
@@ -712,4 +717,160 @@ test("MCP rejects non-boolean deletion confirmations, missing replacements and m
   const replies = proc.stdout.trim().split("\n").map((line) => JSON.parse(line).result);
   assert.deepEqual(replies.map((r) => r.isError), calls.map((c) => c[2]));
   assert.deepEqual(JSON.parse(replies.at(-1).content[0].text), []);
+});
+
+test("destructive HTTP options require booleans and card IDs cannot be coerced from flags", async (t) => {
+  const e = await collection(t);
+  const app = createApp(e);
+  e.saveType({ id: "custom", name: "custom", faces: ["a"], fields: [{ name: "claim", kind: "markdown" }], template: { html: "{{claim}}" }, grader: { kind: "self" } });
+  e.upsertItem({ id: "x", type: "custom", deck: "Deck", fields: { claim: "x" } });
+  assert.equal((await jsonRequest(app, "/api/types/custom", { items: "false" }, "DELETE")).status, 400);
+  assert.equal(e.typeUsage("custom").items, 1);
+  for (const invalid of [true, null, [1], 1.5, 0]) {
+    assert.equal((await jsonRequest(app, "/api/cards-bulk", { action: "reset", cardIds: [invalid] })).status, 400);
+    assert.equal((await jsonRequest(app, "/api/study/rate", { cardId: invalid, rating: 3 })).status, 400);
+    for (const route of ["study/submit", "study/record", "watch/grade"]) {
+      assert.equal((await jsonRequest(app, "/api/" + route, { cardId: invalid, seed: 1 })).status, 400);
+    }
+    assert.equal((await jsonRequest(app, "/api/study/feedback", { attemptId: invalid })).status, 400);
+  }
+  const optimize = t.mock.method(e, "optimizeWeights", () => assert.fail("invalid request reached optimizer"));
+  for (const key of ["apply", "reschedule"]) {
+    assert.equal((await jsonRequest(app, "/api/optimize", { deck: "Deck", [key]: "false" })).status, 400);
+  }
+  assert.equal(optimize.mock.callCount(), 0);
+});
+
+const upgrade = {
+  method: "GET", url: "/api/ws",
+  headers: { host: "localhost", upgrade: "websocket", "sec-websocket-version": "13", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==" },
+};
+
+function testSocket(writes: Buffer[]) {
+  return new Duplex({ read() {}, write(data, _enc, done) { writes.push(Buffer.from(data)); done(); } });
+}
+
+function textFrame(text: string | Buffer, opcode = 0x81) {
+  const body = Buffer.from(text);
+  return Buffer.concat([Buffer.from([opcode, 0x80 | body.length, 0, 0, 0, 0]), body]);
+}
+
+test("WebSocket rejects malformed upgrades and handles a reset while sending the rejection", async () => {
+  const server = new EventEmitter();
+  let accepted = false;
+  const stop = attachWsServer(server, { path: "/api/ws", onConnection: () => { accepted = true; } });
+  const socket = new Duplex({ read() {}, write(_data, _enc, done) { done(new Error("reset")); } });
+  try {
+    server.emit("upgrade", { ...upgrade, headers: { ...upgrade.headers, "sec-websocket-key": "short" } }, socket, Buffer.alloc(0));
+    assert.equal(accepted, false);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.ok(socket.destroyed);
+  } finally {
+    stop();
+    socket.destroy();
+  }
+});
+
+test("WebSocket validates UTF-8 across fragments before dispatching text", () => {
+  const server = new EventEmitter(), received: string[] = [], writes: Buffer[] = [];
+  const socket = testSocket(writes);
+  const stop = attachWsServer(server, { path: "/api/ws", onConnection: (conn) => conn.onMessage((s) => received.push(s)) });
+  try {
+    server.emit("upgrade", upgrade, socket, textFrame(Buffer.from([0xc3]), 0x01));
+    socket.emit("data", textFrame(Buffer.from([0xa9]), 0x80));
+    socket.emit("data", textFrame(Buffer.from([0xff])));
+    assert.deepEqual(received, ["é"]);
+    assert.equal(writes.at(-1)!.readUInt16BE(2), 1007);
+  } finally {
+    stop();
+    socket.destroy();
+  }
+});
+
+test("an old view unsubscribe cannot detach a new owner watcher", async (t) => {
+  const e = await collection(t);
+  const old = onViewOwnerChange(e, () => {});
+  old();
+  const seen: (string | null)[] = [];
+  const current = onViewOwnerChange(e, (owner) => seen.push(owner));
+  old();
+  setViewOwner(e, "window");
+  current();
+  assert.deepEqual(seen, ["window"]);
+});
+
+test("realtime closes a failed initial subscription so the client can reconnect", async (t) => {
+  const e = await collection(t);
+  mkdirSync(join(viewDir(e.home, e.path), "commands.jsonl"));
+  const server = new EventEmitter(), writes: Buffer[] = [];
+  const socket = testSocket(writes);
+  const stop = attachRealtimeWs(server, e);
+  try {
+    server.emit("upgrade", upgrade, socket, textFrame('{"type":"view.sub"}'));
+    assert.equal(writes.at(-1)!.readUInt16BE(2), 1011);
+  } finally {
+    stop();
+    socket.destroy();
+  }
+});
+
+test("realtime catches a command appended during subscription and retries after transient read errors", async (t) => {
+  const e = await collection(t);
+  const dir = viewDir(e.home, e.path), file = join(dir, "commands.jsonl");
+  writeFileSync(file, "");
+  const server = new EventEmitter(), writes: Buffer[] = [];
+  const socket = testSocket(writes);
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const stop = attachRealtimeWs(server, e);
+  const read = fs.readFileSync;
+  let count = 0;
+  const intercepted = t.mock.method(fs, "readFileSync", (...args: Parameters<typeof read>) => {
+    const data = read(...args);
+    if (args[0] === file) {
+      if (++count === 1) writeFileSync(file, JSON.stringify({ action: "go", route: "/notes", seq: 1, at: new Date().toISOString() }) + "\n");
+      if (count === 3) throw new Error("temporarily unavailable");
+    }
+    return data;
+  });
+  try {
+    syncBuiltinESMExports();
+    server.emit("upgrade", upgrade, socket, textFrame('{"type":"view.sub","after":0}'));
+    t.mock.timers.tick(200);
+    assert.ok(writes.at(-1)!.includes("/notes"));
+    fs.appendFileSync(file, JSON.stringify({ action: "go", route: "/stats", seq: 2, at: new Date().toISOString() }) + "\n");
+    t.mock.timers.tick(200);
+    assert.ok(!writes.at(-1)!.includes("/stats"));
+    t.mock.timers.tick(200);
+    assert.ok(writes.at(-1)!.includes("/stats"));
+  } finally {
+    intercepted.mock.restore();
+    syncBuiltinESMExports();
+    stop();
+    socket.destroy();
+  }
+});
+
+test("CLI view sequence allocation holds the collection write lock and compaction replaces the queue atomically", async (t) => {
+  const e = await collection(t);
+  const dir = viewDir(e.home, e.path), file = join(dir, "commands.jsonl");
+  writeViewState(dir, { route: "/", panes: [], applied: 202 });
+  for (let i = 0; i < 201; i++) pushViewCommand(dir, { action: "open", where: "tab" });
+  const reader = fs.openSync(file, "r");
+  const read = fs.readFileSync;
+  let locked = false;
+  const intercepted = t.mock.method(fs, "readFileSync", (...args: Parameters<typeof read>) => {
+    if (args[0] === file) locked = (e.db.sql as unknown as DatabaseSync).isTransaction;
+    return read(...args);
+  });
+  try {
+    syncBuiltinESMExports();
+    await cliInvoke(e, ["view", "open"]);
+    assert.ok(locked);
+    assert.equal(read(reader, "utf8").trim().split("\n").length, 201);
+    assert.deepEqual(viewCommandsAfter(dir, 201).commands.map((c) => c.seq), [202]);
+  } finally {
+    intercepted.mock.restore();
+    syncBuiltinESMExports();
+    fs.closeSync(reader);
+  }
 });

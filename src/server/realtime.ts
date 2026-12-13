@@ -52,25 +52,31 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
 
   const broadcastView = (forceOwner = false) => {
     if (!viewSubs.size) return;
-    const owner = getViewOwner(etude);
-    const ownerChanged = forceOwner || owner !== lastOwner;
-    lastOwner = owner;
-    const dir = viewDir(etude.home, etude.path);
-    const stamp = viewQueueStamp(dir);
-    if (!ownerChanged && stamp === lastViewStamp) return;
-    lastViewStamp = stamp;
-    for (const sub of [...viewSubs.values()]) {
-      const r = viewCommandsAfter(dir, sub.after);
-      if (r.commands.length || ownerChanged) {
-        sub.after = Math.max(sub.after, r.seq);
-        sendJson(sub.conn, { type: "view.commands", seq: r.seq, commands: r.commands, owner });
+    try {
+      const owner = getViewOwner(etude);
+      const ownerChanged = forceOwner || owner !== lastOwner;
+      const dir = viewDir(etude.home, etude.path);
+      const stamp = viewQueueStamp(dir);
+      if (!ownerChanged && stamp === lastViewStamp) return;
+      for (const sub of [...viewSubs.values()]) {
+        const r = viewCommandsAfter(dir, sub.after);
+        if (r.commands.length || ownerChanged) {
+          sub.after = Math.max(sub.after, r.seq);
+          sendJson(sub.conn, { type: "view.commands", seq: r.seq, commands: r.commands, owner });
+        }
       }
+      lastOwner = owner;
+      lastViewStamp = stamp;
+    } catch {
+      // A transient queue read failure must neither escape the timer nor consume the update.
+      lastViewStamp = null;
     }
   };
 
   const syncViewWatcher = () => {
     if (viewSubs.size > 0 && !viewTimer) {
-      lastViewStamp = viewQueueStamp(viewDir(etude.home, etude.path));
+      // Reconcile once even if an external writer appended between the initial read and subscribing.
+      lastViewStamp = null;
       lastOwner = getViewOwner(etude);
       viewTimer = setInterval(() => broadcastView(false), 200);
       viewTimer.unref?.();
@@ -168,19 +174,16 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
             return;
 
           case "view.sub": {
-            const dir = viewDir(etude.home, etude.path);
-            const owner = getViewOwner(etude);
-            if (typeof msg.after === "number" && Number.isFinite(msg.after)) {
-              const r = viewCommandsAfter(dir, msg.after);
-              const nextSeq = Math.max(msg.after, r.seq);
-              viewSubs.set(conn, { conn, after: nextSeq });
-              syncViewWatcher();
-              sendJson(conn, { type: "view.commands", seq: nextSeq, commands: r.commands, owner });
-            } else {
-              const seq = viewCommandsAfter(dir, Infinity).seq;
+            try {
+              const after = typeof msg.after === "number" && Number.isFinite(msg.after) ? msg.after : undefined;
+              const owner = getViewOwner(etude);
+              const r = viewCommandsAfter(viewDir(etude.home, etude.path), after ?? Infinity);
+              const seq = Math.max(after ?? 0, r.seq);
               viewSubs.set(conn, { conn, after: seq });
               syncViewWatcher();
-              sendJson(conn, { type: "view.init", seq, owner });
+              sendJson(conn, after === undefined ? { type: "view.init", seq, owner } : { type: "view.commands", seq, commands: r.commands, owner });
+            } catch {
+              conn.close(1011, "view queue unavailable");
             }
             return;
           }

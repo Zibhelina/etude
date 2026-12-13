@@ -5092,7 +5092,8 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tab-plus:hover, .note-drawer-btn:hover { background: var(--sidebar-accent); color: var(--foreground); transform: scale(1.05); }
 .note-tab-plus:active, .note-drawer-btn:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
 /* After a group label the bar's 12px gap reads as a hole: the + sits 6px off it. */
-.note-drawer-btn + .note-tabs { margin-left: 0; }
+.note-drawer-btn { margin-left: -8px; }
+.note-drawer-btn + .note-tabs { margin-left: -4px; }
 .note-drawer-btn + .note-tab-plus { margin-left: -6px; }
 .note-tabs + .note-tab-plus { margin-left: -8px; }
 .note-tabs:has(> .note-tab-group:last-child) + .note-tab-plus { margin-left: -6px; }

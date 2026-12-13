@@ -4,7 +4,7 @@
 // so streaming chats and interactive widgets never unmount.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus } from "lucide-react";
+import { ChevronsRight, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { NoteSummary } from "@/lib/api";
 import { appPath, navigate } from "@/lib/router";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { computeEtudexStatus, setEtudexStatus } from "@/lib/workbench-status";
 import { ETUDEX_LAYOUT_KEY, isEtudexPath, shouldShowPaneTabs } from "@/lib/workbench-nav";
+import { toggleSidebarDrawer, useDockedDrawer } from "@/lib/sidebar-slot";
 import {
   chatKey,
   chatTabId,
@@ -106,6 +107,7 @@ function EtudexStatusSync({ layout }: { layout: Layout }) {
 
 export function EtudexPage({ active = true }: { active?: boolean }) {
   const { t: tr } = useI18n();
+  const dockedDrawer = useDockedDrawer();
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -648,7 +650,20 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
               dragging={tabDrag?.pane === p.id ? tabDrag.note : null}
             />
           ) : null;
-          const drawerBtn = null;
+          const isTopLeft = !g || (g.x < 0.001 && g.y < 0.001);
+          const drawerBtn =
+            isTopLeft && dockedDrawer !== "agents" ? (
+              <button
+                type="button"
+                className="note-drawer-btn"
+                data-drawer-expand="agents"
+                onClick={() => toggleSidebarDrawer("agents")}
+                aria-label={tr("shell.context.openSidebar")}
+                title={tr("shell.context.openSidebar")}
+              >
+                <ChevronsRight className="size-4" />
+              </button>
+            ) : null;
           const plus = (
             <button
               type="button"

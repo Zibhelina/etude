@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
+import { ChevronsRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { ShareCtx, ShareDialog, ShareInvites, useShareStatus, type ShareCtxValue } from "@/components/note-share";
 import { openPresence, usePresencePoll } from "@/lib/presence";
 import { shareApi } from "@/lib/share";
-import { registerNotesActions, setNotesPagesOpen, setNotesView, useNotesSlot } from "@/lib/sidebar-slot";
+import { registerNotesActions, setNotesPagesOpen, setNotesView, toggleSidebarDrawer, useDockedDrawer, useNotesSlot } from "@/lib/sidebar-slot";
 import { HomeNotebookContext } from "@/components/home-shelf";
 import { getWorkspaceHome } from "@/lib/sidebar-prefs";
 import { computeNotebookStatus, setNotebookStatus } from "@/lib/workbench-status";
@@ -1259,6 +1259,7 @@ export function NotesPage({
   const flatRowsRef = useRef(flatRows);
   flatRowsRef.current = flatRows;
   const slot = useNotesSlot();
+  const dockedDrawer = useDockedDrawer();
   const hasTreeDemand = active || (!phone && !!slot);
   const hasTreeDemandRef = useRef(hasTreeDemand);
   hasTreeDemandRef.current = hasTreeDemand;
@@ -3709,7 +3710,20 @@ export function NotesPage({
                 dragging={tabDrag?.pane === p.id ? tabDrag.note : null}
               />
             ) : null;
-            const drawerBtn = null;
+            const isTopLeft = !g || (g.x < 0.001 && g.y < 0.001);
+            const drawerBtn =
+              !phone && isTopLeft && dockedDrawer !== "notes" ? (
+                <button
+                  type="button"
+                  className="note-drawer-btn"
+                  data-drawer-expand="notes"
+                  onClick={() => toggleSidebarDrawer("notes")}
+                  aria-label={tr("shell.sidebar.notes.showPages")}
+                  title={tr("shell.sidebar.notes.showPages")}
+                >
+                  <ChevronsRight className="size-4" />
+                </button>
+              ) : null;
             const plus = phone ? null : (
               <ContextMenu>
                 <ContextMenuTrigger asChild>

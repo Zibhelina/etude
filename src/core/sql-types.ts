@@ -27,6 +27,8 @@ export interface SqlConnection {
   attachImage?(schema: string, bytes: Uint8Array): void;
   /** WebAssembly under Node only: how many times another writer's file was loaded in, which SQLite's own counters don't see. */
   readonly reloads?: number;
+  /** True while a transaction is open on this connection (matches node:sqlite DatabaseSync.isTransaction). */
+  readonly isTransaction?: boolean;
 }
 
 export type SqlDriver = "node" | "wasm";

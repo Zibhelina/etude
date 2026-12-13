@@ -1416,8 +1416,9 @@ function writeWhole(path: string, text: string, st: fs.Stats) {
     try {
       fs.rmSync(tmp, { force: true });
     } catch {}
-    // Some mounts refuse rename-over-existing. A failed temp write must never touch the original.
-    if (written && (code === "EXDEV" || code === "EPERM")) return inPlace();
+    // Some mounts (macOS WebDAV/FUSE, Windows indexers/SMB) refuse rename-over-existing.
+    // A failed temp write must never touch the original, so only fall back after `written` succeeded.
+    if (written && (code === "EINVAL" || code === "EXDEV" || code === "EPERM" || code === "EACCES" || code === "ENOTSUP" || code === "EOPNOTSUPP" || code === "EBUSY")) return inPlace();
     throw e;
   }
 }

@@ -855,22 +855,31 @@ test("CLI view sequence allocation holds the collection write lock and compactio
   const dir = viewDir(e.home, e.path), file = join(dir, "commands.jsonl");
   writeViewState(dir, { route: "/", panes: [], applied: 202 });
   for (let i = 0; i < 201; i++) pushViewCommand(dir, { action: "open", where: "tab" });
-  const reader = fs.openSync(file, "r");
+  // Holding an open fd across renameSync works on POSIX (testing unlink-over-open) but throws EPERM/EBUSY on Windows.
+  const reader = process.platform === "win32" ? null : fs.openSync(file, "r");
   const read = fs.readFileSync;
+  const rename = fs.renameSync;
   let locked = false;
+  let renamed = false;
   const intercepted = t.mock.method(fs, "readFileSync", (...args: Parameters<typeof read>) => {
-    if (args[0] === file) locked = (e.db.sql as unknown as DatabaseSync).isTransaction;
+    if (args[0] === file) locked = Boolean(e.db.sql.isTransaction);
     return read(...args);
+  });
+  const interceptedRename = t.mock.method(fs, "renameSync", (...args: Parameters<typeof rename>) => {
+    if (args[1] === file) renamed = true;
+    return rename(...args);
   });
   try {
     syncBuiltinESMExports();
     await cliInvoke(e, ["view", "open"]);
     assert.ok(locked);
-    assert.equal(read(reader, "utf8").trim().split("\n").length, 201);
+    assert.ok(renamed);
+    if (reader !== null) assert.equal(read(reader, "utf8").trim().split("\n").length, 201);
     assert.deepEqual(viewCommandsAfter(dir, 201).commands.map((c) => c.seq), [202]);
   } finally {
     intercepted.mock.restore();
+    interceptedRename.mock.restore();
     syncBuiltinESMExports();
-    fs.closeSync(reader);
+    if (reader !== null) fs.closeSync(reader);
   }
 });

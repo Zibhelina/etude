@@ -42,6 +42,14 @@ function safe(): boolean {
   return Date.now() - lastInput >= quiet;
 }
 
+let checkBuild: (() => Promise<boolean>) | undefined;
+
+/** A deploy can remove a lazy page before the next poll. Only recover if the server confirms a new build. */
+export async function recoverStalePage(error: unknown): Promise<boolean> {
+  if (!(error instanceof Error) || !/failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|unable to preload css/i.test(error.message)) return false;
+  return checkBuild ? checkBuild() : false;
+}
+
 /** Starts watching for a new build. Call once, at startup. */
 export function startLiveReload() {
   if (isLocal()) return; // the phone apps carry their own copy of the app
@@ -59,17 +67,19 @@ export function startLiveReload() {
     location.reload();
   };
   const check = async () => {
-    if (waiting) return;
+    if (waiting) return true;
     try {
       const { entry } = await api.appBuild();
-      if (entry && entry !== have) {
+      if (!waiting && entry && entry !== have) {
         waiting = true;
         tryReload();
       }
     } catch {
       // The server is restarting or away: look again later.
     }
+    return waiting;
   };
+  checkBuild = check;
   setInterval(() => void check(), POLL_MS);
   window.addEventListener("focus", () => void check());
   document.addEventListener("visibilitychange", () => void check());

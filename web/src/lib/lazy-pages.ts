@@ -1,6 +1,9 @@
 // Route chunks and hover/focus preloaders share the same import. Home and Library stay eager.
 import { createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 
+import { recoverStalePage } from "./live-reload";
+import { t } from "./i18n";
+
 type MemoLoader<T> = (() => Promise<T>) & { value?: T };
 
 function memoLoad<T>(loader: () => Promise<T>): MemoLoader<T> {
@@ -30,18 +33,21 @@ function lazyNamed<T extends ComponentType<any>, K extends string, M extends Rec
   // twice for a restored dock. Commit a normal update when the chunk arrives.
   return function RouteChunk(props: ComponentProps<M[K]>) {
     const [module, setModule] = useState<M | undefined>(() => load.value);
-    const [failure, setFailure] = useState<unknown>();
+    const [failure, setFailure] = useState<{ error: unknown; updating: boolean }>();
     useEffect(() => {
       if (module) return;
       let active = true;
       void load().then((value) => {
         if (active) setModule(value);
-      }, (error) => {
-        if (active) setFailure(() => error);
+      }, async (error) => {
+        if (!active) return;
+        const updating = await recoverStalePage(error);
+        if (active) setFailure({ error, updating });
       });
       return () => { active = false; };
     }, [module]);
-    if (failure !== undefined) throw failure;
+    if (failure?.updating) return createElement("div", { role: "status", className: "p-4 text-sm" }, t("shell.update.notBackYetDesc"));
+    if (failure) throw failure.error;
     return module ? createElement(module[key], props) : null;
   };
 }

@@ -1895,6 +1895,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
         {...(dockedDesktop ? undefined : presenceProps)}
       >
       {!phone && <div onPointerDown={startResize} onDoubleClick={() => setWidth(428)} data-agent-resize className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize" aria-hidden />}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain">
       <div className="mt-2 flex h-10 shrink-0 items-center gap-1 px-3 phone:mt-1" data-agent-tabs>
         {phone && (
           <RoundButton label={t("agent.close")} onClick={onClose}>
@@ -1949,6 +1950,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
         {tabs.filter((t) => mountedTabs.has(t.key)).map((t) => (
           <ChatTab key={t.key} tab={t} active={t.key === active} closing={closing} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
         ))}
+      </div>
       </div>
       </div>
     </div>
@@ -2284,7 +2286,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
         <div
           ref={scroller}
           data-agent-scroll
-          className={cn("flex h-full flex-col overflow-y-auto px-4 pt-3 phone:px-3.5", queryItems.length >= 2 && "pr-7 phone:pr-3.5", quietEmpty ? "pb-0" : "pb-14")}
+          className={cn("flex h-full flex-col overflow-y-auto overscroll-contain px-4 pt-3 phone:px-3.5", queryItems.length >= 2 && "pr-7 phone:pr-3.5", quietEmpty ? "pb-0" : "pb-14")}
           onScroll={(e) => {
             const el = e.currentTarget;
             if (el.clientHeight === 0) return;

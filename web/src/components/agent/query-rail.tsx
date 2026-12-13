@@ -172,6 +172,34 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
     track.scrollTo({ top: Math.max(0, target), behavior: reducedMotion() ? "auto" : "smooth" });
   }, [active, count, hidden]);
 
+  // Forward wheel scroll over the rail to the chat scroller unless the rail track itself can scroll in that direction.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || hidden) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.deltaY === 0) return;
+      const scroller = scrollerRef.current;
+      if (!scroller) return;
+      const dy =
+        e.deltaMode === 1
+          ? e.deltaY * 20
+          : e.deltaMode === 2
+            ? e.deltaY * scroller.clientHeight
+            : e.deltaY;
+      const trackOverflows = track.scrollHeight > track.clientHeight + 2;
+      const canTrackScroll =
+        trackOverflows &&
+        (dy < 0
+          ? track.scrollTop > 0
+          : track.scrollTop + track.clientHeight < track.scrollHeight - 1);
+      if (canTrackScroll) return;
+      e.preventDefault();
+      scroller.scrollTop += dy;
+    };
+    track.addEventListener("wheel", onWheel, { passive: false });
+    return () => track.removeEventListener("wheel", onWheel);
+  }, [scrollerRef, hidden]);
+
   useEffect(() => {
     return () => {
       if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);

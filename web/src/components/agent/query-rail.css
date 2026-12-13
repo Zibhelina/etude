@@ -25,6 +25,7 @@
   max-height: min(62vh, 340px);
   overflow-y: auto;
   overflow-x: visible;
+  overscroll-behavior: contain;
   padding: 20px 8px 20px 28px;
   margin-right: -6px;
   scrollbar-width: none;

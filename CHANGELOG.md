@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.20
+
+- **Notebook databases & Notion ZIP import:** added embedded Notebook databases with Table, Board, Gallery, List, Calendar, and Timeline views, relations, rollups, formulas, Agenda integration for dated rows, CSV/JSON/Markdown export and CSV import, CLI (`etude note db`, `etude note import-notion`), and the `notes_database` MCP tool—complete with solid dialogs, popovers, and peek panels, custom select menus, clean focus states, Notion ZIP import, and room-safe suggestion popups.
+- **Flashcards, Decks, Browse & Home workspace polish:** illustrated daily progress and aligned study counts on Decks, moved archived decks inline below the Flashcards library (retiring the standalone Archive page), grouped note previews by folder with viewport-lazy gallery loading and card actions, unified Browse, Notebook, and Settings search controls, simplified Home and Card types, and kept the page stationary when opening Search in WebKit.
+- **Sidebar, Ask & Study games:** scoped docked Notebook and Etudex drawers to their own pages with an expand toggle when collapsed and squared collapsed-rail navigation buttons; removed docked Ask close lag, clipped the inline chat drawer, and added a compact default with a stepped size slider for the floating Ask button; gave Study games the full available stage with host-managed fullscreen; and added stale chunk import recovery after web updates.
+- **Bilingual tutorial library, video walkthroughs & docs (`etude.study`):** published a bilingual tutorial library with nine captioned video walkthroughs, localized widescreen covers, a sample deck, expandable illustrated homepage tutorial panels, updated film poster artwork, and workspace UI component library docs with an interactive dev catalogue.
+
 ## 3.8.19
 
 - **Sync destination switching before vault unlock (#214):** allowed switching between Cloud Sync and Folder Sync (or another server or folder) directly or after `etude sync off` whenever a collection has not yet opened a vault or recorded sync history, exposed **Other sync options** during unfinished setup in Settings → Sync, preserved queued local edits across the switch, cleared prior destination credentials without signing out the shared account, and guarded against stale cloud responses overwriting a newly chosen destination.

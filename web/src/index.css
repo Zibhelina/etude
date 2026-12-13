@@ -1057,43 +1057,9 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
   color: var(--muted-foreground);
 }
 /* ---------------------------------------------------------------- Shell: sidebar and phone tab island */
-/* The island: the page fades to the background over the 1.75rem above it and is solid from the pill's top
-   edge down, so rows scrolling underneath never show beside the pill or around the Ask circle. */
-.score-island::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: calc(100% + 1.75rem);
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    color-mix(in oklab, var(--background) 8%, transparent) 0.35rem,
-    color-mix(in oklab, var(--background) 28%, transparent) 0.75rem,
-    color-mix(in oklab, var(--background) 56%, transparent) 1.15rem,
-    color-mix(in oklab, var(--background) 82%, transparent) 1.55rem,
-    color-mix(in oklab, var(--background) 95%, transparent) 1.9rem,
-    var(--background) calc(1.75rem + 0.625rem)
-  );
-  pointer-events: none;
-}
-.score-island > * { position: relative; }
 /* While the on-screen keyboard is up in the phone apps (native-shell.ts sets data-keyboard), the tab island
    steps aside: the page above the keyboard is short, and the island would sit right on the field. */
 html[data-keyboard="open"] [data-shell-tabs] { display: none; }
-.score-capsule {
-  background: color-mix(in oklab, var(--card) 92%, transparent);
-  backdrop-filter: blur(14px);
-  border-color: color-mix(in oklab, var(--foreground) 9%, transparent);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.07), 0 6px 14px -4px rgb(0 0 0 / 0.10);
-}
-.dark .score-capsule {
-  background: color-mix(in oklab, var(--card) 94%, var(--foreground) 6%);
-  border-color: color-mix(in oklab, var(--card) 80%, var(--foreground) 20%);
-  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.42), 0 2px 4px rgb(0 0 0 / 0.38), 0 8px 18px -6px rgb(0 0 0 / 0.42);
-}
-/* The current tab sits on its own chip: the page colour with a soft lift in light themes, a lighter grey in dark. */
-.score-tab.is-on { background: var(--background); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px color-mix(in oklab, var(--foreground) 5%, transparent); }
-.dark .score-tab.is-on { background: color-mix(in oklab, var(--card) 88%, var(--foreground) 12%); box-shadow: none; }
 /* Sidebar group labels (Study, Make): small caps in a faint ink. */
 .shell-group-label {
   font-size: 11px;

@@ -1,8 +1,6 @@
 # Etude on a phone: "Score"
 
-Below 768 px Etude has its own layout instead of a narrow desktop. The language is called Score because Etude is a practice piece: titles are set like a score, the current place is marked in pink, and the counts carry their meaning in their shape.
-
-Desktop (768 px and up) is unchanged. Every phone-only branch goes through `usePhone()` (`web/src/lib/phone.ts`) or a `max-md:` class, so the two can't drift into each other.
+Etude chooses the phone layout by device at startup. A narrow desktop window keeps the desktop sidebar. Use `?device=phone` to preview the phone layout in a browser and `?device=auto` to restore detection.
 
 ## Rules
 
@@ -12,7 +10,7 @@ Desktop (768 px and up) is unchanged. Every phone-only branch goes through `useP
 - **Tap to open, hold for the rest.** Deck rows open on tap; press and hold (450 ms, `useLongPress`) opens an action sheet with Practice, Practice ahead, Rename, Move to…, Move up/down, Out one level, Make it a deck of its own. In Browse, holding a row starts selection; then taps select, and the bulk bar appears. No grips, ⋯ or checkboxes sit on rows by default.
 - **Thumb zone.** Primary actions are 52 px pills at the bottom: Practice everything, Check, the four ratings, Go again / Next. Undo sits beside Check. Bury, suspend and edit move from the study header into a sheet behind ⋯.
 - **Sheets, not menus.** `ActionSheet` is one rounded surface from the bottom: grab handle, serif title, a line of context, grouped rows. Swipe down or tap outside to close.
-- **Navigation.** A floating capsule with four tabs (Decks, Browse, Stats, More) and the ε in its own disc beside it, which opens Ask Etude. Inactive tabs are icons only; the active one opens up into a pill with a pink icon and its name. The list scrolls under both behind a short fade. More holds Card types, Market, Settings, import and the update.
+- **Navigation.** Every phone shows Home, Decks, Notes and More in the bottom bar. More opens Browse, Stats, Agenda, Card types, Market, the assistant and Settings. Desktop sidebar preferences only affect desktop navigation.
 - **Titles fold.** `PhoneTitle` puts the big title in the page; when it scrolls away a slim bar fades in with the same title (and the back chevron on deck pages).
 - **Toasts** sit at the bottom above the tab bar or the study controls.
 
@@ -20,10 +18,10 @@ Desktop (768 px and up) is unchanged. Every phone-only branch goes through `useP
 
 | File | What |
 |---|---|
-| `web/src/lib/phone.ts` | `usePhone()` (below 768 px), `useLongPress()` |
+| `web/src/lib/phone.ts` | `usePhone()` (from `lib/device.ts`), `useLongPress()` |
 | `web/src/components/phone-shell.tsx` | `PhoneTabBar`, `PhoneTitle`, `PhoneIconButton`, `ActionSheet`, `Tally`, `Mark` |
 | `web/src/components/phone-decks.tsx` | Phone Decks: Today card, `DeckList` (also used for subdecks), rows |
-| `web/src/pages/more.tsx` | The More tab (redirects to Settings on wide screens) |
+| `web/src/pages/more.tsx` | The More tab |
 | `web/src/index.css` | `score-*` utilities and classes |
 
 Pages that keep their desktop structure on a phone (Stats, Settings, Market, Card types, deck Options/Manage) only take the serif title (`PHONE_H1`) and the safe-area padding.

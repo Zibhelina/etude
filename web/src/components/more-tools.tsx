@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { openOutside } from "@/lib/account";
 import { announceDataChange } from "@/lib/agent-events";
 import { api } from "@/lib/api";
+import { isPhone } from "@/lib/device";
 import { useI18n } from "@/lib/i18n";
 import { canShowPurchases } from "@/lib/platform";
 import { navigate } from "@/lib/router";
@@ -35,7 +36,7 @@ export function useMoreTools(hidden: readonly SidebarRoute[], go: (route: Sideba
     { id: "import", label: t("decks.common.import"), icon: <Upload />, select: pick },
     { id: "customize", label: t("shell.more.customize"), icon: <SlidersHorizontal />, select: () => navigate("/settings#navigation", { top: true }) },
     { id: "help", label: t("shell.more.help"), icon: <CircleHelp />, select: () => setHelp(true) },
-  ];
+  ].filter((action) => !isPhone() || action.id !== "customize");
   const dialog = help && <HelpDialog close={() => setHelp(false)} restore={() => invoker.current?.focus()} />;
   return { tools, actions, invoker, help, dialog };
 }

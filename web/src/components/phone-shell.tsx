@@ -1,39 +1,19 @@
 // Only phones get the dock (lib/device.ts), at any width; a narrow desktop window keeps the sidebar.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { HomeIcon, LibraryIcon, MarketIcon, MoreIcon, NotesIcon, StatsIcon } from "@/components/nav-icons";
+import { HomeIcon, LibraryIcon, MoreIcon, NotesIcon } from "@/components/nav-icons";
 import { DOCK_ROUTES, dockIndex, shellDestination } from "@/lib/shell-navigation";
-import { useCompactNavigation } from "@/lib/sidebar-prefs";
 import { useSyncProblem } from "@/lib/use-sync-problem";
 import { preloadRoute } from "@/lib/lazy-pages";
 import "./phone-navigation.css";
-import { MyAvatar } from "@/components/avatar";
-import { Logo } from "@/components/logo";
-import { useMinimiFaces } from "@/components/minimi-faces";
-import { useMinimiFace } from "@/lib/minimi-face";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { useI18n } from "@/lib/i18n";
 
-// In the original dock, Browse and Card types light the Decks tab. "You" is your picture alone.
-const TABS = [
-  { to: "/", label: "Decks", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p: string) => p === "/" || p === "/deck" || p === "/browse" || p.startsWith("/types") },
-  { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p: string) => p === "/stats" },
-  { to: "/market", label: "Market", icon: MarketIcon, match: (p: string) => p === "/market" },
-  { to: "/settings", label: "You", labelKey: "shell.nav.you", icon: null, match: (p: string) => p === "/settings" || p === "/more" },
-];
-
-interface TabBarProps { path: string; updateDot: boolean; fun?: boolean; onAsk?(): void }
-
-export function PhoneTabBar(props: TabBarProps) {
-  const compact = useCompactNavigation();
-  return compact ? <CompactDock {...props} /> : <LegacyDock {...props} />;
-}
-
 const dockLabels = ["shell.nav.home", "shell.nav.library", "shell.nav.notebook", "shell.more.title"];
 const dockIcons = [HomeIcon, LibraryIcon, NotesIcon, MoreIcon];
 
-function CompactDock({ path, updateDot }: TabBarProps) {
+export function PhoneTabBar({ path, updateDot }: { path: string; updateDot: boolean }) {
   const { t } = useI18n();
   const problem = useSyncProblem();
   const active = dockIndex(path);
@@ -70,62 +50,6 @@ function CompactDock({ path, updateDot }: TabBarProps) {
             </button>
           );
         })}
-      </div>
-    </nav>
-  );
-}
-
-/** Upgrades retain the original tab island and optional, readiness-gated Ask launcher. */
-function LegacyDock({ path, updateDot, fun, onAsk }: TabBarProps) {
-  const { t } = useI18n();
-  const face = useMinimiFace();
-  const faces = useMinimiFaces();
-  return (
-    <nav aria-label={t("shell.nav.mainAria")} data-shell-tabs className="score-island pointer-events-none fixed inset-x-0 bottom-0 z-20 desktop:hidden">
-      <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2.5 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-[359px]:gap-2 max-[359px]:px-3">
-        <div className="score-capsule flex min-w-0 flex-1 items-center rounded-full border p-[5px]">
-          {TABS.map((tab) => {
-            const on = tab.match(path);
-            if (!tab.icon)
-              return (
-                <button
-                  key={tab.to}
-                  onClick={() => navigate(shellDestination(tab.to))}
-                  aria-current={on ? "page" : undefined}
-                  aria-label={t("shell.phone.youAndSettingsAria")}
-                  data-tab-you
-                  className="score-tab relative flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full active:scale-95 motion-reduce:transition-none"
-                >
-                  <span className={cn("relative block size-10 shrink-0 rounded-full transition-shadow duration-200", on ? "shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--foreground)]" : "shadow-[0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_14%,transparent)]")}>
-                    <MyAvatar size={40} />
-                    {updateDot && <span data-update-dot aria-label={t("shell.update.availableAria")} className="absolute top-0 right-0 size-2.5 rounded-full bg-highlight ring-2 ring-card" />}
-                  </span>
-                </button>
-              );
-            const tabLabel = tab.labelKey ? t(tab.labelKey) : tab.label;
-            return (
-              <button
-                key={tab.to}
-                onClick={() => navigate(shellDestination(tab.to))}
-                aria-current={on ? "page" : undefined}
-                aria-label={tabLabel}
-                className={cn(
-                  "score-tab relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-[650] text-muted-foreground transition-[background-color,color,box-shadow] duration-200 active:scale-95 motion-reduce:transition-none",
-                  on && "is-on text-foreground",
-                )}
-              >
-                <span className="relative">
-                  <tab.icon className="size-[22px]" />
-                </span>
-                <span className="max-w-full truncate leading-tight">{tabLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-        {onAsk && <button onClick={onAsk} {...(fun ? { onPointerDown: faces.onPointerDown, onContextMenu: faces.onContextMenu } : {})} aria-label={fun ? t("shell.phone.askMinimiAria") : t("shell.phone.askEtudeAria")} data-agent-launcher className="score-capsule touch-none select-none [-webkit-touch-callout:none] flex size-[58px] shrink-0 items-center justify-center overflow-hidden rounded-full border transition-transform active:scale-95">
-          {fun ? <img src={face} alt="" className="size-full object-cover" draggable={false} /> : <Logo className="size-[28px]" />}
-        </button>}
-        {onAsk && faces.node}
       </div>
     </nav>
   );

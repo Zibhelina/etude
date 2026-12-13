@@ -90,7 +90,7 @@ function useCollectionLaunch(skip: boolean, phone: boolean) {
         else markDesktopHomeMigrationDone();
       }
       setReady(true);
-      if (settings.status !== "fulfilled" || settings.value.isFreshInstall !== true || settings.value.navigationPending !== true) return;
+      if (phone || settings.status !== "fulfilled" || settings.value.isFreshInstall !== true || settings.value.navigationPending !== true) return;
       if (!isLocal() && !/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i.test(location.hostname)) return;
       // One atomic claim across windows. Recheck local customization *after* the server answers.
       const claim = await api.claimNavigationDefaults().catch(() => null);
@@ -859,7 +859,7 @@ export function App() {
               onOpen={handleAgentOpen}
             />
           )}
-          {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun && path !== "/start"} onAsk={canLaunch && !minimiOff ? handleAgentOpen : undefined} />}
+          {phone && <PhoneTabBar path={path} updateDot={updateDot} />}
         </div>
       )}
       {path !== "/embed" && <LazyDockHostGate workbenchActive={onWorkbench} onChanged={handleDataChanged} />}

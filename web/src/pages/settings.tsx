@@ -220,8 +220,7 @@ function searchHits(q: string) {
   const w = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   if (!w.length) return [];
   return INDEX.filter((e) => desktopApp() || !["The etude command", "Use with an AI agent", "Logs"].includes(e.label))
-    // Notes isn't on phones yet, nor its file editor's keys or desktop sidebar shortcuts. Plugins are desktop and web only.
-    .filter((e) => !isPhone() || (e.label !== "Vim keys" && e.label !== "Notes files" && e.label !== "Anywhere"))
+    .filter((e) => !isPhone() || !["Vim keys", "Notes files", "Anywhere", "Customize navigation"].includes(e.label))
     .filter((e) => !isNativeApp() || e.g !== "plugins")
     .filter((e) => canShowPurchases() || e.label !== "Selling decks")
     .filter((e) => {

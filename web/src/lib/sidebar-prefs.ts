@@ -335,7 +335,7 @@ function samePrefs(a: SidebarPrefs, b: SidebarPrefs): boolean {
 
 // The saved workspace is the visibility snapshot. Neither a temporary expansion nor
 // opting into the compact defaults rewrites the user's preset, home or layout.
-// After an explicit edit, keep the new shell (including its phone dock) but use
+// After an explicit edit, keep the compact sidebar but use
 // the edited workspace instead of projecting the three default routes.
 type Navigation = "classic" | "compact" | "customized";
 function readNavigation(): Navigation {

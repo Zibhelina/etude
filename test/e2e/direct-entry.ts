@@ -86,3 +86,28 @@ await withLaunch(async ({ page, base, e }) => {
   await page.getByText('Add a card to Reading').waitFor();
 });
 console.log('ok: upgrade preserves navigation and explicit URLs');
+
+await withLaunch(async ({ page, base, e }) => {
+  // An existing collection has no pending defaults and no compact sidebar preference.
+  e.db.claimNavigationDefaults();
+  await page.goto(base + '?library=1');
+  const dock = page.locator('[data-phone-dock]');
+  await dock.waitFor();
+  assert.deepEqual(await dock.locator('[data-dock-tab]').allTextContents(), ['Home', 'Decks', 'Notes', 'More']);
+  await dock.locator('[data-dock-tab=notes]').click();
+  await page.waitForURL(/\/notes(?:\?|$)/);
+  await dock.locator('[data-dock-tab=notes][aria-current=page]').waitFor();
+  await dock.locator('[data-dock-tab=more]').click();
+  await page.locator('[data-more-action=settings]').waitFor();
+  for (const action of ['/stats', '/market', '/agents']) {
+    assert.ok(await page.locator(`[data-more-action="${action}"]`).isVisible());
+  }
+  assert.equal(await page.locator('[data-more-action=customize]').count(), 0);
+  await page.locator('[data-more-action=settings]').click();
+  await page.locator('[data-settings-mode=phone] input[type=search]').fill('Customize navigation');
+  assert.equal(await page.getByText('Customize navigation', { exact: true }).count(), 0);
+  await page.goto(base + 'settings#appearance');
+  await page.locator('[data-settings-mode=phone] [data-group=appearance]').waitFor();
+  assert.equal(await page.locator('#compact-navigation, #show-all-tools').count(), 0);
+}, 390);
+console.log('ok: existing phone installs reach Notes independently of desktop navigation');

@@ -344,8 +344,12 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
         />
       )}
 
-      {!editing && <NavigationBlock phone={phone} />}
-      {!editing && !phone && <WorkspaceSidebarBlock />}
+      {!editing && !phone && (
+        <>
+          <NavigationBlock />
+          <WorkspaceSidebarBlock />
+        </>
+      )}
       {!editing && <SoundsBlock />}
       {!editing && <ReduceMotionBlock />}
       {!editing && <LanguageBlock />}
@@ -618,7 +622,7 @@ const SIDEBAR_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?:
   "/market": MarketIcon,
 };
 
-function NavigationBlock({ phone }: { phone: boolean }) {
+function NavigationBlock() {
   const { t } = useI18n();
   const compact = useCompactNavigation();
   const showAll = useShowAllTools();
@@ -629,13 +633,11 @@ function NavigationBlock({ phone }: { phone: boolean }) {
         description={t("settings.appearance.navigation.compactHint")}
         aside={<BigSwitch id="compact-navigation" checked={compact} onCheckedChange={setCompactNavigation} />}
       />
-      {!phone && (
-        <Block
-          title={<label htmlFor="show-all-tools">{t("settings.appearance.navigation.showAll")}</label>}
-          description={t("settings.appearance.navigation.showAllHint")}
-          aside={<BigSwitch id="show-all-tools" checked={showAll} onCheckedChange={setShowAllTools} />}
-        />
-      )}
+      <Block
+        title={<label htmlFor="show-all-tools">{t("settings.appearance.navigation.showAll")}</label>}
+        description={t("settings.appearance.navigation.showAllHint")}
+        aside={<BigSwitch id="show-all-tools" checked={showAll} onCheckedChange={setShowAllTools} />}
+      />
     </>
   );
 }

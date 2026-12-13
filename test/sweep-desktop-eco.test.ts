@@ -439,18 +439,20 @@ test("preview server survives malformed paths and preserves query strings on red
   writeFileSync(join(dir, "dist", "index.html"), "home");
   copyFileSync(join(root, "site/tools/serve.mjs"), join(dir, "tools/serve.mjs"));
   const child = spawn(process.execPath, ["tools/serve.mjs", "0"], { cwd: dir });
-  t.after(async () => {
+  try {
+    const [data] = await once(child.stdout, "data", { signal: AbortSignal.timeout(5000) });
+    const base = String(data).trim();
+    for (const path of ["", "etude/"]) assert.equal(await (await fetch(base + path)).text(), "home");
+    assert.equal((await fetch(base + "%")).status, 400);
+    const result = await fetch(base + "etude/docs?q=study", { redirect: "manual" });
+    assert.equal(result.status, 301);
+    assert.equal(result.headers.get("location"), "/etude/docs/?q=study");
+  } finally {
+    // Windows locks the child's working directory until it exits. Stop it before scratch's cleanup hook.
     if (child.exitCode == null && child.signalCode == null) {
       const done = once(child, "close");
       child.kill();
       await done;
     }
-  });
-  const [data] = await once(child.stdout, "data", { signal: AbortSignal.timeout(5000) });
-  const base = String(data).trim();
-  for (const path of ["", "etude/"]) assert.equal(await (await fetch(base + path)).text(), "home");
-  assert.equal((await fetch(base + "%")).status, 400);
-  const result = await fetch(base + "etude/docs?q=study", { redirect: "manual" });
-  assert.equal(result.status, 301);
-  assert.equal(result.headers.get("location"), "/etude/docs/?q=study");
+  }
 });

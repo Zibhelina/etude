@@ -917,13 +917,14 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
                 </tr>
               </thead>
               <tbody data-rows-fade>
-                {topSpacerH > 0 && <tr aria-hidden><td colSpan={visibleCols.length + 1} style={{ height: topSpacerH }} /></tr>}
+                {/* Spacers only set height. A colSpan would recreate columns hidden by container queries. */}
+                {topSpacerH > 0 && <tr aria-hidden><td style={{ height: topSpacerH }} /></tr>}
                 {visibleItems.map((r) => (
                   <TableRow key={r.itemId} r={r} typeName={typeName.get(r.type) ?? r.type} icon={iconOf(r.deck)}
                     words={words} active={(selected ?? cursor) === r.itemId} checked={checked.has(r.itemId)} selecting={selecting}
                     dirty={dirtyId === r.itemId} order={order} onOpen={open} onToggle={toggle} />
                 ))}
-                {bottomSpacerH > 0 && <tr aria-hidden><td colSpan={visibleCols.length + 1} style={{ height: bottomSpacerH }} /></tr>}
+                {bottomSpacerH > 0 && <tr aria-hidden><td style={{ height: bottomSpacerH }} /></tr>}
               </tbody>
             </table>
           )}

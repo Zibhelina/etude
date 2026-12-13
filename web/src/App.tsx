@@ -528,15 +528,17 @@ export function App() {
   const onEtudex = !phone && isEtudexPath(path);
   const onWorkbench = onNotes || onEtudex;
   const showAgentPanel = agent.open && !onEtudex;
+  const narrow = useMedia(NARROW);
+  const railOnly = useMedia(RAIL_ONLY);
+  const agentCramped = useMedia("(max-width: 719px)");
+  const dockedDesktopPanel = !phone && !agentCramped;
   const prevShowAgentRef = useRef(showAgentPanel);
   useEffect(() => {
     if (prevShowAgentRef.current !== showAgentPanel) {
       prevShowAgentRef.current = showAgentPanel;
-      pulseShellMotion(220);
+      if (showAgentPanel || !dockedDesktopPanel || narrow) pulseShellMotion(180);
     }
-  }, [showAgentPanel]);
-  const narrow = useMedia(NARROW);
-  const railOnly = useMedia(RAIL_ONLY);
+  }, [showAgentPanel, dockedDesktopPanel, narrow]);
   const [sbMode, setSbMode] = useSidebar((showAgentPanel && narrow) || railOnly);
   useEffect(() => void loadFunMode(), []);
   useEffect(() => void loadHoliday(), []);
@@ -676,7 +678,9 @@ export function App() {
   useEffect(() => {
     if (dataKey > 0) refreshSidebarDueBadge();
   }, [dataKey]);
-  const panelPresence = usePresence(showAgentPanel, EXIT_MS.drawer);
+  const panelPresence = usePresence(showAgentPanel, dockedDesktopPanel ? 0 : EXIT_MS.drawer);
+  const panelMounted = dockedDesktopPanel ? showAgentPanel : panelPresence.mounted;
+  const panelClosing = dockedDesktopPanel ? false : panelPresence.closing;
   const launcherVisible = canLaunch && !agent.open && !onEtudex && !phone && !minimiOff && path !== "/course" && !seated;
   const launcherPresence = usePresence(launcherVisible, 160);
   const shellRendered = !pendingHome && !awaitingDesktopMigration && path !== "/embed" && !fullStudy;
@@ -776,7 +780,7 @@ export function App() {
           data-shell-root
           className="flex min-h-dvh"
           data-agent-open={showAgentPanel}
-          style={{ "--agent-offset": !onEtudex && panelPresence.mounted ? `${agent.width}px` : "0px" } as React.CSSProperties}
+          style={{ "--agent-offset": !onEtudex && panelMounted ? `${agent.width}px` : "0px" } as React.CSSProperties}
         >
           {!phone && <Sidebar path={path === "/etudex" ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
           {!phone && sbMode === "none" && <SidebarEdge onMode={setSbMode} />}
@@ -813,10 +817,10 @@ export function App() {
             {!phone && <EtudexWorkbenchHost active={onEtudex} />}
           </main>
           </ScreenDataKey.Provider>
-          {!onEtudex && panelPresence.mounted && (
+          {!onEtudex && panelMounted && (
             <Suspense fallback={null}>
               <LazyAgentPanel
-                closing={panelPresence.closing}
+                closing={panelClosing}
                 animateOpen={shellHydratedRef.current}
                 presenceProps={panelPresence.props}
                 onProfile={setChatWith}
@@ -827,7 +831,7 @@ export function App() {
               />
             </Suspense>
           )}
-          {!onEtudex && !panelPresence.mounted && !phone && !minimiOff && path !== "/course" && seated && (
+          {!onEtudex && !panelMounted && !phone && !minimiOff && path !== "/course" && seated && (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={handleToggleMini} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
               {miniPresence.mounted && (

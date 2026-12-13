@@ -570,8 +570,8 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
       className={cn(
         "csb",
         inFlyout && "in-drawer !m-0 !h-full !w-full !rounded-none !border-0 !bg-transparent !pr-0",
-        !inFlyout && !embedded && !overlay && "!my-2.5 !ml-2.5 !w-[272px] overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] !bg-[var(--et-tile-bg)] !pr-0",
-        !inFlyout && overlay && "is-overlay !w-[min(288px,86%)] rounded-r-[22px] border-r border-[var(--et-glass-border)] !bg-[var(--et-glass-bg-strong)] backdrop-blur-[20px]",
+        !inFlyout && !embedded && !overlay && "!m-0 !h-full !w-full overflow-hidden rounded-none border-r border-[var(--et-tile-border)] !bg-[var(--et-tile-bg)] !pr-0",
+        !inFlyout && overlay && "is-overlay !w-full rounded-none border-r border-[var(--et-glass-border)] !bg-[var(--et-glass-bg-strong)] backdrop-blur-[20px]",
         embedded && "is-embedded",
       )}
       data-chat-sidebar

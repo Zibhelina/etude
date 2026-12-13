@@ -1845,52 +1845,35 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     resizeCleanupRef.current = stop;
   };
 
-  // Mount at width 0 so heavy CodeMirror/chat mount completes before frame 1 of the dock slide (no forced sync layout read).
+  // Docked desktop commits flex width synchronously on mount/unmount (zero lag on close); inner surface enters on GPU.
   const skipIntro = !animateOpen || prefersReducedMotion();
-  const [entered, setEntered] = useState(skipIntro);
   const [settled, setSettled] = useState(skipIntro);
   useEffect(() => {
-    if (entered) return;
-    pulseShellMotion(300);
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => setEntered(true));
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
-  }, [entered]);
+    if (!dockedDesktop || settled) return;
+    pulseShellMotion(160);
+    const id = setTimeout(() => setSettled(true), 260);
+    return () => clearTimeout(id);
+  }, [dockedDesktop, settled]);
   useEffect(() => {
-    if (closing) pulseShellMotion(240);
+    if (closing) pulseShellMotion(220);
   }, [closing]);
 
-  const isDockOpen = entered && !closing;
-  const isDockSettled = settled && isDockOpen;
-  useEffect(() => {
-    if (!dockedDesktop || !isDockOpen) {
-      if (settled && !isDockOpen) setSettled(false);
-      return;
-    }
-    if (settled) return;
-    const id = setTimeout(() => setSettled(true), 340);
-    return () => clearTimeout(id);
-  }, [dockedDesktop, isDockOpen, settled]);
+  const isDockSettled = settled && !closing;
 
   return (
     <div
       ref={panel}
       className={dockedDesktop ? "agent-panel-slot" : "contents"}
       style={dockedDesktop ? ({ "--ap-w": `${shown}px` } as CSSProperties) : undefined}
-      data-open={dockedDesktop && isDockOpen ? "" : undefined}
+      data-open={dockedDesktop && !closing ? "" : undefined}
       data-settled={dockedDesktop && isDockSettled ? "" : undefined}
       data-resizing={dockedDesktop && resizing ? "" : undefined}
       aria-hidden={dockedDesktop ? presenceProps?.["aria-hidden"] : undefined}
       inert={dockedDesktop ? presenceProps?.inert : undefined}
-      onTransitionEnd={
+      onAnimationEnd={
         dockedDesktop
           ? (e) => {
-              if (e.target === e.currentTarget && e.propertyName === "width" && isDockOpen) setSettled(true);
+              if (e.target === panelBodyRef.current && e.animationName === "agent-dock-in") setSettled(true);
             }
           : undefined
       }
@@ -1962,7 +1945,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
           </RoundButton>
         )}
       </div>
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {tabs.filter((t) => mountedTabs.has(t.key)).map((t) => (
           <ChatTab key={t.key} tab={t} active={t.key === active} closing={closing} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
         ))}
@@ -2212,7 +2195,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
       data-chat={conv?.id ?? ""}
       aria-hidden={(!active && !docked) || undefined}
       className={cn(
-        "flex min-h-0 flex-1",
+        "flex min-h-0 flex-1 overflow-hidden",
         active || docked ? "relative" : "pointer-events-none invisible absolute inset-0 -z-10",
         dragging && "outline-2 -outline-offset-2 outline-ring/60",
       )}

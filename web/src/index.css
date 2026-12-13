@@ -917,10 +917,6 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
   overflow: hidden;
   transition: none;
 }
-.agent-panel-slot[data-open] {
-  width: var(--ap-w, 428px);
-  transition: none;
-}
 .agent-panel-slot[data-settled] {
   overflow: visible;
   transition: none;
@@ -933,21 +929,13 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
   width: var(--ap-w, 428px);
   height: 100dvh;
   flex: none;
-  opacity: 0;
-  transform: translate3d(20px, 0, 0);
-  transition:
-    transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 120ms ease;
 }
-.agent-panel-slot[data-open] > .achat {
-  opacity: 1;
-  transform: none;
-  transition:
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 150ms ease;
+.agent-panel-slot:not([data-settled]) > .achat {
+  animation: agent-dock-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
-.agent-panel-slot[data-settled] > .achat {
-  will-change: auto;
+@keyframes agent-dock-in {
+  from { opacity: 0; transform: translate3d(12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes agent-panel-in { from { transform: translate3d(28px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -1026,7 +1014,7 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
 @keyframes agent-breathe { 50% { transform: scaleY(1.025) translateY(-1px); } }
 .agent-breathe { transform-origin: 50% 100%; animation: agent-breathe 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .agent-launcher-enter, .agent-launcher-exit, .agent-panel-in, .agent-panel-out, .agent-sheet-in, .agent-sheet-out, .agent-rise, .agent-user-launch, .agent-breathe { animation: none; }
+  .agent-launcher-enter, .agent-launcher-exit, .agent-panel-in, .agent-panel-out, .agent-panel-slot:not([data-settled]) > .achat, .agent-sheet-in, .agent-sheet-out, .agent-rise, .agent-user-launch, .agent-breathe { animation: none; }
   .agent-panel-slot, .agent-panel-slot > .achat, .agent-coin-rotor, .agent-coin-tilt { transition: none; }
 }
 .agent-prose { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }

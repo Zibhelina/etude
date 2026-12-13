@@ -1,3 +1,40 @@
+/* Tutorial invitation and lesson reader */
+.wrap.learn-band, .lesson-layout {
+  display: grid; align-items: center; gap: clamp(2rem, 5vw, 5rem);
+  grid-template-columns: 1.2fr 1fr;
+}
+.wrap.learn-band { padding-block: clamp(3rem, 7vw, 7rem); }
+.learn-band .sec-h2 { max-width: 13ch; margin: 0 0 1.5rem; text-wrap: balance; }
+.moon-card {
+  display: flex; align-items: center; justify-content: center; gap: 1.5rem;
+  padding: 2.5rem 1.5rem; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card); transform: rotate(-3deg); font-size: clamp(.95rem, 1.35vw, 1.2rem);
+}
+.moon-card svg { width: 20%; flex: none; color: var(--brand); }
+.moon-card em { display: block; font: italic 2.5rem/1.2 KaTeX_Main, serif; margin-top: .5rem; }
+.wrap.lessons { padding-block: clamp(3rem, 6vw, 6rem); }
+.lessons h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 550; letter-spacing: -.055em; margin: 0 0 2rem; }
+.lesson-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 27%); align-items: start; }
+.lessons nav { grid-column: 2; grid-row: 1; font-size: .95rem; }
+.lessons ul { list-style: none; padding: 0; margin: 0; }
+.lessons nav li { padding: .65rem 0; border-bottom: 1px solid var(--border); color: var(--secondary-ink); }
+.lessons nav a { color: var(--brand); font-weight: 600; }
+.lessons nav a:hover { text-decoration: underline; }
+.lessons nav h2 { margin: 2rem 0 .5rem; font-size: 1rem; }
+.lesson-content article { scroll-margin-top: 6rem; line-height: 1.65; }
+.lesson-content article + article { margin-top: 4rem; border-top: 1px solid var(--border); padding-top: 2rem; }
+.lesson-content h2 { margin: 0 0 1rem; font-size: clamp(1.6rem, 3vw, 2rem); line-height: 1.2; letter-spacing: -.035em; font-weight: 550; }
+.lesson-content video { display: block; width: 100%; aspect-ratio: 16/9; background: black; border-radius: var(--radius); margin: 1.5rem 0; }
+.lesson-content h3 { margin: 1.75rem 0 .5rem; font-size: 1.2rem; }
+.lesson-content p { max-width: 68ch; margin: .75rem 0; color: var(--secondary-ink); }
+.lesson-content table { width: 100%; text-align: left; border-collapse: collapse; margin: 1rem 0; }
+.lesson-content :is(th, td) { border-bottom: 1px solid var(--border); padding: .5rem .75rem .5rem 0; vertical-align: top; }
+@media (max-width: 760px) {
+  .wrap.learn-band, .lesson-layout { grid-template-columns: minmax(0, 1fr); }
+  .lessons nav { grid-column: auto; grid-row: 2; }
+  .moon-card { margin-inline: .5rem; padding: 1.5rem 1rem; gap: 1rem; }
+}
+
 /* Etude website — Editorial Gallery surface (inspired by Notion's clarity, whitespace, and museum oil-painting framing)
    paired with 100% REAL 2× Retina screenshots of Etude v3.5.5, live playable card runtime, and zero box-in-box clutter. */
 

@@ -16,6 +16,7 @@ import { builtinTheme, DEFAULT_ACCENT } from "../src/core/themes.ts";
 import { JSDOM } from "jsdom";
 import { COMMANDS } from "../src/cli/registry.ts";
 import { head, modified, origin, writeSitemap } from "./seo.ts";
+import { tutorials } from "./tutorials.ts";
 import { checkPublicContent } from "./public-content.ts";
 import { buildDocsSite, type BuiltDocsResult } from "./docs-build.ts";
 
@@ -207,7 +208,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     </div>
     <div><h4 aria-level="2">${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="app/">${attr(l.webApp)}</a></li></ul></div>
     <div class="footer-compare"><h4 aria-level="2">${attr(f.compare ?? "Comparar")}</h4><ul><li><a href="compare">${attr(l.compareAll ?? "Ver comparativo")}</a></li><li><a href="for">${attr(l.studyGuides ?? "Guias de estudo")}</a></li><li><a href="vs/anki">${attr(l.vsAnki ?? "Etude vs Anki")}</a></li><li><a href="vs/remnote">${attr(l.vsRemnote ?? "Etude vs RemNote")}</a></li><li><a href="vs/quizlet">${attr(l.vsQuizlet ?? "Etude vs Quizlet")}</a></li><li><a href="vs/notion">${attr(l.vsNotion ?? "Etude vs Notion")}</a></li><li><a href="vs/obsidian">${attr(l.vsObsidian ?? "Etude vs Obsidian")}</a></li></ul></div>
-    <div><h4 aria-level="2">${attr(f.docs)}</h4><ul><li><a href="docs/">${attr(l.docsHome ?? "Documentação (EN)")}</a></li><li><a href="docs/quickstart">${attr(l.quickstart ?? "Início rápido")}</a></li><li><a href="docs/card-types">${attr(l.cardTypes)}</a></li><li><a href="docs/packs">${attr(l.packs)}</a></li><li><a href="docs/cli">${attr(l.cliRef)}</a></li><li><a href="docs/mcp">${attr(l.mcp ?? "Servidor MCP")}</a></li><li><a href="llms.txt">llms.txt</a></li><li><a href="llms-full.txt">llms-full.txt</a></li></ul></div>
+    <div><h4 aria-level="2">${attr(f.docs)}</h4><ul><li><a href="docs/">${attr(l.docsHome ?? "Documentação (EN)")}</a></li><li><a href="tutorials">Tutoriais</a></li><li><a href="docs/quickstart">${attr(l.quickstart ?? "Início rápido")}</a></li><li><a href="docs/card-types">${attr(l.cardTypes)}</a></li><li><a href="docs/packs">${attr(l.packs)}</a></li><li><a href="docs/cli">${attr(l.cliRef)}</a></li><li><a href="docs/mcp">${attr(l.mcp ?? "Servidor MCP")}</a></li><li><a href="llms.txt">llms.txt</a></li><li><a href="llms-full.txt">llms-full.txt</a></li></ul></div>
     <div><h4 aria-level="2">${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
     <div><h4 aria-level="2">${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="terms">${attr(l.terms)}</a></li><li><a href="privacy">${attr(l.privacy)}</a></li><li><a href="refunds">${attr(l.refunds)}</a></li><li><a href="creators">${attr(l.creators)}</a></li></ul></div>
     <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo</span><span>${f.madeWith}</span></div>
@@ -258,7 +259,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     if (locP) {
       next = next
         .replace(/\bhref="\.\/(#[^"]*)?"/g, (_, hash) => `href="${locP}${hash ?? ""}"`)
-        .replace(/\bhref="(download\.html|sync|support|compare|for(?:\/[a-z0-9-]+)?|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
+        .replace(/\bhref="(download\.html|sync|support|tutorials|compare|for(?:\/[a-z0-9-]+)?|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
     }
     return next;
   };
@@ -313,6 +314,13 @@ ${updated}
   for (const slug of ["sync", "support"]) {
     const { meta, rest } = frontMatter(readFileSync(join(here, "pages", `${slug}.html`), "utf8"));
     publish(page(slug, meta.title, meta.description, rest), slug, null, `site/pages/${slug}.html`);
+  }
+  for (const loc of [null, ...siteLocales]) {
+    const { title, description, body } = tutorials(here, loc ?? "en");
+    const html = loc
+      ? rewritePagePaths(localizedLayout(localeStrings.get(loc), "tutorials", title, description, body), 1, 0)
+      : page("tutorials", title, description, body);
+    publish(html, "tutorials", loc, "site/tutorials.ts");
   }
   const slugify = (s: string) => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const md = new Marked({

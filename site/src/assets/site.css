@@ -1,17 +1,17 @@
 /* Tutorial invitation and lesson reader */
-.wrap.learn-band, .lesson-layout {
-  display: grid; align-items: center; gap: clamp(2rem, 5vw, 5rem);
-  grid-template-columns: 1.2fr 1fr;
+.wrap.learn-band { padding-block: clamp(2rem, 4vw, 4rem); }
+.learn-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.5rem; }
+.learn-heading .sec-h2 { margin: 0; }
+.learn-covers { display: grid; gap: clamp(.75rem, 1.6vw, 1.5rem); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.learn-covers a { display: block; border-radius: var(--radius); overflow: hidden; }
+.learn-covers img { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .learn-covers img { transition: transform .25s ease; }
+  .learn-covers a:is(:hover, :focus-visible) img { transform: scale(1.035); }
 }
-.wrap.learn-band { padding-block: clamp(3rem, 7vw, 7rem); }
-.learn-band .sec-h2 { max-width: 13ch; margin: 0 0 1.5rem; text-wrap: balance; }
-.moon-card {
-  display: flex; align-items: center; justify-content: center; gap: 1.5rem;
-  padding: 2.5rem 1.5rem; border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--card); transform: rotate(-3deg); font-size: clamp(.95rem, 1.35vw, 1.2rem);
-}
-.moon-card svg { width: 20%; flex: none; color: var(--brand); }
-.moon-card em { display: block; font: italic 2.5rem/1.2 KaTeX_Main, serif; margin-top: .5rem; }
+.lesson-layout { display: grid; gap: clamp(2rem, 5vw, 5rem); }
+.lesson-content ol { padding-inline-start: 1.4rem; }
+.lesson-content li { margin-block: .6rem; }
 .wrap.lessons { padding-block: clamp(3rem, 6vw, 6rem); }
 .lessons h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 550; letter-spacing: -.055em; margin: 0 0 2rem; }
 .lesson-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 27%); align-items: start; }
@@ -30,9 +30,11 @@
 .lesson-content table { width: 100%; text-align: left; border-collapse: collapse; margin: 1rem 0; }
 .lesson-content :is(th, td) { border-bottom: 1px solid var(--border); padding: .5rem .75rem .5rem 0; vertical-align: top; }
 @media (max-width: 760px) {
-  .wrap.learn-band, .lesson-layout { grid-template-columns: minmax(0, 1fr); }
+  .lesson-layout { grid-template-columns: minmax(0, 1fr); }
   .lessons nav { grid-column: auto; grid-row: 2; }
-  .moon-card { margin-inline: .5rem; padding: 1.5rem 1rem; gap: 1rem; }
+  .learn-covers { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 83%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .learn-covers a { scroll-snap-align: start; }
+  .learn-covers a:focus-visible { outline-offset: -3px; }
 }
 
 /* Etude website — Editorial Gallery surface (inspired by Notion's clarity, whitespace, and museum oil-painting framing)

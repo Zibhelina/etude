@@ -104,7 +104,7 @@ function useCollectionLaunch(skip: boolean, phone: boolean) {
 
 const COLLAPSED_KEY = "etude.sidebar.collapsed";
 /** Pages that only show the collection, so a sync that brought changes can reload them safely. */
-const RELOAD_ON_SYNC = new Set(["/start", "/", "/archive", "/deck", "/home", "/stats", "/agenda", "/calendar", "/more"]);
+const RELOAD_ON_SYNC = new Set(["/start", "/", "/deck", "/home", "/stats", "/agenda", "/calendar", "/more"]);
 
 const NARROW = "(max-width: 1279px)";
 /** A desktop window this narrow shows the icon rail, whatever the sidebar was left as (it's still a desktop). Just under the iPad mini's 744, so tablets keep the sidebar they had. */
@@ -308,7 +308,7 @@ const RouteHost = memo(function RouteHost({
     }
     if (path === "/notes") return phone ? <LazyNotesPage id={params.get("id")} /> : null;
     if (path === "/more") return <LazyMorePage />;
-    return <DecksPage key={path} archived={path === "/archive"} />;
+    return <DecksPage key={path} archived={params.get("archive") === "1"} />;
   }, [path, search, phone, t]);
 
   return (
@@ -494,6 +494,9 @@ export function App() {
     resolvedHome !== "/"
       ? resolvedHome
       : null;
+  useLayoutEffect(() => {
+    if (path === "/archive") navigate("/?library=1&archive=1", { replace: true, top: true });
+  }, [path]);
   useLayoutEffect(() => {
     if (initialHomeDone || awaitingDesktopMigration) return;
     initialHomeDone = true;

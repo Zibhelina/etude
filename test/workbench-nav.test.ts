@@ -461,7 +461,7 @@ describe("room-scoped docked drawer visibility", () => {
     assert.equal(drawerForPath("/notes"), "notes");
     assert.equal(drawerForPath("/agents"), "agents");
     assert.equal(drawerForPath("/etudex"), "agents");
-    for (const p of ["/start", "/", "/browse", "/stats", "/agenda", "/archive", "/types", "/market", "/settings", "/study"]) {
+    for (const p of ["/start", "/", "/browse", "/stats", "/agenda", "/types", "/market", "/settings", "/study"]) {
       assert.equal(drawerForPath(p), null);
     }
   });

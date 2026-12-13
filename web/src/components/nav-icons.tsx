@@ -70,14 +70,6 @@ export const StatsIcon = ({ className, strokeWidth }: P) => (
   </Layers>
 );
 
-export const ArchiveIcon = ({ className, strokeWidth }: P) => (
-  <Layers className={className}>
-    <Part strokeWidth={strokeWidth}><path d="M5 8.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5" /></Part>
-    <Part className="ni-arch-lid" strokeWidth={strokeWidth}><rect x="3" y="4" width="18" height="4.5" rx="1.3" /></Part>
-    <Part className="ni-arch-handle" strokeWidth={strokeWidth}><path d="M10 12.5h4" /></Part>
-  </Layers>
-);
-
 /** A page with a folded corner and two lines of writing. */
 export const NotesIcon = ({ className, strokeWidth }: P) => (
   <Layers className={className}>
@@ -173,7 +165,6 @@ export function screenIcon(route: string, className?: string) {
     : path === "/browse" ? BrowseIcon
     : path === "/stats" ? StatsIcon
     : path === "/agenda" || path === "/calendar" ? AgendaIcon
-    : path === "/archive" ? ArchiveIcon
     : path.startsWith("/types") ? TypesIcon
     : path === "/market" ? MarketIcon
     : path === "/settings" ? SettingsIcon

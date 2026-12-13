@@ -85,7 +85,7 @@ describe("sidebar-prefs store", () => {
     syncSidebarPrefsFromStorage();
   });
 
-  it("starts with all 10 items visible, study mode, and /start home", () => {
+  it("starts with all 9 items visible, study mode, and /start home", () => {
     assert.equal(SIDEBAR_ROUTES[0], "/start");
     assert.deepEqual(getHiddenSidebarRoutes(), []);
     assert.deepEqual(getVisibleSidebarRoutes(), [...SIDEBAR_ROUTES]);
@@ -300,7 +300,7 @@ describe("sidebar-prefs store", () => {
       agents: { visible: ["/notes", "/agents"], home: "/agents" },
       calendar: { visible: ["/notes", "/agenda"], home: "/agenda" },
       flashcards: { visible: ["/", "/browse", "/stats", "/market"], home: "/" },
-      notes: { visible: ["/notes", "/archive"], home: "/notes" },
+      notes: { visible: ["/notes"], home: "/notes" },
     };
 
     for (const preset of WORKSPACE_PRESETS) {
@@ -318,18 +318,18 @@ describe("sidebar-prefs store", () => {
     applyWorkspacePreset("agents");
     assert.equal(getWorkspaceMode(), "agents");
 
-    // Adding Archive leaves {notes, agents, archive} -> custom.
-    assert.equal(setSidebarItemVisible("/archive", true), true);
+    // Adding Agenda leaves {notes, agents, agenda} -> custom.
+    assert.equal(setSidebarItemVisible("/agenda", true), true);
     assert.equal(getWorkspaceMode(), "custom");
 
-    // Removing Agents leaves {notes, archive} -> snaps to "notes" preset regardless of toggle order.
+    // Removing Agents leaves {notes, agenda} -> snaps to "calendar" preset regardless of toggle order.
     assert.equal(setSidebarItemVisible("/agents", false), true);
-    assert.equal(getWorkspaceMode(), "notes");
-    assert.equal(store.getItem(WORKSPACE_MODE_KEY), "notes");
+    assert.equal(getWorkspaceMode(), "calendar");
+    assert.equal(store.getItem(WORKSPACE_MODE_KEY), "calendar");
 
     // Toggling from scratch into flashcards preset snaps automatically.
     resetSidebarItems();
-    for (const r of ["/start", "/notes", "/agents", "/agenda", "/archive", "/types"] as SidebarRoute[]) {
+    for (const r of ["/start", "/notes", "/agents", "/agenda", "/types"] as SidebarRoute[]) {
       setSidebarItemVisible(r, false);
     }
     assert.equal(getWorkspaceMode(), "flashcards");
@@ -364,7 +364,7 @@ describe("sidebar-prefs store", () => {
     assert.equal(getWorkspaceHome(), "/stats");
   });
 
-  it("resets all 10 items, study mode, and /start home", () => {
+  it("resets all 9 items, study mode, and /start home", () => {
     applyWorkspacePreset("calendar");
     setSidebarItemVisible("/stats", true);
     assert.equal(getWorkspaceMode(), "custom");
@@ -388,8 +388,8 @@ describe("sidebar-prefs store", () => {
     syncSidebarPrefsFromStorage();
     assert.deepEqual(getHiddenSidebarRoutes(), []);
 
-    // Duplicates, non-strings, and unknown routes are stripped.
-    store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify(["/market", 42, null, "/unknown", "/market"]));
+    // Duplicates, non-strings, removed legacy routes (/archive), and unknown routes are stripped.
+    store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify(["/market", 42, null, "/archive", "/unknown", "/market"]));
     store.setItem(WORKSPACE_MODE_KEY, "study"); // stale mode is ignored
     store.setItem(WORKSPACE_HOME_KEY, "/market"); // hidden home falls back
     syncSidebarPrefsFromStorage();

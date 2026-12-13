@@ -13,10 +13,24 @@ export const isScreenTab = (id: string | null | undefined): id is string => type
 export const isScreenPath = (path: string) => path !== "/notes" && path !== "/agents" && path !== "/etudex" && path !== "/embed";
 
 const KEY = "etude.screens";
+/** Legacy standalone /archive tabs now open the inline Archive section inside Decks. */
+function normalizeScreenRoute(route: string): string {
+  try {
+    return new URL(route, "http://x").pathname === "/archive" ? "/?library=1&archive=1" : route;
+  } catch {
+    return route;
+  }
+}
 function saved(): Record<string, string> {
   try {
     const j = JSON.parse(windowStore.get(KEY) ?? "{}");
-    if (j && typeof j === "object") return Object.fromEntries(Object.entries(j).filter((e): e is [string, string] => typeof e[1] === "string" && isScreenTab(e[0])));
+    if (j && typeof j === "object") {
+      return Object.fromEntries(
+        Object.entries(j)
+          .filter((e): e is [string, string] => typeof e[1] === "string" && isScreenTab(e[0]))
+          .map(([k, v]) => [k, normalizeScreenRoute(v)]),
+      );
+    }
   } catch {}
   return {};
 }
@@ -37,13 +51,15 @@ export const screenTabs = {
   has: (id: string) => id in routes,
   route: (id: string): string | null => routes[id] ?? null,
   create(route: string) {
+    const next = normalizeScreenRoute(route);
     const id = SCREEN_PREFIX + Math.random().toString(36).slice(2, 9);
     young.add(id);
-    set({ ...routes, [id]: route });
+    set({ ...routes, [id]: next });
     return id;
   },
   go(id: string, route: string) {
-    if (routes[id] !== route) set({ ...routes, [id]: route });
+    const next = normalizeScreenRoute(route);
+    if (routes[id] !== next) set({ ...routes, [id]: next });
   },
   /** Forgets the screens whose tabs closed. */
   keep(ids: Set<string>) {
@@ -63,7 +79,6 @@ export const screenOf = (route: string) => {
 const NAMES: Record<string, string> = {
   "/start": "shell.nav.home",
   "/": "shell.nav.library",
-  "/archive": "shell.nav.archive",
   "/browse": "shell.nav.browse",
   "/stats": "shell.nav.stats",
   "/agenda": "shell.nav.agenda",

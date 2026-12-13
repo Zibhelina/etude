@@ -11,7 +11,7 @@ export type ViewSide = "left" | "right" | "top" | "bottom";
 export type ViewWhere = ViewSide | "tab" | "replace";
 
 export type SidebarMode = "open" | "rail" | "none";
-export const SIDEBAR_ROUTES = ["/start", "/", "/notes", "/agents", "/browse", "/stats", "/agenda", "/archive", "/types", "/market"] as const;
+export const SIDEBAR_ROUTES = ["/start", "/", "/notes", "/agents", "/browse", "/stats", "/agenda", "/types", "/market"] as const;
 export type SidebarRoute = (typeof SIDEBAR_ROUTES)[number];
 export const WORKSPACE_HOME_CHOICES = ["/start", "/", "/notes", "/agents", "/agenda"] as const;
 export type WorkspaceHomeChoice = (typeof WORKSPACE_HOME_CHOICES)[number];

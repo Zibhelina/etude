@@ -51,8 +51,6 @@ const SIDEBAR_ROUTE_ALIASES: Record<string, SidebarRoute> = {
   agenda: "/agenda",
   "/calendar": "/agenda",
   calendar: "/agenda",
-  "/archive": "/archive",
-  archive: "/archive",
   "/types": "/types",
   types: "/types",
   "card-types": "/types",
@@ -467,13 +465,13 @@ command({
     { name: "only", type: "string", description: "Comma-separated sidebar routes or names to keep visible; hides all others.", placeholder: "ROUTES" },
     { name: "compact-navigation", type: "string", description: "Opt into compact navigation or return to the classic shell. Use alone.", values: ["on", "off"], placeholder: "on|off" },
     { name: "show-all", type: "string", description: "Temporarily show every sidebar tool or restore previous visibility. Editing the expanded layout keeps it. Use alone.", values: ["on", "off"], placeholder: "on|off" },
-    { name: "reset", type: "boolean", description: "Show all 10 sidebar items and reset workspace mode to study." },
+    { name: "reset", type: "boolean", description: "Show all 9 sidebar items and reset workspace mode to study." },
   ],
   writes: true,
   examples: [
     "etude view sidebar-items",
     "etude view sidebar-items --hide=/market --hide=/types",
-    "etude view sidebar-items --show=/agenda --hide=/archive",
+    "etude view sidebar-items --show=/agenda --hide=/stats",
     "etude view sidebar-items --only=/agents,/notes",
     "etude view sidebar-items --compact-navigation=on",
     "etude view sidebar-items --show-all=on",
@@ -592,7 +590,7 @@ command({
 
 command({
   name: "view go",
-  summary: "Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
+  summary: "Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, types, market, settings, or any path.",
   args: [{ name: "route", description: "A screen name (home, start, library, notes, etudex, …) or a path like /study?deck=Networking.", required: true }],
   writes: true,
   examples: ["etude view go home", "etude view go start", "etude view go library", "etude view go stats", "etude view go agents", "etude view go calendar", "etude view go notes", 'etude view go "/browse?q=tag:week3"'],
@@ -611,9 +609,11 @@ command({
               ? "/agents"
               : lower === "notebook"
                 ? "/notes"
-                : r.startsWith("/")
-                  ? r
-                  : `/${r}`;
+                : lower === "archive" || lower === "/archive"
+                  ? "/?library=1&archive=1"
+                  : r.startsWith("/")
+                    ? r
+                    : `/${r}`;
     return send(ctx, { action: "go", route });
   },
 });

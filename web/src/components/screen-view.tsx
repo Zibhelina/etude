@@ -65,7 +65,7 @@ function page(route: string, t: ReturnType<typeof useI18n>["t"]): React.ReactNod
   }
   // /agents and /etudex live in the dedicated Etudex desktop room.
   if (path === "/agents" || path === "/etudex") return null;
-  return <DecksPage key={`lib|${path}`} archived={path === "/archive"} />;
+  return <DecksPage key={`lib|${path}`} archived={params.get("archive") === "1"} />;
 }
 
 export function ScreenView({ route, top }: { route: string; top: React.ReactNode }) {

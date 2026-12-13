@@ -17,7 +17,7 @@ import { useI18n } from "@/lib/i18n";
 
 // In the original dock, Browse and Card types light the Decks tab. "You" is your picture alone.
 const TABS = [
-  { to: "/", label: "Decks", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p: string) => p === "/" || p === "/deck" || p === "/archive" || p === "/browse" || p.startsWith("/types") },
+  { to: "/", label: "Decks", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p: string) => p === "/" || p === "/deck" || p === "/browse" || p.startsWith("/types") },
   { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p: string) => p === "/stats" },
   { to: "/market", label: "Market", icon: MarketIcon, match: (p: string) => p === "/market" },
   { to: "/settings", label: "You", labelKey: "shell.nav.you", icon: null, match: (p: string) => p === "/settings" || p === "/more" },

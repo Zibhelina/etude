@@ -316,7 +316,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
         return navigate(note ? `/notes?id=${enc(note.id)}` : "/notes");
       }
       case "agenda": return navigate("/agenda");
-      case "archive": return navigate("/archive");
+      case "archive": return navigate("/?library=1&archive=1");
       case "course": return navigate(`/course?id=${enc(summary.course!.id)}`);
       case "watch": return navigate(`/watch?deck=${enc(summary.watchDeck!)}`);
     }
@@ -491,7 +491,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
               {icon}{label} · {name}
             </button>
           ))}
-          {summary.hasArchive && <button type="button" className="home-tool" onClick={() => navigate("/archive")}>{t("home.entry.archive")}</button>}
+          {summary.hasArchive && <button type="button" className="home-tool" onClick={() => navigate("/?library=1&archive=1")}>{t("home.entry.archive")}</button>}
         </div>
         {summary.hasCalendarEvents && <HomeCalendar summary={summary} />}
         {shelf}

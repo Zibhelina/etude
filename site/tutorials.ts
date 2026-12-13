@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { marked } from "marked";
 
 // Publish a lesson by adding tutorials/<id>.<lang>.md and/or src/assets/tutorials/<id>.mp4.
-// Optional matching .webp poster and .en.vtt captions live next to the movie.
+// Localized .poster.<lang>.webp covers and .en.vtt captions live next to the movie.
 const lessons = [
   ["first-card", "Your first flashcard", "Seu primeiro flashcard"],
   ["ai-cards", "Create flashcards with AI", "Criar flashcards com IA"],
@@ -32,7 +32,8 @@ export function tutorials(site: string, lang: string) {
       continue;
     }
     const captions = has(".en.vtt") ? `<track kind="captions" srclang="en" label="English" src="${base}.en.vtt">` : "";
-    const poster = has(".webp") ? ` poster="${base}.webp"` : "";
+    const cover = pt ? ".poster.pt-BR.webp" : ".poster.en.webp";
+    const poster = has(cover) ? ` poster="${base}${cover}"` : "";
     const video = has(".mp4") ? `<video controls playsinline preload="none" aria-label="${name}" src="${base}.mp4"${poster}>${captions}</video>` : "";
     links.push(`<li><a href="#${id}">${name}</a></li>`);
     articles.push(`<article id="${id}"><h2>${name}</h2>${video}${text}</article>`);

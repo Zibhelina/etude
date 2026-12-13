@@ -3,7 +3,7 @@
 // text). The HTML runs in a sandboxed frame with an opaque origin: it can't read the app, its data or its API.
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronRight, Code2, Download, FileText, Film, Maximize2, Menu, Minimize2, Minus, Play, Plus, RotateCw } from "lucide-react";
@@ -260,7 +260,7 @@ export function HtmlFrame({ html, run = 0, height, title, className, minHeight =
   const { t } = useI18n();
   const frameTitle = title ?? t("notes.editor.portal.defaultTitle");
   const scheme = useScheme();
-  const hKey = heightKeyOf(html, head);
+  const hKey = useMemo(() => heightKeyOf(html, head), [html, head]);
   const cachedHeight = frameHeightCache.get(hKey);
   const [h, setH] = useState(() => cachedHeight ?? 160);
   const hKeyRef = useRef(hKey);

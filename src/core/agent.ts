@@ -450,6 +450,26 @@ function shownMessage(m: AgentMessage): AgentMessage {
   return { ...m, content: { ...c, btw } };
 }
 
+/** Keep item positions stable: they key the text and widgets that stay mounted when a work fold opens. */
+function compactMessage(message: AgentMessage) {
+  if (message.role === "user") return shownMessage(message);
+  const { llm: _llm, shown: _shown, items, ...content } = message.content as AssistantContent;
+  let deferredWork = false;
+  const summary = items.map((item) => {
+    if (item.type === "tool") {
+      if (!item.lookup) deferredWork = true;
+      return { type: item.type, id: item.id, tool: item.tool, status: item.status, lookup: item.lookup, label: "" };
+    }
+    if (item.type === "thought") {
+      const deferred = item.text.trim() ? true : undefined;
+      if (deferred) deferredWork = true;
+      return { type: item.type, ms: item.ms, text: "", deferred };
+    }
+    return item;
+  });
+  return { ...message, content: { ...content, items: summary, ...(deferredWork ? { deferredWork } : {}) } };
+}
+
 const agents = new WeakMap<Etude, Agent>();
 
 export function agentFor(etude: Etude): Agent {
@@ -625,6 +645,20 @@ export class Agent {
 
   conversation(id: string): Conversation & { messages: AgentMessage[] } {
     return { ...this.conversationMeta(id), messages: this.messages(id).map(shownMessage) };
+  }
+
+  compactConversation(id: string) {
+    return { ...this.conversationMeta(id), messages: this.messages(id).map(compactMessage) };
+  }
+
+  /** An edit can delete the last rows and SQLite can reuse their ids. Check the original timestamp too. */
+  messageWork(convId: string, messageId: number, created?: string) {
+    if (!Number.isSafeInteger(messageId) || !created) throw new AgentError("invalid message");
+    const row = this.store.get("SELECT content FROM agent_messages WHERE conversation_id = ? AND id = ? AND created = ? AND role = 'assistant'", convId, messageId, created);
+    if (!row) throw new AgentError("no such reply", 404);
+    const { items } = JSON.parse(row.content) as AssistantContent;
+    if (!Array.isArray(items)) return [];
+    return items.map((item) => (item.type === "tool" && !item.lookup) || (item.type === "thought" && item.text.trim()) ? item : null);
   }
 
   /**

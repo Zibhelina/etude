@@ -421,7 +421,7 @@ export function CalendarPage() {
       return;
     }
     let live = true;
-    void homeApi.summary().then(({ hasCalendarEvents }) => {
+    void homeApi.activity().then(({ hasCalendarEvents }) => {
       if (live && hasCalendarEvents === false) setUnusedAt(reloadTick);
     }).catch(() => {}); // Unknown: keep the ordinary grid.
     return () => { live = false; };

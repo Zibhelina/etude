@@ -43,7 +43,7 @@ import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
 import { announceDataChange } from "@/lib/agent-events";
 import { Button } from "@/components/ui/button";
 
-const LazyHomeShelf = lazy(() => import("@/components/home-shelf").then((m) => ({ default: m.HomeShelf })));
+import { LazyHomeShelf } from "@/lib/lazy-pages";
 const LazyNewItemDialog = lazy(() => import("@/components/item-editor").then((m) => ({ default: m.NewItemDialog })));
 import {
   DropdownMenu,

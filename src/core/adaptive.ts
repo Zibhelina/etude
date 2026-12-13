@@ -10,6 +10,8 @@ import { deckParts, hashString, parse } from "./util.ts";
 /** What the adaptive module reads through the engine. */
 export interface AdaptiveHost {
   db: Db;
+  changeStamp(): string;
+  deckExists(name: string): boolean;
   configFor(deck: string): PresetConfig;
   cardConfig(deck: string, type: string): PresetConfig;
   type(id: string): CardTypeDef;
@@ -97,7 +99,7 @@ export class Adaptive {
     const parts = deckParts(deck);
     for (let i = 1; i <= parts.length; i++) {
       const name = parts.slice(0, i).join("::");
-      if (!this.host.db.get("SELECT 1 FROM decks WHERE name = ?", name)) continue;
+      if (!this.host.deckExists(name)) continue;
       const c = this.host.configFor(name);
       if (c.adaptiveChallenge || c.adaptivePace) return name;
     }
@@ -112,7 +114,7 @@ export class Adaptive {
     const cfg = this.host.configFor(root);
     // Nothing written since the last look, here or by another process: the cached data stands. A deck
     // tree asks once per subdeck, and the version below costs a pass over every card.
-    const stamp = this.host.db.changeStamp();
+    const stamp = this.host.changeStamp();
     const hit = this.rootCache.get(root);
     if (hit?.stamp === stamp) return hit.data;
     // Card states can change without a review (reschedule, reset), so their totals are part of the version.
@@ -346,7 +348,7 @@ export class Adaptive {
     const day = this.host.dayStart(new Date());
     const from = new Date(day.getTime() - 7 * 86400_000).toISOString(), to = day.toISOString();
     // The same all day until something is written (each subdeck in a deck tree asks).
-    const key = `${this.host.db.changeStamp()}|${to}|${JSON.stringify(cfg)}`;
+    const key = `${this.host.changeStamp()}|${to}|${JSON.stringify(cfg)}`;
     const hit = this.paceCache.get(root);
     if (hit?.key === key) return hit.pace;
     const scope = "(d.name = ? OR d.name LIKE ? ESCAPE '\\')";

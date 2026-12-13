@@ -16,6 +16,7 @@ import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
 import { CoursesSection } from "@/components/library-courses";
+import { useDeckWindow, WindowedDeck } from "@/pages/decks-window";
 
 const enc = encodeURIComponent;
 const work = (d: DeckNode) => d.new + d.learning + d.review;
@@ -114,6 +115,7 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
   const deckActions = useDeckActions(onChanged);
   const names = new Set(decks.map((d) => d.name));
   const kids = parent ? decks.filter((d) => parentOf(d.name) === parent) : decks.filter((d) => !names.has(parentOf(d.name)));
+  const observe = useDeckWindow(kids.length);
   useEffect(() => { if (!kids.length) setEditing(false); }, [kids.length]);
   useEffect(() => () => dragCleanup.current?.(), []);
   if (!kids.length) return null;
@@ -220,14 +222,15 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
       )}
       <div className={cn("px-3", editing && "lib-coarse")}>
         {kids.map((d, i) => (
+          <WindowedDeck key={d.id} index={i} name={d.name} rows={rows} observe={observe}>{(near, ref) => (
           <div
-            key={d.id}
-            ref={(el) => { if (el) rows.current.set(d.name, el); else rows.current.delete(d.name); }}
+            ref={ref}
             className={cn("relative", drag && drag.name === d.name ? "z-10" : drag && "transition-transform duration-150")}
             style={drag ? { transform: `translateY(${shift(i)}px)` } : undefined}
           >
             <DeckRow
               d={d}
+              near={near}
               decks={decks}
               first={i === 0}
               iconGap={anyIcon}
@@ -246,6 +249,7 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
               menu={editing ? <DeckMenu name={d.name} archived={d.archived} disabled={deckActions.busy} onArchive={() => deckActions.archive(d.name, !d.archived)} onDelete={() => deckActions.requestDelete(d.name)} extra={extra(d)} /> : null}
             />
           </div>
+          )}</WindowedDeck>
         ))}
       </div>
       <ActionSheet
@@ -277,8 +281,9 @@ function summary(d: DeckNode) {
   return tr("decks.common.cardsCount", { count: d.cards, n: fmtNumber(d.cards) });
 }
 
-function DeckRow({ d, decks, onHold, menu, grip, first, iconGap, lifted, editing, crumb }: {
+function DeckRow({ d, decks, near, onHold, menu, grip, first, iconGap, lifted, editing, crumb }: {
   d: DeckNode;
+  near: boolean;
   decks: DeckNode[];
   onHold(): void;
   menu?: React.ReactNode;
@@ -292,7 +297,7 @@ function DeckRow({ d, decks, onHold, menu, grip, first, iconGap, lifted, editing
 }) {
   const { t, fmtNumber: fn } = useI18n();
   const { handlers, held } = useLongPress(onHold);
-  const subs = childrenOf(decks, d.name).length;
+  const subs = near ? childrenOf(decks, d.name).length : 0;
   const w = work(d);
   const watch = d.mode === "watch";
   const soon = d.deadline && new Date(d.deadline) > new Date();
@@ -309,12 +314,12 @@ function DeckRow({ d, decks, onHold, menu, grip, first, iconGap, lifted, editing
         onClick={() => { if (!held() && !editing) navigate(`/deck?name=${enc(d.name)}`); }}
         aria-label={t("decks.phone.rowAria", { name: leafOf(d.name), summary: summary(d) })}
       >
-        {icon ? <DeckBadge icon={d.icon} d={d} size={44} /> : null}
+        {icon && (near ? <DeckBadge icon={d.icon} d={d} size={44} /> : <span className="lib-art size-[44px] shrink-0" />)}
         <span className="min-w-0 flex-1">
           {crumb && parentOf(d.name) && <span className="block truncate text-[12.5px] text-muted-foreground">{parentOf(d.name).split("::").join(" › ")}</span>}
           <span className={cn("block truncate text-[16px] leading-snug", d.depth === 0 ? "font-semibold" : "font-medium")}>{leafOf(d.name)}</span>
           <span className="mt-1 flex items-center gap-3">
-            <DeckCounts d={d} note={subs ? t("decks.common.subdecksCount", { count: subs, n: fn(subs) }) : undefined} className="text-[13px]" />
+            {near ? <DeckCounts d={d} note={subs ? t("decks.common.subdecksCount", { count: subs, n: fn(subs) }) : undefined} className="text-[13px]" /> : <span className="text-[13px]">&nbsp;</span>}
             {soon && <span className="shrink-0 text-[12.5px] text-highlight">{relative(d.deadline!)}</span>}
           </span>
         </span>
@@ -327,7 +332,7 @@ function DeckRow({ d, decks, onHold, menu, grip, first, iconGap, lifted, editing
           aria-label={watch ? t("decks.list.watchDeckAria", { name: leafOf(d.name) }) : w ? t("decks.list.practiceDeckAria", { name: leafOf(d.name) }) : t("decks.list.practiceAheadDeckAria", { name: leafOf(d.name) })}
           className={cn("lib-play flex size-[42px] shrink-0 items-center justify-center rounded-full transition-transform active:scale-90", !w && !watch && "dim")}
         >
-          {watch ? <Eye className="size-[18px]" /> : w ? <Play className="size-4 translate-x-px fill-current" /> : <FastForward className="size-4" />}
+          {near && (watch ? <Eye className="size-[18px]" /> : w ? <Play className="size-4 translate-x-px fill-current" /> : <FastForward className="size-4" />)}
         </button>
       ) : (
         <span className="flex size-[42px] shrink-0 items-center justify-center"><ChevronRight className="size-4 text-muted-foreground" /></span>

@@ -575,9 +575,43 @@ function countChatCreatedCardsToday(db: Db, convId: string, dayStartIso: string)
 const HOME_CACHE_MS = 5000;
 const homeSummaryCache = new WeakMap<Etude, { stamp: string; dayKey: string; at: number; summary: HomeSummary }>();
 
-/** Computes the complete local-first HomeSummary snapshot in bounded SQL queries (<50ms on 5k cards). */
+/** Empty-state checks for Study and Calendar must not build any study queues. */
+export function collectionActivity(db: Db) {
+  return {
+    hasReviews: !!db.get("SELECT 1 FROM reviews WHERE practice = 0 LIMIT 1"),
+    hasCalendarEvents: hasCalendarActivity(db),
+  };
+}
+
+function hasCalendarActivity(db: Db): boolean {
+  return hasTable(db, "calendar_events") && !!db.get("SELECT 1 FROM calendar_events WHERE status != 'cancelled' LIMIT 1");
+}
+
+type DueBadge = { dueTotal: number; returning: boolean };
+
+export function libraryDueBadge(etude: Etude): DueBadge {
+  return etude.withDeckRead(() => readHome(etude, new Date(), true, true));
+}
+
 export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeSummary {
   const t = opts.now ?? new Date();
+  if (!opts.now) {
+    const hit = homeSummaryCache.get(etude);
+    const elapsed = t.getTime() - (hit?.at ?? 0);
+    if (hit && elapsed >= 0 && elapsed < HOME_CACHE_MS && hit.stamp === etude.db.changeStamp() &&
+        hit.dayKey === sched.studyDayKey(etude.dayStart(t))) {
+      const accountSignedIn = !!accountFor(etude).token();
+      return hit.summary.accountSignedIn === accountSignedIn ? hit.summary : { ...hit.summary, accountSignedIn };
+    }
+  }
+  return etude.withDeckRead(() => readHome(etude, t, !opts.now, false));
+}
+
+function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: true): DueBadge;
+function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: false): HomeSummary;
+function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean): HomeSummary | DueBadge {
+  const db = etude.db;
+  const stamp = cacheable && !badgeOnly ? db.changeStamp() : "";
   const nowIso = t.toISOString();
   const settings = etude.settings();
   const hour = settings.dayStartHour;
@@ -590,19 +624,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   const todayKey = sched.studyDayKey(dayStartDate);
   const todayCalDay = localDay(t);
 
-  const db = etude.db;
-  // Read the local sign-in bit, never the account service or user details.
-  const accountSignedIn = !!accountFor(etude).token();
-  const cacheable = !opts.now;
-  const dbStamp = cacheable ? db.changeStamp() : "";
-  if (cacheable) {
-    const hit = homeSummaryCache.get(etude);
-    const elapsed = t.getTime() - (hit?.at ?? 0);
-    if (hit && hit.stamp === dbStamp && hit.dayKey === todayKey && elapsed >= 0 && elapsed < HOME_CACHE_MS) {
-      return hit.summary.accountSignedIn === accountSignedIn ? hit.summary : { ...hit.summary, accountSignedIn };
-    }
-  }
-  const hasVisits = hasTable(db, "local_home_visits");
+  const hasVisits = !badgeOnly && hasTable(db, "local_home_visits");
   const visits = new Map<string, { visitedAt: string; dwellMs: number }>();
   if (hasVisits) {
     for (const row of db.all<{ kind: string; id: string; visited_at: string; dwell_ms: number }>(
@@ -652,7 +674,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   const studyDeck = studyNames.length === 1 ? studyNames[0] : null;
   // The live deck tree shares queue calculation with Study, including prerequisites,
   // per-face and adaptive limits. Historical projections use the supplied clock.
-  const live = new Map((opts.now ? [] : etude.deckTree()).map((d) => [d.name, d]));
+  const live = new Map((cacheable ? etude.deckTree() : []).map((d) => [d.name, d]));
   const empty = deckRows.filter((d) => deckMode.get(d.name) === "study" && !occupied.has(d.name) && !live.get(d.name)?.examples);
 
   const cardAgg = db.all<{
@@ -893,6 +915,14 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     daysSinceLastReview = Math.max(0, dayDiff(lastDayKey, todayKey));
   }
 
+  // Keep the badge exact (including spent parent allowances) without loading
+  // note previews, conversations, the agenda or discovery for every screen.
+  const dailyReviewGoal = DEFAULT_DAILY_REVIEW_GOAL;
+  const returning = dueReview >= 15 && (overdueReview > 2 * dailyReviewGoal ||
+    (daysSinceLastReview !== null && daysSinceLastReview >= 4 && overdueReview >= 15));
+  if (badgeOnly) return { dueTotal, returning };
+  const accountSignedIn = !!accountFor(etude).token();
+
   // Distinct active study days (fast scan over indexed ts values; minute precision preserves half/quarter-hour UTC offsets).
   const activeDaySet = new Set<string>();
   for (const row of db.all<{ d: string }>(
@@ -929,9 +959,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     : 0;
 
   const hasCustomTypes = !!db.get("SELECT 1 FROM types WHERE builtin = 0 LIMIT 1");
-  const hasCalendarEvents = hasTable(db, "calendar_events")
-    ? !!db.get("SELECT 1 FROM calendar_events WHERE status != 'cancelled' LIMIT 1")
-    : false;
+  const hasCalendarEvents = hasCalendarActivity(db);
 
   const userDecksCount = roots.size;
   const hasArchive = !!db.get("SELECT 1 FROM decks WHERE archived = 1 LIMIT 1");
@@ -956,14 +984,12 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   if (hasCustomTypes) activatedPillars.push("types");
 
   // 4. Deterministic 5-state priority resolution (DESIGN-SPEC §5).
-  const dailyReviewGoal = DEFAULT_DAILY_REVIEW_GOAL;
   let state: HomeState;
   if (lead === "entry" && !empty.length) {
     state = "blank";
   } else if (hasStudyCards && dueTotal === 0) {
     state = "caught_up";
-  } else if (dueReview >= 15 && (overdueReview > 2 * dailyReviewGoal ||
-    (daysSinceLastReview !== null && daysSinceLastReview >= 4 && overdueReview >= 15))) {
+  } else if (returning) {
     state = "returning";
   } else if (activeDays >= 7 || activatedPillars.length >= 3) {
     state = "seasoned";
@@ -1384,7 +1410,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     },
   };
   if (cacheable) {
-    homeSummaryCache.set(etude, { stamp: db.changeStamp(), dayKey: todayKey, at: t.getTime(), summary });
+    homeSummaryCache.set(etude, { stamp, dayKey: todayKey, at: t.getTime(), summary });
   }
   return summary;
 }

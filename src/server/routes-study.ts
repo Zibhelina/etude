@@ -4,7 +4,7 @@ import { EtudeError, type Etude, type StudyScope } from "../core/engine.ts";
 import type { Rating } from "../core/model.ts";
 import { agentFor } from "../core/agent.ts";
 import { activityFor } from "../core/activity.ts";
-import { buildHomeSummary, recordHomeVisit, spreadBacklog, undoSpreadBacklog } from "../core/home.ts";
+import { buildHomeSummary, collectionActivity, libraryDueBadge, recordHomeVisit, spreadBacklog, undoSpreadBacklog } from "../core/home.ts";
 import { body } from "./http.ts";
 import { scopeOf } from "./route-ctx.ts";
 
@@ -26,6 +26,8 @@ function batchScope(b: StudyScope & { q?: string; mode?: string; exclude?: numbe
 export function studyRoutes(app: Hono, etude: Etude) {
   // --------------------------------------------------------------- home
   app.get("/api/home", (c) => c.json(buildHomeSummary(etude), 200, { "Cache-Control": "no-store" }));
+  app.get("/api/collection/activity", (c) => c.json(collectionActivity(etude.db), 200, { "Cache-Control": "no-store" }));
+  app.get("/api/study/due-badge", (c) => c.json(libraryDueBadge(etude), 200, { "Cache-Control": "no-store" }));
   app.post("/api/home/visit", async (c) => {
     const b = await body(c);
     return c.json(
@@ -114,7 +116,19 @@ export function studyRoutes(app: Hono, etude: Etude) {
   });
 
   // ------------------------------------------------------- stats, agenda
-  app.get("/api/stats", (c) => c.json(etude.stats(scopeOf(c), Number(c.req.query("days") ?? 30) || 30)));
+  // Keep just the last snapshot for quick return visits. Searches can contain
+  // relative dates, so don't cache them. Never straddle a study-day boundary.
+  let lastStats: { key: string; at: number; value: ReturnType<Etude["stats"]> } | undefined;
+  app.get("/api/stats", (c) => {
+    const scope = scopeOf(c);
+    const days = Number(c.req.query("days") ?? 30) || 30;
+    const at = Date.now();
+    const key = JSON.stringify([scope, days, etude.db.changeStamp(), etude.dayStart().getTime()]);
+    if (!scope.query && lastStats?.key === key && at >= lastStats.at && at - lastStats.at < 5000) return c.json(lastStats.value);
+    const value = etude.withDeckRead(() => etude.stats(scope, days));
+    if (!scope.query) lastStats = { key, at, value };
+    return c.json(value);
+  });
   app.get("/api/stats/library", (c) => c.json(etude.libraryStats(scopeOf(c), Number(c.req.query("days") ?? 14) || 14)));
   app.get("/api/stats/skills", (c) => c.json(etude.learnerSummary(c.req.query("deck") ?? "")));
   app.get("/api/stats/concepts", (c) => c.json(etude.conceptMap(c.req.query("deck") ?? "")));

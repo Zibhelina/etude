@@ -376,7 +376,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       return;
     }
     try {
-      const c = await agentApi.get(id);
+      const c = await agentApi.get(id, true);
       if (seq !== openSeq.current) return;
       setConv(c);
       setModel(c.model);
@@ -1198,7 +1198,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
    */
   const savedAfterBreak = async (id: string, state: Live, signal?: AbortSignal) => {
     for (let i = 0; i < 200 && mounted.current && !signal?.aborted; i++) {
-      const c = await agentApi.get(id).catch(() => null);
+      const c = await agentApi.get(id, true).catch(() => null);
       if (c || signal?.aborted || !mounted.current) return c;
       if (i === 1) {
         state.lost = true;

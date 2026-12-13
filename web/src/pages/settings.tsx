@@ -1,5 +1,6 @@
 import { currentLocale, fmtHour, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Search, Shield, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,11 @@ const GROUPS = ALL_GROUPS.filter((g) => g.id !== "plugins" || !isNativeApp());
 type GroupId = (typeof ALL_GROUPS)[number]["id"];
 const isGroup = (id: string): id is GroupId => GROUPS.some((g) => g.id === id);
 const groupLabel = (id: GroupId) => tr(`settings.section.${id}`);
+const groupIndex = (id: GroupId) => GROUPS.findIndex((g) => g.id === id);
+
+// Approximate desktop body heights, only while offscreen. Keep all headings in
+// the document so the scroll spy and scrollbar still span the whole page.
+const DEFERRED_HEIGHT: Partial<Record<GroupId, string>> = { appearance: "160rem", ai: "90rem", keys: "155rem" };
 
 /** Deep links to controls inside a section. */
 const ANCHOR_GROUP: Record<string, GroupId> = { profile: "account", sync: "account", navigation: "appearance", "ai-agents": "ai", cleanup: "data", desktop: "about" };
@@ -318,6 +324,30 @@ export function SettingsPage() {
   const searchRef = useRef<HTMLInputElement>(null);
   const dirtyRef = useRef(false);
 
+  // Mount through the destination, never back out: earlier sections must have
+  // their real heights before a jump, and visited editors keep their drafts.
+  const [through, setThrough] = useState(() => groupIndex(initialGroup ?? "study"));
+  const defer = mode === "page" && typeof IntersectionObserver !== "undefined";
+  const ready = !!saved && !!draft;
+  useEffect(() => {
+    if (!ready || !defer) return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const id = entry.target.getAttribute("data-group");
+        if (id && isGroup(id)) setThrough((prev) => Math.max(prev, groupIndex(id)));
+      }
+    }, { rootMargin: "320px 0px" });
+    rootRef.current?.querySelectorAll("[data-deferred]").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [ready, defer, through]);
+
+  // Native focus traversal, scrollIntoView and fold listeners need the DOM
+  // before the initiating event returns, not on the next observer delivery.
+  const mountThrough = (index: number) => {
+    if (defer && through < index) flushSync(() => setThrough((prev) => Math.max(prev, index)));
+  };
+
   const load = useCallback(async () => {
     try {
       const s = (await api.settings({ fresh: true })) as SettingsResponse;
@@ -421,6 +451,9 @@ export function SettingsPage() {
 
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.key === "Tab" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f")) {
+      mountThrough(GROUPS.length - 1);
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
       void save();
@@ -446,6 +479,7 @@ export function SettingsPage() {
     if (replaceInPane) replaceInPane(`/settings${params.size ? `?${params}` : ""}#${g}`);
     else if (mode === "phone") push(g);
     else history.replaceState({ settings: g }, "", `#${g}`);
+    mountThrough(groupIndex(g));
   };
   const open = (g: GroupId) => {
     setQ("");
@@ -525,6 +559,7 @@ export function SettingsPage() {
     localJump.current = null;
     setActive(initialGroup);
     setSpy(initialGroup);
+    if (mode === "page") setThrough((prev) => Math.max(prev, groupIndex(initialGroup)));
     if (!saved) return;
     let userScrolled = false;
     const stop = () => (userScrolled = true);
@@ -605,7 +640,8 @@ export function SettingsPage() {
     about: tr("settings.page.version", { version: saved.version ?? "" }).trim(),
   };
 
-  const body = (g: GroupId) => {
+  const body = (g: GroupId, deferred: boolean) => {
+    if (deferred && g !== "appearance") return null;
     switch (g) {
       case "account":
         return (
@@ -941,7 +977,7 @@ export function SettingsPage() {
           />
         );
       case "appearance":
-        return <AppearanceSection />;
+        return <AppearanceSection deferred={deferred} />;
       case "plugins":
         return <PluginsSection />;
       case "data":
@@ -1026,8 +1062,9 @@ export function SettingsPage() {
 
   const sectionView = (g: GroupId, headingLevel: "h1" | "h2" = "h2") => {
     const H = headingLevel;
+    const height = defer && groupIndex(g) > through ? DEFERRED_HEIGHT[g] : undefined;
     return (
-      <section key={g} data-group={g} aria-labelledby={`settings-h-${g}`} className="scroll-mt-6">
+      <section key={g} data-group={g} data-deferred={height ? "" : undefined} aria-labelledby={`settings-h-${g}`} className="scroll-mt-6">
         <H id={`settings-h-${g}`} className={cn("score-serif score-display text-foreground", H === "h1" ? "text-[2rem] leading-[1.1]" : "text-[1.625rem] leading-[1.15] max-lg:text-[1.5rem]")}>
           {groupLabel(g)}
         </H>
@@ -1037,7 +1074,7 @@ export function SettingsPage() {
           </p>
         )}
         <SettingsPageContext.Provider value={g}>
-          <div className="flex flex-col gap-7">{body(g)}</div>
+          <div className="flex flex-col gap-7" style={height ? { height } : undefined}>{body(g, !!height)}</div>
         </SettingsPageContext.Provider>
       </section>
     );

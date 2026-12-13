@@ -780,7 +780,7 @@ export function SmoothFold({ open, children }: { open: boolean; children: () => 
 }
 
 /** What the model thought before a step: one quiet word until asked for, then its text under it. */
-export const ThoughtRow = memo(function ThoughtRow({ text, ms, live }: { text: string; ms: number; live: boolean }) {
+export const ThoughtRow = memo(function ThoughtRow({ text, ms, live, pending }: { text: string; ms: number; live: boolean; pending?: React.ReactNode }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const secs = Math.max(1, Math.round(ms / 1000));
@@ -796,7 +796,7 @@ export const ThoughtRow = memo(function ThoughtRow({ text, ms, live }: { text: s
         <ChevronRight className={cn("size-3 transition-transform duration-200 ease-[var(--et-liquid-spring)]", open && "rotate-90")} />
       </button>
       <SmoothFold open={open}>
-        {() => <div className="achat-thought">{text.trim()}</div>}
+        {() => pending ?? <div className="achat-thought">{text.trim()}</div>}
       </SmoothFold>
     </div>
   );

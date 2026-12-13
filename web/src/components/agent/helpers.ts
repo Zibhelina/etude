@@ -129,7 +129,7 @@ export function blocks(items: Item[], live: boolean): Block[] {
       return;
     }
     if (it.type === "thought") {
-      if (it.text.trim()) out.push({ kind: "thought", text: it.text, ms: it.ms, key: `h${i}`, last: i === items.length - 1 });
+      if (it.deferred || it.text.trim()) out.push({ kind: "thought", text: it.text, ms: it.ms, key: `h${i}`, last: i === items.length - 1 });
       return;
     }
     if (it.type === "ui") {

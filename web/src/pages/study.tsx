@@ -142,8 +142,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     if (guideReviews() || batch?.firstReview) return;
     let live = true;
     // Direct Study (including imported decks) has no composer hint. Don't reset returning users.
-    void homeApi.summary().then((home) => {
-      if (live && !guideReviews() && home.today.daysSinceLastReview === null) setGuideActive(true);
+    void homeApi.activity().then(({ hasReviews }) => {
+      if (live && !guideReviews() && hasReviews === false) setGuideActive(true);
     }).catch(() => {});
     return () => { live = false; };
   }, [batch]);

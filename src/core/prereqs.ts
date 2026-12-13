@@ -131,6 +131,8 @@ interface IndexCard {
 }
 
 export interface Index {
+  tagged: Map<string, Set<string>>;
+  busy: Map<string, string[]>;
   itemConcepts: Map<string, string[]>;
   itemNeeds: Map<string, string[]>;
   graph: Graph;
@@ -157,11 +159,10 @@ export interface QueuePlan {
 
 export interface PrereqHost {
   db: Db;
+  changeStamp(): string;
   configFor(deck: string): PresetConfig;
   deckExists(name: string): boolean;
 }
-
-const hasTags = "EXISTS (SELECT 1 FROM item_tags t WHERE t.item_id = i.id AND (t.tag LIKE 'concept::%' OR t.tag LIKE 'needs::%'))";
 
 export class Prereqs {
   private readonly host: PrereqHost;
@@ -184,18 +185,18 @@ export class Prereqs {
   /** Concepts, needs, card mastery and the graph across the collection, cached until anything they read changes. */
   index(p: MasteryParams): Index {
     const db = this.host.db;
-    const v = db.get(
-      "SELECT (SELECT MAX(id) FROM reviews) AS r, (SELECT COUNT(*) || ':' || TOTAL(state) || ':' || TOTAL(suspended) || ':' || TOTAL(reps) FROM cards) AS c, (SELECT MAX(updated) || ':' || COUNT(*) || ':' || TOTAL(archived) FROM items) AS i, (SELECT COUNT(*) || ':' || MAX(rowid) FROM item_tags) AS t, (SELECT group_concat(archived, '') FROM decks) AS d",
-    )!;
-    const version = JSON.stringify([v.r, v.c, v.i, v.t, v.d]);
+    // Aggregate totals both scan the collection and miss changes such as replacing a tag in place.
+    const version = this.host.changeStamp();
     const key = `${p.streak}:${p.share}:${p.target}`;
     const hit = this.cache.get(key);
     if (hit?.version === version) return hit.index;
 
     const itemConcepts = new Map<string, string[]>(), itemNeeds = new Map<string, string[]>();
-    for (const r of db.all<{ item_id: string; tag: string }>(
-      "SELECT t.item_id, t.tag FROM item_tags t JOIN items i ON i.id = t.item_id JOIN decks d ON d.id = i.deck_id WHERE i.archived = 0 AND d.archived = 0 AND (t.tag LIKE 'concept::%' OR t.tag LIKE 'needs::%') ORDER BY t.tag",
+    const tagged = new Map<string, Set<string>>();
+    for (const r of db.all<{ item_id: string; tag: string; deck: string }>(
+      "SELECT t.item_id, t.tag, d.name AS deck FROM item_tags t JOIN items i ON i.id = t.item_id JOIN decks d ON d.id = i.deck_id WHERE i.archived = 0 AND d.archived = 0 AND (t.tag LIKE 'concept::%' OR t.tag LIKE 'needs::%') ORDER BY t.tag",
     )) {
+      (tagged.get(r.deck) ?? tagged.set(r.deck, new Set()).get(r.deck)!).add(r.item_id);
       const concept = r.tag.toLowerCase().startsWith(CONCEPT);
       const path = r.tag.slice(concept ? CONCEPT.length : NEEDS.length);
       if (!path) continue;
@@ -203,9 +204,11 @@ export class Prereqs {
       (m.get(r.item_id) ?? m.set(r.item_id, []).get(r.item_id)!).push(path);
     }
     // Answers of cards on concept items, oldest first: whether each passed.
+    const conceptItems = JSON.stringify([...itemConcepts.keys()]);
     const answers = new Map<number, { pass: boolean; ts: string }[]>();
     for (const r of db.all<{ card_id: number; ts: string; rating: number; score: number | null }>(
-      `SELECT r.card_id, r.ts, r.rating, r.score FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id WHERE r.practice = 0 AND EXISTS (SELECT 1 FROM item_tags t WHERE t.item_id = i.id AND t.tag LIKE 'concept::%') ORDER BY r.card_id, r.ts, r.id`,
+      `SELECT r.card_id, r.ts, r.rating, r.score FROM cards c JOIN reviews r ON r.card_id = c.id
+       WHERE c.item_id IN (SELECT value FROM json_each(?)) AND r.practice = 0 ORDER BY r.card_id, r.ts, r.id`, conceptItems,
     )) {
       const pass = learn.passes(r.rating, r.score, p.target);
       if (pass === null) continue;
@@ -213,7 +216,7 @@ export class Prereqs {
     }
     const itemCards = new Map<string, IndexCard[]>();
     for (const r of db.all<{ id: number; item_id: string; state: number }>(
-      "SELECT c.id, c.item_id, c.state FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE c.suspended = 0 AND i.archived = 0 AND d.archived = 0 AND EXISTS (SELECT 1 FROM item_tags t WHERE t.item_id = i.id AND t.tag LIKE 'concept::%')",
+      "SELECT c.id, c.item_id, c.state FROM cards c WHERE c.suspended = 0 AND c.item_id IN (SELECT value FROM json_each(?))", conceptItems,
     )) {
       const a = answers.get(r.id) ?? [];
       const mastered = cardMastered(r.state, a.map((x) => x.pass), p.streak);
@@ -248,7 +251,7 @@ export class Prereqs {
         return at && (!m || at > m) ? at : m;
       }, null);
     const inProgressItem = (item: string) => (itemConcepts.get(item) ?? []).some((c) => stat(c).inProgress);
-    const index: Index = { itemConcepts, itemNeeds, graph, stat, needMet, depthOfItem, unlockOf, inProgressItem };
+    const index: Index = { itemConcepts, itemNeeds, tagged, busy: new Map(), graph, stat, needMet, depthOfItem, unlockOf, inProgressItem };
     this.cache.set(key, { version, index });
     return index;
   }
@@ -261,11 +264,15 @@ export class Prereqs {
     return busy.filter((c) => !busy.some((o) => o !== c && under(o, c)));
   }
 
-  /** Items in a deck tree that carry concept or needs tags. */
-  itemsUnder(root: string): string[] {
-    return this.host.db
-      .all<{ id: string }>(`SELECT i.id FROM items i JOIN decks d ON d.id = i.deck_id WHERE i.archived = 0 AND (d.name = ? OR d.name LIKE ? ESCAPE '\\') AND ${hasTags}`, root, root.replace(/[\\%_]/g, "\\$&") + "::%")
-      .map((r) => r.id);
+  /** Match the exact root and SQLite LIKE's ASCII-insensitive subdeck prefix. */
+  private itemsUnder(ix: Index, root: string): string[] {
+    const lower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+    const prefix = lower(root) + "::";
+    const items: string[] = [];
+    for (const [deck, ids] of ix.tagged) if (deck === root || lower(deck).startsWith(prefix)) {
+      for (const id of ids) items.push(id);
+    }
+    return items;
   }
 
   /**
@@ -283,9 +290,13 @@ export class Prereqs {
       locked.add(c.id);
       for (const n of unmet) missing.set(n, (missing.get(n) ?? 0) + 1);
     }
-    const cap = root ? cfg.conceptsInProgress : 0;
-    if (cap > 0) {
-      const busy = this.inProgressUnder(ix, this.itemsUnder(root!));
+    const cap = cfg.conceptsInProgress;
+    if (root && cap > 0) {
+      let busy = ix.busy.get(root);
+      if (!busy) {
+        busy = this.inProgressUnder(ix, this.itemsUnder(ix, root));
+        ix.busy.set(root, busy);
+      }
       if (busy.length >= cap) {
         // What the started concepts need, all the way down, can still start: holding it would deadlock them.
         const needed = new Set<string>();
@@ -351,7 +362,7 @@ export class Prereqs {
   /** The concept map of a deck tree, in topological order (needs first). */
   conceptMap(deck: string, cfg: PresetConfig) {
     const ix = this.index(masteryParams(cfg));
-    const items = this.itemsUnder(deck);
+    const items = this.itemsUnder(ix, deck);
     const concepts = new Set<string>();
     const needsOf = new Map<string, Set<string>>();
     const dangling = new Set<string>();

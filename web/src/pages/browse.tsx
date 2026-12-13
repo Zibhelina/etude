@@ -364,16 +364,20 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   }, [loadingMore, rows.length, total, fullQuery, order, reverse]);
   const refresh = () => run(fullQuery, Math.max(PAGE, rows.length));
 
+  // Debounce typing, not opening Browse (including deep links) or switching sort/filter controls.
+  const previousQuery = useRef(query);
   useEffect(() => {
+    const typing = previousQuery.current !== query;
+    previousQuery.current = query;
     const t = setTimeout(() => {
       if (listRef.current) listRef.current.scrollTop = 0;
       void run(fullQuery);
-    }, 180);
+    }, typing ? 180 : 0);
     return () => {
       clearTimeout(t);
       runSeq.current++;
     };
-  }, [fullQuery, order, reverse, run]);
+  }, [query, fullQuery, order, reverse, run]);
 
   const { path: locPath, params: locParams } = useLocation();
   const replaceRoute = useReplaceRoute();
@@ -388,14 +392,25 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     if (locUrlRef.current !== url) replaceRoute(url);
   }, [query, selected, replaceRoute]);
 
-  const reloadMeta = useCallback(() => {
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
     api.decks().then(setDecks).catch(() => {});
     api.tags().then((t) => setTags(t.map((x) => x.tag))).catch(() => {});
     api.types().then(setTypes).catch(() => {});
-    api.search("", { limit: 0 }).then((r) => setLibrary(r.total)).catch(() => {});
-  }, []);
-  useEffect(() => reloadMeta(), [reloadMeta]);
-  const changed = () => { refresh(); reloadMeta(); };
+  }, [revision]);
+  // An unfiltered page already carries the library total. Refresh a filtered count after edits,
+  // even if the previous count was still in flight.
+  const needsCount = !!fullQuery.trim() && library == null;
+  useEffect(() => {
+    if (!needsCount) return;
+    let live = true;
+    api.search("", { limit: 0 }).then(
+      (r) => { if (live) setLibrary(r.total); },
+      () => { if (live) setLibrary(null); },
+    );
+    return () => { live = false; };
+  }, [needsCount, revision]);
+  const changed = () => { setLibrary(null); setRevision((r) => r + 1); refresh(); };
   const importFile = useImportPicker(changed);
 
   const items = useMemo(() => groupItems(rows), [rows]);

@@ -20,6 +20,7 @@ import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
 import { DeckCounts, EmptyDecks, NewDeckDialog, todayKicker, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { useI18n } from "@/lib/i18n";
+import { useDeckWindow, WindowedDeck } from "./decks-window";
 
 export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 
@@ -102,6 +103,7 @@ function DesktopDecks() {
   // drag; a line or a highlight shows where it will land. Arrow keys reorder among siblings,
   // Alt+← takes it out one level, Alt+→ puts it inside the deck above.
   const rows = useRef(new Map<string, HTMLDivElement>());
+  const observe = useDeckWindow(visible.length);
   const listRef = useRef<HTMLDivElement>(null);
   const dragPillRef = useRef<HTMLDivElement>(null);
   const dragPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -359,6 +361,10 @@ function DesktopDecks() {
               })}
             </span>
           </div>
+          <DeckContextMenu disabled={deckActions.busy} menuFor={(name) => {
+            const deck = visible.find((d) => d.name === name);
+            return deck && { name, onArchive: () => deckActions.archive(name, true), onDelete: () => deckActions.requestDelete(name), extra: menuFor(deck) };
+          }}>
           <div ref={listRef} className="relative">
             {visible.map((d, idx) => {
               const name = leafOf(d.name);
@@ -379,12 +385,11 @@ function DesktopDecks() {
                 : sub && !watch
                   ? t("decks.common.cardsCount", { count: d.cards, n: fmtNumber(d.cards) })
                   : undefined;
-              const menu = { name: d.name, archived: false, disabled: deckActions.busy, onArchive: () => deckActions.archive(d.name, true), onDelete: () => deckActions.requestDelete(d.name), extra: menuFor(d) };
               const hasBadge = !sub && d.icon !== "none";
               return (
-                <DeckContextMenu key={d.id} {...menu}>
+                <WindowedDeck key={d.id} index={idx} name={d.name} rows={rows} observe={observe}>{(near, ref) => (
                   <div
-                    ref={(el) => { if (el) rows.current.set(d.name, el); else rows.current.delete(d.name); }}
+                    ref={ref}
                     data-deck={d.name}
                     className={cn(
                       "lib-row group relative -mx-3 flex cursor-pointer items-center gap-2.5 rounded-[14px] pr-3 select-none",
@@ -412,7 +417,7 @@ function DesktopDecks() {
                       aria-label={t("decks.list.gripAria", { name })}
                       title={t("decks.list.gripTitle")}
                     >
-                      <GripVertical className="size-4" />
+                      {near && <GripVertical className="size-4" />}
                     </button>
                     {anyKids && (
                       <button
@@ -421,10 +426,10 @@ function DesktopDecks() {
                         aria-label={open ? t("decks.list.collapseAria", { name }) : t("decks.list.expandAria", { name })}
                         aria-expanded={open}
                       >
-                        <ChevronRight className={cn("size-4 transition-transform duration-200", open && "rotate-90")} />
+                        {near && d.hasChildren && <ChevronRight className={cn("size-4 transition-transform duration-200", open && "rotate-90")} />}
                       </button>
                     )}
-                    {!sub && <DeckBadge icon={d.icon} d={d} size={40} />}
+                    {hasBadge && (near ? <DeckBadge icon={d.icon} d={d} size={40} /> : <span className="lib-art size-[40px] shrink-0" />)}
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <button
                         data-deck-name
@@ -444,7 +449,7 @@ function DesktopDecks() {
                     </div>
                     <div className="ml-auto flex shrink-0 items-center gap-3.5">
                       {note && <span className="hidden text-[12px] whitespace-nowrap text-muted-foreground/75 tabular sm:inline">{note}</span>}
-                      <DeckCounts d={d} className="shrink-0 justify-end" />
+                      {near && <DeckCounts d={d} className="shrink-0 justify-end" />}
                       {d.cards > 0 ? (
                         <button
                           className={cn("lib-play flex size-[34px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90", !w && !watch && "dim")}
@@ -452,12 +457,12 @@ function DesktopDecks() {
                           title={!watch && !w ? t("decks.list.practiceAheadTitle") : undefined}
                           aria-label={watch ? t("decks.list.watchDeckAria", { name }) : w ? t("decks.list.practiceDeckAria", { name }) : t("decks.list.practiceAheadDeckAria", { name })}
                         >
-                          {watch ? <Eye className="size-3.5" /> : w ? <Play className="size-3 translate-x-px fill-current" /> : <FastForward className="size-3.5" />}
+                          {near && (watch ? <Eye className="size-3.5" /> : w ? <Play className="size-3 translate-x-px fill-current" /> : <FastForward className="size-3.5" />)}
                         </button>
                       ) : <ChevronRight aria-hidden className="mx-[9px] size-4 text-muted-foreground" />}
                     </div>
                   </div>
-                </DeckContextMenu>
+                )}</WindowedDeck>
               );
             })}
             {drag?.drop && !isNoop(drag.name, drag.drop) && drag.drop.kind === "line" && (
@@ -470,6 +475,7 @@ function DesktopDecks() {
               </div>
             )}
           </div>
+          </DeckContextMenu>
         </section>
       )}
       <CoursesSection courses={courses} onChanged={reload} />

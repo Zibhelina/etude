@@ -226,12 +226,18 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   const wbStatus = useWorkbenchStatus();
   const onNotes = isNotesPath(path);
   const onEtudex = isEtudexPath(path);
+  const needsBadge = !none && !prefs.hidden.includes("/") && path !== "/start";
   useEffect(() => {
-    refreshSidebarDueBadge();
+    // Home publishes the count itself. Elsewhere let the screen's own requests go first.
+    if (!needsBadge) return;
+    const timer = window.setTimeout(refreshSidebarDueBadge, 800);
     const onFocus = () => refreshSidebarDueBadge();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, []);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [needsBadge]);
   const hiddenSet = useMemo(() => new Set<SidebarRoute>(prefs.hidden), [prefs.hidden]);
   const visibleEntries = useMemo(
     () => getVisibleSidebarEntries(layout, prefs.hidden),

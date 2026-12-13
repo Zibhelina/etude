@@ -20,11 +20,21 @@ export function setMediaPending(p: boolean) {
   window.dispatchEvent(new Event(MEDIA_STATE_EVENT));
 }
 
+let pullInflight: Promise<SyncSeen | null> | null = null;
+
 /**
  * Runs a sync if Sync is set up and unlocked here. `pendingOnly` skips it when nothing local is waiting.
  * Returns once the collection is in step (media files follow in the background), with the status, or null offline.
  */
-export async function autoSync(o: { pendingOnly?: boolean } = {}): Promise<SyncSeen | null> {
+export function autoSync(o: { pendingOnly?: boolean } = {}): Promise<SyncSeen | null> {
+  // Focus, visibility and the push timer can coincide. A full pull also pushes, never the reverse.
+  if (pullInflight) return pullInflight;
+  if (o.pendingOnly) return runAutoSync(o);
+  pullInflight = runAutoSync(o).finally(() => { pullInflight = null; });
+  return pullInflight;
+}
+
+async function runAutoSync(o: { pendingOnly?: boolean }): Promise<SyncSeen | null> {
   syncStatusCache = null;
   try {
     const r = await etudeFetch("/api/sync/auto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) });

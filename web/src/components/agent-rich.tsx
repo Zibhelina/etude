@@ -405,6 +405,7 @@ function HtmlWidget({ html, height, bare = false, allowSend = true }: { html: st
   const send = useSend();
   const head = useMemo(() => widgetBridge(bare, allowSend), [bare, allowSend]);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
   const mountedAtRef = useRef(Date.now());
   const lastInteractRef = useRef(0);
   const lastSentRef = useRef(0);
@@ -455,7 +456,12 @@ function HtmlWidget({ html, height, bare = false, allowSend = true }: { html: st
       onPointerDownCapture={allowSend ? () => { lastInteractRef.current = Date.now(); } : undefined}
       onKeyDownCapture={allowSend ? () => { lastInteractRef.current = Date.now(); } : undefined}
     >
-      <HtmlFrame html={html} height={height ?? null} title={t("agent.rich.widgetTitle")} head={head} onMessage={handleMessage} />
+      {/* Keep the reply visible while the sandbox document is in transit. The frame still
+          gets its real width and height to measure against, without pushing text offscreen. */}
+      {!ready && <Pending what="widget" />}
+      <div className={ready ? undefined : "h-0 overflow-hidden invisible"} onLoadCapture={() => setReady(true)}>
+        <HtmlFrame html={html} height={height ?? null} title={t("agent.rich.widgetTitle")} head={head} onMessage={handleMessage} onSize={() => setReady(true)} />
+      </div>
     </div>
   );
 }
@@ -539,6 +545,27 @@ function UrlWidget({ url, height, bare = false }: { url: string; height?: number
 /** A widget sits on the chat with no card unless asked for one (`"frame": "card"`, or ```widget card).
  *  A page from another site keeps its card: it brings its own background. */
 function Widget({ body, bare = true }: { body: string; bare?: boolean }) {
+  // Don't start every sandbox (and file download) in history at once. Observe
+  // after the initial scroll to the tail; once mounted, keep its state intact.
+  const placeholder = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = placeholder.current;
+    if (!el) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        setMounted(true);
+      }
+    }, { root: el.closest("[data-agent-scroll]"), rootMargin: "240px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  if (!mounted) return <div ref={placeholder}><Pending what="widget" /></div>;
+  return <WidgetContent body={body} bare={bare} />;
+}
+
+function WidgetContent({ body, bare }: { body: string; bare: boolean }) {
   const host = useContext(RichContext);
   const t = body.trim();
   if (t.startsWith("{")) {

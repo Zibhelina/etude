@@ -397,7 +397,7 @@ export async function fetchMarketMedia(url: string, path: string): Promise<{ bod
 }
 
 /** An entry's cover image, as bytes and a content type. */
-export async function fetchCover(url: string, cover: string): Promise<{ body: Buffer; type: string }> {
+export async function fetchCover(url: string, cover: string, revision = ""): Promise<{ body: Buffer; type: string }> {
   const m = /^covers\/(themes|decks|types|plugins|courses)\/[a-z0-9-]+\.(webp|png|jpg)$/.exec(cover);
   if (!m) throw new MarketError(`unexpected cover path ${cover}`);
   const type = COVER_TYPE[m[2]];
@@ -409,7 +409,7 @@ export async function fetchCover(url: string, cover: string): Promise<{ body: Bu
     return { body, type };
   }
   const full = `${url.replace(/\/+$/, "")}/${cover}`;
-  return fetchRemoteAssetCached(`cover:${full}`, async () => {
+  return fetchRemoteAssetCached(`cover:${JSON.stringify([full, revision])}`, async () => {
     const res = await fetch(full, { signal: AbortSignal.timeout(20_000) }).catch((e) => {
       throw new MarketError(`couldn't reach the market (${(e as Error).message})`, 502);
     });

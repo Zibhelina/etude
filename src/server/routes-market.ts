@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import type { Etude } from "../core/engine.ts";
 import { pingFreeInstall } from "../core/account.ts";
 import { applyUpdate, updateStatus } from "../core/update.ts";
-import { buildSubmission, fetchPaidMedia, fetchComingSoon, fetchComingSoonAsset, fetchMarketMedia, fetchCover, fetchEntry, fetchIndex, ghStatus, installEntry, installState, installedEntries, manualPublishUrl, marketSettings, publishFileAsync, summarize, entryPath, entryJson, forgetInstall, type MarketKind } from "../core/market.ts";
+import { DEFAULT_MARKET, buildSubmission, fetchPaidMedia, fetchComingSoon, fetchComingSoonAsset, fetchMarketMedia, fetchCover, fetchEntry, fetchIndex, ghStatus, installEntry, installState, installedEntries, manualPublishUrl, marketSettings, publishFileAsync, summarize, entryPath, entryJson, forgetInstall, type MarketKind } from "../core/market.ts";
 import { body } from "./http.ts";
 import type { AppOptions } from "./route-ctx.ts";
 
@@ -57,12 +57,15 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
   });
   app.get("/api/market/cover/:kind/:id", async (c) => {
     const url = marketSettings(etude).url;
-    const hit = (await fetchIndex(url)).entries.find((x) => x.kind === c.req.param("kind") && x.id === c.req.param("id"));
+    const index = await fetchIndex(url);
+    const hit = index.entries.find((x) => x.kind === c.req.param("kind") && x.id === c.req.param("id"));
     if (!hit?.cover) return c.json({ error: "no cover" }, 404);
-    const { body, type } = await fetchCover(url, hit.cover);
-    // A cover keeps its path when it's redrawn, so the client asks again each time and gets a 304 when nothing changed.
+    // A redraw keeps its path. Only the public catalog's current versioned URL can skip revalidation.
+    const revision = typeof index.generated === "string" && index.generated.length <= 64 ? index.generated : "";
+    const versioned = url === DEFAULT_MARKET.url && revision && c.req.query("v") === revision;
+    const { body, type } = await fetchCover(url, hit.cover, revision);
     const etag = `"${createHash("sha1").update(body).digest("hex")}"`;
-    const headers = { "Cache-Control": "no-cache", ETag: etag, "X-Content-Type-Options": "nosniff" };
+    const headers = { "Cache-Control": versioned ? "private, max-age=300" : "no-cache", Vary: "Authorization", ETag: etag, "X-Content-Type-Options": "nosniff" };
     if (c.req.header("if-none-match") === etag) return c.body(null, 304, headers);
     return c.body(new Uint8Array(body), 200, { ...headers, "Content-Type": type });
   });

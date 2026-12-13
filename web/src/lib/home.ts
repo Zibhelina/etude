@@ -110,6 +110,7 @@ async function callHome<T>(method: "GET" | "POST", path: string, body?: unknown)
 
 export const homeApi = {
   summary: () => callHome<HomeSummary>("GET", "/api/home"),
+  activity: () => callHome<{ hasReviews: boolean; hasCalendarEvents: boolean }>("GET", "/api/collection/activity"),
   visit: (payload: { kind: HomeVisitKind; id: string; dwellMs: number; mutated?: boolean }) =>
     callHome<{ recorded: boolean }>("POST", "/api/home/visit", payload),
   spreadBacklog: (days = 7) =>
@@ -170,7 +171,10 @@ export function badgeFromSummary(summary: HomeSummary): string | null {
 }
 
 export function publishHomeSummary(summary: HomeSummary): void {
-  const next = badgeFromSummary(summary);
+  publishBadge(badgeFromSummary(summary));
+}
+
+function publishBadge(next: string | null) {
   if (next !== cachedBadge) {
     cachedBadge = next;
     emitBadge();
@@ -181,9 +185,8 @@ let inflightBadge: Promise<void> | null = null;
 
 export function refreshSidebarDueBadge(): void {
   if (inflightBadge) return;
-  inflightBadge = homeApi
-    .summary()
-    .then((s) => publishHomeSummary(s))
+  inflightBadge = callHome<{ dueTotal: number; returning: boolean }>("GET", "/api/study/due-badge")
+    .then(({ dueTotal, returning }) => publishBadge(returning ? "15+" : dueTotal > 0 ? String(dueTotal) : null))
     .catch(() => {})
     .finally(() => {
       inflightBadge = null;

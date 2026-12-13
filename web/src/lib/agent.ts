@@ -67,7 +67,7 @@ export type Item =
   | { type: "text"; text: string }
   | ToolItem
   | { type: "ui"; action: string; path?: string }
-  | { type: "thought"; text: string; ms: number }
+  | { type: "thought"; text: string; ms: number; deferred?: boolean }
   | { type: "steer"; text: string; attachments?: Attachment[] }
   | { type: "plan"; entries: PlanEntry[] };
 
@@ -120,6 +120,7 @@ export function btwQuestion(text: string): string | null {
 export interface AssistantContent {
   text: string;
   items: Item[];
+  deferredWork?: boolean;
   model: string;
   ms: number;
   error?: string;
@@ -303,7 +304,9 @@ export const agentApi = {
     listInflight = p;
     return p;
   },
-  get: (id: string) => call<Conversation & { messages: Message[]; running: string | null; tasks?: BackgroundTask[] }>("GET", `/api/agent/conversations/${enc(id)}`),
+  get: (id: string, compact = false) => call<Conversation & { messages: Message[]; running: string | null; tasks?: BackgroundTask[] }>("GET", `/api/agent/conversations/${enc(id)}${compact ? "?compact=1" : ""}`),
+  work: (conv: string, message: number, created: string, signal: AbortSignal) =>
+    call<{ items: (ToolItem | Extract<Item, { type: "thought" }> | null)[] }>("GET", `/api/agent/conversations/${enc(conv)}/messages/${message}/work?created=${enc(created)}`, undefined, signal),
   create: (model: string | null, profile?: string | null, cwd?: string | null) =>
     call<Conversation>("POST", "/api/agent/conversations", { model, ...(profile ? { profile } : {}), ...(cwd ? { cwd } : {}) }),
   /** `agentSession`: the chat's session in the agent's own history (Hermes), deleted with it or why not. */

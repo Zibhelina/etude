@@ -177,7 +177,7 @@ const THEME_VAR_KEYS: Record<string, string> = {
 const themeGroupTitle = (title: string, t: TranslateFn) => (THEME_GROUP_KEYS[title] ? t(THEME_GROUP_KEYS[title]) : title);
 const themeVarLabel = (name: string, fallback: string, t: TranslateFn) => (THEME_VAR_KEYS[name] ? t(THEME_VAR_KEYS[name]) : fallback);
 
-export function AppearanceSection() {
+export function AppearanceSection({ deferred = false }: { deferred?: boolean }) {
   const { t } = useI18n();
   const phone = usePhone();
   const [themes, setThemes] = useState<ListedTheme[] | null>(null);
@@ -203,6 +203,9 @@ export function AppearanceSection() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Fetch the catalog up front so a search can land directly on a theme row.
+  if (deferred) return null;
 
   const custom = themes?.filter((item) => !item.builtin) ?? [];
   const takenIds = custom.map((item) => item.id);

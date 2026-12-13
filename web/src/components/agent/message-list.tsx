@@ -935,7 +935,7 @@ function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: str
           <ReplyActionsRow m={m} c={c} plain={plain} bubble={bubble} last={last} undo={undo} undoLabel={undoLabel} onUndo={onUndo} />
         )}
       >
-        <Items items={c.items} />
+        {c.deferredWork ? <DeferredItems key={`${conv}:${m.id}:${m.created}`} message={m} items={c.items} /> : <Items items={c.items} />}
         <SourceList items={cites} />
         {c.error &&
           (isChatGptReauthError(c.error) ? (
@@ -1006,7 +1006,44 @@ const RichTextBlock = memo(function RichTextBlock({ text, live, bubble }: { text
   );
 });
 
-export const Items = memo(function Items({ items, onAnswer, live = false }: { items: Item[]; onAnswer?(item: ToolItem, allow: boolean, optionId?: string): void; live?: boolean }) {
+/** SmoothFold mounts this only on disclosure, including a lone thought outside a work group. */
+function WorkRequest({ load }: { load(): void }) {
+  const { t } = useI18n();
+  useEffect(load, [load]);
+  return <span role="status" className="text-xs text-muted-foreground">{t("decks.common.loading")}</span>;
+}
+
+function DeferredItems({ message, items }: { message: Message; items: Item[] }) {
+  const { t } = useI18n();
+  const [resolved, setResolved] = useState<Item[] | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    request.current?.abort();
+    request.current = null;
+  }, []);
+  const load = useCallback(() => {
+    if (request.current) return;
+    const ctl = request.current = new AbortController();
+    setError(null);
+    agentApi.work(message.conversationId, message.id, message.created, ctl.signal).then((work) => {
+      if (ctl.signal.aborted) return;
+      setResolved(items.map((item, i) => work.items[i] ?? item));
+    }).catch((e: Error) => {
+      if (ctl.signal.aborted) return;
+      request.current = null;
+      setError(e);
+    });
+  }, [message, items]);
+  const pending = error ? (
+    <div role="alert" className="text-xs text-muted-foreground">
+      {error.message} <button type="button" className="underline" onClick={load}>{t("compose.retry")}</button>
+    </div>
+  ) : <WorkRequest load={load} />;
+  return <Items items={resolved ?? items} pending={resolved ? undefined : pending} />;
+}
+
+export const Items = memo(function Items({ items, onAnswer, live = false, pending }: { items: Item[]; onAnswer?(item: ToolItem, allow: boolean, optionId?: string): void; live?: boolean; pending?: React.ReactNode }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   const rich = useContext(RichContext);
@@ -1036,7 +1073,7 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
   const render = useCallback(
     (b: Block) =>
         b.kind === "thought" ? (
-          <ThoughtRow key={b.key} text={b.text} ms={b.ms} live={live && b.last} />
+          <ThoughtRow key={b.key} text={b.text} ms={b.ms} live={live && b.last} pending={pending} />
         ) : b.kind === "plan" ? (
           bubble ? (
             <div key={b.key} data-mbub className="mchat-b max-w-[88%] self-start px-3 py-2">
@@ -1074,14 +1111,14 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
         ) : (
           <ToolGroup key={b.key} tools={b.tools} live={live} />
         ),
-    [live, lastTextKey, bubble, you, rich.conv, onAnswer],
+    [live, lastTextKey, bubble, you, rich.conv, onAnswer, pending],
   );
   return (
     <>
       {plans.map(render)}
       {segments.map((seg) =>
         seg.kind === "work" ? (
-          <WorkFold key={seg.key} blocks={seg.blocks} render={render} />
+          <WorkFold key={seg.key} blocks={seg.blocks} render={render} pending={pending} />
         ) : (
           render(seg.block)
         ),
@@ -1091,7 +1128,7 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
 });
 
 /** The work behind a finished answer, folded: one row that opens to every thought and step. */
-export const WorkFold = memo(function WorkFold({ blocks: work, render }: { blocks: Block[]; render(b: Block): React.ReactNode }) {
+export const WorkFold = memo(function WorkFold({ blocks: work, render, pending }: { blocks: Block[]; render(b: Block): React.ReactNode; pending?: React.ReactNode }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const bubble = useContext(BubbleContext);
@@ -1115,7 +1152,7 @@ export const WorkFold = memo(function WorkFold({ blocks: work, render }: { block
     <div className="flex flex-col">
       {bubble ? <div data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">{row}</div> : row}
       <SmoothFold open={open}>
-        {() => <div className="mt-0.5 ml-[0.45rem] flex flex-col gap-1.5 border-l pl-2.5">{work.map(render)}</div>}
+        {() => <div className="mt-0.5 ml-[0.45rem] flex flex-col gap-1.5 border-l pl-2.5">{pending ?? work.map(render)}</div>}
       </SmoothFold>
     </div>
   );

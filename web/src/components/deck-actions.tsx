@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Archive, ArchiveRestore, MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -137,14 +137,25 @@ export function DeckMenu({ name, archived, onArchive, onDelete, disabled, extra,
   );
 }
 
-/** The same menu as the ⋯ button, opened by right-clicking anywhere on the row. */
-export function DeckContextMenu({ archived, onArchive, onDelete, disabled, extra, children }: DeckMenuProps & { children: React.ReactNode }) {
+/** One trigger for the list. Resolve actions (including sibling checks) only on open. */
+export function DeckContextMenu({ menuFor, disabled, children }: {
+  menuFor(name: string): DeckMenuProps | undefined;
+  disabled: boolean;
+  children: React.ReactNode;
+}) {
   const { t } = useI18n();
+  const target = useRef<string | null>(null);
+  const [name, setName] = useState<string | null>(null);
+  const select = (event: React.MouseEvent) => {
+    target.current = (event.target as Element).closest<HTMLElement>("[data-deck]")?.dataset.deck ?? null;
+  };
+  const menu = name && menuFor(name);
+  const entries = useRetainedValue(menu ? deckEntries(t, menu.archived, menu.onArchive, menu.onDelete, menu.extra) : null);
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild disabled={disabled}>{children}</ContextMenuTrigger>
+    <ContextMenu open={!!menu} onOpenChange={(open) => setName(open ? target.current : null)}>
+      <ContextMenuTrigger asChild disabled={disabled} onContextMenu={select} onPointerDown={select}>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-56">
-        {deckEntries(t, archived, onArchive, onDelete, extra).map((e, i) => e === "-"
+        {entries?.map((e, i) => e === "-"
           ? <ContextMenuSeparator key={i} />
           : <ContextMenuItem key={i} className="h-9" variant={e.destructive ? "destructive" : "default"} onSelect={e.onSelect}>{e.icon}{e.label}</ContextMenuItem>)}
       </ContextMenuContent>

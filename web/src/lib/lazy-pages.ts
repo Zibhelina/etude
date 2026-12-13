@@ -1,27 +1,53 @@
-// Shared React.lazy registry and memoized hover/focus preloaders for all secondary routes & heavy hosts.
-// Keeps Home (/start) and Library (/) eager so cold launch renders immediately with zero suspense flash.
-import { lazy, type ComponentType } from "react";
+// Route chunks and hover/focus preloaders share the same import. Home and Library stay eager.
+import { createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 
-function memoLoad<T>(loader: () => Promise<T>): () => Promise<T> {
+type MemoLoader<T> = (() => Promise<T>) & { value?: T };
+
+function memoLoad<T>(loader: () => Promise<T>): MemoLoader<T> {
   let pending: Promise<T> | null = null;
-  return () => {
+  const load: MemoLoader<T> = () => {
     if (!pending) {
-      pending = loader().catch((err) => {
+      pending = loader().then((value) => {
+        load.value = value;
+        return value;
+      }, (err) => {
         pending = null;
         throw err;
       });
     }
     return pending;
   };
+  return load;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function lazyNamed<T extends ComponentType<any>, K extends string, M extends Record<K, T>>(
-  load: () => Promise<M>,
+  load: MemoLoader<M>,
   key: K,
 ) {
-  return lazy(() => load().then((m) => ({ default: m[key] })));
+  // The surrounding boundaries use a null fallback. Suspending on the import
+  // can hold a ready screen behind React's fallback retry throttle (~300ms),
+  // twice for a restored dock. Commit a normal update when the chunk arrives.
+  return function RouteChunk(props: ComponentProps<M[K]>) {
+    const [module, setModule] = useState<M | undefined>(() => load.value);
+    const [failure, setFailure] = useState<unknown>();
+    useEffect(() => {
+      if (module) return;
+      let active = true;
+      void load().then((value) => {
+        if (active) setModule(value);
+      }, (error) => {
+        if (active) setFailure(() => error);
+      });
+      return () => { active = false; };
+    }, [module]);
+    if (failure !== undefined) throw failure;
+    return module ? createElement(module[key], props) : null;
+  };
 }
+
+const loadHomeShelf = memoLoad(() => import("@/components/home-shelf"));
+export const LazyHomeShelf = lazyNamed(loadHomeShelf, "HomeShelf");
 
 const loadNotesPage = memoLoad(() => import("@/pages/notes"));
 const loadEtudexPage = memoLoad(() => import("@/pages/etudex"));

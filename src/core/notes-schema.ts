@@ -36,4 +36,6 @@ export function ensureNotesSchema(db: Db) {
   if (!cols.includes("file")) db.sql.exec("ALTER TABLE notes ADD COLUMN file TEXT");
   if (!cols.includes("pinned")) db.sql.exec("ALTER TABLE notes ADD COLUMN pinned TEXT");
   if (!cols.includes("opened")) db.sql.exec("ALTER TABLE notes ADD COLUMN opened TEXT");
+  // Filter and rank notes without walking the pages holding documents and canvases.
+  db.sql.exec("CREATE INDEX IF NOT EXISTS notes_activity ON notes(archived, kind, updated, id)");
 }

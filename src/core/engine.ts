@@ -623,6 +623,34 @@ export class Etude {
     return this.folderSyncStore!;
   }
   private readonly prereqs: Prereqs;
+  private deckRead?: {
+    stamp: string;
+    settings?: Settings;
+    decks?: Map<string, Row>;
+    presets?: Map<string, Row>;
+    configs: Map<string, PresetConfig>;
+    types: Map<string, ReturnType<Etude["type"]>>;
+  };
+
+  /** Share lookups only for the duration of a synchronous, read-only operation. Treat results as immutable. */
+  withDeckRead<T>(fn: () => T): T {
+    return this.readDecks(fn, true);
+  }
+
+  private readDecks<T>(fn: () => T, bulk: boolean, stamp?: string): T {
+    if (this.deckRead) return fn();
+    this.deckRead = { stamp: stamp ?? this.db.changeStamp(), configs: new Map(), types: new Map() };
+    try {
+      // A single study queue shouldn't need to fetch unrelated decks and presets.
+      if (bulk) {
+        this.deckRead.decks = new Map(this.db.all("SELECT * FROM decks").map((r) => [r.name, r]));
+        this.deckRead.presets = new Map(this.db.all("SELECT id, config FROM presets").map((r) => [r.id, r]));
+      }
+      return fn();
+    } finally {
+      this.deckRead = undefined;
+    }
+  }
   private readonly mediaHost: MediaHost;
   private readonly statsHost: StatsHost;
   private readonly packHost: PackHost;
@@ -632,9 +660,14 @@ export class Etude {
     this.mediaDir = mediaDir;
     this.path = path;
     this.home = home;
-    this.adaptive = new Adaptive({
+    const deckHost = {
       db,
-      configFor: (deck) => this.configFor(deck),
+      changeStamp: () => this.deckRead?.stamp ?? db.changeStamp(),
+      deckExists: (name: string) => this.deckRead?.decks?.has(name) ?? !!db.get("SELECT 1 FROM decks WHERE name = ?", name),
+      configFor: (deck: string) => this.configFor(deck),
+    };
+    this.adaptive = new Adaptive({
+      ...deckHost,
       cardConfig: (deck, type) => this.cardConfig(deck, type),
       type: (id) => this.type(id),
       scriptFor: (cfg) => this.scriptFor(cfg),
@@ -642,11 +675,7 @@ export class Etude {
       deckName: (deck) => this.deckRow(deck).name,
       dayStart: (at) => this.dayStart(at),
     });
-    this.prereqs = new Prereqs({
-      db,
-      configFor: (deck) => this.configFor(deck),
-      deckExists: (name) => !!db.get("SELECT 1 FROM decks WHERE name = ?", name),
-    });
+    this.prereqs = new Prereqs(deckHost);
     this.mediaHost = {
       db,
       mediaDir,
@@ -836,6 +865,10 @@ export class Etude {
   }
 
   settings(): Settings {
+    return this.deckRead ? (this.deckRead.settings ??= this.readSettings()) : this.readSettings();
+  }
+
+  private readSettings(): Settings {
     const defaults = this.settingsDefaults();
     const s = this.db.setting<Partial<Settings>>("settings", {});
     const minimi = typeof s.minimi === "string" ? s.minimi : "";
@@ -1991,6 +2024,14 @@ export class Etude {
   }
 
   type(id: string): CardTypeDef & { updated: string; builtin: boolean } {
+    const hit = this.deckRead?.types.get(id);
+    if (hit) return hit;
+    const def = this.readType(id);
+    this.deckRead?.types.set(id, def);
+    return def;
+  }
+
+  private readType(id: string) {
     // Called for every card in a queue or the stats: the definition (templates, scripts) is big, so
     // it's read only when the type changed since it was cached.
     const row = this.db.get<{ updated: string; builtin: number }>("SELECT updated, builtin FROM types WHERE id = ?", id);
@@ -2372,6 +2413,8 @@ export class Etude {
 
   private deckRow(nameOrId: string | number): Row {
     const norm = typeof nameOrId === "number" ? null : normDeck(nameOrId);
+    const exact = norm && this.deckRead?.decks?.get(norm);
+    if (exact) return exact;
     const row =
       typeof nameOrId === "number"
         ? this.db.get("SELECT * FROM decks WHERE id = ?", nameOrId)
@@ -2640,7 +2683,12 @@ export class Etude {
 
   /** Settings for a deck: defaults, then each ancestor's preset and own overrides, root first. */
   configFor(deckName: string, opts: { excludeOwn?: boolean; excludePreset?: boolean } = {}): PresetConfig {
-    return sched.resolveConfig(...this.configLayers(deckName, opts));
+    const cache = !opts.excludeOwn && !opts.excludePreset ? this.deckRead?.configs : undefined;
+    const hit = cache?.get(deckName);
+    if (hit) return hit;
+    const cfg = sched.resolveConfig(...this.configLayers(deckName, opts));
+    cache?.set(deckName, cfg);
+    return cfg;
   }
 
   /**
@@ -2667,11 +2715,12 @@ export class Etude {
     const parts = deckParts(deckName);
     const layers: Partial<PresetConfig>[] = [this.defaultPresetLayer()];
     for (let i = 1; i <= parts.length; i++) {
-      const r = this.db.get("SELECT preset_id, config FROM decks WHERE name = ?", parts.slice(0, i).join("::"));
+      const name = parts.slice(0, i).join("::");
+      const r = this.deckRead?.decks ? this.deckRead.decks.get(name) : this.db.get("SELECT preset_id, config FROM decks WHERE name = ?", name);
       if (!r) continue;
       const own = i === parts.length;
       if (r.preset_id && !(own && opts.excludePreset)) {
-        const p = this.db.get("SELECT config FROM presets WHERE id = ?", r.preset_id);
+        const p = this.deckRead?.presets ? this.deckRead.presets.get(r.preset_id) : this.db.get("SELECT config FROM presets WHERE id = ?", r.preset_id);
         if (p) {
           const parsed = parse<Partial<PresetConfig>>(p.config, {});
           if (!own) delete parsed.home;
@@ -3370,6 +3419,10 @@ export class Etude {
    * queue reads its own; the queue it builds is the same either way.
    */
   queue(scope: StudyScope, src?: QueueSource) {
+    return this.readDecks(() => this.scopedQueue(scope, src), false);
+  }
+
+  private scopedQueue(scope: StudyScope, src?: QueueSource) {
     const ids = scope.allowedCardIds;
     if (ids === undefined) return this.scheduledQueue(scope, src);
     if (!Array.isArray(ids) || ids.length > 1000 || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) {
@@ -3383,7 +3436,7 @@ export class Etude {
   }
 
   /** `reportIds` scopes only the summary, never the candidates or daily-limit accounting. */
-  private scheduledQueue(scope: StudyScope, src?: QueueSource, reportIds?: Set<number>) {
+  private scheduledQueue(scope: StudyScope, src?: QueueSource, reportIds?: Set<number>, countsOnly = false) {
     if (src && (!scope.deck || scope.query || scope.placement || scope.ahead || scope.warmup || scope.noNew || scope.limit != null || scope.order)) src = undefined;
     const t = src?.at ?? now();
     const { where, params, cfg: scopeCfg, deck } = this.scopeWhere(scope);
@@ -3451,6 +3504,9 @@ export class Etude {
     };
     const gated = rows.some((c) => onDeck(c.deck));
     const gateRoot = gated && cfg.prerequisites && scope.deck ? this.prereqs.root(scope.deck) : null;
+    // Tree counts don't depend on order unless a frontier or per-face limit selects among new cards.
+    // A mixed subtree takes its mastery threshold from the first gated card.
+    const orderNew = !countsOnly || !!root || (gated && !gateRoot) || Object.keys(cfg.newPerFace).length > 0;
     let locked = 0, credited = 0, unlockWith: string[] = [];
     const gate = <T extends CardRow & { ord: number; deck: string }>(news: T[]): T[] => {
       if (!gated || !news.length) return news;
@@ -3459,7 +3515,7 @@ export class Etude {
       // The plan's reasons are ranked across the whole deck. Don't suggest unrelated concepts.
       if (locked === plan.locked.size) unlockWith = plan.lockedBy.slice(0, 3);
       const open = news.filter((c) => !plan.locked.has(c.id) && !plan.held.has(c.id));
-      return gateRoot ? plan.sortNew(open) : open;
+      return gateRoot && orderNew ? plan.sortNew(open) : open;
     };
 
     if (scope.ahead) {
@@ -3481,7 +3537,7 @@ export class Etude {
       if (skip.size) reviews = reviews.filter((c) => !skip.has(c.id));
     }
     const orderByRetrievabilityDesc = scope.warmup || scope.order === "retrievability" || cfg.reviewOrder === "retrievability-desc";
-    if (orderByRetrievabilityDesc || cfg.reviewOrder === "retrievability") {
+    if (!countsOnly && (orderByRetrievabilityDesc || cfg.reviewOrder === "retrievability")) {
       // Cards on a script scheduler have no predicted recall; they sort after FSRS cards, by due.
       const cfgs = new Map<string, PresetConfig>();
       const cfgOf = (c: (typeof reviews)[number]) => {
@@ -3498,10 +3554,10 @@ export class Etude {
         if (rb === null) return -1;
         return (desc ? rb - ra : ra - rb) || a.due.localeCompare(b.due);
       });
-    } else if (cfg.reviewOrder === "random") {
+    } else if (!countsOnly && cfg.reviewOrder === "random") {
       const day = dayStart.slice(0, 10);
       reviews.sort((a, b) => hashString(day + a.id) - hashString(day + b.id));
-    } else reviews.sort((a, b) => a.due.localeCompare(b.due));
+    } else if (!countsOnly) reviews.sort((a, b) => a.due.localeCompare(b.due));
     // Today's answers against the limits. An adaptive deck's limits are for all of it, whichever subdeck is open.
     const limits = root ? this.scopeWhere({ deck: root }) : { where, params, deck };
     const answered = src
@@ -3521,12 +3577,14 @@ export class Etude {
 
     // A new card given a later due date (setDue) waits until then.
     let news = scope.warmup || scope.noNew ? [] : rows.filter((c) => c.state === 0 && c.due <= nowIso);
-    if (cfg.newOrder === "random") {
-      const day = dayStart.slice(0, 10);
-      news.sort((a, b) => hashString(day + a.id) - hashString(day + b.id));
-    } else if (cfg.newOrder === "deck") news.sort((a, b) => a.deck.localeCompare(b.deck) || a.ord - b.ord || a.id - b.id);
-    else if (cfg.newOrder === "added-desc") news.sort((a, b) => b.ord - a.ord || b.id - a.id);
-    else news.sort((a, b) => a.ord - b.ord || a.id - b.id);
+    if (orderNew) {
+      if (cfg.newOrder === "random") {
+        const day = dayStart.slice(0, 10);
+        news.sort((a, b) => hashString(day + a.id) - hashString(day + b.id));
+      } else if (cfg.newOrder === "deck") news.sort((a, b) => a.deck.localeCompare(b.deck) || a.ord - b.ord || a.id - b.id);
+      else if (cfg.newOrder === "added-desc") news.sort((a, b) => b.ord - a.ord || b.id - a.id);
+      else news.sort((a, b) => a.ord - b.ord || a.id - b.id);
+    }
     news = gate(news);
     // Adaptive decks: the day's pace, quick checks after a placement (on top of the limits), and the level frontier.
     let firsts = answered.filter((r) => r.state === 0);
@@ -3623,6 +3681,7 @@ export class Etude {
   }
 
   counts(scope: StudyScope, src?: QueueSource) {
+    if (src && scope.allowedCardIds === undefined) return this.countsOf(this.scheduledQueue(scope, src, undefined, true));
     return this.countsOf(this.queue(scope, src));
   }
 
@@ -3759,7 +3818,10 @@ export class Etude {
    * Explicit deck config wins; otherwise a single card type in the deck that declares `home` provides the default.
    */
   resolveDeckHome(deckName: string): { kind: "queue" | "catalog" | "custom"; spec: DeckHomeSpec; typeId: string | null; source: "deck" | "type" | "default" } {
-    const row = this.deckRow(deckName);
+    return this.homeForRow(this.deckRow(deckName));
+  }
+
+  private homeForRow(row: Row, directTypes?: string[]): ReturnType<Etude["resolveDeckHome"]> {
     const own = parse<Partial<PresetConfig>>(row.config, {}).home;
     if (own !== undefined) {
       if (own === "queue") return { kind: "queue", spec: "queue", typeId: null, source: "deck" };
@@ -3774,7 +3836,7 @@ export class Etude {
       }
       return { kind: "custom", spec: own, typeId: null, source: "deck" };
     }
-    const types = this.db
+    const types = directTypes ?? this.db
       .all<{ type: string }>("SELECT DISTINCT type FROM items WHERE deck_id = ? AND archived = 0", row.id)
       .map((r) => r.type);
     if (types.length === 1) {
@@ -4700,7 +4762,9 @@ export class Etude {
 
   /** Decks in tree order: parents before children, siblings by position, then name. */
   private orderedDecks(includeArchived = false): Row[] {
-    const rows = this.db.all(includeArchived ? "SELECT * FROM decks" : "SELECT * FROM decks WHERE archived = 0");
+    const rows = this.deckRead?.decks
+      ? [...this.deckRead.decks.values()].filter((r) => includeArchived || !r.archived)
+      : this.db.all(includeArchived ? "SELECT * FROM decks" : "SELECT * FROM decks WHERE archived = 0");
     const byName = new Map(rows.map((r) => [r.name as string, r]));
     const key = (name: string) => {
       const parts = deckParts(name);
@@ -4751,9 +4815,11 @@ export class Etude {
    */
   deckTree(opts: { archived?: boolean } = {}) {
     const archived = !!opts.archived, t = now().getTime(), hit = this.deckTrees.get(archived);
-    if (hit && t - hit.at >= 0 && t - hit.at < DECK_TREE_MS && hit.stamp === this.db.changeStamp()) return hit.tree;
-    const tree = this.buildDeckTree(archived);
-    this.deckTrees.set(archived, { tree, at: t, stamp: this.db.changeStamp() });
+    // Stamp before reading: another connection may commit while we build the tree.
+    const stamp = this.deckRead?.stamp ?? this.db.changeStamp();
+    if (hit && t - hit.at >= 0 && t - hit.at < DECK_TREE_MS && hit.stamp === stamp) return hit.tree;
+    const tree = this.readDecks(() => this.buildDeckTree(archived), true, stamp);
+    this.deckTrees.set(archived, { tree, at: t, stamp });
     return tree;
   }
   private deckTrees = new Map<boolean, { tree: ReturnType<Etude["buildDeckTree"]>; at: number; stamp: string }>();
@@ -4768,7 +4834,9 @@ export class Etude {
     let src: QueueSource | undefined;
     const totals = new Map(
       this.db
-        .all("SELECT i.deck_id, COUNT(*) AS cards, SUM(c.state = 0) AS new, SUM(c.suspended) AS suspended FROM cards c JOIN items i ON i.id = c.item_id WHERE i.archived = 0 GROUP BY i.deck_id")
+        .all(`SELECT i.deck_id, COUNT(c.id) AS cards, SUM(c.state = 0) AS new,
+                     CASE WHEN MIN(i.type) = MAX(i.type) THEN MIN(i.type) END AS soleType
+              FROM items i LEFT JOIN cards c ON c.item_id = i.id WHERE i.archived = 0 GROUP BY i.deck_id`)
         .map((r) => [r.deck_id, r]),
     );
     return decks.map((d) => {
@@ -4782,7 +4850,9 @@ export class Etude {
       const counts = cards ? this.counts({ deck: d.name }, (src ??= this.queueSource())) : { new: 0, learning: 0, learningSoon: 0, review: 0, doneToday: 0, nextDue: null, locked: 0, credited: 0 };
       const cfg = this.configFor(d.name);
       const bundled = examples.some(({ name }) => name === d.name || name.startsWith(prefix));
-      return { ...this.deckFromRow(d), ...(bundled ? { examples: true } : {}), depth: deckParts(d.name).length - 1, cards, unseen, ...counts, deadline: cfg.deadline ?? null, mode: cfg.mode, home: this.resolveDeckHome(d.name).kind, at: iso(t) };
+      const soleType = totals.get(d.id)?.soleType;
+      const home = this.homeForRow(d, soleType == null ? [] : [soleType]).kind;
+      return { ...this.deckFromRow(d), ...(bundled ? { examples: true } : {}), depth: deckParts(d.name).length - 1, cards, unseen, ...counts, deadline: cfg.deadline ?? null, mode: cfg.mode, home, at: iso(t) };
     });
   }
 
@@ -4791,6 +4861,10 @@ export class Etude {
    * (src/core/agenda.ts). Read-only, and without the study queues the deck tree counts.
    */
   agenda(opts: { past?: boolean; now?: Date } = {}): Agenda {
+    return this.withDeckRead(() => this.buildDeckAgenda(opts));
+  }
+
+  private buildDeckAgenda(opts: { past?: boolean; now?: Date }): Agenda {
     const decks = this.orderedDecks();
     const totals = new Map(
       this.db

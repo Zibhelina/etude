@@ -1,7 +1,8 @@
 import { currentLocale, fmtHour, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Search, Shield, X } from "lucide-react";
+import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Shield } from "lucide-react";
+import { SearchField } from "@/components/ui/workspace";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1099,35 +1100,28 @@ export function SettingsPage() {
   };
 
   const hits = searchHits(q);
-  const searchBox = (placeholder: string, className?: string, big = false) => (
-    <div className={cn("relative", className)}>
-      <Search className={cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground", big ? "left-4 size-[18px]" : "left-3 size-4")} />
-      <input
-        ref={searchRef}
-        type="search"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && hits[0]) {
-            e.preventDefault();
-            goHit(hits[0]);
-          } else if (e.key === "Escape") {
-            setQ("");
-            (e.target as HTMLInputElement).blur();
-          }
-        }}
-        placeholder={placeholder}
-        aria-label={tr("settings.page.search_settings_255b07")}
-        autoComplete="off"
-        spellCheck={false}
-        className={cn("w-full rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] pr-10 pl-10 text-[14.5px] phone:text-[16px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/60 [&::-webkit-search-cancel-button]:hidden", big ? "h-12 pl-11 pr-12 text-[15.5px]" : "h-10")}
-      />
-      {q && (
-        <button type="button" aria-label={tr("settings.page.clear_search_3b7ea5")} onClick={() => setQ("")} className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
-          <X className="size-4" />
-        </button>
-      )}
-    </div>
+  const searchBox = (placeholder: string, containerClassName?: string, size?: "roomy") => (
+    <SearchField
+      size={size}
+      containerClassName={containerClassName}
+      ref={searchRef}
+      value={q}
+      onChange={(e) => setQ(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && hits[0]) {
+          e.preventDefault();
+          goHit(hits[0]);
+        } else if (e.key === "Escape") {
+          setQ("");
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      placeholder={placeholder}
+      aria-label={tr("settings.page.search_settings_255b07")}
+      autoComplete="off"
+      spellCheck={false}
+      clear={q ? { label: tr("settings.page.clear_search_3b7ea5"), run: () => setQ("") } : undefined}
+    />
   );
   const results = (
     <div role="listbox" aria-label={tr("settings.page.search_results_e978b0")} data-settings-results className="flex flex-col gap-0.5">
@@ -1259,7 +1253,7 @@ export function SettingsPage() {
       <div className="grid grid-cols-[minmax(0,1fr)_180px] items-start gap-x-14">
         <div className="relative mb-11">
           <h1 className="score-serif score-display mb-5 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
-          {searchBox(tr("settings.page.search_settings_255b07"), undefined, true)}
+          {searchBox(tr("settings.page.search_settings_255b07"), undefined, "roomy")}
           {q && <div className="et-glass-popover absolute top-full right-0 left-0 z-30 mt-2 rounded-[20px] p-1.5">{results}</div>}
         </div>
         <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-[54px]">

@@ -154,14 +154,33 @@ function AgentRoster({ people, counts, who, onSelect, onNewWith, settings }: {
 }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
-  const quick = people.slice(0, 3);
+  const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
+  const [barW, setBarW] = useState(268);
+  useEffect(() => {
+    if (!barEl) return;
+    const sync = () => {
+      const w = Math.round(barEl.getBoundingClientRect().width);
+      if (w > 0) setBarW(w);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(barEl);
+    return () => ro.disconnect();
+  }, [barEl]);
+  const withoutMore = Math.floor((barW - 75) / 53);
+  const slots = withoutMore >= people.length
+    ? people.length
+    : Math.max(1, Math.min(people.length, Math.floor((barW - 106) / 53)));
+  const baseQuick = people.slice(0, slots);
+  const activeOutside = who ? people.find((p) => p.id === who && !baseQuick.some((q) => q.id === p.id)) : undefined;
+  const quick = activeOutside ? [...baseQuick.slice(0, slots - 1), activeOutside] : baseQuick;
   const more = people.length - quick.length;
   const select = (id: string) => {
     onSelect(id === who ? null : id);
     setOpen(false);
   };
   return (
-    <div className="drawer-bar">
+    <div className="drawer-bar" ref={setBarEl}>
       <button className="drawer-tile" type="button" aria-pressed={!who} title={t("agent.sidebar.showEveryoneChats")} onClick={() => onSelect(null)}>
         <LayoutGrid size={18} /><span className="truncate">{t("decks.common.all")}</span>
       </button>

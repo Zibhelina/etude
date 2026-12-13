@@ -1733,8 +1733,10 @@ body.note-dragging .sb-flyout {
 .drawer-search input::placeholder { color: var(--muted-foreground); }
 .drawer-search kbd { text-align: center; width: 19px; border: 1px solid var(--et-hairline); border-radius: 4px; font: 11px/17px var(--font-mono); }
 .drawer-search .drawer-icon { width: 24px; height: 24px; margin-right: -3px; }
-.drawer-bar { display: flex; flex: none; align-items: center; gap: 2px; padding-block: 9px; margin-inline: 12px; border-bottom: 1px solid var(--et-hairline); }
-.drawer-tile { display: flex; flex: 1; flex-direction: column; gap: 4px; align-items: center; justify-content: center; height: 54px; min-width: 0; border-radius: 8px; font-size: 11px; color: var(--muted-foreground); }
+.drawer-bar { container-type: inline-size; display: flex; flex: none; align-items: center; gap: 3px; padding-block: 9px; margin-inline: 12px; border-bottom: 1px solid var(--et-hairline); }
+.drawer-bar .drawer-icon { width: 28px; height: 28px; }
+.drawer-tile { display: flex; flex: 1; flex-direction: column; gap: 4px; align-items: center; justify-content: center; height: 54px; min-width: 0; padding-inline: 3px; border-radius: 8px; font-size: 11px; color: var(--muted-foreground); }
+@container (max-width: 215px) { .drawer-tile { padding-inline: 2px; font-size: 10.5px; } }
 .drawer-tile > .truncate { max-width: 100%; }
 .drawer-icon:hover, .drawer-footer button:hover, .drawer-tile:hover, .drawer-section-toggle:hover, .drawer-person:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 5%, transparent); }
 .drawer-tile[aria-pressed=true], .drawer-person[aria-pressed=true], .drawer-icon[aria-pressed=true] { color: color-mix(in oklab, var(--primary) 40%, var(--foreground)); background: color-mix(in oklab, var(--primary) 13%, transparent); }

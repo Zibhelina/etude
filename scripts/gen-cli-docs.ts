@@ -3,7 +3,7 @@
 //   node scripts/gen-cli-docs.ts --check  exit 1 if docs/cli.md is out of date
 // Everything above the marker line is hand-written and kept as is.
 import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { COMMANDS, EXIT_CODES, GLOBAL_FLAGS, GROUPS, flagsOf, type CommandSpec, type FlagSpec } from "../src/cli/registry.ts";
 import "../src/cli/commands/index.ts";
 import { argsLabel, flagLabel } from "../src/cli/help.ts";
@@ -80,7 +80,7 @@ export function render(current: string): string {
   return head + MARKER + "\n\n" + generate();
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main ?? (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)) {
   const current = readFileSync(DOC_PATH, "utf8");
   const next = render(current);
   if (process.argv.includes("--check")) {

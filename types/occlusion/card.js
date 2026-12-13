@@ -50,7 +50,7 @@ if (view.removed) {
   input.dataset.i18nParams = JSON.stringify({ count: askedCount });
   if (typeof etude.answer === "string") input.value = etude.answer;
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); etude.submit(); }
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); etude.submit(); }
   });
 }
 etude.getAnswer(() => (input ? input.value : ""));

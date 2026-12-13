@@ -27,6 +27,7 @@
     {
       "name": "parts",
       "kind": "json",
+      "private": true,
       "description": "Optional: several answers in one card. Replaces the single answer.",
       "editor": "parts"
     },

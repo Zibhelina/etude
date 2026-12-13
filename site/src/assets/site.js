@@ -371,7 +371,7 @@ initMiniGames($("[data-minigames]"), PT);
 initArchitecture($("[data-architecture]"), PT);
 
 // --------------------------------------------------------- card runtime engine
-const SANDBOX = "allow-scripts allow-same-origin";
+const SANDBOX = "allow-scripts";
 function runScript(body, params, args, seed) {
   const bindings = params.map((p) => (p === "rng" ? `__makeRng(${seed >>> 0})` : `__args[${JSON.stringify(p)}]`)).join(", ");
   const src = `${PRELUDE}\nstd.math = __math;\nconst __fn = function (${params.join(", ")}) {\n${body}\n};\nreturn JSON.stringify(__fn(${bindings}) ?? null);`;
@@ -620,11 +620,12 @@ function createCardRunner(box) {
     body.append(frame);
   }
 
-  function onSubmit(answer) {
+  async function onSubmit(answer) {
     if (!cur || cur.phase !== "answer") return;
     cur.phase = "grading";
     if (checkBtn) checkBtn.disabled = true;
-    const { entry, prep } = cur;
+    const submitted = cur;
+    const { entry, prep } = submitted;
     let g = { score: null, verdict: "ungraded", grader: { kind: entry?.grader } }, line;
     if (cur.exercise) {
       const score = cur.exercise.grade();
@@ -633,7 +634,10 @@ function createCardRunner(box) {
     } else if (entry.grade) {
       const t0 = performance.now();
       try {
-        const out = runScript(entry.grade, ["answer", "view", "key", "fields"], { answer, view: prep.view, key: prep.key, fields: prep.fields }) ?? {};
+        const args = { answer, view: prep.view, key: prep.key, fields: prep.fields };
+        const out = entry.type === "code"
+          ? await (await import("./grade-code.js")).gradeCode(entry.grade, args)
+          : runScript(entry.grade, ["answer", "view", "key", "fields"], args) ?? {};
         const ms = Math.max(1, Math.round(performance.now() - t0));
         if (out.defer) line = `<span class="v">${esc(SJ.notGradedHere ?? "Graded by AI in the app")}</span><span class="m">${esc(SJ.notGradedHereDetail ?? "· full feedback inside Etude")}</span>`;
         else if (entry.quiet && entry.metrics) {
@@ -646,10 +650,11 @@ function createCardRunner(box) {
           line = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? (SJ.graded ?? "Checked")}</span>${pct}<span class="m">${sf(SJ.byCardScript ?? "· checked in {ms} ms", { ms })}</span>`;
         }
       } catch (err) {
-        line = `<span class="v incorrect">${esc(SJ.graderError ?? "Check error")}</span><span class="m">${esc(err.message)}</span>`;
+        line = `<span class="v incorrect">${esc(SJ.graderError ?? "Check error")}</span><span class="m">${esc(err?.message ?? err)}</span>`;
       }
     } else if (entry.grader === "ai") line = `<span class="v">${esc(SJ.gradedByAiApp ?? "Graded by AI in the app")}</span><span class="m">${esc(SJ.gradedByAiAppDetail ?? "· reference answer below")}</span>`;
     else line = `<span class="v">${esc(SJ.howWell ?? "How well did you know it?")}</span><span class="m">${esc(SJ.howWellDetail ?? "· in the app you rate Again, Hard, Good or Easy")}</span>`;
+    if (cur !== submitted) return;
     cur.phase = "result";
     if (cur.frame) post({ type: "result", result: { grade: g, key: prep.key, answer } });
     if (verdictEl) verdictEl.innerHTML = line;
@@ -675,6 +680,7 @@ function createCardRunner(box) {
     } else if (msg.type === "mounted") {
       clearTimeout(loadWatch);
       cur.phase = "answer";
+      post({ type: "rep-focus" });
       clearTimeout(loadingDelay);
       if (compact.matches) syncLayout();
       cur.frame.classList.remove("loading");
@@ -1514,7 +1520,7 @@ if (practice) initPractice(practice);
         : "";
 
       const accountUrl = "https://sync.etude.study/account";
-      const downloadUrl = `${SITE_ROOT}download.html`;
+      const downloadUrl = "download.html";
       const webAppUrl = `${SITE_ROOT}app/`;
 
       if (modalStep === "handoff") {

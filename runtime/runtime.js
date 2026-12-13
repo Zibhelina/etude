@@ -65,7 +65,7 @@ function formatCardString(entry, locale, params) {
   let template;
   if (typeof entry === "string") template = entry;
   else if (entry && typeof entry === "object") {
-    const n = typeof params?.count === "number" ? params.count : typeof params?.n === "number" ? params.n : 0;
+    const n = Number.isFinite(params?.count) ? params.count : Number.isFinite(params?.n) ? params.n : Object.values(params ?? {}).find(Number.isFinite) ?? 0;
     if (n === 0 && typeof entry.zero === "string") template = entry.zero;
     else {
       const tag = locale === "en-XA" ? "en" : (locale || "en");
@@ -75,12 +75,12 @@ function formatCardString(entry, locale, params) {
     }
   } else return null;
   if (!params) return template;
-  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name) => (name in params ? String(params[name] ?? "") : whole));
+  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name) => (Object.hasOwn(params, name) ? String(params[name] ?? "") : whole));
 }
 
 /** `{{md:field}}` renders markdown, `{{field}}` inserts escaped text, `{{#field}}…{{/field}}` keeps a block only when the field is set. */
 function expand(template, data) {
-  const get = (path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), data);
+  const get = (path) => path.split(".").reduce((o, k) => (o != null && Object.hasOwn(o, k) ? o[k] : undefined), data);
   return String(template ?? "")
     .replace(/\{\{#([\w.]+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, k, body) => {
       const v = get(k);
@@ -124,7 +124,7 @@ function createApi(init, assets = { type: "", files: {} }) {
       const hasFallback = typeof fallbackOrParams === "string";
       const fallback = hasFallback ? fallbackOrParams : key;
       const params = hasFallback ? maybeParams : fallbackOrParams;
-      const entry = cardStrings?.[key];
+      const entry = Object.hasOwn(cardStrings, key) ? cardStrings[key] : undefined;
       if (entry !== undefined) {
         const formatted = formatCardString(entry, stringLocales[key] || currentLocale, params);
         if (formatted != null) return formatted;
@@ -152,9 +152,9 @@ function createApi(init, assets = { type: "", files: {} }) {
     record(run, opts = {}) {
       const req = ++recordSeq;
       return new Promise((resolve, reject) => {
-        pendingRecords.set(req, { resolve, reject });
         const durationMs = typeof opts?.durationMs === "number" && Number.isFinite(opts.durationMs) ? Math.max(0, Math.round(opts.durationMs)) : undefined;
         send("record", { req, answer: run, durationMs });
+        pendingRecords.set(req, { resolve, reject });
       });
     },
     _recordResult(req, ok, value, error) {
@@ -162,18 +162,20 @@ function createApi(init, assets = { type: "", files: {} }) {
       if (!w) return;
       pendingRecords.delete(req);
       if (!ok) return w.reject(new Error(String(error ?? "couldn't record run")));
-      if (value && "progress" in value) {
-        api.progress = value.progress;
-        for (const fn of progressHandlers) fn(api.progress, value);
-      }
       w.resolve(value);
+      if (value && typeof value === "object" && "progress" in value) {
+        api.progress = value.progress;
+        for (const fn of progressHandlers) {
+          try { fn(api.progress, value); } catch (err) { send("error", { message: String(err?.message ?? err) }); }
+        }
+      }
     },
     root: document.getElementById("card"),
     /** Names of the files the card type ships with. */
     assets: assetNames,
     /** Absolute URL of one of the type's asset files, for `fetch()`, `<img src>` and the like. */
     asset(name) {
-      const hash = assets.files?.[name];
+      const hash = Object.hasOwn(assets.files ?? {}, name) ? assets.files[name] : undefined;
       if (hash === undefined) throw new Error(`unknown asset "${name}" (this type has ${assetNames.length ? assetNames.map((n) => `"${n}"`).join(", ") : "no assets"})`);
       return new URL(`type-assets/${encodeURIComponent(assets.type)}/${encodeURIComponent(name)}?h=${hash}`, document.baseURI).href;
     },
@@ -264,8 +266,8 @@ function createApi(init, assets = { type: "", files: {} }) {
     submit(value) {
       if (submitted || api.mode !== "answer") return;
       const answer = value !== undefined ? value : getter ? getter() : null;
-      submitted = true;
       send("submit", { answer });
+      submitted = true;
     },
     /** Enable or disable the app's Submit button (e.g. until every blank is filled). */
     setReady(value) {
@@ -576,6 +578,7 @@ function isEmptyField(el) {
 
 function forwardKeys() {
   window.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     const typing = e.target instanceof HTMLElement && (e.target.matches("input, textarea, select, [contenteditable]") || e.target.isContentEditable);
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
@@ -919,7 +922,7 @@ export function bootHome(main, templateHtml, assets) {
       root,
       assets: assetNames,
       asset(name) {
-        const hash = assets?.files?.[name];
+        const hash = Object.hasOwn(assets?.files ?? {}, name) ? assets.files[name] : undefined;
         if (hash === undefined) throw new Error(`unknown asset "${name}"`);
         return new URL(`type-assets/${encodeURIComponent(assets.type)}/${encodeURIComponent(name)}?h=${hash}`, document.baseURI).href;
       },

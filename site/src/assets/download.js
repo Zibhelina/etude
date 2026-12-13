@@ -165,24 +165,25 @@ $("[data-theme-toggle]")?.addEventListener("click", (e) => {
 const revealer = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), revealer.unobserve(e.target))), { rootMargin: "0px 0px -8% 0px" });
 $$("[data-reveal]").forEach((el) => revealer.observe(el));
 
+const nodeVersion = PT ? "node --version   # v24 ou mais recente" : "node --version   # v24 or newer";
 const OS = {
   mac: {
     note: I18N.macNote ?? "With Homebrew, or the installer from <a href=\"https://nodejs.org/en/download\">nodejs.org</a>.",
-    cmd: ["brew install node", "node --version   # v24 or newer"],
+    cmd: ["brew install node", nodeVersion],
     ps: "$ ",
     home: "~/.etude/etude.db",
     env: "~/.etude/.env",
   },
   windows: {
     note: I18N.windowsNote ?? "In PowerShell with winget, or the installer from <a href=\"https://nodejs.org/en/download\">nodejs.org</a>. You'll also want <a href=\"https://git-scm.com/download/win\">Git</a>.",
-    cmd: ["winget install OpenJS.NodeJS Git.Git", "node --version   # v24 or newer"],
+    cmd: ["winget install OpenJS.NodeJS Git.Git", nodeVersion],
     ps: "> ",
     home: "%USERPROFILE%\\.etude\\etude.db",
     env: "%USERPROFILE%\\.etude\\.env",
   },
   linux: {
     note: I18N.linuxNote ?? "With your package manager, or a version manager like <a href=\"https://mise.jdx.dev\">mise</a> or <a href=\"https://github.com/nvm-sh/nvm\">nvm</a> if your distribution ships an older Node.",
-    cmd: ["mise use -g node@24", "node --version   # v24 or newer"],
+    cmd: ["mise use -g node@24", nodeVersion],
     ps: "$ ",
     home: "~/.etude/etude.db",
     env: "~/.etude/.env",
@@ -216,7 +217,7 @@ function show(os) {
   $("[data-node-note]").innerHTML = o.note;
   const pre = $("[data-node-cmd]");
   pre.innerHTML = o.cmd.map((c) => {
-    const [cmd, comment] = c.split(/(?=\s+#)/);
+    const [cmd, comment] = c.split(/(\s+#.*)/, 2);
     return `<span class="ps">${o.ps}</span>${esc(cmd)}${comment ? `<span class="c">${esc(comment)}</span>` : ""}`;
   }).join("\n");
   pre.nextElementSibling.dataset.copyText = o.cmd[0];
@@ -261,7 +262,8 @@ macChip().then((chip) => {
   $("[data-mac-label]").textContent = I18N.macIntelLabel ?? "Download for Intel Mac";
   alt.textContent = I18N.macSiliconAlt ?? "Mac with Apple Silicon (M1 or newer)?";
 });
-show(OS[location.hash.slice(1)] || location.hash === "#web" ? location.hash.slice(1) : detect());
+const requested = location.hash.slice(1);
+show(Object.hasOwn(OS, requested) || requested === "web" ? requested : detect());
 
 // Every command block gets a copy button.
 const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';

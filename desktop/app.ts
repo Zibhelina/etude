@@ -17,6 +17,7 @@ import { log, logDir, logEngine } from "./log.ts";
 import { loginShellEnv } from "./shell-env.ts";
 import { checkForUpdates, restartToUpdate, startUpdates, updateState } from "./updates.ts";
 import { focusedWebTab, followScheme, holdWebTabs, openWebOutside, protectWeb } from "./web.ts";
+import { windowBounds } from "./window-bounds.ts";
 
 const HERE = import.meta.dirname;
 const ROOT = join(HERE, "..");
@@ -144,7 +145,7 @@ else {
 // ---------------------------------------------------------------- engine
 
 /** Starts (or reuses) the engine and shows `path` in it. */
-async function boot(path = "/") {
+async function boot(path = "/", previous = engine) {
   if (booting || !win) return;
   booting = true;
   stopEngine();
@@ -154,10 +155,11 @@ async function boot(path = "/") {
       throw new StartupError("webNotBuilt", `The web app isn't built yet. Run \`npm run build\` in ${ROOT}, then try again.`, { command: "`npm run build`", root: ROOT });
     engine = await Engine.start({ root: ROOT, env, log, output: logEngine, remote: remoteOrigin(env.ETUDE_REMOTE ?? remoteSetting()) });
     engine.onExit = stopped;
+    Menu.setApplicationMenu(menu());
     log(engine.owned ? `engine ${engine.version} ready at ${engine.origin}` : engine.remote ? `using the Etude at ${engine.origin} (${engine.version}, ${engine.collection})` : `using the engine already running at ${engine.origin} (${engine.version}) for the same collection`);
     if (!engine.owned) watch(engine);
     // The other windows come back to where they were, with their tabs (the engine may be at a new address).
-    for (const w of extras) if (!w.isDestroyed()) void w.loadURL(engine.url(withWindow(currentPath(w), "extra"))).catch(() => {});
+    for (const w of extras) if (!w.isDestroyed()) void w.loadURL(engine.url(withWindow(currentPath(w, previous), "extra"))).catch(() => {});
     showingStarting = false;
     await win?.loadURL(engine.url(path));
   } catch (e) {
@@ -202,16 +204,17 @@ process.on("unhandledRejection", (reason) => {
 /** The engine this app started stopped by itself. */
 function stopped(code: number) {
   const path = currentPath();
+  const previous = engine;
   engine = null;
   if (code === 75) {
     log("the engine is restarting after an update");
-    return void boot(path);
+    return void boot(path, previous);
   }
   log(`the engine stopped (exit code ${code})`);
   keepForReport("engine.exit", { message: `the engine stopped by itself (exit code ${code})` });
   if (Date.now() - lastCrash > 60_000) {
     lastCrash = Date.now();
-    return void boot(path);
+    return void boot(path, previous);
   }
   showError(dt("desktop.page.stoppedTitle"), dt("desktop.page.stoppedTwiceDetail", { code }));
 }
@@ -274,11 +277,8 @@ const statePath = () => join(app.getPath("userData"), "window.json");
 function loadState(): WindowState {
   try {
     const s = JSON.parse(readFileSync(statePath(), "utf8"));
-    const box = { x: Number(s.x), y: Number(s.y), width: Number(s.width) || 1180, height: Number(s.height) || 800 };
-    // Only where a screen still is (a monitor may be gone).
-    const onScreen = screen.getAllDisplays().some(({ workArea: a }) => box.x < a.x + a.width && box.x + box.width > a.x && box.y < a.y + a.height && box.y + box.height > a.y);
     return {
-      ...(onScreen ? box : { width: box.width, height: box.height }),
+      x: s.x, y: s.y, width: s.width, height: s.height,
       maximized: !!s.maximized,
       bg: /^#[0-9a-f]{6}$/i.test(s.bg) ? s.bg : undefined,
       zoom: typeof s.zoom === "number" && Number.isFinite(s.zoom) ? clampZoom(s.zoom) : undefined,
@@ -308,7 +308,7 @@ function applyZoomFactor(factor: number, broadcast = true) {
 
 /** `path` with ?window=: "new" starts that window empty, "extra" keeps what it had (web/src/lib/window-store.ts). */
 function withWindow(path: string, kind: "new" | "extra"): string {
-  const u = new URL(path, "http://etude");
+  const u = new URL("http://etude" + path);
   u.searchParams.set("window", kind);
   return u.pathname + u.search + u.hash;
 }
@@ -328,10 +328,7 @@ function createWindow(extraPath?: string, preloadedState?: WindowState) {
     if (state.zoom !== undefined) zoomFactor = state.zoom;
   }
   const w = new BrowserWindow({
-    x: state.x,
-    y: state.y,
-    width: state.width,
-    height: state.height,
+    ...windowBounds(state, screen.getAllDisplays().map((d) => d.workArea), screen.getPrimaryDisplay().workArea),
     // Narrower or shorter than the desktop layout holds (about 480×400), Minimi's squished face takes over.
     minWidth: 200,
     minHeight: 220,
@@ -466,9 +463,9 @@ const isTrustedEnginePage = (url: string) => !!engine?.contains(url) && !isUntru
 const isOwnPage = (url: string) => url.startsWith(PAGES) || isTrustedEnginePage(url);
 
 /** Where a window is in the engine, without the password, to come back to after a restart. */
-function currentPath(w: BrowserWindow | null = win): string {
+function currentPath(w: BrowserWindow | null = win, source = engine): string {
   const url = w?.webContents.getURL() ?? "";
-  if (!engine?.contains(url)) return "/";
+  if (!source?.contains(url)) return "/";
   const u = new URL(url);
   u.searchParams.delete("token");
   return u.pathname + u.search + u.hash;
@@ -512,7 +509,7 @@ function allowPermissionCheck(permission: string, mediaType?: string): boolean {
 }
 
 function protect() {
-  protectWeb();
+  protectWeb((url) => !!engine?.contains(url));
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((_wc, permission, done, details) => (details.isMainFrame && isTrustedEnginePage(details.requestingUrl) ? allowPermissionRequest(permission, done, "mediaTypes" in details ? details.mediaTypes : undefined) : done(false)));
   // Card frames and media/raw-file routes share the engine's origin, so top-frame + trusted app path keeps them out.
@@ -643,7 +640,7 @@ function menu(): Menu {
         { label: dt("desktop.menu.newWindow"), accelerator: "CmdOrCtrl+Shift+N", click: () => openWindow(currentPath(front()).startsWith("/notes") ? "/notes" : currentPath(front()).split("?")[0]) },
         { type: "separator" },
         { label: dt("desktop.menu.openInBrowser"), accelerator: "CmdOrCtrl+Shift+O", click: () => engine && void shell.openExternal(engine.url(currentPath(front()))) },
-        { label: dt("desktop.menu.showCollectionFolder"), enabled: !engine?.remote, click: () => engine && !engine.remote && shell.showItemInFolder(engine.collection) },
+        { label: dt("desktop.menu.showCollectionFolder"), enabled: !!engine && !engine.remote, click: () => engine && !engine.remote && shell.showItemInFolder(engine.collection) },
         ...(isMac ? [] : ([{ type: "separator" }, settings] as MenuItemConstructorOptions[])),
         { type: "separator" },
         isMac ? { role: "close" } : { role: "quit" },

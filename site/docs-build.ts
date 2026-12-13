@@ -659,7 +659,7 @@ function markdownBody(p: DocPage, version: string) {
   const url = SITE_ORIGIN + docCanonicalPath(p.slug);
   return p.bodyMd.replaceAll("{{VERSION}}", version)
     .replace(/^:::cards\n([\s\S]*?)^:::\s*$/gm, (_, block: string) => block.trim() + "\n")
-    .replace(/```[\s\S]*?```|`[^`\n]+`|\]\(((?:\.\.\/)?[\w-]+(?:\/[\w-]*)?(?:\.(?:html|txt|md))?(?:#[\w-]+)?)\)/g,
+    .replace(/^```[\s\S]*?^```[ \t]*$|`[^`\n]+`|\]\(((?:\.\.\/)?[\w-]+(?:\/[\w-]*)?(?:\.(?:html|txt|md))?(?:#[\w-]+)?)\)/gm,
       (match, href) => href && href !== "src" ? `](${new URL(href, url).href})` : match);
 }
 

@@ -4,7 +4,7 @@ const correct = opts.filter((o) => o.correct).map((o) => o.id);
 return {
   view: {
     prompt: fields.prompt,
-    multiple: fields.multiple ?? correct.length > 1,
+    multiple: correct.length > 1 || !!fields.multiple,
     options: shown.map((o) => ({ id: o.id, text: o.text })),
   },
   key: {

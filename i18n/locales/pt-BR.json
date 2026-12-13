@@ -4618,7 +4618,7 @@
   "settings.appearance.editor.editingLabel": "Editando",
   "settings.appearance.editor.liveHelp": "A página inteira mostra suas alterações enquanto você as faz. O esquema define como o navegador desenha barras de rolagem e controles de formulário.",
   "settings.appearance.editor.liveHelpBasedOn": "Baseado em {base}. A página inteira mostra suas alterações enquanto você as faz. O esquema define como o navegador desenha barras de rolagem e controles de formulário.",
-  "settings.appearance.editor.cssPlaceholder": "/* Rules for the app around the cards. Theme variables work here. */\n.prose-etude { font-size: 1.05rem; }",
+  "settings.appearance.editor.cssPlaceholder": "/* Regras para o app ao redor dos cards. As variáveis do tema funcionam aqui. */\n.prose-etude { font-size: 1.05rem; }",
   "settings.appearance.editor.cssNote": "Aplica-se ao app, não ao interior dos cards (os cards recebem as variáveis). Todo <c1>@import</c1> é removido, assim como <c2>url()</c2> apontando para outros sites; URLs <c3>data:</c3> são permitidas.",
   "settings.appearance.editor.fixOne": "Corrigir {label}",
   "settings.appearance.editor.fixMany": {

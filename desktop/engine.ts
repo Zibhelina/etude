@@ -2,7 +2,7 @@
 // process. The app reuses one that already serves the same collection (a terminal's), and the one it
 // starts takes a new password at every launch, so only this window can use it.
 import { randomBytes } from "node:crypto";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { UtilityProcess } from "electron";
 import { choose, collectionPath, freePort, lastError, portUnusable, probe, probeAt, usualPort } from "./find.ts";
 import { StartupError } from "./startup-error.ts";
@@ -31,7 +31,7 @@ export class Engine {
   private stopping = false;
 
   private constructor(origin: string, token: string | null, collection: string, version: string, child: UtilityProcess | null) {
-    this.origin = origin;
+    this.origin = new URL(origin).origin;
     this.token = token;
     this.collection = collection;
     this.version = version;
@@ -45,12 +45,13 @@ export class Engine {
 
   /** True when the engine is another computer's. */
   get remote(): boolean {
-    return !/^http:\/\/127\.0\.0\.1:/.test(this.origin);
+    return !/^http:\/\/127\.0\.0\.1(?::|$)/.test(this.origin);
   }
 
   /** A URL in the engine, carrying the password; the web app keeps it for its API calls. */
   url(path = "/"): string {
-    const u = new URL(path, this.origin);
+    // A saved pathname can start with two slashes. It must never replace the host.
+    const u = new URL(this.origin + (path.startsWith("/") ? path : "/" + path));
     if (this.token) u.searchParams.set("token", this.token);
     return u.toString();
   }
@@ -92,6 +93,10 @@ export class Engine {
     const { utilityProcess } = await import("electron");
     const token = randomBytes(24).toString("base64url");
     o.log(`starting the engine on port ${port} for ${collection}`);
+    // The utility process changes directory. Keep the paths used for the collection check.
+    const env = { ...o.env };
+    if (env.ETUDE_HOME !== undefined) env.ETUDE_HOME = resolve(env.ETUDE_HOME);
+    if (env.ETUDE_DB !== undefined) env.ETUDE_DB = collection;
     const child = utilityProcess.fork(join(o.root, "bin", "etude.js"), ["serve", "--host", "127.0.0.1", "--port", String(port)], {
       cwd: o.root,
       serviceName: "Etude engine",
@@ -99,7 +104,7 @@ export class Engine {
       // The password goes in the environment, which other accounts can't read (they can read command
       // lines). ETUDE_SUPERVISED: after an update the engine exits with 75 and the app starts it again.
       // ETUDE_APP: this engine is the app's, so it may send the Privacy-toggled error reports and usage counts.
-      env: { ...o.env, ETUDE_TOKEN: token, ETUDE_SUPERVISED: "1", ETUDE_APP: "desktop", NODE_NO_WARNINGS: "1" },
+      env: { ...env, ETUDE_TOKEN: token, ETUDE_SUPERVISED: "1", ETUDE_APP: "desktop", NODE_NO_WARNINGS: "1" },
     });
     let tail = "";
     const keep = (d: Buffer) => {

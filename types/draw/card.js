@@ -151,24 +151,25 @@ function chaikin(p) {
 let penSeen = false;
 canvas.addEventListener("pointerdown", (e) => {
   if (etude.mode !== "answer" || e.button > 0 && e.buttons !== 32) return;
+  if (current && e.pointerType !== "pen") return;
   if (e.pointerType === "pen") penSeen = true;
   // Once a stylus has drawn, a resting palm doesn't.
   if (e.pointerType === "touch" && penSeen) return;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   lw = 0; lp = null; lt = e.timeStamp;
   const t = e.buttons === 32 ? "eraser" : tool;
-  current = { tool: t, color, size, points: [t === "eraser" ? pos(e) : point(e)] };
+  current = { pointerId: e.pointerId, tool: t, color, size, points: [t === "eraser" ? pos(e) : point(e)] };
   if (hint) hint.classList.add("gone");
   paint();
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (!current) return;
+  if (!current || current.pointerId !== e.pointerId) return;
   const evs = e.getCoalescedEvents?.() ?? [];
   for (const ev of evs.length ? evs : [e]) current.points.push(current.tool === "eraser" ? pos(ev) : point(ev));
   paint();
 });
-const finish = () => {
-  if (!current) return;
+const finish = (e) => {
+  if (!current || current.pointerId !== e.pointerId) return;
   if (current.tool !== "eraser") {
     const p = chaikin(current.points);
     // Taper the lift-off: the last few points thin out like a brush leaving the paper.
@@ -181,6 +182,7 @@ const finish = () => {
 };
 canvas.addEventListener("pointerup", finish);
 canvas.addEventListener("pointercancel", finish);
+canvas.addEventListener("lostpointercapture", finish);
 
 etude.$(".tools").addEventListener("click", (e) => {
   const b = e.target.closest("button");
@@ -292,6 +294,6 @@ etude.onResult(({ answer, key }) => {
   if (g) etude.$(".dr-pair")?.classList.add("square");
   if (!strokes.length && Array.isArray(answer?.paths)) fromPaths(answer.paths, 400, 400);
   const src = strokes.length ? snapshot(!!g) : answer?.image ?? null;
-  if (src) mine.innerHTML = `<img alt="${etude.escape(etude.t("card.draw.yourDrawingAlt", "Your drawing"))}" data-i18n-alt="card.draw.yourDrawingAlt" data-i18n-alt-fallback="Your drawing" src="${src}"${strokes.length ? "" : ' class="exported"'}>`;
+  if (src) mine.innerHTML = `<img alt="${etude.escape(etude.t("card.draw.yourDrawingAlt", "Your drawing"))}" data-i18n-alt="card.draw.yourDrawingAlt" data-i18n-alt-fallback="Your drawing" src="${etude.escape(src)}"${strokes.length ? "" : ' class="exported"'}>`;
   else mine.innerHTML = `<span class="dr-empty" data-i18n="card.draw.nothingDrawn">${etude.escape(etude.t("card.draw.nothingDrawn", "Nothing drawn"))}</span>`;
 });

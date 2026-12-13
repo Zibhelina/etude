@@ -707,9 +707,19 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   });
 }
 
-// One on-demand ES module for both practice plots. Keep it out of the landing page's module graph.
+// Load the plots and the code sandbox only when their exercises need them.
 {
   const { build } = await import("vite");
+  await build({
+    configFile: false, publicDir: false,
+    resolve: { alias: [
+      { find: /^@jitl\/quickjs-wasmfile-(debug-sync|debug-asyncify|release-asyncify)$/, replacement: join(root, "src/browser/shims/quickjs-unused.ts") },
+    ] },
+    build: {
+      outDir: join(out, "assets"), emptyOutDir: false, modulePreload: false,
+      lib: { entry: join(here, "grade-code.ts"), formats: ["es"], fileName: () => "grade-code.js" },
+    },
+  });
   await build({
     configFile: false, publicDir: false,
     build: {
@@ -743,7 +753,10 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   writeFileSync(showcasePath, readFileSync(showcasePath, "utf8").replace('"./etudim-cards.js"', `"./etudim-cards.js?v=${plotsV}"`));
   const siteJsPath = join(out, "assets/site.js");
   if (existsSync(siteJsPath)) {
-    writeFileSync(siteJsPath, readFileSync(siteJsPath, "utf8").replaceAll('"../data.js"', `"../data.js?v=${dataV}"`));
+    const graderV = hashOf("assets/grade-code.js");
+    writeFileSync(siteJsPath, readFileSync(siteJsPath, "utf8")
+      .replaceAll('"../data.js"', `"../data.js?v=${dataV}"`)
+      .replace('"./grade-code.js"', `"./grade-code.js?v=${graderV}"`));
   }
   const versions = new Map<string, string>();
   for (const rel of [

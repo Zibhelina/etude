@@ -4,7 +4,7 @@
 // the user's PATH) and from the AppImage (~/.local/bin). An etude from anywhere else stays.
 import { app } from "electron";
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { TranslateFn, TranslateParams } from "../src/i18n/index.ts";
@@ -47,7 +47,7 @@ const MARK = "etude-desktop launcher";
 const appImageLauncher = () => join(homedir(), ".local", "bin", "etude");
 
 export interface CommandState {
-  /** Where `etude` is found on the PATH, if anywhere. */
+  /** Where `etude` is found on the PATH or at the install destination. */
   path: string | null;
   /** That one is this app's. */
   ours: boolean;
@@ -56,10 +56,22 @@ export interface CommandState {
   note: string;
 }
 
-function onPath(env: Record<string, string | undefined>): string | null {
+function commandPath(env: Record<string, string | undefined>): string | null {
   const names = process.platform === "win32" ? ["etude.cmd", "etude.exe", "etude"] : ["etude"];
   for (const dir of (env.PATH ?? env.Path ?? "").split(delimiter).filter(Boolean)) {
-    for (const name of names) if (existsSync(join(dir, name))) return join(dir, name);
+    for (const name of names) {
+      const file = join(dir, name);
+      try {
+        if (!statSync(file).isFile()) continue;
+        accessSync(file, constants.X_OK);
+        return file;
+      } catch {}
+    }
+  }
+  // A command installed by another package must survive even if this session omits its folder.
+  if (app.isPackaged) {
+    const target = process.platform === "darwin" ? "/usr/local/bin/etude" : process.env.APPIMAGE ? appImageLauncher() : null;
+    if (target && existsSync(target)) return target;
   }
   return null;
 }
@@ -67,6 +79,7 @@ function onPath(env: Record<string, string | undefined>): string | null {
 function isOurs(path: string): boolean {
   try {
     if (process.platform === "win32") return dirname(path).toLowerCase() === BIN.toLowerCase();
+    if (!statSync(path).isFile()) return false;
     if (realpathSync(path) === realpathSync(join(BIN, "etude"))) return true;
     return readFileSync(path, "utf8").includes(MARK);
   } catch {
@@ -75,7 +88,7 @@ function isOurs(path: string): boolean {
 }
 
 export function commandState(env: Record<string, string | undefined>, t?: TranslateFn): CommandState {
-  const path = onPath(env);
+  const path = commandPath(env);
   const ours = !!path && isOurs(path);
   if (!app.isPackaged) return { path, ours, canInstall: false, note: tr(t, "desktop.command.noteCheckout", "From a checkout, `npm link` puts etude on the PATH.") };
   if (process.platform === "linux" && !process.env.APPIMAGE) return { path, ours, canInstall: false, note: tr(t, "desktop.command.noteSystemPackage", "Installed with the app as /usr/bin/etude.") };
@@ -100,10 +113,10 @@ function run(cmd: string, args: string[]): Promise<void> {
 
 export async function installCommand(env: Record<string, string | undefined>, t?: TranslateFn): Promise<CommandState> {
   const before = commandState(env, t);
-  if (!before.canInstall) return before;
+  if (!before.canInstall || before.ours) return before;
   if (process.platform === "darwin") {
     if (/['"\\]/.test(BIN)) throw new Error(tr(t, "desktop.command.errorMoveToApps", "Move Etude to the Applications folder first."));
-    const shell = `mkdir -p /usr/local/bin && ln -sf '${join(BIN, "etude")}' /usr/local/bin/etude`;
+    const shell = `mkdir -p /usr/local/bin && ln -s '${join(BIN, "etude")}' /usr/local/bin/etude`;
     await run("osascript", ["-e", `do shell script "${shell}" with administrator privileges`]);
   } else if (process.platform === "win32") {
     const bin = BIN.replaceAll("'", "''");
@@ -111,17 +124,15 @@ export async function installCommand(env: Record<string, string | undefined>, t?
     await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", add]);
   } else if (process.env.APPIMAGE) {
     mkdirSync(dirname(appImageLauncher()), { recursive: true });
-    writeFileSync(appImageLauncher(), appImageScript(process.env.APPIMAGE));
-    chmodSync(appImageLauncher(), 0o755);
+    writeFileSync(appImageLauncher(), appImageScript(process.env.APPIMAGE), { flag: "wx", mode: 0o755 });
   }
-  const after = commandState({ ...env, PATH: [env.PATH, process.platform === "win32" ? BIN : dirname(appImageLauncher()), "/usr/local/bin"].filter(Boolean).join(delimiter) }, t);
-  return { ...after, ours: true };
+  return commandState({ ...env, PATH: [env.PATH ?? env.Path, process.platform === "win32" ? BIN : dirname(appImageLauncher()), "/usr/local/bin"].filter(Boolean).join(delimiter) }, t);
 }
 
 /** An AppImage that moved keeps its command working: the launcher follows it. */
 export function refreshAppImageCommand() {
   const appImage = process.env.APPIMAGE;
-  if (!appImage || !existsSync(appImageLauncher())) return;
+  if (!appImage || !lstatSync(appImageLauncher(), { throwIfNoEntry: false })?.isFile()) return;
   const text = readFileSync(appImageLauncher(), "utf8");
   if (text.includes(MARK) && text !== appImageScript(appImage)) writeFileSync(appImageLauncher(), appImageScript(appImage));
 }

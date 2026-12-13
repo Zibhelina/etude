@@ -27,7 +27,8 @@ function readCatalog(dir: string, locale: string): MessageCatalog {
   const path = join(dir, `${locale}.json`);
   if (!existsSync(path)) return {};
   try {
-    return JSON.parse(readFileSync(path, "utf8")) as MessageCatalog;
+    const catalog = JSON.parse(readFileSync(path, "utf8"));
+    return catalog && typeof catalog === "object" && !Array.isArray(catalog) ? catalog : {};
   } catch {
     return {};
   }

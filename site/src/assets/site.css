@@ -1753,7 +1753,7 @@ html.mk-modal-open { overflow: hidden; }
 .os-panel[data-show="linux"] [data-easy="linux"],
 .os-panel[data-show="web"] [data-easy="web"] { display: block; }
 .term-install { display: none; margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--divider); }
-.os-panel.show-term .term-install { display: block; }
+.os-panel.show-term:not([data-show="web"]) .term-install { display: block; }
 .easy-dl { margin: 1.35rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.85rem 1.25rem; }
 .easy-alt { font-size: 0.88rem; font-weight: 540; color: var(--secondary-ink); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .easy-alt:hover { color: var(--brand); }

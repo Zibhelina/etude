@@ -47,7 +47,10 @@ export const remoteSetting = (): unknown => prefs().remote;
 
 function prefs(): { declined?: string[]; remote?: unknown } {
   try {
-    return JSON.parse(readFileSync(prefsPath(), "utf8"));
+    const p = JSON.parse(readFileSync(prefsPath(), "utf8"));
+    if (!p || typeof p !== "object" || Array.isArray(p)) return {};
+    if (!Array.isArray(p.declined)) delete p.declined;
+    return p;
   } catch {
     return {};
   }

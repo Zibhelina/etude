@@ -64,10 +64,12 @@ const isWeb = (url: string) => /^https?:\/\//i.test(url);
 const isMac = process.platform === "darwin";
 
 /** Called once, before the window: the web session's rules. */
-export function protectWeb() {
+export function protectWeb(inEngine: (url: string) => boolean) {
   const ses = session.fromPartition(WEB_PARTITION);
   ses.setPermissionRequestHandler((_wc, permission, done) => done(WEB_PERMISSIONS.has(permission)));
   ses.setPermissionCheckHandler((_wc, permission) => WEB_PERMISSIONS.has(permission));
+  // The address bar calls loadURL directly, outside the guest's will-navigate handler.
+  ses.webRequest.onBeforeRequest((d, done) => done({ cancel: d.resourceType === "mainFrame" && inEngine(d.url) }));
   // Sites like Google pick dark or light from what they learned on an earlier visit (the color-scheme hint they ask
   // for, a cookie their page sets), so a site's very first page came out light in a dark Etude. The first time a
   // site asks for the hint, its page loads once more after it has settled.
@@ -132,7 +134,7 @@ export function holdWebTabs(win: BrowserWindow, own: (url: string) => boolean, o
   const host = win.webContents;
   host.on("will-attach-webview", (e, prefs, params) => {
     // Only Etude's own page in this window adds web tabs, and only in their session, as an ordinary page.
-    if (!own(host.getURL()) || params.partition !== WEB_PARTITION || !(params.src === "about:blank" || isWeb(params.src))) {
+    if (!own(host.getURL()) || params.partition !== WEB_PARTITION || !(params.src === "about:blank" || (isWeb(params.src) && !own(params.src)))) {
       e.preventDefault();
       return log(`refused a web tab (${params.partition || "no session"}, ${String(params.src).split(":")[0]}:)`);
     }

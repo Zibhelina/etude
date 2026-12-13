@@ -88,7 +88,8 @@ function matchSingleTag(raw: string, allowed: Set<string>): LocaleId | null {
   if (!parts.length) return null;
 
   const lang = parts[0].toLowerCase();
-  const rest = parts.slice(1).map((p) => p.toLowerCase());
+  const extension = parts.findIndex((part, i) => i > 0 && part.length === 1);
+  const rest = parts.slice(1, extension < 0 ? undefined : extension).map((p) => p.toLowerCase());
 
   if (lang === "en" && rest.includes("xa") && allowed.has(PSEUDO_LOCALE)) {
     return PSEUDO_LOCALE;
@@ -101,7 +102,7 @@ function matchSingleTag(raw: string, allowed: Set<string>): LocaleId | null {
 
   // Chinese script and region rules
   if (lang === "zh") {
-    const isTraditional = rest.includes("hant") || rest.includes("tw") || rest.includes("hk") || rest.includes("mo");
+    const isTraditional = rest.includes("hant") || (!rest.includes("hans") && rest.some((p) => ["tw", "hk", "mo"].includes(p)));
     if (isTraditional) {
       if (allowed.has("zh-TW")) return "zh-TW";
       if (allowed.has("zh-CN")) return "zh-CN";

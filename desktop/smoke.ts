@@ -4,9 +4,11 @@
 //
 //   node desktop/smoke.ts
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { freePort } from "./find.ts";
 
 const OUT = join(import.meta.dirname, "dist", "out");
 const version: string = JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")).version;
@@ -24,27 +26,29 @@ const appDir = join(scratch, "Etude");
 cpSync(join(OUT, layout.from), appDir, { recursive: true, verbatimSymlinks: true });
 const exe = join(appDir, layout.exe);
 const app = join(appDir, layout.resources, "app");
-const env = { ...process.env, ETUDE_HOME: join(scratch, "home"), ELECTRON_RUN_AS_NODE: "1", NODE_NO_WARNINGS: "1" };
+const env: NodeJS.ProcessEnv = { ...process.env, ETUDE_HOME: join(scratch, "home"), ELECTRON_RUN_AS_NODE: "1", NODE_NO_WARNINGS: "1" };
+delete env.ETUDE_DB;
+delete env.ETUDE_TOKEN;
 const etude = (...args: string[]) => execFileSync(exe, [join(app, "bin", "etude.js"), ...args], { env, encoding: "utf8" });
 
 function check(what: string, ok: boolean) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
-  if (!ok) process.exit(1);
+  if (!ok) throw new Error(what);
 }
 
 check(`the app's Node runs the CLI (${version})`, JSON.parse(etude("version")).version === version);
 check("bundled skills ship", existsSync(join(app, "skill", "etude-tutor", "SKILL.md")));
 check("a pack imports", JSON.parse(etude("pack", "import", join(app, "examples", "showcase.pack.json"), "--compact"))[0].decks > 0);
 
-const port = 4699;
-const server = spawn(exe, [join(app, "bin", "etude.js"), "serve", "--port", String(port)], { env, stdio: "inherit" });
+const port = await freePort();
+const server = spawn(exe, [join(app, "bin", "etude.js"), "serve", "--host", "127.0.0.1", "--port", String(port)], { env, stdio: "inherit" });
 const get = async (path: string) => {
-  const res = await fetch(`http://127.0.0.1:${port}${path}`);
+  const res = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(5000) });
   return { status: res.status, text: await res.text() };
 };
 try {
   let up = false;
-  for (let i = 0; i < 100 && !up; i++) {
+  for (let i = 0; i < 100 && !up && server.exitCode === null && server.signalCode === null; i++) {
     up = await get("/api/decks").then((r) => r.status === 200, () => false);
     if (!up) await new Promise((r) => setTimeout(r, 200));
   }
@@ -56,7 +60,11 @@ try {
   check("…and its scripts", !!script && (await get(script)).text.length > 0 && !(await get(script)).text.includes('<div id="root"'));
   check("cards get KaTeX and marked", (await get("/runtime/vendor/katex.js")).status === 200 && (await get("/runtime/vendor/marked.js")).status === 200);
 } finally {
-  server.kill();
+  if (server.exitCode === null && server.signalCode === null) {
+    const closed = once(server, "close");
+    server.kill();
+    await closed;
+  }
 }
 
 // The etude command as the packages install it.

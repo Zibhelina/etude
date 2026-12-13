@@ -19,9 +19,10 @@ const best = (given, list) => {
   let out = { d: Infinity, label: "" };
   for (const label of list) {
     const t = norm(label);
-    if (!t) continue;
-    const d = dist(given, t);
-    if (d < out.d) out = { d, label, len: t.length };
+    if (!t || Math.abs(given.length - t.length) > allowed(t.length)) continue;
+    const d = given === t ? 0 : dist(given, t);
+    // A short, exact-only alias mustn't hide an equally close typo of a longer label.
+    if (d <= allowed(t.length) && d < out.d) out = { d, label };
   }
   return out;
 };
@@ -39,11 +40,9 @@ for (const o of key.others ?? []) {
   const b = best(given, o.answers ?? []);
   if (b.d < other.d) other = { ...b, label: o.answers[0] };
 }
-const fits = (b) => b.d <= allowed(b.len ?? 0);
-
 if (own.d === 0) return { score: 1, details: { matched: own.label } };
 // Exactly another box's name, or closer to another box's name than to this one's.
-if (other.d === 0 || (fits(other) && other.d <= own.d))
+if (Number.isFinite(other.d) && other.d <= own.d)
   return { score: 0, feedback: `That's **${other.label}**, another part of the image. This one is **${shown}**.`, details: { other: other.label } };
-if (fits(own)) return { score: 1, feedback: `Accepted. It's spelled **${own.label}**.`, details: { matched: own.label, typo: own.d } };
+if (Number.isFinite(own.d)) return { score: 1, feedback: `Accepted. It's spelled **${own.label}**.`, details: { matched: own.label, typo: own.d } };
 return { score: 0, feedback: `This one is **${shown}**.` };

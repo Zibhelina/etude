@@ -12,7 +12,9 @@ if (kind === "text") {
   const input = etude.$("#answer");
   input.value = initial;
   input.addEventListener("input", () => { text = input.value; ready(); });
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); etude.submit(); } });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); etude.submit(); }
+  });
   etude.onResult(() => { input.disabled = true; });
 } else if (kind === "plain") {
   const ph = etude.escape(etude.t("card.free.placeholderPlain", "Answer in your own words"));

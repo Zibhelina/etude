@@ -54,7 +54,7 @@ function selectPluralTemplate(forms: PluralForms, locale: string, params?: Trans
 function interpolate(template: string, params?: TranslateParams): string {
   if (!params) return template;
   return template.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name: string) => {
-    if (!(name in params)) return whole;
+    if (!Object.hasOwn(params, name)) return whole;
     const value = params[name];
     return value == null ? "" : String(value);
   });
@@ -75,11 +75,11 @@ export interface TranslatorOptions {
 export function createTranslator(opts: TranslatorOptions): TranslateFn {
   const { locale, catalog, fallbackCatalog } = opts;
   return (key: string, params?: TranslateParams): string => {
-    const entry = locale === PSEUDO_LOCALE
-      ? (fallbackCatalog?.[key] ?? catalog[key])
-      : (catalog[key] ?? fallbackCatalog?.[key]);
+    const local = Object.hasOwn(catalog, key) ? catalog[key] : undefined;
+    const fallback = fallbackCatalog && Object.hasOwn(fallbackCatalog, key) ? fallbackCatalog[key] : undefined;
+    const entry = locale === PSEUDO_LOCALE ? fallback ?? local : local ?? fallback;
     if (entry === undefined) return locale === PSEUDO_LOCALE ? pseudolocalize(key) : key;
-    const isFallback = locale !== PSEUDO_LOCALE && catalog[key] === undefined && fallbackCatalog?.[key] !== undefined;
+    const isFallback = locale !== PSEUDO_LOCALE && local == null;
     return formatMessage(entry, isFallback ? SOURCE_LOCALE : locale, params);
   };
 }

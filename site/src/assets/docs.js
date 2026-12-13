@@ -61,6 +61,8 @@ const CANONICAL_URL = document.querySelector('link[rel="canonical"]')?.getAttrib
 // 3. Page Actions split button (Copy page as Markdown + contextual AI dropdown)
 {
   const copyBtn = document.querySelector("[data-copy-page]");
+  const copyLabel = copyBtn?.innerHTML;
+  let copyTimer;
   const moreBtn = document.querySelector("[data-page-menu-toggle]");
   const menu = document.getElementById("docs-action-menu");
   let cachedMd = null;
@@ -76,15 +78,15 @@ const CANONICAL_URL = document.querySelector('link[rel="canonical"]')?.getAttrib
 
   async function copyPageMarkdown() {
     if (!copyBtn) return;
-    const orig = copyBtn.innerHTML;
     try {
       const md = await loadPageMarkdown();
       await navigator.clipboard.writeText(md);
+      clearTimeout(copyTimer);
       copyBtn.classList.add("is-copied");
       copyBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copied</span>`;
-      setTimeout(() => {
+      copyTimer = setTimeout(() => {
         copyBtn.classList.remove("is-copied");
-        copyBtn.innerHTML = orig;
+        copyBtn.innerHTML = copyLabel;
       }, 1800);
     } catch {
       if (MD_URL) window.open(MD_URL, "_blank", "noopener");
@@ -316,13 +318,16 @@ const CANONICAL_URL = document.querySelector('link[rel="canonical"]')?.getAttrib
 
   triggers.forEach((btn) => btn.addEventListener("click", () => openSearch("")));
   closeEls.forEach((el) => el.addEventListener("click", closeSearch));
+  resultsEl?.addEventListener("click", (e) => {
+    if (e.target.closest(".docs-search-item")) closeSearch();
+  });
   input?.addEventListener("input", () => renderResults(input.value));
   input?.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); moveSelection(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1); }
     else if (e.key === "Enter") {
       const sel = resultsEl?.querySelector('.docs-search-item[aria-selected="true"]');
-      if (sel) { e.preventDefault(); location.href = sel.getAttribute("href"); }
+      if (sel) { e.preventDefault(); sel.click(); }
     } else if (e.key === "Escape") {
       e.preventDefault();
       closeSearch();

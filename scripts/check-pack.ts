@@ -4,9 +4,14 @@ import { readFileSync } from "node:fs";
 import { initSandbox } from "../src/core/sandbox.ts";
 import { checkPack } from "../src/cli/pack-check.ts";
 
+const paths = process.argv.slice(2);
+if (!paths.length) {
+  console.error("Usage: node scripts/check-pack.ts pack.json [more.json]");
+  process.exit(2);
+}
 await initSandbox();
 let failed = false;
-for (const path of process.argv.slice(2)) {
+for (const path of paths) {
   let pack: unknown;
   try {
     pack = JSON.parse(readFileSync(path, "utf8"));

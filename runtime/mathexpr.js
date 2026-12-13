@@ -554,13 +554,15 @@ function proportional(f, g, vars, tol) {
   for (const env of samples(vars, 72, ints)) {
     const x = evaluate(f, env), y = evaluate(g, env);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    if (Math.abs(y) < 1e-12 || Math.abs(x) < 1e-12) {
-      if (Math.abs(y) < 1e-9 !== Math.abs(x) < 1e-9) return false;
+    if (x === 0 || y === 0) {
+      if (x !== y) return false;
       continue;
     }
     const r = x / y;
+    if (!Number.isFinite(r) || r === 0) return false;
     if (ratio == null) ratio = r;
-    else if (!close(r, ratio, tol)) return false;
+    // A small multiplier must not make unrelated equations pass the absolute tolerance.
+    else if (Math.abs(r - ratio) > tol * Math.max(Math.abs(r), Math.abs(ratio))) return false;
     if (++valid >= 14) break;
   }
   return valid >= 2 && ratio !== 0;
@@ -584,11 +586,22 @@ export function equivalent(a, b, opts = {}) {
     if (opts.ordered) {
       for (let k = 0; k < Math.min(xs.length, ys.length); k++) if (same(xs[k], ys[k])) hits++;
     } else {
-      const used = new Set();
-      for (const x of xs) {
-        const j = ys.findIndex((y, idx) => !used.has(idx) && same(x, y));
-        if (j >= 0) { used.add(j); hits++; }
-      }
+      // Two values may both be within tolerance of one target. Reassign a previous
+      // match when it has an alternative, so the score doesn't depend on input order.
+      const owners = new Map();
+      const matches = xs.map(() => []);
+      const assign = (i, seen) => {
+        for (let j = 0; j < ys.length; j++) {
+          if (seen.has(j) || !(matches[i][j] ??= same(xs[i], ys[j]))) continue;
+          seen.add(j);
+          if (!owners.has(j) || assign(owners.get(j), seen)) {
+            owners.set(j, i);
+            return true;
+          }
+        }
+        return false;
+      };
+      for (let i = 0; i < xs.length; i++) if (assign(i, new Set())) hits++;
     }
     const score = hits / Math.max(xs.length, ys.length);
     return { equal: score === 1, score };
@@ -605,8 +618,8 @@ export function equivalent(a, b, opts = {}) {
   if (A.t === "eq" || B.t === "eq") {
     // "x = 3" and "3" agree when the equation just names its variable.
     const [eq, ex] = A.t === "eq" ? [A, B] : [B, A];
-    const side = eq.a.t === "var" ? eq.b : eq.b.t === "var" ? eq.a : null;
-    const ok = !!side && sameFunction(side, ex, vars, tol);
+    const [name, side] = eq.a.t === "var" ? [eq.a, eq.b] : [eq.b, eq.a];
+    const ok = name.t === "var" && !variables(side).has(name.n) && sameFunction(side, ex, variables(side, variables(ex)), tol);
     return { equal: ok, score: ok ? 1 : 0 };
   }
   const ok = sameFunction(A, B, vars, tol);

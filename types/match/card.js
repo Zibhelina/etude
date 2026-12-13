@@ -3,7 +3,10 @@ const L = etude.$(".left"), R = etude.$(".right"), svg = etude.$(".wires"), boar
 const chip = (side, o, i) => `<button type="button" class="e-option chip" data-side="${side}" data-id="${o.id}"><span class="e-key">${side === "l" ? i + 1 : String.fromCharCode(97 + i)}</span><span class="prose">${etude.md(o.text)}</span></button>`;
 L.innerHTML = view.left.map((o, i) => chip("l", o, i)).join("");
 R.innerHTML = view.right.map((o, i) => chip("r", o, i)).join("");
-const links = new Map(Object.entries(etude.answer && typeof etude.answer === "object" ? etude.answer : {}));
+const links = new Map();
+for (const [l, r] of Object.entries(etude.answer && typeof etude.answer === "object" ? etude.answer : {})) {
+  if (view.left.some((o) => o.id === l) && view.right.some((o) => o.id === r)) links.set(l, r);
+}
 let picked = null;
 const el = (id) => board.querySelector(`[data-id="${id}"]`);
 const COLORS = ["#f472b6", "#60a5fa", "#facc15", "#4ade80", "#c084fc", "#fb923c", "#2dd4bf", "#f87171", "#a3e635", "#e879f9"];
@@ -63,14 +66,16 @@ etude.onResult(({ grade, key }) => {
   const marks = grade.details?.marks ?? {};
   board.querySelectorAll(".chip").forEach((c) => (c.disabled = true));
   for (const [l, ok] of Object.entries(marks)) {
-    el(l).classList.add(ok ? "is-correct" : "is-wrong");
+    const left = el(l);
+    if (!left) continue;
+    left.classList.add(ok ? "is-correct" : "is-wrong");
     const linked = links.get(l);
     if (linked) el(linked).classList.add(ok ? "is-correct" : "is-wrong");
     if (!ok) {
       const fix = document.createElement("span");
       fix.className = "e-why fix";
       fix.innerHTML = "→ " + etude.mdInline(key.text[key.pairs[l]]);
-      el(l).querySelector(".prose").append(fix);
+      left.querySelector(".prose").append(fix);
     }
   }
   draw(marks);

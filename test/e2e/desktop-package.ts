@@ -46,6 +46,8 @@ const env = {
 async function launch(again: boolean) {
   const args = [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--lang=en-US"];
   if (linux) args.push("--ozone-platform=headless");
+  // Keep the disposable profile independent of the runner's interactive Keychain.
+  if (mac) args.push("--use-mock-keychain");
   // Chromium writes the ephemeral port in this profile even for a GUI process without a console.
   const active = join(profile, "DevToolsActivePort");
   rmSync(active, { force: true });
@@ -62,9 +64,9 @@ async function launch(again: boolean) {
       if (existsSync(active)) port = Number(readFileSync(active, "utf8").split("\n")[0]);
     }
     assert.ok(port, "Packaged window failed to start");
-    browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, { noDefaults: true });
+    browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, { noDefaults: true, timeout: 30000 });
     const context = browser.contexts()[0];
-    const page = context.pages()[0] ?? await context.waitForEvent("page");
+    const page = context.pages()[0] ?? await context.waitForEvent("page", { timeout: 30000 });
     page.setDefaultTimeout(12000);
     page.on("pageerror", (e: Error) => errors.push(e.name));
     await page.waitForURL((url: URL) => url.hostname === "127.0.0.1" && !url.searchParams.has("token"), { timeout: 25000 });
@@ -104,11 +106,12 @@ async function launch(again: boolean) {
     const closed = await Promise.race([exit, delay(8500, null, { ref: false })]);
     assert.equal(closed?.[0], 0, "Application did not exit normally");
   } finally {
-    await browser?.close();
+    // A failed edit can leave a native unsaved-changes dialog blocking normal quit.
     if (proc.pid && proc.exitCode === null && !proc.signalCode) {
-      proc.kill();
+      proc.kill("SIGKILL");
       await exit;
     }
+    await browser?.close();
   }
 }
 

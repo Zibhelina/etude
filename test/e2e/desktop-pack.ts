@@ -9,6 +9,8 @@ import { Etude } from "../../src/core/engine.ts";
 
 const { _electron } = createRequire(join(process.env.PLAYWRIGHT_FROM ?? process.cwd(), "package.json"))("playwright-core");
 const worktree = resolve(import.meta.dirname, "../..");
+// The Electron package installs its runtime on first use after a clean npm ci.
+const executablePath = createRequire(join(worktree, "desktop/package.json"))("electron");
 const scratch = mkdtempSync(join(tmpdir(), "desktop-pack-"));
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -39,7 +41,7 @@ async function launch(profile: string, action: (page: any, app: any) => Promise<
   const env = { PATH: process.env.PATH, HOME:home, ETUDE_HOME: home, ETUDE_PORT: String(port), ETUDE_TELEMETRY: "0",
     XDG_CONFIG_HOME: join(home, "config"), LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" } as Record<string, string>;
   const app = await _electron.launch({
-    executablePath: join(worktree, "desktop/node_modules/electron/dist/electron"),
+    executablePath,
     args: ["--ozone-platform=headless", join(worktree, "desktop")], env, cwd: join(worktree, "desktop"),
   });
   try {

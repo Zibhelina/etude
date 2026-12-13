@@ -738,9 +738,21 @@
       <a class="textlink" href="tutorials">View all <span aria-hidden="true">→</span></a>
     </div>
     <div class="learn-covers">
-      <a href="tutorials#first-card"><img src="assets/tutorials/first-card.webp" width="960" height="540" loading="lazy" alt="Your first flashcard"></a>
-      <a href="tutorials#notes"><img src="assets/tutorials/notes.webp" width="960" height="540" loading="lazy" alt="Flashcards in notes"></a>
-      <a href="tutorials#calendar"><img src="assets/tutorials/calendar.webp" width="960" height="540" loading="lazy" alt="Plan your study time"></a>
+      <div class="tutorial-fold open">
+        <img src="assets/tutorials/first-card.webp" width="1248" height="832" loading="lazy" alt="">
+        <button type="button" aria-expanded="true" aria-controls="first-card-desc"><span class="tutorial-fold-name">Your first <em>flashcard.</em></span></button>
+        <div class="tutorial-fold-info" id="first-card-desc">Write a question, test your memory and decide when to review it again.<a href="tutorials#first-card">Read tutorial →</a></div>
+      </div>
+      <div class="tutorial-fold">
+        <img src="assets/tutorials/notes.webp" width="1248" height="832" loading="lazy" alt="">
+        <button type="button" aria-expanded="false" aria-controls="notes-desc"><span class="tutorial-fold-name">Flashcards <em>in notes.</em></span></button>
+        <div class="tutorial-fold-info" id="notes-desc">Make a flashcard in a note and study it without leaving the page.<a href="tutorials#notes">Read tutorial →</a></div>
+      </div>
+      <div class="tutorial-fold">
+        <img src="assets/tutorials/calendar.webp" width="1248" height="832" loading="lazy" alt="">
+        <button type="button" aria-expanded="false" aria-controls="calendar-desc"><span class="tutorial-fold-name">Plan your <em>study time.</em></span></button>
+        <div class="tutorial-fold-info" id="calendar-desc">Pick a time on your calendar and link the deck you want to practice.<a href="tutorials#calendar">Read tutorial →</a></div>
+      </div>
     </div>
   </section>
 

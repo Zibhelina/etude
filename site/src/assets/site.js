@@ -1,10 +1,27 @@
 import katex from "../runtime/vendor/katex.js";
 import math from "../runtime/mathexpr.js";
 import { PRELUDE, GALLERY, SCHEDULERS, PREVIEW_THEMES } from "../data.js";
+
 import { initMiniGames } from "./minigames.js";
 import { initWorkspace, exercises } from "./showcase.js";
 import { initArchitecture } from "./modularity.js";
 import { createEtudeLogoFold } from "./etude-logo-fold.js";
+
+const tutorialPanels = document.querySelectorAll(".tutorial-fold");
+for (const panel of tutorialPanels) {
+  const button = panel.querySelector("button");
+  const expand = () => {
+    for (const item of tutorialPanels) {
+      item.classList.toggle("open", item === panel);
+      item.querySelector("button").setAttribute("aria-expanded", String(item === panel));
+    }
+  };
+  panel.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "mouse" && !document.activeElement?.matches(".tutorial-fold a:focus-visible")) expand();
+  });
+  button.addEventListener("click", expand);
+  button.addEventListener("focus", () => { if (button.matches(":focus-visible")) expand(); });
+}
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

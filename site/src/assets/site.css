@@ -2,13 +2,40 @@
 .wrap.learn-band { padding-block: clamp(2rem, 4vw, 4rem); }
 .learn-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.5rem; }
 .learn-heading .sec-h2 { margin: 0; }
-.learn-covers { display: grid; gap: clamp(.75rem, 1.6vw, 1.5rem); grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.learn-covers a { display: block; border-radius: var(--radius); overflow: hidden; }
-.learn-covers img { display: block; width: 100%; height: auto; }
-@media (prefers-reduced-motion: no-preference) {
-  .learn-covers img { transition: transform .25s ease; }
-  .learn-covers a:is(:hover, :focus-visible) img { transform: scale(1.035); }
+.learn-heading .textlink { font-size: 1.125rem; }
+.learn-band .learn-covers { display: flex; gap: 14px; height: clamp(320px,30vw,390px); overflow: visible; scroll-snap-type: none; }
+.tutorial-fold { position: relative; isolation: isolate; overflow: hidden; border-radius: 12px; flex: 1 1 0; min-width: 0; background: #14272b; color: #fffdf4; transition: flex-grow .57s cubic-bezier(.22,.72,.18,1); }
+.tutorial-fold.open { flex-grow: 2.55; }
+.tutorial-fold img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 32%; z-index: -2; pointer-events: none; }
+.tutorial-fold:before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 63% 46% at 10% 64%,rgba(3,15,16,.56),transparent),linear-gradient(180deg,transparent 18%,rgba(6,15,18,.34) 37%,rgba(5,14,16,.89) 100%); z-index: -1; }
+.tutorial-fold button { position: absolute; inset: 0; width: 100%; height: 100%; color: inherit; background: none; cursor: pointer; border: 0; text-align: left; padding: 0; font: inherit; box-shadow: none; }
+.tutorial-fold button:focus-visible { outline: 2px solid white; outline-offset: -5px; border-radius: inherit; }
+.tutorial-fold-name { position: absolute; left: clamp(16px,1.75vw,26px); bottom: 24px; line-height: 1.03; font-size: clamp(22px,2vw,30px); letter-spacing: -.04em; font-weight: 500; white-space: nowrap; transition: transform .48s ease; transform-origin: left bottom; text-shadow: 0 2px 15px #0005; }
+.tutorial-fold-name em { display: block; font: italic 1.16em/1.08 KaTeX_Main,serif; letter-spacing: -.025em; }
+.tutorial-fold.open .tutorial-fold-name { transform: translateY(-101px) scale(1.45); }
+.tutorial-fold-info { position: absolute; bottom: 23px; left: clamp(16px,1.75vw,26px); width: min(380px,41vw); opacity: 0; transform: translateY(10px); visibility: hidden; transition: opacity .1s,visibility .1s,transform .2s; font-size: 16px; line-height: 1.42; pointer-events: none; }
+.tutorial-fold.open .tutorial-fold-info { opacity: 1; visibility: visible; transform: none; transition: opacity .28s .23s,transform .3s .23s,visibility 0s .23s; }
+.learn-covers .tutorial-fold-info a { display: block; width: max-content; pointer-events: auto; color: inherit; font-weight: 550; font-size: 15px; border-radius: 0; margin-top: 14px; text-decoration: none; }
+.learn-covers .tutorial-fold-info a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (min-width: 761px) and (max-width: 890px) {
+  .tutorial-fold-name { font-size: 19px; }
+  .tutorial-fold-info { font-size: 15px; }
 }
+@media (max-width: 760px) {
+  .learn-band .learn-covers { flex-direction: column; height: 510px; gap: 10px; }
+  .tutorial-fold.open { flex-grow: 3.3; }
+  .tutorial-fold-name { bottom: 14px; font-size: 21px; }
+  .tutorial-fold-name em { display: inline; }
+  .tutorial-fold-info { width: calc(100% - 32px); font-size: 15px; bottom: 18px; }
+  .tutorial-fold.open .tutorial-fold-name { transform: translateY(-111px) scale(1.22); }
+  .tutorial-fold.open .tutorial-fold-name em { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-fold, .tutorial-fold * { transition: none !important; }
+}
+@media (max-width: 370px) { .tutorial-fold.open .tutorial-fold-name  { transform: translateY(-125px) scale(1.15); } }
+@media (scripting: none) { .learn-band .learn-covers  { height: auto; flex-direction: column; } .tutorial-fold  { flex: none!important; height: 320px; } .tutorial-fold .tutorial-fold-info  { visibility: visible; opacity: 1; transform: none; } .tutorial-fold .tutorial-fold-name  { transform: translateY(-125px); } }
+
 .lesson-layout { display: grid; gap: clamp(2rem, 5vw, 5rem); }
 .lesson-content ol { padding-inline-start: 1.4rem; }
 .lesson-content li { margin-block: .6rem; }
@@ -32,9 +59,7 @@
 @media (max-width: 760px) {
   .lesson-layout { grid-template-columns: minmax(0, 1fr); }
   .lessons nav { grid-column: auto; grid-row: 2; }
-  .learn-covers { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 83%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .learn-covers a { scroll-snap-align: start; }
-  .learn-covers a:focus-visible { outline-offset: -3px; }
+
 }
 
 /* Etude website — Editorial Gallery surface (inspired by Notion's clarity, whitespace, and museum oil-painting framing)

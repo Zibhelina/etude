@@ -467,19 +467,15 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
           () => {},
         );
     }
-    const html = document.documentElement;
-    const overflow = html.style.overflow;
-    html.style.overflow = "hidden";
     return () => {
       alive = false;
       window.clearTimeout(timeout);
       ctl.abort();
-      html.style.overflow = overflow;
     };
   }, [phone]);
   useLayoutEffect(() => {
     const prev = document.activeElement;
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
     return () => {
       if (prev instanceof HTMLElement && prev.isConnected) prev.focus({ preventScroll: true });
     };
@@ -976,7 +972,8 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
       data-placing-live={live || undefined}
       aria-hidden={closing || undefined}
       inert={closing || undefined}
-      className="deck-finder fixed inset-0 z-[60] flex justify-center px-4"
+      // Contain scrolling here: hiding the root scrollbar shifts the page in WebKit.
+      className="deck-finder fixed inset-0 z-[60] flex justify-center overflow-auto overscroll-none px-4"
       onMouseDown={(e) => !live && !(e.target as HTMLElement).closest(".deck-finder-box") && close()}
       onKeyDown={onKey}
       onMouseMove={() => (pointerMoved.current = true)}

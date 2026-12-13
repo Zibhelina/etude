@@ -29,6 +29,8 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   app.get("/api/notes/search", async (c) => {
     const q = c.req.query("q") ?? "";
     const limit = Number(c.req.query("limit") ?? 20) || 20;
+    // The drawer already has every workspace title. Don't let those hits crowd out files on disk.
+    if (c.req.query("scope") === "files") return c.json(await etude.folders.search(q, limit));
     const own = etude.notes.search(q, limit);
     return c.json([...own, ...(await etude.folders.search(q, Math.max(5, limit - Math.min(own.length, Math.floor(limit / 2)))))].slice(0, Math.max(limit, own.length)));
   });

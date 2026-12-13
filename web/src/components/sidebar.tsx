@@ -4,7 +4,8 @@
 // Collapsed it folds to a rail of icons, in one motion (see Sidebar). Only desktops (the desktop app, browsers, iPad) get it, at any width; phones get the tab island.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronLeft, ChevronRight, CloudAlert, FilePlus2, FolderPlus, Pin, Waypoints } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CloudAlert, ChevronsDownUp, PanelLeftClose, Pin, Plus, Waypoints } from "lucide-react";
+import { DrawerHeader } from "@/components/drawer";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMoreTools } from "@/components/more-tools";
 import { MoreIcon } from "@/components/nav-icons";
@@ -67,7 +68,7 @@ import {
   type SidebarLayoutEntry,
   type SidebarRoute,
 } from "@/lib/sidebar-prefs";
-import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useSidebarWidth, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
+import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useSidebarWidth, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { startDragResize } from "@/lib/drag-resize";
 import { useWorkbenchStatus } from "@/lib/workbench-status";
@@ -133,6 +134,29 @@ function isEffectiveSidebarMove(
 }
 
 const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+function NoteCreationItems({ run, context }: { run(action: NotesAction): void; context?: boolean }) {
+  const { t } = useI18n();
+  const Item = context ? ContextMenuItem : DropdownMenuItem;
+  const Separator = context ? ContextMenuSeparator : DropdownMenuSeparator;
+  return (
+    <>
+      <Item onSelect={() => run("new")}>
+        {t("shell.sidebar.notes.newPage")} <span className="ml-auto text-[12px] text-muted-foreground">{mac ? "⌘⌥N" : "Ctrl+Alt+N"}</span>
+      </Item>
+      <Item onSelect={() => run("new-canvas")}>{t("shell.sidebar.notes.newCanvas")}</Item>
+      <Item onSelect={() => run("new-web")}>{t("shell.sidebar.notes.newWebFile")}</Item>
+      <Item onSelect={() => run("new-kanban")}>{t("shell.sidebar.notes.newKanban")}</Item>
+      <Item onSelect={() => run("new-file")}>{t("shell.sidebar.notes.newFile")}</Item>
+      <Item onSelect={() => run("new-folder")}>{t("shell.sidebar.notes.newFolder")}</Item>
+      <Item onSelect={() => run("add-pdf")}>{t("shell.sidebar.notes.addPdf")}</Item>
+      <Separator />
+      <Item onSelect={() => run("import-md")}>{t("shell.sidebar.notes.importMd")}</Item>
+      <Item onSelect={() => run("import-vault")}>{t("shell.sidebar.notes.importVault")}</Item>
+      {!isLocal() && <Item onSelect={() => run("open-folder")}>{t("shell.sidebar.notes.openFolder")}</Item>}
+    </>
+  );
+}
 export const SIDEBAR_KEY = mac ? "⌘[" : "Ctrl+[";
 export const SIDEBAR_OPEN_KEY = mac ? "⌘]" : "Ctrl+]";
 export const SIDEBAR_HIDE_KEY = mac ? "⌘<" : "Ctrl+<";
@@ -735,9 +759,11 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !hasOpenOverlay()) closePeek();
     };
+    window.addEventListener(NOTE_PICK_EVENT, closePeek);
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      window.removeEventListener(NOTE_PICK_EVENT, closePeek);
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown);
     };
@@ -758,66 +784,25 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       return (
         <div className="sb-drawer-stage">
           <div className="sb-drawer-pane" data-pane="notes" data-active="true">
-            <div className="flex h-full min-h-0 flex-col">
-              <div className="flex shrink-0 items-center gap-2 px-3.5 pt-3.5 pb-2.5">
-                <button
-                  type="button"
-                  aria-label={isDocked ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.pinNotes")}
-                  title={isDocked ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.pin")}
-                  onClick={isDocked ? closeDock : () => dockDrawer("notes")}
-                  className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
-                >
-                  {isDocked ? <ChevronLeft className="size-[18px]" strokeWidth={1.9} /> : <Pin className="size-[16px]" />}
-                </button>
-                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-                  {t("shell.nav.notebook")}
-                </span>
-                <button
-                  type="button"
-                  aria-label={t("shell.sidebar.notes.newPage")}
-                  title={`${t("shell.sidebar.notes.newPage")} (${mac ? "⌘⌥N" : "Ctrl+Alt+N"})`}
-                  onClick={() => runNoteDrawerAction("new", isDocked)}
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
-                >
-                  <FilePlus2 className="size-[17px]" strokeWidth={1.85} />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("shell.sidebar.notes.newFolder")}
-                  title={t("shell.sidebar.notes.newFolder")}
-                  onClick={() => runNoteDrawerAction("new-folder", isDocked)}
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
-                >
-                  <FolderPlus className="size-[17px]" strokeWidth={1.85} />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("shell.sidebar.notes.viewGraph")}
-                  title={t("shell.sidebar.notes.viewGraph")}
-                  onPointerEnter={preloadNoteGraph}
-                  onFocus={preloadNoteGraph}
-                  onClick={() => {
-                    closePeek();
-                    openNoteGraph();
-                  }}
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
-                >
-                  <Waypoints className="size-[17px]" strokeWidth={1.85} />
-                </button>
-              </div>
-              <div
-                className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-1 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                onClick={(e) => {
-                  // In hover-peek mode, picking a page (not expanding a folder toggle) folds the peek cleanly.
-                  if (isDocked) return;
-                  const row = (e.target as HTMLElement | null)?.closest?.(".note-row");
-                  if (!row || row.getAttribute("data-kind") === "folder") return;
-                  if ((e.target as HTMLElement | null)?.closest?.(".note-row-chev, .note-row-fold, .note-row-acts, .note-row-rename")) return;
-                  closePeek();
-                }}
-              >
-                <div ref={setNotesSlot} data-notes-slot className="sb-pages-flyout" />
-              </div>
+            <DrawerHeader title={t("notes.notebook")} label={isDocked ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.pinNotes")}
+              icon={isDocked ? <PanelLeftClose size={16} /> : <Pin size={16} />} onToggle={isDocked ? closeDock : () => dockDrawer("notes")}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="drawer-icon" aria-label={t("editor.common.create")} title={t("editor.common.create")}><Plus size={18} /></button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
+                  <NoteCreationItems run={(action) => runNoteDrawerAction(action, isDocked)} />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </DrawerHeader>
+            <div ref={setNotesSlot} data-notes-slot className="sb-pages-flyout flex min-h-0 flex-1 flex-col" />
+            <div className="drawer-footer">
+              <button type="button" title={t("shell.sidebar.notes.viewGraph")} onPointerEnter={preloadNoteGraph} onFocus={preloadNoteGraph}
+                onClick={() => { closePeek(); openNoteGraph(); }}>
+                <Waypoints size={15} />{t("notes.graph.title")}
+              </button>
+              <button type="button" className="drawer-icon" title={t("shell.sidebar.notes.foldAll")} aria-label={t("shell.sidebar.notes.foldAll")}
+                onClick={() => runNoteDrawerAction("fold-all", isDocked)}><ChevronsDownUp size={16} /></button>
             </div>
           </div>
         </div>
@@ -830,7 +815,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
             visible
             onClose={isDocked ? closeDock : closePeek}
             onHeaderAction={isDocked ? closeDock : () => dockDrawer("agents")}
-            headerIcon={isDocked ? <ChevronLeft className="size-[18px]" strokeWidth={1.9} /> : <Pin className="size-[16px]" />}
+            headerIcon={isDocked ? <PanelLeftClose size={16} /> : <Pin size={16} />}
             headerActionLabel={isDocked ? t("agent.sidebar.closeSidebarAria") : t("shell.sidebar.pin")}
             closeOnPick={!isDocked}
           />
@@ -1185,7 +1170,12 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
                 if (drawerKind) triggerRefs.current[drawerKind] = el;
               }}
               data-nav-route={n.to}
-              onPointerDown={(e) => startEntryDrag(e, entry, itemLabel)}
+              onPointerEnter={(e) => {
+                // Once open, the triangle tracker owns switches between adjacent rooms.
+                if (drawerKind && !peekStateRef.current && e.pointerType === "mouse" && !e.buttons) schedulePeekOpen(drawerKind, e);
+              }}
+              onPointerLeave={drawerKind ? cancelPeekOpen : undefined}
+              onPointerDown={(e) => { cancelPeekOpen(); startEntryDrag(e, entry, itemLabel); }}
               className={cn(
                 "group/sbrow relative flex w-full shrink-0 items-center",
                 isDraggingThis && "opacity-35",
@@ -1816,19 +1806,7 @@ function NotesMenu({
     <ContextMenu onOpenChange={(open) => open && onOpenMenu()}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <ContextMenuItem onSelect={() => run("new")}>
-          {t("shell.sidebar.notes.newPage")} <span className="ml-auto text-[12px] text-muted-foreground">{mac ? "⌘⌥N" : "Ctrl+Alt+N"}</span>
-        </ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-canvas")}>{t("shell.sidebar.notes.newCanvas")}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-web")}>{t("shell.sidebar.notes.newWebFile")}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-kanban")}>{t("shell.sidebar.notes.newKanban")}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-file")}>{t("shell.sidebar.notes.newFile")}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-folder")}>{t("shell.sidebar.notes.newFolder")}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("add-pdf")}>{t("shell.sidebar.notes.addPdf")}</ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem onSelect={() => run("import-md")}>{t("shell.sidebar.notes.importMd")}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("import-vault")}>{t("shell.sidebar.notes.importVault")}</ContextMenuItem>
-        {!isLocal() && <ContextMenuItem onSelect={() => run("open-folder")}>{t("shell.sidebar.notes.openFolder")}</ContextMenuItem>}
+        <NoteCreationItems run={run} context />
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={onToggleDock}>
           {docked ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.notes.showPages")}

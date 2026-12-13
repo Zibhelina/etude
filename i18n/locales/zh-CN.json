@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "更早",
+  "notes.sidebar.search": "搜索页面",
+  "notes.sidebar.recent": "最近打开",
+  "notes.sidebar.workspace": "工作区",
+  "notes.sidebar.local": "本地文件夹",
   "settings.language.title": "语言",
   "settings.language.description": "此设备上的界面语言。自动模式将跟随你的系统语言。",
   "settings.language.auto": "自动（{language}）",

@@ -97,7 +97,8 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
   const start = useCallback((n: NoteSummary, e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, [role=menuitem]")) return;
     const row = e.currentTarget;
-    const treeEl = row.closest<HTMLElement>("[role=tree]");
+    // Workspace and local roots have separate accessible trees but share one drag surface.
+    const treeEl = row.closest<HTMLElement>("[data-note-tree-surface]") ?? row.closest<HTMLElement>("[role=tree]");
     if (!treeEl) return;
     const touch = e.pointerType === "touch";
     const x0 = e.clientX, y0 = e.clientY, pid = e.pointerId;
@@ -151,7 +152,7 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
         const el = els[i];
         const id = el.dataset.noteRow!;
         if (banned.has(id)) continue;
-        rows.push({ el, id, pad: parseFloat(el.style.paddingLeft || "0"), box: el.getBoundingClientRect() });
+        rows.push({ el, id, pad: parseFloat(getComputedStyle(el).paddingLeft) || 0, box: el.getBoundingClientRect() });
       }
       rowCache = { rows, scrollTop: st, openRef: live.current.open, listRef: live.current.list };
       return rows;

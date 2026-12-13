@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Starsze",
+  "notes.sidebar.search": "Szukaj stron",
+  "notes.sidebar.recent": "Ostatnie",
+  "notes.sidebar.workspace": "Obszar roboczy",
+  "notes.sidebar.local": "Foldery lokalne",
   "settings.language.title": "Język",
   "settings.language.description": "Język interfejsu na tym urządzeniu. Opcja Automatyczny dopasowuje się do języka systemu.",
   "settings.language.auto": "Automatyczny ({language})",

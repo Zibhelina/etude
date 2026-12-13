@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Anteriores",
+  "notes.sidebar.search": "Buscar páginas",
+  "notes.sidebar.recent": "Recientes",
+  "notes.sidebar.workspace": "Espacio de trabajo",
+  "notes.sidebar.local": "Carpetas locales",
   "settings.language.title": "Idioma",
   "settings.language.description": "Idioma de la interfaz en este dispositivo. Automático sigue el idioma del sistema.",
   "settings.language.auto": "Automático ({language})",

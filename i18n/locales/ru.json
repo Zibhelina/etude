@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Более ранние",
+  "notes.sidebar.search": "Поиск страниц",
+  "notes.sidebar.recent": "Недавние",
+  "notes.sidebar.workspace": "Рабочее пространство",
+  "notes.sidebar.local": "Локальные папки",
   "settings.language.title": "Язык",
   "settings.language.description": "Язык интерфейса на этом устройстве. Вариант «Автоматически» следует за языком системы.",
   "settings.language.auto": "Автоматически ({language})",

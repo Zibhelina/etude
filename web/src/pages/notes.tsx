@@ -80,6 +80,7 @@ import {
   type TabDragView,
   type Tree,
 } from "./notes/helpers";
+import { NotebookDrawer } from "./notes/notebook-drawer";
 import { VirtualTreeList, type MenuEntry, type RenameProps, type SelectProps, type TabMode } from "./notes/tree";
 import { groupLabel, NoteTabs, type GroupActions, type IconActions } from "./notes/note-tabs";
 import {
@@ -3063,34 +3064,12 @@ export function NotesPage({
   pickTreeRef.current = (pid, tab) => (activeRef.current ? pick(pid, tab) : pickFromAway(pid, tab));
   const stablePickTree = useCallback((pid: string, tab?: TabMode) => pickTreeRef.current(pid, tab), []);
   const stableAddInside = useCallback((p: string) => void add(p), [add]);
-  const sidebarTree =
-    inSidebar &&
-    createPortal(
-      <>
-      {(
-      <div role="tree" aria-label={tr("notes.pagesAria")}>
-        {invites}
-        {list === null ? null : top.length === 0 ? (
-          <p className="sb-pages-empty">{tr("notes.sidebar.empty")}</p>
-        ) : (
-          <VirtualTreeList
-            rows={flatRows}
-            current={active ? current : null}
-            inSidebar
-            dnd={dnd}
-            rename={rename}
-            sel={sel}
-            onToggleOpen={setOpen}
-            onPick={stablePickTree}
-            onAdd={stableAddInside}
-            menuItems={stableMenuItems}
-          />
-        )}
-      </div>
-      )}
-      </>,
-      slot!,
-    );
+  const sidebarTree = inSidebar && createPortal(
+    <NotebookDrawer list={startList} rows={flatRows} invites={invites} local={!!diskOk}
+      current={active ? current : null} dnd={dnd} rename={rename} sel={sel} onToggleOpen={setOpen}
+      onPick={stablePickTree} onAdd={stableAddInside} menuItems={stableMenuItems} />,
+    slot!,
+  );
 
   // + in a pane's top bar: a New tab (the start page) next to that pane's page.
   // The + opens a New tab of its own, outside the group the front tab is in, always the rightmost one.

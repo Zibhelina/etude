@@ -1,7 +1,7 @@
 // Sidebar & mobile page-tree leaf components for the Notebook screen: shared indicator,
 // memoized flat tree rows with lazy menus, lightweight viewport virtualization, and inline rename input.
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Code2, FileCode2, Folder, FolderOpen, HardDrive, MoreHorizontal, Plus, RefreshCw, Users } from "lucide-react";
+import { ChevronRight, Code2, Columns3, FileCode2, FileText, FileType, Folder, FolderOpen, HardDrive, PenTool, MoreHorizontal, Plus, RefreshCw, Users } from "lucide-react";
 import type { NoteSummary } from "@/lib/api";
 import type { GroupColor } from "@/lib/note-layout";
 import { NoteIcon } from "@/editor/note-icon";
@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { PresenceDots, ShareCtx, waitingKeyText } from "@/components/note-share";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-import { display, fallbackIcon, isFile, isFolder, isWeb, kindTag, type FlatTreeRow } from "./helpers";
+import { display, fallbackIcon, isFile, isFolder, isMarkdownFile, isWeb, kindTag, type FlatTreeRow } from "./helpers";
 
 export type MenuEntry = { label: string; onSelect(): void; disabled?: boolean; danger?: boolean; /** A group's colour, shown as a dot before the label. */ dot?: GroupColor } | "sep";
 /** "new": open it in a new tab and go there; "background": add the tab and stay where you are. */
@@ -66,6 +66,17 @@ export function SharedMark({ space }: { space: string }) {
   );
 }
 
+export function DrawerGlyph({ note, expanded }: { note: NoteSummary; expanded?: boolean }) {
+  const Icon = isFolder(note) ? expanded ? FolderOpen : Folder : note.kind === "canvas" ? PenTool
+    : note.kind === "kanban" ? Columns3 : note.kind === "pdf" ? FileType : isWeb(note) ? Code2
+    : isFile(note) && !isMarkdownFile(note) ? FileCode2 : FileText;
+  return (
+    <span className="note-row-icon" aria-hidden>
+      {note.look?.showIcon && note.icon ? <NoteIcon icon={note.icon} size={16} /> : <Icon size={15} />}
+    </span>
+  );
+}
+
 export interface TreeRowProps {
   n: NoteSummary;
   depth: number;
@@ -111,7 +122,7 @@ export const TreeRow = memo(function TreeRow({
   onClearSelect,
   menuItems,
 }: TreeRowProps) {
-  const { t } = useI18n();
+  const { t, fmtNumber } = useI18n();
   const folder = isFolder(n);
   const ro = !!n.share?.readonly;
   const label = display(n);
@@ -136,8 +147,7 @@ export const TreeRow = memo(function TreeRow({
           data-kind={folder ? "folder" : "page"}
           title={n.local?.root ? (n.local.root.missing ? t("notes.tree.folderMissingTooltip", { path: n.local.root.path }) : n.local.root.path) : undefined}
           onPointerDown={(e) => !isEditing && !ro && !n.local?.root && onDragStart(n, e)}
-          // Compact left gutter and 12 px per nesting level so deep folders keep room for titles.
-          style={{ paddingLeft: 6 + depth * 12 }}
+          style={{ paddingLeft: inSidebar ? `min(${6 + depth * 16}px, 40%)` : 6 + depth * 12 }}
           // A folder has no page of its own: clicking it opens or closes it.
           // Ctrl/⌘+click or a middle click opens the page in a new tab.
           // Shift+click picks a run of pages, from the last one picked (or the open page) to this one.
@@ -152,6 +162,7 @@ export const TreeRow = memo(function TreeRow({
           onMouseDown={(e) => e.button === 1 && !folder && e.preventDefault()}
           onAuxClick={(e) => e.button === 1 && !folder && !isEditing && onPick(n.id, "background")}
         >
+          {inSidebar && depth > 0 && <span aria-hidden className="note-guides" style={{ width: `min(${depth * 16}px, 40% - 6px)` }} />}
           <button
             type="button"
             tabIndex={-1}
@@ -164,8 +175,7 @@ export const TreeRow = memo(function TreeRow({
           >
             <ChevronRight className={cn("size-3.5 transition-transform duration-150", expanded && "rotate-90")} />
           </button>
-          {/* Like Obsidian, the list shows names only; a page's icon shows here when you ask for it (right-click → Show icon). */}
-          {n.look?.showIcon && (
+          {inSidebar ? <DrawerGlyph note={n} expanded={expanded} /> : n.look?.showIcon && (
             <span className="note-row-icon" aria-hidden>
               {folder && !n.icon ? (
                 expanded && kidsLen ? <FolderOpen className="size-4" /> : <Folder className="size-4" />
@@ -181,13 +191,18 @@ export const TreeRow = memo(function TreeRow({
           {isEditing ? (
             <RenameInput initial={n.title || (folder ? t("notes.untitled.folder") : "")} onDone={(title) => onRenameDone(n.id, title)} />
           ) : (
-            <span className={cn("min-w-0 flex-1 truncate", !n.title.trim() && "text-muted-foreground")}>{label}</span>
+            <span data-note-title className={cn("min-w-0 flex-1 truncate", !n.title.trim() && "text-muted-foreground")}>{label}</span>
           )}
           {!isEditing && n.share && <PresenceDots note={n.id} />}
           {!isEditing && n.share?.root && <SharedMark space={n.share.space} />}
           {!isEditing && n.local?.synced === "root" && <RefreshCw className="note-row-shared" data-synced aria-label={t("notes.tree.syncedAria")} />}
           {!isEditing && n.local?.root && <HardDrive className="note-row-shared" aria-label={t("notes.tree.localFolderAria")} />}
-          {!isEditing && kindTag(n) && <span className="note-row-tag">{kindTag(n)}</span>}
+          {inSidebar ? (
+            <span className={cn("note-meta", !folder && "font-mono")}>
+              {folder ? (!n.local || expanded ? fmtNumber(kidsLen) : n.children >= 0 ? fmtNumber(n.children) : null)
+                : n.kind === "pdf" ? t("notes.kindTag.pdf") : isMarkdownFile(n) ? "MD" : null}
+            </span>
+          ) : !isEditing && kindTag(n) && <span className="note-row-tag">{kindTag(n)}</span>}
           <span className="note-row-acts" onClick={(e) => e.stopPropagation()}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

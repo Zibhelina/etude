@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Lebih lama",
+  "notes.sidebar.search": "Cari halaman",
+  "notes.sidebar.recent": "Terbaru",
+  "notes.sidebar.workspace": "Ruang kerja",
+  "notes.sidebar.local": "Folder lokal",
   "settings.language.title": "Bahasa",
   "settings.language.description": "Bahasa antarmuka di perangkat ini. Otomatis mengikuti bahasa sistem Anda.",
   "settings.language.auto": "Otomatis ({language})",

@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Mais antigas",
+  "notes.sidebar.search": "Buscar páginas",
+  "notes.sidebar.recent": "Recentes",
+  "notes.sidebar.workspace": "Espaço de trabalho",
+  "notes.sidebar.local": "Pastas locais",
   "card.runtime.imageOnItsWay": "Imagem a caminho",
   "card.runtime.stillSyncing": "Ainda sincronizando",
   "card.code.hintIndent": "indenta",

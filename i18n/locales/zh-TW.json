@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "更早",
+  "notes.sidebar.search": "搜尋頁面",
+  "notes.sidebar.recent": "最近開啟",
+  "notes.sidebar.workspace": "工作區",
+  "notes.sidebar.local": "本機資料夾",
   "settings.language.title": "語言",
   "settings.language.description": "此裝置上的介面語言。「自動」會跟隨系統語言。",
   "settings.language.auto": "自動（{language}）",

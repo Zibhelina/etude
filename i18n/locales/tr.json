@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Daha eski",
+  "notes.sidebar.search": "Sayfa ara",
+  "notes.sidebar.recent": "Son açılanlar",
+  "notes.sidebar.workspace": "Çalışma alanı",
+  "notes.sidebar.local": "Yerel klasörler",
   "settings.language.title": "Dil",
   "settings.language.description": "Bu cihazdaki arayüz dili. Otomatik seçeneği sistem dilinizi izler.",
   "settings.language.auto": "Otomatik ({language})",

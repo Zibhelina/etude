@@ -1,0 +1,119 @@
+// Against a built app: PLAYWRIGHT_FROM=<project with playwright-core> node test/e2e/tonal-drawers.ts
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { serve } from "@hono/node-server";
+import { agentFor } from "../../src/core/agent.ts";
+import { Etude } from "../../src/core/engine.ts";
+import { createApp } from "../../src/server/app.ts";
+
+const require = createRequire(join(process.env.PLAYWRIGHT_FROM ?? process.cwd(), "package.json"));
+const { chromium } = require("playwright-core");
+const home = mkdtempSync(join(tmpdir(), "drawer-test-"));
+const e = await Etude.open(join(home, "collection.db"), { home });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/usr/sbin/chromium" });
+const server = serve({ fetch: createApp(e, { webDist: resolve(process.env.WEB ?? "web/dist") }).fetch, hostname: "127.0.0.1", port: 0 });
+try {
+  if (!server.listening) await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  e.updateSettings({ onboarding: { ...e.settings().onboarding, done: true }, ai: { ...e.settings().ai, assistantEnabled: true } });
+  e.createItem({ id: "sample-1", deck: "Sample", type: "basic", fields: { front: "Question", back: "Answer" } });
+  const folder = e.notes.create({ kind: "folder", title: "Experiments" });
+  const nested = e.notes.create({ parentId: folder.id, title: "Pendulum period" });
+  e.notes.markOpened(nested.id);
+  e.notes.pin(e.notes.create({ title: "Lab schedule" }).id);
+  mkdirSync(join(home, "Samples", "Readings"), { recursive: true });
+  writeFileSync(join(home, "Samples", "Readings", "Measurements.md"), "Sample readings");
+  e.folders.open(join(home, "Samples"));
+  const agent = agentFor(e);
+  for (const name of ["Atlas", "Echo", "Orbit", "Tutor", "Quill"]) {
+    const profile = e.addAgentProfile({ name, brain: { kind: "model", model: null } });
+    const chat = agent.createConversation(null, profile.id);
+    agent.renameConversation(chat.id, `${name} review`);
+  }
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
+  page.setDefaultTimeout(6000);
+  await page.route("**/api/update**", (route: any) => route.fulfill({ status: 204 }));
+  const errors: string[] = [];
+  page.on("pageerror", (error: Error) => errors.push(error.message));
+  const peekAndPin = async (kind: string) => {
+    await page.locator(`[data-sidebar-flyout-trigger=${kind}]`).hover();
+    const peek = page.locator(".sb-flyout.is-open");
+    await peek.waitFor();
+    assert.match(await peek.evaluate((el: HTMLElement) => getComputedStyle(el).backdropFilter), /blur\(22px\)/);
+    await peek.locator(".drawer-head .drawer-icon").first().click();
+    await page.locator(`[data-sidebar-dock=${kind}]`).waitFor();
+  };
+  await page.goto(`${base}/notes`);
+  await peekAndPin("notes");
+  const search = page.locator(".drawer-search input");
+  const tree = page.locator("[data-note-tree-surface]");
+  await tree.getByText("Experiments").waitFor();
+  const stored = () => page.evaluate(() => localStorage.getItem("etude.notes.open"));
+  const before = await stored();
+  await page.keyboard.press("/");
+  assert.ok(await search.evaluate((el: HTMLElement) => el === document.activeElement));
+  await search.fill("Pendulum");
+  await page.locator(".drawer-scroll").getByText("Pendulum period").waitFor();
+  await search.fill("Measurements");
+  await page.locator(".drawer-scroll").getByText("Measurements").waitFor();
+  await search.press("Escape");
+  await tree.waitFor();
+  assert.equal(await stored(), before);
+  assert.equal(await tree.getByText("Pendulum period").count(), 0);
+  await page.locator(".drawer-section-toggle").filter({ hasText: "Recent" }).click();
+  assert.equal(await page.locator(`.note-row[data-note-row="${nested.id}"]`).count(), 0);
+  await tree.getByText("Experiments").click();
+  await tree.getByText("Pendulum period").waitFor();
+  assert.equal(await page.locator(`.note-row[data-note-row="${nested.id}"]`).count(), 1);
+  // Active row keeps its primary tint on hover, and a docked drawer yields `/` on Browse.
+  const activeRow = page.locator(`.note-row[data-note-row="${nested.id}"]`);
+  await activeRow.click();
+  await page.locator(`.note-row.is-on[data-note-row="${nested.id}"]`).waitFor();
+  const activeBgIdle = await activeRow.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor);
+  await activeRow.hover();
+  assert.equal(await activeRow.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor), activeBgIdle);
+  await page.locator("nav").getByRole("button", { name: "Browse" }).click();
+  await page.locator('[data-sidebar-dock="notes"]').waitFor();
+  const browseSearch = page.locator(".browse-search input");
+  await browseSearch.waitFor();
+  await page.keyboard.press("/");
+  assert.equal(await search.evaluate((el: HTMLElement) => el === document.activeElement), false);
+  assert.equal(await browseSearch.evaluate((el: HTMLElement) => el === document.activeElement), true);
+  await page.locator('[data-sidebar-flyout-trigger="notes"]').click();
+  await tree.waitFor();
+  for (const [label, kind] of [["Folder", "folder"], ["Page", "page"], ["Canvas", "canvas"], ["Board", "kanban"]]) {
+    const created = page.waitForResponse((r: any) => r.url() === `${base}/api/notes` && r.request().method() === "POST");
+    await page.locator(".drawer-bar").getByText(label, { exact: true }).click();
+    assert.equal((await (await created).json()).kind, kind);
+    if (kind === "folder") await page.locator(".note-row-rename").press("Enter");
+  }
+  await page.goto(`${base}/agents`);
+  await peekAndPin("agents");
+  const bar = page.locator(".drawer-bar");
+  const chats = page.locator("[data-chat-row]");
+  await bar.getByText("Atlas", { exact: true }).click();
+  assert.deepEqual(await chats.locator("[data-chat-title]").allTextContents(), ["Atlas review"]);
+  await bar.getByText("+3", { exact: true }).click();
+  const agents = page.locator(".drawer-person");
+  await agents.first().waitFor();
+  assert.equal(await agents.count(), 6);
+  await agents.filter({ hasText: "Quill" }).click();
+  assert.deepEqual(await chats.locator("[data-chat-title]").allTextContents(), ["Quill review"]);
+  await bar.getByText("All", { exact: true }).click();
+  assert.equal(await chats.count(), 5);
+  await page.goto(`${base}/notes?device=phone`);
+  await page.locator('[data-device="phone"] [data-note-row]').first().waitFor();
+  assert.equal(await page.locator(".drawer-search").count(), 0);
+  assert.deepEqual(errors, []);
+  console.log("Tonal drawer checks passed");
+} finally {
+  await browser.close();
+  server.close();
+  e.close();
+  rmSync(home, { recursive: true, force: true });
+}

@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Older",
+  "notes.sidebar.search": "Search pages",
+  "notes.sidebar.recent": "Recent",
+  "notes.sidebar.workspace": "Workspace",
+  "notes.sidebar.local": "Local folders",
   "settings.language.title": "Language",
   "settings.language.description": "Interface language on this device. Automatic follows your system language.",
   "settings.language.auto": "Automatic ({language})",

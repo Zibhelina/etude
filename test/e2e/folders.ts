@@ -94,6 +94,12 @@ try {
   page.on("console", (m: any) => m.type() === "error" && !/favicon|Failed to load resource/.test(m.text()) && errors.push(`console: ${m.text()}`));
   const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
   const row = (rel: string) => page.locator(`[data-notes-slot] [data-note-row="${fid(rel)}"]`);
+  const openDrawer = async () => {
+    if ((await page.locator("[data-notes-slot]").count()) === 0) {
+      await page.locator('[data-sidebar-flyout-trigger="notes"]').click();
+      await page.locator("[data-notes-slot]").waitFor({ timeout: 4000 });
+    }
+  };
   const until = async (what: string, f: () => boolean | Promise<boolean>, ms = 6000) => {
     const end = Date.now() + ms;
     while (Date.now() < end) {
@@ -134,11 +140,12 @@ try {
   await sleep(800);
   assert.equal(await page.locator(".ns-page section[aria-label='Pinned']").getByText("main.py", { exact: true }).count(), 0);
   // The open folder is a row of the tree, under the collection's notes; unfolding it lists the disk.
+  await openDrawer();
   await row("").waitFor({ timeout: 8000 });
-  assert.equal((await row("").innerText()).trim(), "Vault");
+  assert.equal((await row("").locator("[data-note-title]").innerText()).trim(), "Vault");
   await row("").click();
   await row("Welcome.md").waitFor({ timeout: 4000 });
-  const names = await page.locator(`[data-notes-slot] [data-note-row^="${fid()}/"]`).allInnerTexts();
+  const names = await page.locator(`[data-notes-slot] [data-note-row^="${fid()}/"] [data-note-title]`).allInnerTexts();
   assert.deepEqual(names.map((n: string) => n.trim()), ["Assets", "Journal", "data.bin", "main.py", "Welcome"], "folders first, then files by name; Markdown without its extension");
   await shot("1-tree");
 
@@ -313,7 +320,7 @@ try {
   // The file renamed (the tree's Rename): the page keeps its title.
   await row("Journal/Untitled.etude").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Rename" }).click();
-  const nameField = page.locator("[data-notes-slot] input").first();
+  const nameField = page.locator("[data-notes-slot] .note-row-rename").first();
   await nameField.waitFor({ timeout: 3000 });
   await sleep(100);
   await nameField.fill("Plans");
@@ -350,6 +357,7 @@ try {
   await sleep(400);
   // Two panes side by side: the one that's zoomed still ends where the other does.
   // (Journal is unfolded already; a click would fold it.)
+  await openDrawer();
   if (!(await row("Journal/Monday.md").count())) await row("Journal").click();
   await row("Journal/Monday.md").waitFor({ timeout: 4000 });
   await row("Journal/Monday.md").click({ button: "right" });
@@ -367,6 +375,7 @@ try {
   await cli("view", "close", "--pane", "2");
   await until("one pane again", async () => (await page.locator(".note-pane").count()) === 1);
   await page.goto(`${base}/notes?id=${encodeURIComponent(fid("Welcome.md"))}`);
+  await openDrawer();
   await row("Welcome.md").waitFor({ timeout: 6000 });
 
   // A canvas, a board and a web file made in the folder are files too, each opened by its own editor.
@@ -458,6 +467,7 @@ try {
   await page.locator("[data-pane] .note-prose", { hasText: "The target's text." }).first().waitFor({ timeout: 5000 });
   assert.equal((await cli("note", "list")).json.some((n: any) => n.title === "Target page"), false, "no page was made in the collection");
   await page.goto(`${base}/notes?id=${encodeURIComponent(fid("Welcome.md"))}`);
+  await openDrawer();
   await row("Welcome.md").waitFor({ timeout: 6000 });
 
   // What's in a folder can be put in an order of your own: a row dragged between two others stays there. Nothing
@@ -478,6 +488,7 @@ try {
   assert.equal(existsSync(join(vault, "Journal", "Monday.md")), true, "nothing moved on disk");
   assert.deepEqual((await cli("folder", "ls", "Vault")).json.slice(0, 2).map((r: any) => r.name), ["Journal", "Assets"], "the CLI lists it the same way");
   await page.reload();
+  await openDrawer();
   await row("Journal").waitFor({ timeout: 8000 });
   assert.equal((await topLevel())[0], "Journal", "the order is still there after a reload");
   // With an order of its own in place, the tree's poll finds nothing new: it doesn't list the folder again every few seconds.

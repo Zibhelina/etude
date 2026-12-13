@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "पुरानी चैट",
+  "notes.sidebar.search": "पेज खोजें",
+  "notes.sidebar.recent": "हाल के पेज",
+  "notes.sidebar.workspace": "कार्यक्षेत्र",
+  "notes.sidebar.local": "स्थानीय फ़ोल्डर",
   "settings.language.title": "भाषा",
   "settings.language.description": "इस उपकरण पर इंटरफ़ेस की भाषा। स्वचालित विकल्प आपके सिस्टम की भाषा का अनुसरण करता है।",
   "settings.language.auto": "स्वचालित ({language})",

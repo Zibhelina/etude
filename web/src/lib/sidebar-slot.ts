@@ -2,6 +2,7 @@
 // pages under the Notes row, the spot those pages render into, and what Notes' right-click menu can do.
 import { useSyncExternalStore } from "react";
 
+export const NOTE_PICK_EVENT = "etude:note-drawer-pick";
 export const SB_DEFAULT = 232;
 /** The folded sidebar: just the icons. */
 export const SB_RAIL = 58;

@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Plus anciennes",
+  "notes.sidebar.search": "Rechercher des pages",
+  "notes.sidebar.recent": "Récentes",
+  "notes.sidebar.workspace": "Espace de travail",
+  "notes.sidebar.local": "Dossiers locaux",
   "settings.language.title": "Langue",
   "settings.language.description": "Langue de l’interface sur cet appareil. Automatique suit la langue de votre système.",
   "settings.language.auto": "Automatique ({language})",

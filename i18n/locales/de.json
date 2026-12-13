@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Älter",
+  "notes.sidebar.search": "Seiten suchen",
+  "notes.sidebar.recent": "Zuletzt geöffnet",
+  "notes.sidebar.workspace": "Arbeitsbereich",
+  "notes.sidebar.local": "Lokale Ordner",
   "settings.language.title": "Sprache",
   "settings.language.description": "Sprache der Benutzeroberfläche auf diesem Gerät. „Automatisch“ folgt deiner Systemsprache.",
   "settings.language.auto": "Automatisch ({language})",

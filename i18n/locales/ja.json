@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "それ以前",
+  "notes.sidebar.search": "ページを検索",
+  "notes.sidebar.recent": "最近開いたページ",
+  "notes.sidebar.workspace": "ワークスペース",
+  "notes.sidebar.local": "ローカルフォルダー",
   "settings.language.title": "言語",
   "settings.language.description": "この端末での表示言語です。「自動」にするとシステムの言語に従います。",
   "settings.language.auto": "自動（{language}）",

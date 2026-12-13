@@ -1,4 +1,29 @@
 {
+  "agent.sidebar.group.older": {
+    "description": "Etudex drawer: conversations older than the previous week.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "notes.sidebar.search": {
+    "description": "Notebook drawer: Search all page titles and local files.",
+    "kind": "placeholder",
+    "maxChars": 32
+  },
+  "notes.sidebar.recent": {
+    "description": "Notebook drawer: Recently opened pages.",
+    "kind": "heading",
+    "maxChars": 32
+  },
+  "notes.sidebar.workspace": {
+    "description": "Notebook drawer: Collection tree.",
+    "kind": "heading",
+    "maxChars": 32
+  },
+  "notes.sidebar.local": {
+    "description": "Notebook drawer: Folders on this device.",
+    "kind": "heading",
+    "maxChars": 32
+  },
   "settings.language.title": {
     "description": "Settings -> Appearance block title for choosing the app interface language.",
     "kind": "heading",

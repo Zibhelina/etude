@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Ouder",
+  "notes.sidebar.search": "Pagina’s zoeken",
+  "notes.sidebar.recent": "Recent",
+  "notes.sidebar.workspace": "Werkruimte",
+  "notes.sidebar.local": "Lokale mappen",
   "settings.language.title": "Taal",
   "settings.language.description": "Taal van de interface op dit apparaat. Automatisch volgt je systeemtaal.",
   "settings.language.auto": "Automatisch ({language})",

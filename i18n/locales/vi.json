@@ -1,4 +1,9 @@
 {
+  "agent.sidebar.group.older": "Cũ hơn",
+  "notes.sidebar.search": "Tìm trang",
+  "notes.sidebar.recent": "Gần đây",
+  "notes.sidebar.workspace": "Không gian làm việc",
+  "notes.sidebar.local": "Thư mục cục bộ",
   "settings.language.title": "Ngôn ngữ",
   "settings.language.description": "Ngôn ngữ giao diện trên thiết bị này. Tự động sẽ theo ngôn ngữ hệ thống của bạn.",
   "settings.language.auto": "Tự động ({language})",

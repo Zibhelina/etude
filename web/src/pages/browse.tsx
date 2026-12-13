@@ -1,9 +1,9 @@
 // Browse (Etude 3): every card in a sortable table; the picked card opens in a drawer on the right.
 // Phones show a list, then the card as its own page. An empty library is one page without the table.
+import { Action, SearchField, PageTitle } from "@/components/ui/workspace";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, Library, Layers, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Search, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { groupItems, ItemEditor, MoveDialog, NewItemDialog, ORDERS, TagDialog, type ItemRowData } from "@/components/item-editor";
@@ -111,7 +111,7 @@ function Recall({ row }: { row: SearchRow }) {
 function Box({ on, onClick, label }: { on: boolean; onClick(e: React.MouseEvent): void; label: string }) {
   return (
     <button className="browse-check" role="checkbox" aria-checked={on} aria-label={label} onClick={onClick}>
-      <span>{on && <Check size={14} strokeWidth={2.5} />}</span>
+      <span>{on && <Check size={11} strokeWidth={2.5} />}</span>
     </button>
   );
 }
@@ -645,10 +645,10 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const sortMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="browse-tool browse-sort" aria-label={`${t("editor.browse.sortBy")} · ${orderLabel}`} data-active={order !== "relevance" || reverse || undefined}>
+        <Action variant="ghost" className="browse-tool browse-sort" aria-label={`${t("editor.browse.sortBy")} · ${orderLabel}`} data-active={order !== "relevance" || reverse || undefined}>
           {order === "relevance" && !reverse ? <ArrowUpDown size={16} /> : <Direction size={16} />}
           <span className="truncate">{orderLabel}</span>
-        </button>
+        </Action>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="browse-menu">
         <DropdownMenuLabel className="text-xs text-muted-foreground">{t("editor.browse.sortBy")}</DropdownMenuLabel>
@@ -664,16 +664,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const syntax = /(^|\s|\()-?[a-z]+:/i.test(query);
   const [searchFocused, setSearchFocused] = useState(false);
   const search = (
-    <div className="browse-search" role="search">
-      <Search size={18} />
-      <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)}
-        onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
-        placeholder={t(searchFocused ? "editor.browse.searchPlaceholder" : "editor.browse.searchAria")} title={t("editor.browse.searchPlaceholder")}
-        aria-label={t("editor.browse.searchAria")} autoComplete="off" spellCheck={false} className={cn(syntax && "font-mono")} />
-      {query ? (
-        <button type="button" onClick={() => { setQuery(""); searchRef.current?.focus(); }} aria-label={t("editor.common.clearSearch")}><X size={16} /></button>
-      ) : <kbd aria-hidden="true">{navigator.platform.startsWith("Mac") ? "⌘ K" : "Ctrl K"}</kbd>}
-    </div>
+    <SearchField size="roomy" containerClassName="browse-search" ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)}
+      onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
+      placeholder={t(searchFocused ? "editor.browse.searchPlaceholder" : "editor.browse.searchAria")} title={t("editor.browse.searchPlaceholder")}
+      aria-label={t("editor.browse.searchAria")} autoComplete="off" spellCheck={false} className={cn(syntax && "font-mono")}
+      aria-keyshortcuts="Meta+K Control+K"
+      clear={query ? { label: t("editor.common.clearSearch"), run: () => setQuery("") } : undefined} />
   );
   const toggleChip = (key: string) => setChips((current) => {
     const next = new Set(current);
@@ -687,13 +683,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       {search}
       <div className="browse-pickers">
         {deckF ? (
-          <button className="browse-tool" data-active="true" onClick={() => setDeckF("")} aria-label={t("editor.browse.clearDeckAria", { deck: deckF })}>
+          <Action variant="ghost" className="browse-tool" data-active="true" onClick={() => setDeckF("")} aria-label={t("editor.browse.clearDeckAria", { deck: deckF })}>
             <span className="truncate">{deckF.split("::").pop()}</span><X size={14} />
-          </button>
+          </Action>
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="browse-tool"><Library size={16} /><span className="truncate">{t("editor.browse.allDecks")}</span><ChevronDown size={13} /></button>
+              <Action variant="ghost" className="browse-tool"><span className="truncate">{t("editor.browse.allDecks")}</span><ChevronDown size={13} /></Action>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="browse-menu">
               {decks.filter((d) => !d.archived).map((d) => (
@@ -705,13 +701,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           </DropdownMenu>
         )}
         {typeF ? (
-          <button className="browse-tool" data-active="true" onClick={() => setTypeF("")}>
+          <Action variant="ghost" className="browse-tool" data-active="true" onClick={() => setTypeF("")}>
             <span className="truncate">{typeName.get(typeF) ?? typeF}</span><X size={14} />
-          </button>
+          </Action>
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="browse-tool"><Layers size={16} /><span className="truncate">{t("editor.browse.anyType")}</span><ChevronDown size={13} /></button>
+              <Action variant="ghost" className="browse-tool"><span className="truncate">{t("editor.browse.anyType")}</span><ChevronDown size={13} /></Action>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="browse-menu">
               {types.map((item) => <DropdownMenuItem key={item.id} onSelect={() => setTypeF(item.id)}>{builtinTypeName(item, t)}</DropdownMenuItem>)}
@@ -721,24 +717,26 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="browse-tool browse-filter-menu" aria-label={`${t("editor.common.more")} · ${t("editor.browse.searchAria")}`} data-active={chips.size > 0 || undefined}><SlidersHorizontal size={17} /></button>
+          <Action variant="ghost" className="browse-tool browse-filter-menu" aria-label={t("notes.database.filter")} data-active={chips.size > 0 || undefined}>
+            <SlidersHorizontal size={17} /><span>{t("notes.database.filter")}</span>
+          </Action>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="browse-menu">
-          {CHIPS.map(([key, label, term]) => (
+          {CHIPS.map(([key, label]) => (
             <DropdownMenuCheckboxItem key={key} checked={chips.has(key)} onCheckedChange={() => toggleChip(key)}>
-              {mark(key)}{t(label)}<code className="ml-auto pl-2 text-xs text-muted-foreground">{term}</code>
+              {mark(key)}{t(label)}
             </DropdownMenuCheckboxItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
       {sortMenu}
       <div className="browse-chips" data-filtered={filtered || undefined}>
-        {CHIPS.map(([key, label, term]) => (
-          <button key={key} className="browse-tool browse-chip" aria-pressed={chips.has(key)} onClick={() => toggleChip(key)} title={term}>
-            {mark(key)}{t(label)}{chips.has(key) && <X size={12} />}
-          </button>
+        {CHIPS.filter(([key]) => chips.has(key)).map(([key, label, term]) => (
+          <Action variant="ghost" key={key} className="browse-tool browse-chip" aria-pressed onClick={() => toggleChip(key)} title={term}>
+            {mark(key)}{t(label)}<X size={12} />
+          </Action>
         ))}
-        {filtered && <button className="browse-tool browse-clear" onClick={clear} title={t("editor.browse.clearSearchAndFilters")} aria-label={t("editor.browse.clearSearchAndFilters")}><X size={14} />{t("decks.options.clear")}</button>}
+        {filtered && <Action variant="ghost" className="browse-tool browse-clear" onClick={clear} title={t("editor.browse.clearSearchAndFilters")} aria-label={t("editor.browse.clearSearchAndFilters")}><X size={14} />{t("decks.options.clear")}</Action>}
       </div>
     </div>
   );
@@ -746,7 +744,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const header = (
     <header className="browse-head-bar">
       <div className="browse-heading">
-        <h1>{t("editor.browse.title")}</h1>
+        <PageTitle>{t("editor.browse.title")}</PageTitle>
         {loaded && !empty && !error && (
           <span data-browse-count aria-live="polite">
             {library != null && total !== library ? t("editor.browse.countOfTotal", { count: fmtNumber(total), total: fmtNumber(library) }) : t("editor.common.cardCount", { count: total, n: fmtNumber(total) })}
@@ -756,13 +754,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       {showTools && (
         <div className="browse-actions">
           {(items.length > 0 || selecting) && (
-            <button type="button" className="browse-tool" aria-label={selecting ? t("editor.common.done") : t("editor.common.select")} data-active={selecting || undefined} onClick={() => selecting ? endSelect() : setSelecting(true)}>
+            <Action variant="ghost" className="browse-tool" aria-label={selecting ? t("editor.common.done") : t("editor.common.select")} data-active={selecting || undefined} onClick={() => selecting ? endSelect() : setSelecting(true)}>
               <ListChecks size={17} /><span>{selecting ? t("editor.common.done") : t("editor.common.select")}</span>
-            </button>
+            </Action>
           )}
-          <button className="browse-new-btn" onClick={() => setCreating(true)} aria-label={t("editor.browse.newCard")} title={t("editor.browse.newCardTitle")}>
-            <Plus size={18} /><span>{t("editor.browse.newCard")}</span><kbd aria-hidden="true">N</kbd>
-          </button>
+          <Action className="browse-new-btn" aria-keyshortcuts="N" onClick={() => setCreating(true)} aria-label={t("editor.browse.newCard")} title={t("editor.browse.newCardTitle")}>
+            <Plus size={18} /><span>{t("editor.browse.newCard")}</span>
+          </Action>
         </div>
       )}
     </header>
@@ -771,13 +769,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const bulkBar = bulkPresence.mounted && (
     <div {...bulkPresence.props} className="browse-fi browse-bulk">
       <b>{t("editor.bulk.selectedCount", { n: fmtNumber(shownBulkCount) })}</b>
-      <button onClick={() => setMoveOpen(true)} aria-label={t("editor.common.move")}><FolderInput size={16} /><span>{t("editor.common.move")}</span></button>
-      <button onClick={() => setTagOpen(true)} aria-label={t("editor.common.tags")}><Tag size={16} /><span>{t("editor.common.tags")}</span></button>
-      <button className="browse-bulk-wide" onClick={() => bulkSuspend(true)}><Pause size={16} />{t("editor.common.suspend")}</button>
-      <button className="browse-bulk-wide" onClick={() => setConfirm("reset")}><RotateCcw size={16} />{t("editor.common.startOver")}</button>
-      <button className="browse-bulk-wide" onClick={() => setConfirm("delete")}><Trash2 size={16} />{t("editor.common.delete")}</button>
+      <Action variant="ghost" onClick={() => setMoveOpen(true)} aria-label={t("editor.common.move")}><FolderInput size={16} /><span>{t("editor.common.move")}</span></Action>
+      <Action variant="ghost" onClick={() => setTagOpen(true)} aria-label={t("editor.common.tags")}><Tag size={16} /><span>{t("editor.common.tags")}</span></Action>
+      <Action variant="ghost" className="browse-bulk-wide" onClick={() => bulkSuspend(true)}><Pause size={16} />{t("editor.common.suspend")}</Action>
+      <Action variant="ghost" className="browse-bulk-wide" onClick={() => setConfirm("reset")}><RotateCcw size={16} />{t("editor.common.startOver")}</Action>
+      <Action variant="ghost" className="browse-bulk-wide" onClick={() => setConfirm("delete")}><Trash2 size={16} />{t("editor.common.delete")}</Action>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><button aria-label={t("editor.common.moreActions")}><MoreHorizontal size={18} /></button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Action variant="ghost" icon aria-label={t("editor.common.moreActions")}><MoreHorizontal size={18} /></Action></DropdownMenuTrigger>
         <DropdownMenuContent className="browse-menu" align="end">
           <DropdownMenuItem onSelect={() => bulkSuspend(true)}><Pause />{t("editor.common.suspend")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => bulkSuspend(false)}><Play />{t("editor.common.unsuspend")}</DropdownMenuItem>
@@ -788,7 +786,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirm("delete")}><Trash2 />{t("editor.common.delete")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <button onClick={endSelect} title={t("editor.browse.doneTitle")} aria-label={t("editor.bulk.clearSelection")}><X size={17} /></button>
+      <Action variant="ghost" icon onClick={endSelect} title={t("editor.browse.doneTitle")} aria-label={t("editor.bulk.clearSelection")}><X size={17} /></Action>
     </div>
   );
 
@@ -796,7 +794,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     <div className="browse-blank">
       <h2>{t("editor.browse.onlyArchived")}</h2>
       <div className="collection-empty-actions">
-        <Button variant="outline" onClick={() => setQuery("is:archived")}>{t("editor.browse.showArchived")}</Button>
+        <Action variant="outline" onClick={() => setQuery("is:archived")}>{t("editor.browse.showArchived")}</Action>
       </div>
     </div>
   ) : (
@@ -805,13 +803,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       <h2>{t("editor.browse.noMatchTitle")}</h2>
       <span>{query.trim() ? (filtered ? t("editor.browse.noMatchQueryAndFilters", { query }) : t("editor.browse.noMatchQuery", { query })) : t("editor.browse.noMatchFilters")}</span>
       <div className="collection-empty-actions">
-        <Button variant="outline" onClick={clear}>{t(filtered ? (query.trim() ? "editor.browse.clearSearchAndFilters" : "editor.browse.clearFilters") : "editor.common.clearSearch")}</Button>
+        <Action variant="outline" onClick={clear}>{t(filtered ? (query.trim() ? "editor.browse.clearSearchAndFilters" : "editor.browse.clearFilters") : "editor.common.clearSearch")}</Action>
       </div>
     </div>
   );
   const more = total > rows.length && (
     <div className="flex justify-center py-4">
-      <Button variant="outline" className="min-h-11" disabled={loadingMore} onClick={() => void loadMore()}>{t("editor.browse.showMore", { n: fmtNumber(Math.min(PAGE, total - rows.length)) })}</Button>
+      <Action variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>{t("editor.browse.showMore", { n: fmtNumber(Math.min(PAGE, total - rows.length)) })}</Action>
     </div>
   );
   const dialogs = (
@@ -883,7 +881,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const fullInspector = phone ? !!selected : !split && drawerPresence.mounted;
   return (
     <div ref={rootRef} className={cn(H, "browse-root relative flex min-w-0 overflow-hidden")}>
-      <section className="browse-page" inert={fullInspector} data-selecting={selecting || undefined} style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
+      <section className="ui-page browse-page" inert={fullInspector} data-selecting={selecting || undefined} style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
         {phone && <PhoneBrowseNav current="cards" />}
         {header}
         <div className="deck-entry-browse-receipt">
@@ -898,8 +896,8 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
               <h2>{t("editor.browse.emptyTitle")}</h2>
               <span>{t("editor.browse.emptyDesc")}</span>
               <div className="collection-empty-actions">
-                <Button onClick={() => setCreating(true)}><Plus aria-hidden />{t("editor.browse.newCard")}</Button>
-                <Button variant="outline" onClick={importFile}><Upload aria-hidden />{t("editor.common.import")}</Button>
+                <Action onClick={() => setCreating(true)}><Plus aria-hidden />{t("editor.browse.newCard")}</Action>
+                <Action variant="outline" onClick={importFile}><Upload aria-hidden />{t("editor.common.import")}</Action>
               </div>
             </div>
           ) : zero ? noMatch : !items.length ? null : (

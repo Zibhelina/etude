@@ -1,0 +1,86 @@
+:root {
+  --ui-page-top: 36px;
+  --ui-title-size: clamp(2rem, 3.5vw, 2.75rem);
+  --ui-title-row: max(44px, calc(1.1 * var(--ui-title-size)));
+  --ui-control: 32px;
+  --ui-filter: 34px;
+  --ui-clear: 24px;
+  --ui-text: 13.5px;
+  --ui-action-radius: 8px;
+  --ui-field-radius: 10px;
+  --ui-surface-radius: 12px;
+  --ui-hover: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+@media (pointer:coarse) {
+  :root { --ui-control:44px; --ui-filter:44px; --ui-clear:44px; --ui-text:16px; }
+}
+:root[data-device=phone] { --ui-control:44px; --ui-filter:44px; --ui-clear:44px; --ui-text:16px; }
+
+@media (max-width: 639px) { :root { --ui-page-top: 20px; } }
+:root[data-device=phone] { --ui-page-top: 20px; }
+.ui-page { padding-top: calc(var(--ui-page-top) + env(safe-area-inset-top)); }
+.ui-page-after-cover { padding-top: var(--ui-page-top); }
+/* Keep the title centered on a common row, even with no adjacent actions. */
+[data-ui=title] {
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: var(--ui-title-size);
+  font-weight: 520;
+  line-height: var(--ui-title-row);
+  letter-spacing: -.042em;
+  overflow-wrap: anywhere;
+}
+[data-ui=action] {
+  height:var(--ui-control); min-width:var(--ui-control); border-radius:var(--ui-action-radius);
+  padding:0 11px; gap:6px; font-size:13.5px; font-weight:520;
+}
+[data-ui=action][data-size=icon-sm] { width:var(--ui-control); padding:0; }
+[data-ui=action][data-variant=ghost]:not(.text-destructive) { color:var(--muted-foreground); }
+[data-ui=action][data-variant=ghost]:not(.text-destructive):is(:hover,[aria-expanded=true],[aria-pressed=true]) { background:var(--ui-hover); color:var(--foreground); }
+:is([data-ui=field],[data-ui=search],[data-ui=choice]) {
+  height:var(--ui-control); min-width:0; max-width:100%; border-radius:var(--ui-field-radius);
+  border:1px solid var(--et-tile-border); background:var(--et-input-bg); padding:0 10px; font-size:var(--ui-text);
+  line-height:1.4; color:var(--foreground);
+}
+[data-ui=choice] { display:inline-flex; align-items:center; justify-content:space-between; gap:8px; text-align:start; font-weight:400; }
+[data-ui=choice] > svg { flex:none; width:16px; height:16px; color:var(--muted-foreground); }
+[data-ui=choice] [data-slot=select-value] { flex:1; min-width:0; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+[data-ui=choice]:hover:not(:disabled) { background:var(--ui-hover); }
+[data-ui=field][aria-invalid=true] { border-color:var(--destructive); }
+[data-ui=search] { cursor:text; display:flex; align-items:center; gap:9px; height:var(--ui-filter); padding-inline:11px 8px; color:var(--muted-foreground); }
+[data-ui=search][data-size=roomy] { height:44px; padding-inline:14px 10px; gap:10px; font-size:max(15px, var(--ui-text)); }
+[data-ui=search][data-prominent] { height:54px; padding-inline:20px; gap:12px; font-size:17px; background:var(--et-tile-bg); }
+[data-ui=search] > svg { flex:none; }
+[data-ui=search] > input {
+  appearance:none; min-width:0; flex:1; height:100%; padding:0; margin:0; border:0; border-radius:0;
+  outline:none; box-shadow:none; font-weight:400; color:var(--foreground); background:transparent;
+}
+[data-ui=search]:has(button) input::-webkit-search-cancel-button { display:none; }
+[data-ui=search] input::placeholder { text-overflow:ellipsis; color:var(--muted-foreground); }
+[data-ui=search] button { border:0; padding:0; background:transparent; display:grid; place-items:center; flex:none; height:var(--ui-clear); width:var(--ui-clear); border-radius:var(--ui-action-radius); margin-inline-end:-6px; }
+[data-ui=search] button:hover { background:var(--ui-hover); color:var(--foreground); }
+[data-ui=views] { padding:0; background:none; border:none; gap:3px; height:auto; max-width:100%; }
+[data-ui=views] :is([role=tab],[role=radio]) { font-weight:500; background:transparent; height:var(--ui-filter); padding:0 12px; gap:7px; font-size:14px; border-radius:9999px; border:0; }
+[data-ui=views] :is([role=tab],[role=radio]):hover { background:var(--ui-hover); }
+[data-ui=views][role=radiogroup] { display:flex; align-items:center; min-width:0; color:var(--muted-foreground); }
+[data-ui=views] [role=radio] { flex:auto; min-width:44px; min-height:var(--ui-filter); height:auto; padding:4px 10px; line-height:1.25; overflow-wrap:anywhere; }
+@media (max-width:639px) {
+  [data-ui=views] [role=radio] { padding-inline:6px; font-size:13px; }
+}
+[data-ui=views] :is([role=tab][aria-selected=true],[role=radio][aria-checked=true]) { background:color-mix(in oklab,var(--foreground) 8%,transparent); color:var(--foreground); font-weight:570; }
+[data-ui=panel] { min-width:0; border:1px solid var(--et-tile-border); background:var(--et-tile-bg); border-radius:var(--ui-surface-radius); padding:16px; }
+[data-ui=panel][data-grouped] { padding:0; overflow:hidden; background:var(--et-tile-elevated); }
+.et-glass-popover:is([data-ui=choices],[data-ui=popover]) {
+  background:var(--card); border:1px solid var(--et-tile-border); border-radius:var(--ui-surface-radius);
+  color:var(--foreground); box-shadow:var(--et-glass-shadow); backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+[data-ui=popover] { z-index:105; padding:8px; width:min(310px,calc(100vw - 20px)); max-height:var(--radix-popover-content-available-height); overflow:auto; }
+[data-ui=choices] { z-index:120; min-width:max(150px,var(--radix-select-trigger-width)); max-width:calc(100vw - 24px); max-height:min(320px,var(--radix-select-content-available-height)); }
+[data-ui=choices] [role=option] { min-height:var(--ui-control); padding:5px 28px 5px 10px; border-radius:var(--ui-action-radius); font-size:13.5px; }
+[data-ui=choices] [role=option][data-highlighted] { background:var(--ui-hover); }
+:is([data-ui=field],[data-ui=action],[data-ui=choice],[data-ui=views] :is([role=tab],[role=radio]),[data-ui=search] button):focus-visible { outline:2px solid var(--primary); outline-offset:2px; box-shadow:none; }
+[data-ui=search]:focus-within { border-color:var(--primary); box-shadow:inset 0 0 0 0.5px var(--primary); }
+[data-ui=search][data-prominent]:focus-within:has(input:placeholder-shown) { border-color:var(--et-tile-border); box-shadow:none; }
+@media (prefers-reduced-motion:reduce) {
+  [data-ui=action], [data-ui=field], [data-ui=choice], [data-ui=choices], [data-ui=popover], [data-ui=views] :is([role=tab],[role=radio]) { animation:none !important; transition:none !important; }
+}

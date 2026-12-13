@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { Code2, Ellipsis, Database, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus, Search } from "lucide-react";
+import { Code2, Ellipsis, Database, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus } from "lucide-react";
 import { api, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
@@ -16,6 +16,7 @@ import { fileLanguage } from "@/editor/file-editor";
 import { NoteIcon } from "@/editor/note-icon";
 import { Preview as CanvasPreview } from "@/editor/note-canvas";
 import { pdfFirstPage } from "@/editor/note-embed";
+import { SearchField } from "@/components/ui/workspace";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AgentsIcon } from "@/components/nav-icons";
@@ -634,28 +635,26 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
             <h1 className="ns-title lib-title">{t("notes.notebook")}</h1>
             <p className="ns-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p>
           </div>
-          <label className={cn("ns-search", query && "is-typed")}>
-            <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-            <input
-              ref={box}
-              value={q}
-              onChange={(e) => {
-                // A ">" first is the app's commands: they live in the Ctrl/⌘K palette.
-                if (e.target.value.startsWith(">")) return (setQ(""), openDeckFinder(e.target.value));
-                setQ(e.target.value);
-              }}
-              onKeyDown={onKey}
-              placeholder={t("notes.start.searchPlaceholder")}
-              aria-label={t("notes.start.searchPlaceholder")}
-              autoComplete="off"
-              spellCheck={false}
-              role="combobox"
-              aria-expanded={!!query}
-              aria-controls="ns-results"
-              aria-activedescendant={query ? `ns-r-${sel}` : undefined}
-            />
-            <span className="ns-search-ent" aria-hidden>{t("notes.start.enterOpen")}</span>
-          </label>
+          <SearchField prominent containerClassName="ns-search"
+            clear={q ? { label: t("editor.common.clearSearch"), run: () => setQ("") } : undefined}
+            aria-description={query && !phone ? t("notes.start.enterOpen") : undefined}
+            ref={box}
+            value={q}
+            onChange={(e) => {
+              // A ">" first is the app's commands: they live in the Ctrl/⌘K palette.
+              if (e.target.value.startsWith(">")) return (setQ(""), openDeckFinder(e.target.value));
+              setQ(e.target.value);
+            }}
+            onKeyDown={onKey}
+            placeholder={t(phone ? "notes.sidebar.search" : "notes.start.searchPlaceholder")}
+            aria-label={t("notes.start.searchPlaceholder")}
+            autoComplete="off"
+            spellCheck={false}
+            role="combobox"
+            aria-expanded={!!query}
+            aria-controls="ns-results"
+            aria-activedescendant={query ? `ns-r-${sel}` : undefined}
+          />
 
           {query ? (
             <div ref={resRef} id="ns-results" role="listbox" aria-label={t("notes.pagesAria")} className="ns-results">

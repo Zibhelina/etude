@@ -27,6 +27,10 @@ const common = {
   useI18n: () => ({ t: String, fmtNumber: String }),
   usePresence: (open: boolean) => ({ mounted: open }), useRetainedValue: (v: unknown) => v, EXIT_MS: {},
   toast: Object.assign(noop, { error: noop, success: noop }), Button: "button", Input: "input", Page: children,
+  PageTitle: "h1",
+  Action: ({ icon: _icon, ...props }: Record<string, unknown>) => h("button", props),
+  SearchField: ({ containerClassName, clear: _clear, shortcut: _shortcut, ...props }: Record<string, unknown>) =>
+    h("div", { className: containerClassName }, h("input", { ...props, type: "search" })),
 };
 
 async function load(file: string, mocks: Record<string, unknown> = {}, expose = "") {

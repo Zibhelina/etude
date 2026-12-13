@@ -17,16 +17,52 @@ export function appPath(pathname = location.pathname): string {
 export const withBase = (to: string) => (BASE && to.startsWith("/") ? BASE + to : to);
 
 const currentHref = () => appPath() + location.search + location.hash;
+const entryIndex = (): number | undefined =>
+  (window as Window & { navigation?: { currentEntry?: { index: number } } }).navigation?.currentEntry?.index ?? window.history?.state?.etudeIndex;
 let lastHref = currentHref();
+let lastState = window.history?.state;
+let lastIndex = entryIndex();
+let restoring = false;
 const listeners = new Set<() => void>();
 const beforeNavigateListeners = new Set<(to: string, cur: string) => void>();
+type NavigationGuard = (to: string, from: string, resume: () => void) => boolean;
+const guards = new Set<NavigationGuard>();
+
+/** Return true to defer a window navigation until the user confirms leaving an editor. */
+export function addNavigationGuard(guard: NavigationGuard) {
+  guards.add(guard);
+  return () => { guards.delete(guard); };
+}
+
+function deferred(to: string, from: string, resume: () => void) {
+  for (const guard of guards) if (guard(to, from, resume)) return true;
+  return false;
+}
+
 const notify = () => {
   lastHref = currentHref();
+  lastState = history.state;
+  lastIndex = entryIndex();
   listeners.forEach((l) => l());
 };
 window.addEventListener("popstate", () => {
+  restoring = false;
   const next = currentHref();
   if (next !== lastHref) {
+    // Undo the traversal while the editor asks for confirmation. Pushing a new entry
+    // here would erase the Forward stack, including the user's intended destination.
+    const index = entryIndex();
+    const delta = index != null && lastIndex != null ? index - lastIndex : 0;
+    if (deferred(next, lastHref, () => history.go(delta || -1))) {
+      if (delta) {
+        restoring = true;
+        history.go(-delta);
+      } else {
+        // An unnumbered, same-document entry outside the router in an older WebView.
+        history.pushState(lastState, "", withBase(lastHref));
+      }
+      return;
+    }
     for (const fn of beforeNavigateListeners) fn(next, lastHref);
   }
   notify();
@@ -93,9 +129,16 @@ export function navigate(to: string, opts: { replace?: boolean; top?: boolean; p
   }
   const cur = currentHref();
   if (to !== cur) {
+    if (!opts.replace && deferred(to, cur, () => navigate(to, opts))) return;
     for (const fn of beforeNavigateListeners) fn(to, cur);
-    if (opts.replace) history.replaceState(null, "", withBase(to));
-    else history.pushState(null, "", withBase(to));
+    // Older WebViews have no Navigation API. Number the entries we create there.
+    const fallback = !("navigation" in window);
+    if (fallback && !opts.replace && lastIndex == null) {
+      history.replaceState({ ...history.state, etudeIndex: 0 }, "");
+    }
+    const state = fallback ? { etudeIndex: (lastIndex ?? 0) + (opts.replace ? 0 : 1) } : null;
+    if (opts.replace) history.replaceState(state, "", withBase(to));
+    else history.pushState(state, "", withBase(to));
   } else if (to === lastHref) {
     return;
   }
@@ -132,7 +175,7 @@ export function useLocation() {
   // Pane-local routes skip subscribing to the global window router so unrelated URL changes never re-render them.
   const href = useSyncExternalStore(
     own !== null ? noopSubscribe : subscribeLocation,
-    own !== null ? () => own : currentHref,
+    own !== null ? () => own : () => restoring ? lastHref : currentHref(),
   );
   const url = new URL(own ?? href, location.origin);
   return { path: url.pathname, params: url.searchParams, hash: url.hash };

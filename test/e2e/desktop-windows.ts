@@ -33,6 +33,7 @@ const ids: Record<string, string> = {};
 {
   const e = await Etude.open(db, { home: scratch });
   e.updateSettings({ onboarding: { ...e.settings().onboarding, done: true } });
+  e.createItem({ id: "draft-check", deck: "Demo", type: "basic", fields: { front: "Question", back: "Initial answer" } });
   e.close();
   for (const [k, t] of [["a", "Lecture one"], ["b", "Reading list"], ["c", "Problem set"], ["d", "Formula sheet"], ["e", "Old exams"]]) ids[k] = (await cli("note", "new", t, "--text", "Hi.")).json.id;
 }
@@ -52,7 +53,7 @@ try {
   // The engine first (starting page), then Etude.
   for (let i = 0; i < 200 && !/127\.0\.0\.1/.test(w1.url()); i++) await sleep(150);
   await w1.waitForLoadState();
-  // A headless screen is tiny; the new windows take this size from the one in front.
+  // Headless displays can clamp newly created windows to 200 × 220. Size each window explicitly.
   await app.evaluate(({ BrowserWindow }: any) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1400, height: 900 }));
   await w1.evaluate((id: string) => (history.pushState(null, "", `/notes?id=${id}`), dispatchEvent(new PopStateEvent("popstate"))), ids.a);
   await w1.getByText("Skip", { exact: true }).click({ timeout: 2500 }).catch(() => {});
@@ -72,6 +73,9 @@ try {
   /** A new window has read its ?window= (and dropped it from the address). */
   const settled = async (p: any) => {
     await p.waitForLoadState();
+    const win = await app.browserWindow(p);
+    await win.evaluate((w: any) => w.setBounds({ x: 0, y: 0, width: 1400, height: 900 }));
+    await win.dispose();
     for (let i = 0; i < 200 && /[?&](window|token)=/.test(p.url()); i++) await sleep(100);
     assert.ok(!/[?&]window=/.test(p.url()), `${p.url()} kept ?window=`);
   };
@@ -152,20 +156,81 @@ try {
   // Closing the answering window hands it to another.
   // Closed the way the window's own close button does it (Playwright's page.close skips the page's pagehide).
   const closeWindow = (p: any) => app.evaluate(({ BrowserWindow }: any, url: string) => BrowserWindow.getAllWindows().find((w: any) => w.webContents.getURL() === url)?.close(), p.url());
+  const successors = new Set<string>();
+  for (const w of [w1, w2]) {
+    w.on("request", (req: any) => {
+      if (req.url().endsWith("/api/view/owner") && req.method() === "PUT") successors.add(req.postDataJSON().who);
+    });
+  }
   await closeWindow(w3);
   await sleep(600);
   const again = await cli("view", "open", ids.d);
   assert.equal(again.code, 0, again.err);
   await sleep(800);
-  const where = [(await tabsOf(w1)).includes(ids.d), (await tabsOf(w2)).includes(ids.d)].filter(Boolean).length;
+  assert.equal(successors.size, 1, "only one remaining window should claim the commands");
+  const secondTookCommand = (await tabsOf(w2)).includes(ids.d);
+  const where = Number((await tabsOf(w1)).includes(ids.d)) + Number(secondTookCommand);
   assert.equal(where, 1, `after the answering window closed, ${where} windows took the command`);
 
   // Closing the main window leaves the app running with the other.
   await closeWindow(w1);
   await sleep(800);
   assert.equal((await app.windows()).length, 1, "the app should keep the second window");
-  await title(w2, "Reading list");
+  await title(w2, secondTookCommand ? "Formula sheet" : "Reading list");
   await w2.screenshot({ path: join(SHOTS, "3-after-main-closed.png") });
+
+  // Exercise the real window close and app quit. Only the OS dialog response is scripted.
+  await app.evaluate(({ dialog }: any) => {
+    const state = globalThis as any;
+    state.prompts = [];
+    state.answer = 0;
+    dialog.showMessageBoxSync = (_w: unknown, options: unknown) => {
+      state.prompts.push(options);
+      return state.answer;
+    };
+  });
+  await w2.evaluate(() => { history.pushState(null, "", "/browse"); dispatchEvent(new PopStateEvent("popstate")); });
+  await w2.locator('[data-item-row][data-id="draft-check"]').click();
+  const editor = w2.locator(".item-inspector");
+  const field = editor.locator("[contenteditable=true]:visible").nth(1);
+  const edit = async (text: string) => {
+    await field.click();
+    await w2.keyboard.press("ControlOrMeta+a");
+    await w2.keyboard.insertText(text);
+    await editor.locator("[data-savebar]:not([inert])").waitFor();
+  };
+  await edit("Still editable");
+  await w2.keyboard.press("Escape");
+  await w2.getByRole("alertdialog").waitFor();
+  await w2.screenshot({ path: join(SHOTS, "4-draft.png") });
+  await w2.getByRole("button", { name: "Keep editing" }).click();
+  const prompts = () => app.evaluate(() => (globalThis as any).prompts);
+  for (const action of ["close", "quit"]) {
+    const count = (await prompts()).length;
+    if (action === "close") await closeWindow(w2);
+    else await app.evaluate(({ app }: any) => app.quit());
+    for (let i = 0; i < 80 && (await prompts()).length === count; i++) await sleep(50);
+    const shown = await prompts();
+    assert.equal(shown.length, count + 1);
+    assert.deepEqual(shown.at(-1).buttons, ["Keep editing", "Discard"]);
+    assert.equal(shown.at(-1).cancelId, 0);
+    assert.equal(shown.at(-1).defaultId, 0);
+    assert.equal(await field.innerText(), "Still editable");
+  }
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await editor.locator("[data-savebar][inert]").waitFor({ state: "attached", timeout: 8000 });
+  await edit("Discard this");
+  await app.evaluate(() => { (globalThis as any).answer = 1; });
+  await w2.reload();
+  await w2.locator('[data-item-row][data-id="draft-check"]').first().waitFor();
+  assert.equal((await prompts()).length, 3);
+  assert.equal(await field.innerText(), "Still editable");
+  const preview = editor.frameLocator("iframe:visible").first();
+  await preview.getByText("Question", { exact: true }).first().waitFor();
+  await editor.getByRole("button", { name: /Front.*flip/i }).click();
+  await preview.getByText("Still editable", { exact: true }).first().waitFor();
+  await w2.screenshot({ path: join(SHOTS, "5-saved-after-quit.png") });
+  console.log("ok drafts: cancel close and quit, save, discard a new edit, reload");
 
   assert.deepEqual(errors, [], `page errors: ${errors.join(" | ")}`);
   console.log(`ok desktop windows (screenshots in ${SHOTS})`);
@@ -177,6 +242,7 @@ try {
     await w.screenshot({ path: join(SHOTS, `fail-${i + 1}.png`) }).catch(() => {});
   }
 } finally {
+  await app.evaluate(() => { (globalThis as any).answer = 1; }).catch(() => {});
   await app.close().catch(() => {});
 }
 process.exit(failed ? 1 : 0);

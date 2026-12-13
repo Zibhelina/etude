@@ -1,5 +1,5 @@
 // The card list rows, bulk actions and item editor shared by Browse and the deck page's Cards tab.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronLeft, Copy, Dices, FolderInput, Loader2, MoreHorizontal, Pause, Play, RotateCcw, Tag, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,10 +15,13 @@ import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { ItemPreview } from "@/components/item-preview";
 import { HistoryPanel, MemoryPanel } from "@/components/item-memory";
 import { builtinTypeName, renderRich } from "@/components/type-editor/starter";
+import { editable, itemEditBase, mergeItemEdit, type ItemEdit, type ItemEditBase } from "../../../src/core/item-edit.ts";
 import { api, humanInterval, relative, type CardType, type ItemDetail, type SearchRow } from "@/lib/api";
 import { useFunMode } from "@/lib/fun";
 import { t, useI18n } from "@/lib/i18n";
-import { navigate } from "@/lib/router";
+import { addNavigationGuard, LocationContext, navigate } from "@/lib/router";
+import { useScreenRefresh } from "@/lib/screen-refresh";
+import { guardScreenTab, ScreenTabContext } from "@/lib/screen-tabs";
 import { cn } from "@/lib/utils";
 import { useLongPress, usePhone } from "@/lib/phone";
 
@@ -231,8 +234,16 @@ function occlusionProblem(def: CardType | null, fields: Record<string, unknown>)
   return null;
 }
 
-type Draft = { deck: string; fields: Record<string, unknown>; tags: string[]; source: string; notes: string };
-const draftOf = (it: ItemDetail): Draft => ({ deck: it.deck, fields: it.fields, tags: it.tags, source: it.source, notes: it.notes });
+type Draft = ItemEdit & { editBase: ItemEditBase };
+const draftOf = (it: ItemDetail): Draft => ({ ...editable(it), editBase: itemEditBase(it) });
+
+// Reapply changes made during a save or a bulk action to the returned item.
+// Keep the original base on a conflict so a later save cannot silently overwrite it.
+function rebaseDraft(previous: ItemEdit, current: Draft, latest: ItemDetail): Draft {
+  if (current.editBase.type !== latest.type || current.editBase.created !== latest.created) return current;
+  const merged = mergeItemEdit(previous, current, latest);
+  return merged ? { ...merged, editBase: itemEditBase(latest) } : current;
+}
 
 /** "Countries › Africa": the top deck and the leaf, with the full path on hover. */
 export function DeckCrumb({ deck, leafOnly, className }: { deck: string; leafOnly?: boolean; className?: string }) {
@@ -253,6 +264,19 @@ export function DeckCrumb({ deck, leafOnly, className }: { deck: string; leafOnl
 const TABS = [["edit", "editor.item.tabEdit"], ["memory", "editor.item.tabMemory"], ["history", "editor.item.tabHistory"]] as const;
 type Tab = (typeof TABS)[number][0];
 
+type RequestExit = (leave: () => void) => void;
+type EditorHandle = { requestExit: RequestExit; refresh(ids: string[]): void };
+
+// The parent owns row selection and the sheet. Only the current editor knows if it can leave.
+export function useItemEditor() {
+  const editorRef = useRef<EditorHandle>(null);
+  const requestExit = useCallback<RequestExit>((leave) => {
+    if (editorRef.current) editorRef.current.requestExit(leave);
+    else leave();
+  }, []);
+  return { editorRef, requestExit };
+}
+
 /**
  * The item inspector: header, a live preview that flips, and Edit / Memory / History.
  * `closeAlways` shows the back control at every size (for editors opened in a sheet); Browse only needs it on phones.
@@ -260,7 +284,7 @@ type Tab = (typeof TABS)[number][0];
  * `closeX` puts a close button after the actions (for a drawer beside a table) instead of a back arrow;
  * it also lets the inspector fill a wide drawer instead of stopping at 760px.
  */
-export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, onBack, closeAlways, closeX, gutter, onDirtyChange }: { id: string; decks: string[]; tags: string[]; onSaved(): void; onDeleted(): void; onDuplicate(id: string): void; onBack(): void; closeAlways?: boolean; closeX?: boolean; gutter?: boolean; onDirtyChange?(dirty: boolean): void }) {
+export function ItemEditor({ ref, id, decks, tags, onSaved, onDeleted, onDuplicate, onBack, closeAlways, closeX, gutter, onDirtyChange }: { ref?: Ref<EditorHandle>; id: string; decks: string[]; tags: string[]; onSaved(): void; onDeleted(): void; onDuplicate(id: string): void; onBack(): void; closeAlways?: boolean; closeX?: boolean; gutter?: boolean; onDirtyChange?(dirty: boolean): void }) {
   const { t, fmtNumber } = useI18n();
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [type, setType] = useState<CardType | null>(null);
@@ -270,16 +294,18 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
   const loadId = useRef(0);
   const savePending = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [mediaPending, setMediaPending] = useState(false);
-  const [version, setVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("edit");
   const [flipped, setFlipped] = useState(false);
   const [confirm, setConfirm] = useState<null | "delete" | "forget">(null);
   const phone = usePhone();
   const fun = useFunMode();
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (previous?: ItemDetail | null) => {
     const request = ++loadId.current;
+    setRefreshing(true);
     setLoadError(null);
     try {
       const it = await api.item(id);
@@ -287,11 +313,12 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
       const def = await api.type(it.type);
       if (request !== loadId.current) return;
       setItem(it);
-      // Scheduling actions refresh the item while its content can still be mid-edit.
-      setDraft((current) => current ?? draftOf(it));
+      setDraft((current) => previous && current ? rebaseDraft(current.editBase, current, it) : draftOf(it));
       setType(def);
     } catch (e) {
       if (request === loadId.current) setLoadError((e as Error).message);
+    } finally {
+      if (request === loadId.current) setRefreshing(false);
     }
   }, [id]);
   useEffect(() => {
@@ -299,11 +326,56 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
     return () => { loadId.current++; };
   }, [load]);
 
-  const dirty = !!item && !!draft && JSON.stringify(draftOf(item)) !== JSON.stringify(draft);
-  useEffect(() => onDirtyChange?.(dirty), [dirty]);
+  useScreenRefresh(() => {
+    if (!savePending.current) void load(item);
+  });
 
+  const dirty = !!item && !!draft && JSON.stringify(editable(item)) !== JSON.stringify(editable(draft));
+  useEffect(() => onDirtyChange?.(dirty), [dirty]);
+  const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
+  const requestExit: RequestExit = (leave) => {
+    if (savePending.current) return;
+    if (dirty || mediaPending) setPendingExit(() => leave);
+    else leave();
+  };
+  useImperativeHandle(ref, () => ({
+    requestExit,
+    refresh(ids) { if (ids.includes(id)) void load(item); },
+  }));
+  const unsaved = dirty || mediaPending || saving;
+  const paneRoute = useContext(LocationContext);
+  const screenTab = useContext(ScreenTabContext);
+  useEffect(() => {
+    if (!unsaved || !screenTab) return;
+    return guardScreenTab(screenTab, (leave) => {
+      if (!savePending.current) setPendingExit(() => leave);
+    });
+  }, [screenTab, unsaved]);
+  useEffect(() => {
+    if (!unsaved || paneRoute !== null) return;
+    const stop = addNavigationGuard((to, from, resume) => {
+      const current = new URL(from, location.origin);
+      if (current.searchParams.get("item") !== id) return false;
+      const next = new URL(to, location.origin);
+      if (next.pathname === current.pathname && next.searchParams.get("item") === id && next.searchParams.get("name") === current.searchParams.get("name")) return false;
+      if (!savePending.current) setPendingExit(() => () => { stop(); resume(); });
+      return true;
+    });
+    return stop;
+  }, [unsaved, paneRoute, id]);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
+
+  const saveBlocked = refreshing || loadError !== null || mediaPending || saving;
   const save = useCallback(async () => {
-    if (!item || !draft || mediaPending || savePending.current) return;
+    if (!item || !draft || saveBlocked || savePending.current) return;
     const problem = occlusionProblem(type, draft.fields);
     if (problem) return void toast.error(problem);
     savePending.current = true;
@@ -311,17 +383,17 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
     try {
       const r = await api.saveItem(item.id, { type: item.type, ...draft, archived: item.archived });
       setItem(r.item);
-      setDraft((current) => current === draft ? draftOf(r.item) : current);
-      setVersion((v) => v + 1);
+      setDraft((current) => current && current !== draft ? rebaseDraft(draft, current, r.item) : draftOf(r.item));
       toast.success(t("editor.common.saved"));
       onSaved();
     } catch (e) {
-      toast.error(t("editor.common.couldNotSave"), { description: (e as Error).message });
+      if ((e as { status?: number }).status === 409) setConflict(true);
+      else toast.error(t("editor.common.couldNotSave"), { description: (e as Error).message });
     } finally {
       savePending.current = false;
       setSaving(false);
     }
-  }, [item, draft, onSaved, mediaPending, type, t]);
+  }, [item, draft, onSaved, saveBlocked, type, t]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -348,7 +420,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
   if (!item || !draft || !type) return loadError != null ? (
     <div role="alert" className="flex flex-col items-center gap-3 p-6">
       <p className="text-destructive">{loadError}</p>
-      <Button onClick={load}>{t("compose.retry")}</Button>
+      <Button onClick={() => load(item)}>{t("compose.retry")}</Button>
       <Button variant="outline" onClick={onBack}>{t("editor.common.close")}</Button>
     </div>
   ) : <EtudeLoadingScreen size={88} className="h-full min-h-[60dvh]" />;
@@ -361,24 +433,24 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
   const allSuspended = item.cards.every((c) => c.suspended);
   const archive = action(async () => {
     await api.bulkItems(item.archived ? "unarchive" : "archive", [item.id]);
-    await load();
+    await load(item);
     onSaved();
     toast(item.archived ? t("editor.item.unarchivedToast") : t("editor.item.archivedToast"), {
-      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkItems(item.archived ? "archive" : "unarchive", [item.id]); await load(); onSaved(); }) },
+      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkItems(item.archived ? "archive" : "unarchive", [item.id]); await load(item); onSaved(); }) },
     });
   });
   const suspend = action(async () => {
-    const ids = item.cards.filter((c) => c.suspended === allSuspended).map((c) => c.id);
+    const ids = item.cards.filter((c) => Boolean(c.suspended) === allSuspended).map((c) => c.id);
     await api.bulkCards(allSuspended ? "unsuspend" : "suspend", ids);
-    await load();
+    await load(item);
     onSaved();
     toast(allSuspended ? t("editor.item.unsuspendedToast") : t("editor.item.suspendedToast"), {
-      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkCards(allSuspended ? "suspend" : "unsuspend", ids); await load(); onSaved(); }) },
+      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkCards(allSuspended ? "suspend" : "unsuspend", ids); await load(item); onSaved(); }) },
     });
   });
   const forget = action(async () => {
     await api.bulkCards("reset", item.cards.map((c) => c.id));
-    await load();
+    await load(item);
     onSaved();
     toast(t("editor.item.resetToast"));
   });
@@ -387,7 +459,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
     let n = 2;
     while (existing.has(`${item.id}-${n}`)) n++;
     const newId = `${item.id}-${n}`;
-    await api.createItem(newId, { type: item.type, ...draft });
+    await api.createItem(newId, { type: item.type, ...editable(draft) });
     toast.success(t("editor.item.duplicatedToast"));
     onDuplicate(newId);
   });
@@ -427,7 +499,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
 
   return (
     <div ref={inspector} className="item-inspector @container/insp min-h-full w-full">
-    {loadError != null && <div role="alert" className="p-3 text-destructive">{loadError} <Button variant="outline" onClick={load}>{t("compose.retry")}</Button></div>}
+    {loadError != null && <div role="alert" className="p-3 text-destructive">{loadError} <Button variant="outline" onClick={() => load(item)}>{t("compose.retry")}</Button></div>}
     <div className={cn("@container mx-auto flex min-h-full w-full flex-col px-[34px] pt-[22px] @max-[44rem]/insp:px-6 @max-[44rem]/insp:pt-[18px] phone:px-5! phone:pt-[calc(0.5rem+env(safe-area-inset-top))]!", closeX ? "max-w-[1100px]" : "max-w-[760px]", phone && !closeAlways && "browse-slide")}>
       {phone && !closeAlways ? (
         <>
@@ -449,7 +521,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
         </div>
       )}
 
-      <ItemPreview item={item} type={type} fields={draft.fields} dirty={dirty} version={version} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
+      <ItemPreview item={item} type={type} fields={draft.fields} dirty={dirty} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
 
       <div role="tablist" className="stats-tabs mt-3 mb-5">
         {TABS.map(([k, labelKey]) => (
@@ -511,9 +583,33 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
         <span className="text-[13.5px] font-medium text-muted-foreground">{mediaPending ? t("editor.item.copyingMedia") : t("editor.common.unsavedChanges")}</span>
         <div className="flex-1" />
         <Button variant="outline" className="h-10 rounded-[11px] px-4" disabled={saving || mediaPending} onClick={() => setDraft(draftOf(item))}>{t("editor.common.discard")}</Button>
-        <Button className="h-10 gap-1.5 rounded-[11px] px-[18px] font-semibold" onClick={save} disabled={saving || mediaPending}>{saving && <Loader2 className="size-4 animate-spin" />}{t("editor.common.save")}</Button>
+        <Button className="h-10 gap-1.5 rounded-[11px] px-[18px] font-semibold" onClick={save} disabled={saveBlocked}>{saving && <Loader2 className="size-4 animate-spin" />}{t("editor.common.save")}</Button>
       </div>
 
+      <AlertDialog open={conflict} onOpenChange={setConflict}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("editor.common.couldNotSave")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("error.conflict")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("editor.typeEditor.keepEditing")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setDraft(null); void load(); }}>{t("editor.common.discard")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!pendingExit} onOpenChange={(open) => !open && setPendingExit(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("editor.common.unsavedChanges")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("editor.typeEditor.leaveTitle")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("editor.typeEditor.keepEditing")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => pendingExit?.()}>{t("editor.common.discard")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

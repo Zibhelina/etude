@@ -95,8 +95,7 @@ try {
 
   // Esc closes the bar and the highlights go.
   await page.keyboard.press("Escape");
-  await sleep(100);
-  assert.equal(await page.locator(".note-find").count(), 0, "bar closed");
+  await page.locator(".note-find").waitFor({ state: "detached", timeout: 2000 });
   assert.equal(await page.locator(".note-find-hit").count(), 0, "no highlights");
   // Undo: All was one step.
   await page.keyboard.press("Control+z");
@@ -121,12 +120,19 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Replace with", "the field has the focus, not the menu button");
   await shot("3-from-menu");
   await page.keyboard.press("Escape");
-  await sleep(100);
-  assert.equal(await page.locator(".note-find").count(), 0, "Esc closed it");
+  await page.locator(".note-find").waitFor({ state: "detached", timeout: 2000 });
 
   // Delete: asked first, says the page inside goes too, and both are gone for good (not in the archive).
-  await row(ids.parent).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  if (!await row(ids.parent).isVisible()) await page.locator('[data-drawer-expand="notes"]').first().click();
+  // Opening a menu and releasing the secondary button over a row must not activate it.
+  await row(ids.parent).hover();
+  await page.mouse.down({ button: "right" });
+  const menu = page.locator('[data-slot="context-menu-content"][data-state="open"]');
+  await menu.waitFor({ timeout: 3000 });
+  await menu.evaluate((el: HTMLElement) => Promise.allSettled(el.getAnimations().map((a) => a.finished)).then(() => undefined));
+  await menu.getByRole("menuitem", { name: "New kanban inside", exact: true }).hover();
+  await page.mouse.up({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Delete…" }).click({ timeout: 3000 });
   const ask = page.locator("[data-delete-ask]");
   await ask.waitFor();
   assert.match(await ask.innerText(), /Delete “Old notes”\?/);

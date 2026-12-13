@@ -10,7 +10,7 @@ import { etudeFetch, withApiToken } from "@/lib/transport";
 import type { SaveState } from "@/lib/note-saver";
 import { api, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
 import { BANNER_PRESETS } from "@/lib/banner";
-import { useEtudeSrc } from "@/lib/local-url";
+import { saveBlobFile, useEtudeSrc } from "@/lib/local-url";
 import { PatternSvg } from "@/components/profile-header";
 import { NoteEditor, type NoteEditorHandle } from "@/editor/note-editor";
 import { NoteIcon, NoteIconPicker } from "@/editor/note-icon";
@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
 import { EditedBy, ShareBits, ShareCtx, useReadOnly } from "@/components/note-share";
 import { chatKey, dock, dockNode, useDock } from "@/lib/agent-dock";
-import { screenTabs, screenTitle, useScreenRoutes } from "@/lib/screen-tabs";
+import { ScreenTabContext, screenTabs, screenTitle, useScreenRoutes } from "@/lib/screen-tabs";
 import { clearScreenPanePointer, enterScreenPaneScope, ReplaceRouteContext } from "@/lib/router";
 import { ScreenView } from "@/components/screen-view";
 import { AgentAvatar } from "@/components/agent-avatar";
@@ -615,15 +615,9 @@ export async function exportNote(note: Note, format: "md" | "html") {
   try {
     const res = await etudeFetch(api.noteExportUrl(note.id, format));
     if (!res.ok) throw new Error(res.statusText);
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement("a");
-    a.href = url;
     const base = (note.title.trim() || (isFile(note) ? t("notes.untitled.file") : t("notes.untitled.page"))).replace(/[\\/:*?"<>|]+/g, " ").trim();
-    a.download = note.local ? note.local.name : isFile(note) ? base : `${base.replace(/\.html?$/i, "")}.${note.kind === "canvas" ? "excalidraw" : note.kind === "pdf" ? "pdf" : note.kind === "web" ? "html" : note.kind === "kanban" ? "md" : format}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    const filename = note.local ? note.local.name : isFile(note) ? base : `${base.replace(/\.html?$/i, "")}.${note.kind === "canvas" ? "excalidraw" : note.kind === "pdf" ? "pdf" : note.kind === "web" ? "html" : note.kind === "kanban" ? "md" : format}`;
+    await saveBlobFile(await res.blob(), filename);
   } catch (e) {
     toast.error(t("notes.view.exportError", { error: (e as Error).message }));
   }
@@ -1340,7 +1334,9 @@ export function ScreenPane({ id, drawer, strip, plus }: { id: string; focused?: 
         onSubmitCapture={scope}
         onChangeCapture={scope}
       >
-        <ScreenView route={route} top={top} />
+        <ScreenTabContext.Provider value={id}>
+          <ScreenView route={route} top={top} />
+        </ScreenTabContext.Provider>
       </div>
     </ReplaceRouteContext.Provider>
   );

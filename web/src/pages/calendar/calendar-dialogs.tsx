@@ -47,6 +47,7 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setError("Calendar name is required.");
@@ -70,14 +71,14 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="cal-dialog sm:max-w-[400px]">
+    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose()}>
+      <DialogContent showCloseButton={!busy} className="cal-dialog sm:max-w-[400px]">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold">
             {editing ? "Edit calendar" : "New calendar"}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3.5 pt-1">
+        <form onSubmit={(e) => void handleSubmit(e)} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cal-form-name" className="text-xs text-muted-foreground">Name</Label>
             <Input
@@ -130,7 +131,7 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
             </div>
           )}
 
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
@@ -172,6 +173,7 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const cleaned = url.trim();
     if (!cleaned) {
       setError("Paste an .ics or webcal:// URL.");
@@ -190,8 +192,8 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="cal-dialog sm:max-w-[430px]">
+    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose()}>
+      <DialogContent showCloseButton={!busy} className="cal-dialog sm:max-w-[430px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Globe className="size-4 text-muted-foreground" />
@@ -201,7 +203,7 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
             Add a read-only feed from Apple iCloud (<code>webcal://</code>), Google Calendar, Outlook, or Canvas.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3.5 pt-1">
+        <form onSubmit={(e) => void handleSubmit(e)} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cal-sub-url" className="text-xs text-muted-foreground">Feed URL</Label>
             <Input
@@ -245,7 +247,7 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
             </div>
           </div>
 
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
@@ -310,16 +312,19 @@ interface DeleteCalendarDialogProps {
 
 export function DeleteCalendarDialog({ calendar, onCancel, onConfirm }: DeleteCalendarDialogProps) {
   const shownCal = useRetainedValue(calendar);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setError(null); }, [calendar]);
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={Boolean(calendar)} onOpenChange={(v) => !v && onCancel()}>
-      <DialogContent className="cal-dialog sm:max-w-[380px]">
+    <Dialog open={Boolean(calendar)} onOpenChange={(v) => !v && !busy && onCancel()}>
+      <DialogContent showCloseButton={!busy} className="cal-dialog sm:max-w-[380px]">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold">Delete “{shownCal?.name ?? ""}”?</DialogTitle>
           <DialogDescription className="text-xs">
             This removes the calendar and all of its events from your local collection.
           </DialogDescription>
         </DialogHeader>
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
           <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onCancel} disabled={busy}>
             Cancel
@@ -330,11 +335,14 @@ export function DeleteCalendarDialog({ calendar, onCancel, onConfirm }: DeleteCa
             className="h-8 text-xs"
             disabled={busy}
             onClick={async () => {
-              if (!calendar) return;
+              if (!calendar || busy) return;
+              setError(null);
               setBusy(true);
               try {
                 await onConfirm(calendar);
                 onCancel();
+              } catch (err) {
+                setError((err as Error).message);
               } finally {
                 setBusy(false);
               }

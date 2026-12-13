@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { populate } from "./collection.mjs";
+import { runProfiles } from "./profiles.mjs";
+import { delayWrite } from "../e2e/pending-write.mjs";
+
+// Aim once while the preview is loading, then tap that same point when it arrives.
+await runProfiles("preview", async ({ page, site, record, out, width, touch }) => {
+  page.setDefaultTimeout(14000);
+  const { browse } = await populate(page, site.origin);
+  await page.goto(site.origin + "/" + browse);
+  const row = page.locator('[data-item-row][data-id="qa-card-0"]');
+  await row.waitFor();
+  const preview = await delayWrite(page, "POST", "/api/items/qa-card-0/preview");
+  await (touch ? row.tap() : row.click());
+  await preview.waiting();
+  const editor = page.locator(".item-inspector:visible");
+  const tab = editor.getByRole("tab", { name: "Memory", exact: true });
+  await tab.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(420);
+  const before = await tab.boundingBox();
+  assert.ok(before);
+  const x = before.x + before.width / 2,
+    y = before.y + before.height / 2;
+  const shot = (name) => page.screenshot({ path: join(out, width + "-" + name + ".png") });
+  await shot("waiting");
+  await preview.release();
+  await editor
+    .frameLocator("iframe:visible")
+    .first()
+    .getByText(/0 \+ 3 = \?/)
+    .first()
+    .waitFor();
+  await page.waitForTimeout(420);
+  const after = await tab.boundingBox();
+  assert.ok(after);
+  await shot("loaded");
+  if (touch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await page.waitForTimeout(360);
+  const selected = (await tab.getAttribute("aria-selected")) === "true";
+  record({ before, after, selected });
+  await shot("clicked");
+  console.log(width, "Memory tab", Math.round(before.y), Math.round(after.y), "selected", selected);
+  assert.ok(selected, "The preview moved the Memory tab away from the initial tap target");
+});

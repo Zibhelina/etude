@@ -205,12 +205,10 @@ export function loadLocalMedia(root: HTMLElement): () => void {
   };
 }
 
-/**
- * Saves a Blob to disk, opening the native Share Sheet in iOS/Android apps where WKWebView
- * ignores `<a download>`. Falls back to `<a download>` when Web Share for files isn't available,
- * and silently ignores user cancellation (`AbortError`).
- */
+/** Use the Android document picker, iOS share sheet or a browser download. */
 export async function saveBlobFile(blob: Blob, filename: string): Promise<void> {
+  const save = (globalThis as { __etudeSaveFile?: (blob: Blob, name: string) => Promise<void> }).__etudeSaveFile;
+  if (save) return save(blob, filename);
   if (isNativeApp() && typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof File !== "undefined") {
     const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
     let canShare = false;

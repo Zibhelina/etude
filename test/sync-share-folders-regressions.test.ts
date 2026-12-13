@@ -1104,6 +1104,8 @@ test("P2-18: vite injects core precache assets into sw.js and sw.js avoids break
       viteMetadata: { importedCss: new Set(["assets/main-eee.css"]), importedAssets: new Set() },
     },
     "assets/lazy-heavy.js": { type: "chunk", isEntry: false, facadeModuleId: "/repo/web/src/pages/canvas.tsx", imports: [] },
+    "assets/pt.js": { type: "chunk", facadeModuleId: "C:\\repo\\i18n\\locales\\pt-BR.json" },
+    "assets/ja.js": { type: "chunk", facadeModuleId: "/repo/i18n/locales/ja.json" },
     "assets/worker-fff.js": { type: "asset", source: 'import("./worker-core-ggg.js");' },
     "assets/worker-core-ggg.js": { type: "asset", source: 'import "./sql-wasm-hhh.js";' },
     "assets/sql-wasm-hhh.js": { type: "asset", source: 'const w = "./sqlite3-iii.wasm";' },
@@ -1125,12 +1127,15 @@ test("P2-18: vite injects core precache assets into sw.js and sw.js avoids break
 
   const template = readFileSync(new URL("../src/browser/sw.js", import.meta.url), "utf8");
   const rendered = renderServiceWorker(template, "/app", bundle);
+  const changed = renderServiceWorker(template, "/app", { ...bundle, "index.html": { type: "asset", source: "updated page" } });
+  assert.notEqual(changed.match(/const CACHE = .+/)?.[0], rendered.match(/const CACHE = .+/)?.[0]);
+  assert.equal(rendered.includes("__ENTRY__"), false);
   assert.equal(rendered.includes("__BASE__"), false);
   assert.equal(rendered.includes("__BUILD__"), false);
   assert.equal(rendered.includes("/*__PRECACHE__*/"), false);
 
   // Execute the rendered SW in a VM sandbox to verify install, activate (with & without open clients), and fetch fallback.
-  const store = new Map<string, Map<string, string>>();
+  const store = new Map<string, Map<string, string | Response>>();
   store.set("etude-web-previous", new Map([["/app/assets/old-chunk.js", "old-js"]]));
   let skipWaitingCalled = false;
   let claimed = false;
@@ -1140,8 +1145,11 @@ test("P2-18: vite injects core precache assets into sw.js and sw.js avoids break
     if (!store.has(name)) store.set(name, new Map());
     const map = store.get(name)!;
     return {
-      async addAll(urls: string[]) {
-        for (const u of urls) map.set(u, `cached:${u}`);
+      async addAll(urls: (string | Request)[]) {
+        for (const url of urls) {
+          const u = typeof url === "string" ? url : new URL(url.url).pathname;
+          map.set(u, new Response(`cached:${u}`, { headers: { "content-type": "text/javascript" } }));
+        }
       },
       async match(req: any) {
         const key = typeof req === "string" ? req : new URL(req.url).pathname;
@@ -1154,7 +1162,9 @@ test("P2-18: vite injects core precache assets into sw.js and sw.js avoids break
     };
   };
   const swGlobal: any = {
-    location: { origin: "https://etude.study" },
+    location: { origin: "https://etude.study", href: "https://etude.study/app/sw.js?lang=pt-BR" },
+    fetch: async () => new Response('<script type="module" src="/app/assets/index-aaa.js"></script>'),
+    Request,
     URL,
     Response,
     addEventListener(name: string, fn: (ev: any) => void) {
@@ -1198,6 +1208,11 @@ test("P2-18: vite injects core precache assets into sw.js and sw.js avoids break
   assert.equal(skipWaitingCalled, false, "install must not skipWaiting automatically");
   const newCacheName = [...store.keys()].find((k) => k !== "etude-web-previous")!;
   const newCache = store.get(newCacheName)!;
+  assert.ok(newCache.has("/app/assets/pt.js"), "keep the active translation, even on the very first visit");
+  assert.ok(!newCache.has("/app/assets/ja.js"), "other languages remain lazy");
+  assert.ok(newCache.has("/app/app.webmanifest"));
+  assert.ok(newCache.has("/app/apple-touch-icon.png"));
+  assert.ok(newCache.has("/app/icon-512.png"));
   for (const url of ["/app/", "/app/csp-boot.js", "/app/theme-boot.js", "/app/etude-logo-fold.js", ...precache]) {
     assert.ok(newCache.has(url), `expected precached URL: ${url}`);
   }

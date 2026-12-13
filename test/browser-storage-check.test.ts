@@ -15,6 +15,19 @@ test("storageProblem: a SecurityError (private window, site data blocked) is 'bl
   assert.equal(await storageProblem({ getDirectory: async () => { throw securityError(); } }), "blocked");
 });
 
+test("storageProblem: WebKit storage unavailable after retry, or a transient failure", async () => {
+  for (const recovers of [true, false]) {
+    let calls = 0;
+    const problem = await storageProblem({ getDirectory: async () => {
+      calls++;
+      if (recovers && calls === 2) return {};
+      throw new DOMException("Could not open directory", "UnknownError");
+    } });
+    assert.equal(problem, recovers ? null : "unavailable");
+    assert.equal(calls, 2);
+  }
+});
+
 test("storageProblem: no OPFS at all is 'unsupported'", async () => {
   assert.equal(await storageProblem(undefined), "unsupported");
   assert.equal(await storageProblem({}), "unsupported");

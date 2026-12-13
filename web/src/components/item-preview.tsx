@@ -127,13 +127,11 @@ export function DraftPreview({ type, fields }: { type: CardType; fields: Record<
   );
 }
 
-export function ItemPreview({ item, type, fields, dirty, version, flipped, onFlip }: {
+export function ItemPreview({ item, type, fields, dirty, flipped, onFlip }: {
   item: ItemDetail;
   type: CardType;
   fields: Record<string, unknown>;
   dirty: boolean;
-  /** Bumps after a save, so the saved card reloads. */
-  version: number;
   flipped: boolean;
   onFlip(): void;
 }) {
@@ -141,7 +139,7 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
   const faces = type.facesWhen ? item.cards.map((c) => c.face) : type.faces;
   const [face, setFace] = useState(faces?.[0] ?? "main");
   const [seed, setSeed] = useState(1);
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<(Data & { revision: number }) | null>(null);
   const [error, setError] = useState(false);
   // What the frame shows lags `flipped` by half a turn: the sheet turns edge-on, swaps sides, turns back.
   const [shown, setShown] = useState(flipped);
@@ -167,9 +165,15 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
           return { view: r.view, key: r.key ?? {}, seed: r.seed ?? seed };
         })
       : api.previewItem(item.id, seed, face);
-    req.then((d) => on && (setData(d), setError(false))).catch(() => on && setError(true));
+    req.then((d) => {
+      if (!on) return;
+      // The frame reads its view on mount. Change its key together with the
+      // completed preview, including when sync refreshes a clean editor.
+      setData((previous) => ({ ...d, revision: (previous?.revision ?? 0) + 1 }));
+      setError(false);
+    }).catch(() => on && setError(true));
     return () => { on = false; };
-  }, [item.id, seed, face, debounced, version, type.updated]);
+  }, [item, seed, face, debounced, type.updated]);
 
   // The card doesn't focus itself here (it remounts on every edit), but its own script still can. In Browse that
   // would swallow the list's keys, so focus only stays in the card when you clicked into it.
@@ -195,6 +199,9 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
     return () => clearTimeout(t);
   }, [flipped]);
 
+  // Reserve the same space before the request, while the frame boots and after
+  // it measures a short card. Otherwise the inspector tabs jump under the pointer.
+  const minHeight = 96;
   const result = shown && data ? previewResult(data) : null;
   const generated = typeof fields.generator === "string";
 
@@ -224,11 +231,13 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
           </button>
         </div>
         {error && <p className="text-sm text-destructive">{t("editor.preview.failed")}</p>}
+        {!data && !error && <div aria-hidden="true" style={{ minHeight }} />}
         {data && !error && (
           <CardFrame
+            minHeight={minHeight}
             key={shown ? "result" : "front"}
             src={`/frame/${encodeURIComponent(item.type)}?v=${encodeURIComponent(type.updated ?? "")}`}
-            frameKey={`${item.id}:${version}:${debounced.length}:${hash(debounced)}:${seed}:${face}:${shown}`}
+            frameKey={`${item.id}:${data.revision}:${shown}`}
             view={data.view}
             mode={result ? "result" : "answer"}
             result={result}
@@ -241,10 +250,4 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
       </div>
     </div>
   );
-}
-
-function hash(s: string) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return h;
 }

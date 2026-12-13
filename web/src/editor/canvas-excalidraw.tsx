@@ -1,6 +1,6 @@
 // The Excalidraw component itself, in its own chunk so the rest of the app never pays for it.
 import { useContext, useEffect, useRef, useState } from "react";
-import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
+import { Excalidraw, languages, MainMenu } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { BoardChange } from "./canvas-board";
 import { presenceLabel, presenceStore, reportPresence } from "@/lib/presence";
@@ -32,6 +32,8 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
 }) {
   const pane = useContext(PaneIdCtx);
   const [savedView] = useState(() => (stateKey ? tabScroll.getCanvas(pane, stateKey) : undefined));
+  const { locale } = useI18n();
+  const language = languages.find((l) => l.code === locale) ?? languages.find((l) => l.code.startsWith(locale + "-"));
   // The style button listens here, so a new colour re-renders the button and never Excalidraw.
   const feed = useRef<StyleFeed>({});
   const api = useRef<any>(null);
@@ -116,6 +118,7 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
     <>
       <span ref={host} hidden />
       <Excalidraw
+        langCode={language?.code}
         initialData={{
           elements: initial.elements as any,
           appState: {

@@ -13,6 +13,8 @@ body:has(:is(input:not([readonly], [type=checkbox], [type=radio], [type=range], 
   content: ""; position: fixed; inset: auto 0 0; height: calc(114px + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--background) 48%, color-mix(in oklab, var(--background) 96%, transparent) 72%, transparent);
 }
+/* These frames stop above the dock. Fading their fixed footers hides controls. */
+[data-shell-root]:has([data-plugin-screen], [data-course-page]) .phone-nav::before { content: none; }
 .phone-nav-pill {
   position: relative; margin-inline: auto; max-width: 440px; height: 58px; padding: 4px;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 9999px;

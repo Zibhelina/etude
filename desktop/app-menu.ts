@@ -1,5 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
+
+export function appMenuDataHome(home: string, dataHome: string | undefined) {
+  return dataHome && isAbsolute(dataHome) ? dataHome : join(home, ".local", "share");
+}
 
 export const desktopEntry = (share: string) => join(share, "applications", "etude-desktop.desktop");
 

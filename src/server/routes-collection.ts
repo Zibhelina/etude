@@ -318,8 +318,9 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     const b = await body(c);
     if (b.createOnly !== undefined && typeof b.createOnly !== "boolean") throw new EtudeError("createOnly must be a boolean");
     if (b.createOnly) return c.json(etude.createItem({ ...b, id: c.req.param("id") }));
-    const result = etude.upsertItem({ ...b, id: c.req.param("id") });
-    return c.json({ result, item: etude.item(c.req.param("id")) });
+    const input = { ...b, id: c.req.param("id") };
+    const result = b.editBase === undefined ? etude.upsertItem(input) : etude.editItem(input);
+    return c.json({ result, item: etude.item(input.id) });
   });
   app.post("/api/items/:id/preview", async (c) => {
     const b = await body(c);

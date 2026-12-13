@@ -2,6 +2,7 @@
 // Supports Day, Week (7-day or 5-day workweek), Month, Year, and Agenda views,
 // collapsible sidebar rail, .ics import/export & subscription sync, Etude overlays
 // (Exams, Board tasks, FSRS Due cards), live search, and keyboard shortcuts.
+import { saveBlobFile } from "@/lib/local-url";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -134,15 +135,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 async function downloadIcs(url: string, fallbackName: string) {
   const res = await etudeFetch(url);
   if (!res.ok) throw new Error(res.statusText || `HTTP ${res.status}`);
-  const blob = await res.blob();
-  const objUrl = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = objUrl;
-  a.download = fallbackName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objUrl), 60_000);
+  await saveBlobFile(await res.blob(), fallbackName);
 }
 
 type PendingMove = {
@@ -495,6 +488,17 @@ export function CalendarPage() {
     };
   }, [searchQuery, agendaItems, calMap, tag]);
 
+  const handleNewEvent = useCallback(() => {
+    // The agenda always starts from today, regardless of the last grid selection.
+    if (view === "agenda" || dayKey(anchor) === dayKey(new Date())) {
+      setEditorSeed({ mode: "create" });
+      return;
+    }
+    const start = new Date(anchor);
+    start.setHours(9, 0, 0, 0);
+    setEditorSeed({ mode: "create", startAt: start.toISOString() });
+  }, [anchor, view]);
+
   // Keyboard shortcuts (inactive while typing, unfocused in split view, or when a dialog is open).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -551,7 +555,7 @@ export function CalendarPage() {
         setAnchor((prev) => stepAnchor(prev, view, 1, isCompactWeek));
       } else if (low === "c" || low === "n") {
         e.preventDefault();
-        setEditorSeed({ mode: "create" });
+        handleNewEvent();
       } else if (e.key === "/") {
         e.preventDefault();
         if (isCompactSearch) setMobileSearchOpen(true);
@@ -563,7 +567,7 @@ export function CalendarPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, popover, searchOpen, mobileSearchOpen, railOpen, setView, isRailOverlay, isCompactWeek, isCompactSearch]);
+  }, [view, popover, searchOpen, mobileSearchOpen, railOpen, setView, isRailOverlay, isCompactWeek, isCompactSearch, handleNewEvent]);
 
   // ---------------------------------------------------------------- Handlers
 
@@ -637,14 +641,10 @@ export function CalendarPage() {
   };
 
   const handleDeleteCalendar = async (cal: CalendarInfo) => {
-    try {
-      await api.deleteCalendar(cal.id);
-      toast.success(`Deleted “${cal.name}”`);
-      setPopover(null);
-      refresh();
-    } catch (err) {
-      toast.error((err as Error).message);
-    }
+    await api.deleteCalendar(cal.id);
+    toast.success(`Deleted “${cal.name}”`);
+    setPopover(null);
+    refresh();
   };
 
   const handleImportFile = async (file: File) => {
@@ -694,14 +694,10 @@ export function CalendarPage() {
   };
 
   const handleDeleteEvent = async (ev: CalendarOccurrence, scope: CalendarEditScope) => {
-    try {
-      await api.deleteCalendarEvent(ev.id, { scope, occurrenceKey: ev.occurrenceKey });
-      toast.success("Event deleted");
-      setPopover(null);
-      refresh();
-    } catch (err) {
-      toast.error((err as Error).message);
-    }
+    await api.deleteCalendarEvent(ev.id, { scope, occurrenceKey: ev.occurrenceKey });
+    toast.success("Event deleted");
+    setPopover(null);
+    refresh();
   };
 
   const handleDuplicateEvent = async (ev: CalendarOccurrence) => {
@@ -799,7 +795,11 @@ export function CalendarPage() {
     setAnchor(d);
     setView("day");
   }, [setView]);
-  const handleNewEvent = useCallback(() => setEditorSeed({ mode: "create" }), []);
+  const revealDate = (date: Date) => {
+    setAnchor(date);
+    const hiddenWeekend = view === "week" && !isCompactWeek && !showWeekends && (date.getDay() === 0 || date.getDay() === 6);
+    if (view === "year" || view === "agenda" || hiddenWeekend) setView("day");
+  };
 
   const dayViewDays = useMemo(
     () => [new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())],
@@ -982,8 +982,7 @@ export function CalendarPage() {
                             setAnchor(hit.date);
                             openAgendaItem(hit.item);
                           } else {
-                            setAnchor(hit.date);
-                            if (view === "year" || view === "agenda") setView("day");
+                            revealDate(hit.date);
                             setEditorSeed({ mode: "edit", event: hit.event });
                           }
                         }}
@@ -1082,10 +1081,7 @@ export function CalendarPage() {
           activeWindow={win}
           reloadTick={reloadTick}
           syncingIds={syncingIds}
-          onSelectDay={(d) => {
-            setAnchor(d);
-            if (view === "year" || view === "agenda") setView("day");
-          }}
+          onSelectDay={revealDate}
           onToggleCalendar={(c) => void handleToggleCalendar(c)}
           onCreateCalendar={() => setCalForm({ open: true, editing: null })}
           onSubscribeCalendar={() => setSubOpen(true)}
@@ -1169,6 +1165,7 @@ export function CalendarPage() {
           ) : view === "month" ? (
             <MonthView
               anchor={anchor}
+              onHighlightDay={handleSelectDayOnly}
               compact={isCompactMonth}
               locale={tag}
               todayKey={todayKey}
@@ -1231,7 +1228,7 @@ export function CalendarPage() {
           setEditorSeed({ mode: "edit", event: ev });
         }}
         onDuplicate={(ev) => void handleDuplicateEvent(ev)}
-        onDelete={(ev, scope) => void handleDeleteEvent(ev, scope)}
+        onDelete={(ev, scope) => void handleDeleteEvent(ev, scope).catch((err) => toast.error(err.message))}
         onOpenNote={(id) => {
           setPopover(null);
           navigate(`/notes?id=${encodeURIComponent(id)}`);

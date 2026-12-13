@@ -338,3 +338,22 @@ test("editing a cloze note adds the faces it gained and keeps the ones it lost",
   e.upsertItem({ id: item.id, type: item.type, deck: item.deck, fields: { ...item.fields, Text: "{{c1::Ottawa}} {{c2::Canada}}" }, tags: item.tags });
   assert.deepEqual(faces(e, item.id), ["c1", "c2", "c3", "c4"], "a card that already exists is kept, along with its history");
 });
+
+test("pack transfer carries media from imported Anki fields into a fresh collection", async () => {
+  const { e } = await fresh();
+  e.importAnki(fixture("sample.apkg"));
+  const pack = e.exportPack();
+  const { e: other } = await fresh();
+  other.importPack(pack);
+  const css = other.type("anki-country-fancy").template.css!;
+  const font = /\/media\/(files\/[a-f0-9]{64}\.ttf)/.exec(css)?.[1];
+  assert.ok(font);
+  assert.deepEqual(readFileSync(join(other.mediaDir, font)), readFileSync(join(e.mediaDir, "anki", "_myfont.ttf")));
+  const country = other.present(cardOf(other, itemWith(other, "France"))).view.html as string;
+  const math = (await answerOf(other, cardOf(other, itemWith(other, "e^{i")))).answerHtml;
+  for (const [html, original] of [[country, "dot.png"], [math, "beep.mp3"]]) {
+    const path = /src="\/media\/(files\/[a-f0-9]{64}\.\w+)"/.exec(html)?.[1];
+    assert.ok(path, original);
+    assert.deepEqual(readFileSync(join(other.mediaDir, path)), readFileSync(join(e.mediaDir, "anki", original)));
+  }
+});

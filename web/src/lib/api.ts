@@ -3,6 +3,7 @@ import type { DatabaseDoc, DatabaseStarter } from "../../../src/core/database.ts
 import type { queryDatabase } from "../../../src/core/database-query.ts";
 import type { NotionImportResult, NotionPreview } from "../../../src/core/notion-types.ts";
 import type { ItemReceipt } from "./composer";
+import type { ItemEditBase } from "../../../src/core/item-edit.ts";
 import { jsonFetch } from "./http";
 import { refreshQueueBadge } from "./home";
 import { withBase } from "./router";
@@ -945,7 +946,7 @@ export function peekSettings<T = any>(): T | null {
   return (lastSettingsSnapshot as T) ?? null;
 }
 
-type ItemWrite = { type: string; deck: string; fields: Record<string, unknown>; tags?: string[]; source?: string; notes?: string; archived?: boolean };
+type ItemWrite = { type: string; deck: string; fields: Record<string, unknown>; tags?: string[]; source?: string; notes?: string; archived?: boolean; editBase?: ItemEditBase };
 export type { ItemReceipt };
 
 function createItem(id: string, item: ItemWrite & { expectedDeckId?: number | null }) {

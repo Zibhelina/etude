@@ -1,6 +1,7 @@
 // A canvas: an Excalidraw whiteboard (shapes, arrows, hand drawing, text, pictures), used as a note of its own
 // and embedded in pages with /canvas. Excalidraw is big, so it loads only when a canvas opens. The drawing is
 // kept as Excalidraw's own scene; pictures go into the collection's media and the scene only names them.
+import { saveBlobFile } from "@/lib/local-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type CanvasScene } from "@/lib/api";
@@ -166,16 +167,24 @@ export function CanvasBoard(props: CanvasBoardProps) {
   const scheme = useScheme();
   const [data, setData] = useState<Awaited<ReturnType<typeof sceneForBoard>> | null>(null);
   const [Board, setBoard] = useState<BoardType | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
+    const fail = () => { if (live) setFailed(true); };
     void loadExcalidraw().catch(() => {});
-    loadBoard().then((B) => live && setBoard(() => B), () => {});
-    sceneForBoard(props.scene).then((d) => live && setData(d), () => {});
+    loadBoard().then((B) => live && setBoard(() => B), fail);
+    sceneForBoard(props.scene).then((d) => live && setData(d), fail);
     return () => void (live = false);
     // The scene is only read once: after that Excalidraw owns it and reports changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const saver = useSceneSaver(props.scene, props.onChange, props.canvasId ?? props.stateKey);
+  if (failed) return (
+    <div role="alert" className="note-canvas-loading gap-3">
+      {t("shell.errorBoundary.title")}
+      <button type="button" className="underline" onClick={() => location.reload()}>{t("shell.errorBoundary.reload")}</button>
+    </div>
+  );
   const loading = (w: string) => <div className="note-canvas-loading" data-wait={w}>{t("notes.editor.canvas.loading")}</div>;
   return (
     <div className={cn("note-canvas-board", props.embedded && "is-embedded", props.className)} data-canvas-board="">
@@ -195,13 +204,7 @@ export async function exportBoard(xapi: any, format: "png" | "svg", name: string
   const appState = { ...xapi.getAppState(), exportBackground: true, exportWithDarkMode: dark };
   const files = xapi.getFiles();
   const blob = format === "png" ? await m.exportToBlob({ elements, appState, files, mimeType: "image/png", exportPadding: 24 }) : new Blob([new XMLSerializer().serializeToString(await m.exportToSvg({ elements, appState, files, exportPadding: 24 }))], { type: "image/svg+xml" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${(name.trim() || t("notes.editor.canvas.defaultName")).replace(/[\\/:*?"<>|]+/g, " ").trim()}.${format}`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const filename = `${(name.trim() || t("notes.editor.canvas.defaultName")).replace(/[\\/:*?"<>|]+/g, " ").trim()}.${format}`;
+  await saveBlobFile(blob, filename).catch((e: Error) => toast.error(t("media.download.saveFailed", { error: e.message })));
 }
 

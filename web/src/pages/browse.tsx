@@ -2,11 +2,12 @@
 // Phones show a list, then the card as its own page. An empty library is one page without the table.
 import { Action, SearchField, PageTitle } from "@/components/ui/workspace";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useScreenRefresh } from "@/lib/screen-refresh";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { groupItems, ItemEditor, MoveDialog, NewItemDialog, ORDERS, TagDialog, type ItemRowData } from "@/components/item-editor";
+import { groupItems, ItemEditor, MoveDialog, NewItemDialog, ORDERS, TagDialog, useItemEditor, type ItemRowData } from "@/components/item-editor";
 import { daysWords } from "@/components/item-memory";
 import { builtinTypeName } from "@/components/type-editor/starter";
 import { useImportPicker } from "@/pages/decks";
@@ -203,6 +204,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const [selected, setSelected] = useState<string | null>(openItem);
   const [cursor, setCursor] = useState<string | null>(openItem);
   const [dirtyId, setDirtyId] = useState<string | null>(null);
+  const { editorRef, requestExit } = useItemEditor();
   const [selecting, setSelecting] = useState(false);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
@@ -432,6 +434,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     return () => { live = false; };
   }, [needsCount, revision]);
   const changed = () => { setLibrary(null); setRevision((r) => r + 1); refresh.current(); };
+  useScreenRefresh(changed);
   const importFile = useImportPicker(changed);
 
   const items = useMemo(() => groupItems(rows), [rows]);
@@ -474,7 +477,9 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
 
   useScreenLines("browse", [`Browse${query ? ` searching "${query}"` : ""}${selected ? `, item ${selected} open in the editor` : ""}`]);
 
-  const open = useCallback((id: string) => { setCursor(id); setSelected(id); }, []);
+  const open = useCallback((id: string) => {
+    if (id !== selected) requestExit(() => { setCursor(id); setSelected(id); });
+  }, [selected, requestExit]);
   const toggle = useCallback((id: string) => {
     setSelecting(true);
     setChecked((c) => {
@@ -491,6 +496,10 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     let i = items.findIndex((r) => r.itemId === (selected ?? cursor));
     i = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + k));
     const id = items[i].itemId;
+    if (id === selected) return;
+    requestExit(() => selectRow(id, i));
+  };
+  const selectRow = (id: string, i: number) => {
     const focus = document.activeElement;
     if (focus instanceof HTMLElement && focus.closest(".browse-page")) focus.blur();
     setCursor(id);
@@ -542,7 +551,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         }
         if (selected) {
           e.preventDefault();
-          setSelected(null);
+          requestExit(() => setSelected(null));
           return;
         }
         return;
@@ -566,8 +575,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const pickedRows = useMemo(() => rows.filter((r) => checked.has(r.itemId)), [rows, checked]);
   const after = (msg: string, undo?: () => Promise<unknown>) => {
     endSelect();
-    changed();
-    toast.success(msg, undo ? { action: { label: t("editor.common.undo"), onClick: async () => { try { await undo(); changed(); toast(t("editor.common.undone")); } catch (e) { toast.error((e as Error).message); } } } } : undefined);
+    const refreshAffected = () => {
+      editorRef.current?.refresh(ids);
+      changed();
+    };
+    refreshAffected();
+    toast.success(msg, undo ? { action: { label: t("editor.common.undo"), onClick: async () => { try { await undo(); refreshAffected(); toast(t("editor.common.undone")); } catch (e) { toast.error((e as Error).message); } } } } : undefined);
   };
   const fail = (e: unknown) => toast.error((e as Error).message);
   const bulkMove = async (deck: string) => {
@@ -617,7 +630,9 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     try {
       await api.bulkItems("delete", ids);
       if (selected && ids.includes(selected)) setSelected(null);
-      after(t("editor.browse.deletedToast", { count: ids.length, n: fmtNumber(ids.length) }));
+      endSelect();
+      changed();
+      toast.success(t("editor.browse.deletedToast", { count: ids.length, n: fmtNumber(ids.length) }));
     } catch (e) { fail(e); }
   };
 
@@ -842,10 +857,11 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const renderEditor = (id: string, interactive: boolean) => (
     <ItemEditor
       key={id}
+      ref={interactive ? editorRef : undefined}
       id={id}
       gutter={!phone}
       closeX={!phone}
-      onBack={() => interactive && setSelected(null)}
+      onBack={() => interactive && requestExit(() => setSelected(null))}
       decks={deckNames}
       tags={tags}
       onDirtyChange={(d) => interactive && setDirtyId(d ? id : null)}
@@ -922,7 +938,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
                 {visibleItems.map((r) => (
                   <TableRow key={r.itemId} r={r} typeName={typeName.get(r.type) ?? r.type} icon={iconOf(r.deck)}
                     words={words} active={(selected ?? cursor) === r.itemId} checked={checked.has(r.itemId)} selecting={selecting}
-                    dirty={dirtyId === r.itemId} order={order} onOpen={open} onToggle={toggle} />
+                    dirty={dirtyId === r.itemId && selected === r.itemId} order={order} onOpen={open} onToggle={toggle} />
                 ))}
                 {bottomSpacerH > 0 && <tr aria-hidden><td style={{ height: bottomSpacerH }} /></tr>}
               </tbody>

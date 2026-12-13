@@ -35,10 +35,21 @@ try {
     if (type === "free") await frame.locator("textarea#answer").fill("Three straight sides");
     else {
       const canvas = frame.locator("canvas").first();
+      // The entrance animates an ancestor of the iframe. Chromium can send the
+      // initial pointerdown to that moving frame instead of the canvas inside it.
       await canvas.waitFor();
+      await page.locator("iframe:visible").first().evaluate(async (frame: Element) => {
+        const entering = [];
+        for (let el: Element | null = frame; el; el = el.parentElement) {
+          for (const animation of el.getAnimations()) {
+            if (animation.effect?.getComputedTiming().endTime !== Infinity) entering.push(animation.finished);
+          }
+        }
+        await Promise.allSettled(entering);
+      });
+      await canvas.hover({ position: { x: 20, y: 40 } });
       const box = await canvas.boundingBox();
       assert.ok(box);
-      await page.mouse.move(box.x + 20, box.y + 40);
       await page.mouse.down();
       await page.mouse.move(box.x + 90, box.y + 70, { steps: 8 });
       await page.mouse.up();

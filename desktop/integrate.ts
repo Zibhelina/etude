@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { TranslateFn, TranslateParams } from "../src/i18n/index.ts";
 import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
-import { desktopEntry, syncAppMenuEntry } from "./app-menu.ts";
+import { appMenuDataHome, desktopEntry, syncAppMenuEntry } from "./app-menu.ts";
 import { log } from "./log.ts";
 
 let fallbackI18n: DesktopI18n | null = null;
@@ -89,7 +89,7 @@ export async function offerApplicationsFolder(win: BrowserWindow, t?: TranslateF
 export async function offerAppMenuEntry(win: BrowserWindow, root: string, t?: TranslateFn) {
   const appImage = process.env.APPIMAGE;
   if (!appImage) return;
-  const share = join(homedir(), ".local", "share");
+  const share = appMenuDataHome(homedir(), process.env.XDG_DATA_HOME);
   if (existsSync(desktopEntry(share))) {
     syncAppMenuEntry(share, appImage, root);
     return;

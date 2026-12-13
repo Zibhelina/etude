@@ -58,6 +58,16 @@ function claim() {
   report();
 }
 
+// All surviving windows receive the same removal event. If they all claim at once,
+// the server and localStorage can pick different winners and every window ignores the next command.
+function claimVacancy() {
+  const take = () => {
+    if (owner() === null) claim();
+  };
+  if (navigator.locks) void navigator.locks.request(OWNER_KEY, take).catch(take);
+  else take();
+}
+
 const report = () => {
   if (isLocal()) return;
   if (heard && mine()) void api.viewState({ route, panes, shell, applied, failed }).catch(() => {});
@@ -99,7 +109,7 @@ export function startViewRemote() {
     } catch {}
   });
   window.addEventListener("storage", (e) => {
-    if (e.key === OWNER_KEY && e.newValue === null) claim();
+    if (e.key === OWNER_KEY && e.newValue === null) claimVacancy();
   });
   let seq: number | null = null;
   let queue: Promise<void> = Promise.resolve();
@@ -178,7 +188,7 @@ export function startViewRemote() {
   // Still here: an app that goes quiet is taken as closed.
   setInterval(() => {
     if (owner() === me) stamp();
-    else if (owner() === null) claim();
+    else if (owner() === null) claimVacancy();
     if (serverOwner === me) tellServer();
     report();
   }, 20_000);

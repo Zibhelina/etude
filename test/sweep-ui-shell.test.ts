@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import { rolldown } from "rolldown";
+import * as itemEdit from "../src/core/item-edit.ts";
 
 // Mount the actual screens with controlled requests, frames and geometry.
 const { window } = new JSDOM("<main></main>", { url: "https://example.test/", pretendToBeVisual: true });
@@ -423,6 +424,7 @@ test("Browse follows new links without rewriting history from its previous searc
   const { BrowsePage } = await load("pages/browse.tsx", {
     api, ORDERS: [], groupItems: () => [], useLocation: () => ({ path: "/browse", params }),
     useReplaceRoute: () => assert.fail, ItemEditor: ({ id }: { id: string }) => id,
+    useItemEditor: () => ({ editorRef: { current: null }, requestExit: (leave: () => void) => leave() }),
   });
   const render = mount(t);
   await render(BrowsePage, { initialQuery: "first", openItem: null });
@@ -436,9 +438,64 @@ test("Browse follows new links without rewriting history from its previous searc
   assert.equal(main.querySelector("#browse-inspector"), null);
 });
 
+test("a clean item preview switches frames only when the latest sync preview arrives", async (t) => {
+  const pending = Promise.withResolvers<{ view: { front: string } }>();
+  const latest = Promise.withResolvers<{ view: { front: string } }>();
+  const requests = [Promise.resolve({ view: { front: "Original" } }), pending.promise, latest.promise];
+  const { ItemPreview } = await load("components/item-preview.tsx", {
+    api: { previewItem: () => requests.shift() },
+    CardFrame: ({ frameKey, view }: any) => h("span", { "data-frame": frameKey }, view.front),
+  });
+  const render = mount(t);
+  const refresh = (front: string) => render(ItemPreview, {
+    item: { id: "item", type: "basic", fields: { front } }, type: { faces: ["main"] }, fields: { front }, dirty: false,
+  });
+  await refresh("Original");
+  const first = find("[data-frame]").dataset.frame;
+  await refresh("Intermediate");
+  await refresh("Latest");
+  assert.equal(find("[data-frame]").dataset.frame, first);
+  await act(async () => latest.resolve({ view: { front: "Latest" } }));
+  assert.notEqual(find("[data-frame]").dataset.frame, first);
+  await act(async () => pending.resolve({ view: { front: "Intermediate" } }));
+  assert.equal(find("[data-frame]").textContent, "Latest");
+  assert.equal(requests.length, 0);
+});
+
+test("background refresh keeps the editor mounted and combines a synced source with unsaved notes", async (t) => {
+  const { ScreenDataKey, screenKey, useScreenRefresh } = await load("lib/screen-refresh.ts");
+  let source = "First source";
+  const api = {
+    item: async () => ({
+      deck: "Set", id: "x", type: "basic", fields: {}, tags: [], notes: "", source, created: "now",
+      reviews: [], attempts: [], cards: [{ id: 1, suspended: 0 }],
+    }),
+    type: async () => ({ fields: [] }),
+  };
+  const { ItemEditor } = await load("components/item-editor.tsx", { ...itemEdit, api, useScreenRefresh });
+  const render = mount(t);
+  const screen = ({ path, value }: { path: string; value: number }) =>
+    h(ScreenDataKey.Provider, { value }, h(ItemEditor, { key: screenKey(path, value), id: "x", decks: [], tags: [] }));
+  for (const path of ["/deck", "/browse"]) {
+    source = "First source";
+    await render(screen, { path, value: 0 });
+    const selector = 'input[placeholder="editor.item.notesPlaceholder"]';
+    const notes = find(selector) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(notes, "Local draft");
+      notes.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+    source = "Synced source";
+    await render(screen, { path, value: 1 });
+    assert.equal(find(selector), notes);
+    assert.equal(notes.value, "Local draft");
+    assert.equal((find('input[placeholder="editor.item.sourcePlaceholder"]') as HTMLInputElement).value, source);
+  }
+});
+
 test("item editor recovers from a missing type, preserves typing and undoes only changed faces", async (t) => {
   const item = { deck: "Set", id: "x", type: "basic", fields: {}, tags: [], notes: "", source: "", reviews: [], attempts: [],
-    cards: [{ id: 1, suspended: false }, { id: 2, suspended: true }] };
+    cards: [{ id: 1, suspended: 0 }, { id: 2, suspended: 1 }] };
   const changes: unknown[] = [];
   const saving = Promise.withResolvers<void>();
   let loads = 0, saves = 0, undo!: () => Promise<void>;
@@ -450,7 +507,7 @@ test("item editor recovers from a missing type, preserves typing and undoes only
   };
   const toast = Object.assign((_: string, options: any) => { undo = options.action.onClick; }, { success: noop, error: assert.fail });
   const { ItemEditor } = await load("components/item-editor.tsx", {
-    api, toast, DropdownMenu: children, DropdownMenuContent: children, DropdownMenuItem: "button",
+    ...itemEdit, api, toast, DropdownMenu: children, DropdownMenuContent: children, DropdownMenuItem: "button",
   });
   await mount(t)(ItemEditor, { id: "x", decks: [], tags: [], onSaved: noop });
   assert.match(find("[role=alert]").textContent, /offline/);

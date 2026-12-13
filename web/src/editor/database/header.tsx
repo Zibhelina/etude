@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+import { saveBlobFile } from "@/lib/local-url";
 import { useState } from "react";
 import {
   Maximize2,
@@ -92,12 +94,9 @@ function Csv({ preview, close }: { preview: Preview; close: () => void }) {
   );
 }
 function exportData(title: string, content: string, format = "csv") {
-  const url = URL.createObjectURL(new Blob([content], { type: format === "csv" ? "text/csv;charset=utf-8" : "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = (title || dt("database")) + "." + format;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const blob = new Blob([content], { type: format === "csv" ? "text/csv;charset=utf-8" : "application/json" });
+  void saveBlobFile(blob, (title || dt("database")) + "." + format)
+    .catch((e: Error) => toast.error(t("media.download.saveFailed", { error: e.message })));
 }
 type Props = {
   embedded: boolean;

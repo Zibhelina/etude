@@ -73,7 +73,9 @@ else {
     w.focus();
   });
   app.on("window-all-closed", () => app.quit());
-  app.on("before-quit", (e) => {
+  // A renderer can still cancel beforeunload during Quit. Keep the engine available
+  // for Save until every window has actually agreed to close.
+  app.on("will-quit", (e) => {
     if (quitting || !engine?.owned) return stopEngine();
     quitting = true;
     e.preventDefault();
@@ -253,10 +255,9 @@ function stopEngine() {
   engine = null;
 }
 
-/** Lets Squirrel.Mac / electron-updater quit cleanly without `before-quit` calling `e.preventDefault()`. */
+/** Let updater exits skip the async flush once the windows have closed. */
 function prepareForUpdateQuit() {
   quitting = true;
-  stopEngine();
 }
 
 // ---------------------------------------------------------------- window
@@ -356,6 +357,19 @@ function createWindow(extraPath?: string, preloadedState?: WindowState) {
   w.once("ready-to-show", () => w.show());
   w.on("close", () => saveState(w));
   const wc = w.webContents;
+  wc.on("will-prevent-unload", (event) => {
+    const choice = dialog.showMessageBoxSync(w, {
+      type: "warning",
+      message: dt("editor.common.unsavedChanges"),
+      detail: dt("editor.typeEditor.leaveTitle"),
+      buttons: [dt("editor.typeEditor.keepEditing"), dt("editor.common.discard")],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    // In Electron preventing this event allows the requested unload to continue.
+    if (choice === 1) event.preventDefault();
+    else quitting = false;
+  });
   const id = wc.id;
   wc.setZoomFactor(zoomFactor);
   wc.on("did-finish-load", () => wc.setZoomFactor(zoomFactor));

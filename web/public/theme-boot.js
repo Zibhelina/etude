@@ -1,7 +1,7 @@
 // The last theme, before the first paint, so a light theme doesn't flash dark. Embeds follow their host instead.
 (function () {
   try {
-    if (/\/embed$/.test(location.pathname)) return; // "/embed", or "/app/embed" in the web edition
+    if (window.parent !== window && /\/embed$/.test(location.pathname) && new URLSearchParams(location.search).get("host") !== "note") return;
     var t = JSON.parse(localStorage.getItem("etude.theme") || "null");
     if (t && t.pair && t.pair.light && t.pair.dark) t = matchMedia("(prefers-color-scheme: dark)").matches ? t.pair.dark : t.pair.light;
     if (!t || typeof t.css !== "string") return;

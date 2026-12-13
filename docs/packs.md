@@ -174,6 +174,12 @@ The editor has syntax highlighting, line numbers, bracket matching and Tab to in
 | `rubric` | md *(private)*, optional | |
 | `background` | `"blank"` \| `"grid"` (default) \| `"lines"` | |
 
+## Local media
+
+Downloading a deck or running `etude pack export` includes local images, audio, video, PDFs and fonts referenced by the exported cards, deck descriptions and templates. The optional `mediaFiles` object maps each content hash and extension (for example, `<sha256>.png`) to base64 data. Repeated references share one entry. Anki filenames are converted to content hashes in the exported copy.
+
+Import checks each file against its hash. A failed import removes files it created and keeps preexisting ones. Older packs that contain only local links still need the original files. External URLs and files missing on the exporting device stay as links. Wait for media sync to finish before exporting. For review history, settings and notes, use the full backup in Settings → Data in the browser.
+
 ## Custom types
 
 A pack may define its own types. A type is fields, a template (HTML, CSS and JavaScript that runs in a sandboxed frame), an optional `prepare` script that turns fields into what the card shows, and a grader. See [types.md](types.md).

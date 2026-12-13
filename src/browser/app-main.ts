@@ -2,6 +2,8 @@
 // requests (/api, /frame) go to it instead of the network. See web/src/lib/transport.ts.
 // The same build runs in the Android and iOS apps (capacitor.config.ts); native-shell.ts adds the
 // back button, status bar, keyboard and deep links there.
+import { registerPlugin } from "@capacitor/core";
+import { saveAndroidDocument, type AndroidDocuments } from "./android-documents.ts";
 import { showStorageCover, startCore } from "./client.ts";
 import { native, startNativeShell } from "./native-shell.ts";
 import { storageProblem } from "./storage-check.ts";
@@ -17,29 +19,51 @@ try {
   }
 } catch {}
 
+// A card inside a note belongs to the tab that already owns the collection. Only
+// same-origin frames have a frameElement. Standalone embeds still start their own core.
+const webBase = String(import.meta.env.VITE_APP_BASE ?? "");
+const noteTransport = location.pathname === webBase + "/embed"
+  && new URLSearchParams(location.search).get("host") === "note"
+  && window.frameElement?.matches("iframe.note-cards-frame")
+  ? (window.parent as Window & { __etudeTransport?: typeof fetch }).__etudeTransport
+  : undefined;
+
 // A window with no storage for the collection (a Firefox private window, site data blocked) gets an
 // explanation instead of an app whose every screen fails.
-const problem = await storageProblem();
+const problem = noteTransport ? null : await storageProblem();
 if (problem) showStorageCover(problem);
+else if (noteTransport) {
+  (globalThis as any).__etudeTransport = noteTransport;
+  (globalThis as any).__etudeLocal = true;
+}
 else {
   // In the phone apps the worker gets native HTTP, the Keychain and the sign-in sheet (ChatGPT plan).
   const hasAuthPlugin = native && !!(globalThis as any).Capacitor?.isPluginAvailable?.("EtudeAuth");
   const capPlatform = (globalThis as any).Capacitor?.getPlatform?.();
   const platform = native && (capPlatform === "ios" || capPlatform === "android") ? capPlatform : "web";
+  if (platform === "android") {
+    const documents = registerPlugin<AndroidDocuments>("EtudeDocuments");
+    (globalThis as any).__etudeSaveFile = (blob: Blob, name: string) => saveAndroidDocument(documents, blob, name);
+  }
   const core = startCore({ platform, ...(hasAuthPlugin ? { native: (await import("./native-chatgpt.ts")).nativeChatGptHandler() } : {}) });
   (globalThis as any).__etudeTransport = (input: RequestInfo | URL, init?: RequestInit) => core.fetch(input, init);
   (globalThis as any).__etudeLocal = true;
   (globalThis as any).__etudeCore = core; // for tests and debugging
   // Ask the browser not to clear the collection when it runs low on space.
   navigator.storage?.persist?.().catch(() => {});
+}
 
+if (!problem) {
   // @ts-expect-error: JSX is checked separately by web/tsconfig.json.
   await import("../../web/src/main.tsx");
-  void startNativeShell().catch((e) => console.warn("native shell:", e));
+  if (!noteTransport) void startNativeShell().catch((e) => console.warn("native shell:", e));
 }
 
 // The web edition (etude.study/app/) keeps itself on the device so it opens offline (sw.js).
-const webBase = String(import.meta.env.VITE_APP_BASE ?? "");
-if (webBase && !native && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register(`${webBase}/sw.js`, { scope: `${webBase}/`, updateViaCache: "none" }).catch((e) => console.warn("service worker:", e));
+if (webBase && !native && !noteTransport && "serviceWorker" in navigator) {
+  // The first translation import runs before the worker controls this page.
+  // Pass the resolved app language, which may differ from the browser language.
+  const worker = new URL(`${webBase}/sw.js`, location.origin);
+  worker.searchParams.set("lang", document.documentElement.lang);
+  navigator.serviceWorker.register(worker, { scope: `${webBase}/`, updateViaCache: "none" }).catch((e) => console.warn("service worker:", e));
 }

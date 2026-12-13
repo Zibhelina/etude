@@ -637,7 +637,7 @@ export class AccountClient {
 
   private packOf(deck: string, name?: string) {
     if (!deck?.trim()) throw new AccountError("choose a deck", 400, "invalid");
-    const pack: Json = this.e.exportPack({ deck: deck.trim(), name: name?.trim() || deck.trim() });
+    const pack: Json = this.e.exportPack({ includeMedia: false, deck: deck.trim(), name: name?.trim() || deck.trim() });
     delete pack.exported;
     if (!pack.items.length) throw new AccountError(`the deck "${deck}" has no items`, 400, "invalid");
     return pack;

@@ -6,13 +6,13 @@ import react from "@vitejs/plugin-react";
 import { excalidrawLocalFonts } from "../../web/vite-excalidraw.ts";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const unavailable = here("./shims/unavailable.ts");
 // The web edition on the site is served from a path (VITE_APP_BASE=/app → etude.study/app/); the
-// phone apps load the same build from the bundle root, with relative asset URLs.
+// phone apps load it from the bundle root. Relative URLs break reloads on /types/:id and /plugin/:id.
 const webBase = (process.env.VITE_APP_BASE ?? "").replace(/\/+$/, "");
 
 // Tailwind scans for class names from the Vite root (src/browser here). Point the app's stylesheet
@@ -28,6 +28,7 @@ const scanWebApp = {
 type BundleItem = {
   type?: string;
   fileName?: string;
+  originalFileNames?: string[];
   isEntry?: boolean;
   facadeModuleId?: string | null;
   imports?: string[];
@@ -48,17 +49,28 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
     for (const imp of item.imports ?? []) addChunk(imp);
     for (const css of item.viteMetadata?.importedCss ?? []) files.add(css);
     for (const asset of item.viteMetadata?.importedAssets ?? []) {
-      if (/\.(css|wasm)$/i.test(asset)) files.add(asset);
+      if (/\.(css|wasm|mp3)$|\/(?:KaTeX_|Assistant-).*\.woff2$|\/pdf\.worker\..*\.mjs$/i.test(asset)) files.add(asset);
     }
   };
   for (const [name, item] of Object.entries(bundle)) {
-    if (item.type === "chunk" && (item.isEntry || (item.facadeModuleId && /[\\/]web[\\/]src[\\/]main\.tsx$/.test(item.facadeModuleId)))) {
-      addChunk(name);
-    }
+    // The first page load can finish before the worker takes control. Keep everyday
+    // destinations available offline even if their lazy imports escaped that first fetch.
+    const source = item.facadeModuleId?.replaceAll("\\", "/") ?? "";
+    const core = /\/web\/src\/(?:main|components\/(?:home-shelf|card-composer|agent-panel)|editor\/note-editor|pages\/(?:notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|course|plugin-screen))\.tsx$/.test(source);
+    // A local note can be opened for the first time without a connection.
+    // Include the viewers and syntax parsers, but keep diagram tools and translations lazy.
+    const viewer = source.endsWith("/web/src/editor/canvas-excalidraw.tsx")
+      || /\/@excalidraw\/excalidraw\/dist\/prod\/(?:index\.(js|css)|locales\/en-\w+\.js)$/.test(source)
+      || /\/(?:browser-fs-access\/dist\/(?:directory-open|file-open|file-save)-|canvas-roundrect-polyfill\/)/.test(source)
+      || /\/pdfjs-dist\/build\/pdf(?:\.worker\.min)?\.mjs(?:\?url)?$/.test(source)
+      || source.includes("/@codemirror/lang-");
+    if (item.type === "chunk" && (item.isEntry || core || viewer)) addChunk(name);
   }
   const workerQueue: string[] = [];
   for (const [name, item] of Object.entries(bundle)) {
     if (item.type !== "asset") continue;
+    // A populated library can show any of the built-in covers and icons on its first visit.
+    if (item.originalFileNames?.some((path) => /(?:^|\/)assets\/deck-(?:skins|icons)\/[^/]+\.webp$/.test(path.replaceAll("\\", "/")))) files.add(name);
     if (/(^|\/)sqlite3[^/]*\.wasm$/i.test(name)) files.add(name);
     if (/(^|\/)worker(?:-[^/]*)?\.js$/i.test(name)) workerQueue.push(name);
   }
@@ -88,11 +100,41 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
 }
 
 export function renderServiceWorker(template: string, base: string, bundle: Record<string, BundleItem>): string {
-  const buildId = createHash("sha256").update(Object.keys(bundle).sort().join("\n")).digest("hex").slice(0, 12);
   const precache = collectPrecacheAssets(bundle, base);
+  // Canvas text uses local public files outside Vite's import graph.
+  const fonts = readdirSync(here("../../web/public/excalidraw/fonts"), { recursive: true, encoding: "utf8" });
+  for (const font of fonts.sort()) {
+    if (font.endsWith(".woff2")) precache.push(`${base}/excalidraw/fonts/${font.replaceAll("\\", "/")}`);
+  }
+  // A change confined to the HTML or an unversioned boot file needs a new worker too.
+  const buildId = createHash("sha256")
+    .update(template)
+    .update(bundle["index.html"]?.source ?? readFileSync(here("./index.html")))
+    .update(readFileSync(here("./csp-boot.js")))
+    .update(readFileSync(here("../../web/public/theme-boot.js")))
+    .update(readFileSync(here("../../web/public/etude-logo-fold.js")))
+    .update([...Object.keys(bundle).sort(), ...precache].join("\n"))
+    .digest("hex").slice(0, 12);
+  const entry = Object.keys(bundle).find((file) => bundle[file].isEntry && bundle[file].facadeModuleId?.replaceAll("\\", "/").endsWith("/index.html"));
+  if (!entry) throw new Error("Missing browser entry for index.html");
+  const catalogs: Record<string, string[]> = {};
+  for (const [name, item] of Object.entries(bundle)) {
+    if (item.type !== "chunk") continue;
+    const source = item.facadeModuleId?.replaceAll("\\", "/") ?? "";
+    const locale = source.match(/\/i18n\/locales\/([\w-]+)\.json$/)?.[1];
+    const board = source.match(/\/@excalidraw\/excalidraw\/dist\/prod\/locales\/([a-z]{2}-[A-Z]{2})-\w+\.js$/)?.[1];
+    if (locale) (catalogs[locale] ??= []).push(`${base}/${name}`);
+    if (board) {
+      // Match both the full regional tag (pt-BR) and a base language (ja → ja-JP).
+      (catalogs[board] ??= []).push(`${base}/${name}`);
+      (catalogs[board.split("-")[0]] ??= []).push(`${base}/${name}`);
+    }
+  }
   return template
     .replace(/__BASE__/g, base)
+    .replace(/__ENTRY__/g, `${base}/${entry}`)
     .replace(/__BUILD__/g, buildId)
+    .replace("const CATALOGS = /*__CATALOGS__*/ {};", () => `const CATALOGS = ${JSON.stringify(catalogs)};`)
     .replace("const PRECACHE = /*__PRECACHE__*/ [];", () => `const PRECACHE = ${JSON.stringify(precache)};`);
 }
 
@@ -142,7 +184,7 @@ const appCsp = {
   apply: "build" as const,
   transformIndexHtml(html: string, ctx: { filename: string }) {
     if (!/[\\/]index\.html$/.test(ctx.filename)) return html;
-    const src = webBase ? `${webBase}/csp-boot.js` : "./csp-boot.js";
+    const src = `${webBase}/csp-boot.js`;
     return html.replace(/<meta charset="UTF-8" \/>\n/, (m) => `${m}    <script src="${src}"></script>\n`);
   },
   generateBundle() {
@@ -164,7 +206,7 @@ const editorKit = {
 
 export default defineConfig({
   root: here("."),
-  base: webBase ? `${webBase}/` : "./",
+  base: `${webBase}/`,
   plugins: [excalidrawLocalFonts(), scanWebApp, react(), tailwindcss(), webEdition, appCsp, editorKit],
   publicDir: here("../../web/public"),
   resolve: {

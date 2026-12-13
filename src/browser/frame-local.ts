@@ -18,7 +18,9 @@ export function localFrame(html: string): string {
   // Function replacements throughout: the minified runtime contains "$'" and "$&", which a
   // string replacement would expand.
   let out = html.replace(/<link rel="stylesheet" href="[^"]*runtime\/[^"]*">\n?/g, () => "");
-  out = out.replace("</head>", () => `<style>${css}</style>\n</head>`);
+  // Preserve the server's cascade. Runtime defaults come before the live theme
+  // and the card type's own styles, including on a later host theme change.
+  out = out.replace(/<style id="etude-theme">|<\/head>/, (tag) => `<style>${css}</style>\n${tag}`);
   out = out.replace(`import { boot } from "${base}runtime/runtime.js";`, () => "const { boot } = globalThis.EtudeRuntime;");
   out = out.replace(`import { bootHome } from "${base}runtime/runtime.js";`, () => "const { bootHome } = globalThis.EtudeRuntime;");
   out = out.replace('<script type="module">', () => `${script(shim)}\n${script(runtime)}\n<script type="module" ${FRAME_NONCE}>`);

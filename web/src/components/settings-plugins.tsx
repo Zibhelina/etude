@@ -292,7 +292,7 @@ export function PluginsSection() {
                       </Button>
                     </div>
                   </div>
-                  {p.pendingPermissions.length > 0 && (
+                  {!p.enabled && p.pendingPermissions.length > 0 && (
                     <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
                       <span className="flex items-center gap-2">
                         <AlertTriangle className="size-3.5 shrink-0 text-amber-500" />

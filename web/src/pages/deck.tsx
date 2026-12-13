@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useScreenRefresh } from "@/lib/screen-refresh";
 import { Archive, ArchiveRestore, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronDown, ChevronRight, Download, Eye, FastForward, FolderInput, Library, Pencil, Play, Plus, Search, Smile, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Markdown } from "@/components/markdown";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { BulkBar, CheckBox, groupItems, ItemEditor, ItemRow, OrderSelect, SearchHints } from "@/components/item-editor";
+import { BulkBar, CheckBox, groupItems, ItemEditor, ItemRow, OrderSelect, SearchHints, useItemEditor } from "@/components/item-editor";
 import { DeckOptions, formatDeadline, type DeckFull } from "@/components/deck-options";
 import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow } from "@/lib/api";
 import { SkinButton, SkinCard, SkinDialog } from "@/components/deck-skin";
@@ -108,6 +109,7 @@ export function DeckPage({ name }: { name: string }) {
 
   const [created, setCreated] = useState(0);
   const changed = () => { void reload(); void loadTags(); };
+  useScreenRefresh(changed);
   const { composer, start, open } = useDeckComposer(() => {
     setCreated((n) => n + 1);
     changed();
@@ -298,6 +300,7 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
   const replaceRoute = useReplaceRoute();
   const [selected, setSelected] = useState<string | null>(() => params.get("item"));
   const shownSelected = useRetainedValue(selected);
+  const { editorRef, requestExit } = useItemEditor();
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [decks, setDecks] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>([]);
@@ -384,6 +387,10 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
     api.tags().then((t) => { if (seq === metaSeq.current) setTags(t.map((x) => x.tag)); }).catch(() => {});
   };
   useEffect(reloadMeta, [created]);
+  useScreenRefresh(() => {
+    reloadMeta();
+    refresh.current();
+  });
 
   const open = (id: string | null) => {
     setSelected(id);
@@ -502,7 +509,7 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
           )}
         </Section>
 
-      <Sheet open={Boolean(selected)} onOpenChange={(o) => !o && open(null)}>
+      <Sheet open={Boolean(selected)} onOpenChange={(o) => !o && requestExit(() => open(null))}>
         <SheetContent side="right" showCloseButton={false} className="w-full gap-0 overflow-y-auto p-0 sm:max-w-none lg:w-[min(56rem,calc(100vw-8rem))]">
           <SheetTitle className="sr-only">{t("decks.detail.editCardTitle")}</SheetTitle>
           <SheetDescription className="sr-only">{t("decks.detail.editCardDescription")}</SheetDescription>
@@ -510,9 +517,10 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
             <div className="pb-[env(safe-area-inset-bottom)]">
               <ItemEditor
                 key={shownSelected}
+                ref={editorRef}
                 id={shownSelected}
                 closeAlways
-                onBack={() => selected && open(null)}
+                onBack={() => selected && requestExit(() => open(null))}
                 decks={decks}
                 tags={tags}
                 onSaved={() => selected && changed()}

@@ -161,6 +161,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const [attemptId, setAttemptId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ text?: string; loading?: boolean; error?: string } | null>(null);
   const [ready, setReady] = useState(true);
+  const [mountedKey, setMountedKey] = useState<string | null>(null);
   const [practice, setPractice] = useState(false);
   const phone = usePhone();
   const fun = useFunMode();
@@ -580,6 +581,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const paper = !!card && card.grader === "self" && !bare;
   const currentKey = card ? frameKeyOf(card, retry?.count ?? 0) : null;
   currentKeyRef.current = currentKey;
+  // A frame still loading cannot receive collect(), even for self-graded cards.
+  const waitingForFrame = currentKey !== mountedKey;
   // A new card, or another try at this one, has no field down there until its frame hands one over.
   useEffect(() => {
     setDock(null);
@@ -612,7 +615,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     if (!card || phase !== "answer" || flipping || busy.current) return;
     if (pendingSubmission) return void onSubmit(pendingSubmission.answer);
     // Cards say when an answer is complete enough to submit (e.g. not an empty box).
-    if (!ready && card.grader !== "self" && anyway !== true) return;
+    if (waitingForFrame || (!ready && card.grader !== "self" && anyway !== true)) return;
     if (twoFaced && currentKey && cardEls.current.get(currentKey)?.querySelector(".st-backface")) {
       flipPending.current = true;
       setFlipping(true);
@@ -625,7 +628,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       }, 1200);
     }
     frame.current?.collect(anyway === true);
-  }, [card, phase, ready, twoFaced, currentKey, flipping, pendingSubmission, onSubmit]);
+  }, [card, phase, ready, twoFaced, currentKey, flipping, pendingSubmission, onSubmit, waitingForFrame]);
 
   const recordReview = useCallback((c: StudyCard, receipt: { reviewId: number; due: string }, rated: boolean) => {
     const review = { cardId: c.cardId, reviewId: receipt.reviewId };
@@ -1281,6 +1284,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         onSubmit={live ? onSubmit : undefined}
         onAudioSrcs={live ? (srcs) => { frontAudioSrcsRef.current = srcs; } : undefined}
         onMounted={live ? () => {
+          setMountedKey(key);
           if (!result && c.audioAutoplay && autoplayedFrontKeyRef.current !== key) {
             autoplayedFrontKeyRef.current = key;
             frame.current?.playAudio({ scope: "all" });
@@ -1540,7 +1544,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
                   inputRef={dockInput}
                 />
               ) : (
-                <button className="st-pri" id="study-main" disabled={(phase === "grading" && !flipping) || phase === "loading" || (!ready && card.grader !== "self")} onClick={() => reveal()}>
+                <button className="st-pri" id="study-main" disabled={(phase === "grading" && !flipping) || phase === "loading" || waitingForFrame || (!ready && card.grader !== "self")} onClick={() => reveal()}>
                   {phase === "grading" && !flipping ? <><Loader2 className="size-4 animate-spin" /> {t("study.checking")}</> : card.grader === "self" ? t("study.showAnswer") : t("study.check")}
                 </button>
               )}

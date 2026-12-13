@@ -2819,11 +2819,10 @@ export class Etude {
       this.requireGradingProvider(ai.feedback);
       const proposal = await aiEditFields(ai, def, before, instruction.trim(), this.aiRun());
       const allowed = new Set([...def.fields.map((f) => f.name), ...Object.keys(before), "generator"]);
-      let fields = { ...before };
+      const fields = { ...before, ...proposal.changes };
       for (const [name, value] of Object.entries(proposal.changes)) {
         if (!allowed.has(name)) throw new AiError(`language model returned an unknown field "${name}"`);
         if (value === null) delete fields[name];
-        else fields = { ...fields, [name]: value };
       }
       try {
         if (fields.generator !== undefined && typeof fields.generator !== "string") throw new EtudeError("generator should be code");
@@ -4547,7 +4546,7 @@ export class Etude {
         const script = this.scriptFor(cfg);
         if (script) {
           // Same script, same history: run it again answer by answer, tracking history in memory.
-          let row: CardRow = { ...(sched.emptyCard(start) as any), id: c.id, item_id: c.item_id, face: c.face, sync_id: c.sync_id, suspended: 0, buried_until: null, sched_state: null };
+          const row: CardRow & { sync_id?: string | null } = { ...sched.emptyCard(start), id: c.id, item_id: c.item_id, face: c.face, sync_id: c.sync_id, suspended: 0, buried_until: null, sched_state: null };
           let history: { at: string; rating: number | null; score: number | null }[] = [];
           let countedDay = "", doneToday = 0;
           const days = (a: string | null, b: string) => (a ? Math.max(0, (Date.parse(b) - Date.parse(a)) / 86400_000) : 0);
@@ -4565,17 +4564,14 @@ export class Etude {
               history,
               doneToday++,
             );
-            row = {
-              ...row,
-              state: 2,
-              due: out.due,
-              elapsed_days: days(row.last_review, r.ts),
-              scheduled_days: days(r.ts, out.due),
-              reps: row.reps + 1,
-              lapses: row.lapses + (r.rating === 1 ? 1 : 0),
-              last_review: r.ts,
-              sched_state: json(out.state),
-            };
+            row.state = 2;
+            row.due = out.due;
+            row.elapsed_days = days(row.last_review, r.ts);
+            row.scheduled_days = days(r.ts, out.due);
+            row.reps++;
+            if (r.rating === 1) row.lapses++;
+            row.last_review = r.ts;
+            row.sched_state = json(out.state);
             history.push({ at: r.ts, rating: r.rating || null, score: r.score });
             if (history.length > 100) history = history.slice(-50);
           }

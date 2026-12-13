@@ -111,6 +111,7 @@ async function readSse(body: ReadableStream<Uint8Array>, on: (data: any) => bool
     try {
       reader.releaseLock();
     } catch {}
+    // oxlint-disable-next-line no-unsafe-finally -- An explicit stop takes precedence over a concurrent stream error or early return.
     if (signal?.aborted) throw new AiError("stopped");
   }
 }

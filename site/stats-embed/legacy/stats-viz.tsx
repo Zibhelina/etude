@@ -140,7 +140,10 @@ export function ForgettingCurve({ curve, target, height = 220 }: { curve: { days
   if (cross == null && curve[0] && curve[0].recall < target) cross = 0;
   const yTicks = [lo, (lo + 1) / 2, 1].map((v) => Math.round(v * 100) / 100);
   // Keep ticks at least 30 px apart: on a phone the first days crowd together.
-  const xTicks = [0, 1, 3, 7, 14, 30, 60, 90].filter((t) => t <= maxD).reduce<number[]>((acc, t) => (acc.length && fx(t) - fx(acc[acc.length - 1]) < 30 ? acc : [...acc, t]), []);
+  const xTicks: number[] = [];
+  for (const t of [0, 1, 3, 7, 14, 30, 60, 90]) {
+    if (t <= maxD && (!xTicks.length || fx(t) - fx(xTicks[xTicks.length - 1]) >= 30)) xTicks.push(t);
+  }
   const hp = hover != null ? curve[hover] : null;
   const clipW = shown ? W : L;
 

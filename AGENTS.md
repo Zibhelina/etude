@@ -45,6 +45,7 @@ test/          node:test unit suites and Playwright E2E scripts (test/e2e/)
 ## Commands
 
 ```sh
+npm run lint                              # Oxlint across the repo; warnings fail CI
 npm test                                  # node --test "test/**/*.test.ts"
 npm run typecheck                         # tsc for the server/CLI, web/, and src/browser/
 node src/cli/main.ts <group> <verb> ...   # the CLI from source (Node runs .ts directly)

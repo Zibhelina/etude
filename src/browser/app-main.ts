@@ -33,7 +33,7 @@ else {
   // Ask the browser not to clear the collection when it runs low on space.
   navigator.storage?.persist?.().catch(() => {});
 
-  // @ts-ignore: the web app has its own tsconfig (web/tsconfig.json)
+  // @ts-expect-error: JSX is checked separately by web/tsconfig.json.
   await import("../../web/src/main.tsx");
   void startNativeShell().catch((e) => console.warn("native shell:", e));
 }

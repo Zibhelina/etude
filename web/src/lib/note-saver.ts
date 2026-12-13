@@ -213,16 +213,10 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
       try {
         let job: QueuedSave<TPatch> | null;
         while ((job = nextJob())) {
-          let { id: target, patch: p } = job;
-          // If an earlier job for the same target failed earlier in this flush, merge its unsaved fields underneath this newer job and drop the stale retry.
-          for (let fi = 0; fi < failed.length; ) {
-            if (failed[fi].id === target) {
-              p = { ...failed[fi].patch, ...p };
-              failed.splice(fi, 1);
-            } else {
-              fi++;
-            }
-          }
+          const { id: target } = job;
+          // Consume the previous retry before saving, so each target has at most one failed job.
+          const fi = failed.findIndex((entry) => entry.id === target);
+          const p = fi < 0 ? job.patch : { ...failed.splice(fi, 1)[0].patch, ...job.patch };
           this.activeTarget = target;
           if (target === this.currentId) this.setState("saving");
           try {

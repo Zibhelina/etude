@@ -32,6 +32,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npm run typecheck
       - name: Desktop app types

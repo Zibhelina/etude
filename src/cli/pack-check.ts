@@ -289,16 +289,16 @@ export function checkPack(pack: Json, file = "pack", opts: { knownTypes?: string
     }
     if (f.generator !== undefined) {
       out.generated++;
-      let fn: Function;
+      let fn: (rng: ReturnType<typeof makeRng>, learner: Learner | null) => unknown;
       try {
-        fn = new Function("rng", "learner", f.generator);
+        fn = new Function("rng", "learner", f.generator) as typeof fn;
       } catch (e) {
         err(`generator does not compile: ${(e as Error).message}`);
         continue;
       }
       const seen = new Set<string>();
       for (let seed = 1; seed <= seeds; seed++) {
-        let res: Json;
+        let res: unknown;
         try {
           res = fn(makeRng(seed), null);
         } catch (e) {

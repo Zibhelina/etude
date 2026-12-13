@@ -171,18 +171,18 @@ export function AlignButton({ editor }: { editor: Editor }) {
 type PMNode = NonNullable<ReturnType<Editor["state"]["doc"]["nodeAt"]>>;
 type Cmd = (c: ChainedCommands) => ChainedCommands;
 /**
- * `kind` is what a list item becomes; text kinds (`then`) first make the item plain text, in place. `toggle` marks the
+ * `kind` is what a list item becomes; text kinds (`after`) first make the item plain text, in place. `toggle` marks the
  * toggles: a line becomes one taking in its section (a heading's), a toggle just changes size.
  */
-const TURN_INTO: { id: string; labelKey: string; level?: number; glyph: string; kind: TurnKind; cmd: Cmd; then?: Cmd; toggle?: ToggleLevel; on(n: PMNode): boolean }[] = [
+const TURN_INTO: { id: string; labelKey: string; level?: number; glyph: string; kind: TurnKind; cmd: Cmd; after?: Cmd; toggle?: ToggleLevel; on(n: PMNode): boolean }[] = [
   { id: "p", labelKey: "notes.editor.block.text", glyph: "¶", kind: "text", cmd: (c) => c.setParagraph(), on: (n) => n.type.name === "paragraph" },
-  ...([1, 2, 3] as const).map((level) => ({ id: `h${level}`, labelKey: "notes.editor.block.heading", level, glyph: `H${level}`, kind: "text" as const, cmd: (c: ChainedCommands) => c.setHeading({ level }), then: (c: ChainedCommands) => c.setHeading({ level }), on: (n: PMNode) => n.type.name === "heading" && n.attrs.level === level })),
+  ...([1, 2, 3] as const).map((level) => ({ id: `h${level}`, labelKey: "notes.editor.block.heading", level, glyph: `H${level}`, kind: "text" as const, cmd: (c: ChainedCommands) => c.setHeading({ level }), after: (c: ChainedCommands) => c.setHeading({ level }), on: (n: PMNode) => n.type.name === "heading" && n.attrs.level === level })),
   { id: "ul", labelKey: "notes.editor.block.bulletList", glyph: "•", kind: "bulletList", cmd: (c) => c.toggleBulletList(), on: (n) => n.type.name === "bulletList" },
   { id: "ol", labelKey: "notes.editor.block.orderedList", glyph: "1.", kind: "orderedList", cmd: (c) => c.toggleOrderedList(), on: (n) => n.type.name === "orderedList" },
   { id: "todo", labelKey: "notes.editor.block.todoList", glyph: "☐", kind: "taskList", cmd: (c) => c.toggleTaskList(), on: (n) => n.type.name === "taskList" },
-  { id: "quote", labelKey: "notes.editor.block.quote", glyph: "❝", kind: "text", cmd: (c) => c.toggleBlockquote(), then: (c) => c.toggleBlockquote(), on: (n) => n.type.name === "blockquote" },
-  { id: "code", labelKey: "notes.editor.block.code", glyph: "</>", kind: "text", cmd: (c) => c.toggleCodeBlock(), then: (c) => c.toggleCodeBlock(), on: (n) => n.type.name === "codeBlock" && !isPseudocode(n.attrs.language) },
-  { id: "pseudocode", labelKey: "notes.editor.block.pseudocode", glyph: "ƒ", kind: "text", cmd: (c) => c.setCodeBlock({ language: "pseudocode" }), then: (c) => c.setCodeBlock({ language: "pseudocode" }), on: (n) => n.type.name === "codeBlock" && isPseudocode(n.attrs.language) },
+  { id: "quote", labelKey: "notes.editor.block.quote", glyph: "❝", kind: "text", cmd: (c) => c.toggleBlockquote(), after: (c) => c.toggleBlockquote(), on: (n) => n.type.name === "blockquote" },
+  { id: "code", labelKey: "notes.editor.block.code", glyph: "</>", kind: "text", cmd: (c) => c.toggleCodeBlock(), after: (c) => c.toggleCodeBlock(), on: (n) => n.type.name === "codeBlock" && !isPseudocode(n.attrs.language) },
+  { id: "pseudocode", labelKey: "notes.editor.block.pseudocode", glyph: "ƒ", kind: "text", cmd: (c) => c.setCodeBlock({ language: "pseudocode" }), after: (c) => c.setCodeBlock({ language: "pseudocode" }), on: (n) => n.type.name === "codeBlock" && isPseudocode(n.attrs.language) },
   { id: "toggle", labelKey: "notes.editor.block.toggle", glyph: "▸", kind: "text", cmd: (c) => c, toggle: null, on: (n) => n.type.name === "details" && !toggleLevel(n) },
   ...([1, 2, 3] as const).map((level) => ({ id: `th${level}`, labelKey: "notes.editor.block.toggleHeading", level, glyph: `▸H${level}`, kind: "text" as const, cmd: (c: ChainedCommands) => c, toggle: level, on: (n: PMNode) => n.type.name === "details" && toggleLevel(n) === level })),
 ];
@@ -192,7 +192,7 @@ function turnToggle(editor: Editor, pos: number, node: PMNode, t: (typeof TURN_I
   if (node.type.name === "details") {
     if (t.toggle !== undefined) return setToggleAt(editor, pos, t.toggle);
     if (!untoggle(editor, pos)) return;
-    return turnBlock(editor, t.kind, t.cmd, undefined, t.then);
+    return turnBlock(editor, t.kind, t.cmd, undefined, t.after);
   }
   turnLineToToggle(editor, t.toggle ?? null);
 }
@@ -319,7 +319,7 @@ export function BlockMenu({ editor }: { editor: Editor }) {
               const on = turn.on(kindOf);
               const label = turn.level !== undefined ? t(turn.labelKey, { level: turn.level }) : t(turn.labelKey);
               return (
-                <button key={turn.id} type="button" title={label} aria-pressed={on} onMouseDown={stop} onClick={run(() => (selectInside(editor, pos), on ? undefined : isToggle || turn.toggle !== undefined ? turnToggle(editor, pos, node, turn) : node.isTextblock || isItem ? turnBlock(editor, turn.kind, turn.cmd, undefined, turn.then) : turn.cmd(editor.chain().focus()).run()))} className={cn("note-bm-turn", on && "is-on")}>
+                <button key={turn.id} type="button" title={label} aria-pressed={on} onMouseDown={stop} onClick={run(() => (selectInside(editor, pos), on ? undefined : isToggle || turn.toggle !== undefined ? turnToggle(editor, pos, node, turn) : node.isTextblock || isItem ? turnBlock(editor, turn.kind, turn.cmd, undefined, turn.after) : turn.cmd(editor.chain().focus()).run()))} className={cn("note-bm-turn", on && "is-on")}>
                   <span className="note-bm-glyph">{turn.glyph}</span>
                   <span className="truncate">{label}</span>
                 </button>

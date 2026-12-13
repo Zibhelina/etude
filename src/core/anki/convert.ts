@@ -591,7 +591,7 @@ function planCard(
     return { itemId, face, state: 0, due: new Date().toISOString(), stability: 0, difficulty: 0, elapsedDays: 0, scheduledDays: 0, reps: 0, lapses: 0, learningSteps: 0, lastReview: null, suspended: false, buriedUntil: null, reviews };
   }
 
-  let row: CardRow = { ...empty };
+  const row: CardRow = { ...empty };
   for (const r of log) {
     const next = sched.schedule(row, r.rating as 1 | 2 | 3 | 4, r.ts, cfg).next;
     reviews.push({
@@ -602,7 +602,7 @@ function planCard(
       cardBefore: JSON.stringify(row),
       dueAfter: next.due,
     });
-    row = { ...row, ...next };
+    Object.assign(row, next);
   }
 
   const state = card.type === 2 ? 2 : card.type === 3 ? 3 : card.type === 1 ? 1 : 0;

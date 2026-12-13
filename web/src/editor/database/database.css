@@ -20,7 +20,9 @@
 .db-ui button:disabled { cursor:default;opacity:.55; }
 .db-ui :is(button,summary):hover:not(:disabled) { color:var(--foreground);background:var(--hover); }
 .db-ui button:is([data-active=true],[aria-pressed=true],[aria-expanded=true]):not(:disabled) { color:var(--accent);background:var(--active); }
-.db-ui.db-peek-head button[aria-pressed=true]:not(:hover) { color:var(--foreground);background:none; }
+.db-ui.db-peek-head button[aria-pressed=true]:not(:hover),
+.db-ui .db-date-head > button[aria-pressed=true]:not(:hover) { color:var(--foreground);background:none; }
+.db-ui .db-date-head > button[aria-pressed=true]:hover { color:var(--foreground);background:var(--hover); }
 .db-ui button:active:not(:disabled) { transform:scale(.97); }
 .db-ui :is(button,summary,[role=button],input,textarea,select):focus-visible { outline:2px solid var(--primary);outline-offset:-2px; }
 .db-ui :is(input:not([type=checkbox],[type=file]),textarea,select) {
@@ -64,10 +66,13 @@
 .db-tabs,.db-tab,.db-tools,.db-split {display:flex;align-items:center}
 .db-tabs[hidden] {display:none}
 .db-tabs {min-width:0;overflow:auto;scrollbar-width:none;gap:3px;margin-left:-8px}
-.db-tab {flex:none;border-radius:9999px;gap:0}
+.db-tab {flex:none;border-radius:9999px;gap:0;transition:background 145ms}
+.db-tab:hover {background:var(--hover)}
 .db-ui .db-tabs button {border-radius:9999px;min-height:max(var(--touch),34px);padding:0 12px;font-size:14px;font-weight:500;letter-spacing:-.015em;gap:7px}
 .db-ui .db-tabs button[aria-selected=true] {color:var(--foreground);font-weight:570}
-.db-tab[data-active=true],.db-tabs > button[aria-selected=true] {background:color-mix(in oklab,var(--foreground) 6%,transparent)}
+.db-tab[data-active=true],.db-tabs > button[aria-selected=true] {background:color-mix(in oklab,var(--foreground) 7%,transparent)}
+.db-tab[data-active=true]:hover {background:color-mix(in oklab,var(--foreground) 11%,transparent)}
+.db-ui .db-tab button:is(:hover,[aria-expanded=true],[aria-pressed=true]):not(:disabled) {background:none;color:var(--foreground)}
 .db-ui .db-tab button[aria-label] {min-width:20px;padding:0 7px 0 0}
 .db-ui .db-tab button[aria-selected=true]:not(:last-child) {padding-right:5px}
 .db-ui .db-tabs>button[aria-label] {padding:0 8px}

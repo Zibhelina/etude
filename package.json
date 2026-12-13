@@ -69,6 +69,7 @@
     "site": "node site/build.ts",
     "site:serve": "node site/tools/serve.mjs",
     "test:wasm": "ETUDE_SQL=wasm node --test \"test/**/*.test.ts\"",
+    "test:fuzz": "bash test/fuzz/run.sh",
     "build:browser": "node src/browser/tools/build-frame.mjs && vite build --config src/browser/vite.config.ts"
   },
   "dependencies": {

@@ -492,8 +492,11 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     return () => window.clearInterval(id);
   }, [studyPrefs.showCardTimer, phase, card?.cardId, card?.seed, retry?.count]);
 
+  // resetCard invalidates the outgoing frame immediately. Its messages and shortcuts
+  // can still arrive after busy clears but before React commits the replacement.
+  const cardGen = cardGenRef.current;
   const onSubmit = useCallback(async (answer: unknown) => {
-    if (!card || busy.current || phase !== "answer") return;
+    if (cardGen !== cardGenRef.current || !card || busy.current || phase !== "answer") return;
     busy.current = true;
     setElapsedSec(Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000)));
     setPhase("grading");
@@ -547,7 +550,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     } finally {
       busy.current = false;
     }
-  }, [card, phase, practice, askFeedback, noAi]);
+  }, [cardGen, card, phase, practice, askFeedback, noAi]);
 
   const focused = focus || (!!card?.fitScreen && fitFocus);
   const bare = focused && !!card && phase !== "done" && phase !== "loading";
@@ -631,7 +634,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   }, [batch, guideActive]);
 
   const rate = useCallback(async (rating: Rating | 0) => {
-    if (!card || phase !== "result" || busy.current) return;
+    if (cardGen !== cardGenRef.current || !card || phase !== "result" || busy.current) return;
     busy.current = true;
     if (studyPrefsRef.current.audioInterruptOnAnswer) {
       frame.current?.stopAudio();
@@ -696,7 +699,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     } finally {
       busy.current = false;
     }
-  }, [card, phase, attemptId, practice, applyNextResult, currentKey, paper, bare, scope.warmup, t, fmtNumber, batch, load, fetchNext, loadFailed, recordReview, result, feedback, retry]);
+  }, [cardGen, card, phase, attemptId, practice, applyNextResult, currentKey, paper, bare, scope.warmup, t, fmtNumber, batch, load, fetchNext, loadFailed, recordReview, result, feedback, retry]);
 
   // Start the fly-off once the leaving card is pinned where it was.
   useLayoutEffect(() => {

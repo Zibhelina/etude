@@ -85,7 +85,7 @@ export function NotionImportDialog({ notes, onClose, beforeImport, onImported }:
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && busy !== "import") onClose(); }}>
-      <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] gap-5 rounded-[18px] max-w-[490px]" aria-describedby={undefined} showCloseButton={busy !== "import"}>
+      <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] gap-5 rounded-[18px] max-w-[490px] !bg-card !backdrop-blur-none border-[var(--et-tile-border)]" aria-describedby={undefined} showCloseButton={busy !== "import"}>
         <DialogHeader>
           <DialogTitle className="text-[19px] font-semibold tracking-tight">{t("notes.notion.import")}</DialogTitle>
         </DialogHeader>

@@ -129,12 +129,12 @@
 }
 
 .db-inline .db-ui {font-size:13px}
-.db-ui.db-pop,.db-ui.db-dialog,.db-bulk,.db-peek,.db-dialog {
-  background:var(--et-glass-bg);border:1px solid var(--et-glass-border);box-shadow:var(--et-glass-shadow);
-  backdrop-filter:blur(18px) saturate(155%);-webkit-backdrop-filter:blur(18px) saturate(155%);
+.db-ui.db-pop,.db-ui.db-dialog,.db-bulk,.db-peek,.db-dialog,.et-glass-dialog.db-dialog {
+  background:var(--card);border:1px solid var(--et-tile-border);box-shadow:var(--et-glass-shadow);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
 }
 .db-ui.db-pop,.db-dialog {display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:12px;max-height:min(80dvh,var(--radix-popover-content-available-height,90dvh));overflow:auto;overscroll-behavior:contain;width:min(310px,calc(100vw - 20px));z-index:105}
-.db-ui.db-pop {background:var(--et-glass-bg-strong)}
+.db-ui.db-pop {background:var(--card)}
 .db-ui.db-pop button {border-radius:6px;font-size:14px;font-weight:440}
 .db-ui.db-pop button svg {color:var(--quiet)}
 .db-ui.db-pop.db-wide {width:min(520px,calc(100vw - 20px))}
@@ -356,7 +356,7 @@
 .db-checklist .db-check-group~label {padding-left:18px}
 .db-checklist .db-check-group[data-group=in_progress] {color:var(--kb-blue)}
 .db-checklist .db-check-group[data-group=complete] {color:var(--kb-teal)}
-.db-starter {flex:none;width:min(310px,100%);align-self:flex-start;position:sticky;top:0;z-index:4;max-height:100%;overflow:visible;padding:10px;background:var(--et-glass-bg-strong);border:1px solid var(--et-glass-border);border-radius:13px;box-shadow:var(--et-glass-shadow);backdrop-filter:blur(18px) saturate(145%)}
+.db-starter {flex:none;width:min(310px,100%);align-self:flex-start;position:sticky;top:0;z-index:4;max-height:100%;overflow:visible;padding:10px;background:var(--card);border:1px solid var(--et-tile-border);border-radius:13px;box-shadow:var(--et-glass-shadow)}
 .db-starter>.db-line {padding-left:9px;margin-bottom:6px}
 .db-starter-search {margin-bottom:8px;width:100%;font-size:13.5px;min-height:34px}
 .db-starter-item {position:relative}

@@ -128,6 +128,13 @@ function parseContentLine(line: string): ContentLine | null {
 
 /** Parses an RFC 5545 ISO-8601 duration such as `PT1H30M`, `-PT15M`, `P2D`, `-P1W`. */
 export function parseIcsDuration(raw: string): { sign: 1 | -1; ms: number; days: number } | null {
+  const duration = durationParts(raw);
+  if (!duration) return null;
+  const { sign, ms, days } = duration;
+  return { sign, ms, days };
+}
+
+function durationParts(raw: string) {
   const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i.exec(raw.trim());
   if (!m) return null;
   const [, sgn, w, d, h, mi, s] = m;
@@ -140,7 +147,8 @@ export function parseIcsDuration(raw: string): { sign: 1 | -1; ms: number; days:
   const secs = Number(s ?? 0);
   const totalDays = weeks * 7 + days;
   const ms = ((totalDays * 24 + hours) * 60 + mins) * 60_000 + secs * 1000;
-  return { sign, ms, days: totalDays + (hours > 0 || mins > 0 || secs > 0 ? 1 : 0) };
+  if (!Number.isSafeInteger(ms)) return null;
+  return { sign, ms, nominalDays: totalDays, days: totalDays + (hours > 0 || mins > 0 || secs > 0 ? 1 : 0) };
 }
 
 function parseIcsDateToken(
@@ -224,7 +232,7 @@ export function parseIcs(text: string, opts: { requireComplete?: boolean } = {})
     url: string;
     dtstart: { value: string; allDay: boolean; timezone: string } | null;
     dtend: { value: string; allDay: boolean; timezone: string } | null;
-    duration: { sign: 1 | -1; ms: number; days: number } | null;
+    duration: ReturnType<typeof durationParts>;
     rrule: string | null;
     exdates: string[];
     recurrenceId: string | null;
@@ -274,7 +282,17 @@ export function parseIcs(text: string, opts: { requireComplete?: boolean } = {})
       if (allDay) {
         endAt = addDays(startAt, Math.max(1, cur.duration.days));
       } else {
-        endAt = new Date(new Date(startAt).getTime() + cur.duration.ms).toISOString();
+        // RFC 5545 adds days in wall time before adding elapsed hours, minutes and seconds.
+        const { ms, nominalDays } = cur.duration;
+        let base = Date.parse(startAt);
+        if (nominalDays) {
+          const zone = cur.dtstart.timezone;
+          const wall = utcToWallClock(base, zone);
+          base = wallClockToUtc({ ...wall, day: wall.day + nominalDays }, zone);
+        }
+        const end = new Date(base + (ms - nominalDays * 86_400_000));
+        if (!Number.isFinite(end.getTime())) throw new EtudeError("invalid calendar duration", 400);
+        endAt = end.toISOString();
       }
     } else {
       endAt = allDay ? addDays(startAt, 1) : startAt;
@@ -393,7 +411,7 @@ export function parseIcs(text: string, opts: { requireComplete?: boolean } = {})
         cur.dtend = parseIcsDateToken(value, params, calTz);
         break;
       case "DURATION":
-        cur.duration = parseIcsDuration(value);
+        cur.duration = durationParts(value);
         break;
       case "RRULE": {
         const rule = value.trim().replace(/^RRULE:/i, "").toUpperCase();
@@ -670,10 +688,13 @@ async function defaultDnsLookup(hostname: string): Promise<{ address: string; fa
 
 /** Validates a subscription URL and resolves its DNS records to block private/internal targets (SSRF guard). */
 export async function assertSafeSubscriptionUrl(rawUrl: string, opts: { lookup?: DnsLookupFn } = {}): Promise<URL> {
+  return (await resolveSubscription(rawUrl, opts.lookup)).url;
+}
+
+async function resolveSubscription(rawUrl: string, resolve: DnsLookupFn = defaultDnsLookup) {
   const u = parseSubscriptionUrl(rawUrl);
   const host = u.hostname.toLowerCase().replace(/\.$/, "").replace(/^\[|\]$/g, "");
-  if (parseIpv4(host) || host.includes(":")) return u;
-  const resolve = opts.lookup ?? defaultDnsLookup;
+  if (parseIpv4(host) || host.includes(":")) return { url: u, records: [{ address: host, family: host.includes(":") ? 6 : 4 }] };
   let records: { address: string; family: number }[];
   try {
     records = await resolve(host);
@@ -688,7 +709,32 @@ export async function assertSafeSubscriptionUrl(rawUrl: string, opts: { lookup?:
       throw new EtudeError(`subscription host "${host}" resolved to a blocked private/internal IP`, 400);
     }
   }
-  return u;
+  return { url: u, records };
+}
+
+type FeedResponse = Pick<Response, "status" | "ok" | "headers" | "body">;
+
+/** Use the validated addresses for the connection itself, retaining the URL host for HTTP and TLS. */
+function requestFeed(target: Awaited<ReturnType<typeof resolveSubscription>>, signal: AbortSignal, headers: Record<string, string>): Promise<FeedResponse> {
+  const { url, records } = target;
+  const http = url.protocol === "https:" ? process.getBuiltinModule("node:https") : process.getBuiltinModule("node:http");
+  const { Readable } = process.getBuiltinModule("node:stream");
+  return new Promise((resolve, reject) => {
+    const options: import("node:http").RequestOptions = {
+      agent: false, signal, headers,
+      lookup: (_host, opts, done) => {
+        if (opts.all) done(null, records);
+        else done(null, records[0].address, records[0].family);
+      },
+    };
+    http.get(url, options, (res) => {
+      const status = res.statusCode ?? 0;
+      const headers = new Headers();
+      if (res.headers.location) headers.set("location", res.headers.location);
+      if (res.headers["content-length"]) headers.set("content-length", res.headers["content-length"]);
+      resolve({ status, ok: status >= 200 && status < 300, headers, body: Readable.toWeb(res) as Response["body"] });
+    }).on("error", reject);
+  });
 }
 
 /**
@@ -714,30 +760,29 @@ export async function fetchSubscribedIcs(
   const timeoutMs = opts.timeoutMs ?? DEFAULT_SYNC_TIMEOUT_MS;
   const maxBytes = opts.maxBytes ?? MAX_ICS_BYTES;
   const maxRedirects = opts.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
-  const fetchFn = opts.fetchImpl ?? fetch;
-
-  const deadline = Date.now() + timeoutMs;
+  const signal = AbortSignal.timeout(Math.max(0, timeoutMs));
+  const timedOut = () => new EtudeError("calendar subscription request timed out", 504);
+  const failure = (err: unknown) => signal.aborted || (err as Error).name === "TimeoutError"
+    ? timedOut() : new EtudeError(`calendar subscription fetch failed: ${(err as Error).message}`, 502);
   let current = rawUrl;
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
-    const safeUrl = await assertSafeSubscriptionUrl(current, { lookup: opts.lookup });
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) throw new EtudeError("calendar subscription request timed out", 504);
-
-    let res: Response;
+    if (signal.aborted || timeoutMs <= 0) throw timedOut();
+    let onTimeout: () => void;
+    const timeout = new Promise<never>((_, reject) => {
+      onTimeout = () => reject(timedOut());
+      signal.addEventListener("abort", onTimeout, { once: true });
+    });
+    const target = await Promise.race([resolveSubscription(current, opts.lookup), timeout])
+      .finally(() => signal.removeEventListener("abort", onTimeout));
+    const headers = { Accept: "text/calendar, text/plain;q=0.9, */*;q=0.1", "User-Agent": "Etude-Calendar/1.0" };
+    let res: FeedResponse;
     try {
-      res = await fetchFn(safeUrl.toString(), {
-        method: "GET",
-        redirect: "manual",
-        headers: {
-          Accept: "text/calendar, text/plain;q=0.9, */*;q=0.1",
-          "User-Agent": "Etude-Calendar/1.0",
-        },
-        signal: AbortSignal.timeout(remaining),
-      });
+      res = opts.fetchImpl
+        ? await opts.fetchImpl(target.url.toString(), { method: "GET", redirect: "manual", headers, signal })
+        : await requestFeed(target, signal, headers);
     } catch (err) {
-      const msg = (err as Error).name === "TimeoutError" ? "calendar subscription request timed out" : `calendar subscription fetch failed: ${(err as Error).message}`;
-      throw new EtudeError(msg, (err as Error).name === "TimeoutError" ? 504 : 502);
+      throw failure(err);
     }
 
     if (res.status >= 300 && res.status < 400) {
@@ -745,7 +790,11 @@ export async function fetchSubscribedIcs(
       const loc = res.headers.get("location");
       if (!loc) throw new EtudeError(`calendar subscription redirect (${res.status}) missing Location header`, 502);
       if (hop === maxRedirects) throw new EtudeError(`calendar subscription exceeded ${maxRedirects} redirects`, 502);
-      current = new URL(normalizeSubscriptionUrl(loc), safeUrl).toString();
+      try {
+        current = new URL(normalizeSubscriptionUrl(loc), target.url).toString();
+      } catch {
+        throw new EtudeError("invalid calendar subscription redirect", 502);
+      }
       continue;
     }
 
@@ -775,6 +824,9 @@ export async function fetchSubscribedIcs(
         }
         chunks.push(value);
       }
+    } catch (err) {
+      if (err instanceof EtudeError) throw err;
+      throw failure(err);
     } finally {
       reader.releaseLock();
     }

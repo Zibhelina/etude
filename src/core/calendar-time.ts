@@ -162,7 +162,7 @@ export function utcToWallClock(ms: number, tz: string): WallClock {
 
 /**
  * Converts wall-clock fields in `tz` (or host local time when `tz` is empty) to UTC epoch ms.
- * Performs two offset-refinement steps so DST spring-forward/fall-back transitions resolve cleanly.
+ * Start with the earlier offset so a repeated time picks its first occurrence and a gap rolls forward.
  */
 export function wallClockToUtc(w: WallClock, tz: string): number {
   const resolved = tz ? resolveTimezone(tz) : null;
@@ -171,12 +171,15 @@ export function wallClockToUtc(w: WallClock, tz: string): number {
     return new Date(w.year, w.month - 1, w.day, w.hour, w.minute, w.second, 0).getTime();
   }
   const target = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
-  let guess = target;
+  let guess = target - 36 * 3_600_000;
+  let previous = NaN;
   for (let i = 0; i < 3; i++) {
     const got = utcToWallClock(guess, resolved);
     const gotMs = Date.UTC(got.year, got.month - 1, got.day, got.hour, got.minute, got.second);
     const diff = target - gotMs;
     if (diff === 0) break;
+    if (guess + diff === previous) return Math.max(guess, previous);
+    previous = guess;
     guess += diff;
   }
   return guess;

@@ -212,7 +212,10 @@ export function patchDoc(doc: DocNode, old: string, neu: string, opts: { all?: b
   // Group the hits by the run of blocks each one spans; overlapping runs merge.
   const runs: { from: number; to: number; hits: number[] }[] = [];
   for (const h of hits) {
-    const from = blockAt(h), to = blockAt(h + old.length - 1);
+    const from = blockAt(h);
+    let to = blockAt(h + old.length - 1);
+    // A match ending in the separator also touches the following block.
+    if (h + old.length > starts[to] + md[to].length) to++;
     const last = runs[runs.length - 1];
     if (last && from <= last.to) (last.to = Math.max(last.to, to)), last.hits.push(h);
     else runs.push({ from, to, hits: [h] });

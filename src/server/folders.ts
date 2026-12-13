@@ -158,9 +158,13 @@ export function folderRoutes(app: Hono, etude: Etude, body: <T = any>(c: Context
     if (!id) return next();
     const b = await body(c);
     let at = id;
-    if (typeof b.content === "string") F().write(at, b.content, { base: b.base });
+    const page = b.doc !== undefined || b.scene !== undefined || b.board !== undefined || b.pageTitle !== undefined || b.icon !== undefined || b.look !== undefined;
+    if (b.content !== undefined) {
+      if (typeof b.content !== "string" || page) throw new EtudeError("file content must be text and cannot be combined with page fields");
+      F().write(at, b.content, { base: b.base });
+    }
     // A page kept as a file: its document, own title (pageTitle), icon or look. `title` renames the file.
-    if (b.doc !== undefined || b.scene !== undefined || b.board !== undefined || b.pageTitle !== undefined || b.icon !== undefined || b.look !== undefined) F().writePage(at, { doc: b.doc, scene: b.scene, board: b.board, title: b.pageTitle, icon: b.icon, look: b.look }, { base: b.base });
+    if (page) F().writePage(at, { doc: b.doc, scene: b.scene, board: b.board, title: b.pageTitle, icon: b.icon, look: b.look }, { base: b.base });
     if (typeof b.title === "string") at = F().rename(at, b.title).id;
     return c.json(F().get(at));
   });

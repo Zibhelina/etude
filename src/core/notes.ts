@@ -313,6 +313,18 @@ export function docFromText(text: string): DocNode {
 
 const now = () => new Date().toISOString();
 
+// A note's updated stamp also serves as the optimistic concurrency token.
+function nextRevision(previous: string): string {
+  const last = Date.parse(previous);
+  const time = Date.now();
+  return new Date(last >= time ? last + 1 : time).toISOString();
+}
+
+function emptyPage(doc: DocNode): boolean {
+  return (doc.content ?? []).every((b) => b.type === "paragraph" &&
+    (b.content ?? []).every((n) => n.type === "hardBreak" || (n.type === "text" && !n.text?.trim())));
+}
+
 /** A block cut down for a preview: long text shortened, long lists, tables and nested content capped. */
 function trimBlock(n: DocNode, depth: number): DocNode {
   const out: DocNode = { type: n.type };
@@ -406,10 +418,11 @@ export class Notes {
   list(opts: { archived?: boolean } = {}): NoteSummary[] {
     const rows = this.db.all(
       `SELECT n.id, n.kind, n.parent_id, n.title, n.icon, n.look, n.position, n.archived, n.created, n.updated, n.pinned, n.opened,
-              (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.archived = 0) AS children, (trim(n.text) = '') AS empty
+              (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.archived = 0) AS children, (trim(n.text) = '') AS empty,
+              CASE WHEN n.kind = 'page' AND trim(n.text) = '' THEN n.doc END AS blank_doc
          FROM notes n WHERE n.archived = ? ORDER BY n.position, n.created`,
       opts.archived ? 1 : 0,
-    ).map(row);
+    ).map((r) => r.blank_doc ? { ...row(r), empty: emptyPage(JSON.parse(r.blank_doc)) } : row(r));
     this.annotate(rows, null);
     if (opts.archived) return rows;
     const by = new Map<string | null, NoteSummary[]>();
@@ -453,7 +466,10 @@ export class Notes {
       id,
     );
     if (!r) throw new EtudeError(`no note "${id}"`, 404);
-    return { ...this.annotate([row(r)])[0], doc: JSON.parse(r.doc), text: r.text, scene: r.kind === "canvas" ? (r.scene ? JSON.parse(r.scene) : emptyScene()) : null, file: r.kind === "pdf" ? (r.file ?? null) : null, content: hasContent(kindOf(r.kind)) ? String(r.text ?? "") : null, board: r.kind === "kanban" ? (r.scene ? JSON.parse(r.scene) : emptyBoard()) : null };
+    const doc = JSON.parse(r.doc);
+    const summary = row(r);
+    if (summary.kind === "page" && summary.empty) summary.empty = emptyPage(doc);
+    return { ...this.annotate([summary])[0], doc, text: r.text, scene: r.kind === "canvas" ? (r.scene ? JSON.parse(r.scene) : emptyScene()) : null, file: r.kind === "pdf" ? (r.file ?? null) : null, content: hasContent(kindOf(r.kind)) ? String(r.text ?? "") : null, board: r.kind === "kanban" ? (r.scene ? JSON.parse(r.scene) : emptyBoard()) : null };
   }
 
   /** Lightweight timestamp lookup without loading or JSON-parsing the note body or canvas scene. */
@@ -571,10 +587,16 @@ export class Notes {
     throw new EtudeError(`no note "${ref}"`, 404);
   }
 
+  private checkParent(id: string) {
+    const parent = this.db.get("SELECT archived FROM notes WHERE id = ?", id);
+    if (!parent) throw new EtudeError(`no note "${id}"`, 404);
+    if (parent.archived) throw new EtudeError("restore the parent from the archive first", 409);
+  }
+
   create(input: { title?: string; parentId?: string | null; doc?: unknown; icon?: string | null; look?: unknown; after?: string | null; kind?: NoteKind; scene?: unknown; file?: unknown; content?: unknown; board?: unknown; template?: KanbanTemplate | string[] } = {}): Note {
     return this.db.tx(() => {
       const parent = input.parentId || null;
-      if (parent) this.get(parent);
+      if (parent) this.checkParent(parent);
       this.guard([parent]);
       const kind = checkKind(input.kind);
       if (kind === "folder" && input.doc !== undefined) throw new EtudeError("a folder holds pages; it has no body of its own");
@@ -641,7 +663,7 @@ export class Notes {
       if (patch.kind !== undefined) {
         const kind = checkKind(patch.kind);
         // A page becomes a folder only when there's nothing written in it, so nothing gets hidden.
-        if (kind === "folder" && cur.kind === "page" && (cur.text.trim() || patch.doc !== undefined)) throw new EtudeError("only an empty page can become a folder");
+        if (kind === "folder" && cur.kind === "page" && (!cur.empty || patch.doc !== undefined)) throw new EtudeError("only an empty page can become a folder");
         if (kind !== cur.kind) sets.push("kind = ?"), vals.push(kind);
       }
       if (patch.doc !== undefined && (patch.kind ?? cur.kind) === "folder") throw new EtudeError("a folder holds pages; it has no body of its own");
@@ -671,7 +693,7 @@ export class Notes {
       }
       if (!sets.length) return this.get(id);
       sets.push("updated = ?");
-      vals.push(now());
+      vals.push(nextRevision(cur.updated));
       this.db.run(`UPDATE notes SET ${sets.join(", ")} WHERE id = ?`, ...vals, id);
       if (validatedDoc) this.writeLinks(id, validatedDoc);
       if (board) this.writeLinks(id, boardDocs(board));
@@ -685,6 +707,7 @@ export class Notes {
     return this.db.tx(() => {
       const n = this.get(id);
       const parent = parentId || null;
+      if (parent) this.checkParent(parent);
       this.guard([id, parent]);
       if (parent) {
         const seen = new Set<string>();
@@ -699,7 +722,7 @@ export class Notes {
       sibs.splice(at, 0, id);
       this.db.run("UPDATE notes SET parent_id = ? WHERE id = ?", parent, id);
       sibs.forEach((s, i) => this.db.run("UPDATE notes SET position = ? WHERE id = ?", i, s));
-      if (n.parentId !== parent) this.db.run("UPDATE notes SET updated = ? WHERE id = ?", now(), id);
+      if (n.parentId !== parent) this.db.run("UPDATE notes SET updated = ? WHERE id = ?", nextRevision(n.updated), id);
       return this.get(id);
     });
   }
@@ -797,7 +820,7 @@ export class Notes {
     for (const { from_id } of from) {
       const s = shared.get(from_id);
       if (s && (s.readonly || shared.get(id)?.space !== s.space)) continue;
-      const r = this.db.get("SELECT kind, doc, scene FROM notes WHERE id = ?", from_id);
+      const r = this.db.get("SELECT kind, doc, scene, updated FROM notes WHERE id = ?", from_id);
       if (!r) continue;
       // A board's links are on its cards' pages.
       if (r.kind === "kanban" && r.scene) {
@@ -805,14 +828,14 @@ export class Notes {
         let changed = false;
         for (const c of Object.values(board.cards)) if (resolveLinks(c.doc, (t) => (t.toLowerCase() === title.toLowerCase() ? id : null))) changed = true;
         if (changed) {
-          this.db.run("UPDATE notes SET scene = ? WHERE id = ?", JSON.stringify(board), from_id);
+          this.db.run("UPDATE notes SET scene = ?, updated = ? WHERE id = ?", JSON.stringify(board), nextRevision(r.updated), from_id);
           this.writeLinks(from_id, boardDocs(board));
         }
         continue;
       }
       const doc = JSON.parse(r.doc) as DocNode;
       if (resolveLinks(doc, (t) => (t.toLowerCase() === title.toLowerCase() ? id : null))) {
-        this.db.run("UPDATE notes SET doc = ? WHERE id = ?", JSON.stringify(doc), from_id);
+        this.db.run("UPDATE notes SET doc = ?, updated = ? WHERE id = ?", JSON.stringify(doc), nextRevision(r.updated), from_id);
         this.writeLinks(from_id, doc);
       }
     }
@@ -917,7 +940,14 @@ export class Notes {
         }
         return fid;
       };
-      const made: { id: string; text: string }[] = [];
+      const made: { id: string; text: string; where: string[] }[] = [];
+      const paths = new Map<string, string>();
+      const remember = (segs: string[], id: string) => {
+        const path = segs.join("/").toLowerCase();
+        paths.set(path, id);
+        const stem = path.replace(/\.(md|markdown|txt|pdf)$/, "");
+        if (!paths.has(stem)) paths.set(stem, id);
+      };
       const pageIds = new Set<string>();
       const sorted = md.map((f, i) => ({ f, segs: parts[i].slice(common) })).sort((a, b) => a.segs.join("/").localeCompare(b.segs.join("/"), undefined, { numeric: true }));
       let codeFiles = 0;
@@ -941,11 +971,17 @@ export class Notes {
           id = this.create({ title, parentId: folder(where) }).id;
           folders.set(key, id);
           ids.push(id);
-          pageIds.add(id);
         }
+        // A second file with the same stem must not replace a queued page's body.
+        if (pageIds.has(id)) {
+          id = this.create({ title: segs[segs.length - 1], parentId: folder(where) }).id;
+          ids.push(id);
+        }
+        pageIds.add(id);
         // A folder that got its own note (Folder/Folder.md, or A.md beside A/) is a page that holds pages.
         this.db.run("UPDATE notes SET kind = 'page' WHERE id = ?", id);
-        made.push({ id, text: f.text });
+        remember(segs, id);
+        made.push({ id, text: f.text, where });
       }
       // PDFs in the folders become PDF notes where they sit, so [[links]] to them resolve too.
       pdfs.forEach((f, i) => {
@@ -953,6 +989,7 @@ export class Notes {
         const n = this.create({ title: segs[segs.length - 1].replace(/\.pdf$/i, ""), parentId: folder(segs.slice(0, -1)), kind: "pdf", file: f.file });
         ids.push(n.id);
         pageIds.add(n.id);
+        remember(segs, n.id);
       });
       const titles = this.byTitle();
       const media = opts.media ?? {};
@@ -960,9 +997,16 @@ export class Notes {
       let links = 0, unresolved = 0;
       for (const m of made) {
         const doc = markdownToDoc(m.text, {
-          page: (t) => {
+          page: (t, path = t) => {
+            const parts = split(path.toLowerCase());
+            const relative = path.startsWith("/") ? [] : [...m.where];
+            for (const part of parts) {
+              if (part === "..") relative.pop();
+              else if (part !== ".") relative.push(part);
+            }
             const last = t.split("/").pop()!.toLowerCase();
-            const id = titles.get(last) ?? titles.get(last.replace(/\.pdf$/, "")) ?? null;
+            const id = paths.get(relative.join("/").toLowerCase()) ?? paths.get(parts.join("/")) ??
+              titles.get(last) ?? titles.get(last.replace(/\.pdf$/, "")) ?? null;
             id ? links++ : unresolved++;
             return id;
           },
@@ -992,7 +1036,9 @@ export class Notes {
     const file = kind === "pdf" ? checkPdfFile(s.file) : null;
     const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : docText(doc as DocNode);
     const cols = { kind, title: cleanTitle(s.title), icon: cleanIcon(s.icon), look: lookJson(s.look), archived: s.archived ? 1 : 0, doc: JSON.stringify(doc), scene: scene ? JSON.stringify(scene) : board ? JSON.stringify(board) : null, file, text, updated: now() };
-    if (this.db.get("SELECT 1 FROM notes WHERE id = ?", id)) {
+    const previous = this.db.get("SELECT updated FROM notes WHERE id = ?", id);
+    if (previous) {
+      cols.updated = nextRevision(previous.updated);
       const set: Record<string, string | number | null> = { ...cols, ...(s.parentId !== undefined ? { parent_id: s.parentId } : {}), ...(s.position !== undefined ? { position: Math.trunc(s.position) || 0 } : {}) };
       this.db.run(`UPDATE notes SET ${Object.keys(set).map((k) => `${k} = ?`).join(", ")} WHERE id = ?`, ...Object.values(set), id);
     } else {

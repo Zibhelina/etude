@@ -92,12 +92,13 @@ export function checkBoard(raw: unknown, checkDoc: (d: unknown) => DocNode): Kan
   const labels: KanbanLabel[] = [];
   const seenLabel = new Set<string>();
   for (const l of Array.isArray(b.labels) ? b.labels : []) {
-    if (!l || typeof l !== "object" || !ID.test(String(l.id)) || seenLabel.has(l.id)) continue;
+    if (!l || typeof l !== "object" || typeof l.id !== "string" || !ID.test(l.id) || seenLabel.has(l.id)) continue;
     seenLabel.add(l.id);
     labels.push({ id: l.id, name: text(l.name, 60), color: color(l.color, "grey") });
   }
-  const cards: Record<string, KanbanCard> = {};
+  const cards: Record<string, KanbanCard> = Object.create(null);
   const card = (id: string): KanbanCard | null => {
+    if (!Object.hasOwn(cardsIn, id)) return null;
     const c = cardsIn[id];
     if (!c || typeof c !== "object") return null;
     const t = now();
@@ -117,7 +118,7 @@ export function checkBoard(raw: unknown, checkDoc: (d: unknown) => DocNode): Kan
   const seenCol = new Set<string>();
   for (const c of b.columns) {
     if (!c || typeof c !== "object") throw new EtudeError("each column is { id, name, cards }");
-    const id = ID.test(String(c.id)) && !seenCol.has(c.id) ? String(c.id) : kanbanId();
+    const id = typeof c.id === "string" && ID.test(c.id) && !seenCol.has(c.id) ? c.id : kanbanId();
     seenCol.add(id);
     const lim = c.limit == null || c.limit === "" || Number(c.limit) === 0 ? null : Math.trunc(Number(c.limit));
     if (lim !== null && !(lim >= 1 && lim <= 999)) throw new EtudeError("a column's limit is 1 to 999 cards (or none)");
@@ -191,7 +192,7 @@ export function findColumn(b: KanbanBoard, ref: string): KanbanColumn {
 /** A card by id, or by exact title when exactly one card has it. */
 export function findCard(b: KanbanBoard, ref: string): KanbanCard {
   const r = String(ref).trim();
-  if (b.cards[r]) return b.cards[r];
+  if (Object.hasOwn(b.cards, r)) return b.cards[r];
   const hits = Object.values(b.cards).filter((c) => c.title.toLowerCase() === r.toLowerCase());
   if (hits.length === 1) return hits[0];
   if (hits.length > 1) throw new EtudeError(`${hits.length} cards are called "${ref}": use the id`, 409);

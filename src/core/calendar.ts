@@ -207,7 +207,7 @@ export interface ParsedRRule {
   freq: RRuleFreq;
   interval: number;
   count: number | null;
-  until: string | null; // YYYYMMDD or YYYYMMDDTHHMMSSZ
+  until: string | null; // YYYYMMDD or YYYYMMDDTHHMMSS with optional UTC suffix
   byDay: ByDayRule[] | null;
   byMonthDay: number[] | null;
   byMonth: number[] | null;
@@ -306,6 +306,11 @@ function normalizeExdates(raw: unknown, allDay: boolean): string[] {
   return [...out].sort();
 }
 
+function defaultTimedStart(day: string, timezone?: string): string {
+  const wall = { ...parseDay(day), hour: 9, minute: 0, second: 0 };
+  return new Date(wallClockToUtc(wall, normalizeTimezone(timezone, false))).toISOString();
+}
+
 function normalizeTimezone(raw: unknown, allDay: boolean): string {
   if (allDay || raw === undefined || raw === null) return "";
   const s = String(raw).trim();
@@ -367,7 +372,11 @@ export function parseRRule(raw: string): ParsedRRule {
       if (!isValidDay(u)) throw new EtudeError(`invalid rrule UNTIL date: "${u}"`, 400);
       until = u.replace(/-/g, "");
     } else if (/^\d{8}T\d{6}Z?$/.test(u)) {
-      until = u.endsWith("Z") ? u : `${u}Z`;
+      if (!isValidDay(`${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`) ||
+          Number(u.slice(9, 11)) > 23 || Number(u.slice(11, 13)) > 59 || Number(u.slice(13, 15)) > 59) {
+        throw new EtudeError(`invalid rrule UNTIL value: "${u}"`, 400);
+      }
+      until = u;
     } else {
       const ms = Date.parse(u);
       if (!Number.isFinite(ms)) throw new EtudeError(`invalid rrule UNTIL value: "${u}"`, 400);
@@ -436,15 +445,17 @@ function normalizeRRule(raw: unknown): string | null {
   return serializeRRule(parseRRule(s));
 }
 
-function untilLimit(until: string | null, allDay: boolean): { day: string | null; ms: number | null } {
+function untilLimit(until: string | null, timezone: string): { day: string | null; ms: number | null } {
   if (!until) return { day: null, ms: null };
   if (/^\d{8}$/.test(until)) {
     const day = `${until.slice(0, 4)}-${until.slice(4, 6)}-${until.slice(6, 8)}`;
-    return { day, ms: allDay ? null : Date.UTC(Number(until.slice(0, 4)), Number(until.slice(4, 6)) - 1, Number(until.slice(6, 8)), 23, 59, 59, 999) };
+    return { day, ms: null };
   }
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/.exec(until);
   if (!m) return { day: null, ms: null };
-  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
+  const [, year, month, day, hour, minute, second] = m.map(Number);
+  const ms = until.endsWith("Z") ? Date.UTC(year, month - 1, day, hour, minute, second)
+    : wallClockToUtc({ year, month, day, hour, minute, second }, timezone);
   return { day: `${m[1]}-${m[2]}-${m[3]}`, ms };
 }
 
@@ -603,7 +614,7 @@ export function expandRRule(
     return [];
   }
 
-  const until = untilLimit(rule.until, event.allDay);
+  const until = untilLimit(rule.until, event.timezone);
   const out: ExpandedSlot[] = [];
   let generatedCount = 0;
   let iterations = 0;
@@ -651,6 +662,7 @@ export function expandRRule(
   /** Returns `false` when iteration should stop completely (COUNT, UNTIL, range end, or maxOcc reached). */
   const considerDay = (dayKey: string): boolean => {
     if (dayKey < masterStartDay) return true;
+    if (until.ms === null && until.day && dayKey > until.day) return false;
     if (event.allDay) {
       if (until.day && dayKey > until.day) return false;
       if (dayKey >= bounds.endDay) return false;
@@ -665,12 +677,18 @@ export function expandRRule(
     }
 
     const p = parseDay(dayKey);
-    const occStartMs =
+    // The original instant can be the second occurrence of a repeated local time.
+    const occStartMs = dayKey === masterStartDay ? masterStartMs :
       wallClockToUtc(
         { year: p.year, month: p.month, day: p.day, hour: startWall.hour, minute: startWall.minute, second: startWall.second },
         tz,
       ) + masterStartSubSecMs;
     if (occStartMs < masterStartMs) return true;
+    // A recurrence in a spring-forward gap does not exist or count toward COUNT.
+    if (dayKey !== masterStartDay) {
+      const wall = utcToWallClock(occStartMs, tz);
+      if (wall.day !== p.day || wall.hour !== startWall.hour || wall.minute !== startWall.minute) return true;
+    }
     if (until.ms !== null && occStartMs > until.ms) return false;
     if (occStartMs >= bounds.rangeEndMs && dayKey > scanEndDay) return false;
     generatedCount++;
@@ -781,15 +799,20 @@ export function expandRRule(
       if (yearFirst > scanEndDay) break;
       if (untilWallDay && yearFirst > untilWallDay) break;
 
-      if (!rule.byMonth && rule.byDay && !rule.byMonthDay) {
+      if (!rule.byMonth && rule.byDay) {
         for (const dayKey of yearByDayCandidates(year, rule.byDay)) {
           if (dayKey > scanEndDay) break outerYearly;
+          if (rule.byMonthDay) {
+            const p = parseDay(dayKey);
+            const dim = daysInMonth(year, p.month);
+            if (!rule.byMonthDay.some((d) => (d > 0 ? d : dim + 1 + d) === p.day)) continue;
+          }
           if (!considerDay(dayKey)) break outerYearly;
         }
         continue;
       }
 
-      const months = rule.byMonth ?? [startWall.month];
+      const months = rule.byMonth ?? (rule.byMonthDay ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [startWall.month]);
       for (const month of months) {
         const monthFirst = formatDay(year, month, 1);
         if (monthFirst > scanEndDay) break outerYearly;
@@ -1310,8 +1333,7 @@ export class CalendarStore {
         if (patch.startAt === undefined) nextStartRaw = localDayKey(new Date(target.startAt));
         if (patch.endAt === undefined) nextEndRaw = addDays(nextStartRaw.slice(0, 10), 1);
       } else {
-        if (patch.startAt === undefined) nextStartRaw = new Date(localDayStartMs(target.startAt) + 9 * 3_600_000).toISOString();
-        if (patch.endAt === undefined) nextEndRaw = new Date(Date.parse(nextStartRaw) + 3_600_000).toISOString();
+        if (patch.startAt === undefined) nextStartRaw = defaultTimedStart(target.startAt, patch.timezone);
       }
     } else if (nextEndRaw === undefined) {
       if (patch.startAt !== undefined) {
@@ -1487,7 +1509,7 @@ export class CalendarStore {
             ? occKey
             : nextAllDay
               ? localDayKey(new Date(occKey))
-              : new Date(localDayStartMs(occKey) + 9 * 3_600_000).toISOString();
+              : defaultTimedStart(occKey, patch.timezone);
         }
         if (nextEnd === undefined) {
           nextEnd = nextAllDay === target.allDay
@@ -1498,7 +1520,7 @@ export class CalendarStore {
               : defaultEnd
             : nextAllDay
               ? addDays(nextStart.slice(0, 10), 1)
-              : new Date(Date.parse(nextStart) + 3_600_000).toISOString();
+              : undefined;
         }
         return this.createEvent({
           calendarId: destCalId,
@@ -1566,7 +1588,7 @@ export class CalendarStore {
         ? occKey
         : nextAllDay
           ? localDayKey(new Date(occKey))
-          : new Date(localDayStartMs(occKey) + 9 * 3_600_000).toISOString();
+          : defaultTimedStart(occKey, patch.timezone);
       const nextStart = patch.startAt ?? defaultStart;
       const nextEnd =
         patch.endAt ??

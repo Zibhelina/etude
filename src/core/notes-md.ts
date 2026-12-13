@@ -17,7 +17,7 @@ type Mark = { type: string; attrs?: Record<string, unknown> };
 /** How a [[link]] or an embedded image gets resolved while converting. */
 export interface MdContext {
   /** A page id for a link target title (case-insensitive), or null to keep it as an unresolved link. */
-  page?(title: string): string | null;
+  page?(title: string, path?: string): string | null;
   /** A served media URL for an image path as written, or null when the file isn't available. */
   media?(path: string): string | null;
 }
@@ -109,7 +109,7 @@ function inline(tokens: Token[] | undefined, marks: Mark[], ctx: MdContext): Doc
         out.push(...inline((t as Tokens.Del).tokens, [...marks, { type: "strike" }], ctx));
         break;
       case "codespan":
-        out.push(...text(decode((t as Tokens.Codespan).text), [...marks, { type: "code" }]));
+        out.push(...text((t as Tokens.Codespan).text, [...marks, { type: "code" }]));
         break;
       case "br":
         out.push({ type: "hardBreak" });
@@ -119,8 +119,9 @@ function inline(tokens: Token[] | undefined, marks: Mark[], ctx: MdContext): Doc
         if (/^(https?:|mailto:)/i.test(l.href)) out.push(...inline(l.tokens, [...marks, { type: "link", attrs: { href: l.href } }], ctx));
         else {
           // A relative link to another markdown file is a page link.
-          const target = safeDecodeUri(l.href.split("#")[0]).replace(/\.md$/i, "").split("/").pop() ?? "";
-          if (target) out.push({ type: "noteLink", attrs: { id: ctx.page?.(target) ?? null, title: target, label: l.text !== target ? l.text : null } });
+          const path = safeDecodeUri(l.href.split("#")[0]);
+          const target = path.replace(/\.md$/i, "").split("/").pop() ?? "";
+          if (target) out.push({ type: "noteLink", attrs: { id: ctx.page?.(target, path) ?? null, title: target, label: l.text !== target ? l.text : null } });
           else out.push(...inline(l.tokens, marks, ctx));
         }
         break;
@@ -382,7 +383,7 @@ function blocks(tokens: Token[], ctx: MdContext): DocNode[] {
 
 /** Splits YAML front matter off a markdown file. */
 export function frontMatter(md: string): { body: string; meta: Record<string, string> } {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(md);
+  const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(md);
   if (!m) return { body: md, meta: {} };
   const meta: Record<string, string> = {};
   for (const line of m[1].split(/\r?\n/)) {
@@ -497,9 +498,10 @@ function blockMd(n: DocNode, indent = ""): string {
         .map((li, i) => {
           const mark = li.attrs?.checked ? "x" : li.attrs?.partial ? "/" : " ";
           const bullet = n.type === "orderedList" ? `${Number(n.attrs?.start ?? 1) + i}.` : n.type === "taskList" ? `- [${mark}]` : "-";
-          const parts = (li.content ?? []).map((k, j) => (j === 0 && k.type === "paragraph" ? inlineMd(k.content) : blockMd(k, indent + "  ")));
+          const continuation = indent + " ".repeat(n.type === "orderedList" ? bullet.length + 1 : 2);
+          const parts = (li.content ?? []).map((k, j) => (j === 0 && k.type === "paragraph" ? inlineMd(k.content) : blockMd(k, continuation)));
           const [first, ...rest] = parts;
-          return [`${indent}${bullet} ${first ?? ""}`, ...rest.map((r) => (r.startsWith(indent + "  ") ? r : r.split("\n").map((l) => indent + "  " + l).join("\n")))].join("\n");
+          return [`${indent}${bullet} ${first ?? ""}`, ...rest.map((r) => (r.startsWith(continuation) ? r : r.split("\n").map((l) => continuation + l).join("\n")))].join("\n");
         })
         .join("\n");
     default:

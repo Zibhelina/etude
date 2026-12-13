@@ -178,9 +178,12 @@ const touch = (e: El) => {
 function route(s: CanvasScene, el: El, spec: ElementSpec) {
   if (spec.from || spec.to) {
     const A = spec.from ? byId(s, spec.from) : null, B = spec.to ? byId(s, spec.to) : null;
-    const target = (E: El | null, fallback: [number, number]) => (E ? centre(E) : fallback);
-    const start = A ? edgePoint(A, ...target(B, [spec.x ?? 0, spec.y ?? 0])) : [spec.x ?? 0, spec.y ?? 0];
-    const end = B ? edgePoint(B, ...target(A, start as [number, number])) : [start[0] + (spec.width ?? 200), start[1] + (spec.height ?? 0)];
+    // When a bound shape moves, the other free end stays where it was drawn.
+    const last = el.points?.at(-1);
+    const freeEnd: [number, number] | null = last ? [el.x + last[0], el.y + last[1]] : null;
+    const origin: [number, number] = [spec.x ?? el.x, spec.y ?? el.y];
+    const start = A ? edgePoint(A, ...(B ? centre(B) : freeEnd ?? origin)) : origin;
+    const end = B ? edgePoint(B, ...(A ? centre(A) : start)) : freeEnd ?? [start[0] + (spec.width ?? 200), start[1] + (spec.height ?? 0)];
     el.x = start[0];
     el.y = start[1];
     el.points = [[0, 0], [end[0] - start[0], end[1] - start[1]]];
@@ -252,8 +255,9 @@ export function editElement(scene: CanvasScene, id: string, patch: ElementPatch)
   // The label of a shape is edited through the shape, and the other way round.
   const label = () => live(s).find((e) => e.type === "text" && e.containerId === el.id);
   if (el.type === "text" && el.containerId && (patch.x !== undefined || patch.y !== undefined || patch.dx !== undefined || patch.dy !== undefined || patch.width !== undefined || patch.height !== undefined)) el = byId(s, el.containerId);
-  const movedShapes = new Set<El>([el]);
+  const movedShapes = new Set<El>();
   const moveBy = (dx: number, dy: number) => {
+    movedShapes.add(el);
     el.x += dx;
     el.y += dy;
     const t = label();
@@ -298,14 +302,16 @@ export function editElement(scene: CanvasScene, id: string, patch: ElementPatch)
       const other = end && live(s).find((e) => e.id === end.elementId);
       if (other) (other.boundElements = (other.boundElements ?? []).filter((b: any) => b.id !== el.id)), touch(other);
     }
-    if (patch.points && patch.from === undefined && patch.to === undefined) {
+    const from = patch.from ?? el.startBinding?.elementId;
+    const to = patch.to ?? el.endBinding?.elementId;
+    if ((!from && !to) || (patch.points && patch.from === undefined && patch.to === undefined)) {
       el.startBinding = null;
       el.endBinding = null;
       route(s, el, { points: patch.points, x: el.x, y: el.y });
     } else {
       route(s, el, {
-        from: patch.from !== undefined ? (patch.from || undefined) : el.startBinding?.elementId,
-        to: patch.to !== undefined ? (patch.to || undefined) : el.endBinding?.elementId,
+        from,
+        to,
         points: patch.points,
         x: el.x,
         y: el.y,
@@ -339,8 +345,10 @@ export function editElement(scene: CanvasScene, id: string, patch: ElementPatch)
     if (patch.align !== undefined) el.textAlign = patch.align;
     const m = measure(el.text, el.fontSize);
     if (!el.containerId) (el.width = m.width), (el.height = m.height);
+    else placeLabel(el, byId(s, el.containerId));
   }
   if (patch.width !== undefined || patch.height !== undefined) {
+    movedShapes.add(el);
     const t = label();
     if (t) placeLabel(t, el), touch(t);
   }

@@ -12,6 +12,7 @@ import {
 } from "../web/src/lib/note-layout.ts";
 import {
   dispatchWorkbenchNav,
+  drawerForPath,
   findBestChatTab,
   findBestDocTab,
   findExistingStartTab,
@@ -25,6 +26,7 @@ import {
   planSidebarClick,
   registerWorkbenchNav,
   shouldShowPaneTabs,
+  visibleDockedDrawer,
 } from "../web/src/lib/workbench-nav.ts";
 import {
   computeEtudexStatus,
@@ -451,5 +453,29 @@ describe("planCloseLastTab & nav bridge", () => {
     } finally {
       registerWorkbenchNav(null);
     }
+  });
+});
+
+describe("room-scoped docked drawer visibility", () => {
+  it("maps only Notebook and Etudex routes to their respective drawers", () => {
+    assert.equal(drawerForPath("/notes"), "notes");
+    assert.equal(drawerForPath("/agents"), "agents");
+    assert.equal(drawerForPath("/etudex"), "agents");
+    for (const p of ["/start", "/", "/browse", "/stats", "/agenda", "/archive", "/types", "/market", "/settings", "/study"]) {
+      assert.equal(drawerForPath(p), null);
+    }
+  });
+
+  it("hides Notebook and Etudex docked drawers on all other pages", () => {
+    assert.equal(visibleDockedDrawer("notes", "/notes"), "notes");
+    assert.equal(visibleDockedDrawer("agents", "/agents"), "agents");
+    assert.equal(visibleDockedDrawer("agents", "/etudex"), "agents");
+    assert.equal(visibleDockedDrawer("notes", "/agents"), null);
+    assert.equal(visibleDockedDrawer("agents", "/notes"), null);
+    assert.equal(visibleDockedDrawer("notes", "/start"), null);
+    assert.equal(visibleDockedDrawer("agents", "/start"), null);
+    assert.equal(visibleDockedDrawer("notes", "/browse"), null);
+    assert.equal(visibleDockedDrawer("agents", "/"), null);
+    assert.equal(visibleDockedDrawer(null, "/notes"), null);
   });
 });

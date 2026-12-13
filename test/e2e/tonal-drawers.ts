@@ -70,21 +70,23 @@ try {
   await tree.getByText("Experiments").click();
   await tree.getByText("Pendulum period").waitFor();
   assert.equal(await page.locator(`.note-row[data-note-row="${nested.id}"]`).count(), 1);
-  // Active row keeps its primary tint on hover, and a docked drawer yields `/` on Browse.
+  // Active row keeps its primary tint on hover.
   const activeRow = page.locator(`.note-row[data-note-row="${nested.id}"]`);
   await activeRow.click();
   await page.locator(`.note-row.is-on[data-note-row="${nested.id}"]`).waitFor();
   const activeBgIdle = await activeRow.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor);
   await activeRow.hover();
   assert.equal(await activeRow.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor), activeBgIdle);
+  // Leaving Notebook for another page hides the Notebook sidebar, so Browse stays clean and owns `/`.
   await page.locator("nav").getByRole("button", { name: "Browse" }).click();
-  await page.locator('[data-sidebar-dock="notes"]').waitFor();
   const browseSearch = page.locator(".browse-search input");
   await browseSearch.waitFor();
+  assert.equal(await page.locator("[data-sidebar-dock]").count(), 0);
   await page.keyboard.press("/");
-  assert.equal(await search.evaluate((el: HTMLElement) => el === document.activeElement), false);
   assert.equal(await browseSearch.evaluate((el: HTMLElement) => el === document.activeElement), true);
+  // Returning to Notebook restores its docked sidebar.
   await page.locator('[data-sidebar-flyout-trigger="notes"]').click();
+  await page.locator('[data-sidebar-dock="notes"]').waitFor();
   await tree.waitFor();
   for (const [label, kind] of [["Folder", "folder"], ["Page", "page"], ["Canvas", "canvas"], ["Board", "kanban"]]) {
     const created = page.waitForResponse((r: any) => r.url() === `${base}/api/notes` && r.request().method() === "POST");
@@ -106,6 +108,18 @@ try {
   assert.deepEqual(await chats.locator("[data-chat-title]").allTextContents(), ["Quill review"]);
   await bar.getByText("All", { exact: true }).click();
   assert.equal(await chats.count(), 5);
+  // Leaving Etudex for Home hides the Etudex sidebar, and returning restores it.
+  await page.locator("nav").getByRole("button", { name: "Home" }).click();
+  await page.locator('[data-app-room="/start"]').waitFor();
+  assert.equal(await page.locator("[data-sidebar-dock]").count(), 0);
+  await page.locator('[data-sidebar-flyout-trigger="agents"]').click();
+  await page.locator('[data-sidebar-dock="agents"]').waitFor();
+  // Pinning Notebook from Home opens Notebook instead of docking onto Home.
+  await page.locator("nav").getByRole("button", { name: "Home" }).click();
+  await page.locator('[data-app-room="/start"]').waitFor();
+  assert.equal(await page.locator("[data-sidebar-dock]").count(), 0);
+  await peekAndPin("notes");
+  assert.equal(new URL(page.url()).pathname, "/notes");
   await page.goto(`${base}/notes?device=phone`);
   await page.locator('[data-device="phone"] [data-note-row]').first().waitFor();
   assert.equal(await page.locator(".drawer-search").count(), 0);

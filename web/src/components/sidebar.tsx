@@ -72,7 +72,7 @@ import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, NOTE_PICK_EVENT, SHOW_CHA
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { startDragResize } from "@/lib/drag-resize";
 import { useWorkbenchStatus } from "@/lib/workbench-status";
-import { isEtudexPath, isNotesPath, planSidebarClick, type SidebarClickIntent } from "@/lib/workbench-nav";
+import { drawerForPath, isEtudexPath, isNotesPath, planSidebarClick, visibleDockedDrawer, type SidebarClickIntent } from "@/lib/workbench-nav";
 
 type Item = { to: string; label: string; labelKey?: string; beta?: boolean; icon: (p: { className?: string }) => React.ReactNode; match(p: string): boolean };
 
@@ -382,6 +382,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   // - Pin inside the peek header (or Ctrl+Shift+S): docks side-by-side beside the main sidebar without overlapping.
   type DrawerKind = SidebarDrawerKind;
   const docked = useDockedDrawer();
+  const roomDrawer = drawerForPath(path);
+  const visibleDocked = visibleDockedDrawer(docked, path);
 
   const [peek, setPeek] = useState<DrawerKind | null>(null);
   const [peekMounted, setPeekMounted] = useState<DrawerKind | null>(null);
@@ -398,7 +400,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       window.removeEventListener("etude:zoom", resize);
     };
   }, []);
-  const maxDrawerWidth = drawerLimit(viewport, shown, !!docked);
+  const maxDrawerWidth = drawerLimit(viewport, shown, !!visibleDocked);
   const drawerWidth = Math.min(preferredDrawerWidth, maxDrawerWidth);
   const drawerWidthRef = useRef<number>(drawerWidth);
   drawerWidthRef.current = drawerWidth;
@@ -430,9 +432,13 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   const anchorRef = useRef<{ x: number; y: number } | null>(null);
   const openTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
-  const dockedRef = useRef<DrawerKind | null>(null);
+  const visibleDockedRef = useRef<DrawerKind | null>(null);
+  const roomDrawerRef = useRef<DrawerKind | null>(roomDrawer);
+  const roomDockRef = useRef<Record<DrawerKind, boolean>>({ notes: false, agents: false });
+  const prevRoomRef = useRef<DrawerKind | null>(roomDrawer);
   const peekStateRef = useRef<DrawerKind | null>(null);
-  dockedRef.current = docked;
+  visibleDockedRef.current = visibleDocked;
+  roomDrawerRef.current = roomDrawer;
   peekStateRef.current = peek;
 
   const clearTimers = useCallback(() => {
@@ -481,6 +487,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   const closeDock = useCallback(() => {
     clearTimers();
     pulseShellMotion(220);
+    const activeKind = visibleDockedRef.current ?? roomDrawerRef.current;
+    if (activeKind) roomDockRef.current[activeKind] = false;
     setDockedDrawer(null);
   }, [clearTimers]);
 
@@ -492,14 +500,19 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       setPeek(null);
       setPeekMounted(null);
       setPeekVisible(false);
+      roomDockRef.current[kind] = true;
       setDockedDrawer(kind);
+      // Docked Notebook/Etudex sidebars belong strictly to their own page; pinning from elsewhere opens that room.
+      if (roomDrawerRef.current !== kind) {
+        navigate(kind === "notes" ? "/notes" : "/agents", { top: true });
+      }
     },
     [clearTimers],
   );
 
   const toggleDock = useCallback(
     (kind: DrawerKind) => {
-      if (dockedRef.current === kind) closeDock();
+      if (visibleDockedRef.current === kind) closeDock();
       else dockDrawer(kind);
     },
     [closeDock, dockDrawer],
@@ -538,7 +551,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
 
   const schedulePeekOpen = useCallback((kind: DrawerKind, e: React.MouseEvent) => {
     // Never spawn a hover peek on top of an already-docked drawer or during sidebar drag-reorder.
-    if (dockedRef.current || isNavDraggingRef.current) return;
+    if (visibleDockedRef.current || isNavDraggingRef.current) return;
     cancelPeekClose();
     if (peekStateRef.current === kind) {
       cancelPeekOpen();
@@ -552,7 +565,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     const delay = peekStateRef.current ? 45 : 105;
     openTimerRef.current = window.setTimeout(() => {
       openTimerRef.current = null;
-      if (dockedRef.current) return;
+      if (visibleDockedRef.current) return;
       anchorRef.current = pt;
       cancelPeekClose();
       setPeek(kind);
@@ -670,7 +683,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
               switchTimer = window.setTimeout(() => {
                 switchTimer = null;
                 switchTarget = null;
-                if (dockedRef.current) return;
+                if (visibleDockedRef.current) return;
                 anchorRef.current = snap;
                 cancelPeekClose();
                 setPeek(otherKind);
@@ -728,13 +741,46 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     if (peek && hiddenSet.has(peek === "notes" ? "/notes" : "/agents")) closePeek();
   }, [hiddenSet, peek, closePeek]);
 
+  // Keep docked drawers strictly scoped to their own room (Notebook on /notes, Etudex on /agents|/etudex,
+  // neither on other pages) while remembering each room's open/closed preference when returning.
+  useLayoutEffect(() => {
+    const prevRoom = prevRoomRef.current;
+    prevRoomRef.current = roomDrawer;
+    if (prevRoom !== roomDrawer) {
+      closePeek();
+      if (!roomDrawer) {
+        if (docked !== null) setDockedDrawer(null);
+      } else if (docked === roomDrawer) {
+        roomDockRef.current[roomDrawer] = true;
+      } else if (roomDockRef.current[roomDrawer]) {
+        setDockedDrawer(roomDrawer);
+      } else if (docked !== null) {
+        setDockedDrawer(null);
+      }
+      return;
+    }
+    if (roomDrawer) {
+      if (docked === roomDrawer) roomDockRef.current[roomDrawer] = true;
+      else if (docked === null) roomDockRef.current[roomDrawer] = false;
+      else {
+        roomDockRef.current[docked] = true;
+        setDockedDrawer(roomDockRef.current[roomDrawer] ? roomDrawer : null);
+      }
+    } else if (docked !== null) {
+      roomDockRef.current[docked] = true;
+      setDockedDrawer(null);
+    }
+  }, [roomDrawer, docked, closePeek]);
+
   // A remote pages command and a pin click both change the same dock.
   useLayoutEffect(() => {
-    if (docked) {
+    if (visibleDocked) {
       closePeek();
       maybeFoldForNarrowDock();
-    } else maybeRestoreAfterDock();
-  }, [docked, closePeek, maybeFoldForNarrowDock, maybeRestoreAfterDock]);
+    } else if (!(roomDrawer && roomDockRef.current[roomDrawer])) {
+      maybeRestoreAfterDock();
+    }
+  }, [visibleDocked, roomDrawer, closePeek, maybeFoldForNarrowDock, maybeRestoreAfterDock]);
   useEffect(() => () => setDockedDrawer(null), []);
   const updateShellOffset = useCallback((sbW: number, drawW: number) => {
     const root = sidebarRef.current?.closest<HTMLElement>("[data-shell-root]");
@@ -743,8 +789,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   }, []);
 
   useLayoutEffect(() => {
-    updateShellOffset(shown, docked ? drawerWidth : 0);
-  }, [shown, docked, drawerWidth, updateShellOffset]);
+    updateShellOffset(shown, visibleDocked ? drawerWidth : 0);
+  }, [shown, visibleDocked, drawerWidth, updateShellOffset]);
 
   // Ctrl+Shift+S from a docked chat or topbar drawer toggle toggles the corresponding docked drawer.
   useEffect(() => {
@@ -971,8 +1017,6 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     closePeek();
     const action = planSidebarClick({ route, intent, currentPath: path });
     if (action.kind === "toggle-drawer") return toggleDock(action.drawer);
-    if (route === "/notes" && dockedRef.current === "agents") dockDrawer("notes");
-    else if (route === "/agents" && dockedRef.current === "notes") dockDrawer("agents");
     if (action.kind === "open-screen-side" && openScreen(action.route, "side")) return;
     if ((action.kind === "open-start" || action.kind === "open-new-chat") && openScreen(route, action.mode)) return;
     navigate(shellDestination(route), { top: true });
@@ -999,7 +1043,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
           collapsed={collapsed}
           width={width}
           onToggle={onToggle}
-          onLiveWidth={(w) => updateShellOffset(w, dockedRef.current ? drawerWidthRef.current : 0)}
+          onLiveWidth={(w) => updateShellOffset(w, visibleDockedRef.current ? drawerWidthRef.current : 0)}
         />
       )}
       <div className="relative mb-3.5 h-10 shrink-0">
@@ -1167,7 +1211,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
           const isNotes = n.to === "/notes";
           const isAgents = n.to === "/agents";
           const drawerKind: DrawerKind | null = isNotes ? "notes" : isAgents ? "agents" : null;
-          const drawerOn = drawerKind !== null && (docked === drawerKind || peek === drawerKind);
+          const drawerOn = drawerKind !== null && (visibleDocked === drawerKind || peek === drawerKind);
           const itemLabel = n.labelKey ? t(n.labelKey) : n.label;
           const tipLabel =
             isNotes && !onNotes && wbStatus.openDocs > 0
@@ -1277,7 +1321,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
                   const hasBadge =
                     (isNotes && !onNotes && wbStatus.openDocs > 0) ||
                     (isAgents && !onEtudex && (wbStatus.busyChats > 0 || wbStatus.openChats > 0));
-                  return docked === drawerKind ? (
+                  return visibleDocked === drawerKind ? (
                     <ChevronLeft
                       aria-hidden
                       data-sidebar-drawer-chevron={drawerKind}
@@ -1306,10 +1350,10 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
           );
           return (
             <div key={entryKey} className="contents">
-              <Tip show={collapsed && !peek && !docked && !dragState} label={tipLabel}>
+              <Tip show={collapsed && !peek && !visibleDocked && !dragState} label={tipLabel}>
                 {isNotes ? (
                   <NotesMenu
-                    docked={docked === "notes"}
+                    docked={visibleDocked === "notes"}
                     onToggleDock={() => toggleDock("notes")}
                     label={itemLabel}
                     onOpenMenu={closePeek}
@@ -1387,15 +1431,15 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       )}
 
     {/* Docked (clicked/pinned) drawer: commits layout width synchronously on click so tabs shift immediately. */}
-    {docked && (
+    {visibleDocked && (
       <div
         ref={dockSlotRef}
-        data-sidebar-dock={docked}
+        data-sidebar-dock={visibleDocked}
         style={{ ["--drawer-w" as string]: `${drawerWidth}px` }}
         className="sb-dock-slot is-open hidden desktop:flex"
       >
         <div className="sb-dock-card">
-          {renderDrawerBody(docked, true)}
+          {renderDrawerBody(visibleDocked, true)}
         </div>
         <DrawerResizeGrip
           targetRef={dockSlotRef}
@@ -1410,7 +1454,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     )}
 
     {/* Hover-peek drawer: floats cleanly BELOW the top tab bar and stays open until cursor actually leaves. */}
-    {peekMounted && !docked &&
+    {peekMounted && !visibleDocked &&
       createPortal(
         <div
           ref={peekRef}

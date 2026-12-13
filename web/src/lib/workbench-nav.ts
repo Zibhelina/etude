@@ -15,6 +15,20 @@ const SCREEN_PREFIX = "screen:";
 export const isNotesPath = (path: string): boolean => path === "/notes";
 export const isEtudexPath = (path: string): boolean => path === "/agents" || path === "/etudex";
 export const isWorkbenchPath = (path: string): boolean => isNotesPath(path) || isEtudexPath(path);
+export type RoomDrawerKind = "notes" | "agents";
+
+/** Which docked sidebar drawer (if any) belongs to the given route. */
+export function drawerForPath(path: string): RoomDrawerKind | null {
+  if (isNotesPath(path)) return "notes";
+  if (isEtudexPath(path)) return "agents";
+  return null;
+}
+
+/** A docked Notebook or Etudex drawer may only appear on its own page, never on other pages. */
+export function visibleDockedDrawer(docked: RoomDrawerKind | null, path: string): RoomDrawerKind | null {
+  if (!docked) return null;
+  return drawerForPath(path) === docked ? docked : null;
+}
 export const isStartTabId = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(START_PREFIX);
 export const isChatTabId = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(CHAT_PREFIX);
 export const isScreenTabId = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(SCREEN_PREFIX);

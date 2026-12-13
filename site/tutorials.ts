@@ -33,7 +33,7 @@ export function tutorials(site: string, lang: string) {
     }
     const captions = has(".en.vtt") ? `<track kind="captions" srclang="en" label="English" src="${base}.en.vtt">` : "";
     const poster = has(".webp") ? ` poster="${base}.webp"` : "";
-    const video = has(".mp4") ? `<video controls playsinline preload="metadata" aria-label="${name}" src="${base}.mp4"${poster}>${captions}</video>` : "";
+    const video = has(".mp4") ? `<video controls playsinline preload="none" aria-label="${name}" src="${base}.mp4"${poster}>${captions}</video>` : "";
     links.push(`<li><a href="#${id}">${name}</a></li>`);
     articles.push(`<article id="${id}"><h2>${name}</h2>${video}${text}</article>`);
   }

@@ -1,31 +1,16 @@
-Com a coleção vazia, você pode criar seu primeiro flashcard na tela inicial. Não precisa de conta, conexão com IA nem de um baralho pronto.
+Comece com um baralho existente. No vídeo usamos **Spanish**, mas você pode escolher outro. Não precisa de conta nem de IA.
 
 ### Escreva os dois lados
 
-Coloque uma pergunta por cartão. Assim fica mais fácil decidir se você acertou.
+1. Abra **Baralhos**, selecione o baralho e entre em **Cartões**.
+2. Clique em **Adicionar** ao lado da busca. Escolha um cartão individual do tipo básico.
+3. Escreva “Como se diz lua em espanhol?” na pergunta e *luna* na resposta.
+4. Clique em **Add & finish** para salvar e voltar ao baralho ou em **Add & next** para criar outro cartão.
 
-| Campo | Exemplo |
-| --- | --- |
-| Pergunta | Como se diz lua em espanhol? |
-| Resposta | luna |
+### Teste sua memória
 
-Deixe o baralho padrão selecionado. Salve e comece a estudar ou adicione outro cartão antes de começar.
-
-### Tente lembrar
-
-O Etude mostra só a pergunta. Pense na resposta ou diga em voz alta. Depois, revele a resposta e compare com o que você lembrou.
+Na confirmação, clique em **Study this card**. Tente lembrar a palavra antes de revelar a resposta. Compare com *luna*.
 
 ### Avalie a resposta
 
-Cada botão mostra quanto tempo falta até a próxima revisão se você escolher aquela opção.
-
-| Escolha | Quando usar |
-| --- | --- |
-| **De novo** | Você errou ou não lembrou. |
-| **Difícil** | Acertou, mas precisou fazer esforço. |
-| **Bom** | Lembrou sem muita dificuldade. |
-| **Fácil** | Soube a resposta na hora. |
-
-Se você só reconheceu *luna* depois de ver a resposta, escolha **De novo**, não **Difícil**. Se lembrou sem ajuda, **Bom** pode ser a melhor opção.
-
-O Etude mostra quando você vai rever o cartão. Ele já está salvo no baralho. Você pode criar outro ou encerrar por aqui.
+Cada botão indica quando você vai rever o cartão. Escolha **De novo** se errou ou só reconheceu a resposta depois de vê-la. Se acertou, escolha **Difícil** quando precisou fazer esforço, **Bom** quando lembrou sem muita dificuldade ou **Fácil** quando soube na hora.

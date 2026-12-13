@@ -1,31 +1,34 @@
-When you open Etude with an empty collection, you can make a flashcard right on **Home**. You don’t need an account, an AI connection, or a deck set up in advance.
+Start with a deck you already have. The example uses **Spanish**, but you can follow along in any deck. You don’t need an account or an AI connection.
 
 ### Write both sides
 
-In **Question**, type what you want to be able to recall. In **Answer**, type what you’ll check yourself against. Keep each card to one question so you can tell whether you got it right.
+1. Open **Decks** and select **Spanish**.
+2. Click the **Cards** tab, then **Add** beside the search box.
+3. Keep **Single** selected. Check that **Deck** says **Spanish** and **Card type** says **Basic**.
+4. Write one question and a short answer:
 
-| Field | Example |
-| --- | --- |
-| Question | How do you say moon in Spanish? |
-| Answer | luna |
+   | Field | Example |
+   | --- | --- |
+   | **Question** | How do you say moon in Spanish? |
+   | **Answer** | luna |
 
-Leave **Deck** set to **My cards**. Click **Save & study** to try the card now, or **Add & next** to write another one first.
+5. Click **Add & finish** to save the card and return to the deck. If you want to write another card first, use **Add & next** instead.
 
-### Test yourself
+### Try the card
 
-Etude shows just the question. Say your answer out loud or think it through before you click **Show answer**. Now compare what you remembered with the back of the card.
+Click **Study this card** in the confirmation at the top of the deck. Think of the Spanish word or say it out loud before clicking **Show answer**. Compare what you remembered with *luna*.
 
 ### Rate your recall
 
-Rate how easily you remembered the answer. Each button shows how long Etude will wait before asking again.
+Each button shows when Etude would ask again. Choose based on how easily you remembered the word.
 
 | Choose | If… |
 | --- | --- |
-| **Again** | You couldn’t recall the answer or got it wrong. |
+| **Again** | You forgot the word or got it wrong. |
 | **Hard** | You got it right, but it took effort. |
 | **Good** | You remembered it without much trouble. |
 | **Easy** | You knew it instantly. |
 
-If you only recognized *luna* after revealing it, choose **Again**, not **Hard**. If you remembered it on your own, **Good** may fit. For example, **Good** might schedule another review in ten minutes. Your times can differ.
+If you recognized *luna* only after you saw it, choose **Again**. In this example, **Good** schedules the next review in ten minutes. Your intervals may differ.
 
-After you rate the card, Etude shows **Next review**. The card is saved in **My cards**. Click **Add another card** to keep writing, or **Done** to finish.
+Etude confirms the card is saved in **Spanish** and shows **Next review**. Click **Done** to finish or **Add another card** to keep writing.

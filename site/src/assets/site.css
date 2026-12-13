@@ -42,7 +42,10 @@
 .wrap.lessons { padding-block: clamp(3rem, 6vw, 6rem); }
 .lessons h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 550; letter-spacing: -.055em; margin: 0 0 2rem; }
 .lesson-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 27%); align-items: start; }
-.lessons nav { grid-column: 2; grid-row: 1; font-size: .95rem; }
+.lessons nav { grid-column: 2; grid-row: 1; font-size: .95rem; position: sticky; top: 5rem; max-height: calc(100dvh - 6rem); overflow-y: auto; }
+.lesson-content a { color: var(--brand); text-decoration: underline; }
+.lesson-content :is(code, blockquote) { overflow-wrap: anywhere; }
+.lesson-content blockquote { margin: 1rem 0; font-style: italic; }
 .lessons ul { list-style: none; padding: 0; margin: 0; }
 .lessons nav li { padding: .65rem 0; border-bottom: 1px solid var(--border); color: var(--secondary-ink); }
 .lessons nav a { color: var(--brand); font-weight: 600; }
@@ -58,7 +61,9 @@
 .lesson-content :is(th, td) { border-bottom: 1px solid var(--border); padding: .5rem .75rem .5rem 0; vertical-align: top; }
 @media (max-width: 760px) {
   .lesson-layout { grid-template-columns: minmax(0, 1fr); }
-  .lessons nav { grid-column: auto; grid-row: 2; }
+  .lessons nav { grid-column: auto; grid-row: 1; position: static; max-height: none; }
+  .lessons nav ul { display: flex; gap: 1rem; overflow-x: auto; }
+  .lessons nav li { flex: none; }
 
 }
 

@@ -1,10 +1,10 @@
-Crie um cartão dentro de uma nota e faça a primeira revisão sem sair da página.
+Você pode estudar uma palavra sem sair da nota. O Etude sugere um baralho para a página.
 
-1. Abra o caderno e crie uma página chamada **Substantivos em espanhol**.
-2. Escreva “Aprenda cada substantivo com seu artigo.” e pressione **Enter**.
-3. Digite `/card` e escolha a opção de criar um cartão com frente e verso.
-4. Na frente, escreva “Como se diz ‘a lua’ em espanhol?”. No verso, escreva *la luna*. Mantenha o baralho sugerido.
-5. Crie o cartão. A pergunta aparece logo abaixo da frase.
-6. Tente lembrar a resposta antes de revelá-la. Compare com *la luna* e avalie o quanto foi fácil lembrar.
+1. Abra **Notas** e crie uma página abaixo da busca. Se for sua primeira nota, clique em **Nova página**.
+2. Dê o título `Spanish nouns`, pressione **Enter** e escreva “Aprenda cada substantivo com seu artigo.”
+3. Na linha seguinte, digite `/card` e escolha **Create card**. Mantenha o formato frente e verso.
+4. Na frente, escreva “Como se diz ‘a lua’ em espanhol?”. No verso, escreva *la luna*. Mantenha o baralho sugerido, `Notes::Spanish nouns`.
+5. Clique em **Make card**. A pergunta aparece logo abaixo da frase.
+6. Tente lembrar a resposta antes de revelá-la. Compare com *la luna* e avalie sua resposta.
 
-O cartão continua na página e também fica disponível no baralho da nota.
+A confirmação **Done: 1 card** indica que você concluiu a revisão. O cartão continua na página e no baralho.

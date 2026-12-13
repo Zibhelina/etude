@@ -2,7 +2,7 @@ Put a study session on your calendar and link it to a deck. When the session sta
 
 ### Pick a time
 
-Open **Agenda** in the sidebar and select **Week**. Click an empty time slot. Try Tuesday at noon. Etude fills in a one-hour block, from noon to 1 p.m.
+Open **Agenda** in the sidebar and select **Week**. Click an empty time slot. In the video, we click Tuesday at noon. Etude fills in a one-hour block, from noon to 1 p.m.
 
 Name the event **Spanish** and check **Starts** and **Ends**. Change the times if you want a shorter session. You can also pick a color to help the block stand out.
 

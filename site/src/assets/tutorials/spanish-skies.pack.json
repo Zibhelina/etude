@@ -1,0 +1,87 @@
+{
+  "etude": "pack/1",
+  "name": "Spanish Skies",
+  "exported": "2026-12-13T10:06:16.763Z",
+  "presets": [],
+  "decks": [
+    {
+      "name": "Spanish Skies",
+      "description": "",
+      "instructions": ""
+    }
+  ],
+  "tags": [],
+  "types": [],
+  "items": [
+    {
+      "id": "sky.sun",
+      "type": "basic",
+      "deck": "Spanish Skies",
+      "tags": [
+        "concept"
+      ],
+      "fields": {
+        "front": "How do you say “sun” in Spanish?",
+        "back": "el sol"
+      },
+      "source": "Spanish Skies",
+      "notes": ""
+    },
+    {
+      "id": "sky.moon",
+      "type": "basic",
+      "deck": "Spanish Skies",
+      "tags": [
+        "concept"
+      ],
+      "fields": {
+        "front": "How do you say “moon” in Spanish?",
+        "back": "la luna"
+      },
+      "source": "Spanish Skies",
+      "notes": ""
+    },
+    {
+      "id": "sky.star",
+      "type": "basic",
+      "deck": "Spanish Skies",
+      "tags": [
+        "concept"
+      ],
+      "fields": {
+        "front": "How do you say “star” in Spanish?",
+        "back": "la estrella"
+      },
+      "source": "Spanish Skies",
+      "notes": ""
+    },
+    {
+      "id": "sky.sky",
+      "type": "basic",
+      "deck": "Spanish Skies",
+      "tags": [
+        "concept"
+      ],
+      "fields": {
+        "front": "How do you say “sky” in Spanish?",
+        "back": "el cielo"
+      },
+      "source": "Spanish Skies",
+      "notes": ""
+    },
+    {
+      "id": "sky.cloud",
+      "type": "basic",
+      "deck": "Spanish Skies",
+      "tags": [
+        "concept"
+      ],
+      "fields": {
+        "front": "How do you say “cloud” in Spanish?",
+        "back": "la nube"
+      },
+      "source": "Spanish Skies",
+      "notes": ""
+    }
+  ]
+}

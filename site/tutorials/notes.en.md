@@ -1,6 +1,6 @@
-Start with an empty notebook in Etude. You don’t need an existing deck. You’ll write a short note, make a two-sided card beneath it, and review it without leaving the page.
+You can practice a new word on the same page as your class notes. In this example, you’ll add a page to your notebook and make a card for *la luna*. Etude suggests a deck for the page, so you don’t have to create one first.
 
-1. Open **Notes** and click **New page**. Type `Spanish nouns` as the title and press **Enter** to move into the page.
+1. Open **Notes** and click **Page** below the notebook search bar. If this is your first note, click **New page** instead. Type `Spanish nouns` as the title and press **Enter** to move into the page.
 2. Write `Learn each noun with its article.` Press **Enter** again to start a fresh line.
 3. Type `/card` and choose **Create card**. Leave **Front and back** selected.
 4. In **Front**, type `Spanish for “the moon”?` In **Back**, type `la luna`. Keep the suggested **Deck**, `Notes::Spanish nouns`.

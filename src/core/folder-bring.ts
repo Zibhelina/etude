@@ -60,7 +60,7 @@ export async function bringIntoNotebook(e: Etude, fileIds: string[], parentId: s
     const p: Planned = { src, parent: up, dir };
     plan.push(p);
     if (dir) {
-      for (const c of e.folders.children(src.id)) walk(c, p);
+      for (const c of e.folders.children(src.id, { forMove: true, countChildren: false })) walk(c, p);
       return;
     }
     if (!(["etude", "markdown", "text", "web", "pdf"] as string[]).includes(src.local.type)) unsupported.push(`${src.local.name} (${src.local.type === "other" ? "not text" : src.local.type})`);

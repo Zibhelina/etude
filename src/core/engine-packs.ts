@@ -1,6 +1,6 @@
 // Pack import/export, Anki package import, paid content filtering, and card-type asset storage helpers.
 // Uses only VFS-supported node:fs operations and canonicalJson from ./util.ts.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openPackage } from "./anki/package.ts";
 import { readCollection } from "./anki/collection.ts";
@@ -28,7 +28,7 @@ export interface PackHost {
   db: Db;
   mediaDir: string;
   dayStartHour(): number;
-  storeMedia(name: string, data: Uint8Array, opts?: { dryRun?: boolean }): { url: string };
+  storeMedia(name: string, data: Uint8Array, opts?: { dryRun?: boolean }): { url: string; path: string; created: boolean };
   saveScheduler(def: SchedulerDef): { result: "created" | "updated" | "unchanged"; scheduler: SchedulerDef };
   savePreset(p: Preset): Preset;
   preset(id: string): Preset;
@@ -147,6 +147,12 @@ function unpackMedia(
 export function importPack(host: PackHost, pack: any, opts: { dryRun?: boolean; ids?: Record<string, string> } = {}) {
   if (!pack || pack.etude !== "pack/1") throw new EtudeError('not an Etude pack (expected "etude": "pack/1")');
   const idOf = (id: string) => (opts.ids && typeof id === "string" && Object.hasOwn(opts.ids, id) ? opts.ids[id] : id);
+  const addedMedia: string[] = [];
+  const store: PackHost["storeMedia"] = (name, data, options) => {
+    const file = host.storeMedia(name, data, options);
+    if (file.created && !options?.dryRun) addedMedia.push(file.path);
+    return file;
+  };
   const report = {
     presets: 0,
     decks: 0,
@@ -187,7 +193,7 @@ export function importPack(host: PackHost, pack: any, opts: { dryRun?: boolean; 
     const base = (host.db.get("SELECT COALESCE(MAX(ord), 0) AS n FROM items")!.n as number) + 1;
     (pack.items ?? []).forEach((it: any, i: number) => {
       try {
-        const fields = unpackMedia((name, data, o) => host.storeMedia(name, data, o), it.fields ?? {}, !!opts.dryRun);
+        const fields = unpackMedia(store, it.fields ?? {}, !!opts.dryRun);
         const r = host.upsertItem({ id: idOf(it.id), type: it.type, deck: it.deck, fields, tags: it.tags ?? [], source: it.source ?? "", notes: it.notes ?? "", archived: !!it.archived }, { ord: base + i });
         report.items[r]++;
       } catch (e) {
@@ -202,6 +208,7 @@ export function importPack(host: PackHost, pack: any, opts: { dryRun?: boolean; 
       if (opts.dryRun) throw new DryRun();
     });
   } catch (e) {
+    for (const path of addedMedia) rmSync(path, { force: true });
     if (!(e instanceof DryRun)) throw e;
   }
   return report;
@@ -326,22 +333,42 @@ export function importAnki(host: PackHost, source: string | Buffer, opts: { dryR
     });
   };
 
+  // SQLite can't roll files back. Keep replaced files beside the import until the database commits.
+  let staging: string | undefined;
+  const undo: (() => void)[] = [];
   try {
     host.db.tx(() => {
       run();
+      if (!opts.dryRun && plan.media.length) {
+        const dir = join(host.mediaDir, "anki");
+        mkdirSync(dir, { recursive: true });
+        if (!lstatSync(dir).isDirectory()) throw new EtudeError("the Anki media folder must be a directory");
+        staging = mkdtempSync(join(dir, ".import-"));
+      }
+      for (const m of plan.media) {
+        const data = m.load();
+        report.media.bytes += data.length;
+        if (!staging) continue;
+        const file = join(host.mediaDir, m.target);
+        const temp = join(staging, "next");
+        writeFileSync(temp, data);
+        if (existsSync(file)) {
+          if (!lstatSync(file).isFile()) throw new EtudeError(`can't replace Anki media "${m.name}"`);
+          const backup = join(staging, String(undo.length));
+          renameSync(file, backup);
+          undo.push(() => renameSync(backup, file));
+        } else undo.push(() => rmSync(file, { force: true }));
+        renameSync(temp, file);
+      }
       if (opts.dryRun) throw new DryRun();
     });
+    undo.length = 0;
   } catch (e) {
+    for (const restore of undo.reverse()) restore();
+    undo.length = 0;
     if (!(e instanceof DryRun)) throw e;
-  }
-  // Files aren't part of the transaction, so a dry run writes none.
-  if (!opts.dryRun) {
-    mkdirSync(join(host.mediaDir, "anki"), { recursive: true });
-    for (const m of plan.media) {
-      const data = m.load();
-      writeFileSync(join(host.mediaDir, m.target), data);
-      report.media.bytes += data.length;
-    }
+  } finally {
+    if (staging && !undo.length) rmSync(staging, { recursive: true, force: true });
   }
   return report;
 }
@@ -374,8 +401,10 @@ export function paidContent(db: Db): { items: Set<string>; types: Set<string> } 
 export function exportPack(host: PackHost, scope: StudyScope & { name?: string } = {}) {
   const { where, params } = host.scopeWhere(scope);
   const paid = paidContent(host.db);
+  // A type can currently generate zero faces. Only a card search requires a matching card.
+  const cardJoin = scope.query?.trim() ? "JOIN" : "LEFT JOIN";
   const all = host.db.all(
-    `SELECT DISTINCT i.*, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE ${where.replace("c.suspended = 0", "1")} ORDER BY i.ord`,
+    `SELECT DISTINCT i.*, d.name AS deck FROM items i JOIN decks d ON d.id = i.deck_id ${cardJoin} cards c ON i.id = c.item_id WHERE ${where.replace("c.suspended = 0", "1")} ORDER BY i.ord`,
     ...params,
   );
   const items = all.filter((i) => !paid.items.has(i.id));

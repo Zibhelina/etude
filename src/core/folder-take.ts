@@ -110,7 +110,7 @@ export async function takeIntoFolder(e: Etude, noteRef: string, destRef: string,
     if (kind === "folder") {
       // A directory of the folder's name that's already there is the same folder: what's in the note goes into it.
       const want = diskName(n.title, "New folder");
-      const there = !dirs.has(at(dir, want)) && !!fs.statSync(full(at(dir, want)), { throwIfNoEntry: false })?.isDirectory();
+      const there = !dirs.has(at(dir, want)) && !!fs.lstatSync(full(at(dir, want)), { throwIfNoEntry: false })?.isDirectory();
       const name = there ? want : free(dir, want);
       if (there) taken(dir).add(want.toLowerCase());
       else made.add(at(dir, name));

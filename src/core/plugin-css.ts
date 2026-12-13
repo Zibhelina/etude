@@ -151,7 +151,11 @@ function readIdent(src: string, i: number): { raw: string; decoded: string; end:
   while (p < src.length) {
     const ch = src[p];
     if (ch === "\\") {
-      if (p + 1 < src.length && src[p + 1] === "\n") break;
+      if (src[p + 1] === "\n") {
+        // An invalid escape ends the identifier. Consume a lone backslash so the caller advances.
+        if (p === i) p++;
+        break;
+      }
       p++;
       let hex = 0;
       while (p < src.length && hex < 6 && /[0-9A-Fa-f]/.test(src[p])) {

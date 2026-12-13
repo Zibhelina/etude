@@ -251,6 +251,7 @@ function clozeAnswers(src, num) {
     if (end < 0) break;
     var inner = src.slice(start + m[0].length, hint >= 0 ? hint : end);
     if (Number(m[1]) === num) found.push(plain(clozePass(inner, -1, true)));
+    else if (inner.includes("{{")) found.push(...clozeAnswers(inner, num));
     i = end + 2;
   }
   return found;
@@ -527,7 +528,7 @@ return { score: ok ? 1 : 0, feedback: ok ? undefined : "Expected: " + String((ke
 function minutesToSteps(steps: number[]): string[] {
   return steps
     .filter((m) => Number.isFinite(m) && m > 0)
-    .map((m) => (m % 1440 === 0 ? `${m / 1440}d` : m % 60 === 0 && m >= 60 ? `${m / 60}h` : `${Math.round(m)}m`));
+    .map((m) => (m % 1440 === 0 ? `${m / 1440}d` : m % 60 === 0 && m >= 60 ? `${m / 60}h` : `${Math.max(1, Math.round(m))}m`));
 }
 
 function presetConfig(cfg: AnkiDeckConfig | undefined): Partial<PresetConfig> {
@@ -721,14 +722,22 @@ export function convertCollection(col: AnkiCollection, opts: ConvertOptions): Im
   }
   for (const d of col.decks) if (d.filtered) skipped.push({ what: "deck", name: d.name, reason: "filtered deck; its cards go to their home deck" });
 
-  const presetFor = (cfg: AnkiDeckConfig | undefined) => (cfg ? `anki-${slug(cfg.name)}` : null);
+  const presetIds = new Map<number, string>();
+  const takenPresets = new Set<string>();
+  for (const cfg of col.configs) {
+    const base = `anki-${slug(cfg.name)}`;
+    let id = base;
+    for (let i = 2; takenPresets.has(id); i++) id = `${base}-${i}`;
+    takenPresets.add(id);
+    presetIds.set(cfg.id, id);
+  }
   const presets = new Map<string, { id: string; name: string; config: Partial<PresetConfig> }>();
   const decks: { name: string; presetId: string | null; description: string }[] = [];
   const seenDecks = new Set<string>();
   for (const full of [...wantedDecks].sort()) {
     const d = col.decks.find((x) => prefix(x.name) === full)!;
     const cfg = d.configId ? configsById.get(d.configId) : undefined;
-    const presetId = presetFor(cfg);
+    const presetId = cfg ? presetIds.get(cfg.id)! : null;
     if (presetId && cfg) presets.set(presetId, { id: presetId, name: cfg.name, config: presetConfig(cfg) });
     // Parents are implicit in Etude; only the leaf carries the preset and description.
     if (!seenDecks.has(full)) {

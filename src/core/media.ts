@@ -35,6 +35,10 @@ export function collectFileNames(text: string, exts: Set<string>, into: Set<stri
   for (let m: RegExpExecArray | null; (m = ext.exec(text)); ) {
     if (!exts.has(m[1].toLowerCase())) continue;
     const end = m.index + m[0].length;
+    // Quotes and equals signs can be part of an actual filename after URL decoding.
+    const tail = text.slice(Math.max(0, end - 300), end);
+    const slash = tail.lastIndexOf("/");
+    if (slash >= 0) into.add(tail.slice(slash + 1).toLowerCase());
     let start = m.index;
     while (start > 0 && end - start < 300 && !NAME_START.has(text[start - 1])) start--;
     const run = text.slice(start, end);

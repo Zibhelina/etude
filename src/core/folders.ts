@@ -569,11 +569,19 @@ export class Folders {
   /** What's right inside a folder: folders first, then files, by name. */
   children(
     dirId: string,
-    opts?: { countChildren?: boolean; ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> } },
+    opts?: { countChildren?: boolean; forMove?: boolean; ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> } },
   ): LocalSummary[] {
     const ctx = opts?.ctx;
     const { folder, rel, full } = this.at(dirId, false, ctx);
-    const kept = this.listed(folder, rel, full, ctx).slice(0, MAX_ENTRIES);
+    const listed = this.listed(folder, rel, full, ctx);
+    const kept = opts?.forMove ? listed : listed.slice(0, MAX_ENTRIES);
+    if (opts?.forMove) {
+      // A move trashes the entire directory, including anything absent from the sidebar.
+      const included = new Set(listed.map((x) => x.name));
+      if (fs.readdirSync(full).some((name) => !SKIP_NAMES.has(name) && !included.has(name))) {
+        throw new EtudeError(`"${rel}" contains hidden or unlisted files: move its visible files separately`);
+      }
+    }
     const realRoot = this.realRootOf(folder, ctx);
     // Counting what's inside each folder costs a read apiece: skipped in batch tree fetches or very large folders (-1 = not counted).
     const counted = opts?.countChildren !== false && kept.filter((x) => x.dir).length <= 300;
@@ -992,7 +1000,7 @@ export class Folders {
     if (to !== null) {
       this.db.tx(() => {
         // A folder's own order goes where the folder goes.
-        for (const r of this.db.all("SELECT dir, names FROM local_order WHERE dir = ? OR dir LIKE ? ESCAPE '\\'", from, likePrefix(from + "/"))) {
+        for (const r of this.db.all("SELECT dir, names FROM local_order WHERE dir = ? OR instr(dir, ?) = 1", from, from + "/")) {
           this.db.run("DELETE FROM local_order WHERE dir = ?", r.dir);
           this.db.run("INSERT OR REPLACE INTO local_order (dir, names) VALUES (?, ?)", to + String(r.dir).slice(from.length), r.names);
         }
@@ -1007,7 +1015,7 @@ export class Folders {
       });
     }
     this.db.tx(() => {
-      const rows = this.db.all("SELECT id, pinned, opened FROM local_marks WHERE id = ? OR id LIKE ? ESCAPE '\\'", from, likePrefix(from + "/"));
+      const rows = this.db.all("SELECT id, pinned, opened FROM local_marks WHERE id = ? OR instr(id, ?) = 1", from, from + "/");
       for (const r of rows) {
         this.db.run("DELETE FROM local_marks WHERE id = ?", r.id);
         if (to !== null) this.db.run("INSERT OR REPLACE INTO local_marks (id, pinned, opened) VALUES (?, ?, ?)", to + String(r.id).slice(from.length), r.pinned ?? null, r.opened ?? null);
@@ -1020,8 +1028,7 @@ export class Folders {
     const { folder, rel, full } = this.at(id);
     if (!rel) throw new EtudeError("that's the open folder itself: close it instead (it stays on disk)");
     if (!fs.existsSync(full)) throw new EtudeError("that file is gone", 404);
-    const root = resolve(folder.path);
-    const bin = resolve(root, ...folder.trash.split("/"));
+    const bin = this.at(fsId(folder.id, folder.trash), true).full;
     if (full === bin) throw new EtudeError("that's the trash itself");
     if (full.startsWith(bin + sep)) throw new EtudeError("it's already in the trash");
     if (bin.startsWith(full + sep)) throw new EtudeError("the trash is inside that folder");
@@ -1265,7 +1272,7 @@ export class Folders {
       // ripgrep takes a few hundred patterns at once; a file that has several is still listed once.
       let listed = true;
       for (let i = 0; i < want.length && listed; i += 200) {
-        const args = ["-l", "-F", "--no-ignore", "--no-messages", ...(folder.hidden ? ["--hidden", "-g", "!.git"] : []), ...HEAVY.flatMap((h) => ["-g", `!${h}`]), "-g", `!/${trashTop}`, "-g", `*${PAGE_EXT}`, ...want.slice(i, i + 200).flatMap((n) => ["-e", n]), "."];
+        const args = ["-l", "-F", "--no-ignore", "--no-messages", ...(folder.hidden ? ["--hidden", "-g", "!.git"] : []), ...HEAVY.flatMap((h) => ["-g", `!${h}`]), "-g", `!/${trashTop}`, "--iglob", `*${PAGE_EXT}`, ...want.slice(i, i + 200).flatMap((n) => ["-e", n]), "."];
         const r = await stream("rg", args, { cwd: folder.path, ms: 30_000, split: "\n" }, (line) => {
           const rel = line.trim().split(sep).join("/").replace(/^\.\//, "");
           if (rel) found.push(rel);
@@ -1456,7 +1463,7 @@ function mentioning(folder: LocalFolder, needles: string[]): string[] | null {
   // ripgrep skips dot-names unless asked, so a hidden trash is named on its own.
   if (!folder.hidden && trash.startsWith(".") && isDir(join(root, trash))) paths.push(trash);
   const r = spawnSync("rg", ["-l", "-F", "--no-ignore", "--no-messages", ...(folder.hidden ? ["--hidden", "-g", "!.git"] : []), ...HEAVY.flatMap((h) => ["-g", `!${h}`]),
-    "-g", "*.{etude,md,markdown,html,htm}", "-g", "*.{ETUDE,MD,MARKDOWN,HTML,HTM}", ...needles.flatMap((n) => ["-e", n]), "--", ...paths], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 60_000 });
+    "--iglob", "*.{etude,md,markdown,html,htm}", ...needles.flatMap((n) => ["-e", n]), "--", ...paths], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 60_000 });
   // 0: found some; 1: found none; 2: some files couldn't be read (they can't be read here either).
   if (!r.error && r.signal === null && (r.status === 0 || r.status === 1 || (r.status === 2 && r.stdout))) {
     const out = new Set<string>();

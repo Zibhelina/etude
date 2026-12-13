@@ -420,3 +420,216 @@ test("in-memory collections own separate temporary media and release it on close
   }
   assert.equal(existsSync(folder), false);
 });
+
+test("plugin CSS skips invalid backslash-newline escapes without stalling", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const css = ".x { color: blue\\\n red; background: image-set(\\\n url(#icon) 1x); width: 2px }";
+  const module = new URL("../src/core/plugin-css.ts", import.meta.url);
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { sanitizePluginCss } from ${JSON.stringify(module.href)};
+    console.log(sanitizePluginCss(${JSON.stringify(css)}).css);
+  `], { encoding: "utf8", timeout: 3000 });
+  assert.equal(result.status, 0, result.error?.message ?? result.stderr);
+  assert.match(result.stdout, /width: 2px/);
+});
+
+test("pack export retains items that currently have no active faces", async (t) => {
+  const e = await collection(t);
+  e.saveType({ id: "optional", name: "Optional", fields: [{ name: "front", kind: "text" }], faces: ["main"],
+    facesWhen: "return fields.front ? ['main'] : [];", template: { html: "{{front}}" }, grader: { kind: "self" } });
+  e.upsertItem({ id: "draft", type: "optional", deck: "Drafts", fields: { front: "" } });
+  assert.equal(e.db.get("SELECT count(*) n FROM cards")!.n, 0);
+  assert.deepEqual(e.exportPack({ deck: "Drafts" }).items.map((item) => item.id), ["draft"]);
+  assert.deepEqual(e.exportPack({ query: "is:new" }).items, []);
+});
+
+test("pack rollback removes new inline media and keeps preexisting files", async (t) => {
+  const { readdirSync } = await import("node:fs");
+  const e = await collection(t);
+  const existing = e.storeMedia("first.png", Buffer.from("a"));
+  const items = [
+    { id: "q", deck: "Test", type: "basic", fields: { front: "data:image/png;base64,YQ==", back: "data:image/png;base64,Yg==" } },
+    { id: "bad", deck: "Test", type: "missing", fields: {} },
+  ];
+  assert.throws(() => e.importPack({ etude: "pack/1", items }), /import failed/);
+  assert.deepEqual(readdirSync(join(e.mediaDir, "files")), [existing.file.slice("files/".length)]);
+  assert.equal(e.db.get("SELECT COUNT(*) AS n FROM items")!.n, 0);
+});
+
+test("media cleanup keeps Anki URLs with punctuation inside the filename", async (t) => {
+  const { mkdirSync, utimesSync, writeFileSync } = await import("node:fs");
+  const e = await collection(t, true);
+  const dir = join(e.mediaDir, "anki");
+  mkdirSync(dir, { recursive: true });
+  for (const name of ["a=b.png", "it's.png", "old.png"]) {
+    writeFileSync(join(dir, name), "x");
+    utimesSync(join(dir, name), 1, 1);
+  }
+  e.upsertItem({ id: "punctuation", type: "basic", deck: "Test",
+    fields: { front: '<img src="/media/anki/a%3Db.png">', back: `<img src="/media/anki/it's.png">` } });
+  assert.deepEqual(e.unusedMedia().map((f) => f.path), ["anki/old.png"]);
+});
+
+async function openFolder(t: TestContext) {
+  const { mkdirSync } = await import("node:fs");
+  const { fsId } = await import("../src/core/folders.ts");
+  const e = await collection(t, true);
+  const dir = join(e.home, "local");
+  mkdirSync(dir);
+  const folder = e.folders.open(dir);
+  return { e, dir, at: (rel: string) => fsId(folder.id, rel) };
+}
+
+test("folder rename keeps pins and custom order in a case-distinct sibling", async (t) => {
+  const { existsSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { e, dir, at } = await openFolder(t);
+  mkdirSync(join(dir, "Shelf"));
+  if (existsSync(join(dir, "shelf"))) return t.skip("case-insensitive disk");
+  mkdirSync(join(dir, "shelf", "group"), { recursive: true });
+  writeFileSync(join(dir, "shelf", "group", "a.md"), "text");
+  e.folders.pin(at("shelf/group/a.md"), true);
+  e.folders.arrange(at("shelf/group"), ["a.md"]);
+  e.folders.rename(at("Shelf"), "Moved");
+  assert.ok(e.folders.summary(at("shelf/group/a.md")).pinned);
+  assert.ok(e.folders.isArranged(at("shelf/group")));
+});
+
+test("folder bring refuses a partial move before trashing unlisted files", async (t) => {
+  const { existsSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { bringIntoNotebook } = await import("../src/core/folder-bring.ts");
+  const { e, dir, at } = await openFolder(t);
+  mkdirSync(join(dir, "Docs"));
+  for (const name of ["page.md", ".hidden.md"]) writeFileSync(join(dir, "Docs", name), "text");
+  await assert.rejects(bringIntoNotebook(e, [at("Docs")], null), /hidden|unlisted/i);
+  assert.ok(existsSync(join(dir, "Docs", ".hidden.md")));
+  assert.equal(e.notes.list().length, 0);
+});
+
+test("folder trash applies the same location checks as restore", async (t) => {
+  const { existsSync, mkdirSync, symlinkSync, writeFileSync } = await import("node:fs");
+  const { e, dir, at } = await openFolder(t);
+  const bin = join(e.home, "other");
+  mkdirSync(bin);
+  symlinkSync(bin, join(dir, ".trash"), "junction");
+  writeFileSync(join(dir, "a.md"), "text");
+  assert.throws(() => e.folders.trash(at("a.md")), /leaves the folder/);
+  assert.ok(existsSync(join(dir, "a.md")));
+});
+
+test("folder media cleanup recognizes mixed-case Markdown extensions", async (t) => {
+  const { mkdirSync, utimesSync, writeFileSync } = await import("node:fs");
+  const { e, dir } = await openFolder(t);
+  const file = join(e.mediaDir, "anki", "kept.png");
+  mkdirSync(join(e.mediaDir, "anki"), { recursive: true });
+  writeFileSync(file, "image");
+  utimesSync(file, 1, 1);
+  writeFileSync(join(dir, "read.Md"), "![](/media/anki/kept.png)");
+  assert.deepEqual(e.unusedMedia(), []);
+});
+
+test("folder take avoids merging a note tree into a linked directory", async (t) => {
+  const { existsSync, mkdirSync, symlinkSync } = await import("node:fs");
+  const { takeIntoFolder } = await import("../src/core/folder-take.ts");
+  const { e, dir, at } = await openFolder(t);
+  const other = join(e.home, "other");
+  mkdirSync(other);
+  symlinkSync(other, join(dir, "Docs"), "junction");
+  const group = e.notes.create({ kind: "folder", title: "Docs" });
+  e.notes.create({ parentId: group.id, kind: "file", title: "a.md", content: "text" });
+  await takeIntoFolder(e, group.id, at(""), { keep: true });
+  assert.ok(!existsSync(join(other, "a.md")));
+  assert.ok(existsSync(join(dir, "Docs 2", "a.md")));
+});
+
+test("folder bring follows links in mixed-case page extensions", async (t) => {
+  const { writeFileSync, readFileSync } = await import("node:fs");
+  const { bringIntoNotebook } = await import("../src/core/folder-bring.ts");
+  const { e, dir, at } = await openFolder(t);
+  writeFileSync(join(dir, "a.md"), "text");
+  const file = join(dir, "other.ETUDE");
+  const link = { type: "noteLink", attrs: { id: at("a.md"), title: "a.md" } };
+  writeFileSync(file, JSON.stringify({ etude: 1, doc: { type: "doc", content: [{ type: "paragraph", content: [link] }] } }));
+  const result = await bringIntoNotebook(e, [at("a.md")], null);
+  assert.equal(result.relinked.files, 1);
+  assert.ok(readFileSync(file, "utf8").includes(result.moved[0].id));
+});
+
+const samplePackage = join(import.meta.dirname, "fixtures", "anki", "sample.apkg");
+
+async function ankiSample() {
+  const { readFileSync } = await import("node:fs");
+  const { openPackage } = await import("../src/core/anki/package.ts");
+  const { readCollection } = await import("../src/core/anki/collection.ts");
+  return readCollection(openPackage(readFileSync(samplePackage)).collection);
+}
+
+test("Anki import preview counts actual media bytes without creating files", async (t) => {
+  const { existsSync } = await import("node:fs");
+  const e = await collection(t, true);
+  const preview = e.importAnki(samplePackage, { dryRun: true });
+  assert.equal(existsSync(join(e.mediaDir, "anki")), false);
+  const actual = e.importAnki(samplePackage);
+  assert.ok(actual.media.bytes > 0);
+  assert.deepEqual(preview.media, actual.media);
+});
+
+test("Anki import rolls back cards and reviews when its media destination fails", async (t) => {
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const e = await collection(t, true);
+  mkdirSync(e.mediaDir, { recursive: true });
+  writeFileSync(join(e.mediaDir, "anki"), "occupied");
+  assert.throws(() => e.importAnki(samplePackage));
+  assert.equal(e.db.get("SELECT COUNT(*) n FROM cards")!.n, 0);
+  assert.equal(e.db.get("SELECT COUNT(*) n FROM reviews")!.n, 0);
+});
+
+test("Anki deck configs with colliding slugs keep their own limits", async () => {
+  const { convertCollection } = await import("../src/core/anki/convert.ts");
+  const col = await ankiSample();
+  col.configs[0].name = "A B";
+  col.configs[1].name = "A-B";
+  const plan = convertCollection(col, { scheduling: false, media: new Map() });
+  assert.equal(plan.presets.length, 2);
+  for (const deck of plan.decks) {
+    const source = col.decks.find((d) => d.name === deck.name)!;
+    const cfg = col.configs.find((c) => c.id === source.configId)!;
+    assert.equal(plan.presets.find((p) => p.id === deck.presetId)?.config.newPerDay, cfg.newPerDay);
+  }
+});
+
+test("Anki typed clozes accept answers nested inside another cloze", async () => {
+  const { initSandbox, runScript } = await import("../src/core/sandbox.ts");
+  const { convertCollection } = await import("../src/core/anki/convert.ts");
+  await initSandbox();
+  const col = await ankiSample();
+  const plan = convertCollection(col, { scheduling: false, media: new Map() });
+  const type = plan.types.find((t) => t.id === "anki-cloze-typed")!;
+  const result = runScript<{ key: { accepted: string[] } }>(type.prepare!, {
+    params: ["fields", "face"], args: { fields: { Text: "{{c1::one {{c2::two::hint}}}}" }, face: "c2" }, where: "cloze",
+  });
+  assert.deepEqual(result.key.accepted, ["two"]);
+});
+
+test("Anki short steps stay at least one schedulable minute", async () => {
+  const { convertCollection } = await import("../src/core/anki/convert.ts");
+  const col = await ankiSample();
+  for (const cfg of col.configs) {
+    cfg.learnSteps = [0.25, 2];
+    cfg.relearnSteps = [0.1];
+  }
+  const [p] = convertCollection(col, { scheduling: false, media: new Map() }).presets;
+  assert.deepEqual(p.config.learningSteps, ["1m", "2m"]);
+  assert.deepEqual(p.config.relearningSteps, ["1m"]);
+});
+
+test("Anki failed re-import leaves earlier media files intact", async (t) => {
+  const { mkdirSync, readFileSync, readdirSync, writeFileSync } = await import("node:fs");
+  const e = await collection(t, true);
+  const dir = join(e.mediaDir, "anki");
+  mkdirSync(join(dir, "beep.mp3"), { recursive: true });
+  writeFileSync(join(dir, "dot.png"), "original");
+  assert.throws(() => e.importAnki(samplePackage));
+  assert.equal(readFileSync(join(dir, "dot.png"), "utf8"), "original");
+  assert.deepEqual(readdirSync(dir).sort(), ["beep.mp3", "dot.png"]);
+  assert.equal(e.db.get("SELECT COUNT(*) n FROM items")!.n, 0);
+});

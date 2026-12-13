@@ -3084,16 +3084,8 @@ html.mk-modal-open { overflow: hidden; }
   translate: -50% -50%;
   width: clamp(4rem, 11cqw, 7.5rem);
   overflow: visible;
-  color: rgb(249 245 233 / 70%);
+  color: rgb(249 245 233 / 72%);
   pointer-events: none;
-}
-.film-play circle {
-  transform-origin: center;
-  transform: rotate(-26deg) scale(1.13, 0.66);
-}
-.film-play circle + circle {
-  transform: rotate(35deg) scale(1.1, 0.76);
-  stroke-opacity: 0.6;
 }
 .film-media :is(.yt-facade, .yt-player):focus-visible {
   outline: 2px solid var(--ring);
@@ -3111,10 +3103,8 @@ html.mk-modal-open { overflow: hidden; }
 .film-media .yt-facade:is(:hover, :focus-visible) .film-play { color: #f9f5e9; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .film-play { transition: scale 0.45s var(--ease), color 0.25s; }
-  .film-play circle { transition: transform 0.65s var(--ease); }
   .film-media .yt-facade:hover .yt-poster { transform: scale(1.025); }
   .film-media .yt-facade:hover .film-play { scale: 1.08; }
-  .film-media .yt-facade:hover circle { transform: rotate(0deg) scale(0.85); }
   .film-media .yt-facade:active .film-play { scale: 0.96; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.21
+
+- **Ask panel scroll containment:** kept wheel and overscroll inside the docked Ask panel (including its tab bar, composer, chat sidebar, and QueryRail edge) from chaining into the adjacent Note or page, and forwarded QueryRail wheel scrolling to the chat log whenever the rail track itself does not scroll.
+- **Browse split-screen rows & phone navigation (#217):** removed `colSpan` from virtualized Browse table spacers so narrow and split-screen layouts render rows at full width without ghost columns, and kept Notes visible in the phone bottom bar regardless of desktop sidebar settings.
+- **Etudim widget controls & Linux desktop icons:** aligned Etudim interactive widget buttons and controls with the workspace UI library, and refreshed stale or missing AppImage icons on Linux.
+
 ## 3.8.20
 
 - **Notebook databases & Notion ZIP import:** added embedded Notebook databases with Table, Board, Gallery, List, Calendar, and Timeline views, relations, rollups, formulas, Agenda integration for dated rows, CSV/JSON/Markdown export and CSV import, CLI (`etude note db`, `etude note import-notion`), and the `notes_database` MCP tool—complete with solid dialogs, popovers, and peek panels, custom select menus, clean focus states, Notion ZIP import, and room-safe suggestion popups.

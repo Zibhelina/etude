@@ -1,11 +1,12 @@
 // Fitting the app into the system, asked once each: on a Mac, living in Applications (updates need
 // it there); from the AppImage, an entry in the app menu (an AppImage is just a file until then).
 import { app, dialog, type BrowserWindow } from "electron";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { TranslateFn, TranslateParams } from "../src/i18n/index.ts";
 import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
+import { desktopEntry, syncAppMenuEntry } from "./app-menu.ts";
 import { log } from "./log.ts";
 
 let fallbackI18n: DesktopI18n | null = null;
@@ -84,26 +85,13 @@ export async function offerApplicationsFolder(win: BrowserWindow, t?: TranslateF
   }
 }
 
-const desktopEntry = () => join(homedir(), ".local", "share", "applications", "etude-desktop.desktop");
-
-function entryText(appImage: string): string {
-  return ["[Desktop Entry]", "Type=Application", "Name=Etude", "Comment=Spaced repetition with programmable card types", `Exec="${appImage.replaceAll('"', '\\"')}" %U`, "Icon=etude-desktop", "Categories=Education;", "Terminal=false", ""].join("\n");
-}
-
-function writeEntry(appImage: string, root: string) {
-  const icon = join(homedir(), ".local", "share", "icons", "hicolor", "512x512", "apps", "etude-desktop.png");
-  mkdirSync(join(icon, ".."), { recursive: true });
-  copyFileSync(join(root, "web", "dist", "icon-512.png"), icon);
-  mkdirSync(join(desktopEntry(), ".."), { recursive: true });
-  writeFileSync(desktopEntry(), entryText(appImage));
-}
-
-/** Offers the app menu entry the first time; afterwards keeps it pointing at the AppImage if it moved. */
+/** Offers the app menu entry the first time; afterwards keeps the launcher and icon current. */
 export async function offerAppMenuEntry(win: BrowserWindow, root: string, t?: TranslateFn) {
   const appImage = process.env.APPIMAGE;
   if (!appImage) return;
-  if (existsSync(desktopEntry())) {
-    if (readFileSync(desktopEntry(), "utf8") !== entryText(appImage)) writeEntry(appImage, root);
+  const share = join(homedir(), ".local", "share");
+  if (existsSync(desktopEntry(share))) {
+    syncAppMenuEntry(share, appImage, root);
     return;
   }
   if (prefs().declined?.includes("menu")) return;
@@ -115,6 +103,6 @@ export async function offerAppMenuEntry(win: BrowserWindow, root: string, t?: Tr
     defaultId: 0,
     cancelId: 1,
   });
-  if (response === 0) writeEntry(appImage, root);
+  if (response === 0) syncAppMenuEntry(share, appImage, root);
   else decline("menu");
 }

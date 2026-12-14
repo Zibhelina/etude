@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.9.0
+
+- **Studio Rail & Notebook UI polish:** added the monochrome six-triangle Oru stencil brand mark at the top of the 52 px Studio Rail, replaced Etudex chat tab avatars with active/idle status dots and a processing spinner, refined the Notebook start search bar pill and action strip, modernized Notebook cover/find/picker controls, and introduced a compact radial right-click context menu.
+- **Core architecture & domain boundaries:** decomposed the main engine (`engine.ts`), Ask agent (`agent.ts`), Notebook workspace (`notes.tsx`), Ask panel (`agent-panel.tsx`, `use-agent-chat.ts`), Sync settings (`settings-sync.tsx`), Study (`study.tsx`), Home, Calendar recurrence, Speech, MCP, and Desktop app into cohesive domain modules with zero static runtime cycles across engine domains, zero upward core dependencies, and typed browser RPC contracts.
+- **Persistence, concurrency & data-loss fixes:** added a shared pre-handoff persistence barrier across Notebook, Database, Portal, Canvas (including picture preparation), Kanban (including unblurred card titles), and Course editors with `base` revision conflict protection and an accessible recovery bar for failed detached drafts; made Ask message edits atomic inside SQLite transactions; isolated nested Pack and Anki dry runs with rollback-only savepoints; and guarded `/btw` draft ownership and reopened working-folder reconciliation.
+- **Privacy, telemetry & traffic classification:** added local-first traffic classification (`production`, `internal`, `test`) via `etude telemetry status`, `etude telemetry internal on|off`, `etude telemetry reset-id`, and `?etude_internal=1|0` across telemetry, Market, Sync, account, and billing requests; enforced durable per-category revocation generations and installation-scoped flush leases; hardened error scrubbing against private filenames, paths, IPs, and hostnames; and added CLI parity for `etude speech` alongside unified settings validation and Linux WASM CI coverage.
+
 ## 3.8.25
 
 - **52 px Studio Rail sidebar:** replaced the expandable desktop sidebar panel with a permanent 52 px Studio Rail featuring portrait flashcards iconography and solid accent rail indicators, and removed redundant tab open animations on Notes and Etudex page entry or reload.

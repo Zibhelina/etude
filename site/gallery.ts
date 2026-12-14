@@ -129,8 +129,8 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     height: 978,
     title: { en: "FSRS-6 Stats, Streaks & Review Forecast", "pt-BR": "Estatísticas FSRS-6, Sequência e Previsão" },
     alt: {
-      en: "Etude Stats dashboard showing 96% recall readiness against a 90% goal, 8-day study streak, consistency heatmap, and 14-day review forecast bar chart",
-      "pt-BR": "Painel de Estatísticas do Etude mostrando 96% de retenção frente à meta de 90%, sequência de 8 dias, mapa de consistência e previsão de revisões para 14 dias",
+      en: "Etude Stats dashboard showing 96% recall readiness against a 90% goal, 12-day study streak, consistency heatmap, and 14-day review forecast bar chart",
+      "pt-BR": "Painel de Estatísticas do Etude mostrando 96% de retenção frente à meta de 90%, sequência de 12 dias, mapa de consistência e previsão de revisões para 14 dias",
     },
     caption: {
       en: "Clear FSRS-6 recall readiness, streaks, consistency heatmap, and upcoming review load built in with zero add-ons.",

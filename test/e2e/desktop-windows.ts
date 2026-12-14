@@ -1,6 +1,6 @@
 // The desktop app's New window: from the right-click menu, from a tab's menu and from File, each window with tabs of
 // its own that survive its reload and don't leak into the others, and `etude view` answered by the window used last.
-// The real Electron app (desktop/) on a scratch collection, its own engine and its own app data, headless. Not part
+// The real Electron app (desktop/) on a scratch collection, its own engine and its own app data, headless on Linux. Not part
 // of `npm test`. From an etude2 worktree:
 //   npm run build && node test/e2e/desktop-windows.ts [<screenshot dir>]
 import { mkdtempSync, mkdirSync } from "node:fs";
@@ -24,6 +24,11 @@ const port = await new Promise<number>((r) => { const s = createServer().listen(
 const db = join(scratch, "etude.db");
 const env = { ...process.env, ETUDE_HOME: scratch, ETUDE_PORT: String(port), XDG_CONFIG_HOME: join(scratch, "config"), LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" } as Record<string, string>;
 delete env.ETUDE_DB;
+delete env.ETUDE_REMOTE;
+env.ETUDE_TELEMETRY = "0";
+if (process.platform === "win32") {
+  Object.assign(env, { USERPROFILE: scratch, APPDATA: join(scratch, "Roaming"), LOCALAPPDATA: join(scratch, "Local") });
+}
 const cli = async (...argv: string[]) => {
   let out = "", err = "";
   const code = await run(["--db", db, ...argv, "--json"], { stdout: (x) => (out += x), stderr: (x) => (err += x), stdin: () => "", isTTY: false, env });
@@ -39,8 +44,8 @@ const ids: Record<string, string> = {};
 }
 
 const app = await _electron.launch({
-  executablePath: join(WT, "desktop/node_modules/electron/dist/electron"),
-  args: ["--ozone-platform=headless", join(WT, "desktop")],
+  executablePath: createRequire(join(WT, "desktop/package.json"))("electron"),
+  args: [...(process.platform === "linux" ? ["--ozone-platform=headless"] : []), "--user-data-dir=" + join(scratch, "profile"), "--lang=en-US", join(WT, "desktop")],
   env,
   cwd: join(WT, "desktop"),
 });
@@ -94,7 +99,10 @@ try {
   const item = w1.getByRole("menuitem", { name: /New window/ });
   await item.waitFor();
   await w1.screenshot({ path: join(SHOTS, "1-menu.png") });
-  const [w2] = await Promise.all([app.waitForEvent("window"), item.click()]);
+  // The radial menu handles pointer coordinates on the overlay. Its labels have pointer-events: none.
+  const box = await item.boundingBox();
+  assert.ok(box);
+  const [w2] = await Promise.all([app.waitForEvent("window"), w1.mouse.click(box.x + box.width / 2, box.y + box.height / 2)]);
   watch(w2);
   await settled(w2);
   for (let i = 0; i < 100 && !(await tabsOf(w2)).length; i++) await sleep(150);
@@ -195,7 +203,7 @@ try {
   const field = editor.locator("[contenteditable=true]:visible").nth(1);
   const edit = async (text: string) => {
     await field.click();
-    await w2.keyboard.press("ControlOrMeta+a");
+    await field.press("ControlOrMeta+a");
     await w2.keyboard.insertText(text);
     await editor.locator("[data-savebar]:not([inert])").waitFor();
   };

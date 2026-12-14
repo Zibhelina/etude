@@ -10,7 +10,8 @@ $exe = Join-Path $install 'Etude.exe'
 $uninstall = Join-Path $install 'Uninstall Etude.exe'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs', 'Create')) 'Etude.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory', 'Create')) 'Etude.lnk'
-$shell = New-Object -ComObject WScript.Shell
+# WScript.Shell replaces characters outside the active code page with question marks.
+$shell = New-Object -ComObject Shell.Application
 
 function Get-EtudeRegistration {
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
@@ -28,9 +29,10 @@ function Test-EtudeInstallation {
         throw 'Missing installation or incorrect uninstall registration'
     }
     foreach ($link in $menu, $desktop) {
-        if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) {
-            throw "Incorrect shortcut: $link"
-        }
+        if (!(Test-Path -LiteralPath $link)) { throw "Missing shortcut: $link" }
+        $folder = $shell.Namespace((Split-Path -Parent $link))
+        $target = $folder.ParseName((Split-Path -Leaf $link)).GetLink.Path
+        if ($target -ne $exe) { throw "Incorrect shortcut: $link -> $target" }
     }
     Write-Host 'Verified executable, uninstall registration and both shortcuts'
 }
@@ -51,9 +53,9 @@ for ($i = 0; $i -lt 120; $i++) {
     if ($window -and (Test-Path -LiteralPath $database)) { break }
     Start-Sleep -Milliseconds 250
 }
-if (!$window -or !$window.CloseMainWindow() -or !$window.WaitForExit(15000)) {
-    throw 'Start menu launch or normal quit failed'
-}
+if (!$window) { throw 'No Etude window after Start menu launch' }
+if (!(Test-Path -LiteralPath $database)) { throw 'Start menu launch did not open the test collection' }
+if (!$window.CloseMainWindow() -or !$window.WaitForExit(15000)) { throw 'Normal quit failed' }
 Write-Host 'Launched and closed Etude from the Start menu shortcut'
 
 # Exercise the updater's silent replacement path with the same build.

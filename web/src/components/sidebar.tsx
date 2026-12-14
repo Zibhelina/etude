@@ -16,7 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { SidebarUpdate } from "@/components/update-bar";
 import { SidebarChatsPanel } from "@/components/chat-sidebar";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
-import { AgendaIcon, AgentsIcon, HomeIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, HomeIcon, LibraryIcon, NotesIcon, MarketIcon, OruNavIcon, SettingsIcon } from "@/components/nav-icons";
 import { refreshSidebarDueBadge, useSidebarDueBadge } from "@/lib/home";
 import { openScreen, type ScreenOpen } from "@/lib/screen-tabs";
 import { ACCOUNT_EVENT, account } from "@/lib/account";
@@ -868,6 +868,13 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       style={{ width: shown }}
       className="shell-sb sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar px-0 py-2 desktop:flex"
     >
+      <div
+        aria-hidden
+        data-sidebar-brand
+        className="pointer-events-none mb-4 flex size-9 shrink-0 items-center justify-center self-center text-muted-foreground select-none"
+      >
+        <OruNavIcon className="size-6 shrink-0" />
+      </div>
       <nav
         ref={navRef}
         data-nav-dragging={dragState ? "true" : undefined}

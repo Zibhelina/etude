@@ -28,6 +28,7 @@ import { PhoneTabBar } from "@/components/phone-shell";
 import { usePhone } from "@/lib/phone";
 import { isLocal } from "@/lib/transport";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
+import { WinterGreetingHost } from "@/components/winter-greeting";
 import { FeedbackHost } from "@/components/feedback-dialog";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
@@ -733,7 +734,7 @@ export function App() {
   const handleAgentOpen = useCallback(() => agent.setOpen(true), [agent.setOpen]);
   const handleToggleMini = useCallback(() => agent.setMini((m) => !m), [agent.setMini]);
   const handleCloseMini = useCallback(() => agent.setMini(false), [agent.setMini]);
-  const handleDataChanged = useCallback((final: boolean) => {
+  const handleDataChanged = useCallback((final = true) => {
     announceDataChange();
     if (final) setDataKey((k) => k + 1);
   }, []);
@@ -898,6 +899,7 @@ export function App() {
       {path !== "/embed" && <FeedbackHost />}
       {/* The iPhone app: AI set up before it asked for an OK gets asked once, once the collection is ready. */}
       <AiConsentAtLaunch enabled={collectionReady && path !== "/embed"} />
+      <WinterGreetingHost enabled={collectionReady && !studying && path !== "/embed"} onChanged={handleDataChanged} />
       {/* Ctrl/⌘K: find a deck. Browse and a deck's page keep the key for their own card search. */}
       <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck"} />
       {path !== "/embed" && !phone && <LazyNoteGraphGate />}

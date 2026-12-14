@@ -1,0 +1,92 @@
+/* Smoked-ice glass Oru: desaturated frosted blue-silver facets blending into the canvas with crisp specular bevels. */
+.winter-oru {
+  --oru-light: #eff8ff;
+  --oru-deep: color-mix(in oklab, #9bc0dc 7%, var(--background));
+  --oru-shade: color-mix(in oklab, #a9cbe4 14%, var(--background));
+  --oru-blue: color-mix(in oklab, #b9d7ec 22%, var(--background));
+  --oru-ice: color-mix(in oklab, #cde4f5 31%, var(--background));
+  --oru-frost: color-mix(in oklab, #e4f2fc 42%, var(--background));
+  --oru-edge: rgb(222 240 255 / 0.24);
+  --oru-crease: rgb(236 248 255 / 0.44);
+  --oru-snow: color-mix(in oklab, #eaf4fc 84%, var(--background));
+  --oru-ink: color-mix(in oklab, #c4ddf0 36%, var(--foreground));
+}
+
+:root:not(.dark) .winter-oru {
+  --oru-deep: color-mix(in oklab, #5a82a4 46%, var(--background));
+  --oru-shade: color-mix(in oklab, #6d95b6 36%, var(--background));
+  --oru-blue: color-mix(in oklab, #85accb 28%, var(--background));
+  --oru-ice: color-mix(in oklab, #a4c6e0 21%, var(--background));
+  --oru-frost: color-mix(in oklab, #cde3f4 15%, var(--background));
+  --oru-edge: rgb(88 128 162 / 0.26);
+  --oru-crease: rgb(255 255 255 / 0.72);
+  --oru-snow: #f1f7fc;
+  --oru-ink: color-mix(in oklab, #5a82a4 48%, var(--foreground));
+}
+
+.winter-oru-light {
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+}
+
+.winter-oru[data-lit] .winter-oru-light {
+  opacity: 1;
+  transition-duration: 100ms;
+}
+
+@property --oru-gloss {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.winter-oru .agent-empty-title {
+  background: radial-gradient(ellipse 38% 95% at var(--oru-x, 50%) 40%, rgb(236 248 255 / var(--oru-gloss)), transparent) currentColor;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transition: color 300ms ease-out, --oru-gloss 300ms ease-out;
+}
+
+.winter-oru[data-lit] .agent-empty-title {
+  color: color-mix(in oklab, var(--oru-ink) 56%, var(--background));
+  --oru-gloss: .48;
+  transition-duration: 150ms;
+}
+
+:root:not(.dark) .winter-oru[data-lit] .agent-empty-title {
+  --oru-gloss: .26;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winter-oru :is(.winter-oru-light, .agent-empty-title) { transition: none; }
+}
+
+html[data-reduce-motion="on"] .winter-oru :is(.winter-oru-light, .agent-empty-title) {
+  transition: none;
+}
+
+@media (forced-colors: active) {
+  .winter-oru .agent-empty-title { -webkit-text-fill-color: currentColor; }
+}
+
+.oru-button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.oru-button:focus:not(:focus-visible) { outline: none; }
+.oru-button svg { overflow: visible; }
+
+.oru-tonal {
+  --oru-deep: var(--oru-ch-2);
+  --oru-shade: var(--oru-ch-1);
+  --oru-blue: var(--oru-fw-0);
+  --oru-ice: var(--oru-fw-1);
+  --oru-frost: var(--oru-fw-2);
+  --oru-edge: color-mix(in oklab, var(--oru-bd-0) 65%, transparent);
+  --oru-crease: color-mix(in oklab, var(--foreground) 45%, var(--background));
+  --oru-snow: var(--background);
+}
+
+.dark .oru-tonal {
+  --oru-snow: color-mix(in oklab, var(--foreground) 66%, var(--background));
+}

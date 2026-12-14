@@ -51,6 +51,8 @@ import { QueryRail } from "@/components/agent/query-rail";
 import { buildQueryRailEntries } from "@/components/agent/query-rail-model";
 import { type ComposerSpellFieldHandle, type SpellAcceptFlash } from "@/components/agent/spell-suggest";
 import { ComposerEditor, type ComposerEditorHandle } from "@/components/agent/composer-editor";
+import { WinterComposerDecor } from "@/components/winter-composer";
+import { useComposerSnow } from "@/lib/winter";
 import { applyComposerCorrection } from "@/lib/composer-spellcheck";
 import { useComposerSpellcheck } from "@/lib/spell-client";
 import { useSpellPrefs } from "@/lib/spell-prefs";
@@ -2475,6 +2477,8 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
   const [sttModel, setSttModel] = useState<string | null>(() => getSavedSttModel());
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [expanded, setExpanded] = useState(false);
+  const [composerSnow, setComposerSnow] = useComposerSnow();
+  const showWinterSnow = composerSnow && !expanded && voiceState === "idle";
   const [canExpand, setCanExpand] = useState(false);
   const [fsHost, setFsHost] = useState<HTMLDivElement | null>(null);
   const [fsDragging, setFsDragging] = useState(false);
@@ -3312,11 +3316,13 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
       {planBar}
       <div
         data-agent-composer
-        className={cn("mchat-pill achat-composer is-card relative", showExpandButton && "has-expand-btn")}
+        data-winter-snow={showWinterSnow ? "" : undefined}
+        className={cn("mchat-pill achat-composer is-card relative", showExpandButton && "has-expand-btn", showWinterSnow && "has-winter-snow")}
         onClick={(e) => {
           if (e.target === e.currentTarget) input.current?.focus();
         }}
       >
+        {showWinterSnow && <WinterComposerDecor active={_active} suppressPopover={slash.open || !!planBar} onHide={() => setComposerSnow(false)} />}
         {filePicker}
         {!expanded && slash.menu}
         {expandButton}

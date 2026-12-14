@@ -17751,6 +17751,22 @@
     "description": "Accessible label for the chat message textarea.",
     "kind": "aria"
   },
+  "agent.winter.hideSnow": {
+    "description": "Compact action on the message input to hide snow decorations. Use lowercase where natural.",
+    "kind": "button"
+  },
+  "agent.winter.hideSnowAria": {
+    "description": "Accessible name of the button that hides snow on the message input.",
+    "kind": "aria"
+  },
+  "agent.winter.snowHiddenToast": {
+    "description": "Brief confirmation after hiding the winter snow decoration.",
+    "kind": "toast"
+  },
+  "agent.winter.showSnowAction": {
+    "description": "Undo action in the confirmation toast that restores snow on the message input.",
+    "kind": "button"
+  },
   "agent.composer.expandAria": {
     "description": "Accessible label and tooltip for the button that expands the Ask composer into fullscreen mode.",
     "kind": "aria"
@@ -22120,6 +22136,14 @@
   "settings.appearance.notValidJson": {
     "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
     "kind": "label"
+  },
+  "settings.appearance.winter.composerSnowTitle": {
+    "description": "Appearance toggle for winter snow decorations on the message input.",
+    "kind": "label"
+  },
+  "settings.appearance.winter.composerSnowDescription": {
+    "description": "Describe the frosted corners, piled snow along the top and falling flakes on the message input. Keep Etudex unchanged.",
+    "kind": "body"
   },
   "settings.appearance.title": {
     "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
@@ -31854,6 +31878,86 @@
     "description": "Market deck and course catalogue. Back",
     "kind": "label"
   },
+  "decks.skin.winter": {
+    "description": "Short tab name for winter deck covers in the skin picker.",
+    "kind": "label"
+  },
+  "decks.skin.winterEvent": {
+    "description": "Caption under the selected winter cover name. Keep it compact and mention animation.",
+    "kind": "label"
+  },
+  "decks.skin.art.winter-frosted-engraving": {
+    "description": "Deck cover name for a silver snowflake engraved on blue slate.",
+    "kind": "label"
+  },
+  "decks.skin.art.winter-frost-crane": {
+    "description": "Deck cover name for Oru, the origami crane made of faceted diamond ice. Keep Oru unchanged.",
+    "kind": "label"
+  },
+  "decks.skin.art.winter-crimson-prism": {
+    "description": "Deck cover name for a scarlet crystal prism surrounded by silver shards.",
+    "kind": "label"
+  },
+  "decks.skin.art.winter-crimson-crest": {
+    "description": "Deck cover name for a faceted ruby set in a gold crest on crimson velvet.",
+    "kind": "label"
+  },
+  "decks.skin.art.winter-cryo-core": {
+    "description": "Deck cover name for a frozen crystal core inside a glowing cyan instrument dial.",
+    "kind": "label"
+  },
+  "decks.skin.art.winter-liquid-chrome": {
+    "description": "Deck cover name for a reflective snowflake that looks like liquid chrome.",
+    "kind": "label"
+  },
+  "decks.skin.art.winter-frostfire": {
+    "description": "Deck cover name for the clash of blue ice and molten lava. Combine frost and fire in a short title.",
+    "kind": "label"
+  },
+  "decks.skin.art.winter-icecrown": {
+    "description": "Deck cover name evoking a frozen throne with a glowing ice emblem set in dark steel.",
+    "kind": "label"
+  },
+  "decks.skin.group.mythic": {
+    "description": "Short tab name for the Mythic collection of animated deck covers.",
+    "kind": "label"
+  },
+  "decks.skin.mythicEvent": {
+    "description": "Caption beneath the selected Mythic cover title. Keep it compact and mention animation.",
+    "kind": "label"
+  },
+  "decks.skin.art.mythic-event-horizon": {
+    "description": "Deck cover name for a black hole surrounded by a glowing accretion disk.",
+    "kind": "label"
+  },
+  "decks.skin.art.mythic-neon-ronin": {
+    "description": "Deck cover name for a masterless samurai represented by a neon katana crest.",
+    "kind": "label"
+  },
+  "decks.skin.art.mythic-solar-eclipse": {
+    "description": "Deck cover name for a dark sun encircled by a fiery gold corona.",
+    "kind": "label"
+  },
+  "decks.skin.art.mythic-void-nexus": {
+    "description": "Deck cover name for a fractured violet crystal at the center of a dimensional rift.",
+    "kind": "label"
+  },
+  "decks.skin.art.mythic-overdrive-core": {
+    "description": "Deck cover name for a fusion reactor pushing past its power limit.",
+    "kind": "label"
+  },
+  "decks.skin.art.mythic-jade-dragon": {
+    "description": "Deck cover name for a jade dragon guarding a spirit orb.",
+    "kind": "label"
+  },
+  "decks.skin.art.mythic-prism-wave": {
+    "description": "Deck cover name for a retro neon sunset with prismatic waves of light.",
+    "kind": "label"
+  },
+  "decks.skin.art.mythic-astral-oru": {
+    "description": "Deck cover name for Oru, the gold-edged origami crane among the stars. Keep Oru unchanged.",
+    "kind": "label"
+  },
   "decks.skin.engraved": {
     "description": "Deck cover picker or layout selector: Engraved",
     "kind": "label"
@@ -31985,5 +32089,72 @@
   "notes.database.starterSearch": {
     "description": "Placeholder for the search input at the top of the New database starter panel.",
     "kind": "placeholder"
+  },
+  "winter.greeting.badge": {
+    "description": "Seasonal badge above the greeting on the unopened gift.",
+    "kind": "label"
+  },
+  "winter.greeting.title": {
+    "description": "Warm Christmas greeting above the winter deck skins.",
+    "kind": "heading"
+  },
+  "winter.greeting.subtitle": {
+    "description": "Short invitation to tear open the foil gift containing eight animated deck covers.",
+    "kind": "body"
+  },
+  "winter.greeting.unwrap": {
+    "description": "Open the sealed gift pack and reveal the covers.",
+    "kind": "button"
+  },
+  "winter.greeting.later": {
+    "description": "Dismiss the seasonal greeting without opening the pack.",
+    "kind": "button"
+  },
+  "winter.greeting.unlockedBadge": {
+    "description": "Celebratory badge after all eight animated covers are revealed.",
+    "kind": "label"
+  },
+  "winter.greeting.dressedCount": {
+    "description": "Compact count of distinct decks given a winter cover during this visit.",
+    "kind": "label",
+    "vars": {
+      "count": "Number of decks dressed, at least one."
+    }
+  },
+  "winter.greeting.equip": {
+    "description": "Apply the highlighted skin to the selected deck.",
+    "kind": "button"
+  },
+  "winter.greeting.equipped": {
+    "description": "The selected deck already uses this cover.",
+    "kind": "label"
+  },
+  "winter.greeting.success": {
+    "description": "Brief celebration after applying a winter skin to a deck.",
+    "kind": "toast"
+  },
+  "winter.greeting.noDecksHint": {
+    "description": "Short hint when the collection has no active decks.",
+    "kind": "body"
+  },
+  "winter.greeting.explore": {
+    "description": "Open the decks page from the empty collection hint.",
+    "kind": "button"
+  },
+  "winter.greeting.loadError": {
+    "description": "Deck picker load failure shown with a retry button.",
+    "kind": "error"
+  },
+  "winter.greeting.replay": {
+    "description": "Seal the gift pack again so it can be opened another time.",
+    "kind": "button"
+  },
+  "winter.greeting.done": {
+    "description": "Close the winter greeting after opening the gift.",
+    "kind": "button"
+  },
+  "settings.appearance.winter.openGreeting": {
+    "description": "Appearance setting that reopens the Christmas gift pack.",
+    "kind": "button"
   }
 }

@@ -1,25 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ImagePlus, Pencil, Trash2 } from "lucide-react";
+import { Check, ImagePlus, Pencil, Snowflake, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { DECK_SKINS, skinUrl } from "@/lib/deck-skins";
+import { DECK_SKINS, getAnimatedSkinFx, isAnimatedSkin, skinUrl } from "@/lib/deck-skins";
 import { useI18n } from "@/lib/i18n";
 import { useEtudeSrc } from "@/lib/local-url";
 import { leafOf } from "@/components/move-deck";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSkinFoilTilt, WinterSkinFx } from "./winter-skin-fx";
 import "./deck-skin.css";
 
-export function SkinCard({ src, onClick, onError }: {
-  src: string; onClick(): void; onError(): void;
+export function SkinCard({ src, skin, onClick, onError }: {
+  src: string; skin?: string | null; onClick(): void; onError(): void;
 }) {
   const { t } = useI18n();
   const label = t("decks.skin.change");
+  const fx = getAnimatedSkinFx(skin);
+  const tilt = useSkinFoilTilt(!!fx);
   return (
-    <button type="button" className="skin-card" aria-label={label} title={label} onClick={onClick}>
+    <button type="button" ref={tilt} className="skin-card" data-animated-skin={fx?.kind} aria-label={label} title={label} onClick={onClick}>
       <span className="skin-face">
         <img src={src} alt="" draggable={false} onError={onError} />
+        {fx && <WinterSkinFx skin={skin} mode="card" />}
         <span className="skin-edit"><Pencil className="size-3.5" />{label}</span>
       </span>
     </button>
@@ -36,7 +40,7 @@ export function SkinButton({ skin, onClick }: { skin?: string | null; onClick():
   );
 }
 
-const groups = ["engraved", "subjects", "collectibles"] as const;
+const groups = ["winter", "mythic", "engraved", "subjects", "collectibles"] as const;
 const formats = ".png,.jpg,.jpeg,.webp,.gif,.avif";
 
 interface SkinDialogProps {
@@ -64,14 +68,17 @@ function SkinGallery({ deck, skin, onOpenChange, onSaved, saving, setSaving }: S
 }) {
   const { t } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [pick, setPick] = useState<string | File>(() => skin && skinUrl(skin) ? skin : `skin:${DECK_SKINS.engraved[0]}`);
+  const [pick, setPick] = useState<string | File>(() => skin && skinUrl(skin) ? skin : `skin:${DECK_SKINS.winter[0]}`);
   const [validating, setValidating] = useState(false);
   const [local, setLocal] = useState<string>();
-  const stored = useEtudeSrc(typeof pick === "string" ? skinUrl(pick) : undefined);
-  const preview = typeof pick === "string" ? stored : local;
+  const selected = typeof pick === "string" ? pick : undefined;
+  const stored = useEtudeSrc(skinUrl(selected));
+  const preview = selected === undefined ? local : stored;
+  const edition = getAnimatedSkinFx(selected)?.edition;
+  const tilt = useSkinFoilTilt(!!edition);
   const busy = saving || validating;
   const initialTab = groups.find((group) => DECK_SKINS[group].some((id) => skin === `skin:${id}`)) ?? groups[0];
-  const name = typeof pick === "string" && pick.startsWith("skin:") ? t(`decks.skin.art.${pick.slice(5)}`) : t("decks.icon.tabImage");
+  const name = selected?.startsWith("skin:") ? t(`decks.skin.art.${selected.slice(5)}`) : t("decks.icon.tabImage");
 
   useEffect(() => {
     if (typeof pick === "string") return;
@@ -129,10 +136,21 @@ function SkinGallery({ deck, skin, onOpenChange, onSaved, saving, setSaving }: S
         e.preventDefault();
         void chooseFile(e.dataTransfer.files[0]);
       }}>
-        <div className="skin-preview">
-          <div className="skin-face">{preview && <img src={preview} alt={name} draggable={false} />}</div>
+        <div className="skin-preview" data-edition={edition}>
+          <div className="skin-preview-stage" ref={tilt}>
+            <div className="skin-face">
+              {preview && <img src={preview} alt={name} draggable={false} />}
+              {edition && <WinterSkinFx key={selected} skin={selected} mode="preview" />}
+            </div>
+          </div>
           <div className="flex min-w-0 flex-col items-center gap-3">
-            <span className="text-center text-sm font-medium" aria-live="polite">{name}</span>
+            <span className="text-center text-sm font-medium" aria-live="polite">
+              {name}
+              {edition && <span className="skin-edition">
+                <Sparkles aria-hidden className="size-3" />
+                {edition === "mythic" ? t("decks.skin.mythicEvent") : t("decks.skin.winterEvent")}
+              </span>}
+            </span>
             <input ref={fileInput} type="file" hidden accept={formats} onChange={(e) => {
               void chooseFile(e.target.files?.[0]);
               e.target.value = "";
@@ -143,8 +161,14 @@ function SkinGallery({ deck, skin, onOpenChange, onSaved, saving, setSaving }: S
           </div>
         </div>
         <Tabs defaultValue={initialTab} className="min-w-0 gap-3">
-          <TabsList className="w-full">
-            {groups.map((group) => <TabsTrigger key={group} value={group} className="px-1.5 text-[13px]">{t(`decks.skin.${group}`)}</TabsTrigger>)}
+          <TabsList className="skin-tabs w-full">
+            {groups.map((group) => (
+              <TabsTrigger key={group} value={group} data-winter-tab={group === "winter" || undefined}
+                data-mythic-tab={group === "mythic" || undefined} className="px-1.5 text-[13px]">
+                {group === "winter" && <Snowflake aria-hidden className="size-3.5 shrink-0" />}
+                {group === "mythic" ? t("decks.skin.group.mythic") : t(`decks.skin.${group}`)}
+              </TabsTrigger>
+            ))}
           </TabsList>
           {groups.map((group) => (
             <TabsContent key={group} value={group} className="skin-grid">
@@ -155,6 +179,7 @@ function SkinGallery({ deck, skin, onOpenChange, onSaved, saving, setSaving }: S
                   <button type="button" className="skin-face" key={id} aria-label={label} title={label} aria-pressed={value === pick}
                     aria-current={value === skin} disabled={busy} onClick={() => setPick(value)}>
                     <img src={skinUrl(value)} alt="" draggable={false} />
+                    {isAnimatedSkin(id) && <WinterSkinFx skin={value} mode="thumb" />}
                     {value === skin && <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-white text-black shadow-sm"><Check className="size-3.5" /></span>}
                   </button>
                 );

@@ -2,7 +2,8 @@
 // panel once it's all done, and a full-screen celebration on every fifth day of a streak, shown once.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Clock3, FastForward, Play, Sprout } from "lucide-react";
-import { skinUrl } from "@/lib/deck-skins";
+import { WinterSkinFx } from "./winter-skin-fx";
+import { isAnimatedSkin, skinUrl } from "@/lib/deck-skins";
 import { useEtudeSrc } from "@/lib/local-url";
 import type { DeckNode, LibraryStats, Stats } from "@/lib/api";
 
@@ -133,13 +134,13 @@ function SessionRings({ n, l, r, className, stroke = 3.4 }: { n: number; l: numb
 function SessionCover({ skin, fallback, className }: { skin?: string; fallback: string; className: string }) {
   const src = useEtudeSrc(skinUrl(skin));
   const [failed, setFailed] = useState<string>();
+  const custom = src && src !== failed;
+  const activeSkin = custom ? skin : `skin:${fallback}`;
   return (
-    <img
-      src={src && src !== failed ? src : skinUrl(`skin:${fallback}`)}
-      onError={() => setFailed(src)}
-      alt="" draggable={false}
-      className={cn("absolute bottom-0 left-1/2 aspect-[3/4] w-[45%] -translate-x-1/2 origin-bottom rounded-[7%] object-cover shadow-[0_3px_12px_#0004] ring-1 ring-black/10 motion-safe:transition-transform motion-safe:duration-300", className)}
-    />
+    <span className={cn("absolute bottom-0 left-1/2 aspect-[3/4] w-[45%] -translate-x-1/2 origin-bottom overflow-hidden rounded-[7%] shadow-[0_3px_12px_#0004] ring-1 ring-black/10 motion-safe:transition-transform motion-safe:duration-300", className)}>
+      <img src={custom ? src : skinUrl(activeSkin)} onError={() => setFailed(src)} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
+      {isAnimatedSkin(activeSkin) && <WinterSkinFx skin={activeSkin} mode="fan" />}
+    </span>
   );
 }
 

@@ -25,6 +25,9 @@ import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, rich
 import { Markdown } from "@/components/markdown";
 import { formatQuotedMessage, splitQuotedMessage } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
+import { EtudexOruBrand } from "@/components/etudex-oru-brand";
+import { WinterOruBrand } from "@/components/winter-oru-logo";
+import { useComposerSnow } from "@/lib/winter";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { agentApi, type AssistantContent, type Attachment, type BackgroundTask, type FileDiff, type Item, type Message, type ModelGroup, type PlanEntry, type ToolItem, type UserContent } from "@/lib/agent";
 import { navigate } from "@/lib/router";
@@ -311,6 +314,7 @@ export const EmptyState = memo(function EmptyState({
   onFlipChange?(flipping: boolean): void;
 }) {
   const { t } = useI18n();
+  const [winterSnow] = useComposerSnow();
   const profile = useContext(ProfileContext);
   const { profiles } = useAgentProfiles();
   const nextAfterBanner = useMemo(() => {
@@ -342,10 +346,11 @@ export const EmptyState = memo(function EmptyState({
   const unavailable = Boolean(profile && !profile.available);
   return (
     <div className="mt-auto flex w-full flex-col items-center gap-2.5 pb-[24px] text-center" data-ask-welcome="etudex">
-      <Logo tone="background" className="h-[62px] w-[81px]" />
-      <h1 className="agent-empty-title max-w-full text-balance">
-        {t("shell.nav.agents")}
-      </h1>
+      {winterSnow ? (
+        <WinterOruBrand title={t("shell.nav.agents")} />
+      ) : (
+        <EtudexOruBrand title={t("shell.nav.agents")} />
+      )}
       {unavailable && (
         <p className="mt-0.5 max-w-[46ch] text-[13.5px] leading-relaxed text-foreground/75" data-agent-bubble>
           {t("agent.profileUnavailable", { note: agentProfileNote(profile!.note, t) })}

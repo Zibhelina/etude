@@ -5,7 +5,8 @@ import {
 } from "lucide-react";
 import { artUrl, parseDeckIcon } from "@/lib/deck-icons";
 import { useI18n } from "@/lib/i18n";
-import { skinUrl } from "@/lib/deck-skins";
+import { WinterSkinFx } from "./winter-skin-fx";
+import { getAnimatedSkinFx, skinUrl } from "@/lib/deck-skins";
 import { useEtudeSrc } from "@/lib/local-url";
 import type { HomeDeckRow, HomeRecentItem, HomeSummary, HomeUpcomingItem } from "@/lib/home";
 import type { HomeNote } from "@/lib/home-notes";
@@ -258,9 +259,11 @@ function HomeFace({ skin, number, children }: { skin?: string | null; number: st
   const src = useEtudeSrc(skinUrl(skin));
   const [failed, setFailed] = useState<string>();
   const custom = src && src !== failed;
+  const fx = custom ? getAnimatedSkinFx(skin) : undefined;
   return (
-    <span className={cn("home-face", custom && "home-skin")} aria-hidden="true">
+    <span className={cn("home-face", custom && "home-skin")} data-animated-skin={fx?.kind} aria-hidden="true">
       {custom ? <img src={src} alt="" draggable={false} onError={() => setFailed(src)} /> : children}
+      {fx && <WinterSkinFx skin={skin} mode="fan" />}
       <span className="home-cover-count">{number}</span>
     </span>
   );

@@ -551,7 +551,7 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
   const { params } = useLocation();
   const skin = deck.config.skin;
   const src = useEtudeSrc(skinUrl(skin));
-  const card = src && src !== failed ? <SkinCard src={src} onClick={() => setSkinOpen(true)} onError={() => setFailed(src)} /> : null;
+  const card = src && src !== failed ? <SkinCard src={src} skin={skin} onClick={() => setSkinOpen(true)} onError={() => setFailed(src)} /> : null;
   const addSkin = !card && <SkinButton skin={skin} onClick={() => setSkinOpen(true)} />;
   const replaceRoute = useReplaceRoute();
   const paramsRef = useRef(params);

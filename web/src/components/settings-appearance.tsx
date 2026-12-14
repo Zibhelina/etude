@@ -1,7 +1,7 @@
 // Settings → Appearance: pick a theme (applies at once, saved for every device), and make custom
 // themes from CSS variables plus extra CSS, previewed live on the whole page while editing.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Copy, Download, Loader2, Minus, MoreHorizontal, Paintbrush, Pencil, Plus, RotateCcw, Save, Trash2, Upload, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, Download, Gift, Loader2, Minus, MoreHorizontal, Paintbrush, Pencil, Plus, RotateCcw, Save, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ import { useMinimiFace } from "@/lib/minimi-face";
 import { setFunMode, useFunMode } from "@/lib/fun";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
 import { setReduceMotion, useReduceMotion, type ReduceMotionPref } from "@/lib/reduce-motion";
+import { openWinterGreeting, useComposerSnow } from "@/lib/winter";
 import { APP_ZOOM_MAX, APP_ZOOM_MIN, APP_ZOOM_PRESETS, stepAppZoom, useAppZoom } from "@/lib/app-zoom";
 import { AgendaIcon, AgentsIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon } from "@/components/nav-icons";
 import {
@@ -352,6 +353,7 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
       )}
       {!editing && <SoundsBlock />}
       {!editing && <ReduceMotionBlock />}
+      {!editing && <WinterComposerSnowBlock />}
       {!editing && <LanguageBlock />}
       {!editing && <TypingSuggestionsBlock />}
       {!editing && <ZoomBlock />}
@@ -765,6 +767,23 @@ function WorkspaceSidebarBlock() {
           Tip: Right-click the sidebar anytime to show or hide items.
         </p>
       </div>
+    </Block>
+  );
+}
+
+function WinterComposerSnowBlock() {
+  const { t } = useI18n();
+  const [enabled, setEnabled] = useComposerSnow();
+  const title = t("settings.appearance.winter.composerSnowTitle");
+  return (
+    <Block
+      title={title}
+      description={t("settings.appearance.winter.composerSnowDescription")}
+      aside={<BigSwitch id="winter-composer-snow" checked={enabled} onCheckedChange={setEnabled} aria-label={title} />}
+    >
+      <Button id="winter-open-greeting" variant="outline" size="sm" className="self-start" onClick={openWinterGreeting}>
+        <Gift />{t("settings.appearance.winter.openGreeting")}
+      </Button>
     </Block>
   );
 }

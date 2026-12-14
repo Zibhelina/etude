@@ -5,16 +5,16 @@
 //   npm run build && node test/e2e/desktop-windows.ts [<screenshot dir>]
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { createServer } from "node:net";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
+import { desktopLaunch } from "./desktop-launch.ts";
 import { Etude } from "../../src/core/engine.ts";
 import { run } from "../../src/cli/run.ts";
 const require = createRequire(join(process.env.PLAYWRIGHT_FROM ?? process.cwd(), "package.json"));
 const { _electron } = require("playwright-core");
 
-const WT = resolve(import.meta.dirname, "../..");
 const scratch = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "desktop-windows-"));
 const SHOTS = process.argv[2] ?? join(scratch, "shots");
 mkdirSync(SHOTS, { recursive: true });
@@ -22,13 +22,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const port = await new Promise<number>((r) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => r(p)); }); });
 
 const db = join(scratch, "etude.db");
-const env = { ...process.env, ETUDE_HOME: scratch, ETUDE_PORT: String(port), XDG_CONFIG_HOME: join(scratch, "config"), LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" } as Record<string, string>;
-delete env.ETUDE_DB;
-delete env.ETUDE_REMOTE;
-env.ETUDE_TELEMETRY = "0";
-if (process.platform === "win32") {
-  Object.assign(env, { USERPROFILE: scratch, APPDATA: join(scratch, "Roaming"), LOCALAPPDATA: join(scratch, "Local") });
-}
+const launch = desktopLaunch(scratch, port);
+const env = launch.env;
 const cli = async (...argv: string[]) => {
   let out = "", err = "";
   const code = await run(["--db", db, ...argv, "--json"], { stdout: (x) => (out += x), stderr: (x) => (err += x), stdin: () => "", isTTY: false, env });
@@ -43,12 +38,7 @@ const ids: Record<string, string> = {};
   for (const [k, t] of [["a", "Lecture one"], ["b", "Reading list"], ["c", "Problem set"], ["d", "Formula sheet"], ["e", "Old exams"]]) ids[k] = (await cli("note", "new", t, "--text", "Hi.")).json.id;
 }
 
-const app = await _electron.launch({
-  executablePath: createRequire(join(WT, "desktop/package.json"))("electron"),
-  args: [...(process.platform === "linux" ? ["--ozone-platform=headless"] : []), "--user-data-dir=" + join(scratch, "profile"), "--lang=en-US", join(WT, "desktop")],
-  env,
-  cwd: join(WT, "desktop"),
-});
+const app = await _electron.launch(launch);
 let failed = false;
 try {
   const errors: string[] = [];
@@ -202,10 +192,13 @@ try {
   const editor = w2.locator(".item-inspector");
   const field = editor.locator("[contenteditable=true]:visible").nth(1);
   const edit = async (text: string) => {
+    await w2.bringToFront();
+    await field.scrollIntoViewIfNeeded();
     await field.click();
     await field.press("ControlOrMeta+a");
     await w2.keyboard.insertText(text);
-    await editor.locator("[data-savebar]:not([inert])").waitFor();
+    await editor.locator("[data-savebar]:not([inert])").waitFor({ timeout: 8000 });
+    assert.equal(await field.innerText(), text);
   };
   await edit("Still editable");
   await w2.keyboard.press("Escape");
@@ -246,7 +239,7 @@ try {
   failed = true;
   console.error(e);
   for (const [i, w] of (await app.windows()).entries()) {
-    console.error(`window ${i + 1}: ${w.url()}`);
+    console.error(`window ${i + 1}: ${new URL(w.url()).pathname}`);
     await w.screenshot({ path: join(SHOTS, `fail-${i + 1}.png`) }).catch(() => {});
   }
 } finally {

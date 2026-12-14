@@ -10,6 +10,7 @@ import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
+import { desktopLaunch } from "./desktop-launch.ts";
 import { Etude } from "../../src/core/engine.ts";
 const require = createRequire(join(process.env.PLAYWRIGHT_FROM ?? process.cwd(), "package.json"));
 const { _electron } = require("playwright-core");
@@ -30,17 +31,14 @@ for (const [home, title] of [[there, "Only on the other computer"], [here, "Only
 const port = await freePort();
 let server: ChildProcess | null = null;
 const serve = async () => {
-  server = spawn(process.execPath, [join(WT, "src/cli/main.ts"), "--db", join(there, "etude.db"), "serve", "--port", String(port)], { cwd: WT, env: { ...process.env, ETUDE_HOME: there }, stdio: ["ignore", "ignore", "inherit"] });
+  server = spawn(process.execPath, [join(WT, "src/cli/main.ts"), "--db", join(there, "etude.db"), "serve", "--port", String(port)], { cwd: WT, env: { PATH: process.env.PATH, HOME: there, ETUDE_HOME: there, ETUDE_TELEMETRY: "0" }, stdio: ["ignore", "ignore", "inherit"] });
   for (let i = 0; i < 100; i++) { if (await fetch(`http://127.0.0.1:${port}/api/notes`).then((r) => r.ok, () => false)) return; await sleep(150); }
   throw new Error("the other computer's Etude didn't start");
 };
-const launch = (remote: string) =>
-  _electron.launch({
-    executablePath: join(WT, "desktop/node_modules/electron/dist/electron"),
-    args: ["--ozone-platform=headless", join(WT, "desktop")],
-    env: Object.fromEntries(Object.entries({ ...process.env, ETUDE_HOME: here, ETUDE_PORT: String(port + 1), ETUDE_REMOTE: remote, XDG_CONFIG_HOME: join(here, "config"), LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" }).filter(([k]) => k !== "ETUDE_DB")),
-    cwd: join(WT, "desktop"),
-  });
+const launch = async (remote: string) => {
+  const config = desktopLaunch(here, await freePort());
+  return _electron.launch({ ...config, env: { ...config.env, ETUDE_REMOTE: remote } });
+};
 // The engine this app starts has a password, which the page keeps (lib/transport.ts).
 const titles = (w: any) =>
   w.evaluate(async () => {
@@ -56,7 +54,7 @@ try {
   app = await launch(`http://localhost:${port}`);
   let w = await app.firstWindow();
   for (let i = 0; i < 200 && !w.url().startsWith(`http://localhost:${port}/`); i++) await sleep(100);
-  assert.ok(w.url().startsWith(`http://localhost:${port}/`), `the window shows ${w.url()}`);
+  assert.ok(w.url().startsWith(`http://localhost:${port}/`), `the window shows ${new URL(w.url()).origin}`);
   await w.waitForLoadState();
   assert.ok((await titles(w)).includes("Only on the other computer"));
   // 2. It stops answering: the window says so (after a few misses, so a blink doesn't close it).
@@ -69,7 +67,7 @@ try {
   app = await launch(`http://localhost:${port}`);
   w = await app.firstWindow();
   for (let i = 0; i < 300 && !/^http:\/\/127\.0\.0\.1:/.test(w.url()); i++) await sleep(100);
-  assert.match(w.url(), /^http:\/\/127\.0\.0\.1:/, `the window shows ${w.url()}`);
+  assert.match(w.url(), /^http:\/\/127\.0\.0\.1:/, `the window shows ${new URL(w.url()).origin}`);
   await w.waitForLoadState();
   assert.ok((await titles(w)).includes("Only on this computer"));
   console.log("ok desktop remote");

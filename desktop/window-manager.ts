@@ -235,9 +235,27 @@ export function createWindowManager(host: WindowHost) {
       if (win) extras.delete(win);
     });
 
-    // The window's renderer crashing (out of memory, a GPU fault) is kept for an anonymous report too.
+    // Recover just this window. Restarting the engine would interrupt edits in other windows.
+    let lastRecovery = 0;
     wc.on("render-process-gone", (_e, d) => {
-      if (d.reason !== "clean-exit") keepForReport("desktop.renderer", { message: `the window stopped (${d.reason}, exit code ${d.exitCode})` });
+      if (d.reason === "clean-exit") return;
+      keepForReport("desktop.renderer", { message: `the window stopped (${d.reason}, exit code ${d.exitCode})` });
+      setImmediate(async () => {
+        const needsReload = () => !w.isDestroyed() && !wc.isDestroyed() && wc.isCrashed() && host.engine()?.contains(wc.getURL());
+        if (!needsReload()) return;
+        if (Date.now() - lastRecovery < 60_000) {
+          const choice = await dialog.showMessageBox(w, {
+            type: "warning",
+            message: dt("desktop.page.stoppedTitle"),
+            detail: dt("desktop.page.stoppedTwiceDetail", { code: d.exitCode }),
+            buttons: [dt("desktop.page.tryAgain"), dt("desktop.integrate.notNow")],
+            cancelId: 1,
+          });
+          if (choice.response !== 0 || !needsReload()) return;
+        }
+        lastRecovery = Date.now();
+        wc.reload();
+      });
     });
     wc.on("did-change-theme-color", (_e, color) => {
       if (color && /^#[0-9a-f]{6}$/i.test(color)) bg = color;

@@ -22137,6 +22137,117 @@
     "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
     "kind": "label"
   },
+  "settings.appearance.workspace.title": {
+    "description": "Desktop sidebar preferences. Workspace & sidebar",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.custom": {
+    "description": "Desktop sidebar preferences. Custom",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.intro": {
+    "description": "Desktop sidebar preferences. Choose a workspace preset, pick which items appear, or drag items in the sidebar to reorder and group them.",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.reset": {
+    "description": "Desktop sidebar preferences. Reset sidebar",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.resetAll": {
+    "description": "Desktop sidebar preferences. Reset to show all",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.preset": {
+    "description": "Desktop sidebar preferences. Workspace preset",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.items": {
+    "description": "Desktop sidebar preferences. Sidebar items",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.locked": {
+    "description": "Desktop sidebar preferences. Keep at least one sidebar item visible",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.home": {
+    "description": "Desktop sidebar preferences. Default start screen",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.homeHint": {
+    "description": "Desktop sidebar preferences. Where Etude opens when launched on the home address.",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.tip": {
+    "description": "Desktop sidebar preferences. Tip: Right-click the sidebar anytime to show or hide items.",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.last": {
+    "description": "Desktop sidebar preferences. Last",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.divider": {
+    "description": "Desktop sidebar preferences. Add divider",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.showAll": {
+    "description": "Desktop sidebar preferences. Show all",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.count": {
+    "description": "Desktop sidebar preferences. Custom selection · {visible} of {total} items visible.",
+    "vars": {
+      "visible": "Number of visible items",
+      "total": "Number of sidebar items"
+    },
+    "kind": "label"
+  },
+  "settings.appearance.workspace.hidden": {
+    "description": "Desktop sidebar preferences. {label} (hidden)",
+    "vars": {
+      "label": "Name of this screen"
+    },
+    "kind": "label"
+  },
+  "settings.appearance.workspace.study.name": {
+    "description": "Desktop sidebar preferences. Study",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.study.description": {
+    "description": "Desktop sidebar preferences. Flashcards, notes, AI agents, calendar, and stats working together.",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.agents.name": {
+    "description": "Desktop sidebar preferences. Etudex",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.agents.description": {
+    "description": "Desktop sidebar preferences. A clean workspace built around talking to AI agents alongside your notes.",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.calendar.name": {
+    "description": "Desktop sidebar preferences. Calendar",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.calendar.description": {
+    "description": "Desktop sidebar preferences. Deadlines, schedules, tasks, and optional quick notes without study clutter.",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.flashcards.name": {
+    "description": "Desktop sidebar preferences. Flashcards",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.flashcards.description": {
+    "description": "Desktop sidebar preferences. Just spaced repetition, card browsing, stats, and Market decks.",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.notes.name": {
+    "description": "Desktop sidebar preferences. Notes",
+    "kind": "label"
+  },
+  "settings.appearance.workspace.notes.description": {
+    "description": "Desktop sidebar preferences. Local-first Markdown pages, canvases, PDFs, and boards.",
+    "kind": "label"
+  },
   "settings.appearance.winter.composerSnowTitle": {
     "description": "Appearance toggle for winter snow decorations on the message input.",
     "kind": "label"

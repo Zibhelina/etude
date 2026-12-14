@@ -1,6 +1,7 @@
 // Agent profiles in the app: who you talk to in Ask (src/core/agent-profiles.ts). One shared copy of the list,
 // kept in step after every change; a localStorage copy avoids a flash of Minimi before the list loads.
 import { useEffect, useState } from "react";
+import { onWindowWake } from "@/lib/focus-wake";
 import { api, ApiError } from "./api";
 import { agentApi } from "./agent";
 import type { LocalAgentDiscovery } from "../../../src/core/acp-agents.ts";
@@ -86,6 +87,7 @@ export const profileFrom = (s: ProfilesState, id: string | null | undefined): Pr
 
 let loading: Promise<unknown> | null = null;
 let focusSubscribers = 0;
+let stopFocusWake: (() => void) | null = null;
 let focusInflight: Promise<unknown> | null = null;
 const refreshOnFocus = () => {
   if (focusInflight) return;
@@ -105,12 +107,15 @@ export function useAgentProfiles(): ProfilesState {
     setS((cur) => (cur === state ? cur : state));
     // Once per page load, and once per window focus across all mounted subscribers.
     loading ??= profilesApi.load().catch(() => {});
-    if (focusSubscribers === 0) window.addEventListener("focus", refreshOnFocus);
+    if (focusSubscribers === 0) stopFocusWake = onWindowWake(refreshOnFocus, { cooldownMs: 1500 });
     focusSubscribers++;
     return () => {
       window.removeEventListener(EVENT, h);
       focusSubscribers--;
-      if (focusSubscribers === 0) window.removeEventListener("focus", refreshOnFocus);
+      if (focusSubscribers === 0) {
+        stopFocusWake?.();
+        stopFocusWake = null;
+      }
     };
   }, []);
   return s;

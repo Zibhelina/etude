@@ -21,11 +21,20 @@ function HomeSync({ summary }: { summary: HomeSummary }) {
     let revision = 0;
     const read = () => {
       const current = ++revision;
-      void syncStatus(true).then((s) => { if (current === revision) setStatus(s as SyncStatus | null); });
+      void syncStatus().then((s) => { if (current === revision) setStatus(s as SyncStatus | null); });
+    };
+    const receive = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail as SyncStatus | undefined;
+      if (typeof detail?.configured === "boolean") {
+        revision++;
+        setStatus(detail);
+      } else {
+        read();
+      }
     };
     read();
-    window.addEventListener(STATUS_EVENT, read);
-    return () => { revision++; window.removeEventListener(STATUS_EVENT, read); };
+    window.addEventListener(STATUS_EVENT, receive);
+    return () => { revision++; window.removeEventListener(STATUS_EVENT, receive); };
   }, [summary]);
   const invite = status && !summary.accountSignedIn && !status.signedIn && !status.configured;
   const label = !status ? t("sync.title")

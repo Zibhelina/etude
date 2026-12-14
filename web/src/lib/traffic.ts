@@ -27,18 +27,18 @@ export function browserTrafficHeaders() {
   return trafficHeaders(getBrowserTraffic());
 }
 
-export async function syncBrowserTrafficFromUrl(loc = globalThis.window?.location, hist = globalThis.window?.history) {
-  if (!loc?.href) return;
+export function syncBrowserTrafficFromUrl(loc = globalThis.window?.location, hist = globalThis.window?.history): Promise<void> {
+  if (!loc?.href) return Promise.resolve();
   let url: URL;
   try {
     url = new URL(loc.href);
   } catch {
-    return;
+    return Promise.resolve();
   }
   const value = url.searchParams.get(PARAM)?.toLowerCase();
-  if (!value) return;
+  if (!value) return Promise.resolve();
   const internal = ["1", "true", "on"].includes(value);
-  if (!internal && !["0", "false", "off"].includes(value)) return;
+  if (!internal && !["0", "false", "off"].includes(value)) return Promise.resolve();
   setBrowserTraffic(internal ? "internal" : "production");
   url.searchParams.delete(PARAM);
   try {
@@ -49,14 +49,15 @@ export async function syncBrowserTrafficFromUrl(loc = globalThis.window?.locatio
 
   // The PWA and native apps run a private worker without localStorage. Never change a shared server from a link.
   const local = (globalThis as { __etudeTransport?: typeof fetch }).__etudeTransport;
-  if (local) {
+  if (!local) return Promise.resolve();
+  return (async () => {
     try {
       const res = await local("/api/telemetry/mode", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ internal }) });
       if (!res.ok) throw new Error(String(res.status));
     } catch (error) {
       console.warn("Could not save the traffic mode in the local collection worker", error);
     }
-  }
+  })();
 }
 
 export function decorateCloudUrl(url: string): string {

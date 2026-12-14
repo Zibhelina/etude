@@ -21,11 +21,20 @@ export function ComposerControlsBar({
   useEffect(() => {
     const el = stripRef.current;
     if (!el) return;
+    let raf = 0;
     const measure = () => {
       const realOverflow = el.scrollWidth - el.clientWidth > 4;
       const l = realOverflow && el.scrollLeft > 3;
       const r = realOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 3;
       setOver((prev) => (prev.l === l && prev.r === r ? prev : { l, r }));
+    };
+    const scheduleMeasure = () => {
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          measure();
+        });
+      }
     };
     const onWheel = (e: WheelEvent) => {
       if (el.scrollWidth <= el.clientWidth + 4) return;
@@ -35,20 +44,21 @@ export function ComposerControlsBar({
       }
     };
     measure();
-    el.addEventListener("scroll", measure, { passive: true });
+    el.addEventListener("scroll", scheduleMeasure, { passive: true });
     el.addEventListener("wheel", onWheel, { passive: false });
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(scheduleMeasure);
     ro.observe(el);
     for (const c of el.children) ro.observe(c);
     const mo = new MutationObserver(() => {
       ro.disconnect();
       ro.observe(el);
       for (const c of el.children) ro.observe(c);
-      measure();
+      scheduleMeasure();
     });
-    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    mo.observe(el, { childList: true });
     return () => {
-      el.removeEventListener("scroll", measure);
+      if (raf) cancelAnimationFrame(raf);
+      el.removeEventListener("scroll", scheduleMeasure);
       el.removeEventListener("wheel", onWheel);
       ro.disconnect();
       mo.disconnect();

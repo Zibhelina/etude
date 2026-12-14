@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import type { FileDiff, PlanEntry, ToolItem } from "@/lib/agent";
 import { diffCounts, lineDiff, planProgress, toolLabel, toolVerb, type DiffLine } from "./helpers";
 
+const EMPTY_DIFFS: FileDiff[] = [];
+
 export function RowShell({ icon, children, trailing, onClick, expanded }: { icon?: React.ReactNode; children: React.ReactNode; trailing?: React.ReactNode; onClick?(): void; expanded?: boolean }) {
   const inner = (
     <>
@@ -80,7 +82,7 @@ export const ToolRow = memo(function ToolRow({ item }: { item: ToolItem }) {
       <code className="min-w-0 truncate font-mono text-xs text-foreground/75">{toolLabel(item)}</code>
     </>
   );
-  const diffs = item.diffs ?? [];
+  const diffs = item.diffs ?? EMPTY_DIFFS;
   const diffEntries = useMemo(() => diffs.map((d) => ({ diff: d, lines: lineDiff(d.oldText, d.newText, 3, d.startLine ?? 1) })), [diffs]);
   const extraOutput = useMemo(() => {
     if (!item.output) return "";

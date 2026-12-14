@@ -57,7 +57,8 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
   useEffect(() => {
     if (text.startsWith("/") && !/\s/.test(text)) askCommands();
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const slash = useSlashMenu({ commands, text, setText, run: busy ? null : suggest, focus: () => input.current?.focus() });
+  const focusInput = useCallback(() => input.current?.focus(), [input]);
+  const slash = useSlashMenu({ commands, text, setText, run: busy ? null : suggest, focus: focusInput });
   const planItem = live?.items.find((i) => i.type === "plan");
   const planBar = planItem?.type === "plan" && planItem.entries.length > 0 ? <PlanBar entries={planItem.entries} /> : null;
   const sendText = useReadableOn("--highlight");

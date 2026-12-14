@@ -114,8 +114,23 @@ export function cleanTitle(v: unknown): string | null {
   const t = v.replace(/[\r\n]+/g, " ").trim().slice(0, 500);
   return t || null;
 }
+type PeekHead = { kind: NativeKind; pageTitle?: string };
+const PEEK_HEAD_CACHE_MAX = 2000;
+const peekHeadCache = new Map<string, { mtimeMs: number; size: number; ino: number; ctimeMs: number; value: PeekHead }>();
+
 /** Which kind a .etude file says it is, from its first bytes (the kind is written first), without reading it whole. */
-function peekHead(path: string): { kind: NativeKind; pageTitle?: string } {
+function peekHead(path: string, st?: fs.Stats | null): PeekHead {
+  const stat = st ?? statOrNull(path);
+  const ino = stat?.ino ?? 0;
+  const ctimeMs = stat?.ctimeMs ?? 0;
+  if (stat) {
+    const hit = peekHeadCache.get(path);
+    if (hit && hit.mtimeMs === stat.mtimeMs && hit.size === stat.size && hit.ino === ino && hit.ctimeMs === ctimeMs) {
+      peekHeadCache.delete(path);
+      peekHeadCache.set(path, hit);
+      return hit.value;
+    }
+  }
   let fd: number | null = null;
   try {
     fd = fs.openSync(path, "r");
@@ -134,7 +149,13 @@ function peekHead(path: string): { kind: NativeKind; pageTitle?: string } {
         if (typeof parsed === "string" && parsed.trim()) pageTitle = parsed.trim();
       } catch {}
     }
-    return pageTitle ? { kind, pageTitle } : { kind };
+    const value: PeekHead = pageTitle ? { kind, pageTitle } : { kind };
+    if (stat) {
+      if (peekHeadCache.has(path)) peekHeadCache.delete(path);
+      else if (peekHeadCache.size >= PEEK_HEAD_CACHE_MAX) peekHeadCache.delete(peekHeadCache.keys().next().value!);
+      peekHeadCache.set(path, { mtimeMs: stat.mtimeMs, size: stat.size, ino, ctimeMs, value });
+    }
+    return value;
   } catch {
     return { kind: "page" };
   } finally {
@@ -252,6 +273,15 @@ function cleanName(raw: unknown, what = "name"): string {
   return name;
 }
 
+interface FoldersCtx {
+  all: LocalFolder[];
+  byId: Map<string, LocalFolder>;
+  realRoots: Map<string, string>;
+  arranged?: Set<string>;
+  dirStats?: Map<string, fs.Stats | null>;
+  resolved?: Map<string, string>;
+}
+
 export class Folders {
   mirrorDatabase?: MirrorDatabase;
   databaseMoved?: (from: string, to: string) => void;
@@ -268,10 +298,13 @@ export class Folders {
   private names = new Map<string, { at: number; files: string[]; partial: boolean; building?: Promise<void>; drop?: ReturnType<typeof setTimeout> }>();
 
   private agendaFiles = new Map<string, { at: number; files: Map<string, { mtime: number; items: ReturnType<typeof databaseTasks> }> }>();
+  private pendingAgendaRefresh = new Set<string>();
+  private agendaGen = new Map<string, number>();
 
   /** Also called after folder take writes native files directly. */
   dropNames(folderId: string) {
     this.agendaFiles.delete(folderId);
+    this.agendaGen.set(folderId, (this.agendaGen.get(folderId) ?? 0) + 1);
     const c = this.names.get(folderId);
     if (c?.drop) clearTimeout(c.drop);
     this.names.delete(folderId);
@@ -376,12 +409,12 @@ export class Folders {
 
   // ---------------------------------------------------------------- where things are
 
-  private makeCtx(): { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> } {
+  private makeCtx(): FoldersCtx {
     const all = this.list();
     return { all, byId: new Map(all.map((f) => [f.id, f])), realRoots: new Map() };
   }
 
-  private arrangedSet(ctx?: { arranged?: Set<string> }): Set<string> {
+  private arrangedSet(ctx?: Pick<FoldersCtx, "arranged">): Set<string> {
     if (ctx?.arranged) return ctx.arranged;
     const set = new Set(this.db.all("SELECT dir FROM local_order").map((r) => String(r.dir)));
     if (ctx) ctx.arranged = set;
@@ -396,7 +429,7 @@ export class Folders {
   private at(
     id: string,
     inner = false,
-    ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> },
+    ctx?: FoldersCtx,
   ): { folder: LocalFolder; rel: string; full: string } {
     if (!isFsId(id)) throw new EtudeError(`"${id}" isn't a file in a folder`, 404);
     const { folder: fid, rel: raw } = parseFsId(id);
@@ -477,7 +510,7 @@ export class Folders {
     const dir = !rel || !!st?.isDirectory();
     const type: LocalType = dir ? "dir" : localType(name);
     const at = st ? st.mtimeMs : 0;
-    const head = !dir && type === "etude" && st ? peekHead(rel ? join(resolve(folder.path), ...rel.split("/")) : folder.path) : null;
+    const head = !dir && type === "etude" && st ? peekHead(rel ? join(resolve(folder.path), ...rel.split("/")) : folder.path, st) : null;
     return {
       id: fsId(folder.id, rel),
       kind: dir ? "folder" : type === "pdf" ? "pdf" : type === "web" ? "web" : type === "etude" ? (head?.kind ?? "page") : "file",
@@ -527,7 +560,7 @@ export class Folders {
   }
 
   /** The open folders as the tree's top rows. */
-  roots(ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> }): LocalSummary[] {
+  roots(ctx?: FoldersCtx): LocalSummary[] {
     const all = ctx?.all ?? this.list();
     return this.withMarks(
       all.map((f, i) => {
@@ -580,10 +613,11 @@ export class Folders {
   /** What's right inside a folder: folders first, then files, by name. */
   children(
     dirId: string,
-    opts?: { countChildren?: boolean; forMove?: boolean; ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> } },
+    opts?: { countChildren?: boolean; forMove?: boolean; ctx?: FoldersCtx },
   ): LocalSummary[] {
     const ctx = opts?.ctx;
     const { folder, rel, full } = this.at(dirId, false, ctx);
+    ctx?.resolved?.set(dirId, full);
     const listed = this.listed(folder, rel, full, ctx);
     const kept = opts?.forMove ? listed : listed.slice(0, MAX_ENTRIES);
     if (opts?.forMove) {
@@ -609,6 +643,8 @@ export class Folders {
   entries(dirs: string[]): { roots: LocalSummary[]; dirs: Record<string, LocalSummary[] | null>; stamps: { roots: string; dirs: Record<string, string> } } {
     const capped = dirs.slice(0, 500);
     const ctx = this.makeCtx();
+    ctx.dirStats = new Map();
+    ctx.resolved = new Map();
     const out: Record<string, LocalSummary[] | null> = {};
     for (const d of capped) {
       try {
@@ -622,6 +658,7 @@ export class Folders {
         const id = fsId(f.id);
         const already = out[id];
         const st = f.missing ? null : statOrNull(f.path);
+        ctx.dirStats!.set(id, st);
         const children = already ? already.length : st ? this.count(f, f.path, this.realRootOf(f, ctx)) : 0;
         return this.row(f, "", st, 1_000_000 + i, children);
       }),
@@ -646,7 +683,7 @@ export class Folders {
     folder: LocalFolder,
     rel: string,
     full: string,
-    ctx?: { realRoots: Map<string, string> },
+    ctx?: Pick<FoldersCtx, "realRoots" | "dirStats">,
   ): { name: string; st: fs.Stats; dir: boolean }[] {
     let entries: fs.Dirent[];
     try {
@@ -662,7 +699,11 @@ export class Folders {
       const entryPath = join(full, name);
       if (d.isSymbolicLink() && !this.withinRoot(entryPath, realRoot)) continue;
       const st = statOrNull(entryPath);
-      if (st) found.push({ name, st, dir: st.isDirectory() });
+      if (st) {
+        const dir = st.isDirectory();
+        if (dir && ctx?.dirStats) ctx.dirStats.set(fsId(folder.id, rel ? `${rel}/${name}` : name), st);
+        found.push({ name, st, dir });
+      }
     }
     found.sort((a, b) => Number(b.dir) - Number(a.dir) || NAME_COLLATOR.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     const order = this.orderOf(fsId(folder.id, rel));
@@ -813,13 +854,19 @@ export class Folders {
   }
   stamps(
     dirs: string[],
-    ctx?: { all: LocalFolder[]; byId: Map<string, LocalFolder>; realRoots: Map<string, string>; arranged?: Set<string> },
+    ctx?: FoldersCtx,
   ): { roots: string; dirs: Record<string, string> } {
     const c = ctx ?? this.makeCtx();
     const out: Record<string, string> = {};
     for (const d of dirs.slice(0, 2000)) {
+      if (c.dirStats?.has(d)) {
+        const st = c.dirStats.get(d);
+        out[d] = st ? String(st.mtimeMs) : "gone";
+        continue;
+      }
       try {
-        const st = statOrNull(this.at(d, false, c).full);
+        const full = c.resolved?.get(d) ?? this.at(d, false, c).full;
+        const st = statOrNull(full);
         out[d] = st ? String(st.mtimeMs) : "gone";
       } catch {
         out[d] = "gone";
@@ -865,6 +912,7 @@ export class Folders {
     }
     if (opts.base !== undefined && opts.base !== null && String(opts.base) !== iso(st.mtimeMs)) throw new EtudeError("the file changed on disk since it was opened", 409);
     writeWhole(full, text, st);
+    peekHeadCache.delete(full);
     return this.get(id);
   }
 
@@ -967,6 +1015,7 @@ export class Folders {
     const body = patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.database !== undefined;
     if (body && opts.base !== undefined && opts.base !== null && String(opts.base) !== iso(st.mtimeMs)) throw Object.assign(new EtudeError("this page was changed somewhere else since it was opened", 409), { code: "changed" });
     writeWhole(full, text, st);
+    peekHeadCache.delete(full);
     if (was.kind === "database") {
       // A cell edit and a mirror update can finish inside the same millisecond. Both must invalidate stale bases.
       const saved = fs.statSync(full);
@@ -1037,6 +1086,8 @@ export class Folders {
     } catch (e) {
       throw new EtudeError(`couldn't move it: ${reason(e)}`);
     }
+    peekHeadCache.delete(from.full);
+    peekHeadCache.delete(target);
     this.remark(id, next);
     this.dropNames(from.folder.id);
     this.dropNames(to.folder.id);
@@ -1091,6 +1142,7 @@ export class Folders {
     } catch (e) {
       throw new EtudeError(`couldn't move it to the trash: ${reason(e)}`);
     }
+    peekHeadCache.delete(full);
     this.remark(id, null);
     this.dropNames(folder.id);
     return { ids: [id], archived: true, trashed: `${folder.trash}/${name}` };
@@ -1107,6 +1159,7 @@ export class Folders {
     if (fs.existsSync(full)) throw new EtudeError(`something else is at ${rel} now`, 409);
     fs.mkdirSync(dirname(full), { recursive: true });
     fs.renameSync(from.full, full);
+    peekHeadCache.delete(full);
     this.dropNames(folder.id);
     return this.summary(id);
   }
@@ -1353,7 +1406,33 @@ export class Folders {
     return out;
   }
 
-  /** Agenda is synchronous. Cache the native file list as for search, and keep only dated items between reads. */
+  private refreshAgendaFiles(folder: LocalFolder) {
+    if (this.pendingAgendaRefresh.has(folder.id)) return;
+    const gen = this.agendaGen.get(folder.id) ?? 0;
+    this.pendingAgendaRefresh.add(folder.id);
+    mentioningAsync(folder, ['"database"'], true)
+      .then((found) => {
+        if ((this.agendaGen.get(folder.id) ?? 0) !== gen) return;
+        const prev = this.agendaFiles.get(folder.id);
+        if (!prev) return;
+        if (!found) {
+          prev.at = Date.now();
+          return;
+        }
+        const files = new Map<string, { mtime: number; items: ReturnType<typeof databaseTasks> }>();
+        for (const rel of found) {
+          const id = fsId(folder.id, rel);
+          files.set(id, prev.files.get(id) ?? { mtime: -1, items: [] });
+        }
+        this.agendaFiles.set(folder.id, { at: Date.now(), files });
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.pendingAgendaRefresh.delete(folder.id);
+      });
+  }
+
+  /** Agenda is synchronous. Cache the native file list as for search, and refresh warm entries asynchronously. */
   databaseTasks(): ReturnType<typeof databaseTasks> {
     if (!HERE || !this.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_folders'")) return [];
     const ctx = this.makeCtx();
@@ -1361,15 +1440,17 @@ export class Folders {
     for (const folder of ctx.all) {
       if (folder.elsewhere || folder.missing) continue;
       let cache = this.agendaFiles.get(folder.id);
-      if (!cache || Date.now() - cache.at >= 30_000) {
+      if (!cache) {
         const found = mentioning(folder, ['"database"'], true);
         const files = new Map<string, { mtime: number; items: ReturnType<typeof databaseTasks> }>();
         for (const rel of found ?? []) {
           const id = fsId(folder.id, rel);
-          files.set(id, cache?.files.get(id) ?? { mtime: -1, items: [] });
+          files.set(id, { mtime: -1, items: [] });
         }
-        cache = { at: Date.now(), files: found ? files : cache?.files ?? files };
+        cache = { at: Date.now(), files };
         this.agendaFiles.set(folder.id, cache);
+      } else if (Date.now() - cache.at >= 30_000) {
+        this.refreshAgendaFiles(folder);
       }
       for (const [id, entry] of cache.files) {
         try {
@@ -1531,6 +1612,7 @@ function checkedText(text: string) {
  * file. A link keeps pointing where it did, and a file with hard links (or another owner) is written in place.
  */
 function writeWhole(path: string, text: string, st: fs.Stats) {
+  peekHeadCache.delete(path);
   const real = fs.realpathSync(path);
   const mine = typeof process.getuid !== "function" || st.uid === process.getuid();
   // When the inode must stay put, only shorten the file after the entire write succeeds.
@@ -1568,7 +1650,7 @@ function writeWhole(path: string, text: string, st: fs.Stats) {
  * Runs a program and hands its output over piece by piece (split on `split`), so a long list never sits in memory
  * whole. `each` returns false to stop early. Resolves null when the program isn't there.
  */
-function stream(cmd: string, args: string[], opts: { cwd: string; ms: number; split: string }, each: (piece: string) => boolean | void): Promise<{ cut: boolean } | null> {
+function stream(cmd: string, args: string[], opts: { cwd: string; ms: number; split: string }, each: (piece: string) => boolean | void): Promise<{ cut: boolean; code: number | null } | null> {
   return new Promise((done) => {
     // ETUDE_RG=off: as on a computer without ripgrep.
     if (process.env.ETUDE_RG === "off") return done(null);
@@ -1586,6 +1668,7 @@ function stream(cmd: string, args: string[], opts: { cwd: string; ms: number; sp
       child.kill();
     };
     const timer = setTimeout(stop, opts.ms);
+    timer.unref?.();
     child.stdout!.setEncoding("utf8");
     child.stdout!.on("data", (d: string) => {
       if (cut) return;
@@ -1593,15 +1676,15 @@ function stream(cmd: string, args: string[], opts: { cwd: string; ms: number; sp
       rest = parts.pop() ?? "";
       for (const p of parts) if (p && each(p) === false) return stop();
     });
-    const end = (ok: boolean) => {
+    const end = (ok: boolean, code: number | null = null) => {
       if (over) return;
       over = true;
       clearTimeout(timer);
       if (ok && !cut && rest) each(rest);
-      done(ok ? { cut } : null);
+      done(ok ? { cut, code } : null);
     };
     child.on("error", () => end(false));
-    child.on("close", () => end(true));
+    child.on("close", (code) => end(true, code));
   });
 }
 
@@ -1656,6 +1739,69 @@ function mentioning(folder: LocalFolder, needles: string[], nativeOnly = false):
           const full = join(root, ...p.split("/"));
           if (fs.statSync(full).size <= MAX_MENTION_BYTES) {
             const text = fs.readFileSync(full, "utf8");
+            if (needles.some((n) => text.includes(n))) out.push(p);
+          }
+        } catch {}
+      }
+    }
+  }
+  return out;
+}
+
+/** Async counterpart to `mentioning()`, used for stale-while-revalidate refreshes without blocking the event loop. */
+async function mentioningAsync(folder: LocalFolder, needles: string[], nativeOnly = false): Promise<string[] | null> {
+  if (!HERE) return null;
+  const timeout = nativeOnly ? 2000 : 60_000;
+  const root = resolve(folder.path);
+  const trash = folder.trash.split("/")[0];
+  const paths = ["."];
+  if (!nativeOnly && !folder.hidden && trash.startsWith(".") && isDir(join(root, trash))) paths.push(trash);
+  const args = [
+    "-l",
+    "-F",
+    "--no-ignore",
+    "--no-messages",
+    ...(folder.hidden ? ["--hidden", "-g", "!.git"] : []),
+    ...HEAVY.flatMap((h) => ["-g", `!${h}`]),
+    ...(nativeOnly ? ["--iglob", "*.etude", "-g", `!/${trash}`] : ["--iglob", "*.{etude,md,markdown,html,htm}"]),
+    ...needles.flatMap((n) => ["-e", n]),
+    "--",
+    ...paths,
+  ];
+  const found = new Set<string>();
+  const r = await stream("rg", args, { cwd: root, ms: timeout, split: "\n" }, (line) => {
+    const rel = line.trim().split(sep).join("/").replace(/^\.\//, "");
+    if (rel) found.add(rel);
+  });
+  if (r) {
+    if (r.cut) return null;
+    if (r.code === 0 || r.code === 1 || (r.code === 2 && found.size > 0)) return [...found];
+    return null;
+  }
+  const fsp = fs.promises;
+  if (!fsp) return null;
+  const out: string[] = [];
+  const todo = [""];
+  const started = Date.now();
+  while (todo.length) {
+    if (Date.now() - started > timeout) return null;
+    const rel = todo.pop()!;
+    let ents: fs.Dirent[];
+    try {
+      ents = await fsp.readdir(rel ? join(root, ...rel.split("/")) : root, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const d of ents) {
+      const name = String(d.name);
+      if ((nativeOnly && !rel && name === trash) || name === ".git" || HEAVY.includes(name) || (!folder.hidden && name.startsWith(".") && !(!rel && name === trash))) continue;
+      const p = rel ? `${rel}/${name}` : name;
+      if (d.isDirectory()) todo.push(p);
+      else if (d.isFile() && (nativeOnly ? PAGE : MENTIONING).test(name)) {
+        try {
+          const full = join(root, ...p.split("/"));
+          if ((await fsp.stat(full)).size <= MAX_MENTION_BYTES) {
+            const text = await fsp.readFile(full, "utf8");
             if (needles.some((n) => text.includes(n))) out.push(p);
           }
         } catch {}

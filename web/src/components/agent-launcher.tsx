@@ -8,6 +8,7 @@ import { PointMenu } from "@/components/point-menu";
 import { Slider } from "@/components/ui/slider";
 import { useAgentReadiness } from "@/lib/agent";
 import { api } from "@/lib/api";
+import { onWindowWake } from "@/lib/focus-wake";
 import { AGENT_SHORTCUT, ASK_EVENT, ASK_PREFILL_EVENT, OPEN_EVENT, OPEN_KEY, SIDE_KEY, WIDTH_KEY, type AgentPanelSide } from "@/lib/agent-events";
 import {
   agentPanelPageKey,
@@ -41,20 +42,20 @@ export function useAgentLauncher(profile: string) {
   const [wanted, setWanted] = useState(false);
   useEffect(() => {
     let request = 0;
-    const load = (event?: Event) => {
+    const load = (source?: Event | "focus") => {
       const id = ++request;
-      if (event && event.type !== "focus") setWanted(false);
-      void api.settings({ fresh: !!event }).then(
+      if (source && source !== "focus" && source.type !== "focus") setWanted(false);
+      void api.settings({ fresh: !!source }).then(
         (s) => { if (id === request) setWanted(s.ai.assistantEnabled !== false && s.ai.floatingAsk !== false); },
         () => { if (id === request) setWanted(false); },
       );
     };
     load();
-    window.addEventListener("focus", load);
+    const offWake = onWindowWake(() => load("focus"), { cooldownMs: 1500 });
     window.addEventListener("etude:ai-settings-changed", load);
     return () => {
       request++;
-      window.removeEventListener("focus", load);
+      offWake();
       window.removeEventListener("etude:ai-settings-changed", load);
     };
   }, []);

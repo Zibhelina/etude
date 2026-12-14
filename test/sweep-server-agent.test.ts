@@ -835,12 +835,12 @@ test("realtime catches a command appended during subscription and retries after 
   try {
     syncBuiltinESMExports();
     server.emit("upgrade", upgrade, socket, textFrame('{"type":"view.sub","after":0}'));
-    t.mock.timers.tick(200);
+    t.mock.timers.tick(1000);
     assert.ok(writes.at(-1)!.includes("/notes"));
     fs.appendFileSync(file, JSON.stringify({ action: "go", route: "/stats", seq: 2, at: new Date().toISOString() }) + "\n");
-    t.mock.timers.tick(200);
+    t.mock.timers.tick(1000);
     assert.ok(!writes.at(-1)!.includes("/stats"));
-    t.mock.timers.tick(200);
+    t.mock.timers.tick(1000);
     assert.ok(writes.at(-1)!.includes("/stats"));
   } finally {
     intercepted.mock.restore();

@@ -1,6 +1,6 @@
 // Web/mobile/desktop-renderer i18n runtime: device-local preference, lazy locale loading,
 // dynamic `<html lang>`, Electron IPC sync, React hook, and locale-aware formatters.
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import enCatalogJson from "../../../i18n/locales/en.json";
 import {
   APPROVED_LOCALES,
@@ -171,8 +171,11 @@ export function detectedSystemLocale(): LocaleId {
   return resolveLocale(systemTags, APPROVED_LOCALES);
 }
 
+const APPROVED_LOCALE_INFO: readonly LocaleInfo[] = LOCALE_INFO.filter((l) => l.approved);
+const resolveLocaleName = (id: string) => localeInfo(id)?.nativeName ?? id;
+
 export function availableLocales(): readonly LocaleInfo[] {
-  return LOCALE_INFO.filter((l) => l.approved);
+  return APPROVED_LOCALE_INFO;
 }
 
 export function showPseudoOption(): boolean {
@@ -295,25 +298,29 @@ export function useI18n() {
   // Also subscribe directly so components rendered outside I18nProvider (e.g. portals/tests) stay reactive.
   const live = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const s = live.version >= snap.version ? live : snap;
-  return {
-    pref: s.pref,
-    locale: s.locale,
-    systemLocale: s.system,
-    setLocalePref,
-    t,
-    availableLocales: availableLocales(),
-    showPseudo: allowPseudo,
-    localeName: (id: string) => localeInfo(id)?.nativeName ?? id,
-    fmtNumber,
-    fmtPercent,
-    fmtCurrency,
-    fmtDate,
-    fmtTime,
-    fmtDateTime,
-    fmtRelativeTime,
-    fmtHour,
-    fmtList,
-  };
+  const showPseudo = allowPseudo;
+  return useMemo(
+    () => ({
+      pref: s.pref,
+      locale: s.locale,
+      systemLocale: s.system,
+      setLocalePref,
+      t,
+      availableLocales: APPROVED_LOCALE_INFO,
+      showPseudo,
+      localeName: resolveLocaleName,
+      fmtNumber,
+      fmtPercent,
+      fmtCurrency,
+      fmtDate,
+      fmtTime,
+      fmtDateTime,
+      fmtRelativeTime,
+      fmtHour,
+      fmtList,
+    }),
+    [s.pref, s.locale, s.system, s.version, showPseudo],
+  );
 }
 
 // Imperative locale-aware formatters using the active Etude locale.

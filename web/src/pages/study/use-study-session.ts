@@ -1,4 +1,5 @@
 import { STATUS_EVENT, type SyncSeen } from "@/lib/sync";
+import { onWindowWake } from "@/lib/focus-wake";
 import { homeApi } from "@/lib/home";
 import { batchEligible, batchNext, guideReviews, reviewed, type StudyBatch } from "@/lib/study-batch";
 import { useEffect, useRef } from "react";
@@ -18,10 +19,6 @@ interface SessionOptions {
   counts: Counts | null;
   failed: boolean;
   busy: React.RefObject<boolean>;
-  shownAt: React.RefObject<number>;
-  showTimer: boolean;
-  retries?: number;
-  setElapsedSec(seconds: number): void;
   setGuideActive(active: boolean): void;
   load(): Promise<void>;
   applyNextResult(next: { card: StudyCard | null; counts: Counts | null }): void;
@@ -29,8 +26,8 @@ interface SessionOptions {
 
 /** Keep session observers separate from the actions that advance the queue. */
 export function useStudySession({
-  batch, card, phase, title, result, counts, failed, busy, shownAt, showTimer, retries,
-  setElapsedSec, setGuideActive, load, applyNextResult,
+  batch, card, phase, title, result, counts, failed, busy,
+  setGuideActive, load, applyNextResult,
 }: SessionOptions) {
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("study.session"), []);
@@ -62,11 +59,11 @@ export function useStudySession({
       void refresh().catch(() => {});
     };
     const synced = (e: Event) => { if ((e as CustomEvent<SyncSeen>).detail?.received) check(); };
-    window.addEventListener("focus", check);
+    const offWake = onWindowWake(check, { cooldownMs: 1500 });
     window.addEventListener(STATUS_EVENT, synced);
     return () => {
       live = false;
-      window.removeEventListener("focus", check);
+      offWake();
       window.removeEventListener(STATUS_EVENT, synced);
     };
   }, [batch, phase, failed, card, load, applyNextResult]);
@@ -84,15 +81,6 @@ export function useStudySession({
         ]
       : null,
   );
-
-  // Tick the card timer once per second while on the question side, stopping when flipped/answered.
-  useEffect(() => {
-    if (!showTimer || phase !== "answer" || !card) return;
-    const sync = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000)));
-    sync();
-    const id = window.setInterval(sync, 500);
-    return () => window.clearInterval(id);
-  }, [showTimer, phase, card?.cardId, card?.seed, retries]);
 }
 
 /** Report session progress only after the queue advances or a review has been saved. */

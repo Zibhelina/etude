@@ -20,11 +20,13 @@ import { AgendaIcon, AgentsIcon, HomeIcon, LibraryIcon, NotesIcon, MarketIcon, O
 import { refreshSidebarDueBadge, useSidebarDueBadge } from "@/lib/home";
 import { openScreen, type ScreenOpen } from "@/lib/screen-tabs";
 import { ACCOUNT_EVENT, account } from "@/lib/account";
+import { onWindowWake } from "@/lib/focus-wake";
+import { STATUS_EVENT, syncStatus } from "@/lib/sync";
 import { useMyName } from "@/lib/avatar";
 import { MyAvatar } from "@/components/avatar";
 import { openNoteGraph } from "@/lib/note-graph-event";
 import { preloadNoteGraph, preloadRoute } from "@/lib/lazy-pages";
-import { etudeFetch, isLocal } from "@/lib/transport";
+import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import {
@@ -221,11 +223,10 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
     // Home publishes the count itself. Elsewhere let the screen's own requests go first.
     if (!needsBadge) return;
     const timer = window.setTimeout(refreshSidebarDueBadge, 800);
-    const onFocus = () => refreshSidebarDueBadge();
-    window.addEventListener("focus", onFocus);
+    const offWake = onWindowWake(refreshSidebarDueBadge, { cooldownMs: 1500 });
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("focus", onFocus);
+      offWake();
     };
   }, [needsBadge]);
   const hiddenSet = useMemo(() => new Set<SidebarRoute>(prefs.hidden), [prefs.hidden]);
@@ -738,6 +739,10 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       const offsetY = startY - startRect.top;
       let active = false;
       let latestBeforeKey: string | null = null;
+      let navRect: DOMRect | null = null;
+      let dragRaf = 0;
+      let pendingY = startY;
+      let hasPendingMove = false;
 
       const computeBeforeKey = (clientY: number): string | null => {
         const list = visibleEntriesRef.current;
@@ -753,7 +758,37 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
         return null;
       };
 
+      const applyDragY = (clientY: number) => {
+        const nav = navRef.current;
+        if (nav && navRect) {
+          if (clientY < navRect.top + 28) nav.scrollTop -= 8;
+          else if (clientY > navRect.bottom - 28) nav.scrollTop += 8;
+        }
+        latestBeforeKey = computeBeforeKey(clientY);
+        setDragState((prev) =>
+          prev && prev.beforeKey === latestBeforeKey && prev.pointerY === clientY
+            ? prev
+            : {
+                sourceKey,
+                beforeKey: latestBeforeKey,
+                pointerY: clientY,
+                offsetY,
+                ghostLeft: startRect.left,
+                ghostWidth: startRect.width,
+                ghostLabel,
+                ghostKind: entry.type,
+                ghostRoute: entry.type === "route" ? entry.route : undefined,
+              },
+        );
+      };
+
       const finish = (commitMove: boolean) => {
+        if (dragRaf) {
+          cancelAnimationFrame(dragRaf);
+          dragRaf = 0;
+        }
+        hasPendingMove = false;
+        navRect = null;
         dragCleanupRef.current = null;
         window.removeEventListener("pointermove", onMove, true);
         window.removeEventListener("pointerup", onUp, true);
@@ -782,33 +817,27 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
           if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
           active = true;
           isNavDraggingRef.current = true;
+          navRect = navRef.current?.getBoundingClientRect() ?? null;
           closePeek();
           document.body.style.cursor = "grabbing";
           document.body.style.userSelect = "none";
         }
         ev.preventDefault();
-        const nav = navRef.current;
-        if (nav) {
-          const nr = nav.getBoundingClientRect();
-          if (ev.clientY < nr.top + 28) nav.scrollTop -= 8;
-          else if (ev.clientY > nr.bottom - 28) nav.scrollTop += 8;
+        pendingY = ev.clientY;
+        hasPendingMove = true;
+        if (!dragRaf) {
+          dragRaf = requestAnimationFrame(() => {
+            dragRaf = 0;
+            if (!active || !hasPendingMove) return;
+            hasPendingMove = false;
+            applyDragY(pendingY);
+          });
         }
-        latestBeforeKey = computeBeforeKey(ev.clientY);
-        setDragState({
-          sourceKey,
-          beforeKey: latestBeforeKey,
-          pointerY: ev.clientY,
-          offsetY,
-          ghostLeft: startRect.left,
-          ghostWidth: startRect.width,
-          ghostLabel,
-          ghostKind: entry.type,
-          ghostRoute: entry.type === "route" ? entry.route : undefined,
-        });
       };
 
       const onUp = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
+        if (active) latestBeforeKey = computeBeforeKey(ev.clientY);
         finish(true);
       };
       const onCancel = () => finish(false);
@@ -1669,11 +1698,13 @@ function useWho() {
   const [name, setName] = useState<string | null>(() => localStorage.getItem(NAME_KEY));
   useEffect(() => {
     let live = true;
-    const load = () =>
-      etudeFetch("/api/sync/status")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((s: SyncState | null) => live && s && setSync((prev) => (sameSync(prev, s) ? prev : s)))
-        .catch(() => {});
+    const apply = (s: SyncState | null) => {
+      if (live && s && typeof s.configured === "boolean") {
+        setSync((prev) => (sameSync(prev, s) ? prev : s));
+      }
+    };
+    const load = (fresh = false) => void syncStatus(fresh).then((s) => apply(s as SyncState | null));
+    const receive = (ev: Event) => apply((ev as CustomEvent).detail as SyncState | null);
     const named = () =>
       account
         .status()
@@ -1685,19 +1716,21 @@ function useWho() {
           setName(n);
         })
         .catch(() => {});
-    void load();
-    const t = setInterval(() => document.visibilityState === "visible" && void load(), 15_000);
+    load();
+    const t = setInterval(() => document.visibilityState === "visible" && load(), 15_000);
     const onAccount = () => {
-      void load();
+      load(true);
       void named();
     };
+    const offWake = onWindowWake(() => load(), { cooldownMs: 1500 });
     window.addEventListener(ACCOUNT_EVENT, onAccount);
-    window.addEventListener("focus", load);
+    window.addEventListener(STATUS_EVENT, receive);
     return () => {
       live = false;
       clearInterval(t);
+      offWake();
       window.removeEventListener(ACCOUNT_EVENT, onAccount);
-      window.removeEventListener("focus", load);
+      window.removeEventListener(STATUS_EVENT, receive);
     };
   }, []);
   // Signed in but no name remembered yet: ask the account once.

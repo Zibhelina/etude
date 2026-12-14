@@ -1,5 +1,6 @@
 import { shortcutBlocked, sidebarShortcut } from "@/lib/shortcut-blocked";
 import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
+import { onWindowWake } from "@/lib/focus-wake";
 import { Activity, Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
@@ -694,7 +695,7 @@ export function App() {
   }, []);
   useEffect(() => {
     if (!mediaActive) return;
-    const t = setInterval(() => void syncStatus().then(noteMedia), 2000);
+    const t = setInterval(() => void syncStatus(true).then(noteMedia), 2000);
     return () => clearInterval(t);
   }, [mediaActive, noteMedia]);
   useEffect(() => {
@@ -719,15 +720,13 @@ export function App() {
     const pull = setInterval(() => void run(), 30_000);
     const push = setInterval(() => void run({ pendingOnly: true }), 10_000);
     const wake = () => document.visibilityState === "visible" && void run();
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("focus", wake);
+    const offWake = onWindowWake(wake, { visibility: true, cooldownMs: 1500 });
     window.addEventListener("online", wake);
     return () => {
       stop = true;
       clearInterval(pull);
       clearInterval(push);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("focus", wake);
+      offWake();
       window.removeEventListener("online", wake);
     };
   }, [studying]);

@@ -412,7 +412,7 @@ export class Notes {
     if (this.cachedTreeStamp && this.cachedTreeStamp.dbStamp === dbStamp) return this.cachedTreeStamp.stamp;
     const r = this.db.get(
       `SELECT COUNT(*) AS n, COALESCE(group_concat(id || '|' || IFNULL(parent_id,'') || '|' || title || '|' || IFNULL(icon,'') || '|' || kind || '|' || position || '|' || archived || '|' || IFNULL(pinned,'') || '|' || IFNULL(look,''), '\n'), '') AS t
-         FROM (SELECT * FROM notes ORDER BY id)`,
+         FROM (SELECT id, parent_id, title, icon, kind, position, archived, pinned, look FROM notes ORDER BY id)`,
     );
     const stamp = `${r?.n ?? 0}:${createHash("sha1").update(String(r?.t ?? "")).digest("hex").slice(0, 16)}`;
     this.cachedTreeStamp = { dbStamp, stamp };

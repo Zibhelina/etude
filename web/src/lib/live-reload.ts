@@ -5,6 +5,7 @@
 // The open tabs, page and route come back as they were: they live in the URL and localStorage.
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { onWindowWake } from "@/lib/focus-wake";
 import { appPath } from "@/lib/router";
 import { isLocal } from "@/lib/transport";
 import { t } from "@/lib/i18n";
@@ -81,6 +82,5 @@ export function startLiveReload() {
   };
   checkBuild = check;
   setInterval(() => void check(), POLL_MS);
-  window.addEventListener("focus", () => void check());
-  document.addEventListener("visibilitychange", () => void check());
+  onWindowWake(() => void check(), { visibility: true, cooldownMs: 2000 });
 }

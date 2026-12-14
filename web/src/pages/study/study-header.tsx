@@ -1,3 +1,4 @@
+import { memo, useEffect, useState, type RefObject } from "react";
 import { reviewed, type StudyBatch } from "@/lib/study-batch";
 import { EyeOff, Flag, Maximize2, MoreHorizontal, Pause, Pencil, Undo2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -22,16 +23,52 @@ interface StudyActions {
   reportCard: (() => void) | null;
 }
 
+/** Leaf timer so the 500 ms interval never re-renders StudyPage or StudyHeader while studying. */
+const CardElapsedTimer = memo(function CardElapsedTimer({
+  shownAt,
+  active,
+  resetKey,
+  maxSeconds,
+  ariaLabel,
+}: {
+  shownAt: RefObject<number>;
+  active: boolean;
+  resetKey: string;
+  maxSeconds: number;
+  ariaLabel: string;
+}) {
+  const [elapsedSec, setElapsedSec] = useState(0);
+  useEffect(() => {
+    setElapsedSec(0);
+  }, [resetKey]);
+  useEffect(() => {
+    const sync = () => {
+      const next = Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000));
+      setElapsedSec((prev) => (prev === next ? prev : next));
+    };
+    sync();
+    if (!active) return;
+    const id = window.setInterval(sync, 500);
+    return () => window.clearInterval(id);
+  }, [active, resetKey, shownAt]);
+  return (
+    <span className="tabular text-[13px] font-medium text-muted-foreground" aria-label={ariaLabel}>
+      {formatTimer(maxSeconds > 0 ? Math.min(elapsedSec, maxSeconds) : elapsedSec)}
+    </span>
+  );
+});
+
 export function StudyHeader({
   card, batch, typeLabel, setTools, undo, setAside, enterFocus, reportCard,
-  phase, title, deckPath, exit, studyPrefs, elapsedSec, counts, phone,
+  phase, title, deckPath, exit, studyPrefs, shownAt, timerResetKey, counts, phone,
 }: StudyActions & {
   phase: Phase;
   title: string;
   deckPath: string[];
   exit(): void;
   studyPrefs: Pick<SettingsDraft, "showCardTimer" | "showRemainingCount">;
-  elapsedSec: number;
+  shownAt: RefObject<number>;
+  timerResetKey: string;
   counts: Counts | null;
   phone: boolean;
 }) {
@@ -52,9 +89,13 @@ export function StudyHeader({
     <StudyTop title={title} crumb={deckPath} onBack={exit} backLabel={batch ? t("reviewGuide.openDeck") : undefined}>
       {card && phase !== "done" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
       {studyPrefs.showCardTimer && card && phase !== "done" && phase !== "loading" && (
-        <span className="tabular text-[13px] font-medium text-muted-foreground" aria-label={t("study.timer.aria")}>
-          {formatTimer(card.maxAnswerSeconds > 0 ? Math.min(elapsedSec, card.maxAnswerSeconds) : elapsedSec)}
-        </span>
+        <CardElapsedTimer
+          shownAt={shownAt}
+          active={phase === "answer"}
+          resetKey={timerResetKey}
+          maxSeconds={card.maxAnswerSeconds}
+          ariaLabel={t("study.timer.aria")}
+        />
       )}
       {counts && batch && phase !== "done" && studyPrefs.showRemainingCount && (
         <div className="st-prog">

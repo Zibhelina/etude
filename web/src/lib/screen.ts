@@ -1,7 +1,7 @@
 // What Ask Etude can know about the screen. Every message carries a short view (the route, what each page says
 // is open, the text the user selected); when the model asks, the app reads the text visible right now or takes a
 // picture of the window. Only Etude's own window: the chat itself, card answers and other apps never go in.
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 /** Never read or pictured: the chat, Minimi's balloons, and anything a page marks private. */
 const IGNORE = "[data-agent-panel], [data-minimi-chat], [data-agent-ignore], [data-sonner-toaster]";
@@ -13,14 +13,25 @@ const SHOT_WIDTH = 1600;
 
 const published = new Map<string, string[]>();
 
+function sameLines(a: string[] | null, b: string[] | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /** A page saying what it has open, in a few plain lines ("Tabs: …", "Card on screen: …"). Gone when it unmounts. */
 export function useScreenLines(key: string, lines: string[] | null) {
-  const text = lines ? JSON.stringify(lines) : "";
+  const stableRef = useRef<string[] | null>(null);
+  if (!sameLines(stableRef.current, lines)) {
+    stableRef.current = lines ? lines.slice() : null;
+  }
+  const stable = stableRef.current;
   useEffect(() => {
-    if (!text) return;
-    published.set(key, JSON.parse(text));
+    if (!stable) return;
+    published.set(key, stable);
     return () => void published.delete(key);
-  }, [key, text]);
+  }, [key, stable]);
 }
 
 // ------------------------------------------------------------------ the selection

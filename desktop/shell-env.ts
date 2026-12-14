@@ -25,7 +25,7 @@ export function parseShellEnv(output: string): Record<string, string> | null {
  * The login shell's environment, or null when there's no need (Windows, or started from a terminal,
  * which already passed its own) or the shell didn't answer within the timeout.
  */
-export function loginShellEnv(timeoutMs = 5_000): Promise<Record<string, string> | null> {
+export function loginShellEnv(timeoutMs = 1_800): Promise<Record<string, string> | null> {
   if (process.platform === "win32" || process.env.TERM || process.execPath.includes("'")) return Promise.resolve(null);
   const shell = process.env.SHELL || (process.platform === "darwin" ? "/bin/zsh" : "/bin/sh");
   // This same program, in Node mode, prints the environment the shell set up.

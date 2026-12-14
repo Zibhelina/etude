@@ -209,10 +209,10 @@ export function NotesPage({
       toast.error((e as Error).message);
     }
   };
-  const pickPdf = (parentId: string | null) => {
+  const pickPdf = useCallback((parentId: string | null) => {
     pdfParent.current = parentId;
     pdfInput.current?.click();
-  };
+  }, []);
 
   const {
     add, addFolder, addTutorial, rename, setKind, setPinned, createFromStart, sel, stableMenuItems,
@@ -327,36 +327,71 @@ export function NotesPage({
     slot!,
   );
 
-  const ctx: PaneCtx = {
-    phone, list, startList, byId, tree,
-    documents: {
-      writes: notebookWrites, lookup: notebook.lookup, rows: notebook.rows,
-      primed, getCachedNote, cacheNote, patchCache, evictNote, bumps, patchRow,
-      missing: (pane, nid) => {
-        tabScroll.clear(pane, nid);
-        if (phone) return navigate("/notes", { replace: true });
-        setLayout((l) =>
-          count(l.root) === 1 && (findPane(l.root, pane)?.tabs.length ?? 0) <= 1
-            ? openIn(l, pane, newStartTab(), "replace")
-            : closeLayoutTab(l, pane, nid),
-        );
-      },
+  const renameDoneRef = useRef(rename.done);
+  renameDoneRef.current = rename.done;
+  const renameNote = useCallback((rid: string, title: string) => renameDoneRef.current(rid, title), []);
+  const handleMissing = useCallback(
+    (pane: string, nid: string) => {
+      tabScroll.clear(pane, nid);
+      if (phone) return navigate("/notes", { replace: true });
+      setLayout((l) =>
+        count(l.root) === 1 && (findPane(l.root, pane)?.tabs.length ?? 0) <= 1
+          ? openIn(l, pane, newStartTab(), "replace")
+          : closeLayoutTab(l, pane, nid),
+      );
     },
-    navigation: { pick: pickIn, focus: navigation.focusPane, zoom: zoomPane, registerScroll },
-    actions: {
-      renameNote: (rid, title) => rename.done(rid, title),
-      add, addFolder, setKind, setOpen, reload,
-      importVault: () => folderInput.current?.click(),
-      importNotion: () => setNotionOpen(true),
-      openFolder: diskOk ? () => setFolderDialog(true) : undefined,
+    [phone, setLayout],
+  );
+  const importVault = useCallback(() => folderInput.current?.click(), []);
+  const importNotion = useCallback(() => setNotionOpen(true), []);
+  const openFolder = useMemo(() => (diskOk ? () => setFolderDialog(true) : undefined), [diskOk]);
+  const importMd = useCallback(() => fileInput.current?.click(), []);
+  const newFileAction = useCallback(() => setNewFileIn(null), [setNewFileIn]);
+
+  const ctxDocuments = useMemo(
+    () => ({
+      writes: notebookWrites,
+      lookup: notebook.lookup,
+      rows: notebook.rows,
+      primed,
+      getCachedNote,
+      cacheNote,
+      patchCache,
+      evictNote,
+      bumps,
+      patchRow,
+      missing: handleMissing,
+    }),
+    [notebook.lookup, notebook.rows, primed, getCachedNote, cacheNote, patchCache, evictNote, bumps, patchRow, handleMissing],
+  );
+  const ctxNavigation = useMemo(
+    () => ({ pick: pickIn, focus: navigation.focusPane, zoom: zoomPane, registerScroll }),
+    [pickIn, navigation.focusPane, zoomPane, registerScroll],
+  );
+  const ctxActions = useMemo(
+    () => ({
+      renameNote,
+      add,
+      addFolder,
+      setKind,
+      setOpen,
+      reload,
+      importVault,
+      importNotion,
+      openFolder,
       addTutorial: () => setTutorialAsk(true),
-      importMd: () => fileInput.current?.click(),
+      importMd,
       pickPdf,
-      newFile: () => setNewFileIn(null),
+      newFile: newFileAction,
       setPinned,
       createFromStart,
-    },
-  };
+    }),
+    [renameNote, add, addFolder, setKind, setOpen, reload, importVault, importNotion, openFolder, setTutorialAsk, importMd, pickPdf, newFileAction, setPinned, createFromStart],
+  );
+  const ctx: PaneCtx = useMemo(
+    () => ({ phone, list, startList, byId, tree, documents: ctxDocuments, navigation: ctxNavigation, actions: ctxActions }),
+    [phone, list, startList, byId, tree, ctxDocuments, ctxNavigation, ctxActions],
+  );
 
   const allPanes = useMemo(() => panes(layout.root), [layout.root]);
   const shownPanes = useMemo(

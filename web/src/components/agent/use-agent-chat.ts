@@ -30,6 +30,7 @@ export interface ConvStore {
   set(id: string | null): void;
 }
 const LAST_CONV: ConvStore = { get: () => localStorage.getItem(CONV_KEY), set: (id) => (id ? localStorage.setItem(CONV_KEY, id) : localStorage.removeItem(CONV_KEY)) };
+const EMPTY_MESSAGES: Message[] = [];
 
 /** One Ask Etude conversation: history, model, composer, attachments and the live turn. The side panel and Minimi's mini chat share it. */
 export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_CONV, active = true, lastWith = true, onSide }: {
@@ -342,7 +343,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   };
   const canSteer = sideQuestion === null && busy && (!!text.trim() || steerAtts.length > 0) && !atts.some((a) => "uploading" in a) && !!live?.turnId && !live.lost;
   // Words an agent couldn't take mid-reply: they go as the next message, unless the box changed meanwhile.
-  const steer = async () => {
+  const steerImpl = async () => {
     if (!connectedRef.current) return;
     if (sideQuestion !== null) return askSide();
     const raw = text.trim();
@@ -364,17 +365,20 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     afterReply.current = { text: raw, quote: quoted, files };
     toast(t("agent.steer.unsupported", { name: profile.name }), { description: t("agent.steer.unsupportedDesc") });
   };
+  const steerRef = useRef(steerImpl);
+  steerRef.current = steerImpl;
+  const steer = useCallback(() => steerRef.current(), []);
   useEffect(() => {
     const kept = afterReply.current;
     if (kept == null) return;
     if (text.trim() !== kept.text || quote !== kept.quote || atts.length !== kept.files.length || atts.some((a, i) => a !== kept.files[i])) afterReply.current = null;
     else if (!busy) {
       afterReply.current = null;
-      send();
+      void send();
     }
   }, [busy, text, quote, atts]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const send = async () => {
+  const sendImpl = async () => {
     if (!connectedRef.current) return;
     if (sideQuestion !== null) return askSide();
     if (busy) return steer();
@@ -385,6 +389,9 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if ((!raw && !done.length) || !ready) return;
     await deliver(msg, done, { raw, quoted });
   };
+  const sendRef = useRef(sendImpl);
+  sendRef.current = sendImpl;
+  const send = useCallback(() => sendRef.current(), []);
 
   /** An edit of one of the user's messages: the chat goes back to just before it and the new words go in its place. The composer keeps its draft. */
   const deliver = async (msg: string, done: Attachment[], draft?: { raw: string; quoted: string | null }, replace?: number) => {
@@ -497,7 +504,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     }
   };
 
-  const messages = conv?.messages ?? [];
+  const messages = conv?.messages ?? EMPTY_MESSAGES;
   const empty = !messages.length && !live;
   const canSend = (!!text.trim() || atts.length > 0) && ready && !notConfigured && !unavailable;
 

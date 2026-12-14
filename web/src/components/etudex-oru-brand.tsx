@@ -61,12 +61,20 @@ export function MetallicOruBrand({
     let frame = 0;
     let clientX = 0;
     let clientY = 0;
+    let cachedInverseCtm: DOMMatrix | null = null;
+
+    function invalidateCtm() {
+      cachedInverseCtm = null;
+    }
 
     function paint() {
       frame = 0;
-      const matrix = svg.getScreenCTM();
-      if (!matrix) return;
-      const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+      if (!cachedInverseCtm) {
+        const matrix = svg.getScreenCTM();
+        if (!matrix) return;
+        cachedInverseCtm = matrix.inverse();
+      }
+      const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(cachedInverseCtm);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       const box = svg.viewBox.baseVal;
       if (!box.width || !box.height) return;
@@ -92,12 +100,16 @@ export function MetallicOruBrand({
     function reset() {
       cancelAnimationFrame(frame);
       frame = 0;
+      cachedInverseCtm = null;
       delete lockup.dataset.lit;
     }
 
     const observer = new MutationObserver(reset);
     observer.observe(root, { attributes: true, attributeFilter: ["data-reduce-motion"] });
     motion?.addEventListener("change", reset);
+    window.addEventListener("resize", invalidateCtm, { passive: true });
+    window.addEventListener("scroll", invalidateCtm, { capture: true, passive: true });
+    lockup.addEventListener("pointerenter", invalidateCtm);
     lockup.addEventListener("pointermove", move);
     lockup.addEventListener("pointerleave", reset);
     lockup.addEventListener("pointercancel", reset);
@@ -105,6 +117,9 @@ export function MetallicOruBrand({
       reset();
       observer.disconnect();
       motion?.removeEventListener("change", reset);
+      window.removeEventListener("resize", invalidateCtm);
+      window.removeEventListener("scroll", invalidateCtm, true);
+      lockup.removeEventListener("pointerenter", invalidateCtm);
       lockup.removeEventListener("pointermove", move);
       lockup.removeEventListener("pointerleave", reset);
       lockup.removeEventListener("pointercancel", reset);
@@ -301,7 +316,7 @@ export function OruButton({ id, children, hat, metallic = !!hat }: { id: string;
       };
     }
     function move(event: PointerEvent) {
-      if (event.pointerType === "touch") return;
+      if (!state || event.pointerType === "touch") return;
       const p = point(event);
       aimX = p.x;
       aimY = p.y;

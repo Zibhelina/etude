@@ -23,6 +23,7 @@ import type { ComposerHandle } from "@/components/card-composer";
 import { BatchReceipt } from "@/components/batch-receipt";
 import { HomeEntry } from "@/components/home-entry";
 import { ACCOUNT_EVENT } from "@/lib/account";
+import { onWindowWake } from "@/lib/focus-wake";
 import { STATUS_EVENT, type SyncSeen } from "@/lib/sync";
 import { DATA_EVENT } from "@/lib/agent";
 import "./home-entry.css";
@@ -181,17 +182,14 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
       if (n && n !== received) refresh();
       received = n ?? 0;
     };
-    const wake = () => { if (document.visibilityState === "visible") refresh(); };
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("focus", refresh);
+    const offWake = onWindowWake(() => { if (document.visibilityState === "visible") refresh(); }, { visibility: true, cooldownMs: 1500 });
     window.addEventListener(ACCOUNT_EVENT, refresh);
     window.addEventListener(DATA_EVENT, refresh);
     window.addEventListener(STATUS_EVENT, onSync);
     return () => {
       request.current++;
       cancelAnimationFrame(frame);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("focus", refresh);
+      offWake();
       window.removeEventListener(ACCOUNT_EVENT, refresh);
       window.removeEventListener(DATA_EVENT, refresh);
       window.removeEventListener(STATUS_EVENT, onSync);

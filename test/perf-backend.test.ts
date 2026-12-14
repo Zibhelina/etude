@@ -1,13 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Etude } from "../src/core/engine.ts";
+import { accountFor, forgetAccountFile } from "../src/core/account.ts";
 import { agentFor } from "../src/core/agent.ts";
-import { fsId } from "../src/core/folders.ts";
+import { ensureAgentSchema } from "../src/core/agent-schema.ts";
+import { addRow, emptyDatabase } from "../src/core/database.ts";
+import { fsId, nativeToText } from "../src/core/folders.ts";
+import { hermesBackgroundSessions } from "../src/core/hermes-tasks.ts";
 import { buildHomeSummary, recordHomeVisit } from "../src/core/home.ts";
+import { syncFor } from "../src/core/sync/client.ts";
 import { createApp } from "../src/server/app.ts";
 import { isImmutableAssetRel } from "../src/server/routes-frames.ts";
 
@@ -548,4 +553,228 @@ test("perf: Etude.settings() caches across reads without mutation leakage or rol
     });
   }, /rollback/);
   assert.equal(e.settings().newPerDay, 42);
+});
+
+test("perf: Notes.treeStamp projects only tree columns and stays exact across edits", async (t) => {
+  const notesSrc = readFileSync(resolve(import.meta.dirname, "../src/core/notes.ts"), "utf8");
+  assert.equal(notesSrc.includes("FROM (SELECT * FROM notes ORDER BY id)"), false, "treeStamp must not sort full note blobs");
+  assert.match(notesSrc, /FROM \(SELECT id, parent_id, title, icon, kind, position, archived, pinned, look FROM notes ORDER BY id\)/);
+
+  const e = await Etude.open(":memory:");
+  t.after(() => e.close());
+  const a = e.notes.create({
+    title: "Alpha",
+    doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(4096) }] }] },
+  });
+  const b = e.notes.create({ title: "Beta", parentId: a.id });
+  const stamp0 = e.notes.treeStamp();
+  assert.equal(e.notes.treeStamp(), stamp0);
+
+  // Body-only edit leaves treeStamp unchanged.
+  e.notes.update(a.id, {
+    doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "y".repeat(8192) }] }] },
+  });
+  assert.equal(e.notes.treeStamp(), stamp0);
+
+  // Tree metadata edits (icon, pin, archive) invalidate immediately.
+  e.notes.update(b.id, { icon: "emoji:📘" });
+  const stamp1 = e.notes.treeStamp();
+  assert.notEqual(stamp1, stamp0);
+  e.notes.pin(b.id);
+  const stamp2 = e.notes.treeStamp();
+  assert.notEqual(stamp2, stamp1);
+  e.notes.setArchived(b.id, true);
+  assert.notEqual(e.notes.treeStamp(), stamp2);
+});
+
+test("perf: AccountClient and SyncClient file caches invalidate immediately on write, external change, and removal", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "etude-perf-acct-sync-"));
+  const dbPath = join(home, "etude.db");
+  const e = await Etude.open(dbPath, { home });
+  t.after(() => {
+    e.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  // 1. AccountClient cache invalidation
+  const acct = accountFor(e);
+  assert.equal(acct.token(), undefined);
+  acct.setServer("https://sync.example.test");
+  assert.equal(acct.server(), "https://sync.example.test");
+  acct.adopt("https://sync.example.test", "tok-1", { id: "acc-1", email: "user1@example.test", device: { id: "dev-1" } });
+  assert.equal(acct.token(), "tok-1");
+  assert.equal(acct.email(), "user1@example.test");
+  assert.equal(acct.tokenFor("https://sync.example.test"), "tok-1");
+
+  // External file overwrite (with different length) invalidates cache immediately.
+  const acctFile = join(home, "account.json");
+  writeFileSync(acctFile, JSON.stringify({ server: "https://sync.example.test", token: "tok-external-2", email: "user2@example.test" }));
+  assert.equal(acct.token(), "tok-external-2");
+  assert.equal(acct.email(), "user2@example.test");
+
+  // Removal invalidates cache immediately.
+  forgetAccountFile(e);
+  assert.equal(acct.token(), undefined);
+  assert.equal(acct.email(), undefined);
+
+  // 2. SyncClient secrets cache & status() reuse
+  const sync = syncFor(e);
+  sync.setup({ server: "https://sync.example.test" });
+  const dev = (e.db.get("SELECT device FROM sync_control WHERE id = 1") as { device: string }).device;
+  const secDir = join(home, "sync");
+  const secFile = join(secDir, `${dev}.json`);
+  mkdirSync(secDir, { recursive: true });
+  assert.equal(sync.status().signedIn, false);
+  assert.equal(sync.status().unlocked, false);
+
+  writeFileSync(secFile, JSON.stringify({ token: "sync-tok-1", vk: "dmF1bHQta2V5" }));
+  const st1 = sync.status();
+  assert.equal(st1.signedIn, true);
+  assert.equal(st1.unlocked, true);
+  assert.equal(st1.account, false);
+
+  // External update removing vk is reflected immediately.
+  writeFileSync(secFile, JSON.stringify({ token: "sync-tok-2-longer" }));
+  const st2 = sync.status();
+  assert.equal(st2.signedIn, true);
+  assert.equal(st2.unlocked, false);
+
+  // Removing secrets file directly invalidates immediately.
+  rmSync(secFile, { force: true });
+  const st3 = sync.status();
+  assert.equal(st3.signedIn, false);
+  assert.equal(st3.unlocked, false);
+
+  // off() removes secrets and clears cache cleanly.
+  writeFileSync(secFile, JSON.stringify({ vk: "dmF1bHQta2V5" }));
+  assert.equal(sync.status().unlocked, true);
+  await sync.off();
+  const st4 = sync.status();
+  assert.equal(st4.configured, false);
+  assert.equal(st4.unlocked, false);
+});
+
+test("perf: Folders.databaseTasks stale-while-revalidate and peekHead cache invalidation", async (t) => {
+  const baseNow = Date.now();
+  t.mock.timers.enable({ apis: ["Date"], now: baseNow });
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "etude-perf-dbtasks-")));
+  const e = await Etude.open(":memory:");
+  t.after(() => {
+    e.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const makeDbText = (title: string, rowId: string, rowTitle: string, date: string) => {
+    const db = addRow(emptyDatabase(), { id: rowId, props: { title: rowTitle, date: { start: date } } });
+    return nativeToText({ kind: "database", title, icon: null, look: {}, database: db });
+  };
+
+  writeFileSync(join(dir, "First.etude"), makeDbText("First Board", "r1", "Task One", "2030-05-01"));
+  writeFileSync(join(dir, "Head.etude"), nativeToText({ kind: "page", title: "Original Title", icon: null, look: {}, doc: { type: "doc", content: [] } }));
+
+  const folder = e.folders.open(dir, { name: "TasksVault" });
+  const rootId = fsId(folder.id);
+
+  // peekHead caches kind + pageTitle and invalidates when file changes (both via writePage and direct disk write).
+  const headId = fsId(folder.id, "Head.etude");
+  const initialRow = e.folders.children(rootId).find((r) => r.id === headId)!;
+  assert.equal(initialRow.kind, "page");
+  assert.equal(initialRow.local.pageTitle, "Original Title");
+  // Repeat read hits peekHeadCache and returns identical metadata.
+  const cachedRow = e.folders.children(rootId).find((r) => r.id === headId)!;
+  assert.equal(cachedRow.kind, "page");
+  assert.equal(cachedRow.local.pageTitle, "Original Title");
+
+  // In-app update invalidates peekHeadCache immediately.
+  e.folders.writePage(headId, { title: "Updated Title" });
+  assert.equal(e.folders.summary(headId).local.pageTitle, "Updated Title");
+
+  // External rewrite changing kind & title invalidates peekHeadCache via stat tuple.
+  writeFileSync(join(dir, "Head.etude"), nativeToText({ kind: "kanban", title: "External Kanban Board Title", icon: null, look: {} }));
+  const changedRow = e.folders.summary(headId);
+  assert.equal(changedRow.kind, "kanban");
+  assert.equal(changedRow.local.pageTitle, "External Kanban Board Title");
+
+  // Cold cache scan for databaseTasks returns Task One synchronously.
+  const cold = e.folders.databaseTasks();
+  assert.deepEqual(cold.map((x) => x.title), ["Task One"]);
+
+  // Write a second database directly to disk (external change, no dropNames).
+  writeFileSync(join(dir, "Second.etude"), makeDbText("Second Board", "r2", "Task Two", "2030-05-02"));
+
+  // Within 30 s, warm cache serves Task One without rescanning.
+  assert.deepEqual(e.folders.databaseTasks().map((x) => x.title), ["Task One"]);
+
+  // Advance past 30 s TTL: returns stale cache immediately (SWR) and triggers async background refresh.
+  t.mock.timers.setTime(baseNow + 31_000);
+  const swr = e.folders.databaseTasks();
+  assert.deepEqual(swr.map((x) => x.title), ["Task One"]);
+
+  // Wait for the background refresh to populate the cache, then verify both tasks appear.
+  const deadline = performance.now() + 3000;
+  let titles: string[] = [];
+  while (performance.now() < deadline) {
+    titles = e.folders.databaseTasks().map((x) => x.title).sort();
+    if (titles.length === 2) break;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  assert.deepEqual(titles, ["Task One", "Task Two"]);
+});
+
+test("perf: SQLite indexes and PRAGMAs exist on fresh and reopened DBs, and hermesBackgroundSessions memoizes safely", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "etude-perf-sql-"));
+  const dbPath = join(dir, "etude.db");
+  let e: Etude | null = null;
+  t.after(() => {
+    e?.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const requiredIndexes = [
+    "attempts_card_ts",
+    "attempts_review",
+    "reviews_practice_ts",
+    "items_type",
+    "agent_messages_undone_conv",
+  ];
+  const indexNames = (db: Etude["db"]) =>
+    new Set(db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'index'").map((r) => r.name));
+
+  e = await Etude.open(dbPath, { home: dir });
+  ensureAgentSchema(e.db);
+
+  const freshIdx = indexNames(e.db);
+  for (const name of requiredIndexes) assert.equal(freshIdx.has(name), true, `fresh DB should have index ${name}`);
+
+  if (process.env.ETUDE_SQL !== "wasm") {
+    const cacheSize = e.db.get<{ cache_size: number }>("PRAGMA cache_size;")?.cache_size;
+    const tempStore = e.db.get<{ temp_store: number }>("PRAGMA temp_store;")?.temp_store;
+    assert.equal(cacheSize, -16000);
+    assert.equal(tempStore, 2);
+  }
+
+  // Drop indexes to simulate an older DB, close, reopen, and verify migration recreates all of them.
+  for (const name of requiredIndexes) e.db.sql.exec(`DROP INDEX IF EXISTS ${name}`);
+  const afterDrop = indexNames(e.db);
+  for (const name of requiredIndexes) assert.equal(afterDrop.has(name), false);
+  e.close();
+  e = null;
+
+  e = await Etude.open(dbPath, { home: dir });
+  ensureAgentSchema(e.db);
+  const reopenedIdx = indexNames(e.db);
+  for (const name of requiredIndexes) assert.equal(reopenedIdx.has(name), true, `reopened DB should recreate index ${name}`);
+
+  // hermesBackgroundSessions memoizes identical files and refreshes when processes.json changes.
+  const prof = join(dir, "hermes", "profiles", "memo");
+  mkdirSync(prof, { recursive: true });
+  const def = { id: "memo", name: "Memo", command: "hermes", args: ["-p", "memo", "acp"], preset: "hermes" as const, env: { HERMES_HOME: join(dir, "hermes") } };
+  const s0 = hermesBackgroundSessions(def);
+  assert.equal(s0.hasAny, false);
+  assert.equal(hermesBackgroundSessions(def), s0, "unchanged profile dir reuses memoized snapshot");
+
+  writeFileSync(join(prof, "processes.json"), JSON.stringify([{ task_id: "t1", pid: process.pid, parent_session_id: "sid-live" }]));
+  const s1 = hermesBackgroundSessions(def);
+  assert.equal(s1.hasAny, true);
+  assert.equal(s1.exact.has("sid-live"), true);
 });

@@ -386,6 +386,8 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
     el.style.height = "0";
     el.style.height = `${Math.max(el.scrollHeight, hintRef.current?.offsetHeight ?? 0)}px`;
   }, [titleText, hint]);
+  const onEscapeUp = useCallback(() => title.current?.focus(), []);
+  const editorPage = useMemo(() => ({ id: note.id, title: titleText || note.title }), [note.id, titleText, note.title]);
   const takeHint = () => {
     setTitleText(note.title);
     onPageTitle(note.title);
@@ -594,7 +596,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
         />
         </div>
         </div>
-        <NoteEditor key={note.id} doc={note.doc} onChangeLazy={onDoc} editorRef={ed} onEscapeUp={() => title.current?.focus()} links={links} page={{ id: note.id, title: titleText || note.title }} editable={!ro} shared={!!shareNow} findDock={findDock} />
+        <NoteEditor key={note.id} doc={note.doc} onChangeLazy={onDoc} editorRef={ed} onEscapeUp={onEscapeUp} links={links} page={editorPage} editable={!ro} shared={!!shareNow} findDock={findDock} />
         <Backlinks id={note.id} title={titleText || note.title} onPick={onPick} />
         {kids.length > 0 && (
           <div className="note-subpages">

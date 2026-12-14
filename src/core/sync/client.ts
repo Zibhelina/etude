@@ -126,11 +126,62 @@ export class SyncClient {
   private set(key:string,value:unknown) {this.e.db.run("INSERT INTO sync_meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,JSON.stringify(value));}
   private config() {return this.meta<Config|null>("config",null);}
   private secretFile() { const dev=this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device;return join(this.e.home,"sync",dev+".json"); }
-  private secrets():Secrets {if(!this.initialized())return {};const f=this.secretFile();return existsSync(f)?JSON.parse(readFileSync(f,"utf8")):{};}
-  private saveSecrets(s:Secrets) {const f=this.secretFile();mkdirSync(dirname(f),{recursive:true,mode:0o700});const tmp=`${f}.${toHex(randomBytes(6))}.tmp`;try{writeFileSync(tmp,JSON.stringify(s),{mode:0o600});try{chmodSync(tmp,0o600);}catch{}renameSync(tmp,f);}catch(e){rmSync(tmp,{force:true});throw e;}}
+  private secretsCache: { path: string; mtimeMs: number; size: number; ino: number; value: Secrets } | null = null;
+  private cloneSecrets(s: Secrets): Secrets {
+    return s.pendingSecond ? { ...s, pendingSecond: { ...s.pendingSecond, methods: [...s.pendingSecond.methods] } } : { ...s };
+  }
+  private secrets(): Secrets {
+    if (!this.initialized()) {
+      this.secretsCache = null;
+      return {};
+    }
+    const f = this.secretFile();
+    let st: { mtimeMs: number; size: number; ino?: number };
+    try {
+      st = statSync(f);
+    } catch {
+      this.secretsCache = null;
+      return {};
+    }
+    const ino = st.ino ?? 0;
+    if (this.secretsCache && this.secretsCache.path === f && this.secretsCache.mtimeMs === st.mtimeMs && this.secretsCache.size === st.size && this.secretsCache.ino === ino) {
+      return this.cloneSecrets(this.secretsCache.value);
+    }
+    const value = JSON.parse(readFileSync(f, "utf8")) as Secrets;
+    this.secretsCache = { path: f, mtimeMs: st.mtimeMs, size: st.size, ino, value };
+    return this.cloneSecrets(value);
+  }
+  private saveSecrets(s: Secrets) {
+    const f = this.secretFile();
+    this.secretsCache = null;
+    mkdirSync(dirname(f), { recursive: true, mode: 0o700 });
+    const serialized = JSON.stringify(s);
+    const tmp = `${f}.${toHex(randomBytes(6))}.tmp`;
+    try {
+      writeFileSync(tmp, serialized, { mode: 0o600 });
+      try {
+        chmodSync(tmp, 0o600);
+      } catch {}
+      renameSync(tmp, f);
+      try {
+        const st = statSync(f);
+        this.secretsCache = { path: f, mtimeMs: st.mtimeMs, size: st.size, ino: st.ino ?? 0, value: JSON.parse(serialized) as Secrets };
+      } catch {
+        this.secretsCache = null;
+      }
+    } catch (e) {
+      rmSync(tmp, { force: true });
+      throw e;
+    }
+  }
+  private removeSecrets() {
+    this.secretsCache = null;
+    rmSync(this.secretFile(), { force: true });
+  }
   /** This device's token: Sync's own sign-in, or the Etude account's when it is signed in to the same server. */
-  private token() {const c=this.config();return this.secrets().token ?? (c?.kind==="cloud" ? accountFor(this.e).tokenFor(c.server) : undefined);}
-  private shared() {return !this.secrets().token && !!this.token();}
+  private token(c: Config | null = this.config(), sec: Secrets = this.secrets()) {
+    return sec.token ?? (c?.kind === "cloud" ? accountFor(this.e).tokenFor(c.server) : undefined);
+  }
   /** Starts a progress step of the collection, or of the media with `m`. */
   private step(step:SyncProgress["step"],total:number|null=null,m=this.meter):SyncProgress {return m.step(step,total);}
   private moved(n:number,m=this.meter) {m.moved(n);}
@@ -151,8 +202,34 @@ export class SyncClient {
       EXISTS (SELECT 1 FROM sync_events) OR EXISTS (SELECT 1 FROM sync_registers) OR
       EXISTS (SELECT 1 FROM sync_deleted) OR EXISTS (SELECT 1 FROM sync_blobs)`);
   }
-  status() {const cfg=this.config();const sec=this.secrets();const initialized=this.initialized();return {configured:!!cfg?.enabled,bound:initialized && this.bound(cfg),kind:cfg?.kind??null,server:cfg?.server,folder:cfg?.folder,email:cfg?.email ?? (this.shared()?accountFor(this.e).email():undefined),signedIn:!!this.token(),account:this.shared(),unlocked:!!sec.vk,hasKeys:cfg?.kind==="folder" ? existsSync(join(cfg.folder!,"keys.json")) : !!cfg?.hasKeys,mode:cfg?.kind==="folder" ? "password" : cfg?.mode ?? (cfg?.hasKeys ? "password" : null),passwordOptional:cfg?.kind==="cloud" && (!!cfg.keepsKeys || keepsKeysAlways(cfg.server)),lastSync:cfg?.lastSync??null,busy:this.busy,error:this.error,progress:this.busy?this.meter.view():null,received:this.received,
-    media:{active:!!this.mediaTask,progress:this.mediaTask?this.mediaMeter.view():null,error:this.mediaError,received:this.mediaReceived},pending:initialized?this.e.db.get("SELECT (SELECT count(*) FROM sync_outbox)+(SELECT count(*) FROM sync_events WHERE sent=0) AS n")!.n:0};}
+  status() {
+    const initialized = this.initialized();
+    const cfg = initialized ? this.meta<Config | null>("config", null) : null;
+    const sec = initialized ? this.secrets() : {};
+    const tok = this.token(cfg, sec);
+    const shared = !sec.token && !!tok;
+    return {
+      configured: !!cfg?.enabled,
+      bound: initialized && this.bound(cfg),
+      kind: cfg?.kind ?? null,
+      server: cfg?.server,
+      folder: cfg?.folder,
+      email: cfg?.email ?? (shared ? accountFor(this.e).email() : undefined),
+      signedIn: !!tok,
+      account: shared,
+      unlocked: !!sec.vk,
+      hasKeys: cfg?.kind === "folder" ? existsSync(join(cfg.folder!, "keys.json")) : !!cfg?.hasKeys,
+      mode: cfg?.kind === "folder" ? "password" : cfg?.mode ?? (cfg?.hasKeys ? "password" : null),
+      passwordOptional: cfg?.kind === "cloud" && (!!cfg.keepsKeys || keepsKeysAlways(cfg.server)),
+      lastSync: cfg?.lastSync ?? null,
+      busy: this.busy,
+      error: this.error,
+      progress: this.busy ? this.meter.view() : null,
+      received: this.received,
+      media: { active: !!this.mediaTask, progress: this.mediaTask ? this.mediaMeter.view() : null, error: this.mediaError, received: this.mediaReceived },
+      pending: initialized ? this.e.db.get("SELECT (SELECT count(*) FROM sync_outbox)+(SELECT count(*) FROM sync_events WHERE sent=0) AS n")!.n : 0,
+    };
+  }
   setup(input:{server?:string;folder?:string}) {
     if(this.busy)throw new Error("wait for sync to finish");
     if (!!input.server === !!input.folder) throw new Error("choose a server or a folder");
@@ -166,7 +243,7 @@ export class SyncClient {
       if(!old || !sameDestination(old,cfg)) {
         if(this.bound(old))throw new Error("this collection is bound to another sync destination; use a separate collection");
         // Forget only this collection's sign-in. The Etude account may share its token.
-        if(old)rmSync(this.secretFile(),{force:true});
+        if(old)this.removeSecrets();
         this.error=null;
         this.set("config",cfg);
       } else this.set("config",{...old,...cfg});
@@ -321,7 +398,7 @@ export class SyncClient {
     if(c)this.updateFor(c,current=>{
       if(revokeError)this.error=revokeError;
       this.set("config",{...current,enabled:false});
-      rmSync(this.secretFile(),{force:true});
+      this.removeSecrets();
     });
     return this.status();
   }

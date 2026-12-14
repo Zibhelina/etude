@@ -12,6 +12,7 @@ export function openNode(path: string): SqlConnection {
     // In WAL mode NORMAL can't corrupt the database; it only skips the disk sync on each commit, which on
     // some filesystems (btrfs with compression) stalls a single answer for seconds.
     if (path !== ":memory:") db.exec("PRAGMA synchronous = NORMAL;");
+    db.exec("PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY;");
     return db as unknown as SqlConnection;
   } catch (err) {
     db.close();

@@ -19,7 +19,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { applyDevice } from "@/lib/device";
 import { startLiveReload } from "@/lib/live-reload";
 
-await syncBrowserTrafficFromUrl();
+void syncBrowserTrafficFromUrl();
 
 // Phone or desktop, decided once for the session (lib/device.ts); CSS reads it from <html data-device>.
 applyDevice();

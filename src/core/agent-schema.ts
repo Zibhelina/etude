@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS agent_messages (
   role TEXT NOT NULL, content TEXT NOT NULL, created TEXT NOT NULL, snapshot TEXT, undone INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS agent_messages_conv ON agent_messages(conversation_id, id);
+CREATE INDEX IF NOT EXISTS agent_messages_undone_conv ON agent_messages(undone, conversation_id);
 CREATE TABLE IF NOT EXISTS agent_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 

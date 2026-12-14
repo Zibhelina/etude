@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS items (
   search   TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS items_deck ON items(deck_id);
+CREATE INDEX IF NOT EXISTS items_type ON items(type);
 
 CREATE TABLE IF NOT EXISTS item_tags (
   item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
@@ -133,6 +134,8 @@ CREATE TABLE IF NOT EXISTS attempts (
   practice  INTEGER NOT NULL DEFAULT 0,
   review_id INTEGER
 );
+CREATE INDEX IF NOT EXISTS attempts_card_ts ON attempts(card_id, ts);
+CREATE INDEX IF NOT EXISTS attempts_review ON attempts(review_id);
 
 CREATE TABLE IF NOT EXISTS reviews (
   id          INTEGER PRIMARY KEY,
@@ -149,6 +152,7 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 CREATE INDEX IF NOT EXISTS reviews_card ON reviews(card_id, ts);
 CREATE INDEX IF NOT EXISTS reviews_ts ON reviews(ts);
+CREATE INDEX IF NOT EXISTS reviews_practice_ts ON reviews(practice, ts);
 
 CREATE TABLE IF NOT EXISTS settings (
   key   TEXT PRIMARY KEY,

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, screen, type BrowserWindowConstructorOptions } from "electron";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Engine } from "./engine.ts";
@@ -86,14 +87,89 @@ export function createWindowManager(host: WindowHost) {
   /** Whether the page in each window (by its webContents id) opens web links as Notebook tabs (it says so through the bridge). */
   const webLinks = new Map<number, boolean>();
 
-  function saveState(w: BrowserWindow) {
-    if (w !== win) return;
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  let saveSeq = 0;
+  let pendingWrite: Promise<void> = Promise.resolve();
+
+  function serializeState(w: BrowserWindow): string {
+    const locale = i18n.pref();
+    return JSON.stringify({ ...w.getNormalBounds(), maximized: w.isMaximized(), bg, ...(zoomFactor !== 1 ? { zoom: zoomFactor } : {}), ...(locale !== "auto" ? { locale } : {}) });
+  }
+
+  function saveStateSync(w: BrowserWindow) {
+    if (w !== win || w.isDestroyed()) return;
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    const seq = ++saveSeq;
+    let payload: string;
     try {
-      const locale = i18n.pref();
-      writeFileSync(statePath(), JSON.stringify({ ...w.getNormalBounds(), maximized: w.isMaximized(), bg, ...(zoomFactor !== 1 ? { zoom: zoomFactor } : {}), ...(locale !== "auto" ? { locale } : {}) }));
+      payload = serializeState(w);
     } catch (error) {
       log(`could not save window state: ${(error as Error).message}`);
+      return;
     }
+    const target = statePath();
+    const tmp = `${target}.${seq}.sync.tmp`;
+    try {
+      writeFileSync(tmp, payload);
+      renameSync(tmp, target);
+    } catch (error) {
+      try {
+        writeFileSync(target, payload);
+      } catch {}
+      log(`could not save window state: ${(error as Error).message}`);
+    }
+    // If an older async write was already in flight, ensure this final payload wins if the process stays alive.
+    pendingWrite = pendingWrite.then(async () => {
+      if (seq !== saveSeq) return;
+      const finalTmp = `${target}.${seq}.final.tmp`;
+      try {
+        await writeFile(finalTmp, payload);
+        if (seq !== saveSeq) {
+          await unlink(finalTmp).catch(() => {});
+          return;
+        }
+        await rename(finalTmp, target);
+      } catch {
+        await unlink(finalTmp).catch(() => {});
+      }
+    });
+  }
+
+  function scheduleSaveState(w: BrowserWindow) {
+    if (w !== win || w.isDestroyed()) return;
+    if (saveTimer) clearTimeout(saveTimer);
+    const seq = ++saveSeq;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      if (seq !== saveSeq || w !== win || w.isDestroyed()) return;
+      let payload: string;
+      try {
+        payload = serializeState(w);
+      } catch (error) {
+        log(`could not save window state: ${(error as Error).message}`);
+        return;
+      }
+      pendingWrite = pendingWrite.then(async () => {
+        if (seq !== saveSeq) return;
+        const target = statePath();
+        const tmp = `${target}.${seq}.tmp`;
+        try {
+          await writeFile(tmp, payload);
+          if (seq !== saveSeq) {
+            await unlink(tmp).catch(() => {});
+            return;
+          }
+          await rename(tmp, target);
+        } catch (error) {
+          await unlink(tmp).catch(() => {});
+          log(`could not save window state: ${(error as Error).message}`);
+        }
+      });
+    }, 250);
+    saveTimer.unref?.();
   }
 
   function applyZoomFactor(factor: unknown) {
@@ -102,7 +178,7 @@ export function createWindowManager(host: WindowHost) {
       w.webContents.setZoomFactor(zoomFactor);
       w.webContents.send("etude:zoom", zoomFactor);
     }
-    if (win && !win.isDestroyed()) saveState(win);
+    if (win && !win.isDestroyed()) scheduleSaveState(win);
   }
 
   /** Another window showing `path` in the engine, a little below and right of the one in front, the same size. */
@@ -128,7 +204,11 @@ export function createWindowManager(host: WindowHost) {
     else win = w;
     if (state.maximized) w.maximize();
     w.once("ready-to-show", () => w.show());
-    w.on("close", () => saveState(w));
+    w.on("close", () => saveStateSync(w));
+    w.on("resize", () => scheduleSaveState(w));
+    w.on("move", () => scheduleSaveState(w));
+    w.on("maximize", () => scheduleSaveState(w));
+    w.on("unmaximize", () => scheduleSaveState(w));
     const wc = w.webContents;
     wc.on("will-prevent-unload", (event) => {
       const choice = dialog.showMessageBoxSync(w, {
@@ -197,7 +277,7 @@ export function createWindowManager(host: WindowHost) {
     get main() { return win; },
     get showingStarting() { return showingStarting; },
     get zoomFactor() { return zoomFactor; },
-    save() { if (win && !win.isDestroyed()) saveState(win); },
+    save() { if (win && !win.isDestroyed()) scheduleSaveState(win); },
   };
 }
 export type WindowManager = ReturnType<typeof createWindowManager>;

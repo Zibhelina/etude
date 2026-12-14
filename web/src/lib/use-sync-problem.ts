@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ACCOUNT_EVENT } from "@/lib/account";
+import { onWindowWake } from "@/lib/focus-wake";
 import { syncProblem } from "@/lib/shell-navigation";
 import { STATUS_EVENT, syncStatus } from "@/lib/sync";
 
@@ -8,11 +9,12 @@ export function useSyncProblem() {
   const [problem, setProblem] = useState<ReturnType<typeof syncProblem>>(null);
   useEffect(() => {
     let request = 0;
-    const load = async () => {
+    const load = async (fresh = false) => {
       const id = ++request;
-      const status = await syncStatus();
+      const status = await syncStatus(fresh);
       if (status && id === request) setProblem(syncProblem(status));
     };
+    const onAccountChange = () => void load(true);
     const receive = (ev: Event) => {
       const status = (ev as CustomEvent).detail;
       if (typeof status?.configured !== "boolean") return;
@@ -21,14 +23,14 @@ export function useSyncProblem() {
     };
     void load();
     const timer = window.setInterval(() => document.visibilityState === "visible" && void load(), 15_000);
-    window.addEventListener("focus", load);
-    window.addEventListener(ACCOUNT_EVENT, load);
+    const offWake = onWindowWake(() => void load(), { cooldownMs: 1500 });
+    window.addEventListener(ACCOUNT_EVENT, onAccountChange);
     window.addEventListener(STATUS_EVENT, receive);
     return () => {
       request++;
       window.clearInterval(timer);
-      window.removeEventListener("focus", load);
-      window.removeEventListener(ACCOUNT_EVENT, load);
+      offWake();
+      window.removeEventListener(ACCOUNT_EVENT, onAccountChange);
       window.removeEventListener(STATUS_EVENT, receive);
     };
   }, []);

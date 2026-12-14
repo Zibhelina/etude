@@ -176,7 +176,6 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   }, [studyPrefs.minimalReviewChrome]);
   const [fitFocus, setFitFocus] = useState(() => { try { return localStorage.getItem(FIT_KEY) !== "0"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem(FIT_KEY, fitFocus ? "1" : "0"); } catch { /* storage blocked */ } }, [fitFocus]);
-  const [elapsedSec, setElapsedSec] = useState(0);
   const autoplayedFrontKeyRef = useRef<string | null>(null);
   const frontAudioSrcsRef = useRef<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -254,7 +253,6 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     setFlip(null);
     setFlipping(false);
     setLateVerdict(false);
-    setElapsedSec(0);
     setCardPrompt(null);
     setStuck(false);
     flipPending.current = false;
@@ -310,8 +308,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   }, [batch, fetchNext, applyNextResult, loadFailed]);
 
   useStudySession({
-    batch, card, phase, title, result, counts, failed, busy, shownAt, showTimer: studyPrefs.showCardTimer,
-    retries: retry?.count, setElapsedSec, setGuideActive, load, applyNextResult,
+    batch, card, phase, title, result, counts, failed, busy,
+    setGuideActive, load, applyNextResult,
   });
 
   useEffect(() => {
@@ -342,7 +340,6 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const onSubmit = useCallback(async (answer: unknown) => {
     if (cardGen !== cardGenRef.current || !card || busy.current || phase !== "answer") return;
     busy.current = true;
-    setElapsedSec(Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000)));
     setPhase("grading");
     try {
       const r = await api.submit(card, answer, practice, noAi);
@@ -712,6 +709,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     }
   }, [cardGen, phoneMenuOpen, phase, card, reveal, rate, result, undo, setAside, again, chatting, backToRating, flipping, leaveFocus, flip, currentKey, studyPrefs.spaceAnswersCard]);
 
+  const keyStateRef = useRef({ onKey, phoneMenuOpen, focused, leaveFocus, chatting, backToRating, exit });
+  keyStateRef.current = { onKey, phoneMenuOpen, focused, leaveFocus, chatting, backToRating, exit };
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
@@ -725,27 +724,28 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         if (e.key === " ") e.preventDefault();
         return;
       }
+      const s = keyStateRef.current;
       if (e.key === "Escape") {
         e.preventDefault();
-        if (phoneMenuOpen) onKey("Escape");
-        else if (chatting) backToRating();
-        else if (focused) leaveFocus();
-        else exit();
+        if (s.phoneMenuOpen) s.onKey("Escape");
+        else if (s.chatting) s.backToRating();
+        else if (s.focused) s.leaveFocus();
+        else s.exit();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") return onKey("Mod+Enter");
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") return s.onKey("Mod+Enter");
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        return onKey("Undo");
+        return s.onKey("Undo");
       }
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.key === " ") e.preventDefault();
-        onKey(e.key);
+        s.onKey(e.key);
       }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [onKey, phoneMenuOpen, focused, leaveFocus, chatting, backToRating, exit]);
+  }, []);
 
   const suggested = result?.grade.suggested ?? null;
   const guide = guideActive && !practice && !!card?.scheduler.ratings;
@@ -884,7 +884,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       {pin && <PinnedPrompt kicker={pin.kicker} kickerColor={pin.kickerColor} question={pin.question} onHide={() => dockInput.current?.blur()} />}
       {!bare && !hideTop && (
         <StudyHeader {...actions} card={card} title={title} phase={phase} deckPath={deckPath} exit={exit}
-          studyPrefs={studyPrefs} elapsedSec={elapsedSec} counts={counts} phone={phone} />
+          studyPrefs={studyPrefs} shownAt={shownAt} timerResetKey={card ? `${card.cardId}:${card.seed}:${cardGen}:${retry?.count ?? 0}` : ""} counts={counts} phone={phone} />
       )}
       {stickyPrompt && (
         <StickyPrompt

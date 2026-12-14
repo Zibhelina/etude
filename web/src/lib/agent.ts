@@ -1,6 +1,7 @@
 // Client for the in-app assistant: conversations, attachments, and the streamed turn.
 import type { LocalAgentDiscovery } from "../../../src/core/acp-agents.ts";
 import { useCallback, useEffect, useState } from "react";
+import { onWindowWake } from "@/lib/focus-wake";
 import { apiToken, etudeFetch, isLocal } from "./transport";
 import { safeJsonParse } from "./http";
 import { translateApiError } from "./i18n";
@@ -278,12 +279,12 @@ export function useAgentReadiness(target: AgentTarget | null = {}) {
         .catch(() => save({ status: "error" }));
     };
     check();
-    // Revalidate silently on focus, but revoke the previous result immediately for policy changes.
-    window.addEventListener("focus", check);
+    // Revalidate silently on external window focus, but revoke the previous result immediately for policy changes.
+    const offWake = onWindowWake(check, { cooldownMs: 1500 });
     for (const event of readinessEvents) window.addEventListener(event, retry);
     return () => {
       current?.abort();
-      window.removeEventListener("focus", check);
+      offWake();
       for (const event of readinessEvents) window.removeEventListener(event, retry);
     };
   }, [query, revision, retry]);

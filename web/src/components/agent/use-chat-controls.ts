@@ -7,6 +7,8 @@ import { t } from "@/lib/i18n";
 import { WITH_KEY, type Live } from "./helpers";
 
 const RECENT_FOLDERS_KEY = "etude:agent-recent-folders";
+const EMPTY_CONTROLS: ChatControls["controls"] = [];
+const EMPTY_COMMANDS: NonNullable<ChatControls["commands"]> = [];
 function readRecentFolders(): string[] {
   try {
     const raw = JSON.parse(localStorage.getItem(RECENT_FOLDERS_KEY) ?? "[]");
@@ -266,8 +268,11 @@ export function useChatControls({ conv, convRef, setConv, convs, setConvs, openi
     setOffered(c);
     if (c.usage) setUsage(c.usage);
   }, []);
-  const controls = useMemo(() => (offered?.controls ?? []).map((c) => (picks[c.id] && c.options.some((o) => o.value === picks[c.id]) ? { ...c, currentValue: picks[c.id] } : c)), [offered, picks]);
-  const commands = offered?.commands ?? [];
+  const controls = useMemo(
+    () => (offered?.controls?.length ? offered.controls.map((c) => (picks[c.id] && c.options.some((o) => o.value === picks[c.id]) ? { ...c, currentValue: picks[c.id] } : c)) : EMPTY_CONTROLS),
+    [offered, picks],
+  );
+  const commands = offered?.commands ?? EMPTY_COMMANDS;
   // An agent lists its commands a moment after its session opens, maybe after the pickers were read: typing "/" with
   // none known asks again (at most every few seconds), and only the commands are taken from the answer.
   const commandsAsked = useRef(0);

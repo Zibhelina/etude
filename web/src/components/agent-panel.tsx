@@ -545,6 +545,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const stopStick = useCallback(() => {
     stick.current = false;
   }, [stick]);
+  const openFilePicker = useCallback(() => fileInput.current?.click(), [fileInput]);
   const richSend = notConfigured || busy || !chat.ready ? undefined : suggest;
   const host = useMemo(() => ({ conv: conv?.id ?? "", send: richSend, docked: !!docked }), [conv?.id, richSend, docked]);
   const title = conv?.title || "";
@@ -807,7 +808,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
         >
           {empty && !notConfigured && (
             <div className="mx-auto flex w-full max-w-[608px] flex-1 flex-col">
-              <EmptyState onPick={prefill} onFile={() => fileInput.current?.click()} today={emptyToday} seedKey={conv?.id ?? "new"} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
+              <EmptyState onPick={prefill} onFile={openFilePicker} today={emptyToday} seedKey={conv?.id ?? "new"} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
             </div>
           )}
           {!empty && (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type ItemReceipt } from "@/lib/api";
+import { onWindowWake } from "@/lib/focus-wake";
 import { receiptGroups } from "@/lib/composer";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
@@ -26,8 +27,8 @@ function Receipt({ deck, cardIds, onAddMore }: { deck: string; cardIds: number[]
       }).catch(() => { if (revision === seq) setFailed(true); });
     };
     refresh();
-    window.addEventListener("focus", refresh);
-    return () => { revision++; window.removeEventListener("focus", refresh); };
+    const offWake = onWindowWake(refresh, { cooldownMs: 1500 });
+    return () => { revision++; offWake(); };
   }, [deck, cardIds, retry]);
   const n = cardIds.length;
   return <div className="cc-receipt">

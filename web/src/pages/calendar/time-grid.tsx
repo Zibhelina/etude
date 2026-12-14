@@ -150,7 +150,8 @@ export const TimeGrid = memo(function TimeGrid({
     if (!el) return;
     scrolledOnce.current = true;
     const hourH = parseFloat(getComputedStyle(el).getPropertyValue("--cal-hour-h")) || 56;
-    const curHour = now.getHours() + now.getMinutes() / 60;
+    const initNow = new Date();
+    const curHour = initNow.getHours() + initNow.getMinutes() / 60;
     const visibleHours = Math.max(1, el.clientHeight / hourH);
     let targetHour = 7.25;
     if (curHour >= 4 && curHour < 7.5) targetHour = Math.max(0, curHour - 1);
@@ -158,11 +159,12 @@ export const TimeGrid = memo(function TimeGrid({
       targetHour = Math.max(0, Math.min(24 - visibleHours, curHour - visibleHours + 1.25));
     }
     el.scrollTop = Math.round(targetHour * hourH);
-  }, [now]);
+  }, []);
 
   const dayKeys = useMemo(() => days.map(dayKey), [days]);
   const cols = days.length;
-  const gmtLabel = useMemo(() => formatGmtOffset(days[0] ?? now, tag), [days, now, tag]);
+  const gmtAnchor = days[0];
+  const gmtLabel = useMemo(() => formatGmtOffset(gmtAnchor ?? new Date(), tag), [gmtAnchor, tag]);
   const dowFmt = useMemo(() => new Intl.DateTimeFormat(tag, { weekday: mode === "day" ? "long" : "short" }), [tag, mode]);
 
   const todayColIdx = dayKeys.indexOf(todayKey);
@@ -218,10 +220,9 @@ export const TimeGrid = memo(function TimeGrid({
   );
 
   // Convert pointer client coords to column index & snapped minutes on stage.
-  const pointerToSlot = (clientX: number, clientY: number) => {
-    const stage = stageRef.current;
-    if (!stage) return { col: 0, min: 0 };
-    const rect = stage.getBoundingClientRect();
+  const pointerToSlot = (clientX: number, clientY: number, cachedRect?: DOMRect | null) => {
+    const rect = cachedRect ?? stageRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return { col: 0, min: 0 };
     const relX = Math.max(0, Math.min(rect.width - 1, clientX - rect.left));
     const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
     const col = Math.max(0, Math.min(cols - 1, Math.floor((relX / rect.width) * cols)));
@@ -231,31 +232,60 @@ export const TimeGrid = memo(function TimeGrid({
 
   const toIsoOnCol = (colIdx: number, minutes: number) => wallClockIsoOnDay(dayKeys[colIdx], minutes);
 
-  // Global pointer move/up listeners only while a drag is active.
+  // Global pointer move/up listeners only while a drag is active (rAF-coalesced, cached stage rect, snapped-change guarded).
   useEffect(() => {
     if (!drag) return;
-    const onMove = (e: PointerEvent) => {
+    let stageRect: DOMRect | null = stageRef.current?.getBoundingClientRect() ?? null;
+    let dragRaf = 0;
+    let pending: { pointerId: number; clientX: number; clientY: number } | null = null;
+    const invalidateRect = () => { stageRect = null; };
+    const getStageRect = () => (stageRect ??= stageRef.current?.getBoundingClientRect() ?? null);
+
+    const applyMove = (pointerId: number, clientX: number, clientY: number) => {
       const cur = dragRef.current;
-      if (!cur || e.pointerId !== cur.pointerId) return;
-      const { col, min } = pointerToSlot(e.clientX, e.clientY);
+      if (!cur || pointerId !== cur.pointerId) return;
+      const { col, min } = pointerToSlot(clientX, clientY, getStageRect());
       if (cur.kind === "create") {
-        const dist = Math.hypot(e.clientX - cur.startX, e.clientY - cur.startY);
+        const dist = Math.hypot(clientX - cur.startX, clientY - cur.startY);
         const moved = cur.moved || dist >= 6;
-        setDrag({ ...cur, currentMin: snap(min), moved });
+        const nextMin = snap(min);
+        if (cur.currentMin === nextMin && cur.moved === moved) return;
+        setDrag({ ...cur, currentMin: nextMin, moved });
       } else if (cur.kind === "move") {
-        const dist = Math.hypot(e.clientX - cur.startX, e.clientY - cur.startY);
+        const dist = Math.hypot(clientX - cur.startX, clientY - cur.startY);
         const moved = cur.moved || dist >= 6;
         const nextStart = Math.max(0, Math.min(1440 - Math.max(MIN_DURATION_MIN, cur.durationMin), snap(min - cur.grabOffsetMin)));
+        if (cur.col === col && cur.startMin === nextStart && cur.moved === moved) return;
         setDrag({ ...cur, col, startMin: nextStart, moved });
       } else {
-        const dist = Math.abs(e.clientY - cur.startY);
+        const dist = Math.abs(clientY - cur.startY);
         const moved = cur.moved || dist >= 4;
         const nextEnd = Math.max(cur.startMin + MIN_DURATION_MIN, Math.min(1440, snap(min)));
+        if (cur.endMin === nextEnd && cur.moved === moved) return;
         setDrag({ ...cur, endMin: nextEnd, moved });
       }
     };
+
+    const onMove = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+      pending = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY };
+      if (!dragRaf) {
+        dragRaf = requestAnimationFrame(() => {
+          dragRaf = 0;
+          const p = pending;
+          pending = null;
+          if (p) applyMove(p.pointerId, p.clientX, p.clientY);
+        });
+      }
+    };
     const onUp = (e: PointerEvent) => {
-      onMove(e);
+      if (dragRaf) {
+        cancelAnimationFrame(dragRaf);
+        dragRaf = 0;
+      }
+      pending = null;
+      applyMove(e.pointerId, e.clientX, e.clientY);
       const cur = dragRef.current;
       if (!cur || e.pointerId !== cur.pointerId) return;
       didDrag.current = cur.moved;
@@ -280,11 +310,24 @@ export const TimeGrid = memo(function TimeGrid({
         }
       }
     };
-    const onCancel = () => setDrag(null);
+    const onCancel = () => {
+      if (dragRaf) {
+        cancelAnimationFrame(dragRaf);
+        dragRaf = 0;
+      }
+      pending = null;
+      setDrag(null);
+    };
+    const scroller = scrollRef.current;
+    scroller?.addEventListener("scroll", invalidateRect, { passive: true });
+    window.addEventListener("resize", invalidateRect, { passive: true });
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
     return () => {
+      if (dragRaf) cancelAnimationFrame(dragRaf);
+      scroller?.removeEventListener("scroll", invalidateRect);
+      window.removeEventListener("resize", invalidateRect);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);

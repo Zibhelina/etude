@@ -1555,7 +1555,7 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
 .csb-search:focus-within { border-color: color-mix(in oklab, var(--foreground) 22%, transparent); }
 .csb-search input { min-width: 0; flex: 1; background: transparent; font-size: 13.5px; outline: none; }
 .csb-search .csb-icon { width: 28px; height: 28px; }
-.csb-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 8px 24px; }
+.csb-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 8px 24px; contain: layout style; }
 /* No scrollbar-width/-color here: in Chromium they replace the app's ::-webkit-scrollbar, which fades out at rest. */
 .csb-nav { display: flex; flex-direction: column; gap: 1px; padding-bottom: 8px; }
 .csb-nav-row { display: flex; height: 36px; align-items: center; gap: 10px; padding: 0 8px; border-radius: 10px; font-size: 13.5px; color: var(--foreground); text-align: left; transition: background 0.12s; }
@@ -5431,10 +5431,12 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
    with more, the panes fill the screen and each scrolls on its own. */
 .notes-split { flex: 1; min-width: 0; }
 .notes-split.is-multi { position: sticky; top: 0; height: 100dvh; overflow: hidden; }
+/* Style containment only: note panes host viewport-fixed overlays (.note-tbl-ui, .note-img-bar, fullscreen embeds, .kb-scrim) that layout containment would trap. */
 .notes-split.is-multi .note-pane-box {
   position: absolute;
   overflow: auto;
   overscroll-behavior: contain;
+  contain: style;
   transition:
     left 280ms cubic-bezier(0.22, 1, 0.36, 1),
     top 280ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -6396,7 +6398,7 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   align-items: start;
   gap: clamp(26px, 3cqi, 36px) clamp(28px, 5.8cqi, 72px);
 }
-.home-section { min-width: 0; container: section / inline-size; }
+.home-section { min-width: 0; container: section / inline-size; contain: layout style; }
 .home-grid > .home-section:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .home-grid + .home-section { margin-top: 36px; }
 .home-label {

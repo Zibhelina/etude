@@ -1,7 +1,7 @@
 // Read-only inspection of live background subagents and terminal processes owned by a Hermes ACP session.
 // Hermes's delegate_task (async) and terminal (background) return immediately as completed tool calls,
 // keeping live state in <hermesDir>/state.db (async_delegations + sessions) and <hermesDir>/processes.json.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 import { homedir } from "node:os";
@@ -63,19 +63,43 @@ export interface HermesBackgroundSessions {
   hasAny: boolean;
 }
 
+const SESSION_CACHE_TTL_MS = 2_000;
+const SESSION_CACHE_MAX = 64;
+const sessionCache = new Map<string, { at: number; stamp: string; value: HermesBackgroundSessions }>();
+
+function statOrNull(path: string): { mtimeMs: number; size: number } | null {
+  try {
+    return statSync(path);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Inspects a Hermes profile directory once (`state.db` + `processes.json`) and returns live background session
  * identifiers for batched matching across many conversations (read-only, never throws).
  */
 export function hermesBackgroundSessions(def: AcpAgentDef): HermesBackgroundSessions {
+  if (!isHermesAgent(def)) return { exact: new Set<string>(), substrings: [], hasAny: false };
+  const dir = hermesProfileDir(def);
+  const dbPath = join(dir, "state.db");
+  const walPath = `${dbPath}-wal`;
+  const procPath = join(dir, "processes.json");
+  const dbStat = statOrNull(dbPath);
+  const walStat = statOrNull(walPath);
+  const procStat = statOrNull(procPath);
+  const stamp = `${dbStat ? `${dbStat.mtimeMs}:${dbStat.size}` : ""}|${walStat ? `${walStat.mtimeMs}:${walStat.size}` : ""}|${procStat ? `${procStat.mtimeMs}:${procStat.size}` : ""}`;
+  const now = Date.now();
+  const cached = sessionCache.get(dir);
+  if (cached && cached.stamp === stamp && now - cached.at < SESSION_CACHE_TTL_MS) {
+    return cached.value;
+  }
+
   const exact = new Set<string>();
   const subSet = new Set<string>();
-  if (!isHermesAgent(def)) return { exact, substrings: [], hasAny: false };
-  const dir = hermesProfileDir(def);
 
   // 1. Live async_delegations in state.db
-  const dbPath = join(dir, "state.db");
-  if (existsSync(dbPath)) {
+  if (dbStat) {
     let db: any = null;
     try {
       const { DatabaseSync } = require("node:sqlite");
@@ -108,8 +132,7 @@ export function hermesBackgroundSessions(def: AcpAgentDef): HermesBackgroundSess
   }
 
   // 2. Live background terminal processes in processes.json
-  const procPath = join(dir, "processes.json");
-  if (existsSync(procPath)) {
+  if (procStat) {
     try {
       const list = JSON.parse(readFileSync(procPath, "utf8"));
       if (Array.isArray(list)) {
@@ -127,7 +150,11 @@ export function hermesBackgroundSessions(def: AcpAgentDef): HermesBackgroundSess
   }
 
   const substrings = [...subSet];
-  return { exact, substrings, hasAny: exact.size > 0 || substrings.length > 0 };
+  const result: HermesBackgroundSessions = { exact, substrings, hasAny: exact.size > 0 || substrings.length > 0 };
+  if (sessionCache.has(dir)) sessionCache.delete(dir);
+  else if (sessionCache.size >= SESSION_CACHE_MAX) sessionCache.delete(sessionCache.keys().next().value!);
+  sessionCache.set(dir, { at: now, stamp, value: result });
+  return result;
 }
 
 /** Tests whether `sessionId` has live background work in a batched snapshot from `hermesBackgroundSessions`. */

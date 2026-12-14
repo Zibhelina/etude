@@ -1,6 +1,8 @@
 // Multiplexed realtime WebSocket hub (/api/ws) for Etude's desktop and browser clients.
 // Carries view remote commands, external-agent background tasks, and live agent turn streams
 // over ONE WebSocket per window instead of consuming Chromium's 6-connection HTTP/1.1 pool.
+import * as fs from "node:fs";
+import type { FSWatcher } from "node:fs";
 import type { Etude } from "../core/engine.ts";
 import { agentFor, type AgentEvent } from "../core/agent.ts";
 import { viewCommandsAfter, viewDir, viewQueueStamp } from "../core/view-remote.ts";
@@ -41,7 +43,11 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
 
   // Shared view-command watcher across every subscribed WS client (zero per-window 20 s long-polls).
   const viewSubs = new Map<WsConnection, ViewSub>();
+  let cachedViewDir: string | null = null;
+  const getViewDir = () => (cachedViewDir ??= viewDir(etude.home, etude.path));
   let viewTimer: ReturnType<typeof setInterval> | null = null;
+  let viewWatcher: FSWatcher | null = null;
+  let viewDebounce: ReturnType<typeof setTimeout> | null = null;
   let lastViewStamp: string | null = null;
   let lastOwner: string | null = null;
   let stopOwnerWatch: (() => void) | null = null;
@@ -55,7 +61,7 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
     try {
       const owner = getViewOwner(etude);
       const ownerChanged = forceOwner || owner !== lastOwner;
-      const dir = viewDir(etude.home, etude.path);
+      const dir = getViewDir();
       const stamp = viewQueueStamp(dir);
       if (!ownerChanged && stamp === lastViewStamp) return;
       for (const sub of [...viewSubs.values()]) {
@@ -73,19 +79,58 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
     }
   };
 
+  const stopViewWatcher = () => {
+    if (viewTimer) {
+      clearInterval(viewTimer);
+      viewTimer = null;
+    }
+    if (viewDebounce) {
+      clearTimeout(viewDebounce);
+      viewDebounce = null;
+    }
+    if (viewWatcher) {
+      try {
+        viewWatcher.close();
+      } catch {}
+      viewWatcher = null;
+    }
+    stopOwnerWatch?.();
+    stopOwnerWatch = null;
+  };
+
   const syncViewWatcher = () => {
     if (viewSubs.size > 0 && !viewTimer) {
       // Reconcile once even if an external writer appended between the initial read and subscribing.
       lastViewStamp = null;
       lastOwner = getViewOwner(etude);
-      viewTimer = setInterval(() => broadcastView(false), 200);
+      const dir = getViewDir();
+      try {
+        if (typeof fs.watch === "function") {
+          viewWatcher = fs.watch(dir, { persistent: false }, (_event, filename) => {
+            if (filename && !String(filename).startsWith("commands.jsonl")) return;
+            if (viewDebounce) return;
+            viewDebounce = setTimeout(() => {
+              viewDebounce = null;
+              broadcastView(false);
+            }, 16);
+            viewDebounce.unref?.();
+          });
+          viewWatcher.on("error", () => {
+            try {
+              viewWatcher?.close();
+            } catch {}
+            viewWatcher = null;
+          });
+        }
+      } catch {
+        viewWatcher = null;
+      }
+      // Best-effort fs.watch delivers updates immediately; 1 s interval stays as a low-churn safety net.
+      viewTimer = setInterval(() => broadcastView(false), 1000);
       viewTimer.unref?.();
       stopOwnerWatch = onViewOwnerChange(etude, () => broadcastView(true));
-    } else if (viewSubs.size === 0 && viewTimer) {
-      clearInterval(viewTimer);
-      viewTimer = null;
-      stopOwnerWatch?.();
-      stopOwnerWatch = null;
+    } else if (viewSubs.size === 0 && (viewTimer || viewWatcher || stopOwnerWatch)) {
+      stopViewWatcher();
     }
   };
 
@@ -177,7 +222,7 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
             try {
               const after = typeof msg.after === "number" && Number.isFinite(msg.after) ? msg.after : undefined;
               const owner = getViewOwner(etude);
-              const r = viewCommandsAfter(viewDir(etude.home, etude.path), after ?? Infinity);
+              const r = viewCommandsAfter(getViewDir(), after ?? Infinity);
               const seq = Math.max(after ?? 0, r.seq);
               viewSubs.set(conn, { conn, after: seq });
               syncViewWatcher();
@@ -282,12 +327,7 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
   });
 
   const closeAll = () => {
-    if (viewTimer) {
-      clearInterval(viewTimer);
-      viewTimer = null;
-    }
-    stopOwnerWatch?.();
-    stopOwnerWatch = null;
+    stopViewWatcher();
     viewSubs.clear();
     detachWs();
   };

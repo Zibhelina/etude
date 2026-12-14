@@ -3,6 +3,7 @@
 // the Notebook page does its tabs and panes. Until the Notebook is on screen, a command for it waits here and the
 // app goes to the Notebook.
 import { api, type ViewCommand, type ViewShell } from "@/lib/api";
+import { onWindowWake } from "@/lib/focus-wake";
 import { isRealtimeConnected, onRealtimeState, subscribeView } from "@/lib/realtime";
 import { appPath, navigate } from "@/lib/router";
 import { isLocal } from "@/lib/transport";
@@ -45,17 +46,28 @@ const mine = () => {
   return o === null || o === me;
 };
 const tellServer = () => void api.viewOwner(me).then((r) => (serverOwner = r.owner), () => {});
+let lastStampAt = 0;
+let lastClaimCheckAt = 0;
 const stamp = () => {
+  lastStampAt = Date.now();
   try {
-    localStorage.setItem(OWNER_KEY, `${me} ${Date.now()}`);
+    localStorage.setItem(OWNER_KEY, `${me} ${lastStampAt}`);
   } catch {}
 };
 function claim() {
+  const now = Date.now();
+  if (serverOwner === me && owner() === me) {
+    if (now - lastClaimCheckAt < 500) return;
+    lastClaimCheckAt = now;
+    if (now - lastStampAt > 2_000) stamp();
+    return;
+  }
+  lastClaimCheckAt = now;
   tellServer();
   serverOwner = me;
-  if (owner() === me) return void report();
   stamp();
-  report();
+  lastReportedJson = null;
+  report(true);
 }
 
 // All surviving windows receive the same removal event. If they all claim at once,
@@ -68,9 +80,31 @@ function claimVacancy() {
   else take();
 }
 
-const report = () => {
+let lastReportedJson: string | null = null;
+let reportTimer: ReturnType<typeof setTimeout> | null = null;
+
+const report = (force = false) => {
+  if (reportTimer !== null) {
+    clearTimeout(reportTimer);
+    reportTimer = null;
+  }
+  if (isLocal() || !heard || !mine()) return;
+  const payload = { route, panes, shell, applied, failed };
+  const json = JSON.stringify(payload);
+  if (!force && json === lastReportedJson) return;
+  lastReportedJson = json;
+  void api.viewState(payload).catch(() => {
+    if (lastReportedJson === json) lastReportedJson = null;
+  });
+};
+
+const scheduleReport = (delayMs = 100) => {
   if (isLocal()) return;
-  if (heard && mine()) void api.viewState({ route, panes, shell, applied, failed }).catch(() => {});
+  if (reportTimer !== null) clearTimeout(reportTimer);
+  reportTimer = setTimeout(() => {
+    reportTimer = null;
+    report(false);
+  }, delayMs);
 };
 
 async function run(c: ViewCommand & { seq: number }) {
@@ -91,8 +125,8 @@ async function run(c: ViewCommand & { seq: number }) {
   // seq -1: the palette's own, which nobody outside waits on.
   if (c.seq < 0) return;
   applied = c.seq;
-  // The page reports its new panes on its own; this makes sure the number gets there even when nothing moved.
-  setTimeout(report, 300);
+  // The page reports its new panes on its own; debounce coalesces them with `applied` or flushes even if nothing moved.
+  scheduleReport(100);
 }
 
 /** Starts listening, once, for the life of the app. */
@@ -100,7 +134,7 @@ export function startViewRemote() {
   if (started || typeof window === "undefined" || isLocal()) return;
   started = true;
   if (document.hasFocus() || owner() === null) claim();
-  window.addEventListener("focus", claim);
+  onWindowWake(claim, { cooldownMs: 0 });
   // Closing (or reloading) the window that answered: one of the others takes over.
   window.addEventListener("pagehide", () => {
     if (owner() !== me) return;
@@ -190,7 +224,7 @@ export function startViewRemote() {
     if (owner() === me) stamp();
     else if (owner() === null) claimVacancy();
     if (serverOwner === me) tellServer();
-    report();
+    report(true);
   }, 20_000);
 }
 
@@ -234,7 +268,7 @@ export function setShellHandler(h: Handler | null) {
 export function reportView(_route: string, p: unknown[]) {
   panes = p;
   heard = true;
-  report();
+  scheduleReport();
 }
 
 /** The screen, the sidebar, Notes' pages and the Ask panel. */
@@ -242,5 +276,5 @@ export function reportShell(r: string, s: ViewShell) {
   route = r;
   shell = s;
   heard = true;
-  report();
+  scheduleReport();
 }

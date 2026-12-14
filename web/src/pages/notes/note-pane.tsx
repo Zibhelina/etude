@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RotateCw } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
@@ -92,7 +92,7 @@ export function startActions(ctx: PaneCtx, pane: string): StartActions {
 }
 
 /** One open page and its own top bar, editor and saving. With one pane it scrolls with the window, as before. */
-export function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActive, multi, zoom, drawer, strip, plus }: {
+export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActive, multi, zoom, drawer, strip, plus }: {
   pane: string;
   noteId: string | null;
   tabs: string[];
@@ -289,6 +289,14 @@ export function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workben
     const t = setTimeout(() => setPill(false), 1200);
     return () => clearTimeout(t);
   }, [zoom]);
+  const homeNotebookCtx = useMemo(
+    () => ({
+      list: ctx.startList,
+      onOpen: (oid: string, tab?: "replace" | "new" | "background") => ctx.navigation.pick(pane, oid, tab ?? "replace"),
+      onPin: (oid: string, on: boolean) => ctx.actions.setPinned([oid], on),
+    }),
+    [ctx.startList, ctx.navigation.pick, ctx.actions.setPinned, pane],
+  );
   return (
     <PaneIdCtx.Provider value={pane}>
     <NoteDrawerCtx.Provider value={drawer}>
@@ -311,11 +319,7 @@ export function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workben
             </button>
           )}
           {isScreenTab(noteId) ? (
-            <HomeNotebookContext.Provider value={{
-              list: ctx.startList,
-              onOpen: (oid, tab) => ctx.navigation.pick(pane, oid, tab ?? "replace"),
-              onPin: (oid, on) => ctx.actions.setPinned([oid], on),
-            }}>
+            <HomeNotebookContext.Provider value={homeNotebookCtx}>
               <ScreenPane id={noteId} focused={activePane} drawer={drawer} strip={strip} plus={plus} />
             </HomeNotebookContext.Provider>
           ) : isWebTab(noteId) ? (
@@ -511,4 +515,4 @@ export function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workben
     </NoteDrawerCtx.Provider>
     </PaneIdCtx.Provider>
   );
-}
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.8.24
+
+- **Winter greeting launch guard & offline asset precaching:** scoped the automatic Winter Edition reveal modal to calm landing launches (cancelling auto-open on direct subpage navigation, active clicks/typing, or card editing) and precached the seasonal winter WebP textures in the offline Web Edition service worker.
+
 ## 3.8.23
 
 - **Animated Winter & Mythic deck skins:** added 8 seasonal Winter deck skins (*Glacial engraving*, *Diamond Oru*, *Scarlet prism*, *Crimson crest*, *Cryo core*, *Liquid chrome*, *Frostfire*, and *Glacier throne*) and 8 evergreen Mythic collector skins (*Event horizon*, *Neon ronin*, *Solar eclipse*, *Void nexus*, *Overdrive core*, *Jade dragon*, *Prism wave*, and *Astral Oru*) with artwork-aligned living interior animations, 3D foil tilt, reduced-motion support, frameless skin picker previews, and full 18-locale translations across the skin picker, deck header, Home fan, and Decks session hand.

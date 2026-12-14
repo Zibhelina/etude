@@ -471,6 +471,13 @@ export const BUILTIN_THEMES: Theme[] = [
   },
 ];
 
+for (const theme of BUILTIN_THEMES) {
+  Object.freeze(theme.vars);
+  if (theme.pair) Object.freeze(theme.pair);
+  Object.freeze(theme);
+}
+Object.freeze(BUILTIN_THEMES);
+
 export const builtinTheme = (id: string) => BUILTIN_THEMES.find((t) => t.id === id);
 
 /** The theme to actually paint: a device-following theme resolves to its light or dark half. */

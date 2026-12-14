@@ -1,6 +1,6 @@
 // Settings → Privacy: the two anonymous telemetry toggles (src/core/telemetry.ts says what each sends), Activity (your
 // own time and typing for Stats, kept on this device: src/core/activity.ts), and the Market authors you hid.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,38 +15,50 @@ type Prefs = { errorReports: boolean; usageStats: boolean };
 
 export function PrivacySection() {
   const { t } = useI18n();
-  const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [saved, setSaved] = useState<Prefs | null>(null);
+  const [pending, setPending] = useState<Partial<Prefs>[]>([]);
+  const writes = useRef(Promise.resolve());
+  const prefs = saved && pending.reduce<Prefs>((current, patch) => Object.assign(current, patch), { ...saved });
   const [active, setActive] = useState(true);
   const [resetting, setResetting] = useState(false);
   useEffect(() => {
+    let live = true;
     api.telemetry().then(
       (res) => {
-        setPrefs(res.prefs);
+        if (!live) return;
+        setSaved(res.prefs);
         setActive(res.active);
       },
-      () => setActive(false),
+      () => { if (live) setActive(false); },
     );
+    return () => { live = false; };
   }, []);
 
-  const set = async (patch: Partial<Prefs>) => {
+  const set = (patch: Partial<Prefs>) => {
     if (!prefs) return;
-    const before = prefs;
-    const next = { ...prefs, ...patch };
-    setPrefs(next);
-    try {
-      const saved = await api.saveSettings({ privacy: next });
-      setPrefs(saved.privacy ?? next);
-    } catch (e) {
-      setPrefs(before);
-      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
-    }
+    // Replay newer clicks over each server response, including changes from the CLI.
+    setPending((edits) => [...edits, patch]);
+    writes.current = writes.current.then(async () => {
+      try {
+        const next = await api.saveSettings({ privacy: patch });
+        setSaved(next.privacy);
+      } catch (e) {
+        toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
+      } finally {
+        setPending((edits) => edits.slice(1));
+      }
+    });
   };
 
   const resetId = async () => {
     setResetting(true);
     try {
-      await api.telemetryResetId();
-      toast.success(t("settings.privacy.resetIdToast"));
+      const result = await api.telemetryResetId();
+      if (result.reset) toast.success(t("settings.privacy.resetIdToast"));
+      else {
+        setSaved((current) => current && { ...current, usageStats: false });
+        toast.info(t("settings.privacy.usageTitle"), { description: t("settings.common.off") });
+      }
     } catch (e) {
       toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     } finally {
@@ -59,19 +71,19 @@ export function PrivacySection() {
       <Block
         title={<label htmlFor="privacy-errors">{t("settings.privacy.errorsTitle")}</label>}
         description={t("settings.privacy.errorsDescription")}
-        aside={<BigSwitch id="privacy-errors" checked={prefs?.errorReports ?? true} disabled={!prefs} onCheckedChange={(v) => void set({ errorReports: v })} />}
+        aside={<BigSwitch id="privacy-errors" checked={prefs?.errorReports ?? true} disabled={!prefs || resetting} onCheckedChange={(v) => set({ errorReports: v })} />}
       />
       <Block
         title={<label htmlFor="privacy-usage">{t("settings.privacy.usageTitle")}</label>}
         description={t("settings.privacy.usageDescription")}
-        aside={<BigSwitch id="privacy-usage" checked={prefs?.usageStats ?? true} disabled={!prefs} onCheckedChange={(v) => void set({ usageStats: v })} />}
+        aside={<BigSwitch id="privacy-usage" checked={prefs?.usageStats ?? true} disabled={!prefs || resetting} onCheckedChange={(v) => set({ usageStats: v })} />}
       />
       {prefs?.usageStats && (
         <Block
           title={t("settings.privacy.resetIdTitle")}
           description={t("settings.privacy.resetIdDescription")}
           aside={
-            <Button size="sm" variant="outline" className="phone:h-10 h-8" disabled={resetting} onClick={() => void resetId()} data-telemetry-reset-id>
+            <Button size="sm" variant="outline" className="phone:h-10 h-8" disabled={resetting || pending.length > 0} onClick={() => void resetId()} data-telemetry-reset-id>
               <RotateCcw className="size-4" />
               {t("settings.privacy.resetIdAction")}
             </Button>

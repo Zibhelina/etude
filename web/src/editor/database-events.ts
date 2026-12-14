@@ -1,6 +1,8 @@
 // A full note and all of its portals share one optimistic draft and one ordered writer.
 import { useEffect, useSyncExternalStore } from "react";
+import { t } from "@/lib/i18n";
 import { jsonFetch } from "@/lib/http";
+import { isLocal } from "@/lib/transport";
 import { guardLocalSave } from "@/lib/local-save";
 import { api, ApiError, type Note } from "@/lib/api";
 import type { DatabaseDoc } from "../../../src/core/database.ts";
@@ -14,7 +16,7 @@ type Draft = {
   saved: Note;
   listeners: Set<() => void>;
   timer?: number;
-  writing?: Promise<void>;
+  writing?: Promise<boolean>;
   unguard?: () => void;
 };
 const drafts = new Map<string, Draft>();
@@ -26,7 +28,7 @@ function publish(d: Draft, next: Entry) {
   if (next.saving || next.error) {
     d.unguard ??= guardLocalSave(
       () => !!(d.current.saving || d.current.error),
-      () => { if (d.current.saving) void flush(d, true); }
+      (leaving) => flush(d, leaving)
     );
   } else {
     d.unguard?.();
@@ -58,8 +60,10 @@ async function write(id: string, patch: Parameters<typeof api.updateNote>[1], le
 }
 
 async function flush(d: Draft, leaving = false) {
-  clearTimeout(d.timer);
-  if (d.writing || !d.current.saving) return d.writing;
+  window.clearTimeout(d.timer);
+  if (d.writing) return d.writing;
+  if (d.current.error) publish(d, { note: d.current.note, revision: d.current.revision, saving: true });
+  if (!d.current.saving) return true;
   d.writing = (async () => {
     try {
       while (d.current.saving) {
@@ -79,10 +83,12 @@ async function flush(d: Draft, leaving = false) {
         d.saved = fresh;
         if (revision === d.current.revision) publish(d, { note: fresh, revision });
       }
+      return true;
     } catch (error) {
-      const message = (error as Error).message;
+      const message = (error instanceof Error ? error.message : String(error)) || t("notes.view.saveError", { error: String(error) });
       publish(d, { ...d.current, saving: false, error: message });
       toast.error(message);
+      return false;
     } finally {
       d.writing = undefined;
       release(d);
@@ -131,7 +137,7 @@ export function useDatabaseDraft(initial: Note) {
     };
     const visibility = () => (document.hidden ? save() : void check());
     document.addEventListener("visibilitychange", visibility);
-    window.addEventListener("beforeunload", save);
+    if (!isLocal()) window.addEventListener("beforeunload", save);
     window.addEventListener("pagehide", save);
     window.addEventListener("focus", check);
     return () => {
@@ -148,7 +154,7 @@ export function useDatabaseDraft(initial: Note) {
   const change = (patch: Partial<Note> & { database?: DatabaseDoc }) => {
     const current = d.current;
     publish(d, { note: { ...current.note, ...patch }, saving: true, revision: current.revision + 1 });
-    clearTimeout(d.timer);
+    window.clearTimeout(d.timer);
     d.timer = window.setTimeout(() => void flush(d), 180);
   };
   return {

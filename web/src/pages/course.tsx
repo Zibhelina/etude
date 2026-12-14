@@ -61,7 +61,15 @@ function applyCourseNonce(html: string): string {
 }
 
 // A lesson can finish saving after the reader returns to the library or reopens the course.
-const progressWrites = new Map<string, Promise<void>>();
+type ProgressPatch = Parameters<typeof api.saveCourseProgress>[1];
+type ProgressDraft = { current: ProgressPatch | null; writing?: Promise<boolean>; discarded?: boolean; unguard?: () => void };
+const progressWrites = new Map<string, ProgressDraft>();
+
+function releaseProgress(id: string, draft: ProgressDraft) {
+  if (progressWrites.get(id) !== draft) return;
+  draft.unguard?.();
+  progressWrites.delete(id);
+}
 
 export function CoursePage({ id }: { id: string }) {
   const { t } = useI18n();
@@ -76,7 +84,6 @@ export function CoursePage({ id }: { id: string }) {
   const courseRef = useRef<InstalledCourseInfo | null>(null);
   courseRef.current = course;
   const saveTimer = useRef<number | null>(null);
-  const pendingSave = useRef<Record<string, unknown> | null>(null);
   const resettingRef = useRef(false);
 
   useEffect(() => {
@@ -86,9 +93,9 @@ export function CoursePage({ id }: { id: string }) {
     }
     let live = true;
     setError(null);
-    const previous = progressWrites.get(id);
+    const previous = progressWrites.get(id)?.writing;
     (previous ? previous.then(() => api.course(id)) : api.course(id))
-      .then((c) => live && setCourse(c))
+      .then((c) => live && setCourse({ ...c, progress: { ...c.progress, ...progressWrites.get(id)?.current } }))
       .catch((e) => live && setError((e as Error).message));
     return () => {
       live = false;
@@ -140,22 +147,35 @@ export function CoursePage({ id }: { id: string }) {
     return () => window.removeEventListener(THEME_EVENT, pushTheme);
   }, [pushTheme]);
 
-  const flushSave = useCallback(() => {
-    if (!pendingSave.current || !id) return;
-    const payload = pendingSave.current;
-    pendingSave.current = null;
-    const save = () => api.saveCourseProgress(id, payload as Parameters<typeof api.saveCourseProgress>[1]);
-    const previous = progressWrites.get(id);
-    const write = (previous ? previous.then(save) : save())
-      .then((prog) => {
-        if (progressWrites.get(id) !== write || pendingSave.current || resettingRef.current) return;
-        setCourse((cur) => (cur ? { ...cur, progress: prog } : cur));
-      })
-      .catch((error) => { toast.error(t("notes.view.saveError", { error: String(error.message ?? error) })); })
-      .finally(() => {
-        if (progressWrites.get(id) === write) progressWrites.delete(id);
-      });
-    progressWrites.set(id, write);
+  const flushSave = useCallback((): Promise<boolean> => {
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const pendingSave = progressWrites.get(id);
+    if (pendingSave?.writing) return pendingSave.writing;
+    if (!pendingSave?.current) return Promise.resolve(true);
+    const drain = async () => {
+      while (pendingSave.current) {
+        const payload = pendingSave.current;
+        pendingSave.current = null;
+        try {
+          const progress = await api.saveCourseProgress(id, payload);
+          if (!pendingSave.current && !resettingRef.current) setCourse((cur) => cur && { ...cur, progress });
+        } catch (error) {
+          // A later summary may omit the lesson state carried by the failed save.
+          if (!pendingSave.discarded) pendingSave.current = Object.assign({}, payload, pendingSave.current);
+          toast.error(t("notes.view.saveError", { error: String(error instanceof Error ? error.message : error) }));
+          return false;
+        }
+      }
+      return true;
+    };
+    pendingSave.writing = drain().finally(() => {
+      pendingSave.writing = undefined;
+      if (!pendingSave.current) releaseProgress(id, pendingSave);
+    });
+    return pendingSave.writing;
   }, [id, t]);
 
   useEffect(() => {
@@ -172,7 +192,7 @@ export function CoursePage({ id }: { id: string }) {
       if (d.kind === "save" || d.kind === "progress") {
         if (resettingRef.current) return;
         const s = d.summary && typeof d.summary === "object" ? d.summary : {};
-        const next: Record<string, unknown> = {
+        const next: ProgressPatch = {
           ...(d.kind === "save" && d.state && typeof d.state === "object" ? { state: d.state } : {}),
           ...(typeof s.doneCount === "number" ? { doneCount: s.doneCount } : {}),
           ...(typeof s.totalCount === "number" ? { totalCount: s.totalCount } : {}),
@@ -181,49 +201,28 @@ export function CoursePage({ id }: { id: string }) {
           ...(typeof s.currentTitle === "string" || s.currentTitle === null ? { currentTitle: s.currentTitle } : {}),
         };
         // Update visible header immediately, debounce the DB write.
-        setCourse((cur) =>
-          cur
-            ? {
-                ...cur,
-                progress: {
-                  ...cur.progress,
-                  ...(next.state ? { state: next.state as Record<string, unknown> } : {}),
-                  ...(typeof next.doneCount === "number" ? { doneCount: next.doneCount } : {}),
-                  ...(typeof next.totalCount === "number" ? { totalCount: next.totalCount } : {}),
-                  ...(next.minsLeft !== undefined ? { minsLeft: next.minsLeft as number | null } : {}),
-                  ...(next.currentId !== undefined ? { currentId: next.currentId as string | null } : {}),
-                  ...(next.currentTitle !== undefined ? { currentTitle: next.currentTitle as string | null } : {}),
-                },
-              }
-            : cur,
-        );
+        setCourse((cur) => cur && { ...cur, progress: { ...cur.progress, ...next } });
+        const pendingSave: ProgressDraft = progressWrites.get(id) ?? { current: null };
+        progressWrites.set(id, pendingSave);
+        pendingSave.unguard ??= guardLocalSave(() => !!pendingSave.current || !!pendingSave.writing, flushSave);
         pendingSave.current = { ...(pendingSave.current ?? {}), ...next };
         if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
         saveTimer.current = window.setTimeout(() => {
           saveTimer.current = null;
-          flushSave();
+          void flushSave();
         }, 350);
       }
     };
-    const unguard = guardLocalSave(() => !!pendingSave.current || progressWrites.has(id), flushSave);
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") flushSave();
-    };
+    const hide = () => void flushSave();
+    const onVisibility = () => { if (document.visibilityState === "hidden") hide(); };
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", flushSave);
+    window.addEventListener("pagehide", hide);
     window.addEventListener("message", onMsg);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", flushSave);
+      window.removeEventListener("pagehide", hide);
       window.removeEventListener("message", onMsg);
-      if (saveTimer.current !== null) {
-        window.clearTimeout(saveTimer.current);
-        saveTimer.current = null;
-      }
-      flushSave();
-      const writing = progressWrites.get(id);
-      if (writing) void writing.finally(unguard);
-      else unguard();
+      hide();
     };
   }, [id, pushTheme, pushState, flushSave]);
 
@@ -233,11 +232,16 @@ export function CoursePage({ id }: { id: string }) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = null;
     }
-    pendingSave.current = null;
+    const pendingSave = progressWrites.get(course.id);
+    if (pendingSave) {
+      pendingSave.current = null;
+      pendingSave.discarded = true;
+      if (!pendingSave.writing) releaseProgress(course.id, pendingSave);
+    }
     resettingRef.current = true;
     setBusy(true);
     try {
-      await progressWrites.get(course.id);
+      await pendingSave?.writing;
       await api.resetCourseProgress(course.id);
       const fresh = await api.course(course.id);
       setCourse(fresh);
@@ -267,11 +271,16 @@ export function CoursePage({ id }: { id: string }) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = null;
     }
-    pendingSave.current = null;
+    const pendingSave = progressWrites.get(course.id);
+    if (pendingSave) {
+      pendingSave.current = null;
+      pendingSave.discarded = true;
+      if (!pendingSave.writing) releaseProgress(course.id, pendingSave);
+    }
     resettingRef.current = true;
     setBusy(true);
     try {
-      await progressWrites.get(course.id);
+      await pendingSave?.writing;
       await api.removeCourse(course.id);
       toast.success(t("decks.courses.removedSuccess", { name: course.manifest.name }));
       navigate("/?library=1");

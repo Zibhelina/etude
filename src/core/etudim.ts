@@ -5,8 +5,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { widgetUiGuide } from "./widget-ui-guide.ts";
 import { validateWidgetSpec, type WidgetSpec, type WidgetSpecKind } from "./widget-spec-schema.ts";
-import { buildWidgetLookCss } from "../../web/src/lib/widget-ui-css.ts";
-import { ETUDE_WIDGETS_RUNTIME_JS } from "../../web/src/lib/etude-widgets-runtime.ts";
+import { buildWidgetLookCss } from "../shared/widget-ui-css.ts";
+import { ETUDE_WIDGETS_RUNTIME_JS } from "../shared/etude-widgets-runtime.ts";
 
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 

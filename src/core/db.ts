@@ -257,16 +257,41 @@ export class Db {
     return `${r.d}:${r.t}:${this.sql.reloads ?? 0}`;
   }
 
+  private commitHooks: (() => void)[] = [];
+  private dryRunId = 0;
+
+  /** Nested transactions share the outer commit and its effects. */
+  afterCommit(fn: () => void) {
+    if (this.depth || this.sql.isTransaction) this.commitHooks.push(fn);
+    else fn();
+  }
+
+  /** A preview owns its rollback even when ordinary nested writes join the caller's transaction. */
+  dryRunTx<T>(fn: () => T): T {
+    const name = `etude_dry_run_${++this.dryRunId}`;
+    const hooks = this.commitHooks.length;
+    this.sql.exec(`SAVEPOINT ${name}`);
+    this.depth++;
+    try {
+      return fn();
+    } finally {
+      this.depth--;
+      this.commitHooks.length = hooks;
+      this.sql.exec(`ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
+    }
+  }
+
   /** Runs `fn` in a transaction; nested calls join the outer one. */
   tx<T>(fn: () => T): T {
     if (this.depth > 0) return fn();
     this.sql.exec("BEGIN IMMEDIATE");
     this.depth++;
+    let out: T;
     try {
-      const out = fn();
+      out = fn();
       this.sql.exec("COMMIT");
-      return out;
     } catch (e) {
+      this.commitHooks = [];
       try {
         this.sql.exec("ROLLBACK");
       } catch {}
@@ -274,6 +299,20 @@ export class Db {
     } finally {
       this.depth--;
     }
+    if (!this.commitHooks.length) return out;
+    // Detach before dispatch so a hook can start another transaction.
+    const hooks = this.commitHooks;
+    this.commitHooks = [];
+    const failures: unknown[] = [];
+    for (const hook of hooks) {
+      try {
+        hook();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length) throw new AggregateError(failures, "Transaction committed but a post-commit hook failed");
+    return out;
   }
   private depth = 0;
 

@@ -1,6 +1,8 @@
 // Where this copy of the app runs. The desktop app talks to a Node server; the browser build and the
 // phone apps (Capacitor) run the core in a worker in the page, so anything that needs the server
 // (self-update, the ChatGPT sign-in callback on 127.0.0.1, publishing with `gh`) is hidden there.
+import type { BrowserCoreClient } from "../../../src/browser/protocol.ts";
+import { localCore as readLocalCore } from "./local-save.ts";
 import { isLocal } from "@/lib/transport";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
@@ -25,7 +27,8 @@ export const chatGptSignInHere = () => !serverless() || (inNativeShell() && !!ca
 export const shellPlatform = () => (inNativeShell() ? (cap()?.getPlatform?.() ?? "web") : "web");
 
 /** The core worker, in the serverless build (see src/browser/app-main.ts). */
-export const localCore = (): { call<T = unknown>(method: string, ...args: unknown[]): Promise<T> } | undefined => (globalThis as { __etudeCore?: never }).__etudeCore;
+export const localCore: () => BrowserCoreClient | null = readLocalCore;
+export { backupLocalCollection } from "./local-save.ts";
 
 /** Stores an API key in the app's private storage (the serverless counterpart of ~/.etude/.env). Empty removes it. */
 export async function saveLocalKey(name: string, value: string): Promise<void> {

@@ -1,3 +1,6 @@
+import type { CommandAdapter } from "../../core/agent-command-adapter.ts";
+import { COMMANDS, GROUPS, flagsOf } from "../registry.ts";
+
 // Registration order is the order in help and docs.
 import "./deck.ts";
 import "./preset.ts";
@@ -35,3 +38,24 @@ import "./mcp.ts";
 import "./db.ts";
 import "./feedback.ts";
 import "./misc.ts";
+
+export async function commandAdapter(): Promise<CommandAdapter> {
+  const { parseInvocation, resolveCommand, run, wantsHelp } = await import("../run.ts");
+  return {
+    catalog() {
+      const commands = COMMANDS.map((command) => {
+        const { run: _run, ...description } = command;
+        return { ...description, flags: flagsOf(command) };
+      });
+      return { commands, groups: GROUPS };
+    },
+    resolveCommand, parseInvocation, wantsHelp,
+    async execute(argv, stdin, etude, attachmentDir) {
+      let out = "", err = "";
+      const code = await run(argv, {
+        stdout: (s) => (out += s), stderr: (s) => (err += s), stdin: () => stdin, isTTY: false, env: process.env,
+      }, { etude, agent: true, attachmentDir });
+      return { code, out, err };
+    },
+  };
+}

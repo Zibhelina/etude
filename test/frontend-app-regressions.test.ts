@@ -522,21 +522,27 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
 
   it("P1-27, P1-28, P2-36, P2-37, P2-43, P2-44, P2-45, P3-15: agent-panel, voice dialogs & message-list invariants", () => {
     const panel = readWeb("components/agent-panel.tsx");
+    const chat = readWeb("components/agent/use-agent-chat.ts");
+    const composer = readWeb("components/agent/composer.tsx");
     // P1-27 & P2-36
-    assert.equal((panel.match(/:not\(\[data-minimi-chat\]\)/g) ?? []).length >= 3, true);
-    assert.match(panel, /\[data-voice-bar\]/);
+    assert.match(chat, /:not\(\[data-minimi-chat\]\)/);
+    assert.ok((composer.match(/:not\(\[data-minimi-chat\]\)/g) ?? []).length >= 2);
+    assert.match(chat, /\[data-voice-bar\]/);
+    assert.match(composer, /\bdata-voice-bar\b/);
     // P1-28
-    assert.match(panel, /startingRecRef/);
-    assert.match(panel, /recMountedRef/);
-    assert.match(panel, /rec\.cancel\(\)/);
+    assert.match(composer, /startingRecRef/);
+    assert.match(composer, /recMountedRef/);
+    assert.match(composer, /rec\.cancel\(\)/);
     // P2-37
-    assert.match(panel, /holdReload\(\(\) => reloadBusyRef\.current\)/);
+    assert.match(chat, /holdReload\(\(\) => reloadBusyRef\.current\)/);
     // P2-43
-    assert.match(panel, /if \(done\.length\) setAtts\(done\);/);
+    assert.match(chat, /if \(done\.length\) setAtts\(done\);/);
     // P2-44
-    assert.match(panel, /catch \(e\) \{\s*setPicks\(\(p\) => \{/);
+    assert.match(chat, /catch \(e\) \{\s*setPicks\(\(p\) => \{/);
     // P2-45
-    assert.equal(panel.includes("location.pathname"), false);
+    for (const source of [panel, chat, composer, readWeb("components/agent/selection-reply-pill.tsx"), readWeb("components/agent/panel-viewport.ts")]) {
+      assert.equal(source.includes("location.pathname"), false);
+    }
     // P3-15
     assert.match(panel, /TAB_PREFILL_EVENT/);
 

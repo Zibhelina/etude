@@ -34,6 +34,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - name: SQLite WASM tests
+        if: matrix.os == 'ubuntu-latest'
+        run: npm run test:wasm
       - run: npm run typecheck
       - name: Desktop app types
         if: matrix.os == 'ubuntu-latest'
@@ -68,6 +71,7 @@ jobs:
           node test/e2e/first-review.ts
           node test/e2e/study-handoff.ts
           node test/e2e/notes-find-delete.ts
+          node test/e2e/notebook-ask.ts
           export ETUDE_BROWSER_OUT="$RUNNER_TEMP/etude-offline"
           VITE_APP_BASE=/app npm run build:browser
           node test/e2e/browser-offline.mjs

@@ -1,29 +1,11 @@
 // Command definitions. Help, `etude commands` and docs/cli.md are all generated from this table.
+import { registerCommandAdapter } from "../core/agent-command-adapter.ts";
+import type { CommandDescriptor, FlagDescriptor as FlagSpec } from "../core/command-contract.ts";
 import type { Etude } from "../core/engine.ts";
+import { registerTelemetry } from "./commands/telemetry.ts";
+import { registerSpeech } from "./commands/speech.ts";
 
-export type FlagType = "string" | "boolean" | "number" | "json";
-
-export interface FlagSpec {
-  name: string;
-  type: FlagType;
-  description: string;
-  short?: string;
-  /** Other long names accepted for this flag (old spellings). */
-  alias?: string[];
-  multiple?: boolean;
-  default?: unknown;
-  /** Allowed values, for help and validation. */
-  values?: string[];
-  placeholder?: string;
-}
-
-export interface ArgSpec {
-  name: string;
-  description: string;
-  required?: boolean;
-  /** Takes every remaining positional. */
-  variadic?: boolean;
-}
+export type { ArgDescriptor as ArgSpec, FlagDescriptor as FlagSpec, FlagType } from "../core/command-contract.ts";
 
 export interface Ctx {
   args: Record<string, any>;
@@ -49,29 +31,7 @@ export interface Ctx {
   note(msg: string): void;
 }
 
-export interface CommandSpec {
-  /** "group verb", or a single word for top-level commands. */
-  name: string;
-  summary: string;
-  description?: string;
-  args?: ArgSpec[];
-  flags?: FlagSpec[];
-  examples?: string[];
-  /** Changes the database or files. */
-  writes?: boolean;
-  /** Accepts --dry-run. `true`: the runner wraps the command in a transaction it rolls back. `"self"`: the command handles it. */
-  dryRun?: boolean | "self";
-  /** Refuses to run without --yes. */
-  confirm?: boolean;
-  /** Old spelling kept working; listed in the catalog, hidden from help. */
-  legacy?: boolean;
-  aliasOf?: string;
-  /** What stdout carries on success. */
-  output?: string;
-  /** Doesn't open the database. */
-  noDb?: boolean;
-  /** Also accepts `--<name> value` / `--<name>-file path` for names not declared (item fields). */
-  dynamicFlags?: boolean;
+export interface CommandSpec extends CommandDescriptor {
   run(ctx: Ctx): unknown;
 }
 
@@ -194,3 +154,9 @@ export function alias(name: string, target: string, opts: { summary?: string; vi
   if (opts.visible) command({ ...t, name, summary: opts.summary ?? t.summary, examples: (t.examples ?? []).map((x) => x.replace(`etude ${target}`, `etude ${name}`)) });
   else command({ ...t, name, summary: opts.summary ?? `Same as \`etude ${target}\`.`, legacy: true, aliasOf: target, examples: [] });
 }
+
+registerTelemetry({ group, command, CliError });
+registerSpeech({ group, command, CliError });
+
+// Keep CLI command modules lazy in hosts that only use the HTTP API.
+registerCommandAdapter(async () => (await import("./commands/index.ts")).commandAdapter());

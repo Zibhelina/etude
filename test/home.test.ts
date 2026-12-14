@@ -556,7 +556,8 @@ describe("Performance and extreme-content caps", () => {
       assert.ok(summary.today.extraDueDecksCount >= 46, "reports remaining decks count");
       assert.ok(summary.jumpBackIn.length <= 4, "jumpBackIn capped at 4");
       assert.ok(summary.upcoming.length <= 5, "upcoming capped at 5");
-      assert.ok(elapsedMs < 200, `expected fast summary build, took ${elapsedMs.toFixed(1)}ms`);
+      const budgetMs = process.env.ETUDE_SQL === "wasm" ? 1000 : 200;
+      assert.ok(elapsedMs < budgetMs, `expected fast summary build (<${budgetMs}ms), took ${elapsedMs.toFixed(1)}ms`);
     } finally {
       cleanup();
     }

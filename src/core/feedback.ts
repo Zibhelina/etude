@@ -8,6 +8,7 @@ import type { Etude } from "./engine.ts";
 import { EtudeError } from "./errors.ts";
 import { installedEntries } from "./market.ts";
 import { stripHtml } from "./query.ts";
+import { trafficHeaders } from "./traffic.ts";
 import { TELEMETRY_SERVER, telemetryFor, version, type Platform } from "./telemetry.ts";
 
 export const FEEDBACK_KINDS = ["content", "translation", "bug", "idea"] as const;
@@ -129,7 +130,7 @@ export async function sendFeedback(e: Etude, input: FeedbackInput, opts: { fetch
   const base = (opts.server ?? t.host?.server ?? process.env.ETUDE_TELEMETRY_URL ?? TELEMETRY_SERVER).replace(/\/+$/, "");
   let res: { status: number; json(): Promise<any> };
   try {
-    res = await fetchImpl(base + "/v1/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(20_000) });
+    res = await fetchImpl(base + "/v1/feedback", { method: "POST", headers: { "content-type": "application/json", ...trafficHeaders(t.traffic) }, body: JSON.stringify(payload), signal: AbortSignal.timeout(20_000) });
   } catch {
     throw new EtudeError("couldn't reach Etude's server; check the connection and try again", 502);
   }

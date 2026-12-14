@@ -1,4 +1,5 @@
-import { DEFAULT_SETTINGS, type Etude, type Settings } from "../../core/engine.ts";
+import type { Etude, Settings } from "../../core/engine.ts";
+import { createSettingsPatch } from "../../core/settings-patch.ts";
 import { agentFor } from "../../core/agent.ts";
 import { chatGptStatus, chatGptLogout, listChatGptModels, openInBrowser, beginChatGptLogin, readChatGptHostId, importChatGptCredentials, ChatGptError } from "../../core/chatgpt.ts";
 import { chatProviderKeyEnv } from "../../core/ai.ts";
@@ -8,6 +9,8 @@ import { AVATAR_CHARACTERS, AVATAR_EMOJI_BG } from "../../core/avatar.ts";
 import { BANNER_PRESETS } from "../../core/banner.ts";
 import { command, group, CliError } from "../registry.ts";
 import { deepDelete, deepGet, deepSet, looseValue, splitPair } from "../input.ts";
+
+const settingPaths = { deepGet, deepSet, deepDelete };
 
 group({ name: "settings", summary: "App settings: AI providers and models, day start, learn-ahead, default daily limits, ChatGPT sign-in", defaultVerb: "get" });
 
@@ -53,29 +56,21 @@ command({
   output: "{ changed: { key: { from, to } }, settings }",
   run(ctx) {
     const e = ctx.e;
-    const cur = e.settings() as any;
-    const next = structuredClone(cur);
+    const cur = e.settings();
+    const { patch, set } = createSettingsPatch(cur, settingPaths);
     const changed: Record<string, { from: unknown; to: unknown }> = {};
     for (const p of ctx.args.pairs) {
       const [k, raw] = splitPair(p, "key=value");
       const refused = ctx.agent || ctx.mcp ? agentSettingRefusal(k) : null;
       if (refused) throw new CliError(refused, "validation");
       if (/apiKey$|secret|token/i.test(k) && !/Env$/.test(k)) throw new CliError(`refusing to store a secret in settings; put it in the environment or ${ctx.home}/.env and set ${k}Env instead`, "validation");
-      const top = k.split(".")[0];
-      if (!Object.hasOwn(cur, top)) throw new CliError(`unknown setting "${top}" (settings: ${Object.keys(cur).join(", ")})`, "validation");
       const rawVal = looseValue(raw);
       const v = (k === "learningSteps" || k === "relearningSteps") && typeof rawVal === "string" ? rawVal.split(/[\s,]+/).filter(Boolean) : rawVal;
-      const parent = k.split(".").slice(0, -1).join(".");
-      if (parent && deepGet(next, parent) === null) {
-        // Re-enabling a provider that was null: start from its default.
-        const def = deepGet(DEFAULT_SETTINGS, parent);
-        if (def && typeof def === "object") deepSet(next, parent, structuredClone(def));
-      }
+      set(k, v);
       changed[k] = { from: deepGet(cur, k) ?? null, to: v };
-      deepSet(next, k, v);
     }
-    const saved = e.updateSettings({ ...next, ai: next.ai });
-    return { changed, settings: saved };
+    const settings = e.updateSettings(patch);
+    return { changed, settings };
   },
 });
 
@@ -88,16 +83,15 @@ command({
   examples: ["etude settings unset ai.feedback.model dayStartHour"],
   run(ctx) {
     const e = ctx.e;
-    const next = structuredClone(e.settings()) as any;
+    const { patch, reset } = createSettingsPatch(e.settings(), settingPaths);
+    const defaults = e.settingsDefaults();
     for (const k of ctx.args.keys) {
       const refused = ctx.agent || ctx.mcp ? agentSettingRefusal(k) : null;
       if (refused) throw new CliError(refused, "validation");
-      const def = deepGet(e.settingsDefaults(), k);
-      if (def === undefined) {
-        if (!deepDelete(next, k)) throw new CliError(`no setting "${k}"`, "not_found");
-      } else deepSet(next, k, structuredClone(def));
+      reset(k, defaults);
     }
-    return { reset: ctx.args.keys, settings: e.updateSettings(next) };
+    const settings = e.updateSettings(patch);
+    return { reset: ctx.args.keys, settings };
   },
 });
 

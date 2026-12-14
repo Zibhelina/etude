@@ -4,10 +4,12 @@ description: Complete security architecture of Etude—every outbound network ca
 section: Reference
 order: 23
 schema: article
-last-updated: 2026-12-12
+last-updated: 2026-12-14
 ---
 
-Etude is **local-first and offline by default**: your collection lives in a local SQLite database on your own machine, and AI grading, cloud Sync, shared spaces, and anonymous telemetry all stay off until you explicitly enable them. Untrusted card types, plugins, courses, and AI agents are isolated behind sandboxed iframes, a WebAssembly QuickJS runtime, and strict command guardrails.
+Etude stores your collection in a local SQLite database and works offline. AI grading, cloud Sync and shared spaces stay off until you enable them. **Anonymous error reports and usage stats are on by default** on desktop, web and mobile. You can turn either off in **Settings → Privacy** from your first launch. Etude immediately deletes pending data for the option you turn off. Turning off usage stats also deletes the random install ID and the local salt used to hash private deck names.
+
+Untrusted card types, plugins, courses, and AI agents are isolated behind sandboxed iframes, a WebAssembly QuickJS runtime, and strict command guardrails.
 
 ## Complete network data-flow matrix
 
@@ -25,7 +27,7 @@ Every outbound network request Etude can make—and its default state:
 | **Etude Sync (cloud)** | Off | `sync.etude.study` (or `$ETUDE_CLOUD_URL`) | AES-256-GCM ciphertext of events, snapshots, and blobs. With a Sync password (`mode: "password"`), zero-knowledge; server sees only email, storage size, and sync timing. |
 | **Shared Notebook spaces** | Off | `sync.etude.study` (or `$ETUDE_CLOUD_URL`) | Per-device ECDH P-256 public keys and AES-256-GCM encrypted space events, media, and ephemeral presence payloads. |
 | **Etude Market** | On demand (when you open Market) | `raw.githubusercontent.com/Zibhelina/etude-market` + `sync.etude.study` (official stats/paid index) | Read-only catalog fetches; anonymous install ping on free installs; signed-in votes/comments/purchases only when you act. |
-| **Anonymous crash reports & usage counts** | Opt-in / desktop settings | Etude telemetry endpoint (desktop app or `ETUDE_TELEMETRY=1` only; plain `etude serve` sends nothing) | Anonymous error stacks or feature counters—never card text, notes, filenames, or card-script errors. |
+| **Anonymous error reports and usage stats** | On by default on desktop, web and mobile. Opt out separately in Settings → Privacy. | `sync.etude.study`, even with self-hosted Sync | Error reports include scrubbed messages and stacks, app version and system details. Usage stats include daily counts and events such as screens visited and study progress under random local install and session IDs. |
 | **External media embeds in Notes** | On demand (when embedded in a note) | `youtube-nocookie.com`, `player.vimeo.com` | Only when you explicitly embed a YouTube or Vimeo video in a Notebook page (`frame-src` blocks all other third-party hosts). |
 
 ## Local files & credential storage

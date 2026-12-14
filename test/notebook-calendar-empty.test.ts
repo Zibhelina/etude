@@ -24,10 +24,11 @@ test("Notebook: a chat is not a note; even an unopened, unpinned folder ends the
 
 test("Notebook: both entry points wait for the complete list; examples require the consent dialog", () => {
   const notes = web("pages/notes.tsx");
+  const pane = web("pages/notes/note-pane.tsx");
   const start = web("components/note-start.tsx");
-  assert.match(notes, /ctx\.startList\?\.length === 0 \? \(\s*<FirstNote/);
+  assert.match(pane, /ctx\.startList\?\.length === 0 \? \(\s*<FirstNote/);
   assert.match(notes, /showTree && startList\?\.length === 0 && <FirstNote/);
-  assert.match(notes, /<NoteStart\s+key=\{noteId\}\s+list=\{ctx\.startList\}/);
+  assert.match(pane, /<NoteStart\s+key=\{noteId\}\s+list=\{ctx\.startList\}/);
   const first = start.slice(start.indexOf("export function FirstNote"), start.indexOf("export function NoteStart("));
   assert.match(first, /notes\.menu\.newPage/);
   assert.match(first, /<StartMenus actions=\{actions\} first/);

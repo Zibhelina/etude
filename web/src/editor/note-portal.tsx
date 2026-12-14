@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Code2, RotateCw, Square, SquareDashed } from "lucide-react";
 import { api, ApiError, type Note, type NoteSummary } from "@/lib/api";
-import { jsonFetch } from "@/lib/http";
+import { createEditorWriters, saveEditorPatch } from "@/lib/local-save";
 import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { AnyCodeEditor } from "@/components/live-editor";
@@ -32,6 +32,17 @@ export const WEB_CHANGED = "etude:web-changed";
 export const webChanged = (id: string) => window.dispatchEvent(new CustomEvent(WEB_CHANGED, { detail: id }));
 
 const SAVE_MS = 500;
+
+const writers = createEditorWriters<string, Note>({
+  delay: SAVE_MS,
+  error: (error) => toast.error(tr("notes.editor.portal.saveError", { error: error.message })),
+  save: (id, content, base, keepalive) => saveEditorPatch(id, { content, base }, keepalive, api.updateNote, ApiError),
+  saved(note) {
+    rememberWebNote(note);
+    webChanged(note.id);
+  },
+});
+
 const WEB_CACHE_MAX = 64;
 const PORTAL_H_MAX = 128;
 const webNoteCache = new Map<string, Note>();
@@ -99,6 +110,7 @@ export function useWebNote(id: string | null) {
       .then((n) => {
         if (seq !== seqRef.current) return;
         if (n.kind === "web" && !n.archived) {
+          writers.get(id)?.observe(n.updated);
           stampRef.current = n.updated;
           rememberWebNote(n);
           setNote((cur) =>
@@ -206,10 +218,6 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
   }, [active, rs.box]);
   const [note, setNote] = useWebNote(active ? id : null);
   const room = useWidgetRoom(rs.box, `${id}${run}`, editing);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<string | null>(null);
-  const inFlight = useRef<Promise<void> | null>(null);
-  const keepaliveReq = useRef(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -230,82 +238,32 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
     return () => ro.disconnect();
   }, [id, active, note, room.overlay, editing, rs.box]);
 
-  const flush = useCallback(
-    (opts?: { keepalive?: boolean }): Promise<void> => {
-      if (timer.current) {
-        clearTimeout(timer.current);
-        timer.current = null;
-      }
-      if (opts?.keepalive) keepaliveReq.current = true;
-      if (inFlight.current) return inFlight.current;
-      if (pending.current === null || !id) return Promise.resolve();
-      const targetId = id;
-      let run: Promise<void> | null = null;
-      run = (async () => {
-        try {
-          while (pending.current !== null) {
-            const html = pending.current;
-            pending.current = null;
-            const useKeepalive = keepaliveReq.current;
-            keepaliveReq.current = false;
-            try {
-              const patch = { content: html };
-              let n: Note;
-              if (useKeepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
-                const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(targetId)}`, patch, { keepalive: true });
-                if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
-                n = data as Note;
-              } else {
-                n = await api.updateNote(targetId, patch);
-              }
-              if (pending.current === null) {
-                rememberWebNote(n);
-                if (mounted.current) setNote(n);
-                webChanged(targetId);
-              }
-            } catch (e) {
-              if (pending.current === null) {
-                pending.current = html;
-                toast.error(tr("notes.editor.portal.saveError", { error: (e as Error).message }));
-                break;
-              }
-              toast.error(tr("notes.editor.portal.saveError", { error: (e as Error).message }));
-              if (timer.current) break;
-            }
-          }
-        } finally {
-          if (inFlight.current === run) inFlight.current = null;
-        }
-      })();
-      inFlight.current = run;
-      return run;
-    },
-    [id, setNote],
-  );
+  const flush = useCallback((opts?: { keepalive?: boolean }) => writers.get(id)?.flush(opts) ?? Promise.resolve(), [id]);
   useEffect(() => {
     mounted.current = true;
+    if (!id) return;
+    const detach = writers.attach(id, setNote);
     const onUnload = () => void flush({ keepalive: true });
     const onVisibility = () => {
       if (document.visibilityState === "hidden") void flush({ keepalive: true });
     };
     window.addEventListener("pagehide", onUnload);
-    window.addEventListener("beforeunload", onUnload);
+    if (!isLocal()) window.addEventListener("beforeunload", onUnload);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       mounted.current = false;
       window.removeEventListener("pagehide", onUnload);
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("visibilitychange", onVisibility);
-      void flush({ keepalive: true });
+      onUnload();
+      detach();
     };
-  }, [flush]);
+  }, [flush, id]);
 
   const edit = (html: string) => {
-    if (!editor.isEditable) return;
+    if (!editor.isEditable || !note || note === "missing" || note.id !== id) return;
     setDraft(html);
-    pending.current = html;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), SAVE_MS);
+    writers.get(id)?.queue(note.updated, () => html);
   };
 
   // Keep the block's title in step with the web file's, for search, export and the start page.
@@ -368,7 +326,8 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
                     if (editing) {
                       setEditing(false);
                       void flush().then(() => {
-                        if (mounted.current && !editingRef.current && pending.current === null) setDraft(null);
+                        const writer = writers.get(id);
+                        if (mounted.current && !editingRef.current && !writer?.pending && !writer?.inFlight.current) setDraft(null);
                       });
                     } else {
                       setDraft((current) => current ?? note.content ?? "");

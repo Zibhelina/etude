@@ -1,0 +1,137 @@
+import { autoSync } from "@/lib/sync";
+import { refreshSidebarDueBadge } from "@/lib/home";
+import { batchDeckUrl, reviewed, type StudyBatch } from "@/lib/study-batch";
+import { DISCORD_INVITE, GoldenTicket, hasSeenGoldenTicket, markGoldenTicketSeen } from "@/components/golden-ticket";
+import { openOutside } from "@/lib/account";
+import { canShowPurchases } from "@/lib/platform";
+import { useEffect, useState } from "react";
+import { FastForward, Undo2 } from "lucide-react";
+import { api, relative, type Counts, type LearnerSummary, type Scope } from "@/lib/api";
+import { studyRemainingCounts } from "@/lib/study-counts";
+import { navigate } from "@/lib/router";
+import { splitSlot } from "@/components/study-shell";
+import { useI18n } from "@/lib/i18n";
+
+export function BatchEnd({ batch, counts, failed, onExit, onUndo, onLoad }: {
+  batch: StudyBatch; counts: Counts | null; failed: boolean; onExit(): void; onUndo(): void; onLoad(): void;
+}) {
+  const { t, fmtNumber, fmtDateTime } = useI18n();
+  const n = reviewed(batch).size;
+  const single = batch.cardIds.length === 1;
+  const due = single && n ? batch.history.at(-1)?.due : null;
+  const again = !failed && n > 0 && !single && studyRemainingCounts(counts).total > 0;
+  const [showTicket] = useState(() => !!batch.firstReview && !failed && n > 0 && canShowPurchases() && !hasSeenGoldenTicket());
+  useEffect(() => {
+    refreshSidebarDueBadge();
+    if (n) void autoSync();
+  }, [n]);
+  useEffect(() => {
+    if (showTicket) markGoldenTicketSeen();
+  }, [showTicket]);
+  return (
+    <main className="st-batch-end">
+      <h2 role="status">{!n ? t("reviewGuide.saved", { count: batch.cardIds.length })
+        : single ? t("reviewGuide.reviewed", { deck: batch.deck })
+        : t("reviewGuide.studied", { count: n, n: fmtNumber(n), deck: batch.deck })}</h2>
+      {failed ? <p role="alert">{t("reviewGuide.failed")}</p> : !n ? <>
+        <p>{t("reviewGuide.ready", { saved: fmtNumber(batch.cardIds.length), ready: fmtNumber(0) })}</p>
+        <p>{t("reviewGuide.none")}</p>
+      </> : again ? <p>{t("reviewGuide.againReady")}</p> : null}
+      {due && Number.isFinite(Date.parse(due)) && <p><time dateTime={due}>{t("reviewGuide.nextDue", { when: fmtDateTime(due, { dateStyle: "medium", timeStyle: "short" }) })}</time></p>}
+      <div className="st-batch-actions">
+        {failed || again ? <button className="st-pri" onClick={onLoad}>{t(failed ? "reviewGuide.retry" : "reviewGuide.continue")}</button>
+          : single && n > 0 ? <button className="st-pri" onClick={() => navigate(batchDeckUrl(batch.deck, true), { replace: true })}>{t("reviewGuide.add")}</button> : null}
+        <button className={failed || again || (single && n) ? "st-sec" : "st-pri"} onClick={onExit}>{t(failed || !n ? "reviewGuide.openDeck" : "reviewGuide.done")}</button>
+      </div>
+      {n > 0 && <button className="st-batch-undo" onClick={onUndo}><Undo2 className="size-4" />{t("study.toast.undo")}</button>}
+      {showTicket && (
+        <div className="mt-8 w-full max-w-[520px]">
+          <GoldenTicket onOpen={() => openOutside(DISCORD_INVITE)} />
+        </div>
+      )}
+    </main>
+  );
+}
+
+export function PlacementDone({ deck }: { deck: string }) {
+  const { t } = useI18n();
+  const [summary, setSummary] = useState<LearnerSummary | null>(null);
+  useEffect(() => {
+    api.skills(deck).then(setSummary, () => setSummary(null));
+  }, [deck]);
+  const skills = summary?.adaptive ? summary.skills.filter((s) => s.placement) : [];
+  return (
+    <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+      <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.6rem]">{t("study.placement.doneTitle")}</h2>
+      {skills.length > 0 ? (
+        <ul className="flex flex-col gap-1 text-muted-foreground">
+          {skills.map((s) => (
+            <li key={s.skill}>
+              {splitSlot(
+                t("study.placement.skillStart", { skill: "\0", frontier: s.placement!.frontier }),
+                <span className="font-medium text-foreground">{s.skill}</span>,
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="max-w-sm text-muted-foreground">{t("study.placement.nothingToPlace")}</p>
+      )}
+      <p className="max-w-sm text-sm text-muted-foreground">{t("study.placement.quickChecksHint")}</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-3">
+        <button className="st-sec" onClick={() => navigate(`/deck?${new URLSearchParams({ name: deck })}`)}>{t("study.placement.backToDeck")}</button>
+        <button className="st-pri" onClick={() => navigate(`/study?${new URLSearchParams({ deck })}`)}>{t("study.placement.startStudying")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** A concept path as people read it: the last segment, dashes as spaces. */
+const conceptName = (path: string) => (path.split("::").pop() ?? path).replace(/[-_]+/g, " ");
+
+export function Done({ counts, scope }: { counts: Counts | null; scope: Scope }) {
+  const { t, fmtNumber, fmtList } = useI18n();
+  useEffect(() => { void autoSync(); }, []);
+  const aheadUrl = () => {
+    const p = new URLSearchParams();
+    if (scope.deck) p.set("deck", scope.deck);
+    if (scope.q) p.set("q", scope.q);
+    p.set("ahead", "1");
+    return `/study?${p}`;
+  };
+  const unlockConcepts = counts?.unlockWith ?? [];
+  const unlockText = counts?.locked
+    ? t("study.done.unlockLocked", {
+        count: counts.locked,
+        n: fmtNumber(counts.locked),
+        concepts: fmtList(unlockConcepts.map((_, i) => `\u0001${i}\u0001`)),
+      })
+    : "";
+  return (
+    <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+      <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">{scope.ahead ? t("study.done.aheadTitle") : t("study.done.title")}</h2>
+      <p className="max-w-sm text-muted-foreground">
+        {counts?.doneToday ? `${t("study.done.reviewsToday", { count: counts.doneToday, n: fmtNumber(counts.doneToday) })} ` : ""}
+        {scope.ahead ? t("study.done.noCardsInDeck") : counts?.nextDue ? t("study.done.nextCardBack", { when: relative(counts.nextDue) }) : t("study.done.nothingScheduled")}
+      </p>
+      {!!counts?.locked && (
+        <p className="max-w-sm text-sm text-muted-foreground [text-wrap:balance]">
+          {unlockText.split(/(\u0001\d+\u0001)/g).map((part, idx) => {
+            const m = /^\u0001(\d+)\u0001$/.exec(part);
+            if (!m) return part;
+            const c = unlockConcepts[Number(m[1])];
+            return <span key={c ?? idx} className="whitespace-nowrap text-foreground">{conceptName(c)}</span>;
+          })}
+        </p>
+      )}
+      <div className="mt-5 flex flex-wrap justify-center gap-3">
+        <button className="st-sec" onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
+        {!scope.ahead && counts?.nextDue && (
+          <button className="st-pri" onClick={() => navigate(aheadUrl())} title={t("study.done.practiceAheadTitle")}>
+            <FastForward className="size-4" />{t("study.done.practiceAhead")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

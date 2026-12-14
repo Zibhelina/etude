@@ -47,7 +47,7 @@ import {
   type TestResult,
 } from "@/components/settings-model";
 
-export const AI_KEYS_EVENT = "etude:ai-keys-changed";
+import { AI_KEYS_EVENT } from "@/lib/ai-settings-events";
 
 const PRESETS: { id: PresetId; label?: string; labelKey?: string; hintKey: string }[] = [
   { id: "etude", labelKey: "settings.ai.preset.etudeLabel", hintKey: "settings.ai.preset.etudeHint" },

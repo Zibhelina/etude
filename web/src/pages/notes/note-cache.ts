@@ -1,0 +1,86 @@
+import type { CanvasScene, KanbanBoard, Note, NoteDoc, NoteLook } from "@/lib/api";
+
+type LazyNoteDoc = NoteDoc | (() => NoteDoc);
+export const resolveDoc = (d: LazyNoteDoc | undefined): NoteDoc | undefined => (typeof d === "function" ? d() : d);
+export type SavePatch = { title?: string; pageTitle?: string | null; doc?: LazyNoteDoc; scene?: CanvasScene; content?: string; board?: KanbanBoard; icon?: string | null; look?: NoteLook };
+export type ResolvedSavePatch = Omit<SavePatch, "doc"> & { doc?: NoteDoc };
+export type CachePatch = SavePatch & { updated?: string; local?: Note["local"] };
+
+export function applyNotePatch(cur: Note, patch: CachePatch, nextDoc: NoteDoc | undefined): Note {
+  let nextLocal = patch.local !== undefined ? patch.local : cur.local;
+  if (patch.pageTitle !== undefined && nextLocal) {
+    const local = { ...nextLocal };
+    const trimmed = patch.pageTitle?.trim() ?? "";
+    if (trimmed) local.pageTitle = trimmed;
+    else delete local.pageTitle;
+    nextLocal = local;
+  }
+  return {
+    ...cur,
+    ...(patch.updated !== undefined ? { updated: patch.updated } : {}),
+    ...(patch.title !== undefined ? { title: patch.title } : {}),
+    ...(patch.icon !== undefined ? { icon: patch.icon } : {}),
+    ...(patch.look !== undefined ? { look: patch.look } : {}),
+    ...(nextDoc !== undefined ? { doc: nextDoc } : {}),
+    ...(patch.scene !== undefined ? { scene: patch.scene } : {}),
+    ...(patch.content !== undefined ? { content: patch.content } : {}),
+    ...(patch.board !== undefined ? { board: patch.board } : {}),
+    ...(nextLocal !== cur.local ? { local: nextLocal } : {}),
+  };
+}
+
+// A single entry owns the snapshot and any deferred editor read. Never serialize a document on each keystroke.
+type Entry = { note: Note; readDoc?: () => NoteDoc };
+const CAPACITY = 32;
+
+export function createNoteCache(clearBoard: (id: string) => void) {
+  const entries = new Map<string, Entry>();
+
+  function getCachedNote(id: string) {
+    const entry = entries.get(id);
+    if (!entry) return undefined;
+    const readDoc = entry.readDoc;
+    if (readDoc) {
+      delete entry.readDoc;
+      entry.note = { ...entry.note, doc: readDoc() };
+    }
+    return entry.note;
+  }
+
+  // Writes, not reads, promote an entry. Replacing a snapshot also discards its pending read.
+  function store(id: string, entry: Entry) {
+    entries.delete(id);
+    entries.set(id, entry);
+    if (entries.size > CAPACITY) {
+      const oldest = entries.keys().next().value;
+      if (oldest !== undefined) entries.delete(oldest);
+    }
+  }
+
+  function cacheNote(note: Note) {
+    store(note.id, { note });
+  }
+
+  function patchCache(id: string, patch: CachePatch) {
+    const entry = entries.get(id);
+    if (!entry) return;
+    const cur = entry.note;
+    let { readDoc } = entry;
+    let nextDoc: NoteDoc | undefined;
+    if (typeof patch.doc === "function") readDoc = patch.doc;
+    else if (patch.doc !== undefined) {
+      readDoc = undefined;
+      nextDoc = patch.doc;
+    }
+    const next = applyNotePatch(cur, patch, nextDoc);
+    store(id, { note: next, readDoc });
+  }
+
+  function evictNote(id: string) {
+    entries.delete(id);
+    clearBoard(id);
+    for (const key of entries.keys()) if (key.startsWith(`${id}/`)) entries.delete(key);
+  }
+
+  return { getCachedNote, cacheNote, patchCache, evictNote };
+}

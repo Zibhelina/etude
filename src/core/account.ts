@@ -6,6 +6,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import { join } from "node:path";
 import { EtudeError, type Etude } from "./engine.ts";
 import { DEFAULT_MARKET, installedEntries, installedItemIds, installedItems, installFile, installGone, patchInstall, removeInstalledDeck, type InstalledEntry } from "./market.ts";
+import { telemetryFor } from "./telemetry.ts";
+import { trafficHeaders } from "./traffic.ts";
 import { retryTransient } from "./net-retry.ts";
 
 export const DEFAULT_CLOUD = "https://sync.etude.study";
@@ -202,7 +204,7 @@ export class AccountClient {
 
   /** `auth: "optional"` sends the token when signed in (public routes that add `myVote` or hide blocked authors). */
   async request(method: string, path: string, opts: { body?: unknown; raw?: Uint8Array; type?: string; auth?: boolean | "optional"; headers?: Record<string, string> } = {}): Promise<Response> {
-    const headers: Record<string, string> = { ...opts.headers };
+    const headers: Record<string, string> = { ...opts.headers, ...trafficHeaders(telemetryFor(this.e).traffic) };
     const auth = opts.auth ?? true;
     const token = this.token();
     if (auth === true) {
@@ -558,12 +560,12 @@ export class AccountClient {
   unblock = (authorId: string) => this.json("DELETE", `/v1/market/blocks/${encodeURIComponent(authorId)}`);
 
   /**
-   * The anonymous "installed" ping: only the entry key goes to the server, no token, no device id. It never throws
+   * The anonymous "installed" ping: the entry key and traffic class, no token or device id. It never throws
    * and gives up after `timeoutMs`; the answer is `{ counted }`, or null when the server couldn't be reached.
    */
   async marketDownload(key: string, timeoutMs = 4000): Promise<{ counted: boolean } | null> {
     try {
-      const res = await fetch(this.server() + "/v1/market/downloads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: marketKey(key) }), signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetch(this.server() + "/v1/market/downloads", { method: "POST", headers: { "Content-Type": "application/json", ...trafficHeaders(telemetryFor(this.e).traffic) }, body: JSON.stringify({ key: marketKey(key) }), signal: AbortSignal.timeout(timeoutMs) });
       if (!res.ok) return null;
       return (await res.json()) as { counted: boolean };
     } catch {

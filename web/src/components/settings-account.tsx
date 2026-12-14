@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
 import { download } from "@/components/type-editor/starter";
+import { decorateCloudUrl } from "@/lib/traffic";
 import { saveBlobFile } from "@/lib/local-url";
 import { ACCOUNT_EVENT, account, AccountApiError, createPasskey, getPasskey, openOutsideAsync, passkeysHere, walletQuota, type AccountStatus, type Device, type Passkey, type SecondStepInput, type TwoFactor } from "@/lib/account";
 import { hasWebPortal, storeManageNote } from "@/lib/billing-ui";
@@ -374,7 +375,7 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
   const openPortal = async () => {
     setBusy(true);
     try {
-      await openOutsideAsync(async () => (await account.portal()).url);
+      await openOutsideAsync(async () => decorateCloudUrl((await account.portal()).url));
       const onReturn = () => {
         window.removeEventListener("focus", onReturn);
         void onChanged();

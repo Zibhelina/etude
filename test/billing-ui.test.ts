@@ -63,7 +63,7 @@ test("App Store review invariants: no external AI purchase steering, iOS restore
   const plans = read("web/src/components/app-store-plans.tsx");
   const paid = read("web/src/components/market-paid.tsx");
   const storekit = read("web/src/lib/storekit.ts");
-  const notes = read("web/src/pages/notes.tsx");
+  const notes = read("web/src/pages/notes.tsx") + read("web/src/pages/notes/note-pane.tsx");
   const settings = read("web/src/pages/settings.tsx");
   const ai = read("web/src/components/settings-ai.tsx");
   const voice = read("web/src/components/voice-dictation-dialog.tsx");

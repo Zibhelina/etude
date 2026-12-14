@@ -28,7 +28,7 @@ import {
 import { accountFor, AccountError, pingFreeInstall } from "../../core/account.ts";
 import { sameAuthor } from "../../core/util.ts";
 import { DEFAULT_MARKET_SORT, MARKET_SORTS, sortMarket, type MarketSort } from "../../core/market-sort.ts";
-import { command, group, CliError, Failed } from "../registry.ts";
+import { command, group, CliError, Failed, type Ctx } from "../registry.ts";
 import { parseJson, readSource } from "../input.ts";
 
 group({ name: "market", summary: "Market: browse, install and publish shared themes, decks, courses, card types and plugins", defaultVerb: "list" });
@@ -73,7 +73,7 @@ async function marketCounts(e: Etude, url: string): Promise<Record<string, { dow
   if (url.replace(/\/+$/, "") !== DEFAULT_MARKET.url) return null;
   try {
     const r = await Promise.race([accountFor(e).marketStats(), new Promise<null>((ok) => setTimeout(ok, 5000, null).unref?.())]);
-    return (r as any)?.entries ?? null;
+    return r?.entries ?? null;
   } catch {
     return null;
   }
@@ -157,7 +157,7 @@ command({
 // Kept in your settings and synced; the app leaves their entries out of every Market list, and so does `market list`.
 
 const AUTHOR_ARG = { name: "author", description: "The author's name, as their entries show it (any case).", required: true, variadic: true };
-const authorOf = (ctx: { args: Record<string, any> }) => ([] as string[]).concat(ctx.args.author).join(" ");
+const authorOf = (ctx: Pick<Ctx, "args">) => ([] as string[]).concat(ctx.args.author).join(" ");
 
 command({
   name: "market hide-author",
@@ -251,7 +251,7 @@ command({
   async run(ctx) {
     // Card types are checked by running their prepare and grade scripts, which needs the sandbox.
     await initSandbox();
-    const files = ctx.args.files.map((f: string) => {
+    const files = (ctx.args.files as string[]).map((f) => {
       let data: unknown;
       try {
         data = JSON.parse(readFileSync(f, "utf8"));
@@ -261,7 +261,7 @@ command({
       const errors = checkEntry(data);
       return { file: f, ok: !errors.length, errors };
     });
-    const out = { ok: files.every((f: any) => f.ok), files };
+    const out = { ok: files.every((f) => f.ok), files };
     return out.ok ? out : new Failed(out, new CliError("market entries have problems", "validation"));
   },
 });
@@ -310,7 +310,7 @@ async function cloud<T>(fn: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
-const acct = (c: { e: any }) => accountFor(c.e);
+const acct = (c: Pick<Ctx, "e">) => accountFor(c.e);
 const VOTES: Record<string, 1 | -1 | 0> = { like: 1, dislike: -1, none: 0 };
 
 command({

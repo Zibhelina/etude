@@ -5,6 +5,7 @@
 // Nothing here runs in a dev build, in an automated browser (unless ETUDE_TELEMETRY=1) or when the core says
 // this app doesn't send (the `etude serve` an agent started, ETUDE_TELEMETRY=0).
 import { useEffect, type RefObject } from "react";
+import { isAutomatedBrowser, scrub } from "../../../src/core/traffic-core.ts";
 import { api } from "@/lib/api";
 
 let state: "unknown" | "on" | "off" = "unknown";
@@ -31,7 +32,7 @@ function check(): Promise<void> {
     ready = api.telemetry().then(
       (t) => {
         // Automated browsers (tests, scripts) send nothing unless ETUDE_TELEMETRY=1 says so.
-        const automated = !!(navigator as { webdriver?: boolean }).webdriver || /HeadlessChrome/.test(navigator.userAgent);
+        const automated = isAutomatedBrowser(navigator);
         state = t.active && (!automated || t.forced) ? "on" : "off";
       },
       () => {
@@ -45,15 +46,17 @@ function check(): Promise<void> {
 export function reportError(kind: string, err: unknown) {
   if (import.meta.env.DEV) return;
   const e = err as { name?: string; message?: string; stack?: string } | undefined;
-  const message = e && typeof e === "object" && e.message ? `${e.name ?? "Error"}: ${e.message}` : String(err);
-  if (IGNORE.some((r) => r.test(message))) return;
+  const raw = e && typeof e === "object" && e.message ? `${e.name ?? "Error"}: ${e.message}` : String(err);
+  if (IGNORE.some((r) => r.test(raw))) return;
+  const message = scrub(raw);
+  const stack = scrub(typeof e?.stack === "string" ? e.stack : "");
   const now = Date.now();
   if (now - minute > 60_000) (minute = now), (sentThisMinute = 0);
   if (sentThisMinute >= 10 || now - (recent.get(message) ?? 0) < 60_000) return;
   recent.set(message, now);
   sentThisMinute++;
   void check().then(() => {
-    if (state === "on") void api.telemetryReport({ kind, message, stack: typeof e?.stack === "string" ? e.stack : "" }).catch(() => {});
+    if (state === "on") void api.telemetryReport({ kind, message, stack }).catch(() => {});
   });
 }
 
@@ -210,7 +213,7 @@ export function startTelemetry() {
     .then((list) => {
       for (const r of list ?? [])
         void check().then(() => {
-          if (state === "on") void api.telemetryReport(r).catch(() => {});
+          if (state === "on") void api.telemetryReport({ kind: r.kind, message: scrub(r.message), stack: scrub(r.stack ?? "") }).catch(() => {});
         });
     })
     .catch(() => {});

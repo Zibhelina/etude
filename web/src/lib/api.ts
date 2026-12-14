@@ -1,4 +1,10 @@
 // Typed client for the Etude API.
+import type { ConnectLocalAgent, Settings, SettingsPatch, SettingsResponse } from "../../../src/core/settings-contract.ts";
+import type { ResetTelemetryIdResult } from "../../../src/core/traffic-core.ts";
+import type { ProfilesState } from "./agent-profiles";
+import { settingsApi, settingsCache, type ReadCache, type ReadSlot, type SettingsReads, type SettingsRequest } from "./api/settings";
+import type { CardRow } from "../../../src/core/model.ts";
+export type { AiConsentStatus } from "./api/settings";
 import type { DatabaseDoc, DatabaseStarter } from "../../../src/core/database.ts";
 import type { queryDatabase } from "../../../src/core/database-query.ts";
 import type { NotionImportResult, NotionPreview } from "../../../src/core/notion-types.ts";
@@ -516,7 +522,7 @@ export interface ItemDetail {
   archived: boolean;
   created: string;
   updated: string;
-  cards: (Record<string, any> & { id: number; face: string; state: number; due: string; retrievability: number | null })[];
+  cards: (CardRow & { retrievability: number | null })[];
   reviews: { id: number; card_id: number; ts: string; rating: number; state: number; due_after: string; duration_ms: number | null; score: number | null; practice: number }[];
   attempts: { id: number; card_id: number; ts: string; answer: unknown; grade: Grade; practice: number }[];
 }
@@ -728,10 +734,11 @@ export type ViewShell = {
 };
 
 async function call<T>(method: string, path: string, body?: unknown, raw?: Blob, signal?: AbortSignal): Promise<T> {
-  const { res, data } = await jsonFetch<any>(method, path, body, raw || signal ? { ...(raw ? { raw } : {}), ...(signal ? { signal } : {}) } : undefined);
+  const { res, data } = await jsonFetch<T>(method, path, body, raw || signal ? { ...(raw ? { raw } : {}), ...(signal ? { signal } : {}) } : undefined);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("error.requestFailed", { status: res.status }));
-    const code = typeof data?.code === "string" ? data.code : typeof data?.error?.code === "string" ? data.error.code : undefined;
+    const failure = data as { error?: string | { message?: string; code?: string }; code?: string } | null;
+    const message = typeof failure?.error === "string" ? failure.error : failure?.error?.message ?? (res.statusText || t("error.requestFailed", { status: res.status }));
+    const code = typeof failure?.code === "string" ? failure.code : typeof failure?.error === "object" && typeof failure.error?.code === "string" ? failure.error.code : undefined;
     throw new ApiError(message, res.status, code);
   }
   return data as T;
@@ -758,6 +765,17 @@ export interface ActivitySummary {
   screens: { screen: string; ms: number }[];
   hours: { hour: number; ms: number; typed: number }[];
   top: { kind: ActivityKind; ref: string; title: string; path?: string; missing?: boolean; ms: number; typed: number; words: number; pasted: number; last: string }[];
+}
+
+interface PackImportReport {
+  items: AnkiImportReport["items"];
+  types: AnkiImportReport["types"];
+  schedulers: AnkiImportReport["types"];
+  assets: AnkiImportReport["types"] & { files: number; bytes: number; removed: number };
+  presets: number;
+  decks: number;
+  tags: number;
+  errors: string[];
 }
 
 export interface AnkiImportReport {
@@ -814,7 +832,7 @@ export interface OptimizeResult {
 export interface CanvasScene {
   type: "excalidraw";
   version: 2;
-  elements: Record<string, any>[];
+  elements: Record<string, unknown>[];
   appState: { viewBackgroundColor?: string; gridSize?: number | null; gridModeEnabled?: boolean };
   files: Record<string, { mimeType: string; media: string; created?: number }>;
 }
@@ -871,8 +889,7 @@ export interface FolderLink extends SyncedFolder { id: string; path: string; isH
 /** A folder on this computer that the Notebook shows. */
 export interface LocalFolder { id: string; name: string; path: string; trash: string; hidden: boolean; created: string; missing: boolean; elsewhere: boolean }
 export interface FolderStamps { roots: string; dirs: Record<string, string>; /** Changes when a folder's own order does. */ order?: string; /** The synced folders here, as ids. */ synced?: string; /** Removals Sync is holding back, with why. */ held?: { syncId: string; name: string; why: string }[] }
-/** True for the id of a file or folder on this computer. */
-export const isFsId = (id: string | null | undefined): id is string => !!id && id.startsWith("fs:");
+export { isFsId } from "./note-revision";
 /** What a start-page card shows: a page's first blocks or a file's first lines (canvases and PDFs draw themselves). */
 export interface NotePreview { id: string; kind: NonNullable<NoteSummary["kind"]>; blocks: NoteDoc[]; head: string | null }
 export interface NoteLook {
@@ -900,50 +917,51 @@ export interface KanbanBoard { type: "kanban"; version: 1; columns: KanbanColumn
 /** The catalog index the Market last read (its `generated` time), for the cover URLs. */
 let marketRev = "";
 
-/** Short-lived in-flight dedup & cache for hot read-only endpoints (Settings, Themes, Plugins, etc.). */
-const getInflight = new Map<string, Promise<unknown>>();
-const getCache = new Map<string, { at: number; value: unknown }>();
-let lastSettingsSnapshot: any = null;
+interface CachedReads extends SettingsReads {
+  themes: { selected: string; themes: (ThemeData & { builtin: boolean; selected: boolean })[] };
+  plugins: { plugins: InstalledPluginInfo[]; bundled: BundledPluginInfo[] };
+}
 
-function dedupeGet<T>(key: string, ttlMs: number, loader: () => Promise<T>, fresh = false): Promise<T> {
+const cache: ReadCache<CachedReads> = settingsCache;
+
+function read<K extends keyof CachedReads>(key: K, ttl: number, path: string, fresh = false): Promise<CachedReads[K]> {
+  const slot: ReadSlot<CachedReads[K]> = cache[key] ??= {};
   if (!fresh) {
-    const hit = getCache.get(key);
-    if (hit && Date.now() - hit.at < ttlMs) return Promise.resolve(hit.value as T);
+    if (slot.hit && Date.now() - slot.hit.at < ttl) return Promise.resolve(slot.hit.value);
+    if (slot.pending) return slot.pending;
   }
-  const existing = getInflight.get(key);
-  if (existing && !fresh) return existing as Promise<T>;
-  const p = loader()
+  const pending = call<CachedReads[K]>("GET", path)
     .then((value) => {
-      // A write or a newer refresh can supersede this read before it settles.
-      if (getInflight.get(key) !== p) return value;
-      getCache.set(key, { at: Date.now(), value });
-      if (key === "settings") lastSettingsSnapshot = value;
+      // Invalidation detaches this slot. Only the newest refresh may publish a result.
+      if (slot.pending === pending) slot.hit = { at: Date.now(), value };
       return value;
     })
     .finally(() => {
-      if (getInflight.get(key) === p) getInflight.delete(key);
+      if (slot.pending === pending) delete slot.pending;
     });
-  getInflight.set(key, p);
-  return p;
+  slot.pending = pending;
+  return pending;
 }
 
 export function invalidateApiCache(...keys: string[]) {
-  if (!keys.length) {
-    getCache.clear();
-    getInflight.clear();
-    lastSettingsSnapshot = null;
-    return;
-  }
-  for (const k of keys) {
-    getCache.delete(k);
-    getInflight.delete(k);
-    if (k === "settings") lastSettingsSnapshot = null;
+  for (const key of Object.keys(cache) as (keyof CachedReads)[]) {
+    if (!keys.length || keys.includes(key)) delete cache[key];
   }
 }
 
-/** Most recently fetched `/api/settings` payload (for instant Settings render while revalidating). */
-export function peekSettings<T = any>(): T | null {
-  return (lastSettingsSnapshot as T) ?? null;
+/** Keep the last snapshot available while Settings revalidates. */
+export function peekSettings<T = SettingsResponse>(): (SettingsResponse extends T ? T : SettingsResponse) | null;
+export function peekSettings(): SettingsResponse | null {
+  return cache.settings?.hit?.value ?? null;
+}
+
+function saveSettings(patch: ConnectLocalAgent): Promise<ProfilesState>;
+function saveSettings(patch: SettingsPatch): Promise<Settings>;
+async function saveSettings(patch: SettingsPatch | ConnectLocalAgent) {
+  const next = await call<Settings | ProfilesState>("PATCH", "/api/settings", patch);
+  invalidateApiCache("settings", "telemetry");
+  window.dispatchEvent(new Event("etude:ai-settings-changed"));
+  return next;
 }
 
 type ItemWrite = { type: string; deck: string; fields: Record<string, unknown>; tags?: string[]; source?: string; notes?: string; archived?: boolean; editBase?: ItemEditBase };
@@ -1190,7 +1208,7 @@ export const api = {
   tags: () => call<{ tag: string; items: number; instructions: string | null; description: string | null }[]>("GET", "/api/tags"),
   saveTag: (tag: string, instructions: string, description = "") => call("PUT", "/api/tags", { tag, instructions, description }),
   renameTag: (from: string, to: string) => call("POST", "/api/tags/rename", { from, to }),
-  importPack: (pack: unknown, dryRun = false) => call<any>("POST", `/api/import${dryRun ? "?dryRun=1" : ""}`, pack),
+  importPack: (pack: unknown, dryRun = false) => call<PackImportReport>("POST", `/api/import${dryRun ? "?dryRun=1" : ""}`, pack),
   /** The package is the request body; the flags ride in the query. */
   importAnki: (pkg: Blob, opts: { dryRun?: boolean; scheduling?: boolean; deckPrefix?: string } = {}) =>
     call<AnkiImportReport>(
@@ -1200,14 +1218,9 @@ export const api = {
       pkg,
     ),
   exportUrl: (s: Scope) => withApiToken(`/api/export${qs({ deck: s.deck, q: s.q })}`),
-  settings: (opts?: { fresh?: boolean }) => dedupeGet<any>("settings", 2500, () => call<any>("GET", "/api/settings"), !!opts?.fresh),
-  /** Anonymous error reports and usage telemetry (Settings → Privacy): whether this app sends them, and what waits. */
-  telemetry: () =>
-    dedupeGet<{ active: boolean; allowed: boolean; forced: boolean; prefs: { errorReports: boolean; usageStats: boolean }; pending: { errors: number; counters: number; events: number } }>(
-      "telemetry",
-      2000,
-      () => call("GET", "/api/telemetry"),
-    ),
+  ...settingsApi({ call, read, invalidate: invalidateApiCache }),
+  settings: (opts?: { fresh?: boolean }): SettingsRequest => read("settings", 2500, "/api/settings", opts?.fresh),
+  saveSettings,
   telemetryReport: (r: { kind: string; message: string; stack?: string }) => call<{ queued: boolean }>("POST", "/api/telemetry/report", r),
   /** Reports to the Etude team: what would be sent, and sending it. */
   feedbackPreview: (input: FeedbackInput) => call<{ sent: FeedbackPayload }>("POST", "/api/feedback", { ...input, preview: true }),
@@ -1217,7 +1230,11 @@ export const api = {
     call<{ queued: number }>("POST", "/api/telemetry/track", ev),
   telemetryEndSession: (body: { reason?: string; screen?: string; props?: Record<string, unknown>; flush?: boolean }) =>
     call<{ ended: boolean }>("POST", "/api/telemetry/session/end", body),
-  telemetryResetId: () => call<{ installId: string }>("POST", "/api/telemetry/reset-id", {}),
+  telemetryResetId: async () => {
+    const result = await call<ResetTelemetryIdResult>("POST", "/api/telemetry/reset-id", {});
+    invalidateApiCache("settings", "telemetry");
+    return result;
+  },
   /** Your own activity for Stats (Settings → Privacy → Activity): off unless turned on, kept on this device only. */
   activity: () => call<ActivityStatus>("GET", "/api/activity"),
   saveActivity: (p: { on?: boolean; keepDays?: number; deleteAll?: boolean }) => call<{ on: boolean; keepDays: number }>("PATCH", "/api/activity", p),
@@ -1226,47 +1243,7 @@ export const api = {
   activitySummary: (days = 30) => call<ActivitySummary>("GET", `/api/activity/summary${qs({ days })}`),
   defaults: () => call<PresetConfig>("GET", "/api/defaults"),
   schedulers: () => call<SchedulerSummary[]>("GET", "/api/schedulers"),
-  testAi: () => call<any>("POST", "/api/ai/test", {}),
-  detectLocalAi: (url?: string) =>
-    call<{ servers: { id: string; label: string; chatUrl: string; modelsUrl: string; reachable: boolean; models: string[] }[] }>(
-      "GET",
-      `/api/ai/local/detect${qs({ url: url?.trim() || undefined })}`,
-    ),
-  /** Your OK for each AI provider: grading sends nothing to one you haven't agreed to. */
-  aiConsent: () => call<AiConsentStatus>("GET", "/api/ai/consent"),
-  agreeToAi: (provider: string) => call<AiConsentStatus>("POST", "/api/ai/consent", { provider }),
-  withdrawAiConsent: (provider: string) => call<AiConsentStatus>("POST", "/api/ai/consent/withdraw", { provider }),
-  saveSettings: (patch: unknown) =>
-    call<any>("PATCH", "/api/settings", patch).then((r) => {
-      invalidateApiCache("settings", "telemetry");
-      window.dispatchEvent(new Event("etude:ai-settings-changed"));
-      return r;
-    }),
-  /** Writes one API key to $ETUDE_HOME/.env on the server; the reply never carries the key. Empty removes it. */
-  saveKey: (name: string, value: string) =>
-    call<{ name: string; set: boolean }>("POST", "/api/settings/key", { name, value }).then((r) => {
-      invalidateApiCache("settings");
-      return r;
-    }),
-  claimNavigationDefaults: () => call<{ claimed: boolean }>("POST", "/api/settings/navigation/claim", {}),
-  onboarding: () => call<{ done: boolean; level: "simple" | "standard" | "tinker"; show: boolean; decks: number }>("GET", "/api/onboarding"),
-  chatgptStatus: () => dedupeGet<any>("chatgptStatus", 2000, () => call<any>("GET", "/api/chatgpt/status")),
-  chatgptLogin: (opts?: { restart?: boolean }) =>
-    call<any>("POST", "/api/chatgpt/login", opts ?? {}).then((r) => {
-      invalidateApiCache("chatgptStatus", "settings");
-      return r;
-    }),
-  chatgptCancel: () =>
-    call<any>("POST", "/api/chatgpt/cancel", {}).then((r) => {
-      invalidateApiCache("chatgptStatus");
-      return r;
-    }),
-  chatgptLogout: () =>
-    call<any>("POST", "/api/chatgpt/logout", {}).then((r) => {
-      invalidateApiCache("chatgptStatus", "settings");
-      return r;
-    }),
-  themes: () => dedupeGet<{ selected: string; themes: (ThemeData & { builtin: boolean; selected: boolean })[] }>("themes", 2000, () => call("GET", "/api/themes")),
+  themes: () => read("themes", 2000, "/api/themes"),
   saveTheme: (t: ThemeData) =>
     call<{ theme: ThemeData; removed: string[]; created: boolean }>("PUT", `/api/themes/${encodeURIComponent(t.id)}`, t).then((r) => {
       invalidateApiCache("themes", "settings");
@@ -1310,7 +1287,7 @@ export const api = {
   publishStatus: () => call<{ ok: boolean; login?: string; reason?: string; repo: string }>("GET", "/api/market/publish/status"),
   publish: (input: PublishInput & { dryRun?: boolean; full?: boolean }) => call<PublishResult>("POST", "/api/market/publish", input),
 
-  plugins: () => dedupeGet<{ plugins: InstalledPluginInfo[]; bundled: BundledPluginInfo[] }>("plugins", 1500, () => call("GET", "/api/plugins")),
+  plugins: () => read("plugins", 1500, "/api/plugins"),
   installBundledPlugin: (id: string, grant?: string[]) =>
     call<{ plugin: InstalledPluginInfo; status: string; pausedForPermissions: boolean }>("POST", "/api/plugins/install-bundled", { id, ...(grant ? { grant } : {}) }).then((r) => {
       invalidateApiCache("plugins");
@@ -1495,15 +1472,6 @@ export interface MarketListing {
   hiddenAuthors?: string[];
 }
 
-/** Who AI grading and Ask send to with the saved settings, and when you agreed to each (src/core/engine.ts aiConsentStatus). */
-export interface AiConsentStatus {
-  /** Whether this engine holds grading back until you agree: only in the iPhone app. */
-  required: boolean;
-  /** `for`: what uses the provider now (grading, the assistant's default profile). One OK covers both. `ready`: it can send now (key set, ChatGPT signed in). */
-  providers: { id: string; name: string; for: ("grading" | "assistant")[]; ready: boolean; agreed: string | null }[];
-  agreed: Record<string, string>;
-}
-
 /** A deck on the Coming soon shelf: pictures and words, nothing to install or buy (src/core/market.ts). */
 export interface ComingSoonEntry {
   id: string;
@@ -1520,7 +1488,7 @@ export interface ComingSoonEntry {
 
 export interface MarketFile extends MarketMeta {
   etudeMarket: 1;
-  content: any;
+  content: Record<string, unknown> & { types?: CardType[]; items?: { type: string; fields: Record<string, unknown> }[] };
 }
 
 export interface PublishInput {

@@ -1,4 +1,5 @@
 // HTTP API, card frames, the card runtime and the web app.
+import "../cli/registry.ts";
 import { Hono } from "hono";
 import { existsSync } from "node:fs";
 import { join } from "node:path";

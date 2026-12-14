@@ -5,7 +5,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CommandSpec } from "../cli/registry.ts";
+import type { CommandDescriptor } from "./command-contract.ts";
 
 /** Settings keys the agent may set or reset. Everything else (provider URLs, key env names, the Market catalog, raw themes array — use `etude theme` commands for custom themes) is the user's to change. */
 export const AGENT_SETTINGS = [
@@ -213,7 +213,7 @@ export function isInsideAttachmentDir(p: string, attachmentDir: string | undefin
 }
 
 export interface GuardInput {
-  cmd: CommandSpec;
+  cmd: CommandDescriptor;
   values: Record<string, any>;
   named: Record<string, any>;
   /** Dynamic `--<field>-file` flags parsed alongside known flags. */
@@ -258,7 +258,7 @@ function marketInstallRefusal(name: string, values: Record<string, any>): string
 }
 
 /** Why `etude mcp` may not run this invocation, or null when it may. */
-export function mcpRefusal(cmd: CommandSpec, values: Record<string, any> = {}, named: Record<string, any> = {}): string | null {
+export function mcpRefusal(cmd: CommandDescriptor, values: Record<string, any> = {}, named: Record<string, any> = {}): string | null {
   const name = cmd.name;
   const shared = sharedUserOnlyRefusal(name);
   if (shared) return shared;

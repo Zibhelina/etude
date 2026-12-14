@@ -1,12 +1,25 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+import { once } from "node:events";
+import { syncBuiltinESMExports } from "node:module";
+import { Worker } from "node:worker_threads";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { rolldown } from "rolldown";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import fs, { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Etude } from "../src/core/engine.ts";
+// Import telemetry first: loading it through the engine can mask a cycle through Market.
+import { DEFAULT_PRIVACY, EVENT_NAMES, STREAM_EVENT_NAMES, fingerprint, osFromUserAgent, sanitizeProps, scrub, startTelemetry, telemetryAllowed, telemetryFor, usageEventFor } from "../src/core/telemetry.ts";
+import { DEFAULT_SETTINGS, Etude } from "../src/core/engine.ts";
+import { reconcileTelemetryPrivacy, withTelemetryQueueLock } from "../src/core/privacy-effects.ts";
 import { createApp } from "../src/server/app.ts";
 import { run } from "../src/cli/run.ts";
-import { EVENT_NAMES, STREAM_EVENT_NAMES, fingerprint, osFromUserAgent, sanitizeProps, scrub, startTelemetry, telemetryAllowed, telemetryFor, usageEventFor } from "../src/core/telemetry.ts";
+
+test("telemetry can load before the engine and shares its privacy defaults", () => {
+  assert.strictEqual(DEFAULT_SETTINGS.privacy, DEFAULT_PRIVACY);
+  assert.deepEqual(DEFAULT_PRIVACY, { errorReports: true, usageStats: true });
+});
 
 const home = () => mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-telemetry-"));
 const open = (dir: string) => Etude.open(join(dir, "etude.db"), { home: dir });
@@ -39,11 +52,60 @@ function fakeServer(status: number | (() => number) = 200) {
 test("telemetry: scrubs paths, emails, query strings, digits and quoted user text", () => {
   assert.equal(
     scrub('Error: no deck named "Spanish verbs" for alex.rivera@example.com at https://sync.etude.study/v1/x?token=SECRET (card 1234567)'),
-    'Error: no deck named "…" for <email> at https://sync.etude.study/v1/x?… (card <n>)',
+    'Error: no deck named "…" for <email> at <url> (card <n>)',
   );
-  assert.equal(scrub("at /Users/alex/.etude/x.js:1:2 / C:\\Users\\Alex\\AppData\\y / /home/ana/z"), "at ~/.etude/x.js:1:2 / ~\\AppData\\y / ~/z");
+  assert.equal(scrub("at /Users/alex/.etude/x.js:1:2 / C:\\Users\\Alex\\AppData\\y / /home/ana/z"), "at <path>:1:2 / <path> / <path>");
   assert.equal(scrub("can't parse 'Kanji 漢字' or ‘x’ or “y” or `z`"), "can't parse '…' or ‘…’ or “…” or `…`");
-  assert.equal(scrub("/var/mobile/Containers/Data/Application/1F2E3D4C-0000-1111-2222-333344445555/Documents/a"), "~/Documents/a");
+  assert.equal(scrub("/var/mobile/Containers/Data/Application/1F2E3D4C-0000-1111-2222-333344445555/Documents/a"), "<path>");
+});
+
+test("telemetry: keep module locations and redact private paths, origins and bare filenames", () => {
+  for (const location of ["src/core/engine.ts", "web/src/page.tsx", "desktop/app.ts", "runtime/runtime.js", "assets/app.js", "node_modules/@sample/lib/index.mjs", "node:internal/process/task_queues"]) {
+    const frame = "at Object.load (" + location + ":1:2)";
+    assert.equal(scrub(frame), frame);
+  }
+  for (const scheme of ["http", "https", "ws", "wss"]) {
+    assert.equal(scrub(scheme + "://fixture.example.test:443/StudyPlan.md?query=private:2:4"), "<url>:2:4");
+  }
+  assert.equal(scrub("at load (C:\\Sample Class\\Plan (draft).md:1:2)"), "at load (<path>:1:2)");
+  assert.equal(scrub("at load (file:///scratch/project/src/app.ts:1:2)"), "at load (<path>:1:2)");
+  assert.doesNotMatch(scrub("ENOTFOUND fixture.example.test while reading StudyPlan.md"), /fixture|StudyPlan/);
+});
+
+const privateInputs = [
+  "getaddrinfo ENOTFOUND lab-machine",
+  "connect ECONNREFUSED 192.0.2.12:443",
+  "/tmp/Example Team/src/PrivateClient/ProjectNotes.ts:12:3",
+  "file:///scratch/src/PrivateClient/ProjectNotes.ts:2:4",
+  "cannot open Course Notes.pdf",
+  "cannot open Course Notes (1).pdf",
+  "cannot open Course Notes (Final).pdf",
+  "cannot open Course Notes & Results.pdf",
+  "cannot open Course's Notes, [#2] + A-B.pdf",
+];
+const cleanInputs = [
+  "getaddrinfo ENOTFOUND <host>",
+  "connect ECONNREFUSED <host>",
+  "<path>:12:3",
+  "<path>:2:4",
+  ...Array(5).fill("cannot open <path>"),
+];
+
+test("redaction keeps only rooted app modules and removes network identifiers", () => {
+  assert.deepEqual(privateInputs.map((text) => scrub(text)), cleanInputs);
+  const module = new URL("../src/core/engine.ts", import.meta.url);
+  assert.equal(scrub(fileURLToPath(module) + ":1:2"), "src/core/engine.ts:1:2");
+  for (const path of ["/scratch/src/core/example.ts", "file:///tmp/web/src/page.tsx", "src/PrivateClient/file.ts", "other/assets/app.js", "src/core/../app.js"]) {
+    assert.equal(scrub(path), "<path>");
+  }
+  for (const host of ["[2001:db8::1]:443", "2001:db8::2", "::1", "192.0.2.12:443"]) assert.equal(scrub(host), "<host>");
+  for (const key of ["EAI_AGAIN", "ECONNRESET", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH", "getaddrinfo", "connect", "host", "hostname"]) {
+    assert.equal(scrub(key + " lab-machine:80"), key + " <host>");
+  }
+  assert.equal(scrub("cannot open Cours privé.pdf"), "cannot open <path>");
+  assert.equal(scrub("Course Notes (Final) & Results.pdf"), "<path>");
+  assert.equal(scrub("Error: unlink Class [A] #1 - Review.zip"), "Error: unlink <path>");
+  assert.equal(scrub(cleanInputs.join("\n")), cleanInputs.join("\n"));
 });
 
 test("telemetry: fingerprints ignore line numbers, build hashes and numbers in the message", () => {
@@ -110,10 +172,10 @@ test("telemetry: error reports and usage stats on by default, both sent anonymou
     assert.equal(srv.got.length, 1);
     assert.equal(srv.got[0].url, "https://telemetry.test/v1/telemetry/errors");
     const body = srv.got[0].body;
-    assert.deepEqual(Object.keys(body).sort(), ["errors", "os", "platform", "version"]);
+    assert.deepEqual(Object.keys(body).sort(), ["errors", "os", "platform", "traffic", "version"]);
     assert.equal(body.platform, "mac");
     assert.equal(body.errors[0].message, 'TypeError: card "…" broke');
-    assert.equal(body.errors[0].stack, "at f (~/x.js:1:2)");
+    assert.equal(body.errors[0].stack, "at f (<path>:1:2)");
     assert.equal(body.errors[0].count, 2);
     assert.deepEqual(Object.keys(body.errors[0]).sort(), ["count", "fingerprint", "kind", "message", "stack"]);
     assert.deepEqual(t.pending(), { errors: 0, counters: 0, events: 0 });
@@ -128,7 +190,7 @@ test("telemetry: error reports and usage stats on by default, both sent anonymou
     assert.equal(r.sentCounters, 2);
     const ev = srv.got[1].body;
     assert.equal(srv.got[1].url, "https://telemetry.test/v1/telemetry/events");
-    assert.deepEqual(Object.keys(ev).sort(), ["counters", "platform", "version"]);
+    assert.deepEqual(Object.keys(ev).sort(), ["counters", "platform", "traffic", "version"]);
     assert.deepEqual(ev.counters.sort((a: any, b: any) => a.name.localeCompare(b.name)), [
       { day: "2026-11-04", name: "app.open", count: 1 },
       { day: "2026-11-04", name: "card.reviewed", count: 3 },
@@ -341,6 +403,7 @@ test("telemetry v2: structured events, Market vs hashed private decks, props gua
     t.record({ event: "screen.view", screen: "notes" });
     assert.equal(t.pending().events, 1);
     const resetRes = await (await req("POST", "/api/telemetry/reset-id")).json();
+    assert.deepEqual(resetRes, { ok: true, reset: true, installId: resetRes.installId });
     assert.notEqual(resetRes.installId, firstInstallId);
     assert.equal(t.pending().events, 0);
     t.record({ event: "deck.open", screen: "decks", deckName: "My Secret Therapy Notes" });
@@ -352,4 +415,510 @@ test("telemetry v2: structured events, Market vs hashed private decks, props gua
     t.stop();
     e.close();
   });
+});
+
+async function queuedCollection(ctx: TestContext) {
+  const dir = home();
+  const file = join(dir, "telemetry-queue.json");
+  let current: Etude | undefined = await open(dir);
+  function close() {
+    current?.close();
+    current = undefined;
+  }
+  ctx.after(() => {
+    close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return { dir, file, e: current, close, reopen: async () => (current = await open(dir)) };
+}
+
+for (const live of [false, true]) {
+  test(`CLI privacy opt-out purges the ${live ? "active" : "offline"} queue only after commit`, async (ctx) => {
+    const { dir, file, e, close, reopen } = await queuedCollection(ctx);
+    const srv = fakeServer();
+    const settings = async (...args: string[]) => {
+      let err = "";
+      const code = await run(["settings", ...args], {
+        stdout: () => {}, stderr: (s) => { err += s; }, stdin: () => "", isTTY: false, env: { ETUDE_HOME: dir },
+      }, live ? { etude: e } : {});
+      assert.equal(code, 0, err);
+    };
+    await withEnv("1", async () => {
+      const t = startTelemetry(e, { fetch: srv.fetch });
+      t.report({ kind: "error", message: "offline" });
+      t.count("app.open");
+      t.record({ event: "deck.open", deckName: "sample" });
+      const before = readFileSync(file, "utf8");
+      assert.ok(JSON.parse(before).installId && JSON.parse(before).deckSalt);
+      assert.deepEqual(t.pending(), { errors: 1, counters: 1, events: 1 });
+      if (!live) close();
+      const off = ["set", "privacy.errorReports=false", "privacy.usageStats=false"];
+      await settings(...off, "--dry-run");
+      assert.equal(readFileSync(file, "utf8"), before);
+      if (live) assert.deepEqual(t.pending(), { errors: 1, counters: 1, events: 1 });
+      await settings(...off);
+      assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { errors: [], counters: {}, events: [], reconciledRevocations: { errors: 1, usage: 1 } });
+      if (live) assert.deepEqual(t.pending(), { errors: 0, counters: 0, events: 0 });
+      await settings("unset", "privacy");
+      const enabled = live ? e : await reopen();
+      assert.deepEqual(enabled.settings().privacy, DEFAULT_PRIVACY);
+      await startTelemetry(enabled, { fetch: srv.fetch }).flush();
+      assert.deepEqual(srv.got, []);
+    });
+  });
+}
+
+test("three overlapping flushes submit two increments exactly once", async (ctx) => {
+  const { e } = await queuedCollection(ctx);
+  await withEnv("1", async () => {
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const counts: number[] = [];
+    const t = startTelemetry(e, { fetch: async (_, init) => {
+      counts.push(JSON.parse(init.body).counters[0].count);
+      started.resolve();
+      await release.promise;
+      return { status: 200 };
+    } });
+    t.count("market.open");
+    const first = t.flush();
+    await started.promise;
+    t.count("market.open");
+    const joined = [t.flush(), t.flush()];
+    release.resolve();
+    await Promise.all([first, ...joined]);
+    assert.deepEqual(counts, [1, 1]);
+    assert.equal(t.pending().counters, 0);
+  });
+});
+
+test("serialized reports remove private locations from both new and previously queued messages and stacks", async (ctx) => {
+  const { file, e } = await queuedCollection(ctx);
+  await withEnv("1", async () => {
+    const bodies: string[] = [];
+    const message = ["read ~/Documents/SampleClass/StudyPlan.md:2:4 via https://fixture.example.test/app.js:2:4", ...privateInputs].join("\n");
+    const stack = [
+      "at open (file:///scratch/SampleClass/StudyPlan.md:2:4)",
+      "at copy (C:\\SampleClass\\StudyPlan.md:1:2)",
+      "at load (/SampleClass/StudyPlan.md:2:4)",
+      "fetch@wss://fixture.example.test/app.js:2:4",
+      "at render (web/src/view.tsx:8:9)",
+      ...privateInputs,
+    ].join("\n");
+    writeFileSync(file, JSON.stringify({ errors: [{ kind: "legacy", message, stack, at: Date.now(), count: 1, version: "1", platform: "web", os: "Linux" }] }));
+    const t = startTelemetry(e, { fetch: async (_, init) => {
+      bodies.push(init.body);
+      return { status: 200 };
+    } });
+    const migrated = JSON.parse(readFileSync(file, "utf8")).errors[0];
+    for (const field of [migrated.message, migrated.stack]) assert.ok(field.endsWith(cleanInputs.join("\n")), field);
+    assert.ok(t.report({ kind: "error", message, stack }));
+    assert.equal((await t.flush()).sentErrors, 2);
+    assert.equal(bodies.length, 2);
+    for (const body of bodies) {
+      assert.doesNotMatch(body, /Documents|SampleClass|StudyPlan|fixture|example\.test|app\.js|scratch/i);
+      assert.match(body, /<path>:2:4/);
+      assert.match(body, /<url>:2:4/);
+      const [report] = JSON.parse(body).errors;
+      for (const field of [report.message, report.stack]) assert.ok(field.endsWith(cleanInputs.join("\n")), field);
+      assert.match(body, /render \(web\/src\/view\.tsx:8:9\)/);
+    }
+  });
+});
+
+test("a running app observes a separate CLI opt-out even if usage is re-enabled before its next flush", async (ctx) => {
+  const { dir, file, e } = await queuedCollection(ctx);
+  const cli = fileURLToPath(new URL("../src/cli/main.ts", import.meta.url));
+  await withEnv("1", async () => {
+    const srv = fakeServer();
+    const t = startTelemetry(e, { fetch: srv.fetch });
+    t.report({ kind: "error", message: "keep" });
+    t.count("app.open");
+    t.record({ event: "study.start" });
+    const before = JSON.parse(readFileSync(file, "utf8"));
+    for (const value of [false, true]) {
+      execFileSync(process.execPath, [cli, "settings", "set", `privacy.usageStats=${value}`], {
+        env: { ...process.env, ETUDE_HOME: dir, ETUDE_DB: e.path },
+        stdio: ["ignore", "ignore", "inherit"],
+      });
+    }
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { errors: before.errors, counters: {}, events: [], reconciledRevocations: { errors: 0, usage: 1 } });
+    assert.deepEqual(await t.flush(), { sentErrors: 1, sentCounters: 0, sentEvents: 0 });
+    assert.equal(srv.got.length, 1);
+    t.record({ event: "study.start" });
+    const after = JSON.parse(readFileSync(file, "utf8"));
+    assert.notEqual(after.installId, before.installId);
+    assert.notEqual(after.deckSalt, before.deckSalt);
+    assert.notEqual(after.events[0].session_id, before.events[0].session_id);
+  });
+});
+
+test("browser reports are scrubbed before crossing the local API boundary", async () => {
+  const bundle = await rolldown({
+    input: fileURLToPath(new URL("../web/src/lib/telemetry.ts", import.meta.url)),
+    external: ["react", "@/lib/api"],
+    transform: { define: { "import.meta.env.DEV": "false" } },
+  });
+  try {
+    const { output } = await bundle.generate({ format: "cjs" });
+    const sent = Promise.withResolvers<string>();
+    const api = {
+      telemetry: async () => ({ active: true, forced: true }),
+      telemetryReport: async (body: unknown) => sent.resolve(JSON.stringify(body)),
+    };
+    const exports = {} as { reportError(kind: string, error: Error): void };
+    new Function("exports", "require", "navigator", output[0].code)(exports, () => ({ api }), {});
+    const error = new Error(["failed to load file:///SampleClass/StudyPlan.md", ...privateInputs].join("\n"));
+    error.stack = ["at view (https://fixture.example.test/app.js:2:4)", ...privateInputs].join("\n");
+    exports.reportError("window.error", error);
+    const body = await sent.promise;
+    for (const field of [JSON.parse(body).message, JSON.parse(body).stack]) assert.ok(field.endsWith(cleanInputs.join("\n")), field);
+    assert.doesNotMatch(body, /SampleClass|StudyPlan|fixture|example\.test|app\.js/);
+    assert.match(body, /<url>:2:4/);
+    assert.match(body, /<path>/);
+
+    const headless = { webdriver: false, userAgent: "HeadlessChrome/130" };
+    const reports: unknown[] = [];
+    const unforced = {
+      telemetry: async () => ({ active: true, forced: false }),
+      telemetryReport: async (report: unknown) => { reports.push(report); },
+    };
+    new Function("exports", "require", "navigator", output[0].code)(exports, () => ({ api: unforced }), headless);
+    exports.reportError("window.error", error);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.deepEqual(reports, []);
+  } finally {
+    await bundle.close();
+  }
+});
+
+test("engine privacy reconciliation skips open transactions and preserves enabled usage data after commit", async (ctx) => {
+  const { file, e } = await queuedCollection(ctx);
+  await withEnv("1", async () => {
+    const srv = fakeServer();
+    const t = startTelemetry(e, { fetch: srv.fetch });
+    t.report({ kind: "error", message: "discard" });
+    t.count("market.open");
+    t.record({ event: "market.open" });
+    const before = readFileSync(file, "utf8");
+    const patch = { privacy: { errorReports: false, usageStats: true } };
+    assert.throws(() => e.db.tx(() => {
+      reconcileTelemetryPrivacy(e, e.updateSettings(patch));
+      throw new Error("rollback");
+    }), /rollback/);
+    assert.equal(readFileSync(file, "utf8"), before);
+    assert.deepEqual(t.pending(), { errors: 1, counters: 1, events: 1 });
+    reconcileTelemetryPrivacy(e, e.updateSettings(patch));
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { ...JSON.parse(before), errors: [], reconciledRevocations: { errors: 1, usage: 0 } });
+    assert.deepEqual(await t.flush(), { sentErrors: 0, sentCounters: 1, sentEvents: 1 });
+  });
+});
+
+test("privacy follows the outer commit and ignores rolled-back settings", async (ctx) => {
+  const { file, e } = await queuedCollection(ctx);
+  await withEnv("1", () => {
+    const t = startTelemetry(e, { fetch: fakeServer().fetch });
+    t.report({ kind: "error", message: "queued" });
+    t.count("app.open");
+    t.record({ event: "screen.view" });
+    const before = readFileSync(file, "utf8");
+    assert.ok(JSON.parse(before).installId && JSON.parse(before).deckSalt);
+    const disable = () => e.updateSettings({ privacy: { errorReports: false, usageStats: false } });
+    assert.throws(() => e.db.tx(() => {
+      e.db.tx(disable);
+      throw new Error("rollback");
+    }), /rollback/);
+    e.db.tx(() => {});
+    assert.equal(readFileSync(file, "utf8"), before);
+    e.db.tx(() => {
+      disable();
+      assert.equal(readFileSync(file, "utf8"), before);
+    });
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { errors: [], counters: {}, events: [], reconciledRevocations: { errors: 1, usage: 1 } });
+    assert.equal(t.endSession(), false);
+  });
+});
+
+test("direct and HTTP reset while opted out keep identity purged", async (ctx) => {
+  const { file, e } = await queuedCollection(ctx);
+  const t = telemetryFor(e);
+  t.resetId();
+  e.updateSettings({ privacy: { usageStats: false, errorReports: true } });
+  const empty = { errors: [], counters: {}, events: [], reconciledRevocations: { errors: 0, usage: 1 } };
+  assert.equal(t.resetId(), null);
+  assert.deepEqual(t.resolveDeck("sample"), { deckSource: "", deckId: "" });
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), empty);
+  const res = await createApp(e).request("/api/telemetry/reset-id", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, reset: false, reason: "usage_stats_disabled" });
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), empty);
+});
+
+for (const scenario of ["repeat", "disable usage", "disable errors during counters", "disable errors during events"]) {
+  test(`in-flight acknowledgment handles ${scenario}`, async (ctx) => {
+    const { e, file } = await queuedCollection(ctx);
+    await withEnv("1", async () => {
+      const started = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const counts: number[] = [];
+      const t = startTelemetry(e, { fetch: async (_, init) => {
+        const { errors, counters, events } = JSON.parse(init.body);
+        counts.push(errors?.[0].count ?? counters?.[0].count ?? events.length);
+        started.resolve();
+        await resume.promise;
+        return { status: 200 };
+      } });
+      const report = () => t.report({ kind: "error", message: "repeat" });
+      const usage = scenario.startsWith("disable errors");
+      if (!usage) report();
+      if (scenario === "disable usage" || scenario.endsWith("counters")) t.count("market.open");
+      if (scenario === "disable usage" || scenario.endsWith("events")) t.record({ event: "screen.view" });
+      const first = t.flush();
+      await started.promise;
+      if (scenario === "repeat") report();
+      else {
+        if (usage) report();
+        e.updateSettings({ privacy: { errorReports: !usage, usageStats: usage } });
+      }
+      resume.resolve();
+      await first;
+      await t.flush();
+      assert.deepEqual(counts, scenario === "repeat" ? [1, 1] : [1]);
+      assert.deepEqual(t.pending(), { errors: 0, counters: 0, events: 0 });
+      if (scenario === "disable usage") assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { errors: [], counters: {}, events: [], reconciledRevocations: { errors: 0, usage: 1 } });
+    });
+  });
+}
+
+test("a concurrent opt-out waits for the writer paused at queue replacement", async (ctx) => {
+  const { dir, e, file } = await queuedCollection(ctx);
+  const committed = new Int32Array(new SharedArrayBuffer(4));
+  const source = `
+    import { parentPort, workerData } from "node:worker_threads";
+    const { Etude } = await import(workerData.engine);
+    const collection = await Etude.open(workerData.path, { home: workerData.dir });
+    parentPort.once("message", () => {
+      try {
+        collection.db.tx(() => {
+          collection.db.afterCommit(() => {
+            Atomics.store(workerData.committed, 0, 1);
+            Atomics.notify(workerData.committed, 0);
+          });
+          collection.updateSettings({ privacy: { usageStats: false, errorReports: false } });
+        });
+      } finally {
+        collection.close();
+      }
+    });
+    parentPort.postMessage("ready");
+  `;
+  const worker = new Worker(new URL("data:text/javascript," + encodeURIComponent(source)), {
+    workerData: { dir, path: e.path, engine: new URL("../src/core/engine.ts", import.meta.url).href, committed },
+  });
+  try {
+    await once(worker, "message");
+    const exited = once(worker, "exit");
+    await withEnv("1", async () => {
+      const t = startTelemetry(e, { fetch: fakeServer().fetch });
+      t.report({ kind: "error", message: "pending" });
+      t.record({ event: "screen.view" });
+      const rename = fs.renameSync;
+      const hook = ctx.mock.method(fs, "renameSync", (from: fs.PathLike, to: fs.PathLike) => {
+        if (to === file) {
+          worker.postMessage("commit");
+          assert.notEqual(Atomics.wait(committed, 0, 0, 10_000), "timed-out");
+          assert.throws(() => withTelemetryQueueLock(dir, () => {}, 0), /locked/);
+        }
+        rename(from, to);
+      });
+      try {
+        syncBuiltinESMExports();
+        assert.ok(t.count("market.open"));
+      } finally {
+        hook.mock.restore();
+        syncBuiltinESMExports();
+      }
+      assert.equal(Atomics.load(committed, 0), 1);
+      assert.deepEqual(await exited, [0]);
+      assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { errors: [], counters: {}, events: [], reconciledRevocations: { errors: 1, usage: 1 } });
+      assert.equal(t.record({ event: "screen.view" }), false);
+    });
+  } finally {
+    await worker.terminate();
+  }
+});
+
+test("privacy and category generations commit atomically, including repeated explicit opt-outs", async (ctx) => {
+  const { e } = await queuedCollection(ctx);
+  const write = e.db.setSetting.bind(e.db);
+  const hook = ctx.mock.method(e.db, "setSetting", (key: string, value: unknown) => {
+    write(key, value);
+    if (key === "telemetry_revocations") throw new Error("failed generation write");
+  });
+  const disable = () => e.updateSettings({ privacy: { usageStats: false } });
+  assert.throws(disable, /failed generation write/);
+  hook.mock.restore();
+  assert.deepEqual(e.settings().privacy, DEFAULT_PRIVACY);
+  assert.equal(e.db.setting("telemetry_revocations", null), null);
+  disable();
+  disable();
+  e.updateSettings({ privacy: { errorReports: false } });
+  assert.deepEqual(e.db.setting("telemetry_revocations", null), { errors: 1, usage: 2 });
+});
+
+for (const scenario of ["delayed", "failed"]) {
+  test(`re-enabling before a ${scenario} opt-out hook cannot restore revoked data`, async (ctx) => {
+    const { e, file, close, reopen } = await queuedCollection(ctx);
+    await withEnv("1", async () => {
+      const srv = fakeServer();
+      const t = startTelemetry(e, { fetch: srv.fetch });
+      t.report({ kind: "error", message: "old" });
+      t.count("app.open");
+      t.record({ event: "deck.open", deckName: "sample" });
+      const original = readFileSync(file, "utf8");
+      const disable = () => e.updateSettings({ privacy: { errorReports: false, usageStats: false } });
+      const enable = () => e.updateSettings({ privacy: DEFAULT_PRIVACY });
+      if (scenario === "delayed") {
+        e.db.tx(() => {
+          e.db.afterCommit(() => {
+            assert.equal(readFileSync(file, "utf8"), original);
+            enable();
+            assert.deepEqual(t.pending(), { errors: 0, counters: 0, events: 0 });
+          });
+          disable();
+        });
+      } else {
+        const rename = fs.renameSync;
+        const hook = ctx.mock.method(fs, "renameSync", (from: fs.PathLike, to: fs.PathLike) => {
+          if (to === file) throw new Error("queue unavailable");
+          rename(from, to);
+        });
+        try {
+          syncBuiltinESMExports();
+          assert.throws(() => e.db.tx(disable), /post-commit hook failed/);
+        } finally {
+          hook.mock.restore();
+          syncBuiltinESMExports();
+        }
+        assert.equal(readFileSync(file, "utf8"), original);
+        enable();
+      }
+      close();
+      const fresh = startTelemetry(await reopen(), { fetch: srv.fetch });
+      await fresh.flush();
+      assert.deepEqual(srv.got, []);
+      assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
+        errors: [], counters: {}, events: [], reconciledRevocations: { errors: 1, usage: 1 },
+      });
+      fresh.record({ event: "deck.open", deckName: "sample" });
+      const after = JSON.parse(readFileSync(file, "utf8"));
+      assert.notEqual(after.installId, JSON.parse(original).installId);
+      assert.notEqual(after.deckSalt, JSON.parse(original).deckSalt);
+    });
+  });
+}
+
+for (const category of ["errors", "counters", "events"]) {
+  test(`a stale ${category} acknowledgment leaves the new generation intact`, async (ctx) => {
+    const { e, file } = await queuedCollection(ctx);
+    await withEnv("1", async () => {
+      const started = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const now = Date.now();
+      const sent: number[] = [];
+      const t = startTelemetry(e, { now: () => now, fetch: async (_, init) => {
+        const batch = JSON.parse(init.body)[category];
+        sent.push(batch[0].count ?? batch.length);
+        started.resolve();
+        await resume.promise;
+        return { status: 200 };
+      } });
+      const record = (n: number) => {
+        for (let i = 0; i < n; i++) {
+          if (category === "errors") t.report({ kind: "error", message: "repeat" });
+          else if (category === "counters") t.count("market.open");
+          else t.record({ event: "screen.view" });
+        }
+      };
+      record(3);
+      const first = t.flush();
+      await started.promise;
+      const key = category === "errors" ? "errorReports" : "usageStats";
+      e.updateSettings({ privacy: { [key]: false } });
+      e.updateSettings({ privacy: { [key]: true } });
+      record(2);
+      resume.resolve();
+      assert.deepEqual(await first, { sentErrors: 0, sentCounters: 0, sentEvents: 0 });
+      assert.deepEqual(sent, [3]);
+      const queue = JSON.parse(readFileSync(file, "utf8"));
+      assert.equal(category === "errors" ? queue.errors[0]?.count : category === "counters" ? Object.values(queue.counters)[0] : queue.events.length, 2);
+      await t.flush();
+      assert.deepEqual(sent, [3, 2]);
+    });
+  });
+}
+
+test("two instances share one flush claim and recover an expired owner", async (ctx) => {
+  const { dir, e, file } = await queuedCollection(ctx);
+  const second = await open(dir);
+  try {
+    await withEnv("1", async () => {
+      const started = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      let calls = 0;
+      const fetch = async () => {
+        if (++calls === 1) {
+          started.resolve();
+          await resume.promise;
+        }
+        return { status: 200 };
+      };
+      const a = startTelemetry(e, { fetch });
+      const b = startTelemetry(second, { fetch });
+      a.report({ kind: "error", message: "once" });
+      const first = a.flush();
+      await started.promise;
+      const other = await b.flush();
+      resume.resolve();
+      await first;
+      assert.equal(calls, 1);
+      assert.equal(other.sentErrors, 0);
+      assert.equal(b.pending().errors, 0);
+      b.report({ kind: "error", message: "next" });
+      const queue = JSON.parse(readFileSync(file, "utf8"));
+      assert.equal(queue.flushClaim, undefined);
+      writeFileSync(file, JSON.stringify({ ...queue, flushClaim: { ownerId: "expired", expiresAt: 1 } }));
+      assert.equal((await b.flush()).sentErrors, 1);
+      assert.equal(calls, 2);
+    });
+  } finally {
+    second.close();
+  }
+});
+
+test("a concurrent opt-out cannot stamp a stale write with the new generation", async (ctx) => {
+  const { dir, e } = await queuedCollection(ctx);
+  const other = await open(dir);
+  try {
+    await withEnv("1", async () => {
+      const srv = fakeServer();
+      const t = startTelemetry(e, { fetch: srv.fetch });
+      const delayed: (() => void)[] = [];
+      ctx.mock.method(other.db, "afterCommit", (hook: () => void) => { delayed.push(hook); });
+      const settings = e.settings.bind(e);
+      ctx.mock.method(e, "settings", () => {
+        const stale = settings();
+        other.updateSettings({ privacy: { usageStats: false } });
+        return stale;
+      }, { times: 1 });
+      const counted = t.count("market.open");
+      other.updateSettings({ privacy: { usageStats: true } });
+      for (const hook of delayed) hook();
+      await t.flush();
+      assert.deepEqual(srv.got, []);
+      assert.equal(counted, false);
+    });
+  } finally {
+    other.close();
+  }
 });

@@ -95,7 +95,7 @@ const uploading = new Map<string, symbol>();
  * Turns Excalidraw's changes into scenes to save: skips changes that only move the view or the selection, puts
  * new pictures in the media first, and keeps the media names of pictures it already knows.
  */
-export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene) => void, id?: string) {
+export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene) => void, id?: string, onPrepare?: CanvasBoardProps["onPrepare"]) {
   const known = useRef<Record<string, { mimeType: string; media: string; created?: number }>>({ ...(initial?.files ?? {}) });
   const initialEls = useRef<string>(JSON.stringify((initial?.elements ?? []).filter((e) => !e.isDeleted).map((e) => [e.id, e.version, e.versionNonce])));
   const last = useRef<string>("");
@@ -116,35 +116,49 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
     if (first && elKey === initialEls.current) return;
     const commit = saveRef.current;
     const snapshot = JSON.parse(JSON.stringify(elements));
-    const finish = () => {
-      if (id) uploading.delete(id);
+    const scene = (): CanvasScene => {
       const files: CanvasScene["files"] = {};
       for (const file of used) if (known.current[file]) files[file] = known.current[file];
-      commit({ type: "excalidraw", version: 2, elements: snapshot, appState, files });
+      return { type: "excalidraw", version: 2, elements: snapshot, appState, files };
     };
-    if (!unknown.length) return finish();
+    if (id) uploading.delete(id);
+    if (!unknown.length) return commit(scene());
+    // Excalidraw can replace its file map before a detached retry runs.
+    const pictures = unknown.map((file) => [file, c.files[file]] as const);
+    const prepare = async () => {
+      for (const [file, f] of pictures) {
+        if (known.current[file]) continue;
+        if (!f?.dataURL) {
+          if (onPrepare) throw new Error(t("notes.editor.canvas.keepPictureError", { error: file }));
+          continue;
+        }
+        try {
+          known.current[file] = { mimeType: f.mimeType, media: await storePicture(file, f.mimeType, f.dataURL), created: f.created };
+        } catch (e) {
+          if (onPrepare) throw e;
+          toast.error(t("notes.editor.canvas.keepPictureError", { error: (e as Error).message }));
+        }
+      }
+      return scene();
+    };
+    // The embedded writer must own the snapshot before the first media read.
+    if (onPrepare) return onPrepare(prepare);
     const ticket = Symbol();
     if (id) uploading.set(id, ticket);
     pending.current = pending.current.then(async () => {
       if (id && uploading.get(id) !== ticket) return;
-      for (const file of unknown) {
-        if (known.current[file]) continue;
-        const f = c.files[file];
-        if (!f?.dataURL) continue;
-        try {
-          known.current[file] = { mimeType: f.mimeType, media: await storePicture(file, f.mimeType, f.dataURL), created: f.created };
-        } catch (e) {
-          toast.error(t("notes.editor.canvas.keepPictureError", { error: (e as Error).message }));
-        }
-      }
-      if (!id || uploading.get(id) === ticket) finish();
+      const ready = await prepare();
+      if (id && uploading.get(id) !== ticket) return;
+      if (id) uploading.delete(id);
+      commit(ready);
     });
-  }, [id]);
+  }, [id, onPrepare]);
 }
 
 export interface CanvasBoardProps {
   scene: CanvasScene;
   onChange(s: CanvasScene): void;
+  onPrepare?(prepare: () => Promise<CanvasScene>): void;
   /** File name for image exports. */
   name?: string;
   className?: string;
@@ -178,7 +192,7 @@ export function CanvasBoard(props: CanvasBoardProps) {
     // The scene is only read once: after that Excalidraw owns it and reports changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const saver = useSceneSaver(props.scene, props.onChange, props.canvasId ?? props.stateKey);
+  const saver = useSceneSaver(props.scene, props.onChange, props.canvasId ?? props.stateKey, props.onPrepare);
   if (failed) return (
     <div role="alert" className="note-canvas-loading gap-3">
       {t("shell.errorBoundary.title")}

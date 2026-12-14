@@ -1,6 +1,8 @@
-// Shapes and validation for the settings page. Mirrors `Settings` in src/core/engine.ts
-// and `AiSettings` in src/core/ai.ts.
-import type { AcpAgentDef } from "../../../src/core/acp-agents.ts";
+import type {
+  AiSettings, AnthropicProvider, ChatGptProvider, ChatProvider, EtudeCloudProvider,
+  OpenAiChatProvider, SettingsDraft, SettingsResponse,
+} from "../../../src/core/settings-contract.ts";
+export type * from "../../../src/core/settings-contract.ts";
 import {
   aiProviderId,
   DIRECT_PROVIDERS,
@@ -26,134 +28,12 @@ export {
   type LocalServerPreset,
 } from "../../../src/core/ai-providers.ts";
 
-export interface DecisionProvider {
-  kind: "openrouter-decisions" | "etude-cloud" | "llm";
-  url?: string;
-  model?: string;
-  apiKeyEnv?: string;
-  server?: string;
-  timeoutMs?: number;
-}
-
-export interface OpenAiChatProvider {
-  kind: "openai-chat";
-  url: string;
-  model: string;
-  apiKeyEnv?: string;
-  timeoutMs?: number;
-  vision?: boolean;
-  temperature?: number;
-}
-
-export interface AnthropicProvider {
-  kind: "anthropic";
-  url?: string;
-  model: string;
-  apiKeyEnv?: string;
-  timeoutMs?: number;
-  vision?: boolean;
-  temperature?: number;
-  maxTokens?: number;
-}
-
-/** The user's ChatGPT plan, through the Responses API. No API key. */
-export interface ChatGptProvider {
-  kind: "chatgpt";
-  model: string;
-  baseUrl?: string;
-  timeoutMs?: number;
-  vision?: boolean;
-}
-
-/** Etude's hosted AI credits proxy. No API key; uses the signed-in Etude account. */
-export interface EtudeCloudProvider {
-  kind: "etude-cloud";
-  model?: string;
-  server?: string;
-  timeoutMs?: number;
-  vision?: boolean;
-  temperature?: number;
-}
-
-export type ChatProvider = OpenAiChatProvider | AnthropicProvider | ChatGptProvider | EtudeCloudProvider;
-
 export const CHATGPT_DEFAULT_MODEL = "gpt-6.1-sol";
 
 export const isOpenAiChat = (p: ChatProvider | null | undefined): p is OpenAiChatProvider => p?.kind === "openai-chat";
 export const isAnthropic = (p: ChatProvider | null | undefined): p is AnthropicProvider => p?.kind === "anthropic";
 export const isChatGpt = (p: ChatProvider | null | undefined): p is ChatGptProvider => p?.kind === "chatgpt";
 export const isEtudeCloud = (p: ChatProvider | null | undefined): p is EtudeCloudProvider => p?.kind === "etude-cloud";
-
-export interface AiSettings {
-  /** Device-local capabilities, independent of saved providers and profiles. */
-  assistantEnabled?: boolean;
-  gradingEnabled?: boolean;
-  floatingAsk?: boolean;
-  decision: DecisionProvider | null;
-  feedback: ChatProvider | null;
-  vision: ChatProvider | null;
-  autoFeedback: "ai-graded" | "wrong-or-partial" | "always" | "never";
-  language: string;
-  /** Optional local OpenAI-compatible server URL (Ollama, LM Studio, llama.cpp / vLLM) for Ask Etude. */
-  localUrl?: string;
-  /** The in-app assistant's default model ref (etude:…, chatgpt:…, anthropic:…, openai:…, gemini:…, openrouter:…, local:…, custom:…); null uses the feedback model. */
-  agent?: { model: string | null; effort?: string };
-  /** External agents over ACP, used as `agent:<id>`. */
-  agents?: AcpAgentDef[];
-}
-
-export interface SettingsDraft {
-  ai: AiSettings;
-  dayStartHour: number;
-  learnAheadMinutes: number;
-  newPerDay: number;
-  reviewsPerDay: number;
-  desiredRetention: number;
-  learningSteps: string[];
-  relearningSteps: string[];
-  newOrder: "added" | "added-desc" | "random" | "deck";
-  reviewOrder: "due" | "retrievability" | "retrievability-desc" | "random";
-  newMix: "mix" | "first" | "last";
-  burySiblings: boolean;
-  buryReviewSiblings: boolean;
-  newCardsIgnoreReviewLimit: boolean;
-  leechThreshold: number;
-  leechAction: "tag" | "suspend";
-  maxAnswerSeconds: number;
-  audioAutoplay: boolean;
-  showButtonIntervals: boolean;
-  showRemainingCount: boolean;
-  showCardTimer: boolean;
-  spaceAnswersCard: boolean;
-  audioInterruptOnAnswer: boolean;
-  minimalReviewChrome: boolean;
-}
-
-/** First-run setup. `level` only changes what setup itself offers. */
-export type OnboardingLevel = "simple" | "standard" | "tinker";
-export interface Onboarding {
-  done: boolean;
-  level: OnboardingLevel;
-}
-
-export interface SettingsResponse extends SettingsDraft {
-  isFreshInstall: boolean;
-  itemEditReady: boolean;
-  feedbackReady: boolean;
-  onboarding?: Onboarding;
-  keyStatus: Record<string, boolean>;
-  dbPath: string;
-  mediaDir: string;
-  version?: string;
-  defaults?: SettingsDraft;
-}
-
-export interface TestResult {
-  verdict?: { verdict: string; score: number; confidence?: number; model: string; ms: number; cost?: number; credits?: number };
-  verdictError?: string;
-  feedback?: { feedback: string; model: string; ms: number; cost?: number; credits?: number };
-  feedbackError?: string;
-}
 
 export const draftOf = (s: Partial<SettingsResponse | SettingsDraft> & { ai: AiSettings; dayStartHour: number; learnAheadMinutes: number }): SettingsDraft => ({
   ai: structuredClone(s.ai),

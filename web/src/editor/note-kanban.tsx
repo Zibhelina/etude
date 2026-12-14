@@ -7,7 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { toast } from "sonner";
 import { ArrowUpRight, Folder, KanbanSquare } from "lucide-react";
 import { api, ApiError, type KanbanBoard, type Note, type NoteSummary } from "@/lib/api";
-import { jsonFetch } from "@/lib/http";
+import { createEditorWriters, saveEditorPatch } from "@/lib/local-save";
+import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { t as tr, useI18n } from "@/lib/i18n";
@@ -31,6 +32,15 @@ export interface KanbanEmbedOptions {
 }
 
 const SAVE_MS = 500;
+
+const writers = createEditorWriters<KanbanBoard, Note>({
+  delay: SAVE_MS,
+  error: (error) => toast.error(tr("notes.editor.kanban.saveError", { error: error.message })),
+  save: (id, board, base, keepalive) => saveBoardPatch(id, { board }, (current) =>
+    saveEditorPatch(id, { ...current, base }, keepalive, api.updateNote, ApiError)),
+  saved: (note, board) => markBoardSaved(note.id, note.updated, note.board ?? board, board),
+});
+
 const noLinks: NoteLinkOptions = { pages: () => [], create: async (title) => ({ id: "", title, icon: null, path: "" }), open: () => {}, titleOf: () => null };
 const display = (n: { title: string }) => n.title.trim() || tr("notes.editor.common.untitled");
 
@@ -176,12 +186,7 @@ function Setup({ pageId, onMade, onPick, onCancel }: { pageId: string | null; on
 export function useBoardNote(id: string | null) {
   const [note, setNote] = useState<Note | null | "missing">(null);
   const me = useRef(Math.random().toString(36).slice(2));
-  const pending = useRef<KanbanBoard | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlight = useRef<Promise<void> | null>(null);
-  const keepaliveReq = useRef(false);
   const mounted = useRef(true);
-  const saving = useRef(false);
   const stamp = useRef<string | null>(null);
   const lastEdit = useRef(0);
   const loadSeq = useRef(0);
@@ -200,10 +205,9 @@ export function useBoardNote(id: string | null) {
           setNote("missing");
           return;
         }
-        if (pending.current || saving.current) {
-          setNote((cur) => (cur && cur !== "missing" ? { ...n, board: pending.current ?? cur.board } : { ...n, board: pending.current ?? n.board }));
-          return;
-        }
+        const writer = writers.get(id);
+        writer?.observe(n.updated);
+        if (writer?.pending && stamp.current) return;
         stamp.current = n.updated;
         if (n.board && !syncLatestBoard(n.id, n.board, n.updated)) {
           setNote({ ...n, board: latestBoard(n.id) ?? n.board });
@@ -214,90 +218,40 @@ export function useBoardNote(id: string | null) {
       .catch(() => mounted.current && seq === loadSeq.current && setNote("missing"));
   }, [id]);
   useEffect(load, [load]);
-  const flush = useCallback(
-    (opts?: { keepalive?: boolean }): Promise<void> => {
-      if (timer.current) {
-        clearTimeout(timer.current);
-        timer.current = null;
-      }
-      if (opts?.keepalive) keepaliveReq.current = true;
-      if (inFlight.current) return inFlight.current;
-      if (!pending.current || !id) return Promise.resolve();
-      const targetId = id;
-      saving.current = true;
-      let run: Promise<void> | null = null;
-      run = (async () => {
-        try {
-          while (pending.current) {
-            const b = pending.current;
-            pending.current = null;
-            const useKeepalive = keepaliveReq.current;
-            keepaliveReq.current = false;
-            try {
-              const n = await saveBoardPatch(targetId, { board: b }, async (patch) => {
-                if (useKeepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
-                  const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(targetId)}`, patch, { keepalive: true });
-                  if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
-                  return data as Note;
-                }
-                return api.updateNote(targetId, patch);
-              });
-              if (!n) continue;
-              stamp.current = n.updated;
-              loadSeq.current++;
-              if (!pending.current) {
-                if (markBoardSaved(targetId, n.updated, n.board ?? b, b) && mounted.current) {
-                  setNote((cur) => (cur && cur !== "missing" ? { ...cur, updated: n.updated, board: n.board ?? b } : cur));
-                }
-              }
-            } catch (e) {
-              if (!pending.current) {
-                pending.current = b;
-                toast.error(tr("notes.editor.kanban.saveError", { error: (e as Error).message }));
-                break;
-              }
-              toast.error(tr("notes.editor.kanban.saveError", { error: (e as Error).message }));
-              if (timer.current) break;
-            }
-          }
-        } finally {
-          if (inFlight.current === run) inFlight.current = null;
-          saving.current = false;
-        }
-      })();
-      inFlight.current = run;
-      return run;
-    },
-    [id],
-  );
+  const flush = useCallback((opts?: { keepalive?: boolean }) => writers.get(id)?.flush(opts) ?? Promise.resolve(), [id]);
   useEffect(() => {
     mounted.current = true;
+    if (!id) return;
+    const detach = writers.attach(id, (saved) => {
+      stamp.current = saved.updated;
+      loadSeq.current++;
+      setNote(saved);
+    });
     const onUnload = () => void flush({ keepalive: true });
     const onVisibility = () => {
       if (document.visibilityState === "hidden") void flush({ keepalive: true });
     };
     window.addEventListener("pagehide", onUnload);
-    window.addEventListener("beforeunload", onUnload);
+    if (!isLocal()) window.addEventListener("beforeunload", onUnload);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       mounted.current = false;
       window.removeEventListener("pagehide", onUnload);
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("visibilitychange", onVisibility);
-      void flush({ keepalive: true });
+      onUnload();
+      detach();
     };
-  }, [flush]);
+  }, [flush, id]);
   const change = useCallback(
     (b: KanbanBoard) => {
       loadSeq.current++;
       setNote((cur) => (cur && cur !== "missing" ? { ...cur, board: b } : cur));
-      pending.current = b;
+      if (stamp.current) writers.get(id)?.queue(stamp.current, () => b);
       lastEdit.current = Date.now();
       if (id) kanbanChanged(id, b, me.current, { updated: stamp.current, dirty: true });
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), SAVE_MS);
     },
-    [flush, id],
+    [id],
   );
   // Another place in this window changed it: follow. Coming back to the window: read it again (the CLI, an agent).
   useEffect(() => {
@@ -305,7 +259,10 @@ export function useBoardNote(id: string | null) {
       const d = (e as CustomEvent).detail as { id: string; board: KanbanBoard; from: string };
       if (d.id === id && d.from !== me.current) setNote((cur) => (cur && cur !== "missing" ? { ...cur, board: d.board } : cur));
     };
-    const back = () => document.visibilityState === "visible" && !pending.current && !saving.current && Date.now() - lastEdit.current > 1500 && load();
+    const back = () => {
+      const writer = writers.get(id);
+      if (document.visibilityState === "visible" && !writer?.pending && !writer?.inFlight.current && Date.now() - lastEdit.current > 1500) load();
+    };
     window.addEventListener(KANBAN_CHANGED, h);
     window.addEventListener("focus", back);
     return () => {

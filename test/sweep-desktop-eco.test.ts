@@ -136,8 +136,8 @@ test("locale resolution honors script before region and ignores extension subtag
 
 test("installed CLI can load both shared widget modules under node_modules", (t) => {
   const dir = join(scratch(t), "node_modules", "etude");
-  for (const path of ["bin", "web/src/lib", "src/cli"]) mkdirSync(join(dir, path), { recursive: true });
-  const shared = ["web/src/lib/widget-ui-css.ts", "web/src/lib/etude-widgets-runtime.ts"];
+  for (const path of ["bin", "src/shared", "web/src/lib", "src/cli"]) mkdirSync(join(dir, path), { recursive: true });
+  const shared = ["src/shared/widget-ui-css.ts", "src/shared/etude-widgets-runtime.ts", "web/src/lib/widget-ui-css.ts", "web/src/lib/etude-widgets-runtime.ts"];
   for (const path of ["package.json", "bin/etude.js", ...shared]) copyFileSync(join(root, path), join(dir, path));
   writeFileSync(join(dir, "src/cli/main.ts"), shared.map(path => `import "../../${path}";`).join("\n"));
   const run = spawnSync(process.execPath, ["bin/etude.js"], { cwd: dir, encoding: "utf8" });

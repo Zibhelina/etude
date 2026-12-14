@@ -1,5 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as React from "react";
+import { createRoot } from "react-dom/client";
+import { transformSync } from "rolldown/experimental";
+import { JSDOM } from "jsdom";
 import { NoteSaver, isRetryableSaveError, type SaveRequestOptions, type SaveState } from "../web/src/lib/note-saver.ts";
 
 type FakeNote = { id: string; updated: string; title?: string; doc?: string; content?: string };
@@ -430,3 +435,194 @@ test("fileConflict hook handles local file 409 and repending updates queued patc
   assert.equal(saver.busy(), false);
 });
 
+
+test("flush reports the failed write, preserves its patch and only reports saved after recovery", async () => {
+  const error = httpError(503);
+  let offline = true;
+  const saved: FakeNote[] = [];
+  const saver = new NoteSaver<FakeNote, FakePatch>({
+    save: async (id, patch) => {
+      if (offline) throw error;
+      return { id, updated: "v2", ...patch };
+    },
+    onSaved: (note) => saved.push(note),
+  });
+  saver.setTarget("a");
+  saver.queue({ title: "Draft", doc: "first" });
+  assert.deepEqual(await saver.flush(), { ok: false, status: "failed", error });
+  assert.equal(saver.state, "error");
+  assert.equal(saved.length, 0);
+  saver.queue({ doc: "latest" });
+  assert.deepEqual(saver.pendingPatch("a"), { title: "Draft", doc: "latest" });
+  offline = false;
+  assert.deepEqual(await saver.flush(), { ok: true, status: "saved" });
+  assert.deepEqual(saved, [{ id: "a", updated: "v2", title: "Draft", doc: "latest" }]);
+  assert.equal(saver.pendingPatch("a"), undefined);
+  assert.deepEqual(await saver.flush(), { ok: true, status: "clean" });
+});
+
+test("a concurrent edit leaves a joined flush pending until its own write completes", async () => {
+  const gate = deferred<FakeNote>();
+  const saver = new NoteSaver<FakeNote, FakePatch>({ save: () => gate.promise });
+  saver.setTarget("a");
+  saver.queue({ title: "Title", doc: "first" });
+  const run = saver.flush();
+  const joined = saver.flush();
+  saver.queue({ doc: "second" });
+  assert.deepEqual(saver.pendingPatch("a"), { title: "Title", doc: "second" });
+  gate.resolve({ id: "a", updated: "v1" });
+  for (const result of await Promise.all([run, joined])) assert.deepEqual(result, { ok: false, status: "pending" });
+  assert.deepEqual(await saver.flush(), { ok: true, status: "saved" });
+});
+
+async function recoveryWorkspace(t: import("node:test").TestContext) {
+  const { window } = new JSDOM("<main></main>");
+  const previous = Object.getOwnPropertyDescriptors(globalThis);
+  const globals = {
+    window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    ...Object.fromEntries(["Node", "NodeFilter", "HTMLElement", "HTMLInputElement", "MutationObserver", "CustomEvent", "getComputedStyle"].map((key) => [key, window[key]])),
+  };
+  Object.assign(globalThis, globals);
+  const root = createRoot(window.document.querySelector("main")!);
+  t.after(async () => {
+    await React.act(() => root.unmount());
+    window.close();
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  });
+  const path = "../web/src/pages/notes/note-write-coordinator.ts";
+  const { createNoteWriteCoordinator } = await import(path);
+  return { window, root, createNoteWriteCoordinator };
+}
+
+test("a detached writer keeps the unload guard after exhausting retries until explicit discard", async (t) => {
+  const { window, createNoteWriteCoordinator } = await recoveryWorkspace(t);
+  const exhausted = Promise.withResolvers<void>();
+  const client = { changed: () => {}, onSaved: () => assert.fail("unexpected acknowledgement"), getHooks: () => undefined };
+  let attempts = 0;
+  const writes = createNoteWriteCoordinator({
+    retryMs: 1,
+    save: async () => {
+      if (++attempts === 3) exhausted.resolve();
+      throw httpError(503);
+    },
+  });
+  const detach = writes.attach("draft", client);
+  writes.queue("draft", { content: "retained" }, client, { id: "draft", content: "old" });
+  detach();
+  assert.equal(writes.discardFailed("draft"), false);
+  await exhausted.promise;
+  await writes.writing("draft");
+  assert.equal(attempts, 3);
+  assert.equal(writes.recover("draft").content, "retained");
+  assert.equal(writes.failedDetachedDrafts()[0].copyText(), "retained");
+  const unload = () => window.dispatchEvent(new window.Event("beforeunload", { cancelable: true }));
+  assert.equal(unload(), false);
+  await writes.writing("draft");
+  assert.equal(writes.discardFailed("draft"), true);
+  assert.equal(writes.recover("draft"), undefined);
+  assert.equal(unload(), true);
+});
+
+test("detached 404 drafts expose retry and backup until explicitly discarded, never while mounted", async (t) => {
+  const { window, createNoteWriteCoordinator } = await recoveryWorkspace(t);
+  let attempts = 0, changes = 0, held = false;
+  const discarded: string[] = [];
+  const client = { changed() {}, onSaved() {}, getHooks() {}, onDiscard: (id: string) => discarded.push(id) };
+  const writes = createNoteWriteCoordinator({
+    holdReload: () => {
+      held = true;
+      return () => { held = false; };
+    },
+    save: async () => { attempts++; throw httpError(404, "Missing page"); },
+  });
+  const unsubscribe = writes.subscribe(() => { changes++; });
+  const detach = writes.attach("gone", client);
+  writes.queue("gone", { content: "backup 📝" }, client, { id: "gone", title: "Lost page", content: "old" });
+  await writes.flushTarget("gone");
+  assert.deepEqual(writes.failedDetachedDrafts(), []);
+  assert.equal(writes.discardFailed("gone"), false);
+  detach();
+  await writes.writing("gone");
+  const [draft] = writes.failedDetachedDrafts();
+  assert.equal(draft.id, "gone");
+  assert.equal(draft.title, "Lost page");
+  assert.equal(draft.error, "Missing page");
+  assert.equal(draft.copyText(), "backup 📝");
+  assert.ok(changes > 0);
+  const before = attempts;
+  assert.equal((await writes.flushTarget(draft.id)).status, "failed");
+  assert.equal(attempts, before + 1);
+  assert.equal((await writes.flushAll()).get("gone").ok, false);
+  assert.ok(held);
+  const unload = () => window.dispatchEvent(new window.Event("beforeunload", { cancelable: true }));
+  assert.equal(unload(), false);
+  await writes.writing("gone");
+  const close = writes.attach("gone", client);
+  assert.equal(writes.discardFailed(draft.id), false);
+  assert.deepEqual(writes.failedDetachedDrafts(), []);
+  close();
+  await writes.writing("gone");
+  assert.equal(writes.failedDetachedDrafts()[0].copyText(), "backup 📝");
+  unsubscribe();
+  const last = changes;
+  assert.equal(writes.discardFailed(draft.id), true);
+  assert.equal(changes, last);
+  assert.deepEqual(discarded, ["gone"]);
+  assert.deepEqual(writes.failedDetachedDrafts(), []);
+  assert.equal((await writes.flushAll()).size, 0);
+  assert.equal(held, false);
+  assert.ok(unload());
+});
+
+test("recovery bar retries and copies a closed rich draft and requires confirmation to discard", async (t) => {
+  const { window, root, createNoteWriteCoordinator } = await recoveryWorkspace(t);
+  let attempts = 0, copied = "";
+  const writes = createNoteWriteCoordinator({
+    save: async () => { attempts++; throw httpError(404); },
+  });
+  const { AlertDialog } = await import("radix-ui");
+  const source = readFileSync(new URL("../web/src/pages/notes.tsx", import.meta.url), "utf8");
+  const bar = source.slice(source.indexOf("function DraftRecovery("), source.indexOf("export function NotesPage("));
+  const js = transformSync("notes.tsx", bar, { lang: "tsx", jsx: { runtime: "classic" } }).code;
+  const bindings = {
+    React, useSyncExternalStore: React.useSyncExternalStore, notebookWrites: writes, Action: "button",
+    AlertDialog: AlertDialog.Root, AlertDialogTrigger: AlertDialog.Trigger, AlertDialogContent: AlertDialog.Content,
+    AlertDialogHeader: "header", AlertDialogTitle: AlertDialog.Title, AlertDialogDescription: AlertDialog.Description,
+    AlertDialogFooter: "footer", AlertDialogCancel: AlertDialog.Cancel, AlertDialogAction: AlertDialog.Action,
+    tr: (key: string) => key, toast: { success() {}, error: assert.fail },
+    navigator: { clipboard: { writeText: async (text: string) => { copied = text; } } },
+  };
+  const Recovery = Function(...Object.keys(bindings), js + "\nreturn DraftRecovery")(...Object.values(bindings));
+  const click = async (key: string) => {
+    const button = [...window.document.querySelectorAll("button")].find((el) => el.textContent === key);
+    assert.ok(button, key);
+    await React.act(async () => button.click());
+  };
+  const client = { changed() {}, onSaved() {}, getHooks() {} };
+  const detach = writes.attach("rich", client);
+  const other = writes.attach("rich", { ...client });
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Unsent" }] }] };
+  writes.queue("rich", { doc: () => doc }, client, { id: "rich", title: "Rich page" });
+  await React.act(() => root.render(React.createElement(Recovery)));
+  await React.act(async () => { other(); await writes.writing("rich"); });
+  assert.equal(writes.discardFailed("rich"), false);
+  assert.equal(window.document.querySelector("[data-draft-recovery]"), null);
+  await React.act(async () => { detach(); await writes.writing("rich"); });
+  assert.match(window.document.body.textContent!, /Rich page/);
+  const before = attempts;
+  await click("notes.database.retry");
+  assert.equal(attempts, before + 1);
+  await click("notes.database.copy");
+  assert.deepEqual(JSON.parse(copied), { doc });
+  await click("editor.common.discard");
+  assert.ok(writes.has("rich"));
+  await click("notes.common.cancel");
+  assert.ok(writes.has("rich"));
+  await click("editor.common.discard");
+  await click("compose.discardAction");
+  assert.equal(writes.has("rich"), false);
+  assert.equal(window.document.querySelector("[data-draft-recovery]"), null);
+});

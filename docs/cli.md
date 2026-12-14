@@ -218,6 +218,14 @@ These work on every command, before or after the command words.
 
 ### Command tree
 
+- **telemetry**: Inspect telemetry permissions and classify traffic on this device (`etude telemetry` alone runs `status`)
+  - [`telemetry status`](#telemetry-status) Show the effective traffic class, its source, the saved mode and the privacy switches.
+  - [`telemetry reset-id`](#telemetry-reset-id) Rotate the anonymous install ID and deck hash salt and drop queued usage events.
+  - [`telemetry internal`](#telemetry-internal) Mark this device's traffic as internal (on) or production (off).
+- **speech**: Discover speech models, transcribe audio and read text aloud (`etude speech` alone runs `models`)
+  - [`speech models`](#speech-models) List transcription and speech models, voices and key availability.
+  - [`speech transcribe`](#speech-transcribe) Transcribe a base64 audio clip. Use - to read base64 from stdin.
+  - [`speech speak`](#speech-speak) Read text aloud and return base64 audio.
 - **deck**: Decks: the tree, settings inheritance, presets, description and grading instructions (`etude deck` alone runs `list`)
   - [`deck list`](#deck-list) The deck tree with due counts.
   - [`deck faces`](#deck-faces) The faces of the cards in a deck and its subdecks, with the types that make each and how many are new: what `newPerFace` can limit.
@@ -663,6 +671,164 @@ These work on every command, before or after the command words.
   - [`search`](#search) Find cards with the search language (one row per card). Same as `etude card list`.
   - [`commands`](#commands) The catalog of every command: args, flags with types and defaults, examples, whether it writes. JSON for agents.
   - [`version`](#version) Print the Etude version.
+
+## telemetry
+
+Inspect telemetry permissions and classify traffic on this device.
+
+### etude telemetry status
+
+<a id="telemetry-status"></a>
+
+Show the effective traffic class, its source, the saved mode and the privacy switches.
+
+An explicit override takes precedence over ETUDE_TRAFFIC or ETUDE_TELEMETRY_MODE, then automated tests, then the device mode. The default is production. The CLI never starts telemetry.
+
+```
+etude telemetry status
+```
+
+*read-only*
+
+Output: { traffic, source, persisted, allowed, errorReports, usageStats }
+
+```sh
+etude telemetry
+etude telemetry status
+```
+
+### etude telemetry reset-id
+
+<a id="telemetry-reset-id"></a>
+
+Rotate the anonymous install ID and deck hash salt and drop queued usage events.
+
+When usage stats are disabled, no ID is created. A dry run reports whether a reset would take place without touching the queue.
+
+```
+etude telemetry reset-id [flags]
+```
+
+*writes · `--dry-run`*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { ok, reset, installId?, reason? } or { dryRun, ok, wouldReset, reason? }
+
+```sh
+etude telemetry reset-id
+etude telemetry reset-id --dry-run
+```
+
+### etude telemetry internal
+
+<a id="telemetry-internal"></a>
+
+Mark this device's traffic as internal (on) or production (off).
+
+The mode stays in $ETUDE_HOME/telemetry-mode.json. It does not sync or change privacy switches. A dry run previews the resulting mode without writing it.
+
+```
+etude telemetry internal <state> [flags]
+```
+
+*writes · `--dry-run` · no database*
+
+| Argument | Description |
+| --- | --- |
+| `state` | on or off |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { traffic, source, persisted, dryRun }
+
+```sh
+etude telemetry internal on
+etude telemetry internal off --dry-run
+etude telemetry internal off
+```
+
+## speech
+
+Discover speech models, transcribe audio and read text aloud.
+
+### etude speech models
+
+<a id="speech-models"></a>
+
+List transcription and speech models, voices and key availability.
+
+```
+etude speech models
+```
+
+*read-only*
+
+Output: { stt: { hasKey, keys, models }, tts: { hasKey, models } }
+
+```sh
+etude speech models
+```
+
+### etude speech transcribe
+
+<a id="speech-transcribe"></a>
+
+Transcribe a base64 audio clip. Use - to read base64 from stdin.
+
+```
+etude speech transcribe <data> [flags]
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `data` | Base64 audio or - for stdin. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--model <VALUE>` | string | Model ID from `speech models`. |
+| `--audio-format <wav\|mp3\|m4a\|webm\|ogg\|aac\|flac>` | string | Audio format (default wav). |
+| `--local-url <VALUE>` | string | Loopback HTTP endpoint for local/custom. |
+| `--local-model <VALUE>` | string | Model name for local/custom. |
+
+Output: { text, model? }
+
+```sh
+etude speech transcribe - --audio-format wav --model local/voxtype
+```
+
+### etude speech speak
+
+<a id="speech-speak"></a>
+
+Read text aloud and return base64 audio.
+
+```
+etude speech speak <text> [flags]
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `text` | Text to speak or - for stdin. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--model <VALUE>` | string | Model ID from `speech models`. |
+| `--voice <VALUE>` | string | Voice supported by the selected model. |
+
+Output: { audio: base64, contentType }
+
+```sh
+etude speech speak "Welcome back" --voice sarah
+```
 
 ## deck
 

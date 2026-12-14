@@ -12,11 +12,14 @@ import { I18nProvider, startI18n } from "@/lib/i18n";
 import { startStoreKit } from "@/lib/storekit";
 import { startViewRemote } from "@/lib/view-remote";
 import { startTelemetry } from "@/lib/telemetry";
+import { syncBrowserTrafficFromUrl } from "@/lib/traffic";
 import { startActivity } from "@/lib/activity";
 import { startScrollbars } from "@/lib/scrollbar";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { applyDevice } from "@/lib/device";
 import { startLiveReload } from "@/lib/live-reload";
+
+await syncBrowserTrafficFromUrl();
 
 // Phone or desktop, decided once for the session (lib/device.ts); CSS reads it from <html data-device>.
 applyDevice();

@@ -53,7 +53,7 @@ test("Notebook quotes and callouts use hairlines, not left accent bars", () => {
 });
 
 test("Widget component rules use defined tokens rather than literal hex colors", () => {
-  const file = "web/src/lib/widget-ui-css.ts", source = read(file);
+  const file = "src/shared/widget-ui-css.ts", source = read(file);
   const defined = new Set([...source.matchAll(/(--ew-[\w-]+)\s*:/g)].map((m) => m[1]));
   for (const ref of source.matchAll(/var\(\s*(--ew-[\w-]+)\s*\)/g)) {
     assert.ok(defined.has(ref[1]), `${file}:${line(source, ref.index)} define ${ref[1]} in the widget palette or supply a fallback`);

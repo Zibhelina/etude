@@ -2,7 +2,8 @@
 // streaks, heatmap, retention, forecast, scheduler breakdowns, and per-card practice time series.
 import { date_diff } from "ts-fsrs";
 import type { Db, Row } from "./db.ts";
-import type { StudyScope } from "./engine.ts";
+import type { StudyScope } from "./engine-contracts.ts";
+import type { QueueScope } from "./queue-source.ts";
 import type { CardRow, CardTypeDef, Deck, Grade, MetricSpec, PresetConfig, SchedulerDef } from "./model.ts";
 import * as sched from "./scheduler.ts";
 import { FSRS } from "./schedulers.ts";
@@ -22,7 +23,7 @@ export interface StatsHost {
   dueByDay(deck: string, type: string, cache?: Map<string, boolean>): boolean;
   type(id: string): CardTypeDef;
   titleOf(typeId: string, fields: Record<string, unknown>, opts?: { private?: boolean }): string;
-  scopeWhere(scope: StudyScope): { where: string; params: any[]; cfg: PresetConfig; deck?: string };
+  scopeWhere(scope: StudyScope): QueueScope;
 }
 
 const now = () => new Date();

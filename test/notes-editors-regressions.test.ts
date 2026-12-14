@@ -734,7 +734,7 @@ test("Editor & Notes UI regression guards stay intact across allowlisted files",
   assert.match(views, /setLook\(note\.look \?\? \{\}\)/);
   assert.match(views, /latestBoard\(note\.id,\s*note\.updated\)/);
 
-  const notes = read("pages/notes.tsx");
+  const notes = read("pages/notes/note-pane.tsx") + read("pages/notes/use-pane-document.ts");
   assert.match(notes, /editGen\.current/);
   assert.match(notes, /saver\.queue\(patch,\s*id\)/);
   assert.match(notes, /queueSave\(shown\.id,\s*\{\s*icon\s*\}\)/);

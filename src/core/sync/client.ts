@@ -5,7 +5,8 @@ import { dirname, join, resolve, sep } from "node:path";
 import type { Etude } from "../engine.ts";
 import { bootstrap, drain, install, localEvent, receive, rowFor, rows, type Change } from "./log.ts";
 import { changePassword as rewrapPassword, createVault, decryptBlob, decryptEvent, decryptSnapshotPart, encryptBlob, encryptEvent, encryptSnapshotPart, fromB64, generateVaultKey, protectVault, randomBytes, sha256Hex, syncKeys, toB64, unwrapWithPassword, unwrapWithRecovery, type SyncKeys } from "./crypto.ts";
-import { CloudTransport, FolderTransport, type Transport } from "./transport.ts";
+import { CloudTransport } from "./cloud.ts";
+import { FolderTransport, type Transport } from "./transport.ts";
 import { projectChanges, projectionPending } from "./project.ts";
 import { finishSnapshot, mergeSnapshotPart, PART_REGISTERS, snapshotParts } from "./snapshot.ts";
 import { accountFor, DEFAULT_CLOUD, secondStepBody, secondStepFrom, signInCode, type PendingSecondStep } from "../account.ts";
@@ -172,7 +173,7 @@ export class SyncClient {
     });
     return this.status();
   }
-  private transport(c=this.config()):Transport {if(!c?.enabled)throw new Error("set up Sync first");if(c.kind==="folder")return new FolderTransport(c.folder!,this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device);const token=this.token();if(!token)throw new Error("sign in first");return new CloudTransport(c.server!,token);}
+  private transport(c=this.config()):Transport {if(!c?.enabled)throw new Error("set up Sync first");if(c.kind==="folder")return new FolderTransport(c.folder!,this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device);const token=this.token();if(!token)throw new Error("sign in first");return new CloudTransport(this.e,c.server!,token);}
   /** After setup with the account's token: learn whether the vault already has keys. */
   async probe() {
     const c=this.config();
@@ -186,7 +187,7 @@ export class SyncClient {
     } catch(e) {const cur=this.config();if(cur && sameDestination(cur,c) && cur.enabled===c.enabled)this.error=(e as Error).message;}
     return this.status();
   }
-  async signin(email:string) {const c=this.config();if(c?.kind!=="cloud")throw new Error("choose a Sync server first");await new CloudTransport(c.server!,"").json("/v1/auth/email/start",{email});this.updateFor(c,current=>this.set("config",{...current,email}));return this.status();}
+  async signin(email:string) {const c=this.config();if(c?.kind!=="cloud")throw new Error("choose a Sync server first");await new CloudTransport(this.e,c.server!,"").json("/v1/auth/email/start",{email});this.updateFor(c,current=>this.set("config",{...current,email}));return this.status();}
   /** Redeems the email's 6-digit code (with the address from `signin`) or the link's long token. */
   async verify(input:string) {
     const c=this.config();
@@ -196,7 +197,7 @@ export class SyncClient {
     const previous=this.token();
     let r:any;
     try {
-      r=await new CloudTransport(c.server!,previous??"").json("/v1/auth/email/verify",{
+      r=await new CloudTransport(this.e,c.server!,previous??"").json("/v1/auth/email/verify",{
         ...(code?{email:c.email,code}:{token:input.trim()}),
         deviceName:process.versions?.node?"Etude desktop":"Etude browser",
       });
@@ -215,7 +216,7 @@ export class SyncClient {
     if(!p||p.expires<Date.now())throw new Error("sign in by email again: the sign-in waiting for its second step expired");
     const previous=this.token();
     let r:any;
-    try { r=await new CloudTransport(c.server!,previous??"").json("/v1/auth/second-factor",secondStepBody(p.ticket,input)); }
+    try { r=await new CloudTransport(this.e,c.server!,previous??"").json("/v1/auth/second-factor",secondStepBody(p.ticket,input)); }
     catch(e) { if(["ticket_expired","too_many_attempts"].includes((e as any)?.code))this.updateFor(c,()=>this.dropPendingSecond());throw e; }
     return this.signedInWith(c,previous,r,true);
   }

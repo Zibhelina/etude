@@ -2,7 +2,7 @@
 // folded work rows, tool groups/rows, navigation rows, confirmation/permission cards,
 // background tasks bar, empty state, attachment chips, and the model picker.
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleDot, Copy, CornerDownRight, FileText, ImageIcon, Layers, ListChecks, Loader2, Package, Pencil, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Check, ChevronDown, Copy, CornerDownRight, FileText, Layers, ListChecks, Loader2, Pencil, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
 import { ReadAloudDialog } from "@/components/voice-dictation-dialog";
@@ -21,7 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useI18n } from "@/lib/i18n";
 import { agentProfileNote } from "@/lib/agent-profile-note";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
-import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
+import { citations, RichBlock, RichContext, RichMarkdown, SourceList, richSegments } from "@/components/agent-rich";
 import { Markdown } from "@/components/markdown";
 import { formatQuotedMessage, splitQuotedMessage } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
@@ -29,7 +29,7 @@ import { EtudexOruBrand } from "@/components/etudex-oru-brand";
 import { WinterOruBrand } from "@/components/winter-oru-logo";
 import { useComposerSnow } from "@/lib/winter";
 import { useMinimiFace } from "@/lib/minimi-face";
-import { agentApi, type AssistantContent, type Attachment, type BackgroundTask, type FileDiff, type Item, type Message, type ModelGroup, type PlanEntry, type ToolItem, type UserContent } from "@/lib/agent";
+import { agentApi, type AssistantContent, type BackgroundTask, type Item, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { navigate } from "@/lib/router";
 import { EtudeImg } from "@/lib/local-url";
 import { THEME_EVENT } from "@/lib/theme";
@@ -41,23 +41,22 @@ import { AgentAvatar } from "@/components/agent-avatar";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import {
   blocks,
-  diffCounts,
-  lineDiff,
-  planProgress,
-  type DiffLine,
-  fmtBytes,
   formatElapsed,
   modelLabel,
   pageLabel,
   previewList,
   splitEmphasis,
-  toolLabel,
-  toolVerb,
   undoSummary,
   type Block,
   type Live,
 } from "./helpers";
 import { foldWorkBlocks, type DisplaySegment } from "./work-fold";
+
+import { AttachmentChip } from "./attachment-chip";
+import { Chevron, PlanCard, RowShell, ToolGroup } from "./tool-rows";
+
+export { AttachmentChip };
+export { DiffView, PlanBar, PlanCard, ToolGroup, ToolRow } from "./tool-rows";
 
 const readableCache = new Map<string, string>();
 
@@ -391,53 +390,6 @@ export const EmptyStateLinks = memo(function EmptyStateLinks({ onPick, onFile, t
         );
       })}
     </div>
-  );
-});
-
-export const AttachmentChip = memo(function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { uploading: string; key: string }; conv?: string; onRemove?(): void }) {
-  const { t, fmtNumber } = useI18n();
-  const [zoom, setZoom] = useState(false);
-  if ("uploading" in a)
-    return (
-      <span className="flex h-7 max-w-full items-center gap-1.5 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2.5 text-xs text-muted-foreground">
-        <Loader2 className="size-3 animate-spin" />
-        <span className="truncate">{a.uploading}</span>
-      </span>
-    );
-  const Icon = a.kind === "image" ? ImageIcon : a.kind === "anki" ? Package : FileText;
-  const src = conv ? agentApi.attachmentUrl(conv, a.id) : null;
-  // A picture shows itself: a thumbnail that opens full size, before sending and after.
-  if (a.kind === "image" && src)
-    return (
-      <span data-agent-att="image" className="relative block size-16 shrink-0" title={a.name}>
-        <button type="button" onClick={() => setZoom(true)} aria-label={t("agent.attach.previewAria", { name: a.name })} className="block size-full cursor-zoom-in overflow-hidden rounded-xl border bg-background outline-ring focus-visible:outline-2">
-          <EtudeImg src={src} alt="" className="size-full object-cover" />
-        </button>
-        {onRemove && (
-          <button type="button" onClick={onRemove} aria-label={t("agent.attach.removeAria", { name: a.name })} className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground pointer-coarse:size-6">
-            <X className="size-3" />
-          </button>
-        )}
-        <Zoom open={zoom} src={src} alt={a.name} onClose={() => setZoom(false)} />
-      </span>
-    );
-  return (
-    <span className="flex h-7 max-w-full items-center gap-1.5 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] pr-1.5 pl-2.5 text-xs" title={a.name}>
-      <Icon className="size-3.5 text-muted-foreground" />
-      {a.kind === "pdf" && src ? (
-        <a href={src} target="_blank" rel="noopener noreferrer" className="max-w-40 truncate hover:underline">{a.name}</a>
-      ) : (
-        <span className="max-w-40 truncate">{a.name}</span>
-      )}
-      <span className="text-muted-foreground">{a.pages ? t("agent.attach.pagesShort", { count: a.pages, n: fmtNumber(a.pages) }) : fmtBytes(a.bytes)}</span>
-      {onRemove ? (
-        <button onClick={onRemove} aria-label={t("agent.attach.removeAria", { name: a.name })} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
-          <X className="size-3" />
-        </button>
-      ) : (
-        <span className="w-1" />
-      )}
-    </span>
   );
 });
 
@@ -1148,248 +1100,6 @@ export const WorkFold = memo(function WorkFold({ blocks: work, render, pending }
 });
 
 /** One leading-icon row: the shape tool groups and navigation rows share. */
-function RowShell({ icon, children, trailing, onClick, expanded }: { icon?: React.ReactNode; children: React.ReactNode; trailing?: React.ReactNode; onClick?(): void; expanded?: boolean }) {
-  const inner = (
-    <>
-      {icon && <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
-      <span className="flex min-w-0 flex-1 items-center gap-1.5">{children}</span>
-      {trailing}
-    </>
-  );
-  const cls = "-ml-1.5 flex h-7 w-[calc(100%+0.375rem)] min-w-0 items-center gap-2 rounded-[10px] px-1.5 text-left text-[13px] text-muted-foreground";
-  return onClick ? (
-    <button type="button" onClick={onClick} aria-expanded={expanded} className={cn(cls, "transition-colors hover:bg-accent/60 hover:text-foreground")}>
-      {inner}
-    </button>
-  ) : (
-    <div className={cls}>{inner}</div>
-  );
-}
-
-const Chevron = ({ open }: { open: boolean }) => <ChevronRight className={cn("size-3.5 shrink-0 transition-transform duration-200 ease-[var(--et-liquid-spring)]", open && "rotate-90")} />;
-
-export const ToolGroup = memo(
-  function ToolGroup({ tools, live }: { tools: ToolItem[]; live: boolean }) {
-    const { t, fmtNumber } = useI18n();
-    const [open, setOpen] = useState(false);
-    const current = tools.find((t) => t.status === "running");
-    if (current && live) {
-      return (
-        <RowShell icon={<Loader2 className="size-3.5 animate-spin" />}>
-          <span className="shrink-0">{toolVerb(current, true)}</span>
-          <code className="min-w-0 truncate font-mono text-xs text-foreground/75">{toolLabel(current)}</code>
-          <span className="shrink-0">…</span>
-        </RowShell>
-      );
-    }
-    if (tools.length === 1) return <ToolRow item={tools[0]} />;
-    const failed = tools.filter((t) => t.status === "error").length;
-    const denied = tools.filter((t) => t.status === "denied").length;
-    const icon = failed ? <X className="size-3.5 text-destructive" /> : <Check className="size-3.5" />;
-    return (
-      <div>
-        <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<Chevron open={open} />}>
-          <span className="truncate">
-            {t("agent.tools.steps", { count: tools.length, n: fmtNumber(tools.length) })}
-            {failed ? <span className="text-destructive"> · {t("agent.tools.failed", { count: failed, n: fmtNumber(failed) })}</span> : null}
-            {denied ? ` · ${t("agent.tools.notRun", { count: denied, n: fmtNumber(denied) })}` : null}
-          </span>
-        </RowShell>
-        <SmoothFold open={open}>
-          {() => (
-            <div className="mt-0.5 ml-[0.45rem] flex flex-col border-l pl-2.5">
-              {tools.map((tool) => (
-                <ToolRow key={tool.id} item={tool} />
-              ))}
-            </div>
-          )}
-        </SmoothFold>
-      </div>
-    );
-  },
-  (prev, next) => prev.live === next.live && prev.tools.length === next.tools.length && prev.tools.every((t, i) => t === next.tools[i]),
-);
-
-export const ToolRow = memo(function ToolRow({ item }: { item: ToolItem }) {
-  useI18n();
-  const [open, setOpen] = useState(false);
-  const Icon = item.status === "running" ? Loader2 : item.status === "denied" ? Ban : item.status === "error" ? X : Check;
-  const icon = <Icon className={cn("size-3.5", item.status === "running" && "animate-spin", item.status === "error" && "text-destructive")} />;
-  const body = (
-    <>
-      <span className="shrink-0">{toolVerb(item)}</span>
-      <code className="min-w-0 truncate font-mono text-xs text-foreground/75">{toolLabel(item)}</code>
-    </>
-  );
-  const diffs = item.diffs ?? [];
-  const diffEntries = useMemo(() => diffs.map((d) => ({ diff: d, lines: lineDiff(d.oldText, d.newText, 3, d.startLine ?? 1) })), [diffs]);
-  const extraOutput = useMemo(() => {
-    if (!item.output) return "";
-    if (!diffs.length) return item.output;
-    const placeholders = new Set(diffs.map((d) => `${d.path} changed`));
-    return item.output.split("\n").filter((l) => !placeholders.has(l)).join("\n").trim();
-  }, [item.output, diffs]);
-  if (!item.output && !diffs.length) return <RowShell icon={icon}>{body}</RowShell>;
-  return (
-    <div>
-      <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<>{diffEntries.length > 0 && <DiffCount entries={diffEntries} />}<Chevron open={open} /></>}>
-        {body}
-      </RowShell>
-      <SmoothFold open={open}>
-        {() =>
-          diffEntries.length ? (
-            <div className="mt-1 mb-1 flex flex-col gap-1.5">
-              {diffEntries.map(({ diff, lines }, i) => (
-                <DiffView key={`${diff.path}.${i}`} diff={diff} lines={lines} />
-              ))}
-              {extraOutput && (
-                <pre className="max-h-64 overflow-auto rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-3 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{extraOutput}</pre>
-              )}
-            </div>
-          ) : (
-            <pre className="mt-1 mb-1 max-h-64 overflow-auto rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-3 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{item.output}</pre>
-          )
-        }
-      </SmoothFold>
-    </div>
-  );
-});
-
-/** "+12 −3" for the files a step changed. */
-function DiffCount({ entries }: { entries: { diff: FileDiff; lines: DiffLine[] }[] }) {
-  const { added, removed } = useMemo(
-    () =>
-      entries.reduce(
-        (n, { lines }) => {
-          const c = diffCounts(lines);
-          return { added: n.added + c.added, removed: n.removed + c.removed };
-        },
-        { added: 0, removed: 0 },
-      ),
-    [entries],
-  );
-  return (
-    <span className="shrink-0 font-mono text-[11px] tabular-nums" data-agent-diff-count>
-      <span className="text-[var(--diff-add,oklch(0.6_0.15_150))]">+{added}</span> <span className="text-destructive">−{removed}</span>
-    </span>
-  );
-}
-
-/** One changed file: its path, then the changed lines with a little context, as a unified diff. */
-export function DiffView({ diff, lines: precomputed }: { diff: FileDiff; lines?: DiffLine[] }) {
-  const { t, fmtNumber } = useI18n();
-  const lines = useMemo(() => precomputed ?? lineDiff(diff.oldText, diff.newText, 3, diff.startLine ?? 1), [precomputed, diff.oldText, diff.newText, diff.startLine]);
-  const slash = Math.max(diff.path.lastIndexOf("/"), diff.path.lastIndexOf("\\"));
-  const counts = diffCounts(lines);
-  return (
-    <div className="overflow-hidden rounded-[14px] border border-[var(--et-tile-border)]" data-agent-diff={diff.path}>
-      <div className="flex min-w-0 items-center gap-2 border-b border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2.5 py-1 text-[12px]" title={diff.path}>
-        <span className="min-w-0 flex-1 truncate">
-          {slash >= 0 && <span className="text-muted-foreground">{diff.path.slice(0, slash + 1)}</span>}
-          <span className="font-medium text-foreground">{diff.path.slice(slash + 1)}</span>
-        </span>
-        {diff.oldText === null && <span className="shrink-0 text-[11px] text-muted-foreground">{t("agent.diff.newFile")}</span>}
-        <span className="shrink-0 font-mono text-[11px] tabular-nums">
-          <span className="text-[var(--diff-add,oklch(0.6_0.15_150))]">+{counts.added}</span> <span className="text-destructive">−{counts.removed}</span>
-        </span>
-      </div>
-      <div className="max-h-80 overflow-auto font-mono text-[11.5px] leading-[1.5]">
-        {lines.length === 0 ? (
-          <div className="px-2.5 py-1.5 text-muted-foreground">{t("agent.diff.noChanges")}</div>
-        ) : (
-          lines.map((l, i) =>
-            l.kind === "gap" ? (
-              <div key={i} className="bg-muted/60 px-2.5 py-0.5 text-[11px] text-muted-foreground select-none">
-                {t("agent.diff.unchanged", { count: Number(l.text), n: fmtNumber(Number(l.text)) })}
-              </div>
-            ) : (
-              <div
-                key={i}
-                data-diff-line={l.kind}
-                className={cn(
-                  "flex min-w-max whitespace-pre",
-                  l.kind === "add" && "bg-[color-mix(in_oklab,var(--background),oklch(0.65_0.17_150)_16%)]",
-                  l.kind === "del" && "bg-[color-mix(in_oklab,var(--background),var(--destructive)_14%)]",
-                )}
-              >
-                <span className="w-10 shrink-0 pr-1.5 text-right text-muted-foreground/70 select-none">{l.kind === "add" ? l.b : l.a}</span>
-                <span className="w-4 shrink-0 text-center text-muted-foreground select-none">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}</span>
-                <span className="pr-3">{l.text || " "}</span>
-              </div>
-            ),
-          )
-        )}
-        {diff.cut && <div className="px-2.5 py-1 text-[11px] text-muted-foreground">{t("agent.diff.cut")}</div>}
-      </div>
-    </div>
-  );
-}
-
-function PlanStep({ e, live }: { e: PlanEntry; live?: boolean }) {
-  const Icon = e.status === "completed" ? Check : e.status === "in_progress" ? (live ? Loader2 : CircleDot) : Circle;
-  return (
-    <li className="flex items-start gap-2" data-plan-step={e.status}>
-      <Icon className={cn("mt-[3px] size-3.5 shrink-0", e.status === "completed" ? "text-muted-foreground" : e.status === "in_progress" ? "text-primary" : "text-muted-foreground/60", e.status === "in_progress" && live && "animate-spin")} />
-      <span className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", e.status === "completed" ? "text-muted-foreground line-through decoration-muted-foreground/40" : e.status === "in_progress" ? "font-medium text-foreground" : "text-foreground/85")}>{e.content}</span>
-    </li>
-  );
-}
-
-/** A reply's plan, done: every step with how it ended. */
-export function PlanCard({ entries }: { entries: PlanEntry[] }) {
-  const { t, fmtNumber } = useI18n();
-  const { done, total } = planProgress(entries);
-  return (
-    <div className="agent-rise rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-3 py-2 text-[13px]" data-agent-plan>
-      <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-        <ListChecks className="size-3.5" />
-        <span>{t("agent.plan.title")}</span>
-        <span className="tabular-nums">· {t("agent.plan.progress", { done: fmtNumber(done), total: fmtNumber(total) })}</span>
-      </div>
-      <ol className="flex flex-col gap-1">
-        {entries.map((e, i) => (
-          <PlanStep key={i} e={e} />
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-/** The plan of the reply being written, pinned over the message box: how far it got and the step it's on; opens to the whole list. */
-export function PlanBar({ entries }: { entries: PlanEntry[] }) {
-  const { t, fmtNumber } = useI18n();
-  const [open, setOpen] = useState(false);
-  const { done, total, current } = planProgress(entries);
-  return (
-    <div data-agent-plan-bar className="mb-2 overflow-hidden rounded-2xl border border-border/80 bg-card/85 text-[12.5px] text-muted-foreground shadow-xs backdrop-blur-sm">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-accent/50">
-        <ListChecks className="size-3.5 shrink-0 text-primary" aria-hidden />
-        <span className="shrink-0 font-medium text-foreground/90">{t("agent.plan.title")}</span>
-        <span className="shrink-0 tabular-nums">{t("agent.plan.progress", { done: fmtNumber(done), total: fmtNumber(total) })}</span>
-        {current && !open ? (
-          <>
-            <span aria-hidden className="opacity-45">·</span>
-            <span className="min-w-0 flex-1 truncate text-foreground/80">{current.content}</span>
-          </>
-        ) : (
-          <span className="min-w-0 flex-1" />
-        )}
-        <ChevronDown className={cn("size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-180")} aria-hidden />
-      </button>
-      <div className="h-0.5 bg-border/50">
-        <div className="h-full bg-primary/70 transition-[width] duration-300" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
-      </div>
-      <UiSmoothFold open={open} unmountWhenClosed>
-        <ol className="flex max-h-56 flex-col gap-1 overflow-auto px-3 py-2 text-[12.5px]">
-          {entries.map((e, i) => (
-            <PlanStep key={i} e={e} live />
-          ))}
-        </ol>
-      </UiSmoothFold>
-    </div>
-  );
-}
-
 export const NavRow = memo(function NavRow({ path }: { path: string }) {
   useI18n();
   const { verb, name } = pageLabel(path);

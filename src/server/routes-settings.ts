@@ -1,13 +1,15 @@
 // Settings, themes, media, cleanup, packs/Anki import-export, view remote, ChatGPT plan, telemetry, plugins, and courses API routes.
 import type { Context, Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
+import type { ConnectLocalAgent, SettingsPatch } from "../core/settings-contract.ts";
 import { MAX_MEDIA_BYTES, mediaType } from "../core/media.ts";
 import { chatProviderKeyEnv } from "../core/ai.ts";
 import { ALL_PROVIDER_KEY_ENVS, isLocalUrl, LOCAL_SERVER_PRESETS, modelsUrlForChatUrl, normalizeChatCompletionsUrl } from "../core/ai-providers.ts";
 import { chatGptNativeHost, readChatGptHostId } from "../core/chatgpt.ts";
 import { agentFor } from "../core/agent.ts";
 import type { FeedbackInput } from "../core/feedback.ts";
-import { isEventName, isStreamEventName, telemetryAllowed, telemetryFor, type DeckSource, type TrackEventInput } from "../core/telemetry.ts";
+import { isEventName, isStreamEventName, resetTelemetryId, telemetryFor, type DeckSource, type TrackEventInput } from "../core/telemetry.ts";
+import { writeTrafficConfig } from "../core/traffic.ts";
 import { viewCommandsAfter, viewDir, viewQueueStamp, writeViewState, type ViewPane, type ViewShell } from "../core/view-remote.ts";
 import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type PluginPackage } from "../core/plugins.ts";
 import { coursesFor, packageFromHtml, type CoursePackage } from "../core/courses.ts";
@@ -174,9 +176,9 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   app.post("/api/ai/consent", async (c) => (etude.agreeToAi((await body(c)).provider), c.json(etude.aiConsentStatus(askProviders()))));
   app.post("/api/ai/consent/withdraw", async (c) => (etude.withdrawAiConsent((await body(c)).provider), c.json(etude.aiConsentStatus(askProviders()))));
   app.patch("/api/settings", async (c) => {
-    const patch = await body(c);
+    const patch = await body<SettingsPatch & Partial<ConnectLocalAgent>>(c);
     // Connect is a single device-side write, not a stale client copy of profiles or credentials.
-    if (patch.connectLocalAgent !== undefined) {
+    if (patch.connectLocalAgent !== undefined && Object.keys(patch).length === 1) {
       const agent = agentFor(etude);
       const { profile, preset } = patch.connectLocalAgent ?? {};
       if (typeof profile !== "string" || typeof preset !== "string") throw new EtudeError("Expected profile and preset");
@@ -186,14 +188,22 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     }
     const next = etude.updateSettings(patch);
     agentFor(etude).clearModelCache();
-    // A Privacy toggle turned off drops what was waiting to be sent, at once.
-    telemetryFor(etude).applyPrefs();
     return c.json(next);
   });
   // Anonymous error reports and usage counts from the app's window (Settings → Privacy; src/core/telemetry.ts).
   app.get("/api/telemetry", (c) => {
     const t = telemetryFor(etude);
-    return c.json({ active: t.active, allowed: telemetryAllowed(), forced: /^(1|on|true|yes)$/i.test(process.env.ETUDE_TELEMETRY ?? ""), prefs: t.prefs(), pending: t.pending() });
+    return c.json({ active: t.active, allowed: t.allowed(), forced: /^(1|on|true|yes)$/i.test(process.env.ETUDE_TELEMETRY ?? ""), prefs: t.prefs(), pending: t.pending() });
+  });
+  app.get("/api/telemetry/mode", (c) => c.json(telemetryFor(etude).modeStatus()));
+  app.put("/api/telemetry/mode", async (c) => {
+    const input = await body<{ internal?: unknown; mode?: unknown }>(c);
+    const mode = typeof input.internal === "boolean" ? (input.internal ? "internal" : "production") : input.mode;
+    if (Object.keys(input).length !== 1 || (mode !== "internal" && mode !== "production")) {
+      throw new EtudeError("expected an internal boolean or a mode of internal or production");
+    }
+    writeTrafficConfig(etude.home, mode);
+    return c.json(telemetryFor(etude).modeStatus());
   });
   app.post("/api/telemetry/report", async (c) => {
     const b = await body<{ kind?: unknown; message?: unknown; stack?: unknown }>(c);
@@ -242,7 +252,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     if (b.flush !== false) void t.flush().catch(() => {});
     return c.json({ ended });
   });
-  app.post("/api/telemetry/reset-id", (c) => c.json(telemetryFor(etude).resetId()));
+  app.post("/api/telemetry/reset-id", (c) => c.json(resetTelemetryId(etude)));
   app.post("/api/telemetry/flush", async (c) => c.json(await telemetryFor(etude).flush()));
   // One API key into $ETUDE_HOME/.env. The answer says whether it is set, never what it is.
   app.post("/api/settings/key", async (c) => {

@@ -44,9 +44,6 @@ if (!existsSync(join(ROOT, "web", "dist", "index.html"))) throw new Error("Build
 
 rmSync(join(DESKTOP, "dist"), { recursive: true, force: true });
 for (const dir of ["bin", "runtime", "types", "schedulers", "examples", "skill", join("i18n", "locales"), join("web", "dist")]) cpSync(join(ROOT, dir), join(APP, dir), { recursive: true });
-// Engine runtime helpers imported directly from web/src/lib (e.g. Etudim widget CSS/runtime).
-mkdirSync(join(APP, "web", "src", "lib"), { recursive: true });
-for (const file of ["widget-ui-css.ts", "etude-widgets-runtime.ts"]) cpSync(join(ROOT, "web", "src", "lib", file), join(APP, "web", "src", "lib", file));
 // src/browser is the serverless build's, bundled elsewhere.
 cpSync(join(ROOT, "src"), join(APP, "src"), { recursive: true, filter: (p) => relative(join(ROOT, "src"), p).split(/[\\/]/)[0] !== "browser" });
 cpSync(join(ROOT, "LICENSE"), join(APP, "LICENSE"));

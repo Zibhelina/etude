@@ -3,70 +3,20 @@ import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { command, group, CliError, type Ctx, type FlagSpec } from "../registry.ts";
 import { parseJson, readSource, textInput } from "../input.ts";
 import { isInsideAttachmentDir } from "../../core/agent-guard.ts";
-import { checkDoc, docFromText, isTextFile, sceneFromExcalidraw, type Note } from "../../core/notes.ts";
+import { checkDoc, docFromText, isTextFile, sceneFromExcalidraw, normalizeLook, type DocNode, type Note, type NoteLook } from "../../core/notes.ts";
+import { resolveNote, resolveParentId, resolvedPath, updateNote, type NotePatch, type ResolvedNote } from "../../core/note-operations.ts";
 import { checkDatabase, emptyDatabase, LAYOUTS, PROPERTY_TYPES, STARTERS } from "../../core/database.ts";
 import type { DatabaseAction } from "../../core/database-store.ts";
 import { NOTION_MAX_UPLOAD } from "../../core/notion-types.ts";
 import { markdownToDoc } from "../../core/notes-md.ts";
 import { isFsId } from "../../core/folders.ts";
 import { blockList, blocksFromMarkdown, checkBlocks, deleteBlocks, getBlock, insertBlocks, insertText, moveBlocks, notePaths, numberedText, patchDoc, patchText, setBlock, treeText, type MdContext } from "../../core/notes-edit.ts";
-import { addElement, applyCanvasOps, deleteElements, editElement, imageSize, listElements } from "../../core/canvas-edit.ts";
+import { addElement, applyCanvasOps, deleteElements, editElement, imageSize, listElements, type ElementSpec, type ElementPatch } from "../../core/canvas-edit.ts";
 import { addCard, archiveCard, editCard, editColumn, findCard, moveCard } from "../../core/kanban.ts";
 import { addDays, isValidDay, localDayKey } from "../../core/calendar-time.ts";
 
-/** Resolve a collection note or a file inside an open local folder (fs: id, path on disk, or "Folder/path"). */
-function resolveAny(ctx: any, ref: string): Note & { local?: any } {
-  const s = String(ref ?? "").trim();
-  if (isFsId(s) || /^(~|\/|[A-Za-z]:[\\/])/.test(s)) return ctx.e.folders.get(ctx.e.folders.ref(s));
-  try {
-    return ctx.e.notes.resolve(s);
-  } catch (e) {
-    try {
-      return ctx.e.folders.get(ctx.e.folders.ref(s));
-    } catch {
-      throw e;
-    }
-  }
-}
-
-/** Resolve an optional parent (folder or page) for `note new`: collection note or open local folder/file. */
-function resolveParentId(ctx: any, ref: string | undefined): string | null {
-  if (!ref) return null;
-  const s = String(ref).trim();
-  if (isFsId(s) || /^(~|\/|[A-Za-z]:[\\/])/.test(s)) return ctx.e.folders.ref(s);
-  try {
-    return ctx.e.notes.resolve(s).id;
-  } catch (e) {
-    try {
-      return ctx.e.folders.ref(s);
-    } catch {
-      throw e;
-    }
-  }
-}
-
-/** Update a collection note or a local-folder file (.etude page/canvas/kanban or text/web file). */
-function updateAny(ctx: any, n: Note & { local?: any }, patch: { title?: string; icon?: string | null; doc?: any; look?: any; kind?: any; scene?: any; content?: string; board?: any }): Note & { local?: any } {
-  if (ctx.dry) return { ...n, ...patch } as any;
-  if (!isFsId(n.id)) return ctx.e.notes.update(n.id, { ...patch, base: n.updated });
-  if (patch.kind !== undefined) throw new CliError("a file on this computer can't change kind in place");
-  let cur: any = n;
-  const isEtude = cur.kind === "page" || cur.kind === "canvas" || cur.kind === "kanban" || cur.kind === "database";
-  if (isEtude) {
-    if (patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.icon !== undefined || patch.look !== undefined) {
-      cur = ctx.e.folders.writePage(cur.id, { doc: patch.doc, scene: patch.scene, board: patch.board, icon: patch.icon, look: patch.look }, { base: n.updated });
-    }
-    if (patch.title !== undefined) cur = ctx.e.folders.rename(cur.id, patch.title);
-    return cur;
-  }
-  if (patch.content !== undefined) cur = ctx.e.folders.write(cur.id, patch.content, { base: n.updated });
-  if (patch.title !== undefined) cur = ctx.e.folders.rename(cur.id, patch.title);
-  return cur;
-}
-
-function pathOfAny(ctx: any, n: Note & { local?: any }): string {
-  if (isFsId(n.id)) return n.local?.path || n.title;
-  return notePaths(ctx.e.notes.list()).get(n.id) ?? n.title;
+function saveNote(ctx: Ctx, note: ResolvedNote, patch: NotePatch) {
+  return updateNote(ctx.e, note, patch, ctx.dry);
 }
 
 group({ name: "note", summary: "Notes (beta): pages you write in, in a tree of their own", defaultVerb: "list" });
@@ -88,7 +38,7 @@ command({
   flags: [{ name: "text", type: "boolean", description: "Print only the plain text." }],
   output: "{ id, kind, parentId, title, icon, look, …, text, doc, scene } (or the text with --text)",
   run(ctx) {
-    const n = resolveAny(ctx, ctx.args.note);
+    const n = resolveNote(ctx.e, ctx.args.note);
     return ctx.flags.text ? n.text : n;
   },
 });
@@ -111,7 +61,7 @@ const lookFlags = [
 ];
 
 /** The look flags given, merged over the page's current look (undefined when none were given). */
-function lookOf(ctx: any, current: Record<string, unknown> = {}): Record<string, unknown> | undefined {
+function lookOf(ctx: Ctx, current: NoteLook = {}): Record<string, unknown> | undefined {
   const given = ["cover", "width", "font", "size"].filter((k) => ctx.flags[k] !== undefined);
   const icon = ctx.flags["list-icon"];
   if (!given.length && icon === undefined) return undefined;
@@ -128,7 +78,7 @@ function lookOf(ctx: any, current: Record<string, unknown> = {}): Record<string,
 }
 
 /** --scene / --scene-file as a canvas scene (inline pictures go into the media). */
-function sceneOf(ctx: any): unknown {
+function sceneOf(ctx: Ctx) {
   const raw = ctx.flags.scene === "-" ? ctx.stdin() : ctx.flags.scene ?? (ctx.flags["scene-file"] !== undefined ? readSource(ctx, ctx.flags["scene-file"]) : undefined);
   if (raw === undefined) return undefined;
   return sceneFromExcalidraw(parseJson(raw, "--scene"), (name, data) => ctx.e.storeMedia(name, data, { dryRun: ctx.dry }));
@@ -139,14 +89,14 @@ const contentFlags = [
   { name: "content-file", type: "string" as const, description: "Read a file's text (or a web file's HTML) from this file on disk.", placeholder: "PATH" },
 ];
 /** --content / --content-file, for a file note. */
-const contentOf = (ctx: any): string | undefined => textInput(ctx, ctx.flags.content, ctx.flags["content-file"]);
+const contentOf = (ctx: Ctx): string | undefined => textInput(ctx, ctx.flags.content, ctx.flags["content-file"]);
 
-function docOf(ctx: any): unknown {
+function docOf(ctx: Ctx): DocNode | undefined {
   const text = textInput(ctx, ctx.flags.text, ctx.flags["text-file"]);
   const md = textInput(ctx, ctx.flags.md, ctx.flags["md-file"]);
   const docRaw = ctx.flags.doc === "-" ? ctx.stdin() : ctx.flags.doc ?? (ctx.flags["doc-file"] !== undefined ? readSource(ctx, ctx.flags["doc-file"]) : undefined);
   if ([text, md, docRaw].filter((x) => x !== undefined).length > 1) throw new CliError("give one of --md, --text or --doc");
-  if (docRaw !== undefined) return parseJson(docRaw, "--doc");
+  if (docRaw !== undefined) return checkDoc(parseJson(docRaw, "--doc"));
   if (md !== undefined) return { type: "doc", content: md.trim() ? blocksFromMarkdown(md, mdContext(ctx)) : [{ type: "paragraph" }] };
   if (text !== undefined) return docFromText(text);
   return undefined;
@@ -156,7 +106,7 @@ function docOf(ctx: any): unknown {
  * How Markdown from outside resolves: [[Title]] → the live note with that title (any case) when exactly one has it;
  * a picture at a local path → copied into the collection's media; one already in the media or on the web → kept.
  */
-function mdContext(ctx: any): MdContext {
+function mdContext(ctx: Ctx): MdContext {
   const by = new Map<string, string | null>();
   for (const n of ctx.e.notes.list()) {
     const k = n.title.toLowerCase();
@@ -189,7 +139,7 @@ command({
   examples: ['etude note new "Algorithms" --icon 📘', 'etude note new "Week 1" --parent "Fall 2026/Algorithms" --md "# Greedy\\n\\n- exchange argument\\n- [ ] problem set 1"', 'etude note new "Term timeline" --web --content-file timeline.html', 'etude note new "Fall 2026" --folder', 'etude note new main.py --file --content-file ./main.py'],
   output: "the new page, as `note show` prints it",
   run(ctx) {
-    const parentId = resolveParentId(ctx, ctx.flags.parent);
+    const parentId = resolveParentId(ctx.e, ctx.flags.parent);
     const inFolder = isFsId(parentId);
     const makeInFolder = (kind: string, extra: Record<string, unknown> = {}) => {
       if (ctx.dry) return { dryRun: true, parentId, kind, title: ctx.args.title };
@@ -247,13 +197,16 @@ command({
   examples: ['etude note edit main.py --content-file ./main.py', 'etude note edit "Week 1" --title "Week 1 · Greedy"', 'etude note edit "Week 1" --md-file week1.md', 'etude note edit "Week 1" --cover dawn --font serif --width wide'],
   output: "the page after the change",
   run(ctx) {
-    const n = resolveAny(ctx, ctx.args.note);
+    const n = resolveNote(ctx.e, ctx.args.note);
     const doc = docOf(ctx);
-    const look = lookOf(ctx, n.look as Record<string, unknown>);
+    const look = lookOf(ctx, n.look);
     const scene = sceneOf(ctx);
     const content = contentOf(ctx);
     if (ctx.flags.title === undefined && ctx.flags.icon === undefined && ctx.flags.kind === undefined && doc === undefined && look === undefined && scene === undefined && content === undefined) throw new CliError("nothing to change: give --title, --icon, --kind, --md, --text, --doc, --scene, --content, --cover, --width, --font or --size");
-    return updateAny(ctx, n, { title: ctx.flags.title, icon: ctx.flags.icon, doc, look, kind: ctx.flags.kind, scene, content });
+    const patch = { title: ctx.flags.title, icon: ctx.flags.icon, doc, look, kind: ctx.flags.kind, scene, content };
+    if (ctx.dry) return { ...n, ...patch };
+    if (isFsId(n.id) && patch.kind !== undefined) throw new CliError("a file on this computer can't change kind in place");
+    return saveNote(ctx, n, { ...patch, look: look === undefined ? undefined : normalizeLook(look) });
   },
 });
 
@@ -292,8 +245,8 @@ command({
   async run(ctx) {
     const { docToMarkdown } = await import("../../core/notes-md.ts");
     const { boardToMarkdown } = await import("../../core/kanban.ts");
-    const n = resolveAny(ctx, ctx.args.note);
-    const path = pathOfAny(ctx, n);
+    const n = resolveNote(ctx.e, ctx.args.note);
+    const path = resolvedPath(ctx.e, n);
     const head = `<!-- ${path} · ${n.kind} · ${n.id} · updated ${n.updated} -->\n`;
     if (n.kind === "page" && ctx.flags.blocks) {
       return head + blockList(n.doc, mdContext(ctx)).map((b) => `[${b.n}${b.exact ? "" : "*"}] ${b.exact ? "" : `(${b.type}) `}${b.markdown || "(empty line)"}`.replace(/\n/g, "\n    ")).join("\n");
@@ -302,7 +255,7 @@ command({
     if (n.kind === "database") return head + ctx.e.databases.export(n.id, "md");
     if (n.kind === "kanban") return head + boardToMarkdown(n.board!, (d) => docToMarkdown(d));
     if (n.kind === "folder") {
-      if (isFsId(n.id)) return head + ctx.e.folders.children(n.id).map((c: any) => `${c.kind === "folder" ? `${c.title}/` : c.title} (${c.kind}) · ${c.id}`).join("\n");
+      if (isFsId(n.id)) return head + ctx.e.folders.children(n.id).map((c) => `${c.kind === "folder" ? `${c.title}/` : c.title} (${c.kind}) · ${c.id}`).join("\n");
       return head + treeText(ctx.e.notes.list(), { root: n.id, depth: 2 });
     }
     if (n.kind === "page") return head + docToMarkdown(n.doc, n.local?.pageTitle || n.title);
@@ -319,21 +272,21 @@ const editWhere = [
 ];
 
 /** What changed, to check without reading the whole page again. */
-function changedBlocks(doc: any, from: number, count: number, md: MdContext) {
+function changedBlocks(doc: DocNode, from: number, count: number, md: MdContext) {
   return blockList({ type: "doc", content: (doc.content ?? []).slice(from, from + count) }, md).map((b) => b.markdown).join("\n\n");
 }
 
-const pathOf = (ctx: any, id: string) => notePaths(ctx.e.notes.list()).get(id);
+const pathOf = (ctx: Ctx, id: string) => notePaths(ctx.e.notes.list()).get(id);
 
 /** A page or a text file (file, web file) to change in place. */
-const editable = (ctx: any) => {
-  const n = resolveAny(ctx, ctx.args.note);
+const editable = (ctx: Ctx) => {
+  const n = resolveNote(ctx.e, ctx.args.note);
   if (n.kind === "page" || n.kind === "file" || n.kind === "web") return n;
   const hint = n.kind === "database" ? "use note db …" : n.kind === "kanban" ? "use note kanban …" : n.kind === "canvas" ? "use note canvas …" : n.kind === "folder" ? "a folder has no body; make a page in it" : "a PDF is its file";
   throw new CliError(`"${n.title}" is a ${n.kind}: ${hint}`);
 };
-const pageOf = (ctx: any) => {
-  const n = resolveAny(ctx, ctx.args.note);
+const pageOf = (ctx: Ctx) => {
+  const n = resolveNote(ctx.e, ctx.args.note);
   if (n.kind !== "page") throw new CliError(`"${n.title}" is a ${n.kind}; blocks are what pages are made of`);
   return n;
 };
@@ -362,14 +315,14 @@ command({
     if (n.kind !== "page") {
       if (json !== undefined || ctx.flags.under !== undefined) throw new CliError(`"${n.title}" is a ${n.kind}: it takes plain text with --md, at the end, --top or --at LINE`);
       const r = insertText(n.content ?? "", md!, { at: ctx.flags.at, top: !!ctx.flags.top });
-      const saved = updateAny(ctx, n, { content: r.content });
-      return { id: saved.id, title: saved.title, path: pathOfAny(ctx, saved), line: r.line };
+      const saved = saveNote(ctx, n, { content: r.content });
+      return { id: saved.id, title: saved.title, path: resolvedPath(ctx.e, saved), line: r.line };
     }
     const mc = mdContext(ctx);
     const add = json !== undefined ? checkBlocks(parseJson(json, "--json")) : blocksFromMarkdown(md!, mc);
     const { doc, at } = insertBlocks(n.doc, add, { under: ctx.flags.under, at: ctx.flags.at, top: !!ctx.flags.top });
-    const saved = updateAny(ctx, n, { doc });
-    return { id: saved.id, title: saved.title, path: pathOfAny(ctx, saved), at, added: add.length, markdown: changedBlocks(saved.doc, at, add.length, mc) };
+    const saved = saveNote(ctx, n, { doc });
+    return { id: saved.id, title: saved.title, path: resolvedPath(ctx.e, saved), at, added: add.length, markdown: changedBlocks(saved.doc, at, add.length, mc) };
   },
 });
 
@@ -399,16 +352,16 @@ command({
     if (neu === undefined) throw new CliError('give --new (what goes in its place; "" removes it)');
     if (n.kind !== "page") {
       const r = patchText(n.content ?? "", old, neu, { all: !!ctx.flags.all });
-      const saved = updateAny(ctx, n, { content: r.content });
-      return { id: saved.id, title: saved.title, path: pathOfAny(ctx, saved), replaced: r.replaced, lines: r.lines };
+      const saved = saveNote(ctx, n, { content: r.content });
+      return { id: saved.id, title: saved.title, path: resolvedPath(ctx.e, saved), replaced: r.replaced, lines: r.lines };
     }
     const mc = mdContext(ctx);
     const r = patchDoc(n.doc, old, neu, { all: !!ctx.flags.all, force: !!ctx.flags.force, ctx: mc });
-    const saved = updateAny(ctx, n, { doc: r.doc });
+    const saved = saveNote(ctx, n, { doc: r.doc });
     const first = Math.min(...r.blocks);
     const grown = (saved.doc.content?.length ?? 0) - (n.doc.content?.length ?? 0);
     const span = Math.max(0, Math.max(...r.blocks) - first + 1 + grown);
-    return { id: saved.id, title: saved.title, path: pathOfAny(ctx, saved), replaced: r.replaced, blocks: r.blocks, mode: r.mode, ...(r.notice ? { notice: r.notice } : {}), markdown: changedBlocks(saved.doc, first, span, mc) };
+    return { id: saved.id, title: saved.title, path: resolvedPath(ctx.e, saved), replaced: r.replaced, blocks: r.blocks, mode: r.mode, ...(r.notice ? { notice: r.notice } : {}), markdown: changedBlocks(saved.doc, first, span, mc) };
   },
 });
 
@@ -452,17 +405,17 @@ command({
       doc = moveBlocks(n.doc, i, ctx.flags.to, count);
       around = ctx.flags.to > i ? ctx.flags.to - count : ctx.flags.to;
     }
-    const saved = updateAny(ctx, n, { doc });
+    const saved = saveNote(ctx, n, { doc });
     const from = Math.max(0, around - 1);
     const list = blockList(saved.doc, mc).slice(from, from + count + 2).map(({ n, type, markdown }) => ({ n, type, markdown }));
-    return { id: saved.id, title: saved.title, path: pathOfAny(ctx, saved), blocks: list };
+    return { id: saved.id, title: saved.title, path: resolvedPath(ctx.e, saved), blocks: list };
   },
 });
 
 // ---------------------------------------------------------------- canvas elements
 
-const canvasOf = (ctx: any, ref = ctx.args.canvas) => {
-  const n = resolveAny(ctx, ref);
+const canvasOf = (ctx: Ctx, ref = ctx.args.canvas) => {
+  const n = resolveNote(ctx.e, ref);
   if (n.kind !== "canvas") throw new CliError(`"${n.title}" is a ${n.kind}, not a canvas`);
   return n;
 };
@@ -491,16 +444,22 @@ const elementFlags = [
   { name: "frame", type: "string" as const, description: "Put it inside this frame (id); empty to take it out.", placeholder: "ID" },
 ];
 
-function specOf(ctx: any) {
+function specOf(ctx: Ctx): ElementSpec {
   const f = ctx.flags;
   const text = f.text === "-" ? ctx.stdin() : f.text;
-  const points = f.points !== undefined ? parseJson(f.points, "--points") : undefined;
+  const raw: unknown = f.points !== undefined ? parseJson(f.points, "--points") : undefined;
+  const pair = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+  if (raw !== undefined && (!Array.isArray(raw) || !raw.every(pair))) throw new CliError("points is a list of [x, y] pairs, two or more", "validation");
+  const points: ElementSpec["points"] = raw;
   return {
     x: f.x, y: f.y, width: f.width, height: f.height, text, color: f.color, background: f.background, fill: f.fill, strokeWidth: f["stroke-width"], strokeStyle: f["stroke-style"],
     roughness: f.roughness, opacity: f.opacity, fontSize: f["font-size"], font: f.font, align: f.align, from: f.from, to: f.to, points, head: f.head, link: f.link, frame: f.frame,
   };
 }
-const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+function clean<T extends object>(o: T): T {
+  for (const key in o) if (o[key] === undefined) delete o[key];
+  return o;
+}
 
 command({
   name: "note canvas",
@@ -525,7 +484,7 @@ command({
   output: "{ id, label?, element } (element: the new one, as `note canvas list` shows it)",
   run(ctx) {
     const n = canvasOf(ctx);
-    const spec: any = specOf(ctx);
+    const spec = specOf(ctx);
     if (ctx.flags.file !== undefined) {
       if (ctx.args.type !== "image") throw new CliError("--file is for a picture (type image)");
       const m = ctx.e.importMedia(ctx.flags.file, { dryRun: ctx.dry });
@@ -537,7 +496,7 @@ command({
       spec.image = { media: m.file, mimeType: m.mime, ...(size ?? {}) };
     }
     const r = addElement(n.scene!, ctx.args.type, clean(spec));
-    const saved = updateAny(ctx, n, { scene: r.scene });
+    const saved = saveNote(ctx, n, { scene: r.scene });
     return { id: r.id, ...(r.label ? { label: r.label } : {}), element: listElements(saved.scene!).find((e) => e.id === r.id) };
   },
 });
@@ -557,10 +516,10 @@ command({
   run(ctx) {
     const n = canvasOf(ctx);
     if (ctx.flags.front && ctx.flags.back) throw new CliError("--front or --back, not both");
-    const patch: any = clean({ ...specOf(ctx), dx: ctx.flags.dx, dy: ctx.flags.dy, order: ctx.flags.front ? "front" : ctx.flags.back ? "back" : undefined });
+    const patch = clean<ElementPatch>({ ...specOf(ctx), dx: ctx.flags.dx, dy: ctx.flags.dy, order: ctx.flags.front ? "front" : ctx.flags.back ? "back" : undefined });
     if (!Object.keys(patch).length) throw new CliError("nothing to change: give --text, --x, --dx, --color, --background, --front … (see --help)");
     const r = editElement(n.scene!, ctx.args.element, patch);
-    const saved = updateAny(ctx, n, { scene: r.scene });
+    const saved = saveNote(ctx, n, { scene: r.scene });
     return { id: r.id, element: listElements(saved.scene!).find((e) => e.id === r.id) };
   },
 });
@@ -579,7 +538,7 @@ command({
   run(ctx) {
     const n = canvasOf(ctx);
     const r = deleteElements(n.scene!, ctx.args.elements);
-    updateAny(ctx, n, { scene: r.scene });
+    saveNote(ctx, n, { scene: r.scene });
     return { removed: r.removed };
   },
 });
@@ -599,7 +558,7 @@ command({
     if (raw === undefined) throw new CliError("give --ops (JSON array, or `-` for stdin)");
     const ops = parseJson(raw, "--ops");
     const r = applyCanvasOps(n.scene!, ops);
-    const saved = updateAny(ctx, n, { scene: r.scene });
+    const saved = saveNote(ctx, n, { scene: r.scene });
     return { results: r.results, elements: listElements(saved.scene!) };
   },
 });
@@ -620,8 +579,8 @@ command({
   examples: ['etude note portal "Term timeline" "Journal"', 'etude note portal "Term timeline" "Journal" --at 0'],
   output: "the page after the change, as `note show` prints it",
   run(ctx) {
-    const target = resolveAny(ctx, ctx.args.note);
-    const page = resolveAny(ctx, ctx.args.page);
+    const target = resolveNote(ctx.e, ctx.args.note);
+    const page = resolveNote(ctx.e, ctx.args.page);
     const at = ctx.flags.at === undefined ? undefined : Number(ctx.flags.at);
     if (at !== undefined && !Number.isInteger(at)) throw new CliError("--at is a whole number");
     const height = ctx.flags.height === undefined ? undefined : Number(ctx.flags.height);
@@ -640,7 +599,7 @@ command({
     const content = [...(page.doc?.content ?? [])];
     const pos = at === undefined ? content.length : Math.max(0, Math.min(content.length, Math.floor(at)));
     content.splice(pos, 0, block);
-    return updateAny(ctx, page, { doc: { ...page.doc, content } });
+    return saveNote(ctx, page, { doc: { ...page.doc, content } });
   },
 });
 
@@ -688,7 +647,7 @@ command({
   confirm: true,
   output: "{ ids }",
   run(ctx) {
-    const n = resolveAny(ctx, ctx.args.note);
+    const n = resolveNote(ctx.e, ctx.args.note);
     if (isFsId(n.id)) return ctx.dry ? { ids: [n.id], archived: true } : ctx.e.folders.trash(n.id);
     return ctx.e.notes.delete(n.id);
   },
@@ -919,10 +878,10 @@ command({
 
 // ---------------------------------------------------------------- kanban boards
 
-const boardOf = (ctx: any) => {
-  const n = resolveAny(ctx, ctx.args.board);
+const boardOf = (ctx: Ctx) => {
+  const n = resolveNote(ctx.e, ctx.args.board);
   if (n.kind !== "kanban" || !n.board) throw new CliError(`"${n.title}" isn't a kanban board`);
-  return n as typeof n & { board: NonNullable<typeof n.board> };
+  return { ...n, board: n.board };
 };
 const dueOf = (v: unknown): string | null | undefined => {
   if (v === undefined) return undefined;
@@ -941,29 +900,36 @@ const cardFlags = [
   { name: "md", type: "string" as const, description: "The card's page as Markdown (headings, - [ ] to-dos, tables, pictures, [[links]]). `-` reads stdin.", placeholder: "MARKDOWN" },
   { name: "doc", type: "string" as const, description: "The card's page as a document tree (ProseMirror JSON). `-` reads stdin." },
 ];
-const cardDoc = (ctx: any) => {
+const cardDoc = (ctx: Ctx): DocNode | undefined => {
   const text = textInput(ctx, ctx.flags.text, undefined);
   const md = textInput(ctx, ctx.flags.md, undefined);
   const raw = ctx.flags.doc === "-" ? ctx.stdin() : ctx.flags.doc;
   if ([text, md, raw].filter((x) => x !== undefined).length > 1) throw new CliError("give one of --md, --text or --doc");
   if (md !== undefined) return { type: "doc", content: md.trim() ? blocksFromMarkdown(md, mdContext(ctx)) : [{ type: "paragraph" }] };
-  return raw !== undefined ? parseJson(raw, "--doc") : text !== undefined ? docFromText(text) : undefined;
+  return raw !== undefined ? checkDoc(parseJson(raw, "--doc")) : text !== undefined ? docFromText(text) : undefined;
 };
 const coverOf = (v: unknown) => (v === undefined ? undefined : String(v) === "none" ? null : String(v));
 /** The board in short: each column with its cards, for reading at a glance. */
-function boardBrief(n: any) {
+function boardBrief(n: Note) {
   const b = n.board;
-  const label = new Map(b.labels.map((l: any) => [l.id, l.name]));
-  const doneOf = (doc: any) => {
+  if (!b) throw new CliError(`"${n.title}" isn't a kanban board`);
+  const label = new Map(b.labels.map((l) => [l.id, l.name]));
+  const doneOf = (doc: DocNode) => {
     let all = 0, done = 0;
-    const walk = (x: any) => (x.type === "taskItem" && (all++, x.attrs?.checked && done++), x.content?.forEach(walk));
+    const walk = (x: DocNode) => {
+      if (x.type === "taskItem") {
+        all++;
+        if (x.attrs?.checked) done++;
+      }
+      x.content?.forEach(walk);
+    };
     walk(doc);
     return all ? `${done}/${all}` : undefined;
   };
   return {
     id: n.id,
     title: n.title,
-    columns: b.columns.map((c: any) => ({
+    columns: b.columns.map((c) => ({
       id: c.id, name: c.name, ...(c.limit ? { limit: c.limit } : {}), ...(c.done ? { done: true } : {}),
       cards: c.cards.map((k: string) => { const x = b.cards[k]; return { id: x.id, title: x.title, ...(x.due ? { due: x.due } : {}), ...(x.labels.length ? { labels: x.labels.map((l: string) => label.get(l)) } : {}), ...(doneOf(x.doc) ? { todos: doneOf(x.doc) } : {}) }; }),
     })),
@@ -1000,8 +966,8 @@ command({
     const n = boardOf(ctx);
     const { board, card } = addCard(n.board, ctx.flags.column, { title: ctx.args.title, due: dueOf(ctx.flags.due) ?? null, labels: ctx.flags.label, cover: coverOf(ctx.flags.cover) ?? null, doc: cardDoc(ctx), at: ctx.flags.at });
     if (ctx.dry) return { card, column: board.columns.find((c) => c.cards.includes(card.id))!.name, board: boardBrief({ ...n, board }) };
-    const saved = updateAny(ctx, n, { board });
-    return { card: saved.board!.cards[card.id], column: saved.board!.columns.find((c: any) => c.cards.includes(card.id))!.name, board: boardBrief(saved) };
+    const saved = saveNote(ctx, n, { board });
+    return { card: saved.board!.cards[card.id], column: saved.board!.columns.find((c) => c.cards.includes(card.id))!.name, board: boardBrief(saved) };
   },
 });
 
@@ -1021,7 +987,7 @@ command({
   run(ctx) {
     const n = boardOf(ctx);
     const board = moveCard(n.board, ctx.args.card, ctx.args.column, ctx.flags.at);
-    return boardBrief(ctx.dry ? { ...n, board } : updateAny(ctx, n, { board }));
+    return boardBrief(saveNote(ctx, n, { board }));
   },
 });
 
@@ -1049,7 +1015,7 @@ command({
     const n = boardOf(ctx);
     const card = findCard(n.board, ctx.args.card);
     const id = card.id;
-    let doc = cardDoc(ctx) as any;
+    let doc = cardDoc(ctx);
     if (ctx.flags.old !== undefined || ctx.flags.append !== undefined) {
       if (doc !== undefined) throw new CliError("--old/--append change part of the page; --md, --text and --doc replace all of it: pick one");
       const mc = mdContext(ctx);
@@ -1062,7 +1028,7 @@ command({
       if (add !== undefined) doc = insertBlocks(doc, blocksFromMarkdown(add, mc)).doc;
     }
     const board = editCard(n.board, id, { title: ctx.flags.title, due: dueOf(ctx.flags.due), labels: ctx.flags["no-labels"] ? [] : ctx.flags.label?.length ? ctx.flags.label : undefined, cover: coverOf(ctx.flags.cover), doc });
-    const out = ctx.dry ? { ...n, board } : updateAny(ctx, n, { board });
+    const out = saveNote(ctx, n, { board });
     return { card: out.board!.cards[id], board: boardBrief(out) };
   },
 });
@@ -1081,8 +1047,8 @@ command({
     const n = boardOf(ctx);
     const c = findCard(n.board, ctx.args.card);
     const b = n.board!;
-    const col = b.columns.find((x: any) => x.cards.includes(c.id));
-    const label = new Map(b.labels.map((l: any) => [l.id, l.name]));
+    const col = b.columns.find((x) => x.cards.includes(c.id));
+    const label = new Map(b.labels.map((l) => [l.id, l.name]));
     return { id: c.id, title: c.title, column: col?.name ?? null, due: c.due, labels: c.labels.map((l) => label.get(l) ?? l), cover: c.cover, archived: !col, markdown: docToMarkdown(c.doc).trimEnd() };
   },
 });
@@ -1101,7 +1067,7 @@ command({
   run(ctx) {
     const n = boardOf(ctx);
     const board = archiveCard(n.board, ctx.args.card, !ctx.flags.restore);
-    return boardBrief(ctx.dry ? { ...n, board } : updateAny(ctx, n, { board }));
+    return boardBrief(saveNote(ctx, n, { board }));
   },
 });
 
@@ -1129,7 +1095,7 @@ command({
     const n = boardOf(ctx);
     if (ctx.flags.done && ctx.flags["not-done"]) throw new CliError("--done or --not-done, not both");
     const board = editColumn(n.board, ctx.args.column, { name: ctx.flags.rename, color: ctx.flags.color, limit: ctx.flags.limit === undefined ? undefined : ctx.flags.limit === 0 ? null : ctx.flags.limit, done: ctx.flags.done ? true : ctx.flags["not-done"] ? false : undefined, at: ctx.flags.at, remove: !!ctx.flags.remove });
-    return boardBrief(ctx.dry ? { ...n, board } : updateAny(ctx, n, { board }));
+    return boardBrief(saveNote(ctx, n, { board }));
   },
 });
 
@@ -1142,12 +1108,12 @@ const dbOut = "the saved note, including database with properties, rows, views, 
 function dbInput(ctx: Ctx): Record<string, unknown> {
   const raw = textInput(ctx, ctx.flags.data, undefined);
   if (raw === undefined) return {};
-  const data = parseJson(raw, "--data");
+  const data: unknown = parseJson(raw, "--data");
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new CliError("--data must be a JSON object");
-  return data;
+  return data as Record<string, unknown>;
 }
 function databaseNote(ctx: Ctx) {
-  const n = resolveAny(ctx, ctx.args.database);
+  const n = resolveNote(ctx.e, ctx.args.database);
   if (!n.database) throw new CliError(`"${n.title}" is not a database`, "validation");
   return { ...n, database: n.database };
 }
@@ -1164,7 +1130,7 @@ command({
   examples: ['etude note db create "Projects" --template tasks', 'etude note db create "Library" --parent Reading --data -'],
   writes: true, dryRun: "self", output: dbOut,
   run(ctx) {
-    const parentId = resolveParentId(ctx, ctx.flags.parent);
+    const parentId = resolveParentId(ctx.e, ctx.flags.parent);
     if (ctx.flags.data !== undefined && ctx.flags.template !== undefined) throw new CliError("choose --template or --data");
     const database = ctx.flags.data === undefined ? emptyDatabase(ctx.flags.template) : checkDatabase(dbInput(ctx), checkDoc);
     const input = { kind: "database" as const, title: ctx.args.title, icon: ctx.flags.icon, database };

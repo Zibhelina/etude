@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { api } from "@/lib/api";
 import { etudeDownload, saveBlobFile } from "@/lib/local-url";
-import { localCore, serverless } from "@/lib/native";
+import { backupLocalCollection, localCore, serverless } from "@/lib/native";
 import { Block, CopyValue, Section, rich } from "@/components/settings-ui";
 import { fmtNumber, useI18n } from "@/lib/i18n";
 import { useRetainedValue } from "@/lib/motion-presence";
@@ -145,7 +145,8 @@ function BrowserBackup() {
     if (!core) return;
     setBusy("backup");
     try {
-      const zip = await core.call<Uint8Array>("_backup");
+      const zip = await backupLocalCollection();
+      if (!zip) return;
       const d = new Date();
       const filename = `etude-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.zip`;
       await saveBlobFile(new Blob([zip as BlobPart], { type: "application/zip" }), filename);

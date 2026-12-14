@@ -66,6 +66,7 @@ export type AgentItem =
       exit?: number;
       output?: string;
       writes?: boolean;
+      createdCardsCount?: number;
       preview?: string;
       /** Confirmations: the consequence in plain words, and the name of the action ("Delete deck"). */
       summary?: string;

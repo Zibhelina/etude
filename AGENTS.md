@@ -19,14 +19,22 @@ src/core/      engine.ts (core operations), model.ts, scheduler.ts (FSRS-6, dead
                claude-tasks.ts / hermes-tasks.ts (Ask Etude & ACP), plugins.ts / plugin-css.ts / plugin-layout.ts
                (sandboxed plugins & UI validators), widget-spec-schema.ts / widget-spec-eval.ts / widget-ui-guide.ts
                (declarative JSON widgets), courses.ts, market.ts, view-remote.ts, sync/, share/, anki/, util.ts
+               Keep engine.ts and agent.ts as public entry points. Put domain rules in engine-{settings,themes,labels,retry,profiles,ai-access,schedulers,types,faces,decks,config,items,search,queue,grading,reviews}.ts,
+               queue-source.ts, review-replay.ts, settings-patch.ts, settings-contract.ts, traffic.ts, speech.ts, speech-providers.ts, home-{decks,recent,timeline}.ts,
+               calendar-recurrence.ts, note-operations.ts, market-entry.ts, and agent-{commands,history,steps,tool-specs,storage,model-turn,acp-turn,tool-runner,command-adapter,attachments,context,models,tasks,turn}.ts;
+               keep storage and session lifetimes in the entry points.
 src/server/    app.ts (Hono app & security middleware), modular routes-*.ts (collection, study, settings, market,
-               calendar, agent, frames), account.ts, sync.ts, share.ts, folders.ts, ws.ts (RFC 6455 /api/ws),
+               calendar, agent, speech, frames), account.ts, sync.ts, share.ts, folders.ts, ws.ts (RFC 6455 /api/ws),
                realtime.ts (live subscriptions & broadcasts), view-owner.ts
 src/cli/       main.ts → run.ts (parsing, errors, dry run); registry.ts (command table);
-               commands/<group>.ts (one file per noun, plus mcp.ts stdio MCP server); help.ts; pack-check.ts
-src/browser/   serverless WebAssembly build (SQLite WASM + worker running the same Hono API)
-web/           React + Tailwind + shadcn/ui (Vite). Pages in web/src/pages, API client in web/src/lib/api.ts
-desktop/       the Electron app (own package.json): app.ts (window, menus, permissions, links), engine.ts (runs
+               commands/<group>.ts (one file per noun, plus mcp.ts → mcp-protocol.ts & mcp-tools.ts, telemetry.ts); help.ts; pack-check.ts
+src/browser/   serverless WebAssembly build (SQLite WASM + typed protocol.ts + lifecycle client.ts + worker-core.ts running the same Hono API)
+web/           React + Tailwind + shadcn/ui (Vite). Pages in web/src/pages, API client in web/src/lib/api.ts (+ api/settings.ts, traffic.ts)
+               pages/notes.tsx owns the workspace, note-write-coordinator.ts owns failed-draft persistence and mutation gating,
+               notes/note-pane.tsx owns one editor, use-note-saver.ts coordinates writes across pane lifetimes, and note-cache.ts owns draft snapshots.
+               components/agent-panel.tsx hosts tabs and docks. agent/use-agent-chat.ts (backed by turn-reducer.ts, use-turn-stream.ts, use-chat-draft.ts, use-chat-controls.ts)
+               owns one conversation; agent/composer.tsx renders its input. pages/study/ and components/sync/ own Study and Sync sub-flows. Import shared pieces from their owners, not back through the panel.
+desktop/       the Electron app (own package.json): app.ts (startup & coordination), window-manager.ts, ipc-handlers.ts, menu.ts, engine.ts (runs
                `etude serve` in a utility process with a per-launch token), find.ts (reuse or start), shell-env.ts,
                updates.ts (electron-updater, or a link, or the system), command.ts (the etude command), integrate.ts,
                preload.cjs (window.etudeDesktop, top frame only), pages/ (starting and error screens), bin/ (the

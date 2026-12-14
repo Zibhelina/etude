@@ -1,23 +1,28 @@
 // Anonymous error reports, legacy daily counters (v1) and structured usage events (v2), sent to Etude's own
 // server (sync.etude.study), never to a self-hosted Sync server. What is sent, and only that:
+//   all batches: traffic class at collection time (production, internal or test)
 //   errors: kind, a scrubbed message (≤300) and stack (≤4 KB), a fingerprint, a count, app version, platform, OS
 //   usage (v1): daily counts of EVENT_NAMES, app version, platform
 //   usage (v2): allowlisted behavioral events keyed by a local random install_id, session_id and seq; private
 //     deck names are replaced with a salted local hash before queueing; string props accept only short tokens
 //     without spaces or PII. Never linked to an Etude account or synced across devices.
 // Settings → Privacy: "Send error reports" (on by default), "Share usage stats" (on by default, opt-out in
-// onboarding or Settings, with an option to reset the anonymous install id).
+// Settings, with an option to reset the anonymous install id).
 //
 // Only the app sends: `etude serve` started by the desktop app (ETUDE_APP=desktop) and the core in the browser and
 // phone apps call startTelemetry(). The `etude` command, agents and tests never do, and ETUDE_TELEMETRY=0 turns it
 // off everywhere. The queue lives in $ETUDE_HOME/telemetry-queue.json; anything older than 7 days is dropped.
-// etude-cloud has the same allowlists and scrub() (src/lib/telemetry.ts) and validates/scrubs again.
+// etude-cloud validates and scrubs again (src/lib/telemetry.ts).
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import os from "node:os";
 import type { Etude } from "./engine.ts";
 import { installedEntries } from "./market.ts";
+import { DEFAULT_PRIVACY, type Privacy } from "./privacy.ts";
+import { onPrivacyOptOut, reconcileTelemetryPrivacy, updateTelemetryQueue, type StoredQueue } from "./privacy-effects.ts";
+import { scrub as scrubText, type ResetTelemetryIdResult } from "./traffic-core.ts";
+import { isClientTrafficClass, resolveTraffic, trafficHeaders, type ClientTrafficClass } from "./traffic.ts";
 import { ETUDE_ROOT } from "./update.ts";
 
 export const TELEMETRY_SERVER = "https://sync.etude.study";
@@ -124,14 +129,9 @@ export function streamEventFor(method: string, path: string): StreamEventName | 
 
 export type Platform = "mac" | "win" | "linux" | "ios" | "android" | "web";
 
-export interface Privacy {
-  /** Send anonymous error reports (on unless turned off). */
-  errorReports: boolean;
-  /** Share anonymous usage telemetry (on unless turned off). */
-  usageStats: boolean;
-}
-export const DEFAULT_PRIVACY: Privacy = { errorReports: true, usageStats: true };
+export { DEFAULT_PRIVACY, type Privacy };
 
+const FLUSH_LEASE_MS = 60_000;
 const KEEP_MS = 7 * 86400_000;
 const MAX_ERRORS = 50;
 const MAX_EVENTS = 2_000;
@@ -149,25 +149,7 @@ const PROP_TOKEN_RE = /^[a-zA-Z0-9_.:/-]{1,64}$/;
 const MAX_PROP_KEYS = 12;
 const MAX_PROPS_BYTES = 512;
 
-/**
- * Removes what could point to a person: the inside of quoted strings (errors often quote the card or deck text that
- * broke), home folders (→ ~), app containers, email addresses, URL query strings, UUIDs and long runs of digits.
- */
-export function scrub(text: string): string {
-  return String(text ?? "")
-    .replace(/"[^"\n]*"|“[^”\n]*”|«[^»\n]*»|`[^`\n]*`/g, (m) => m[0] + "…" + m[m.length - 1])
-    .replace(/(^|[\s(:=,[])'[^'\n]*'/g, (_m, pre) => `${pre}'…'`)
-    .replace(/‘[^’\n]*’/g, "‘…’")
-    .replace(/\b[A-Za-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+[^\\/\s:]+/gi, "~")
-    .replace(/(?:\/private)?\/(?:Users|home)\/[^/\s:]+/g, "~")
-    .replace(/\/var\/mobile\/Containers\/Data\/Application\/[^/\s:]+/g, "~")
-    .replace(/\/data\/(?:user\/\d+|data)\/[^/\s:]+/g, "~")
-    .replace(/\/root(?=\/)/g, "~")
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "<email>")
-    .replace(/(\b[a-z][\w+.-]*:\/\/[^\s?#"'()]+)[?#][^\s"'()]*/gi, "$1?…")
-    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "<id>")
-    .replace(/\d{6,}/g, "<n>");
-}
+export const scrub = (text: string) => scrubText(text, ETUDE_ROOT);
 
 const cut = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max).replace(/[\uD800-\uDBFF]$/, ""));
 
@@ -241,6 +223,7 @@ export interface TrackEventInput {
 }
 
 interface QueuedError {
+  traffic: ClientTrafficClass;
   kind: string;
   message: string;
   stack: string;
@@ -251,7 +234,12 @@ interface QueuedError {
   os: string;
   at: number;
 }
+function sameError(a: QueuedError, b: QueuedError) {
+  return a.fingerprint === b.fingerprint && a.version === b.version && a.platform === b.platform && a.os === b.os && a.traffic === b.traffic;
+}
+
 interface QueuedEvent {
+  traffic: ClientTrafficClass;
   session_id: string;
   seq: number;
   ts: number;
@@ -265,9 +253,11 @@ interface QueuedEvent {
   platform: Platform;
   os: string;
 }
-interface Queue {
+const eventKey = (ev: QueuedEvent) => `${ev.session_id}|${ev.seq}|${ev.traffic}`;
+
+interface Queue extends StoredQueue {
   errors: QueuedError[];
-  /** `day|name|version|platform` → count (legacy v1) */
+  /** `day|name|version|platform|traffic` → count (legacy v1) */
   counters: Record<string, number>;
   /** UTC day app.open was last counted, so it counts once per install per day. */
   openDay?: string;
@@ -291,6 +281,7 @@ export interface TelemetryHost {
   server?: string;
   /** An automated browser (navigator.webdriver): nothing is sent unless ETUDE_TELEMETRY=1. */
   automated?: boolean;
+  traffic?: ClientTrafficClass;
 }
 
 const nodePlatform = (): Platform => (process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : "linux");
@@ -320,12 +311,19 @@ export function version(): string {
   return appVersion;
 }
 
+interface FlushResult {
+  sentErrors: number;
+  sentCounters: number;
+  sentEvents: number;
+}
+
 export class Telemetry {
   readonly e: Etude;
   host: TelemetryHost | null = null;
-  private q: Queue | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private sending: Promise<unknown> | null = null;
+  private sending: Promise<FlushResult> | null = null;
+  private flushAgain = false;
+  private sessionInstallId?: string;
   private closeHooked = false;
   private sessionId: string | null = null;
   private sessionSeq = 0;
@@ -333,6 +331,9 @@ export class Telemetry {
   private lastActivityAt = 0;
   constructor(e: Etude) {
     this.e = e;
+    e.onClose(onPrivacyOptOut(e.home, (privacy) => {
+      if (!privacy.usageStats) this.clearSession();
+    }));
   }
 
   /** Registers the DB close hook once so timers always stop when the collection closes. */
@@ -344,7 +345,19 @@ export class Telemetry {
 
   /** Sending is on for this process: the app started it, and the environment allows it. */
   get active(): boolean {
-    return !!this.host && telemetryAllowed(process.env, !!this.host.automated);
+    return !!this.host && this.allowed();
+  }
+  allowed(env: Record<string, string | undefined> = process.env): boolean {
+    return telemetryAllowed(env, this.host?.automated);
+  }
+  private resolveMode(env: Record<string, string | undefined> = process.env) {
+    return resolveTraffic(this.e.home, { env, automated: this.host?.automated, traffic: this.host?.traffic });
+  }
+  get traffic(): ClientTrafficClass {
+    return this.resolveMode().traffic;
+  }
+  modeStatus(env: Record<string, string | undefined> = process.env) {
+    return { ...this.resolveMode(env), allowed: this.allowed(env), ...this.prefs() };
   }
   private now() {
     return this.host?.now?.() ?? Date.now();
@@ -361,55 +374,63 @@ export class Telemetry {
     }
   }
 
-  private get file() {
-    return join(this.e.home, "telemetry-queue.json");
-  }
-  private load(): Queue {
-    if (this.q) return this.q;
-    let q: Queue = { errors: [], counters: {}, events: [] };
+  private withQueue<T>(edit: (q: Queue, privacy: Privacy) => T): T | undefined {
+    // A preview or an uncommitted opt-in must never change installation storage.
     try {
-      if (existsSync(this.file)) {
-        const j = JSON.parse(String(readFileSync(this.file, "utf8")));
-        q = {
-          errors: Array.isArray(j.errors) ? j.errors : [],
-          counters: j.counters && typeof j.counters === "object" ? j.counters : {},
-          openDay: typeof j.openDay === "string" ? j.openDay : undefined,
-          installId: typeof j.installId === "string" ? j.installId : undefined,
-          deckSalt: typeof j.deckSalt === "string" ? j.deckSalt : undefined,
-          events: Array.isArray(j.events) ? j.events : [],
-        };
-      }
-    } catch {}
-    return (this.q = q);
-  }
-  private save() {
-    if (!this.q) return;
-    let tmp: string | null = null;
-    try {
-      mkdirSync(this.e.home, { recursive: true });
-      tmp = `${this.file}.${randomBytes(6).toString("hex")}.tmp`;
-      writeFileSync(tmp, JSON.stringify(this.q));
-      renameSync(tmp, this.file);
-    } catch {
-      if (tmp) {
-        try {
-          rmSync(tmp, { force: true });
-        } catch {}
-      }
+      if (this.e.db.sql.isTransaction) return;
+      return updateTelemetryQueue(this.e, (stored, privacy) => {
+        const queue = this.load(stored);
+        if (this.sessionInstallId !== queue.installId) this.clearSession();
+        return { queue, result: edit(queue, privacy) };
+      });
+    } catch (error) {
+      // Reporting must not break the app when storage is unavailable.
+      if (!this.safePrefs() || (error instanceof Error && "code" in error)) return;
+      throw error;
     }
   }
 
-  private ensureIdentity(q: Queue): { installId: string; deckSalt: string } {
-    let changed = false;
-    if (!q.installId) {
-      q.installId = randomUUID().toLowerCase();
-      changed = true;
+  private load(j: StoredQueue): Queue {
+    const q: Queue = {
+      reconciledRevocations: j.reconciledRevocations,
+      flushClaim: j.flushClaim,
+      errors: Array.isArray(j.errors) ? j.errors.filter((x): x is QueuedError => !!x && typeof x === "object") : [],
+      counters: j.counters && typeof j.counters === "object" ? j.counters : {},
+      openDay: typeof j.openDay === "string" ? j.openDay : undefined,
+      installId: typeof j.installId === "string" ? j.installId : undefined,
+      deckSalt: typeof j.deckSalt === "string" ? j.deckSalt : undefined,
+      events: Array.isArray(j.events) ? j.events.filter((x): x is QueuedEvent => !!x && typeof x === "object") : [],
+    };
+    // Older queues had no traffic class. Classify them once, before any new entries can merge.
+    if (q.errors.length || q.events.length || Object.keys(q.counters).length) {
+      const traffic = this.traffic;
+      // Reports saved by older versions may still contain filenames and origins.
+      for (const error of q.errors) {
+        const message = cut(scrub(error.message), 300);
+        const stack = cut(scrub(error.stack), 4096);
+        if (message === error.message && stack === error.stack) continue;
+        Object.assign(error, { message, stack, fingerprint: fingerprint(error.kind, message, stack) });
+      }
+      for (const item of [...q.errors, ...q.events]) {
+        if (isClientTrafficClass(item.traffic)) continue;
+        item.traffic = traffic;
+      }
+      for (const [key, count] of Object.entries(q.counters)) {
+        const parts = key.split("|");
+        if (isClientTrafficClass(parts[4])) continue;
+        delete q.counters[key];
+        if (parts.length === 4) {
+          const next = `${key}|${traffic}`;
+          q.counters[next] = Math.min(10_000, (q.counters[next] ?? 0) + count);
+        }
+      }
     }
-    if (!q.deckSalt) {
-      q.deckSalt = randomBytes(32).toString("hex");
-      changed = true;
-    }
-    if (changed) this.save();
+    return q;
+  }
+
+  private ensureIdentity(q: Queue) {
+    q.installId ||= randomUUID().toLowerCase();
+    q.deckSalt ||= randomBytes(32).toString("hex");
     return { installId: q.installId, deckSalt: q.deckSalt };
   }
 
@@ -426,6 +447,10 @@ export class Telemetry {
 
   /** Resolves a local deck name to either a public Market slug or an irreversible per-install salted hash. */
   resolveDeck(deckName: string, hint?: DeckSource): { deckSource: DeckSource; deckId: string } {
+    return this.withQueue((q, p) => p.usageStats ? this.deckForQueue(q, deckName, hint) : undefined) ?? { deckSource: "", deckId: "" };
+  }
+
+  private deckForQueue(q: Queue, deckName: string, hint?: DeckSource): { deckSource: DeckSource; deckId: string } {
     const trimmed = deckName.trim();
     if (!trimmed) return { deckSource: "", deckId: "" };
     try {
@@ -440,70 +465,87 @@ export class Telemetry {
         }
       }
     } catch {}
-    const { deckSalt } = this.ensureIdentity(this.load());
+    const { deckSalt } = this.ensureIdentity(q);
     const topDeck = trimmed.split("::")[0];
     const hash = createHash("sha256").update(`${deckSalt}\0${topDeck}`).digest("hex").slice(0, 16);
     return { deckSource: hint === "anki" ? "anki" : "custom", deckId: `h_${hash}` };
   }
 
   /** Rotates the anonymous install id and local deck hash salt, dropping queued usage events. */
-  resetId(): { installId: string } {
-    const q = this.load();
-    q.installId = randomUUID().toLowerCase();
-    q.deckSalt = randomBytes(32).toString("hex");
-    q.events = [];
-    this.sessionId = null;
-    this.sessionSeq = 0;
-    this.sessionStartedAt = 0;
-    this.lastActivityAt = 0;
-    this.save();
-    return { installId: q.installId };
+  resetId(): { installId: string } | null {
+    const result = this.withQueue((q, privacy) => {
+      if (!privacy.usageStats) return null;
+      delete q.installId;
+      delete q.deckSalt;
+      q.events = [];
+      this.clearSession();
+      return { installId: this.ensureIdentity(q).installId };
+    });
+    if (result === undefined) throw new Error("Telemetry queue unavailable");
+    return result;
   }
 
   /** Queues an error report (scrubbed here, before it is stored or sent). False when reports are off. */
   report(input: ReportInput): boolean {
-    if (!this.active || !this.prefs().errorReports) return false;
+    if (!this.active) return false;
     const kind = /^[a-z][a-z0-9_.-]{0,39}$/.test(input.kind) ? input.kind : "error";
     const message = cut(scrub(String(input.message ?? "")), 300);
     const stack = cut(scrub(String(input.stack ?? "")), 4096);
     const fp = fingerprint(kind, message, stack);
-    const q = this.load();
-    const v = version();
-    const same = q.errors.find((x) => x.fingerprint === fp && x.version === v);
-    if (same) same.count = Math.min(10_000, same.count + 1);
-    else {
-      q.errors.push({ kind, message, stack, fingerprint: fp, count: 1, version: v, platform: this.host!.platform, os: this.host!.os, at: this.now() });
-      if (q.errors.length > MAX_ERRORS) q.errors.splice(0, q.errors.length - MAX_ERRORS);
-    }
-    this.save();
-    this.kick();
-    return true;
+    const queued = this.withQueue((q, privacy) => {
+      if (!privacy.errorReports) return false;
+      const item = { traffic: this.traffic, kind, message, stack, fingerprint: fp, count: 1, version: version(), platform: this.host!.platform, os: this.host!.os, at: this.now() };
+      const same = q.errors.find((x) => sameError(x, item));
+      if (same) same.count = Math.min(10_000, same.count + 1);
+      else {
+        q.errors.push(item);
+        if (q.errors.length > MAX_ERRORS) q.errors.splice(0, q.errors.length - MAX_ERRORS);
+      }
+      return true;
+    });
+    if (queued) this.kick();
+    return !!queued;
   }
 
   /** Adds to today's counter for an allowlisted v1 event. False when usage stats are off or the name isn't allowed. */
   count(name: string, n = 1): boolean {
-    if (!this.active || !this.prefs().usageStats || !isEventName(name)) return false;
-    const q = this.load();
-    const day = new Date(this.now()).toISOString().slice(0, 10);
-    if (name === "app.open") {
-      if (q.openDay === day) return true;
-      q.openDay = day;
-      n = 1;
-    }
-    const key = `${day}|${name}|${version()}|${this.host!.platform}`;
-    q.counters[key] = Math.min(10_000, (q.counters[key] ?? 0) + Math.max(1, Math.floor(n)));
-    this.save();
-    this.kick();
-    return true;
+    if (!this.active || !isEventName(name)) return false;
+    const counted = this.withQueue((q, privacy) => {
+      if (!privacy.usageStats) return false;
+      const traffic = this.traffic;
+      const day = new Date(this.now()).toISOString().slice(0, 10);
+      if (name === "app.open") {
+        if (q.openDay === day) return true;
+        q.openDay = day;
+        n = 1;
+      }
+      const key = `${day}|${name}|${version()}|${this.host!.platform}|${traffic}`;
+      q.counters[key] = Math.min(10_000, (q.counters[key] ?? 0) + Math.max(1, Math.floor(n)));
+      return true;
+    });
+    if (counted) this.kick();
+    return !!counted;
   }
 
   /** Queues a structured behavioral event (v2). Private deck names are hashed locally before storage. */
   record(input: TrackEventInput): boolean {
-    if (!this.active || !this.prefs().usageStats || !isStreamEventName(input.event)) return false;
+    if (!this.active || !isStreamEventName(input.event)) return false;
+    const event = input.event;
+    const size = this.withQueue((q, privacy) => {
+      if (!privacy.usageStats) return 0;
+      this.appendEvent(q, input, event);
+      return q.events.length;
+    });
+    if (!size) return false;
+    if (size >= BATCH_IMMEDIATE) void this.flush().catch(() => {});
+    else this.kick();
+    return true;
+  }
+
+  private appendEvent(q: Queue, input: TrackEventInput, event: StreamEventName) {
     const now = typeof input.ts === "number" && Number.isInteger(input.ts) && Math.abs(input.ts - this.now()) <= 86400_000 ? input.ts : this.now();
-    const q = this.load();
-    this.ensureIdentity(q);
-    const forceNew = input.event === "session.start" && (!this.sessionId || this.sessionSeq > 0);
+    this.sessionInstallId = this.ensureIdentity(q).installId;
+    const forceNew = event === "session.start" && (!this.sessionId || this.sessionSeq > 0);
     const { sessionId, seq } = this.ensureSession(now, forceNew);
 
     const screen = cleanToken(input.screen, SCREEN_RE);
@@ -511,7 +553,7 @@ export class Telemetry {
     let deckSource: DeckSource = "";
     let deckId = "";
     if (typeof input.deckName === "string" && input.deckName.trim()) {
-      const resolved = this.resolveDeck(input.deckName, input.deckSource);
+      const resolved = this.deckForQueue(q, input.deckName, input.deckSource);
       deckSource = resolved.deckSource;
       deckId = resolved.deckId;
     } else if (input.deckId) {
@@ -523,15 +565,16 @@ export class Telemetry {
       }
     }
     const props = sanitizeProps(input.props);
-    if (input.event === "session.end" && props.duration_ms === undefined && this.sessionStartedAt > 0) {
+    if (event === "session.end" && props.duration_ms === undefined && this.sessionStartedAt > 0) {
       props.duration_ms = Math.max(0, now - this.sessionStartedAt);
     }
 
     const item: QueuedEvent = {
+      traffic: this.traffic,
       session_id: sessionId,
       seq,
       ts: now,
-      event: input.event,
+      event,
       ...(screen ? { screen } : {}),
       ...(target ? { target } : {}),
       ...(deckSource ? { deck_source: deckSource } : {}),
@@ -543,15 +586,7 @@ export class Telemetry {
     };
     q.events.push(item);
     if (q.events.length > MAX_EVENTS) q.events.splice(0, q.events.length - MAX_EVENTS);
-    if (input.event === "session.end") {
-      this.sessionId = null;
-      this.sessionSeq = 0;
-      this.sessionStartedAt = 0;
-    }
-    this.save();
-    if (q.events.length >= BATCH_IMMEDIATE) void this.flush().catch(() => {});
-    else this.kick();
-    return true;
+    if (event === "session.end") this.clearSession();
   }
 
   /** Ends the active session (if any), recording session.end with elapsed duration. */
@@ -560,30 +595,24 @@ export class Telemetry {
     return this.record({ event: "session.end", screen, props: { ...extraProps, reason } });
   }
 
-  /** After the Privacy toggles change: drops what is queued for anything now off, at once. */
+  private clearSession() {
+    this.sessionInstallId = undefined;
+    this.sessionId = null;
+    this.sessionSeq = 0;
+    this.sessionStartedAt = 0;
+    this.lastActivityAt = 0;
+  }
+
+  /** Apply current preferences to an existing queue, including changes from another process. */
   applyPrefs() {
-    const p = this.safePrefs();
-    if (!p) return;
-    const q = this.load();
-    let changed = false;
-    if (!p.errorReports && q.errors.length) (q.errors = []), (changed = true);
-    if (!p.usageStats && (Object.keys(q.counters).length || q.events.length || q.installId || q.deckSalt)) {
-      q.counters = {};
-      q.events = [];
-      delete q.installId;
-      delete q.deckSalt;
-      this.sessionId = null;
-      this.sessionSeq = 0;
-      this.sessionStartedAt = 0;
-      changed = true;
-    }
-    if (changed) this.save();
+    const privacy = this.safePrefs();
+    if (privacy) reconcileTelemetryPrivacy(this.e, { privacy });
   }
 
   /** What is waiting to be sent (Settings can show it; tests read it). */
   pending(): { errors: number; counters: number; events: number } {
-    const q = this.load();
-    return { errors: q.errors.length, counters: Object.keys(q.counters).length, events: q.events.length };
+    return this.withQueue((q) => ({ errors: q.errors.length, counters: Object.keys(q.counters).length, events: q.events.length }))
+      ?? { errors: 0, counters: 0, events: 0 };
   }
 
   /** Sends soon (15 s) if nothing is scheduled yet. */
@@ -597,7 +626,7 @@ export class Telemetry {
       void this.flush()
         .catch(() => {})
         .finally(() => {
-          if (this.host) this.schedule(this.load().events.length ? FLUSH_EVENTS_MS : FLUSH_EVERY_MS);
+          if (this.host) this.schedule(this.pending().events ? FLUSH_EVENTS_MS : FLUSH_EVERY_MS);
         });
     }, ms);
     (this.timer as { unref?: () => void }).unref?.();
@@ -610,104 +639,157 @@ export class Telemetry {
   }
 
   /** Sends what is queued. Kept on network errors, 429 and 5xx; dropped once sent or refused (4xx). */
-  async flush(): Promise<{ sentErrors: number; sentCounters: number; sentEvents: number }> {
-    if (this.sending) await this.sending.catch(() => {});
-    const run = this.flushNow();
-    this.sending = run;
+  flush(): Promise<FlushResult> {
+    if (this.sending) {
+      this.flushAgain = true;
+      return this.sending;
+    }
+    // Publish the owner before a transport can synchronously request another flush.
+    const owner = Promise.resolve().then(async () => {
+      const total = { sentErrors: 0, sentCounters: 0, sentEvents: 0 };
+      try {
+        do {
+          this.flushAgain = false;
+          const pass = await this.flushNow();
+          total.sentErrors += pass.sentErrors;
+          total.sentCounters += pass.sentCounters;
+          total.sentEvents += pass.sentEvents;
+        } while (this.flushAgain);
+        return total;
+      } finally {
+        if (this.sending === owner) this.sending = null;
+      }
+    });
+    this.sending = owner;
+    return owner;
+  }
+
+  private async flushNow(): Promise<FlushResult> {
+    const out = { sentErrors: 0, sentCounters: 0, sentEvents: 0 };
+    // Only snapshots leave the lock. Each acknowledgment edits a fresh queue.
+    const ownerId = randomUUID();
+    const snapshot = this.withQueue((queue) => {
+      const now = this.now();
+      if (queue.flushClaim && queue.flushClaim.expiresAt > now) return;
+      const oldestDay = new Date(now - KEEP_MS).toISOString().slice(0, 10);
+      queue.errors = queue.errors.filter((x) => now - x.at < KEEP_MS);
+      queue.events = queue.events.filter((x) => now - x.ts < KEEP_MS);
+      for (const k of Object.keys(queue.counters)) if (k.slice(0, 10) < oldestDay) delete queue.counters[k];
+      if (!this.active || !(queue.errors.length || queue.events.length || Object.keys(queue.counters).length)) return;
+      queue.flushClaim = { ownerId, expiresAt: now + FLUSH_LEASE_MS };
+      return queue;
+    });
+    if (!snapshot) return out;
     try {
-      return await run;
+      return await this.deliver(snapshot, ownerId);
     } finally {
-      this.sending = null;
+      this.withQueue((queue) => {
+        if (queue.flushClaim?.ownerId === ownerId) delete queue.flushClaim;
+      });
     }
   }
 
-  private async flushNow(): Promise<{ sentErrors: number; sentCounters: number; sentEvents: number }> {
+  private async deliver(snapshot: Queue, ownerId: string): Promise<FlushResult> {
     const out = { sentErrors: 0, sentCounters: 0, sentEvents: 0 };
-    const p = this.safePrefs();
-    if (!p) return out;
-    const q = this.load();
-    const now = this.now();
-    // Older than 7 days: dropped unsent.
-    const oldestDay = new Date(now - KEEP_MS).toISOString().slice(0, 10);
-    const before = JSON.stringify(q);
-    q.errors = q.errors.filter((x) => now - x.at < KEEP_MS);
-    q.events = q.events.filter((x) => now - x.ts < KEEP_MS);
-    for (const k of Object.keys(q.counters)) if (k.slice(0, 10) < oldestDay) delete q.counters[k];
-    this.applyPrefs();
-    if (JSON.stringify(q) !== before) this.save();
-    if (!this.active) return out;
+    let q: Queue | undefined = snapshot;
+    const acknowledge = (category: "errors" | "usage", generation: number, edit: (current: Queue) => void) =>
+      this.withQueue((current) => {
+        if (current.flushClaim?.ownerId !== ownerId || current.reconciledRevocations[category] !== generation) return;
+        // Renew between requests so a long series of bounded batches keeps its claim.
+        current.flushClaim.expiresAt = this.now() + FLUSH_LEASE_MS;
+        edit(current);
+        return current;
+      });
     const fetchImpl: FetchLike = this.host!.fetch ?? ((url, init) => fetch(url, init));
     const base = (this.host!.server ?? process.env.ETUDE_TELEMETRY_URL ?? TELEMETRY_SERVER).replace(/\/+$/, "");
-    const post = async (path: string, body: unknown): Promise<"done" | "retry"> => {
+    const post = async (path: string, traffic: ClientTrafficClass, body: object): Promise<"done" | "retry"> => {
       try {
-        const r = await fetchImpl(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+        const r = await fetchImpl(base + path, { method: "POST", headers: { "content-type": "application/json", ...trafficHeaders(traffic) }, body: JSON.stringify({ ...body, traffic }), signal: AbortSignal.timeout(15_000) });
         return r.status === 429 || r.status >= 500 ? "retry" : "done";
       } catch {
         return "retry";
       }
     };
-    if (p.errorReports && q.errors.length) {
+    if (q.errors.length) {
+      const errorsGen = q.reconciledRevocations.errors;
       const groups = new Map<string, QueuedError[]>();
       for (const x of q.errors) {
-        const k = `${x.version}|${x.platform}|${x.os}`;
+        const k = `${x.version}|${x.platform}|${x.os}|${x.traffic}`;
         (groups.get(k) ?? groups.set(k, []).get(k)!).push(x);
       }
       for (const list of groups.values()) {
         for (let i = 0; i < list.length; i += 20) {
-          if (!this.active) return out;
+          if (!this.active || !this.safePrefs()?.errorReports) return out;
           const chunk = list.slice(i, i + 20);
-          const r = await post("/v1/telemetry/errors", { version: chunk[0].version, platform: chunk[0].platform, os: chunk[0].os, errors: chunk.map(({ kind, message, stack, fingerprint, count }) => ({ kind, message, stack, fingerprint, count })) });
+          for (const sent of chunk) {
+            if (!q.errors.some((x) => sameError(x, sent) && x.at === sent.at && x.count >= sent.count)) return out;
+          }
+          const r = await post("/v1/telemetry/errors", chunk[0].traffic, { version: chunk[0].version, platform: chunk[0].platform, os: chunk[0].os, errors: chunk.map(({ kind, message, stack, fingerprint, count }) => ({ kind, message, stack, fingerprint, count })) });
+          q = acknowledge("errors", errorsGen, (current) => {
+            if (r === "done") {
+              for (const sent of chunk) {
+                const item = current.errors.find((x) => sameError(x, sent) && x.at === sent.at && x.count > 0);
+                if (item) item.count -= sent.count;
+              }
+              current.errors = current.errors.filter((x) => x.count > 0);
+            }
+          });
+          if (!q) return out;
           if (r === "retry") break;
-          // A toggle may have changed while this was in flight; only remove what was sent.
-          const sent = new Set(chunk);
-          this.load().errors = this.load().errors.filter((x) => !sent.has(x));
           out.sentErrors += chunk.length;
-          this.save();
         }
       }
     }
     if (!this.active) return out;
     const afterPrefs = this.safePrefs();
     if (afterPrefs?.usageStats && Object.keys(q.counters).length) {
+      const usageGen = q.reconciledRevocations.usage;
       const groups = new Map<string, { day: string; name: string; count: number; key: string }[]>();
       for (const [key, count] of Object.entries(q.counters)) {
-        const [day, name, v, platform] = key.split("|");
-        const g = `${v}|${platform}`;
+        const [day, name, v, platform, traffic] = key.split("|");
+        const g = `${v}|${platform}|${traffic}`;
         (groups.get(g) ?? groups.set(g, []).get(g)!).push({ day, name, count, key });
       }
       for (const [g, list] of groups) {
-        const [v, platform] = g.split("|");
+        const [v, platform, traffic] = g.split("|");
+        if (!isClientTrafficClass(traffic)) continue;
         for (let i = 0; i < list.length; i += 100) {
-          if (!this.active) return out;
+          if (!this.active || !this.safePrefs()?.usageStats) return out;
           const chunk = list.slice(i, i + 100);
-          const r = await post("/v1/telemetry/events", { version: v, platform, counters: chunk.map(({ day, name, count }) => ({ day, name, count })) });
+          for (const sent of chunk) if ((q.counters[sent.key] ?? 0) < sent.count) return out;
+          const r = await post("/v1/telemetry/events", traffic, { version: v, platform, counters: chunk.map(({ day, name, count }) => ({ day, name, count })) });
+          q = acknowledge("usage", usageGen, (current) => {
+            if (r === "done") {
+              for (const { key, count } of chunk) {
+                const left = (current.counters[key] ?? 0) - count;
+                if (left > 0) current.counters[key] = left;
+                else delete current.counters[key];
+              }
+            }
+          });
+          if (!q) return out;
           if (r === "retry") break;
-          const cur = this.load().counters;
-          for (const c of chunk) {
-            // Counted again while sending: keep the difference for the next batch.
-            const left = (cur[c.key] ?? 0) - c.count;
-            if (left > 0) cur[c.key] = left;
-            else delete cur[c.key];
-          }
           out.sentCounters += chunk.length;
-          this.save();
         }
       }
     }
     if (!this.active) return out;
     const afterStreamPrefs = this.safePrefs();
     if (afterStreamPrefs?.usageStats && q.events.length && q.installId) {
+      const usageGen = q.reconciledRevocations.usage;
       const installId = q.installId;
       const groups = new Map<string, QueuedEvent[]>();
       for (const ev of q.events) {
-        const k = `${ev.version}|${ev.platform}|${ev.os}`;
+        const k = `${ev.version}|${ev.platform}|${ev.os}|${ev.traffic}`;
         (groups.get(k) ?? groups.set(k, []).get(k)!).push(ev);
       }
       for (const list of groups.values()) {
         for (let i = 0; i < list.length; i += 200) {
-          if (!this.active) return out;
+          if (!this.active || !this.safePrefs()?.usageStats || q.installId !== installId) return out;
           const chunk = list.slice(i, i + 200);
-          const r = await post("/v1/telemetry/batch", {
+          const currentIds = new Set(q.events.map(eventKey));
+          if (chunk.some((ev) => !currentIds.has(eventKey(ev)))) return out;
+          const r = await post("/v1/telemetry/batch", chunk[0].traffic, {
             version: chunk[0].version,
             platform: chunk[0].platform,
             os: chunk[0].os,
@@ -724,11 +806,15 @@ export class Telemetry {
               ...(props ? { props } : {}),
             })),
           });
+          q = acknowledge("usage", usageGen, (current) => {
+            if (r === "done" && current.installId === installId) {
+              const sent = new Set(chunk.map(eventKey));
+              current.events = current.events.filter((x) => !sent.has(eventKey(x)));
+            }
+          });
+          if (!q) return out;
           if (r === "retry") break;
-          const sent = new Set(chunk);
-          this.load().events = this.load().events.filter((x) => !sent.has(x));
           out.sentEvents += chunk.length;
-          this.save();
         }
       }
     }
@@ -741,6 +827,11 @@ export function telemetryFor(e: Etude): Telemetry {
   let t = instances.get(e);
   if (!t) instances.set(e, (t = new Telemetry(e)));
   return t;
+}
+
+export function resetTelemetryId(e: Etude): ResetTelemetryIdResult {
+  const result = telemetryFor(e).resetId();
+  return result ? { ok: true, reset: true, installId: result.installId } : { ok: true, reset: false, reason: "usage_stats_disabled" };
 }
 
 /** Turns sending on for this process (the desktop app's engine, the browser and phone apps). */

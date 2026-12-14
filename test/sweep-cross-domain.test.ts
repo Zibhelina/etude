@@ -9,7 +9,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { transformSync } from "rolldown/experimental";
 import { checkPack } from "../src/cli/pack-check.ts";
 import { Etude } from "../src/core/engine.ts";
-import { fsId, isFsId } from "../src/core/folders.ts";
+import { fsId } from "../src/core/folders.ts";
+import { noteChanged } from "../web/src/lib/note-revision.ts";
 import { createApp } from "../src/server/app.ts";
 
 async function collection(t: TestContext) {
@@ -399,12 +400,12 @@ test("desktop setup quotes executable paths in shell commands and keeps the raw 
 });
 
 test("restored local notes accept older timestamps without rolling back collection notes or unsaved boards", async () => {
-  const changed = evaluate(section("pages/notes.tsx", "function noteChanged(", "// -----"), "noteChanged", { isFsId });
   const older = "2025-01-01T00:00:00Z", newer = "2026-01-01T00:00:00Z";
   const id = "fs:root/board.etude";
-  assert.ok(changed(id, older, newer));
-  assert.ok(!changed(id, older, older));
-  assert.ok(!changed("collection", older, newer));
+  assert.ok(noteChanged(id, older, newer));
+  assert.ok(!noteChanged(id, older, older));
+  assert.ok(!noteChanged("collection", older, newer));
+  assert.ok(noteChanged("collection", newer, older));
   const path = "../web/src/editor/kanban-events.ts";
   const { syncLatestBoard, latestBoard, kanbanChanged, clearLatestBoard } = await import(path);
   const restored = {}, draft = {};

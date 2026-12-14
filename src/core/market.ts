@@ -9,21 +9,27 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { EtudeError, plainLabel, type Etude } from "./engine.ts";
-import { BUILTIN_THEMES, THEME_ID, ThemeError, freeThemeId, normalizeTheme, type Theme } from "./themes.ts";
-import { ITEM_ID, validateType } from "./types.ts";
+import type { Etude } from "./engine.ts";
+import { BUILTIN_THEMES, THEME_ID, freeThemeId, normalizeTheme } from "./themes.ts";
 import type { CardTypeDef } from "./model.ts";
+import { ITEM_ID } from "./types.ts";
 import { deletedKeys } from "./sync/log.ts";
-import { checkPlugin, loadPluginDir, matchesMarketPluginHash, pluginHash, pluginsFor, type PluginPackage } from "./plugins.ts";
+import { checkPlugin, loadPluginDir, pluginHash, pluginsFor, type PluginPackage } from "./plugins.ts";
 import { checkCourse, courseHash, coursesFor, loadCourseSource, type CoursePackage } from "./courses.ts";
+import {
+  ENTRY_ID, MARKET_KINDS, MarketError, entryPath, marketEntryIdentity, parseMarketIndex, isRecord, metaOf, summarize, validateEntry,
+  type IndexEntry, type MarketFile, type MarketIndex, type MarketKind, type MarketMeta, type MarketPack,
+} from "./market-entry.ts";
+
+export {
+  MARKET_KINDS, checkEntry, entryPath, metaOf, summarize,
+  type IndexEntry, type MarketFile, type MarketIndex, type MarketKind, type MarketMeta, type MarketSummary,
+} from "./market-entry.ts";
 
 export const MARKET_REPO = "Zibhelina/etude-market";
 export const DEFAULT_MARKET = { url: `https://raw.githubusercontent.com/${MARKET_REPO}/main`, repo: MARKET_REPO };
-export const MARKET_KINDS = ["theme", "deck", "type", "plugin", "course"] as const;
-export type MarketKind = (typeof MARKET_KINDS)[number];
 /** Largest entry file the app will download or publish. */
 export const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
-const ENTRY_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 
 export interface MarketSettings {
   /** Where the index and entries are read from: a URL or a local folder. */
@@ -32,65 +38,7 @@ export interface MarketSettings {
   repo: string;
 }
 
-export interface MarketMeta {
-  id: string;
-  kind: MarketKind;
-  name: string;
-  description: string;
-  author: string;
-  tags: string[];
-  version: string;
-  updated: string;
-}
-
-export interface MarketFile extends MarketMeta {
-  etudeMarket: 1;
-  content: any;
-}
-
-export type MarketSummary =
-  | { theme: Theme }
-  | { decks: string[]; items: number; cardTypes: Record<string, number>; types: { id: string; name: string }[]; watch: boolean; samples: string[] }
-  | { types: { id: string; name: string; description: string; grader: string; fields: string[]; assets?: { files: number; bytes: number } }[]; items: number; samples: string[] }
-  | { plugin: { id: string; version: string; permissions: string[]; platforms: string[]; hash: string; files: number } }
-  | { course: { id: string; subtitle?: string; version: string; lessons: number; units: string[]; lessonTitles: string[]; language?: string; kit?: string; hash: string } };
-
-/** A one-line label for an item, from its first text-like field. */
-function sampleOf(item: any): string {
-  const f = item?.fields ?? {};
-  for (const k of ["prompt", "front", "question", "note", "text", "letter", "title"]) if (typeof f[k] === "string" && f[k].trim()) return plainLabel(f[k]).slice(0, 90);
-  const first = Object.values(f).find((v) => typeof v === "string" && v.trim()) as string | undefined;
-  return first ? plainLabel(first).slice(0, 90) : "";
-}
-/** How many asset files a type carries and their decoded size, for the index. */
-function assetSummary(t: any): { assets?: { files: number; bytes: number } } {
-  const a = t?.assets;
-  if (!a || typeof a !== "object" || !Object.keys(a).length) return {};
-  const vals = Object.values(a).filter((v): v is string => typeof v === "string");
-  return { assets: { files: vals.length, bytes: vals.reduce((n, b) => n + Buffer.byteLength(b, "base64"), 0) } };
-}
-const samplesOf = (items: any[]) => [...new Set(items.map(sampleOf).filter(Boolean))].slice(0, 3);
-
-export interface IndexEntry extends MarketMeta {
-  path: string;
-  bytes: number;
-  /** Optional picture of the entry in use, `covers/<kind>s/<id>.<webp|png|jpg>`. */
-  cover?: string;
-  /** Ordered screenshots and optional silent preview clips, discovered by market index. */
-  media?: string[];
-  summary: MarketSummary;
-}
-
-export interface MarketIndex {
-  etude: "market/1";
-  generated: string;
-  repo: string;
-  entries: IndexEntry[];
-}
-
-export class MarketError extends EtudeError {}
-
-export const entryPath = (kind: MarketKind, id: string) => `entries/${kind}s/${id}.json`;
+export { MarketError };
 
 const slugify = (s: string) =>
   s
@@ -143,7 +91,7 @@ async function readMarketFile(url: string, path: string, opts: { fresh?: boolean
   return { text: buf.toString("utf8"), bytes: buf.length };
 }
 
-function parseJson(text: string, what: string): any {
+function parseJson(text: string, what: string): unknown {
   try {
     return JSON.parse(text);
   } catch (e) {
@@ -151,131 +99,10 @@ function parseJson(text: string, what: string): any {
   }
 }
 
-// ------------------------------------------------------------------ validation
-
-/** Problems with an entry file's shape and content (empty when it's fine). Doesn't touch a database. */
-export function checkEntry(file: any): string[] {
-  const errors: string[] = [];
-  if (!file || typeof file !== "object" || Array.isArray(file)) return ["an entry must be a JSON object"];
-  if (file.etudeMarket !== 1) errors.push('expected "etudeMarket": 1');
-  if (!MARKET_KINDS.includes(file.kind)) errors.push(`kind must be one of ${MARKET_KINDS.join(", ")}`);
-  if (typeof file.id !== "string" || !ENTRY_ID.test(file.id)) errors.push("id must be a lowercase slug (a-z, 0-9, -), 2 to 64 characters");
-  if (typeof file.name !== "string" || !file.name.trim()) errors.push("name is required");
-  else if (file.name.length > 80) errors.push("name is longer than 80 characters");
-  if (file.description !== undefined && typeof file.description !== "string") errors.push("description must be text");
-  if (typeof file.description === "string" && file.description.length > 2000) errors.push("description is longer than 2000 characters");
-  if (typeof file.author !== "string" || !file.author.trim()) errors.push("author is required");
-  if (file.tags !== undefined && (!Array.isArray(file.tags) || file.tags.some((t: unknown) => typeof t !== "string" || t.length > 32) || file.tags.length > 12)) errors.push("tags must be a list of at most 12 short words");
-  if (file.version !== undefined && typeof file.version !== "string") errors.push("version must be text");
-  const c = file.content;
-  if (!c || typeof c !== "object" || Array.isArray(c)) {
-    errors.push("content is required");
-    return errors;
-  }
-  if (file.kind === "theme") {
-    try {
-      const { removed } = normalizeTheme(c);
-      if (removed.length) errors.push(`theme CSS has remote references that would be removed: ${removed.join(", ")}`);
-    } catch (e) {
-      errors.push(`theme: ${e instanceof ThemeError ? e.message : String(e)}`);
-    }
-    if (BUILTIN_THEMES.some((t) => t.id === c.id)) errors.push(`theme id "${c.id}" is a built-in theme; pick another`);
-  } else if (file.kind === "deck" || file.kind === "type") {
-    if (c.etude !== "pack/1") errors.push('content must be an Etude pack ("etude": "pack/1")');
-    if (!Array.isArray(c.items ?? [])) errors.push("content.items must be a list");
-    if (!Array.isArray(c.types ?? [])) errors.push("content.types must be a list");
-    for (const t of c.types ?? []) {
-      const te = validateType(t);
-      if (te.length) errors.push(`type ${t?.id ?? "?"}: ${te.join("; ")}`);
-    }
-    if (file.kind === "deck" && !(c.items ?? []).length) errors.push("a deck needs at least one item");
-    if (file.kind === "type" && !(c.types ?? []).length) errors.push("a card type entry needs at least one type in content.types");
-  } else if (file.kind === "plugin") {
-    const pe = checkPlugin(c);
-    if (pe.length) errors.push(...pe.map((x) => `plugin: ${x}`));
-    else if (c.manifest.id !== file.id) errors.push(`plugin manifest.id "${c.manifest.id}" must match entry id "${file.id}"`);
-    if (c.hash !== undefined && typeof c.hash === "string" && pe.length === 0) {
-      const actual = pluginHash(c as PluginPackage);
-      if (!matchesMarketPluginHash(actual, c.hash)) errors.push(`plugin hash mismatch (manifest/files changed since hash was computed)`);
-    }
-  } else if (file.kind === "course") {
-    const ce = checkCourse(c);
-    if (ce.length) errors.push(...ce.map((x) => `course: ${x}`));
-    else if (c.manifest.id !== file.id) errors.push(`course manifest.id "${c.manifest.id}" must match entry id "${file.id}"`);
-    if (c.hash !== undefined && typeof c.hash === "string" && ce.length === 0) {
-      const actual = courseHash(c as CoursePackage);
-      if (c.hash !== actual) errors.push(`course hash mismatch (manifest/html changed since hash was computed)`);
-    }
-  }
-  return errors;
-}
-
-export function metaOf(file: MarketFile): MarketMeta {
-  return {
-    id: file.id,
-    kind: file.kind,
-    name: file.name.trim(),
-    description: (file.description ?? "").trim(),
-    author: file.author.trim(),
-    tags: (file.tags ?? []).map((t) => t.trim()).filter(Boolean),
-    version: file.version || "1",
-    updated: file.updated || "",
-  };
-}
-
-/** What the index says about an entry, so the app can show it without downloading it. */
-export function summarize(file: MarketFile): MarketSummary {
-  const c = file.content;
-  if (file.kind === "theme") return { theme: normalizeTheme(c).theme };
-  if (file.kind === "plugin") {
-    const pkg = c as PluginPackage;
-    return {
-      plugin: {
-        id: pkg.manifest.id,
-        version: pkg.manifest.version,
-        permissions: pkg.manifest.permissions,
-        platforms: pkg.manifest.platforms,
-        hash: pluginHash(pkg),
-        files: Object.keys(pkg.files).length,
-      },
-    };
-  }
-  if (file.kind === "course") {
-    const pkg = c as CoursePackage;
-    return {
-      course: {
-        id: pkg.manifest.id,
-        ...(pkg.manifest.subtitle ? { subtitle: pkg.manifest.subtitle } : {}),
-        version: pkg.manifest.version,
-        lessons: pkg.manifest.lessons?.length ?? 0,
-        units: pkg.manifest.units ?? [],
-        lessonTitles: (pkg.manifest.lessons ?? []).slice(0, 12).map((l) => l.title),
-        ...(pkg.manifest.language ? { language: pkg.manifest.language } : {}),
-        ...(pkg.manifest.kit ? { kit: pkg.manifest.kit } : {}),
-        hash: courseHash(pkg),
-      },
-    };
-  }
-  const items: any[] = c.items ?? [];
-  const types: any[] = c.types ?? [];
-  if (file.kind === "type") {
-    return {
-      types: types.map((t) => ({ id: t.id, name: t.name, description: t.description ?? "", grader: t.grader?.kind ?? "self", fields: (t.fields ?? []).map((f: any) => f.name), ...assetSummary(t) })),
-      items: items.length,
-      samples: samplesOf(items),
-    };
-  }
-  const cardTypes: Record<string, number> = {};
-  for (const it of items) cardTypes[it.type] = (cardTypes[it.type] ?? 0) + 1;
-  const decks = [...new Set([...(c.decks ?? []).map((d: any) => d.name), ...items.map((i) => i.deck)])].filter(Boolean).sort();
-  const watch = (c.presets ?? []).some((p: any) => p?.config?.mode === "watch") || (c.decks ?? []).some((d: any) => d?.config?.mode === "watch");
-  return { decks, items: items.length, cardTypes, types: types.map((t) => ({ id: t.id, name: t.name })), watch, samples: samplesOf(items) };
-}
-
 // ------------------------------------------------------------------ reading
 
 export function marketSettings(e: Etude): MarketSettings {
-  const s = (e.settings() as any).market ?? {};
+  const s = e.settings().market ?? DEFAULT_MARKET;
   return { url: s.url || DEFAULT_MARKET.url, repo: s.repo || DEFAULT_MARKET.repo };
 }
 
@@ -457,18 +284,17 @@ const MAX_COMING_SOON = 24;
 const shortText = (v: unknown, max: number) => typeof v === "string" && !!v.trim() && v.length <= max;
 
 /** Reads a coming-soon.json body. Bad entries are dropped with a reason; the rest stay usable. */
-export function parseComingSoon(raw: unknown): { entries: ComingSoonEntry[]; problems: string[] } {
+export function parseComingSoon(file: unknown): { entries: ComingSoonEntry[]; problems: string[] } {
   const problems: string[] = [];
-  const file = raw as any;
-  if (!file || typeof file !== "object" || Array.isArray(file) || file.etude !== "coming-soon/1" || !Array.isArray(file.entries)) {
+  if (!isRecord(file) || file.etude !== "coming-soon/1" || !Array.isArray(file.entries)) {
     return { entries: [], problems: ['coming-soon.json must be { "etude": "coming-soon/1", "entries": [...] }'] };
   }
   const entries: ComingSoonEntry[] = [];
   const seen = new Set<string>();
-  for (const [i, x] of (file.entries as any[]).entries()) {
-    const where = `entry ${i + 1}${typeof x?.id === "string" ? ` (${x.id})` : ""}`;
+  for (const [i, x] of (file.entries as unknown[]).entries()) {
+    const where = `entry ${i + 1}${isRecord(x) && typeof x.id === "string" ? ` (${x.id})` : ""}`;
     const errors: string[] = [];
-    if (!x || typeof x !== "object" || Array.isArray(x)) {
+    if (!isRecord(x)) {
       problems.push(`${where}: must be an object`);
       continue;
     }
@@ -479,12 +305,12 @@ export function parseComingSoon(raw: unknown): { entries: ComingSoonEntry[]; pro
     if (x.tagline !== undefined && !shortText(x.tagline, 140)) errors.push("tagline must be text, at most 140 characters");
     if (x.description !== undefined && (typeof x.description !== "string" || x.description.length > 2000)) errors.push("description must be text, at most 2000 characters");
     if (x.tags !== undefined && (!Array.isArray(x.tags) || x.tags.length > 12 || x.tags.some((t: unknown) => !shortText(t, 32)))) errors.push("tags must be a list of at most 12 short words");
-    if (x.facts !== undefined && (!Array.isArray(x.facts) || x.facts.length > 6 || x.facts.some((f: any) => !shortText(f?.label, 24) || !shortText(f?.value, 24)))) errors.push("facts must be at most 6 { label, value } pairs of short text");
+    if (x.facts !== undefined && (!Array.isArray(x.facts) || x.facts.length > 6 || x.facts.some((f: unknown) => !isRecord(f) || !shortText(f.label, 24) || !shortText(f.value, 24)))) errors.push("facts must be at most 6 { label, value } pairs of short text");
     if (x.parts !== undefined && (!Array.isArray(x.parts) || x.parts.length > 30 || x.parts.some((p: unknown) => !shortText(p, 48)))) errors.push("parts must be a list of at most 30 short names");
     // Pictures must sit in this entry's own folders: nothing else in the catalog, no URLs, no way up.
     const cover = COMING_SOON_COVER.exec(typeof x.cover === "string" ? x.cover : "");
     if (x.cover !== undefined && cover?.[1] !== x.id) errors.push(`cover must be covers/coming-soon/${x.id}.webp (or .png, .jpg)`);
-    const media: string[] = x.media === undefined ? [] : Array.isArray(x.media) ? x.media : [null];
+    const media: unknown[] = x.media === undefined ? [] : Array.isArray(x.media) ? x.media : [null];
     if (media.length > 12 || media.some((p) => typeof p !== "string" || COMING_SOON_MEDIA.exec(p)?.[1] !== x.id)) errors.push(`media must be at most 12 files under media/coming-soon/${x.id}/ with lowercase slug names`);
     if (errors.length) {
       problems.push(`${where}: ${errors.join("; ")}`);
@@ -494,18 +320,19 @@ export function parseComingSoon(raw: unknown): { entries: ComingSoonEntry[]; pro
       problems.push(`more than ${MAX_COMING_SOON} entries; the rest are ignored`);
       break;
     }
-    seen.add(x.id);
+    const entry = x as Partial<ComingSoonEntry> & Pick<ComingSoonEntry, "id" | "name">;
+    seen.add(entry.id);
     entries.push({
-      id: x.id,
+      id: entry.id,
       kind: "deck",
-      name: x.name.trim(),
-      tagline: (x.tagline ?? "").trim(),
-      description: (x.description ?? "").trim(),
-      tags: (x.tags ?? []).map((t: string) => t.trim()),
-      facts: (x.facts ?? []).map((f: any) => ({ label: f.label.trim(), value: f.value.trim() })),
-      parts: (x.parts ?? []).map((p: string) => p.trim()),
-      ...(x.cover ? { cover: x.cover } : {}),
-      media,
+      name: entry.name.trim(),
+      tagline: (entry.tagline ?? "").trim(),
+      description: (entry.description ?? "").trim(),
+      tags: (entry.tags ?? []).map((t: string) => t.trim()),
+      facts: (entry.facts ?? []).map((f) => ({ label: f.label.trim(), value: f.value.trim() })),
+      parts: (entry.parts ?? []).map((p: string) => p.trim()),
+      ...(entry.cover ? { cover: entry.cover } : {}),
+      media: entry.media ?? [],
     });
   }
   return { entries, problems };
@@ -557,8 +384,8 @@ export async function fetchIndex(url: string, opts: { refresh?: boolean } = {}):
   const hit = indexCache.get(url);
   if (hit && !opts.refresh && Date.now() - hit.at < 60_000) return hit.index;
   const { text } = await readMarketFile(url, "index.json", { fresh: opts.refresh });
-  const index = parseJson(text, "index.json");
-  if (index?.etude !== "market/1" || !Array.isArray(index.entries)) throw new MarketError("index.json isn't an Etude market index");
+  const index = parseMarketIndex(parseJson(text, "index.json"));
+  if (!index) throw new MarketError("index.json isn't an Etude market index");
   indexCache.set(url, { at: Date.now(), index });
   return index;
 }
@@ -567,11 +394,10 @@ export async function fetchEntry(url: string, entry: Pick<IndexEntry, "kind" | "
   const path = entry.path || entryPath(entry.kind, entry.id);
   if (!/^entries\/(themes|decks|types|plugins|courses)\/[a-z0-9-]+\.json$/.test(path)) throw new MarketError(`unexpected entry path ${path}`);
   const { text } = await readMarketFile(url, path);
-  const file = parseJson(text, path);
-  const errors = checkEntry(file);
-  if (errors.length) throw new MarketError(`${path} is invalid: ${errors.join("; ")}`);
+  const { file, errors } = validateEntry(parseJson(text, path));
+  if (!file) throw new MarketError(`${path} is invalid: ${errors.join("; ")}`);
   if (file.id !== entry.id || file.kind !== entry.kind) throw new MarketError(`${path} says it is ${file.kind} "${file.id}", the index says ${entry.kind} "${entry.id}"`);
-  return file as MarketFile;
+  return file;
 }
 
 // ------------------------------------------------------------------ installed state
@@ -608,8 +434,8 @@ export function patchInstall(e: Etude, id: string, patch: Partial<InstalledEntry
   const cur = e.db.setting<{ installed?: Record<string, InstalledEntry> }>("market", {});
   const rec = cur.installed?.[id];
   if (!rec) return;
-  const next: any = { ...rec, ...patch };
-  for (const k of Object.keys(patch)) if ((patch as any)[k] === undefined) delete next[k];
+  const next = { ...rec, ...patch };
+  for (const k of Object.keys(patch) as (keyof InstalledEntry)[]) if (patch[k] === undefined) delete next[k];
   e.db.setSetting("market", { ...cur, installed: { ...(cur.installed ?? {}), [id]: next } });
 }
 
@@ -708,7 +534,7 @@ const freshItemId = (id: string, n: number) => id.slice(0, 200 - `.r${n}`.length
  * with, so devices that install the same pack pick the same ids and their items merge. `prev`, the entry's earlier
  * map, is kept while its ids live, so an update writes the same items. Without Sync, or with nothing deleted, it's empty.
  */
-export function packItemIds(e: Etude, items: any[], prev?: Record<string, string>): Record<string, string> {
+export function packItemIds(e: Etude, items: readonly ({ id?: unknown } | null)[] = [], prev?: Record<string, string>): Record<string, string> {
   const dead = deletedKeys(e.db, "items") ?? (() => false);
   const ids = [...new Set(items.map((it) => it?.id).filter((id): id is string => typeof id === "string" && ITEM_ID.test(id)))];
   const inPack = new Set(ids);
@@ -743,23 +569,35 @@ export async function installEntry(e: Etude, id: string, opts: { url?: string; d
   return installFile(e, file, { dryRun: opts.dryRun, allowPlugins: opts.allowPlugins, grant: opts.grant });
 }
 
+type InstallOptions = { dryRun?: boolean; allowPlugins?: boolean; grant?: string[] };
+type InstallResult = ReturnType<typeof installValidated>;
+
 /**
  * Adds an entry file to the collection. Installing the same entry again updates it in place. Items whose ids Sync
  * deleted get fresh ones (`remap`, kept in the install record so updates follow it).
  */
-export function installFile(e: Etude, file: MarketFile, opts: { dryRun?: boolean; allowPlugins?: boolean; grant?: string[] } = {}) {
+export function installFile(e: Etude, file: MarketFile<"deck" | "type">, opts?: InstallOptions): InstallResult & { report: ReturnType<Etude["importPack"]> };
+export function installFile(e: Etude, file: MarketFile, opts?: InstallOptions): InstallResult;
+export function installFile(e: Etude, file: MarketFile, opts: InstallOptions = {}) {
   if (file?.kind === "plugin" && opts.allowPlugins === false) {
     throw new MarketError("the assistant can't install plugins from the Market: that's the user's choice, in Settings → Plugins or with the etude CLI.", 403);
   }
-  const errors = checkEntry(file);
-  if (errors.length) throw new MarketError(`invalid market entry: ${errors.join("; ")}`);
+  const { file: validated, errors } = validateEntry(file);
+  if (!validated) throw new MarketError(`invalid market entry: ${errors.join("; ")}`);
+  return installValidated(e, validated, opts);
+}
+
+function installValidated(e: Etude, file: MarketFile, opts: InstallOptions) {
   const meta = metaOf(file);
   const prev = installedEntries(e)[meta.id];
   // A deck Sync took away is installed afresh.
   const had = !!prev && !(prev.kind === file.kind && installGone(e, prev));
   let result: "created" | "updated" | "unchanged";
   let ids: string[];
-  let report: any;
+  let report: ReturnType<Etude["importPack"]>
+    | { theme: string }
+    | { plugin: string; hash: string; permissions?: string[]; pausedForPermissions?: boolean; pendingPermissions?: string[] }
+    | { course: string; hash: string; lessons: number };
   let remap: Record<string, string> = {};
 
   if (file.kind === "theme") {
@@ -778,7 +616,7 @@ export function installFile(e: Etude, file: MarketFile, opts: { dryRun?: boolean
     ids = [themeId];
     report = { theme: themeId };
   } else if (file.kind === "plugin") {
-    const pkg = file.content as PluginPackage & { hash?: string };
+    const pkg = file.content;
     const store = pluginsFor(e);
     const existing = store.get(pkg.manifest.id);
     if (opts.dryRun) {
@@ -800,7 +638,7 @@ export function installFile(e: Etude, file: MarketFile, opts: { dryRun?: boolean
       report = { plugin: res.plugin.id, hash: res.plugin.hash, pausedForPermissions: res.pausedForPermissions, pendingPermissions: res.plugin.pendingPermissions };
     }
   } else if (file.kind === "course") {
-    const pkg = file.content as CoursePackage & { hash?: string };
+    const pkg = file.content;
     const store = coursesFor(e);
     const existing = store.get(pkg.manifest.id);
     if (opts.dryRun) {
@@ -817,22 +655,25 @@ export function installFile(e: Etude, file: MarketFile, opts: { dryRun?: boolean
   } else {
     const pack = file.content;
     remap = packItemIds(e, pack.items ?? [], prev?.kind === file.kind ? prev.remap : undefined);
-    const r = e.importPack(pack, { dryRun: opts.dryRun, ids: remap });
+    // Import only serialized fields. An absent asset map preserves installed assets, an explicit {} removes them.
+    const types = pack.types?.map((t) => ({ ...t }));
+    const r = e.importPack({ ...pack, types }, { dryRun: opts.dryRun, ids: remap });
     report = r;
     const changed = r.items.created + r.items.updated + r.types.created + r.types.updated + r.assets.created + r.assets.updated + r.assets.removed;
     result = had ? (changed ? "updated" : "unchanged") : "created";
     ids =
       file.kind === "type"
-        ? (pack.types ?? []).map((t: any) => t.id)
-        : [...new Set(([...(pack.decks ?? []).map((d: any) => d.name), ...(pack.items ?? []).map((i: any) => i.deck)] as string[]).filter(Boolean).map((n) => n.split("::")[0].trim()))];
+        ? (pack.types ?? []).map((t) => t.id)
+        : [...new Set([...(pack.decks ?? []).map((d) => d.name), ...(pack.items ?? []).map((i) => i.deck)].filter(Boolean).map((n) => n.split("::")[0].trim()))];
   }
   const moved = Object.keys(remap).length > 0;
   if (!opts.dryRun) recordInstall(e, meta.id, { kind: meta.kind, name: meta.name, version: meta.version, updated: meta.updated, at: new Date().toISOString(), ids, ...(moved ? { remap } : {}) });
-  return { entry: meta, result, ids, dryRun: !!opts.dryRun, report, ...(moved ? { remap } : {}) };
+  const details = "items" in report ? report : withDefault(report, "items", { created: 0, updated: 0, unchanged: 0 });
+  return { entry: meta, result, ids, dryRun: !!opts.dryRun, report: details, ...(moved ? { remap } : {}) };
 }
 
 /** The ids a pack's items have in this collection, after an install's `remap`. */
-export const installedItemIds = (items: any[], remap?: Record<string, string>) => items.map((it) => mapped(remap, String(it?.id)));
+export const installedItemIds = (items: readonly { id: string }[], remap?: Record<string, string>) => items.map((it) => mapped(remap, String(it?.id)));
 
 // ------------------------------------------------------------------ publish
 
@@ -850,17 +691,23 @@ export interface SubmissionInput {
   examples?: number;
 }
 
-const stripType = (def: any) => {
-  const { updated: _u, builtin: _b, ...rest } = def;
-  return rest;
-};
+// In-process callers can read empty counts and asset maps without adding fields to the wire format.
+function withDefault<T extends object, K extends string, V>(value: T, key: K, fallback: V): T & Record<K, V> {
+  return Object.defineProperty(value, key, { value: fallback, configurable: true, writable: true }) as T & Record<K, V>;
+}
+
+type SubmittedType = CardTypeDef & { updated?: never; assets: Record<string, string> };
+type Submission<K extends MarketKind> = K extends "deck" | "type"
+  ? Omit<MarketFile<K>, "content"> & { content: Omit<MarketPack, "types"> & { items: NonNullable<MarketPack["items"]>; types: SubmittedType[] } }
+  : MarketFile<K>;
 
 /** Builds the entry file for something in this collection. */
+export function buildSubmission<K extends MarketKind>(e: Etude, input: SubmissionInput & { kind: K }): Submission<K>;
 export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
   const { kind, ref } = input;
   if (!MARKET_KINDS.includes(kind)) throw new MarketError(`kind must be one of ${MARKET_KINDS.join(", ")}`);
   if (!ref?.trim()) throw new MarketError(`say which ${kind} to publish`);
-  let content: any;
+  let content: MarketFile["content"];
   let name = input.name?.trim();
   let description = input.description?.trim() ?? "";
 
@@ -872,9 +719,9 @@ export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
     name ||= t.name;
   } else if (kind === "deck") {
     const d = e.deck(ref);
-    content = e.exportPack({ includeMedia: false, deck: d.name, name: name || d.name });
-    if (!content.items.length) throw new MarketError(`deck "${d.name}" has no active items to share`);
-    delete content.exported;
+    const { exported: _exported, ...pack } = e.exportPack({ includeMedia: false, deck: d.name, name: name || d.name });
+    if (!pack.items.length) throw new MarketError(`deck "${d.name}" has no active items to share`);
+    content = { ...pack, etude: "pack/1" };
     name ||= d.name.split("::").pop()!;
     description ||= d.description ?? "";
   } else if (kind === "plugin") {
@@ -898,25 +745,24 @@ export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
     name ||= finalPkg.manifest.name;
     description ||= finalPkg.manifest.description ?? "";
   } else {
-    const def = e.typeWithAssets(ref) as CardTypeDef & { builtin?: boolean };
-    def.builtin = e.type(ref).builtin;
+    const def = e.typeWithAssets(ref);
     const shipped = e.listTypes().find((t) => t.id === ref);
-    if (def.builtin && !shipped?.edited) throw new MarketError(`"${def.name}" ships with Etude already; publish your own type`);
+    if (e.type(ref).builtin && !shipped?.edited) throw new MarketError(`"${def.name}" ships with Etude already; publish your own type`);
     const n = Math.max(0, Math.min(20, input.examples ?? 3));
     const sample = n ? e.exportPack({ includeMedia: false, query: `type:${ref}` }) : { items: [], decks: [], presets: [] };
-    const items = sample.items.slice(0, n);
-    const used = new Set(items.flatMap((i: any) => i.deck.split("::").map((_: string, k: number, a: string[]) => a.slice(0, k + 1).join("::"))));
+    const items: NonNullable<MarketPack["items"]> = sample.items.slice(0, n);
+    const used = new Set(items.flatMap((i) => i.deck.split("::").map((_, k, a) => a.slice(0, k + 1).join("::"))));
     content = {
       etude: "pack/1",
       name: name || def.name,
-      types: [stripType(def)],
-      decks: (sample.decks ?? []).filter((d: any) => used.has(d.name)).map((d: any) => ({ name: d.name, description: d.description })),
+      types: [def],
+      decks: (sample.decks ?? []).filter((d) => used.has(d.name)).map((d) => ({ name: d.name, description: d.description })),
       items,
     };
     name ||= def.name;
     description ||= def.description ?? "";
   }
-  const file: MarketFile = {
+  const { file, errors } = validateEntry({
     etudeMarket: 1,
     kind,
     id: input.id?.trim() || slugify(name!) || slugify(ref),
@@ -927,11 +773,15 @@ export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
     version: input.version?.trim() || "1",
     updated: new Date().toISOString().slice(0, 10),
     content,
-  };
-  const errors = checkEntry(file);
-  if (errors.length) throw new MarketError(`can't publish this: ${errors.join("; ")}`);
+  });
+  if (!file) throw new MarketError(`can't publish this: ${errors.join("; ")}`);
   const bytes = Buffer.byteLength(JSON.stringify(file));
   if (bytes > MAX_ENTRY_BYTES) throw new MarketError(`this ${kind} is ${(bytes / 1e6).toFixed(1)} MB; the market takes up to ${MAX_ENTRY_BYTES / 1024 / 1024} MiB per entry`);
+  if (file.kind === "type" || file.kind === "deck") {
+    for (const type of file.content.types ?? []) {
+      if (!type.assets) withDefault(type, "assets", Object.freeze({}));
+    }
+  }
   return file;
 }
 
@@ -946,14 +796,15 @@ export function manualPublishUrl(repo: string, file: MarketFile): string {
   return `https://github.com/${repo}/upload/main/entries/${file.kind}s`;
 }
 
-type Gh = (args: string[], input?: unknown) => any;
+type Gh = (args: string[], input?: unknown) => unknown;
 
 function ghRunner(bin = process.env.ETUDE_GH || "gh"): Gh {
   return (args, input) => {
     let out: string;
     try {
       out = execFileSync(bin, args, { input: input === undefined ? undefined : JSON.stringify(input), encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
-    } catch (err: any) {
+    } catch (error) {
+      const err = isRecord(error) ? error : { message: String(error) };
       if (err?.code === "ENOENT") throw new MarketError("the GitHub CLI (gh) isn't installed", 424);
       const msg = String(err?.stderr || err?.message || err).trim().split("\n").filter((l: string) => !/^mise /.test(l)).join(" ");
       throw Object.assign(new MarketError(`gh ${args.slice(0, 2).join(" ")}: ${msg}`, 502), { stderr: msg });
@@ -975,7 +826,7 @@ function ghRunner(bin = process.env.ETUDE_GH || "gh"): Gh {
 export function ghStatus(gh: Gh = ghRunner()): { ok: boolean; login?: string; reason?: string } {
   try {
     const user = gh(["api", "user"]);
-    return user?.login ? { ok: true, login: user.login } : { ok: false, reason: "gh isn't signed in" };
+    return isRecord(user) && typeof user.login === "string" && user.login ? { ok: true, login: user.login } : { ok: false, reason: "gh isn't signed in" };
   } catch (e) {
     const m = (e as Error).message;
     return { ok: false, reason: /not installed/.test(m) ? m : /auth|login|401/i.test(m) ? "gh isn't signed in (run `gh auth login`)" : m };
@@ -990,8 +841,8 @@ function publishSetup(opts: { repo?: string; gh?: Gh }) {
   const login = status.login!;
   const [owner, name] = repo.split("/");
   const upstream = gh(["api", `repos/${repo}`]);
-  const base = upstream?.default_branch ?? "main";
-  const canPush = !!upstream?.permissions?.push;
+  const base = isRecord(upstream) && typeof upstream.default_branch === "string" ? upstream.default_branch : "main";
+  const canPush = isRecord(upstream) && isRecord(upstream.permissions) && !!upstream.permissions.push;
   let target = repo;
   if (!canPush) {
     gh(["api", "-X", "POST", `repos/${repo}/forks`, "--input", "-"], { default_branch_only: true });
@@ -1003,12 +854,14 @@ function publishSetup(opts: { repo?: string; gh?: Gh }) {
 function publishCommitAndPr(file: MarketFile, ctx: ReturnType<typeof publishSetup>) {
   const { repo, gh, login, owner, base, canPush, target } = ctx;
   const head = gh(["api", `repos/${repo}/git/ref/heads/${base}`]);
+  if (!isRecord(head) || !isRecord(head.object) || typeof head.object.sha !== "string") throw new MarketError("missing GitHub branch SHA", 502);
   const branch = `${file.kind}-${file.id}-${Date.now().toString(36)}`;
   gh(["api", "-X", "POST", `repos/${target}/git/refs`, "--input", "-"], { ref: `refs/heads/${branch}`, sha: head.object.sha });
   const path = entryPath(file.kind, file.id);
   let sha: string | undefined;
   try {
-    sha = gh(["api", `repos/${target}/contents/${path}?ref=${branch}`])?.sha;
+    const existing = gh(["api", `repos/${target}/contents/${path}?ref=${branch}`]);
+    if (isRecord(existing) && typeof existing.sha === "string") sha = existing.sha;
   } catch {
     sha = undefined;
   }
@@ -1034,7 +887,8 @@ function publishCommitAndPr(file: MarketFile, ctx: ReturnType<typeof publishSetu
     body,
     maintainer_can_modify: true,
   });
-  return { url: pr.html_url as string, number: pr.number as number, branch, repo, fork: canPush ? null : target, path, updated: !!sha, login, owner };
+  if (!isRecord(pr) || typeof pr.html_url !== "string" || typeof pr.number !== "number") throw new MarketError("invalid GitHub pull request response", 502);
+  return { url: pr.html_url, number: pr.number, branch, repo, fork: canPush ? null : target, path, updated: !!sha, login, owner };
 }
 
 /**
@@ -1091,26 +945,24 @@ export async function buildIndex(dir: string, opts: { repo?: string; dryRunInto?
     for (const f of readdirSync(sub).filter((f) => f.endsWith(".json")).sort()) {
       const path = `entries/${kind}s/${f}`;
       const full = join(sub, f);
-      const errors: string[] = [];
-      let file: any;
+      let raw: unknown;
       try {
-        file = JSON.parse(readFileSync(full, "utf8"));
+        raw = JSON.parse(readFileSync(full, "utf8"));
       } catch (e) {
         problems.push({ path, errors: [`not valid JSON: ${(e as Error).message}`] });
         continue;
       }
-      errors.push(...checkEntry(file));
-      if (!errors.length) {
+      const { file, errors } = validateEntry(raw);
+      if (file) {
         if (file.kind !== kind) errors.push(`kind is "${file.kind}" but the file is in entries/${kind}s`);
         if (`${file.id}.json` !== f) errors.push(`the file must be named ${file.id}.json`);
-        const key = `${file.kind}:${file.id}`;
-        if (seen.has(file.id)) errors.push(`id "${file.id}" is already used by ${seen.get(file.id)}`);
-        seen.set(file.id, path);
-        void key;
+        const key = marketEntryIdentity(file);
+        if (seen.has(key)) errors.push(`${file.kind} "${file.id}" is already used by ${seen.get(key)}`);
+        seen.set(key, path);
       }
       const bytes = statSync(full).size;
       if (bytes > MAX_ENTRY_BYTES) errors.push(`file is larger than ${MAX_ENTRY_BYTES} bytes`);
-      if (!errors.length && opts.dryRunInto && (file.kind === "deck" || file.kind === "type")) {
+      if (file && !errors.length && opts.dryRunInto && (file.kind === "deck" || file.kind === "type")) {
         const scratch = await opts.dryRunInto();
         try {
           scratch.importPack(file.content, { dryRun: true });
@@ -1120,7 +972,7 @@ export async function buildIndex(dir: string, opts: { repo?: string; dryRunInto?
           scratch.close();
         }
       }
-      if (errors.length) {
+      if (!file || errors.length) {
         problems.push({ path, errors });
         continue;
       }

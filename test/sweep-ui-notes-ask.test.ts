@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import createDOMPurify from "dompurify";
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { rolldown } from "rolldown";
 import { transformSync } from "rolldown/experimental";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -26,16 +28,16 @@ const noop = () => {};
 const dom = new JSDOM("<!doctype html><main></main>", { url: "https://example.test/" });
 const { window } = dom;
 Object.assign(globalThis, {
-  window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true,
+  window, document: window.document, location: window.location, localStorage: window.localStorage, IS_REACT_ACT_ENVIRONMENT: true,
   getComputedStyle: window.getComputedStyle, requestAnimationFrame: noop, cancelAnimationFrame: noop,
 });
 test.after(() => window.close());
 
 // Exercise the UI callbacks with controlled transports, without starting a browser or a collection.
-function webFunction(file: string, name: string, end: string, deps: Record<string, unknown> = {}) {
+function webFunction(file: string, name: string, end: string | null, deps: Record<string, unknown> = {}) {
   const source = readFileSync(new URL("../web/src/" + file, import.meta.url), "utf8");
   const start = source.indexOf("function " + name + "(");
-  const stop = source.indexOf(end, start);
+  const stop = end === null ? source.length : source.indexOf(end, start);
   assert.ok(start >= 0 && stop > start, name);
   const code = source.slice(start - (source.slice(start - 6, start) === "async " ? 6 : 0), stop);
   const js = transformSync(file, code, { lang: "tsx", jsx: { runtime: "classic" } }).code;
@@ -375,14 +377,26 @@ test("a stale chat cannot replace its successor, keep reload blocked, or transfe
     confirm: async () => { throw new Error("offline"); },
     remove: async () => { throw new Error("offline"); },
   };
-  const useChat = webFunction("components/agent-panel.tsx", "useAgentChat", "const noop =", {
+  const bundle = await rolldown({
+    input: fileURLToPath(new URL("../web/src/components/agent/use-agent-chat.ts", import.meta.url)),
+    external: (id) => id === "react" || id === "sonner" || id.startsWith("@/") || id === "./helpers",
+  });
+  const { output } = await bundle.generate({ format: "cjs" });
+  await bundle.close();
+  const services: Record<string, unknown> = {
     agentApi: transport, usePhone: noop, useAgentProfiles: noop, useAiConsent: () => ({}),
     profileFrom: () => ({ brain: { kind: "model" }, available: true, id: "p" }), readRecentFolders: () => [],
     useAgentReadiness: () => ({ status: "ready" }), permissionStore: { subscribe: noop, get: () => "" },
     holdReload: (check: () => boolean) => { busy = check; }, btwQuestion: () => null,
     peekAsked: noop, peekAskedPrefill: noop, t: String, appPath: noop, currentView: noop,
     location: window.location, toast: Object.assign(() => {}, { error: noop }), agentKeptSession: noop, asksAiConsent: () => false,
-  });
+    announceChat: noop, refreshPage: noop, refreshTheme: noop, notifyEtudeAiQuotaExhausted: noop, formatQuotedMessage: (q: string, msg: string) => `${q}\n${msg}`,
+    pageLabel: () => "", folderBase: (p: string) => p, CONV_KEY: "etude.agent.conv", WITH_KEY: "etude.agent.with", tabKey: () => "tab",
+  };
+  const exportsObj: Record<string, unknown> = {};
+  const mod = { exports: exportsObj };
+  Function("require", "exports", "module", output[0].code)((id: string) => id === "react" ? React : services, exportsObj, mod);
+  const useChat = (mod.exports as { useAgentChat: (opts: unknown) => any }).useAgentChat;
   function Panel() {
     chat = useChat({ store: { get: () => null, set: noop }, lastWith: false, takeAsk: false, onClose: noop, onChanged: noop, active: false });
     return null;

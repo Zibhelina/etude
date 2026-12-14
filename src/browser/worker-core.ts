@@ -9,15 +9,22 @@ import { zipSync, type Zippable } from "fflate";
 import { Buffer } from "buffer";
 import { localCourseFrame, localFrame, localPluginFrame } from "./frame-local.ts";
 import { readBackup, safeBackupMediaPath } from "./backup-zip.ts";
+import { isAutomatedBrowser } from "../core/traffic-core.ts";
 import { keyNameProblem } from "../core/env-names.ts";
+import type { Etude } from "../core/engine.ts";
+import { isBrowserEngineMethod, type BrowserRequest, type BrowserResult, type HttpRequest, type NativeOps, type WorkerRequest, type WorkerResponse } from "./protocol.ts";
 
 const DATA = "/etude/data";
-let etude: any = null;
+let etude: Etude;
 let app: { fetch(req: Request): Response | Promise<Response> } | null = null;
 
 // Bytes lose their Buffer prototype crossing postMessage; the core reads them with Buffer methods.
 const revive = (v: unknown) => (v instanceof Uint8Array && !Buffer.isBuffer(v) ? Buffer.from(v.buffer, v.byteOffset, v.byteLength) : v);
-const post = (msg: unknown, transfer: Transferable[] = []) => (self as any).postMessage(msg, transfer);
+const scope = self as typeof self & {
+  postMessage(message: WorkerResponse, transfer: Transferable[]): void;
+  __etudeEvals?: { entry: number; core: number };
+};
+const post = (msg: WorkerResponse, transfer: Transferable[] = []) => scope.postMessage(msg, transfer);
 
 // API keys (OPENROUTER_API_KEY=…): the desktop reads ~/.etude/.env; here the same file lives in the
 // app's private storage and is written from Settings → AI grading.
@@ -52,7 +59,7 @@ const SQLITE_MAGIC = "SQLite format 3\u0000";
 function backup(): Uint8Array {
   const zip: Zippable = {
     "etude-backup.json": new TextEncoder().encode(JSON.stringify({ etudeBackup: 1, created: new Date().toISOString() }) + "\n"),
-    "etude.db": etude.db.sql.serialize(),
+    "etude.db": etude.db.sql.serialize!(),
   };
   for (const [rel, data] of filesUnder(etude.mediaDir)) zip[`media/${rel}`] = [data, { level: 0 }];
   return zipSync(zip, { level: 6 });
@@ -80,9 +87,8 @@ async function restore(bytes: Uint8Array): Promise<{ media: number }> {
     probe.close();
   }
   const dbPath = `${DATA}/etude.db`;
-  const mediaDir = etude.mediaDir as string;
+  const mediaDir = etude.mediaDir;
   etude.close();
-  etude = null;
   app = null;
   await importOpfsImage(dbPath, clean);
   rmSync(mediaDir, { recursive: true, force: true });
@@ -114,7 +120,7 @@ async function boot() {
   return { ms: Math.round(performance.now() - t0) };
 }
 
-const counts = ((self as any).__etudeEvals ??= { entry: 0, core: 0 });
+const counts = (scope.__etudeEvals ??= { entry: 0, core: 0 });
 counts.core++;
 const ready = boot();
 
@@ -122,22 +128,24 @@ const ready = boot();
 // The main thread answers these with the EtudeAuth plugin (native-chatgpt.ts).
 const nat = {
   nid: 0,
-  waits: new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>(),
+  waits: new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>(),
   // The page's first message says whether it brought a native host; every later message waits for it.
   ready: Promise.resolve(),
 };
 /** Settings the page's first message gives the engine (which platform it runs on); every later message waits for them. */
 let hostReady: Promise<void> = Promise.resolve();
-function nativeCall<T = unknown>(op: string, args: unknown = {}): Promise<T> {
+function nativeCall<K extends keyof NativeOps>(op: K, ...params: Parameters<NativeOps[K]>) {
+  type Result = Awaited<ReturnType<NativeOps[K]>>;
   const n = ++nat.nid;
-  return new Promise<T>((resolve, reject) => {
-    nat.waits.set(n, { resolve, reject });
+  const args = params[0] ?? {};
+  return new Promise<Result>((resolve, reject) => {
+    nat.waits.set(n, { resolve: (value) => resolve(value as Result), reject });
     post({ native: { nid: n, op, args } });
   });
 }
 
 /** "cancelled: …" from the plugin becomes a ChatGptError with that code. */
-function nativeFailure(ChatGptError: any, e: unknown) {
+function nativeFailure(ChatGptError: typeof import("../core/chatgpt.ts").ChatGptError, e: unknown) {
   const m = /^([a-z_]+): (.*)$/s.exec((e as Error).message ?? String(e));
   return m ? new ChatGptError(m[2] || m[1], m[1]) : e;
 }
@@ -147,7 +155,7 @@ const CREDENTIAL_FILES = ["chatgpt.json", "chatgpt-host-id"];
 async function installNativeHost() {
   const { setChatGptNativeHost, ChatGptError } = await import("../core/chatgpt.ts");
   const cache = new Map<string, string | null>();
-  for (const name of CREDENTIAL_FILES) cache.set(name, await nativeCall<string | null>("store.get", { name }));
+  for (const name of CREDENTIAL_FILES) cache.set(name, await nativeCall("store.get", { name }));
   // Writes reach the Keychain in order; the core reads the copy here right away.
   let writes = Promise.resolve();
   const wrap = <T>(p: Promise<T>) => p.catch((e) => Promise.reject(nativeFailure(ChatGptError, e)));
@@ -157,7 +165,7 @@ async function installNativeHost() {
       read: (name) => cache.get(name) ?? null,
       write: (name, text) => {
         cache.set(name, text);
-        writes = writes.then(() => nativeCall<void>("store.set", { name, value: text })).catch((e) => console.warn("Keychain write failed:", e));
+        writes = writes.then(() => nativeCall("store.set", { name, value: text })).catch((e) => console.warn("Keychain write failed:", e));
       },
     },
     login: {
@@ -173,7 +181,7 @@ async function installNativeHost() {
 /** Active HTTP requests by message id, aborted when the page cancels a fetch or SSE stream. */
 const inflight = new Map<number, AbortController>();
 
-async function http(id: number, r: { method: string; url: string; headers: Record<string, string>; body: ArrayBuffer | null }, signal: AbortSignal) {
+async function http(id: number, r: HttpRequest, signal: AbortSignal) {
   // Media files get their size and time after opening. A change waits for all of them, so it never runs twice. A
   // read goes now: a media file it serves is readied first, and one that met a file not ready yet is asked again.
   const read = r.method === "GET" || r.method === "HEAD";
@@ -197,6 +205,12 @@ async function http(id: number, r: { method: string; url: string; headers: Recor
   }
   const headers = Object.fromEntries(res.headers.entries());
   if ((headers["content-type"] ?? "").includes("text/event-stream") && res.body) {
+    // Handoff drains finite work, but an open event subscription may never finish.
+    streams.add(id);
+    if (draining) {
+      await res.body.cancel();
+      return;
+    }
     post({ id, ok: true, value: { status: res.status, headers, stream: true } });
     const reader = res.body.getReader();
     const onAbort = () => void reader.cancel().catch(() => {});
@@ -244,23 +258,57 @@ async function http(id: number, r: { method: string; url: string; headers: Recor
   post({ id, ok: true, value: { status: res.status, headers, body } }, [body]);
 }
 
-async function handle(ev: MessageEvent) {
-  if (typeof ev.data?.cancel === "number") {
-    const ac = inflight.get(ev.data.cancel);
-    if (ac) {
-      inflight.delete(ev.data.cancel);
-      ac.abort();
+const streams = new Set<number>();
+const work = new Set<Promise<void>>();
+let draining = 0;
+
+async function persist() {
+  draining++;
+  try {
+    for (const id of streams) inflight.get(id)?.abort();
+    await Promise.all([...work]);
+    await flush();
+  } finally {
+    draining--;
+  }
+}
+
+async function dispatch(request: BrowserRequest, info: BrowserResult<"_boot">) {
+  const { method, args } = request;
+  switch (method) {
+    case "_boot": return info;
+    case "_flush": return flush();
+    case "_setEnv": return setEnv(...args);
+    case "_media": return existsSync(`${etude.mediaDir}/${args[0]}`);
+    case "_sql": return etude.db.all(...args);
+    case "_backup":
+      await allReady();
+      return backup();
+    case "_restore": return restore(new Uint8Array(args[0]));
+    case "_evals": return { ...counts };
+    default: {
+      if (!isBrowserEngineMethod(method)) throw new Error(`no such method: ${method}`);
+      await allReady();
+      // The discriminated request pairs the method and its tuple. Buffers need their prototype back.
+      const invoke = etude[method] as (...values: unknown[]) => BrowserResult<typeof method> | Promise<BrowserResult<typeof method>>;
+      return invoke.apply(etude, args.map(revive));
     }
+  }
+}
+
+function handle(ev: MessageEvent<WorkerRequest>) {
+  if ("cancel" in ev.data) {
+    inflight.get(ev.data.cancel)?.abort();
     return;
   }
-  if (ev.data?.nativeReply) {
+  if ("nativeReply" in ev.data) {
     const w = nat.waits.get(ev.data.nativeReply);
     nat.waits.delete(ev.data.nativeReply);
     if (ev.data.ok) w?.resolve(ev.data.value);
     else w?.reject(new Error(ev.data.error));
     return;
   }
-  if (ev.data?.hello) {
+  if ("hello" in ev.data) {
     if (ev.data.hello.native) nat.ready = installNativeHost().catch((e) => console.warn("native host:", e));
     // Before any request is answered, so the app's first look at /api/telemetry sees it running.
     telemetryStarted = startWorkerTelemetry(ev.data.hello);
@@ -269,41 +317,36 @@ async function handle(ev: MessageEvent) {
     hostReady = ready.then(() => void (etude.requireAiConsent = ios));
     return;
   }
-  const { id, method } = ev.data ?? {};
-  // How many times the entry and this module ran in this worker (once each; see worker.ts).
+  const task = respond(ev.data);
+  if ("method" in ev.data && ev.data.method === "_flush") return;
+  work.add(task);
+  void task.finally(() => work.delete(task));
+}
+
+async function respond(request: Extract<WorkerRequest, { id: number }>) {
+  const { id } = request;
+  const method = "method" in request ? request.method : null;
   if (method === "_evals") return post({ id, ok: true, value: { ...counts } });
-  const ac = ev.data?.http ? new AbortController() : null;
+  const ac = "http" in request ? new AbortController() : null;
   if (ac) inflight.set(id, ac);
   try {
     const info = await ready;
     await nat.ready;
     await telemetryStarted;
     await hostReady;
-    if (ev.data?.http) {
-      if (ac!.signal.aborted) return;
-      return await http(id, ev.data.http, ac!.signal);
-    }
-    const args: unknown[] = (ev.data?.args ?? []).map(revive);
-    let value: unknown;
-    if (method === "_boot") value = info;
-    else if (method === "_flush") value = await flush();
-    else if (method === "_setEnv") value = setEnv(String(args[0]), args[1] == null ? null : String(args[1]));
-    else if (method === "_media") value = existsSync(`${etude.mediaDir}/${args[0]}`);
-    else if (method === "_sql") value = etude.db.all(args[0] as string, ...(args.slice(1) as any[]));
-    else if (method === "_backup") {
-      await allReady();
-      const zip = backup();
-      post({ id, ok: true, value: zip }, [zip.buffer as ArrayBuffer]);
+    if (!app && method !== "_flush") throw new Error("Collection restored. Reload to reopen it.");
+    if ("http" in request) {
+      if (ac && !ac.signal.aborted) await http(id, request.http, ac.signal);
       return;
-    } else if (method === "_restore") value = await restore(new Uint8Array(args[0] as ArrayBuffer));
-    else if (typeof etude[method] === "function") value = (await allReady(), await etude[method](...args));
-    else throw new Error(`no such method: ${method}`);
+    }
+    const value = method === "_flush" && "handoff" in request ? await persist() : await dispatch(request, info);
     if (method !== "_flush") await flush();
-    post({ id, ok: true, value });
+    post({ id, ok: true, value }, method === "_backup" && value instanceof Uint8Array ? [value.buffer] : []);
   } catch (e) {
     if (ac?.signal.aborted) return;
     post({ id, ok: false, error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
   } finally {
+    streams.delete(id);
     if (ac) inflight.delete(id);
   }
 }
@@ -318,13 +361,13 @@ async function startWorkerTelemetry(hello: { platform?: string; automated?: bool
     await ready;
     const { startTelemetry, osFromUserAgent } = await import("../core/telemetry.ts");
     const platform = hello.platform === "ios" || hello.platform === "android" ? hello.platform : "web";
-    startTelemetry(etude, { platform, os: osFromUserAgent(navigator.userAgent), automated: !!hello.automated });
+    startTelemetry(etude, { platform, os: osFromUserAgent(navigator.userAgent), automated: !!hello.automated || isAutomatedBrowser(navigator) });
   } catch (e) {
     console.warn("telemetry:", e);
   }
 }
 const reportWorker = (kind: string, err: unknown) => {
-  if (!etude) return;
+  if (!app) return;
   void import("../core/telemetry.ts").then(({ telemetryFor }) => {
     const e = err as { name?: string; message?: string; stack?: string } | undefined;
     telemetryFor(etude).report({ kind, message: e?.message ? `${e.name ?? "Error"}: ${e.message}` : String(err), stack: e?.stack ?? "" });

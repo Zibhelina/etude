@@ -997,6 +997,7 @@ function CardSheet({
   const saveTitle = () => {
     if (readOnly || !open) return;
     const t = title.replace(/\s+/g, " ").trim();
+    setTitle(t);
     if (t !== card.title) patch({ title: t });
   };
   const close = () => {
@@ -1054,7 +1055,11 @@ function CardSheet({
             rows={1}
             placeholder={t("notes.editor.kanban.cardTitlePlaceholder")}
             spellCheck={false}
-            onChange={(e) => !readOnly && setTitle(e.target.value)}
+            onChange={(e) => {
+              if (readOnly || !open) return;
+              setTitle(e.target.value);
+              patch({ title: e.target.value });
+            }}
             onBlur={saveTitle}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), saveTitle(), (e.currentTarget as HTMLTextAreaElement).blur())}
           />

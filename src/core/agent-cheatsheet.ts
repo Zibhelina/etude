@@ -1,6 +1,7 @@
 // The assistant's command cheat-sheet: the commands it uses most, with their exact arguments and
 // flags, built from the CLI registry when first asked for so it never drifts from the real CLI.
 // Pack examples come from the built-in types' own field lists, so they stay valid too.
+import { argUsage, commandCatalog } from "./agent-command-adapter.ts";
 import type { Etude } from "./engine.ts";
 
 /** The commands the assistant reaches for in ordinary work, in the order they're listed. */
@@ -86,23 +87,19 @@ const EXAMPLES: Record<string, Record<string, unknown>> = {
 
 let cached: { key: string; text: string } | null = null;
 
-const argUsage = (a: { name: string; required?: boolean; variadic?: boolean }) =>
-  a.required ? `<${a.name}${a.variadic ? "..." : ""}>` : `[${a.name}${a.variadic ? "..." : ""}]`;
-
 /** The cheat-sheet text for the system prompt. Rebuilt only when the set of types changes. */
 export async function cheatSheet(e: Etude): Promise<string> {
-  const { COMMANDS, flagsOf } = await import("../cli/registry.ts");
-  await import("../cli/commands/index.ts");
   const types = new Map(e.listTypes().map((t) => [t.id, t]));
   const key = [...types.keys()].join(",");
   if (cached && cached.key === key) return cached.text;
 
+  const { commands } = await commandCatalog();
   const lines: string[] = [];
   for (const name of CHEATSHEET_COMMANDS) {
-    const c = COMMANDS.find((x) => x.name === name && !x.legacy);
+    const c = commands.find((x) => x.name === name);
     if (!c) continue;
     const args = (c.args ?? []).map(argUsage).join(" ");
-    const flags = flagsOf(c)
+    const flags = c.flags
       .filter((f) => f.name !== "yes")
       .map((f) => {
         const v = f.type === "boolean" ? "" : f.values ? ` ${f.values.join("|")}` : ` ${f.placeholder ?? f.type.toUpperCase()}`;
@@ -140,6 +137,6 @@ ${fieldLines.join("\n")}
 Making many cards: one call, etude_run with argv ["pack","import","-"] and the pack as the json argument (an object, not a string). A minimal valid pack:
 ${JSON.stringify(pack)}
 Item ids: a short slug per deck plus a number (re-importing the same id updates that item). Decks named by items are created automatically. Add tags only when the material has sections worth filtering by. No --dry-run is needed for a new deck from the user's material; the user can undo.`;
-  cached = { key, text };
+  if (commands.length > 0) cached = { key, text };
   return text;
 }

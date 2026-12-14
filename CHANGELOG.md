@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.8.25
+
+- **52 px Studio Rail sidebar:** replaced the expandable desktop sidebar panel with a permanent 52 px Studio Rail featuring portrait flashcards iconography and solid accent rail indicators, and removed redundant tab open animations on Notes and Etudex page entry or reload.
+- **Morning Desk Home polish:** restored the card-top Morning Desk Home layout (`Welcome back.` beside the date, fanned deck covers on top, and `Continue session` / `Start studying` CTA) and brought the study rings, inline session duration, and tick progress bar (visible from 0 reviewed today) to the returning warm-up state as well.
+- **Metallic origami Oru by default in Etudex:** gave the default Etudex Oru emblem the shared metallic origami shader, bevelled creases, cursor-tracking facet lighting, and interactive unfold/refold physics in neutral silver-graphite across dark and light themes (with winter frosted styling layered cleanly on top).
+- **SmoothFold focus, Settings contrast (#215) & CI reliability:** removed the opening-frame `inert` block on `SmoothFold` so typing right after `Ctrl/⌘+H` in Notes Find & Replace focuses the replace field cleanly without dropping keystrokes into Find, fixed low contrast on the Settings → Privacy → Activity retention segmented control on dark and mobile themes (#215), and updated the `first-review` and `direct-entry` browser E2E checks for the Studio Rail Home layout.
+- **Website, README & docs (`etude.study`):** added an official current-UI screenshot gallery with Image Sitemap and refreshed README captures, a one-click AI agent install prompt on `/docs/quickstart`, automated IndexNow notifications on deploy, Discord/community and local-first privacy highlights, and clearer messaging that every tool is opt-out so Etude can be as simple or as deep as you want.
+
 ## 3.8.24
 
 - **Winter greeting launch guard & offline asset precaching:** scoped the automatic Winter Edition reveal modal to calm landing launches (cancelling auto-open on direct subpage navigation, active clicks/typing, or card editing) and precached the seasonal winter WebP textures in the offline Web Edition service worker.

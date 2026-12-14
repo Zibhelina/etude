@@ -568,6 +568,70 @@
   font-size: inherit;
 }
 
+.docs-agent-prompt {
+  border-color: color-mix(in oklab, var(--brand) 36%, var(--border));
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--brand) 8%, transparent), transparent 62%),
+    var(--docs-code-bg);
+}
+.docs-agent-prompt-head {
+  flex-wrap: wrap;
+  gap: 0.55rem 0.75rem;
+  padding: 0.65rem 0.85rem 0.65rem 1rem;
+  background: color-mix(in oklab, var(--brand) 6%, var(--docs-code-head));
+}
+.docs-agent-prompt-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+  min-width: 0;
+}
+.docs-agent-prompt-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: var(--foreground);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.docs-agent-prompt-title svg {
+  width: 14px;
+  height: 14px;
+  color: var(--brand);
+  flex-shrink: 0;
+}
+.docs-agent-prompt-sub {
+  font-size: 0.74rem;
+  color: var(--muted-foreground);
+}
+.docs-agent-prompt-copy {
+  margin-left: auto;
+  padding: 0.3rem 0.68rem;
+  border-radius: 7px;
+  border-color: color-mix(in oklab, var(--brand) 35%, var(--border));
+  background: color-mix(in oklab, var(--brand) 12%, var(--card));
+  color: var(--foreground);
+  font-size: 0.76rem;
+  font-weight: 560;
+}
+.docs-agent-prompt-copy:hover {
+  border-color: color-mix(in oklab, var(--brand) 58%, var(--border));
+  background: color-mix(in oklab, var(--brand) 20%, var(--card));
+}
+.docs-agent-prompt pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: visible;
+  padding: 1rem 1.1rem;
+  font-size: 0.89rem;
+  line-height: 1.66;
+}
+.docs-agent-prompt pre code {
+  font-family: var(--font-sans, inherit);
+}
+
 .tok-kw { color: var(--syn-kw); font-weight: 520; }
 .tok-str { color: var(--syn-str); }
 .tok-num { color: var(--syn-num); }

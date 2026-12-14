@@ -12,6 +12,22 @@ Install Etude on your computer or open it directly in the browser with no accoun
 > [!TIP]
 > **Prefer a visual walkthrough or guided help?** Watch our [9 short bilingual video tutorials](../tutorials), explore the built-in Notes tutorial inside the app, or press `Ctrl+J` (`⌘+J` on Mac) to let **Ask Etude** explain any feature or organize your first deck for you. CLI examples below are completely optional power-user shortcuts — everything can be done with clicks and typing.
 
+**Let your AI agent install & set up Etude:** Already use Claude Code, Codex, Cursor, Gemini CLI, Hermes, or OpenClaw? Copy this prompt and let your agent handle the installation and optional setup for you:
+
+```agent-prompt
+Install and set up Etude on my computer using the official docs at https://etude.study/llms.txt and https://etude.study/docs/quickstart.md.
+
+1. Detect my OS and architecture, then install Etude (prefer the latest desktop app release from https://github.com/Zibhelina/etude/releases/latest, or install the CLI with `npm install -g @zibhelina/etude` if I want terminal/browser mode on Node.js >= 24).
+2. Verify the install (`etude --version` when the CLI is installed) and open Etude so it's ready to use.
+3. Before modifying any existing files or settings, ask me which of these I want next:
+   - Import existing Anki `.apkg` / `.colpkg` decks (preview with `--dry-run` first)
+   - Open an existing local Markdown / Obsidian folder in Etude's Notebook (`etude folder open <path>`)
+   - Connect Etude's local MCP server (`etude mcp`, docs: https://etude.study/docs/mcp.md) to this agent so you can help me build decks, notes, and study schedules
+   - Stay 100% offline, or optionally configure AI grading / Ask Etude later
+
+Keep all data local-first on my machine, and do not ask for or store any API keys unless I explicitly choose to enable AI features.
+```
+
 ## 1. Install Etude
 
 Pick whichever setup fits your machine — desktop apps, the browser app, and source builds all run the same core engine and support the same decks and notes.

@@ -436,7 +436,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
     : lead === "watch" ? t("decks.common.watch")
     : returning ? t("home.returning.cta")
     : quiet ? t(studyDeck ? "notes.editor.cards.openDeck" : "decks.common.decks")
-    : caughtUp ? t("home.caughtUp.practiceAhead") : t("home.returning.studyDeck");
+    : caughtUp ? t("home.caughtUp.practiceAhead") : t(today.done ? "home.hero.continueCta" : "home.hero.startCta");
   const deckCount = returning ? today.warmupDeckCount : decks.length + (studying ? today.extraDueDecksCount : 0);
   const minutes = returning ? 4 : today.estimatedMinutes;
   const duration = `≈ ${t("stats.duration.minutes", { count: minutes, n: fmtNumber(minutes) })}`;
@@ -502,9 +502,12 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
     <div ref={root} className="home-root" data-home-state={st} data-home-lead={lead}>
       <div className="home-col">
         <header className="home-head">
-          <button type="button" className="home-date" onClick={() => navigate("/agenda")} title={t("shell.nav.agenda")}>
-            {date.charAt(0).toUpperCase() + date.slice(1)}
-          </button>
+          <div className="home-day">
+            <div className="home-greeting">{t("home.returning.headlineA")}</div>
+            <button type="button" className="home-date" onClick={() => navigate("/agenda")} title={t("shell.nav.agenda")}>
+              {date.charAt(0).toUpperCase() + date.slice(1)}
+            </button>
+          </div>
           <div className="home-tools">
             {(sidebarCollapsed || phone) && !native && (
               <Action variant="ghost" className="home-tool home-search" onClick={() => openDeckFinder()}
@@ -547,6 +550,9 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
         {receipt.length > 0 && <BatchReceipt saved={receipt} onAddMore={openQuickCard} />}
         <div className="home-desk">
           <div className="home-focus" data-studying={studying}>
+            {lead === "study" && decks.length > 0 && (
+              <HomeHand decks={decks} deckCount={deckCount} title={deckTitle} reviews={returning} tomorrow={caughtUp} onSelect={openDeck} />
+            )}
             {studying && (
               <>
                 <div className="home-session">
@@ -589,9 +595,6 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
               : lead === "watch" ? watchDeck : course?.name}</h1>}
             {lead === "study" && !decks.length && studyDeck && (
               <button type="button" className="home-tool home-deck-name" onClick={() => navigate(`/deck?name=${enc(studyDeck)}`)}>{studyDeck}</button>
-            )}
-            {lead === "study" && decks.length > 0 && (
-              <HomeHand decks={decks} deckCount={deckCount} title={deckTitle} reviews={returning} tomorrow={caughtUp} onSelect={openDeck} />
             )}
             <div className="home-launch">
               {returning ? (

@@ -6013,7 +6013,7 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .home-root svg { flex-shrink: 0; }
 .home-root .lucide { stroke-width: 1.75; }
 
-.home-head, .home-tools, .home-actions, .home-options, .home-label {
+.home-head, .home-day, .home-tools, .home-actions, .home-options, .home-label {
   display: flex;
   align-items: center;
 }
@@ -6021,6 +6021,14 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   justify-content: space-between;
   gap: 12px;
   font-size: 14px;
+}
+.home-day { min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 0 18px; }
+.home-greeting {
+  font-size: clamp(21px, 2.5cqi, 28px);
+  font-weight: 610;
+  line-height: 1.18;
+  letter-spacing: -.035em;
+  text-wrap: balance;
 }
 .home-tools { flex-shrink: 0; gap: 6px; }
 
@@ -6058,9 +6066,9 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .home-desk {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 34%;
-  align-items: start;
-  gap: 48px;
-  margin-block: 28px;
+  align-items: center;
+  gap: 60px;
+  margin-block: 24px 36px;
 }
 .home-focus { text-align: center; min-width: 0; }
 .home-focus h1 {
@@ -6115,7 +6123,7 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   gap: 12px;
   margin-top: 20px;
 }
-.home-hand + .home-launch { margin-top: 12px; }
+.home-focus[data-studying="true"] .home-launch { margin-top: 16px; }
 .home-cta, .home-split {
   display: inline-flex;
   justify-content: center;
@@ -6159,13 +6167,14 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 
 /* The button stays put. Only the printed face moves as the hand opens. */
 .home-hand {
+  position: relative;
   isolation: isolate;
-  margin: 28px auto 0;
-  width: min(100%, var(--hand-width, 416px));
+  margin: 0 auto 36px;
+  width: min(100%, var(--hand-width, 458px));
   container: hand / inline-size;
 }
-.home-focus[data-studying="true"] { --hand-width: 388px; }
-[data-home-state="caught_up"] .home-focus { --hand-width: 304px; }
+.home-focus[data-studying="true"] { --hand-width: 402px; }
+[data-home-state="caught_up"] .home-focus { --hand-width: 336px; }
 .home-fan { position: relative; height: 52cqi; }
 .home-fan .home-cover {
   --rot: calc(var(--k) * 13deg);
@@ -6289,8 +6298,9 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .home-root .home-cover:focus-visible { z-index: 5; outline: none; }
 .home-cover:focus-visible .home-face { outline: 2px solid var(--foreground); outline-offset: 4px; }
 .home-readout {
-  margin-top: 8px;
-  height: 20px;
+  position: absolute;
+  top: calc(100% + 8px);
+  width: 100%;
   color: var(--home-muted);
   font-size: 13px;
   line-height: 20px;

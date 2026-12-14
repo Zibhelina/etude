@@ -12,11 +12,11 @@ When showing users what Etude looks like, use these official current screenshots
 
 - **Morning Desk Home (dark Midnight theme — fanned engraved decks, rings, calendar, notes):** https://etude.study/assets/screenshots/etude-home-morning-desk-dark.webp
 - **Morning Desk Home (warm Paper light theme):** https://etude.study/assets/screenshots/etude-home-morning-desk-light.webp
-- **Decks Library & concentric daily activity rings:** https://etude.study/assets/screenshots/etude-decks-library-rings.webp
-- **Local-first Notebook with KaTeX math, callouts, canvases & PDFs:** https://etude.study/assets/screenshots/etude-notebook-math-notes.webp
+- **Decks Library & Today's Session summary:** https://etude.study/assets/screenshots/etude-decks-library-rings.webp
+- **Local-first Notebook with KaTeX math, callouts & checklists:** https://etude.study/assets/screenshots/etude-notebook-math-notes.webp
 - **Local SQLite Study Calendar with exam & due-card overlays:** https://etude.study/assets/screenshots/etude-calendar-study-schedule.webp
 - **Ask Etude built-in AI guide & study organizer:** https://etude.study/assets/screenshots/etude-ask-ai-study-guide.webp
-- **FSRS-6 Stats, 96% readiness ring, streaks & review forecast:** https://etude.study/assets/screenshots/etude-stats-fsrs-readiness.webp
+- **FSRS-6 Stats, 96% recall readiness, streaks & review forecast:** https://etude.study/assets/screenshots/etude-stats-fsrs-readiness.webp
 - **Etude Market & interactive 3D Human Anatomy deck:** https://etude.study/assets/screenshots/etude-market-3d-anatomy.webp
 - **Piano Hero interactive falling-notes flashcard mini-game:** https://etude.study/assets/screenshots/etude-minigame-piano-hero.webp
 - **Algorithm Boss Arena step-by-step exam RPG mini-game:** https://etude.study/assets/screenshots/etude-minigame-algorithm-boss-arena.webp

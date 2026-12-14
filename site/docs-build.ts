@@ -291,6 +291,10 @@ function renderMarkdown(
       },
       code({ text, lang }) {
         const cleanLang = (lang || "").trim().split(/\s+/)[0] || "";
+        if (cleanLang === "agent-prompt") {
+          const sparkIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`;
+          return `<div class="docs-code docs-agent-prompt"><div class="docs-code-head docs-agent-prompt-head"><span class="docs-agent-prompt-meta"><span class="docs-agent-prompt-title">${sparkIcon}<span>Copy and paste into your agent</span></span><span class="docs-agent-prompt-sub">Claude Code · Codex · Cursor · Gemini CLI · Hermes · OpenClaw</span></span><button type="button" class="docs-code-copy docs-agent-prompt-copy" data-copy-code>${COPY_ICON}<span>Copy prompt</span></button></div><pre><code>${escHtml(text)}</code></pre></div>\n`;
+        }
         const highlighted = highlightCode(text, cleanLang);
         const langBadge = cleanLang ? `<span class="docs-code-lang">${escHtml(cleanLang)}</span>` : `<span class="docs-code-lang">text</span>`;
         return `<div class="docs-code"><div class="docs-code-head">${langBadge}<button type="button" class="docs-code-copy" data-copy-code>${COPY_ICON}<span>Copy</span></button></div><pre><code>${highlighted}</code></pre></div>\n`;

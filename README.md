@@ -40,13 +40,13 @@ Website & live card playground: **[etude.study](https://etude.study)** · Browse
 </tr>
 </table>
 
-![Notebook: local-first block pages with rendered KaTeX math, callouts, checklists, Excalidraw canvases and PDFs](docs/screenshots/notebook.png)
+![Notebook: local-first block page with rendered KaTeX equations, callouts, and practice checklists](docs/screenshots/notebook.png)
 
 ![Local Calendar: offline SQLite weekly schedule with exam deadlines, board tasks and daily FSRS review forecasts](docs/screenshots/calendar.png)
 
 ![A proof by induction graded by AI, with live KaTeX rendering and feedback](docs/screenshots/study-feedback.png)
 
-![Stats: 96% recall readiness ring, 25-day streak, consistency heatmap and 14-day review forecast](docs/screenshots/stats.png)
+![Stats: 96% recall readiness against a 90% target, study streak, consistency heatmap and 14-day review forecast](docs/screenshots/stats.png)
 
 *Full high-resolution screenshot gallery (dark & light themes, interactive cards, mini-games & machine-readable JSON manifest): **[etude.study/gallery](https://etude.study/gallery)**.*
 
@@ -183,7 +183,7 @@ The Market also carries Morse code, the Showcase, single card types, courses, pl
 
 Etude includes a daily Morning Desk and full study workspace alongside your decks so focus queues, schedules, notes, boards, PDFs and exercises live next to the cards they produce.
 
-![Kanban board in Notebook with card covers, labels, due dates, checklists and column limits](docs/screenshots/kanban.png)
+![Kanban board in Notebook with Backlog, This week, In review and Done columns, colored labels, due dates and checklists](docs/screenshots/kanban.png)
 
 - **Home / Morning Desk (`/start`).** Start each day with a calm daily focus summary: due/overdue counts, interactive deck fan, MiniMonth calendar, Jump Back In Notebook preview shelf, review-only **warm-up queue** (`study next --warmup`), and **non-destructive backlog spreading** (`etude home spread-backlog` / `undo-spread`) that redistributes overdue cards across days without touching FSRS stability or history.
 - **Local SQLite Calendar & Agenda.** Manage local calendars and recurring RFC 5545 `RRULE` events with per-event IANA timezones, `.ics` import/export and external feed subscriptions, linked notes/decks, daily FSRS due-card forecasts, and a unified **Agenda** of exam deadlines and Kanban card due dates (`etude calendar`, `etude agenda list`).
@@ -201,7 +201,7 @@ Etude includes a daily Morning Desk and full study workspace alongside your deck
 
 ## Ask Etude, external agents and MCP
 
-![Ask Etude: Quiet Presence assistant with voice dictation, thinking level controls and quick actions](docs/screenshots/ask.png)
+![Ask Etude (Etudex): built-in AI assistant with metallic origami Oru emblem, voice dictation, model picker and quick actions](docs/screenshots/ask.png)
 
 - **In-app Ask panel.** Press `Ctrl+J` (`⌘+J` on Mac) or click the corner launcher to chat with Etude or your own agent profiles. Write in a live-markdown CodeMirror 6 composer with a fullscreen page editor (`Ctrl/⌘+Shift+E`), offline 18-locale typing corrector, message **Edit & rewind** (`etude agent edit`), non-disruptive **`/btw` side chats**, mid-turn **Steer**, voice dictation (local offline or cloud STT) and read-aloud TTS, and automatic collection undo snapshots. Rich replies support **declarative JSON & Manim-TS WebGL2 widgets** (`tree`, `graph`, `plane`, `trace`, `plot`, `surface3d`, `equation`, `manim`), frameless `.ew-*` HTML widgets, charts, inline ```` ```answer ```` LaTeX cards, reviewable flashcards, and side-by-side layouts. Destructive actions wait for your confirmation according to your permission level (`ask`, `dangerous` or `allow`).
 - **Bring your own computer agent (ACP).** Connect Hermes, Antigravity (`agy acp`), Claude Code, Codex, Gemini CLI or any custom Agent Client Protocol command directly inside Ask, complete with per-chat working folders, live tool steps, permission prompts, and **Claude Code & Hermes background-task tracking** (`etude agent tasks`). See [docs/agent.md](docs/agent.md).

@@ -282,8 +282,10 @@ export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect 
   const [focused, setFocused] = useState<string>();
   const cards = decks.slice(0, 4);
   const extra = deckCount - cards.length;
-  const caption = [tomorrow && title, cards.map((deck) => deck.name).join(" · "),
-    extra > 0 && `+${t("editor.common.deckCount", { count: extra, n: fmtNumber(extra) })}`].filter(Boolean).join(" · ");
+  const tomorrowCaption = tomorrow
+    ? [title, cards.map((deck) => deck.name).join(" · "),
+      extra > 0 && `+${t("editor.common.deckCount", { count: extra, n: fmtNumber(extra) })}`].filter(Boolean).join(" · ")
+    : "";
   const active = cards.find((deck) => deck.id === (hovered ?? focused));
   const count = (deck: HomeDeckRow) => t(reviews ? "editor.common.reviewCount" : "home.upcoming.cardsTotal",
     { count: deck.due, n: fmtNumber(deck.due) });
@@ -325,9 +327,15 @@ export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect 
         })}
       </div>
       <div className="home-readout" aria-live="polite" aria-atomic="true">
-        <span key={active?.id ?? "rest"} className="home-caption">
-          {active ? <><span className="truncate">{active.name}</span> · {count(active)}</> : <span className="truncate" title={caption}>{caption}</span>}
-        </span>
+        {active ? (
+          <span key={active.id} className="home-caption">
+            <span className="truncate">{active.name}</span> · {count(active)}
+          </span>
+        ) : tomorrowCaption ? (
+          <span key="tomorrow" className="home-caption">
+            <span className="truncate" title={tomorrowCaption}>{tomorrowCaption}</span>
+          </span>
+        ) : null}
       </div>
     </div>
   );

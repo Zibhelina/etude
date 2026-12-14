@@ -40,18 +40,20 @@ const CANONICAL_URL = document.querySelector('link[rel="canonical"]')?.getAttrib
 // 2. Copy code buttons
 {
   const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
-  const COPY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
   document.querySelectorAll("[data-copy-code]").forEach((btn) => {
+    const defaultHtml = btn.innerHTML;
+    let timer;
     btn.addEventListener("click", async () => {
       const code = btn.closest(".docs-code")?.querySelector("pre code")?.textContent ?? "";
       if (!code) return;
       try {
         await navigator.clipboard.writeText(code);
+        clearTimeout(timer);
         btn.classList.add("is-copied");
         btn.innerHTML = `${CHECK_SVG}<span>Copied</span>`;
-        setTimeout(() => {
+        timer = setTimeout(() => {
           btn.classList.remove("is-copied");
-          btn.innerHTML = `${COPY_SVG}<span>Copy</span>`;
+          btn.innerHTML = defaultHtml;
         }, 1600);
       } catch {}
     });

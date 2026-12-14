@@ -24,7 +24,7 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     category: "workspace",
     featured: true,
     width: 1600,
-    height: 975,
+    height: 978,
     title: { en: "Morning Desk Home (Midnight dark theme)", "pt-BR": "Início Morning Desk (tema escuro Midnight)" },
     alt: {
       en: "Etude Morning Desk home screen in dark Midnight theme showing four fanned engraved deck cards, daily concentric activity rings, due card count, MiniMonth calendar, Today agenda, and pinned Notebook pages",
@@ -41,7 +41,7 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     category: "workspace",
     featured: true,
     width: 1600,
-    height: 975,
+    height: 978,
     title: { en: "Morning Desk Home (Warm Paper light theme)", "pt-BR": "Início Morning Desk (tema claro Paper)" },
     alt: {
       en: "Etude Morning Desk home screen in warm Paper light theme showing engraved flashcards fan, daily due count, MiniMonth calendar, and pinned Notebook cards",
@@ -58,15 +58,15 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     category: "workspace",
     featured: true,
     width: 1600,
-    height: 975,
-    title: { en: "Decks Library & Daily Activity Rings", "pt-BR": "Biblioteca de Baralhos e Anéis Diários" },
+    height: 978,
+    title: { en: "Decks Library & Today's Session", "pt-BR": "Biblioteca de Baralhos e Sessão de Hoje" },
     alt: {
-      en: "Etude Decks Library showing Today's Session concentric activity rings, new, learning, and due counts, nested decks with custom icons, and exam countdown badges",
-      "pt-BR": "Biblioteca de Baralhos do Etude com anéis concêntricos da sessão de hoje, contagens de novos, aprendendo e revisões, sub-baralhos e contagem regressiva para provas",
+      en: "Etude Decks Library showing Today's Session card with fanned engraved deck covers, new, learning, and due counts, progress bar, nested subdecks, and interactive tour decks",
+      "pt-BR": "Biblioteca de Baralhos do Etude mostrando o card da sessão de hoje com capas gravadas em leque, contagens de novos, aprendendo e revisões, barra de progresso, sub-baralhos e baralhos de demonstração",
     },
     caption: {
-      en: "Gamified daily session card with concentric rings, nested decks, and automatic exam countdown badges.",
-      "pt-BR": "Sessão diária gamificada com anéis concêntricos, baralhos aninhados e contagem regressiva automática para provas.",
+      en: "Clean deck library with Today's Session summary, fanned deck covers, progress bar, nested subdecks, and one-click tour decks.",
+      "pt-BR": "Biblioteca de baralhos limpa com resumo da sessão de hoje, capas em leque, barra de progresso, sub-baralhos e baralhos de demonstração.",
     },
   },
   {
@@ -75,11 +75,11 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     category: "workspace",
     featured: true,
     width: 1600,
-    height: 975,
+    height: 978,
     title: { en: "Local-First Notebook with KaTeX Math & Blocks", "pt-BR": "Notebook Local-First com Matemática KaTeX e Blocos" },
     alt: {
-      en: "Etude local-first Notebook editor showing a Physics note on energy and pendulums with rendered KaTeX equations, callout block, practice checklist, Excalidraw canvases, and PDFs in the sidebar tree",
-      "pt-BR": "Editor Notebook local-first do Etude com nota de Física sobre energia e pêndulos, equações KaTeX renderizadas, callout, lista de prática, canvas Excalidraw e PDFs na barra lateral",
+      en: "Etude local-first Notebook editor showing a Physics note on energy and pendulums with rendered KaTeX equations, callout block, and practice checklist",
+      "pt-BR": "Editor Notebook local-first do Etude com nota de Física sobre energia e pêndulos, equações KaTeX renderizadas, bloco callout e lista de prática",
     },
     caption: {
       en: "Notion-style block notes stored locally in SQLite or plain Markdown folders alongside canvases, Kanban boards, databases, and PDFs.",
@@ -92,7 +92,7 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     category: "workspace",
     featured: true,
     width: 1600,
-    height: 975,
+    height: 978,
     title: { en: "Local Study Calendar & Exam Overlays", "pt-BR": "Calendário Local de Estudos e Datas de Prova" },
     alt: {
       en: "Etude local SQLite Calendar week view displaying study blocks, Exams overlay, Board tasks overlay, FSRS daily due card forecasts, and .ics import/export",
@@ -109,11 +109,11 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     category: "workspace",
     featured: true,
     width: 1600,
-    height: 975,
+    height: 978,
     title: { en: "Ask Etude — Built-in AI Guide & Organizer", "pt-BR": "Ask Etude — IA Guia e Organizadora no App" },
     alt: {
-      en: "Ask Etude built-in AI assistant workspace featuring the origami crane Oru logo, prompt bar with model and permission controls, and quick actions to make cards, quiz, or draw a diagram",
-      "pt-BR": "Espaço do assistente de IA embutido Ask Etude com a logo do tsuru Oru, barra de prompt com seletor de modelo e permissões, e atalhos para criar cards, revisar ou desenhar diagramas",
+      en: "Ask Etude built-in AI assistant workspace featuring the metallic origami crane Oru logo, prompt bar with model and permission controls, and quick actions to make cards, quiz, or draw a diagram",
+      "pt-BR": "Espaço do assistente de IA embutido Ask Etude com a logo metálica do tsuru Oru, barra de prompt com seletor de modelo e permissões, e atalhos para criar cards, revisar ou desenhar diagramas",
     },
     caption: {
       en: "Optional AI assistant right inside Etude that explains features, turns PDFs into decks or mini-games, and organizes your workspace.",
@@ -126,11 +126,11 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     category: "workspace",
     featured: true,
     width: 1600,
-    height: 956,
+    height: 978,
     title: { en: "FSRS-6 Stats, Streaks & Review Forecast", "pt-BR": "Estatísticas FSRS-6, Sequência e Previsão" },
     alt: {
-      en: "Etude Stats dashboard showing 96% recall readiness ring against a 90% goal, 25-day study streak, consistency heatmap, and 14-day review forecast bar chart",
-      "pt-BR": "Painel de Estatísticas do Etude mostrando anel de 96% de retenção frente à meta de 90%, sequência de 25 dias, mapa de consistência e previsão de revisões para 14 dias",
+      en: "Etude Stats dashboard showing 96% recall readiness against a 90% goal, 8-day study streak, consistency heatmap, and 14-day review forecast bar chart",
+      "pt-BR": "Painel de Estatísticas do Etude mostrando 96% de retenção frente à meta de 90%, sequência de 8 dias, mapa de consistência e previsão de revisões para 14 dias",
     },
     caption: {
       en: "Clear FSRS-6 recall readiness, streaks, consistency heatmap, and upcoming review load built in with zero add-ons.",
@@ -142,11 +142,11 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     file: "assets/screenshots/etude-kanban-exam-board.webp",
     category: "workspace",
     width: 1600,
-    height: 860,
+    height: 978,
     title: { en: "Exam Prep Kanban Board in Notebook", "pt-BR": "Quadro Kanban de Provas no Notebook" },
     alt: {
-      en: "Etude Notebook Kanban board for exam preparation showing Backlog, This week, In review, and Done columns with colored labels, due dates, checklists, and column limits",
-      "pt-BR": "Quadro Kanban de preparação para provas no Notebook do Etude com colunas, etiquetas coloridas, datas de entrega, checklists e limites por coluna",
+      en: "Etude Notebook Kanban board for exam preparation showing Backlog, This week, In review, and Done columns with colored labels, due dates, and checklists",
+      "pt-BR": "Quadro Kanban de preparação para provas no Notebook do Etude com colunas Backlog, Esta semana, Em revisão e Concluído, etiquetas coloridas, datas de entrega e checklists",
     },
     caption: {
       en: "Native Kanban boards and databases inside Notebook, synced straight into your Agenda and Calendar.",
@@ -159,7 +159,7 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     category: "workspace",
     featured: true,
     width: 1600,
-    height: 956,
+    height: 978,
     title: { en: "Etude Market & Interactive 3D Anatomy", "pt-BR": "Etude Market e Anatomia 3D Interativa" },
     alt: {
       en: "Etude Market showcase featuring the rotatable 3D Human Anatomy skull flashcard deck alongside Piano Hero, Flippy Bit, Geography, Periodic Table, Morse Code, and Chess decks",
@@ -226,8 +226,8 @@ export const SCREENSHOTS: readonly ScreenshotItem[] = [
     file: "assets/screenshots/etude-card-ai-proof-grading.webp",
     category: "cards",
     featured: true,
-    width: 1080,
-    height: 1508,
+    width: 1600,
+    height: 1067,
     title: { en: "AI-Graded Proof by Induction with Live KaTeX", "pt-BR": "Demonstração por Indução Corrigida por IA com KaTeX" },
     alt: {
       en: "Etude free-answer math flashcard showing a student's live-rendered LaTeX proof by induction, reference solution, AI verdict, and concise feedback explaining how to make it exam-perfect",

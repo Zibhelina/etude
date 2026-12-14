@@ -1,0 +1,464 @@
+/* Radial right-click context menu: compact solid matte wheel with SVG sector geometry.
+   All colors derive from live Etude theme tokens — zero hardcoded hex values. */
+
+.et-radial-anchor {
+  position: fixed;
+  z-index: 70;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--primary);
+  opacity: 0.6;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.et-radial-root {
+  position: fixed;
+  z-index: 70;
+  width: 236px;
+  height: 236px;
+  transform: translate(-50%, -50%) scale(var(--radial-scale, 1));
+  transform-origin: center center;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.et-radial-shell {
+  position: relative;
+  width: 236px;
+  height: 236px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--et-tile-border);
+  box-shadow: var(--et-glass-shadow);
+  color: var(--popover-foreground);
+  animation: et-radial-in 210ms var(--et-liquid-spring) backwards;
+  will-change: transform, opacity;
+}
+
+.et-radial-shell[data-closing],
+.et-radial-shell[data-state="closed"] {
+  animation: et-radial-out 135ms var(--et-liquid-exit) forwards;
+  pointer-events: none;
+}
+
+.et-radial-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.et-radial-ring[data-sub-enter="true"] {
+  animation: et-radial-sub-in 150ms var(--et-liquid-quick) backwards;
+}
+
+.et-radial-svg {
+  position: absolute;
+  inset: 0;
+  width: 236px;
+  height: 236px;
+  pointer-events: none;
+}
+
+.et-radial-wedge {
+  fill: transparent;
+  transition: fill 100ms ease;
+}
+
+.et-radial-wedge[data-active="true"] {
+  fill: color-mix(in oklab, var(--foreground) 7.5%, transparent);
+}
+
+.et-radial-wedge[data-active="true"][data-danger="true"] {
+  fill: color-mix(in oklab, var(--danger) 12%, transparent);
+}
+
+.et-radial-wedge[data-disabled="true"] {
+  fill: transparent;
+}
+
+.et-radial-wedge-focus {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.et-radial-hairline {
+  stroke: var(--et-hairline);
+  stroke-width: 1;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.et-radial-rim {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke 100ms ease;
+}
+
+.et-radial-rim[data-danger="true"] {
+  stroke: var(--danger);
+}
+
+/* Slice centroid content */
+.et-radial-slice {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  text-align: center;
+  transition: opacity 100ms ease;
+}
+
+.et-radial-slice[data-disabled="true"] {
+  opacity: 0.36;
+}
+
+.et-radial-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--foreground);
+  opacity: 0.82;
+  transition: opacity 100ms ease, color 100ms ease, transform 130ms var(--et-liquid-quick);
+}
+
+.et-radial-slice[data-active="true"]:not([data-disabled="true"]) .et-radial-icon-wrap {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+.et-radial-slice[data-active="true"][data-danger="true"]:not([data-disabled="true"]) .et-radial-icon-wrap {
+  color: var(--danger);
+}
+
+.et-radial-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.et-radial-slice[data-dense="true"] .et-radial-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.et-radial-badge {
+  position: absolute;
+  top: -5px;
+  right: -10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3.5px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 12%, var(--card));
+  color: var(--foreground);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.et-radial-label {
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+  color: var(--muted-foreground);
+  transition: color 100ms ease;
+}
+
+.et-radial-slice[data-dense="true"] .et-radial-label {
+  max-width: 52px;
+  font-size: 9.5px;
+}
+
+.et-radial-slice[data-submenu="true"] .et-radial-label {
+  max-width: 54px;
+  font-size: 9.25px;
+  line-height: 1.1;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.et-radial-slice[data-active="true"]:not([data-disabled="true"]) .et-radial-label {
+  color: var(--foreground);
+}
+
+.et-radial-slice[data-active="true"][data-danger="true"]:not([data-disabled="true"]) .et-radial-label {
+  color: var(--danger);
+}
+
+/* Directional pointer tick on the hub perimeter (GPU-rotated via --radial-ptr-deg) */
+.et-radial-ptr {
+  position: absolute;
+  inset: 0;
+  width: 236px;
+  height: 236px;
+  pointer-events: none;
+  opacity: 0;
+  transform: rotate(var(--radial-ptr-deg, 0deg));
+  transform-origin: 50% 50%;
+  transition: opacity 90ms ease;
+  will-change: transform;
+}
+
+.et-radial-ptr[data-visible="true"] {
+  opacity: 1;
+}
+
+.et-radial-ptr-tri {
+  fill: var(--primary);
+  transition: fill 100ms ease;
+}
+
+.et-radial-ptr[data-danger="true"] .et-radial-ptr-tri {
+  fill: var(--danger);
+}
+
+/* Center hub disc (84x84, r=42) */
+.et-radial-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 84px;
+  height: 84px;
+  padding: 7px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  background: color-mix(in oklab, var(--background) 55%, var(--card));
+  border: 1px solid var(--et-hairline);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.12);
+  overflow: hidden;
+}
+
+.et-radial-hub-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--muted-foreground);
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.et-radial-hub-context {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  line-height: 1.2;
+}
+
+.et-radial-hub-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  border-radius: 9999px;
+  outline: none;
+  transition: background-color 100ms ease;
+}
+
+.et-radial-hub-back:hover {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.et-radial-hub-back:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+.et-radial-hub-back-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+
+.et-radial-hub-back-title {
+  max-width: 66px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 550;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+.et-radial-hub-page {
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  line-height: 1.1;
+}
+
+.et-radial-hub-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5px;
+  width: 100%;
+  pointer-events: none;
+}
+
+.et-radial-hub-readout[data-disabled="true"] {
+  opacity: 0.55;
+}
+
+.et-radial-hub-kicker {
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 8px;
+  font-weight: 550;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  line-height: 1.1;
+}
+
+.et-radial-hub-title {
+  max-width: 68px;
+  font-size: 10.5px;
+  font-weight: 550;
+  line-height: 1.18;
+  color: var(--foreground);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.et-radial-hub-title[data-danger="true"] {
+  color: var(--danger);
+}
+
+.et-radial-hub-hint {
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--muted-foreground);
+}
+
+/* Entrance, exit, and submenu swap choreography */
+@keyframes et-radial-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes et-radial-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+@keyframes et-radial-sub-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .et-radial-shell,
+  .et-radial-shell[data-closing],
+  .et-radial-shell[data-state="closed"],
+  .et-radial-ring,
+  .et-radial-ring[data-sub-enter="true"] {
+    animation: none !important;
+  }
+  .et-radial-wedge,
+  .et-radial-rim,
+  .et-radial-slice,
+  .et-radial-icon-wrap,
+  .et-radial-label,
+  .et-radial-ptr,
+  .et-radial-ptr-tri,
+  .et-radial-hub-back {
+    transition: none !important;
+  }
+}
+
+html[data-reduce-motion="on"] .et-radial-shell,
+html[data-reduce-motion="on"] .et-radial-shell[data-closing],
+html[data-reduce-motion="on"] .et-radial-shell[data-state="closed"],
+html[data-reduce-motion="on"] .et-radial-ring,
+html[data-reduce-motion="on"] .et-radial-ring[data-sub-enter="true"] {
+  animation: none !important;
+}
+
+html[data-reduce-motion="on"] .et-radial-wedge,
+html[data-reduce-motion="on"] .et-radial-rim,
+html[data-reduce-motion="on"] .et-radial-slice,
+html[data-reduce-motion="on"] .et-radial-icon-wrap,
+html[data-reduce-motion="on"] .et-radial-label,
+html[data-reduce-motion="on"] .et-radial-ptr,
+html[data-reduce-motion="on"] .et-radial-ptr-tri,
+html[data-reduce-motion="on"] .et-radial-hub-back {
+  transition: none !important;
+}

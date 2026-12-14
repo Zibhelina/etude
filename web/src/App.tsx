@@ -740,13 +740,13 @@ export function App() {
     return s.minimiOff
       ? [
           s.seated
-            ? { label: s.t("shell.context.showAgent", { name: s.leadName }), onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) }
-            : { label: s.t("shell.context.showAskButton"), onSelect: () => setMinimiHidden(false) },
+            ? { label: s.t("shell.context.showAgent", { name: s.leadName }), shortLabel: "Show", iconKind: "show" as const, onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) }
+            : { label: s.t("shell.context.showAskButton"), shortLabel: "Show Ask", iconKind: "show" as const, onSelect: () => setMinimiHidden(false) },
         ]
       : [
           s.seated
-            ? { label: s.t("shell.context.hideAgent", { name: s.leadName }), onSelect: () => setMinimiHidden(true) }
-            : { label: s.t("shell.context.hideAskButton"), onSelect: () => setMinimiHidden(true) },
+            ? { label: s.t("shell.context.hideAgent", { name: s.leadName }), shortLabel: "Hide", iconKind: "hide" as const, onSelect: () => setMinimiHidden(true) }
+            : { label: s.t("shell.context.hideAskButton"), shortLabel: "Hide Ask", iconKind: "hide" as const, onSelect: () => setMinimiHidden(true) },
         ];
   }, []);
   if (pendingHome || awaitingDesktopMigration) return null;

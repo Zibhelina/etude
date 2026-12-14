@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.9.2
+
+- **Cross-platform performance & responsiveness:** batched telemetry queue writes and cached traffic config, cached collection settings and static assets (fixing Windows immutable asset caching and adding `ETag`/`304`), consolidated initial startup chunks with offline service-worker precaching for lazy modals/editors, scoped radial-menu pointer listeners to right-click holds, and rAF-coalesced radial, Calendar, and Sidebar drags.
+- **Lower idle GPU/CPU & smoother interactions:** capped Winter composer snowfall DPR/frame rate with immediate typing-thaw and blur pausing, paused offscreen and resting deck-skin animations while removing SVG `drop-shadow` filters, dropped full-viewport modal backdrop blurs and switched the Studio Rail flyout to a matte surface, suppressed in-app Study iframe focus-refetch storms, debounced view-state updates, unified sync-status caching, moved local-folder agenda scans to background stale-while-revalidate, added SQLite composite indexes and `cache_size`/`temp_store` PRAGMAs, and memoized Ask, Notebook, Study, and i18n hot paths.
+- **Desktop crash recovery & Windows stability (#219, #220):** automatically reloads a crashed local Electron renderer once without interrupting the engine or other windows (prompting before a second retry within a minute), fixed long Markdown saves and Unicode filenames, handled fresh Windows profiles and Unicode shortcuts cleanly during installer checks, capped macOS/Linux login-shell environment startup waits, and switched resize/move window-state writes to debounced atomic async saves.
+- **Localization & visual polish (#220):** localized workspace presets and sidebar settings across all 18 locales, updated Vietnamese plural rules across ICU versions, and restyled the Winter Oru emblem to matte frosted ice-blue.
+
 ## 3.9.1
 
 - **Database retry guard & cross-platform CI stability:** preserved failed Database draft error alerts across `beforeunload` instead of silently clearing them before an explicit Retry, normalized Windows module paths in frontend contract tests, handled transient Windows `DevToolsActivePort` locks in packaged desktop restart checks, and verified in-flight draft text on immediate phone Notebook reopen.

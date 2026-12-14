@@ -79,12 +79,14 @@ export function HomeBreakdown({ review, learning, news }: { review: number; lear
 
 export function HomeProgress({ done, due }: { done: number; due: number }) {
   const { t, fmtNumber } = useI18n();
+  const total = done + due;
+  const fill = total > 0 ? Math.min(100, (100 * done) / total) : 0;
   const label = t("home.hero.reviewedToday", { count: done, n: fmtNumber(done) });
   return (
-    <div className="home-progress" role="progressbar" aria-label={label} aria-valuenow={done} aria-valuemax={done + due}>
+    <div className="home-progress" role="progressbar" aria-label={label} aria-valuenow={done} aria-valuemax={total}>
       <svg width="100" height="14" viewBox="0 0 100 14" aria-hidden="true">
         <path d="M0 7H100" stroke="currentColor" strokeWidth="12" strokeDasharray="2 3" opacity=".25" />
-        <path d={`M0 7H${100 * done / (done + due)}`} stroke="currentColor" strokeWidth="12" strokeDasharray="2 3" />
+        {fill > 0 && <path d={`M0 7H${fill}`} stroke="currentColor" strokeWidth="12" strokeDasharray="2 3" />}
       </svg>
       {label}
     </div>
@@ -349,7 +351,7 @@ export function HomeRings({ today }: { today: HomeSummary["today"] }) {
       {rings.map(([kind, n], i) => (
         <g key={kind} stroke={`var(--${kind})`}>
           <circle cx="26" cy="26" r={22 - 7*i} opacity=".2" />
-          {n > 0 && <circle cx="26" cy="26" r={22 - 7*i} pathLength={today.dueTotal}
+          {today.dueTotal > 0 && n > 0 && <circle cx="26" cy="26" r={22 - 7*i} pathLength={today.dueTotal}
             strokeDasharray={`${n} ${today.dueTotal}`} transform="rotate(-90 26 26)" />}
         </g>
       ))}

@@ -443,6 +443,9 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
   const studyTitle = returning ? t("home.returning.headlineB")
     : studying && today.dueTotal > 0 ? t("home.upcoming.cardsTotal", { count: today.dueTotal, n: fmtNumber(today.dueTotal) })
     : undefined;
+  const warmupTotal = returning ? today.warmupDecks.reduce((sum, d) => sum + d.due, 0) : 0;
+  const progressDue = returning ? Math.max(0, warmupTotal - today.done) : today.dueTotal;
+  const showProgress = (studying || returning) && today.done + progressDue > 0;
   const primaryAction = (
     <button type="button" className="home-cta" onClick={triggerPrimaryAction}
       aria-keyshortcuts={native ? undefined : "R"}>
@@ -568,9 +571,14 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
             )}
             {returning && (
               <>
-                <h1>{studyTitle}</h1>
+                <div className="home-session">
+                  <h1>
+                    <HomeRings today={today} />
+                    <span>{studyTitle}</span>
+                  </h1>
+                  <span className="home-duration"><Clock3 size={16} />{duration}</span>
+                </div>
                 <p className="home-copy home-brief">
-                  <span><Clock3 size={15} />{duration}</span>
                   <span>{t("editor.common.deckCount", { count: deckCount, n: fmtNumber(deckCount) })}</span>
                   <span>{t("home.returning.noNew")}</span>
                 </p>
@@ -617,7 +625,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
                   </DropdownMenu>
                 </div>
               ) : primaryAction}
-              {studying && today.done > 0 && <HomeProgress done={today.done} due={today.dueTotal} />}
+              {showProgress && <HomeProgress done={today.done} due={progressDue} />}
               <button type="button" className="home-tool home-add" onClick={() => openQuickCard()} aria-keyshortcuts={native ? undefined : "C"}>
                 <Plus size={16} />{t(lead === "study" ? "decks.detail.addCards" : "wave1.makeCard")}
               </button>

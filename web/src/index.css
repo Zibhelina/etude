@@ -6123,7 +6123,8 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   gap: 12px;
   margin-top: 20px;
 }
-.home-focus[data-studying="true"] .home-launch { margin-top: 16px; }
+.home-focus[data-studying="true"] .home-launch,
+[data-home-state="returning"] .home-focus .home-launch { margin-top: 16px; }
 .home-cta, .home-split {
   display: inline-flex;
   justify-content: center;
@@ -6173,7 +6174,8 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   width: min(100%, var(--hand-width, 458px));
   container: hand / inline-size;
 }
-.home-focus[data-studying="true"] { --hand-width: 402px; }
+.home-focus[data-studying="true"],
+[data-home-state="returning"] .home-focus { --hand-width: 402px; }
 [data-home-state="caught_up"] .home-focus { --hand-width: 336px; }
 .home-fan { position: relative; height: 52cqi; }
 .home-fan .home-cover {

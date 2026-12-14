@@ -91,8 +91,6 @@ const GROUPS: { id: string; titleKey: string; descriptionKey?: string; rows: Row
     id: "anywhere",
     titleKey: "settings.shortcuts.group.anywhere",
     rows: [
-      { keys: [`${mod}+[`, "["], whatKey: "settings.shortcuts.anywhere.foldSidebar" },
-      { keys: [`${mod}+]`, "]"], whatKey: "settings.shortcuts.anywhere.openSidebar" },
       { keys: [`${mod}+<`], whatKey: "settings.shortcuts.anywhere.toggleSidebar" },
     ],
   },

@@ -127,7 +127,6 @@ try {
   await page.locator('[data-sidebar-dock="agents"]').waitFor();
   await page.locator('[data-sidebar-dock="agents"] .drawer-head .drawer-icon').first().click();
   await page.locator('[data-sidebar-dock="agents"]').waitFor({ state: "detached" });
-  await page.locator(".sb-toggle").click();
   await page.locator('[data-shell-sidebar][data-collapsed]').waitFor();
   await page.locator('[data-sidebar-flyout-trigger="notes"]').hover();
   await page.locator('[data-slot="tooltip-content"]', { hasText: "Notes" }).waitFor();

@@ -20,17 +20,17 @@ html[data-etude-ui-sidebar="right"] .sb-edge {
 }
 html[data-etude-ui-sidebar="right"] .sb-flyout {
   left: auto !important;
-  right: calc(var(--etude-ui-sidebar-width, var(--sbw, 232px)) + 8px);
+  right: 60px;
 }
 html[data-etude-ui-sidebar="right"] .sb-flyout > .sb-drawer-grip {
   right: auto;
   left: -4px;
 }
 html[data-etude-ui-sidebar="right"] [data-shell-root] > div:has(> [data-agent-launcher]) {
-  right: calc(var(--etude-ui-sidebar-width, var(--sbw, 232px)) + 20px);
+  right: 72px;
 }
 html[data-etude-ui-sidebar="right"] [data-shell-root]:has(> .shell-sb[data-collapsed]) > div:has(> [data-agent-launcher]) {
-  right: 78px;
+  right: 72px;
 }
 html[data-etude-ui-sidebar="right"] [data-shell-root]:has(> .shell-sb[data-none]) > div:has(> [data-agent-launcher]) {
   right: 20px;
@@ -55,7 +55,7 @@ html[data-etude-ui-density="compact"] .shell-sb {
   padding-top: 8px;
   padding-bottom: 8px;
 }
-html[data-etude-ui-density="compact"] .shell-sb .sb-item {
+html[data-etude-ui-density="compact"] .shell-sb:not([data-collapsed]) .sb-item {
   height: 32px;
   font-size: 13px;
   gap: 9px;

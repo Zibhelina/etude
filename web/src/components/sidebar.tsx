@@ -13,8 +13,6 @@ import { moreActive, shellDestination, shellSection } from "@/lib/shell-navigati
 import { useSyncProblem } from "@/lib/use-sync-problem";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { SidebarIcon } from "@/components/sidebar-icon";
-import { Wordmark } from "@/components/logo";
 import { SidebarUpdate } from "@/components/update-bar";
 import { SidebarChatsPanel } from "@/components/chat-sidebar";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
@@ -42,19 +40,14 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import {
-  SIDEBAR_LABEL_MAX_LENGTH,
   SIDEBAR_ROUTES,
   WORKSPACE_PRESETS,
-  addSidebarLabel,
   addSidebarSpacer,
   applyWorkspacePreset,
-  convertLabelToSpacer,
-  convertSpacerToLabel,
   getVisibleSidebarEntries,
   isDefaultSidebarLayout,
   moveSidebarEntry,
   removeSidebarEntry,
-  renameSidebarLabel,
   resetSidebarItems,
   resetSidebarLayout,
   setSidebarItemVisible,
@@ -68,7 +61,7 @@ import {
   type SidebarLayoutEntry,
   type SidebarRoute,
 } from "@/lib/sidebar-prefs";
-import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useDockedDrawer, useSidebarWidth, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
+import { SB_RAIL, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, useDockedDrawer, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { startDragResize } from "@/lib/drag-resize";
 import { useWorkbenchStatus } from "@/lib/workbench-status";
@@ -209,22 +202,12 @@ function pointInTriangle(px: number, py: number, ax: number, ay: number, bx: num
 // instead of things popping in and out. The timing lives in index.css (.shell-sb).
 // The width is yours: drag the sidebar's right edge (200–480 px, remembered); let go narrower than 150 and it folds
 // into the rail, drag the rail out and it opens again; double-click the edge for the usual width.
-export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "rail" | "none"; onMode(m: "open" | "rail" | "none"): void }) {
+export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mode: "open" | "rail" | "none"; onMode(m: "open" | "rail" | "none"): void }) {
   const { t } = useI18n();
-  const collapsed = mode !== "open";
+  const collapsed = true;
   const none = mode === "none";
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const onModeRef = useRef(onMode);
-  onModeRef.current = onMode;
-  const autoFoldedForDockRef = useRef(false);
-  const onToggle = useCallback(() => {
-    autoFoldedForDockRef.current = false;
-    pulseShellMotion(220);
-    onModeRef.current(modeRef.current !== "open" ? "open" : "rail");
-  }, []);
-  const hide = collapsed ? { "aria-hidden": true, tabIndex: -1 } : {};
-  const width = useSidebarWidth();
+  const modeRef = useRef<"rail" | "none">(none ? "none" : "rail");
+  modeRef.current = none ? "none" : "rail";
   const prefs = useSidebarPrefs();
   const layout = useSidebarLayout();
   const compact = useCompactNavigation();
@@ -252,22 +235,11 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   );
   const visibleEntriesRef = useRef(visibleEntries);
   visibleEntriesRef.current = visibleEntries;
-  const shown = none ? 0 : collapsed ? SB_RAIL : width;
+  const shown = none ? 0 : SB_RAIL;
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
-  // Custom sidebar organization: inline label editing + pointer-based drag-to-reorder.
-  const [editingLabelId, setEditingLabelId] = useState<string | null>(null);
-  const [editingDraft, setEditingDraft] = useState("");
-  const editingLabelIdRef = useRef<string | null>(null);
-  const editingDraftRef = useRef("");
-  editingLabelIdRef.current = editingLabelId;
-  editingDraftRef.current = editingDraft;
-  const editingInitialRef = useRef<string>("");
-  const editingRestoreSpacerRef = useRef<boolean>(false);
-  const editingOpenedAtRef = useRef<number>(0);
-  const editingCommittedRef = useRef(false);
-  const labelInputRef = useRef<HTMLInputElement>(null);
+  // Custom sidebar organization: pointer-based drag-to-reorder.
   const rowRefs = useRef<Map<string, HTMLElement>>(new Map());
   const isNavDraggingRef = useRef(false);
   const suppressClickUntilRef = useRef(0);
@@ -276,101 +248,9 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
 
-  useEffect(() => {
-    if (!editingLabelId) return;
-    editingCommittedRef.current = false;
-    const focusInput = () => {
-      const el = labelInputRef.current;
-      if (el && document.activeElement !== el) {
-        el.focus();
-        el.select();
-      }
-    };
-    focusInput();
-    const raf = requestAnimationFrame(focusInput);
-    const timer = window.setTimeout(focusInput, 50);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
-    };
-  }, [editingLabelId]);
-
-  const commitLabelEdit = useCallback((id: string, draft: string) => {
-    if (editingCommittedRef.current) return;
-    editingCommittedRef.current = true;
-    const trimmed = draft.replace(/\s+/g, " ").trim();
-    if (!trimmed) {
-      if (editingRestoreSpacerRef.current) convertLabelToSpacer(id);
-      else removeSidebarEntry(id);
-    } else {
-      renameSidebarLabel(id, trimmed);
-    }
-    editingRestoreSpacerRef.current = false;
-    setEditingLabelId(null);
-  }, []);
-
-  const cancelLabelEdit = useCallback((id: string) => {
-    if (editingCommittedRef.current) return;
-    editingCommittedRef.current = true;
-    if (!editingInitialRef.current) {
-      if (editingRestoreSpacerRef.current) convertLabelToSpacer(id);
-      else removeSidebarEntry(id);
-    }
-    editingRestoreSpacerRef.current = false;
-    setEditingLabelId(null);
-  }, []);
-
-  // Clear stale edit state if the edited label is removed/reset externally or if the sidebar folds mid-edit.
-  useEffect(() => {
-    if (!editingLabelId) return;
-    const exists = layout.some((e) => e.type === "label" && e.id === editingLabelId);
-    if (!exists) {
-      editingRestoreSpacerRef.current = false;
-      setEditingLabelId(null);
-      return;
-    }
-    if (collapsed) {
-      commitLabelEdit(editingLabelId, editingDraftRef.current);
-    }
-  }, [editingLabelId, layout, collapsed, commitLabelEdit]);
-
-  const startLabelEdit = useCallback(
-    (id: string, currentText: string, isNew: boolean, restoreSpacerOnEmpty = false) => {
-      // Flush any previous active edit so blank labels can't linger when switching quickly.
-      if (editingLabelIdRef.current && editingLabelIdRef.current !== id) {
-        commitLabelEdit(editingLabelIdRef.current, editingDraftRef.current);
-      }
-      if (modeRef.current !== "open") {
-        onModeRef.current("open");
-      }
-      editingOpenedAtRef.current = performance.now();
-      editingInitialRef.current = isNew ? "" : currentText;
-      editingRestoreSpacerRef.current = restoreSpacerOnEmpty;
-      setEditingDraft(currentText);
-      setEditingLabelId(id);
-    },
-    [commitLabelEdit],
-  );
-
-  const handleAddLabel = useCallback(
-    (beforeKey: string | null = null) => {
-      const id = addSidebarLabel("", beforeKey);
-      startLabelEdit(id, "", true, false);
-    },
-    [startLabelEdit],
-  );
-
   const handleAddSpace = useCallback((beforeKey: string | null = null) => {
     addSidebarSpacer(beforeKey);
   }, []);
-
-  const handleConvertSpacerToLabel = useCallback(
-    (spacerId: string) => {
-      const id = convertSpacerToLabel(spacerId, "");
-      if (id) startLabelEdit(id, "", true, true);
-    },
-    [startLabelEdit],
-  );
 
   // Clear Notion-style two-mode drawer for Notebook and Agents:
   // - Hover (while nothing is docked): transient glass peek below the tab bar, protected by a geometric safe-triangle
@@ -465,21 +345,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     setPeek(null);
   }, [clearTimers]);
 
-  const maybeRestoreAfterDock = useCallback(() => {
-    if (autoFoldedForDockRef.current && modeRef.current === "rail" && window.innerWidth >= 740) {
-      autoFoldedForDockRef.current = false;
-      onModeRef.current("open");
-      return;
-    }
-    autoFoldedForDockRef.current = false;
-  }, []);
-
-  const maybeFoldForNarrowDock = useCallback(() => {
-    if (window.innerWidth < 1080 && modeRef.current === "open") {
-      autoFoldedForDockRef.current = true;
-      onModeRef.current("rail");
-    }
-  }, []);
+  const maybeRestoreAfterDock = useCallback(() => {}, []);
+  const maybeFoldForNarrowDock = useCallback(() => {}, []);
 
   const closeDock = useCallback(() => {
     clearTimers();
@@ -856,18 +723,18 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       ghostLabel: string,
     ) => {
       if (e.button !== 0) return;
-      if (modeRef.current !== "open" && entry.type !== "route") return;
-      if (editingLabelId !== null) return;
+      if (entry.type !== "route") return;
       if ((e.target as HTMLElement | null)?.closest("input, textarea")) return;
 
       const sourceKey = sidebarEntryKey(entry);
       const rowEl = rowRefs.current.get(sourceKey);
       if (!rowEl) return;
+      const anchorEl = rowEl.querySelector<HTMLElement>("button") ?? rowEl;
 
       const pointerId = e.pointerId;
       const startX = e.clientX;
       const startY = e.clientY;
-      const startRect = rowEl.getBoundingClientRect();
+      const startRect = anchorEl.getBoundingClientRect();
       const offsetY = startY - startRect.top;
       let active = false;
       let latestBeforeKey: string | null = null;
@@ -961,7 +828,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       window.addEventListener("keydown", onKey, true);
       dragCleanupRef.current = () => finish(false);
     },
-    [editingLabelId, closePeek],
+    [closePeek],
   );
 
   // Whether showing the drop line at `dragState.beforeKey` represents an actual visual move.
@@ -998,43 +865,13 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       data-collapsed={collapsed || undefined}
       data-none={none || undefined}
       inert={none || undefined}
-      style={{ width: shown, ["--sbw" as string]: `${width}px` }}
-      className="shell-sb sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar px-2.5 py-3.5 desktop:flex"
+      style={{ width: shown }}
+      className="shell-sb sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar px-0 py-2 desktop:flex"
     >
-      {!none && (
-        <ResizeGrip
-          sidebarRef={sidebarRef}
-          collapsed={collapsed}
-          width={width}
-          onToggle={onToggle}
-          onLiveWidth={(w) => updateShellOffset(w, visibleDockedRef.current ? drawerWidthRef.current : 0)}
-        />
-      )}
-      <div className="relative mb-3.5 h-10 shrink-0">
-        <button {...hide} onClick={() => navigate(shellDestination(prefs.home), { top: true })} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 flex w-[144px] items-center rounded-[12px] pl-2.5 text-left outline-ring focus-visible:outline-2">
-          <Wordmark withMark className="text-[1.35rem] leading-none whitespace-nowrap" markClassName="size-[26px] shrink-0" />
-        </button>
-        <Tooltip delayDuration={120} disableHoverableContent>
-          <TooltipTrigger asChild>
-            <button
-              onClick={onToggle}
-              aria-label={collapsed ? t("shell.sidebar.show") : t("shell.sidebar.fold")}
-              aria-expanded={!collapsed}
-              className="sb-toggle absolute top-0 left-0 flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2"
-            >
-              <SidebarIcon className="size-5" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right" sideOffset={10} className="pointer-events-none">
-            {collapsed ? <>{t("shell.sidebar.show")} <span className="opacity-60">{SIDEBAR_OPEN_KEY}</span></> : <>{t("shell.sidebar.fold")} <span className="opacity-60">{SIDEBAR_KEY}</span></>}
-          </TooltipContent>
-        </Tooltip>
-      </div>
-
       <nav
         ref={navRef}
         data-nav-dragging={dragState ? "true" : undefined}
-        className="sb-nav -mx-2.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-2.5 pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="sb-nav flex min-h-0 flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto px-0 py-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {visibleEntries.map((entry, idx) => {
           const entryKey = sidebarEntryKey(entry);
@@ -1045,112 +882,18 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
             dropIndicatorTarget.beforeKey === null &&
             idx === visibleEntries.length - 1;
 
-          if (entry.type === "label") {
-            const isEditing = editingLabelId === entry.id;
-            const isFirst = idx === 0;
-            const labelRow = (
-              <div
-                ref={(el) => setRowRef(entryKey, el)}
-                data-sidebar-label-id={entry.id}
-                onPointerDown={(e) => startEntryDrag(e, entry, entry.text || "Section")}
-                onDoubleClick={(e) => {
-                  if (collapsed || isEditing) return;
-                  e.stopPropagation();
-                  startLabelEdit(entry.id, entry.text, false);
-                }}
-                className={cn(
-                  "sb-group sb-custom-label relative shrink-0 select-none",
-                  isFirst && "sb-group-first",
-                  !collapsed && !isEditing && "cursor-grab",
-                  isDraggingThis && "opacity-35",
-                )}
-              >
-                {showDropBefore && <div aria-hidden className="sb-drop-line sb-drop-line-top" />}
-                <div className="h-full overflow-hidden">
-                  {isEditing ? (
-                    <div className={cn("sb-fade px-4 pb-[6px]", isFirst ? "pt-[4px]" : "pt-[14px]")}>
-                      <input
-                        ref={labelInputRef}
-                        type="text"
-                        autoFocus
-                        value={editingDraft}
-                        maxLength={SIDEBAR_LABEL_MAX_LENGTH}
-                        placeholder="Label"
-                        aria-label="Section label"
-                        onContextMenu={(e) => e.stopPropagation()}
-                        onChange={(e) => setEditingDraft(e.target.value)}
-                        onBlur={() => {
-                          if (performance.now() - editingOpenedAtRef.current < 220) {
-                            requestAnimationFrame(() => labelInputRef.current?.focus());
-                            return;
-                          }
-                          commitLabelEdit(entry.id, editingDraft);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            commitLabelEdit(entry.id, editingDraft);
-                          } else if (e.key === "Escape") {
-                            e.preventDefault();
-                            cancelLabelEdit(entry.id);
-                          }
-                        }}
-                        className="shell-group-label block h-4 w-full border-0 bg-transparent p-0 leading-4 text-foreground/85! caret-primary outline-none selection:bg-primary/25 placeholder:text-muted-foreground/45"
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      aria-hidden={collapsed || undefined}
-                      className={cn(
-                        "sb-fade shell-group-label truncate px-4 pb-[6px] leading-4 whitespace-nowrap transition-colors hover:text-foreground/75",
-                        isFirst ? "pt-[4px]" : "pt-[14px]",
-                      )}
-                    >
-                      {entry.text}
-                    </div>
-                  )}
-                </div>
-                {showDropAfter && <div aria-hidden className="sb-drop-line sb-drop-line-bottom" />}
-              </div>
-            );
-
-            return (
-              <div key={entryKey} className="contents">
-                <LabelMenu
-                  id={entry.id}
-                  layoutCustomized={layoutCustomized}
-                  onOpenMenu={closePeek}
-                  onRename={() => startLabelEdit(entry.id, entry.text, false)}
-                  onAddLabelAbove={() => handleAddLabel(entryKey)}
-                  onAddSpaceAbove={() => handleAddSpace(entryKey)}
-                >
-                  {labelRow}
-                </LabelMenu>
-              </div>
-            );
-          }
-
-          if (entry.type === "spacer") {
+          if (entry.type === "label" || entry.type === "spacer") {
+            if (entry.type === "label" && idx === 0) return null;
             const spacerRow = (
               <div
                 ref={(el) => setRowRef(entryKey, el)}
                 data-sidebar-spacer-id={entry.id}
-                onPointerDown={(e) => startEntryDrag(e, entry, "Spacing")}
                 className={cn(
-                  "sb-spacer group/sbspace relative flex w-full shrink-0 items-center justify-center rounded-[8px] transition-colors select-none",
-                  !collapsed && !dragState && "cursor-grab hover:bg-sidebar-accent/45",
+                  "sb-spacer relative flex w-full shrink-0 items-center justify-center select-none",
                   isDraggingThis && "opacity-35",
                 )}
               >
                 {showDropBefore && <div aria-hidden className="sb-drop-line sb-drop-line-top" />}
-                {!collapsed && !dragState && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none text-[10px] font-medium tracking-[0.08em] text-muted-foreground/55 uppercase opacity-0 transition-opacity group-hover/sbspace:opacity-100"
-                  >
-                    Spacing
-                  </span>
-                )}
                 {showDropAfter && <div aria-hidden className="sb-drop-line sb-drop-line-bottom" />}
               </div>
             );
@@ -1161,7 +904,6 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
                   id={entry.id}
                   layoutCustomized={layoutCustomized}
                   onOpenMenu={closePeek}
-                  onConvertToLabel={() => handleConvertSpacerToLabel(entry.id)}
                 >
                   {spacerRow}
                 </SpacerMenu>
@@ -1180,13 +922,15 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
           const drawerOn = drawerKind !== null && (visibleDocked === drawerKind || peek === drawerKind);
           const itemLabel = n.labelKey ? t(n.labelKey) : n.label;
           const tipLabel =
-            isNotes && !onNotes && wbStatus.openDocs > 0
-              ? `${itemLabel} · ${wbStatus.openDocs}`
-              : isAgents && !onEtudex && wbStatus.busyChats > 0
-                ? `${itemLabel} · ${t("agent.sidebar.writingReplyAria")}`
-                : isAgents && !onEtudex && wbStatus.openChats > 0
-                  ? `${itemLabel} · ${wbStatus.openChats}`
-                  : itemLabel;
+            n.to === "/" && libraryBadge
+              ? `${itemLabel} · ${libraryBadge}`
+              : isNotes && !onNotes && wbStatus.openDocs > 0
+                ? `${itemLabel} · ${wbStatus.openDocs}`
+                : isAgents && !onEtudex && wbStatus.busyChats > 0
+                  ? `${itemLabel} · ${t("agent.sidebar.writingReplyAria")}`
+                  : isAgents && !onEtudex && wbStatus.openChats > 0
+                    ? `${itemLabel} · ${wbStatus.openChats}`
+                    : itemLabel;
           const runNav = (intent: SidebarClickIntent) => go(entry.route, intent);
           const button = (
             <div
@@ -1201,10 +945,13 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
               onPointerLeave={canPeek ? cancelPeekOpen : undefined}
               onPointerDown={(e) => { cancelPeekOpen(); startEntryDrag(e, entry, itemLabel); }}
               className={cn(
-                "group/sbrow relative flex w-full shrink-0 items-center",
+                "group/sbrow relative flex w-full shrink-0 flex-col items-center",
                 isDraggingThis && "opacity-35",
               )}
             >
+              {!layoutCustomized && n.to === "/market" && idx > 0 && (
+                <div aria-hidden className="mx-auto my-1 h-px w-5 shrink-0 bg-[var(--et-hairline)]" />
+              )}
               {showDropBefore && <div aria-hidden className="sb-drop-line sb-drop-line-top" />}
               <Tip show={showTip} label={tipLabel}>
                 <button
@@ -1230,53 +977,25 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
                   data-sidebar-flyout-trigger={drawerKind ?? undefined}
                   data-track={`nav.${n.to === "/" ? "library" : n.to.slice(1)}`}
                   className={cn(
-                    "group/nav sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
+                    "group/nav sb-item relative flex size-9 shrink-0 items-center justify-center rounded-[8px] whitespace-nowrap outline-ring hover:bg-sidebar-accent/65 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1",
                     on ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  <span className="relative flex shrink-0">
-                    <n.icon className="size-5 shrink-0" />
-                    {n.to === "/" && libraryBadge && (
-                      <span
-                        aria-hidden
-                        data-sidebar-due-badge-rail
-                        className={cn(
-                          "sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2",
-                          on ? "ring-sidebar-accent" : "ring-sidebar group-hover/nav:ring-sidebar-accent",
-                        )}
-                      />
-                    )}
-                    {isNotes && !onNotes && wbStatus.openDocs > 0 && (
-                      <span
-                        aria-hidden
-                        data-sidebar-open-docs-rail
-                        className={cn(
-                          "sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2",
-                          on ? "ring-sidebar-accent" : "ring-sidebar group-hover/nav:ring-sidebar-accent",
-                        )}
-                      />
-                    )}
-                    {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
-                      <span
-                        aria-hidden
-                        data-sidebar-agents-busy-rail
-                        className={cn(
-                          "sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2",
-                          on ? "ring-sidebar-accent" : "ring-sidebar group-hover/nav:ring-sidebar-accent",
-                        )}
-                      />
-                    )}
-                    {isAgents && !onEtudex && wbStatus.busyChats === 0 && wbStatus.openChats > 0 && (
-                      <span
-                        aria-hidden
-                        data-sidebar-open-chats-rail
-                        className={cn(
-                          "sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2",
-                          on ? "ring-sidebar-accent" : "ring-sidebar group-hover/nav:ring-sidebar-accent",
-                        )}
-                      />
-                    )}
-                  </span>
+                  <n.icon className="size-5 shrink-0" />
+                  {n.to === "/" && libraryBadge && (
+                    <span
+                      aria-hidden
+                      data-sidebar-due-badge-rail
+                      className="sb-rail-only pointer-events-none absolute top-[6px] right-[6px] size-[5px] rounded-full bg-primary"
+                    />
+                  )}
+                  {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
+                    <span
+                      aria-hidden
+                      data-sidebar-agents-busy-rail
+                      className="sb-rail-only pointer-events-none absolute top-[6px] right-[6px] size-[5px] rounded-full bg-primary"
+                    />
+                  )}
                   <span className="sb-fade sb-slide flex-1 text-left">{itemLabel}</span>
                   {n.to === "/" && libraryBadge && (
                     <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-due-badge>
@@ -1342,7 +1061,6 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
                   onToggleDock={() => toggleDock("notes")}
                   label={itemLabel}
                   onOpenMenu={closePeek}
-                  onAddLabelAbove={() => handleAddLabel(entryKey)}
                   onAddSpaceAbove={() => handleAddSpace(entryKey)}
                 >
                   {button}
@@ -1352,7 +1070,6 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
                   to={n.to as SidebarRoute}
                   label={itemLabel}
                   onOpenMenu={closePeek}
-                  onAddLabelAbove={() => handleAddLabel(entryKey)}
                   onAddSpaceAbove={() => handleAddSpace(entryKey)}
                 >
                   {button}
@@ -1366,7 +1083,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
         )}
       </nav>
 
-      <div className="flex shrink-0 flex-col gap-2 pt-4">
+      <div className="flex shrink-0 flex-col items-center gap-1.5 pt-2">
         <SidebarUpdate collapsed={collapsed} />
         {compact ? <CompactFooter collapsed={collapsed} settingsOn={path === "/settings"} />
           : <ProfileRow collapsed={collapsed} settingsOn={path === "/settings"} />}
@@ -1376,7 +1093,6 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       <ContextMenuContent className="w-56" data-sidebar-items-menu onCloseAutoFocus={(e) => e.preventDefault()}>
         <SidebarItemsMenuBody
           showPresets
-          onAddLabel={() => handleAddLabel(null)}
           onAddSpace={() => handleAddSpace(null)}
         />
       </ContextMenuContent>
@@ -1394,8 +1110,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
             transform: `translate3d(0, ${Math.round(dragState.pointerY - dragState.offsetY)}px, 0)`,
           }}
           className={cn(
-            "pointer-events-none fixed z-[90] flex items-center rounded-[12px] bg-sidebar-accent/95 text-foreground shadow-lg ring-1 ring-border/75 backdrop-blur-sm",
-            dragState.ghostKind === "route" && (collapsed ? "h-10 justify-center px-3" : "h-10 gap-3 px-4 text-[14.5px] font-medium"),
+            "pointer-events-none fixed z-[90] flex items-center rounded-[8px] bg-sidebar-accent/95 text-foreground shadow-lg ring-1 ring-border/75 backdrop-blur-sm",
+            dragState.ghostKind === "route" && "size-9 justify-center",
             dragState.ghostKind === "label" && "h-8 px-4 shell-group-label text-foreground!",
             dragState.ghostKind === "spacer" && "h-7 justify-center px-3 text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase",
           )}
@@ -1489,7 +1205,7 @@ function SidebarMore({ collapsed, path, hidden, showAll, go, closePeek }: {
               type="button" ref={invoker} data-sidebar-more data-track="nav.more" aria-label={label}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "sb-item sb-more flex h-11 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
+                "sb-item sb-more flex size-9 shrink-0 items-center justify-center rounded-[8px] whitespace-nowrap outline-ring hover:bg-sidebar-accent/65 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1",
                 active || open ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground",
               )}
             >
@@ -1528,7 +1244,7 @@ function CompactFooter({ collapsed, settingsOn }: { collapsed: boolean; settings
   const { t } = useI18n();
   const problem = useSyncProblem();
   const label = t("shell.nav.settings");
-  const row = "sb-item flex min-h-11 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-left text-[14.5px] outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2";
+  const row = "sb-item flex size-9 shrink-0 items-center justify-center rounded-[8px] outline-ring hover:bg-sidebar-accent/65 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1";
   return (
     <>
       {problem && (
@@ -1578,12 +1294,10 @@ function hideSidebarItemWithUndo(to: SidebarRoute, label: string) {
 function SidebarItemsMenuBody({
   showHeader = true,
   showPresets = false,
-  onAddLabel,
   onAddSpace,
 }: {
   showHeader?: boolean;
   showPresets?: boolean;
-  onAddLabel?: () => void;
   onAddSpace?: () => void;
 }) {
   const { t } = useI18n();
@@ -1628,19 +1342,12 @@ function SidebarItemsMenuBody({
           </ContextMenuCheckboxItem>
         );
       })}
-      {(onAddLabel || onAddSpace) && (
+      {onAddSpace && (
         <>
           <ContextMenuSeparator />
-          {onAddLabel && (
-            <ContextMenuItem className="text-[13.5px]" onSelect={onAddLabel}>
-              Add label
-            </ContextMenuItem>
-          )}
-          {onAddSpace && (
-            <ContextMenuItem className="text-[13.5px]" onSelect={onAddSpace}>
-              Add space
-            </ContextMenuItem>
-          )}
+          <ContextMenuItem className="text-[13.5px]" onSelect={onAddSpace}>
+            Add divider
+          </ContextMenuItem>
         </>
       )}
       <ContextMenuSeparator />
@@ -1674,12 +1381,10 @@ function SidebarItemsMenuBody({
 function SidebarItemVisibilityActions({
   to,
   label,
-  onAddLabelAbove,
   onAddSpaceAbove,
 }: {
   to: SidebarRoute;
   label: string;
-  onAddLabelAbove(): void;
   onAddSpaceAbove(): void;
 }) {
   const prefs = useSidebarPrefs();
@@ -1688,11 +1393,8 @@ function SidebarItemVisibilityActions({
   return (
     <>
       <ContextMenuSeparator />
-      <ContextMenuItem onSelect={onAddLabelAbove}>
-        Add label above
-      </ContextMenuItem>
       <ContextMenuItem onSelect={onAddSpaceAbove}>
-        Add space above
+        Add divider above
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem
@@ -1712,64 +1414,23 @@ function SidebarItemVisibilityActions({
   );
 }
 
-/** Right-click a custom section label: rename, remove, or add another divider above. */
-function LabelMenu({
-  id,
-  layoutCustomized,
-  onOpenMenu,
-  onRename,
-  onAddLabelAbove,
-  onAddSpaceAbove,
-  children,
-}: {
-  id: string;
-  layoutCustomized: boolean;
-  onOpenMenu(): void;
-  onRename(): void;
-  onAddLabelAbove(): void;
-  onAddSpaceAbove(): void;
-  children: React.ReactElement;
-}) {
-  return (
-    <ContextMenu onOpenChange={(open) => open && onOpenMenu()}>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent className="w-52" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <ContextMenuItem onSelect={onRename}>Rename label</ContextMenuItem>
-        <ContextMenuItem onSelect={() => void removeSidebarEntry(id)}>Remove label</ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem onSelect={onAddLabelAbove}>Add label above</ContextMenuItem>
-        <ContextMenuItem onSelect={onAddSpaceAbove}>Add space above</ContextMenuItem>
-        {layoutCustomized && (
-          <>
-            <ContextMenuSeparator />
-            <ContextMenuItem onSelect={() => resetSidebarLayout()}>Reset sidebar layout</ContextMenuItem>
-          </>
-        )}
-      </ContextMenuContent>
-    </ContextMenu>
-  );
-}
-
-/** Right-click a custom spacing block: turn it into a label or remove it. */
+/** Right-click a custom divider: remove it or reset layout. */
 function SpacerMenu({
   id,
   layoutCustomized,
   onOpenMenu,
-  onConvertToLabel,
   children,
 }: {
   id: string;
   layoutCustomized: boolean;
   onOpenMenu(): void;
-  onConvertToLabel(): void;
   children: React.ReactElement;
 }) {
   return (
     <ContextMenu onOpenChange={(open) => open && onOpenMenu()}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-52" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <ContextMenuItem onSelect={onConvertToLabel}>Add label here</ContextMenuItem>
-        <ContextMenuItem onSelect={() => void removeSidebarEntry(id)}>Remove space</ContextMenuItem>
+        <ContextMenuItem onSelect={() => void removeSidebarEntry(id)}>Remove divider</ContextMenuItem>
         {layoutCustomized && (
           <>
             <ContextMenuSeparator />
@@ -1786,14 +1447,12 @@ function ScreenMenu({
   to,
   label,
   onOpenMenu,
-  onAddLabelAbove,
   onAddSpaceAbove,
   children,
 }: {
   to: SidebarRoute;
   label: string;
   onOpenMenu(): void;
-  onAddLabelAbove(): void;
   onAddSpaceAbove(): void;
   children: React.ReactElement;
 }) {
@@ -1814,7 +1473,6 @@ function ScreenMenu({
         <SidebarItemVisibilityActions
           to={to}
           label={label}
-          onAddLabelAbove={onAddLabelAbove}
           onAddSpaceAbove={onAddSpaceAbove}
         />
       </ContextMenuContent>
@@ -1828,7 +1486,6 @@ function NotesMenu({
   onToggleDock,
   label,
   onOpenMenu,
-  onAddLabelAbove,
   onAddSpaceAbove,
   children,
 }: {
@@ -1836,7 +1493,6 @@ function NotesMenu({
   onToggleDock(): void;
   label: string;
   onOpenMenu(): void;
-  onAddLabelAbove(): void;
   onAddSpaceAbove(): void;
   children: React.ReactElement;
 }) {
@@ -1863,131 +1519,10 @@ function NotesMenu({
         <SidebarItemVisibilityActions
           to="/notes"
           label={label}
-          onAddLabelAbove={onAddLabelAbove}
           onAddSpaceAbove={onAddSpaceAbove}
         />
       </ContextMenuContent>
     </ContextMenu>
-  );
-}
-
-/** The sidebar's right edge. Drag it to resize directly via DOM + rAF; commit React state once on release. */
-function ResizeGrip({
-  sidebarRef,
-  collapsed,
-  width,
-  onToggle,
-  onLiveWidth,
-}: {
-  sidebarRef: React.RefObject<HTMLElement | null>;
-  collapsed: boolean;
-  width: number;
-  onToggle(): void;
-  onLiveWidth(w: number): void;
-}) {
-  const { t } = useI18n();
-  const [hot, setHot] = useState(false);
-  const dragCleanup = useRef<(() => void) | null>(null);
-  useEffect(() => () => dragCleanup.current?.(), []);
-
-  const down = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    dragCleanup.current?.();
-    const sb = sidebarRef.current;
-    if (!sb) return;
-    const w0 = collapsed ? SB_RAIL : width;
-    const isRight = document.documentElement.getAttribute("data-etude-ui-sidebar") === "right";
-    let moved = false;
-    setHot(true);
-    document.body.classList.add("sb-dragging");
-    sb.setAttribute("data-resizing", "true");
-
-    const applyVisual = (raw: number) => {
-      const folded = raw < SB_FOLD;
-      const visW = folded ? SB_RAIL : Math.max(SB_MIN, raw);
-      sb.style.width = `${visW}px`;
-      sb.style.setProperty("--sbw", `${Math.max(SB_MIN, visW)}px`);
-      if (folded) sb.setAttribute("data-collapsed", "true");
-      else sb.removeAttribute("data-collapsed");
-      onLiveWidth(visW);
-    };
-
-    const restore = () => {
-      sb.removeAttribute("data-resizing");
-      document.body.classList.remove("sb-dragging");
-      sb.style.width = `${w0}px`;
-      sb.style.setProperty("--sbw", `${width}px`);
-      if (collapsed) sb.setAttribute("data-collapsed", "true");
-      else sb.removeAttribute("data-collapsed");
-      onLiveWidth(w0);
-      setHot(false);
-    };
-
-    dragCleanup.current = startDragResize({
-      pointerId: e.pointerId,
-      startCoord: e.clientX,
-      startSize: w0,
-      direction: isRight ? -1 : 1,
-      cursor: "col-resize",
-      clamp: (raw) => Math.min(SB_MAX, Math.max(0, Math.round(raw))),
-      onFrame: (raw) => {
-        if (!moved && Math.abs(raw - w0) < 3) return;
-        moved = true;
-        applyVisual(raw);
-      },
-      onCommit: (raw) => {
-        dragCleanup.current = null;
-        sb.removeAttribute("data-resizing");
-        document.body.classList.remove("sb-dragging");
-        setHot(false);
-        if (!moved) {
-          restore();
-          return;
-        }
-        if (raw < SB_FOLD) {
-          if (!collapsed) onToggle();
-          else restore();
-        } else {
-          const finalW = Math.max(SB_MIN, raw);
-          setSidebarWidth(finalW);
-          if (collapsed) onToggle();
-          else {
-            sb.style.width = `${finalW}px`;
-            sb.style.setProperty("--sbw", `${finalW}px`);
-            onLiveWidth(finalW);
-          }
-        }
-      },
-      onCancel: () => {
-        dragCleanup.current = null;
-        restore();
-      },
-      onCleanup: () => {
-        dragCleanup.current = null;
-        sb.removeAttribute("data-resizing");
-        document.body.classList.remove("sb-dragging");
-      },
-    });
-  };
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={t("shell.sidebar.resizeAria")}
-      aria-valuenow={collapsed ? SB_RAIL : width}
-      aria-valuemin={SB_MIN}
-      aria-valuemax={SB_MAX}
-      tabIndex={-1}
-      title={t("shell.sidebar.resizeTitle")}
-      data-on={hot || undefined}
-      onPointerDown={down}
-      onDoubleClick={() => {
-        setSidebarWidth(SB_DEFAULT);
-        if (collapsed) onToggle();
-      }}
-      className="sb-grip"
-    />
   );
 }
 
@@ -2216,45 +1751,41 @@ function ProfileRow({ collapsed, settingsOn }: { collapsed: boolean; settingsOn:
   const { sync, name } = useWho();
   const mine = useMyName();
   const d = describe(sync, mine || name);
-  const label = d.line ? `${d.who} · ${d.line}` : d.who;
-  const settingsLabel = t("shell.sidebar.settingsProfile", { label });
-  // The whole row is one button to Settings: picture, name with Sync's state, and the gear light up together on
-  // hover (the gear turns a little). Being on Settings doesn't keep it lit; only the mouse does. One box for both
-  // shapes: open, picture · name · gear on one row; rail, only the picture. The picture keeps its place and the name
-  // and gear fade, all on the sidebar's timing (index.css .sb-profile).
+  const settingsTitle = t("shell.nav.settings");
+  const label = d.tone === "warn" && d.line ? `${settingsTitle} · ${d.line}` : settingsTitle;
+  const openSettings = (e: React.MouseEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey) {
+      if (!openScreen("/settings", "side")) navigate("/settings", { top: true });
+      return;
+    }
+    navigate("/settings", { top: true });
+  };
   return (
-    <div data-shell-profile className="sb-profile relative shrink-0">
-      <Tip show={collapsed} label={settingsLabel}>
+    <div data-shell-profile className="flex shrink-0 flex-col items-center">
+      <Tip show={collapsed} label={label}>
         <button
+          type="button"
           onPointerEnter={() => preloadRoute("/settings")}
           onFocus={() => preloadRoute("/settings")}
-          onClick={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.shiftKey) {
-              if (!openScreen("/settings", "side")) navigate("/settings", { top: true });
-              return;
-            }
-            navigate("/settings", { top: true });
-          }}
+          onClick={openSettings}
           onMouseDown={(e) => e.button === 1 && e.preventDefault()}
           onAuxClick={(e) => e.button === 1 && navigate("/settings", { top: true })}
-          aria-label={settingsLabel}
+          aria-label={label}
           aria-current={settingsOn ? "page" : undefined}
-          title={collapsed ? undefined : [d.email, d.when].filter(Boolean).join(" · ") || undefined}
+          data-shell-settings-button
           data-shell-profile-button
-          className="group/prof absolute inset-0 rounded-[14px] text-left transition-colors duration-150 outline-ring hover:bg-sidebar-accent focus-visible:outline-2 motion-reduce:transition-none"
+          className={cn(
+            "group/prof relative flex size-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 outline-ring hover:bg-sidebar-accent/65 focus-visible:outline-2 focus-visible:outline-offset-1 motion-reduce:transition-none",
+            settingsOn && "bg-sidebar-accent",
+          )}
         >
-          <span className="sb-avatar absolute top-0 left-1.5 flex">
-            <MyAvatar size={40} initial={d.initial} />
-            {d.tone === "warn" && <span aria-hidden className="sb-rail-only absolute -right-0.5 -bottom-0.5 size-3 rounded-full bg-warning ring-2 ring-sidebar" />}
-          </span>
-          <span aria-hidden={collapsed || undefined} className="sb-fade sb-slide sb-who absolute top-2 left-14 flex h-10 min-w-0 items-center whitespace-nowrap">
-            <span className="min-w-0 flex-1">
-              <b className="block truncate text-[14px] font-semibold text-foreground">{d.who}</b>
-              <small className={cn("block truncate text-[12px]", d.tone === "warn" ? "text-warning" : "text-muted-foreground")}>{d.line || "\u00a0"}</small>
-            </span>
-          </span>
-          <span aria-hidden className="sb-gear absolute top-0 left-0 flex size-9 items-center justify-center text-muted-foreground transition-colors duration-150 group-hover/prof:text-foreground">
-            <SettingsIcon className="size-[18px] will-change-transform transition-transform duration-[280ms] ease-[cubic-bezier(.34,1.4,.64,1)] group-hover/prof:rotate-45 motion-reduce:transition-none" />
+          <span className="relative flex">
+            <MyAvatar
+              size={33}
+              initial={d.initial}
+              className="ring-1 ring-inset ring-foreground/12 opacity-90 transition-opacity duration-150 group-hover/prof:opacity-100"
+            />
+            {d.tone === "warn" && <span aria-hidden className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-warning ring-[1.5px] ring-sidebar" />}
           </span>
         </button>
       </Tip>

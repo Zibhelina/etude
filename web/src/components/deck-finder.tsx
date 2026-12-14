@@ -307,7 +307,7 @@ function buildCommands(pluginCommands: PluginCommand[] = []): Command[] {
         ]
       : []),
     { id: "panel", label: shell?.panel ? t("decks.finder.cmdCloseAskPanel") : t("decks.finder.cmdOpenAskPanel"), also: "ask panel chat side toggle painel", icon: PanelRight, run: () => void applyView({ action: "panel", open: !shell?.panel }).catch(fail) },
-    { id: "sidebar", label: shell?.sidebar === "open" ? t("decks.finder.cmdCollapseSidebar") : t("decks.finder.cmdOpenSidebar"), also: "sidebar toggle rail barra lateral", icon: PanelLeft, run: () => void applyView({ action: "sidebar", mode: shell?.sidebar === "open" ? "rail" : "open" }).catch(fail) },
+    { id: "sidebar", label: shell?.sidebar === "none" ? t("decks.finder.cmdOpenSidebar") : t("decks.finder.cmdCollapseSidebar"), also: "sidebar toggle rail barra lateral", icon: PanelLeft, run: () => void applyView({ action: "sidebar", mode: shell?.sidebar === "none" ? "rail" : "none" }).catch(fail) },
     ...(!isNativeApp()
       ? [
           {

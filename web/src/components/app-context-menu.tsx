@@ -137,9 +137,8 @@ export function AppContextMenu({ path, sidebar, onSidebar, extra }: { path: stri
         if (canOpenWindows()) items.push(newWindow(path));
         if (sidebar) {
           items.push("sep");
-          if (sidebar !== "open") items.push({ label: t("shell.context.openSidebar"), hint: k("]"), onSelect: () => onSidebar("open") });
-          if (sidebar !== "rail") items.push({ label: t("shell.context.foldSidebarToIcons"), hint: k("["), onSelect: () => onSidebar("rail") });
-          if (sidebar !== "none") items.push({ label: t("shell.context.hideSidebar"), hint: k("<"), onSelect: () => onSidebar("none") });
+          if (sidebar === "none") items.push({ label: t("shell.context.openSidebar"), hint: k("<"), onSelect: () => onSidebar("rail") });
+          else items.push({ label: t("shell.context.hideSidebar"), hint: k("<"), onSelect: () => onSidebar("none") });
         }
         const pluginItems: PointMenuItem[] = getPluginCommands()
           .filter((c) => c.contextMenu)

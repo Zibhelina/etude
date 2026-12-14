@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 
 export const NOTE_PICK_EVENT = "etude:note-drawer-pick";
 export const SB_DEFAULT = 232;
-/** The folded sidebar: just the icons. */
-export const SB_RAIL = 58;
+/** The permanent desktop icon rail (52 px locks onto the 52 px header/drawer module). */
+export const SB_RAIL = 52;
 export const SB_MIN = 200;
 export const SB_MAX = 480;
 /** Let go narrower than this and the sidebar folds into the rail. */

@@ -113,7 +113,7 @@ try {
   v = await ok("view", "sidebar", "none");
   assert.equal(v.shell.sidebar, "none");
   v = await ok("view", "sidebar", "open");
-  assert.equal(v.shell.sidebar, "open");
+  assert.equal(v.shell.sidebar, "rail");
   v = await ok("view", "pages", "hide");
   assert.equal(v.shell.pages, false);
   v = await ok("view", "pages", "show");

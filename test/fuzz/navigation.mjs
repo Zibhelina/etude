@@ -10,7 +10,7 @@ const args = process.argv.slice(2);
 const targets = args.length ? [...new Set(args)] : Object.keys(routes);
 for (const name of targets) assert.ok(Object.hasOwn(routes, name), name);
 const destinations = new Map([
-  ["Home", "start"], ["Etude, go to your home screen", "start"], ["Decks", "?library=1"],
+  ["Home", "start"], ["Decks", "?library=1"],
   ["Notes", "notes"], ["More", "more"], ["Settings", "settings"],
 ]);
 
@@ -26,12 +26,6 @@ await runProfiles("navigation", async ({ width, phone, touch, page, site, record
     await page.evaluate(() => document.fonts.ready);
   };
   const check = async (label) => {
-    if (label === "Fold sidebar") {
-      await button("Show sidebar").waitFor();
-      await activate(button("Show sidebar"));
-      await button(label).waitFor();
-      return "fold and reopen";
-    }
     if (label === "More" && !phone) {
       await page.getByRole("menuitem", { name: "Agenda", exact: true }).waitFor();
       await page.keyboard.press("Escape");
@@ -58,7 +52,7 @@ await runProfiles("navigation", async ({ width, phone, touch, page, site, record
     const indices = await shell.locator("[data-qa-control]").evaluateAll((els) => els.map((el) => Number(el.dataset.qaControl)));
     const actions = indices.map((i) => items[i]).filter((item) => !item.excluded);
     record({ route, items, actions });
-    assert.equal(actions.length, phone ? 4 : 7, route + " shell");
+    assert.equal(actions.length, phone ? 4 : 5, route + " shell");
     let passed = 0;
     for (const action of actions) {
       try {

@@ -105,7 +105,6 @@ function useCollectionLaunch(skip: boolean, phone: boolean) {
   return ready;
 }
 
-const COLLAPSED_KEY = "etude.sidebar.collapsed";
 /** Pages that can refresh when sync brings in changes. */
 const RELOAD_ON_SYNC = new Set(["/start", "/", "/deck", "/browse", "/home", "/stats", "/agenda", "/calendar", "/more"]);
 
@@ -416,28 +415,21 @@ export type SidebarMode = "open" | "rail" | "none";
 const MODE_KEY = "etude.sidebar.mode";
 const readMode = (): SidebarMode => {
   const m = localStorage.getItem(MODE_KEY);
-  if (m === "open" || m === "rail" || m === "none") return m;
-  return localStorage.getItem(COLLAPSED_KEY) === "1" ? "rail" : "open";
+  return m === "none" ? "none" : "rail";
 };
-function useSidebar(auto: boolean) {
+function useSidebar(_auto: boolean) {
   const [mode, setMode] = useState<SidebarMode>(readMode);
-  const [peek, setPeek] = useState(false);
 
-  useEffect(() => setPeek(false), [auto]);
   const set = useRef((_m: SidebarMode) => {});
   set.current = (m) => {
-    if (m !== shownRef.current) pulseShellMotion(220);
-    if (!auto) { localStorage.setItem(MODE_KEY, m); return setMode(m); }
-    // Squeezed: open only peeks; the rail and none are real choices.
-    if (m === "open") return setPeek(true);
-    setPeek(false);
-    const next = m === "rail" && mode === "open" ? "open" : m;
+    const next: SidebarMode = m === "none" ? "none" : "rail";
+    if (next !== shownRef.current) pulseShellMotion(220);
     localStorage.setItem(MODE_KEY, next);
     setMode(next);
   };
   const setStable = useCallback((m: SidebarMode) => set.current(m), []);
-  const shownRef = useRef<SidebarMode>(mode);
-  const shown: SidebarMode = auto ? (peek ? "open" : mode === "none" ? "none" : "rail") : mode;
+  const shown: SidebarMode = mode === "none" ? "none" : "rail";
+  const shownRef = useRef<SidebarMode>(shown);
   shownRef.current = shown;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -448,7 +440,8 @@ function useSidebar(auto: boolean) {
       e.preventDefault();
       if (action === "dismiss") toast.dismiss();
       else if (action === "toggle") set.current(shownRef.current === "none" ? "rail" : "none");
-      else set.current(action);
+      else if (action === "rail") set.current("none");
+      else set.current("rail");
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);

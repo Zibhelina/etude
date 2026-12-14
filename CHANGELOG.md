@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.22
+
+- **Flashcards subpages & streamlined sidebar navigation:** moved Browse, Stats, and Card types inside Flashcards/Decks as subpages to keep the top-level sidebar focused, scoped sidebar hover previews strictly to the active Notebook or Etudex room, and fixed collapsed rail tooltips so previews dismiss cleanly when moving across other icons.
+- **Ask side panel polish & per-page state:** simplified the docked Ask side panel header, added a left/right side swap toggle with localized labels across all 18 locales, and isolated the Ask AI sidebar open state per page so opening or closing it in one workspace does not spill into others.
+- **Cross-platform stability & offline protection (#218):** hardened local edit saving against interruptions, stabilized navigation, review, calendar interactions, media transfer, and offline workflows, refreshed Linux launcher integration, and expanded browser, fuzz, and packaged Electron desktop regression checks.
+- **Etudim multi-layer widgets:** updated Etudim and widget documentation to guide hybrid multi-layer interactive stages.
+
 ## 3.8.21
 
 - **Ask panel scroll containment:** kept wheel and overscroll inside the docked Ask panel (including its tab bar, composer, chat sidebar, and QueryRail edge) from chaining into the adjacent Note or page, and forwarded QueryRail wheel scrolling to the chat log whenever the rail track itself does not scroll.

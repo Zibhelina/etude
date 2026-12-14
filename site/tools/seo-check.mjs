@@ -112,7 +112,13 @@ for (const entry of xml.getElementsByTagName('url')) {
   check(/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date), `${url}: invalid lastmod`);
   const links = [...entry.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'link')];
   check(same(Object.fromEntries(links.map(l => [l.getAttribute('hreflang'), l.getAttribute('href')])), pages.get(url)), `${url}: sitemap languages`);
+  for (const imgLoc of entry.getElementsByTagNameNS('http://www.google.com/schemas/sitemap-image/1.1', 'loc')) {
+    resolve(imgLoc.textContent, 'sitemap.xml image');
+  }
 }
+const manifest = JSON.parse(read('screenshots.json'));
+check(Array.isArray(manifest.screenshots) && manifest.screenshots.length >= 15, 'screenshots.json missing screenshots');
+for (const shot of manifest.screenshots ?? []) resolve(shot.url, 'screenshots.json');
 for (const url of pages.keys()) check(listed.has(url), `${url}: missing from sitemap`);
 for (const file of ['robots.txt','llms.txt','llms-full.txt','.well-known/llms.txt','.well-known/llms-full.txt','docs/llms.txt','docs/sitemap.md']) {
   const text = read(file);

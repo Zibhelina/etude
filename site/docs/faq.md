@@ -39,9 +39,13 @@ Etude is built so you never have to dig through decade-old forum threads to solv
 
 Instead of flat text flips, Etude turns daily review into tactile, visible progress: concentric daily activity rings, streaks, readiness meters, engraved and seasonal deck covers, Watch mode guided previews, and interactive cards and mini-games — including Piano Hero, Algorithm Boss Arena, Kanji Mage, Flippy Bit, clickable world maps, periodic table drills, real chess boards, piano chords, ear training, and 3D anatomy. You can still use clean classic front-and-back cards whenever you want, or mix interactive drills into the same spaced-repetition queue.
 
-### How does being open source make Etude easier to adapt to my workflow?
+### How does being open source make Etude safer and easier to adapt to my workflow?
 
-Closed apps like Notion, RemNote, and Quizlet lock you into one fixed layout and change your interface without asking. Because Etude is **AGPL-3.0 open source** and modular by design, you control the interface at every level: hide or reorder sidebar tools, switch between 9 built-in themes, tweak live CSS, install or author sandboxed UI plugins in **Interface Studio** (with one-key Safe Mode `Ctrl+Shift+Alt+0`), customize card types and schedulers, or even fork and modify the app's source code (yourself or with an AI assistant) to make it fit your exact habits.
+Closed apps like Notion, RemNote, and Quizlet lock your notes on third-party servers and force rigid UI changes without asking. Because Etude is **100% open source (AGPL-3.0)**, you get **stronger data security and complete control**: every line of code is publicly auditable, you can always run Etude locally on `localhost` or self-host your own Sync server, and you always know and control exactly where your SQLite collection and plain Markdown files live and travel (zero hidden telemetry, optional AES-256-GCM end-to-end encryption). On the UX side, you can hide or reorder sidebar tools, switch between 9 built-in themes, tweak live CSS, install or author sandboxed UI plugins in **Interface Studio** (Safe Mode `Ctrl+Shift+Alt+0`), customize card types and schedulers, or modify the source code itself.
+
+### Is there a community, tutorials, or a way to talk directly to the Etude team?
+
+Yes — Etude has a **growing community of learners** along with a steadily expanding library of interactive decks, courses, themes, and plugins on Etude Market, plus narrated video tutorials on [YouTube (@etudeapp)](https://www.youtube.com/@etudeapp) and [etude.study/tutorials](../tutorials) to help anyone get comfortable fast. You can also join the official [Etude Discord](https://discord.gg/zJzT8MQVc) for direct contact with the Etude team so your questions, complaints, and feature ideas actually get heard. You can browse current screenshots of the app anytime in the [visual gallery](../gallery).
 
 ### Can I study without an account, coding or AI?
 

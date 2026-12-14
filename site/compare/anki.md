@@ -34,8 +34,8 @@ Etude keeps the scientific core of spaced repetition (**FSRS-6**) and removes th
 
 - **Guided instead of manual:** Press `Ctrl+J` (`⌘+J`) to ask Etude's optional built-in AI assistant to explain any screen, turn lecture slides into flashcards or mini-games, or tidy up your decks — instead of configuring everything by hand.
 - **Gamified instead of dry:** Activity rings, streaks, engraved covers, and tactile interactive cards (play a chord, click a country, drag a timeline, solve a chess mate) make showing up every day effortless.
-- **Easy to learn and easy to troubleshoot:** Follow [9 narrated video tutorials](tutorials) or ask any AI (ChatGPT, Claude, Gemini) — Etude publishes clean Markdown and `llms.txt` documentation so any AI can walk you through any question accurately.
-- **Open source and shaped to you:** Hide tools you don't use, switch themes in one click, customize with Interface Studio plugins, or change the open-source code itself so the app adapts to how you learn.
+- **Easy to learn and backed by a growing community:** Follow our growing library of narrated video tutorials on [YouTube](https://www.youtube.com/@etudeapp) and [etude.study/tutorials](tutorials), browse an expanding catalog of decks and courses in Market, or join the [Etude Discord](https://discord.gg/zJzT8MQVc) for direct contact with the Etude team where your complaints and ideas actually get heard. Any AI (ChatGPT, Claude, Gemini) can also read Etude's clean Markdown and `llms.txt` docs to help you in seconds.
+- **Open source data security & full control:** Because Etude is 100% open source (AGPL-3.0), every line of code is auditable, you can always run completely offline or self-host on `localhost`, and you stay in total control of where your data lives and moves — while customizing themes, sidebar tools, Interface Studio plugins, or the code itself. See current screens in the [screenshot gallery](gallery).
 
 ## A small test before you switch
 

@@ -366,7 +366,7 @@ describe("bughunt marketing site & docs regressions (P2-73, P2-74, P2-75, P3-30)
     // End-to-end buildDocsSite smoke check into a temp directory.
     const tmp = mkdtempSync(join(tmpdir(), "etude-docs-bughunt-"));
     try {
-      for (const rel of ["llms.txt", "download.html", "sync.html", "compare.html", "for.html", "tutorials.html", "vs/anki.html", "vs/remnote.html", "vs/notion.html", "vs/obsidian.html", "vs/quizlet.html"]) {
+      for (const rel of ["llms.txt", "download.html", "sync.html", "compare.html", "for.html", "tutorials.html", "gallery.html", "vs/anki.html", "vs/remnote.html", "vs/notion.html", "vs/obsidian.html", "vs/quizlet.html"]) {
         mkdirSync(dirname(join(tmp, rel)), { recursive: true });
         writeFileSync(join(tmp, rel), "");
       }

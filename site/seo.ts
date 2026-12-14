@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { FEATURED_SCREENSHOTS } from "./gallery.ts";
 
 export const origin = "https://etude.study";
 const repo = "https://github.com/Zibhelina/etude";
@@ -24,7 +25,7 @@ const license = "https://www.gnu.org/licenses/agpl-3.0.html";
 const entities = [
   { ...org, "@type": "Organization", name: "Etude", url: origin + "/", email: "hello@etude.study",
     logo: { "@type": "ImageObject", url: `${origin}/icon-512.png`, width: 512, height: 512 },
-    sameAs: [repo, "https://www.youtube.com/@etudeapp", "https://www.wikidata.org/wiki/Q142410076", "https://alternativeto.net/software/etude/about/"] },
+    sameAs: [repo, "https://www.youtube.com/@etudeapp", "https://discord.gg/zJzT8MQVc", "https://www.wikidata.org/wiki/Q142410076", "https://alternativeto.net/software/etude/about/"] },
   { ...site, "@type": "WebSite", name: "Etude", url: origin + "/", publisher: org, inLanguage: ["en", "pt-BR"],
     potentialAction: { "@type": "SearchAction", target: `${origin}/docs/?q={search_term_string}`, "query-input": "required name=search_term_string" } },
   { ...app, "@type": "SoftwareApplication", name: "Etude", url: origin + "/", publisher: org, applicationCategory: "EducationalApplication",
@@ -39,27 +40,42 @@ const entities = [
       "100% open source (AGPL-3.0) and customizable: rearrangeable sidebar, 9 themes, live CSS, Interface Studio UI plugins (Safe Mode), and 18 languages",
       "FSRS-6 spaced repetition with built-in exam deadlines, Easy Days, and pluggable schedulers",
       "Notion-style Notebook with databases (Notion .zip import), interactive note graph, local Markdown folders, Excalidraw canvases, Kanban, Calendar, and PDFs",
+      "Growing community of learners with active Discord direct-to-team support, expanding Market decks & courses, and YouTube + website video tutorials",
+      "Open-source data security (AGPL-3.0): auditable code, local-first SQLite & Markdown, always self-hostable on localhost with full control over where data lives",
       "Import Anki .apkg and .colpkg files with review history, plus optional end-to-end encrypted Sync or free self-hosting"],
-    screenshot: [["app-study", "A mate-in-one chess card"], ["ws-notes-dark", "A Notebook page with equations for a pendulum"], ["app-stats", "Review history and retention in Stats"]]
-      .map(([file, caption]) => ({ "@type": "ImageObject", url: `${origin}/assets/shots/${file}.webp`, caption })),
+    screenshot: FEATURED_SCREENSHOTS.map((s) => ({
+      "@type": "ImageObject",
+      url: `${origin}/${s.file}`,
+      contentUrl: `${origin}/${s.file}`,
+      name: s.title.en,
+      caption: s.alt.en,
+      width: s.width,
+      height: s.height,
+      encodingFormat: "image/webp",
+    })),
     offers: [{ "@type": "Offer", name: "Free forever", price: 0, priceCurrency: "USD", url: `${origin}/download.html` },
       ...[["Basic", 5], ["Plus", 10], ["Max", 20]].map(([plan, price]) => ({ "@type": "Offer", name: `Optional Etude Sync ${plan} (monthly)`,
         price, priceCurrency: "USD", url: `${origin}/sync`, priceSpecification: { "@type": "UnitPriceSpecification", price, priceCurrency: "USD", billingDuration: "P1M", unitCode: "MON" } }))] },
   { ...code, "@type": "SoftwareSourceCode", name: "Etude", license, codeRepository: repo, programmingLanguage: "TypeScript", targetProduct: app, publisher: org },
 ];
 
+type SitemapImage = { url: string; title: string; caption: string; width?: number; height?: number };
 type Page = {
   path: string; title: string; description: string; date: string; markdown?: string; translated?: boolean;
   parents?: [string, string][]; kind?: string; faq?: { q: string; a: string }[]; steps?: { name: string; text: string }[];
+  images?: SitemapImage[];
   video?: { name: string; description: string; embedUrl: string; contentUrl: string; thumbnailUrl: string; duration: string; uploadDate: string };
 };
 const sitemap = new Map<string, string>();
-const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 export function head(p: Page) {
   const url = origin + p.path, pt = p.path.startsWith("/pt-BR/"), en = origin + p.path.replace(/^\/pt-BR\//, "/");
   const alternates = [["en", en], ...(p.translated ? [["pt-BR", en.replace(origin, origin + "/pt-BR")]] : []), ["x-default", en]];
   const links = alternates.map(([lang, href]) => `<link rel="alternate" hreflang="${lang}" href="${href}">`);
-  sitemap.set(url, `  <url>\n    <loc>${url}</loc>\n    <lastmod>${p.date}</lastmod>\n${links.map(l => l.replace("<link", "    <xhtml:link").replace(">", "/>" )).join("\n")}\n  </url>`);
+  const imageXml = (p.images ?? [])
+    .map((img) => `    <image:image>\n      <image:loc>${escape(img.url)}</image:loc>\n      <image:title>${escape(img.title)}</image:title>\n      <image:caption>${escape(img.caption)}</image:caption>\n    </image:image>`)
+    .join("\n");
+  sitemap.set(url, `  <url>\n    <loc>${url}</loc>\n    <lastmod>${p.date}</lastmod>\n${links.map(l => l.replace("<link", "    <xhtml:link").replace(">", "/>" )).join("\n")}${imageXml ? `\n${imageXml}` : ""}\n  </url>`);
   const home = pt ? "/pt-BR/" : "/";
   const crumbs = [["Etude", home], ...p.parents ?? []];
   if (p.path !== home) crumbs.push([p.title, p.path]);
@@ -67,12 +83,31 @@ export function head(p: Page) {
   const shared = { name: p.title, description: p.description, inLanguage: pt ? "pt-BR" : "en", about: app, publisher: org, dateModified: p.date };
   const parts = [];
   if (p.kind === "TechArticle") parts.push({ ...ref(url + "#article"), "@type": p.kind, ...shared, headline: p.title, author: org, version, mainEntityOfPage: page });
+  if (p.kind === "ImageGallery" && p.images?.length) {
+    parts.push({
+      ...ref(url + "#gallery"),
+      "@type": "ImageGallery",
+      ...shared,
+      isPartOf: page,
+      associatedMedia: p.images.map((img, i) => ({
+        "@type": "ImageObject",
+        "@id": `${url}#image-${i + 1}`,
+        url: img.url,
+        contentUrl: img.url,
+        name: img.title,
+        caption: img.caption,
+        ...(img.width ? { width: img.width } : {}),
+        ...(img.height ? { height: img.height } : {}),
+        encodingFormat: "image/webp",
+      })),
+    });
+  }
   if (p.faq?.length) parts.push({ ...ref(url + "#faq"), "@type": "FAQPage", isPartOf: page,
     mainEntity: p.faq.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
   if (p.steps?.length) parts.push({ ...ref(url + "#instructions"), "@type": "HowTo", ...shared, isPartOf: page,
     step: p.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, ...s })) });
   if (p.video) parts.push({ ...ref(url + "#tour"), "@type": "VideoObject", ...p.video, publisher: org, about: app, isPartOf: page });
-  const graph = [...entities, { ...page, "@type": p.kind && p.kind !== "TechArticle" ? p.kind : "WebPage", ...shared, url, isPartOf: site,
+  const graph = [...entities, { ...page, "@type": p.kind && p.kind !== "TechArticle" && p.kind !== "ImageGallery" ? p.kind : "WebPage", ...shared, url, isPartOf: site,
     breadcrumb: trail, hasPart: parts.map(part => ref(part["@id"])) },
     { ...trail, "@type": "BreadcrumbList", itemListElement: crumbs.map(([name, path], i) => ({ "@type": "ListItem", name, position: i + 1, item: origin + path })) }, ...parts];
   const image = `${origin}/assets/og.png`, alt = pt ? "Etude e Oru, o tsuru de origami" : "Etude and Oru, the origami crane";
@@ -90,5 +125,5 @@ export function head(p: Page) {
 }
 
 export function writeSitemap(out: string) {
-  writeFileSync(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${[...sitemap.values()].join("\n")}\n</urlset>\n`);
+  writeFileSync(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${[...sitemap.values()].join("\n")}\n</urlset>\n`);
 }

@@ -17,6 +17,7 @@ import { JSDOM } from "jsdom";
 import { COMMANDS } from "../src/cli/registry.ts";
 import { head, modified, origin, writeSitemap } from "./seo.ts";
 import { tutorials } from "./tutorials.ts";
+import { FEATURED_SCREENSHOTS, galleryPage, screenshotsManifest } from "./gallery.ts";
 import { checkPublicContent } from "./public-content.ts";
 import { buildDocsSite, type BuiltDocsResult } from "./docs-build.ts";
 
@@ -147,7 +148,15 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     }
     return `<script>(function(){try{if(navigator.webdriver||/bot|crawler|spider|slurp|google|chatgpt|claude|perplexity|meta-external|facebookexternalhit|bingpreview|headless|lighthouse|preview|archive/i.test(navigator.userAgent)||localStorage.getItem("etude.site.lang"))return;var m=${JSON.stringify(targets)};var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<ls.length;i++){var raw=String(ls[i]||"").toLowerCase();if(!raw)continue;var b=raw.split("-")[0];if(b==="en")return;var to=m[raw]||m[b];if(to){var u=new URL(to,document.baseURI);u.search=location.search;u.hash=location.hash;location.replace(u.href);return;}}}catch(e){}})();</script>`;
   };
-  const publish = (html: string, slug: string, loc: string | null, source: string, updated?: string, markdown?: string) => {
+  const publish = (
+    html: string,
+    slug: string,
+    loc: string | null,
+    source: string,
+    updated?: string,
+    markdown?: string,
+    extra?: { kind?: string; images?: { url: string; title: string; caption: string; width: number; height: number }[] },
+  ) => {
     const path = pageUrlPath(slug, loc);
     const translated = !LEGAL.some(([key]) => key === slug);
     const dir = join(out, loc ?? "");
@@ -180,9 +189,19 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       writeFileSync(join(out, mdPath), body + "\n");
     }
     const parent = slug.startsWith("vs/") ? "compare" : slug.startsWith("for/") ? "for" : null;
+    const homeImages = slug === "index"
+      ? FEATURED_SCREENSHOTS.map((s) => ({
+          url: `${origin}/${s.file}`,
+          title: loc === "pt-BR" ? s.title["pt-BR"] : s.title.en,
+          caption: loc === "pt-BR" ? s.alt["pt-BR"] : s.alt.en,
+          width: s.width,
+          height: s.height,
+        }))
+      : undefined;
     const meta = head({ path, title: doc.title, description: doc.querySelector<HTMLMetaElement>('meta[name="description"]')!.content,
       translated, date: updated || modified(source), markdown: mdPath, faq, steps, video,
-      kind: slug === "support" ? "ContactPage" : undefined,
+      kind: extra?.kind ?? (slug === "support" ? "ContactPage" : undefined),
+      images: extra?.images ?? homeImages,
       parents: parent ? [[parent === "for" ? (loc ? "Guias de estudo" : "Study guides") : (loc ? "Comparar" : "Compare"), pageUrlPath(parent, loc)]] : [],
     });
     dom.window.close();
@@ -206,10 +225,10 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       <a href="./" class="wordmark wordmark-lockup" style="font-size:1.4rem"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28" aria-hidden="true"><span>etude</span></a>
       <p class="footer-tagline">${attr(tagline)}</p>
     </div>
-    <div><h4 aria-level="2">${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="app/">${attr(l.webApp)}</a></li></ul></div>
+    <div><h4 aria-level="2">${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="gallery">${attr(l.gallery ?? "Capturas de tela")}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="app/">${attr(l.webApp)}</a></li></ul></div>
     <div class="footer-compare"><h4 aria-level="2">${attr(f.compare ?? "Comparar")}</h4><ul><li><a href="compare">${attr(l.compareAll ?? "Ver comparativo")}</a></li><li><a href="for">${attr(l.studyGuides ?? "Guias de estudo")}</a></li><li><a href="vs/anki">${attr(l.vsAnki ?? "Etude vs Anki")}</a></li><li><a href="vs/remnote">${attr(l.vsRemnote ?? "Etude vs RemNote")}</a></li><li><a href="vs/quizlet">${attr(l.vsQuizlet ?? "Etude vs Quizlet")}</a></li><li><a href="vs/notion">${attr(l.vsNotion ?? "Etude vs Notion")}</a></li><li><a href="vs/obsidian">${attr(l.vsObsidian ?? "Etude vs Obsidian")}</a></li></ul></div>
     <div><h4 aria-level="2">${attr(f.docs)}</h4><ul><li><a href="docs/">${attr(l.docsHome ?? "Documentação (EN)")}</a></li><li><a href="tutorials">Tutoriais</a></li><li><a href="docs/quickstart">${attr(l.quickstart ?? "Início rápido")}</a></li><li><a href="docs/card-types">${attr(l.cardTypes)}</a></li><li><a href="docs/packs">${attr(l.packs)}</a></li><li><a href="docs/cli">${attr(l.cliRef)}</a></li><li><a href="docs/mcp">${attr(l.mcp ?? "Servidor MCP")}</a></li><li><a href="llms.txt">llms.txt</a></li><li><a href="llms-full.txt">llms-full.txt</a></li></ul></div>
-    <div><h4 aria-level="2">${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
+    <div><h4 aria-level="2">${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://discord.gg/zJzT8MQVc">Discord</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
     <div><h4 aria-level="2">${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="terms">${attr(l.terms)}</a></li><li><a href="privacy">${attr(l.privacy)}</a></li><li><a href="refunds">${attr(l.refunds)}</a></li><li><a href="creators">${attr(l.creators)}</a></li></ul></div>
     <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo</span><span>${f.madeWith}</span></div>
   </div>
@@ -253,13 +272,13 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     });
     if (siteP) {
       next = next
-        .replace(/\b(href|src|srcset|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|favicon\.ico|favicon-48x48\.png|favicon-192x192\.png|apple-touch-icon\.png|icon-512\.png|app\/|llms\.txt|llms-full\.txt|docs\/)/g, `$1="${siteP}$2`)
+        .replace(/\b(href|src|srcset|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|favicon\.ico|favicon-48x48\.png|favicon-192x192\.png|apple-touch-icon\.png|icon-512\.png|app\/|llms\.txt|llms-full\.txt|screenshots\.json|docs\/)/g, `$1="${siteP}$2`)
         .replace(/\bhref="(terms|privacy|refunds|creators)(#[^"]*)?"/g, `href="${siteP}$1$2"`);
     }
     if (locP) {
       next = next
         .replace(/\bhref="\.\/(#[^"]*)?"/g, (_, hash) => `href="${locP}${hash ?? ""}"`)
-        .replace(/\bhref="(download\.html|sync|support|tutorials|compare|for(?:\/[a-z0-9-]+)?|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
+        .replace(/\bhref="(download\.html|sync|support|tutorials|gallery|compare|for(?:\/[a-z0-9-]+)?|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
     }
     return next;
   };
@@ -321,6 +340,14 @@ ${updated}
       ? rewritePagePaths(localizedLayout(localeStrings.get(loc), "tutorials", title, description, body), 1, 0)
       : page("tutorials", title, description, body);
     publish(html, "tutorials", loc, "site/tutorials.ts");
+  }
+  writeFileSync(join(out, "screenshots.json"), JSON.stringify(screenshotsManifest(pkg.version, origin), null, 2) + "\n");
+  for (const loc of [null, ...siteLocales]) {
+    const g = galleryPage(loc ?? "en", origin);
+    const html = loc
+      ? rewritePagePaths(localizedLayout(localeStrings.get(loc), "gallery", g.title, g.description, g.body), 1, 0)
+      : page("gallery", g.title, g.description, g.body);
+    publish(html, "gallery", loc, "site/gallery.ts", undefined, g.markdown, { kind: "ImageGallery", images: g.images });
   }
   const slugify = (s: string) => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const md = new Marked({

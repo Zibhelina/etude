@@ -11,22 +11,44 @@ Most flashcard apps force an archaic, manual workflow — clicking through dated
 - **Gamified and tactile from day one:** Daily concentric activity rings, streaks, readiness meters, engraved and animated deck skins, and interactive playable cards and mini-games (piano keyboards, chess boards, world maps, periodic table, ear training, timelines, 3D anatomy, and arcade drills like Flippy Bit) keep studying rewarding instead of a chore.
 - **Built-in AI guide & study organizer (`Ask Etude`):** You never have to figure out menus or organize everything by hand. Press `Ctrl+J` (`⌘+J` on Mac) to ask Etude's built-in assistant how any feature works, turn lecture PDFs or notes into flashcards or playable mini-games, reorganize decks, or diagnose weak topics — with preview confirmations and one-click undo snapshots. (AI is strictly optional and off by default until you turn it on.)
 - **Clean, calm, zero-clutter interface in 18 languages:** A modern Notion-style block Notebook, Calendar, and Decks workspace with **9 built-in themes**, rearrangeable sidebar (hide any screen you don't use), and zero ads or study paywalls.
-- **Thoroughly documented — for humans and for any AI:** **9 bilingual step-by-step tutorials with narrated video walkthroughs** ([etude.study/tutorials](https://etude.study/tutorials)), an in-app interactive Notebook tutorial, a `⌘K`-searchable docs portal ([etude.study/docs](https://etude.study/docs/)), plus machine-readable [`llms.txt`](https://etude.study/llms.txt), [`llms-full.txt`](https://etude.study/llms-full.txt), and `.md` mirrors on every doc page — so if you ever hit a question, **any** AI (ChatGPT, Claude, Gemini, or Ask Etude) can read Etude's official docs directly and guide you in seconds.
-- **100% Open Source (AGPL-3.0) & yours to reshape:** Unlike closed apps that lock you into a rigid UI, you can tailor Etude to fit how you think — hide tools, tweak live CSS, install or build sandboxed **Interface Studio** UI plugins (with one-key Safe Mode), swap card types or schedulers, or modify the open-source code itself (alone or with an AI).
+- **Thoroughly documented — for humans and for any AI:** A growing library of **narrated bilingual video tutorials** on [YouTube (@etudeapp)](https://www.youtube.com/@etudeapp) and [etude.study/tutorials](https://etude.study/tutorials), an in-app interactive Notebook tutorial, a `⌘K`-searchable docs portal ([etude.study/docs](https://etude.study/docs/)), plus machine-readable [`llms.txt`](https://etude.study/llms.txt), [`llms-full.txt`](https://etude.study/llms-full.txt), and `.md` mirrors on every doc page — so if you ever hit a question, **any** AI (ChatGPT, Claude, Gemini, or Ask Etude) can read Etude's official docs directly and guide you in seconds.
+- **100% Open Source (AGPL-3.0) — stronger data security, local control & yours to reshape:** Because every line of code is open source, you get real data security and sovereignty: run completely offline on `localhost` or self-host your own Sync server so you always control where your data lives and moves (zero hidden telemetry, local SQLite + plain Markdown files). And unlike closed apps that lock you into one rigid UI, you can hide tools, tweak live CSS, install or build sandboxed **Interface Studio** UI plugins (with one-key Safe Mode), swap card types or schedulers, or modify the code itself.
+- **Growing community, expanding library & direct Discord access to the team:** Join a growing community of learners with an expanding library of decks, interactive courses, themes, and tutorials on [Etude Market](https://github.com/Zibhelina/etude-market), [YouTube](https://www.youtube.com/@etudeapp), and [etude.study/tutorials](https://etude.study/tutorials) — plus our official [Discord](https://discord.gg/zJzT8MQVc), where you have direct contact with the Etude team so your complaints, bugs, and ideas actually get heard.
 
 Under the hood — completely invisible until you want it — sits a full power layer: programmable HTML/CSS/JS card types, local Markdown folders edited in place (compatible with Obsidian vaults), Notebook databases with Notion `.zip` import, Excalidraw canvases, Kanban boards, optional end-to-end encrypted Sync, **410 CLI commands** with JSON output, and a **21-tool MCP server** (`etude mcp`).
 
-Website & live card playground: **[etude.study](https://etude.study)** · Browser app: **[etude.study/app](https://etude.study/app/)** · Video tutorials: **[etude.study/tutorials](https://etude.study/tutorials)** · Docs: **[etude.study/docs](https://etude.study/docs/)** · Comparisons: **[etude.study/compare](https://etude.study/compare)** · AI overview: **[llms.txt](https://etude.study/llms.txt)**
+Website & live card playground: **[etude.study](https://etude.study)** · Browser app: **[etude.study/app](https://etude.study/app/)** · Screenshots: **[etude.study/gallery](https://etude.study/gallery)** · Video tutorials: **[etude.study/tutorials](https://etude.study/tutorials)** · Discord: **[discord.gg/zJzT8MQVc](https://discord.gg/zJzT8MQVc)** · YouTube: **[@etudeapp](https://www.youtube.com/@etudeapp)** · Docs: **[etude.study/docs](https://etude.study/docs/)** · Comparisons: **[etude.study/compare](https://etude.study/compare)** · AI overview: **[llms.txt](https://etude.study/llms.txt)**
 
-![Library: today's session with concentric activity rings and decks with exam deadlines](docs/screenshots/decks.png)
+![Morning Desk Home (Midnight dark theme): fanned engraved deck covers, daily activity rings, MiniMonth calendar, Today schedule, and pinned Notebook pages](docs/screenshots/home.png)
 
-![Notebook: rich block pages with inline KaTeX math, numbered Pseudocode blocks and callouts](docs/screenshots/notebook.png)
+![Morning Desk Home (warm Paper light theme): one of 9 built-in themes with the same zero-clutter daily study workspace](docs/screenshots/home-light.png)
 
-![A proof by induction graded by AI, with feedback](docs/screenshots/study-feedback.png)
+<table>
+<tr>
+<td width="33%" valign="top">
+<p><b>Piano Hero.</b> Play classical sheet music as a falling-notes trainer right on a flashcard, with Wait-for-Note Learn mode and Web MIDI.</p>
+<img src="docs/screenshots/minigames/piano-hero.png" alt="Piano Hero interactive falling-notes flashcard mini-game playing Für Elise">
+</td>
+<td width="33%" valign="top">
+<p><b>Algorithm Boss Arena.</b> Turn dense CS and math PDFs into pixel-art boss battles that fill in your exam proof sheet step by step.</p>
+<img src="docs/screenshots/minigames/algorithm-boss-arena.png" alt="Algorithm Boss Arena step-by-step exam RPG study mini-game">
+</td>
+<td width="33%" valign="top">
+<p><b>Kanji Mage.</b> Practice Japanese kanji stroke order in a first-person shrine battle with live stroke tracing.</p>
+<img src="docs/screenshots/minigames/kanji-mage.png" alt="Kanji Mage Japanese stroke-order spellcaster mini-game">
+</td>
+</tr>
+</table>
 
-![Browse: search, filters, live preview and editor with a chess card open](docs/screenshots/browse.png)
+![Notebook: local-first block pages with rendered KaTeX math, callouts, checklists, Excalidraw canvases and PDFs](docs/screenshots/notebook.png)
 
-![Stats: readiness ring, recall target, streak, consistency heatmap and review forecast](docs/screenshots/stats.png)
+![Local Calendar: offline SQLite weekly schedule with exam deadlines, board tasks and daily FSRS review forecasts](docs/screenshots/calendar.png)
+
+![A proof by induction graded by AI, with live KaTeX rendering and feedback](docs/screenshots/study-feedback.png)
+
+![Stats: 96% recall readiness ring, 25-day streak, consistency heatmap and 14-day review forecast](docs/screenshots/stats.png)
+
+*Full high-resolution screenshot gallery (dark & light themes, interactive cards, mini-games & machine-readable JSON manifest): **[etude.study/gallery](https://etude.study/gallery)**.*
 
 ## Why another flashcard app
 
@@ -488,10 +510,11 @@ Card, course and plugin code runs in sandboxed iframes with opaque origins and s
 - **Is Etude hard to use? Do I need to know how to code?** No — ease of use is one of Etude's core strengths, not a downside. Open [etude.study/app](https://etude.study/app/) or install the desktop app with zero account, write a question and answer, and start reviewing in under 60 seconds with FSRS-6 already active. You never touch a terminal, HTML template, or config file unless you choose to.
 - **Why is Etude more intuitive than Anki and other study apps?** Legacy apps like Anki make you do everything by hand inside an archaic interface — manually managing card templates, deck options, and add-ons. Etude gives you a clean, modern, **gamified** workspace (activity rings, streaks, engraved deck skins, interactive mini-games), a **built-in AI assistant (`Ask Etude`)** that explains features, organizes decks, and creates cards from your notes or PDFs, **9 narrated video tutorials + full AI-readable documentation** ([`llms.txt`](https://etude.study/llms.txt) and `.md` mirrors so any AI can solve any question for you instantly), and **open-source customizability** (rearrange the sidebar, switch themes, add Interface Studio plugins, or tweak anything to fit your workflow).
 - **Is Etude only for programmers or STEM students?** No. It works out of the box in 18 languages for medicine and anatomy (free unlimited image occlusion + Anki `.apkg` import), languages, law, humanities, music, high school, and university.
-- **What if I get stuck on a feature or want to customize something?** Watch any of the **9 short video tutorials** at [etude.study/tutorials](https://etude.study/tutorials), ask the built-in **Ask Etude** assistant right inside the app, search [etude.study/docs](https://etude.study/docs/), or paste a question into ChatGPT, Claude, or Gemini — Etude's docs are published as clean Markdown and `llms-full.txt` specifically so any AI can give you exact, accurate help.
+- **What if I get stuck on a feature, want to share feedback, or need help?** Watch our growing library of tutorials on [YouTube (@etudeapp)](https://www.youtube.com/@etudeapp) and [etude.study/tutorials](https://etude.study/tutorials), ask the built-in **Ask Etude** assistant right inside the app, search [etude.study/docs](https://etude.study/docs/), paste a question into ChatGPT/Claude/Gemini (they can read our `llms-full.txt` and `.md` docs directly), or drop into the [Etude Discord](https://discord.gg/zJzT8MQVc) for direct contact with the Etude team and our growing community of learners.
+- **Is Etude safe and trustworthy for long-term study data?** Even more so than closed cloud apps: because Etude is **100% open source (AGPL-3.0)**, all code is publicly auditable, you can always run completely offline or self-host on `localhost` / your own server, and you keep total control over where your SQLite database and plain Markdown files live and move — with zero hidden telemetry and optional end-to-end encrypted Sync.
 - **Is Etude really free and open source?** Yes — **AGPL-3.0**, US$0 forever for the full desktop and offline web app (installable free on iPhone and Android home screens), with unlimited decks, cards, notes, databases, PDFs, canvases, image occlusion, and exam deadlines. Optional paid plans only cover hosted E2E Sync and extra hosted AI credits (self-hosting Sync is free).
 
-See the full [FAQ](https://etude.study/docs/faq), [video tutorials](https://etude.study/tutorials), and [side-by-side comparisons](https://etude.study/compare).
+See the full [FAQ](https://etude.study/docs/faq), [current screenshots gallery](https://etude.study/gallery), [video tutorials](https://etude.study/tutorials), [Discord community](https://discord.gg/zJzT8MQVc), and [side-by-side comparisons](https://etude.study/compare).
 
 ## Support
 

@@ -34,8 +34,8 @@ O Etude mantém a base científica da repetição espaçada (**FSRS-6**) e elimi
 
 - **Guiado em vez de braçal:** Aperte `Ctrl+J` (`⌘+J`) para pedir à IA opcional dentro do Etude que explique qualquer recurso, transforme slides de aula em flashcards ou mini-games ou organize seus baralhos — em vez de configurar tudo manualmente.
 - **Gamificado em vez de cansativo:** Anéis de atividade, sequências, capas gravadas e cards interativos (tocar um acorde, clicar num país, montar uma linha do tempo, dar xeque-mate) deixam o estudo diário gostoso de manter.
-- **Fácil de aprender e de tirar dúvidas:** Assista aos [9 tutoriais em vídeo](tutorials) ou pergunte a qualquer IA (ChatGPT, Claude, Gemini) — o Etude publica documentação limpa em Markdown e `llms.txt` para que qualquer IA te ajude na hora.
-- **Open source e moldável a você:** Esconda ferramentas que não usa, troque de tema em um clique, personalize com plugins do Interface Studio ou altere o próprio código-fonte para o app trabalhar do seu jeito.
+- **Fácil de aprender e com comunidade em crescimento:** Acompanhe nossa biblioteca crescente de tutoriais em vídeo no [YouTube](https://www.youtube.com/@etudeapp) e em [etude.study/tutorials](tutorials), explore decks e cursos novos no Market ou entre no [Discord do Etude](https://discord.gg/zJzT8MQVc) para falar direto com a equipe e ter suas ideias e reclamações ouvidas de verdade. Qualquer IA (ChatGPT, Claude, Gemini) também lê a documentação limpa em Markdown e `llms.txt` para te ajudar na hora.
+- **Segurança open source e controle total dos seus dados:** Como o Etude é 100% open source (AGPL-3.0), todo o código é auditável, você pode sempre rodar offline em `localhost` ou auto-hospedar seu Sync, mantendo controle total de onde seus dados ficam e trafegam — além de personalizar temas, barra lateral, plugins no Interface Studio ou o próprio código. Veja as telas atuais na [galeria de capturas](gallery).
 
 ## Um teste antes de trocar
 

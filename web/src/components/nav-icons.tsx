@@ -37,14 +37,14 @@ export const HomeIcon = ({ className, strokeWidth }: P) => (
   </Glyph>
 );
 
-/** Layered flashcards deck: a tilted card peeking behind a crisp front card. */
+/** Layered portrait flashcards deck: a tilted card peeking behind a crisp upright front card. */
 export const LibraryIcon = ({ className, strokeWidth }: P) => (
   <Layers className={className}>
     <Part className="ni-lib-back" strokeWidth={strokeWidth}>
-      <path d="M6.2 8.4 15.1 4.3a2.1 2.1 0 0 1 2.79 1.03l1.74 3.77" />
+      <path d="M9.32 6.4 9.71 4.7a2.1 2.1 0 0 1 2.52-1.58l6.63 1.53a2.1 2.1 0 0 1 1.57 2.52l-2.34 10.13a2.1 2.1 0 0 1-2.52 1.58L14 18.52" />
     </Part>
     <Part className="ni-lib-front" strokeWidth={strokeWidth}>
-      <rect x="3.5" y="8.4" width="16.8" height="12.1" rx="2.5" />
+      <rect x="3" y="6.4" width="11" height="14.6" rx="2.1" />
     </Part>
   </Layers>
 );

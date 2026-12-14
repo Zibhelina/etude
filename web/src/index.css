@@ -1167,11 +1167,11 @@ html[data-keyboard="open"] [data-shell-tabs] { display: none; }
   transition: transform 260ms var(--ni-spring);
 }
 
-/* Decks: back flashcard fans out gently while the front card shifts like a hand of cards. */
-.sb-item .ni-lib-back { transform-origin: 42% 52%; }
-.sb-item .ni-lib-front { transform-origin: 50% 62%; }
-.sb-item:is(:hover, :focus-visible) .ni-lib-back { transform: translate3d(2%, -5%, 0) rotate(5deg); }
-.sb-item:is(:hover, :focus-visible) .ni-lib-front { transform: translate3d(0, 2%, 0) rotate(-2deg); transition-delay: 18ms; }
+/* Decks: stacked portrait flashcards fan out gently while the front card shifts like a hand of cards. */
+.sb-item .ni-lib-back { transform-origin: 45% 58%; }
+.sb-item .ni-lib-front { transform-origin: 38% 60%; }
+.sb-item:is(:hover, :focus-visible) .ni-lib-back { transform: translate3d(3%, -4%, 0) rotate(5deg); }
+.sb-item:is(:hover, :focus-visible) .ni-lib-front { transform: translate3d(-2%, 2%, 0) rotate(-3deg); transition-delay: 18ms; }
 
 /* Notebook: page tilts lightly while its two lines extend smoothly (pure transitions, zero keyframe snap-back). */
 .sb-item .ni-notes-doc { transform-origin: 50% 50%; }

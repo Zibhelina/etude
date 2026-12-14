@@ -1230,31 +1230,50 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
                   data-sidebar-flyout-trigger={drawerKind ?? undefined}
                   data-track={`nav.${n.to === "/" ? "library" : n.to.slice(1)}`}
                   className={cn(
-                    "sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
+                    "group/nav sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
                     on ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground",
                   )}
                 >
                   <span className="relative flex shrink-0">
                     <n.icon className="size-5 shrink-0" />
+                    {n.to === "/" && libraryBadge && (
+                      <span
+                        aria-hidden
+                        data-sidebar-due-badge-rail
+                        className={cn(
+                          "sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2",
+                          on ? "ring-sidebar-accent" : "ring-sidebar group-hover/nav:ring-sidebar-accent",
+                        )}
+                      />
+                    )}
                     {isNotes && !onNotes && wbStatus.openDocs > 0 && (
                       <span
                         aria-hidden
                         data-sidebar-open-docs-rail
-                        className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/45 ring-2 ring-sidebar"
+                        className={cn(
+                          "sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2",
+                          on ? "ring-sidebar-accent" : "ring-sidebar group-hover/nav:ring-sidebar-accent",
+                        )}
                       />
                     )}
                     {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
                       <span
                         aria-hidden
                         data-sidebar-agents-busy-rail
-                        className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+                        className={cn(
+                          "sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2",
+                          on ? "ring-sidebar-accent" : "ring-sidebar group-hover/nav:ring-sidebar-accent",
+                        )}
                       />
                     )}
                     {isAgents && !onEtudex && wbStatus.busyChats === 0 && wbStatus.openChats > 0 && (
                       <span
                         aria-hidden
                         data-sidebar-open-chats-rail
-                        className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/45 ring-2 ring-sidebar"
+                        className={cn(
+                          "sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2",
+                          on ? "ring-sidebar-accent" : "ring-sidebar group-hover/nav:ring-sidebar-accent",
+                        )}
                       />
                     )}
                   </span>

@@ -86,7 +86,7 @@ try {
       // Traverse More through real pointer/touch events, including history restoration.
       const activate = (locator) => touch ? locator.tap() : locator.click();
       await page.goto(origin + "/more");
-      for (const name of ["stats", "browse", "agenda", "types", "market", "settings"]) {
+      for (const name of ["agenda", "market", "settings"]) {
         const action = name === "settings" ? name : "/" + name;
         const row = page.locator(`[data-more-page] [data-more-action="${action}"]`);
         await activate(row);
@@ -98,6 +98,18 @@ try {
         console.log(width, "More →", name, "→ Back");
       }
       if (errors.length) failures.push({ width, route: "More navigation", errors: errors.splice(0) });
+      // Traverse Flashcards subpages from Decks through real pointer/touch events.
+      await page.goto(origin + "/?library=1");
+      for (const name of ["browse", "stats", "types"]) {
+        const link = page.locator(`[data-flashcards-subpages] [data-flashcards-subpage="/${name}"]`);
+        await activate(link);
+        await page.waitForURL(origin + "/" + name);
+        await page.getByText(routes[name], { exact: true }).first().waitFor();
+        await page.goBack();
+        await link.waitFor();
+        console.log(width, "Decks →", name, "→ Back");
+      }
+      if (errors.length) failures.push({ width, route: "Decks subpages navigation", errors: errors.splice(0) });
       if (!touch) {
         // A single missing editor chunk must not leave a saved canvas stuck loading.
         await page.goto(origin + "/notes");

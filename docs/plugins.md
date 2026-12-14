@@ -85,7 +85,7 @@ When a plugin update requests additional permissions, Etude pauses it (`enabled 
   - `fontSans`, `fontSerif`, `fontMono`: strictly whitelisted font-family stacks
   - `tokens`: up to 64 `--[a-z0-9-]+` CSS custom property overrides (safe values only)
   - `hideChrome`: `{ groupLabels?, updateBar?, profileName?, deckIcons?, tabBar? }`
-  - `navOrder`: array of built-in routes (`"/"`, `"/notes"`, `"/agents"` (Etudex), `"/browse"`, `"/stats"`, `"/agenda"`, `"/types"`, `"/market"`)
+  - `navOrder`: array of built-in routes (`"/"`, `"/notes"`, `"/agents"` (Etudex), `"/agenda"`, `"/market"`)
   - `homeScreen`: `{ view, title? }` (requires `ui.screen`; only used when the user explicitly opts in under **Settings -> Plugins**)
 - `screens`: optional array (max 16) of `{ id, title, view, replaceHome? }` referencing keys in `manifest.views`. Requires `ui.screen`.
 

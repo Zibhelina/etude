@@ -5160,18 +5160,18 @@ etude view sidebar-items [flags]
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--show <ROUTE> (repeatable)` | string | Show this sidebar route or screen name (repeatable; e.g. /start, /agents, calendar, notes). |
-| `--hide <ROUTE> (repeatable)` | string | Hide this sidebar route or screen name (repeatable; e.g. /start, /market, types). |
+| `--hide <ROUTE> (repeatable)` | string | Hide this sidebar route or screen name (repeatable; e.g. /start, /market, agenda). |
 | `--only <ROUTES>` | string | Comma-separated sidebar routes or names to keep visible; hides all others. |
 | `--compact-navigation <on\|off>` | string | Opt into compact navigation or return to the classic shell. Use alone. |
 | `--show-all <on\|off>` | string | Temporarily show every sidebar tool or restore previous visibility. Editing the expanded layout keeps it. Use alone. |
-| `--reset` | boolean | Show all 9 sidebar items and reset workspace mode to study. |
+| `--reset` | boolean | Show all 6 sidebar items and reset workspace mode to study. |
 
 Output: { visible, hidden, mode, home, compactNavigation?, showAllTools? } (plus { done, note? } when updated)
 
 ```sh
 etude view sidebar-items
-etude view sidebar-items --hide=/market --hide=/types
-etude view sidebar-items --show=/agenda --hide=/stats
+etude view sidebar-items --hide=/market --hide=/agenda
+etude view sidebar-items --show=/agenda --hide=/market
 etude view sidebar-items --only=/agents,/notes
 etude view sidebar-items --compact-navigation=on
 etude view sidebar-items --show-all=on

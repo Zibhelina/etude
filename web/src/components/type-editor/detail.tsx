@@ -10,7 +10,7 @@ import { fmtDate, fmtNumber, t as defaultT, useI18n } from "@/lib/i18n";
 import { oneDarkHighlightStyle } from "@codemirror/theme-one-dark";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
-import { ChevronLeft, Code2, Copy, Download, File, Folder, FolderInput, Layers, Lock, MoreHorizontal, Pencil, Play, RotateCcw, SearchCode, X } from "lucide-react";
+import { Code2, Copy, Download, File, Folder, FolderInput, Layers, Lock, MoreHorizontal, Pencil, Play, RotateCcw, SearchCode, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -18,6 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CardFrame, type CardResult } from "@/components/card-frame";
+import { Breadcrumb } from "@/components/page";
 import { api, ApiError, type CardType, type TypeSummary } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { useScheme } from "@/lib/theme";
@@ -290,9 +291,7 @@ export function TypeDetail({ id, onMissing }: { id: string; onMissing(): void })
   const edit = () => navigate(`/types/${encodeURIComponent(id)}?edit=1`);
   return (
     <div className="types-page mx-auto w-full max-w-[62rem] px-4 pt-5 pb-12 phone:pt-[calc(1rem+env(safe-area-inset-top))] sm:px-8 sm:pt-8">
-      <button className="-ml-1.5 mb-3 flex min-h-9 items-center gap-1 rounded-md px-1.5 text-[15px] text-muted-foreground transition-colors hover:text-foreground" onClick={() => navigate("/types")}>
-        <ChevronLeft className="size-4" />{t("editor.types.title")}
-      </button>
+      <Breadcrumb items={[{ label: t("decks.common.decks"), onClick: () => navigate("/?library=1") }, { label: t("editor.types.title"), onClick: () => navigate("/types") }]} className="mb-2" />
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-64">
           <h1 className="score-serif score-display text-[2.1rem] leading-[1.1] sm:text-[2.4rem]">{displayName}</h1>

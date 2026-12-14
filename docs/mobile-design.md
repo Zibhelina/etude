@@ -10,7 +10,7 @@ Etude chooses the phone layout by device at startup. A narrow desktop window kee
 - **Tap to open, hold for the rest.** Deck rows open on tap; press and hold (450 ms, `useLongPress`) opens an action sheet with Practice, Practice ahead, Rename, Move to…, Move up/down, Out one level, Make it a deck of its own. In Browse, holding a row starts selection; then taps select, and the bulk bar appears. No grips, ⋯ or checkboxes sit on rows by default.
 - **Thumb zone.** Primary actions are 52 px pills at the bottom: Practice everything, Check, the four ratings, Go again / Next. Undo sits beside Check. Bury, suspend and edit move from the study header into a sheet behind ⋯.
 - **Sheets, not menus.** `ActionSheet` is one rounded surface from the bottom: grab handle, serif title, a line of context, grouped rows. Swipe down or tap outside to close.
-- **Navigation.** Every phone shows Home, Decks, Notes and More in the bottom bar. More opens Browse, Stats, Agenda, Card types, Market, the assistant and Settings. Desktop sidebar preferences only affect desktop navigation.
+- **Navigation.** Every phone shows Home, Decks, Notes and More in the bottom bar. Browse, Stats and Card types live under Decks, while More opens Agenda, Market, the assistant and Settings. Desktop sidebar preferences only affect desktop navigation.
 - **Titles fold.** `PhoneTitle` puts the big title in the page; when it scrolls away a slim bar fades in with the same title (and the back chevron on deck pages).
 - **Toasts** sit at the bottom above the tab bar or the study controls.
 

@@ -268,33 +268,3 @@ export function Mark({ kind, className }: { kind: "new" | "learn" | "due"; class
     </svg>
   );
 }
-
-/**
- * Phone only: the top of Browse and Card types, which open from the Library's magnifier. A way back to the Library,
- * then Cards | Card types to switch between the two.
- */
-export function PhoneBrowseNav({ current }: { current: "cards" | "types" }) {
-  const { t } = useI18n();
-  const tabs = [["cards", t("shell.phone.browseTabCards"), "/browse"], ["types", t("shell.nav.cardTypes"), "/types"]] as const;
-  return (
-    <div className="desktop:hidden" data-browse-nav>
-      <button onClick={() => navigate(shellDestination("/"))} className="-ml-2 flex h-10 items-center gap-0.5 rounded-full pr-2 text-[15px] font-semibold text-muted-foreground active:text-foreground">
-        <ChevronLeftIcon />
-        {t("shell.nav.library")}
-      </button>
-      <div role="tablist" aria-label={t("shell.nav.browse")} className="mt-2 mb-4 flex rounded-xl bg-secondary p-[3px]">
-        {tabs.map(([k, label, to]) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={current === k}
-            onClick={() => current !== k && navigate(to, { replace: true })}
-            className={cn("h-9 flex-1 rounded-[9px] text-[14px] font-semibold transition-colors", current === k ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)]" : "text-muted-foreground")}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}

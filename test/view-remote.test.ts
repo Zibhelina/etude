@@ -201,7 +201,7 @@ test("view sidebar-items: reversible navigation controls reach the sidebar store
 });
 
 test("etude view sidebar-items, workspace, home, show snapshot, and go aliases", async () => {
-  assert.equal(SIDEBAR_ROUTES.length, 9);
+  assert.equal(SIDEBAR_ROUTES.length, 6);
   assert.equal(SIDEBAR_ROUTES[0], "/start");
   assert.deepEqual([...WORKSPACE_HOME_CHOICES], ["/start", "/", "/notes", "/agents", "/agenda"]);
   const s = scratch();
@@ -225,7 +225,7 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       study: { visible: [...SIDEBAR_ROUTES], home: "/start" },
       agents: { visible: ["/notes", "/agents"], home: "/agents" },
       calendar: { visible: ["/notes", "/agenda"], home: "/agenda" },
-      flashcards: { visible: ["/", "/browse", "/stats", "/market"], home: "/" },
+      flashcards: { visible: ["/", "/market"], home: "/" },
       notes: { visible: ["/notes"], home: "/notes" },
     };
     const app = setInterval(() => {
@@ -276,9 +276,9 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       assert.deepEqual(shown.json.shell.sidebarHidden, []);
 
       // Repeatable --hide and alias normalization including home/start -> /start.
-      const hid = await cli(s.home, s.db, ["view", "sidebar-items", "--hide=/market", "--hide=types", "--hide=home"]);
+      const hid = await cli(s.home, s.db, ["view", "sidebar-items", "--hide=/market", "--hide=agenda", "--hide=home"]);
       assert.equal(hid.code, 0, hid.err);
-      assert.deepEqual(hid.json.hidden, ["/start", "/types", "/market"]);
+      assert.deepEqual(hid.json.hidden, ["/start", "/agenda", "/market"]);
       assert.equal(hid.json.mode, "custom");
       assert.equal(hid.json.home, "/");
 
@@ -290,7 +290,7 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       // Read-only inspect without flags.
       const readItems = await cli(s.home, s.db, ["view", "sidebar-items"]);
       assert.equal(readItems.code, 0, readItems.err);
-      assert.deepEqual(readItems.json.hidden, ["/start", "/types", "/market"]);
+      assert.deepEqual(readItems.json.hidden, ["/start", "/agenda", "/market"]);
 
       // --only keeps exact routes and enforces min-1 guard.
       const onlyRes = await cli(s.home, s.db, ["view", "sidebar-items", "--only=agents,notes"]);
@@ -304,11 +304,11 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       const emptyOnly = await cli(s.home, s.db, ["view", "sidebar-items", "--only="]);
       assert.notEqual(emptyOnly.code, 0);
 
-      // --reset restores all 9 items and /start home.
+      // --reset restores all 6 items and /start home.
       const resetRes = await cli(s.home, s.db, ["view", "sidebar-items", "--reset"]);
       assert.equal(resetRes.code, 0, resetRes.err);
       assert.deepEqual(resetRes.json.hidden, []);
-      assert.equal(resetRes.json.visible.length, 9);
+      assert.equal(resetRes.json.visible.length, 6);
       assert.equal(resetRes.json.visible[0], "/start");
       assert.equal(resetRes.json.mode, "study");
       assert.equal(resetRes.json.home, "/start");
@@ -354,8 +354,8 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       const badWs = await cli(s.home, s.db, ["view", "workspace", "gaming"]);
       assert.notEqual(badWs.code, 0);
 
-      // view go aliases: home/start -> /start, library -> /, agents, calendar, agenda.
-      for (const [arg, want] of [["home", "/start"], ["start", "/start"], ["library", "/"], ["decks", "/"], ["notebook", "/notes"], ["agents", "/agents"], ["calendar", "/agenda"], ["agenda", "/agenda"]] as const) {
+      // view go aliases: home/start -> /start, library -> /, agents, calendar, agenda, and Flashcards subpages.
+      for (const [arg, want] of [["home", "/start"], ["start", "/start"], ["library", "/"], ["decks", "/"], ["notebook", "/notes"], ["agents", "/agents"], ["calendar", "/agenda"], ["agenda", "/agenda"], ["browse", "/browse"], ["stats", "/stats"], ["types", "/types"]] as const) {
         const g = await cli(s.home, s.db, ["view", "go", arg]);
         assert.equal(g.code, 0, g.err);
         assert.equal(route, want);
@@ -379,7 +379,7 @@ test("MCP notes_view exposes sidebar-items, workspace, and home in schema and ex
         sidebar: "open",
         pages: true,
         panel: false,
-        sidebarHidden: ["/start", "/", "/browse", "/stats", "/agenda", "/types", "/market"],
+        sidebarHidden: ["/start", "/", "/agenda", "/market"],
         workspaceMode: "agents",
         workspaceHome: "/agents",
       },

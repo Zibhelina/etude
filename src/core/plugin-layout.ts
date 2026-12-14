@@ -11,10 +11,7 @@ export const ALLOWED_NAV_ROUTES = [
   "/",
   "/notes",
   "/agents",
-  "/browse",
-  "/stats",
   "/agenda",
-  "/types",
   "/market",
 ] as const;
 

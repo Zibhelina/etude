@@ -65,8 +65,8 @@ for (const width of [390, 820, 1440]) {
 await withLaunch(async ({ page, base, e }) => {
   e.ensureDeck('Reading');
   const state = {
-    'etude.workspace.home': '/stats', 'etude.sidebar.hidden': '["/agenda"]',
-    'etude.sidebar.layout': JSON.stringify([{type:'label', id:'topic', text:'Library'}, {type:'route', route:'/stats'}, {type:'spacer', id:'gap'}]),
+    'etude.workspace.home': '/agenda', 'etude.sidebar.hidden': '["/market"]',
+    'etude.sidebar.layout': JSON.stringify([{type:'label', id:'topic', text:'Library'}, {type:'route', route:'/agenda'}, {type:'spacer', id:'gap'}]),
   };
   await page.addInitScript((prefs: Record<string, string>) => {
     if (window !== window.top || sessionStorage.getItem('initialized')) return;
@@ -74,10 +74,10 @@ await withLaunch(async ({ page, base, e }) => {
     sessionStorage.setItem('initialized', '1');
   }, state);
   await page.goto(base);
-  await page.waitForURL(`${base}stats`);
-  await page.locator('[data-nav-route="/stats"]').waitFor();
+  await page.waitForURL(`${base}agenda`);
+  await page.locator('[data-nav-route="/agenda"]').waitFor();
   assert.deepEqual(await page.evaluate((keys: string[]) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)])), Object.keys(state)), state);
-  assert.equal(await page.locator('[data-nav-route="/agenda"]').count(), 0);
+  assert.equal(await page.locator('[data-nav-route="/market"]').count(), 0);
   for (const path of ['?library=1', '#anchor', 'settings#sync', 'start']) {
     await page.goto(base + path);
     await page.locator('main').waitFor();
@@ -99,7 +99,7 @@ await withLaunch(async ({ page, base, e }) => {
   await dock.locator('[data-dock-tab=notes][aria-current=page]').waitFor();
   await dock.locator('[data-dock-tab=more]').click();
   await page.locator('[data-more-action=settings]').waitFor();
-  for (const action of ['/stats', '/market', '/agents']) {
+  for (const action of ['/agenda', '/market', '/agents']) {
     assert.ok(await page.locator(`[data-more-action="${action}"]`).isVisible());
   }
   assert.equal(await page.locator('[data-more-action=customize]').count(), 0);

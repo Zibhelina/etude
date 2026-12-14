@@ -78,7 +78,8 @@ try {
   await activeRow.hover();
   assert.equal(await activeRow.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor), activeBgIdle);
   // Leaving Notebook for another page hides the Notebook sidebar, so Browse stays clean and owns `/`.
-  await page.locator("nav").getByRole("button", { name: "Browse" }).click();
+  await page.locator("nav").getByRole("button", { name: "Decks" }).click();
+  await page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/browse"]').click();
   const browseSearch = page.locator(".browse-search input");
   await browseSearch.waitFor();
   assert.equal(await page.locator("[data-sidebar-dock]").count(), 0);

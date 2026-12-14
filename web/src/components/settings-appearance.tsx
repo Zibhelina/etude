@@ -26,7 +26,7 @@ import { setFunMode, useFunMode } from "@/lib/fun";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
 import { setReduceMotion, useReduceMotion, type ReduceMotionPref } from "@/lib/reduce-motion";
 import { APP_ZOOM_MAX, APP_ZOOM_MIN, APP_ZOOM_PRESETS, stepAppZoom, useAppZoom } from "@/lib/app-zoom";
-import { AgendaIcon, AgentsIcon, BrowseIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon } from "@/components/nav-icons";
 import {
   SIDEBAR_ITEMS,
   SIDEBAR_ITEM_BY_ROUTE,
@@ -615,10 +615,7 @@ const SIDEBAR_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?:
   "/": LibraryIcon,
   "/notes": NotesIcon,
   "/agents": AgentsIcon,
-  "/browse": BrowseIcon,
-  "/stats": StatsIcon,
   "/agenda": AgendaIcon,
-  "/types": TypesIcon,
   "/market": MarketIcon,
 };
 

@@ -18,7 +18,7 @@ import { api, type TypeSummary } from "@/lib/api";
 import { navigate, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
-import { PhoneBrowseNav } from "@/components/phone-shell";
+import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { fmtNumber, useI18n } from "@/lib/i18n";
 import { useRetainedValue } from "@/lib/motion-presence";
 
@@ -257,7 +257,7 @@ function TypeLibrary() {
 
   return (
     <div ref={rootRef} className="ui-page types-page mx-auto w-full max-w-[69rem] px-4 pb-14 sm:px-8">
-      <PhoneBrowseNav current="types" />
+      <FlashcardsSubpageNav current="types" />
       <header className="catalog-heading">
         <div>
           <PageTitle>{tr("editor.types.title")}</PageTitle>

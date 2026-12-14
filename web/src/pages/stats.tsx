@@ -9,6 +9,8 @@ import { useDeckComposer } from "./deck-helpers";
 import "./collection-empty.css";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PageTitle } from "@/components/ui/workspace";
+import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Bars, Gauge, Heatmap, Keys, StackBar, TargetBar, dayKey, fmtDay, fmtDuration, hourName, parseDay, type Part } from "@/components/stats-charts";
 import { ForgettingCurve, Histogram, ProgressChart, crossing, spanWord } from "@/components/stats-viz";
@@ -80,7 +82,8 @@ export function StatsPage({ deck }: { deck?: string }) {
   const suspendedHistory = !active && scoped.some((d) => d.cards > d.unseen);
   const empty = !active || stats?.hasStudyHistory === false;
   return (
-    <div className="stats-page @container mx-auto w-full max-w-[1104px] px-[clamp(18px,4vw,52px)] pt-9 pb-24 phone:pt-[calc(1rem+env(safe-area-inset-top))]">
+    <div className="ui-page stats-page @container mx-auto w-full max-w-[1104px] px-[clamp(18px,4vw,52px)] pb-24">
+      <FlashcardsSubpageNav current="stats" deck={deck} />
       <Header deck={deck} decks={decks} hideScope={!deck && !hasCards} />
       {composer}
       {error ? (
@@ -104,7 +107,7 @@ function Header({ deck, decks, hideScope }: { deck?: string; decks: DeckNode[]; 
   return (
     <header className="mb-5 flex items-center justify-between gap-4">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
-        <h1 className="stats-heading text-[clamp(32px,5cqw,44px)] leading-[1.1]">{t("stats.title")}</h1>
+        <PageTitle className="stats-heading">{t("stats.title")}</PageTitle>
         <span className="text-[13px] text-muted-foreground">{fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" })}</span>
       </div>
       {!hideScope && (

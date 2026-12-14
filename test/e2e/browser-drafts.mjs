@@ -52,8 +52,8 @@ async function exercise(width, height, touch) {
     await context.route(/^https?:/, (r) => new URL(r.request().url()).origin === server.origin ? r.continue() : r.abort());
     page.on("pageerror", (err) => errors.push(err.message));
     const paths = await populate(page, server.origin);
-    await page.goto(server.origin + "/more");
-    const browse = page.locator('[data-more-action="/browse"]');
+    await page.goto(server.origin + "/?library=1");
+    const browse = page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/browse"]');
     await press(browse);
     await press(row(0));
     const home = button(page.locator("[data-shell-sidebar]"), "Home");
@@ -102,20 +102,20 @@ async function exercise(width, height, touch) {
     await historyBack();
     await press(button(dialog, "Discard"));
     await browse.waitFor();
-    assert.equal(new URL(page.url()).pathname, "/more");
+    assert.equal(new URL(page.url()).pathname, "/");
     await page.evaluate(() => history.forward());
     assert.equal(await answer.innerText(), "3");
     await close();
     await editor.waitFor({ state: "hidden" });
     if (width === 1440) {
       // Open Browse inside Notebook instead of as a standalone room.
-      await page.evaluate(() => localStorage.setItem("etude.sidebar.showAllTools", "1"));
       await page.goto(server.origin + "/notes");
       await page.locator(".note-pane").first().waitFor();
-      await button(page.locator("[data-shell-sidebar]"), "Browse").click({ button: "right" });
+      await button(page.locator("[data-shell-sidebar]"), "Decks").click({ button: "right" });
       await press(page.getByRole("menuitem", { name: /^Open to the side/ }));
       const pane = page.locator("[data-screen-pane]");
       await pane.waitFor({ state: "attached" });
+      await press(pane.locator('[data-flashcards-subpage="/browse"]'));
       await press(row(0));
       await edit();
       const newTab = () => press(button(pane, "New tab"));

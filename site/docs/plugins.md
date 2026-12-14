@@ -117,7 +117,7 @@ Every bridge call from a plugin is enforced by the host against the plugin's **g
 - `fontSans`, `fontSerif`, `fontMono`: strictly whitelisted font-family stacks
 - `tokens`: up to 64 `--[a-z0-9-]+` CSS custom property overrides (safe values only)
 - `hideChrome`: `{ groupLabels?, updateBar?, profileName?, deckIcons?, tabBar? }`
-- `navOrder`: array of built-in routes (`"/"`, `"/notes"`, `"/agents"`, `"/browse"`, `"/stats"`, `"/agenda"`, `"/types"`, `"/market"`)
+- `navOrder`: array of built-in routes (`"/"`, `"/notes"`, `"/agents"`, `"/agenda"`, `"/market"`)
 - `homeScreen`: `{ view, title? }` (requires `ui.screen`; only activates when the user explicitly opts in under **Settings → Plugins**)
 
 ### Safe CSS sanitizer rules (`ui.style`)

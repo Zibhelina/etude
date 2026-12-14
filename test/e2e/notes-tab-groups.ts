@@ -127,8 +127,8 @@ try {
   await tab("inside").waitFor();
   assert.equal(await tab("inside").evaluate((el: HTMLElement) => el.style.getPropertyValue("--tg")), "var(--nc-pink)");
   // …and so does a visit to a full-width App Room and back to the Workbench.
-  await page.getByRole("button", { name: "Stats", exact: true }).first().click();
-  await page.waitForURL(/\/stats/);
+  await page.getByRole("button", { name: "Agenda", exact: true }).first().click();
+  await page.waitForURL(/\/agenda/);
   await page.getByRole("button", { name: "Notes", exact: true }).first().click();
   await tab("inside").waitFor();
   assert.equal(await page.locator(".note-tab.in-group").count(), 2);

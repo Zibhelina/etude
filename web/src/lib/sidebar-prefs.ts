@@ -8,10 +8,7 @@ export const SIDEBAR_ROUTES = [
   "/",
   "/notes",
   "/agents",
-  "/browse",
-  "/stats",
   "/agenda",
-  "/types",
   "/market",
 ] as const;
 
@@ -34,10 +31,7 @@ export const SIDEBAR_ITEMS: readonly SidebarItemMeta[] = [
   { route: "/", label: "Decks", labelKey: "shell.nav.library", group: "study" },
   { route: "/notes", label: "Notes", labelKey: "shell.nav.notebook", group: "study" },
   { route: "/agents", label: "Etudex", labelKey: "shell.nav.agents", group: "study" },
-  { route: "/browse", label: "Browse", labelKey: "shell.nav.browse", group: "study" },
-  { route: "/stats", label: "Stats", labelKey: "shell.nav.stats", group: "study" },
   { route: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", group: "study" },
-  { route: "/types", label: "Card types", labelKey: "shell.nav.cardTypes", group: "make" },
   { route: "/market", label: "Market", group: "make" },
 ];
 
@@ -97,7 +91,7 @@ export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
     description: "Just spaced repetition, card browsing, stats, and Market decks.",
     onboardingTitle: "Simple Flashcards",
     onboardingHint: "Clean spaced repetition without the extra tabs.",
-    visible: ["/", "/browse", "/stats", "/market"],
+    visible: ["/", "/market"],
     home: "/",
   },
   {

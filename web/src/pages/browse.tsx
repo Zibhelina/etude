@@ -17,7 +17,7 @@ import { useLocation, useReplaceRoute } from "@/lib/router";
 import { useLongPress, usePhone } from "@/lib/phone";
 import { useNarrow } from "@/lib/device";
 import { HomeMark } from "@/components/home-primitives";
-import { PhoneBrowseNav } from "@/components/phone-shell";
+import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
@@ -898,7 +898,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   return (
     <div ref={rootRef} className={cn(H, "browse-root relative flex min-w-0 overflow-hidden")}>
       <section className="ui-page browse-page" inert={fullInspector} data-selecting={selecting || undefined} style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
-        {phone && <PhoneBrowseNav current="cards" />}
+        <FlashcardsSubpageNav current="browse" />
         {header}
         <div className="deck-entry-browse-receipt">
           <NewItemDialog open={creating} onOpenChange={setCreating} decks={deckNames} types={types} defaultDeck={defaultDeck} onCreated={changed} />

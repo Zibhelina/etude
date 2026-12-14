@@ -109,8 +109,8 @@ async function transfer(width, height, touch) {
     assert.equal("/media/files/" + media.hash + ".png", urls[0]);
     const row = page.locator('[data-item-row][data-id="qa-card-3"]');
     assert.equal(await row.locator(".browse-title").innerText(), "3 + 3 =? Card");
-    const tabs = page.locator("[data-browse-nav] [role=tab]:visible");
-    if (width === 390) assert.equal(await tabs.count(), 2);
+    const subnav = page.locator("[data-flashcards-subnav] [data-flashcards-subpage]:visible");
+    if (width === 390) assert.equal(await subnav.count(), 3);
     await activate(row);
     const img = page.frameLocator("iframe:visible").first().locator("img").first();
     await img.waitFor({ state: "attached" });
@@ -118,10 +118,10 @@ async function transfer(width, height, touch) {
     assert.deepEqual(await img.evaluate((el) => [el.naturalWidth, el.naturalHeight]), [200, 120]);
     if (out) await page.screenshot({ path: resolve(out, width + "-media.png") });
     if (width === 390) {
-      assert.equal(await tabs.count(), 0);
+      assert.equal(await subnav.count(), 0);
       await activate(page.locator("#browse-inspector").getByRole("button", { name: "Back to list", exact: true }));
-      await tabs.first().waitFor();
-      assert.equal(await tabs.count(), 2);
+      await subnav.first().waitFor();
+      assert.equal(await subnav.count(), 3);
     }
   });
   assert.deepEqual(errors, []);

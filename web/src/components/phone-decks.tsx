@@ -2,7 +2,7 @@
 // subdecks on its own page. Today's session leads; every row is one tap to open and a press-and-hold
 // for everything else. Edit shows the handles to reorder and each deck's ⋯ menu.
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ArrowUpLeft, ArrowUpToLine, BarChart3, ChevronRight, Eye, FastForward, FolderInput, FolderPlus, GripVertical, Pencil, Play, Plus, Search, Smile, Trash2, Upload, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ArrowUpLeft, ArrowUpToLine, BarChart3, ChevronRight, Eye, FastForward, FolderInput, FolderPlus, GripVertical, Pencil, Play, Plus, Smile, Trash2, Upload, X } from "lucide-react";
 import { relative, type DeckNode } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
 import { CoursesSection } from "@/components/library-courses";
 import { useDeckWindow, WindowedDeck } from "@/pages/decks-window";
+import { FlashcardsSubpageStrip } from "@/components/flashcards-subpages";
 
 const enc = encodeURIComponent;
 const work = (d: DeckNode) => d.new + d.learning + d.review;
@@ -48,14 +49,12 @@ export function PhoneDecks({ archiveOpen }: { archiveOpen: boolean }) {
       <PhoneTitle
         kicker={todayKicker()}
         title={t("decks.common.decks")}
-        className="lib-phone-title pb-4"
+        className="lib-phone-title pb-2"
         actions={all.length > 0 && (
-          <>
-            <PhoneIconButton label={t("decks.phone.browseCardsAria")} onClick={() => navigate("/browse")}><Search /></PhoneIconButton>
-            <PhoneIconButton label={t("decks.phone.addAria")} onClick={() => setAdding(true)}><Plus /></PhoneIconButton>
-          </>
+          <PhoneIconButton label={t("decks.phone.addAria")} onClick={() => setAdding(true)}><Plus /></PhoneIconButton>
         )}
       />
+      <FlashcardsSubpageStrip phone />
       {composer}
 
       {decks && top.length > 0 && (

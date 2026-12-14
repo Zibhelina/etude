@@ -129,7 +129,7 @@ etude view open "Week 2" --where right
 etude view zoom 1 125%                   # per-pane zoom: in | out | reset | 50%..300%
 etude view go home                       # home/start (/start), library (/), notes, agents, calendar, agenda...
 etude view workspace notes --go          # presets: study, agents, calendar, flashcards, notes
-etude view sidebar-items --hide /market  # customize the 9 desktop sidebar items
+etude view sidebar-items --hide /market  # customize the 6 desktop sidebar items
 etude view home start --go               # default startup home: start, library, notes, agents, agenda
 ```
 

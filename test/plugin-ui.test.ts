@@ -232,9 +232,12 @@ describe("plugin layout sanitizer and CSS generator", () => {
     assert.equal(sanitizeFontFamily(`Inter; color: red`), null);
     assert.equal(sanitizeFontFamily(`url(https://evil.example)`), null);
 
-    for (const r of [...ALLOWED_NAV_ROUTES, "/settings#plugins", "/study?deck=Math", "/deck?name=CS%3A%3AOS", "/types/basic", "/plugin/interface-studio/dashboard"]) {
+    for (const r of [...ALLOWED_NAV_ROUTES, "/browse", "/stats", "/types", "/settings#plugins", "/study?deck=Math", "/deck?name=CS%3A%3AOS", "/types/basic", "/plugin/interface-studio/dashboard"]) {
       assert.equal(isAllowedPluginRoute(r), true, `should allow route ${r}`);
     }
+    const strippedNav = sanitizePluginLayout({ navOrder: ["/browse", "/stats", "/types", "/agenda"] });
+    assert.deepEqual(strippedNav.layout.navOrder, ["/agenda"]);
+    assert.ok(strippedNav.warnings.some((w) => w.includes("navOrder")));
     for (const bad of ["https://evil.example/", "//evil.example/x", "javascript:alert(1)", "/etc/passwd", "/api/plugins", "/deck/../secret", "/plugin/INVALID/x", ""]) {
       assert.equal(isAllowedPluginRoute(bad), false, `should reject route ${bad}`);
     }
@@ -243,7 +246,7 @@ describe("plugin layout sanitizer and CSS generator", () => {
   it("emits deterministic CSS and data attributes and merges layouts", () => {
     const merged = mergePluginLayouts([
       { sidebarPosition: "right", density: "compact", tokens: { "--primary": "#111111", "--card": "#222222" } },
-      { radius: "sharp", tokens: { "--primary": "#fafafa" }, navOrder: ["/stats", "/"] },
+      { radius: "sharp", tokens: { "--primary": "#fafafa" }, navOrder: ["/agenda", "/"] },
     ]);
     assert.deepEqual(merged.tokens, { "--primary": "#fafafa", "--card": "#222222" });
     const attrs = layoutDataAttributes(merged);
@@ -256,7 +259,7 @@ describe("plugin layout sanitizer and CSS generator", () => {
     const css = layoutToCss("demo", merged);
     assert.ok(css.includes('html:root[data-etude-ui-active="1"]'));
     assert.ok(css.indexOf("--card:") < css.indexOf("--primary:"));
-    assert.ok(css.includes('[data-nav-route="/stats"] { order: 1; }'));
+    assert.ok(css.includes('[data-nav-route="/agenda"] { order: 1; }'));
     assert.ok(css.includes('[data-nav-route="/"] { order: 2; }'));
   });
 });

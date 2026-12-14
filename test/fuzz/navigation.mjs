@@ -33,7 +33,7 @@ await runProfiles("navigation", async ({ width, phone, touch, page, site, record
       return "fold and reopen";
     }
     if (label === "More" && !phone) {
-      await page.getByRole("menuitem", { name: "Browse", exact: true }).waitFor();
+      await page.getByRole("menuitem", { name: "Agenda", exact: true }).waitFor();
       await page.keyboard.press("Escape");
       await page.getByRole("menu").waitFor({ state: "hidden" });
       return "open and dismiss More";

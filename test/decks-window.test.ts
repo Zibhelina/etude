@@ -50,6 +50,7 @@ const stubs: Record<string, string> = {
   "@/components/anki-import-button": "export const pickImportFiles = () => null",
   "@/components/archive-link": "export const ArchiveLink = () => null, useArchiveCount = () => 0",
   "@/components/deck-finder": "export const FINDER_KEY = '', openDeckFinder = () => null",
+  "@/components/flashcards-subpages": "export const FlashcardsSubpageStrip = () => null",
   "@/pages/archive": "export const ArchivePage = () => null",
   sonner: "export const toast = { success() {}, error(e) { throw Error(e) } }",
 };

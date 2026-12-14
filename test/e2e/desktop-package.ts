@@ -84,7 +84,8 @@ async function launch(again: boolean) {
     }
     const sidebar = page.locator("[data-shell-sidebar]");
     if (shots && !again) await page.screenshot({ path: join(shots, "start.png") });
-    await sidebar.getByRole("button", { name: "Browse", exact: true }).click();
+    await sidebar.getByRole("button", { name: "Decks", exact: true }).click();
+    await page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/browse"]').click();
     await page.locator('[data-item-row][data-id="qa-desktop"]').click();
     const editor = page.locator(".item-inspector:visible");
     const answer = editor.locator("[contenteditable=true]:visible").nth(1);

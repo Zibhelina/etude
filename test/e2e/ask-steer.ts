@@ -73,9 +73,9 @@ try {
   assert.ok(before.tabs.includes(ids.inside) && before.tabs.includes(ids.other), `both pages open: ${before.tabs}`);
   await shot("0-notebook-before");
 
-  // Off to Stats (full-width App Room) and back through the sidebar, then across a reload.
-  await page.getByRole("button", { name: "Stats", exact: true }).first().click();
-  await page.waitForURL(/\/stats/);
+  // Off to Agenda (full-width App Room) and back through the sidebar, then across a reload.
+  await page.getByRole("button", { name: "Agenda", exact: true }).first().click();
+  await page.waitForURL(/\/agenda/);
   await sleep(400);
   await page.getByRole("button", { name: "Notes", exact: true }).first().click();
   await page.locator("[data-pane] .note-title").first().waitFor();
@@ -109,12 +109,12 @@ try {
   assert.equal(await row(ids.inside).count(), 0, "the folder stayed folded while its page was edited");
   await shot("2-stays-folded");
   // …and after visiting another App Room and returning to the Workbench.
-  await page.getByRole("button", { name: "Stats", exact: true }).first().click();
-  await page.waitForURL(/\/stats/);
+  await page.getByRole("button", { name: "Agenda", exact: true }).first().click();
+  await page.waitForURL(/\/agenda/);
   await page.getByRole("button", { name: "Notes", exact: true }).first().click();
   await page.locator("[data-pane] .note-title").first().waitFor();
   await sleep(600);
-  assert.equal(await row(ids.inside).count(), 0, "still folded after a visit to Stats");
+  assert.equal(await row(ids.inside).count(), 0, "still folded after a visit to Agenda");
   // Going to another page and back to it shows it in the tree again.
   await row(ids.other).click();
   await sleep(300);

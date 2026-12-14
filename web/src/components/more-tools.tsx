@@ -27,7 +27,7 @@ export function useMoreTools(hidden: readonly SidebarRoute[], go: (route: Sideba
     return {
       id: route,
       label: labelKey ? t(labelKey) : label,
-      hint: route === "/agents" ? t("shell.more.assistant") : route === "/browse" ? t("shell.study.allCards") : null,
+      hint: route === "/agents" ? t("shell.more.assistant") : null,
       icon: route === "/notes" ? <NotesIcon className="size-5" /> : screenIcon(route, "size-5"),
       select: () => go(route),
     };

@@ -3577,12 +3577,43 @@ html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboa
 }
 html[data-device=phone] .browse-page { padding-inline: 20px; }
 html[data-device=phone] .browse-page[inert] { visibility: hidden; }
-html[data-device=phone] :is(.browse-page, .types-page) { padding-top: calc(8px + env(safe-area-inset-top)); }
-html[data-device=phone] :is(.browse-page, .types-page) [data-browse-nav] { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-:is(.browse-page, .types-page) [data-browse-nav] [role=tablist] { gap: 16px; margin: 0; padding: 0; background: none; }
-:is(.browse-page, .types-page) [data-browse-nav] button { min-height: 44px; font-weight: 510; }
-:is(.browse-page, .types-page) [data-browse-nav] [role=tab] { flex: auto; min-width: 44px; border-radius: 0; background: none; box-shadow: none; border-bottom: 2px solid transparent; }
-:is(.browse-page, .types-page) [data-browse-nav] [aria-selected=true] { border-color: var(--primary); }
+.lib-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+.lib-subnav-back,
+.lib-subnav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.lib-subnav-back { margin-inline-start: -11px; }
+.lib-subnav-links { margin-inline-end: -11px; }
+.lib-subnav .lib-subnav-links [data-ui="action"][data-variant="ghost"][aria-current="page"] {
+  background: color-mix(in oklab, var(--foreground) 7.5%, transparent);
+  color: var(--foreground);
+  font-weight: 560;
+}
+html[data-device="phone"] :is(.browse-page, .stats-page, .types-page) {
+  padding-top: calc(8px + env(safe-area-inset-top));
+}
+html[data-device="phone"] .lib-subnav {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--et-hairline);
+}
+html[data-device="phone"] .lib-subnav-links {
+  margin-inline: -11px 0;
+  gap: 4px;
+}
 html[data-device=phone] .browse-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; line-height: 1.4; }
 html[data-device=phone] .browse-entry { gap: 7px; }
 html[data-device=phone] .browse-search input, html[data-device=phone] .item-inspector :is(input, textarea) { font-size: 16px; }

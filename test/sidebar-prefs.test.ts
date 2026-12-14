@@ -85,7 +85,8 @@ describe("sidebar-prefs store", () => {
     syncSidebarPrefsFromStorage();
   });
 
-  it("starts with all 9 items visible, study mode, and /start home", () => {
+  it("starts with all 6 items visible, study mode, and /start home", () => {
+    assert.equal(SIDEBAR_ROUTES.length, 6);
     assert.equal(SIDEBAR_ROUTES[0], "/start");
     assert.deepEqual(getHiddenSidebarRoutes(), []);
     assert.deepEqual(getVisibleSidebarRoutes(), [...SIDEBAR_ROUTES]);
@@ -209,7 +210,7 @@ describe("sidebar-prefs store", () => {
     seedCompactNavigation(true);
     for (const edit of [
       () => setSidebarItemVisible("/market", false),
-      () => applySidebarItemsPatch({ hide: ["/types"] }),
+      () => applySidebarItemsPatch({ hide: ["/agenda"] }),
       () => setWorkspaceHome("/agents"),
       () => moveSidebarEntry("route:/notes", "route:/start"),
       () => addSidebarLabel("Library"),
@@ -259,11 +260,11 @@ describe("sidebar-prefs store", () => {
       assert.equal(calls, 1);
 
       // Toggle off another item and toggle back on.
-      assert.equal(toggleSidebarItem("/types"), true);
-      assert.deepEqual(getHiddenSidebarRoutes(), ["/types", "/market"]);
+      assert.equal(toggleSidebarItem("/agenda"), true);
+      assert.deepEqual(getHiddenSidebarRoutes(), ["/agenda", "/market"]);
       assert.equal(toggleSidebarItem("/market"), true);
-      assert.deepEqual(getHiddenSidebarRoutes(), ["/types"]);
-      assert.equal(toggleSidebarItem("/types"), true);
+      assert.deepEqual(getHiddenSidebarRoutes(), ["/agenda"]);
+      assert.equal(toggleSidebarItem("/agenda"), true);
       assert.deepEqual(getHiddenSidebarRoutes(), []);
       assert.equal(getWorkspaceMode(), "study");
     } finally {
@@ -299,7 +300,7 @@ describe("sidebar-prefs store", () => {
       study: { visible: [...SIDEBAR_ROUTES], home: "/start" },
       agents: { visible: ["/notes", "/agents"], home: "/agents" },
       calendar: { visible: ["/notes", "/agenda"], home: "/agenda" },
-      flashcards: { visible: ["/", "/browse", "/stats", "/market"], home: "/" },
+      flashcards: { visible: ["/", "/market"], home: "/" },
       notes: { visible: ["/notes"], home: "/notes" },
     };
 
@@ -329,7 +330,7 @@ describe("sidebar-prefs store", () => {
 
     // Toggling from scratch into flashcards preset snaps automatically.
     resetSidebarItems();
-    for (const r of ["/start", "/notes", "/agents", "/agenda", "/types"] as SidebarRoute[]) {
+    for (const r of ["/start", "/notes", "/agents", "/agenda"] as SidebarRoute[]) {
       setSidebarItemVisible(r, false);
     }
     assert.equal(getWorkspaceMode(), "flashcards");
@@ -352,21 +353,22 @@ describe("sidebar-prefs store", () => {
     assert.equal(setSidebarItemVisible("/start", false), true);
     assert.equal(getWorkspaceHome(), "/");
 
-    // From flashcards (visible: /, /browse, /stats, /market), hiding "/" falls back to "/browse".
+    // From flashcards (visible: /, /market), hiding "/" falls back to "/market".
     applyWorkspacePreset("flashcards");
     assert.equal(setSidebarItemVisible("/", false), true);
-    assert.equal(getWorkspaceHome(), "/browse");
+    assert.equal(getWorkspaceHome(), "/market");
 
     // setWorkspaceHome refuses hidden or unknown routes, accepts visible ones.
+    assert.equal(setSidebarItemVisible("/", true), true);
     assert.equal(setWorkspaceHome("/agents"), false);
     assert.equal(setWorkspaceHome("/bogus" as SidebarRoute), false);
-    assert.equal(setWorkspaceHome("/stats"), true);
-    assert.equal(getWorkspaceHome(), "/stats");
+    assert.equal(setWorkspaceHome("/"), true);
+    assert.equal(getWorkspaceHome(), "/");
   });
 
-  it("resets all 9 items, study mode, and /start home", () => {
+  it("resets all 6 items, study mode, and /start home", () => {
     applyWorkspacePreset("calendar");
-    setSidebarItemVisible("/stats", true);
+    setSidebarItemVisible("/market", true);
     assert.equal(getWorkspaceMode(), "custom");
     assert.equal(getWorkspaceHome(), "/agenda");
 
@@ -520,9 +522,9 @@ describe("sidebar-prefs store", () => {
       const findLabel = (id: string) =>
         getSidebarLayout().find((e): e is Extract<typeof e, { type: "label" }> => e.type === "label" && e.id === id);
 
-      // Add a label above /types and a spacer above /stats.
-      const lblId = addSidebarLabel("  Tools  ", "route:/types");
-      const spcId = addSidebarSpacer("route:/stats");
+      // Add a label above /market and a spacer above /agenda.
+      const lblId = addSidebarLabel("  Tools  ", "route:/market");
+      const spcId = addSidebarSpacer("route:/agenda");
       const entries = getSidebarLayout();
       assert.equal(findLabel(lblId)?.text, "Tools");
       assert.equal(entries.some((e) => e.type === "spacer" && e.id === spcId), true);
@@ -554,7 +556,7 @@ describe("sidebar-prefs store", () => {
       assert.deepEqual(getHiddenSidebarRoutes(), ["/market"]);
       assert.equal(store.getItem(SIDEBAR_LAYOUT_KEY), null);
 
-      addSidebarSpacer("route:/browse");
+      addSidebarSpacer("route:/agenda");
       assert.equal(isDefaultSidebarLayout(), false);
       resetSidebarItems();
       assert.equal(isDefaultSidebarLayout(), true);
@@ -590,5 +592,49 @@ describe("sidebar-prefs store", () => {
     assert.equal(layout[2]?.type === "spacer" && layout[2].id, "spc-1");
     assert.equal(layout.some((e) => e.type !== "route" && (e.id === "lbl-empty" || e.id.startsWith("route:"))), false);
     assert.equal(layout.filter((e) => e.type === "route").length, SIDEBAR_ROUTES.length);
+  });
+
+  it("migrates legacy /browse, /stats, and /types entries in localStorage cleanly without crashing", () => {
+    // Legacy hidden list containing removed Flashcards subpages strips them cleanly.
+    store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify(["/browse", "/stats", "/types", "/market"]));
+    store.setItem(WORKSPACE_HOME_KEY, "/stats");
+    store.setItem(
+      SIDEBAR_LAYOUT_KEY,
+      JSON.stringify([
+        { type: "label", id: "lbl-study", text: "Study" },
+        { type: "route", route: "/browse" },
+        { type: "route", route: "/stats" },
+        { type: "route", route: "/notes" },
+        { type: "spacer", id: "spc-1" },
+        { type: "route", route: "/types" },
+        { type: "route", route: "/" },
+      ]),
+    );
+    syncSidebarPrefsFromStorage();
+    assert.deepEqual(getHiddenSidebarRoutes(), ["/market"]);
+    assert.equal(getWorkspaceHome(), "/start");
+    const layout = getSidebarLayout();
+    assert.equal(layout.some((e) => e.type === "route" && (e.route as string) === "/browse"), false);
+    assert.equal(layout.some((e) => e.type === "route" && (e.route as string) === "/stats"), false);
+    assert.equal(layout.some((e) => e.type === "route" && (e.route as string) === "/types"), false);
+    assert.equal(layout.filter((e) => e.type === "route").length, SIDEBAR_ROUTES.length);
+    assert.equal(layout[0]?.type === "label" && layout[0].text, "Study");
+    assert.equal(layout[1]?.type === "route" && layout[1].route, "/notes");
+    assert.equal(layout[2]?.type === "spacer" && layout[2].id, "spc-1");
+    assert.equal(layout[3]?.type === "route" && layout[3].route, "/");
+
+    // Legacy flashcards preset hidden list (previously hid /types) still matches the flashcards preset.
+    store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify(["/start", "/notes", "/agents", "/agenda", "/types"]));
+    store.setItem(WORKSPACE_HOME_KEY, "/browse");
+    syncSidebarPrefsFromStorage();
+    assert.equal(getWorkspaceMode(), "flashcards");
+    assert.deepEqual(getVisibleSidebarRoutes().sort(), ["/", "/market"]);
+    assert.equal(getWorkspaceHome(), "/");
+
+    // Legacy /types home falls back cleanly to a visible canonical route.
+    store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify(["/start"]));
+    store.setItem(WORKSPACE_HOME_KEY, "/types");
+    syncSidebarPrefsFromStorage();
+    assert.equal(getWorkspaceHome(), "/");
   });
 });

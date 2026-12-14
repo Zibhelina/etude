@@ -20,6 +20,7 @@ import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
 import { DeckCounts, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { useI18n } from "@/lib/i18n";
 import { useDeckWindow, WindowedDeck } from "./decks-window";
+import { FlashcardsSubpageStrip } from "@/components/flashcards-subpages";
 
 export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 
@@ -363,6 +364,7 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   return (
     <Page className="flex max-w-[52rem] @container flex-col min-h-[calc(100dvh-3rem)]">
       <LibraryHeader onImport={reload} onNew={() => setCreating(true)} hasDecks={!!decks?.length} />
+      <FlashcardsSubpageStrip />
       {composer}
       {decks?.length === 0 && <EmptyDecks onMake={() => start()} onNew={() => setCreating(true)} onImport={pickImport} />}
       {!decks && <div className="et-shimmer h-36 rounded-xl" />}
@@ -548,7 +550,7 @@ function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(
   const pick = useImportPicker(onImport);
   const action = "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium transition-colors hover:bg-accent hover:text-foreground";
   return (
-    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <header className="mb-2.5 flex flex-wrap items-center justify-between gap-3">
       <h1 className="lib-title text-[2rem] leading-tight font-bold">{t("decks.common.decks")}</h1>
       {hasDecks && (
         <div className="flex items-center gap-1">

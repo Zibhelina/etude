@@ -70,14 +70,14 @@ async function review(width, height, touch) {
         if (out) await page.screenshot({ path: join(out, width + (reopen ? "-reopened.png" : "-reviewed.png")) });
         if (reopen) {
           // A populated gallery loads an offline card preview. Back must leave the gallery in one step.
-          await page.goto(server.origin + "/more");
-          const types = page.locator('[data-more-page] [data-more-action="/types"]');
+          await page.goto(server.origin + "/?library=1");
+          const types = page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/types"]');
           await activate(types);
           await page.waitForURL(server.origin + "/types");
           await page.frameLocator("iframe:visible").first().getByText(question, { exact: false }).first().waitFor();
           await page.goBack();
           await types.waitFor({ timeout: 3500 });
-          console.log(engine, width, "More → populated gallery → Back");
+          console.log(engine, width, "Decks → populated gallery → Back");
           for (const [route, expected] of [
             ["deck?name=My+cards", "Overview"],
             ["home?deck=My+cards", "Study queue"],

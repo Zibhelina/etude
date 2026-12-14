@@ -45,8 +45,11 @@ const ETUDIM_INTRO = `# Etudim — Etude Interactive Visual Engine
 
 Etudim is Etude's built-in visual runtime combining Manim-TS WebGL2 math scenes (\`manim\`, \`plane\`, \`surface3d\`, \`equation\`), auto-laid-out diagrams (\`tree\`, \`graph\`, \`trace\`, \`plot\`), and the frameless Notion × 3Blue1Brown \`.ew-*\` component kit with automatic dark/light theme sync.
 
+**The UI library is the foundation, not the ceiling:** keep \`.ew-frame\`, \`.ew-tabs\`, \`.ew-controls\`, \`.ew-props\`, \`.ew-caption\`, and \`var(--ew-*)\` tokens as your stable shell, and freely compose \`.ew-frame-stage\` with real maps, web photos/diagrams, generated images, procedural \`<canvas>\`/WebGL/shaders, or rendered video under exact vector overlays whenever pure UI/SVG primitives are not the best fit.
+
 **When to emit declarative \`\`\`widget JSON vs rendered HTML:**
 - **In Ask chat (default):** Validate your spec with \`etudim\` (\`action: "validate"\`) and emit a plain \`\`\`widget JSON fence directly. Etude mounts it natively with zero HTML boilerplate.
+- **For hybrid multi-layer scenes (maps, photos, generated art, procedural canvas/WebGL/video):** Keep the \`.ew-frame\` chrome and layer real/generated/procedural media (\`https:\`, \`data:\`, \`blob:\`) behind exact coordinate-locked SVG/Canvas overlays inside \`.ew-frame-stage\`.
 - **For reusable Notebook figures or custom JS scenes:** Call \`etudim\` with \`action: "render"\` and \`save_note: { title, parent? }\` (or \`etude etudim render --note "..."\`) to create a compact \`etude-hosted\` web file (\`kind: "web"\`) inside the collection that opens in Notebook tabs and page portals.
 - **For offline standalone exports (CLI only):** Pass \`mode: "standalone"\` to bundle the full \`.ew-*\` stylesheet and runtime into a single self-contained HTML file.`;
 

@@ -180,6 +180,17 @@ Widget UI Kit tokens (auto-switching dark / light):
 
 const COMPONENTS_SECTION = `## Frameless Editorial HTML Classes (\`.ew-*\`)
 
+**The UI library is the foundation, not the ceiling.** Keep \`.ew-frame\`, \`.ew-frame-head\`, \`.ew-tabs\`, \`.ew-controls\`, \`.ew-props\`, \`.ew-caption\`, and \`var(--ew-*)\` tokens as the consistent, theme-synced shell, and feel free to power \`.ew-frame-stage\` with whatever external or programmatic layer produces the clearest result.
+
+### Hybrid Multi-Layer Stages (Mixing Media & Procedural Engines)
+
+Never hand-draw fake continents, maps, real-world objects, hardware, or dense physical fields as guessed SVG \`<polygon>\` blobs. When a visual needs more than declarative specs or simple SVG primitives, compose \`.ew-frame-stage\` from real layers inside the stable \`.ew-frame\` chrome:
+- **Real maps & geography:** Use real cartography (e.g. Esri \`World_Dark_Gray_Base\` / \`World_Light_Gray_Base\` tiles cropped via exact Web Mercator, or \`d3-geo\` + Natural Earth TopoJSON) and project all nodes, labels, and great-circle geodesics through the exact same \`(lat, lon)\` transform.
+- **Web imagery & reference diagrams:** Embed real photos or schematics (\`img-src\` allows \`https:\`, \`data:\`, and \`blob:\`) inside a locked \`aspect-ratio\` stage with interactive SVG/HTML callout pins, zoom lenses, or toggles on top.
+- **Generated illustrations:** Use AI image generation for bespoke physical/organic/cutaway scenes (prompt for zero baked-in text and a uniform backdrop, extract a clean transparent WebP cutout when helpful so it floats across dark and light themes, measure layer pixel boundaries programmatically, and render all labels and arrows in crisp vector/Computer Modern on top).
+- **Procedural & programmatic renders:** Pair HTML5 \`<canvas>\` simulations, WebGL/GLSL shaders, Three.js scenes, rasterized scientific plots, or pre-rendered Manim \`<video>\` clips (\`media-src\` allows \`https:\`, \`data:\`, \`blob:\`) with live \`.ew-controls\` sliders, tabs, and readouts.
+- **Theme & legibility over rich stages:** Listen to \`data-etude-scheme\` / \`"etude:theme"\` to swap dark/light basemaps or framing, compress embedded rasters (WebP/JPEG \`<= 2x\` display width as \`data:\` URLs for offline reliability), and give overlaid SVG labels a \`paint-order: stroke\` halo using \`var(--ew-halo)\` so text stays crisp over detailed backgrounds.
+
 Default frameless layout (preferred whenever custom HTML/JS is needed):
 - \`.ew-frame\` — seamless full-width (\`width: 100%\`) transparent container
 - \`.ew-frame-head\` — quiet top bar with \`.ew-frame-titles\` (\`.ew-frame-title\` + optional \`.ew-frame-sub\`) on the left and \`.ew-frame-meta\` or \`.ew-tabs\` on the right

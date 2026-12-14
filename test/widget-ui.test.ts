@@ -53,6 +53,8 @@ test("widgetUiGuide covers declarative specs, typography contract, tokens, compo
 
   const components = widgetUiGuide("components");
   assert.match(components, /Frameless Editorial HTML Classes/);
+  assert.match(components, /foundation, not the ceiling/);
+  assert.match(components, /Hybrid Multi-Layer Stages/);
   assert.match(components, /\.ew-frame/);
   assert.match(components, /\.ew-props/);
   assert.match(components, /\.ew-slider-row/);
@@ -88,6 +90,7 @@ test("showGuide advertises zero-setup declarative specs, built-in Widget UI Kit,
     assert.match(guide, /\.ew-math/);
     assert.match(guide, /\.ew-var/);
     assert.match(guide, /\.ew-tuple/);
+    assert.match(guide, /foundation, not the ceiling/);
     assert.match(guide, /\bwidget_ui\b/);
     assert.match(guide, /etude_help/);
     assert.doesNotMatch(guide, /makes the one main button green/);

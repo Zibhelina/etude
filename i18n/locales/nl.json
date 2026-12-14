@@ -4208,6 +4208,8 @@
   "agent.profileUnavailable": "{note}. Kies hierboven iemand anders of open Etude op die computer.",
   "agent.action.undo": "Ongedaan maken",
   "agent.panel.ariaLabel": "Vraag Etude",
+  "agent.panel.moveLeft": "Chat naar links verplaatsen",
+  "agent.panel.moveRight": "Chat naar rechts verplaatsen",
   "agent.notConfigured.title": "Stel eerst een AI-aanbieder in",
   "agent.notConfigured.body": "Vraag Etude gebruikt het model dat je in Instellingen koppelt: je ChatGPT-abonnement, een API-sleutel of een lokale server.",
   "agent.launcher.hiddenToast": "Vraag-knop verborgen",

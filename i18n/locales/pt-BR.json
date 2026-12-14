@@ -3711,6 +3711,8 @@
   "agent.profileUnavailable": "{note}. Escolha outro assistente acima ou abra o Etude naquele computador.",
   "agent.action.undo": "Desfazer",
   "agent.panel.ariaLabel": "Perguntar ao Etude",
+  "agent.panel.moveLeft": "Mover chat para a esquerda",
+  "agent.panel.moveRight": "Mover chat para a direita",
   "agent.notConfigured.title": "Configure um provedor de IA primeiro",
   "agent.notConfigured.body": "Perguntar ao Etude usa o modelo que você conecta em Configurações: seu plano do ChatGPT, uma chave de API ou um servidor local.",
   "agent.launcher.hiddenToast": "Botão de perguntas oculto",

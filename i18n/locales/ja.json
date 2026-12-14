@@ -3978,6 +3978,8 @@
   "agent.profileUnavailable": "{note}。上で別の相手を選ぶか、そのコンピューターで Etude を開いてください。",
   "agent.action.undo": "元に戻す",
   "agent.panel.ariaLabel": "Etudeに質問",
+  "agent.panel.moveLeft": "チャットを左へ移動",
+  "agent.panel.moveRight": "チャットを右へ移動",
   "agent.notConfigured.title": "まず AI プロバイダーを設定してください",
   "agent.notConfigured.body": "「Etudeに質問」では、設定で接続したモデル（ChatGPT プラン、API キー、またはローカルサーバー）を使用します。",
   "agent.launcher.hiddenToast": "質問ボタンを非表示にしました",

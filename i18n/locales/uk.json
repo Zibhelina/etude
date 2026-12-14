@@ -4668,6 +4668,8 @@
   "agent.profileUnavailable": "{note}. Оберіть когось іншого вище або відкрийте Etude на тому комп’ютері.",
   "agent.action.undo": "Скасувати",
   "agent.panel.ariaLabel": "Запитати Etude",
+  "agent.panel.moveLeft": "Перемістити чат ліворуч",
+  "agent.panel.moveRight": "Перемістити чат праворуч",
   "agent.notConfigured.title": "Спершу налаштуйте ШІ-провайдера",
   "agent.notConfigured.body": "«Запитати Etude» використовує модель, яку ви підключите в Налаштуваннях: ваш тариф ChatGPT, ключ API або локальний сервер.",
   "agent.launcher.hiddenToast": "Кнопку «Запитати» приховано",

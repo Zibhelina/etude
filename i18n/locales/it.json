@@ -4438,6 +4438,8 @@
   "agent.profileUnavailable": "{note}. Scegli qualcun altro qui sopra oppure apri Etude su quel computer.",
   "agent.action.undo": "Annulla",
   "agent.panel.ariaLabel": "Chiedi a Etude",
+  "agent.panel.moveLeft": "Sposta la chat a sinistra",
+  "agent.panel.moveRight": "Sposta la chat a destra",
   "agent.notConfigured.title": "Configura prima un provider IA",
   "agent.notConfigured.body": "Chiedi a Etude usa il modello collegato in Impostazioni: il tuo piano ChatGPT, una chiave API o un server locale.",
   "agent.launcher.hiddenToast": "Pulsante Chiedi nascosto",

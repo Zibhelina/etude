@@ -4208,6 +4208,8 @@
   "agent.profileUnavailable": "{note}. Pick someone else above, or open Etude on that computer.",
   "agent.action.undo": "Undo",
   "agent.panel.ariaLabel": "Ask Etude",
+  "agent.panel.moveLeft": "Move chat to left",
+  "agent.panel.moveRight": "Move chat to right",
   "agent.notConfigured.title": "Set up an AI provider first",
   "agent.notConfigured.body": "Ask Etude uses the model you connect in Settings: your ChatGPT plan, an API key, or a local server.",
   "agent.launcher.hiddenToast": "Ask button hidden",

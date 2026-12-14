@@ -3978,6 +3978,8 @@
   "agent.profileUnavailable": "{note}. Chọn trợ lý khác ở trên hoặc mở Etude trên máy tính đó.",
   "agent.action.undo": "Hoàn tác",
   "agent.panel.ariaLabel": "Hỏi Etude",
+  "agent.panel.moveLeft": "Chuyển trò chuyện sang trái",
+  "agent.panel.moveRight": "Chuyển trò chuyện sang phải",
   "agent.notConfigured.title": "Thiết lập nhà cung cấp AI trước",
   "agent.notConfigured.body": "Hỏi Etude sử dụng mô hình bạn kết nối trong Cài đặt: gói ChatGPT của bạn, khóa API hoặc máy chủ cục bộ.",
   "agent.launcher.hiddenToast": "Đã ẩn nút Hỏi",

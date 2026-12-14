@@ -4438,6 +4438,8 @@
   "agent.profileUnavailable": "{note}. Choisissez un autre profil ci-dessus ou ouvrez Etude sur cet ordinateur.",
   "agent.action.undo": "Annuler",
   "agent.panel.ariaLabel": "Demander à Etude",
+  "agent.panel.moveLeft": "Déplacer le chat à gauche",
+  "agent.panel.moveRight": "Déplacer le chat à droite",
   "agent.notConfigured.title": "Configurez d’abord un fournisseur d’IA",
   "agent.notConfigured.body": "Demander à Etude utilise le modèle que vous connectez dans les Paramètres : votre abonnement ChatGPT, une clé API ou un serveur local.",
   "agent.launcher.hiddenToast": "Bouton Demander masqué",

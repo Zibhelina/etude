@@ -4208,6 +4208,8 @@
   "agent.profileUnavailable": "{note}. Yukarıdan başka birini seçin veya o bilgisayarda Etude'ü açın.",
   "agent.action.undo": "Geri al",
   "agent.panel.ariaLabel": "Etude'e Sor",
+  "agent.panel.moveLeft": "Sohbeti sola taşı",
+  "agent.panel.moveRight": "Sohbeti sağa taşı",
   "agent.notConfigured.title": "Önce bir yapay zeka sağlayıcısı ayarlayın",
   "agent.notConfigured.body": "Etude'e Sor, Ayarlar'da bağladığınız modeli kullanır: ChatGPT planınız, bir API anahtarı veya yerel bir sunucu.",
   "agent.launcher.hiddenToast": "Sor düğmesi gizlendi",

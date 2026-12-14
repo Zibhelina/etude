@@ -17504,6 +17504,16 @@
     "description": "Accessible complementary landmark label for the Ask Etude side panel.",
     "kind": "aria"
   },
+  "agent.panel.moveLeft": {
+    "description": "Tooltip and aria-label for swapping the Ask side panel to the left side of the workspace.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "agent.panel.moveRight": {
+    "description": "Tooltip and aria-label for swapping the Ask side panel back to the right side of the workspace.",
+    "kind": "button",
+    "maxChars": 28
+  },
   "agent.notConfigured.title": {
     "description": "Heading in the Ask side panel when no AI provider has been configured yet.",
     "kind": "heading"

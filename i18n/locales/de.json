@@ -4208,6 +4208,8 @@
   "agent.profileUnavailable": "{note}. Wähle oben jemand anderen aus oder öffne Etude auf diesem Computer.",
   "agent.action.undo": "Rückgängig",
   "agent.panel.ariaLabel": "Frag Etude",
+  "agent.panel.moveLeft": "Chat nach links verschieben",
+  "agent.panel.moveRight": "Chat nach rechts verschieben",
   "agent.notConfigured.title": "Richte zuerst einen KI-Anbieter ein",
   "agent.notConfigured.body": "Frag Etude nutzt das Modell, das du in den Einstellungen verbindest: deinen ChatGPT-Tarif, einen API-Schlüssel oder einen lokalen Server.",
   "agent.launcher.hiddenToast": "„Frag“-Button ausgeblendet",

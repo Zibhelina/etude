@@ -4668,6 +4668,8 @@
   "agent.profileUnavailable": "{note}. Wybierz kogoś innego powyżej albo otwórz Etude na tamtym komputerze.",
   "agent.action.undo": "Cofnij",
   "agent.panel.ariaLabel": "Zapytaj Etude",
+  "agent.panel.moveLeft": "Przenieś czat na lewo",
+  "agent.panel.moveRight": "Przenieś czat na prawo",
   "agent.notConfigured.title": "Najpierw skonfiguruj dostawcę AI",
   "agent.notConfigured.body": "Zapytaj Etude korzysta z modelu podłączonego w Ustawieniach: twojego planu ChatGPT, klucza API lub lokalnego serwera.",
   "agent.launcher.hiddenToast": "Ukryto przycisk Zapytaj",

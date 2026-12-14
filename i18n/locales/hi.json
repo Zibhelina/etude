@@ -4208,6 +4208,8 @@
   "agent.profileUnavailable": "{note}। ऊपर से किसी और को चुनें, या उस कंप्यूटर पर Etude खोलें।",
   "agent.action.undo": "पूर्ववत करें",
   "agent.panel.ariaLabel": "Ask Etude",
+  "agent.panel.moveLeft": "चैट बाईं ओर ले जाएँ",
+  "agent.panel.moveRight": "चैट दाईं ओर ले जाएँ",
   "agent.notConfigured.title": "पहले कोई AI प्रदाता सेट अप करें",
   "agent.notConfigured.body": "Ask Etude उस मॉडल का उपयोग करता है जिसे आप सेटिंग्स में जोड़ते हैं: आपका ChatGPT प्लान, कोई API कुंजी, या कोई स्थानीय सर्वर।",
   "agent.launcher.hiddenToast": "Ask बटन छिपाया गया",

@@ -3978,6 +3978,8 @@
   "agent.profileUnavailable": "{note}. Pilih yang lain di atas, atau buka Etude di komputer tersebut.",
   "agent.action.undo": "Urungkan",
   "agent.panel.ariaLabel": "Tanya Etude",
+  "agent.panel.moveLeft": "Pindahkan chat ke kiri",
+  "agent.panel.moveRight": "Pindahkan chat ke kanan",
   "agent.notConfigured.title": "Siapkan penyedia AI terlebih dahulu",
   "agent.notConfigured.body": "Tanya Etude menggunakan model yang Anda hubungkan di Pengaturan: paket ChatGPT Anda, kunci API, atau server lokal.",
   "agent.launcher.hiddenToast": "Tombol Tanya disembunyikan",

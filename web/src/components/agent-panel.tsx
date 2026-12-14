@@ -15,7 +15,7 @@ import {
   type ActiveRecording,
 } from "@/lib/voice-dictation";
 import { localizedModelControl } from "@/lib/agent-control-labels";
-import { ArrowUp, ChevronLeft, ChevronsRight, CornerDownRight, CornerUpRight, Loader2, Maximize2, Mic, Minimize2, Plus, Square, X } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, ChevronLeft, ChevronsLeft, ChevronsRight, CornerDownRight, CornerUpRight, Loader2, Maximize2, Mic, Minimize2, Plus, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -40,11 +40,10 @@ import { useNarrow, usePhone } from "@/lib/device";
 import { track, trackEvent } from "@/lib/telemetry";
 import { useFunMode } from "@/lib/fun";
 import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
-import { AgentAvatar, AgentSwitcher, openAgentSettings } from "@/components/agent-avatar";
+import { AgentSwitcher, openAgentSettings } from "@/components/agent-avatar";
 import { currentView, look } from "@/lib/screen";
 import { LaunchpadAgents } from "@/components/local-agents";
 import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-consent";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { PointMenu } from "@/components/point-menu";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { SidebarIcon } from "@/components/sidebar-icon";
@@ -62,19 +61,18 @@ import {
   ASK_EVENT,
   ASK_PREFILL_EVENT,
   chatToPanel,
-  clearAsked,
   clearAskedPrefill,
   peekAsked,
   peekAskedPrefill,
   TAB_PREFILL_EVENT,
   takeAsked,
   takeAskedPrefill,
+  type AgentPanelSide,
 } from "@/lib/agent-events";
 import { t, useI18n } from "@/lib/i18n";
 import {
   askName,
   CONV_KEY,
-  MAX_TABS,
   openAiSettings,
   pageLabel,
   panelWidth,
@@ -201,12 +199,12 @@ function useVisualViewport(enabled: boolean) {
   return vv;
 }
 
-/** Round 36 px header button, the same as the mini chat's. */
-function RoundButton({ label, tip, onClick, disabled, children }: { label: string; tip?: React.ReactNode; onClick?(): void; disabled?: boolean; children: React.ReactNode }) {
+/** Round 32 px header button, matching the sidebar icon toggle. */
+function RoundButton({ label, tip, onClick, disabled, children, ...rest }: { label: string; tip?: React.ReactNode; onClick?(): void; disabled?: boolean; children: React.ReactNode } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "disabled" | "aria-label" | "children">) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[17px]">
+        <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[17px]" {...rest}>
           {children}
         </button>
       </TooltipTrigger>
@@ -1465,288 +1463,111 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
   );
 }
 
-/** The side panel: chats in tabs. Each tab is a chat of its own, and they can all be working at once. */
-export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, closing = false, animateOpen = true, presenceProps }: { width: number; setWidth(w: number): void; onClose(): void; onChanged(final: boolean): void; /** Who the tab in front is with. */ onProfile?(id: string): void; closing?: boolean; animateOpen?: boolean; presenceProps?: PresenceProps }) {
+/** The side panel: one live chat beside the active screen, with its own chat sidebar at the top and left/right side swapping. */
+export function AgentPanel({
+  width,
+  setWidth,
+  side = "right",
+  onToggleSide,
+  onClose,
+  onChanged,
+  onProfile,
+  closing = false,
+  animateOpen = true,
+  presenceProps,
+}: {
+  width: number;
+  setWidth(w: number): void;
+  side?: AgentPanelSide;
+  onToggleSide?(): void;
+  onClose(): void;
+  onChanged(final: boolean): void;
+  /** Who the chat in front is with. */
+  onProfile?(id: string): void;
+  closing?: boolean;
+  animateOpen?: boolean;
+  presenceProps?: PresenceProps;
+}) {
   const { t } = useI18n();
   const phone = usePhone();
   const closingRef = useRef(closing);
   closingRef.current = closing;
-  // The tab made for what another screen asked (askEtude).
+  // The chat instance made for what another screen asked (askEtude / prefillAskEtude).
   const askTab = useRef<string | null>(null);
-  const [state, setState] = useState(() => {
+  const [tab, setTab] = useState<PanelTab>(() => {
     const s = savedTabs();
+    const cur = s.tabs.find((item) => item.key === s.active) ?? s.tabs[0];
     const pendingAsk = peekAsked();
     const pendingPrefill = peekAskedPrefill();
     if (pendingAsk != null || pendingPrefill != null) {
       const targetConv = pendingPrefill?.convId ?? null;
-      const cur = s.tabs.find((tab) => tab.key === s.active)!;
       if (targetConv) {
-        const existing = s.tabs.find((tab) => tab.conv === targetConv);
-        if (existing) {
-          s.active = existing.key;
-          askTab.current = s.active;
-        } else if (!cur.conv) {
-          cur.conv = targetConv;
-          s.active = cur.key;
-          askTab.current = s.active;
-        } else if (s.tabs.length >= MAX_TABS) {
-          clearAsked();
-          clearAskedPrefill();
-          queueMicrotask(() => toast(t("agent.tabs.limitToast")));
-        } else {
-          s.tabs.push({ key: tabKey(), conv: targetConv });
-          s.active = s.tabs[s.tabs.length - 1].key;
-          askTab.current = s.active;
-        }
-      } else if (cur.conv) {
-        if (s.tabs.length >= MAX_TABS) {
-          clearAsked();
-          clearAskedPrefill();
-          queueMicrotask(() => toast(t("agent.tabs.limitToast")));
-        } else {
-          s.tabs.push({ key: tabKey(), conv: null });
-          s.active = s.tabs[s.tabs.length - 1].key;
-          askTab.current = s.active;
-        }
-      } else {
-        askTab.current = s.active;
+        const next = cur.conv === targetConv ? cur : { key: tabKey(), conv: targetConv };
+        askTab.current = next.key;
+        return next;
       }
+      const next = !cur.conv ? cur : { key: tabKey(), conv: null };
+      askTab.current = next.key;
+      return next;
     }
-    return s;
+    return cur;
   });
-  const { tabs, active } = state;
-  const [metas, setMetas] = useState<Record<string, TabMeta>>({});
-  const [unread, setUnread] = useState<Record<string, boolean>>({});
-  // Lazy-mount restored tabs: mount active tab immediately, and mount inactive tabs only on first visit or if actively streaming on server.
-  const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set([state.active]));
-  useEffect(() => {
-    setMountedTabs((prev) => {
-      const alive = new Set(tabs.map((t) => t.key));
-      let next: Set<string> | null = null;
-      if (!prev.has(active)) {
-        next = new Set(prev);
-        next.add(active);
-      }
-      for (const k of prev) {
-        if (!alive.has(k)) {
-          next ??= new Set(prev);
-          next.delete(k);
-        }
-      }
-      return next ?? prev;
-    });
-  }, [active, tabs]);
-  const mountedTabsRef = useRef(mountedTabs);
-  mountedTabsRef.current = mountedTabs;
-  // Hydrate tab strip titles/icons for unmounted restored tabs via one shared list call, auto-mounting any actively running turn.
-  const hydratedTabConvs = useRef(new Set<string>());
-  useEffect(() => {
-    const pending = tabs.filter((t) => t.conv && !mountedTabs.has(t.key) && !hydratedTabConvs.current.has(t.conv));
-    if (!pending.length) return;
-    let alive = true;
-    void agentApi.list().then((res) => {
-      if (!alive) return;
-      const byId = new Map(res.conversations.map((c) => [c.id, c]));
-      const runningSet = new Set(res.running);
-      const runningKeys: string[] = [];
-      const metaPatch: Record<string, TabMeta> = {};
-      for (const tab of pending) {
-        if (!tab.conv) continue;
-        hydratedTabConvs.current.add(tab.conv);
-        const info = byId.get(tab.conv);
-        if (!info) continue;
-        const isRunning = runningSet.has(info.id);
-        metaPatch[tab.key] = { title: info.title || "", profile: info.profile || "", busy: isRunning };
-        if (isRunning) runningKeys.push(tab.key);
-      }
-      if (Object.keys(metaPatch).length) {
-        setMetas((m) => ({ ...metaPatch, ...m }));
-      }
-      if (runningKeys.length) {
-        setMountedTabs((prev) => {
-          const next = new Set(prev);
-          for (const k of runningKeys) next.add(k);
-          return next;
-        });
-      }
-    }).catch(() => {});
-    return () => { alive = false; };
-  }, [tabs, mountedTabs]);
-  const profiles = useAgentProfiles();
-  const strip = useRef<HTMLDivElement>(null);
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const pendingResetRef = useRef<string | null>(null);
+  const [meta, setMeta] = useState<TabMeta | null>(null);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   useEffect(() => {
-    if (pendingResetRef.current) return;
-    localStorage.setItem(TABS_KEY, JSON.stringify(state));
-    const conv = tabs.find((t) => t.key === active)?.conv;
-    if (conv) localStorage.setItem(CONV_KEY, conv);
+    localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: [tab], active: tab.key }));
+    if (tab.conv) localStorage.setItem(CONV_KEY, tab.conv);
     else localStorage.removeItem(CONV_KEY);
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab]);
 
-  const withNow = metas[active]?.profile;
+  const withNow = meta?.profile;
   useEffect(() => {
     if (withNow) onProfile?.(withNow);
   }, [withNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const show = useCallback((key: string) => {
-    setState((s) => (s.active === key ? s : { ...s, active: key }));
-    setUnread((u) => (u[key] ? { ...u, [key]: false } : u));
-  }, []);
-  const add = useCallback((ask = false) => {
-    const curTabs = tabsRef.current;
-    const cur = curTabs.find((tab) => tab.key === activeRef.current);
-    if (!(cur && !cur.conv && ask) && curTabs.length >= MAX_TABS) {
-      if (ask) {
-        clearAsked();
-        clearAskedPrefill();
-      }
-      toast(t("agent.tabs.limitToast"));
-      return;
-    }
-    setState((s) => {
-      // An empty tab that's already there is the new chat.
-      const c = s.tabs.find((tab) => tab.key === s.active);
+  const startFreshChat = useCallback((ask = false, conv: string | null = null) => {
+    setTab((cur) => {
+      if (!ask && !conv && !cur.conv) return cur;
       const key = tabKey();
-      if (c && !c.conv && ask) {
-        askTab.current = key;
-        return { tabs: s.tabs.map((tab) => (tab === c ? { key, conv: null } : tab)), active: key };
-      }
-      if (s.tabs.length >= MAX_TABS) {
-        if (ask) {
-          clearAsked();
-          clearAskedPrefill();
-        }
-        return s;
-      }
       if (ask) askTab.current = key;
-      return { tabs: [...s.tabs, { key, conv: null }], active: key };
-    });
-  }, [t]);
-  const close = useCallback((key: string) => {
-    setState((s) => {
-      const i = s.tabs.findIndex((t) => t.key === key);
-      if (i < 0) return s;
-      const left = s.tabs.filter((t) => t.key !== key);
-      if (!left.length) {
-        const fresh = { key: tabKey(), conv: null };
-        return { tabs: [fresh], active: fresh.key };
-      }
-      return { tabs: left, active: s.active === key ? left[Math.min(i, left.length - 1)].key : s.active };
-    });
-    setMetas(({ [key]: _, ...m }) => m);
-  }, []);
-  // Closed by hand (×, middle click, the menu, Alt+W): the only tab left takes the panel with it, like a window's
-  // last tab. The panel opens again on a blank chat. A chat that leaves for the Notebook keeps the panel open.
-  const closeByHand = (key: string) => {
-    if (closingRef.current) return;
-    const last = tabsRef.current.length <= 1 && tabsRef.current[0]?.key === key;
-    if (last) {
-      // Keep the closing tab intact while the panel slides out instead of flashing a fresh blank greeting mid-exit.
-      pendingResetRef.current = key;
-      const fresh = { key: tabKey(), conv: null };
-      localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: [fresh], active: fresh.key }));
-      localStorage.removeItem(CONV_KEY);
-      onClose();
-      return;
-    }
-    close(key);
-  };
-  // If the user reopens the panel before the slide-out finishes unmounting it, complete the deferred reset now.
-  useEffect(() => {
-    if (!closing && pendingResetRef.current) {
-      const key = pendingResetRef.current;
-      pendingResetRef.current = null;
-      close(key);
-    }
-  }, [closing, close]);
-  const byHand = useRef(closeByHand);
-  byHand.current = closeByHand;
-  const onConv = useCallback((key: string, conv: string | null) => setState((s) => (s.tabs.some((t) => t.key === key && t.conv !== conv) ? { ...s, tabs: s.tabs.map((t) => (t.key === key ? { ...t, conv } : t)) } : s)), []);
-  const onMeta = useCallback((key: string, meta: TabMeta) => {
-    setMetas((m) => {
-      // A reply that finished behind another tab leaves a dot on its tab.
-      if (m[key]?.busy && !meta.busy && activeRef.current !== key) setUnread((u) => ({ ...u, [key]: true }));
-      return { ...m, [key]: meta };
+      return { key, conv };
     });
   }, []);
-  const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
-  const onPick = useCallback((conv: string) => {
-    const has = tabsRef.current.find((t) => t.conv === conv);
-    if (has) show(has.key);
-    return !!has;
-  }, [show]);
-  /** A chat from the sidebar in a tab of its own (the one that has it already comes forward). */
-  const openInTab = useCallback((conv: string) => {
-    if (onPick(conv)) return;
-    setState((s) => {
-      if (s.tabs.length >= MAX_TABS) {
-        toast(t("agent.tabs.limitToast"));
-        return s;
-      }
-      const key = tabKey();
-      return { tabs: [...s.tabs, { key, conv }], active: key };
-    });
-  }, [onPick]);
-  // A chat deleted in one tab closes in the others.
-  const onDeleted = useCallback((conv: string) => setState((s) => (s.tabs.some((t) => t.conv === conv) ? { ...s, tabs: s.tabs.map((t) => (t.conv === conv ? { key: tabKey(), conv: null } : t)) } : s)), []);
 
-  // A chat coming back from the Notebook is a tab here again.
+  const onConv = useCallback((key: string, conv: string | null) => {
+    setTab((cur) => (cur.key === key && cur.conv !== conv ? { ...cur, conv } : cur));
+  }, []);
+  const onMeta = useCallback((key: string, next: TabMeta) => {
+    if (tabRef.current.key === key) setMeta(next);
+  }, []);
+  const onPick = useCallback(() => false, []);
+  const onDeleted = useCallback((conv: string) => {
+    setTab((cur) => (cur.conv === conv ? { key: tabKey(), conv: null } : cur));
+  }, []);
+
+  // A chat coming back from Etudex opens directly in the side panel.
   useEffect(() => {
     registerPanel({
-      take: (chat) =>
-        setState((s) => {
-          if (s.tabs.some((t) => t.key === chat.key)) return { ...s, active: chat.key };
-          const blank = s.tabs.length === 1 && !s.tabs[0].conv;
-          return { tabs: [...(blank ? [] : s.tabs), { key: chat.key, conv: chat.conv }], active: chat.key };
-        }),
+      take: (chat) => setTab({ key: chat.key, conv: chat.conv }),
     });
     return () => registerPanel(null);
   }, []);
-  /** A tab leaves for the Notebook: dragged onto a pane there, or opened as a page from its menu. */
-  const metasRef = useRef(metas);
-  metasRef.current = metas;
-  const startDrag = (t: PanelTab, e: React.PointerEvent) => {
-    if (phone || e.button !== 0) return;
-    etudexSide()?.dragIn({ key: t.key, conv: t.conv }, metasRef.current[t.key], e, () => close(t.key));
-  };
-  const openAsPage = (t: PanelTab) => {
-    const chat = { key: t.key, conv: t.conv };
-    const ex = etudexSide();
-    if (ex) ex.open(chat, metasRef.current[t.key]);
-    else {
-      dock.addWaiting(chat, metasRef.current[t.key]);
-      navigate("/agents", { top: true });
-    }
-    close(t.key);
-  };
 
-  // Something asked or prefilled from another screen while the panel is open: a tab of its own (or focus existing chat).
+  // Something asked or prefilled from another screen while the panel is open.
   useEffect(() => {
-    const h = () => peekAsked() != null && add(true);
+    const h = () => peekAsked() != null && startFreshChat(true, null);
     const hp = () => {
       const pendingPrefill = peekAskedPrefill();
       if (!pendingPrefill) return;
-      if (pendingPrefill.convId) {
-        const target = pendingPrefill.convId;
-        const existing = tabsRef.current.find((tab) => tab.conv === target);
-        if (existing) {
-          const prefillText = pendingPrefill.text;
-          clearAskedPrefill();
-          if (mountedTabsRef.current.has(existing.key)) {
-            show(existing.key);
-            window.dispatchEvent(new CustomEvent(TAB_PREFILL_EVENT, { detail: { key: existing.key, text: prefillText } }));
-          } else {
-            pendingTabPrefills.set(existing.key, prefillText);
-            show(existing.key);
-          }
-          return;
-        }
+      if (pendingPrefill.convId && tabRef.current.conv === pendingPrefill.convId) {
+        const prefillText = pendingPrefill.text;
+        clearAskedPrefill();
+        window.dispatchEvent(new CustomEvent(TAB_PREFILL_EVENT, { detail: { key: tabRef.current.key, text: prefillText } }));
+        return;
       }
-      add(true);
+      startFreshChat(true, pendingPrefill.convId ?? null);
     };
     window.addEventListener(ASK_EVENT, h);
     window.addEventListener(ASK_PREFILL_EVENT, hp);
@@ -1754,42 +1575,34 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
       window.removeEventListener(ASK_EVENT, h);
       window.removeEventListener(ASK_PREFILL_EVENT, hp);
     };
-  }, [add, show]);
+  }, [startFreshChat]);
 
-  // Alt+1…9 picks a tab, Alt+T opens one, Alt+W closes the one in front. Ctrl+T / Ctrl+W do the same when you're in
-  // the panel, or on a screen with no tabs of its own (everything but the Notebook).
+  // Alt+T / Ctrl+T starts a fresh chat; Alt+W / Ctrl+W closes the panel when inside Ask.
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (closingRef.current) return;
       const k = tabShortcut(e);
       if (k && (inAskPanel() || !isWorkbenchPath(appPath()))) {
-        e.preventDefault();
-        if (k === "new") add();
-        else if (k === "close") byHand.current(activeRef.current);
-        else {
-          const list = tabsRef.current;
-          const target = k.pick === 9 ? list[list.length - 1] : list[k.pick - 1];
-          if (target) show(target.key);
+        if (k === "new") {
+          e.preventDefault();
+          startFreshChat(false, null);
+        } else if (k === "close") {
+          e.preventDefault();
+          onClose();
         }
         return;
       }
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const n = /^Digit([1-9])$/.exec(e.code)?.[1];
-      if (n && tabsRef.current[Number(n) - 1]) show(tabsRef.current[Number(n) - 1].key);
-      else if (e.code === "KeyT") add();
-      else if (e.code === "KeyW") byHand.current(activeRef.current);
+      if (e.code === "KeyT") startFreshChat(false, null);
+      else if (e.code === "KeyW") onClose();
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [show, add, close]);
+  }, [startFreshChat, onClose]);
 
-  useEffect(() => {
-    strip.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [active, tabs.length]);
-
-  // Desktop resize from the left edge, rAF-coalesced directly on DOM with zero App re-renders or localStorage writes during drag.
+  // Desktop resize from the inner edge, rAF-coalesced directly on DOM with zero App re-renders or localStorage writes during drag.
   const [resizing, setResizing] = useState(false);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const panelBodyRef = useRef<HTMLDivElement>(null);
@@ -1812,12 +1625,15 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
       if (dockedDesktop && panel.current) {
         panel.current.style.setProperty("--ap-w", `${w}px`);
         const shellRoot = panel.current.closest<HTMLElement>("[data-shell-root]");
-        if (shellRoot) shellRoot.style.setProperty("--agent-offset", `${w}px`);
+        if (shellRoot) {
+          shellRoot.style.setProperty("--agent-offset", side === "right" ? `${w}px` : "0px");
+          shellRoot.style.setProperty("--agent-left-offset", side === "left" ? `${w}px` : "0px");
+        }
       } else if (cramped && panelBodyRef.current) {
         panelBodyRef.current.style.width = `${w}px`;
       }
     },
-    [dockedDesktop, cramped],
+    [dockedDesktop, cramped, side],
   );
 
   const startResize = (e: React.PointerEvent) => {
@@ -1827,7 +1643,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     const stop = startDragResize({
       startCoord: e.clientX,
       startSize: shown,
-      direction: -1,
+      direction: side === "left" ? 1 : -1,
       clamp: (raw) => panelWidth(raw, roomRef.current),
       cursor: "col-resize",
       onFrame: applyLivePanelWidth,
@@ -1868,12 +1684,13 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
       data-open={dockedDesktop && !closing ? "" : undefined}
       data-settled={dockedDesktop && isDockSettled ? "" : undefined}
       data-resizing={dockedDesktop && resizing ? "" : undefined}
+      data-agent-side={side}
       aria-hidden={dockedDesktop ? presenceProps?.["aria-hidden"] : undefined}
       inert={dockedDesktop ? presenceProps?.inert : undefined}
       onAnimationEnd={
         dockedDesktop
           ? (e) => {
-              if (e.target === panelBodyRef.current && e.animationName === "agent-dock-in") setSettled(true);
+              if (e.target === panelBodyRef.current && (e.animationName === "agent-dock-in" || e.animationName === "agent-dock-in-left")) setSettled(true);
             }
           : undefined
       }
@@ -1883,73 +1700,47 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
         role="complementary"
         aria-label={t("agent.panel.ariaLabel")}
         data-agent-panel
+        data-agent-side={side}
         className={cn(
           "achat flex flex-col text-foreground",
           phone
             ? "agent-sheet-in fixed inset-x-0 top-0 z-50 h-dvh pt-[env(safe-area-inset-top)]"
             : cramped
-              ? "agent-panel-in fixed top-0 right-0 z-40 h-dvh max-w-full bg-background shadow-[-1px_0_0_var(--et-hairline),-4px_0_12px_-2px_rgb(0_0_0/0.22),-10px_0_20px_-8px_rgb(0_0_0/0.18)]"
+              ? side === "left"
+                ? "agent-panel-in fixed top-0 left-0 z-40 h-dvh max-w-full bg-background shadow-[1px_0_0_var(--et-hairline),4px_0_12px_-2px_rgb(0_0_0/0.22),10px_0_20px_-8px_rgb(0_0_0/0.18)]"
+                : "agent-panel-in fixed top-0 right-0 z-40 h-dvh max-w-full bg-background shadow-[-1px_0_0_var(--et-hairline),-4px_0_12px_-2px_rgb(0_0_0/0.22),-10px_0_20px_-8px_rgb(0_0_0/0.18)]"
               : "relative",
         )}
         style={phone ? (vv ? { height: vv.h, top: vv.top } : undefined) : cramped ? { width: shown } : undefined}
         {...(dockedDesktop ? undefined : presenceProps)}
       >
-      {!phone && <div onPointerDown={startResize} onDoubleClick={() => setWidth(428)} data-agent-resize className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize" aria-hidden />}
+      {!phone && (
+        <div
+          onPointerDown={startResize}
+          onDoubleClick={() => setWidth(428)}
+          data-agent-resize
+          className={cn("absolute inset-y-0 z-10 w-2 cursor-col-resize", side === "left" ? "-right-1" : "-left-1")}
+          aria-hidden
+        />
+      )}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain">
-      <div className="mt-2 flex h-10 shrink-0 items-center gap-1 px-3 phone:mt-1" data-agent-tabs>
-        {phone && (
-          <RoundButton label={t("agent.close")} onClick={onClose}>
-            <ChevronLeft />
-          </RoundButton>
-        )}
-        <div ref={strip} role="tablist" aria-label={t("agent.chats")} className="achat-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          {tabs.map((tab, i) => {
-            const meta = metas[tab.key];
-            const on = tab.key === active;
-            const name = meta?.title || t("agent.newChat");
-            return (
-              <ContextMenu key={tab.key}>
-              <ContextMenuTrigger asChild>
-              <div className={cn("achat-tab group/tab", on && "is-on")} data-chat-tab={tab.key}>
-                <button type="button" role="tab" aria-selected={on} title={i < 9 ? `${name} (Alt+${i + 1})` : name} onPointerDown={(e) => startDrag(tab, e)} onClick={() => show(tab.key)} onAuxClick={(e) => e.button === 1 && closeByHand(tab.key)} className="achat-tab-main outline-ring focus-visible:outline-2">
-                  {meta?.busy ? <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={t("agent.tabs.workingAria")} /> : <AgentAvatar profile={profileFrom(profiles, meta?.profile ?? null)} size={18} />}
-                  <span className="truncate">{name}</span>
-                  {unread[tab.key] && !on && <i className="achat-tab-dot" aria-label={t("agent.tabs.newReplyAria")} />}
-                </button>
-                <button type="button" aria-label={t("agent.tabs.closeTabAria", { name })} onClick={() => closeByHand(tab.key)} className="achat-tab-x outline-ring focus-visible:outline-2">
-                  <X className="size-3" />
-                </button>
-              </div>
-              </ContextMenuTrigger>
-              {!phone && (
-                <ContextMenuContent className="w-52" onCloseAutoFocus={(e) => e.preventDefault()}>
-                  <ContextMenuItem onSelect={() => openAsPage(tab)}>{t("agent.tabs.openAsPage")}</ContextMenuItem>
-                  <ContextMenuItem onSelect={() => closeByHand(tab.key)}>{t("agent.close")}</ContextMenuItem>
-                </ContextMenuContent>
-              )}
-              </ContextMenu>
-            );
-          })}
-          {/* Right after the last tab, where a browser has it; it stays in reach when the tabs fill the row. */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" aria-label={t("agent.newChat")} onClick={() => add()} className="achat-tab-add outline-ring focus-visible:outline-2">
-                <Plus className="size-4" strokeWidth={2.2} />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{t("agent.tabs.newTabTip")} <span className="opacity-60">Alt+T</span></TooltipContent>
-          </Tooltip>
-        </div>
-        {!phone && (
-          <RoundButton label={t("agent.close")} tip={<>{t("agent.close")} <span className="opacity-60">Esc</span></>} onClick={onClose}>
-            <ChevronsRight />
-          </RoundButton>
-        )}
-      </div>
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {tabs.filter((t) => mountedTabs.has(t.key)).map((t) => (
-          <ChatTab key={t.key} tab={t} active={t.key === active} closing={closing} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
-        ))}
+        <ChatTab
+          key={tab.key}
+          tab={tab}
+          active
+          closing={closing}
+          ask={askTab.current === tab.key}
+          phone={phone}
+          panelSide={side}
+          onToggleSide={onToggleSide}
+          onClose={onClose}
+          onChanged={onChanged}
+          onMeta={onMeta}
+          onConv={onConv}
+          onPick={onPick}
+          onDeleted={onDeleted}
+        />
       </div>
       </div>
       </div>
@@ -1959,8 +1750,6 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
 
 const SIDEBAR_KEY = "etude.agent.sidebar";
 const SIDEBAR_EVENT = "etude:chat-sidebar";
-/** Prefill text queued for an existing restored tab that has not lazily mounted its ChatTab yet. */
-const pendingTabPrefills = new Map<string, string>();
 /** Whether the chats' sidebar is open: one answer for every chat on this device, remembered across reloads.
  *  Subscribes ONLY when `enabled` is true so docked desktop chats don't react to floating-panel sidebar toggles. */
 function useChatSidebar(enabled: boolean): [boolean, (open: boolean) => void] {
@@ -2005,7 +1794,7 @@ const StaticMessageHistory = memo(function StaticMessageHistory({
 });
 
 /** One tab of the panel: a chat of its own, which keeps working while another tab is in front. */
-const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone, docked = false, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
+const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone, docked = false, panelSide = "right", onToggleSide, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
   tab: PanelTab;
   active: boolean;
   /** The host Ask panel is playing its slide-out exit animation: keep visual layout intact, disable hotkeys/input. */
@@ -2015,6 +1804,8 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   /** Made for something another screen asked: it takes that as its first message. */
   ask: boolean;
   phone: boolean;
+  panelSide?: AgentPanelSide;
+  onToggleSide?(): void;
   onClose(): void;
   onChanged(final: boolean): void;
   onMeta(key: string, meta: TabMeta): void;
@@ -2067,12 +1858,6 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   // Prefill routed to this already-open conversation tab from another screen (e.g. Home -> Ask card).
   useEffect(() => {
-    const queued = pendingTabPrefills.get(tab.key);
-    if (queued !== undefined) {
-      pendingTabPrefills.delete(tab.key);
-      if (queued) chat.setText(queued);
-      requestAnimationFrame(() => chat.input.current?.focus());
-    }
     const onTabPrefill = (e: Event) => {
       const d = (e as CustomEvent<{ key: string; text: string }>).detail;
       if (!d || d.key !== tab.key) return;
@@ -2249,6 +2034,11 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {useInlineSidebar ? (
         <div className="achat-bar" data-chat-bar>
+          {phone && (
+            <RoundButton label={t("agent.close")} onClick={onClose}>
+              <ChevronLeft />
+            </RoundButton>
+          )}
           <Tooltip disabled={sideOpen && roomy}>
             <TooltipTrigger asChild>
               <button
@@ -2271,6 +2061,25 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
             <div className="et-bar" style={{ "--et-bar-y": "6px" } as CSSProperties} {...bgPresence.props}>
               <BackgroundTasksBar tasks={shownBgTasks} />
             </div>
+          )}
+          {!phone && !docked && onToggleSide && (
+            <RoundButton
+              label={panelSide === "left" ? t("agent.panel.moveRight") : t("agent.panel.moveLeft")}
+              onClick={onToggleSide}
+              data-agent-swap-side
+            >
+              <ArrowLeftRight className="!size-[16px]" strokeWidth={1.9} />
+            </RoundButton>
+          )}
+          {!phone && !docked && (
+            <RoundButton
+              label={t("agent.close")}
+              tip={<>{t("agent.close")} <span className="opacity-60">Esc</span></>}
+              onClick={onClose}
+              data-agent-close
+            >
+              {panelSide === "left" ? <ChevronsLeft /> : <ChevronsRight />}
+            </RoundButton>
           )}
         </div>
       ) : (

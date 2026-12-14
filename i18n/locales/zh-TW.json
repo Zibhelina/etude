@@ -3978,6 +3978,8 @@
   "agent.profileUnavailable": "{note}。請在上方選擇其他助理，或在該電腦上開啟 Etude。",
   "agent.action.undo": "復原",
   "agent.panel.ariaLabel": "詢問 Etude",
+  "agent.panel.moveLeft": "將聊天移至左側",
+  "agent.panel.moveRight": "將聊天移至右側",
   "agent.notConfigured.title": "請先設定 AI 供應商",
   "agent.notConfigured.body": "「詢問 Etude」會使用您在「設定」中連線的模型：您的 ChatGPT 方案、API 金鑰或本機伺服器。",
   "agent.launcher.hiddenToast": "已隱藏詢問按鈕",

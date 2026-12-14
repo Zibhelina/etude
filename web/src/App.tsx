@@ -12,7 +12,7 @@ import { StartPage } from "@/pages/start";
 import { DecksPage } from "@/pages/decks";
 import { CalendarReminders } from "@/pages/calendar/use-reminders";
 import { parsePluginScreenRoute } from "@/lib/plugin-screen-route";
-import { AGENT_SHORTCUT, WITH_KEY, announceDataChange } from "@/lib/agent-events";
+import { AGENT_SHORTCUT, WITH_KEY, announceDataChange, type AgentPanelSide } from "@/lib/agent-events";
 import { AgentLauncher, useAgentLauncher, useAgentPanel } from "@/components/agent-launcher";
 import { MinimiCorner, placeMinimiAt } from "@/components/minimi";
 import { AppContextMenu } from "@/components/app-context-menu";
@@ -532,17 +532,25 @@ export function App() {
   const onEtudex = !phone && isEtudexPath(path);
   const onWorkbench = onNotes || onEtudex;
   const showAgentPanel = agent.open && !onEtudex;
+  const panelSide: AgentPanelSide = !phone ? agent.side : "right";
   const narrow = useMedia(NARROW);
   const railOnly = useMedia(RAIL_ONLY);
   const agentCramped = useMedia("(max-width: 719px)");
   const dockedDesktopPanel = !phone && !agentCramped;
   const prevShowAgentRef = useRef(showAgentPanel);
+  const prevPanelSideRef = useRef(panelSide);
   useEffect(() => {
-    if (prevShowAgentRef.current !== showAgentPanel) {
+    const toggledOpen = prevShowAgentRef.current !== showAgentPanel;
+    const toggledSide = prevPanelSideRef.current !== panelSide;
+    if (toggledOpen) {
       prevShowAgentRef.current = showAgentPanel;
       if (showAgentPanel || !dockedDesktopPanel || narrow) pulseShellMotion(180);
     }
-  }, [showAgentPanel, dockedDesktopPanel, narrow]);
+    if (toggledSide) {
+      prevPanelSideRef.current = panelSide;
+      if (showAgentPanel) pulseShellMotion(180);
+    }
+  }, [showAgentPanel, panelSide, dockedDesktopPanel, narrow]);
   const [sbMode, setSbMode] = useSidebar((showAgentPanel && narrow) || railOnly);
   useEffect(() => void loadFunMode(), []);
   useEffect(() => void loadHoliday(), []);
@@ -784,58 +792,69 @@ export function App() {
           data-shell-root
           className="flex min-h-dvh"
           data-agent-open={showAgentPanel}
-          style={{ "--agent-offset": !onEtudex && panelMounted ? `${agent.width}px` : "0px" } as React.CSSProperties}
+          data-agent-side={panelSide}
+          style={{
+            "--agent-offset": !onEtudex && panelMounted && panelSide === "right" ? `${agent.width}px` : "0px",
+            "--agent-left-offset": !onEtudex && panelMounted && panelSide === "left" ? `${agent.width}px` : "0px",
+          } as React.CSSProperties}
         >
           {!phone && <Sidebar path={path === "/etudex" ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
           {!phone && sbMode === "none" && <SidebarEdge onMode={setSbMode} />}
-          {/* Room under the last row for the corner Minimi or ε, and on a phone for the tab island and its fade. */}
-          <ScreenDataKey.Provider value={dataKey}>
-          <main
-            inert={(phone && showAgentPanel) || undefined}
-            className={cn(
-              "min-w-0 flex-1",
-              phone
-                ? path === "/course" || path.startsWith("/plugin/") || path === "/agenda" || path === "/calendar"
-                  ? "pb-0 phone:overflow-x-clip"
-                  : "pb-32 phone:overflow-x-clip phone:pb-[calc(var(--tabbar-h)+2.5rem)]"
-                : onWorkbench || desktopRoomMode !== "scroll"
-                  ? "pb-0"
-                  : "pb-32",
-            )}
+          <div
+            data-shell-workspace
+            className={cn("flex min-w-0 flex-1", dockedDesktopPanel && panelSide === "left" && "flex-row-reverse")}
           >
-            <HomeHost active={path === "/start"} onEntry={setEntry} />
-            {path !== "/start" && (phone || !onWorkbench) && (
-              <RouteHost
-                path={path}
-                search={search}
-                dataKey={dataKey}
-                phone={phone}
-                roomMode={phone ? "scroll" : desktopRoomMode}
-              />
+            {/* Room under the last row for the corner Minimi or ε, and on a phone for the tab island and its fade. */}
+            <ScreenDataKey.Provider value={dataKey}>
+            <main
+              inert={(phone && showAgentPanel) || undefined}
+              className={cn(
+                "min-w-0 flex-1",
+                phone
+                  ? path === "/course" || path.startsWith("/plugin/") || path === "/agenda" || path === "/calendar"
+                    ? "pb-0 phone:overflow-x-clip"
+                    : "pb-32 phone:overflow-x-clip phone:pb-[calc(var(--tabbar-h)+2.5rem)]"
+                  : onWorkbench || desktopRoomMode !== "scroll"
+                    ? "pb-0"
+                    : "pb-32",
+              )}
+            >
+              <HomeHost active={path === "/start"} onEntry={setEntry} />
+              {path !== "/start" && (phone || !onWorkbench) && (
+                <RouteHost
+                  path={path}
+                  search={search}
+                  dataKey={dataKey}
+                  phone={phone}
+                  roomMode={phone ? "scroll" : desktopRoomMode}
+                />
+              )}
+              {!phone && (
+                <NotesWorkbenchHost
+                  id={onNotes ? notesId.current : null}
+                  active={onNotes}
+                />
+              )}
+              {!phone && <EtudexWorkbenchHost active={onEtudex} />}
+            </main>
+            </ScreenDataKey.Provider>
+            {!onEtudex && panelMounted && (
+              <Suspense fallback={null}>
+                <LazyAgentPanel
+                  closing={panelClosing}
+                  animateOpen={shellHydratedRef.current}
+                  presenceProps={panelPresence.props}
+                  onProfile={setChatWith}
+                  width={agent.width}
+                  setWidth={agent.setWidth}
+                  side={panelSide}
+                  onToggleSide={agent.toggleSide}
+                  onClose={handleAgentClose}
+                  onChanged={handleDataChanged}
+                />
+              </Suspense>
             )}
-            {!phone && (
-              <NotesWorkbenchHost
-                id={onNotes ? notesId.current : null}
-                active={onNotes}
-              />
-            )}
-            {!phone && <EtudexWorkbenchHost active={onEtudex} />}
-          </main>
-          </ScreenDataKey.Provider>
-          {!onEtudex && panelMounted && (
-            <Suspense fallback={null}>
-              <LazyAgentPanel
-                closing={panelClosing}
-                animateOpen={shellHydratedRef.current}
-                presenceProps={panelPresence.props}
-                onProfile={setChatWith}
-                width={agent.width}
-                setWidth={agent.setWidth}
-                onClose={handleAgentClose}
-                onChanged={handleDataChanged}
-              />
-            </Suspense>
-          )}
+          </div>
           {!onEtudex && !panelMounted && !phone && !minimiOff && path !== "/course" && seated && (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={handleToggleMini} shortcut={AGENT_SHORTCUT} talking={agent.mini} />

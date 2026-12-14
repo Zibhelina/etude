@@ -73,7 +73,7 @@ try {
         if (out) await page.screenshot({ path: join(out, width + "-" + name + ".png") });
         if (width === 390 && ["agents", "etudex", "ask"].includes(route) && !errors.length) {
           const panel = page.locator("[data-agent-panel]");
-          const background = page.locator("[data-shell-root] > main");
+          const background = page.locator("[data-shell-root] main");
           assert.ok(await background.evaluate((el) => el.inert));
           await page.keyboard.press("Tab");
           assert.equal(await background.evaluate((el) => el.contains(document.activeElement)), false);

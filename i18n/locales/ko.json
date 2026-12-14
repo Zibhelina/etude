@@ -3978,6 +3978,8 @@
   "agent.profileUnavailable": "{note}. 위에서 다른 프로필을 선택하거나, 해당 컴퓨터에서 Etude를 여세요.",
   "agent.action.undo": "실행 취소",
   "agent.panel.ariaLabel": "Etude에게 물어보기",
+  "agent.panel.moveLeft": "채팅을 왼쪽으로 이동",
+  "agent.panel.moveRight": "채팅을 오른쪽으로 이동",
   "agent.notConfigured.title": "먼저 AI 제공업체를 설정하세요",
   "agent.notConfigured.body": "Etude에게 물어보기는 설정에서 연결한 모델(ChatGPT 플랜, API 키 또는 로컬 서버)을 사용해요.",
   "agent.launcher.hiddenToast": "물어보기 버튼 숨김",

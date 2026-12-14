@@ -8,7 +8,7 @@ import { PointMenu } from "@/components/point-menu";
 import { Slider } from "@/components/ui/slider";
 import { useAgentReadiness } from "@/lib/agent";
 import { api } from "@/lib/api";
-import { AGENT_SHORTCUT, ASK_EVENT, ASK_PREFILL_EVENT, OPEN_EVENT, OPEN_KEY, WIDTH_KEY } from "@/lib/agent-events";
+import { AGENT_SHORTCUT, ASK_EVENT, ASK_PREFILL_EVENT, OPEN_EVENT, OPEN_KEY, SIDE_KEY, WIDTH_KEY, type AgentPanelSide } from "@/lib/agent-events";
 import { MINIMI_PROFILE_ID, type ProfileView } from "@/lib/agent-profiles";
 import { useFunMode } from "@/lib/fun";
 import { useI18n } from "@/lib/i18n";
@@ -77,6 +77,8 @@ export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: 
     // 400 was the old default; the panel now opens at 428.
     return Math.max(280, !saved || saved === 400 ? 428 : saved);
   });
+  const [side, setSide] = useState<AgentPanelSide>(() => (localStorage.getItem(SIDE_KEY) === "left" ? "left" : "right"));
+  const toggleSide = useCallback(() => setSide((s) => (s === "right" ? "left" : "right")), []);
   useEffect(() => localStorage.setItem(OPEN_KEY, open ? "1" : "0"), [open]);
   useEffect(() => {
     if (open) {
@@ -85,6 +87,7 @@ export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: 
     }
   }, [open]);
   useEffect(() => localStorage.setItem(WIDTH_KEY, String(width)), [width]);
+  useEffect(() => localStorage.setItem(SIDE_KEY, side), [side]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") {
@@ -115,7 +118,7 @@ export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: 
       window.removeEventListener(OPEN_EVENT, ask);
     };
   }, []);
-  return { open, setOpen, mini, setMini, width, setWidth };
+  return { open, setOpen, mini, setMini, width, setWidth, side, setSide, toggleSide };
 }
 
 /** The round button in the corner: flat avatar (or Etude mark) with a detached flat label sliding out to its left on hover/focus. */

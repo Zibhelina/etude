@@ -4668,6 +4668,8 @@
   "agent.profileUnavailable": "{note}. Выберите другого собеседника выше или откройте Etude на том компьютере.",
   "agent.action.undo": "Отменить",
   "agent.panel.ariaLabel": "Спросить Etude",
+  "agent.panel.moveLeft": "Переместить чат влево",
+  "agent.panel.moveRight": "Переместить чат вправо",
   "agent.notConfigured.title": "Сначала настройте ИИ-провайдера",
   "agent.notConfigured.body": "«Спросить Etude» использует модель, которую вы подключите в настройках: подписку ChatGPT, API-ключ или локальный сервер.",
   "agent.launcher.hiddenToast": "Кнопка «Спросить» скрыта",

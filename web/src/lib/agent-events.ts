@@ -5,6 +5,8 @@ import { panelSide, type DockedChat } from "@/lib/agent-dock";
 
 export const OPEN_KEY = "etude.agent.open";
 export const WIDTH_KEY = "etude.agent.width";
+export const SIDE_KEY = "etude.agent.side";
+export type AgentPanelSide = "right" | "left";
 export const CONV_KEY = "etude.agent.conversation";
 export const TABS_KEY = "etude.agent.tabs";
 /** Who you last talked to: a new chat starts with them, and the corner keeps their body. */

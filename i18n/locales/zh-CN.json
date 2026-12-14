@@ -3978,6 +3978,8 @@
   "agent.profileUnavailable": "{note}。请在上方另选一位，或在那台电脑上打开 Etude。",
   "agent.action.undo": "撤销",
   "agent.panel.ariaLabel": "向 Etude 提问",
+  "agent.panel.moveLeft": "将聊天移到左侧",
+  "agent.panel.moveRight": "将聊天移到右侧",
   "agent.notConfigured.title": "请先配置 AI 服务",
   "agent.notConfigured.body": "“向 Etude 提问”会使用你在“设置”中连接的模型：你的 ChatGPT 套餐、API 密钥或本地服务器。",
   "agent.launcher.hiddenToast": "已隐藏提问按钮",

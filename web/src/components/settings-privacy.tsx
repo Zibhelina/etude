@@ -149,12 +149,27 @@ export function ActivitySection() {
           description={s.rows ? t("settings.privacy.activity.keepSince", { date: fmtDate(s.since!, { month: "short", day: "numeric", year: "numeric" }) }) : t("settings.privacy.activity.keepDropped")}
           stackAside
           aside={
-            <span className="inline-flex flex-wrap gap-0.5 rounded-[9px] bg-[var(--stats-track,var(--muted))] p-[3px]" role="radiogroup" aria-label={t("settings.privacy.activity.keepAria")}>
-              {KEEP.map((k) => (
-                <button key={k.days} type="button" role="radio" aria-checked={s.keepDays === k.days} disabled={busy} data-activity-keep={k.days} onClick={() => void save({ keepDays: k.days })} className={cn("rounded-[7px] px-2.5 py-[5px] text-[12.5px] font-semibold transition-colors", s.keepDays === k.days ? "bg-card text-foreground shadow-sm" : "text-foreground/80 hover:text-foreground")}>
-                  {t(k.labelKey)}
-                </button>
-              ))}
+            <span className="inline-flex flex-wrap items-center gap-0.5 rounded-[10px] border border-border bg-background/60 p-[3px]" role="radiogroup" aria-label={t("settings.privacy.activity.keepAria")}>
+              {KEEP.map((k) => {
+                const active = s.keepDays === k.days;
+                return (
+                  <button
+                    key={k.days}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={busy}
+                    data-activity-keep={k.days}
+                    onClick={() => void save({ keepDays: k.days })}
+                    className={cn(
+                      "h-8 phone:h-9 rounded-[8px] px-2.5 phone:px-3 text-[12.5px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
+                      active ? "bg-primary font-semibold text-primary-foreground" : "font-medium text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {t(k.labelKey)}
+                  </button>
+                );
+              })}
             </span>
           }
         />

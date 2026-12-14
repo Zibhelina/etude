@@ -32,6 +32,7 @@ Anki is legendary for spaced repetition, yet almost every newcomer hits the same
 
 Etude keeps the scientific core of spaced repetition (**FSRS-6**) and removes the friction around it:
 
+- **As simple or as deep as you want — opt out of anything you don't need:** Worried that Etude has more features than you need? You can hide Notebook, Calendar, Market, or Ask Etude from the sidebar and leave AI turned off. If you only want traditional flashcards, you simply get a clean, modern, genuinely pleasant daily review app with FSRS-6 — and if you ever want deeper workflows or integrations later, you're already in good hands.
 - **Guided instead of manual:** Press `Ctrl+J` (`⌘+J`) to ask Etude's optional built-in AI assistant to explain any screen, turn lecture slides into flashcards or mini-games, or tidy up your decks — instead of configuring everything by hand.
 - **Gamified instead of dry:** Activity rings, streaks, engraved covers, and tactile interactive cards (play a chord, click a country, drag a timeline, solve a chess mate) make showing up every day effortless.
 - **Easy to learn and backed by a growing community:** Follow our growing library of narrated video tutorials on [YouTube](https://www.youtube.com/@etudeapp) and [etude.study/tutorials](tutorials), browse an expanding catalog of decks and courses in Market, or join the [Etude Discord](https://discord.gg/zJzT8MQVc) for direct contact with the Etude team where your complaints and ideas actually get heard. Any AI (ChatGPT, Claude, Gemini) can also read Etude's clean Markdown and `llms.txt` docs to help you in seconds.
@@ -42,6 +43,10 @@ Etude keeps the scientific core of spaced repetition (**FSRS-6**) and removes th
 Export a small `.apkg` deck or `.colpkg` collection from Anki, follow the [migration guide](docs/anki-migration), and check a card with audio, a cloze, and a custom template. Compare their review history before retiring your original collection.
 
 ## FAQ
+
+### Isn't Etude trying to do too much if I just want simple flashcards?
+
+No — every extra feature is optional and hideable. You can opt out of Notebook, Calendar, Market, AI, and programmable cards, keeping only a clean traditional flashcard workspace that is noticeably more modern and enjoyable to use every day. And whenever you do want more features or integrations down the road, everything is already built in.
 
 ### Is Etude easier to use than Anki?
 

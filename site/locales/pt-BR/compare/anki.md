@@ -32,6 +32,7 @@ O Anki é referência histórica em repetição espaçada, mas quase todo estuda
 
 O Etude mantém a base científica da repetição espaçada (**FSRS-6**) e elimina o atrito em volta dela:
 
+- **Tão simples ou tão completo quanto você quiser — desative tudo o que não usar:** Parece muita coisa à primeira vista? Você pode ocultar Notebook, Calendário, Market ou Ask Etude da barra lateral e deixar a IA desligada. Quem só quer praticar flashcards tradicionais ganha uma interface moderna, limpa e gostosa de usar todo dia com FSRS-6; e se depois quiser recursos extras e integrações, já está em boas mãos.
 - **Guiado em vez de braçal:** Aperte `Ctrl+J` (`⌘+J`) para pedir à IA opcional dentro do Etude que explique qualquer recurso, transforme slides de aula em flashcards ou mini-games ou organize seus baralhos — em vez de configurar tudo manualmente.
 - **Gamificado em vez de cansativo:** Anéis de atividade, sequências, capas gravadas e cards interativos (tocar um acorde, clicar num país, montar uma linha do tempo, dar xeque-mate) deixam o estudo diário gostoso de manter.
 - **Fácil de aprender e com comunidade em crescimento:** Acompanhe nossa biblioteca crescente de tutoriais em vídeo no [YouTube](https://www.youtube.com/@etudeapp) e em [etude.study/tutorials](tutorials), explore decks e cursos novos no Market ou entre no [Discord do Etude](https://discord.gg/zJzT8MQVc) para falar direto com a equipe e ter suas ideias e reclamações ouvidas de verdade. Qualquer IA (ChatGPT, Claude, Gemini) também lê a documentação limpa em Markdown e `llms.txt` para te ajudar na hora.
@@ -42,6 +43,10 @@ O Etude mantém a base científica da repetição espaçada (**FSRS-6**) e elimi
 Exporte um baralho `.apkg` pequeno ou uma coleção `.colpkg`. Siga o [guia de migração](docs/anki-migration) e confira um cartão com áudio, uma lacuna e um modelo personalizado. Compare o histórico antes de abandonar a coleção original.
 
 ## Perguntas frequentes
+
+### O Etude não tenta fazer coisa demais se eu só quiser flashcards simples?
+
+Não — você pode simplesmente optar por não usar o que não precisa e ficar só com o essencial. Dá para ocultar Notebook, Calendário, Market e Ask Etude da barra lateral, manter a IA desligada e usar apenas flashcards tradicionais numa interface moderna e gostosa de usar. E se no futuro você quiser mais recursos, notas ou integrações, já está tudo pronto esperando por você.
 
 ### O Etude é mais fácil de usar que o Anki?
 

@@ -13,6 +13,10 @@ last-updated: 2026-12-13
 
 No — ease of use is one of Etude's core strengths, not a trade-off. You never need to write code, edit HTML templates, open a terminal, create an account, or self-host anything. Open the [web app](../app/) or [install Etude](../download.html), write a question and answer on Home, and start reviewing in under 60 seconds with **FSRS-6** already configured for you. Everything advanced (CLI commands, MCP, custom card code, local folders) stays completely out of sight unless you open it.
 
+### Doesn't Etude try to do too much if I just want simple flashcards?
+
+Not at all — you can opt out of anything you don't use and keep only the essentials. Right-click sidebar items to hide **Notebook**, **Calendar**, **Market**, or **Ask Etude**, leave AI turned off by default, and ignore the CLI or programmable card types completely. Because Etude is deeply customizable yet effortless to use, it can be **as simple or as complex as you want**: if you only want to practice traditional flashcards, you simply get a clean, modern, genuinely enjoyable review experience with FSRS-6; and if you later decide you want richer features, notes, exam planning, or AI integrations, you're already in good hands.
+
 ### Why is Etude more intuitive than Anki and other flashcard apps?
 
 Legacy tools like Anki force an archaic, manual workflow — clicking through dated settings menus, wrestling with card templates, and hunting for add-ons just to get basic features like exam deadlines, clean themes, heatmaps, or image occlusion. Etude removes that friction in five concrete ways:

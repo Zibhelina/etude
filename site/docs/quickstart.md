@@ -7,7 +7,7 @@ schema: howto
 last-updated: 2026-12-13
 ---
 
-Install Etude on your computer or open it directly in the browser with no account, no coding, and no terminal required. Write your first card and finish a spaced-repetition review in under 60 seconds — with FSRS-6 already configured and your collection staying offline on your own device by default.
+Install Etude on your computer or open it directly in the browser with no account, no coding, and no terminal required. Write your first card and finish a spaced-repetition review in under 60 seconds — with FSRS-6 already configured and your collection staying offline on your own device by default. Only want traditional flashcards? Hide Notebook, Calendar, Market, or Ask Etude from the sidebar and keep only what you use; if you want richer features and integrations later, they're already built in.
 
 > [!TIP]
 > **Prefer a visual walkthrough or guided help?** Watch our [9 short bilingual video tutorials](../tutorials), explore the built-in Notes tutorial inside the app, or press `Ctrl+J` (`⌘+J` on Mac) to let **Ask Etude** explain any feature or organize your first deck for you. CLI examples below are completely optional power-user shortcuts — everything can be done with clicks and typing.

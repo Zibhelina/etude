@@ -127,27 +127,23 @@ for (const Brand of [EtudexOruBrand, WinterOruBrand]) {
     assert.equal(svg.getAttribute("aria-hidden"), "true");
     assert.equal(button.querySelector("h1"), null);
     assert.equal(brand.querySelector("h1.agent-empty-title")?.textContent, "Etudex");
+    const wrapper = brand.querySelector(".oru-metallic");
+    assert.ok(wrapper);
+    assert.deepEqual(
+      Array.from(svg.querySelectorAll("use.winter-oru-face"), (use) =>
+        brand.getElementById(use.getAttribute("href")!.slice(1))!.getAttribute("points")
+      ),
+      points
+    );
+    assert.ok(svg.querySelector("linearGradient[id$='-glass-sheen']"));
+    assert.ok(svg.querySelector("radialGradient[id$='-spot']"));
+    assert.ok(svg.querySelector("linearGradient[id$='-prism']"));
     if (Brand === WinterOruBrand) {
+      assert.ok(wrapper.classList.contains("winter-oru"));
       assert.ok(svg.querySelector(".winter-oru-hat"));
-      assert.deepEqual(
-        Array.from(svg.querySelectorAll("use.winter-oru-face"), (use) =>
-          brand.getElementById(use.getAttribute("href")!.slice(1))!.getAttribute("points")
-        ),
-        points
-      );
     } else {
-      // Resolve the actual gradient of each painted polygon, independent of generated IDs.
-      const paint = (root: DocumentFragment) =>
-        Array.from(root.querySelectorAll("polygon"), (face) => {
-          const id = face.getAttribute("fill")!.slice(5, -1);
-          const gradient = root.getElementById(id)!;
-          return [
-            face.getAttribute("points"),
-            ...["gradientUnits", "x1", "y1", "x2", "y2"].map((a) => gradient.getAttribute(a)),
-            gradient.innerHTML,
-          ];
-        });
-      assert.deepEqual(paint(brand), paint(original));
+      assert.ok(!wrapper.classList.contains("winter-oru"));
+      assert.equal(svg.querySelector(".winter-oru-hat"), null);
     }
   });
 }

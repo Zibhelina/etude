@@ -3767,6 +3767,8 @@ export function NotesPage({
             const showTabs = !phone && shouldShowPaneTabs(p, multi);
             const strip = showTabs ? (
               <NoteTabs
+                scope="notes"
+                active={active}
                 pane={p.id}
                 node={p}
                 groupAct={groupActs(p.id)}

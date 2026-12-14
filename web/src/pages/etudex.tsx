@@ -636,6 +636,8 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
           const showTabs = shouldShowPaneTabs(p, multi);
           const strip = showTabs ? (
             <NoteTabs
+              scope="etudex"
+              active={active}
               pane={p.id}
               node={p}
               groupAct={groupActs(p.id)}

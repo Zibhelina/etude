@@ -50,7 +50,7 @@ async function launch(again: boolean) {
   if (mac) args.push("--use-mock-keychain");
   // Chromium writes the ephemeral port in this profile even for a GUI process without a console.
   const active = join(profile, "DevToolsActivePort");
-  rmSync(active, { force: true });
+  rmSync(active, { force: true, maxRetries: 10, retryDelay: 100 });
   const proc = spawn(executable, args, {
     cwd: home, env: { ...env, ETUDE_PORT: String(await freePort()) }, stdio: "ignore",
   });
@@ -61,7 +61,14 @@ async function launch(again: boolean) {
     let port = 0;
     for (let i = 0; i < 300 && !port && proc.exitCode === null && !proc.signalCode; i++) {
       await delay(100);
-      if (existsSync(active)) port = Number(readFileSync(active, "utf8").split("\n")[0]);
+      if (!existsSync(active)) continue;
+      try {
+        const parsed = Number(readFileSync(active, "utf8").split("\n")[0]);
+        if (Number.isFinite(parsed) && parsed > 0) port = parsed;
+      } catch (err: unknown) {
+        const code = (err as NodeJS.ErrnoException)?.code;
+        if (code !== "EBUSY" && code !== "EPERM" && code !== "ENOENT") throw err;
+      }
     }
     assert.ok(port, "Packaged window failed to start");
     browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, { noDefaults: true, timeout: 30000 });

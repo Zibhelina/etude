@@ -28,7 +28,7 @@ function publish(d: Draft, next: Entry) {
   if (next.saving || next.error) {
     d.unguard ??= guardLocalSave(
       () => !!(d.current.saving || d.current.error),
-      (leaving) => flush(d, leaving)
+      (leaving) => (leaving && !d.current.saving ? Promise.resolve(false) : flush(d, leaving))
     );
   } else {
     d.unguard?.();

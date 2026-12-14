@@ -90,7 +90,7 @@ interface SettingsClient {
 async function client(respond: (method: string, path: string, body: unknown) => unknown, now = Date.now) {
   const bundle = await rolldown({
     input: fileURLToPath(new URL("../web/src/lib/api.ts", import.meta.url)),
-    external: (id, importer) => !!importer && !id.includes("api/settings"),
+    external: (id, importer) => !!importer && !id.replaceAll("\\", "/").includes("api/settings"),
   });
   const events: string[] = [];
   const deps = {

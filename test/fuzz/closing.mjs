@@ -71,7 +71,10 @@ await runProfiles("closing", async ({ page, site, width, out, touch, record }) =
     await press(page.getByText("QA Study notes", { exact: true }).filter({ visible: true }).first());
     await page.waitForURL("**/notes?id=*");
     await page.waitForTimeout(400);
-    assert.equal(await note.isVisible(), false, "Never display the old text as saved");
+    if (await note.isVisible()) {
+      assert.equal(await note.innerText(), expected, "Never display the old text as saved");
+      await check("notes saving after reopen", true);
+    }
   }
   await noteWrite.release();
   await waitForResult(

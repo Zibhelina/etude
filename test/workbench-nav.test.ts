@@ -11,6 +11,7 @@ import {
   type Layout,
 } from "../web/src/lib/note-layout.ts";
 import {
+  canPeekDrawer,
   dispatchWorkbenchNav,
   drawerForPath,
   findBestChatTab,
@@ -477,5 +478,20 @@ describe("room-scoped docked drawer visibility", () => {
     assert.equal(visibleDockedDrawer("notes", "/browse"), null);
     assert.equal(visibleDockedDrawer("agents", "/"), null);
     assert.equal(visibleDockedDrawer(null, "/notes"), null);
+  });
+
+  it("allows hover-peek previews only for the page currently open", () => {
+    assert.equal(canPeekDrawer("notes", "/notes"), true);
+    assert.equal(canPeekDrawer("agents", "/agents"), true);
+    assert.equal(canPeekDrawer("agents", "/etudex"), true);
+    assert.equal(canPeekDrawer("notes", "/agents"), false);
+    assert.equal(canPeekDrawer("notes", "/etudex"), false);
+    assert.equal(canPeekDrawer("agents", "/notes"), false);
+    for (const p of ["/start", "/", "/browse", "/stats", "/agenda", "/types", "/market", "/settings", "/study"]) {
+      assert.equal(canPeekDrawer("notes", p), false);
+      assert.equal(canPeekDrawer("agents", p), false);
+    }
+    assert.equal(canPeekDrawer(null, "/notes"), false);
+    assert.equal(canPeekDrawer(null, "/agents"), false);
   });
 });

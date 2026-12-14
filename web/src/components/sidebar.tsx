@@ -72,7 +72,7 @@ import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, NOTE_PICK_EVENT, SHOW_CHA
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { startDragResize } from "@/lib/drag-resize";
 import { useWorkbenchStatus } from "@/lib/workbench-status";
-import { drawerForPath, isEtudexPath, isNotesPath, planSidebarClick, visibleDockedDrawer, type SidebarClickIntent } from "@/lib/workbench-nav";
+import { canPeekDrawer, drawerForPath, isEtudexPath, isNotesPath, planSidebarClick, visibleDockedDrawer, type SidebarClickIntent } from "@/lib/workbench-nav";
 
 type Item = { to: string; label: string; labelKey?: string; beta?: boolean; icon: (p: { className?: string }) => React.ReactNode; match(p: string): boolean };
 
@@ -165,9 +165,9 @@ export const SIDEBAR_HIDE_KEY = mac ? "⌘<" : "Ctrl+<";
  */
 function Tip({ show, label, children }: { show: boolean; label: React.ReactNode; children: React.ReactElement }) {
   return (
-    <Tooltip disabled={!show}>
+    <Tooltip disabled={!show} delayDuration={120} disableHoverableContent>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
+      <TooltipContent side="right" sideOffset={10} className="pointer-events-none">{label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -421,10 +421,9 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   const sidebarRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const triggerRefs = useRef<Record<DrawerKind, HTMLDivElement | null>>({ notes: null, agents: null });
-  const peekRectsRef = useRef<{ panel: DOMRect | null; trig: DOMRect | null; otherTrig: DOMRect | null; dirty: boolean }>({
+  const peekRectsRef = useRef<{ panel: DOMRect | null; trig: DOMRect | null; dirty: boolean }>({
     panel: null,
     trig: null,
-    otherTrig: null,
     dirty: true,
   });
   const anchorRef = useRef<{ x: number; y: number } | null>(null);
@@ -451,7 +450,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   }, []);
 
   const OVERLAY_SELECTOR =
-    '[data-radix-popper-content-wrapper], [role="menu"][data-state="open"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-slot="dropdown-menu-sub-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="context-menu-sub-content"][data-state="open"], [data-slot="select-content"][data-state="open"], [data-slot="dialog-content"][data-state="open"], [data-slot="dialog-overlay"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"], [data-slot="alert-dialog-overlay"][data-state="open"]';
+    '[data-radix-popper-content-wrapper]:not(:has([data-slot="tooltip-content"])), [role="menu"][data-state="open"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-slot="dropdown-menu-sub-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="context-menu-sub-content"][data-state="open"], [data-slot="select-content"][data-state="open"], [data-slot="dialog-content"][data-state="open"], [data-slot="dialog-overlay"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"], [data-slot="alert-dialog-overlay"][data-state="open"]';
 
   const hasOpenOverlay = useCallback(() => !!document.querySelector(OVERLAY_SELECTOR), []);
 
@@ -548,8 +547,9 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   );
 
   const schedulePeekOpen = useCallback((kind: DrawerKind, e: React.MouseEvent) => {
-    // Never spawn a hover peek on top of an already-docked drawer or during sidebar drag-reorder.
-    if (visibleDockedRef.current || isNavDraggingRef.current) return;
+    // Hover preview belongs strictly to the active room (Notebook on /notes, Etudex on /agents|/etudex),
+    // and never spawns over a docked drawer or during sidebar drag-reorder.
+    if (roomDrawerRef.current !== kind || visibleDockedRef.current || isNavDraggingRef.current) return;
     cancelPeekClose();
     if (peekStateRef.current === kind) {
       cancelPeekOpen();
@@ -558,22 +558,19 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     }
     cancelPeekOpen();
     const pt = { x: e.clientX, y: e.clientY };
-    // Snappy initial hover (105ms); switching between an open Notebook <-> Agents peek is handled even faster (45ms)
-    // when moving vertically in the sidebar, while protecting diagonal sweeps right into the open panel.
-    const delay = peekStateRef.current ? 45 : 105;
     openTimerRef.current = window.setTimeout(() => {
       openTimerRef.current = null;
-      if (visibleDockedRef.current) return;
+      if (roomDrawerRef.current !== kind || visibleDockedRef.current) return;
       anchorRef.current = pt;
       cancelPeekClose();
       setPeek(kind);
-    }, delay);
+    }, 105);
   }, [cancelPeekClose, cancelPeekOpen]);
 
   // Invalidate cached hover-peek geometry only when layout can actually change (zero reflows during mouse motion).
   useEffect(() => {
     if (!peek) {
-      peekRectsRef.current = { panel: null, trig: null, otherTrig: null, dirty: true };
+      peekRectsRef.current = { panel: null, trig: null, dirty: true };
       return;
     }
     const invalidate = () => {
@@ -603,25 +600,14 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
 
   // Continuous pointer-corridor tracking while hover-peek is open:
   // Keeps the peek rock-solid while inside the drawer, on its trigger, or moving diagonally toward any item in the drawer,
-  // switches smoothly and rapidly between Notebook <-> Agents when hovering across them, and only closes once outside.
+  // and closes cleanly once the pointer moves onto another sidebar item or outside.
   useEffect(() => {
     if (!peek) return;
     let lastPtr: { x: number; y: number } | null = null;
-    let switchTarget: DrawerKind | null = null;
-    let switchTimer: number | null = null;
-    const clearSwitch = () => {
-      if (switchTimer !== null) {
-        window.clearTimeout(switchTimer);
-        switchTimer = null;
-      }
-      switchTarget = null;
-    };
-    const otherKind: DrawerKind = peek === "notes" ? "agents" : "notes";
 
     const onMove = (e: PointerEvent) => {
       if (isDrawerDraggingRef.current || hasOpenOverlay() || isInOverlay(e.target as Node | null)) {
         cancelPeekClose();
-        clearSwitch();
         return;
       }
       const px = e.clientX;
@@ -632,21 +618,25 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       const panel = peekRef.current;
 
       // 1. Inside the flyout panel (with a generous left bridge spanning back to the sidebar).
+      //    Never treat pointers physically inside the sidebar (or over another sidebar control) as inside
+      //    the flyout bridge — during the 170ms slide-in transform, r.left - 16 briefly overlaps the rail edge.
       if (panel) {
+        const hoveredEl = e.target instanceof Element ? e.target : null;
+        const inSidebar = !!hoveredEl?.closest("[data-shell-sidebar]");
+        const hoveredControl = inSidebar ? hoveredEl?.closest("button, [data-nav-route]") : null;
+        const onOtherSidebarControl = !!hoveredControl && !triggerRefs.current[peek]?.contains(hoveredControl);
+
         const cache = peekRectsRef.current;
         if (cache.dirty || !cache.panel) {
           const trig = triggerRefs.current[peek];
-          const otherTrig = triggerRefs.current[otherKind];
           cache.panel = panel.getBoundingClientRect();
           cache.trig = trig ? trig.getBoundingClientRect() : null;
-          cache.otherTrig = otherTrig ? otherTrig.getBoundingClientRect() : null;
           cache.dirty = false;
         }
         const r = cache.panel;
-        if (px >= r.left - 16 && px <= r.right + 6 && py >= r.top - 6 && py <= r.bottom + 6) {
+        if (!inSidebar && !onOtherSidebarControl && px >= r.left - 16 && px <= r.right + 6 && py >= r.top - 6 && py <= r.bottom + 6) {
           cancelPeekClose();
           cancelPeekOpen();
-          clearSwitch();
           return;
         }
         // 2. On the active trigger row in the sidebar: keep open and refresh the corridor origin.
@@ -656,69 +646,45 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
             anchorRef.current = { x: px, y: py };
             cancelPeekClose();
             cancelPeekOpen();
-            clearSwitch();
             return;
           }
         }
-        // 3. On the OTHER drawer trigger (Notebook <-> Agents): never close! Switch cleanly & fast (45ms) unless
-        //    the pointer is actively sweeping rightward diagonally into the currently open drawer.
-        const or = cache.otherTrig;
-        if (or) {
-          if (px >= or.left - 4 && px <= or.right + 6 && py >= or.top - 2 && py <= or.bottom + 2) {
-            cancelPeekClose();
-            cancelPeekOpen();
-            const a = anchorRef.current;
-            const sweepingRightIntoPanel =
-              !!a &&
-              px > a.x + 8 &&
-              dx > 1.2 &&
-              pointInTriangle(px, py, a.x - 10, a.y, r.left + 4, r.top - 14, r.left + 4, r.bottom + 14);
-            const delay = sweepingRightIntoPanel ? 165 : 45;
-            if (switchTarget !== otherKind || !sweepingRightIntoPanel) {
-              clearSwitch();
-              switchTarget = otherKind;
-              const snap = { x: px, y: py };
-              switchTimer = window.setTimeout(() => {
-                switchTimer = null;
-                switchTarget = null;
-                if (visibleDockedRef.current) return;
-                anchorRef.current = snap;
-                cancelPeekClose();
-                setPeek(otherKind);
-              }, delay);
-            }
-            return;
-          }
+        // 3. Moving onto another sidebar icon/control (not actively sweeping diagonally right into the flyout):
+        //    close the preview immediately so hovering any other icon dismisses it cleanly.
+        const a = anchorRef.current;
+        const sweepingRightIntoPanel =
+          !!a &&
+          px > a.x + 2 &&
+          dx > 1.5 &&
+          pointInTriangle(px, py, a.x - 10, a.y, r.left + 4, r.top - 14, r.left + 4, r.bottom + 14);
+        if (onOtherSidebarControl && !sweepingRightIntoPanel) {
+          closePeek();
+          return;
         }
-        clearSwitch();
         // 4. Inside the geometric safe triangle between the trigger anchor and the entire left edge of the flyout:
         //    keep open while traveling diagonally down/up toward files or chats inside the drawer!
-        const a = anchorRef.current;
         if (a && px >= a.x - 10 && px <= r.left + 8 && pointInTriangle(px, py, a.x - 10, a.y, r.left + 4, r.top - 14, r.left + 4, r.bottom + 14)) {
           cancelPeekOpen();
-          schedulePeekClose(420);
+          schedulePeekClose(onOtherSidebarControl ? 120 : 420);
           return;
         }
       }
 
-      clearSwitch();
       cancelPeekOpen();
       // 5. Moved outside the trigger, corridor, and flyout: close cleanly.
       schedulePeekClose(150);
     };
     const onDocLeave = () => {
       if (hasOpenOverlay()) return;
-      clearSwitch();
       schedulePeekClose(150);
     };
     document.addEventListener("pointermove", onMove, true);
     document.addEventListener("mouseleave", onDocLeave);
     return () => {
-      clearSwitch();
       document.removeEventListener("pointermove", onMove, true);
       document.removeEventListener("mouseleave", onDocLeave);
     };
-  }, [peek, cancelPeekClose, cancelPeekOpen, schedulePeekClose, hasOpenOverlay, isInOverlay]);
+  }, [peek, closePeek, cancelPeekClose, cancelPeekOpen, schedulePeekClose, hasOpenOverlay, isInOverlay]);
 
   // Animated mount/unmount for floating hover peek.
   useEffect(() => {
@@ -1048,7 +1014,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
         <button {...hide} onClick={() => navigate(shellDestination(prefs.home), { top: true })} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 flex w-[144px] items-center rounded-[12px] pl-2.5 text-left outline-ring focus-visible:outline-2">
           <Wordmark withMark className="text-[1.35rem] leading-none whitespace-nowrap" markClassName="size-[26px] shrink-0" />
         </button>
-        <Tooltip>
+        <Tooltip delayDuration={120} disableHoverableContent>
           <TooltipTrigger asChild>
             <button
               onClick={onToggle}
@@ -1059,7 +1025,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
               <SidebarIcon className="size-5" />
             </button>
           </TooltipTrigger>
-          <TooltipContent side="right">
+          <TooltipContent side="right" sideOffset={10} className="pointer-events-none">
             {collapsed ? <>{t("shell.sidebar.show")} <span className="opacity-60">{SIDEBAR_OPEN_KEY}</span></> : <>{t("shell.sidebar.fold")} <span className="opacity-60">{SIDEBAR_KEY}</span></>}
           </TooltipContent>
         </Tooltip>
@@ -1209,6 +1175,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
           const isNotes = n.to === "/notes";
           const isAgents = n.to === "/agents";
           const drawerKind: DrawerKind | null = isNotes ? "notes" : isAgents ? "agents" : null;
+          const canPeek = canPeekDrawer(drawerKind, path);
+          const showTip = collapsed && !dragState && !(canPeek && !visibleDocked);
           const drawerOn = drawerKind !== null && (visibleDocked === drawerKind || peek === drawerKind);
           const itemLabel = n.labelKey ? t(n.labelKey) : n.label;
           const tipLabel =
@@ -1228,10 +1196,9 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
               }}
               data-nav-route={n.to}
               onPointerEnter={(e) => {
-                // Once open, the triangle tracker owns switches between adjacent rooms.
-                if (drawerKind && !peekStateRef.current && e.pointerType === "mouse" && !e.buttons) schedulePeekOpen(drawerKind, e);
+                if (canPeek && drawerKind && !peekStateRef.current && e.pointerType === "mouse" && !e.buttons) schedulePeekOpen(drawerKind, e);
               }}
-              onPointerLeave={drawerKind ? cancelPeekOpen : undefined}
+              onPointerLeave={canPeek ? cancelPeekOpen : undefined}
               onPointerDown={(e) => { cancelPeekOpen(); startEntryDrag(e, entry, itemLabel); }}
               className={cn(
                 "group/sbrow relative flex w-full shrink-0 items-center",
@@ -1239,139 +1206,139 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
               )}
             >
               {showDropBefore && <div aria-hidden className="sb-drop-line sb-drop-line-top" />}
-              <button
-                onPointerEnter={() => !dragState && preloadRoute(n.to)}
-                onFocus={() => preloadRoute(n.to)}
-                onClick={(e) => {
-                  if (performance.now() < suppressClickUntilRef.current) {
-                    e.preventDefault();
-                    return;
-                  }
-                  const mod = e.metaKey || e.ctrlKey;
-                  const intent: SidebarClickIntent = mod && e.shiftKey ? "side" : mod ? "new" : "plain";
-                  runNav(intent);
-                }}
-                onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-                onAuxClick={(e) => {
-                  if (e.button !== 1) return;
-                  runNav("new");
-                }}
-                aria-label={itemLabel}
-                aria-current={on ? "page" : undefined}
-                aria-expanded={drawerKind ? drawerOn : undefined}
-                data-sidebar-flyout-trigger={drawerKind ?? undefined}
-                data-track={`nav.${n.to === "/" ? "library" : n.to.slice(1)}`}
-                className={cn(
-                  "sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
-                  on ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground",
-                )}
-              >
-                <span className="relative flex shrink-0">
-                  <n.icon className="size-5 shrink-0" />
+              <Tip show={showTip} label={tipLabel}>
+                <button
+                  onPointerEnter={() => !dragState && preloadRoute(n.to)}
+                  onFocus={() => preloadRoute(n.to)}
+                  onClick={(e) => {
+                    if (performance.now() < suppressClickUntilRef.current) {
+                      e.preventDefault();
+                      return;
+                    }
+                    const mod = e.metaKey || e.ctrlKey;
+                    const intent: SidebarClickIntent = mod && e.shiftKey ? "side" : mod ? "new" : "plain";
+                    runNav(intent);
+                  }}
+                  onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+                  onAuxClick={(e) => {
+                    if (e.button !== 1) return;
+                    runNav("new");
+                  }}
+                  aria-label={itemLabel}
+                  aria-current={on ? "page" : undefined}
+                  aria-expanded={drawerKind ? drawerOn : undefined}
+                  data-sidebar-flyout-trigger={drawerKind ?? undefined}
+                  data-track={`nav.${n.to === "/" ? "library" : n.to.slice(1)}`}
+                  className={cn(
+                    "sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
+                    on ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  <span className="relative flex shrink-0">
+                    <n.icon className="size-5 shrink-0" />
+                    {isNotes && !onNotes && wbStatus.openDocs > 0 && (
+                      <span
+                        aria-hidden
+                        data-sidebar-open-docs-rail
+                        className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/45 ring-2 ring-sidebar"
+                      />
+                    )}
+                    {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
+                      <span
+                        aria-hidden
+                        data-sidebar-agents-busy-rail
+                        className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+                      />
+                    )}
+                    {isAgents && !onEtudex && wbStatus.busyChats === 0 && wbStatus.openChats > 0 && (
+                      <span
+                        aria-hidden
+                        data-sidebar-open-chats-rail
+                        className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/45 ring-2 ring-sidebar"
+                      />
+                    )}
+                  </span>
+                  <span className="sb-fade sb-slide flex-1 text-left">{itemLabel}</span>
+                  {n.to === "/" && libraryBadge && (
+                    <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-due-badge>
+                      {libraryBadge}
+                    </span>
+                  )}
                   {isNotes && !onNotes && wbStatus.openDocs > 0 && (
-                    <span
-                      aria-hidden
-                      data-sidebar-open-docs-rail
-                      className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/45 ring-2 ring-sidebar"
-                    />
+                    <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-open-docs>
+                      {wbStatus.openDocs}
+                    </span>
                   )}
                   {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
                     <span
-                      aria-hidden
-                      data-sidebar-agents-busy-rail
-                      className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+                      className="sb-fade ml-auto size-2 shrink-0 rounded-full bg-primary"
+                      data-sidebar-agents-busy
+                      role="status"
+                      aria-label={t("agent.sidebar.writingReplyAria")}
+                      title={t("agent.sidebar.writingReplyAria")}
                     />
                   )}
                   {isAgents && !onEtudex && wbStatus.busyChats === 0 && wbStatus.openChats > 0 && (
-                    <span
-                      aria-hidden
-                      data-sidebar-open-chats-rail
-                      className="sb-rail-only absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/45 ring-2 ring-sidebar"
-                    />
+                    <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-open-chats>
+                      {wbStatus.openChats}
+                    </span>
                   )}
-                </span>
-                <span className="sb-fade sb-slide flex-1 text-left">{itemLabel}</span>
-                {n.to === "/" && libraryBadge && (
-                  <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-due-badge>
-                    {libraryBadge}
-                  </span>
-                )}
-                {isNotes && !onNotes && wbStatus.openDocs > 0 && (
-                  <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-open-docs>
-                    {wbStatus.openDocs}
-                  </span>
-                )}
-                {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
-                  <span
-                    className="sb-fade ml-auto size-2 shrink-0 rounded-full bg-primary"
-                    data-sidebar-agents-busy
-                    role="status"
-                    aria-label={t("agent.sidebar.writingReplyAria")}
-                    title={t("agent.sidebar.writingReplyAria")}
-                  />
-                )}
-                {isAgents && !onEtudex && wbStatus.busyChats === 0 && wbStatus.openChats > 0 && (
-                  <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-open-chats>
-                    {wbStatus.openChats}
-                  </span>
-                )}
-                {drawerKind && (() => {
-                  const hasBadge =
-                    (isNotes && !onNotes && wbStatus.openDocs > 0) ||
-                    (isAgents && !onEtudex && (wbStatus.busyChats > 0 || wbStatus.openChats > 0));
-                  return visibleDocked === drawerKind ? (
-                    <ChevronLeft
-                      aria-hidden
-                      data-sidebar-drawer-chevron={drawerKind}
-                      className={cn(
-                        "sb-fade size-3.5 shrink-0 text-muted-foreground/70 transition-colors group-hover/sbrow:text-foreground",
-                        !hasBadge && "ml-auto",
-                      )}
-                      strokeWidth={2}
-                    />
-                  ) : (
-                    <ChevronRight
-                      aria-hidden
-                      data-sidebar-drawer-chevron={drawerKind}
-                      className={cn(
-                        "sb-fade size-3.5 shrink-0 text-muted-foreground/50 transition-colors group-hover/sbrow:text-muted-foreground",
-                        !hasBadge && "ml-auto",
-                      )}
-                      strokeWidth={2}
-                    />
-                  );
-                })()}
-                {n.beta && <span className="sb-fade sb-beta">{t("shell.sidebar.beta")}</span>}
-              </button>
+                  {drawerKind && (() => {
+                    const hasBadge =
+                      (isNotes && !onNotes && wbStatus.openDocs > 0) ||
+                      (isAgents && !onEtudex && (wbStatus.busyChats > 0 || wbStatus.openChats > 0));
+                    return visibleDocked === drawerKind ? (
+                      <ChevronLeft
+                        aria-hidden
+                        data-sidebar-drawer-chevron={drawerKind}
+                        className={cn(
+                          "sb-fade size-3.5 shrink-0 text-muted-foreground/70 transition-colors group-hover/sbrow:text-foreground",
+                          !hasBadge && "ml-auto",
+                        )}
+                        strokeWidth={2}
+                      />
+                    ) : (
+                      <ChevronRight
+                        aria-hidden
+                        data-sidebar-drawer-chevron={drawerKind}
+                        className={cn(
+                          "sb-fade size-3.5 shrink-0 text-muted-foreground/50 transition-colors group-hover/sbrow:text-muted-foreground",
+                          !hasBadge && "ml-auto",
+                        )}
+                        strokeWidth={2}
+                      />
+                    );
+                  })()}
+                  {n.beta && <span className="sb-fade sb-beta">{t("shell.sidebar.beta")}</span>}
+                </button>
+              </Tip>
               {showDropAfter && <div aria-hidden className="sb-drop-line sb-drop-line-bottom" />}
             </div>
           );
           return (
             <div key={entryKey} className="contents">
-              <Tip show={collapsed && !peek && !visibleDocked && !dragState} label={tipLabel}>
-                {isNotes ? (
-                  <NotesMenu
-                    docked={visibleDocked === "notes"}
-                    onToggleDock={() => toggleDock("notes")}
-                    label={itemLabel}
-                    onOpenMenu={closePeek}
-                    onAddLabelAbove={() => handleAddLabel(entryKey)}
-                    onAddSpaceAbove={() => handleAddSpace(entryKey)}
-                  >
-                    {button}
-                  </NotesMenu>
-                ) : (
-                  <ScreenMenu
-                    to={n.to as SidebarRoute}
-                    label={itemLabel}
-                    onOpenMenu={closePeek}
-                    onAddLabelAbove={() => handleAddLabel(entryKey)}
-                    onAddSpaceAbove={() => handleAddSpace(entryKey)}
-                  >
-                    {button}
-                  </ScreenMenu>
-                )}
-              </Tip>
+              {isNotes ? (
+                <NotesMenu
+                  docked={visibleDocked === "notes"}
+                  onToggleDock={() => toggleDock("notes")}
+                  label={itemLabel}
+                  onOpenMenu={closePeek}
+                  onAddLabelAbove={() => handleAddLabel(entryKey)}
+                  onAddSpaceAbove={() => handleAddSpace(entryKey)}
+                >
+                  {button}
+                </NotesMenu>
+              ) : (
+                <ScreenMenu
+                  to={n.to as SidebarRoute}
+                  label={itemLabel}
+                  onOpenMenu={closePeek}
+                  onAddLabelAbove={() => handleAddLabel(entryKey)}
+                  onAddSpaceAbove={() => handleAddSpace(entryKey)}
+                >
+                  {button}
+                </ScreenMenu>
+              )}
             </div>
           );
         })}
@@ -1452,7 +1419,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     )}
 
     {/* Hover-peek drawer: floats cleanly BELOW the top tab bar and stays open until cursor actually leaves. */}
-    {peekMounted && !visibleDocked &&
+    {peekMounted && peekMounted === roomDrawer && !visibleDocked &&
       createPortal(
         <div
           ref={peekRef}

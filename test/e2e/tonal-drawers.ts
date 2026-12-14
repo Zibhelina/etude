@@ -115,12 +115,41 @@ try {
   assert.equal(await page.locator("[data-sidebar-dock]").count(), 0);
   await page.locator('[data-sidebar-flyout-trigger="agents"]').click();
   await page.locator('[data-sidebar-dock="agents"]').waitFor();
-  // Pinning Notebook from Home opens Notebook instead of docking onto Home.
+  // Hovering Notebook from Home never opens a cross-page hover preview.
   await page.locator("nav").getByRole("button", { name: "Home" }).click();
   await page.locator('[data-app-room="/start"]').waitFor();
   assert.equal(await page.locator("[data-sidebar-dock]").count(), 0);
-  await peekAndPin("notes");
-  assert.equal(new URL(page.url()).pathname, "/notes");
+  await page.locator('[data-sidebar-flyout-trigger="notes"]').hover();
+  await page.waitForTimeout(220);
+  assert.equal(await page.locator(".sb-flyout.is-open").count(), 0);
+  // In collapsed rail mode on Etudex, Etudex peeks its drawer while other icons show their name tooltip and dismiss it.
+  await page.locator('[data-sidebar-flyout-trigger="agents"]').click();
+  await page.locator('[data-sidebar-dock="agents"]').waitFor();
+  await page.locator('[data-sidebar-dock="agents"] .drawer-head .drawer-icon').first().click();
+  await page.locator('[data-sidebar-dock="agents"]').waitFor({ state: "detached" });
+  await page.locator(".sb-toggle").click();
+  await page.locator('[data-shell-sidebar][data-collapsed]').waitFor();
+  await page.locator('[data-sidebar-flyout-trigger="notes"]').hover();
+  await page.locator('[data-slot="tooltip-content"]', { hasText: "Notes" }).waitFor();
+  assert.equal(await page.locator(".sb-flyout.is-open").count(), 0);
+  await page.locator('[data-nav-route="/agenda"] button').hover();
+  await page.locator('[data-slot="tooltip-content"]', { hasText: "Agenda" }).waitFor();
+  await page.locator('[data-nav-route="/market"] button').hover();
+  await page.locator('[data-slot="tooltip-content"]', { hasText: "Market" }).waitFor();
+  await page.locator('[data-sidebar-flyout-trigger="agents"]').hover();
+  await page.locator('.sb-flyout.is-open[data-sidebar-flyout="agents"]').waitFor();
+  await page.locator('[data-sidebar-flyout-trigger="notes"]').hover();
+  await page.locator(".sb-flyout").waitFor({ state: "detached" });
+  await page.locator('[data-slot="tooltip-content"]', { hasText: "Notes" }).waitFor();
+  // Moving straight up along the right edge of collapsed buttons mid-slide-in must also dismiss the flyout.
+  const etudexBox = await page.locator('[data-sidebar-flyout-trigger="agents"]').boundingBox();
+  const notesBox = await page.locator('[data-sidebar-flyout-trigger="notes"]').boundingBox();
+  assert.ok(etudexBox && notesBox);
+  await page.mouse.move(etudexBox.x + etudexBox.width - 8, etudexBox.y + etudexBox.height / 2);
+  await page.waitForTimeout(115);
+  await page.mouse.move(notesBox.x + notesBox.width - 8, notesBox.y + notesBox.height / 2);
+  await page.locator(".sb-flyout").waitFor({ state: "detached" });
+  await page.locator('[data-slot="tooltip-content"]', { hasText: "Notes" }).waitFor();
   await page.goto(`${base}/notes?device=phone`);
   await page.locator('[data-device="phone"] [data-note-row]').first().waitFor();
   assert.equal(await page.locator(".drawer-search").count(), 0);

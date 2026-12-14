@@ -29,6 +29,11 @@ export function visibleDockedDrawer(docked: RoomDrawerKind | null, path: string)
   if (!docked) return null;
   return drawerForPath(path) === docked ? docked : null;
 }
+
+/** A hover-peek preview for Notebook or Etudex is only available while already on that page. */
+export function canPeekDrawer(kind: RoomDrawerKind | null, path: string): boolean {
+  return kind !== null && drawerForPath(path) === kind;
+}
 export const isStartTabId = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(START_PREFIX);
 export const isChatTabId = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(CHAT_PREFIX);
 export const isScreenTabId = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(SCREEN_PREFIX);

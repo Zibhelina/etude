@@ -222,7 +222,7 @@ export function VoiceDictationDialog({
       data-voice-dialog
     >
       <div
-        className="et-modal-scrim fixed inset-0 bg-black/55 backdrop-blur-sm"
+        className="et-modal-scrim fixed inset-0 bg-black/60"
         data-state={presence.state}
         data-closing={presence.closing ? "" : undefined}
         onClick={onClose}
@@ -672,7 +672,7 @@ export function ReadAloudDialog({
       data-tts-dialog
     >
       <div
-        className="et-modal-scrim fixed inset-0 bg-black/55 backdrop-blur-sm"
+        className="et-modal-scrim fixed inset-0 bg-black/60"
         data-state={presence.state}
         data-closing={presence.closing ? "" : undefined}
         onClick={onClose}

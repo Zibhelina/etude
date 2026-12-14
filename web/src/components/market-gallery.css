@@ -1901,8 +1901,6 @@
   display: grid;
   place-items: center;
   background: rgb(6 7 10 / 0.90);
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
   cursor: zoom-out;
   animation: mk-lightbox-in 180ms ease-out;
   pointer-events: auto;

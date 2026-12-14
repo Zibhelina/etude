@@ -44,7 +44,7 @@ try {
     await page.locator(`[data-sidebar-flyout-trigger=${kind}]`).hover();
     const peek = page.locator(".sb-flyout.is-open");
     await peek.waitFor();
-    assert.match(await peek.evaluate((el: HTMLElement) => getComputedStyle(el).backdropFilter), /blur\(22px\)/);
+    assert.equal(await peek.evaluate((el: HTMLElement) => getComputedStyle(el).backdropFilter), "none");
     await peek.locator(".drawer-head .drawer-icon").first().click();
     await page.locator(`[data-sidebar-dock=${kind}]`).waitFor();
   };

@@ -146,80 +146,31 @@ function WinterBurstCanvas({ burst }: { burst: RefObject<Burst | null> }) {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
+    const root = document.documentElement;
     const flakes = Array.from({ length: 24 }, (_, i) => ({
-      x: Math.random(), y: Math.random(), speed: 6 + i % 10, radius: 0.7 + (i % 4) * 0.27,
+      x: Math.random(), y: Math.random(), radius: 0.7 + (i % 4) * 0.27,
     }));
     const shards: Shard[] = [];
     const rings: Ring[] = [];
     const baseColors = ["#a1eaff", "#e8f5ff", "#ee2351", "#c5d8ea", "#ffffff", "#48bde6"];
     let width = 0, height = 0, frame = 0;
-    function resize() {
-      if (!canvas || !ctx) return;
-      width = canvas.clientWidth;
-      height = canvas.clientHeight;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
 
-    burst.current = (x, y, intensity, accent) => {
-      const ox = width * x;
-      const oy = height * y;
-      const birth = performance.now();
-      canvas.dataset.burst = "";
-      if (intensity === "spark") {
-        for (let i = 0; i < 4; i++) {
-          const angle = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
-          const speed = 70 + Math.random() * 140;
-          shards.push({
-            x: ox, y: oy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 40,
-            size: 2.2 + Math.random() * 2.2, spin: (Math.random() - 0.5) * 16,
-            birth, life: 0.36 + Math.random() * 0.2,
-            color: i % 2 === 0 ? "#ffffff" : (accent ?? "#82f3ff"), streak: true,
-          });
-        }
-        return;
-      }
-      const big = intensity === "big";
-      const count = big ? 84 : 24;
-      const palette = accent ? [accent, "#ffffff", "#c8f4ff", accent, "#eef9ff"] : baseColors;
-      for (let i = 0; i < count; i++) {
-        const angle = (i + Math.random()) * Math.PI * 2 / count;
-        const speed = (0.35 + Math.random() * 0.72) * (big ? 580 : 280);
-        const streak = i % 3 === 0;
-        shards.push({
-          x: ox, y: oy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (big ? 150 : 90),
-          size: (big ? (streak ? 10 : 7.5) : 4.6) * (0.45 + Math.random() * 0.6),
-          spin: (Math.random() - 0.5) * 20,
-          birth, life: (big ? 1.25 : 0.72) * (0.65 + Math.random() * 0.35),
-          color: palette[i % palette.length], streak,
-        });
-      }
-      if (big) {
-        rings.push(
-          { x: ox, y: oy, birth, life: 0.58, maxR: Math.max(width, height) * 0.44, color: "#aef7ff", width: 3.2 },
-          { x: ox, y: oy, birth: birth + 70, life: 0.74, maxR: Math.max(width, height) * 0.58, color: "#ff4873", width: 2 },
-        );
-      } else {
-        rings.push({ x: ox, y: oy, birth, life: 0.48, maxR: 130, color: accent ?? "#9ce8ff", width: 2.2 });
+    const drawSpecks = () => {
+      if (!width || !height) return;
+      ctx.clearRect(0, 0, width, height);
+      ctx.globalAlpha = 0.68;
+      ctx.fillStyle = root.classList.contains("dark") ? "#e0f6ff" : "#78a6c8";
+      for (const flake of flakes) {
+        ctx.beginPath();
+        ctx.arc(flake.x * width, flake.y * height, flake.radius, 0, Math.PI * 2);
+        ctx.fill();
       }
     };
 
     const draw = (now: number) => {
-      ctx.clearRect(0, 0, width, height);
-      ctx.globalAlpha = 0.68;
-      ctx.fillStyle = document.documentElement.classList.contains("dark") ? "#e0f6ff" : "#78a6c8";
-      for (const flake of flakes) {
-        const x = flake.x * width + Math.sin(now / 2500 + flake.y * 20) * 9;
-        const y = (flake.y * height + now * flake.speed / 1000) % (height + 4) - 2;
-        ctx.beginPath();
-        ctx.arc(x, y, flake.radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      frame = 0;
+      if (document.hidden) return;
+      drawSpecks();
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i];
         const age = (now - r.birth) / 1000;
@@ -269,14 +220,99 @@ function WinterBurstCanvas({ burst }: { burst: RefObject<Burst | null> }) {
         ctx.fill();
         ctx.restore();
       }
-      if (!shards.length && !rings.length && "burst" in canvas.dataset) delete canvas.dataset.burst;
+      if (shards.length > 0 || rings.length > 0) {
+        frame = requestAnimationFrame(draw);
+      } else {
+        if ("burst" in canvas.dataset) delete canvas.dataset.burst;
+      }
+    };
+
+    const startLoop = () => {
+      if (frame || document.hidden) return;
       frame = requestAnimationFrame(draw);
     };
-    frame = requestAnimationFrame(draw);
+
+    function resize() {
+      if (!canvas || !ctx) return;
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!frame) drawSpecks();
+    }
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    const theme = new MutationObserver(() => {
+      if (!frame) drawSpecks();
+    });
+    theme.observe(root, { attributes: true, attributeFilter: ["class"] });
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      } else if (shards.length > 0 || rings.length > 0) {
+        startLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    burst.current = (x, y, intensity, accent) => {
+      const ox = width * x;
+      const oy = height * y;
+      const birth = performance.now();
+      canvas.dataset.burst = "";
+      if (intensity === "spark") {
+        for (let i = 0; i < 4; i++) {
+          const angle = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
+          const speed = 70 + Math.random() * 140;
+          shards.push({
+            x: ox, y: oy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 40,
+            size: 2.2 + Math.random() * 2.2, spin: (Math.random() - 0.5) * 16,
+            birth, life: 0.36 + Math.random() * 0.2,
+            color: i % 2 === 0 ? "#ffffff" : (accent ?? "#82f3ff"), streak: true,
+          });
+        }
+        startLoop();
+        return;
+      }
+      const big = intensity === "big";
+      const count = big ? 84 : 24;
+      const palette = accent ? [accent, "#ffffff", "#c8f4ff", accent, "#eef9ff"] : baseColors;
+      for (let i = 0; i < count; i++) {
+        const angle = (i + Math.random()) * Math.PI * 2 / count;
+        const speed = (0.35 + Math.random() * 0.72) * (big ? 580 : 280);
+        const streak = i % 3 === 0;
+        shards.push({
+          x: ox, y: oy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (big ? 150 : 90),
+          size: (big ? (streak ? 10 : 7.5) : 4.6) * (0.45 + Math.random() * 0.6),
+          spin: (Math.random() - 0.5) * 20,
+          birth, life: (big ? 1.25 : 0.72) * (0.65 + Math.random() * 0.35),
+          color: palette[i % palette.length], streak,
+        });
+      }
+      if (big) {
+        rings.push(
+          { x: ox, y: oy, birth, life: 0.58, maxR: Math.max(width, height) * 0.44, color: "#aef7ff", width: 3.2 },
+          { x: ox, y: oy, birth: birth + 70, life: 0.74, maxR: Math.max(width, height) * 0.58, color: "#ff4873", width: 2 },
+        );
+      } else {
+        rings.push({ x: ox, y: oy, birth, life: 0.48, maxR: 130, color: accent ?? "#9ce8ff", width: 2.2 });
+      }
+      startLoop();
+    };
+
     return () => {
       burst.current = null;
       observer.disconnect();
-      cancelAnimationFrame(frame);
+      theme.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (frame) cancelAnimationFrame(frame);
     };
   }, [burst]);
   return <canvas ref={ref} className="wg-snow" aria-hidden="true" />;
@@ -330,7 +366,7 @@ function GiftPack({ tearing, unwrap, onDragSpark }: {
       <span className="wg-pack">
         <span className="wg-pack-body"><img src={packUrl} alt="" draggable={false} /></span>
         <span className="wg-pack-top"><img src={packUrl} alt="" draggable={false} /></span>
-        <span className="wg-seam" />
+        <span className="wg-seam"><span className="wg-seam-glint" /></span>
       </span>
     </button>
   );

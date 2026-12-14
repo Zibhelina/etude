@@ -66,6 +66,7 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [expanded, setExpanded] = useState(false);
   const [composerSnow, setComposerSnow] = useComposerSnow();
+  const handleHideWinterSnow = useCallback(() => setComposerSnow(false), [setComposerSnow]);
   const showWinterSnow = composerSnow && !expanded && voiceState === "idle";
   const [canExpand, setCanExpand] = useState(false);
   const [fsHost, setFsHost] = useState<HTMLDivElement | null>(null);
@@ -784,7 +785,7 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
           if (e.target === e.currentTarget) input.current?.focus();
         }}
       >
-        {showWinterSnow && <WinterComposerDecor active={_active} suppressPopover={slash.open || !!planBar} onHide={() => setComposerSnow(false)} />}
+        {showWinterSnow && <WinterComposerDecor active={_active} suppressPopover={slash.open || !!planBar} onHide={handleHideWinterSnow} />}
         {filePicker}
         {!expanded && slash.menu}
         {expandButton}

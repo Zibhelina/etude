@@ -34,7 +34,6 @@
 }
 .ws-glint {
   translate: -50% -50%;
-  filter: drop-shadow(0 0 2px currentColor);
   animation: ws-twinkle 4.24s ease-in-out infinite;
 }
 @keyframes ws-twinkle {
@@ -378,7 +377,7 @@
   from { opacity: .35; transform: scale(.99); }
   to { opacity: 1; transform: scale(1.04); }
 }
-.ws-disk { stroke: #fff4cd; stroke-dasharray: 72 8 14 106; filter: drop-shadow(0 0 2px #fa792b); }
+.ws-disk { stroke: #fff4cd; stroke-dasharray: 72 8 14 106; }
 .ws-disk path { animation-duration: .87s; }
 .ws-disk path + path { stroke: #ffc580; stroke-width: 3; animation-duration: 1.64s; }
 
@@ -421,7 +420,6 @@
 [data-kind="eclipse"] .ws-glint {
   animation-name: ws-diamond;
   animation-duration: 4.24s;
-  filter: drop-shadow(0 0 3px #ffae31);
 }
 @keyframes ws-diamond {
   0%, 25%, 100% { opacity: 0; transform: scale(.2); }
@@ -430,7 +428,7 @@
 }
 
 /* Broken amethyst facets, with an irregular current through the rift. */
-.ws-rift { stroke: #fff1ff; filter: drop-shadow(0 0 2px #b309ff); }
+.ws-rift { stroke: #fff1ff; }
 .ws-rift path {
   stroke-dasharray: 54 8 12 4 5 53;
   animation: ws-crackle 1.37s linear -.3s infinite;
@@ -458,7 +456,7 @@
 }
 
 /* The spirit curls through the orb, underneath the gold lattice. */
-.ws-spirit { animation: ws-spin 4.8s linear infinite; filter: drop-shadow(0 0 2px #00fc99); }
+.ws-spirit { animation: ws-spin 4.8s linear infinite; }
 .ws-jewel {
   width: 22%;
   border-radius: 50%;
@@ -518,7 +516,7 @@
     58.6% 57.3%, 55.7% 62.1%, 53.6% 61%, 50% 81%, 46.4% 61%, 44.3% 62.1%,
     41.4% 57.3%, 29.8% 54.1%, 12.6% 36.6%);
 }
-.ws-kintsugi { stroke: #fff8cf; stroke-width: 3.5; filter: drop-shadow(0 0 2px #ffba43); }
+.ws-kintsugi { stroke: #fff8cf; stroke-width: 3.5; }
 .ws-kintsugi path { animation-duration: 1.9s; }
 .ws-kintsugi path:nth-child(2) { stroke: #ffdc74; animation-delay: -1.5s; animation-direction: reverse; }
 .ws-kintsugi path:nth-child(3) { stroke-width: 2.5; animation-duration: 2.6s; }
@@ -528,7 +526,6 @@
     radial-gradient(ellipse 49% 23% at 31% 70%, #6c58ff88, transparent);
   animation: ws-fan 5.5s ease-in-out -3s infinite alternate;
 }
-.winter-fx[data-edition="mythic"][data-mode="thumb"] :is(.ws-art, .ws-spirit) { filter: none; }
 .winter-fx[data-edition="mythic"][data-mode="thumb"] .ws-art { stroke-width: 6; }
 .winter-fx[data-edition="mythic"][data-mode="thumb"] .ws-edge {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rim) 44%, transparent);
@@ -553,6 +550,38 @@
 [data-kind="astral"] .ws-glare {
   background: radial-gradient(ellipse 19% 16%, #fffad864, #8f80ff42 48%, transparent),
     linear-gradient(112deg, transparent 39%, #6551ff55 46%, #ffe19077 49%, #fff9db88 50%, transparent 51% 52%, #b5a3ff44 53%, transparent 60%);
+}
+
+/* Pause thumbnail animations at rest; resume only when hovered, focused, or selected. */
+.winter-fx[data-mode="thumb"] .ws-living,
+.winter-fx[data-mode="thumb"] .ws-living *,
+.winter-fx[data-mode="thumb"] .ws-living *::before {
+  animation-play-state: paused;
+}
+.skin-face:is(:hover, :focus-visible, [aria-pressed="true"]) > .winter-fx[data-mode="thumb"] .ws-living,
+.skin-face:is(:hover, :focus-visible, [aria-pressed="true"]) > .winter-fx[data-mode="thumb"] .ws-living *,
+.skin-face:is(:hover, :focus-visible, [aria-pressed="true"]) > .winter-fx[data-mode="thumb"] .ws-living *::before,
+.wg-thumb:is(:hover, :focus-visible, [aria-pressed="true"]) .winter-fx[data-mode="thumb"] .ws-living,
+.wg-thumb:is(:hover, :focus-visible, [aria-pressed="true"]) .winter-fx[data-mode="thumb"] .ws-living *,
+.wg-thumb:is(:hover, :focus-visible, [aria-pressed="true"]) .winter-fx[data-mode="thumb"] .ws-living *::before {
+  animation-play-state: running;
+}
+
+/* Pause main-thread stroke-dashoffset and glint animations at rest in fanned deck covers. */
+.winter-fx[data-mode="fan"] :is(.ws-freeze, .ws-seams path, .ws-arcs path, .ws-art path, .ws-rift path, .ws-conduits path, .ws-prism-edge path, .ws-glint) {
+  animation-play-state: paused;
+}
+:is(.home-cover:is(:hover, :focus-visible, [data-lift="true"]) .winter-fx[data-mode="fan"],
+  :hover > .winter-fx[data-mode="fan"],
+  .group\/session:hover .winter-fx[data-mode="fan"]) :is(.ws-freeze, .ws-seams path, .ws-arcs path, .ws-art path, .ws-rift path, .ws-conduits path, .ws-prism-edge path, .ws-glint) {
+  animation-play-state: running;
+}
+
+/* Pause all animated skin layers while scrolled off-screen. */
+.winter-fx[data-offscreen="true"],
+.winter-fx[data-offscreen="true"] *,
+.winter-fx[data-offscreen="true"] *::before {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

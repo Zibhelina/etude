@@ -587,7 +587,6 @@ button.et-card:active,
   0% {
     opacity: 0;
     transform: translate3d(var(--morph-tx), var(--morph-ty), 0) scale3d(var(--morph-in-sx), var(--morph-in-sy), 1);
-    border-radius: 38px;
   }
   22% {
     opacity: 1;
@@ -595,14 +594,12 @@ button.et-card:active,
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-    border-radius: var(--morph-r);
   }
 }
 @keyframes et-liquid-morph-out {
   0% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-    border-radius: var(--morph-r);
   }
   58% {
     opacity: 0.90;
@@ -611,25 +608,21 @@ button.et-card:active,
   100% {
     opacity: 0;
     transform: translate3d(var(--morph-tx), var(--morph-ty), 0) scale3d(var(--morph-s2x), var(--morph-s2y), 1);
-    border-radius: 40px;
   }
 }
 @keyframes et-liquid-morph-inner-in {
   0% {
     opacity: 0;
-    filter: blur(4px);
     transform: translate3d(0, calc(var(--morph-ty) * 0.45), 0) scale(0.97);
   }
   100% {
     opacity: 1;
-    filter: blur(0px);
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 @keyframes et-liquid-morph-inner-out {
   0% {
     opacity: 1;
-    filter: blur(0px);
     transform: translate3d(0, 0, 0) scale(1);
   }
   45% {
@@ -638,7 +631,6 @@ button.et-card:active,
   }
   100% {
     opacity: 0;
-    filter: blur(2.5px);
     transform: translate3d(0, calc(var(--morph-ty) * 0.35), 0) scale(0.97);
   }
 }
@@ -1656,7 +1648,7 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-/* Floating hover-peek Calm Liquid Glass drawer for Notebook and Agents: sits cleanly below the tab strip. */
+/* Floating hover-peek matte tonal drawer for Notebook and Agents: sits cleanly below the tab strip. */
 .sb-flyout {
   position: fixed;
   top: 52px;
@@ -1666,11 +1658,11 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
   z-index: 44;
   border-radius: 16px;
   border: 1px solid var(--et-glass-border);
-  background: color-mix(in srgb, var(--card) var(--peek-opacity, 82%), transparent);
+  background: color-mix(in oklab, var(--foreground) 3%, var(--background));
   /* Includes the inset 0 0.5px specular hairline. */
   box-shadow: var(--et-glass-shadow-lg);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   opacity: 0;
   pointer-events: none;
   transform: translate3d(-12px, 0, 0);
@@ -1678,10 +1670,6 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
   transition:
     transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 120ms ease;
-}
-.dark .sb-flyout { --peek-opacity: 79%; }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .sb-flyout { background: var(--card); }
 }
 .sb-flyout[data-resizing],
 .sb-flyout[data-resizing] * {
@@ -4053,8 +4041,8 @@ body.browse-resizing iframe { pointer-events: none; }
 
 /* Ctrl/⌘K deck finder: a frosted Liquid Glass command bar in the middle of the screen. */
 .deck-finder { padding-top: max(14dvh, 72px); }
-.deck-finder-veil { position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: deck-finder-fade 0.18s ease-out both; }
-.dark .deck-finder-veil { background: rgb(0 0 0 / 0.58); }
+.deck-finder-veil { position: absolute; inset: 0; background: rgb(0 0 0 / 0.50); animation: deck-finder-fade 0.18s ease-out both; }
+.dark .deck-finder-veil { background: rgb(0 0 0 / 0.62); }
 .dark .deck-finder-veil::after { content: ""; position: absolute; inset: 0; background-image: var(--et-dither); background-size: 32px 32px; image-rendering: pixelated; pointer-events: none; }
 .deck-finder-box { border-radius: 24px !important; background: var(--et-glass-bg-strong) !important; border: 1px solid var(--et-glass-border) !important; box-shadow: var(--et-glass-shadow-lg) !important; backdrop-filter: blur(20px) saturate(155%); -webkit-backdrop-filter: blur(20px) saturate(155%); animation: deck-finder-in 320ms var(--et-liquid-spring) backwards; }
 .dark .deck-finder-box { box-shadow: var(--et-glass-shadow-lg) !important; }
@@ -4952,8 +4940,8 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-folder-item:hover { background: var(--sidebar-accent); }
 
 /* Notes graph view (over the app, like the deck finder). */
-.note-graph-veil { position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: deck-finder-fade 0.18s ease-out both; }
-.dark .note-graph-veil { background: rgb(0 0 0 / 0.58); }
+.note-graph-veil { position: absolute; inset: 0; background: rgb(0 0 0 / 0.50); animation: deck-finder-fade 0.18s ease-out both; }
+.dark .note-graph-veil { background: rgb(0 0 0 / 0.62); }
 .note-graph-box { border-radius: 24px !important; background: var(--et-glass-bg-strong) !important; border: 1px solid var(--et-glass-border) !important; box-shadow: var(--et-glass-shadow-lg) !important; backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); animation: note-graph-in 340ms var(--et-liquid-spring) backwards; }
 .dark .note-graph-box { box-shadow: var(--et-glass-shadow-lg) !important; }
 .note-graph[data-closing] { pointer-events: none; }
@@ -5802,13 +5790,13 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .kb-exrow:hover { border-color: var(--highlight); }
 [data-device="phone"] .kb-tpls { grid-template-columns: 1fr; }
 /* a card, open */
-.kb-scrim { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgb(0 0 0 / 0.52); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: kb-fade 0.16s ease-out; }
+.kb-scrim { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgb(0 0 0 / 0.56); animation: kb-fade 0.16s ease-out; }
 .kb-scrim[data-closing],
 .kb-scrim[data-state="closed"] {
   animation: et-scrim-out var(--et-dur-scrim-out) var(--et-exit-fade) forwards;
   pointer-events: none;
 }
-.dark .kb-scrim { background: rgb(0 0 0 / 0.62); }
+.dark .kb-scrim { background: rgb(0 0 0 / 0.64); }
 @keyframes kb-fade { from { opacity: 0; } }
 .kb-sheet { display: flex; flex-direction: column; width: min(720px, 100%); max-height: min(88dvh, 900px); border-radius: 24px; background: var(--et-glass-bg-strong); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow-lg); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); overflow: hidden; animation: kb-in 340ms var(--et-liquid-spring) backwards; }
 .kb-scrim[data-closing] .kb-sheet,

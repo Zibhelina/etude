@@ -40,12 +40,10 @@
   color: #5189ba;
   opacity: .34;
   transform: scale(1);
-  filter: blur(0px);
   mask-image: radial-gradient(ellipse at right bottom, black 4%, #0007 34%, #0006 58%, transparent 88%);
   transition:
     opacity 2000ms cubic-bezier(.22, 1, .36, 1),
-    transform 2100ms cubic-bezier(.22, 1, .36, 1),
-    filter 1800ms ease-out;
+    transform 2100ms cubic-bezier(.22, 1, .36, 1);
 }
 
 .dark .winter-frost { color: #d4eeff; opacity: .28; }
@@ -72,16 +70,13 @@
   transform-origin: 50% 100%;
   transform: scaleY(1) translateY(0);
   opacity: 1;
-  filter: drop-shadow(0 1px 1px rgb(58 112 164 / .15));
   transition:
     transform 1800ms cubic-bezier(.22, 1, .36, 1) 240ms,
-    opacity 1500ms ease-out 240ms,
-    filter 1400ms ease-out 240ms;
+    opacity 1500ms ease-out 240ms;
 }
 
 .winter-glint {
   opacity: .24;
-  filter: drop-shadow(0 0 1.5px #b7eaff);
 }
 
 @keyframes winter-glint {
@@ -99,10 +94,6 @@
   z-index: 2;
   opacity: 1;
   transition: opacity 1400ms ease-in-out;
-  mask-image:
-    linear-gradient(to bottom, transparent, black 30%),
-    linear-gradient(to right, transparent, black 8%, black 92%, transparent);
-  mask-composite: intersect;
 }
 
 /* Warm thaw while typing: ice & snowdrift melt gently away; slow organic refreeze when idle. */
@@ -114,11 +105,9 @@
 .winter-composer[data-thawed] .winter-frost {
   opacity: 0;
   transform: scale(.84);
-  filter: blur(2.4px);
   transition:
     opacity 1250ms ease-in-out,
-    transform 1350ms cubic-bezier(.32, 0, .2, 1),
-    filter 1150ms ease-in-out;
+    transform 1350ms cubic-bezier(.32, 0, .2, 1);
   transition-delay: 0ms;
 }
 
@@ -129,11 +118,9 @@
 .winter-composer[data-thawed] .winter-cap {
   opacity: 0;
   transform: scaleY(.12) translateY(2px);
-  filter: blur(1.2px) drop-shadow(0 0 0 transparent);
   transition:
     transform 1200ms cubic-bezier(.32, 0, .2, 1),
-    opacity 1100ms ease-in-out,
-    filter 1100ms ease-in-out;
+    opacity 1100ms ease-in-out;
   transition-delay: 0ms;
 }
 
@@ -171,10 +158,9 @@
   padding: 0 10px 0 12px;
   border-radius: 999px;
   border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
-  background: color-mix(in oklab, var(--popover) 96%, transparent);
+  background: color-mix(in oklab, var(--card) 92%, var(--foreground) 4%);
   color: var(--popover-foreground);
   box-shadow: 0 2px 4px rgb(0 0 0 / .06), 0 5px 16px rgb(0 0 0 / .09);
-  backdrop-filter: blur(10px);
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1;
@@ -186,7 +172,7 @@
 
 .dark .winter-hide {
   border-color: rgb(255 255 255 / .13);
-  background: rgb(19 20 26 / .94);
+  background: rgb(19 20 26 / .96);
   color: #f3f4f8;
 }
 
@@ -243,14 +229,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .winter-composer, .winter-glass, .winter-frost, .winter-cap, .winter-snowfall, .winter-hide { transition: none !important; }
-  .winter-composer[data-thawed] .winter-frost-right { transform: scale(1); filter: none; }
-  .winter-composer[data-thawed] .winter-frost-left { transform: scaleX(-1); filter: none; }
-  .winter-composer[data-thawed] .winter-cap { transform: none; filter: none; }
+  .winter-composer[data-thawed] .winter-frost-right { transform: scale(1); }
+  .winter-composer[data-thawed] .winter-frost-left { transform: scaleX(-1); }
+  .winter-composer[data-thawed] .winter-cap { transform: none; }
 }
 
 html[data-reduce-motion="on"] :is(.winter-composer, .winter-glass, .winter-frost, .winter-cap, .winter-snowfall, .winter-hide) {
   transition: none !important;
 }
-html[data-reduce-motion="on"] .winter-composer[data-thawed] .winter-frost-right { transform: scale(1); filter: none; }
-html[data-reduce-motion="on"] .winter-composer[data-thawed] .winter-frost-left { transform: scaleX(-1); filter: none; }
-html[data-reduce-motion="on"] .winter-composer[data-thawed] .winter-cap { transform: none; filter: none; }
+html[data-reduce-motion="on"] .winter-composer[data-thawed] .winter-frost-right { transform: scale(1); }
+html[data-reduce-motion="on"] .winter-composer[data-thawed] .winter-frost-left { transform: scaleX(-1); }
+html[data-reduce-motion="on"] .winter-composer[data-thawed] .winter-cap { transform: none; }

@@ -447,6 +447,34 @@ const effects = {
 
 type Mode = "card" | "preview" | "thumb" | "fan";
 
+let offscreenObserver: IntersectionObserver | null | undefined;
+
+function getOffscreenObserver(): IntersectionObserver | null {
+  if (offscreenObserver !== undefined) return offscreenObserver;
+  if (typeof IntersectionObserver === "undefined") {
+    offscreenObserver = null;
+    return null;
+  }
+  offscreenObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const el = entry.target as HTMLElement;
+      if (entry.isIntersecting) el.removeAttribute("data-offscreen");
+      else el.dataset.offscreen = "true";
+    }
+  });
+  return offscreenObserver;
+}
+
+function observeOffscreen(el: HTMLSpanElement | null) {
+  if (!el) return;
+  const observer = getOffscreenObserver();
+  if (!observer) return;
+  observer.observe(el);
+  return () => {
+    observer.unobserve(el);
+  };
+}
+
 export function WinterSkinFx({ skin, mode }: { skin?: string | null; mode: Mode }) {
   const fx = getAnimatedSkinFx(skin);
   if (!fx) return null;
@@ -454,7 +482,7 @@ export function WinterSkinFx({ skin, mode }: { skin?: string | null; mode: Mode 
   const thumb = mode === "thumb";
   const Effect = effects[fx.kind];
   return (
-    <span aria-hidden="true" className="winter-fx" data-edition={fx.edition} data-kind={fx.kind} data-mode={mode} style={{
+    <span ref={observeOffscreen} aria-hidden="true" className="winter-fx" data-edition={fx.edition} data-kind={fx.kind} data-mode={mode} style={{
       "--fx-x": `${fx.fxX}%`, "--fx-y": `${fx.fxY}%`,
       "--fx-accent": fx.accent, "--sheen": fx.sheen, "--rim": fx.rim,
     } as CSSProperties}>

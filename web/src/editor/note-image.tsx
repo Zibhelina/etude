@@ -152,7 +152,7 @@ function NoteImageLightbox({
       aria-hidden={presence.closing || undefined}
       inert={presence.closing || undefined}
       aria-label={shown.alt || t("agent.rich.pictureAria")}
-      className="et-modal-scrim fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center overflow-hidden bg-black/85 p-4 backdrop-blur-sm"
+      className="et-modal-scrim fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center overflow-hidden bg-black/85 p-4"
       onClick={(e) => {
         e.stopPropagation();
         onClose();

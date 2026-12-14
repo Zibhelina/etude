@@ -108,6 +108,7 @@ function Snowfall({ active, thawed }: { active: boolean; thawed: boolean }) {
     const root = document.documentElement;
     const motion = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     const flakes = flakesRef.current;
+    const MIN_FRAME_MS = 30;
     let width = 0;
     let height = 0;
     let count = 0;
@@ -115,15 +116,21 @@ function Snowfall({ active, thawed }: { active: boolean; thawed: boolean }) {
     let reduced = false;
     let frame = 0;
     let pausedForThaw = thawedRef.current;
-    let pauseTimer: number | null = null;
+    let windowFocused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
     let elapsed = 0;
     let lastTime = 0;
+    let lastDraw = 0;
 
-    const draw = (now: number) => {
+    const shouldAnimate = () => !reduced && !pausedForThaw && windowFocused && !document.hidden;
+
+    const render = (now: number) => {
       elapsed += Math.max(0, Math.min((now - lastTime) / 1000, 0.06));
       lastTime = now;
+      lastDraw = now;
       ctx.clearRect(0, 0, width, height);
       const breeze = Math.sin(elapsed * 0.28) * 4.2;
+      const topFade = height * 0.3;
+      const sideFade = width * 0.08;
       for (let i = 0; i < count; i++) {
         const f = flakes[i];
         const wind = reduced ? 0 : Math.sin(elapsed * 0.68 + f.phase) * 6.5 + breeze;
@@ -133,22 +140,57 @@ function Snowfall({ active, thawed }: { active: boolean; thawed: boolean }) {
         const u = Math.max(0, Math.min(1, (x - 29) / (width - 58)));
         const landing = height - 9.5 + ridgeY(u * 640) * 9 / 18;
         if (y >= landing) continue;
-        ctx.globalAlpha = f.opacity * Math.min(1, (landing - y) / 6);
+        const edgeAlpha = Math.min(1, y / topFade, x / sideFade, (width - x) / sideFade, (landing - y) / 6);
+        if (edgeAlpha <= 0) continue;
+        ctx.globalAlpha = f.opacity * edgeAlpha;
         ctx.fillStyle = color;
         ctx.beginPath();
         ctx.arc(x, y, f.radius, 0, Math.PI * 2);
         ctx.fill();
       }
-      if (!reduced && !pausedForThaw) frame = requestAnimationFrame(draw);
+      if (shouldAnimate()) frame = requestAnimationFrame(tick);
+    };
+
+    const tick = (now: number) => {
+      frame = 0;
+      if (!shouldAnimate()) return;
+      if (now - lastDraw < MIN_FRAME_MS) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      render(now);
+    };
+
+    const stop = () => {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
+
+    const redraw = () => {
+      if (document.hidden) return;
+      if (width <= 60 || height <= 0) {
+        refresh();
+        return;
+      }
+      stop();
+      lastTime = performance.now();
+      render(lastTime);
+    };
+
+    const resume = () => {
+      if (!shouldAnimate()) return;
+      redraw();
     };
 
     const refresh = () => {
-      cancelAnimationFrame(frame);
+      stop();
       if (document.hidden) return;
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       if (width <= 60 || !height) return;
-      const scale = window.devicePixelRatio || 1;
+      const scale = Math.min(1.5, window.devicePixelRatio || 1);
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -157,29 +199,26 @@ function Snowfall({ active, thawed }: { active: boolean; thawed: boolean }) {
       reduced = Boolean(motion?.matches) || root.dataset.reduceMotion === "on";
       count = reduced ? 12 : Math.max(20, Math.min(28, Math.round(16 + width / 60)));
       lastTime = performance.now();
-      if (!pausedForThaw) draw(lastTime);
+      if (!pausedForThaw) render(lastTime);
+    };
+
+    const onBlur = () => {
+      windowFocused = false;
+      stop();
+    };
+
+    const onFocus = () => {
+      windowFocused = true;
+      resume();
     };
 
     controlRef.current = {
       setThawed(next: boolean) {
-        if (pauseTimer !== null) {
-          window.clearTimeout(pauseTimer);
-          pauseTimer = null;
-        }
+        pausedForThaw = next;
         if (next) {
-          // Keep existing flakes fading out smoothly before pausing RAF (zero teleportation).
-          pauseTimer = window.setTimeout(() => {
-            pauseTimer = null;
-            pausedForThaw = true;
-            cancelAnimationFrame(frame);
-          }, reduced ? 0 : 1200);
+          stop();
         } else {
-          pausedForThaw = false;
-          if (!document.hidden && width > 60 && height > 0) {
-            cancelAnimationFrame(frame);
-            lastTime = performance.now();
-            draw(lastTime);
-          }
+          redraw();
         }
       },
     };
@@ -191,15 +230,18 @@ function Snowfall({ active, thawed }: { active: boolean; thawed: boolean }) {
     motion?.addEventListener("change", refresh);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("resize", refresh);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
     return () => {
       controlRef.current = null;
-      cancelAnimationFrame(frame);
-      if (pauseTimer !== null) window.clearTimeout(pauseTimer);
+      stop();
       resize.disconnect();
       theme.disconnect();
       motion?.removeEventListener("change", refresh);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("resize", refresh);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
     };
   }, [active]);
 
@@ -224,7 +266,7 @@ const NON_TYPING_KEYS = new Set([
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown",
 ]);
 
-export function WinterComposerDecor({ active, suppressPopover, onHide }: WinterComposerProps) {
+export const WinterComposerDecor = memo(function WinterComposerDecor({ active, suppressPopover, onHide }: WinterComposerProps) {
   const { t } = useI18n();
   const [leaving, setLeaving] = useState(false);
   const [thawed, setThawed] = useState(false);
@@ -358,4 +400,4 @@ export function WinterComposerDecor({ active, suppressPopover, onHide }: WinterC
       )}
     </div>
   );
-}
+});

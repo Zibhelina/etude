@@ -41,6 +41,7 @@ export interface TabMeta {
   title: string;
   profile: string;
   busy: boolean;
+  ready?: boolean;
 }
 
 /** What the box says: "Ask Tutor", or "Ask Etude" for Minimi with Fun mode off. */

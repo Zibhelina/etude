@@ -15,8 +15,6 @@ import { StartTabIcon, isStartTab } from "@/components/note-start";
 import { chatKey, isChatTab, useDock } from "@/lib/agent-dock";
 import { isScreenTab, screenTitle, useScreenRoutes } from "@/lib/screen-tabs";
 import { screenIcon } from "@/components/nav-icons";
-import { AgentAvatar } from "@/components/agent-avatar";
-import { profileFrom, useAgentProfiles } from "@/lib/agent-profiles";
 import { WebTabIcon, isWebTab, useWebTabs, webTitle } from "@/lib/web-tabs";
 import { GROUP_COLORS, groupOf, groupTint, isPinned, type GroupColor, type PaneNode, type TabGroup } from "@/lib/note-layout";
 import { display, isFile, isWeb, tabDisplay } from "./helpers";
@@ -229,7 +227,6 @@ export function NoteTabs({ scope, active = true, pane, node, groupAct, iconAct, 
   const by = useMemo(() => new Map(all.map((n) => [n.id, n])), [all]);
   const strip = useRef<HTMLDivElement>(null);
   const docked = useDock();
-  const profiles = useAgentProfiles();
   const webs = useWebTabs();
   const screens = useScreenRoutes();
   const shown = useMemo(
@@ -277,7 +274,7 @@ export function NoteTabs({ scope, active = true, pane, node, groupAct, iconAct, 
 
   const resolveTab = (tid: string) => {
     const pinned = isPinned(node, tid);
-    const chat = isChatTab(tid) ? (docked.metas[chatKey(tid)] ?? { title: "", profile: "", busy: false }) : null;
+    const chat = isChatTab(tid) ? (docked.metas[chatKey(tid)] ?? { title: "", profile: "", busy: false, ready: false }) : null;
     const web = isWebTab(tid) ? webs[tid] : undefined;
     const screen = isScreenTab(tid) ? (screens[tid] ?? "/") : null;
     const n = by.get(tid) ?? { id: tid, title: screen ? screenTitle(screen) : chat ? chat.title || t("notes.tabs.newChat") : web || isWebTab(tid) ? webTitle(web) : t("notes.tabs.newTab"), kind: "page" as const, icon: null };
@@ -563,7 +560,7 @@ export function NoteTabs({ scope, active = true, pane, node, groupAct, iconAct, 
                     </PopoverContent>
                   </Popover>
                 )}
-                <span className="note-tab-icon" aria-hidden>{chat?.busy ? <Loader2 className="size-3.5 animate-spin" /> : own ? <NoteIcon icon={own} size={18} /> : chat ? <AgentAvatar profile={profileFrom(profiles, chat.profile || null)} size={16} /> : screen ? screenIcon(screen, "size-3.5") : isWebTab(tid) ? <WebTabIcon meta={web} /> : start ? <StartTabIcon /> : isFile(n) && !n.icon ? <FileCode2 className="size-3.5" /> : isWeb(n) && !n.icon ? <Code2 className="size-3.5" /> : n.kind === "database" && !n.icon ? <Database className="size-3.5" /> : <NoteIcon icon={n.icon} size={15} />}</span>
+                <span className="note-tab-icon" aria-hidden>{chat ? (chat.busy ? <Loader2 className="size-3.5 animate-spin text-primary" /> : own ? <NoteIcon icon={own} size={18} /> : <span className={cn("note-tab-chat-dot", on && chat.ready ? "is-warm" : "is-idle")} />) : own ? <NoteIcon icon={own} size={18} /> : screen ? screenIcon(screen, "size-3.5") : isWebTab(tid) ? <WebTabIcon meta={web} /> : start ? <StartTabIcon /> : isFile(n) && !n.icon ? <FileCode2 className="size-3.5" /> : isWeb(n) && !n.icon ? <Code2 className="size-3.5" /> : n.kind === "database" && !n.icon ? <Database className="size-3.5" /> : <NoteIcon icon={n.icon} size={15} />}</span>
                 <span className={cn("note-tab-title min-w-0 flex-1 truncate", !n.title.trim() && "text-muted-foreground")}>{title}</span>
                 <button
                   type="button"

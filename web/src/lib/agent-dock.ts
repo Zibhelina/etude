@@ -18,6 +18,7 @@ export interface ChatMeta {
   title: string;
   profile: string;
   busy: boolean;
+  ready?: boolean;
 }
 interface DockState {
   chats: DockedChat[];
@@ -97,7 +98,7 @@ export const dock = {
   },
   setMeta(key: string, meta: ChatMeta) {
     const m = state.metas[key];
-    if (!dock.has(key) || (m && m.title === meta.title && m.profile === meta.profile && m.busy === meta.busy)) return;
+    if (!dock.has(key) || (m && m.title === meta.title && m.profile === meta.profile && m.busy === meta.busy && m.ready === meta.ready)) return;
     set({ ...state, metas: { ...state.metas, [key]: meta } });
   },
   setSlot(key: string, el: HTMLElement | null) {

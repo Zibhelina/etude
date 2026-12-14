@@ -4974,6 +4974,9 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tab.is-on { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 5.5%, transparent); font-weight: 600; }
 .note-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .note-tab-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.note-tab-chat-dot { width: 7px; height: 7px; border-radius: 9999px; transition: background-color 180ms ease, box-shadow 180ms ease; }
+.note-tab-chat-dot.is-warm { background: var(--primary); box-shadow: 0 0 0 2.5px color-mix(in oklab, var(--primary) 18%, transparent); }
+.note-tab-chat-dot.is-idle { background: color-mix(in oklab, var(--muted-foreground) 52%, transparent); }
 .note-tab-x { position: absolute; right: 5px; top: 5px; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: transparent; border-radius: 6px; color: var(--muted-foreground); opacity: 0; transition: opacity 120ms, background 120ms; }
 .note-tab:hover .note-tab-x, .note-tab.is-on .note-tab-x, .note-tab-x:focus-visible { opacity: 1; }
 .note-tab-x:hover { background: color-mix(in oklab, var(--foreground) 10%, var(--sidebar-accent)); color: var(--foreground); }

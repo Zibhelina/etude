@@ -1438,7 +1438,7 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
         const info = byId.get(tab.conv);
         if (!info) continue;
         const isRunning = runningSet.has(info.id);
-        dock.setMeta(tab.key, { title: info.title || "", profile: info.profile || "", busy: isRunning });
+        dock.setMeta(tab.key, { title: info.title || "", profile: info.profile || "", busy: isRunning, ready: false });
         if (isRunning) runningKeys.push(tab.key);
       }
       if (runningKeys.length) {
@@ -1852,7 +1852,8 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const richSend = notConfigured || busy || !chat.ready ? undefined : suggest;
   const host = useMemo(() => ({ conv: conv?.id ?? "", send: richSend, docked: !!docked }), [conv?.id, richSend, docked]);
   const title = conv?.title || "";
-  useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0 }), [tab.key, title, profile.id, busy, chat.bgTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isReady = chat.readiness.status === "ready";
+  useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0, ready: isReady }), [tab.key, title, profile.id, busy, chat.bgTasks.length, isReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coming to the front: its history catches up with the other tabs (composer stays passive unless it has a draft).
   useEffect(() => {
     if (!active) return;

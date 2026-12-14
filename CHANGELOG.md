@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.9.1
+
+- **Database retry guard & cross-platform CI stability:** preserved failed Database draft error alerts across `beforeunload` instead of silently clearing them before an explicit Retry, normalized Windows module paths in frontend contract tests, handled transient Windows `DevToolsActivePort` locks in packaged desktop restart checks, and verified in-flight draft text on immediate phone Notebook reopen.
+
 ## 3.9.0
 
 - **Studio Rail & Notebook UI polish:** added the monochrome six-triangle Oru stencil brand mark at the top of the 52 px Studio Rail, replaced Etudex chat tab avatars with active/idle status dots and a processing spinner, refined the Notebook start search bar pill and action strip, modernized Notebook cover/find/picker controls, and introduced a compact radial right-click context menu.

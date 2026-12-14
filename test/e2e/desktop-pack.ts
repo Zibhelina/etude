@@ -1,16 +1,15 @@
-// Run after npm run build on Linux with the desktop dependencies installed.
+// Run after npm run build on macOS or Linux with the desktop dependencies installed.
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
+import { desktopLaunch } from "./desktop-launch.ts";
 import { Etude } from "../../src/core/engine.ts";
 
 const { _electron } = createRequire(join(process.env.PLAYWRIGHT_FROM ?? process.cwd(), "package.json"))("playwright-core");
 const worktree = resolve(import.meta.dirname, "../..");
-// The Electron package installs its runtime on first use after a clean npm ci.
-const executablePath = createRequire(join(worktree, "desktop/package.json"))("electron");
 const scratch = mkdtempSync(join(tmpdir(), "desktop-pack-"));
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -38,12 +37,7 @@ async function launch(profile: string, action: (page: any, app: any) => Promise<
   } finally {
     engine.close();
   }
-  const env = { PATH: process.env.PATH, HOME:home, ETUDE_HOME: home, ETUDE_PORT: String(port), ETUDE_TELEMETRY: "0",
-    XDG_CONFIG_HOME: join(home, "config"), LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" } as Record<string, string>;
-  const app = await _electron.launch({
-    executablePath,
-    args: ["--ozone-platform=headless", join(worktree, "desktop")], env, cwd: join(worktree, "desktop"),
-  });
+  const app = await _electron.launch(desktopLaunch(home, port));
   try {
     const page = await app.firstWindow();
     page.on("pageerror", (e: Error) => errors.push(e.message));

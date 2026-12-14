@@ -157,7 +157,11 @@ describe("i18n message formatting and plurals", () => {
     assert.deepEqual(requiredPluralCategories("zh-CN"), ["other"]);
     assert.deepEqual(requiredPluralCategories("zh-TW"), ["other"]);
     assert.deepEqual(requiredPluralCategories("id"), ["other"]);
-    assert.deepEqual(requiredPluralCategories("vi"), ["other"]);
+    // ICU 79 added a distinct category for Vietnamese singulars.
+    const vi = new Intl.PluralRules("vi");
+    assert.deepEqual(requiredPluralCategories("vi"), vi.select(1) === "one" ? ["one", "other"] : ["other"]);
+    assert.equal(formatMessage({ one: "one", other: "other" }, "vi", { count: 1 }), vi.select(1));
+    assert.equal(formatMessage({ other: "{count} thẻ" }, "vi", { count: 2 }), "2 thẻ");
     assert.deepEqual(requiredPluralCategories("ru"), ["one", "few", "many", "other"]);
     assert.deepEqual(requiredPluralCategories("pl"), ["one", "few", "many", "other"]);
     assert.deepEqual(requiredPluralCategories("uk"), ["one", "few", "many", "other"]);
@@ -268,6 +272,19 @@ describe("i18n catalog integrity", () => {
   }>(RULES_PATH);
 
   const enKeys = Object.keys(en);
+
+  it("localizes desktop workspace presets and sidebar state in Brazilian Portuguese", () => {
+    const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
+    const t = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    const prefix = "settings.appearance.workspace.";
+    assert.equal(t(prefix + "home"), "Tela inicial padrão");
+    assert.equal(t(prefix + "hidden", { label: "Market" }), "Market (oculto)");
+    assert.equal(t(prefix + "count", { visible: 2, total: 6 }), "Seleção personalizada · 2 de 6 itens visíveis.");
+    for (const id of ["study", "agents", "calendar", "flashcards", "notes"]) {
+      assert.ok(pt[prefix + id + ".name"]);
+      assert.ok(pt[prefix + id + ".description"]);
+    }
+  });
 
   it("keeps English percentage labels while allowing locale-specific placement", () => {
     const translate = createTranslator({ locale: "en", catalog: en });

@@ -1354,7 +1354,7 @@ function SidebarItemsMenuBody({
   }, [layout]);
   return (
     <>
-      {showHeader && <ContextMenuLabel>Sidebar items</ContextMenuLabel>}
+      {showHeader && <ContextMenuLabel>{t("settings.appearance.workspace.items")}</ContextMenuLabel>}
       {orderedItems.map((n) => {
         const route = n.to as SidebarRoute;
         const checked = !hiddenSet.has(route);
@@ -1365,7 +1365,7 @@ function SidebarItemsMenuBody({
             key={n.to}
             checked={checked}
             disabled={locked}
-            title={locked ? "Keep at least one sidebar item visible" : undefined}
+            title={locked ? t("settings.appearance.workspace.locked") : undefined}
             onSelect={(e) => {
               // Keep menu open so multiple checkboxes can be toggled rapidly in one pass.
               e.preventDefault();
@@ -1374,7 +1374,7 @@ function SidebarItemsMenuBody({
           >
             <n.icon className="size-4 shrink-0 text-muted-foreground group-data-[state=checked]/cb:text-foreground/80" />
             <span className="flex-1 truncate">{label}</span>
-            {locked && <span className="ml-auto text-[11px] text-muted-foreground">Last</span>}
+            {locked && <span className="ml-auto text-[11px] text-muted-foreground">{t("settings.appearance.workspace.last")}</span>}
           </ContextMenuCheckboxItem>
         );
       })}
@@ -1382,18 +1382,18 @@ function SidebarItemsMenuBody({
         <>
           <ContextMenuSeparator />
           <ContextMenuItem className="text-[13.5px]" onSelect={onAddSpace}>
-            Add divider
+            {t("settings.appearance.workspace.divider")}
           </ContextMenuItem>
         </>
       )}
       <ContextMenuSeparator />
       {showPresets && (
         <ContextMenuSub>
-          <ContextMenuSubTrigger className="text-[13.5px]">Workspace preset</ContextMenuSubTrigger>
+          <ContextMenuSubTrigger className="text-[13.5px]">{t("settings.appearance.workspace.preset")}</ContextMenuSubTrigger>
           <ContextMenuSubContent className="w-48">
             {WORKSPACE_PRESETS.map((preset) => (
               <ContextMenuItem key={preset.id} className="text-[13.5px]" onSelect={() => applyWorkspacePreset(preset.id)}>
-                <span className="flex-1 truncate">{preset.shortLabel}</span>
+                <span className="flex-1 truncate">{t(`settings.appearance.workspace.${preset.id}.name`)}</span>
                 {prefs.mode === preset.id && <Check className="size-3.5 shrink-0 text-foreground!" strokeWidth={2.5} />}
               </ContextMenuItem>
             ))}
@@ -1408,7 +1408,7 @@ function SidebarItemsMenuBody({
           resetSidebarItems();
         }}
       >
-        {layoutCustomized ? "Reset sidebar" : "Show all"}
+        {layoutCustomized ? t("settings.appearance.workspace.reset") : t("settings.appearance.workspace.showAll")}
       </ContextMenuItem>
     </>
   );

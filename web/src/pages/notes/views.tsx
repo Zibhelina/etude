@@ -26,7 +26,8 @@ import { copyPath, diskPath } from "@/components/local-files";
 import { setVimMode, useVimMode } from "@/lib/vim";
 import { useScheme } from "@/lib/theme";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { Action, ToolPopover } from "@/components/ui/workspace";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
@@ -273,11 +274,11 @@ export function CoverPicker({ onPick, onUpload, onRemove, hasCover }: { onPick(i
         ))}
       </div>
       <div className="flex gap-2">
-        <button type="button" onClick={() => file.current?.click()} className="lib-raised inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[9px] text-[13px] font-[600]">
+        <Action variant="outline" onClick={() => file.current?.click()} className="flex-1 justify-center gap-2">
           <ImagePlus className="size-4" /> {t("notes.view.uploadPicture")}
-        </button>
+        </Action>
         {hasCover && onRemove && (
-          <button type="button" onClick={onRemove} className="h-9 rounded-[9px] px-3 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground">{t("notes.view.removeCover")}</button>
+          <Action variant="ghost" onClick={onRemove} className="text-muted-foreground hover:text-foreground">{t("notes.view.removeCover")}</Action>
         )}
       </div>
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => (e.target.files?.[0] && onUpload(e.target.files[0]), (e.target.value = ""))} />
@@ -495,9 +496,9 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
               <PopoverTrigger asChild>
                 <button type="button" className="note-cover-btn" onPointerDown={(e) => e.stopPropagation()}>{t("notes.view.changeCover")}</button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-auto p-3">
+              <ToolPopover align="end" className="w-auto p-3">
                 <CoverPicker hasCover onPick={(id) => (setL({ cover: { kind: "preset", id } }), setCoverOpen(false))} onUpload={(f) => void upload(f)} onRemove={() => (setL({ cover: undefined }), setCoverOpen(false))} />
-              </PopoverContent>
+              </ToolPopover>
             </Popover>
             {look.cover.kind === "image" && <span className="note-cover-hint">{t("notes.view.dragCoverHint")}</span>}
           </div>}
@@ -523,9 +524,9 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
               <PopoverTrigger asChild>
                 <button type="button" className="note-addon"><Smile className="size-3.5" /> {t("notes.view.addIcon")}</button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-auto p-2">
+              <ToolPopover align="start" className="w-auto p-2">
                 <NoteIconPicker icon={null} onPick={pickIcon} onRemove={() => pickIcon(null)} />
-              </PopoverContent>
+              </ToolPopover>
             </Popover>
           )}
           {!look.cover && (
@@ -533,9 +534,9 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
               <PopoverTrigger asChild>
                 <button type="button" className="note-addon"><ImagePlus className="size-3.5" /> {t("notes.view.addCover")}</button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-auto p-3">
+              <ToolPopover align="start" className="w-auto p-3">
                 <CoverPicker hasCover={false} onPick={(id) => (setL({ cover: { kind: "preset", id } }), setCoverOpen(false))} onUpload={(f) => void upload(f)} />
-              </PopoverContent>
+              </ToolPopover>
             </Popover>
           )}
         </div>}
@@ -545,9 +546,9 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
             <PopoverTrigger asChild>
               <button type="button" className="note-page-icon" aria-label={t("notes.view.changeIconAria")}><NoteIcon icon={icon} size={72} /></button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-auto p-2">
+            <ToolPopover align="start" className="w-auto p-2">
               <NoteIconPicker icon={icon} onPick={pickIcon} onRemove={() => pickIcon(null)} />
-            </PopoverContent>
+            </ToolPopover>
           </Popover>
         )}
         <div className="note-title-box">
@@ -827,10 +828,10 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
                 <Archive className="size-4" />
               </button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="kb-pop w-72 p-1.5">
+            <ToolPopover align="end" className="kb-pop w-72 p-1.5">
               <div className="kb-pop-label">{t("notes.view.archivedCards")}</div>
               <ArchivedList board={board} onChange={change} />
-            </PopoverContent>
+            </ToolPopover>
           </Popover>}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

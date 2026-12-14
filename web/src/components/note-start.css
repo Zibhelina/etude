@@ -46,7 +46,7 @@
 
 /* the six things you can make */
 .ns-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 760px; margin: 14px auto 0; }
-.ns-act { display: flex; min-width: 0; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 9999px; border: 1px solid transparent; background: transparent; font: 540 13px var(--font-sans); color: var(--muted-foreground); cursor: pointer; transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.18s var(--et-spring); }
+.ns-act { display: flex; min-width: 0; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid transparent; background: transparent; font: 500 13px var(--font-sans); color: var(--muted-foreground); cursor: pointer; transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.14s ease; }
 .ns-act:hover { background: var(--et-tile-bg); border-color: var(--et-tile-border); color: var(--foreground); }
 .ns-act:active { transform: scale(0.96); }
 .ns-act:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

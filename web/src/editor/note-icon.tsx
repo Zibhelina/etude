@@ -89,14 +89,14 @@ export function NoteIconPicker({ icon, onPick, onRemove }: { icon: string | null
   return (
     <div className="flex w-[20rem] flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div role="tablist" className="flex gap-0.5 rounded-full bg-muted p-0.5 text-[12.5px]">
+        <div role="tablist" className="flex gap-0.5 rounded-[8px] bg-muted p-0.5 text-[12.5px]">
           {tabs.map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("h-7 rounded-full px-3", tab === k ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("h-7 rounded-[6px] px-2.5 transition-colors", tab === k ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
               {l}
             </button>
           ))}
         </div>
-        {icon && <button type="button" onClick={onRemove} className="h-7 rounded-full px-2.5 text-[12.5px] text-muted-foreground hover:bg-accent hover:text-foreground">{t("notes.editor.common.remove")}</button>}
+        {icon && <button type="button" onClick={onRemove} className="h-7 rounded-[8px] px-2.5 text-[12.5px] text-muted-foreground hover:bg-accent hover:text-foreground">{t("notes.editor.common.remove")}</button>}
       </div>
       {tab === "emoji" && (
         <>

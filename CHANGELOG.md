@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.23
+
+- **Animated Winter & Mythic deck skins:** added 8 seasonal Winter deck skins (*Glacial engraving*, *Diamond Oru*, *Scarlet prism*, *Crimson crest*, *Cryo core*, *Liquid chrome*, *Frostfire*, and *Glacier throne*) and 8 evergreen Mythic collector skins (*Event horizon*, *Neon ronin*, *Solar eclipse*, *Void nexus*, *Overdrive core*, *Jade dragon*, *Prism wave*, and *Astral Oru*) with artwork-aligned living interior animations, 3D foil tilt, reduced-motion support, frameless skin picker previews, and full 18-locale translations across the skin picker, deck header, Home fan, and Decks session hand.
+- **Winter Edition reveal pack:** added a gamified holiday booster-pack reveal modal with an interactive tear seam, celebratory deal cascade, one-click deck equipping, and replay access from Settings → Appearance.
+- **Etudex winter composer & interactive origami Oru:** replaced the Etudex empty-state coin with a background-toned Oru logo and wordmark, added interactive 3D click-to-paper origami unfold/refold physics (with frosted smoked-glass Santa-hat styling during winter), and dressed the Etudex composer with a subtle snow cap, glow-free snowfall, gentle typing thaw and inactivity refreeze, and a ridge-only **hide snow** hover control.
+
 ## 3.8.22
 
 - **Flashcards subpages & streamlined sidebar navigation:** moved Browse, Stats, and Card types inside Flashcards/Decks as subpages to keep the top-level sidebar focused, scoped sidebar hover previews strictly to the active Notebook or Etudex room, and fixed collapsed rail tooltips so previews dismiss cleanly when moving across other icons.

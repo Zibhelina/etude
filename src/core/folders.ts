@@ -231,16 +231,16 @@ const isCrlf = (text: string) => text.includes("\r\n") && !/(^|[^\r])\n/.test(te
 
 /** A title as a name every disk (and Obsidian) takes: no slashes, colons or control characters, no leading dot. */
 export function diskName(title: string, fallback = "Untitled"): string {
-  let n = String(title ?? "")
+  const n = String(title ?? "")
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s*:\s+/g, " - ")
     .replace(/[\\/:*?"<>|]/g, "-")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^\.+/, "_")
-    .replace(/[. ]+$/, "");
-  while (new TextEncoder().encode(n).length > 180) n = n.slice(0, -1).trimEnd();
-  return n || fallback;
+    .replace(/^\.+/, "_");
+  // encodeInto stops at a whole code point, even when an emoji straddles the byte limit.
+  const { read } = new TextEncoder().encodeInto(n, new Uint8Array(180));
+  return n.slice(0, read).replace(/[. ]+$/, "") || fallback;
 }
 
 /** A file or folder name the disk takes. */
@@ -1544,7 +1544,8 @@ function writeWhole(path: string, text: string, st: fs.Stats) {
     }
   };
   if ((st.nlink ?? 1) > 1 || !mine) return inPlace();
-  const tmp = join(dirname(real), `.${basename(real)}.${randomUUID().slice(0, 8)}.etude-tmp`);
+  // A valid file name can already fill the filesystem's entire component limit.
+  const tmp = join(dirname(real), `.${randomUUID()}.etude-tmp`);
   let written = false;
   try {
     fs.writeFileSync(tmp, text, { mode: st.mode & 0o777, flag: "wx", flush: true });

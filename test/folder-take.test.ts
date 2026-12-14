@@ -60,6 +60,9 @@ test("folder take: a title becomes a name every disk takes", () => {
   assert.equal(diskName("a:b*c?"), "a-b-c-");
   assert.equal(diskName("  .hidden  "), "_hidden");
   assert.equal(diskName("ends with dots..."), "ends with dots");
+  assert.equal(diskName("a".repeat(177) + "🦊"), "a".repeat(177));
+  assert.equal(diskName("日".repeat(59) + " . " + "続き"), "日".repeat(59));
+  assert.equal(diskName("🦊".repeat(46)), "🦊".repeat(45));
   assert.equal(diskName(""), "Untitled");
   assert.equal(diskName("line\nbreak\ttab"), "line break tab");
 });

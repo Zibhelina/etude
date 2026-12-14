@@ -32,6 +32,7 @@ const errors = [];
 const email = "offline@example.test";
 const phrase = randomUUID();
 let server;
+let cloudContext;
 let origin;
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 async function open(width, height, device) {
@@ -54,7 +55,8 @@ async function activate(locator) {
 try {
   const cfg = loadConfig({ ETUDE_CLOUD_DATA_DIR: dir, ETUDE_CLOUD_MAILER: "file", ETUDE_CLOUD_PROVIDERS: "fake",
     ETUDE_CLOUD_BILLING: "off", ETUDE_CLOUD_MARKET: "off", ETUDE_CLOUD_ORIGINS: site.origin });
-  const app = createApp(createContext(cfg));
+  cloudContext = createContext(cfg);
+  const app = createApp(cloudContext);
   server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
   await once(server, "listening");
   origin = "http://127.0.0.1:" + server.address().port;
@@ -300,7 +302,8 @@ try {
   assert.deepEqual(errors, []);
 } finally {
   await Promise.all(users.map((u) => u.close()));
-  server?.close();
+  if (server) await new Promise((resolve) => server.close(resolve));
+  cloudContext?.db.close();
   await site.close();
   await rm(dir, { recursive: true, force: true });
 }

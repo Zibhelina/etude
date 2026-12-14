@@ -36,6 +36,18 @@ function vault(t: { after(fn: () => void): void }) {
   return dir;
 }
 
+test("folders: saving a long file name does not require a longer sibling name", async (t) => {
+  const e = await Etude.open(":memory:");
+  t.after(() => e.close());
+  const dir = vault(t);
+  const name = "a".repeat(240) + ".md";
+  const path = join(dir, name);
+  writeFileSync(path, "one\r\n");
+  const folder = e.folders.open(dir);
+  e.folders.write(fsId(folder.id, name), "two\n");
+  assert.equal(readFileSync(path, "utf8"), "two\r\n");
+});
+
 test("folders: a folder opens where it is, lists lazily and reads files as they are", async (t) => {
   const e = await Etude.open(":memory:");
   t.after(() => e.close());

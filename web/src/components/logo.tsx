@@ -48,8 +48,65 @@ function TsuruGeometry({ id }: { id: string }) {
   );
 }
 
-export function Logo({ className }: { className?: string; tile?: boolean }) {
+function OruTonalGeometry({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}-back-wing`} gradientUnits="userSpaceOnUse" x1="410" y1="585" x2="600" y2="180">
+          <stop offset="0%" style={{ stopColor: "var(--oru-bw-0)" }} />
+          <stop offset="52%" style={{ stopColor: "var(--oru-bw-1)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--oru-bw-2)" }} />
+        </linearGradient>
+        <linearGradient id={`${id}-chest`} gradientUnits="userSpaceOnUse" x1="295" y1="735" x2="410" y2="585">
+          <stop offset="0%" style={{ stopColor: "var(--oru-ch-0)" }} />
+          <stop offset="68%" style={{ stopColor: "var(--oru-ch-1)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--oru-ch-2)" }} />
+        </linearGradient>
+        <linearGradient id={`${id}-front-wing`} gradientUnits="userSpaceOnUse" x1="520" y1="715" x2="919" y2="363">
+          <stop offset="0%" style={{ stopColor: "var(--oru-fw-0)" }} />
+          <stop offset="55%" style={{ stopColor: "var(--oru-fw-1)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--oru-fw-2)" }} />
+        </linearGradient>
+        <linearGradient id={`${id}-tail`} gradientUnits="userSpaceOnUse" x1="628" y1="775" x2="854" y2="547">
+          <stop offset="0%" style={{ stopColor: "var(--oru-tl-0)" }} />
+          <stop offset="48%" style={{ stopColor: "var(--oru-tl-1)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--oru-tl-2)" }} />
+        </linearGradient>
+        <linearGradient id={`${id}-neck`} gradientUnits="userSpaceOnUse" x1="238" y1="450" x2="345" y2="575">
+          <stop offset="0%" style={{ stopColor: "var(--oru-nk-0)" }} />
+          <stop offset="35%" style={{ stopColor: "var(--oru-nk-1)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--oru-nk-2)" }} />
+        </linearGradient>
+        <linearGradient id={`${id}-beak`} gradientUnits="userSpaceOnUse" x1="120" y1="455" x2="238" y2="415">
+          <stop offset="0%" style={{ stopColor: "var(--oru-bk-0)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--oru-bk-1)" }} />
+        </linearGradient>
+        <linearGradient id={`${id}-body`} gradientUnits="userSpaceOnUse" x1="420" y1="594" x2="545" y2="798">
+          <stop offset="0%" style={{ stopColor: "var(--oru-bd-0)" }} />
+          <stop offset="65%" style={{ stopColor: "var(--oru-bd-1)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--oru-bd-2)" }} />
+        </linearGradient>
+      </defs>
+      <polygon points="385,571 600,180 622,525 420,612" fill={`url(#${id}-back-wing)`} />
+      <polygon points="598,774 670,664 854,547 652,798" fill={`url(#${id}-tail)`} />
+      <polygon points="284,663 292,650 385,571 426,598 314,798" fill={`url(#${id}-chest)`} />
+      <polygon points="420,594 919,363 600,773 414,610" fill={`url(#${id}-front-wing)`} />
+      <polygon points="226,360 289,387 385,571 284,663 238,426 226,422" fill={`url(#${id}-neck)`} />
+      <polygon points="104,466 226,360 238,426" fill={`url(#${id}-beak)`} />
+      <polygon points="314,798 420,594 652,798" fill={`url(#${id}-body)`} />
+    </>
+  );
+}
+
+export function Logo({ className, tone = "color" }: { className?: string; tile?: boolean; tone?: "color" | "background" }) {
   const id = useId().replace(/:/g, "");
+  if (tone === "background") {
+    return (
+      <svg viewBox="88 164 848 650" fill="none" className={`et-logo-tonal ${className ?? ""}`} aria-hidden="true">
+        <OruTonalGeometry id={id} />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
       <TsuruGeometry id={id} />

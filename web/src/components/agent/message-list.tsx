@@ -26,7 +26,6 @@ import { Markdown } from "@/components/markdown";
 import { formatQuotedMessage, splitQuotedMessage } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
 import { useMinimiFace } from "@/lib/minimi-face";
-import { useAskWelcome } from "@/lib/use-ask-welcome";
 import { agentApi, type AssistantContent, type Attachment, type BackgroundTask, type FileDiff, type Item, type Message, type ModelGroup, type PlanEntry, type ToolItem, type UserContent } from "@/lib/agent";
 import { navigate } from "@/lib/router";
 import { EtudeImg } from "@/lib/local-url";
@@ -35,7 +34,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
 import { coinCycleProfiles, mediaUrl, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
-import { AgentAvatar, AgentCoin } from "@/components/agent-avatar";
+import { AgentAvatar } from "@/components/agent-avatar";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import {
   blocks,
@@ -297,15 +296,11 @@ function buildEmptyIdeas(today: AgentToday | null, t: ReturnType<typeof useI18n>
 
 /**
  * Before the first message. An agent with a banner shows just that, in the middle, its edges fading into the page.
- * Otherwise, Quiet Presence: centered orb + avatar and display sans title above the composer, with up to three
- * quiet borderless action links below via EmptyStateLinks.
+ * Otherwise, Quiet Presence: a seamless background-shaded Oru mark and the Etudex lockup above the composer.
  */
 export const EmptyState = memo(function EmptyState({
-  today: todayProp,
-  seedKey,
   onPickProfile,
   flipping = false,
-  onFlipChange,
 }: {
   onPick?(t: string): void;
   onFile?(): void;
@@ -318,9 +313,6 @@ export const EmptyState = memo(function EmptyState({
   const { t } = useI18n();
   const profile = useContext(ProfileContext);
   const { profiles } = useAgentProfiles();
-  const fetched = useAgentToday(todayProp === undefined);
-  const today = todayProp !== undefined ? todayProp : fetched;
-  const welcome = useAskWelcome({ today, seedKey: seedKey ?? null });
   const nextAfterBanner = useMemo(() => {
     if (!profile || !onPickProfile) return null;
     const avail = coinCycleProfiles(profiles);
@@ -349,20 +341,10 @@ export const EmptyState = memo(function EmptyState({
     );
   const unavailable = Boolean(profile && !profile.available);
   return (
-    <div className="mt-auto flex w-full flex-col items-center gap-4 pb-[22px] text-center" data-ask-welcome={welcome.id}>
-      {profile ? (
-        <AgentCoin
-          profile={profile}
-          onPick={onPickProfile}
-          onFlipChange={onFlipChange}
-          size={68}
-          avatarClassName="!shadow-none ring-2 ring-primary"
-        />
-      ) : (
-        <Logo className="size-[56px]" />
-      )}
-      <h1 className="agent-empty-title max-w-full text-balance text-foreground">
-        {welcome.subtitle}
+    <div className="mt-auto flex w-full flex-col items-center gap-2.5 pb-[24px] text-center" data-ask-welcome="etudex">
+      <Logo tone="background" className="h-[62px] w-[81px]" />
+      <h1 className="agent-empty-title max-w-full text-balance">
+        {t("shell.nav.agents")}
       </h1>
       {unavailable && (
         <p className="mt-0.5 max-w-[46ch] text-[13.5px] leading-relaxed text-foreground/75" data-agent-bubble>

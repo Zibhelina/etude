@@ -1010,10 +1010,58 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
 .dark [data-agent-empty]:has(.agent-banner) { mix-blend-mode: lighten; }
 .agent-empty-title {
   font-family: var(--font-sans);
-  font-size: clamp(22px, 4.5cqi, 29px);
-  font-weight: 555;
-  letter-spacing: -0.04em;
-  line-height: 1.16;
+  font-size: clamp(20px, 3.8cqi, 25px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  text-transform: lowercase;
+  color: color-mix(in oklab, var(--foreground) 34%, var(--background));
+  user-select: none;
+}
+/* Seamless background-shaded Oru mark: 7 directional origami facets derived strictly from the active canvas. */
+.et-logo-tonal {
+  --oru-bw-0: color-mix(in oklab, var(--foreground) 23%, var(--background));
+  --oru-bw-1: color-mix(in oklab, var(--foreground) 17%, var(--background));
+  --oru-bw-2: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --oru-ch-0: color-mix(in oklab, var(--foreground) 19%, var(--background));
+  --oru-ch-1: color-mix(in oklab, var(--foreground) 24%, var(--background));
+  --oru-ch-2: color-mix(in oklab, var(--foreground) 29%, var(--background));
+  --oru-fw-0: color-mix(in oklab, var(--foreground) 18%, var(--background));
+  --oru-fw-1: color-mix(in oklab, var(--foreground) 13%, var(--background));
+  --oru-fw-2: color-mix(in oklab, var(--foreground) 9%, var(--background));
+  --oru-tl-0: color-mix(in oklab, var(--foreground) 22%, var(--background));
+  --oru-tl-1: color-mix(in oklab, var(--foreground) 15%, var(--background));
+  --oru-tl-2: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --oru-nk-0: color-mix(in oklab, var(--foreground) 15%, var(--background));
+  --oru-nk-1: color-mix(in oklab, var(--foreground) 11%, var(--background));
+  --oru-nk-2: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --oru-bk-0: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --oru-bk-1: color-mix(in oklab, var(--foreground) 11%, var(--background));
+  --oru-bd-0: color-mix(in oklab, var(--foreground) 7%, var(--background));
+  --oru-bd-1: color-mix(in oklab, var(--foreground) 10%, var(--background));
+  --oru-bd-2: color-mix(in oklab, var(--foreground) 14%, var(--background));
+}
+.dark .et-logo-tonal {
+  --oru-bw-0: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --oru-bw-1: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --oru-bw-2: color-mix(in oklab, var(--foreground) 18%, var(--background));
+  --oru-ch-0: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --oru-ch-1: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --oru-ch-2: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --oru-fw-0: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --oru-fw-1: color-mix(in oklab, var(--foreground) 18%, var(--background));
+  --oru-fw-2: color-mix(in oklab, var(--foreground) 25%, var(--background));
+  --oru-tl-0: color-mix(in oklab, var(--foreground) 9%, var(--background));
+  --oru-tl-1: color-mix(in oklab, var(--foreground) 16%, var(--background));
+  --oru-tl-2: color-mix(in oklab, var(--foreground) 23%, var(--background));
+  --oru-nk-0: color-mix(in oklab, var(--foreground) 16%, var(--background));
+  --oru-nk-1: color-mix(in oklab, var(--foreground) 21%, var(--background));
+  --oru-nk-2: color-mix(in oklab, var(--foreground) 24%, var(--background));
+  --oru-bk-0: color-mix(in oklab, var(--foreground) 30%, var(--background));
+  --oru-bk-1: color-mix(in oklab, var(--foreground) 23%, var(--background));
+  --oru-bd-0: color-mix(in oklab, var(--foreground) 28%, var(--background));
+  --oru-bd-1: color-mix(in oklab, var(--foreground) 23%, var(--background));
+  --oru-bd-2: color-mix(in oklab, var(--foreground) 17%, var(--background));
 }
 [data-ask-welcome] { position: relative; isolation: isolate; container-type: inline-size; }
 .agent-empty-links { container-type: inline-size; }

@@ -29,9 +29,17 @@ const setDefault = async (id: string) => {
 };
 {
   const e = await Etude.open(db, { home: scratch });
+  e.updateSettings({
+    onboarding: { ...e.settings().onboarding, done: true },
+    ai: {
+      ...e.settings().ai,
+      assistantEnabled: true,
+      agents: [{ id: "fake", name: "Fakey", command: process.execPath, args: [join(WT, "test/fixtures/fake-acp-agent.mjs")] }],
+    },
+  });
   const banner = process.env.BANNER ? e.importMedia(process.env.BANNER).file : e.storeMedia("banner.png", PNG).file;
-  e.addAgentProfile({ id: "plain", name: "Plain" });
-  e.addAgentProfile({ id: "pretty", name: "Pretty", banner });
+  e.addAgentProfile({ id: "plain", name: "Plain", brain: { kind: "external", agent: "fake" } });
+  e.addAgentProfile({ id: "pretty", name: "Pretty", banner, brain: { kind: "external", agent: "fake" } });
   e.setDefaultAgentProfile("plain");
   e.close();
 }
@@ -57,9 +65,11 @@ try {
   const empty = panel.locator("[data-agent-empty]");
   await empty.waitFor();
 
-  // No banner: who, a question and at most three plain ideas.
+  // No banner: tonal Oru mark, Etudex lockup, and at most three plain ideas.
   assert.equal(await empty.locator("[data-agent-banner]").count(), 0);
-  await empty.locator("[data-agent-avatar=plain]").waitFor();
+  await empty.locator('[data-ask-welcome="etudex"]').waitFor();
+  assert.equal(await empty.locator("svg.et-logo-tonal").count(), 1);
+  assert.equal(await empty.locator(".agent-empty-title").textContent(), "Etudex");
   const n = await empty.locator("[data-suggestion]").count();
   assert.ok(n >= 1 && n <= 3, `1 to 3 ideas, got ${n}`);
   await panel.screenshot({ path: join(SHOTS, "plain.png") });

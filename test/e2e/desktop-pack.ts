@@ -49,8 +49,14 @@ async function launch(profile: string, action: (page: any, app: any) => Promise<
     page.on("pageerror", (e: Error) => errors.push(e.message));
     page.setDefaultTimeout(12000);
     await page.waitForURL((url: URL) => url.hostname === "127.0.0.1" && !url.searchParams.has("token"), { timeout: 25000 });
+    await page.evaluate(() => { localStorage.setItem("etude.winter.greetingSeen2026", "1"); });
     await app.evaluate(({ BrowserWindow }: any) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1400, height: 900 }));
     await page.locator("main").first().waitFor();
+    const greeting = page.locator(".winter-greeting-dialog");
+    if (await greeting.isVisible().catch(() => false)) {
+      await page.keyboard.press("Escape");
+      await greeting.waitFor({ state: "hidden" });
+    }
     try {
       await action(page, app);
     } finally {

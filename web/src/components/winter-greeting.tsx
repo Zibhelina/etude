@@ -16,10 +16,17 @@ import { markWinterGreetingSeen, shouldShowWinterGreeting, WINTER_GREETING_OPEN_
 import "./deck-skin.css";
 import "./winter-greeting.css";
 
-export function WinterGreetingHost({ enabled, onChanged }: { enabled: boolean; onChanged?: () => void }) {
+export function WinterGreetingHost({ enabled, autoOpen = true, onChanged }: {
+  enabled: boolean;
+  autoOpen?: boolean;
+  onChanged?: () => void;
+}) {
   const [session, setSession] = useState(0);
   const checked = useRef(false);
-  const onboarding = useRef<Promise<boolean> | null>(null);
+  const sawLanding = useRef(false);
+  const autoOpenRef = useRef(autoOpen);
+  autoOpenRef.current = autoOpen;
+  const eligibility = useRef<Promise<boolean> | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
 
   function close() {
@@ -37,37 +44,72 @@ export function WinterGreetingHost({ enabled, onChanged }: { enabled: boolean; o
 
   useEffect(() => {
     if (!enabled) return;
-    let cancelled = false;
-    let timer: number | undefined;
     function open() {
       checked.current = true;
-      window.clearTimeout(timer);
       if (document.activeElement instanceof HTMLElement) returnFocus.current ??= document.activeElement;
       setSession((value) => value + 1);
     }
     window.addEventListener(WINTER_GREETING_OPEN_EVENT, open);
-    if (!checked.current) {
-      if (!shouldShowWinterGreeting()) checked.current = true;
-      else if (new URLSearchParams(location.search).get("winter-card") === "1") open();
-      else {
-        // Reuse the launch check across Strict Mode's effect remount.
-        onboarding.current ??= api.onboarding().catch(() => null).then((setup) => !setup?.show);
-        void onboarding.current.then((ready) => {
-          if (cancelled || checked.current) return;
-          if (!ready) checked.current = true;
-          else timer = window.setTimeout(() => {
-            if (shouldShowWinterGreeting()) open();
-            else checked.current = true;
-          }, 420);
-        });
-      }
-    }
+    if (!checked.current && new URLSearchParams(location.search).get("winter-card") === "1") open();
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
       window.removeEventListener(WINTER_GREETING_OPEN_EVENT, open);
     };
   }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || checked.current) return;
+    if (!autoOpen) {
+      if (sawLanding.current) checked.current = true;
+      return;
+    }
+    sawLanding.current = true;
+    if (!shouldShowWinterGreeting()) {
+      checked.current = true;
+      return;
+    }
+    let cancelled = false;
+    let timer: number | undefined;
+    const disarm = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", deferForLoad, { capture: true });
+      window.removeEventListener("keydown", deferForLoad, { capture: true });
+    };
+    const deferForLoad = () => {
+      cancelled = true;
+      checked.current = true;
+      disarm();
+    };
+    window.addEventListener("pointerdown", deferForLoad, { capture: true, once: true, passive: true });
+    window.addEventListener("keydown", deferForLoad, { capture: true, once: true, passive: true });
+    // Reuse the launch check across Strict Mode's effect remount.
+    eligibility.current ??= api.onboarding().catch(() => null).then((setup) => !setup?.show);
+    void eligibility.current.then((ready) => {
+      if (cancelled || checked.current || !autoOpenRef.current) return;
+      if (!ready) {
+        checked.current = true;
+        disarm();
+        return;
+      }
+      timer = window.setTimeout(() => {
+        disarm();
+        if (cancelled || checked.current || !autoOpenRef.current) return;
+        const active = document.activeElement;
+        const editing = active instanceof HTMLElement
+          && (active.isContentEditable || active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT");
+        if (editing || document.querySelector('[role="dialog"], [role="alertdialog"]') || !shouldShowWinterGreeting()) {
+          checked.current = true;
+          return;
+        }
+        checked.current = true;
+        if (active instanceof HTMLElement) returnFocus.current ??= active;
+        setSession((value) => value + 1);
+      }, 650);
+    });
+    return () => {
+      cancelled = true;
+      disarm();
+    };
+  }, [enabled, autoOpen]);
 
   if (!enabled || !session) return null;
   return <WinterGreetingModal key={session} onChanged={onChanged} onClose={close} />;

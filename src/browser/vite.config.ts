@@ -70,7 +70,7 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
   for (const [name, item] of Object.entries(bundle)) {
     if (item.type !== "asset") continue;
     // A populated library can show any of the built-in covers and icons on its first visit.
-    if (item.originalFileNames?.some((path) => /(?:^|\/)assets\/deck-(?:skins|icons)\/[^/]+\.webp$/.test(path.replaceAll("\\", "/")))) files.add(name);
+    if (item.originalFileNames?.some((path) => /(?:^|\/)assets\/(?:deck-(?:skins|icons)|winter)\/[^/]+\.webp$/.test(path.replaceAll("\\", "/")))) files.add(name);
     if (/(^|\/)sqlite3[^/]*\.wasm$/i.test(name)) files.add(name);
     if (/(^|\/)worker(?:-[^/]*)?\.js$/i.test(name)) workerQueue.push(name);
   }

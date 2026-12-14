@@ -70,8 +70,14 @@ async function launch(again: boolean) {
     page.setDefaultTimeout(12000);
     page.on("pageerror", (e: Error) => errors.push(e.name));
     await page.waitForURL((url: URL) => url.hostname === "127.0.0.1" && !url.searchParams.has("token"), { timeout: 25000 });
+    await page.evaluate(() => { localStorage.setItem("etude.winter.greetingSeen2026", "1"); });
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.locator("main").first().waitFor();
+    const greeting = page.locator(".winter-greeting-dialog");
+    if (await greeting.isVisible().catch(() => false)) {
+      await page.keyboard.press("Escape");
+      await greeting.waitFor({ state: "hidden" });
+    }
     console.log(process.platform, "Opened packaged window", again ? "restart" : "initial");
     if (expected) {
       for (let i = 0; i < 30 && !expected.equals(readFileSync(icon)); i++) await delay(100);

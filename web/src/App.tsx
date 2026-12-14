@@ -29,6 +29,7 @@ import { usePhone } from "@/lib/phone";
 import { isLocal } from "@/lib/transport";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
 import { WinterGreetingHost } from "@/components/winter-greeting";
+import { isWinterGreetingLandingRoute } from "@/lib/winter";
 import { FeedbackHost } from "@/components/feedback-dialog";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
@@ -899,7 +900,11 @@ export function App() {
       {path !== "/embed" && <FeedbackHost />}
       {/* The iPhone app: AI set up before it asked for an OK gets asked once, once the collection is ready. */}
       <AiConsentAtLaunch enabled={collectionReady && path !== "/embed"} />
-      <WinterGreetingHost enabled={collectionReady && !studying && path !== "/embed"} onChanged={handleDataChanged} />
+      <WinterGreetingHost
+        enabled={collectionReady && !studying && path !== "/embed"}
+        autoOpen={isWinterGreetingLandingRoute(path, search)}
+        onChanged={handleDataChanged}
+      />
       {/* Ctrl/⌘K: find a deck. Browse and a deck's page keep the key for their own card search. */}
       <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck"} />
       {path !== "/embed" && !phone && <LazyNoteGraphGate />}

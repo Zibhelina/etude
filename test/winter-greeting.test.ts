@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import {
-  hasSeenWinterGreeting, markWinterGreetingSeen, openWinterGreeting, shouldShowWinterGreeting,
+  hasSeenWinterGreeting, isWinterGreetingLandingRoute, markWinterGreetingSeen, openWinterGreeting, shouldShowWinterGreeting,
   WINTER_GREETING_OPEN_EVENT, WINTER_GREETING_SEEN_KEY,
 } from "../web/src/lib/winter.ts";
 
@@ -62,4 +62,18 @@ test("the foil pack is a WebP asset", () => {
   const pack = readFileSync(new URL("../web/src/assets/winter/winter-gift-pack.webp", import.meta.url));
   assert.equal(pack.toString("ascii", 0, 4), "RIFF");
   assert.equal(pack.toString("ascii", 8, 12), "WEBP");
+});
+
+test("auto-open stays scoped to calm landing routes only", () => {
+  assert.equal(isWinterGreetingLandingRoute("/"), true);
+  assert.equal(isWinterGreetingLandingRoute("/start"), true);
+  assert.equal(isWinterGreetingLandingRoute("/decks"), true);
+  assert.equal(isWinterGreetingLandingRoute("/", "?library=1"), false);
+  assert.equal(isWinterGreetingLandingRoute("/", "?archive=1"), false);
+  assert.equal(isWinterGreetingLandingRoute("/browse"), false);
+  assert.equal(isWinterGreetingLandingRoute("/deck", "?name=Demo"), false);
+  assert.equal(isWinterGreetingLandingRoute("/notes"), false);
+  assert.equal(isWinterGreetingLandingRoute("/study"), false);
+  assert.equal(isWinterGreetingLandingRoute("/settings"), false);
+  assert.equal(isWinterGreetingLandingRoute("/agents"), false);
 });

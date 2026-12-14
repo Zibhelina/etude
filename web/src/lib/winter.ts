@@ -37,6 +37,16 @@ export function shouldShowWinterGreeting(date = new Date(), search = typeof loca
   return new URLSearchParams(search).get("winter-card") === "1" || (isWinterSeason(date) && !hasSeenWinterGreeting());
 }
 
+/** Routes where the seasonal booster-pack greeting may auto-open on a calm launch. */
+export function isWinterGreetingLandingRoute(path: string, search = ""): boolean {
+  if (path === "/start" || path === "/decks") return true;
+  if (path === "/") {
+    const params = new URLSearchParams(search);
+    return !params.has("library") && !params.has("archive");
+  }
+  return false;
+}
+
 export function openWinterGreeting(): void {
   browser.window?.dispatchEvent(new CustomEvent(WINTER_GREETING_OPEN_EVENT));
 }

@@ -56,7 +56,7 @@ for (const width of [390, 820, 1440]) {
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await page.locator('.cc-receipt').waitFor();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await page.getByText('My cards', { exact: true }).first().waitFor();
+    await page.getByRole('button', { name: /^My cards · / }).first().waitFor();
     assert.ok(await page.locator('.cc-receipt').isVisible());
   }, width);
   console.log(`ok: direct entry and preserved draft at ${width}`);

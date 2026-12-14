@@ -36,7 +36,7 @@ await withLaunch(async ({ page, base, e }) => {
   assert.equal(e.db.get('SELECT COUNT(*) AS n FROM cards')?.n, 1);
   assert.equal(e.db.get('SELECT COUNT(*) AS n FROM reviews')?.n, 1);
   await page.goto(base + 'start');
-  await text('My cards').waitFor();
+  await page.getByRole('button', { name: /^My cards · / }).first().waitFor();
   await text('Add cards').waitFor();
   assert.ok(![...post].some((url) => /\/api\/(agent\/warm|ai\/|agent\/chat)/.test(url)));
 });

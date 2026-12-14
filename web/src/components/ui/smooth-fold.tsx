@@ -52,8 +52,8 @@ export function SmoothFold({
     >
       <div
         className={cn("et-fold-inner", innerClassName)}
-        aria-hidden={!visualOpen || undefined}
-        inert={!visualOpen}
+        aria-hidden={!open || undefined}
+        inert={!open}
       >
         {children}
       </div>

@@ -32,8 +32,8 @@ export function WinterOruBrand({ title }: { title: string }) {
         <>
           <SantaHat id={id} />
           <g className="oru-metallic-light" clipPath={`url(#${id}-hat)`}>
-            <rect width="936" height="814" fill={`url(#${id}-spot)`} opacity=".28" />
-            <rect width="936" height="814" fill={`url(#${id}-prism)`} opacity=".55" />
+            <rect width="936" height="814" fill={`url(#${id}-spot)`} opacity=".2" />
+            <rect width="936" height="814" fill={`url(#${id}-prism)`} opacity=".18" />
           </g>
         </>
       )}

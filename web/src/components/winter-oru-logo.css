@@ -33,39 +33,45 @@
   --oru-ink: var(--foreground);
 }
 
-/* Smoked-ice glass Oru: desaturated frosted blue-silver facets over the shared metallic shader. */
+/* Frosted matte ice-blue Oru: muted opaque glacier facets with soft diffused frost instead of metallic sheen. */
 .oru-metallic.winter-oru {
-  --oru-light: #eff8ff;
-  --oru-deep: color-mix(in oklab, #9bc0dc 7%, var(--background));
-  --oru-shade: color-mix(in oklab, #a9cbe4 14%, var(--background));
-  --oru-blue: color-mix(in oklab, #b9d7ec 22%, var(--background));
-  --oru-ice: color-mix(in oklab, #cde4f5 31%, var(--background));
-  --oru-frost: color-mix(in oklab, #e4f2fc 42%, var(--background));
-  --oru-edge: rgb(222 240 255 / 0.24);
-  --oru-crease: rgb(236 248 255 / 0.44);
+  --oru-light: #d6eefc;
+  --oru-deep: color-mix(in oklab, #5899c4 24%, var(--background));
+  --oru-shade: color-mix(in oklab, #6eaed6 30%, var(--background));
+  --oru-blue: color-mix(in oklab, #89c2e4 36%, var(--background));
+  --oru-ice: color-mix(in oklab, #a8d5ef 42%, var(--background));
+  --oru-frost: color-mix(in oklab, #cae6f8 47%, var(--background));
+  --oru-edge: rgb(188 228 250 / 0.15);
+  --oru-crease: rgb(214 239 253 / 0.22);
   --oru-snow: color-mix(in oklab, #eaf4fc 84%, var(--background));
-  --oru-ink: color-mix(in oklab, #c4ddf0 36%, var(--foreground));
-  --oru-sheen-tint: #e4f3ff;
-  --oru-sheen-fade: #d8ecfa;
-  --oru-spot-mid: #eef8ff;
-  --oru-spot-edge: #c4e4f7;
-  --oru-prism-edge: #d8eefa;
-  --oru-prism-mid: #e4f4ff;
-  --oru-prism-end: #e8f5ff;
-  --oru-title-glint: 236 248 255;
+  --oru-ink: color-mix(in oklab, #a8d2ee 40%, var(--foreground));
+  --oru-sheen-opacity: 0;
+  --oru-frost-veil: 0.11;
+  --oru-spot-opacity: 0.28;
+  --oru-prism-opacity: 0.16;
+  --oru-crease-glow-opacity: 0.32;
+  --oru-sheen-tint: #c8e7fa;
+  --oru-sheen-fade: #9ccae8;
+  --oru-spot-mid: #d4ecfb;
+  --oru-spot-edge: #8ec3e6;
+  --oru-prism-edge: #a8d5f0;
+  --oru-prism-mid: #cce8fa;
+  --oru-prism-end: #d8effc;
+  --oru-title-glint: 206 235 252;
 }
 
 :root:not(.dark) .oru-metallic.winter-oru {
-  --oru-light: #eff8ff;
-  --oru-deep: color-mix(in oklab, #5a82a4 46%, var(--background));
-  --oru-shade: color-mix(in oklab, #6d95b6 36%, var(--background));
-  --oru-blue: color-mix(in oklab, #85accb 28%, var(--background));
-  --oru-ice: color-mix(in oklab, #a4c6e0 21%, var(--background));
-  --oru-frost: color-mix(in oklab, #cde3f4 15%, var(--background));
-  --oru-edge: rgb(88 128 162 / 0.26);
-  --oru-crease: rgb(255 255 255 / 0.72);
+  --oru-light: #e4f3fc;
+  --oru-deep: color-mix(in oklab, #4c84b2 44%, var(--background));
+  --oru-shade: color-mix(in oklab, #6299c5 37%, var(--background));
+  --oru-blue: color-mix(in oklab, #7cb2da 31%, var(--background));
+  --oru-ice: color-mix(in oklab, #9dcae9 25%, var(--background));
+  --oru-frost: color-mix(in oklab, #c2e1f6 19%, var(--background));
+  --oru-edge: rgb(88 138 180 / 0.18);
+  --oru-crease: rgb(240 249 255 / 0.46);
   --oru-snow: #f1f7fc;
-  --oru-ink: color-mix(in oklab, #5a82a4 48%, var(--foreground));
+  --oru-ink: color-mix(in oklab, #5486b0 48%, var(--foreground));
+  --oru-frost-veil: 0.08;
 }
 
 .oru-metallic-light {
@@ -95,6 +101,10 @@
   color: color-mix(in oklab, var(--oru-ink) 56%, var(--background));
   --oru-gloss: .48;
   transition-duration: 150ms;
+}
+
+.oru-metallic.winter-oru[data-lit] .agent-empty-title {
+  --oru-gloss: .3;
 }
 
 :root:not(.dark) .oru-metallic[data-lit] .agent-empty-title {

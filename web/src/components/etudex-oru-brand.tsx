@@ -129,6 +129,11 @@ export function MetallicOruBrand({
             <stop offset="62%" style={{ stopColor: "var(--oru-sheen-fade)" }} stopOpacity="0" />
             <stop offset="100%" stopColor="white" stopOpacity=".08" />
           </linearGradient>
+          <linearGradient id={`${id}-frost-veil`} gradientUnits="userSpaceOnUse" x1="200" y1="180" x2="740" y2="790">
+            <stop offset="0%" style={{ stopColor: "var(--oru-light)" }} stopOpacity=".85" />
+            <stop offset="55%" style={{ stopColor: "var(--oru-sheen-tint)" }} stopOpacity=".3" />
+            <stop offset="100%" style={{ stopColor: "var(--oru-sheen-fade)" }} stopOpacity=".08" />
+          </linearGradient>
           <radialGradient ref={spot} id={`${id}-spot`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r="245">
             <stop stopColor="white" />
             <stop offset=".34" style={{ stopColor: "var(--oru-spot-mid)" }} stopOpacity=".58" />
@@ -155,12 +160,13 @@ export function MetallicOruBrand({
             <use href={`#${id}-${name}`} className="oru-metallic-light winter-oru-face" fill="var(--oru-light)" fillOpacity={`var(--oru-lit-${name}, 0)`} />
           </g>
         ))}
-        <rect width="936" height="814" fill={`url(#${id}-glass-sheen)`} clipPath={`url(#${id}-bird)`} />
+        <rect width="936" height="814" fill={`url(#${id}-glass-sheen)`} style={{ opacity: "var(--oru-sheen-opacity, 1)" }} clipPath={`url(#${id}-bird)`} />
+        <rect width="936" height="814" fill={`url(#${id}-frost-veil)`} style={{ opacity: "var(--oru-frost-veil, 0)" }} clipPath={`url(#${id}-bird)`} />
         <use href={`#${id}-folds`} stroke="var(--oru-crease)" strokeWidth="2.6" strokeLinecap="round" />
         <g className="oru-metallic-light" clipPath={`url(#${id}-bird)`}>
-          <rect width="936" height="814" fill={`url(#${id}-spot)`} opacity=".62" />
-          <rect width="936" height="814" fill={`url(#${id}-prism)`} />
-          <use href={`#${id}-folds`} stroke={`url(#${id}-spot)`} strokeWidth="6.5" strokeLinecap="round" />
+          <rect width="936" height="814" fill={`url(#${id}-spot)`} style={{ opacity: "var(--oru-spot-opacity, 0.62)" }} />
+          <rect width="936" height="814" fill={`url(#${id}-prism)`} style={{ opacity: "var(--oru-prism-opacity, 1)" }} />
+          <use href={`#${id}-folds`} stroke={`url(#${id}-spot)`} strokeWidth="6.5" strokeLinecap="round" style={{ opacity: "var(--oru-crease-glow-opacity, 1)" }} />
         </g>
       </OruButton>
       <h1 className="agent-empty-title max-w-full text-balance">{title}</h1>
@@ -232,10 +238,11 @@ function FoldLayer({ id, frame, metallic }: { id: string; frame: Frame; metallic
         </g>
       ))}
       <g clipPath={url("surface")}>
-        {metallic && <rect width="1024" height="978" fill={url("glass-sheen")} />}
+        {metallic && <rect width="1024" height="978" fill={url("glass-sheen")} style={{ opacity: "var(--oru-sheen-opacity, 1)" }} />}
+        {metallic && <rect width="1024" height="978" fill={url("frost-veil")} style={{ opacity: "var(--oru-frost-veil, 0)" }} />}
         <g className={metallic ? "oru-metallic-light" : undefined}>
-          <rect width="1024" height="978" fill={url("spot")} opacity={metallic ? 0.62 : 0.15 * detail} />
-          {metallic && <rect width="1024" height="978" fill={url("prism")} />}
+          <rect width="1024" height="978" fill={url("spot")} style={metallic ? { opacity: "var(--oru-spot-opacity, 0.62)" } : undefined} opacity={metallic ? undefined : 0.15 * detail} />
+          {metallic && <rect width="1024" height="978" fill={url("prism")} style={{ opacity: "var(--oru-prism-opacity, 1)" }} />}
         </g>
         {glints.map(({ opacity, sweep }, i) => (
           <rect

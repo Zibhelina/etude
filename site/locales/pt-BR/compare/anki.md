@@ -1,29 +1,41 @@
 ---
-title: Etude vs Anki: flashcards, FSRS e importação
-description: Compare Etude e Anki lado a lado: flashcards offline com FSRS-6, datas de prova, exercícios interativos, notas locais e importação .apkg/.colpkg vs complementos do Anki.
+title: Etude vs Anki: facilidade de uso, FSRS-6, gamificação e importação
+description: Compare Etude e Anki lado a lado: por que a interface moderna e gamificada do Etude, a IA guia embutida, os 9 tutoriais em vídeo, a personalização open source e as notas locais tornam o app muito mais intuitivo que o fluxo manual do Anki.
 kicker: Comparar
 kicker-sub: etude vs anki
-last-updated: 2026-12-12
+last-updated: 2026-12-13
 ---
 
-# Etude vs Anki: flashcards, FSRS e importação
+# Etude vs Anki: facilidade de uso, FSRS-6, gamificação e importação
 
-> Os dois apps permitem estudar offline com FSRS. Escolha o Etude para programar revisões antes da prova e resolver problemas interativos junto das notas. Fique no Anki se depende de complementos, do AnkiWeb grátis ou de atualizações de baralhos. Importar cartões não transfere todo o fluxo de estudo.
+> Os dois apps permitem estudar offline com FSRS — mas a experiência de uso é noite e dia. Escolha o **Etude** para ter uma interface moderna, gamificada e intuitiva com FSRS-6, datas de prova, oclusão de imagem ilimitada, notas locais, 9 tutoriais em vídeo e uma IA opcional dentro do app que explica e organiza tudo para você, sem brigar com menus arcaicos ou add-ons. Fique no **Anki** se você depende de complementos antigos, do AnkiWeb grátis ou de atualizações ao vivo do AnkiHub.
 
 ## Lado a lado
 
 | Recurso | Etude | Anki |
 |---|---|---|
-| Algoritmo de revisão | FSRS-6 ativado por padrão, otimizador de pesos e algoritmos plugáveis (`drill`, `leitner`, JS próprio) | SM-2 padrão; FSRS embutido (opcional) com otimizador |
+| Facilidade de uso e UI | **Moderno, limpo e gamificado:** comece em 60 segundos, barra lateral ajustável, 9 temas, capas gravadas, 18 idiomas, sem caça a add-ons | Interface desktop manual e arcaica; templates, visual e add-ons exigem configuração braçal |
+| IA guia e organizadora no app | **`Ask Etude` embutido** (opcional): explica recursos, transforma PDFs/notas em cards ou mini-games e organiza baralhos com prévia e desfazer | Não tem nativo (trabalho manual ou add-ons de terceiros) |
+| Tutoriais e docs para IA | **9 tutoriais em vídeo**, tutorial interno no Notebook, docs com busca + `llms.txt` / `.md` para qualquer IA resolver dúvidas em segundos | Manual técnico e tópicos espalhados em fóruns/Reddit |
+| Gamificação e engajamento | Anéis diários de atividade, sequências, progresso de prontidão, modo Assistir, mini-games e cards interativos (mapas, piano, xadrez, anatomia) | Cartões simples de texto por padrão (heatmap e gamificação exigem add-ons) |
+| Algoritmo de revisão | **FSRS-6 ativado por padrão**, datas de prova, Easy Days, otimizador de pesos e algoritmos plugáveis (`drill`, `leitner`, JS próprio) | SM-2 padrão; FSRS embutido (opcional) com otimizador |
 | Data de prova | Prazo nativo por baralho puxa revisões para antes da prova + gráfico de previsão | Não nativo (depende de add-ons ou baralhos filtrados) |
-| Formato do card | Programas HTML/CSS/JS em sandbox com geradores (números novos a cada revisão) | Templates HTML/CSS/JS (conteúdo estático por padrão) |
-| Correção | Autoavaliação, scripts (equivalência matemática, código, mapas, xadrez, acordes), IA ou híbrido | Autoavaliação (`De novo / Difícil / Bom / Fácil`) |
-| Respostas abertas e provas | Veredito opcional por IA + feedback curto do que faltou (incluindo escrita à mão/kanji) | Não nativo (via add-ons) |
-| Anotações embutidas | Notebook local-first completo (blocos, pastas Markdown, matemática, código, canvas, Kanban, PDFs) | Não tem |
-| Compartilhar baralhos | Etude Market (1 clique), pacotes JSON, links e pastas compartilhadas | AnkiWeb (catálogo gigante) e arquivos `.apkg` |
-| Importação do Anki | Importação nativa de `.apkg` e `.colpkg` (tipos, baralhos, tags, mídia e histórico) | Formato nativo |
-| Computador e web | macOS, Windows, Linux e app web offline completo (`etude.study/app`) | macOS, Windows, Linux e AnkiWeb (só online) |
-| Licença | AGPL-3.0 | AGPL-3.0 (PC/AnkiDroid); AnkiMobile fechado |
+| Formato e correção | Programas HTML/CSS/JS em sandbox com geradores; autoavaliação, scripts (matemática, código, mapas, xadrez, acordes) ou feedback opcional por IA | Templates HTML/CSS/JS estáticos; autoavaliação (`De novo / Difícil / Bom / Fácil`) |
+| Anotações embutidas | Notebook local-first completo (blocos, bancos de dados, grafo de notas, pastas Markdown, matemática, código, canvas Excalidraw, Kanban, Calendário, PDFs) | Não tem |
+| Personalização e open source | **AGPL-3.0 open source** + plugins visuais no Interface Studio (Modo Seguro), CSS ao vivo, barra lateral e tipos de card sob medida | AGPL-3.0 no PC/AnkiDroid (AnkiMobile fechado e pago); ajustes de UI exigem add-ons |
+| Importação e compartilhamento | Importação nativa de `.apkg` e `.colpkg` (mídia, tags, oclusão e histórico) + Etude Market e pacotes JSON | Formato `.apkg` nativo + biblioteca de 15 anos no AnkiWeb |
+| Computador e web | macOS, Windows, Linux e app web offline completo / PWA no celular (`etude.study/app`) | macOS, Windows, Linux, apps nativos Android/iOS e AnkiWeb só online |
+
+## Por que o Etude é mais intuitivo de usar que o Anki
+
+O Anki é referência histórica em repetição espaçada, mas quase todo estudante bate na mesma parede: uma interface arcaica onde montar bons cards, usar oclusão de imagem, ativar FSRS, definir data de prova ou organizar baralhos exige fazer tudo na mão e instalar uma pilha de add-ons frágeis.
+
+O Etude mantém a base científica da repetição espaçada (**FSRS-6**) e elimina o atrito em volta dela:
+
+- **Guiado em vez de braçal:** Aperte `Ctrl+J` (`⌘+J`) para pedir à IA opcional dentro do Etude que explique qualquer recurso, transforme slides de aula em flashcards ou mini-games ou organize seus baralhos — em vez de configurar tudo manualmente.
+- **Gamificado em vez de cansativo:** Anéis de atividade, sequências, capas gravadas e cards interativos (tocar um acorde, clicar num país, montar uma linha do tempo, dar xeque-mate) deixam o estudo diário gostoso de manter.
+- **Fácil de aprender e de tirar dúvidas:** Assista aos [9 tutoriais em vídeo](tutorials) ou pergunte a qualquer IA (ChatGPT, Claude, Gemini) — o Etude publica documentação limpa em Markdown e `llms.txt` para que qualquer IA te ajude na hora.
+- **Open source e moldável a você:** Esconda ferramentas que não usa, troque de tema em um clique, personalize com plugins do Interface Studio ou altere o próprio código-fonte para o app trabalhar do seu jeito.
 
 ## Um teste antes de trocar
 
@@ -31,10 +43,14 @@ Exporte um baralho `.apkg` pequeno ou uma coleção `.colpkg`. Siga o [guia de m
 
 ## Perguntas frequentes
 
-### A importação recebe atualizações?
+### O Etude é mais fácil de usar que o Anki?
 
-Não. É uma cópia daquele momento. Scripts de complementos e modelos personalizados podem funcionar de outra forma.
+Sim para a maioria dos estudantes. O Etude já abre com uma interface moderna e gamificada, traz FSRS-6, datas de prova e oclusão de imagem ilimitada prontos de fábrica (sem add-ons), oferece [9 tutoriais em vídeo](tutorials) e documentação legível por qualquer IA, e inclui uma IA opcional dentro do app para organizar baralhos e explicar recursos.
+
+### A importação do Anki recebe atualizações automáticas?
+
+Não. Importar um `.apkg` ou `.colpkg` traz uma cópia completa dos seus cards, mídia e histórico de revisões. Se a sua turma depende de assinaturas ao vivo do AnkiHub ou scripts específicos de add-ons, mantenha o Anki para esses baralhos.
 
 ### Preciso pagar ou usar IA para estudar no Etude?
 
-Não. Crie um cartão no [navegador](app/) e revise localmente sem conta. A IA começa desligada. O [Sync](sync) hospedado é opcional e custa US$ 5, 10 ou 20 por mês. Você também pode hospedar o servidor.
+Não. Crie um cartão no [navegador](app/) ou no app desktop e revise localmente sem conta. A IA começa desligada. O [Sync](sync) hospedado é opcional (US$ 5, 10 ou 20 por mês) ou você pode auto-hospedar de graça.

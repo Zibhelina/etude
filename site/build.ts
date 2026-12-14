@@ -42,7 +42,7 @@ function marketingMarkdown(doc: Document, slug: string) {
   for (const link of main.querySelectorAll<HTMLAnchorElement>("a[href]")) link.textContent = `[${link.textContent?.trim()}](${link.href})`;
   const blocks = [`# ${doc.title}`, doc.querySelector<HTMLMetaElement>('meta[name="description"]')!.content];
   const selector = slug === "index"
-    ? "h2, .sec-lead, .hero-sub, #customizable h3, #customizable h3 + p, #practice h3, #practice h3 + p, #compare tr, .mem-a-forecast-note, .mem-a-lead, .art-band-sub, #plans h3, #plans li, .plan-price, .plans-donate-copy p, .plans-donate-btn, .faq summary, .faq p"
+    ? "h2, .sec-lead, .hero-sub, #customizable h3, #customizable h3 + p, #practice h3, #practice h3 + p, #agents h3, #agents h3 + p, #compare tr, .mem-a-forecast-note, .mem-a-lead, .art-band-sub, #plans h3, #plans li, .plan-price, .plans-donate-copy p, .plans-donate-btn, .faq summary, .faq p"
     : "h2, h3, p, li:not(:has(p,h3)), summary, .easy-dl a, .term-install pre";
   for (const node of main.querySelectorAll(selector)) {
     const text = node.textContent?.replace(/\s+/g, " ").trim();

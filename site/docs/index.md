@@ -1,13 +1,16 @@
 ---
 title: Etude Documentation
-description: Complete user and developer documentation for Etude — free, open-source spaced-repetition flashcards (FSRS-6), Morning Desk, local-first Markdown notebooks, local Calendar, programmable card types, CLI, and 19-tool MCP server.
+description: Complete user and developer documentation for Etude — intuitive, gamified, free, open-source spaced-repetition flashcards (FSRS-6), local-first Markdown notebooks & databases, built-in Ask AI guide, 9 video tutorials, CLI, and 21-tool MCP server.
 section: Start here
 order: 1
 schema: collection
-last-updated: 2026-12-12
+last-updated: 2026-12-13
 ---
 
-Etude (v{{VERSION}}) is a **simple, intuitive, free, open-source (AGPL-3.0)** spaced-repetition, calendar, and note-taking app for **macOS, Windows, Linux, and the Web**. You do not need to know how to code, use a terminal, create an account, or self-host anything: open **Home (Morning Desk)** and start studying everyday flashcards, planning your week in the local Calendar, or writing clean Notion-style local notes in under two minutes, with **FSRS-6**, Easy Days, and exam deadlines working out of the box. Under the hood — completely optional and out of your way until you want them — Etude also supports programmable interactive card types (HTML/CSS/JS), plain Markdown folders on disk, declarative UI plugins (**Interface Studio**), optional AI grading, declarative JSON + Manim-TS WebGL2 chat widgets, and full CLI/MCP automation. Everything stays offline on your own device unless you turn on AI or end-to-end encrypted Sync.
+Etude (v{{VERSION}}) is a **simple, intuitive, gamified, free, open-source (AGPL-3.0)** spaced-repetition, calendar, and note-taking app for **macOS, Windows, Linux, and the Web**. You never need to code, open a terminal, create an account, or fight archaic menus like in legacy flashcard apps: open **Home** and start studying everyday flashcards, planning your week in the local Calendar, or writing clean Notion-style local notes and databases in under 60 seconds, with **FSRS-6**, exam deadlines, unlimited image occlusion, and **9 narrated video tutorials** ([etude.study/tutorials](../tutorials)) ready out of the box. An optional **built-in AI assistant (`Ask Etude`)** sits inside the app to explain features, organize decks and notes, and generate cards or playable mini-games for you — and because Etude is **100% open source** with complete human + AI-readable docs (`llms.txt` and `.md` mirrors), you can reshape anything in the app or get instant help from any AI assistant. Under the hood — invisible until you want them — sit programmable HTML/CSS/JS card types, local Markdown folders on disk, Interface Studio UI plugins, 410+ CLI commands, and a 21-tool MCP server. Everything stays offline on your own device unless you turn on AI or end-to-end encrypted Sync.
+
+> [!NOTE]
+> **New to Etude? Start simple — zero setup required:** Watch the [9 short video tutorials](../tutorials), follow the 2-minute [Quick Start](quickstart), or press `Ctrl+J` (`⌘+J` on Mac) inside the app to ask **Ask Etude** how anything works. If you ever ask ChatGPT, Claude, or Gemini for help with Etude, they can read [`/llms.txt`](../llms.txt) and every `.md` doc page directly.
 
 ## Start here
 
@@ -47,7 +50,7 @@ Etude (v{{VERSION}}) is a **simple, intuitive, free, open-source (AGPL-3.0)** sp
 :::cards
 - [AI Grading, Providers & Privacy](ai-grading) — Configure optional AI and hybrid grading via Etude AI credits, ChatGPT Plus/Pro, OpenRouter, direct API keys, or local models.
 - [Ask Etude & External Agents (ACP)](ask-and-acp) — Use the in-app Ask panel with declarative JSON + Manim-TS WebGL2 widgets and /btw side chats, connect external agents over ACP (Claude Code, Codex, Gemini CLI, Hermes, Antigravity), and manage undo snapshots.
-- [MCP Server](mcp) — Expose your Home snapshot, decks, Calendar, Notebook, plugins, and Widget UI Kit to any Model Context Protocol client with the 19-tool etude mcp server (15 tools in --core, 9 in --read-only).
+- [MCP Server](mcp) — Expose your Home snapshot, decks, Calendar, Notebook, databases, plugins, and Widget UI Kit to any Model Context Protocol client with the 21-tool etude mcp server (16 tools in --core, 11 in --read-only).
 :::
 
 ## Build & Extend

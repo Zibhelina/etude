@@ -1,39 +1,73 @@
 ---
 title: Frequently Asked Questions
-description: How to start studying offline, import Anki decks, back up your collection and choose whether to use Sync or AI grading.
+description: Straight answers on why Etude is easy and intuitive to use, how it compares to Anki and other study apps, gamification, built-in AI guidance, documentation, open-source customization, pricing, and offline privacy.
 section: Start here
 order: 5
 schema: faq
-last-updated: 2026-12-12
+last-updated: 2026-12-13
 ---
 
-## Getting started
+## Ease of Use & Getting Started
+
+### Is Etude hard to use? Do I need to know how to code or use a terminal?
+
+No — ease of use is one of Etude's core strengths, not a trade-off. You never need to write code, edit HTML templates, open a terminal, create an account, or self-host anything. Open the [web app](../app/) or [install Etude](../download.html), write a question and answer on Home, and start reviewing in under 60 seconds with **FSRS-6** already configured for you. Everything advanced (CLI commands, MCP, custom card code, local folders) stays completely out of sight unless you open it.
+
+### Why is Etude more intuitive than Anki and other flashcard apps?
+
+Legacy tools like Anki force an archaic, manual workflow — clicking through dated settings menus, wrestling with card templates, and hunting for add-ons just to get basic features like exam deadlines, clean themes, heatmaps, or image occlusion. Etude removes that friction in five concrete ways:
+
+- **Modern, gamified experience:** Concentric daily activity rings, streaks, readiness progress, engraved deck skins, and interactive playable cards and mini-games make daily study feel rewarding rather than repetitive.
+- **Built-in AI guide inside the app:** Press `Ctrl+J` (`⌘+J` on Mac) to ask [Ask Etude](ask-and-acp) how any feature works, turn lecture PDFs or notes into flashcards or playable mini-games, organize your decks, or spot weak concepts — instead of doing tedious setup by hand. (AI is optional and off until you turn it on.)
+- **Complete tutorials & AI-readable docs:** Follow [9 narrated bilingual video tutorials](../tutorials), explore the in-app Notebook tutorial, or search these docs. Because every page also ships as clean Markdown (`.md`) alongside [`llms.txt`](../llms.txt) and [`llms-full.txt`](../llms-full.txt), **any AI assistant** (ChatGPT, Claude, Gemini, or Ask Etude) can read Etude's official docs directly and help you overcome any question in seconds.
+- **Everything essential built in:** FSRS-6, exam deadlines, unlimited free image occlusion, Notion-style block notes, databases, canvases, and a local Calendar work out of the box in 18 languages.
+- **100% Open Source (AGPL-3.0) & yours to reshape:** Hide or reorder sidebar tools, pick from 9 built-in themes, edit CSS, build or install sandboxed Interface Studio UI plugins (protected by one-key Safe Mode `Ctrl+Shift+Alt+0`), or modify the open-source code itself so the app bends around your workflow.
+
+### How does the built-in AI assistant help me learn and organize the app?
+
+Inside Etude, **Ask Etude** acts as an optional study guide and organizer right beside your decks and notes. You can ask it in plain language how a feature works, drop a lecture PDF to generate flashcards or interactive quizzes, reorganize messy deck trees, edit Notebook pages, or check which topics need review before an exam. Every change can show a preview confirmation first, and local collections keep automatic one-click undo snapshots. It works with free starter credits, ChatGPT Plus/Pro, your own API keys, or local models like Ollama — and stays completely off if you prefer pure offline study.
+
+### What if I get stuck — how good is the documentation?
+
+Etude is built so you never have to dig through decade-old forum threads to solve a simple issue. You have three fast layers of help:
+
+1. **9 short step-by-step & video tutorials** at [etude.study/tutorials](../tutorials) (covering your first card, AI cards, notes, lecture transcription, calendar, databases, Market, sharing, and download), plus an interactive Notebook tutorial inside the app.
+2. **Searchable official documentation** (`⌘K`) covering every feature from quick start to scheduling and migration.
+3. **AI-ready documentation endpoints** ([`/llms.txt`](../llms.txt), [`/llms-full.txt`](../llms-full.txt), and `.md` mirrors on every doc page), so you can ask **any** AI assistant you already use — or Ask Etude inside the app — and get accurate, up-to-date answers based on real source docs.
+
+### How is Etude gamified compared to classic flashcard apps?
+
+Instead of flat text flips, Etude turns daily review into tactile, visible progress: concentric daily activity rings, streaks, readiness meters, engraved and seasonal deck covers, Watch mode guided previews, and interactive cards and mini-games — including Piano Hero, Algorithm Boss Arena, Kanji Mage, Flippy Bit, clickable world maps, periodic table drills, real chess boards, piano chords, ear training, and 3D anatomy. You can still use clean classic front-and-back cards whenever you want, or mix interactive drills into the same spaced-repetition queue.
+
+### How does being open source make Etude easier to adapt to my workflow?
+
+Closed apps like Notion, RemNote, and Quizlet lock you into one fixed layout and change your interface without asking. Because Etude is **AGPL-3.0 open source** and modular by design, you control the interface at every level: hide or reorder sidebar tools, switch between 9 built-in themes, tweak live CSS, install or author sandboxed UI plugins in **Interface Studio** (with one-key Safe Mode `Ctrl+Shift+Alt+0`), customize card types and schedulers, or even fork and modify the app's source code (yourself or with an AI assistant) to make it fit your exact habits.
 
 ### Can I study without an account, coding or AI?
 
-Yes. Open the [web app](../app/) or [install Etude](../download.html). In the current web app, write a question and answer on Home, save, and review only what you made. AI starts off. Rate your own answers or use local checks, such as typed answers and numerical tolerances. FSRS-6 schedules the next review without setup.
+Yes. Open the [web app](../app/) or [install Etude](../download.html). Write a question and answer on Home, save, and review immediately. AI starts off by default. Rate your own answers or use local deterministic checks (typed answers, cloze, algebraic math equivalence, numerical tolerances, maps, chords, chess, or JavaScript tests). FSRS-6 schedules your next review automatically with zero setup.
 
 ### What does Etude cost?
 
-Local study is free forever under AGPL-3.0, including image occlusion, PDFs, custom cards and exam scheduling. Optional hosted Sync costs $5, $10 or $20 per month, or $40, $80 or $160 per year, in US dollars. You can self-host instead. Hosted AI uses credits; an external provider may charge separately.
+Local study is free forever under AGPL-3.0, with zero ads, zero tracking, and no study paywalls on decks, cards, image occlusion, notes, databases, PDFs, canvases, custom cards, or exam scheduling. Optional hosted Sync costs $5, $10, or $20 per month ($40, $80, or $160 per year, USD), or you can self-host Sync for free. Hosted AI uses optional credits (free accounts include 1,000 welcome credits + 100/month), and bring-your-own-key (BYOK) or local models are free on every plan.
 
 ### Can I use a phone?
 
-Open the web app in a browser and add it to the home screen. After loading, it works offline. The collection lives in that browser, not automatically on other devices. Back up before clearing site data. Use the desktop app for direct access to local folders, the CLI and external tools.
+Open the [web app](../app/) in your phone browser and add it to the home screen (PWA). After loading, it works offline. The collection lives locally in that browser unless you turn on Sync — back up before clearing site data. Use the desktop app for direct local disk folders, external ACP agents, and the CLI.
 
 ### How do I change the layout?
 
-Reorder or hide sidebar tools and choose a deck skin, including engraved designs. The interface has 18 languages. You can add more tools later without moving your cards.
+Right-click sidebar items to hide or reorder tools, switch between 9 built-in themes and 9 accent colors, choose engraved deck skins, switch across 18 interface languages, or fine-tune layout and styles with **Interface Studio** UI plugins (protected by one-key Safe Mode `Ctrl+Shift+Alt+0`).
 
 ## Choosing a study tool
 
 ### Should I switch from Anki or Quizlet?
 
-Try a small deck first. Etude suits practice that needs more than a flip, such as marking points on a graph or playing a chord. Keep Anki for add-ons you depend on or Quizlet for a shared class library. See the [comparison](../compare) and [subject guides](../for).
+Try a small deck first — or import a `.apkg` / `.colpkg` file directly from Anki with review history intact. Choose Etude if you want a modern, gamified, intuitive workspace with FSRS-6, exam deadlines, unlimited image occlusion, interactive cards, notes, and optional in-app AI guidance out of the box. Keep Anki if you rely heavily on legacy Anki add-ons, free centralized AnkiWeb sync, or live AnkiHub deck subscriptions; keep Quizlet if your whole class already shares live sets there. See the [comparison](../compare), [Etude vs Anki](../vs/anki), and [subject guides](../for).
 
 ### Can Etude replace my notes app?
 
-It can if you need local notes, PDFs and scheduled practice together. Keep Notion for team databases, Obsidian for vault plugins or RemNote if you prefer making flashcards inside outlines. Try a copy of a [Markdown folder](local-folders) before switching editors.
+It can if you want offline local notes, Notebook databases (with Notion `.zip` import), interactive note graph, Excalidraw canvases, Kanban boards, PDFs, and FSRS-6 flashcards unified in one open-source app. Keep Notion for large real-time corporate team workspaces, Obsidian if you depend on its 2,000+ community plugins, or RemNote if you prefer making cards inside nested bullet outlines. Try a copy of a [Markdown folder](local-folders) before switching editors.
 
 ## Sync, Privacy & Self-Hosting
 

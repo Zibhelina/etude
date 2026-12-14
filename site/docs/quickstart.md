@@ -1,13 +1,16 @@
 ---
 title: Quick Start
-description: Install Etude on macOS, Windows, Linux, the web, or from source, create your first deck and cards, run a review session, open local Markdown notes, and optionally enable AI grading.
+description: Start studying in Etude in under 60 seconds with zero coding or terminal setup — create your first deck, explore gamified interactive cards, use the optional built-in AI guide, open local Markdown notes, or import from Anki.
 section: Start here
 order: 2
 schema: howto
-last-updated: 2026-12-12
+last-updated: 2026-12-13
 ---
 
-Install Etude on your computer or open it directly in the browser with no account required, create a deck, and finish your first spaced-repetition review in under two minutes. Your collection stays offline on your own device by default.
+Install Etude on your computer or open it directly in the browser with no account, no coding, and no terminal required. Write your first card and finish a spaced-repetition review in under 60 seconds — with FSRS-6 already configured and your collection staying offline on your own device by default.
+
+> [!TIP]
+> **Prefer a visual walkthrough or guided help?** Watch our [9 short bilingual video tutorials](../tutorials), explore the built-in Notes tutorial inside the app, or press `Ctrl+J` (`⌘+J` on Mac) to let **Ask Etude** explain any feature or organize your first deck for you. CLI examples below are completely optional power-user shortcuts — everything can be done with clicks and typing.
 
 ## 1. Install Etude
 

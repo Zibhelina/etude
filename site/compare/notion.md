@@ -3,12 +3,12 @@ title: Etude vs Notion: study notes or team wiki?
 description: Compare Etude and Notion: offline block notes, local Markdown folders and built-in FSRS-6 flashcards in Etude vs Notion's collaborative team wikis and databases.
 kicker: Compare
 kicker-sub: etude vs notion
-last-updated: 2026-12-12
+last-updated: 2026-12-13
 ---
 
 # Etude vs Notion: study notes or team wiki?
 
-> Choose Etude for local study notes, diagrams and scheduled recall. Choose Notion if your team works in shared databases with linked views. A Kanban board can organize a reading list, but it cannot replace a relational project database.
+> Choose **Etude** for fast, offline study notes, Notebook databases (with direct Notion `.zip` import), diagrams, gamified FSRS-6 recall, an optional built-in AI guide, and an open-source interface you can customize instead of a rigid cloud UI. Choose **Notion** if a large company or team collaborates daily in shared enterprise wikis and complex team databases.
 
 ## Side by side
 
@@ -16,11 +16,12 @@ last-updated: 2026-12-12
 |---|---|---|
 | Storage & privacy | Local-first SQLite + plain Markdown folders on your disk | Cloud-first SaaS (stored on Notion servers) |
 | Account required | No — works immediately offline | Yes |
+| Ease of use & control | Clean `/` block editor, 9 video tutorials, built-in AI guide (`Ask Etude`), hide/reorder sidebar tools, 9 themes, open-source customization | Clean `/` editor, but fixed cloud UI that cannot be customized or reverted |
 | Rich blocks | Headings, callouts, toggles, columns, KaTeX math, runnable code, pseudocode, embeds | Headings, callouts, toggles, columns, math, code, embeds |
 | Whiteboards & boards | Built-in Excalidraw canvases, Kanban boards & embedded PDFs | Kanban via database views; no native whiteboard |
-| Relational databases | No (lightweight folders, tags, links & Kanban boards) | Best-in-class relational databases, formulas & rollups |
-| Built-in flashcards | Full **FSRS-6** spaced repetition + interactive card types + exam deadlines | None native (toggles only, no scheduling) |
-| License | Open source (AGPL-3.0) | Proprietary |
+| Databases & import | Built-in Notebook databases (table, board, gallery, list, calendar & timeline views, two-way relations, rollups) + direct **Notion `.zip` import** | Best-in-class enterprise team databases, automations & live multi-user wikis |
+| Built-in flashcards | Full **FSRS-6** spaced repetition + gamified interactive cards & mini-games + exam deadlines | None native (toggles only, no scheduling) |
+| License | **Open source (AGPL-3.0)** | Proprietary |
 
 ## A small test before you switch
 

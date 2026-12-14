@@ -928,7 +928,7 @@ function buildDocsLlmsTxt(pages: DocPage[], version: string): string {
   const lines: string[] = [
     `# Etude Documentation (v${version})`,
     "",
-    `> Official user and developer documentation for Etude (v${version}) — free, open-source (AGPL-3.0), local-first spaced-repetition flashcards (FSRS-6), Markdown notebooks, programmable HTML/CSS/JS card types, AI grading, 356+ CLI commands, HTTP API, and MCP server.`,
+    `> Official user and developer documentation for Etude (v${version}) — free, open-source (AGPL-3.0), intuitive, gamified spaced-repetition flashcards (FSRS-6), local-first Markdown notebooks & databases, built-in Ask AI guide, 9 bilingual tutorials, programmable HTML/CSS/JS card types, 410+ CLI commands, HTTP API, and 21-tool MCP server.`,
     "",
     `- Full single-file corpus: ${SITE_ORIGIN}/llms-full.txt`,
     `- Root site summary: ${SITE_ORIGIN}/llms.txt`,

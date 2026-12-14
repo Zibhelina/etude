@@ -387,7 +387,7 @@ test("download pages ignore unknown tabs, show the Node requirement and wire the
 test("docs mirrors resolve prose after inline fences and same-page search releases scrolling", async (t) => {
   const outDir = scratch(t);
   mkdirSync(join(outDir, "vs"));
-  for (const path of ["llms.txt", "download.html", "sync.html", "compare.html", "for.html", "vs/anki.html", "vs/remnote.html", "vs/notion.html", "vs/obsidian.html", "vs/quizlet.html"]) {
+  for (const path of ["llms.txt", "download.html", "sync.html", "compare.html", "for.html", "tutorials.html", "vs/anki.html", "vs/remnote.html", "vs/notion.html", "vs/obsidian.html", "vs/quizlet.html"]) {
     writeFileSync(join(outDir, path), "");
   }
   buildDocsSite({ siteDir: join(root, "site"), outDir, footerHtml: "", version: "1" });

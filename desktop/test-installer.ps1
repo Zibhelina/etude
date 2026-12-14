@@ -8,12 +8,14 @@ $setup = Join-Path $PSScriptRoot 'dist/out/Etude-windows-setup.exe'
 $install = Join-Path $env:RUNNER_TEMP 'Etude QA 日本'
 $exe = Join-Path $install 'Etude.exe'
 $uninstall = Join-Path $install 'Uninstall Etude.exe'
-$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Etude.lnk'
-$desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Etude.lnk'
+$menu = Join-Path ([Environment]::GetFolderPath('Programs', 'Create')) 'Etude.lnk'
+$desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory', 'Create')) 'Etude.lnk'
 $shell = New-Object -ComObject WScript.Shell
 
 function Get-EtudeRegistration {
-    Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+    if (!(Test-Path -LiteralPath $key)) { return }
+    Get-ItemProperty "$key\*" |
         Where-Object { $_.DisplayName -match '^Etude( |$)' }
 }
 function Invoke-EtudeSetup($file, $options) {

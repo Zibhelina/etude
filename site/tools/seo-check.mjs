@@ -118,6 +118,8 @@ for (const entry of xml.getElementsByTagName('url')) {
 }
 const manifest = JSON.parse(read('screenshots.json'));
 check(Array.isArray(manifest.screenshots) && manifest.screenshots.length >= 15, 'screenshots.json missing screenshots');
+const indexNowKey = 'bca79e336a01f2314294565c72815c2a';
+check(files.has(`${indexNowKey}.txt`) && read(`${indexNowKey}.txt`).trim() === indexNowKey, 'missing or invalid IndexNow verification key file');
 for (const shot of manifest.screenshots ?? []) resolve(shot.url, 'screenshots.json');
 for (const url of pages.keys()) check(listed.has(url), `${url}: missing from sitemap`);
 for (const file of ['robots.txt','llms.txt','llms-full.txt','.well-known/llms.txt','.well-known/llms-full.txt','docs/llms.txt','docs/sitemap.md']) {

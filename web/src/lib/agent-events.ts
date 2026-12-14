@@ -108,7 +108,7 @@ export function prefillAskEtude(text: string, opts?: { convId?: string | null })
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
-export function chatToPanel(chat: DockedChat) {
+export function chatToPanel(chat: DockedChat, targetPath?: string) {
   const p = panelSide();
   if (p) return p.take(chat);
   const s = savedTabs();
@@ -116,5 +116,5 @@ export function chatToPanel(chat: DockedChat) {
   localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: [...tabs, chat], active: chat.key }));
   if (chat.conv) localStorage.setItem(CONV_KEY, chat.conv);
   else localStorage.removeItem(CONV_KEY);
-  window.dispatchEvent(new Event(OPEN_EVENT));
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: targetPath ? { path: targetPath } : undefined }));
 }

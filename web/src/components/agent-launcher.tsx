@@ -9,6 +9,15 @@ import { Slider } from "@/components/ui/slider";
 import { useAgentReadiness } from "@/lib/agent";
 import { api } from "@/lib/api";
 import { AGENT_SHORTCUT, ASK_EVENT, ASK_PREFILL_EVENT, OPEN_EVENT, OPEN_KEY, SIDE_KEY, WIDTH_KEY, type AgentPanelSide } from "@/lib/agent-events";
+import {
+  agentPanelPageKey,
+  isAgentPanelOpenForPage,
+  parseAgentPanelOpenState,
+  resolveLegacyAgentPanelOpenState,
+  serializeAgentPanelOpenState,
+  setAgentPanelOpenForPage,
+  type AgentPanelOpenState,
+} from "@/lib/agent-panel-state";
 import { MINIMI_PROFILE_ID, type ProfileView } from "@/lib/agent-profiles";
 import { useFunMode } from "@/lib/fun";
 import { useI18n } from "@/lib/i18n";
@@ -53,24 +62,49 @@ export function useAgentLauncher(profile: string) {
 }
 
 /**
- * Open state and width, shared by the launcher, the panel and the layout. `mini` is Minimi's small chat beside him
- * (Fun mode, desktop and iPad); `preferMini` says when ⌘J should open that one instead of the side panel.
+ * Open state (isolated per page) and shared width/side for the launcher, panel and layout. `mini` is Minimi's
+ * small chat beside him (Fun mode, desktop and iPad); `preferMini` says when ⌘J should open that one instead of the side panel.
  */
-export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: () => boolean = () => true) {
-  const [open, setOpenRaw] = useState(() => localStorage.getItem(OPEN_KEY) === "1");
+export function useAgentPanel(
+  path: string,
+  preferMini: () => boolean = () => false,
+  canOpen: () => boolean = () => true,
+  opts?: { ready?: boolean },
+) {
+  const ready = opts?.ready ?? true;
+  const pageKey = agentPanelPageKey(path);
+  const [openState, setOpenState] = useState<AgentPanelOpenState>(() => {
+    try {
+      return parseAgentPanelOpenState(localStorage.getItem(OPEN_KEY));
+    } catch {
+      return { kind: "map", pages: {} };
+    }
+  });
+  const open = isAgentPanelOpenForPage(openState, pageKey);
   const [mini, setMini] = useState(false);
+  const openStateRef = useRef(openState);
+  openStateRef.current = openState;
   const openNow = useRef(open);
   openNow.current = open;
+  const pageKeyRef = useRef(pageKey);
+  pageKeyRef.current = pageKey;
   const prefer = useRef(preferMini);
   prefer.current = preferMini;
   const allowed = useRef(canOpen);
   allowed.current = canOpen;
-  const setOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
-    setOpenRaw((o) => {
-      const next = typeof v === "function" ? v(o) : v;
-      if (next) setMini(false);
-      return next;
-    });
+  const setOpen = useCallback((v: boolean | ((o: boolean) => boolean), targetPath?: string) => {
+    const targetKey = agentPanelPageKey(targetPath ?? pageKeyRef.current);
+    const prev = openStateRef.current;
+    const wasOpen = isAgentPanelOpenForPage(prev, targetKey);
+    const next = setAgentPanelOpenForPage(prev, targetKey, v);
+    const nowOpen = isAgentPanelOpenForPage(next, targetKey);
+    openStateRef.current = next;
+    setOpenState(next);
+    if (nowOpen) setMini(false);
+    if (!wasOpen && nowOpen) {
+      track("ask.open");
+      trackEvent("ask.open");
+    }
   }, []);
   const [width, setWidth] = useState(() => {
     const saved = Number(localStorage.getItem(WIDTH_KEY));
@@ -79,13 +113,30 @@ export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: 
   });
   const [side, setSide] = useState<AgentPanelSide>(() => (localStorage.getItem(SIDE_KEY) === "left" ? "left" : "right"));
   const toggleSide = useCallback(() => setSide((s) => (s === "right" ? "left" : "right")), []);
-  useEffect(() => localStorage.setItem(OPEN_KEY, open ? "1" : "0"), [open]);
   useEffect(() => {
+    if (!ready) return;
+    if (openState.kind === "legacy-open") {
+      const resolved = resolveLegacyAgentPanelOpenState(openState, pageKey);
+      openStateRef.current = resolved;
+      setOpenState(resolved);
+      try {
+        localStorage.setItem(OPEN_KEY, serializeAgentPanelOpenState(resolved.pages));
+      } catch {}
+      return;
+    }
+    try {
+      localStorage.setItem(OPEN_KEY, serializeAgentPanelOpenState(openState.pages));
+    } catch {}
+  }, [ready, openState, pageKey]);
+  const trackedInitial = useRef(false);
+  useEffect(() => {
+    if (!ready || trackedInitial.current) return;
+    trackedInitial.current = true;
     if (open) {
       track("ask.open");
       trackEvent("ask.open");
     }
-  }, [open]);
+  }, [ready, open]);
   useEffect(() => localStorage.setItem(WIDTH_KEY, String(width)), [width]);
   useEffect(() => localStorage.setItem(SIDE_KEY, side), [side]);
   useEffect(() => {
@@ -107,7 +158,10 @@ export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: 
       }
     };
     window.addEventListener("keydown", h);
-    const ask = () => setOpen(true);
+    const ask = (e: Event) => {
+      const detailPath = (e as CustomEvent<{ path?: string }>).detail?.path;
+      setOpen(true, detailPath);
+    };
     window.addEventListener(ASK_EVENT, ask);
     window.addEventListener(ASK_PREFILL_EVENT, ask);
     window.addEventListener(OPEN_EVENT, ask);
@@ -117,7 +171,7 @@ export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: 
       window.removeEventListener(ASK_PREFILL_EVENT, ask);
       window.removeEventListener(OPEN_EVENT, ask);
     };
-  }, []);
+  }, [setOpen]);
   return { open, setOpen, mini, setMini, width, setWidth, side, setSide, toggleSide };
 }
 

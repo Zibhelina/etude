@@ -253,7 +253,7 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
       if (!chat) return;
       dock.remove(chat.key);
       closeTabIn(pane, tid);
-      chatToPanel(chat);
+      chatToPanel(chat, activeRef.current ? "/notes" : undefined);
       // Right-side panel is hidden while on full-screen Etudex; step to Notebook so the popped-back chat is visible immediately.
       if (activeRef.current) navigate("/notes", { top: true });
     },

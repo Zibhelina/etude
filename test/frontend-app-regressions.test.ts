@@ -506,7 +506,7 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
 
   it("P1-23 & P2-47: App handles phone /ask route and keys StatsPage by deck", () => {
     const src = readWeb("App.tsx");
-    assert.match(src, /if \(phone && path === "\/ask"\)[\s\S]*agent\.setOpen\(true\)[\s\S]*navigate\("\/", \{ replace: true \}\)/);
+    assert.match(src, /if \(phone && path === "\/ask"\)[\s\S]*agent\.setOpen\(true,\s*"\/"\)[\s\S]*navigate\("\/", \{ replace: true \}\)/);
     assert.match(src, /<StatsPage key=\{params\.get\("deck"\) \?\? "__all"\} deck=\{params\.get\("deck"\) \?\? undefined\} \/>/);
   });
 

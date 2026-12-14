@@ -13,6 +13,7 @@ import { DecksPage } from "@/pages/decks";
 import { CalendarReminders } from "@/pages/calendar/use-reminders";
 import { parsePluginScreenRoute } from "@/lib/plugin-screen-route";
 import { AGENT_SHORTCUT, WITH_KEY, announceDataChange, type AgentPanelSide } from "@/lib/agent-events";
+import { agentPanelPageKey } from "@/lib/agent-panel-state";
 import { AgentLauncher, useAgentLauncher, useAgentPanel } from "@/components/agent-launcher";
 import { MinimiCorner, placeMinimiAt } from "@/components/minimi";
 import { AppContextMenu } from "@/components/app-context-menu";
@@ -524,9 +525,18 @@ export function App() {
   const funRef = useRef({ fun: seated, phone, minimiOff, canLaunch });
   funRef.current = { fun: seated, phone, minimiOff, canLaunch };
   // With Minimi put away, ⌘J opens the side panel: his mini chat would have nobody to sit beside.
+  const agentPath = pendingHome ?? path;
+  const agentPageKey = agentPanelPageKey(agentPath);
+  const lastAgentPageKeyRef = useRef(agentPageKey);
+  const agentPageSwitched = lastAgentPageKeyRef.current !== agentPageKey;
+  useEffect(() => {
+    lastAgentPageKeyRef.current = agentPageKey;
+  }, [agentPageKey]);
   const agent = useAgentPanel(
+    agentPath,
     () => funRef.current.fun && !funRef.current.phone && !funRef.current.minimiOff && !studyingRef.current,
     () => funRef.current.canLaunch,
+    { ready: !pendingHome && !awaitingDesktopMigration && path !== "/embed" },
   );
   const onNotes = !phone && isNotesPath(path);
   const onEtudex = !phone && isEtudexPath(path);
@@ -562,7 +572,7 @@ export function App() {
   // On phone layout, /ask opens the Ask sheet and normalizes the underlying route to "/".
   useEffect(() => {
     if (phone && path === "/ask") {
-      agent.setOpen(true);
+      agent.setOpen(true, "/");
       navigate("/", { replace: true });
     }
   }, [phone, path, agent.setOpen]);
@@ -625,8 +635,8 @@ export function App() {
   const studyingRef = useRef(studying);
   studyingRef.current = studying;
   useEffect(() => {
-    if (!seated || phone || studying || minimiOff) agent.setMini(false);
-  }, [seated, phone, studying, minimiOff]);
+    if (!seated || phone || studying || minimiOff || agent.open) agent.setMini(false);
+  }, [seated, phone, studying, minimiOff, agent.open]);
   // Sync on its own, so every device shows the same collection without anyone pressing Sync:
   // local changes go up within ~10 s, other devices' changes come down every 30 s and whenever
   // the app comes back to the front. Not during a study session, which syncs when it ends.
@@ -842,7 +852,7 @@ export function App() {
               <Suspense fallback={null}>
                 <LazyAgentPanel
                   closing={panelClosing}
-                  animateOpen={shellHydratedRef.current}
+                  animateOpen={shellHydratedRef.current && !agentPageSwitched}
                   presenceProps={panelPresence.props}
                   onProfile={setChatWith}
                   width={agent.width}

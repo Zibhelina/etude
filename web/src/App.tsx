@@ -1,6 +1,6 @@
 import { shortcutBlocked, sidebarShortcut } from "@/lib/shortcut-blocked";
 import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
-import { Activity, Fragment, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Activity, Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { tabShortcut } from "@/lib/tab-keys";
@@ -28,8 +28,7 @@ import { PhoneTabBar } from "@/components/phone-shell";
 import { usePhone } from "@/lib/phone";
 import { isLocal } from "@/lib/transport";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
-import { WinterGreetingHost } from "@/components/winter-greeting";
-import { isWinterGreetingLandingRoute } from "@/lib/winter";
+import { isWinterGreetingLandingRoute, shouldShowWinterGreeting, WINTER_GREETING_OPEN_EVENT } from "@/lib/winter";
 import { FeedbackHost } from "@/components/feedback-dialog";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
@@ -218,6 +217,49 @@ const EtudexWorkbenchHost = memo(function EtudexWorkbenchHost({ active }: { acti
         <LazyEtudexPage active={active} />
       </Suspense>
     </div>
+  );
+});
+
+const LazyWinterGreetingHost = lazy(() => import("@/components/winter-greeting").then((m) => ({ default: m.WinterGreetingHost })));
+
+/** Loads the seasonal greeting chunk only when eligible to auto-open, previewed via query, or manually triggered. */
+const LazyWinterGreetingGate = memo(function LazyWinterGreetingGate({
+  enabled,
+  autoOpen,
+  onChanged,
+}: {
+  enabled: boolean;
+  autoOpen: boolean;
+  onChanged?: () => void;
+}) {
+  const [trigger, setTrigger] = useState<"none" | "auto" | "manual">(() => {
+    if (!enabled) return "none";
+    if (new URLSearchParams(location.search).get("winter-card") === "1") return "auto";
+    if (autoOpen && shouldShowWinterGreeting()) return "auto";
+    return "none";
+  });
+
+  useEffect(() => {
+    if (!enabled || trigger !== "none") return;
+    if (new URLSearchParams(location.search).get("winter-card") === "1" || (autoOpen && shouldShowWinterGreeting())) {
+      setTrigger("auto");
+      return;
+    }
+    const onOpen = () => setTrigger("manual");
+    window.addEventListener(WINTER_GREETING_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(WINTER_GREETING_OPEN_EVENT, onOpen);
+  }, [enabled, autoOpen, trigger]);
+
+  if (trigger === "none") return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyWinterGreetingHost
+        enabled={enabled}
+        autoOpen={autoOpen}
+        initialOpen={trigger === "manual"}
+        onChanged={onChanged}
+      />
+    </Suspense>
   );
 });
 
@@ -893,7 +935,7 @@ export function App() {
       {path !== "/embed" && <FeedbackHost />}
       {/* The iPhone app: AI set up before it asked for an OK gets asked once, once the collection is ready. */}
       <AiConsentAtLaunch enabled={collectionReady && path !== "/embed"} />
-      <WinterGreetingHost
+      <LazyWinterGreetingGate
         enabled={collectionReady && !studying && path !== "/embed"}
         autoOpen={isWinterGreetingLandingRoute(path, search)}
         onChanged={handleDataChanged}

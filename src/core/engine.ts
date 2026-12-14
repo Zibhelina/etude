@@ -54,6 +54,7 @@ import {
   applySettingsPatch,
   authorName,
   restoreSettings,
+  restoreSettingsFor,
   settingsDefaults,
   settingsForStorage,
   type Onboarding,
@@ -552,17 +553,34 @@ export class Etude {
 
   // ---------------------------------------------------------------- settings
 
+  private settingsCache: { stamp: string; value: Settings } | null = null;
+
   /** Legacy collections retain the previous opt-out behavior, even when empty. */
   settingsDefaults(): Settings {
     return settingsDefaults(this.db.isFreshInstall);
   }
 
   settings(): Settings {
-    return this.deckRead ? (this.deckRead.settings ??= this.readSettings()) : this.readSettings();
+    if (this.deckRead) {
+      if (!this.deckRead.settings) {
+        const fresh = this.readSettings();
+        this.deckRead.settings = fresh;
+        if (!this.db.sql.isTransaction) this.settingsCache = { stamp: this.deckRead.stamp, value: structuredClone(fresh) };
+      }
+      return this.deckRead.settings;
+    }
+    if (this.db.sql.isTransaction) return this.readSettings();
+    const stamp = this.db.changeStamp();
+    if (this.settingsCache && this.settingsCache.stamp === stamp) {
+      return structuredClone(this.settingsCache.value);
+    }
+    const fresh = this.readSettings();
+    this.settingsCache = { stamp, value: fresh };
+    return structuredClone(fresh);
   }
 
   private readSettings(): Settings {
-    return restoreSettings(this.settingsDefaults(), this.db.setting<Partial<Settings>>("settings", {}));
+    return restoreSettingsFor(this.db.isFreshInstall, this.db.setting<Partial<Settings>>("settings", {}));
   }
 
   updateSettings(patch: SettingsPatch): Settings {

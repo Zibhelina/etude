@@ -14,5 +14,53 @@ export default defineConfig({
     port: 4611,
     proxy: { "/api": { target: api, ws: true }, "/frame": api, "/runtime": api, "/media": api, "/type-assets": api },
   },
-  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1500 },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 1500,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "vendor-react",
+              tags: ["$initial"],
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 40,
+            },
+            {
+              name: "locale-en",
+              tags: ["$initial"],
+              test: /[\\/]i18n[\\/]locales[\\/]/,
+              priority: 35,
+            },
+            {
+              name: "vendor-radix",
+              tags: ["$initial"],
+              test: /[\\/]node_modules[\\/](radix-ui|@radix-ui|@floating-ui)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "vendor-icons",
+              tags: ["$initial"],
+              test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+              priority: 25,
+            },
+            {
+              name: "vendor",
+              tags: ["$initial"],
+              test: /[\\/]node_modules[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "app-shell",
+              tags: ["$initial"],
+              test: (id) => !/[\\/]web[\\/](?:index\.html|src[\\/]main\.tsx)$/.test(id),
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
 });

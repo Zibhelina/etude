@@ -16,18 +16,21 @@ import { markWinterGreetingSeen, shouldShowWinterGreeting, WINTER_GREETING_OPEN_
 import "./deck-skin.css";
 import "./winter-greeting.css";
 
-export function WinterGreetingHost({ enabled, autoOpen = true, onChanged }: {
+export function WinterGreetingHost({ enabled, autoOpen = true, initialOpen = false, onChanged }: {
   enabled: boolean;
   autoOpen?: boolean;
+  initialOpen?: boolean;
   onChanged?: () => void;
 }) {
-  const [session, setSession] = useState(0);
-  const checked = useRef(false);
+  const [session, setSession] = useState(initialOpen && enabled ? 1 : 0);
+  const checked = useRef(initialOpen && enabled);
   const sawLanding = useRef(false);
   const autoOpenRef = useRef(autoOpen);
   autoOpenRef.current = autoOpen;
   const eligibility = useRef<Promise<boolean> | null>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(
+    initialOpen && typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
 
   function close() {
     markWinterGreetingSeen();

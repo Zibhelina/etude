@@ -66,6 +66,8 @@ export function hostAllowed(hostHeader: string, extra: Set<string> = new Set()):
 
 const GZIP_MIN_BYTES = 4096;
 const GZIP_MAX_BYTES = 16 * 1024 * 1024;
+const GZIP_CACHE_MAX_ENTRIES = 64;
+const GZIP_CACHE_MAX_BYTES = 12 * 1024 * 1024;
 const COMPRESSIBLE_TYPE = /^(?:text\/(?!event-stream\b)|application\/(?:json|javascript|x-javascript|xml|wasm|calendar|problem\+json)|image\/svg\+xml)/i;
 const CAN_GZIP = typeof process !== "undefined" && typeof process.versions?.node === "string" && typeof (zlib as { gzip?: unknown }).gzip === "function";
 
@@ -86,7 +88,9 @@ function gzipAsync(buf: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
   return new Promise((resolve, reject) => {
     zlib.gzip(buf, { level: 4 }, (err, out) => {
       if (err) reject(err);
-      else {
+      else if (out.byteOffset === 0 && out.byteLength === out.buffer.byteLength && out.buffer instanceof ArrayBuffer) {
+        resolve(new Uint8Array(out.buffer, 0, out.byteLength));
+      } else {
         const copy = new Uint8Array(out.byteLength);
         copy.set(out);
         resolve(copy);
@@ -181,7 +185,45 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
 
   // Lightweight async gzip compression on Node for compressible responses >= 4 KiB.
   // Runs outside telemetry (so telemetry still reads plain JSON) and skips SSE, ranges, media, and browser worker builds.
+  // Immutable static responses (content-hashed `/assets/*`) are cached in a bounded LRU so repeat windows skip disk+zlib.
   if (CAN_GZIP) {
+    const gzipCache = new Map<string, Uint8Array<ArrayBuffer>>();
+    let gzipCacheBytes = 0;
+    const cacheGet = (key: string): Uint8Array<ArrayBuffer> | undefined => {
+      const hit = gzipCache.get(key);
+      if (!hit) return undefined;
+      gzipCache.delete(key);
+      gzipCache.set(key, hit);
+      return hit;
+    };
+    const cacheSet = (key: string, body: Uint8Array<ArrayBuffer>) => {
+      if (body.byteLength > GZIP_CACHE_MAX_BYTES) return;
+      const existing = gzipCache.get(key);
+      if (existing) {
+        gzipCacheBytes -= existing.byteLength;
+        gzipCache.delete(key);
+      }
+      while (gzipCache.size >= GZIP_CACHE_MAX_ENTRIES || gzipCacheBytes + body.byteLength > GZIP_CACHE_MAX_BYTES) {
+        const oldestKey = gzipCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        gzipCacheBytes -= gzipCache.get(oldestKey)!.byteLength;
+        gzipCache.delete(oldestKey);
+      }
+      gzipCache.set(key, body);
+      gzipCacheBytes += body.byteLength;
+    };
+    const applyGzipResponse = (c: { res: Response | undefined }, res: Response, compressed: Uint8Array<ArrayBuffer>) => {
+      const headers = new Headers(res.headers);
+      headers.set("Content-Encoding", "gzip");
+      headers.set("Content-Length", String(compressed.byteLength));
+      const vary = headers.get("Vary") ?? "";
+      if (!vary.split(",").some((v) => v.trim().toLowerCase() === "accept-encoding")) {
+        headers.append("Vary", "Accept-Encoding");
+      }
+      c.res = undefined;
+      c.res = new Response(compressed, { status: res.status, statusText: res.statusText, headers });
+    };
+
     app.use("*", async (c, next) => {
       await next();
       if (c.req.method === "HEAD" || c.req.method === "OPTIONS") return;
@@ -197,6 +239,19 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
         const cl = Number(clHeader);
         if (Number.isFinite(cl) && (cl < GZIP_MIN_BYTES || cl > GZIP_MAX_BYTES)) return;
       }
+      const cacheControl = res.headers.get("cache-control") ?? "";
+      const cacheKey =
+        c.req.method === "GET" && res.status === 200 && cacheControl.includes("immutable")
+          ? `${c.req.path}|${res.headers.get("etag") ?? ""}|${clHeader ?? ""}`
+          : null;
+      if (cacheKey) {
+        const cached = cacheGet(cacheKey);
+        if (cached) {
+          void res.body.cancel().catch(() => {});
+          applyGzipResponse(c, res, cached);
+          return;
+        }
+      }
       const raw = new Uint8Array(await res.arrayBuffer());
       if (raw.byteLength < GZIP_MIN_BYTES || raw.byteLength > GZIP_MAX_BYTES) {
         c.res = undefined;
@@ -209,15 +264,8 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
         c.res = new Response(raw, { status: res.status, statusText: res.statusText, headers: new Headers(res.headers) });
         return;
       }
-      const headers = new Headers(res.headers);
-      headers.set("Content-Encoding", "gzip");
-      headers.set("Content-Length", String(compressed.byteLength));
-      const vary = headers.get("Vary") ?? "";
-      if (!vary.split(",").some((v) => v.trim().toLowerCase() === "accept-encoding")) {
-        headers.append("Vary", "Accept-Encoding");
-      }
-      c.res = undefined;
-      c.res = new Response(compressed, { status: res.status, statusText: res.statusText, headers });
+      if (cacheKey) cacheSet(cacheKey, compressed);
+      applyGzipResponse(c, res, compressed);
     });
   }
 
@@ -262,9 +310,12 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   // Usage counts by feature, from the routes the app calls (only when the person turned them on; never the content).
   app.use("/api/*", async (c, next) => {
     await next();
-    const t = telemetryFor(etude);
-    if (c.res.status >= 300 || !t.active || !t.prefs().usageStats) return;
+    if (c.res.status >= 300) return;
     const name = usageEventFor(c.req.method, c.req.path);
+    const streamEv = streamEventFor(c.req.method, c.req.path);
+    if (!name && !streamEv) return;
+    const t = telemetryFor(etude);
+    if (!t.active || !t.prefs().usageStats) return;
     if (name) {
       t.count(name);
       if (c.req.path === "/api/study/submit") {
@@ -272,7 +323,6 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
         if (j?.grade?.grader?.kind === "ai") t.count("ai.grade");
       }
     }
-    const streamEv = streamEventFor(c.req.method, c.req.path);
     if (streamEv) {
       let deckSource: "market" | undefined;
       let deckId: string | undefined;

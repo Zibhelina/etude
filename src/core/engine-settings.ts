@@ -176,9 +176,17 @@ function freezeDefaults(value: unknown) {
 }
 freezeDefaults(DEFAULT_SETTINGS);
 
-export function settingsDefaults(isFreshInstall: boolean): Settings {
+function baseSettingsDefaults(isFreshInstall: boolean): Settings {
   const legacy = !isFreshInstall;
-  return structuredClone({ ...DEFAULT_SETTINGS, fun: legacy, ai: { ...DEFAULT_AI, assistantEnabled: legacy, gradingEnabled: legacy, floatingAsk: legacy } });
+  return { ...DEFAULT_SETTINGS, fun: legacy, ai: { ...DEFAULT_AI, assistantEnabled: legacy, gradingEnabled: legacy, floatingAsk: legacy } };
+}
+
+export function settingsDefaults(isFreshInstall: boolean): Settings {
+  return structuredClone(baseSettingsDefaults(isFreshInstall));
+}
+
+export function restoreSettingsFor(isFreshInstall: boolean, s: SettingsPatch): Settings {
+  return restoreSettings(baseSettingsDefaults(isFreshInstall), s);
 }
 
 const wholeNumber = (n: unknown, max = Number.MAX_VALUE): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;

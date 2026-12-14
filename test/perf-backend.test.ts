@@ -9,6 +9,7 @@ import { agentFor } from "../src/core/agent.ts";
 import { fsId } from "../src/core/folders.ts";
 import { buildHomeSummary, recordHomeVisit } from "../src/core/home.ts";
 import { createApp } from "../src/server/app.ts";
+import { isImmutableAssetRel } from "../src/server/routes-frames.ts";
 
 test("perf: Notes.stamp, treeStamp cache invalidation, and update link extraction", async (t) => {
   const e = await Etude.open(":memory:");
@@ -468,4 +469,83 @@ test("perf: agent metadata lookups, deckTags, search pagination >1000, and gzip 
   });
   assert.equal(tinyRes.status, 200);
   assert.equal(tinyRes.headers.get("content-encoding"), null);
+});
+
+test("perf: static assets handle Windows separators, emit ETag/304, and serve repeat immutable gzip hits", async (t) => {
+  assert.equal(isImmutableAssetRel("assets/app-123.js", "/"), true);
+  assert.equal(isImmutableAssetRel("assets\\app-123.js", "\\"), true);
+  assert.equal(isImmutableAssetRel("index.html", "\\"), false);
+  assert.equal(isImmutableAssetRel("assets-extra\\app.js", "\\"), false);
+
+  const e = await Etude.open(":memory:");
+  t.after(() => e.close());
+  const webDistDir = mkdtempSync(join(tmpdir(), "etude-perf-static-"));
+  t.after(() => rmSync(webDistDir, { recursive: true, force: true }));
+  mkdirSync(join(webDistDir, "assets"), { recursive: true });
+  const jsPayload = `export const payload = "${"etude-static-chunk ".repeat(400)}";`;
+  writeFileSync(join(webDistDir, "assets", "app-abc12345.js"), jsPayload);
+  writeFileSync(join(webDistDir, "index.html"), "<!doctype html><html><body>ok</body></html>");
+
+  const app = createApp(e, { webDist: webDistDir });
+
+  // 1. Immutable Cache-Control, weak ETag, and gzipped response on first request.
+  const first = await app.request("/assets/app-abc12345.js", { headers: { "accept-encoding": "gzip" } });
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  assert.equal(first.headers.get("content-encoding"), "gzip");
+  const etag = first.headers.get("etag") ?? "";
+  assert.match(etag, /^W\/"\d+-\d+"$/);
+  const firstBytes = Buffer.from(await first.arrayBuffer());
+  assert.equal(gunzipSync(firstBytes).toString("utf8"), jsPayload);
+
+  // 2. Second gzipped request hits the immutable LRU cache and still decompresses cleanly.
+  const second = await app.request("/assets/app-abc12345.js", { headers: { "accept-encoding": "gzip" } });
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get("content-encoding"), "gzip");
+  assert.equal(gunzipSync(Buffer.from(await second.arrayBuffer())).toString("utf8"), jsPayload);
+
+  // 3. Matching If-None-Match returns 304 Not Modified without a body.
+  const notMod = await app.request("/assets/app-abc12345.js", { headers: { "if-none-match": etag } });
+  assert.equal(notMod.status, 304);
+  assert.equal(notMod.headers.get("etag"), etag);
+  assert.equal(notMod.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  assert.equal((await notMod.arrayBuffer()).byteLength, 0);
+
+  // 4. Non-asset files keep no-cache and also support ETag/304.
+  const idx = await app.request("/");
+  assert.equal(idx.status, 200);
+  assert.equal(idx.headers.get("cache-control"), "no-cache");
+  const idxEtag = idx.headers.get("etag") ?? "";
+  assert.match(idxEtag, /^W\/"\d+-\d+"$/);
+  assert.equal((await app.request("/", { headers: { "if-none-match": idxEtag } })).status, 304);
+});
+
+test("perf: Etude.settings() caches across reads without mutation leakage or rollback poisoning", async (t) => {
+  const e = await Etude.open(":memory:");
+  t.after(() => e.close());
+
+  const first = e.settings();
+  first.newPerDay = 9999;
+  first.learningSteps.push("99m");
+  first.privacy.usageStats = false;
+
+  // Cached reads must not leak caller mutations.
+  const second = e.settings();
+  assert.notEqual(second.newPerDay, 9999);
+  assert.equal(second.learningSteps.includes("99m"), false);
+  assert.equal(second.privacy.usageStats, true);
+
+  // Real writes invalidate immediately.
+  e.updateSettings({ newPerDay: 42 });
+  assert.equal(e.settings().newPerDay, 42);
+
+  // Rolled-back transactions must never poison the cache.
+  assert.throws(() => {
+    e.db.tx(() => {
+      e.updateSettings({ newPerDay: 77 });
+      assert.equal(e.settings().newPerDay, 77);
+      throw new Error("rollback");
+    });
+  }, /rollback/);
+  assert.equal(e.settings().newPerDay, 42);
 });

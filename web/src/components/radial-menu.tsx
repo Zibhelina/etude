@@ -192,11 +192,45 @@ export function RadialMenu({
   const hadDraggedOutRef = useRef(false);
   const targetingUnlockedRef = useRef(true);
   const activeIndexRef = useRef<number | null>(null);
+  const inputModeRef = useRef<"pointer" | "keyboard">("pointer");
+  const ptrRafRef = useRef<number | null>(null);
+  const pendingDegRef = useRef<number | null>(null);
   const wheelCooldownRef = useRef(0);
   activeIndexRef.current = activeIndex;
+  inputModeRef.current = inputMode;
+
+  const updateInputMode = useCallback((mode: "pointer" | "keyboard") => {
+    if (inputModeRef.current === mode) return;
+    inputModeRef.current = mode;
+    setInputMode(mode);
+  }, []);
 
   const currentItems = stack.length > 0 ? stack[stack.length - 1].items : (shown?.items ?? []);
   const { slices, totalPages, safePage } = useMemo(() => paginateItems(currentItems, page), [currentItems, page]);
+  const count = slices.length;
+  const dense = count >= 7;
+  const rContent = dense ? 83 : 80;
+  const geometry = useMemo(() => {
+    const step = 360 / Math.max(1, count);
+    const wedges = Array.from({ length: count }, (_, i) => wedgePath(i, count));
+    const dividers =
+      count >= 2
+        ? Array.from({ length: count }, (_, i) => {
+            const bDeg = -90 + (i - 0.5) * step;
+            const [x1, y1] = polar(R_IN, bDeg);
+            const [x2, y2] = polar(R_OUT, bDeg);
+            return { x1: fmt(x1), y1: fmt(y1), x2: fmt(x2), y2: fmt(y2) };
+          })
+        : [];
+    const sliceCenters = Array.from({ length: count }, (_, i) => {
+      const centerDeg = -90 + i * step;
+      const [sx, sy] = polar(rContent, centerDeg);
+      return { left: sx, top: sy };
+    });
+    const rimArcs = Array.from({ length: count }, (_, i) => rimArcPath(i, count));
+    return { wedges, dividers, sliceCenters, rimArcs };
+  }, [count, rContent]);
+
   const slicesRef = useRef(slices);
   slicesRef.current = slices;
   const totalPagesRef = useRef(totalPages);
@@ -208,8 +242,30 @@ export function RadialMenu({
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
+  const cancelPointerDegRaf = useCallback(() => {
+    if (ptrRafRef.current !== null) {
+      cancelAnimationFrame(ptrRafRef.current);
+      ptrRafRef.current = null;
+    }
+    pendingDegRef.current = null;
+  }, []);
+
   const setPointerDeg = useCallback((deg: number) => {
+    cancelPointerDegRaf();
     ptrRef.current?.style.setProperty("--radial-ptr-deg", `${deg.toFixed(2)}deg`);
+  }, [cancelPointerDegRaf]);
+
+  const schedulePointerDeg = useCallback((deg: number) => {
+    pendingDegRef.current = deg;
+    if (ptrRafRef.current !== null) return;
+    ptrRafRef.current = requestAnimationFrame(() => {
+      ptrRafRef.current = null;
+      const next = pendingDegRef.current;
+      pendingDegRef.current = null;
+      if (next !== null) {
+        ptrRef.current?.style.setProperty("--radial-ptr-deg", `${next.toFixed(2)}deg`);
+      }
+    });
   }, []);
 
   const dismiss = useCallback(
@@ -305,7 +361,7 @@ export function RadialMenu({
     setStack([]);
     setPage(0);
     setSubAnimGen(0);
-    setInputMode("pointer");
+    updateInputMode("pointer");
     rightHeldRef.current = cur.initialRightHeld;
     hadDraggedOutRef.current = false;
 
@@ -332,7 +388,7 @@ export function RadialMenu({
     activeIndexRef.current = initialIdx;
 
     rootRef.current?.focus({ preventScroll: true });
-  }, [open, sessionId, setPointerDeg]);
+  }, [open, sessionId, setPointerDeg, updateInputMode]);
 
   // Global pointer, wheel, keyboard, and dismiss listeners while open.
   useEffect(() => {
@@ -353,11 +409,11 @@ export function RadialMenu({
       const r = Math.hypot(dx, dy);
       const maxR = rightHeldRef.current ? Number.POSITIVE_INFINITY : R_OUT + CLICK_OVERSHOOT;
 
-      setInputMode("pointer");
+      updateInputMode("pointer");
       if (r >= R_IN && r <= maxR) {
         if (rightHeldRef.current) hadDraggedOutRef.current = true;
         const deg = angleToCompassDeg(dx, dy);
-        setPointerDeg(deg);
+        schedulePointerDeg(deg);
         const nextIdx = angleToIndex(dx, dy, slicesRef.current.length);
         if (nextIdx !== activeIndexRef.current) {
           activeIndexRef.current = nextIdx;
@@ -467,7 +523,7 @@ export function RadialMenu({
         e.stopPropagation();
         if (count === 0) return;
         const next = activeIndexRef.current === null ? 0 : (activeIndexRef.current + 1) % count;
-        setInputMode("keyboard");
+        updateInputMode("keyboard");
         setActiveIndex(next);
         setPointerDeg((next * (360 / count)) % 360);
         return;
@@ -477,7 +533,7 @@ export function RadialMenu({
         e.stopPropagation();
         if (count === 0) return;
         const next = activeIndexRef.current === null ? count - 1 : (activeIndexRef.current - 1 + count) % count;
-        setInputMode("keyboard");
+        updateInputMode("keyboard");
         setActiveIndex(next);
         setPointerDeg((next * (360 / count)) % 360);
         return;
@@ -487,7 +543,7 @@ export function RadialMenu({
         if (idx < count) {
           e.preventDefault();
           e.stopPropagation();
-          setInputMode("keyboard");
+          updateInputMode("keyboard");
           setActiveIndex(idx);
           setPointerDeg((idx * (360 / count)) % 360);
           activateSlice(slicesRef.current[idx], true);
@@ -529,6 +585,7 @@ export function RadialMenu({
     window.addEventListener("resize", handleAway);
     window.addEventListener("blur", handleAway);
     return () => {
+      cancelPointerDegRaf();
       window.removeEventListener("pointermove", handlePointerMove, true);
       window.removeEventListener("pointerup", handlePointerUp, true);
       window.removeEventListener("pointerdown", handlePointerDown, true);
@@ -537,13 +594,10 @@ export function RadialMenu({
       window.removeEventListener("resize", handleAway);
       window.removeEventListener("blur", handleAway);
     };
-  }, [open, activateSlice, dismiss, popSubmenu, setPointerDeg]);
+  }, [open, activateSlice, cancelPointerDegRaf, dismiss, popSubmenu, schedulePointerDeg, setPointerDeg, updateInputMode]);
 
   if (!presence.mounted || !shown) return null;
 
-  const count = slices.length;
-  const dense = count >= 7;
-  const rContent = dense ? 83 : 80;
   const activeItem = activeIndex !== null ? slices[activeIndex] : undefined;
   const showPtr = Boolean(activeItem && !activeItem.disabled);
   const currentSubmenu = stack.length > 0 ? stack[stack.length - 1] : null;
@@ -586,7 +640,7 @@ export function RadialMenu({
             <svg viewBox="0 0 236 236" className="et-radial-svg" aria-hidden="true">
               {slices.map((item, i) => {
                 const isActive = activeIndex === i;
-                const d = wedgePath(i, count);
+                const d = geometry.wedges[i];
                 return (
                   <g key={item.id}>
                     <path
@@ -605,17 +659,14 @@ export function RadialMenu({
 
               {count >= 2 &&
                 slices.map((item, i) => {
-                  const step = 360 / count;
-                  const bDeg = -90 + (i - 0.5) * step;
-                  const [x1, y1] = polar(R_IN, bDeg);
-                  const [x2, y2] = polar(R_OUT, bDeg);
+                  const div = geometry.dividers[i];
                   return (
                     <line
                       key={`div-${item.id}`}
-                      x1={fmt(x1)}
-                      y1={fmt(y1)}
-                      x2={fmt(x2)}
-                      y2={fmt(y2)}
+                      x1={div.x1}
+                      y1={div.y1}
+                      x2={div.x2}
+                      y2={div.y2}
                       className="et-radial-hairline"
                     />
                   );
@@ -623,7 +674,7 @@ export function RadialMenu({
 
               {activeIndex !== null && activeItem && !activeItem.disabled && (
                 <path
-                  d={rimArcPath(activeIndex, count)}
+                  d={geometry.rimArcs[activeIndex]}
                   className="et-radial-rim"
                   data-danger={activeItem.danger ? "true" : undefined}
                 />
@@ -631,9 +682,7 @@ export function RadialMenu({
             </svg>
 
             {slices.map((item, i) => {
-              const step = 360 / Math.max(1, count);
-              const centerDeg = -90 + i * step;
-              const [sx, sy] = polar(rContent, centerDeg);
+              const center = geometry.sliceCenters[i];
               const Icon = item.icon;
               const isActive = activeIndex === i;
               const childCount = item.children?.length ?? 0;
@@ -651,7 +700,7 @@ export function RadialMenu({
                   data-disabled={item.disabled ? "true" : undefined}
                   data-dense={dense ? "true" : undefined}
                   data-submenu={currentSubmenu ? "true" : undefined}
-                  style={{ left: sx, top: sy }}
+                  style={center}
                 >
                   <span className="et-radial-icon-wrap">
                     <Icon className="et-radial-icon" strokeWidth={1.75} />

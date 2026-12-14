@@ -1,7 +1,7 @@
 // Sandboxed card/plugin/course frames, preview docs, runtime/vendor/type-asset/media serving, and SPA fallback.
 // Mounted LAST so the SPA catch-all `*` route never shadows any API or asset route.
 import type { Hono } from "hono";
-import { existsSync, statSync } from "node:fs";
+import { statSync, type Stats } from "node:fs";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { EtudeError } from "../core/engine.ts";
@@ -30,6 +30,20 @@ function vendorPath(name: string): string | null {
 function withAppCsp(res: Response, path: string, appCsp: string): Response {
   if (path.endsWith(".html")) res.headers.set("Content-Security-Policy", appCsp);
   return res;
+}
+
+/** Vite emits content-hashed static files under `assets/`; handle both POSIX `/` and Windows `\`. */
+export function isImmutableAssetRel(rel: string, pathSep = sep): boolean {
+  return rel.startsWith("assets/") || rel.startsWith(`assets${pathSep}`);
+}
+
+function statFile(full: string): Stats | null {
+  try {
+    const st = statSync(full);
+    return st.isFile() ? st : null;
+  } catch {
+    return null;
+  }
 }
 
 export function frameRoutes(app: Hono, ctx: RouteContext) {
@@ -196,27 +210,41 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
     c.header("Content-Security-Policy", "default-src 'none'; sandbox");
     c.header("X-Content-Type-Options", "nosniff");
     // A file that isn't here may still be on its way from another device: never keep the miss.
-    if (!existsSync(full) || !statSync(full).isFile()) return c.text("not found", 404, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+    const st = statFile(full);
+    if (!st) return c.text("not found", 404, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
     // Card frames have an opaque origin, and @font-face needs CORS even for same-origin paths.
     let mime = mediaType(full)?.mime;
     if (!mime && /^files[/\\][a-f0-9]{64}\.[a-z0-9]{1,10}$/.test(rel)) {
       mime = "application/octet-stream";
       c.header("Content-Disposition", "attachment");
     }
-    return sendFile(c, full, { cors: true, mime, cache: rel.startsWith(`files${sep}`) ? "public, max-age=31536000, immutable" : undefined });
+    return sendFile(c, full, { cors: true, mime, cache: rel.startsWith(`files${sep}`) ? "public, max-age=31536000, immutable" : undefined, stat: st });
   });
 
   // ----------------------------------------------------------- web app
   if (opts.webDist) {
     const dist = opts.webDist;
+    const resolvedDistPrefix = resolve(dist) + sep;
     app.get("*", (c) => {
       if (c.req.path === "/api" || c.req.path.startsWith("/api/")) {
         return c.json({ error: "not found" }, 404);
       }
       const rel = normalize(c.req.path).replace(/^[\\/]+/, "");
       const full = resolve(dist, rel);
-      if (rel && full.startsWith(resolve(dist) + sep) && existsSync(full) && statSync(full).isFile())
-        return withAppCsp(sendFile(c, full, { cors: /\.(woff2?|ttf|otf)$/i.test(full), cache: rel.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache" }), full, appCsp);
+      if (rel && full.startsWith(resolvedDistPrefix)) {
+        const st = statFile(full);
+        if (st) {
+          return withAppCsp(
+            sendFile(c, full, {
+              cors: /\.(woff2?|ttf|otf)$/i.test(full),
+              cache: isImmutableAssetRel(rel) ? "public, max-age=31536000, immutable" : "no-cache",
+              stat: st,
+            }),
+            full,
+            appCsp,
+          );
+        }
+      }
       return withAppCsp(sendFile(c, join(dist, "index.html")), "index.html", appCsp);
     });
   }

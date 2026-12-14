@@ -329,6 +329,7 @@ export class Telemetry {
   private sessionSeq = 0;
   private sessionStartedAt = 0;
   private lastActivityAt = 0;
+  private lastVerifiedRaw: string | null = null;
   constructor(e: Etude) {
     this.e = e;
     e.onClose(onPrivacyOptOut(e.home, (privacy) => {
@@ -374,15 +375,24 @@ export class Telemetry {
     }
   }
 
-  private withQueue<T>(edit: (q: Queue, privacy: Privacy) => T): T | undefined {
+  private withQueue<T>(edit: (q: Queue, privacy: Privacy, getTraffic: () => ClientTrafficClass) => T): T | undefined {
     // A preview or an uncommitted opt-in must never change installation storage.
     try {
       if (this.e.db.sql.isTransaction) return;
-      return updateTelemetryQueue(this.e, (stored, privacy) => {
-        const queue = this.load(stored);
-        if (this.sessionInstallId !== queue.installId) this.clearSession();
-        return { queue, result: edit(queue, privacy) };
-      });
+      let resolvedTraffic: ClientTrafficClass | null = null;
+      const getTraffic = () => (resolvedTraffic ??= this.traffic);
+      return updateTelemetryQueue(
+        this.e,
+        (stored, privacy, raw) => {
+          const skipScrub = raw !== null && raw === this.lastVerifiedRaw;
+          const queue = this.load(stored, skipScrub, getTraffic);
+          if (this.sessionInstallId !== queue.installId) this.clearSession();
+          return { queue, result: edit(queue, privacy, getTraffic) };
+        },
+        (written) => {
+          this.lastVerifiedRaw = written;
+        },
+      );
     } catch (error) {
       // Reporting must not break the app when storage is unavailable.
       if (!this.safePrefs() || (error instanceof Error && "code" in error)) return;
@@ -390,7 +400,7 @@ export class Telemetry {
     }
   }
 
-  private load(j: StoredQueue): Queue {
+  private load(j: StoredQueue, skipScrub: boolean, getTraffic: () => ClientTrafficClass): Queue {
     const q: Queue = {
       reconciledRevocations: j.reconciledRevocations,
       flushClaim: j.flushClaim,
@@ -402,8 +412,8 @@ export class Telemetry {
       events: Array.isArray(j.events) ? j.events.filter((x): x is QueuedEvent => !!x && typeof x === "object") : [],
     };
     // Older queues had no traffic class. Classify them once, before any new entries can merge.
-    if (q.errors.length || q.events.length || Object.keys(q.counters).length) {
-      const traffic = this.traffic;
+    if (!skipScrub && (q.errors.length || q.events.length || Object.keys(q.counters).length)) {
+      const traffic = getTraffic();
       // Reports saved by older versions may still contain filenames and origins.
       for (const error of q.errors) {
         const message = cut(scrub(error.message), 300);
@@ -450,11 +460,16 @@ export class Telemetry {
     return this.withQueue((q, p) => p.usageStats ? this.deckForQueue(q, deckName, hint) : undefined) ?? { deckSource: "", deckId: "" };
   }
 
-  private deckForQueue(q: Queue, deckName: string, hint?: DeckSource): { deckSource: DeckSource; deckId: string } {
+  private deckForQueue(
+    q: Queue,
+    deckName: string,
+    hint?: DeckSource,
+    getInstalled?: () => ReturnType<typeof installedEntries>,
+  ): { deckSource: DeckSource; deckId: string } {
     const trimmed = deckName.trim();
     if (!trimmed) return { deckSource: "", deckId: "" };
     try {
-      const installed = installedEntries(this.e);
+      const installed = getInstalled ? getInstalled() : installedEntries(this.e);
       for (const [slug, rec] of Object.entries(installed)) {
         if (rec.kind !== "deck" && rec.kind !== "course") continue;
         const tops = rec.ids ?? [];
@@ -492,9 +507,9 @@ export class Telemetry {
     const message = cut(scrub(String(input.message ?? "")), 300);
     const stack = cut(scrub(String(input.stack ?? "")), 4096);
     const fp = fingerprint(kind, message, stack);
-    const queued = this.withQueue((q, privacy) => {
+    const queued = this.withQueue((q, privacy, getTraffic) => {
       if (!privacy.errorReports) return false;
-      const item = { traffic: this.traffic, kind, message, stack, fingerprint: fp, count: 1, version: version(), platform: this.host!.platform, os: this.host!.os, at: this.now() };
+      const item = { traffic: getTraffic(), kind, message, stack, fingerprint: fp, count: 1, version: version(), platform: this.host!.platform, os: this.host!.os, at: this.now() };
       const same = q.errors.find((x) => sameError(x, item));
       if (same) same.count = Math.min(10_000, same.count + 1);
       else {
@@ -510,9 +525,9 @@ export class Telemetry {
   /** Adds to today's counter for an allowlisted v1 event. False when usage stats are off or the name isn't allowed. */
   count(name: string, n = 1): boolean {
     if (!this.active || !isEventName(name)) return false;
-    const counted = this.withQueue((q, privacy) => {
+    const counted = this.withQueue((q, privacy, getTraffic) => {
       if (!privacy.usageStats) return false;
-      const traffic = this.traffic;
+      const traffic = getTraffic();
       const day = new Date(this.now()).toISOString().slice(0, 10);
       if (name === "app.open") {
         if (q.openDay === day) return true;
@@ -530,20 +545,43 @@ export class Telemetry {
   /** Queues a structured behavioral event (v2). Private deck names are hashed locally before storage. */
   record(input: TrackEventInput): boolean {
     if (!this.active || !isStreamEventName(input.event)) return false;
-    const event = input.event;
-    const size = this.withQueue((q, privacy) => {
-      if (!privacy.usageStats) return 0;
-      this.appendEvent(q, input, event);
-      return q.events.length;
-    });
-    if (!size) return false;
-    if (size >= BATCH_IMMEDIATE) void this.flush().catch(() => {});
-    else this.kick();
-    return true;
+    return this.recordBatch([input]) > 0;
   }
 
-  private appendEvent(q: Queue, input: TrackEventInput, event: StreamEventName) {
-    const now = typeof input.ts === "number" && Number.isInteger(input.ts) && Math.abs(input.ts - this.now()) <= 86400_000 ? input.ts : this.now();
+  /** Queues a batch of structured behavioral events (v2) inside a single queue lock and write. */
+  recordBatch(inputs: readonly TrackEventInput[]): number {
+    if (!this.active || !inputs.length) return 0;
+    const valid: { input: TrackEventInput; event: StreamEventName }[] = [];
+    for (const input of inputs) {
+      if (!input || typeof input !== "object" || !isStreamEventName(input.event)) continue;
+      valid.push({ input, event: input.event });
+    }
+    if (!valid.length) return 0;
+    const outcome = this.withQueue((q, privacy, getTraffic) => {
+      if (!privacy.usageStats) return { queued: 0, size: 0 };
+      const traffic = getTraffic();
+      let installed: ReturnType<typeof installedEntries> | undefined;
+      const getInstalled = () => (installed ??= installedEntries(this.e));
+      for (const { input, event } of valid) {
+        this.appendEvent(q, input, event, traffic, getInstalled);
+      }
+      return { queued: valid.length, size: q.events.length };
+    });
+    if (!outcome || !outcome.queued) return 0;
+    if (outcome.size >= BATCH_IMMEDIATE) void this.flush().catch(() => {});
+    else this.kick();
+    return outcome.queued;
+  }
+
+  private appendEvent(
+    q: Queue,
+    input: TrackEventInput,
+    event: StreamEventName,
+    traffic: ClientTrafficClass,
+    getInstalled?: () => ReturnType<typeof installedEntries>,
+  ) {
+    const currentNow = this.now();
+    const now = typeof input.ts === "number" && Number.isInteger(input.ts) && Math.abs(input.ts - currentNow) <= 86400_000 ? input.ts : currentNow;
     this.sessionInstallId = this.ensureIdentity(q).installId;
     const forceNew = event === "session.start" && (!this.sessionId || this.sessionSeq > 0);
     const { sessionId, seq } = this.ensureSession(now, forceNew);
@@ -553,7 +591,7 @@ export class Telemetry {
     let deckSource: DeckSource = "";
     let deckId = "";
     if (typeof input.deckName === "string" && input.deckName.trim()) {
-      const resolved = this.deckForQueue(q, input.deckName, input.deckSource);
+      const resolved = this.deckForQueue(q, input.deckName, input.deckSource, getInstalled);
       deckSource = resolved.deckSource;
       deckId = resolved.deckId;
     } else if (input.deckId) {
@@ -570,7 +608,7 @@ export class Telemetry {
     }
 
     const item: QueuedEvent = {
-      traffic: this.traffic,
+      traffic,
       session_id: sessionId,
       seq,
       ts: now,

@@ -922,3 +922,40 @@ test("a concurrent opt-out cannot stamp a stale write with the new generation", 
     other.close();
   }
 });
+
+test("telemetry: recordBatch and /api/telemetry/track write N events in a single queue lock and rename", async (ctx) => {
+  const { file, e } = await queuedCollection(ctx);
+  await withEnv("1", async () => {
+    const srv = fakeServer();
+    const t = startTelemetry(e, { platform: "linux", os: "Linux 6.18", fetch: srv.fetch });
+    const app = createApp(e);
+    const events = Array.from({ length: 15 }, (_, i) => ({ event: "ui.click", screen: "decks", target: `item-${i}` }));
+    const rename = fs.renameSync;
+    let renames = 0;
+    const hook = ctx.mock.method(fs, "renameSync", (from: fs.PathLike, to: fs.PathLike) => {
+      if (to === file) renames++;
+      rename(from, to);
+    });
+    try {
+      syncBuiltinESMExports();
+      assert.equal(t.recordBatch(events), 15);
+      assert.equal(renames, 1);
+
+      const res = await app.request("/api/telemetry/track", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ events }),
+      });
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { queued: 15 });
+      assert.equal(renames, 2);
+    } finally {
+      hook.mock.restore();
+      syncBuiltinESMExports();
+    }
+    const stored = JSON.parse(readFileSync(file, "utf8"));
+    assert.equal(stored.events.length, 30);
+    assert.deepEqual(stored.events.slice(0, 5).map((ev: { seq: number }) => ev.seq), [0, 1, 2, 3, 4]);
+    t.stop();
+  });
+});

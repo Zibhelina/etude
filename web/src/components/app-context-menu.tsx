@@ -580,6 +580,25 @@ export function AppContextMenu({
     } | null = null;
     let suppressNextContextMenu = false;
     let suppressClearTimer: number | null = null;
+    let moveListening = false;
+    let upCancelListening = false;
+
+    const detachMove = () => {
+      if (!moveListening) return;
+      moveListening = false;
+      window.removeEventListener("pointermove", onPointerMove, true);
+    };
+
+    const detachUpCancel = () => {
+      if (!upCancelListening) return;
+      upCancelListening = false;
+      window.removeEventListener("pointerup", onPointerUpOrCancel, true);
+      window.removeEventListener("pointercancel", onPointerUpOrCancel, true);
+    };
+
+    const maybeDetachUpCancel = () => {
+      if (!pending && !suppressNextContextMenu) detachUpCancel();
+    };
 
     const clearSuppress = () => {
       suppressNextContextMenu = false;
@@ -587,12 +606,16 @@ export function AppContextMenu({
         window.clearTimeout(suppressClearTimer);
         suppressClearTimer = null;
       }
+      maybeDetachUpCancel();
     };
 
     const clearPending = () => {
-      if (!pending) return;
-      window.clearTimeout(pending.timer);
-      pending = null;
+      detachMove();
+      if (pending) {
+        window.clearTimeout(pending.timer);
+        pending = null;
+      }
+      maybeDetachUpCancel();
     };
 
     const openFromHold = () => {
@@ -603,6 +626,11 @@ export function AppContextMenu({
       if (!built) return;
       clearSuppress();
       suppressNextContextMenu = true;
+      if (!upCancelListening) {
+        upCancelListening = true;
+        window.addEventListener("pointerup", onPointerUpOrCancel, true);
+        window.addEventListener("pointercancel", onPointerUpOrCancel, true);
+      }
       setMenu({
         sessionId: sessionSeq++,
         x: p.x,
@@ -639,27 +667,36 @@ export function AppContextMenu({
         startedAt: performance.now(),
         timer: window.setTimeout(openFromHold, HOLD_OPEN_MS),
       };
+      if (!moveListening) {
+        moveListening = true;
+        window.addEventListener("pointermove", onPointerMove, true);
+      }
+      if (!upCancelListening) {
+        upCancelListening = true;
+        window.addEventListener("pointerup", onPointerUpOrCancel, true);
+        window.addEventListener("pointercancel", onPointerUpOrCancel, true);
+      }
     };
 
-    const onPointerMove = (e: PointerEvent) => {
+    function onPointerMove(e: PointerEvent) {
       if (!pending) return;
       pending.curX = e.clientX;
       pending.curY = e.clientY;
       if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= HOLD_DRAG_PX) {
         openFromHold();
       }
-    };
+    }
 
-    const onPointerUpOrCancel = (e: PointerEvent) => {
+    function onPointerUpOrCancel(e: PointerEvent) {
       if (e.type === "pointerup" && e.button !== 2) return;
       clearPending();
       if (suppressNextContextMenu && suppressClearTimer === null) {
         suppressClearTimer = window.setTimeout(() => {
           suppressClearTimer = null;
-          suppressNextContextMenu = false;
+          clearSuppress();
         }, 250);
       }
-    };
+    }
 
     const onContextMenu = (e: MouseEvent) => {
       if (suppressNextContextMenu) {
@@ -697,18 +734,14 @@ export function AppContextMenu({
     };
 
     window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("pointermove", onPointerMove, true);
-    window.addEventListener("pointerup", onPointerUpOrCancel, true);
-    window.addEventListener("pointercancel", onPointerUpOrCancel, true);
     // Bubble phase on the window: menus inside the app (Radix, Minimi) have had their turn and marked the event.
     window.addEventListener("contextmenu", onContextMenu);
     return () => {
       clearPending();
       clearSuppress();
+      detachMove();
+      detachUpCancel();
       window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("pointermove", onPointerMove, true);
-      window.removeEventListener("pointerup", onPointerUpOrCancel, true);
-      window.removeEventListener("pointercancel", onPointerUpOrCancel, true);
       window.removeEventListener("contextmenu", onContextMenu);
     };
   }, []);

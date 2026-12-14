@@ -134,12 +134,34 @@ export function fileReadableStream(path: string, opts?: { start?: number; end?: 
   );
 }
 
-export function sendFile(c: Context, path: string, opts: { cors?: boolean; cache?: string; mime?: string; headers?: Record<string, string> } = {}) {
+function stripWeakTag(tag: string): string {
+  const trimmed = tag.trim();
+  return trimmed.startsWith("W/") ? trimmed.slice(2).trim() : trimmed;
+}
+
+function etagMatches(ifNoneMatch: string, etag: string): boolean {
+  const target = stripWeakTag(etag);
+  for (const part of ifNoneMatch.split(",")) {
+    const candidate = part.trim();
+    if (candidate === "*" || stripWeakTag(candidate) === target) return true;
+  }
+  return false;
+}
+
+export function sendFile(
+  c: Context,
+  path: string,
+  opts: { cors?: boolean; cache?: string; mime?: string; headers?: Record<string, string>; stat?: fs.Stats } = {},
+) {
   let st: fs.Stats;
-  try {
-    st = statSync(path);
-  } catch {
-    return c.text("not found", 404);
+  if (opts.stat) {
+    st = opts.stat;
+  } else {
+    try {
+      st = statSync(path);
+    } catch {
+      return c.text("not found", 404);
+    }
   }
   if (!st.isFile()) return c.text("not found", 404);
   const headers: Record<string, string> = {
@@ -150,6 +172,20 @@ export function sendFile(c: Context, path: string, opts: { cors?: boolean; cache
   };
   // Card frames have an opaque origin, so everything they load is a cross-origin request.
   if (opts.cors) headers["Access-Control-Allow-Origin"] = "*";
+  const existingEtag = Object.entries(headers).find(([k]) => k.toLowerCase() === "etag")?.[1];
+  const etag = existingEtag ?? `W/"${st.size}-${Math.trunc(st.mtimeMs)}"`;
+  if (!existingEtag) headers["ETag"] = etag;
+  const inm = c.req.header("if-none-match");
+  if (inm && etagMatches(inm, etag)) {
+    const notModHeaders: Record<string, string> = {
+      "Cache-Control": headers["Cache-Control"],
+      ETag: etag,
+    };
+    if (opts.cors) notModHeaders["Access-Control-Allow-Origin"] = "*";
+    if (headers["Content-Security-Policy"]) notModHeaders["Content-Security-Policy"] = headers["Content-Security-Policy"];
+    if (headers["X-Content-Type-Options"]) notModHeaders["X-Content-Type-Options"] = headers["X-Content-Type-Options"];
+    return c.body(null, 304, notModHeaders);
+  }
   if (st.size === 0) return c.body(new Uint8Array(0), 200, headers);
   return c.body(fileReadableStream(path), 200, headers);
 }

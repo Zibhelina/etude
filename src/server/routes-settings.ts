@@ -226,24 +226,21 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     const b = await body<TrackEventInput & { events?: TrackEventInput[] }>(c);
     const t = telemetryFor(etude);
     const list = Array.isArray(b.events) ? b.events.slice(0, 50) : [b];
-    let queued = 0;
+    const batch: TrackEventInput[] = [];
     for (const item of list) {
       if (!item || typeof item !== "object" || !isStreamEventName(item.event)) continue;
-      if (
-        t.record({
-          event: item.event,
-          screen: typeof item.screen === "string" ? item.screen : undefined,
-          target: typeof item.target === "string" ? item.target : undefined,
-          deckName: typeof item.deckName === "string" ? item.deckName : undefined,
-          deckSource: typeof item.deckSource === "string" ? (item.deckSource as DeckSource) : undefined,
-          deckId: typeof item.deckId === "string" ? item.deckId : undefined,
-          props: item.props && typeof item.props === "object" && !Array.isArray(item.props) ? item.props : undefined,
-          ts: typeof item.ts === "number" ? item.ts : undefined,
-        })
-      )
-        queued++;
+      batch.push({
+        event: item.event,
+        screen: typeof item.screen === "string" ? item.screen : undefined,
+        target: typeof item.target === "string" ? item.target : undefined,
+        deckName: typeof item.deckName === "string" ? item.deckName : undefined,
+        deckSource: typeof item.deckSource === "string" ? (item.deckSource as DeckSource) : undefined,
+        deckId: typeof item.deckId === "string" ? item.deckId : undefined,
+        props: item.props && typeof item.props === "object" && !Array.isArray(item.props) ? item.props : undefined,
+        ts: typeof item.ts === "number" ? item.ts : undefined,
+      });
     }
-    return c.json({ queued });
+    return c.json({ queued: t.recordBatch(batch) });
   });
   app.post("/api/telemetry/session/end", async (c) => {
     const b = await body<{ reason?: unknown; screen?: unknown; props?: Record<string, unknown>; flush?: unknown }>(c);

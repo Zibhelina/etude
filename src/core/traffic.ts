@@ -1,6 +1,6 @@
 // Installation metadata only. Keep it out of the collection, settings and Sync.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isClientTrafficClass, resolveTrafficPrecedence, type ClientTrafficClass, type TrafficResolution } from "./traffic-core.ts";
 
@@ -12,14 +12,38 @@ interface TrafficConfig {
   updatedAt: string;
 }
 
+const TRAFFIC_CACHE_MAX = 64;
+const trafficCache = new Map<string, { mtimeMs: number; size: number; ino: number; value: TrafficConfig | null }>();
+
+function cacheTrafficConfig(file: string, mtimeMs: number, size: number, ino: number, value: TrafficConfig | null) {
+  if (trafficCache.has(file)) trafficCache.delete(file);
+  else if (trafficCache.size >= TRAFFIC_CACHE_MAX) trafficCache.delete(trafficCache.keys().next().value!);
+  trafficCache.set(file, { mtimeMs, size, ino, value: value ? { ...value } : null });
+}
+
 export function readTrafficConfig(home: string): TrafficConfig | null {
   const file = join(home, TRAFFIC_FILE);
-  if (!existsSync(file)) return null;
+  let st: { mtimeMs: number; size: number; ino?: number };
+  try {
+    st = statSync(file);
+  } catch {
+    trafficCache.delete(file);
+    return null;
+  }
+  const ino = typeof st.ino === "number" ? st.ino : 0;
+  const cached = trafficCache.get(file);
+  if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size && cached.ino === ino) {
+    return cached.value ? { ...cached.value } : null;
+  }
   try {
     const config = JSON.parse(readFileSync(file, "utf8"));
-    if (!isClientTrafficClass(config?.mode)) return null;
-    return { mode: config.mode, updatedAt: typeof config.updatedAt === "string" ? config.updatedAt : "" };
+    const parsed = isClientTrafficClass(config?.mode)
+      ? { mode: config.mode, updatedAt: typeof config.updatedAt === "string" ? config.updatedAt : "" }
+      : null;
+    cacheTrafficConfig(file, st.mtimeMs, st.size, ino, parsed);
+    return parsed ? { ...parsed } : null;
   } catch {
+    cacheTrafficConfig(file, st.mtimeMs, st.size, ino, null);
     return null;
   }
 }
@@ -35,7 +59,14 @@ export function writeTrafficConfig(home: string, mode: ClientTrafficClass): Traf
     renameSync(tmp, file);
   } catch (error) {
     rmSync(tmp, { force: true });
+    trafficCache.delete(file);
     throw error;
+  }
+  try {
+    const st = statSync(file);
+    cacheTrafficConfig(file, st.mtimeMs, st.size, typeof st.ino === "number" ? st.ino : 0, config);
+  } catch {
+    trafficCache.delete(file);
   }
   return config;
 }

@@ -16,9 +16,13 @@ export function withTelemetryQueueLock<T>(home: string, fn: () => T, timeout = 1
   const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
   const lock = new DatabaseSync(telemetryQueuePath(home) + ".lock", { timeout });
   try {
-    lock.exec("BEGIN IMMEDIATE");
+    // Lock-only empty file: keep cross-process BEGIN IMMEDIATE contention without rollback-journal fsyncs.
+    lock.exec("PRAGMA locking_mode = NORMAL; PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY; BEGIN IMMEDIATE");
     return fn();
   } finally {
+    try {
+      if (lock.isTransaction) lock.exec("ROLLBACK");
+    } catch {}
     lock.close();
   }
 }
@@ -82,7 +86,11 @@ export function onPrivacyOptOut(home: string, listener: Listener) {
 }
 
 /** The snapshot, preference check and replacement must share one synchronous lock. */
-export function updateTelemetryQueue<T>(e: PrivacyHost, edit: (stored: StoredQueue, privacy: Privacy) => { queue: StoredQueue; result: T }): T {
+export function updateTelemetryQueue<T>(
+  e: PrivacyHost,
+  edit: (stored: StoredQueue, privacy: Privacy, raw: string | null) => { queue: StoredQueue; result: T },
+  onCommitted?: (data: string | null) => void,
+): T {
   const { home } = e;
   return withTelemetryQueueLock(home, () => {
     const file = telemetryQueuePath(home);
@@ -110,10 +118,14 @@ export function updateTelemetryQueue<T>(e: PrivacyHost, edit: (stored: StoredQue
     // An opt-out can commit between these reads while its hook waits for this lock.
     if (committed.errors > seen.errors || committed.usage > seen.usage) privacy = e.settings().privacy;
     reconcile(current, privacy, committed);
-    const { queue, result } = edit(current, privacy);
+    const { queue, result } = edit(current, privacy, raw);
     const data = JSON.stringify(queue);
-    if (raw !== data && (raw !== null || queue.errors?.length || queue.events?.length || queue.installId || Object.keys(queue.counters ?? {}).length)) {
+    const shouldWrite = raw !== data && (raw !== null || !!(queue.errors?.length || queue.events?.length || queue.installId || Object.keys(queue.counters ?? {}).length));
+    if (shouldWrite) {
       writeTelemetryQueue(home, data);
+      onCommitted?.(data);
+    } else if (raw !== null && raw === data) {
+      onCommitted?.(data);
     }
     return result;
   });

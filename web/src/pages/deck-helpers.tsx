@@ -1,8 +1,7 @@
 // Shared Library helpers and dialogs used by both desktop (`decks.tsx`) and phone (`phone-decks.tsx`) views,
 // kept separate to avoid a circular dependency between those modules.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { FolderPlus, Plus, Upload } from "lucide-react";
-import { NewItemDialog } from "@/components/item-editor";
 import { navigate } from "@/lib/router";
 import { archivedPath, samePath } from "@/lib/composer";
 import "./deck-entry.css";
@@ -105,17 +104,25 @@ export function DeckCounts({ d, note, className, tracks }: { d: DeckNode; note?:
   );
 }
 
+const LazyNewItemDialog = lazy(() => import("@/components/item-editor").then((m) => ({ default: m.NewItemDialog })));
+
 /** Keep a single draft and its receipt alive while the page changes underneath it. */
 export function useDeckComposer(onCreated: () => void, defaultDeck?: string) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState<"single" | "paste">("single");
   const start = useCallback((initial: "single" | "paste" = "single") => {
     setTab(initial);
+    setMounted(true);
     setOpen(true);
   }, []);
   const composer = (
     <div className="deck-entry-receipt">
-      <NewItemDialog open={open} onOpenChange={setOpen} defaultDeck={defaultDeck} initialTab={tab} onCreated={onCreated} />
+      {mounted && (
+        <Suspense fallback={null}>
+          <LazyNewItemDialog open={open} onOpenChange={setOpen} defaultDeck={defaultDeck} initialTab={tab} onCreated={onCreated} />
+        </Suspense>
+      )}
     </div>
   );
   return { composer, start, open };

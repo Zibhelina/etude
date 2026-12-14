@@ -36,7 +36,7 @@ export function SearchField({ containerClassName, prominent, size, clear, ...inp
       onClick={(e) => {
         if (!(e.target as Element).closest("button, input")) box.current?.querySelector("input")?.focus();
       }}>
-      <Search size={prominent ? 20 : size === "roomy" ? 18 : 16} aria-hidden />
+      <Search size={size === "roomy" ? 18 : 16} aria-hidden />
       <input type="search" {...input} />
       {clear && !input.disabled && !input.readOnly && (
         <button type="button" aria-label={clear.label} onClick={() => {

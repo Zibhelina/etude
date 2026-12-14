@@ -25,7 +25,7 @@
 .ns-hero { margin: 0 0 26px; text-align: center; }
 .ns-title { margin: 0; font-family: var(--font-sans); font-size: 3.4rem; line-height: 1.04; font-weight: 660; letter-spacing: -0.035em; color: var(--foreground); }
 .ns-date { margin: 12px 0 0; font-size: 14px; color: var(--muted-foreground); }
-.ns-search, .ns-results { max-width: 760px; margin-inline: auto; }
+.ns-search, .ns-results { max-width: 580px; margin-inline: auto; }
 @container (max-width: 520px) { .ns-title { font-size: 2.5rem; } }
 
 /* keycaps */
@@ -45,8 +45,8 @@
 .ns-hit { background: transparent; color: var(--primary); font-weight: 650; }
 
 /* the six things you can make */
-.ns-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 760px; margin: 14px auto 0; }
-.ns-act { display: flex; min-width: 0; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid transparent; background: transparent; font: 500 13px var(--font-sans); color: var(--muted-foreground); cursor: pointer; transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.14s ease; }
+.ns-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 580px; margin: 12px auto 0; }
+.ns-act { display: flex; min-width: 0; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; font: 500 13px var(--font-sans); color: var(--muted-foreground); cursor: pointer; transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.14s ease; }
 .ns-act:hover { background: var(--et-tile-bg); border-color: var(--et-tile-border); color: var(--foreground); }
 .ns-act:active { transform: scale(0.96); }
 .ns-act:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

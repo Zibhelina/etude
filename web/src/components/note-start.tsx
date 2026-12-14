@@ -503,12 +503,12 @@ function StartMenus({ actions, first = false }: { actions: StartActions; first?:
           {first && (
             <>
               <DropdownMenuItem onSelect={actions.canvas}><PenTool />{t("notes.kind.canvas")}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={actions.file}><FileCode2 />{t("notes.kind.file")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={actions.folder}><FolderPlus />{t("notes.kind.folder")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={actions.pdf}><FileText />{t("notes.kind.pdf")}</DropdownMenuItem>
-              {actions.web && <DropdownMenuItem onSelect={actions.web}><Globe />{t("notes.kind.web")}</DropdownMenuItem>}
             </>
           )}
+          <DropdownMenuItem onSelect={actions.file}><FileCode2 />{t("notes.kind.file")}</DropdownMenuItem>
+          {actions.web && <DropdownMenuItem onSelect={actions.web}><Globe />{t("notes.kind.web")}</DropdownMenuItem>}
           <DropdownMenuItem onSelect={actions.database}><Database />{t("notes.kind.database")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={actions.board}><SquareKanban />{t("notes.start.board")}</DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -764,10 +764,8 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
                 {actions.chat && act(t("agent.newChat"), <AgentsIcon className="size-4" />, actions.chat)}
                 {act(t("notes.kind.page"), <FilePlus2 className="size-4" />, actions.page, [MOD, ALT, "N"])}
                 {act(t("notes.kind.canvas"), <PenTool className="size-4" />, actions.canvas, [MOD, ALT, "C"])}
-                {act(t("notes.kind.file"), <FileCode2 className="size-4" />, actions.file, [MOD, ALT, "F"])}
                 {act(t("notes.kind.folder"), <FolderPlus className="size-4" />, actions.folder)}
                 {act(t("notes.kind.pdf"), <FileText className="size-4" />, actions.pdf)}
-                {actions.web && act(t("notes.kind.web"), <Globe className="size-4" />, actions.web)}
                 <StartMenus actions={actions} />
               </div>
 

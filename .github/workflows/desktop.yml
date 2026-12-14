@@ -98,6 +98,14 @@ jobs:
             SHOTS="$SHOTS/custom-data" CUSTOM_DATA=1 node test/e2e/desktop-package.ts
             SHOTS="$SHOTS/recovery" node test/e2e/desktop-pack.ts
           fi
+      - name: Install, update and uninstall Etude on a disposable Windows runner
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.event_name == 'pull_request'
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+          SHOTS: ${{ runner.temp }}/desktop-checks/installed
+        run: ./desktop/test-installer.ps1
       - name: Keep screenshots separate from the installers
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

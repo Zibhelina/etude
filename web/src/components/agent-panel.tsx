@@ -2,7 +2,7 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type TypeSummary } from "@/lib/api";
 import { createPortal } from "react-dom";
-import { AlignLeft, ArrowLeftRight, Bell, BellRing, ChevronLeft, ChevronsLeft, ChevronsRight, ClockPlus, Languages, SearchCheck, Terminal } from "lucide-react";
+import { ArrowLeftRight, Bell, BellRing, ChevronLeft, ChevronsLeft, ChevronsRight, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useTerminal } from "@/components/terminal-host";
@@ -65,6 +65,7 @@ import {
 } from "./agent/message-list";
 import { useAgentChat, type ConvStore } from "./agent/use-agent-chat";
 import { Composer } from "./agent/composer";
+import { sidebarShortcuts } from "./agent/sidebar-shortcuts";
 import { SelectionReplyPill } from "./agent/selection-reply-pill";
 import { usePanelRoom, useVisualViewport } from "./agent/panel-viewport";
 
@@ -806,9 +807,10 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
 
   const [coinFlipping, setCoinFlipping] = useState(false);
   const { path } = useLocation();
-  const notebookSidebar = !docked && !phone && path === "/notes";
-  const notebookWelcome = notebookSidebar && empty && !notConfigured && profile.available && !profile.banner;
-  const quietEmpty = !notebookWelcome && !notConfigured && empty && (!(profile?.banner && profile.available) || coinFlipping);
+  const compactSidebar = !docked && !phone;
+  const shortcuts = sidebarShortcuts(path);
+  const sidebarWelcome = compactSidebar && empty && !notConfigured && profile.available && !profile.banner;
+  const quietEmpty = !sidebarWelcome && !notConfigured && empty && (!(profile?.banner && profile.available) || coinFlipping);
   const emptyToday = useAgentToday(quietEmpty);
   useLayoutEffect(() => {
     if (panel.current) panel.current.inert = !interactive && !docked;
@@ -945,7 +947,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
         <div
           ref={scroller}
           data-agent-scroll
-          className={cn("flex h-full flex-col overflow-y-auto overscroll-contain px-4 pt-3 phone:px-3.5", queryItems.length >= 2 && "pr-7 phone:pr-3.5", notebookWelcome ? "pb-2" : quietEmpty ? "pb-0" : "pb-14")}
+          className={cn("flex h-full flex-col overflow-y-auto overscroll-contain px-4 pt-3 phone:px-3.5", queryItems.length >= 2 && "pr-7 phone:pr-3.5", sidebarWelcome ? "pb-2" : quietEmpty ? "pb-0" : "pb-14")}
           onScroll={(e) => {
             const el = e.currentTarget;
             if (el.clientHeight === 0) return;
@@ -956,16 +958,11 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
             setScrolled(el.scrollTop > 4);
           }}
         >
-          {notebookWelcome ? (
-            <div data-ask-welcome="notebook" className="mx-auto mt-auto w-full max-w-[608px] shrink-0">
+          {sidebarWelcome ? (
+            <div data-ask-welcome={shortcuts.context === "notebook" ? "notebook" : "sidebar"} data-ask-welcome-context={shortcuts.context} className="mx-auto mt-auto w-full max-w-[608px] shrink-0">
               <Logo className="mb-3 ml-1.5 size-12" />
               <h2 className="mb-2 px-2 text-[17px] leading-6 font-semibold tracking-[-0.025em]">{t("agent.notebook.welcome")}</h2>
-              {([
-                [ClockPlus, "agent.notebook.schedule"],
-                [AlignLeft, "agent.notebook.summarize"],
-                [Languages, "agent.notebook.translate"],
-                [SearchCheck, "agent.notebook.analyze"],
-              ] as const).map(([Icon, key]) => (
+              {shortcuts.items.map(({ icon: Icon, key }) => (
                 <button key={key} type="button" onClick={() => prefill(chat.text ? `${chat.text}\n${t(key)}` : t(key))}
                   className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[14px] leading-5 font-medium tracking-[-0.01em] outline-ring hover:bg-accent/70 focus-visible:outline-2">
                   <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={1.75} />{t(key)}
@@ -1025,7 +1022,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
             : "max-w-[640px] pt-1 pb-[max(0.65rem,env(safe-area-inset-bottom))] phone:pb-[max(0.5rem,env(safe-area-inset-bottom))]",
         )}
       >
-        <Composer chat={chat} phone={phone} notebookSidebar={notebookSidebar} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
+        <Composer chat={chat} phone={phone} compactSidebar={compactSidebar} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
       </div>}
       {quietEmpty && <div className="mt-2.5 min-h-0 flex-[1.15_1_auto] shrink-0" />}
       </div>

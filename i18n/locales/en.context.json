@@ -29164,6 +29164,70 @@
     "description": "Notebook assistant sidebar: Analyze the open page for insights.",
     "kind": "button"
   },
+  "agent.sidebar.decks.create": {
+    "description": "Ask sidebar shortcut to create flashcards.",
+    "kind": "button"
+  },
+  "agent.sidebar.decks.quizWeak": {
+    "description": "Ask sidebar shortcut to quiz my weak cards.",
+    "kind": "button"
+  },
+  "agent.sidebar.decks.explain": {
+    "description": "Ask sidebar shortcut to explain a tough concept.",
+    "kind": "button"
+  },
+  "agent.sidebar.decks.planReview": {
+    "description": "Ask sidebar shortcut to plan today's review.",
+    "kind": "button"
+  },
+  "agent.sidebar.study.hint": {
+    "description": "Ask sidebar shortcut to give me a hint.",
+    "kind": "button"
+  },
+  "agent.sidebar.study.explain": {
+    "description": "Ask sidebar shortcut to explain this card.",
+    "kind": "button"
+  },
+  "agent.sidebar.study.mnemonic": {
+    "description": "Ask sidebar shortcut to make a mnemonic.",
+    "kind": "button"
+  },
+  "agent.sidebar.study.followUp": {
+    "description": "Ask sidebar shortcut to ask a follow-up.",
+    "kind": "button"
+  },
+  "agent.sidebar.agenda.planWeek": {
+    "description": "Ask sidebar shortcut to plan my week.",
+    "kind": "button"
+  },
+  "agent.sidebar.agenda.reschedule": {
+    "description": "Ask sidebar shortcut to reschedule overdue items.",
+    "kind": "button"
+  },
+  "agent.sidebar.agenda.deadlines": {
+    "description": "Ask sidebar shortcut to review upcoming deadlines.",
+    "kind": "button"
+  },
+  "agent.sidebar.home.planToday": {
+    "description": "Ask sidebar shortcut to plan today's study.",
+    "kind": "button"
+  },
+  "agent.sidebar.home.notesToCards": {
+    "description": "Ask sidebar shortcut to turn notes into cards.",
+    "kind": "button"
+  },
+  "agent.sidebar.market.recommend": {
+    "description": "Ask sidebar shortcut to recommend a deck.",
+    "kind": "button"
+  },
+  "agent.sidebar.market.compare": {
+    "description": "Ask sidebar shortcut to compare decks.",
+    "kind": "button"
+  },
+  "agent.sidebar.market.buildCustom": {
+    "description": "Ask sidebar shortcut to build a custom deck.",
+    "kind": "button"
+  },
   "agent.welcome.sub.general.2": {
     "description": "Ask empty chat general subtitle variant 2.",
     "kind": "sentence"

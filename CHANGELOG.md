@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.4
+
+- **Etudex:** Simplified the composer and unified the small Oru icons. The animated Oru stays on the main Etudex screen.
+- **Notebook:** New sidebar shortcuts help you schedule a task, summarize or translate a page, and find key insights. Model and reasoning controls stay visible, with attachments and more options under **+**.
+- **Zoom:** Command+0 or Ctrl+0 now resets just the active pane, even right after a trackpad pinch or a click in the sidebar.
+
 ## 3.9.3
 
 - **Notification Inbox, Agents badge & completion bell:** added a device-local Notification Inbox across Engine, HTTP, WebSocket, CLI (`etude notify`), MCP (`notify`), and Desktop Electron IPC, paired with a Notion-style Tonal Sheet Inbox drawer, a finished-threads numeric badge (`1`–`9+`) on the Etudex rail icon, and a top-right per-chat "Notify when done" bell.

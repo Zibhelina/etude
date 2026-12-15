@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.5
+
+- **First-contact onboarding & quick tour:** Promoted **Market** directly into the primary sidebar, refreshed initial onboarding and empty-state screens to match Etude's crisp hairline styling, added an instant inline Oru boot loader for web startup, and introduced a skippable 4-step spotlight quick tour localized across all 18 languages.
+- **Faster manual card creation (no AI needed):** `Tab` in the Single card modal now jumps straight from Question to Answer, Paste list waits until submit or blur before flagging an empty Back field, and Home/Decks now report consistent learn-ahead counts while clearing the first-card banner right after review.
+- **Market, Calendar, Snow theme & note icons:** Market cards and install toasts now clearly distinguish items vs. generated cards, clicking a Calendar due badge opens due-only study (`/study?noNew=1`) or filtered Browse with a pre-rollover study-day notice across views, Snow light-theme contrast is sharper on `Get it` and due badges, and invalid non-emoji note icons fall back cleanly without overflowing tabs or headers.
+
 ## 3.9.4
 
 - **Etudex:** Simplified the composer and unified the small Oru icons. The animated Oru stays on the main Etudex screen.

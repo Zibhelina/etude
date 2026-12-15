@@ -3,7 +3,6 @@
 [![Mentioned in Awesome FSRS](https://awesome.re/mentioned-badge.svg)](https://github.com/open-spaced-repetition/awesome-fsrs#etude)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-zibhelina-etude-a0d7e01c/badge.svg)](https://www.tensorblock.co/mcp/servers/github-zibhelina-etude-a0d7e01c)
 
-
 **Free, open-source flashcards, a local-first Notebook, interactive Courses and a built-in AI study guide — in one intuitive, offline app.**
 
 Etude is a free, open-source (AGPL-3.0), local-first spaced-repetition and note-taking app designed to be **more intuitive, engaging, and effortless to use than legacy study tools like Anki**. Install the desktop app (macOS, Windows, Linux) or open [etude.study/app](https://etude.study/app/) in your browser with **zero account, zero coding, and zero setup** — write your first question and answer, and review immediately with FSRS-6 spaced repetition already tuned for you.

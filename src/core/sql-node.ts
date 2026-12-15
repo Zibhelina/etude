@@ -38,7 +38,14 @@ export function openNode(path: string): SqlConnection {
       return {
         get: (...args: unknown[]) => atomicRows(db, () => stmt.get(...(args as Parameters<typeof stmt.get>))),
         all: (...args: unknown[]) => atomicRows(db, () => stmt.all(...(args as Parameters<typeof stmt.all>))),
-        run: (...args: unknown[]) => atomicRows(db, () => stmt.run(...(args as Parameters<typeof stmt.run>))),
+        run: (...args: unknown[]) => atomicRows(db, () => {
+          const res = stmt.run(...(args as Parameters<typeof stmt.run>));
+          // Node 24 rounds overflowing lastInsertRowid to an unsafe Number instead of throwing like Node 26 and WASM.
+          if (typeof res.lastInsertRowid === "number" && !Number.isSafeInteger(res.lastInsertRowid)) {
+            throw new RangeError("Value is too large to be represented as a JavaScript number");
+          }
+          return res;
+        }),
       };
     }) as typeof db.prepare;
     return db as unknown as SqlConnection;

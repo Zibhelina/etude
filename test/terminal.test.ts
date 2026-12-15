@@ -126,6 +126,11 @@ if (defaultDriver() === "wasm") {
     await check({ host }, 200);
     await check({ ...proxy, "x-forwarded-proto": "https" }, 200);
     await check({ host: external, "x-forwarded-for": "127.0.0.1", origin: proxy.origin }, 200);
+    // Browsers omit Origin on same-origin GETs (like /api/terminal/available) and send Sec-Fetch-Site: same-origin.
+    const sameOriginGet = { host, "x-forwarded-host": external, "x-forwarded-for": "127.0.0.1", "x-forwarded-proto": "https", "sec-fetch-site": "same-origin" };
+    assert.equal((await http(sameOriginGet, "available")).status, 200);
+    assert.equal((await http(sameOriginGet, "sessions", "POST")).status, 403);
+    assert.equal(upgrade(sameOriginGet, "id=missing"), 403);
     const response = await http(proxy, "sessions", "POST");
     assert.equal(response.status, 201);
     const { session } = await response.json() as { session: { id: string } };

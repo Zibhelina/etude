@@ -390,15 +390,17 @@ async function editorModule<T>(file: string | string[], stubs: Record<string, un
       resolveId(id) {
         if (id === "test-entry") return "\0test-entry";
         if (id.endsWith(".css")) return "\0test-style";
+        if (id.endsWith("?url")) return "\0test-url";
       },
       load(id) {
         if (id === "\0test-style") return "";
+        if (id === "\0test-url") return 'export default "";';
         if (id === "\0test-entry") return [file].flat().map((path) => `export * from "@/${path}";`).join("\n");
       },
     }],
     resolve: { alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) } },
     external: (id, importer) =>
-      (importer?.endsWith("/pages/notes.tsx") && !id.includes("local-save") && !id.includes("use-note-saver")) ||
+      (importer?.replace(/\\/g, "/").endsWith("/pages/notes.tsx") && !id.includes("local-save") && !id.includes("use-note-saver")) ||
       Object.hasOwn(stubs, id) || id.startsWith("@/components/") || id.startsWith("react") ||
       ["sonner", "lucide-react", "@/lib/i18n", "@/lib/router", "@/lib/theme", "./i18n", "./home", "./router", "./kanban-template"].includes(id),
   });

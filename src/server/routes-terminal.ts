@@ -16,7 +16,7 @@ export function desktopTerminalOrigin(path: string, origin: string | undefined) 
 }
 
 // Only opt in behind a private proxy that overwrites forwarding headers.
-function terminalHost(header: (name: string) => string | undefined, token?: string) {
+function terminalHost(header: (name: string) => string | undefined, token?: string, method?: string) {
   const forwarded = forwardingHeaders.some((name) => header(name) !== undefined);
   if (forwarded && process.env.ETUDE_ALLOW_PROXIED_TERMINAL !== "1") return;
   const host = header("x-forwarded-host") ?? header("host");
@@ -24,11 +24,17 @@ function terminalHost(header: (name: string) => string | undefined, token?: stri
   const site = header("sec-fetch-site");
   if (site !== undefined && site !== "same-origin" && site !== "none") return;
   const origin = header("origin");
-  const https = forwarded && origin === "https://" + host;
+  // Browsers omit Origin on same-origin GET requests and send Sec-Fetch-Site: same-origin instead.
+  const safeBrowserRead = forwarded && (method === "GET" || method === "HEAD") && origin === undefined && site === "same-origin";
+  const proto = header("x-forwarded-proto");
+  const https = forwarded && (origin === "https://" + host || (safeBrowserRead && proto !== "http"));
   if (forwarded) {
-    if (!https && origin !== "http://" + host) return;
-    const proto = header("x-forwarded-proto");
-    if (proto !== undefined && proto !== (https ? "https" : "http")) return;
+    if (safeBrowserRead) {
+      if (proto !== undefined && proto !== "https" && proto !== "http") return;
+    } else {
+      if (!https && origin !== "http://" + host) return;
+      if (proto !== undefined && proto !== (https ? "https" : "http")) return;
+    }
   } else if (origin !== undefined && origin !== "http://" + host && !(token && origin === desktopOrigin)) return;
 
   // Compare the literal origin first, then normalize default ports like the app's write guard.
@@ -41,7 +47,7 @@ function terminalHost(header: (name: string) => string | undefined, token?: stri
 export function terminalGuard(app: Hono, e: Etude, opts: AppOptions) {
   app.use("/api/terminal/*", async (c, next) => {
     if (!terminalAvailable(e, opts.localOnly)) return c.json({ error: "Terminal unavailable" }, 404);
-    const host = terminalHost((name) => c.req.header(name), opts.token);
+    const host = terminalHost((name) => c.req.header(name), opts.token, c.req.method);
     if (!host) return c.json({ error: "Forbidden" }, 403);
     // The app's Host allowlist and JSON write guard must see the same validated authority.
     if (host !== c.req.header("host")) c.req.raw.headers.set("host", host);

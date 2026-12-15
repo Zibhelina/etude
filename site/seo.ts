@@ -25,7 +25,17 @@ const license = "https://www.gnu.org/licenses/agpl-3.0.html";
 const entities = [
   { ...org, "@type": "Organization", name: "Etude", url: origin + "/", email: "hello@etude.study",
     logo: { "@type": "ImageObject", url: `${origin}/icon-512.png`, width: 512, height: 512 },
-    sameAs: [repo, "https://www.youtube.com/@etudeapp", "https://discord.gg/zJzT8MQVc", "https://www.wikidata.org/wiki/Q142410076", "https://alternativeto.net/software/etude/about/"] },
+    sameAs: [
+      repo,
+      "https://www.youtube.com/@etudeapp",
+      "https://discord.gg/zJzT8MQVc",
+      "https://x.com/etudestudy",
+      "https://www.instagram.com/etude.app/",
+      "https://bsky.app/profile/etudeapp.bsky.social",
+      "https://www.reddit.com/r/etudeapp/",
+      "https://www.wikidata.org/wiki/Q142410076",
+      "https://alternativeto.net/software/etude/about/",
+    ] },
   { ...site, "@type": "WebSite", name: "Etude", url: origin + "/", publisher: org, inLanguage: ["en", "pt-BR"],
     potentialAction: { "@type": "SearchAction", target: `${origin}/docs/?q={search_term_string}`, "query-input": "required name=search_term_string" } },
   { ...app, "@type": "SoftwareApplication", name: "Etude", url: origin + "/", publisher: org, applicationCategory: "EducationalApplication",

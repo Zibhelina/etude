@@ -37,7 +37,7 @@ export const HomeIcon = ({ className, strokeWidth }: P) => (
   </Glyph>
 );
 
-export { Logo as OruNavIcon } from "./logo";
+export { Logo as OruNavIcon } from "./logo.tsx";
 
 /** Layered portrait flashcards deck: a tilted card peeking behind a crisp upright front card. */
 export const LibraryIcon = ({ className, strokeWidth }: P) => (

@@ -1,24 +1,25 @@
-/* A single, unboxed next step on the collection canvas. */
+/* A crisp, unboxed next step on the collection canvas. */
 .collection-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: clamp(2rem, 9vh, 6rem) 0;
+  padding: clamp(1.75rem, 8vh, 4.5rem) 0;
   text-align: center;
   overflow-wrap: anywhere;
 }
 .collection-empty h2 {
-  max-width: 25ch;
-  font-size: clamp(1.5rem, 4cqw, 2.125rem);
-  font-weight: 540;
-  letter-spacing: -.038em;
-  line-height: 1.16;
+  max-width: 28ch;
+  font-size: clamp(1.3125rem, 3.2cqw, 1.75rem);
+  font-weight: 580;
+  letter-spacing: -.032em;
+  line-height: 1.2;
   text-wrap: balance;
 }
 .collection-empty p {
-  margin-top: .75rem;
+  margin-top: .5rem;
+  max-width: 44ch;
   color: var(--muted-foreground);
-  font-size: 1rem;
+  font-size: .9375rem;
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -27,28 +28,34 @@
   justify-content: center;
   align-items: center;
   flex-wrap: wrap;
-  gap: .625rem;
-  margin-top: 1.5rem;
+  gap: .5rem;
+  margin-top: 1.25rem;
   max-width: 100%;
 }
 .collection-empty-actions > button {
   height: auto;
-  min-height: 2.875rem;
+  min-height: 2.375rem;
   max-width: 100%;
-  padding: .625rem 1.25rem;
-  border-radius: 9999px;
+  padding: .5rem .9375rem;
+  border-radius: 8px;
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.35;
-  font-size: .9375rem;
+  font-size: .875rem;
+  font-weight: 540;
+  letter-spacing: -.01em;
   box-shadow: none;
+}
+html[data-device="phone"] .collection-empty-actions > button {
+  min-height: 2.75rem;
+  font-size: .9375rem;
 }
 .collection-empty-actions > button:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 .browse-blank .collection-empty-actions { margin-top: .75rem; }
-.stats-page .collection-empty { padding-block: clamp(2.5rem, 10vh, 6rem); }
+.stats-page .collection-empty { padding-block: clamp(2rem, 8vh, 4.75rem); }
 .stats-page .collection-empty + .stats-flow:empty { display: none; }
 /* The receipt owns the exact saved-card Study action until the user leaves Stats. */
 .stats-page > .deck-entry-receipt:has(.cc-receipt) + .stats-flow > .collection-empty { display: none; }

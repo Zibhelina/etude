@@ -1,29 +1,34 @@
+/* Crisp editorial empty deck & library entry layout. */
 .deck-entry {
   display: grid;
   justify-items: start;
-  gap: 1.25rem;
-  padding-block: clamp(1.25rem, 5vw, 3rem);
+  gap: 1rem;
+  padding-block: clamp(1rem, 4vw, 2.25rem);
   overflow-wrap: anywhere;
 }
 .deck-entry h2 {
-  font-size: clamp(1.375rem, 3vw, 1.75rem);
-  font-weight: 540;
+  font-size: clamp(1.25rem, 2.6vw, 1.625rem);
+  font-weight: 580;
   line-height: 1.2;
-  letter-spacing: -.035em;
+  letter-spacing: -.03em;
   text-wrap: balance;
 }
-.deck-entry-actions { display: flex; flex-wrap: wrap; gap: .625rem; }
+.deck-entry-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .deck-entry-actions > button {
   max-width: 100%;
   height: auto;
-  min-height: 2.875rem;
-  padding: .625rem 1.125rem;
-  border-radius: 9999px;
+  min-height: 2.375rem;
+  padding: .5rem .9375rem;
+  border-radius: 8px;
   white-space: normal;
   line-height: 1.35;
+  font-size: .875rem;
+  font-weight: 540;
+  letter-spacing: -.01em;
+  box-shadow: none;
 }
 html[data-device="phone"] .deck-entry-actions { width: 100%; }
-html[data-device="phone"] .deck-entry-actions > button { flex: 1 1 auto; font-size: .9375rem; }
+html[data-device="phone"] .deck-entry-actions > button { flex: 1 1 auto; min-height: 2.75rem; font-size: .9375rem; }
 html[data-device="phone"] .deck-entry-actions > button:first-child { flex-basis: 100%; }
 .deck-entry-receipt:empty { display: none; }
 .deck-entry-receipt { margin-block: .75rem; }

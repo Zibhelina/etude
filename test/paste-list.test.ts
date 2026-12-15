@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clipboardRows, emptyRow, parsedRows, rowIssue } from "../web/src/lib/paste-list.ts";
+import { cellTouchKey, clipboardRows, emptyRow, parsedRows, rowIssue, visibleRowIssue } from "../web/src/lib/paste-list.ts";
 
 test("spreadsheet and Quizlet TSV accept mixed line endings and preserve punctuation and Markdown", () => {
   const rows = clipboardRows("¿Qué?\t**What?**\r\n2,500\t2.500\r明日\ttomorrow\n\t\n   ");
@@ -39,4 +39,36 @@ test("identical terms have distinct persistent draft IDs across validation, edit
   const remaining = parsedRows(rows).pairs.slice(6);
   remaining[0] = { ...remaining[0], front: "edited" };
   assert.equal(parsedRows(remaining).pairs[0].id, rows[6].id);
+});
+
+test("paste-list validation suppresses empty-Back errors until Back is blurred or submitted", () => {
+  const row = { ...emptyRow(), front: "Capital of France", back: "" };
+  const touched = new Set<string>();
+
+  // Typing Front without touching Back must not flash "Add an answer".
+  assert.equal(visibleRowIssue(row, 0, 0, { touched }), null);
+
+  // Tabbing out of Front into an untouched Back blurs Front only — still no error!
+  touched.add(cellTouchKey(row.id, "front"));
+  assert.equal(visibleRowIssue(row, 0, 0, { touched }), null);
+
+  // Blurring empty Back (e.g. tabbing past without typing an answer) reveals the error.
+  touched.add(cellTouchKey(row.id, "back"));
+  assert.equal(visibleRowIssue(row, 0, 0, { touched }), "back");
+
+  // Submit attempt reveals untouched missing Back, missing Front, and interior blank holes immediately,
+  // while leaving trailing blank rows clean.
+  const backOnly = { ...emptyRow(), front: "", back: "Paris" };
+  const hole = emptyRow();
+  const tail = emptyRow();
+  assert.equal(visibleRowIssue(backOnly, 0, 1, { touched: new Set([cellTouchKey(backOnly.id, "back")]) }), null);
+  assert.equal(visibleRowIssue(backOnly, 0, 1, { submitted: true }), "front");
+  assert.equal(visibleRowIssue(row, 0, 0, { submitted: true }), "back");
+  assert.equal(visibleRowIssue(hole, 0, 1, { touched: new Set() }), null);
+  assert.equal(visibleRowIssue(hole, 0, 1, { submitted: true }), "blank");
+  assert.equal(visibleRowIssue(tail, 2, 1, { submitted: true }), null);
+
+  // Extra tab columns ("ambiguous") always surface immediately even before blur/submit.
+  const extra = { ...emptyRow(), front: "a", back: "b\tc" };
+  assert.equal(visibleRowIssue(extra, 0, 0, { touched: new Set() }), "ambiguous");
 });

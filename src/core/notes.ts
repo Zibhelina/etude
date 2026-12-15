@@ -9,7 +9,7 @@ import type { Db } from "./db.ts";
 import { planMedia } from "./engine-media.ts";
 import { ensureNotesSchema } from "./notes-schema.ts";
 export { NOTES_SCHEMA } from "./notes-schema.ts";
-import { EtudeError, deckIcon } from "./errors.ts";
+import { EtudeError, deckIcon, isValidEmojiIcon } from "./errors.ts";
 import { docLinks, markdownToDoc, resolveLinks, frontMatter } from "./notes-md.ts";
 import { BANNER_PRESETS } from "./banner.ts";
 import { dropEmptyText } from "./doc-clean.ts";
@@ -1100,7 +1100,7 @@ export class Notes {
     const content = hasContent(kind) ? checkContent(s.content ?? "") : null;
     const file = kind === "pdf" ? checkPdfFile(s.file) : null;
     const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : database ? databaseText(database, docText) : docText(doc as DocNode);
-    const cols = { kind, title: cleanTitle(s.title), icon: cleanIcon(s.icon), look: lookJson(s.look), archived: s.archived ? 1 : 0, doc: JSON.stringify(doc), scene: scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, text, updated: now() };
+    const cols = { kind, title: cleanTitle(s.title), icon: cleanIcon(s.icon, { lenient: true }), look: lookJson(s.look), archived: s.archived ? 1 : 0, doc: JSON.stringify(doc), scene: scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, text, updated: now() };
     const previous = this.db.get("SELECT updated FROM notes WHERE id = ?", id);
     if (previous) {
       cols.updated = nextRevision(previous.updated);
@@ -1153,7 +1153,7 @@ export class Notes {
       const file = kind === "pdf" ? checkPdfFile(r.file) : null;
       const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : database ? databaseText(database, docText) : docText(doc as DocNode);
       const stamp = (v: unknown) => (typeof v === "string" && v ? v : now());
-      cols = { kind, parent_id: typeof r.parent_id === "string" && r.parent_id !== id ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created ?? prior?.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
+      cols = { kind, parent_id: typeof r.parent_id === "string" && r.parent_id !== id ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon, { lenient: true }), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created ?? prior?.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
       if (missing && prior) {
         // Replaying a bodyless legacy record is a no-op only while its metadata is unchanged.
         // Never replace a body from the local row with a freshly generated default.
@@ -1209,11 +1209,23 @@ function cleanTitle(t: unknown): string {
 }
 /** A page icon: the same kinds as a deck's picture (art:<id>, emoji:<emoji>, media:files/<image>), or a bare emoji
  * (how the first pages stored it; kept as is). Empty clears it. */
-function cleanIcon(i: unknown): string | null {
-  if (i == null || i === "" || i === "none" || i === "default") return null;
+export function cleanIcon(i: unknown, opts: { lenient?: boolean } = {}): string | null {
+  if (i == null) return null;
   const s = String(i).trim();
-  if (/^(art|emoji|media):/.test(s)) return deckIcon(s);
-  // A bare emoji (or a short grapheme cluster).
-  if (s.length > 16 || /[\s<>"'`:]/.test(s)) throw new EtudeError("a note icon is an emoji, art:<id>, emoji:<emoji> or media:files/<image>");
+  if (!s || s === "none" || s === "default") return null;
+  if (/^(art|emoji|media):/.test(s)) {
+    try {
+      return deckIcon(s);
+    } catch (err) {
+      if (opts.lenient) return null;
+      throw err;
+    }
+  }
+  if (!isValidEmojiIcon(s)) {
+    // Legacy synced notes may carry invalid icons (bare ASCII words, long slugs, whitespace);
+    // fall back cleanly instead of rejecting sync.
+    if (opts.lenient) return null;
+    throw new EtudeError("a note icon is an emoji, art:<id>, emoji:<emoji> or media:files/<image>");
+  }
   return s;
 }

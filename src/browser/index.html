@@ -14,16 +14,41 @@
     <!-- External (web/public/theme-boot.js) so the page can run under script-src 'self'. -->
     <script src="%BASE_URL%theme-boot.js"></script>
     <style>
-      .et-boot { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; opacity: 0; animation: et-boot-in 180ms ease 90ms forwards; }
-      #etude-boot-fold { width: 112px; height: 112px; display: grid; place-items: center; }
-      #etude-boot-fold svg { display: block; width: 112px; height: 112px; }
-      @keyframes et-boot-in { to { opacity: 1; } }
-      @media (prefers-reduced-motion: reduce) { .et-boot { animation: none; opacity: 1; } }
+      html, body { margin: 0; background: var(--background, #070707); }
+      @media (prefers-color-scheme: light) {
+        html:not(.dark), html:not(.dark) body { background: var(--background, #ffffff); }
+      }
+      .et-boot {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        background: var(--background, #070707);
+      }
+      @media (prefers-color-scheme: light) {
+        html:not(.dark) .et-boot { background: var(--background, #ffffff); }
+      }
+      .et-boot-mark {
+        display: block;
+        width: 72px;
+        height: 72px;
+        opacity: 0;
+        transform: scale(0.96);
+        animation: et-boot-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards, et-boot-breathe 2.4s ease-in-out 220ms infinite;
+      }
+      @keyframes et-boot-enter { to { opacity: 1; transform: scale(1); } }
+      @keyframes et-boot-breathe {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.72; transform: scale(0.975); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .et-boot-mark { animation: none; opacity: 1; transform: none; }
+      }
     </style>
   </head>
   <body>
-    <div id="root"><div class="et-boot" aria-hidden="true"><div id="etude-boot-fold"></div></div></div>
-    <script src="%BASE_URL%etude-logo-fold.js"></script>
+    <div id="root"><div class="et-boot" aria-hidden="true"><svg class="et-boot-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="72" height="72" focusable="false"><defs><linearGradient id="etb-bw" gradientUnits="userSpaceOnUse" x1="410" y1="585" x2="600" y2="180"><stop offset="0%" stop-color="#387D68"/><stop offset="52%" stop-color="#53A089"/><stop offset="100%" stop-color="#73C4AC"/></linearGradient><linearGradient id="etb-ch" gradientUnits="userSpaceOnUse" x1="295" y1="735" x2="410" y2="585"><stop offset="0%" stop-color="#529D85"/><stop offset="68%" stop-color="#418771"/><stop offset="100%" stop-color="#2D6755"/></linearGradient><linearGradient id="etb-fw" gradientUnits="userSpaceOnUse" x1="520" y1="715" x2="919" y2="363"><stop offset="0%" stop-color="#5B939E"/><stop offset="55%" stop-color="#77B0BA"/><stop offset="100%" stop-color="#9BD3DD"/></linearGradient><linearGradient id="etb-tl" gradientUnits="userSpaceOnUse" x1="628" y1="775" x2="854" y2="547"><stop offset="0%" stop-color="#B9AA95"/><stop offset="48%" stop-color="#DCD1C0"/><stop offset="100%" stop-color="#F4EDE2"/></linearGradient><linearGradient id="etb-nk" gradientUnits="userSpaceOnUse" x1="238" y1="450" x2="345" y2="575"><stop offset="0%" stop-color="#DBD0BE"/><stop offset="35%" stop-color="#EAE1D3"/><stop offset="100%" stop-color="#EFE7DA"/></linearGradient><linearGradient id="etb-bk" gradientUnits="userSpaceOnUse" x1="120" y1="455" x2="238" y2="415"><stop offset="0%" stop-color="#FAF5EC"/><stop offset="100%" stop-color="#EAE0D1"/></linearGradient><linearGradient id="etb-bd" gradientUnits="userSpaceOnUse" x1="420" y1="594" x2="545" y2="798"><stop offset="0%" stop-color="#F7F1E7"/><stop offset="65%" stop-color="#EDE4D6"/><stop offset="100%" stop-color="#E1D6C4"/></linearGradient></defs><polygon points="385,571 600,180 622,525 420,612" fill="url(#etb-bw)"/><polygon points="598,774 670,664 854,547 652,798" fill="url(#etb-tl)"/><polygon points="284,663 292,650 385,571 426,598 314,798" fill="url(#etb-ch)"/><polygon points="420,594 919,363 600,773 414,610" fill="url(#etb-fw)"/><polygon points="226,360 289,387 385,571 284,663 238,426 226,422" fill="url(#etb-nk)"/><polygon points="104,466 226,360 238,426" fill="url(#etb-bk)"/><polygon points="314,798 420,594 652,798" fill="url(#etb-bd)"/></svg></div></div>
     <script type="module" src="./app-main.ts"></script>
   </body>
 </html>

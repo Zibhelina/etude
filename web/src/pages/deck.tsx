@@ -32,6 +32,7 @@ import { Mark, PhoneTitle } from "@/components/phone-shell";
 import { useDeckActions } from "@/components/deck-actions";
 import { trackEvent } from "@/lib/telemetry";
 import { useRetainedValue } from "@/lib/motion-presence";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 const enc = encodeURIComponent;
 
@@ -140,7 +141,8 @@ export function DeckPage({ name }: { name: string }) {
   );
 
   const parts = deck.name.split("::");
-  const work = node ? node.new + node.learning + node.review : 0;
+  const nodeCounts = studyRemainingCounts(node);
+  const work = nodeCounts.total;
   const back = parts.length > 1 ? parts.slice(0, -1).join("::") : "";
   const breadcrumb = <Breadcrumb items={[{ label: deck.archived ? t("decks.common.archive") : t("decks.common.decks"), onClick: () => navigate(deck.archived ? "/?library=1&archive=1" : "/?library=1") }, ...parts.slice(0, -1).map((p, i) => ({ label: p, onClick: () => navigate(`/deck?name=${enc(parts.slice(0, i + 1).join("::"))}`) }))]} />;
   const updateSkin = (skin: string | null) => setDeck((d) => d && { ...d, config: { ...d.config, skin } });
@@ -578,6 +580,7 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
     }
   };
 
+  const nodeCounts = studyRemainingCounts(node);
   const deadline = deck.resolved.deadline && new Date(deck.resolved.deadline) > new Date() ? deck.resolved.deadline : null;
   const phoneMeta = [
     ...(node?.cards ? [t("decks.common.cardsCount", { count: node.cards, n: fn(node.cards) })] : []),
@@ -642,9 +645,9 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
           <div className={cn("grid grid-cols-4 items-end gap-x-4 sm:flex sm:gap-x-8", phone && "hidden")}>
             {deck.resolved.mode !== "watch" && (
               <>
-                <Count label={t("decks.common.stateNew")} value={node?.new ?? 0} cls="text-new" />
-                <Count label={t("decks.common.stateLearning")} value={node?.learning ?? 0} cls="text-learn" />
-                <Count label={t("decks.common.stateDue")} value={node?.review ?? 0} cls="text-review" />
+                <Count label={t("decks.common.stateNew")} value={nodeCounts.new} cls="text-new" />
+                <Count label={t("decks.common.stateLearning")} value={nodeCounts.learning} cls="text-learn" />
+                <Count label={t("decks.common.stateDue")} value={nodeCounts.review} cls="text-review" />
               </>
             )}
             <div className={cn(deck.resolved.mode !== "watch" && "border-l border-[var(--et-hairline)] pl-4 sm:pl-8")}>
@@ -908,7 +911,7 @@ function Subdecks({ parent, decks }: { parent: string; decks: DeckNode[] }) {
       <div className="score-kicker mb-2 px-1 font-semibold">{t("decks.detail.subdecks")}</div>
       {decks.map((d) => {
         const depth = d.name.split("::").length - depth0 - 1;
-        const w = d.new + d.learning + d.review;
+        const w = studyRemainingCounts(d).total;
         const kids = decks.filter((o) => parentOf(o.name) === d.name).length;
         const note = kids ? t("decks.common.subdecksCount", { count: kids, n: fn(kids) }) : t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) });
         return (

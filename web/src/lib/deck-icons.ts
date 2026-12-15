@@ -1,4 +1,5 @@
 // The built-in deck illustrations (glossy style), grouped as in the Change icon picker. Files in assets/deck-icons.
+import { isValidEmojiIcon } from "./note-icon-sanitize";
 const files = import.meta.glob<string>("../assets/deck-icons/*.webp", { eager: true, query: "?url", import: "default" });
 const url = (id: string) => files[`../assets/deck-icons/${id}.webp`];
 
@@ -27,7 +28,10 @@ export function parseDeckIcon(icon: string | null | undefined): DeckIconValue {
     const src = url(icon.slice(4));
     return src ? { kind: "art", id: icon.slice(4), src } : null;
   }
-  if (icon.startsWith("emoji:")) return { kind: "emoji", emoji: icon.slice(6) };
+  if (icon.startsWith("emoji:")) {
+    const emoji = icon.slice(6).trim();
+    return isValidEmojiIcon(emoji) ? { kind: "emoji", emoji } : null;
+  }
   if (/^media:files\/[0-9a-f]{64}\.[a-z]+$/.test(icon)) return { kind: "media", src: `/media/${icon.slice(6)}` };
   return null;
 }

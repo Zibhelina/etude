@@ -18,9 +18,10 @@ import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/compo
 import { CoursesSection } from "@/components/library-courses";
 import { useDeckWindow, WindowedDeck } from "@/pages/decks-window";
 import { FlashcardsSubpageStrip } from "@/components/flashcards-subpages";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 const enc = encodeURIComponent;
-const work = (d: DeckNode) => d.new + d.learning + d.review;
+const work = (d: DeckNode) => studyRemainingCounts(d).total;
 
 export function practiceUrl(d: DeckNode) {
   if (d.mode === "watch") return `/watch?deck=${enc(d.name)}`;

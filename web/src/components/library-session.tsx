@@ -17,6 +17,7 @@ import { Mark } from "@/components/phone-shell";
 import cheer from "@/assets/library/minimi-cheer.webp";
 import { holidayArt } from "@/lib/holiday";
 import { HolidayTrim } from "@/components/holiday";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 /**
  * Seconds per card for the time estimate, from recent days of mostly rated answers (a drill's runs can
@@ -64,7 +65,10 @@ function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: SessionS
   const names = new Set(decks.map((d) => d.name));
   const top = decks.filter((d) => !names.has(d.name.split("::").slice(0, -1).join("::")));
   const study = top.filter((d) => d.mode !== "watch");
-  const t = study.reduce((a, d) => ({ n: a.n + d.new, l: a.l + d.learning, r: a.r + d.review, done: a.done + d.doneToday }), { n: 0, l: 0, r: 0, done: 0 });
+  const t = study.reduce((a, d) => {
+    const rem = studyRemainingCounts(d);
+    return { n: a.n + rem.new, l: a.l + rem.learning, r: a.r + rem.review, done: a.done + d.doneToday };
+  }, { n: 0, l: 0, r: 0, done: 0 });
   const due = t.n + t.l + t.r;
   const done = stats?.today.reviews ?? t.done;
   const total = done + due;
@@ -148,7 +152,7 @@ function SessionCover({ skin, fallback, className }: { skin?: string; fallback: 
 function SessionHand({ decks }: { decks: DeckNode[] }) {
   const skins = new Set<string>();
   for (const d of decks) {
-    if (d.config?.skin && d.new + d.learning + d.review > 0) skins.add(d.config.skin);
+    if (d.config?.skin && studyRemainingCounts(d).total > 0) skins.add(d.config.skin);
     if (skins.size === 3) break;
   }
   const [front, left, right] = skins;
@@ -166,7 +170,7 @@ function SessionSummary({ decks, stats }: { decks: DeckNode[]; stats: SessionSta
   const { t, fmtNumber: fn, fmtPercent } = useI18n();
   const study = decks.filter((d) => d.mode !== "watch");
   const dueNew = study.reduce((sum, d) => sum + d.new, 0);
-  const learning = study.reduce((sum, d) => sum + d.learning, 0);
+  const learning = study.reduce((sum, d) => sum + studyRemainingCounts(d).learning, 0);
   const review = study.reduce((sum, d) => sum + d.review, 0);
   const due = dueNew + learning + review;
   const done = stats?.today.reviews ?? study.reduce((sum, d) => sum + d.doneToday, 0);

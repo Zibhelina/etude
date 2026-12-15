@@ -184,8 +184,9 @@ test("a grip tap keeps a child in place and fast drops use the release position"
   const decks = ["A", "A::B", "C", "C::D"].map((name, id) => ({ name, id, depth: name.includes("::") ? 1 : 0 }));
   const move = await load("components/move-deck.tsx", { api: { moveDeck: async (...args: string[]) => { moves.push(args); return { name: args[0] }; } } });
   const rows = await load("pages/decks-window.tsx");
+  const counts = await load("lib/study-counts.ts");
   const { DecksPage } = await load("pages/decks.tsx", {
-    ...move, ...rows, useLibrary: () => ({ decks, courses: [], reload: async () => {} }), useDeckActions: () => ({}),
+    ...move, ...rows, ...counts, useLibrary: () => ({ decks, courses: [], reload: async () => {} }), useDeckActions: () => ({}),
     useDeckComposer: () => ({}), useMilestone: () => ({}), DeckContextMenu: children, cssZoom: () => 1,
   });
   await mount(t)(DecksPage);
@@ -253,11 +254,18 @@ test("renamed pending types reload and discard by route without clobbering anoth
 });
 
 test("Market install receipts use the fields belonging to the installed kind", async () => {
-  const { installDescription } = await load("pages/market.tsx", {}, "installDescription");
+  const { installDescription, deckCountSegments } = await load("pages/market.tsx", {}, "installDescription, deckCountSegments");
   assert.equal(installDescription("theme", { theme: "x" }, true), "market.toast.themeOnNow");
   assert.equal(installDescription("plugin", { plugin: "x", pausedForPermissions: true }), "market.toast.pluginPaused");
   assert.equal(installDescription("course", { course: "x" }), "market.toast.courseInLibrary");
   assert.equal(installDescription("deck", { items: { created: 1, updated: 0 }, types: { created: 0 } }), "market.toast.itemsReport");
+  assert.equal(
+    installDescription("deck", { items: { created: 438, updated: 0 }, types: { created: 1 }, cardsCreated: 1734 }),
+    "market.toast.itemsAndTypesReport (market.count.cards).",
+  );
+  assert.deepEqual(deckCountSegments(438, 1734, true), ["editor.common.itemCount", "market.count.cards"]);
+  assert.deepEqual(deckCountSegments(438, undefined, true), ["editor.common.itemCount"]);
+  assert.deepEqual(deckCountSegments(25, undefined, false), ["market.count.cards"]);
 });
 
 test("large and constant practice metrics draw a finite, bounded axis", async (t) => {

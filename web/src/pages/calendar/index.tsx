@@ -9,6 +9,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import {
   ChevronLeft,
   ChevronRight,
+  Clock3,
   Ellipsis,
   PanelLeft,
   Plus,
@@ -20,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { homeApi } from "@/lib/home";
 import {
   api,
+  peekSettings,
   type Agenda,
   type AgendaItem,
   type CalendarEditScope,
@@ -51,15 +53,23 @@ import {
   EXAM_COLOR,
   TASK_COLOR,
   addDaysKey,
+  calendarClockKey,
   calendarEditPatch,
+  dateFromCalendarClockKey,
   dayKey,
   diffDaysKey,
+  dueBadgeDestination,
   eventColor,
   formatEventWhen,
+  formatRolloverHour,
   formatViewHeading,
   fromDayKey,
+  isPreRolloverWindow,
+  normalizeDayStartHour,
+  rolloverNoticeText,
   safeTag,
   stepAnchor,
+  studyDayKey,
   threeDayWindowOf,
   viewQueryWindow,
   weekDaysOf,
@@ -274,13 +284,36 @@ export function CalendarPage() {
     }
   }, [isRailOverlay]);
 
-  const [todayKey, setTodayKey] = useState(() => dayKey(new Date()));
-  useVisibleInterval(() => setTodayKey(dayKey(new Date())), 30_000);
+  const [clockKey, setClockKey] = useState(() => calendarClockKey(new Date()));
+  useVisibleInterval(() => setClockKey(calendarClockKey(new Date())), 30_000);
   useEffect(() => {
-    const checkDay = () => { if (!document.hidden) setTodayKey(dayKey(new Date())); };
+    const checkDay = () => { if (!document.hidden) setClockKey(calendarClockKey(new Date())); };
     window.addEventListener("focus", checkDay);
     return () => window.removeEventListener("focus", checkDay);
   }, []);
+
+  const todayKey = useMemo(() => clockKey.split("|")[0], [clockKey]);
+  const clockDate = useMemo(() => dateFromCalendarClockKey(clockKey), [clockKey]);
+
+  const [dayStartHour, setDayStartHour] = useState<number>(() => normalizeDayStartHour(peekSettings()?.dayStartHour));
+  useEffect(() => {
+    let alive = true;
+    api.settings().then((s) => {
+      if (alive && typeof s?.dayStartHour === "number") setDayStartHour(normalizeDayStartHour(s.dayStartHour));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [reloadTick]);
+
+  const studyTodayKey = useMemo(() => studyDayKey(clockDate, dayStartHour), [clockDate, dayStartHour]);
+  const rolloverHourLabel = useMemo(
+    () => (isPreRolloverWindow(clockDate, dayStartHour) ? formatRolloverHour(dayStartHour, tag) : null),
+    [clockDate, dayStartHour, tag],
+  );
+  const rolloverNotice = useMemo(() => {
+    if (!rolloverHourLabel) return null;
+    const studyDateStr = new Intl.DateTimeFormat(tag, { month: "short", day: "numeric" }).format(fromDayKey(studyTodayKey));
+    return rolloverNoticeText(studyDateStr, rolloverHourLabel, t);
+  }, [rolloverHourLabel, studyTodayKey, tag, t]);
 
   const setView = useCallback(
     (next: CalendarView) => {
@@ -782,7 +815,7 @@ export function CalendarPage() {
     else if (!isPhone) navigate(`/notes?id=${encodeURIComponent(item.noteId)}${item.propertyId ? "&row=" + encodeURIComponent(item.cardId) : ""}`);
   }, [isPhone]);
 
-  const handleOpenStudy = useCallback(() => navigate("/study"), []);
+  const handleOpenStudy = useCallback((dk: string) => navigate(dueBadgeDestination(dk, studyTodayKey)), [studyTodayKey]);
   const handleClickEvent = useCallback((ev: CalendarOccurrence, rect: DOMRect) => setPopover({ event: ev, rect }), []);
   const handleCreateRange = useCallback((startAt: string, endAt: string) => setEditorSeed({ mode: "create", startAt, endAt, allDay: false }), []);
   const handleCreateAllDay = useCallback((dk: string) => setEditorSeed({ mode: "create", startAt: dk, allDay: true }), []);
@@ -1092,6 +1125,14 @@ export function CalendarPage() {
               )}
             </div>
           )}
+          {rolloverNotice && (
+            <div className="cal-rollover-bar">
+              <p className="cal-rollover-note" title={rolloverNotice.detail}>
+                <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{rolloverNotice.label}</span>
+              </p>
+            </div>
+          )}
           {loadError && calendars.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
               <p className="text-sm text-muted-foreground">{loadError}</p>
@@ -1106,6 +1147,8 @@ export function CalendarPage() {
               days={dayViewDays}
               locale={tag}
               todayKey={todayKey}
+              studyTodayKey={studyTodayKey}
+              rolloverHourLabel={rolloverHourLabel}
               events={visibleEvents}
               agendaItems={agendaItems}
               forecast={forecast}
@@ -1127,6 +1170,8 @@ export function CalendarPage() {
               days={weekDays}
               locale={tag}
               todayKey={todayKey}
+              studyTodayKey={studyTodayKey}
+              rolloverHourLabel={rolloverHourLabel}
               events={visibleEvents}
               agendaItems={agendaItems}
               forecast={forecast}
@@ -1148,6 +1193,8 @@ export function CalendarPage() {
               compact={isCompactMonth}
               locale={tag}
               todayKey={todayKey}
+              studyTodayKey={studyTodayKey}
+              rolloverHourLabel={rolloverHourLabel}
               events={visibleEvents}
               agendaItems={agendaItems}
               forecast={forecast}

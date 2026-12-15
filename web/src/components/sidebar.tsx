@@ -99,6 +99,15 @@ const NAV_ITEM_BY_ROUTE: Readonly<Record<SidebarRoute, Item>> = Object.fromEntri
   NAV_ITEMS.map((item) => [item.to, item]),
 ) as Record<SidebarRoute, Item>;
 
+const TOUR_ID_BY_ROUTE: Readonly<Record<SidebarRoute, string>> = {
+  "/start": "home",
+  "/": "decks",
+  "/notes": "notes",
+  "/agents": "agents",
+  "/agenda": "agenda",
+  "/market": "market",
+};
+
 interface SidebarDragState {
   sourceKey: string;
   beforeKey: string | null;
@@ -1019,6 +1028,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
                   aria-current={on ? "page" : undefined}
                   aria-expanded={drawerKind ? drawerOn : undefined}
                   data-sidebar-flyout-trigger={drawerKind ?? undefined}
+                  data-tour={TOUR_ID_BY_ROUTE[n.to as SidebarRoute]}
                   data-track={`nav.${n.to === "/" ? "library" : n.to.slice(1)}`}
                   className={cn(
                     "group/nav sb-item relative flex size-9 shrink-0 items-center justify-center rounded-[8px] whitespace-nowrap outline-ring hover:bg-sidebar-accent/65 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1",
@@ -1241,6 +1251,7 @@ function SidebarMore({ collapsed, path, hidden, showAll, go, closePeek }: {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const { tools, actions, invoker, help, dialog } = useMoreTools(hidden, go);
+  const overflowTools = tools.filter((item) => hidden.includes(item.id));
   const label = t("shell.more.title");
   const active = moreActive(path, hidden);
   useEffect(() => setOpen(false), [path]);
@@ -1253,7 +1264,7 @@ function SidebarMore({ collapsed, path, hidden, showAll, go, closePeek }: {
         <Tip show={collapsed && !open} label={label}>
           <DropdownMenuTrigger asChild>
             <button
-              type="button" ref={invoker} data-sidebar-more data-track="nav.more" aria-label={label}
+              type="button" ref={invoker} data-sidebar-more data-tour="more" data-track="nav.more" aria-label={label}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "sb-item sb-more flex size-9 shrink-0 items-center justify-center rounded-[8px] whitespace-nowrap outline-ring hover:bg-sidebar-accent/65 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1",
@@ -1270,13 +1281,13 @@ function SidebarMore({ collapsed, path, hidden, showAll, go, closePeek }: {
           className="more-popover" side="right" sideOffset={10} align="start" collisionPadding={12} loop
           aria-label={label} onCloseAutoFocus={(e) => { if (help) e.preventDefault(); }}
         >
-          {tools.map(({ id, label, icon, hint, select }) => (
+          {overflowTools.map(({ id, label, icon, hint, select }) => (
             <DropdownMenuItem key={id} data-more-action={id} onSelect={select} textValue={label}
               aria-label={label} aria-description={hint ?? undefined} aria-current={shellSection(path) === id ? "page" : undefined}>
               {icon}<span>{label}{hint && <span className="block text-xs text-muted-foreground">{hint}</span>}</span>
             </DropdownMenuItem>
           ))}
-          <DropdownMenuSeparator />
+          {overflowTools.length > 0 && <DropdownMenuSeparator />}
           {actions.map(({ id, label, icon, select }) => (
             <DropdownMenuItem key={id} data-more-action={id} onSelect={select}>{icon}{label}</DropdownMenuItem>
           ))}

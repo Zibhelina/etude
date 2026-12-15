@@ -5,12 +5,14 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, MapPin, Plus, Repeat, X } from "lucide-react";
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import {
   EXAM_COLOR,
   TASK_COLOR,
   addDaysKey,
   dayKey,
+  dueBadgeTitle,
   eventColor,
   eventDaySpan,
   formatShortTime,
@@ -31,6 +33,8 @@ interface MonthViewProps {
   compact?: boolean;
   locale: string;
   todayKey: string;
+  studyTodayKey?: string;
+  rolloverHourLabel?: string | null;
   events: CalendarOccurrence[];
   agendaItems: AgendaItem[];
   forecast: Record<string, number>;
@@ -38,7 +42,7 @@ interface MonthViewProps {
   calMap: Map<string, CalendarInfo>;
   onSelectDay: (d: Date) => void;
   onCreateAllDay: (dateKey: string) => void;
-  onOpenStudy: () => void;
+  onOpenStudy: (dayKey: string) => void;
   onOpenAgendaItem: (item: AgendaItem) => void;
   onClickEvent: (ev: CalendarOccurrence, anchorRect: DOMRect) => void;
   onMoveEventToDay: (ev: CalendarOccurrence, targetDayKey: string) => void;
@@ -53,6 +57,8 @@ export const MonthView = memo(function MonthView({
   compact = false,
   locale,
   todayKey,
+  studyTodayKey = todayKey,
+  rolloverHourLabel = null,
   events,
   agendaItems,
   forecast,
@@ -66,6 +72,7 @@ export const MonthView = memo(function MonthView({
   onMoveEventToDay,
 }: MonthViewProps) {
   const tag = safeTag(locale);
+  const { t } = useI18n();
   const year = anchor.getFullYear();
   const month = anchor.getMonth();
   const [dropDay, setDropDay] = useState<string | null>(null);
@@ -299,8 +306,8 @@ export const MonthView = memo(function MonthView({
                 <button
                   type="button"
                   className="cal-due-badge cal-tabular !h-4 !px-1.5 !text-[9.5px]"
-                  onClick={onOpenStudy}
-                  title={`${selDue} FSRS cards due`}
+                  onClick={() => onOpenStudy(selectedDay)}
+                  title={dueBadgeTitle(selDue, selectedDay, studyTodayKey, rolloverHourLabel, t)}
                 >
                   {selDue} due
                 </button>
@@ -497,9 +504,9 @@ export const MonthView = memo(function MonthView({
                           className="cal-due-badge cal-tabular !h-4 !px-1.5 !text-[9.5px]"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onOpenStudy();
+                            onOpenStudy(dk);
                           }}
-                          title={`${dueCount} FSRS cards due`}
+                          title={dueBadgeTitle(dueCount, dk, studyTodayKey, rolloverHourLabel, t)}
                         >
                           {dueCount}
                         </button>

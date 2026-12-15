@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, type Ref } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Compass } from "lucide-react";
 import type { ItemReceipt } from "@/lib/api";
 import type { HomeSummary } from "@/lib/home";
 import { useI18n } from "@/lib/i18n";
+import { openOnboardingTour } from "@/lib/onboarding-tour";
 import { navigate } from "@/lib/router";
 import { KEYBOARD_LIFT_EVENT } from "@/lib/device";
 import { STATUS_EVENT, syncStatus } from "@/lib/sync";
@@ -122,7 +123,14 @@ export function HomeEntry({ summary, phone, composer, onSessionChange, onFinish,
   return (
     <div ref={host} className="home-entry-column">
       <header>
-        {phone && <Wordmark withMark className="text-xl" markClassName="size-6" />}
+        {phone ? (
+          <Wordmark withMark className="text-xl" markClassName="size-6" />
+        ) : (
+          <button type="button" className="home-entry-tour" onClick={openOnboardingTour}>
+            <Compass size={14} aria-hidden="true" />
+            {t("home.entry.quickTour")}
+          </button>
+        )}
         <HomeSync summary={summary} />
       </header>
       <h1>{heading}</h1>
@@ -133,13 +141,13 @@ export function HomeEntry({ summary, phone, composer, onSessionChange, onFinish,
       </Suspense>
       <div className="home-entry-paths">
         <button type="button" onClick={() => navigate("/market?kind=deck&filter=free")}>
-          {t("home.entry.free")}<ArrowRight size={17} aria-hidden="true" />
+          <span>{t("home.entry.free")}</span><ArrowRight size={15} aria-hidden="true" />
         </button>
         <AnkiImportButton className="home-entry-import">
-          {t("home.blank.pathImportTitle")}<ArrowRight size={17} aria-hidden="true" />
+          <span>{t("home.blank.pathImportTitle")}</span><ArrowRight size={15} aria-hidden="true" />
         </AnkiImportButton>
         <button type="button" onClick={onNote} aria-keyshortcuts="N">
-          {t("home.entry.write")}<ArrowRight size={17} aria-hidden="true" />
+          <span>{t("home.entry.write")}</span><ArrowRight size={15} aria-hidden="true" />
         </button>
       </div>
     </div>

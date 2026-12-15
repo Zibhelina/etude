@@ -29144,11 +29144,26 @@
     "description": "Ask empty chat general subtitle variant 1.",
     "kind": "sentence"
   },
-  "agent.notebook.welcome": {"description": "Notebook assistant sidebar: Welcome heading.", "kind": "sentence"},
-  "agent.notebook.schedule": {"description": "Notebook assistant sidebar: Schedule a task.", "kind": "button"},
-  "agent.notebook.summarize": {"description": "Notebook assistant sidebar: Summarize the open page.", "kind": "button"},
-  "agent.notebook.translate": {"description": "Notebook assistant sidebar: Translate the open page.", "kind": "button"},
-  "agent.notebook.analyze": {"description": "Notebook assistant sidebar: Analyze the open page for insights.", "kind": "button"},
+  "agent.notebook.welcome": {
+    "description": "Notebook assistant sidebar: Welcome heading.",
+    "kind": "sentence"
+  },
+  "agent.notebook.schedule": {
+    "description": "Notebook assistant sidebar: Schedule a task.",
+    "kind": "button"
+  },
+  "agent.notebook.summarize": {
+    "description": "Notebook assistant sidebar: Summarize the open page.",
+    "kind": "button"
+  },
+  "agent.notebook.translate": {
+    "description": "Notebook assistant sidebar: Translate the open page.",
+    "kind": "button"
+  },
+  "agent.notebook.analyze": {
+    "description": "Notebook assistant sidebar: Analyze the open page for insights.",
+    "kind": "button"
+  },
   "agent.welcome.sub.general.2": {
     "description": "Ask empty chat general subtitle variant 2.",
     "kind": "sentence"
@@ -32611,5 +32626,118 @@
   "notes.lecture.empty": {
     "description": "Notebook · Lecture recording and audio · The microphone returned no audio.",
     "kind": "label"
+  },
+  "home.entry.quickTour": {
+    "description": "Home entry header button that manually opens the 4-step spotlight onboarding tour.",
+    "kind": "button"
+  },
+  "tour.ariaLabel": {
+    "description": "Accessible region label for the onboarding tour popover card.",
+    "kind": "aria-label",
+    "vars": {
+      "title": "Localized title of the active onboarding tour step"
+    }
+  },
+  "tour.stepProgress": {
+    "description": "Accessible progress readout for the onboarding tour step counter.",
+    "kind": "aria-label",
+    "vars": {
+      "current": "1-based index of the current tour step",
+      "total": "Total number of tour steps"
+    }
+  },
+  "tour.skip": {
+    "description": "Footer button label to skip and dismiss the onboarding tour.",
+    "kind": "button"
+  },
+  "tour.skipAria": {
+    "description": "Accessible label on the close icon button in the onboarding tour card header.",
+    "kind": "aria-label"
+  },
+  "tour.skipTitle": {
+    "description": "Tooltip on the close icon button in the onboarding tour card header.",
+    "kind": "tooltip"
+  },
+  "tour.back": {
+    "description": "Button label to go to the previous step in the onboarding tour.",
+    "kind": "button"
+  },
+  "tour.next": {
+    "description": "Button label to advance to the next step in the onboarding tour.",
+    "kind": "button"
+  },
+  "tour.done": {
+    "description": "Primary button label on the final step of the onboarding tour.",
+    "kind": "button"
+  },
+  "tour.steps.decks.title": {
+    "description": "Onboarding tour step 1 heading introducing Decks and Study.",
+    "kind": "heading"
+  },
+  "tour.steps.decks.body": {
+    "description": "Onboarding tour step 1 body describing creating/reviewing flashcards and Anki .apkg import.",
+    "kind": "body"
+  },
+  "tour.steps.market.title": {
+    "description": "Onboarding tour step 2 heading introducing Market (keep 'Market' verbatim).",
+    "kind": "heading"
+  },
+  "tour.steps.market.body": {
+    "description": "Onboarding tour step 2 body introducing interactive decks available in Market.",
+    "kind": "body"
+  },
+  "tour.steps.notes.title": {
+    "description": "Onboarding tour step 3 heading introducing the Notebook workspace.",
+    "kind": "heading"
+  },
+  "tour.steps.notes.body": {
+    "description": "Onboarding tour step 3 body describing Markdown notes, KaTeX math, canvases, and boards.",
+    "kind": "body"
+  },
+  "tour.steps.agenda.title": {
+    "description": "Onboarding tour step 4 heading introducing Calendar and optional Ask AI.",
+    "kind": "heading"
+  },
+  "tour.steps.agenda.body": {
+    "description": "Onboarding tour step 4 body describing exam review pacing and optional Ask AI (off by default).",
+    "kind": "body"
+  },
+  "calendar.rollover.label": {
+    "description": "Short banner or badge explaining that the active study day remains on {date} until the rollover hour.",
+    "kind": "label",
+    "vars": {
+      "date": "Formatted date of the current study day",
+      "hour": "Formatted rollover hour when the next study day starts"
+    }
+  },
+  "calendar.rollover.detail": {
+    "description": "Detailed tooltip or helper text explaining the study-day rollover boundary and where to change it in Settings → Study.",
+    "kind": "description",
+    "vars": {
+      "hour": "Formatted rollover hour when the next study day starts",
+      "date": "Formatted date of the current study day"
+    }
+  },
+  "calendar.dueBadge.studyTitle": {
+    "description": "Tooltip on a calendar day due-card badge when clicking starts a due-only study session.",
+    "kind": "tooltip",
+    "vars": {
+      "count": "Number of cards due for review"
+    }
+  },
+  "calendar.dueBadge.studyRolloverTitle": {
+    "description": "Tooltip on a calendar day due-card badge during the rollover window before the next study day starts.",
+    "kind": "tooltip",
+    "vars": {
+      "count": "Number of cards due for review",
+      "hour": "Formatted rollover hour when the next study day starts"
+    }
+  },
+  "calendar.dueBadge.futureTitle": {
+    "description": "Tooltip on a future calendar day due-card badge that opens scheduled cards in Browse.",
+    "kind": "tooltip",
+    "vars": {
+      "count": "Number of cards scheduled on that future day"
+    }
   }
 }

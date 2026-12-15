@@ -211,6 +211,7 @@ export interface DeckHomeSubdeck {
   unseen: number;
   new: number;
   learning: number;
+  learningSoon?: number;
   review: number;
   doneToday: number;
 }

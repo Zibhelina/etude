@@ -3,6 +3,7 @@
 import type { DeckNode } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 const RINGS = [
   { key: "new", color: "var(--new)", r: 20 },
@@ -10,9 +11,10 @@ const RINGS = [
   { key: "review", color: "var(--review)", r: 9 },
 ] as const;
 
-export function DeckRing({ d, size = 46, className }: { d: Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode">; size?: number; className?: string }) {
+export function DeckRing({ d, size = 46, className }: { d: Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode"> & { learningSoon?: number }; size?: number; className?: string }) {
   const { t, fmtNumber } = useI18n();
-  const total = d.new + d.learning + d.review;
+  const rem = studyRemainingCounts(d);
+  const total = rem.total;
   const label =
     d.mode === "watch"
       ? t("decks.common.tour")
@@ -20,9 +22,9 @@ export function DeckRing({ d, size = 46, className }: { d: Pick<DeckNode, "new" 
         ? t("decks.common.empty")
         : total
           ? t("decks.ring.countsLabel", {
-              newCount: fmtNumber(d.new),
-              learningCount: fmtNumber(d.learning),
-              dueCount: fmtNumber(d.review),
+              newCount: fmtNumber(rem.new),
+              learningCount: fmtNumber(rem.learning),
+              dueCount: fmtNumber(rem.review),
             })
           : t("decks.common.doneForToday");
   let body: React.ReactNode;
@@ -37,7 +39,7 @@ export function DeckRing({ d, size = 46, className }: { d: Pick<DeckNode, "new" 
     );
   } else {
     body = RINGS.map(({ key, color, r }) => {
-      const v = d[key];
+      const v = rem[key];
       const circ = 2 * Math.PI * r;
       return (
         <g key={key}>

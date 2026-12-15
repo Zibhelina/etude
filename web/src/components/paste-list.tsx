@@ -1,22 +1,22 @@
-import { useId, useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
-import { blankRow, clipboardRows, emptyRow, rowIssue, type PasteRow } from "@/lib/paste-list";
+import { blankRow, cellTouchKey, clipboardRows, emptyRow, rowIssue, visibleRowIssue, type PasteRow, type PasteSide } from "@/lib/paste-list";
 import "./paste-list.css";
 
-type Side = "front" | "back";
-
-export function PasteList({ rows, onChange, disabled, onActive }: {
+export function PasteList({ rows, onChange, disabled, submitted = false, onActive }: {
   rows: PasteRow[];
   onChange(rows: PasteRow[]): void;
   disabled?: boolean;
+  submitted?: boolean;
   onActive(index: number): void;
 }) {
   const { t, fmtNumber } = useI18n();
   const prefix = useId();
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<number | null>(null);
+  const [touched, setTouched] = useState<Set<string>>(() => new Set());
   const last = rows.findLastIndex((row) => !blankRow(row));
   const focus = (i: number) => grid.current?.querySelector<HTMLTextAreaElement>(`[data-question="${i}"]`)?.focus();
   useLayoutEffect(() => {
@@ -24,14 +24,35 @@ export function PasteList({ rows, onChange, disabled, onActive }: {
     pending.current = null;
   }, [rows]);
 
+  function markTouched(keys: string[]) {
+    setTouched((prev) => {
+      if (keys.every((k) => prev.has(k))) return prev;
+      const next = new Set(prev);
+      for (const k of keys) next.add(k);
+      return next;
+    });
+  }
+
   function append() {
     pending.current = rows.length;
     onChange([...rows, emptyRow()]);
   }
 
   function remove(i: number) {
+    const removed = rows[i];
     const next = rows.filter((_, j) => j !== i);
     if (!next.length) next.push(emptyRow());
+    if (removed) {
+      setTouched((prev) => {
+        const fk = cellTouchKey(removed.id, "front");
+        const bk = cellTouchKey(removed.id, "back");
+        if (!prev.has(fk) && !prev.has(bk)) return prev;
+        const copy = new Set(prev);
+        copy.delete(fk);
+        copy.delete(bk);
+        return copy;
+      });
+    }
     pending.current = Math.min(i, next.length - 1);
     onChange(next);
   }
@@ -41,11 +62,12 @@ export function PasteList({ rows, onChange, disabled, onActive }: {
     // Tab out of a fresh trailing row normally: the grid must never trap focus.
     if (i === rows.length - 1 && i > last) return;
     e.preventDefault();
+    markTouched([cellTouchKey(rows[i].id, "back")]);
     if (i === rows.length - 1) append();
     else focus(i + 1);
   }
 
-  function paste(e: ClipboardEvent<HTMLTextAreaElement>, i: number, side: Side) {
+  function paste(e: ClipboardEvent<HTMLTextAreaElement>, i: number, side: PasteSide) {
     const text = e.clipboardData.getData("text/plain");
     if (!/[\t\r\n]/.test(text)) return; // Normal single-cell paste at the caret.
     e.preventDefault();
@@ -55,6 +77,13 @@ export function PasteList({ rows, onChange, disabled, onActive }: {
     const replace = blankRow(rows[i]);
     const start = replace ? i : i + 1;
     if (replace) incoming[0].id = rows[i].id;
+    const pastedKeys: string[] = [];
+    for (const row of incoming) {
+      if (rowIssue(row)) {
+        pastedKeys.push(cellTouchKey(row.id, "front"), cellTouchKey(row.id, "back"));
+      }
+    }
+    if (pastedKeys.length) markTouched(pastedKeys);
     pending.current = start;
     onChange([...rows.slice(0, start), ...incoming, ...rows.slice(i + 1)]);
   }
@@ -67,9 +96,9 @@ export function PasteList({ rows, onChange, disabled, onActive }: {
       </div>
       {rows.map((row, i) => {
         const n = fmtNumber(i + 1);
-        const issue = i > last ? null : rowIssue(row);
+        const issue = visibleRowIssue(row, i, last, { submitted, touched });
         const error = `${prefix}-error-${i}`;
-        const cell = (side: Side) => {
+        const cell = (side: PasteSide) => {
           const front = side === "front";
           const invalid = issue === side || issue === "blank" || (issue === "ambiguous" && row[side].includes("\t"));
           return (
@@ -81,6 +110,7 @@ export function PasteList({ rows, onChange, disabled, onActive }: {
               aria-describedby={invalid ? error : front && !i ? `${prefix}-hint` : undefined}
               value={row[side]}
               onFocus={() => onActive(i)}
+              onBlur={() => markTouched([cellTouchKey(row.id, side)])}
               onPaste={(e) => paste(e, i, side)}
               onKeyDown={front ? undefined : (e) => tab(e, i)}
               onChange={(e) => {

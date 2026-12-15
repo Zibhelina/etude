@@ -4197,7 +4197,7 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .note-row.is-on { background: var(--sidebar-accent); font-weight: 600; }
 .note-row-chev { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 5px; color: var(--muted-foreground); flex-shrink: 0; }
 .note-row-chev:hover { background: color-mix(in oklab, var(--foreground) 8%, transparent); }
-.note-row-icon { width: 20px; text-align: center; flex-shrink: 0; font-size: 14px; line-height: 1; }
+.note-row-icon { width: 20px; text-align: center; flex-shrink: 0; font-size: 14px; line-height: 1; overflow: hidden; }
 .note-row-acts { display: none; gap: 1px; }
 .note-row:hover .note-row-acts, .note-row:focus-within .note-row-acts, .note-row-acts:has([data-state=open]) { display: flex; }
 .note-row-act { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted-foreground); }
@@ -4766,6 +4766,10 @@ body.note-image-lightbox-open .note-img-bar { opacity: 0 !important; pointer-eve
 
 .note-page-icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
   line-height: 1;
   margin: 0 0 16px -4px;
   padding: 4px;
@@ -4975,7 +4979,7 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tab:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 3.5%, transparent); }
 .note-tab.is-on { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 5.5%, transparent); font-weight: 600; }
 .note-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.note-tab-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.note-tab-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 16px; height: 16px; overflow: hidden; }
 .note-tab-chat-dot { width: 7px; height: 7px; border-radius: 9999px; transition: background-color 180ms ease, box-shadow 180ms ease; }
 .note-tab-chat-dot.is-warm { background: var(--primary); box-shadow: 0 0 0 2.5px color-mix(in oklab, var(--primary) 18%, transparent); }
 .note-tab-chat-dot.is-idle { background: color-mix(in oklab, var(--muted-foreground) 52%, transparent); }

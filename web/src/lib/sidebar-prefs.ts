@@ -330,7 +330,9 @@ function samePrefs(a: SidebarPrefs, b: SidebarPrefs): boolean {
 // The saved workspace is the visibility snapshot. Neither a temporary expansion nor
 // opting into the compact defaults rewrites the user's preset, home or layout.
 // After an explicit edit, keep the compact sidebar but use
-// the edited workspace instead of projecting the three default routes.
+// the edited workspace instead of projecting the compact primary routes.
+export const COMPACT_SIDEBAR_ROUTES: readonly SidebarRoute[] = ["/start", "/", "/notes", "/agenda", "/market"];
+
 type Navigation = "classic" | "compact" | "customized";
 function readNavigation(): Navigation {
   const value = safeGet(COMPACT_NAVIGATION_KEY);
@@ -341,7 +343,7 @@ function displayedPrefs(): SidebarPrefs {
   const { home } = workspace;
   if (showAllTools) return { hidden: [], mode: navigation === "compact" ? "custom" : workspace.mode, home };
   if (navigation !== "compact") return workspace;
-  const hidden = SIDEBAR_ROUTES.filter((r) => r !== "/start" && r !== "/" && r !== "/notes" && r !== home);
+  const hidden = SIDEBAR_ROUTES.filter((r) => !COMPACT_SIDEBAR_ROUTES.includes(r) && r !== home);
   return { hidden, mode: "custom", home };
 }
 

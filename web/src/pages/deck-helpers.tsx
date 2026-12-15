@@ -14,6 +14,7 @@ import { api, type DeckNode, type InstalledCourseInfo, type LibraryStats, type S
 import { pickImportFiles } from "@/components/anki-import-button";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 /** The decks, courses and today's numbers, reloaded when the window comes back into focus (deduplicated). */
 export function useLibrary() {
@@ -66,12 +67,13 @@ export const todayKicker = () => fmtDate(new Date(), { weekday: "long", month: "
 export function DeckCounts({ d, note, className, tracks }: { d: DeckNode; note?: string; className?: string; tracks?: string }) {
   const { t: tr, fmtNumber: fn } = useI18n();
   const watch = d.mode === "watch";
+  const rem = studyRemainingCounts(d);
   const items = watch
     ? []
     : [
-        { v: d.new, kind: "new" as const, cls: "text-new", key: "decks.common.countNew" },
-        { v: d.learning, kind: "learn" as const, cls: "text-learn", key: "decks.common.countLearning" },
-        { v: d.review, kind: "due" as const, cls: "text-review", key: "decks.common.countDue" },
+        { v: rem.new, kind: "new" as const, cls: "text-new", key: "decks.common.countNew" },
+        { v: rem.learning, kind: "learn" as const, cls: "text-learn", key: "decks.common.countLearning" },
+        { v: rem.review, kind: "due" as const, cls: "text-review", key: "decks.common.countDue" },
       ].filter((i) => i.v);
   const lead = watch
     ? tr("decks.counts.tourCards", { count: d.cards, n: fn(d.cards) })

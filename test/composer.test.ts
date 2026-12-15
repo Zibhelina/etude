@@ -80,3 +80,14 @@ test("all shipped locales and context cover every manual creation and first revi
   assert.ok(expected.includes("compose.studyThese"));
   for (const file of readdirSync(path).filter((f) => /^(?:[a-z]{2}(?:-[A-Z]{2})?|en\.context)\.json$/.test(f))) assert.deepEqual(keys(file), expected, file);
 });
+
+test("single-card inline field toolbar buttons skip Tab order so Question tabs straight to Answer", () => {
+  const src = readFileSync(new URL("../web/src/components/live-editor.tsx", import.meta.url), "utf8");
+  const toolsBlock = src.match(/<div className="cf-tools">([\s\S]*?)<\/div>/);
+  assert.ok(toolsBlock, "expected .cf-tools block in live-editor.tsx");
+  const buttons = [...toolsBlock[1].matchAll(/<button\b[^>]*>/g)];
+  assert.equal(buttons.length, 2, "expected Add image and Source buttons in .cf-tools");
+  for (const [tag] of buttons) {
+    assert.match(tag, /\btabIndex=\{-1\}/, `expected tabIndex={-1} on ${tag}`);
+  }
+});

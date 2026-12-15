@@ -71,8 +71,9 @@ test("500 phone siblings snapshot once, follow scroll and commit the release pos
     api: { moveDeck: async (...args: unknown[]) => { moves.push(args); return { name: args[0] }; } },
     toast: { success: (_: string, opts: { action: { onClick: typeof undo } }) => { undo = opts.action.onClick; } },
   });
+  const { studyRemainingCounts } = await import("../web/src/lib/study-counts.ts");
   const { DeckList } = await load("components/phone-decks", {
-    ...move, ...await load("pages/decks-window"),
+    ...move, ...await load("pages/decks-window"), studyRemainingCounts,
     useDeckActions: () => ({}), useLongPress: () => ({}), MoveDeckDialog: () => null,
   });
   const decks = Array.from({ length: 500 }, (_, id) => ({

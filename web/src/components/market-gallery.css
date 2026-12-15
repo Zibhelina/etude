@@ -1007,17 +1007,26 @@
   min-width: 68px;
   padding: 0 14px;
   border-radius: 9999px;
-  border: 0;
+  border: 1px solid transparent;
   font-size: 13px;
   font-weight: 640;
   letter-spacing: -0.01em;
   background: color-mix(in oklab, var(--foreground) 8.5%, transparent);
   color: var(--primary);
   box-shadow: none;
-  transition: background-color 140ms ease, transform 200ms var(--et-spring);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 200ms var(--et-spring);
 }
 .mk-row-cta:hover:not(:disabled) {
   background: color-mix(in oklab, var(--foreground) 13%, transparent);
+}
+html:not(.dark) .mk-row-cta:not(.frosted) {
+  background: rgba(22, 130, 62, 0.14);
+  border: 1px solid rgba(22, 130, 62, 0.38);
+  color: #125829;
+}
+html:not(.dark) .mk-row-cta:not(.frosted):hover:not(:disabled) {
+  background: rgba(22, 130, 62, 0.22);
+  border-color: rgba(22, 130, 62, 0.5);
 }
 .mk-row-cta:active:not(:disabled) { transform: scale(0.95); }
 .mk-row-cta:disabled { opacity: 0.55; pointer-events: none; }
@@ -1042,6 +1051,11 @@
   font-weight: 600;
   background: color-mix(in oklab, var(--foreground) 6%, transparent);
   color: var(--muted-foreground);
+}
+html:not(.dark) .mk-row-soon {
+  background: color-mix(in oklab, var(--foreground) 7%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--foreground) 11%, transparent);
+  color: color-mix(in oklab, var(--foreground) 18%, var(--muted-foreground));
 }
 .mk-row-wrap .hs-arrow {
   width: 34px;
@@ -1183,11 +1197,22 @@
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  color: color-mix(in oklab, var(--muted-foreground) 84%, transparent);
+  color: var(--muted-foreground);
   white-space: nowrap;
   overflow: hidden;
 }
-.mk-tile-meta > span:first-child { color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; }
+.mk-tile-meta > span:first-child { color: inherit; overflow: hidden; text-overflow: ellipsis; }
+html:not(.dark) :is(.mk-as-row-sub, .mk-tile-meta, .mk-meta, .mk-by, .mk-info dt, .mk-li-text small, .mk-eyebrow) {
+  color: color-mix(in oklab, var(--foreground) 16%, var(--muted-foreground));
+}
+html:not(.dark) .mk-price:not(.paid) {
+  background: color-mix(in oklab, var(--foreground) 8%, var(--card));
+  color: color-mix(in oklab, var(--foreground) 20%, var(--muted-foreground));
+}
+html:not(.dark) .mk-price.paid {
+  background: color-mix(in oklab, var(--primary) 15%, var(--card));
+  color: color-mix(in oklab, var(--primary) 76%, var(--foreground));
+}
 .mk-state {
   flex: none;
   display: inline-flex;

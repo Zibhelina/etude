@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { artUrl, DECK_ART, EMOJI_SUGGESTIONS, parseDeckIcon } from "@/lib/deck-icons";
 import { leafOf } from "@/components/move-deck";
 import { DeckRing } from "@/components/deck-ring";
+import { studyRemainingCounts } from "@/lib/study-counts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -54,15 +55,17 @@ const tabOf = (icon: string | null): Tab => (icon === "none" ? "none" : icon?.st
 const IMAGE_TYPES = ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.bmp";
 const MAX_ICON_BYTES = 8 * 1024 * 1024;
 
+type DeckBadgeCounts = Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode"> & { learningSoon?: number };
+
 /** The badge a deck shows in the Library for a stored icon: its picture, the count rings by default, or nothing for `none`. */
-export function DeckBadge({ icon, d, size = 46 }: { icon: string | null | undefined; d: Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode">; size?: number }) {
+export function DeckBadge({ icon, d, size = 46 }: { icon: string | null | undefined; d: DeckBadgeCounts; size?: number }) {
   if (icon === "none") return null;
   return parseDeckIcon(icon) ? <DeckIcon icon={icon} size={size} className="lib-art" /> : <DeckRing d={d} size={size} />;
 }
 
-const SAMPLE = { new: 4, learning: 2, review: 6, cards: 12, mode: "study" } as Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode">;
+const SAMPLE: DeckBadgeCounts = { new: 4, learning: 2, review: 6, cards: 12, mode: "study" };
 
-export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSaved }: { deck: string | null; icon: string | null; counts?: Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode"> | null; open: boolean; onOpenChange(o: boolean): void; onSaved(icon: string | null): void }) {
+export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSaved }: { deck: string | null; icon: string | null; counts?: DeckBadgeCounts | null; open: boolean; onOpenChange(o: boolean): void; onSaved(icon: string | null): void }) {
   const { t, locale, fmtNumber } = useI18n();
   const [tab, setTab] = useState<Tab>("default");
   // One pick per kind, so trying another tab doesn't lose the emoji, image or illustration chosen before.
@@ -167,7 +170,8 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
   };
   const customEmoji = custom.trim();
   const c = counts ?? SAMPLE;
-  const work = c.new + c.learning + c.review;
+  const rem = studyRemainingCounts(c);
+  const work = rem.total;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -193,7 +197,7 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
                 : !c.cards
                   ? t("decks.icon.previewNoCards")
                   : work
-                    ? t("decks.icon.previewCounts", { newCount: fmtNumber(c.new), learningCount: fmtNumber(c.learning), dueCount: fmtNumber(c.review) })
+                    ? t("decks.icon.previewCounts", { newCount: fmtNumber(rem.new), learningCount: fmtNumber(rem.learning), dueCount: fmtNumber(rem.review) })
                     : t("decks.common.doneForToday")}
             </div>
           </div>

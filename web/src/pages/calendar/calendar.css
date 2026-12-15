@@ -704,18 +704,31 @@
   height: 17px;
   padding: 0 6px;
   border-radius: 999px;
+  border: 1px solid transparent;
   background: color-mix(in oklab, var(--primary) 11%, transparent);
   color: var(--cal-ink);
   font-size: 10px;
   font-weight: 550;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 110ms ease;
+  transition: background-color 110ms ease, border-color 110ms ease;
   white-space: nowrap;
 }
 
 .cal-due-badge:hover {
   background: color-mix(in oklab, var(--primary) 20%, transparent);
+}
+
+html:not(.dark) .cal-due-badge {
+  background: rgba(22, 130, 62, 0.14);
+  border: 1px solid rgba(22, 130, 62, 0.38);
+  color: #125829;
+  font-weight: 600;
+}
+
+html:not(.dark) .cal-due-badge:hover {
+  background: rgba(22, 130, 62, 0.22);
+  border-color: rgba(22, 130, 62, 0.5);
 }
 
 /* All-day / multi-day spanning strip */
@@ -1534,6 +1547,50 @@ button.cal-agenda-row:hover {
   color: var(--muted-foreground);
   font-size: 10.5px;
   font-weight: 500;
+}
+
+.cal-rollover-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--cal-hairline);
+  background: var(--background);
+}
+
+.cal-rollover-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: help;
+}
+
+html:not(.dark) .cal-tag {
+  background: color-mix(in oklab, var(--foreground) 7%, var(--background));
+  border: 1px solid color-mix(in oklab, var(--foreground) 11%, transparent);
+  color: color-mix(in oklab, var(--foreground) 22%, var(--muted-foreground));
+  font-weight: 550;
+}
+
+html:not(.dark) .cal-rollover-note {
+  background: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: color-mix(in oklab, var(--foreground) 18%, var(--muted-foreground));
+}
+
+html:not(.dark) :is(.cal-agenda-date, .cal-agenda-head .cal-tabular, .cal-day-dow, .cal-tz-label, .cal-month-compact-plus, .cal-agenda-row .text-muted-foreground) {
+  color: color-mix(in oklab, var(--foreground) 16%, var(--muted-foreground));
+}
+
+html:not(.dark) :is(.cal-mini-day[data-outside="true"], .cal-month-compact-cell[data-outside="true"]) {
+  color: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
 }
 
 /* ---------------------------------------------------------------- Popovers and dialogs */

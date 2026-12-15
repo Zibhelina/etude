@@ -122,8 +122,9 @@ export function LiveMarkdown({ value, onChange, placeholder, className, minLines
       }}>
       {editor}
       <div className="cf-tools">
-        <button type="button" title={add} aria-label={add} onClick={() => choose(null)}><ImagePlus /></button>
-        <button type="button" title={t("cardFields.source")} aria-label={t("cardFields.source")} disabled={busy} aria-pressed={source} onClick={() => setSource(!source)}><CodeXml /></button>
+        {/* Keep Tab moving directly from Question to Answer; tools stay clickable and paste/drop works inline. */}
+        <button type="button" tabIndex={-1} title={add} aria-label={add} onClick={() => choose(null)}><ImagePlus /></button>
+        <button type="button" tabIndex={-1} title={t("cardFields.source")} aria-label={t("cardFields.source")} disabled={busy} aria-pressed={source} onClick={() => setSource(!source)}><CodeXml /></button>
         <input ref={picker} type="file" hidden accept="image/*" aria-label={add} onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) upload(file);

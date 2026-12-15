@@ -33,6 +33,7 @@ import { isLocal } from "@/lib/transport";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
 import { isWinterGreetingLandingRoute, shouldShowWinterGreeting, WINTER_GREETING_OPEN_EVENT } from "@/lib/winter";
 import { FeedbackHost } from "@/components/feedback-dialog";
+import { OnboardingTour } from "@/components/onboarding-tour";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { loadAvatar } from "@/lib/avatar";
@@ -82,7 +83,7 @@ import {
 
 /** Startup migration is independent of what Home displays and whether this device has AI consent. */
 function useCollectionLaunch(skip: boolean, phone: boolean) {
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState({ ready: false, isFreshInstall: false });
   useEffect(() => {
     if (skip) return;
     let live = true;
@@ -95,8 +96,9 @@ function useCollectionLaunch(skip: boolean, phone: boolean) {
         if (legacy.value.done && !legacy.value.show) migrateExistingDesktopHome({ hasExistingData: true });
         else markDesktopHomeMigrationDone();
       }
-      setReady(true);
-      if (phone || settings.status !== "fulfilled" || settings.value.isFreshInstall !== true || settings.value.navigationPending !== true) return;
+      const isFreshInstall = settings.status === "fulfilled" && settings.value.isFreshInstall === true;
+      setState({ ready: true, isFreshInstall });
+      if (phone || !isFreshInstall || settings.status !== "fulfilled" || settings.value.navigationPending !== true) return;
       if (!isLocal() && !/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i.test(location.hostname)) return;
       // One atomic claim across windows. Recheck local customization *after* the server answers.
       const claim = await api.claimNavigationDefaults().catch(() => null);
@@ -105,7 +107,7 @@ function useCollectionLaunch(skip: boolean, phone: boolean) {
     void launch();
     return () => { live = false; };
   }, [skip, phone]);
-  return ready;
+  return state;
 }
 
 /** Pages that can refresh when sync brings in changes. */
@@ -510,7 +512,7 @@ export function App() {
   const pluginUi = usePluginUiState();
   const fun = useFunMode();
   const phone = usePhone();
-  const collectionReady = useCollectionLaunch(path === "/embed", phone);
+  const { ready: collectionReady, isFreshInstall } = useCollectionLaunch(path === "/embed", phone);
   if (path !== "/embed" && !syncHomeMigrationChecked) {
     syncHomeMigrationChecked = true;
     migrateExistingDesktopHome({ phone });
@@ -763,6 +765,7 @@ export function App() {
   }, [setSbMode]);
   const handleAgentClose = useCallback(() => agent.setOpen(false), [agent.setOpen]);
   const handleAgentOpen = useCallback(() => agent.setOpen(true), [agent.setOpen]);
+  const handleEnsureSidebar = useCallback(() => setSbMode("rail"), [setSbMode]);
   const handleToggleMini = useCallback(() => agent.setMini((m) => !m), [agent.setMini]);
   const handleCloseMini = useCallback(() => agent.setMini(false), [agent.setMini]);
   const handleDataChanged = useCallback((final = true) => {
@@ -943,6 +946,17 @@ export function App() {
         autoOpen={isWinterGreetingLandingRoute(path, search)}
         onChanged={handleDataChanged}
       />
+      {path !== "/embed" && !fullStudy && (
+        <OnboardingTour
+          ready={collectionReady}
+          isFreshInstall={isFreshInstall}
+          phone={phone}
+          path={path}
+          search={search}
+          sidebarMode={sbMode}
+          onEnsureSidebar={handleEnsureSidebar}
+        />
+      )}
       {/* Without a local terminal, Browse and Deck keep Ctrl/⌘K for their own search. */}
       <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck"} />
       {path !== "/embed" && !phone && <LazyNoteGraphGate />}

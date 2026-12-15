@@ -352,6 +352,7 @@ export function deckHome(host: DeckHost, deckName: string) {
       unseen: n.unseen,
       new: n.new,
       learning: n.learning,
+      learningSoon: n.learningSoon,
       review: n.review,
       doneToday: n.doneToday,
     }));
@@ -408,9 +409,9 @@ export function deckHome(host: DeckHost, deckName: string) {
     cards,
     stats: {
       totalCards: selfNode?.cards ?? cards.length,
-      dueCount: (selfNode?.new ?? 0) + (selfNode?.learning ?? 0) + (selfNode?.review ?? 0),
+      dueCount: (selfNode?.new ?? 0) + Math.max(selfNode?.learning ?? 0, selfNode?.learningSoon ?? 0) + (selfNode?.review ?? 0),
       newCount: selfNode?.new ?? 0,
-      learningCount: selfNode?.learning ?? 0,
+      learningCount: Math.max(selfNode?.learning ?? 0, selfNode?.learningSoon ?? 0),
       reviewCount: selfNode?.review ?? 0,
       doneToday: selfNode?.doneToday ?? 0,
       totalReps: cards.reduce((n, c) => n + c.reps, 0),

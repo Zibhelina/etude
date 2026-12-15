@@ -72,14 +72,29 @@ function firstSentence(d: string, max = 96) {
   if (s.length > max) s = s.slice(0, max - 3).replace(/\s\S*$/, "") + "…";
   return s;
 }
+function deckCountSegments(items: number, cards: unknown, hasCustomTypes: boolean): string[] {
+  const cardCount = typeof cards === "number" && Number.isFinite(cards) && cards > 0 ? cards : null;
+  if (cardCount != null && cardCount !== items) {
+    return [
+      t("editor.common.itemCount", { count: items, n: fmtNumber(items) }),
+      t("market.count.cards", { count: cardCount, n: fmtNumber(cardCount) }),
+    ];
+  }
+  if (hasCustomTypes) {
+    return [t("editor.common.itemCount", { count: items, n: fmtNumber(items) })];
+  }
+  return [t("market.count.cards", { count: items, n: fmtNumber(items) })];
+}
+
 function itemMeta(it: AnyItem): string {
   if (isSoon(it)) {
     return it.e.facts.slice(0, 2).map((f) => `${f.value} ${f.label.toLowerCase()}`).join(" · ") || t("market.shelf.comingSoonTitle");
   }
   if (it.paid) {
-    const n = it.e.summary?.items ?? 0;
+    const s = it.e.summary as { items?: number; cards?: number; types?: unknown[] } | undefined;
+    const n = s?.items ?? 0;
     const by = isOfficial(it.e.author, it.e.soldBy) ? "Etude" : it.e.author;
-    return `${t("market.count.cards", { count: n, n: fmtNumber(n) })} · ${by}`;
+    return `${deckCountSegments(n, s?.cards, (s?.types?.length ?? 0) > 0).join(" · ")} · ${by}`;
   }
   return metaLine(it.e);
 }
@@ -121,7 +136,7 @@ function metaLine(e: MarketEntry): string {
     return n > 0 ? t("market.meta.courseWithLessons", { count: n, n: fmtNumber(n) }) : t("market.meta.interactiveCourse");
   }
   const p = parts(s.decks).length;
-  const segments = [t("market.count.cards", { count: s.items, n: fmtNumber(s.items) })];
+  const segments = deckCountSegments(Number(s.items ?? 0), s.cards, Array.isArray(s.types) && s.types.length > 0);
   if (p > 1) segments.push(t("market.count.parts", { count: p, n: fmtNumber(p) }));
   if (s.watch) segments.push(t("market.meta.tour"));
   return segments.join(" · ");
@@ -373,7 +388,11 @@ export function MarketPage() {
       if (f.kind === "plugin") notifyPluginsChanged();
       if (f.kind === "deck") announceDataChange();
       toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: f.name }) : t("market.toast.installedEntry", { name: f.name }), {
-        description: f.kind === "deck" || f.kind === "course" ? t("market.toast.inLibrary") : undefined,
+        description: f.kind === "deck" && r.report?.items
+          ? installDescription("deck", r.report, false)
+          : f.kind === "deck" || f.kind === "course"
+            ? t("market.toast.inLibrary")
+            : undefined,
       });
       void load(true);
       void reloadStats();
@@ -1300,9 +1319,15 @@ function installDescription(kind: MarketKind, report: Awaited<ReturnType<typeof 
   if (kind === "plugin") return report.pausedForPermissions ? t("market.toast.pluginPaused") : t("market.toast.pluginManage");
   const { created, updated } = report.items;
   const typesCreated = report.types.created;
-  return typesCreated
+  const base = typesCreated
     ? t("market.toast.itemsAndTypesReport", { count: updated, created: fmtNumber(created), updated: fmtNumber(updated), types: t("market.count.cardTypes", { count: typesCreated, n: fmtNumber(typesCreated) }) })
     : t("market.toast.itemsReport", { count: updated, created: fmtNumber(created), updated: fmtNumber(updated) });
+  const cardsCreated = typeof report.cardsCreated === "number" && Number.isFinite(report.cardsCreated) ? report.cardsCreated : 0;
+  if (cardsCreated > 0 && cardsCreated !== created) {
+    const cardsLabel = t("market.count.cards", { count: cardsCreated, n: fmtNumber(cardsCreated) });
+    return `${base.replace(/\.$/, "")} (${cardsLabel}).`;
+  }
+  return base;
 }
 
 function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, onTry, onKeep, onBack, onOpen, onInstalled }: { entry: MarketEntry; all: MarketEntry[]; repo: string; inUse: boolean; trying: boolean; signedIn: boolean; menu: React.ReactNode; notice: React.ReactNode; onTry(): void; onKeep(): void; onBack(): void; onOpen(e: MarketEntry): void; onInstalled(): void }) {
@@ -1403,8 +1428,19 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
   const types: { id: string; name: string }[] = entry.kind === "deck" ? s.types : [];
   // The numbers row, App Store style: what people think first, then what you get, then the file facts.
   const info: InfoCell[] = [...socialCells(stats), AGE_CELL];
-  // Parts and card types have their own sections below, so the row only counts the cards.
-  if (entry.kind === "deck") info.push({ label: t("market.detail.cardsLabel", { count: Number(s.items) }), value: fmtNumber(Number(s.items)) });
+  // Parts and card types have their own sections below; keep item vs card counts explicit when multi-face types apply.
+  if (entry.kind === "deck") {
+    const itemsCount = Number(s.items);
+    const cardsCount = typeof s.cards === "number" && Number.isFinite(s.cards) && s.cards > 0 ? s.cards : null;
+    if (cardsCount != null && cardsCount !== itemsCount) {
+      info.push({ label: t("market.detail.included"), value: t("editor.common.itemCount", { count: itemsCount, n: fmtNumber(itemsCount) }) });
+      info.push({ label: t("market.detail.cardsLabel", { count: cardsCount }), value: fmtNumber(cardsCount) });
+    } else if (types.length > 0) {
+      info.push({ label: t("market.detail.included"), value: t("editor.common.itemCount", { count: itemsCount, n: fmtNumber(itemsCount) }) });
+    } else {
+      info.push({ label: t("market.detail.cardsLabel", { count: itemsCount }), value: fmtNumber(itemsCount) });
+    }
+  }
   if (entry.kind === "course" && Number(s.course?.lessons ?? 0) > 0) info.push({ label: t("market.detail.lessonsLabel", { count: Number(s.course.lessons) }), value: fmtNumber(Number(s.course.lessons)) });
   if (entry.kind === "type") info.push({ label: t("market.detail.checks"), value: (s.types as any[]).map((ty) => graderWord(ty.grader)).join(", ") });
   if (entry.kind === "theme") info.push({ label: t("market.detail.look"), value: s.theme.scheme === "light" ? t("market.detail.schemeLight") : t("market.detail.schemeDark") });

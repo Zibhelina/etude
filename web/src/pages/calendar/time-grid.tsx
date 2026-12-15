@@ -5,12 +5,14 @@ import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, FileText, MapPin, Repeat } from "lucide-react";
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { usePhone } from "@/lib/phone";
 import {
   EXAM_COLOR,
   TASK_COLOR,
   addDaysKey,
   dayKey,
+  dueBadgeTitle,
   eventColor,
   eventDaySpan,
   formatGmtOffset,
@@ -35,6 +37,8 @@ interface TimeGridProps {
   days: Date[];
   locale: string;
   todayKey: string;
+  studyTodayKey?: string;
+  rolloverHourLabel?: string | null;
   events: CalendarOccurrence[];
   agendaItems: AgendaItem[];
   forecast: Record<string, number>;
@@ -42,7 +46,7 @@ interface TimeGridProps {
   calMap: Map<string, CalendarInfo>;
   defaultColor: string;
   onSelectDay: (d: Date) => void;
-  onOpenStudy: () => void;
+  onOpenStudy: (dayKey: string) => void;
   onOpenAgendaItem: (item: AgendaItem) => void;
   onClickEvent: (ev: CalendarOccurrence, anchorRect: DOMRect) => void;
   onCreateRange: (startIso: string, endIso: string) => void;
@@ -104,6 +108,8 @@ export const TimeGrid = memo(function TimeGrid({
   days,
   locale,
   todayKey,
+  studyTodayKey = todayKey,
+  rolloverHourLabel = null,
   events,
   agendaItems,
   forecast,
@@ -119,6 +125,7 @@ export const TimeGrid = memo(function TimeGrid({
   onMoveOrResizeEvent,
 }: TimeGridProps) {
   const tag = safeTag(locale);
+  const { t } = useI18n();
   const phone = usePhone();
   const laneHeight = phone ? 44 : 24;
   // Half an hour at the phone's 84px/hour leaves 40px between the two gutters.
@@ -363,8 +370,8 @@ export const TimeGrid = memo(function TimeGrid({
                   <button
                     type="button"
                     className="cal-due-badge cal-tabular"
-                    onClick={onOpenStudy}
-                    title={`${dueCount} FSRS card${dueCount === 1 ? "" : "s"} due — click to study`}
+                    onClick={() => onOpenStudy(dk)}
+                    title={dueBadgeTitle(dueCount, dk, studyTodayKey, rolloverHourLabel, t)}
                   >
                     {compact ? dueCount : `${dueCount} due`}
                   </button>

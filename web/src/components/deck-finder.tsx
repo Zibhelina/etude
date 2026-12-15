@@ -43,6 +43,7 @@ import { PlacePicker, canPlaceLive, type Place } from "@/components/place-picker
 import { EXIT_MS, prefersReducedMotion, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { usePluginCommands, type PluginCommand } from "@/lib/plugins";
 import { currentLocale, t, useI18n } from "@/lib/i18n";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 /** Other parts of the app (a search button, a menu) can open it with this event. */
 export const DECK_FINDER_EVENT = "etude:deck-finder";
@@ -52,7 +53,7 @@ export const openDeckFinder = (q?: string) => window.dispatchEvent(new CustomEve
 const enc = encodeURIComponent;
 const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 export const FINDER_KEY = mac ? "⌘K" : "Ctrl+K";
-const todo = (d: DeckNode) => d.new + d.learning + d.review;
+const todo = (d: DeckNode) => studyRemainingCounts(d).total;
 const leaf = (name: string) => name.split("::").pop()!;
 const parentPath = (name: string) => name.split("::").slice(0, -1).join(" › ");
 

@@ -46,6 +46,7 @@ import { isNativeApp } from "@/lib/platform";
 import { useI18n } from "@/lib/i18n";
 import { openDeckFinder } from "@/components/deck-finder";
 import { announceDataChange } from "@/lib/agent-events";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 import { LazyHomeShelf } from "@/lib/lazy-pages";
 const LazyNewItemDialog = lazy(() => import("@/components/item-editor").then((m) => ({ default: m.NewItemDialog })));
@@ -124,6 +125,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
   const composer = useRef<ComposerHandle>(null);
   const [inSession, setInSession] = useState(false);
   const [receipt, setReceipt] = useState<ItemReceipt[]>([]);
+  const receiptDoneBaseline = useRef(0);
   const [moreDeck, setMoreDeck] = useState<string>();
   const entry = inSession || summary?.lead === "entry";
   useEffect(() => { if (active) onEntry?.(!summary || entry); }, [active, onEntry, entry, summary]);
@@ -161,6 +163,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
       setSummary(data);
       setError(null);
       publishHomeSummary(data);
+      if (data.today.done > receiptDoneBaseline.current) setReceipt([]);
     } catch (e) {
       if (current === request.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -251,8 +254,11 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
     setTriageOpen(true);
     try {
       const all = await api.decks();
-      const roots = all.filter((d) => !d.archived && d.depth === 0 && d.mode !== "watch" && d.review + d.learning + d.new > 0);
-      roots.sort((a, b) => b.review + b.learning - (a.review + a.learning));
+      const roots = all.filter((d) => !d.archived && d.depth === 0 && d.mode !== "watch" && studyRemainingCounts(d).total > 0);
+      roots.sort((a, b) => {
+        const ra = studyRemainingCounts(a), rb = studyRemainingCounts(b);
+        return rb.review + rb.learning - (ra.review + ra.learning);
+      });
       setTriageDecks(roots);
     } catch {
       setTriageDecks([]);
@@ -289,7 +295,8 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
 
   const toggleDiscovery = useCallback(() => {
     if (!summary) return;
-    if (summary.state === "early") {
+    const earlyLike = summary.state === "early" || (summary.state === "caught_up" && summary.progress.totalDecks <= 1);
+    if (earlyLike) {
       setHideEarlyDiscovery((prev) => {
         const next = !prev;
         writeEarlyDiscoveryHidden(next);
@@ -420,9 +427,12 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
       };
     });
 
+  const tinyCollection = progress.totalDecks <= 1;
   const showSuggestionsToggle = lead === "study" && !returning;
   const discoveryExpanded =
-    st === "early" ? !hideEarlyDiscovery : (st === "seasoned" || st === "caught_up") && showSeasonedDiscovery;
+    st === "early" || (st === "caught_up" && tinyCollection)
+      ? !hideEarlyDiscovery
+      : (st === "seasoned" || st === "caught_up") && showSeasonedDiscovery;
 
   const decks = returning ? today.warmupDecks : caughtUp ? today.tomorrowDecks : today.topDecks;
   const deckTitle = returning ? t("home.returning.warmupLabel") : caughtUp ? t("home.caughtUp.tomorrowLabel") : t("home.hero.upNext");
@@ -484,7 +494,11 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
         <HomeEntry summary={summary} phone={phone} composer={composer} onSessionChange={setInSession}
           onNote={createQuickNote} onFinish={(saved) => {
             setInSession(false);
-            if (saved.length) { setReceipt(saved); announceDataChange(); }
+            if (saved.length) {
+              receiptDoneBaseline.current = summary.today.done;
+              setReceipt(saved);
+              announceDataChange();
+            }
           }} />
         <div className="home-destinations">
           {destinations.map(({ icon, label, name, href }) => (
@@ -548,7 +562,9 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
 
         {refreshError}
         {dialog}
-        {receipt.length > 0 && <BatchReceipt saved={receipt} onAddMore={openQuickCard} />}
+        {receipt.length > 0 && today.done <= receiptDoneBaseline.current && (
+          <BatchReceipt saved={receipt} onAddMore={openQuickCard} onReviewed={() => setReceipt([])} />
+        )}
         <div className="home-desk">
           <div className="home-focus" data-studying={studying}>
             {lead === "study" && decks.length > 0 && (
@@ -630,6 +646,18 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
               {caughtUp && latest && <button type="button" className="home-tool" onClick={() => openNote(latest.id)}>
                 <FileText size={16} />{t("home.caughtUp.openRecentNote")}
               </button>}
+              {tinyCollection && (
+                <button
+                  type="button"
+                  data-home-market-shortcut
+                  onClick={openMarket}
+                  className="mt-1 inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-[10px] border border-[var(--home-line)] bg-transparent px-3.5 py-2 text-left text-[13.5px] font-medium text-foreground hover:bg-[var(--home-hover)]"
+                >
+                  <Store size={15} className="text-[var(--home-muted)]" aria-hidden="true" />
+                  <span className="truncate">{t("home.footer.exploreFreeMarket")}</span>
+                  <ArrowRight size={14} className="text-[var(--home-muted)]" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
           <HomeCalendar summary={summary} />
@@ -691,7 +719,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
                       <div className="truncate text-sm font-medium text-foreground">{leaf}</div>
                       <div className="text-xs text-muted-foreground tabular-nums">
                         {t("home.returning.triageCounts", {
-                          review: fmtNumber(d.review + d.learning),
+                          review: fmtNumber(d.review + studyRemainingCounts(d).learning),
                           newCount: fmtNumber(d.new),
                         })}
                       </div>

@@ -22,6 +22,7 @@ import { DeckCounts, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker
 import { useI18n } from "@/lib/i18n";
 import { useDeckWindow, WindowedDeck } from "./decks-window";
 import { FlashcardsSubpageStrip } from "@/components/flashcards-subpages";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 
@@ -29,7 +30,7 @@ export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, 
 type Drop = { kind: "line" | "into"; parent: string; index: number | undefined; y: number; depth: number };
 
 const enc = encodeURIComponent;
-const work = (d: DeckNode) => d.new + d.learning + d.review;
+const work = (d: DeckNode) => studyRemainingCounts(d).total;
 const ROW_INDENT = 20;
 
 function rich(template: string, node: React.ReactNode) {
@@ -92,7 +93,7 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
 
   // Reserve only the space needed for each mark and its widest visible count.
   const countTracks = useMemo(() => (["new", "learning", "review"] as const).map((key) => {
-    const max = visible.reduce((n, d) => d.mode === "watch" ? n : Math.max(n, d[key]), 0);
+    const max = visible.reduce((n, d) => d.mode === "watch" ? n : Math.max(n, studyRemainingCounts(d)[key]), 0);
     return `calc(0.75rem + ${fmtNumber(max).length}ch)`;
   }).join(" "), [visible, fmtNumber]);
 

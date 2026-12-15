@@ -287,6 +287,18 @@ export function isPastOccurrence(ev: Pick<CalendarOccurrence, "allDay" | "endAt"
   return (end > start ? end : start + 60_000) <= nowMs;
 }
 
+export {
+  calendarClockKey,
+  dateFromCalendarClockKey,
+  dueBadgeDestination,
+  dueBadgeTitle,
+  formatRolloverHour,
+  isPreRolloverWindow,
+  normalizeDayStartHour,
+  rolloverNoticeText,
+  studyDayKey,
+} from "./study-day.ts";
+
 export interface QuickAddParsed {
   title: string;
   dateKey: string;

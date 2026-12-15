@@ -1,35 +1,44 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type ItemReceipt } from "@/lib/api";
+import { DATA_EVENT } from "@/lib/agent";
 import { onWindowWake } from "@/lib/focus-wake";
 import { receiptGroups } from "@/lib/composer";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
-import { studyRemainingCounts } from "@/lib/study-counts";
+import { evaluateReceiptCounts, type ReceiptStatus } from "@/lib/study-counts";
 import { startBatch } from "@/lib/study-batch";
 
-export function BatchReceipt({ saved, onAddMore }: { saved: ItemReceipt[]; onAddMore(deck: string): void }) {
+export function BatchReceipt({ saved, onAddMore, onReviewed }: { saved: ItemReceipt[]; onAddMore(deck: string): void; onReviewed?(): void }) {
   const groups = useMemo(() => receiptGroups(saved), [saved]);
-  return <>{groups.map((group) => <Receipt key={`${group.deck}:${group.cardIds[0]}`} {...group} onAddMore={onAddMore} />)}</>;
+  return <>{groups.map((group) => <Receipt key={`${group.deck}:${group.cardIds[0]}`} {...group} onAddMore={onAddMore} onReviewed={onReviewed} />)}</>;
 }
 
-function Receipt({ deck, cardIds, onAddMore }: { deck: string; cardIds: number[]; onAddMore(deck: string): void }) {
+function Receipt({ deck, cardIds, onAddMore, onReviewed }: { deck: string; cardIds: number[]; onAddMore(deck: string): void; onReviewed?(): void }) {
   const { t, fmtNumber } = useI18n();
-  const [ready, setReady] = useState<number | null>(null);
+  const [status, setStatus] = useState<ReceiptStatus | null>(null);
   const [retry, setRetry] = useState(0);
   const [failed, setFailed] = useState(false);
+  const onReviewedRef = useRef(onReviewed);
+  onReviewedRef.current = onReviewed;
   useEffect(() => {
     let revision = 0;
     const refresh = () => {
       const seq = ++revision;
       api.counts({ deck, allowedCardIds: cardIds }).then((c) => {
         if (revision !== seq) return;
-        setFailed(false); setReady(studyRemainingCounts(c).total);
+        setFailed(false);
+        const next = evaluateReceiptCounts(c);
+        setStatus(next);
+        if (next.kind === "reviewed") onReviewedRef.current?.();
       }).catch(() => { if (revision === seq) setFailed(true); });
     };
     refresh();
     const offWake = onWindowWake(refresh, { cooldownMs: 1500 });
-    return () => { revision++; offWake(); };
+    window.addEventListener(DATA_EVENT, refresh);
+    return () => { revision++; offWake(); window.removeEventListener(DATA_EVENT, refresh); };
   }, [deck, cardIds, retry]);
+  if (status?.kind === "reviewed") return null;
+  const ready = status?.kind === "ready" ? status.ready : null;
   const n = cardIds.length;
   return <div className="cc-receipt">
     <div role="status"><strong>{t("compose.added", { count: n, n: fmtNumber(n), deck })}</strong>

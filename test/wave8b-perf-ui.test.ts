@@ -113,8 +113,9 @@ test("desktop deck drag scrolls 500 rows, survives a count refresh and drops bef
   let decks = Array.from({ length: 500 }, (_, id) => ({ id, name: "Deck " + id, depth: 0, cards: 1, new: 1, review: 0, learning: 0 }));
   const moves: string[] = [];
   const wrapper = ({ children }: { children: React.ReactNode }) => children;
+  const counts = await load("lib/study-counts.ts", {});
   const { DecksPage } = await load("pages/decks.tsx", {
-    Page: wrapper, DeckContextMenu: wrapper, useLibrary: () => ({ decks, courses: [] }), useDeckActions: () => ({}),
+    ...counts, Page: wrapper, DeckContextMenu: wrapper, useLibrary: () => ({ decks, courses: [] }), useDeckActions: () => ({}),
     useDeckComposer: () => ({}), useMilestone: () => ({}), cssZoom: () => 1, parentOf: () => "", leafOf: String,
     moveDeck: (_all: unknown, _name: string, parent: string) => moves.push(parent),
   });
@@ -248,7 +249,7 @@ for (const kind of ["row", "col"] as const) {
 
 // Run the actual clock declarations with React's effects, instrumenting each setter separately.
 const clocks = [
-  ["pages/calendar/index", "const [todayKey,", "const setView =", 30000],
+  ["pages/calendar/index", "const [clockKey,", "const todayKey =", 30000],
   ["pages/calendar/time-grid", "const [now,", "// Auto-scroll", 30000],
   ["pages/calendar/month-view", "const [nowMs,", "const weeks =", 60000],
   ["pages/calendar/agenda-view", "const [nowMs,", "const weekEnd =", 60000],
@@ -280,8 +281,8 @@ test("all ten presentation clocks stop when hidden, catch up on visibility and r
     assert.ok(begin >= 0 && end > begin, path);
     const set = (value: unknown) => changes[index].push(typeof value === "function" ? value(0) : value);
     const bindings = {
-      useState: () => [0, set], useEffect, useRef, useVisibleInterval, setInterval: schedule, clearInterval: cancel,
-      active: true, resetKey: "study", shownAt: { current: 1000 }, dayKey: (d: Date) => d.getTime(), ms,
+      useState: () => [0, set], useEffect, useMemo: (fn: () => unknown) => fn(), useRef, useVisibleInterval, setInterval: schedule, clearInterval: cancel,
+      active: true, resetKey: "study", shownAt: { current: 1000 }, dayKey: (d: Date | number) => (d instanceof Date ? d.getTime() : d), calendarClockKey: (d: Date) => d.getTime(), ms,
       setPage: set, holiday: false, tasks: [{}], open: true, syncStatus: async () => null, STATUS_EVENT: "sync", setLastSync() {},
     };
     const { code: js, errors } = transformSync(path + ".tsx", file.slice(begin, end), { lang: "tsx" });

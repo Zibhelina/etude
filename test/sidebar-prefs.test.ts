@@ -113,7 +113,7 @@ describe("sidebar-prefs store", () => {
     store.setItem("etude.sidebar.mode", "open");
     seedCompactNavigation(true);
     assert.equal(getCompactNavigation(), true);
-    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/notes"]);
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/notes", "/agenda", "/market"]);
     assert.equal(getWorkspaceHome(), "/start");
     setShowAllTools(true);
     setShowAllTools(true);
@@ -124,7 +124,7 @@ describe("sidebar-prefs store", () => {
     assert.deepEqual(getVisibleSidebarRoutes(), SIDEBAR_ROUTES);
     setShowAllTools(false);
     syncSidebarPrefsFromStorage();
-    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/notes"]);
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/notes", "/agenda", "/market"]);
     setCompactNavigation(false);
     seedCompactNavigation(true);
     assert.equal(getCompactNavigation(), false);
@@ -170,7 +170,7 @@ describe("sidebar-prefs store", () => {
     setShowAllTools(false);
     assert.deepEqual(getSidebarPrefs(), prior);
     setCompactNavigation(true);
-    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/notes"]);
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/agenda", "/start", "/", "/notes", "/market"]);
     setCompactNavigation(false);
     assert.deepEqual(getSidebarPrefs(), prior);
     assert.deepEqual(getSidebarLayout(), layout);

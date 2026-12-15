@@ -59,7 +59,7 @@ export function isMarketKind(kind: unknown): kind is MarketKind {
 
 export type MarketSummary =
   | { theme: Theme }
-  | { decks: string[]; items: number; cardTypes: Record<string, number>; types: { id: string; name: string }[]; watch: boolean; samples: string[] }
+  | { decks: string[]; items: number; cards?: number; cardTypes: Record<string, number>; types: { id: string; name: string }[]; watch: boolean; samples: string[] }
   | { types: { id: string; name: string; description: string; grader: string; fields: string[]; assets?: { files: number; bytes: number } }[]; items: number; samples: string[] }
   | { plugin: { id: string; version: string; permissions: string[]; platforms: string[]; hash: string; files: number } }
   | { course: { id: string; subtitle?: string; version: string; lessons: number; units: string[]; lessonTitles: string[]; language?: string; kit?: string; hash: string } };
@@ -131,7 +131,7 @@ function validSummary(kind: MarketKind, s: unknown): s is MarketSummary {
   if (!s.types.every((t: unknown) => isRecord(t) && text(t.id) && text(t.name) && (kind === "deck" ||
     (text(t.description) && text(t.grader) && strings(t.fields) &&
       (t.assets === undefined || (isRecord(t.assets) && count(t.assets.files) && count(t.assets.bytes))))))) return false;
-  return kind === "type" || (strings(s.decks) && isRecord(s.cardTypes) && Object.values(s.cardTypes).every(count) && typeof s.watch === "boolean");
+  return kind === "type" || (strings(s.decks) && isRecord(s.cardTypes) && Object.values(s.cardTypes).every(count) && typeof s.watch === "boolean" && (s.cards === undefined || count(s.cards)));
 }
 
 function isIndexEntry(x: unknown): x is IndexEntry {
@@ -346,7 +346,13 @@ export function summarize(file: MarketFile): MarketSummary {
   }
   const cardTypes: Record<string, number> = {};
   for (const it of items) cardTypes[it.type] = (Object.hasOwn(cardTypes, it.type) ? cardTypes[it.type] : 0) + 1;
+  const facesByType = new Map<string, number>();
+  for (const t of types) {
+    if (!t.facesWhen) facesByType.set(t.id, Math.max(1, t.faces?.length ?? 1));
+  }
+  const canCountCards = items.length > 0 && items.every((it) => facesByType.has(it.type));
+  const cards = canCountCards ? items.reduce((sum, it) => sum + (facesByType.get(it.type) ?? 1), 0) : undefined;
   const decks = [...new Set([...(c.decks ?? []).map((d) => d.name), ...items.map((i) => i.deck)])].filter(Boolean).sort();
   const watch = (c.presets ?? []).some((p) => p?.config?.mode === "watch") || (c.decks ?? []).some((d) => d?.config?.mode === "watch");
-  return { decks, items: items.length, cardTypes, types: types.map((t) => ({ id: t.id, name: t.name })), watch, samples: samplesOf(items) };
+  return { decks, items: items.length, ...(cards && cards > items.length ? { cards } : {}), cardTypes, types: types.map((t) => ({ id: t.id, name: t.name })), watch, samples: samplesOf(items) };
 }

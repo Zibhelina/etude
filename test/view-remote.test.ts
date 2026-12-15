@@ -184,7 +184,7 @@ test("view sidebar-items: reversible navigation controls reach the sidebar store
     const compact = await items("--compact-navigation=on");
     assert.equal(compact.code, 0, compact.err);
     assert.equal(compact.json.compactNavigation, true);
-    assert.deepEqual(compact.json.visible, ["/start", "/", "/notes"]);
+    assert.deepEqual(compact.json.visible, ["/start", "/", "/notes", "/agenda", "/market"]);
     const all = await items("--show-all=on");
     assert.equal(all.code, 0, all.err);
     assert.equal(all.json.showAllTools, true);

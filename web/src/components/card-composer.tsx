@@ -85,6 +85,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
   const [pin, setPin] = useState(false);
   const [tab, setTab] = useState<Tab>(initialTab ?? "single");
   const [rows, setRows] = useState<PasteRow[]>(() => [emptyRow()]);
+  const [pasteSubmitted, setPasteSubmitted] = useState(false);
   const [active, setActive] = useState(0);
   const [saved, setSaved] = useState<ItemReceipt[]>([]);
   const [editing, setEditing] = useState<(ItemDetail & { editBase: ItemEditBase }) | null>(null);
@@ -225,7 +226,10 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
   }
   async function submit(action: "next" | "finish" | "study") {
     if (!def || lock.current || blocked || preview || loadError) return;
-    if (paste && (invalid || !pairs.length)) return setError(t("compose.fixRows"));
+    if (paste && (invalid || !pairs.length)) {
+      setPasteSubmitted(true);
+      return setError(t("compose.fixRows"));
+    }
     if (!paste) {
       const problem = fieldProblem(def, editing?.fields ?? draft.fields);
       if (problem) { setError(problem.message); focus(problem.name); return; }
@@ -257,6 +261,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
       if (paste) {
         const result = await saveRows(pairs, ({ id, front, back }) => write(id, { front, back }), acknowledge);
         setActive(0); setRows(result.remaining.length ? result.remaining : [emptyRow()]);
+        if (!result.remaining.length) setPasteSubmitted(false);
         if (result.error) throw result.error;
       } else {
         acknowledge(await write(draft.custom.trim() || draft.id, draft.fields));
@@ -290,7 +295,11 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
   const fields = <div ref={form} className="cc-fields" hidden={preview} aria-busy={busy}
     onFocusCapture={(e) => { if (e.target.matches(inputs)) lastInput.current = e.target; }}
     onBeforeInputCapture={(e) => { if (lock.current) e.preventDefault(); }}>
-    {paste ? <PasteList rows={rows} onChange={(rows) => { setRows(rows); setError(""); }} onActive={setActive} disabled={busy} />
+    {paste ? <PasteList rows={rows} submitted={pasteSubmitted} onChange={(nextRows) => {
+        setRows(nextRows);
+        setError("");
+        if (pasteSubmitted && !parsedRows(nextRows).invalid) setPasteSubmitted(false);
+      }} onActive={setActive} disabled={busy} />
       : def && <FieldEditor key={editing?.id ?? current} type={def} fields={def.fields} composer compact={!expanded}
         value={editing?.fields ?? draft.fields} onMediaPendingChange={setPending}
         onChange={(fields) => { if (!lock.current) editing ? setEditing({ ...editing, fields }) : update({ fields }); }}
@@ -317,7 +326,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
       <header className="cc-head">
         <DialogTitle>{t(editing ? "compose.edit" : "compose.title")}</DialogTitle>
         {pasteable && !preview && <div className="cc-tabs" role="tablist">
-          {(["single", "paste"] as const).map((key) => <button role="tab" aria-selected={tab === key} key={key} disabled={blocked} onClick={() => { setTab(key); setError(""); }}>{t(`compose.${key}`)}</button>)}
+          {(["single", "paste"] as const).map((key) => <button role="tab" aria-selected={tab === key} key={key} disabled={blocked} onClick={() => { setTab(key); setPasteSubmitted(false); setError(""); }}>{t(`compose.${key}`)}</button>)}
         </div>}
         {!wide && <button disabled={!def || blocked} onClick={() => { if (!preview) capture(); setPreview(!preview); }}>{t(preview ? "shell.context.back" : "editor.typeEditor.preview")}</button>}
         <button aria-label={t("editor.common.close")} disabled={blocked} onClick={requestClose}><X size={19} /></button>
@@ -336,7 +345,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
         </div>
         <div className="cc-actions">
           {editing ? <><button disabled={blocked} onClick={requestClose}>{t("editor.common.cancel")}</button><button disabled={blocked} className="cc-primary" onClick={() => submit("next")}>{t("editor.common.save")}</button></>
-          : paste ? <button className="cc-primary" disabled={blocked || invalid || !pairs.length} onClick={() => submit("finish")}>{t("compose.addList", { count: pairs.length, n: fmtNumber(pairs.length) })}</button>
+          : paste ? <button className="cc-primary" disabled={blocked || !pairs.length} onClick={() => submit("finish")}>{t("compose.addList", { count: pairs.length, n: fmtNumber(pairs.length) })}</button>
           : <><button disabled={blocked} onClick={() => populated(draft) ? submit("finish") : requestClose()}>{t(populated(draft) ? "compose.saveFinish" : "compose.finish")}</button>{next}</>}
         </div>
       </footer>}

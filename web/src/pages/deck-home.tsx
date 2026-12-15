@@ -16,6 +16,7 @@ import { safeDecodeURIComponent } from "@/lib/http";
 import { fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/telemetry";
+import { studyRemainingCounts } from "@/lib/study-counts";
 
 const enc = encodeURIComponent;
 const NONCE_PLACEHOLDER = 'nonce="%ETUDE_NONCE%"';
@@ -352,7 +353,7 @@ export function DeckHomePage({ name }: { name: string }) {
                 <h2 className="mb-2.5 text-[12px] font-semibold tracking-wide uppercase text-muted-foreground">{tr("decks.home.sections")}</h2>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {data.subdecks.map((sub) => {
-                    const due = sub.new + sub.learning + sub.review;
+                    const due = studyRemainingCounts(sub).total;
                     const cardsStr = tr("decks.common.cardsCount", { count: sub.cards, n: fn(sub.cards) });
                     return (
                       <button

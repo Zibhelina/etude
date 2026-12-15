@@ -39,37 +39,37 @@
 }
 .ob-ticket-card {
   position: relative;
-  border-radius: 20px;
+  border-radius: 10px;
   color: var(--ink);
-  box-shadow: 0 4px 7px -4px var(--shadow), 0 20px 36px -12px var(--shadow);
+  box-shadow: 0 2px 6px -2px var(--shadow), 0 14px 28px -10px var(--shadow);
 }
 .ob-ticket-face, .ob-ticket-stub {
   position: relative;
   border: 1px solid transparent;
   background:
-    radial-gradient(circle at 0 var(--cut), var(--filigree) 12.6px, transparent 13.4px) border-box,
-    radial-gradient(circle at 100% var(--cut), var(--filigree) 12.6px, transparent 13.4px) border-box,
+    radial-gradient(circle at 0 var(--cut), var(--filigree) 9.6px, transparent 10.4px) border-box,
+    radial-gradient(circle at 100% var(--cut), var(--filigree) 9.6px, transparent 10.4px) border-box,
     var(--grain) padding-box,
     var(--paper) padding-box,
     var(--rim) calc(100% - var(--gx)) calc(100% - var(--gy)) / 155% 155% border-box;
-  mask: radial-gradient(circle at 0 var(--cut), transparent 11.5px, black 12.3px) left / 51% 100% no-repeat,
-        radial-gradient(circle at 100% var(--cut), transparent 11.5px, black 12.3px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 var(--cut), transparent 8.5px, black 9.3px) left / 51% 100% no-repeat,
+        radial-gradient(circle at 100% var(--cut), transparent 8.5px, black 9.3px) right / 51% 100% no-repeat;
 }
 .ob-ticket-face {
   --cut: 100%;
   --paper: var(--stock);
-  border-radius: 20px 20px 0 0;
+  border-radius: 10px 10px 0 0;
   border-bottom: none;
-  padding: 28px 32px 34px;
+  padding: 22px 26px 26px;
 }
 .ob-ticket-face::before, .ob-ticket-stub::before {
   content: "";
   position: absolute;
-  inset: 7px 7px 18px;
+  inset: 6px 6px 14px;
   border: 1px solid var(--filigree);
-  border-radius: 12px 12px 0 0;
+  border-radius: 6px 6px 0 0;
   border-bottom: 0;
-  opacity: .56;
+  opacity: .52;
   pointer-events: none;
 }
 .ob-ticket-corners {
@@ -119,35 +119,36 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  margin-top: 16px;
-  font-size: 11px;
+  gap: 12px;
+  margin-top: 14px;
+  font-family: var(--font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, monospace);
+  font-size: 10.5px;
   line-height: 1.4;
-  letter-spacing: .22em;
+  letter-spacing: .18em;
   text-transform: uppercase;
   color: var(--gold);
-  font-weight: 700;
+  font-weight: 600;
 }
 .ob-ticket-edition::before, .ob-ticket-edition::after {
   content: "";
-  width: 56px;
+  width: 48px;
   height: 7px;
   background: linear-gradient(90deg, transparent, var(--filigree));
   clip-path: polygon(0 43%, 86% 43%, 93% 0, 100% 50%, 93% 100%, 86% 57%, 0 57%);
 }
 .ob-ticket-edition::after { transform: scaleX(-1); }
 .ob-ticket-title {
-  margin-top: 12px;
-  font: 400 40px/1.12 Georgia, "Times New Roman", serif;
-  letter-spacing: -.027em;
+  margin-top: 10px;
+  font: 500 32px/1.14 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
   text-wrap: balance;
 }
 .ob-ticket-lead {
-  max-width: 415px;
-  margin: 14px auto 0;
+  max-width: 400px;
+  margin: 10px auto 0;
   color: var(--body-ink);
-  font-size: 14.5px;
-  line-height: 1.6;
+  font-size: 13.5px;
+  line-height: 1.55;
   text-wrap: balance;
 }
 .ob-ticket-stub {
@@ -160,12 +161,12 @@
   gap: 14px;
   cursor: pointer;
   text-align: left;
-  border-radius: 0 0 20px 20px;
+  border-radius: 0 0 10px 10px;
   border-top: none;
-  padding: 29px 34px 35px;
+  padding: 20px 26px 24px;
 }
 .ob-ticket-stub::before {
-  inset: 18px 7px 7px;
+  inset: 14px 6px 6px;
   transform: scaleY(-1);
 }
 .ob-ticket-stub::after {
@@ -201,14 +202,14 @@
   flex: none;
   justify-content: center;
   border: 1px solid #ac7b30;
-  border-radius: 99px;
+  border-radius: 7px;
   background: linear-gradient(115deg, #daa654, #f6d88c 24%, #ffedb6 40%, #e5b966 76%, #efcd86);
-  box-shadow: inset 0 1px #fffbd999, 0 2px 3px #120c0533;
+  box-shadow: inset 0 1px #fffbd999, 0 1px 2px #120c0533;
   color: #39230b;
-  font-size: 13px;
-  line-height: 1.4;
-  font-weight: 650;
-  padding: 9px 16px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  font-weight: 600;
+  padding: 7px 14px;
 }
 .ob-ticket-stub:focus-visible { outline: none; }
 .ob-ticket-stub:focus-visible .ob-ticket-open { outline: 2px solid var(--ink); outline-offset: 4px; }

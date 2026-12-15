@@ -1,6 +1,7 @@
 <h1><img src="web/public/logo.svg" width="30" height="30" align="absmiddle" alt=""> etude</h1>
 
 [![Mentioned in Awesome FSRS](https://awesome.re/mentioned-badge.svg)](https://github.com/open-spaced-repetition/awesome-fsrs#etude)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-zibhelina-etude-a0d7e01c/badge.svg)](https://www.tensorblock.co/mcp/servers/github-zibhelina-etude-a0d7e01c)
 
 **Free, open-source flashcards, a local-first Notebook, interactive Courses and a built-in AI study guide — in one intuitive, offline app.**
 

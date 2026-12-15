@@ -5,6 +5,45 @@ import { createContext, useContext, useEffect, useRef } from "react";
 import { suppressScrollbar } from "./scrollbar.ts";
 
 export type ZoomBy = 1 | -1 | 0;
+
+// A pinch or a click on empty space needn't move the caret. Route keyboard
+// and desktop menu zoom to the same surface without stealing editor focus.
+let zoomSurface: HTMLElement | null = null;
+export function trackZoomSurface(event: Event) {
+  const el = event.target;
+  zoomSurface = el instanceof Element ? el.closest<HTMLElement>("[data-agent-panel], section[data-pane]") : null;
+}
+
+export function zoomPanel() {
+  const el = zoomSurface?.isConnected && !zoomSurface.closest("[inert]") ? zoomSurface : document.activeElement;
+  return el?.closest("[data-agent-panel]") ?? null;
+}
+
+export function watchZoomSurface() {
+  window.addEventListener("pointerdown", trackZoomSurface, true);
+  window.addEventListener("focusin", trackZoomSurface, true);
+  return () => {
+    window.removeEventListener("pointerdown", trackZoomSurface, true);
+    window.removeEventListener("focusin", trackZoomSurface, true);
+    zoomSurface = null;
+  };
+}
+
+/** Electron can deliver one shortcut via both the keyboard and the View menu.
+ * Only pair matching commands; a reset right after a zoom is a new action. */
+export function createZoomEchoGuard() {
+  let last: { source: "key" | "menu"; by: ZoomBy; at: number } | undefined;
+  return (source: "key" | "menu", by: ZoomBy) => {
+    const at = performance.now();
+    // Reset is idempotent, and another pinch can happen between two resets.
+    if (by !== 0 && last && last.source !== source && last.by === by && at - last.at < 400) {
+      last = undefined;
+      return true;
+    }
+    last = { source, by, at };
+    return false;
+  };
+}
 /** A pinch (or Ctrl + scroll) going on: the size so far, relative to where it started; `end` when the fingers lift; where the pointer is. */
 export type Pinch = { scale: number; end: boolean; x: number; y: number };
 
@@ -175,12 +214,21 @@ export function createWheelZoom() {
       if (g.el.isConnected && g.current()) applyKeepAnchor(anchor, boundary);
     });
   }
-  function settle() {
+  function settle(resetTarget?: (el: HTMLElement) => boolean) {
     const g = target;
     cancel();
     if (!g?.el.isConnected || !g.current()) return;
     if (g.own) g.own({ scale, end: true, x, y });
-    else g.commit(g.start * scale);
+    else {
+      // A pinch paints outside React. If a reset batches with the commit, React
+      // can see 100% both before and after and skip clearing the preview.
+      const z = resetTarget?.(g.el) ? 1 : g.start * scale;
+      if (g.property && Math.round(z * 100) === 100) {
+        g.el.style.removeProperty(g.property);
+        g.el.removeAttribute("data-zoom");
+      }
+      g.commit(z);
+    }
   }
   function move(e: WheelEvent, el: HTMLElement, begin: () => ZoomTarget) {
     if (target && (target.el !== el || !target.current())) settle();

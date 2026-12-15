@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { isWebTab } from "@/lib/web-tabs";
 import { findPane, nextZoom, paneZoom, setPaneZoom } from "@/lib/note-layout";
-import { createWheelZoom, ownZoom, registerPaneZoom, zoomKey, type ZoomBy } from "@/lib/pane-zoom";
+import { createWheelZoom, createZoomEchoGuard, ownZoom, registerPaneZoom, trackZoomSurface, zoomKey, zoomPanel, type ZoomBy } from "@/lib/pane-zoom";
 import type { NotebookTree } from "./use-notebook-tree";
 import type { WorkspaceLayout, WorkspaceNavigation } from "./use-workspace-layout";
 
@@ -39,19 +39,18 @@ export function useWorkspaceZoom(
     return true;
   };
   useEffect(() => {
-    let keyAt = 0;
-    let menuAt = 0;
+    const echo = createZoomEchoGuard();
+    const settle = (by: ZoomBy) => pinch.settle(el => by === 0 && el.dataset.pane === layoutRef.current.focus);
     const key = (e: KeyboardEvent) => {
       if (!e.isTrusted || !activeRef.current) return;
       const by = zoomKey(e);
       if (by === null || e.defaultPrevented) return;
-      if (performance.now() - menuAt < 400) return void e.preventDefault(); // the menu just did it
-      if ((e.target as HTMLElement | null)?.closest?.("[data-agent-panel], [data-terminal]")) return;
+      if (zoomPanel() || (e.target as HTMLElement | null)?.closest?.("[data-terminal]")) return;
+      if (echo("key", by)) return void e.preventDefault();
       const p = findPane(layoutRef.current.root, layoutRef.current.focus);
       const canvas = !!p?.active && byIdRef?.current.get(p.active)?.kind === "canvas";
-      keyAt = performance.now();
       if (canvas) return; // the whiteboard takes them itself
-      pinch.settle();
+      settle(by);
       if (zoomFocused.current(by, "key")) {
         e.preventDefault();
         e.stopPropagation();
@@ -68,6 +67,7 @@ export function useWorkspaceZoom(
       const pane = el.dataset.pane!;
       const p = findPane(layoutRef.current.root, pane);
       if (!p || (p.active && byIdRef?.current.get(p.active)?.kind === "canvas")) return;
+      trackZoomSurface(e);
       e.preventDefault();
       e.stopPropagation();
       pinch.move(e, el, () => {
@@ -85,12 +85,10 @@ export function useWorkspaceZoom(
     window.addEventListener("wheel", wheel, { passive: false, capture: true });
     // The menu's Zoom In/Out/Actual Size; a key press this page already took counts as done.
     const unregisterZoom = registerPaneZoom((by) => {
-      if (!activeRef.current || document.activeElement?.closest?.("[data-agent-panel], [data-terminal]")) return false;
-      if (performance.now() - keyAt < 400) return !phone;
-      pinch.settle();
-      const done = zoomFocused.current(by, "menu");
-      if (done) menuAt = performance.now();
-      return done;
+      if (!activeRef.current || zoomPanel() || document.activeElement?.closest?.("[data-terminal]")) return false;
+      if (echo("menu", by)) return !phone;
+      settle(by);
+      return zoomFocused.current(by, "menu");
     });
     return () => {
       window.removeEventListener("keydown", key, true);

@@ -42,7 +42,7 @@ import {
 } from "@/lib/agent-events";
 import { fmtFixedPercent, useI18n } from "@/lib/i18n";
 import { clampZoom, nextZoom } from "@/lib/note-layout";
-import { createWheelZoom, registerPaneZoom, zoomKey } from "@/lib/pane-zoom";
+import { createWheelZoom, createZoomEchoGuard, registerPaneZoom, trackZoomSurface, watchZoomSurface, zoomKey, zoomPanel } from "@/lib/pane-zoom";
 import { windowStore } from "@/lib/window-store";
 import {
   CONV_KEY,
@@ -207,17 +207,16 @@ export function usePanelZoom(phone: boolean, closingRef: React.RefObject<boolean
     windowStore.set("etude.agent.zoom", z === 1 ? "" : String(z));
   }, []);
   useEffect(() => {
-    let keyAt = 0;
-    let menuAt = 0;
+    const echo = createZoomEchoGuard();
+    const unwatch = watchZoomSurface();
     const key = (e: KeyboardEvent) => {
       if (!e.isTrusted || phone || closingRef.current) return;
       const by = zoomKey(e);
       if (by === null || e.defaultPrevented) return;
       const panelEl = panelBodyRef.current;
-      if (!panelEl || (e.target as HTMLElement | null)?.closest?.("[data-agent-panel]") !== panelEl) return;
-      if (performance.now() - menuAt < 400) return void e.preventDefault();
-      keyAt = performance.now();
-      pinch.settle();
+      if (!panelEl || zoomPanel() !== panelEl || (e.target as Element | null)?.closest?.("[data-terminal]")) return;
+      if (echo("key", by)) return void e.preventDefault();
+      pinch.settle(el => by === 0 && el === zoomBodyRef.current);
       commitPanelZoom(nextZoom(panelZoomRef.current, by));
       e.preventDefault();
       e.stopPropagation();
@@ -231,6 +230,7 @@ export function usePanelZoom(phone: boolean, closingRef: React.RefObject<boolean
       const bodyEl = zoomBodyRef.current;
       if (!panelEl || !bodyEl) return;
       if ((e.target as Element | null)?.closest?.("[data-agent-panel]") !== panelEl) return;
+      trackZoomSurface(e);
       e.preventDefault();
       e.stopPropagation();
       pinch.move(e, bodyEl, () => ({
@@ -245,17 +245,17 @@ export function usePanelZoom(phone: boolean, closingRef: React.RefObject<boolean
     const unregisterZoom = registerPaneZoom((by) => {
       if (phone || closingRef.current) return false;
       const panelEl = panelBodyRef.current;
-      if (!panelEl || document.activeElement?.closest?.("[data-agent-panel]") !== panelEl) return false;
-      if (performance.now() - keyAt < 400) return true;
-      pinch.settle();
+      if (!panelEl || zoomPanel() !== panelEl) return false;
+      if (echo("menu", by)) return true;
+      pinch.settle(el => by === 0 && el === zoomBodyRef.current);
       commitPanelZoom(nextZoom(panelZoomRef.current, by));
-      menuAt = performance.now();
       return true;
     });
     return () => {
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("wheel", wheel, { capture: true });
       pinch.cancel();
+      unwatch();
       unregisterZoom();
     };
   }, [phone, commitPanelZoom]);

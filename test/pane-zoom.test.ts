@@ -1,6 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { wheelFactor, zoomKey } from "../web/src/lib/pane-zoom.ts";
+import { createZoomEchoGuard, wheelFactor, zoomKey } from "../web/src/lib/pane-zoom.ts";
+
+test("a fast reset is not an echo of a zoom step in either delivery order", () => {
+  for (const source of ["key", "menu"] as const) {
+    const other = source === "key" ? "menu" : "key";
+    const echo = createZoomEchoGuard();
+    assert.equal(echo(source, 1), false);
+    assert.equal(echo(other, 0), false);
+    assert.equal(echo(source, 0), false);
+    assert.equal(echo(other, -1), false);
+    assert.equal(echo(other, -1), false);
+    assert.equal(echo(source, -1), true);
+  }
+});
 
 test("a pinch zooms by the fingers' own scale, a mouse notch by one step", () => {
   // Chromium sends a pinch as ctrl+wheel with deltaY = −100·ln(scale).

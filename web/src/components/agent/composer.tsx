@@ -380,7 +380,7 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
             )}
     </>
   );
-  const localProgress = useLocalProgress(busy, model, controls);
+  const localProgress = useLocalProgress(_active && busy, model, controls);
   const rightMetaOptions = (
     <>
             <PermissionPicker external={external ? profile.name : undefined} />

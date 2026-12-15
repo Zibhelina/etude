@@ -289,10 +289,11 @@ export function checkProfiles(raw: unknown): (Omit<AgentProfile, "personality"> 
     seen.add(c.id);
     return c;
   });
-  if (list.length > PROFILES_MAX) fail(`at most ${PROFILES_MAX} agents`);
   const mi = list.findIndex((p) => p.id === MINIMI_PROFILE_ID);
   const minimi = mi >= 0 ? list.splice(mi, 1)[0] : { ...MINIMI_PROFILE, personality: undefined };
-  return [minimi, ...list];
+  const profiles = [minimi, ...list];
+  if (profiles.length > PROFILES_MAX) fail(`at most ${PROFILES_MAX} agents`);
+  return profiles;
 }
 
 /** One line about the brain, for lists. */

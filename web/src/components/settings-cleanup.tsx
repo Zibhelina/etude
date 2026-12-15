@@ -1,8 +1,8 @@
 // What the collection keeps until you decide: cards a type no longer makes, media nothing names.
+import { Action } from "@/components/ui/workspace";
 import { useCallback, useState } from "react";
 import { Loader2, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { api, type CleanupReport } from "@/lib/api";
 import { navigate } from "@/lib/router";
@@ -58,9 +58,9 @@ export function CleanupSection() {
     ? <p className="text-sm text-muted-foreground">{t("settings.cleanup.notCheckedYet")}</p>
     : !report && !error && <span className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />{t("settings.common.checking")}</span>;
   const deleteButton = (label: string, n: number | undefined, onClick: () => void) => (
-    <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!n || busy} onClick={onClick}>
+    <Action variant="outline" disabled={!n || busy} onClick={onClick}>
       {busy ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}{label}
-    </Button>
+    </Action>
   );
 
   return (
@@ -71,10 +71,10 @@ export function CleanupSection() {
         stackAside
         aside={
           !asked ? (
-            <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={load}>
+            <Action variant="outline" onClick={load}>
               <Search className="size-4" />
               {t("settings.cleanup.checkNow")}
-            </Button>
+            </Action>
           ) : (
             left && deleteButton(left.faces.length > 1 ? t("settings.cleanup.deleteAll") : t("settings.common.delete"), left.cards, () => setConfirm({ cards: left }))
           )
@@ -98,9 +98,9 @@ export function CleanupSection() {
                     </span>
                   </div>
                   <div className="flex gap-1.5">
-                    <Button variant="ghost" size="sm" className="h-8" onClick={() => navigate(`/browse?q=${encodeURIComponent(`is:leftover type:${f.type} face:${f.face}`)}`)}>{t("settings.cleanup.view")}</Button>
+                    <Action variant="ghost" onClick={() => navigate(`/browse?q=${encodeURIComponent(`is:leftover type:${f.type} face:${f.face}`)}`)}>{t("settings.cleanup.view")}</Action>
                     {left.faces.length > 1 && (
-                      <Button variant="ghost" size="sm" className="h-8" disabled={busy} onClick={() => setConfirm({ cards: { type: f.type, face: f.face, label: `${name}, ${f.face}`, cards: f.cards, reviews: f.reviews } })}>{t("settings.common.delete")}</Button>
+                      <Action variant="ghost" disabled={busy} onClick={() => setConfirm({ cards: { type: f.type, face: f.face, label: `${name}, ${f.face}`, cards: f.cards, reviews: f.reviews } })}>{t("settings.common.delete")}</Action>
                     )}
                   </div>
                 </li>

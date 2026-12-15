@@ -515,7 +515,7 @@ test("mounted privacy switches preserve a CLI opt-out, reconcile a refused reset
   const bundle = await rolldown({
     input: fileURLToPath(new URL("../web/src/components/settings-privacy.tsx", import.meta.url)),
     resolve: { alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) } },
-    external: (id) => !id.startsWith(".") && !isAbsolute(id) && !/^@\/(components\/(settings-ui|ui\/(button|input|switch))|lib\/utils)$/.test(id),
+    external: (id) => !id.startsWith(".") && !isAbsolute(id) && !/^@\/(components\/(settings-ui|ui\/(button|input|switch|workspace))|lib\/utils)$/.test(id),
     transform: { jsx: { runtime: "automatic" } },
     onLog(level, log, forward) {
       if (log.code !== "MODULE_LEVEL_DIRECTIVE") forward(level, log);

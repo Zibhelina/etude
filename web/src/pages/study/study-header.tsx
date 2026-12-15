@@ -1,3 +1,4 @@
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { memo, useEffect, useState, type RefObject } from "react";
 import { reviewed, type StudyBatch } from "@/lib/study-batch";
 import { EyeOff, Flag, Maximize2, MoreHorizontal, Pause, Pencil, Undo2 } from "lucide-react";
@@ -38,19 +39,14 @@ const CardElapsedTimer = memo(function CardElapsedTimer({
   ariaLabel: string;
 }) {
   const [elapsedSec, setElapsedSec] = useState(0);
+  const sync = () => {
+    const next = Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000));
+    setElapsedSec((prev) => (prev === next ? prev : next));
+  };
   useEffect(() => {
-    setElapsedSec(0);
-  }, [resetKey]);
-  useEffect(() => {
-    const sync = () => {
-      const next = Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000));
-      setElapsedSec((prev) => (prev === next ? prev : next));
-    };
-    sync();
-    if (!active) return;
-    const id = window.setInterval(sync, 500);
-    return () => window.clearInterval(id);
+    if (!document.hidden) sync();
   }, [active, resetKey, shownAt]);
+  useVisibleInterval(sync, 500, active);
   return (
     <span className="tabular text-[13px] font-medium text-muted-foreground" aria-label={ariaLabel}>
       {formatTimer(maxSeconds > 0 ? Math.min(elapsedSec, maxSeconds) : elapsedSec)}

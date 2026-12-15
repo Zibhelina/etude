@@ -1,10 +1,11 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { agentError } from "../common.ts";
 import { command, group, CliError, type Ctx, type FlagSpec } from "../registry.ts";
 import { parseJson, readSource, textInput } from "../input.ts";
 import { isInsideAttachmentDir } from "../../core/agent-guard.ts";
-import { checkDoc, docFromText, isTextFile, sceneFromExcalidraw, normalizeLook, type DocNode, type Note, type NoteLook } from "../../core/notes.ts";
-import { resolveNote, resolveParentId, resolvedPath, updateNote, type NotePatch, type ResolvedNote } from "../../core/note-operations.ts";
+import { checkDoc, docFromText, isTextFile, normalizeLook, type CanvasScene, type DocNode, type Note, type NoteLook } from "../../core/notes.ts";
+import { importDrawing, resolveNote, resolveParentId, resolvedPath, updateNote, type NotePatch, type ResolvedNote } from "../../core/note-operations.ts";
 import { checkDatabase, emptyDatabase, LAYOUTS, PROPERTY_TYPES, STARTERS } from "../../core/database.ts";
 import type { DatabaseAction } from "../../core/database-store.ts";
 import { NOTION_MAX_UPLOAD } from "../../core/notion-types.ts";
@@ -77,11 +78,11 @@ function lookOf(ctx: Ctx, current: NoteLook = {}): Record<string, unknown> | und
   return out;
 }
 
-/** --scene / --scene-file as a canvas scene (inline pictures go into the media). */
-function sceneOf(ctx: Ctx) {
+/** Read the drawing without importing pictures until the note is ready to save. */
+function drawingOf(ctx: Ctx): unknown {
   const raw = ctx.flags.scene === "-" ? ctx.stdin() : ctx.flags.scene ?? (ctx.flags["scene-file"] !== undefined ? readSource(ctx, ctx.flags["scene-file"]) : undefined);
   if (raw === undefined) return undefined;
-  return sceneFromExcalidraw(parseJson(raw, "--scene"), (name, data) => ctx.e.storeMedia(name, data, { dryRun: ctx.dry }));
+  return parseJson(raw, "--scene");
 }
 
 const contentFlags = [
@@ -176,11 +177,12 @@ command({
       if (inFolder) return makeInFolder("file", { content: content ?? "" });
       return ctx.e.notes.create({ title: ctx.args.title, parentId, icon: ctx.flags.icon ?? null, kind: "file", content: content ?? "", look: lookOf(ctx) });
     }
-    const scene = sceneOf(ctx);
-    if (scene !== undefined || ctx.flags.canvas) {
+    const drawing = drawingOf(ctx);
+    if (drawing !== undefined || ctx.flags.canvas) {
       if (docOf(ctx) !== undefined) throw new CliError("a canvas has a drawing, not a body: drop --text/--doc");
-      if (inFolder) return makeInFolder("canvas", { scene });
-      return ctx.e.notes.create({ title: ctx.args.title, parentId, icon: ctx.flags.icon ?? null, kind: "canvas", scene, look: lookOf(ctx) });
+      const create = (scene?: CanvasScene) => inFolder ? makeInFolder("canvas", { scene })
+        : ctx.e.notes.create({ title: ctx.args.title, parentId, icon: ctx.flags.icon ?? null, kind: "canvas", scene, look: lookOf(ctx) });
+      return drawing === undefined ? create() : importDrawing(ctx.e, drawing, ctx.dry, create);
     }
     if (inFolder) return makeInFolder(ctx.flags.folder ? "folder" : "page", ctx.flags.folder ? {} : { doc: docOf(ctx) });
     return ctx.e.notes.create({ title: ctx.args.title, parentId, icon: ctx.flags.icon ?? null, doc: docOf(ctx), look: lookOf(ctx), kind: ctx.flags.folder ? "folder" : "page" });
@@ -200,13 +202,18 @@ command({
     const n = resolveNote(ctx.e, ctx.args.note);
     const doc = docOf(ctx);
     const look = lookOf(ctx, n.look);
-    const scene = sceneOf(ctx);
+    const drawing = drawingOf(ctx);
     const content = contentOf(ctx);
-    if (ctx.flags.title === undefined && ctx.flags.icon === undefined && ctx.flags.kind === undefined && doc === undefined && look === undefined && scene === undefined && content === undefined) throw new CliError("nothing to change: give --title, --icon, --kind, --md, --text, --doc, --scene, --content, --cover, --width, --font or --size");
-    const patch = { title: ctx.flags.title, icon: ctx.flags.icon, doc, look, kind: ctx.flags.kind, scene, content };
-    if (ctx.dry) return { ...n, ...patch };
-    if (isFsId(n.id) && patch.kind !== undefined) throw new CliError("a file on this computer can't change kind in place");
-    return saveNote(ctx, n, { ...patch, look: look === undefined ? undefined : normalizeLook(look) });
+    if (ctx.flags.title === undefined && ctx.flags.icon === undefined && ctx.flags.kind === undefined && doc === undefined && look === undefined && drawing === undefined && content === undefined) throw new CliError("nothing to change: give --title, --icon, --kind, --md, --text, --doc, --scene, --content, --cover, --width, --font or --size");
+    const patch = { title: ctx.flags.title, icon: ctx.flags.icon, doc, look: look === undefined ? undefined : normalizeLook(look), kind: ctx.flags.kind, content };
+    if (drawing === undefined) return saveNote(ctx, n, patch);
+    // A later disk rename can fail independently. Keep the pictures once the file references them.
+    if (isFsId(n.id) && patch.title !== undefined && !ctx.dry) {
+      ctx.e.folders.rename(n.id, patch.title, { dryRun: true });
+      importDrawing(ctx.e, drawing, false, scene => saveNote(ctx, n, { ...patch, title: undefined, scene }));
+      return ctx.e.folders.rename(n.id, patch.title);
+    }
+    return importDrawing(ctx.e, drawing, ctx.dry, scene => saveNote(ctx, n, { ...patch, scene }));
   },
 });
 
@@ -290,6 +297,26 @@ const pageOf = (ctx: Ctx) => {
   if (n.kind !== "page") throw new CliError(`"${n.title}" is a ${n.kind}; blocks are what pages are made of`);
   return n;
 };
+
+command({
+  name: "note lecture",
+  summary: "Send a transcript on stdin to the configured AI model and return editable lecture blocks for note append --json.",
+  flags: [
+    { name: "visuals", type: "boolean", description: "Include an Etudim diagram where useful." },
+    { name: "visuals-only", type: "boolean", description: "Request a diagram without written notes." },
+  ],
+  examples: ["etude note lecture --visuals < transcript.txt"],
+  output: "{ blocks, warnings }",
+  async run(ctx) {
+    const { agentFor } = await import("../../core/agent.ts");
+    const visualsOnly = !!ctx.flags["visuals-only"];
+    try {
+      return await agentFor(ctx.e).lecture(ctx.stdin(), { summary: !visualsOnly, visuals: visualsOnly || !!ctx.flags.visuals });
+    } catch (error) {
+      throw agentError(error);
+    }
+  },
+});
 
 command({
   name: "note append",
@@ -689,8 +716,9 @@ command({
     const canvases: string[] = [];
     for (const d of drawings) {
       if (!existsSync(d)) throw new CliError(`no such file: ${d}`, "not_found");
-      const scene = sceneFromExcalidraw(parseJson(readFileSync(d, "utf8"), basename(d)), (name, data) => ctx.e.storeMedia(name, data, { dryRun: ctx.dry }));
-      canvases.push(ctx.e.notes.create({ title: basename(d).replace(/\.excalidraw(\.json)?$/i, ""), parentId: parentFor(), kind: "canvas", scene }).id);
+      const raw = parseJson(readFileSync(d, "utf8"), basename(d));
+      const title = basename(d).replace(/\.excalidraw(\.json)?$/i, "");
+      canvases.push(importDrawing(ctx.e, raw, ctx.dry, scene => ctx.e.notes.create({ title, parentId: parentFor(), kind: "canvas", scene }).id));
     }
     if (!paths.length) return { pages: 0, folders: 0, files: 0, links: 0, unresolved: 0, pdfs: 0, root: null, ids: [], media: 0, canvases };
     for (const p of paths) {

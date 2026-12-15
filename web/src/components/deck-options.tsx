@@ -71,6 +71,24 @@ export function formatDeadline(iso: string): string {
   return fmtDateTime(iso, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+// Older collections can contain unvalidated scheduler display values.
+function displayScheduler(s: SchedulerSummary): SchedulerSummary {
+  const text = (value: unknown) => typeof value === "string" ? value : undefined;
+  return {
+    ...s,
+    name: text(s.name) || s.id,
+    description: text(s.description) ?? "",
+    options: Array.isArray(s.options) ? s.options.filter(o => text(o?.name)).map(o => ({
+      ...o,
+      label: text(o.label),
+      description: text(o.description),
+      suffix: text(o.suffix),
+      min: Number.isFinite(o.min) ? o.min : undefined,
+      max: Number.isFinite(o.max) ? o.max : undefined,
+    })) : [],
+  };
+}
+
 export function DeckOptions({ deck, decks, presets, onChanged, renderInstructions }: {
   deck: DeckFull;
   decks: DeckNode[];
@@ -88,7 +106,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
   const [confirmPresetSave, setConfirmPresetSave] = useState(false);
   const [schedulers, setSchedulers] = useState<SchedulerSummary[]>([]);
   useEffect(() => {
-    api.schedulers().then(setSchedulers).catch(() => {});
+    api.schedulers().then(rows => setSchedulers(rows.map(displayScheduler))).catch(() => {});
   }, []);
   const [faces, setFaces] = useState<DeckFace[]>([]);
   useEffect(() => {
@@ -411,7 +429,8 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
         )}
         {!fsrs &&
           (current?.options ?? []).map((o) => {
-            const v = o.name in schedOpts ? schedOpts[o.name] : o.default;
+            const raw = Object.hasOwn(schedOpts, o.name) ? schedOpts[o.name] : o.default;
+            const v = typeof raw === "object" ? undefined : raw;
             const put = (x: unknown) => set("schedulerOptions", { ...schedOpts, [o.name]: x });
             return (
               <SettingRow
@@ -433,7 +452,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
                 {o.kind === "boolean" ? (
                   <Switch checked={v === true} onCheckedChange={put} aria-label={o.label ?? o.name} />
                 ) : o.kind === "number" ? (
-                  <NumberField value={Number(v ?? 0)} min={o.min} max={o.max} onChange={put} suffix={o.suffix} ariaLabel={o.label ?? o.name} />
+                  <NumberField value={Number.isFinite(Number(v)) ? Number(v) : 0} min={o.min} max={o.max} onChange={put} suffix={o.suffix} ariaLabel={o.label ?? o.name} />
                 ) : (
                   <Input value={String(v ?? "")} onChange={(e) => put(e.target.value)} aria-label={o.label ?? o.name} className="h-10" />
                 )}

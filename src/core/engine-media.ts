@@ -16,11 +16,9 @@ import { deckParts } from "./util.ts";
 export interface MediaHost {
   db: Db;
   mediaDir: string;
-  upsertItem(input: { id: string; type: string; deck: string; fields: Record<string, unknown>; tags?: string[]; source?: string }): "created" | "updated" | "unchanged";
+  writeItem(input: { id: string; type: string; deck: string; fields: Record<string, unknown>; tags?: string[]; source?: string }, opts: { createOnly: boolean }): "created" | "updated" | "unchanged";
   mediaMentions(needles: string[], look: (text: string) => void): boolean;
 }
-
-class DryRun extends Error {}
 
 /** A media file's bytes ("files/<sha>.<ext>"), or null when it isn't here or the path leaves the media folder. */
 export function readMediaFile(mediaDir: string, file: string): Uint8Array | null {
@@ -29,8 +27,8 @@ export function readMediaFile(mediaDir: string, file: string): Uint8Array | null
   return readFileSync(full);
 }
 
-/** Copies media into the collection. Identical content shares one file. */
-export function storeMedia(mediaDir: string, name: string, data: Uint8Array, opts: { dryRun?: boolean; attachment?: boolean } = {}) {
+/** Validate and address bytes without touching the filesystem. */
+export function planMedia(name: string, data: Uint8Array, opts: { attachment?: boolean } = {}) {
   if (typeof name !== "string" || !name.trim()) throw new EtudeError("a media filename is required");
   const type = mediaType(name) ?? (opts.attachment ? {
     mime: "application/octet-stream", kind: "document" as const,
@@ -41,6 +39,12 @@ export function storeMedia(mediaDir: string, name: string, data: Uint8Array, opt
   if (data.byteLength > MAX_MEDIA_BYTES) throw new EtudeError("media files must be 100 MiB or smaller");
   const hash = createHash("sha256").update(data).digest("hex");
   const file = `files/${hash}${type.extension}`;
+  return { type, hash, file };
+}
+
+/** Copies media into the collection. Identical content shares one file. */
+export function storeMedia(mediaDir: string, name: string, data: Uint8Array, opts: { dryRun?: boolean; attachment?: boolean } = {}) {
+  const { type, hash, file } = planMedia(name, data, opts);
   const path = join(mediaDir, file);
   const created = !existsSync(path);
   if (created && !opts.dryRun) {
@@ -113,7 +117,7 @@ export function addOcclusion(
   } else {
     const local = readLocalMedia(image);
     if (mediaType(local.path)?.kind !== "image") throw new EtudeError("the occlusion image must be an image file");
-    media = storeMedia(host.mediaDir, basename(local.path), local.data, opts);
+    media = storeMedia(host.mediaDir, basename(local.path), local.data, { dryRun: true });
     url = media.url;
     bytes = local.data;
   }
@@ -130,22 +134,18 @@ export function addOcclusion(
   if (input.extra) fields.extra = input.extra;
   const id = input.id || `${deckParts(input.deck).map((p) => p.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")).filter(Boolean).join(".") || "occlusion"}.io-${createHash("sha256").update(url).digest("hex").slice(0, 8)}`;
   const item = { id, type: "occlusion", deck: input.deck, fields, tags: input.tags ?? [], source: input.source ?? "" };
-  let result: "created" | "updated" | "unchanged" = "created";
-  let cards: { face: string; label: string }[] = [];
   const run = () => {
-    const exists = !!host.db.get("SELECT 1 FROM items WHERE id = ?", id);
-    result = host.upsertItem(item);
-    if (exists && result === "updated" && !input.upsert) throw new EtudeError(`item "${id}" already exists with different content; pass upsert to update it`, 409);
-    cards = host.db.all<{ face: string }>("SELECT face FROM cards WHERE item_id = ? ORDER BY id", id).map((c) => ({ face: c.face, label: boxes.filter((b) => (b.group || b.id) === c.face).map((b) => b.label).filter(Boolean).join(" / ") }));
+    // ensureDeck runs before the item comparison. A conflict must not create a different destination.
+    if (!input.upsert && host.db.get(
+      "SELECT 1 FROM items i JOIN decks d ON d.id=i.deck_id WHERE i.id=? AND d.name <> ? COLLATE NOCASE",
+      id, deckParts(input.deck).join("::"),
+    )) throw new EtudeError(`item "${id}" already exists with different content; pass upsert to update it`, 409);
+    const result = host.writeItem(item, { createOnly: !input.upsert });
+    const cards = host.db.all<{ face: string }>("SELECT face FROM cards WHERE item_id = ? ORDER BY id", id).map((c) => ({ face: c.face, label: boxes.filter((b) => (b.group || b.id) === c.face).map((b) => b.label).filter(Boolean).join(" / ") }));
+    if (media && !opts.dryRun) media = storeMedia(host.mediaDir, media.name, bytes);
+    return { result, cards };
   };
-  try {
-    host.db.tx(() => {
-      run();
-      if (opts.dryRun) throw new DryRun();
-    });
-  } catch (e) {
-    if (!(e instanceof DryRun)) throw e;
-  }
+  const { result, cards } = opts.dryRun ? host.db.dryRunTx(run) : host.db.tx(run);
   return { result, id, image: url, media: media ? { file: media.file, bytes: media.bytes, created: media.created } : null, boxes, cards, selfGraded: cards.filter((c) => !c.label).map((c) => c.face), dryRun: !!opts.dryRun };
 }
 
@@ -248,10 +248,14 @@ export function deleteUnusedMedia(host: MediaHost): { files: number; bytes: numb
   return { files: doomed.length, bytes: doomed.reduce((n, f) => n + f.bytes, 0) };
 }
 
+function hasImage(value: unknown): value is { image: string } {
+  return value !== null && typeof value === "object" && "image" in value && typeof value.image === "string";
+}
+
 /** Drawings go to disk next to the database, not into it. */
 export function storeAnswerMedia(mediaDir: string, answer: unknown, cardId: number): unknown {
-  if (answer && typeof answer === "object" && typeof (answer as any).image === "string") {
-    const img = (answer as any).image as string;
+  if (hasImage(answer)) {
+    const img = answer.image;
     if (img.startsWith("data:image/png;base64,")) {
       const b64 = img.slice("data:image/png;base64,".length);
       const buf = Buffer.from(b64, "base64");
@@ -260,7 +264,7 @@ export function storeAnswerMedia(mediaDir: string, answer: unknown, cardId: numb
       mkdirSync(join(mediaDir, "answers"), { recursive: true });
       const name = `answers/${cardId}-${Date.now()}-${randomBytes(4).toString("hex")}.png`;
       writeFileSync(join(mediaDir, name), buf);
-      return { ...(answer as object), image: `media:${name}` };
+      return { ...answer, image: `media:${name}` };
     }
     if (img.startsWith("media:")) {
       const rel = img.slice(6);
@@ -278,14 +282,14 @@ export function storeAnswerMedia(mediaDir: string, answer: unknown, cardId: numb
 
 /** Restores a stored drawing answer back into a data URL, stripping the field if missing or invalid. */
 export function loadAnswerMedia(mediaDir: string, stored: unknown): unknown {
-  if (stored && typeof stored === "object" && typeof (stored as any).image === "string" && (stored as any).image.startsWith("media:")) {
-    const rel = (stored as any).image.slice(6);
+  if (hasImage(stored) && stored.image.startsWith("media:")) {
+    const rel = stored.image.slice(6);
     const buf = /^answers\/[A-Za-z0-9_-]+\.png$/.test(rel) ? readMediaFile(mediaDir, rel) : null;
     if (!buf) {
-      const { image: _image, ...rest } = stored as Record<string, unknown>;
+      const { image: _image, ...rest } = stored;
       return rest;
     }
-    return { ...(stored as object), image: "data:image/png;base64," + Buffer.from(buf).toString("base64") };
+    return { ...stored, image: "data:image/png;base64," + Buffer.from(buf).toString("base64") };
   }
   return stored;
 }

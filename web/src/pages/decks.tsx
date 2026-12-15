@@ -1,3 +1,4 @@
+import { Action, PageTitle } from "@/components/ui/workspace";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, Eye } from "lucide-react";
 import { toast } from "sonner";
@@ -135,8 +136,6 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
     if (parent && collapsed.has(parent)) toggle(parent);
     await moveDeck(all, name, parent, index, (n) => after(focus ? n : undefined));
   };
-  const placeRef = useRef(place);
-  placeRef.current = place;
 
   /** Where a drop at y would put `name`, using pre-captured row rects so hit-testing triggers zero DOM reads per move. */
   const dropAtCached = (
@@ -176,6 +175,9 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
     return drop.kind === "into" || drop.index === childrenOf(all, drop.parent).indexOf(name);
   };
   const blocked = (name: string, drop: Drop) => drop.parent !== parentOf(name) && clashes(all, name, drop.parent);
+  const dragActions = { dropAtCached, isNoop, blocked, place };
+  const actionsRef = useRef(dragActions);
+  actionsRef.current = dragActions;
   const dragStatus = drag?.drop && !isNoop(drag.name, drag.drop) ? { name: drag.name, drop: drag.drop } : null;
   const dragStatusPresence = usePresence(Boolean(dragStatus), EXIT_MS.bar);
   const shownDragStatus = useRetainedValue(dragStatus, dragStatusPresence.mounted);
@@ -200,49 +202,78 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
     const previousSelection = document.body.style.userSelect;
     document.body.style.userSelect = "none";
 
-    const zoom = listRef.current ? cssZoom(listRef.current) : 1;
+    const list = listRef.current!;
+    let scroller = list.parentElement;
+    while (scroller && !/^(auto|scroll)$/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    const scrollTop = () => window.scrollY + (scroller?.scrollTop ?? 0);
+    let zoom = cssZoom(list);
+    let bounds = list.getBoundingClientRect();
+    let startScrollTop = scrollTop();
     let captured = visible;
     let others: typeof visible = [];
     let sourceTop = 0, sourceBottom = 0;
     let rects: { top: number; bottom: number }[] = [];
     const captureRects = () => {
       captured = visibleRef.current;
-      const lifted = captured.filter((d) => d.name === name || d.name.startsWith(name + "::"));
-      sourceTop = rows.current.get(name)?.getBoundingClientRect().top ?? 0;
-      sourceBottom = rows.current.get(lifted.at(-1)?.name ?? name)?.getBoundingClientRect().bottom ?? 0;
-      others = captured.filter((d) => !(d.name === name || d.name.startsWith(name + "::")));
-      rects = others.map((d) => {
-        const el = rows.current.get(d.name);
-        if (!el) return { top: 0, bottom: 0 };
-        const r = el.getBoundingClientRect();
-        return { top: r.top, bottom: r.bottom };
-      });
+      others = [];
+      rects = [];
+      for (const d of captured) {
+        const rect = rows.current.get(d.name)?.getBoundingClientRect();
+        if (!rect) continue;
+        if (d.name === name || d.name.startsWith(name + "::")) {
+          if (d.name === name) sourceTop = rect.top;
+          sourceBottom = rect.bottom;
+        } else {
+          others.push(d);
+          rects.push(rect);
+        }
+      }
     };
     captureRects();
-    // The dragged subtree stays in flow. Its own last child isn't an append-to-root target.
-    const hitTest = (y: number) => y >= sourceTop && y <= sourceBottom ? null : dropAtCached(name, y, others, rects);
+    // Translate the pointer into the captured coordinate system. The list also tracks outer pane scrolls.
+    let windowScrolled = false;
+    let layerOffset = 0;
+    const hitTest = (y: number) => {
+      const live = list.getBoundingClientRect();
+      const next = visibleRef.current;
+      const changed = captured !== next && (captured.length !== next.length ||
+        captured.some((d, i) => d.name !== next[i].name || d.id !== next[i].id));
+      captured = next;
+      if (changed || live.width !== bounds.width || live.height !== bounds.height) {
+        bounds = live;
+        zoom = cssZoom(list);
+        startScrollTop = scrollTop();
+        captureRects();
+        layerOffset = 0;
+      }
+      const delta = bounds.top - live.top || (scrollTop() - startScrollTop) * zoom || layerOffset;
+      const point = y + delta;
+      if (point >= sourceTop && point <= sourceBottom) return null;
+      const hit = actionsRef.current.dropAtCached(name, point, others, rects);
+      return hit && { ...hit, y: hit.y - delta };
+    };
 
     let drop: Drop | null = null;
     let lastY = y0;
     let lastX = x0;
-    let dirtyRects = false;
     let rafId = 0;
 
     dragPosRef.current = { x: x0 / zoom, y: y0 / zoom };
 
     const flush = () => {
       rafId = 0;
-      if (dirtyRects || captured !== visibleRef.current) {
-        dirtyRects = false;
-        captureRects();
+      // A boxless list has no viewport origin. Anchor it to the lifted subtree on outer scroll.
+      if (windowScrolled && !bounds.height && scrollTop() === startScrollTop) {
+        layerOffset = sourceTop - (rows.current.get(name)?.getBoundingClientRect().top ?? sourceTop);
       }
+      windowScrolled = false;
+      const nextDrop = hitTest(lastY);
       const pill = dragPillRef.current;
       if (pill) {
         pill.style.left = `${lastX / zoom}px`;
         pill.style.top = `${lastY / zoom}px`;
       }
       dragPosRef.current = { x: lastX / zoom, y: lastY / zoom };
-      const nextDrop = hitTest(lastY);
       if (!sameDrop(drop, nextDrop)) {
         drop = nextDrop;
         setDrag((prev) => (prev ? { name: prev.name, drop: nextDrop } : prev));
@@ -259,8 +290,8 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
       lastX = ev.clientX;
       schedule();
     };
-    const onScroll = () => {
-      dirtyRects = true;
+    const onScroll = (ev: Event) => {
+      windowScrolled ||= ev.target === window;
       schedule();
     };
     // Near the top or bottom edge the page scrolls, so a deck can travel the whole list.
@@ -268,8 +299,8 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
       const edge = 72, h = innerHeight;
       const v = lastY < edge ? -Math.ceil((edge - lastY) / 4) : lastY > h - edge ? Math.ceil((lastY - (h - edge)) / 4) : 0;
       if (v) {
-        scrollBy(0, v);
-        dirtyRects = true;
+        if (scroller) scroller.scrollTop += v;
+        else window.scrollBy(0, v);
         schedule();
       }
     }, 16);
@@ -292,13 +323,11 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
       if (ev.pointerId !== e.pointerId) return;
       cleanup();
       // Pointerup can precede the scheduled frame or follow a hover expansion.
-      if (ev.clientY !== y0 || drop) {
-        captureRects();
-        drop = hitTest(ev.clientY);
-      }
+      drop = hitTest(ev.clientY);
       setDrag(null);
-      if (drop && !isNoop(name, drop) && !blocked(name, drop)) placeRef.current(name, drop.parent, drop.index);
-      else if (drop && blocked(name, drop)) {
+      const actions = actionsRef.current;
+      if (drop && !actions.isNoop(name, drop) && !actions.blocked(name, drop)) actions.place(name, drop.parent, drop.index);
+      else if (drop && actions.blocked(name, drop)) {
         toast.error(
           drop.parent
             ? t("decks.list.clashInParentToast", { parent: leafOf(drop.parent), name: leafOf(name) })
@@ -362,7 +391,7 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   ];
 
   return (
-    <Page className="flex max-w-[52rem] @container flex-col min-h-[calc(100dvh-3rem)]">
+    <Page className="ui-page flex max-w-[52rem] @container flex-col min-h-[calc(100dvh-3rem)]">
       <LibraryHeader onImport={reload} onNew={() => setCreating(true)} hasDecks={!!decks?.length} />
       <FlashcardsSubpageStrip />
       {composer}
@@ -548,17 +577,16 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
 function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(): void; hasDecks: boolean }) {
   const { t } = useI18n();
   const pick = useImportPicker(onImport);
-  const action = "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium transition-colors hover:bg-accent hover:text-foreground";
   return (
     <header className="mb-2.5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="lib-title text-[2rem] leading-tight font-bold">{t("decks.common.decks")}</h1>
+      <PageTitle>{t("decks.common.decks")}</PageTitle>
       {hasDecks && (
         <div className="flex items-center gap-1">
-          <button className={cn(action, "text-muted-foreground")} onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
+          <Action variant="ghost" icon onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
             <Search className="size-4" />
-          </button>
-          <button onClick={pick} className={cn(action, "text-muted-foreground")} title={t("decks.common.import")}><Upload className="size-4" /><span className="sr-only @md:not-sr-only">{t("decks.common.import")}</span></button>
-          <button onClick={onNew} className={cn(action, "ml-1 border border-border px-2.5")} title={t("decks.common.newDeck")}><Plus className="size-4" /><span className="sr-only @xs:not-sr-only">{t("decks.common.newDeck")}</span></button>
+          </Action>
+          <Action onClick={pick} variant="ghost" title={t("decks.common.import")}><Upload className="size-4" /><span className="sr-only @md:not-sr-only">{t("decks.common.import")}</span></Action>
+          <Action onClick={onNew} variant="outline" className="ml-1" title={t("decks.common.newDeck")}><Plus className="size-4" /><span className="sr-only @xs:not-sr-only">{t("decks.common.newDeck")}</span></Action>
         </div>
       )}
     </header>

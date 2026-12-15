@@ -77,21 +77,35 @@ const privateInputs = [
   "connect ECONNREFUSED 192.0.2.12:443",
   "/tmp/Example Team/src/PrivateClient/ProjectNotes.ts:12:3",
   "file:///scratch/src/PrivateClient/ProjectNotes.ts:2:4",
+  "cannot open Course Notes — Week 1.pdf",
+  "cannot open Course Notes @ Home.pdf",
+  "cannot open Course Notes (1).mov",
   "cannot open Course Notes.pdf",
   "cannot open Course Notes (1).pdf",
   "cannot open Course Notes (Final).pdf",
   "cannot open Course Notes & Results.pdf",
   "cannot open Course's Notes, [#2] + A-B.pdf",
 ];
+const filenameInputs = [
+  "File: Sample Seminar — Week 1.mov", "cannot open Example Notes.資料",
+  "Error reading Course Notes — Week 1.pdf", "Sample Seminar @ Home (1) & More.資料",
+  "Lecture on Reading Notes — Week 1.mov", "Sample Seminar Team@Home.mov", "Example Notes.資料:1:2",
+];
+const filenameOutputs = ["File: <path>", "cannot open <path>", "Error reading <path>", "<path>", "<path>", "<path>", "<path>:1:2"];
 const cleanInputs = [
   "getaddrinfo ENOTFOUND <host>",
   "connect ECONNREFUSED <host>",
   "<path>:12:3",
   "<path>:2:4",
-  ...Array(5).fill("cannot open <path>"),
+  ...Array(8).fill("cannot open <path>"),
 ];
 
 test("redaction keeps only rooted app modules and removes network identifiers", () => {
+  assert.deepEqual(filenameInputs.map((text) => scrub(text)), filenameOutputs);
+  for (const action of ["opening", "writing", "loading", "saving", "parsing", "removing", "deleting", "failed to export"]) {
+    assert.equal(scrub(action + " Example Notes — (1) & @ Home.資料"), action + " <path>");
+    assert.equal(scrub(action + " src/core/engine.ts:1:2"), action + " src/core/engine.ts:1:2");
+  }
   assert.deepEqual(privateInputs.map((text) => scrub(text)), cleanInputs);
   const module = new URL("../src/core/engine.ts", import.meta.url);
   assert.equal(scrub(fileURLToPath(module) + ":1:2"), "src/core/engine.ts:1:2");
@@ -99,8 +113,17 @@ test("redaction keeps only rooted app modules and removes network identifiers", 
     assert.equal(scrub(path), "<path>");
   }
   for (const host of ["[2001:db8::1]:443", "2001:db8::2", "::1", "192.0.2.12:443"]) assert.equal(scrub(host), "<host>");
+  assert.equal(scrub("connect 192.0.2.12:443"), "connect <host>");
   for (const key of ["EAI_AGAIN", "ECONNRESET", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH", "getaddrinfo", "connect", "host", "hostname"]) {
     assert.equal(scrub(key + " lab-machine:80"), key + " <host>");
+  }
+  for (const action of ["failed to read", "ENOENT:", "EACCES: permission denied, open"]) {
+    for (const file of ["Course Notes – @ # & (1).a", "Course Notes — Week 1.1234567890", "'Course Notes @ Home.mov'", "Course Notes @ Home/Week 1.mov"]) {
+      assert.doesNotMatch(scrub(action + " " + file), /Course|Notes|Home|Week/);
+    }
+  }
+  for (const location of ["src/core/engine.ts", "web/src/page.tsx", "assets/index-abc123.js"]) {
+    assert.equal(scrub("failed to read " + location), "failed to read " + location);
   }
   assert.equal(scrub("cannot open Cours privé.pdf"), "cannot open <path>");
   assert.equal(scrub("Course Notes (Final) & Results.pdf"), "<path>");
@@ -116,7 +139,7 @@ test("telemetry: fingerprints ignore line numbers, build hashes and numbers in t
   assert.notEqual(a, fingerprint("react", "TypeError: x[3] is undefined", "at f (index.js:1:1)"));
 });
 
-test("telemetry: off under tests, with ETUDE_TELEMETRY=0, and in an automated browser unless forced", async () => {
+test("telemetry: off under tests, with ETUDE_TELEMETRY=0, and in an automated browser unless forced", async ctx => {
   assert.equal(telemetryAllowed({ NODE_TEST_CONTEXT: "child" }), false);
   assert.equal(telemetryAllowed({ NODE_TEST_CONTEXT: "child", ETUDE_TELEMETRY: "1" }), true);
   assert.equal(telemetryAllowed({ ETUDE_TELEMETRY: "0" }), false);
@@ -124,6 +147,11 @@ test("telemetry: off under tests, with ETUDE_TELEMETRY=0, and in an automated br
   assert.equal(telemetryAllowed({}), true);
   assert.equal(telemetryAllowed({}, true), false);
   assert.equal(telemetryAllowed({ ETUDE_TELEMETRY: "1" }, true), true);
+  // The in-process runner does not set the test child environment.
+  if (process.execArgv.includes("--test-isolation=none") && process.env.NODE_TEST_CONTEXT === undefined) {
+    process.env.NODE_TEST_CONTEXT = "child";
+    ctx.after(() => { delete process.env.NODE_TEST_CONTEXT; });
+  }
   // In this test process nothing is active, started or not.
   const e = await open(home());
   assert.equal(telemetryFor(e).report({ kind: "x", message: "boom" }), false);
@@ -492,18 +520,83 @@ test("three overlapping flushes submit two increments exactly once", async (ctx)
   });
 });
 
-test("serialized reports remove private locations from both new and previously queued messages and stacks", async (ctx) => {
+const operands = [
+  ["cannot open Sample Seminar.📒", "cannot open <path>"],
+  ["File: Course Notes._draft", "File: <path>"],
+  ["File: Research Notes.研究_記録", "File: <path>"],
+  ["Failed to upload Example Notes.資料 (too large)", "Failed to upload <path> (too large)"],
+  ["Course Notes.資料 could not be loaded", "<path> could not be loaded"],
+  ["Lecture on Reading Comprehension.pdf is missing", "<path> is missing"],
+  ["Saving Report — Draft.📝 failed", "Saving <path> failed"],
+  ["Notes._bak at src/core/notes.ts:42:3", "<path> at src/core/notes.ts:42:3"],
+  ["Error opening Sample Seminar — permission denied", "Error opening <path> — permission denied"],
+  ["ENOENT: Example Notes; File: Draft", "ENOENT: <path>; File: <path>"],
+  ["cannot read Sample Seminar at assets/index-ab12.js:1:2", "cannot read <path> at assets/index-ab12.js:1:2"],
+  ["File: Notes.📒 (web/src/view.tsx:8:9)", "File: <path> (web/src/view.tsx:8:9)"],
+  ["ENOENT: no such file or directory, open Example Notes", "ENOENT: <path>, open <path>"],
+  ["at load (Sample Seminar.資料:1:2)", "at load (<path>:1:2)"],
+  ["Saving Draft — Week 1.📒 was interrupted at Object.save (desktop/app.ts:1:2)", "Saving <path> was interrupted at Object.save (desktop/app.ts:1:2)"],
+  ["File:Course Notes.📒", "File:<path>"],
+  ["EACCES:Sample Seminar", "EACCES:<path>"],
+  ["Report: Course Notes.資料 could not be loaded", "<path> could not be loaded"],
+  ["Error: Lecture on Host Names._draft is missing", "Error: <path> is missing"],
+];
+const punctuated = [
+  ["Sample Draft, Reading Notes.📚 is missing", "<path> is missing"],
+  ["Sample Draft; Winter.研究", "<path>"],
+  ["Reading, Writing and Arithmetic.pdf", "<path>"],
+  ["Sample Draft; Opening (Part 2) — Reading._記録:5:2", "<path>:5:2"],
+  ["cannot open Sample Draft, Writing (Final); Opening.📚 at src/core/engine.ts:1:2", "cannot open <path> at src/core/engine.ts:1:2"],
+  ["Reading; Writing, Opening — Notes._bak at render (web/src/view.tsx:3:9)", "<path> at render (web/src/view.tsx:3:9)"],
+  ["at load (Sample Draft; Reading.資料:5:2)", "at load (<path>:5:2)"],
+  ["File: Draft, Opening.🗂️ is missing at assets/index-ab12.js:1:2", "File: <path> is missing at assets/index-ab12.js:1:2"],
+  ["at load (/scratch/Sample Draft; Winter.研究:1:2)", "at load (<path>:1:2)"],
+  ["C:\\SampleClass\\Draft, Reading Notes.📚 is missing", "<path> is missing"],
+];
+const privateTitles = [
+  ["Sample Draft; Winter (1.2.3.4).研究", "<path>"],
+  ["File: Sample Draft; Winter <Final>.研究", "File: <path>"],
+  ["Sample Draft/Reading Notes.研究", "<path>"],
+  ["Sample Draft/Reading Notes", "<path>"],
+  ["Sample Draft (1.2.3.4)/Reading Notes", "<path>"],
+  ["at load (Sample Draft\\Reading Notes (1.2.3.4).📒:3:5)", "at load (<path>:3:5)"],
+  ["Sample <Final>, Reading Notes (v1.2.3.4)._記録 at src/core/notes.ts:4:5", "<path> at src/core/notes.ts:4:5"],
+  ["Saving Sample Folder/Opening <Final>; Winter.🗂️ at render (web/src/view.tsx:3:9)", "Saving <path> at render (web/src/view.tsx:3:9)"],
+  ["File: Sample <host>; Draft (1.2.3.4).📒 at desktop/app.ts:1:2", "File: <path> at desktop/app.ts:1:2"],
+  ["Sample Team/Reading, Writing <Final>._backup at assets/index-ab12.js:1:2", "<path> at assets/index-ab12.js:1:2"],
+];
+const dottedTitles = [
+  ["File: Sample Folder/Reading Notes <Final> (1.2.3.4) Winter Project at src/core/engine.ts:1:2", "File: <path> at src/core/engine.ts:1:2"],
+  ["Sample Draft/Reading v1.2 Final Notes", "<path>"],
+  ["Saving Sample (1.2.3.4) — 冬の計画 at render (web/src/view.tsx:3:9)", "Saving <path> at render (web/src/view.tsx:3:9)"],
+  ["Sample v1.2; Winter (Final) Notes at desktop/app.ts:1:2", "<path> at desktop/app.ts:1:2"],
+  ["at load (Sample Draft\\Reading v1.2 (Final) Notes:3:5)", "at load (<path>:3:5)"],
+  ["Sample Folder/Notes (1.2.3.4) Winter Project is missing", "<path> is missing"],
+  ["File: Sample (Winter) <Final> Project at src/core/engine.ts:1:2", "File: <path> at src/core/engine.ts:1:2"],
+  ["Saving <Final> Winter, Project — Part 1 (web/src/view.tsx:1:2)", "Saving <path> (web/src/view.tsx:1:2)"],
+];
+const redactionCases = [[privateInputs, cleanInputs], [filenameInputs, filenameOutputs],
+  ...[operands.slice(0, 6), operands.slice(6, 11), operands.slice(11, 15), operands.slice(15), punctuated.slice(0, 4), punctuated.slice(4), privateTitles.slice(0, 6), privateTitles.slice(6), dottedTitles].map((cases) => [cases.map(([input]) => input), cases.map(([, output]) => output)]),
+];
+
+test("file operands and adjacent app frames survive repeated scrubbing", () => {
+  for (const [input, output] of [...operands, ...punctuated, ...privateTitles, ...dottedTitles]) {
+    assert.equal(scrub(input), output, input);
+    assert.equal(scrub(output), output);
+  }
+});
+for (const [inputs, outputs] of redactionCases) test(`serialized reports remove private locations from both new and previously queued messages and stacks (${inputs.length} cases)`, async (ctx) => {
   const { file, e } = await queuedCollection(ctx);
   await withEnv("1", async () => {
     const bodies: string[] = [];
-    const message = ["read ~/Documents/SampleClass/StudyPlan.md:2:4 via https://fixture.example.test/app.js:2:4", ...privateInputs].join("\n");
+    const message = ["read ~/Documents/SampleClass/StudyPlan.md:2:4 via https://fixture.example.test/app.js:2:4", ...inputs].join("\n");
     const stack = [
       "at open (file:///scratch/SampleClass/StudyPlan.md:2:4)",
       "at copy (C:\\SampleClass\\StudyPlan.md:1:2)",
       "at load (/SampleClass/StudyPlan.md:2:4)",
       "fetch@wss://fixture.example.test/app.js:2:4",
       "at render (web/src/view.tsx:8:9)",
-      ...privateInputs,
+      ...inputs,
     ].join("\n");
     writeFileSync(file, JSON.stringify({ errors: [{ kind: "legacy", message, stack, at: Date.now(), count: 1, version: "1", platform: "web", os: "Linux" }] }));
     const t = startTelemetry(e, { fetch: async (_, init) => {
@@ -511,16 +604,16 @@ test("serialized reports remove private locations from both new and previously q
       return { status: 200 };
     } });
     const migrated = JSON.parse(readFileSync(file, "utf8")).errors[0];
-    for (const field of [migrated.message, migrated.stack]) assert.ok(field.endsWith(cleanInputs.join("\n")), field);
+    for (const field of [migrated.message, migrated.stack]) assert.ok(field.endsWith(outputs.join("\n")), field);
     assert.ok(t.report({ kind: "error", message, stack }));
     assert.equal((await t.flush()).sentErrors, 2);
     assert.equal(bodies.length, 2);
     for (const body of bodies) {
-      assert.doesNotMatch(body, /Documents|SampleClass|StudyPlan|fixture|example\.test|app\.js|scratch/i);
+      assert.doesNotMatch(body, /Sample Seminar|Example Notes|資料|Course Notes|Week 1|Documents|SampleClass|StudyPlan|fixture|example\.test|app\.js|scratch/i);
       assert.match(body, /<path>:2:4/);
       assert.match(body, /<url>:2:4/);
       const [report] = JSON.parse(body).errors;
-      for (const field of [report.message, report.stack]) assert.ok(field.endsWith(cleanInputs.join("\n")), field);
+      for (const field of [report.message, report.stack]) assert.ok(field.endsWith(outputs.join("\n")), field);
       assert.match(body, /render \(web\/src\/view\.tsx:8:9\)/);
     }
   });
@@ -553,7 +646,7 @@ test("a running app observes a separate CLI opt-out even if usage is re-enabled 
   });
 });
 
-test("browser reports are scrubbed before crossing the local API boundary", async () => {
+for (const [inputs, outputs] of redactionCases) test(`browser reports are scrubbed before crossing the local API boundary (${inputs.length} cases)`, async () => {
   const bundle = await rolldown({
     input: fileURLToPath(new URL("../web/src/lib/telemetry.ts", import.meta.url)),
     external: ["react", "@/lib/api"],
@@ -568,12 +661,12 @@ test("browser reports are scrubbed before crossing the local API boundary", asyn
     };
     const exports = {} as { reportError(kind: string, error: Error): void };
     new Function("exports", "require", "navigator", output[0].code)(exports, () => ({ api }), {});
-    const error = new Error(["failed to load file:///SampleClass/StudyPlan.md", ...privateInputs].join("\n"));
-    error.stack = ["at view (https://fixture.example.test/app.js:2:4)", ...privateInputs].join("\n");
+    const error = new Error(["failed to load file:///SampleClass/StudyPlan.md", ...inputs].join("\n"));
+    error.stack = ["at view (https://fixture.example.test/app.js:2:4)", ...inputs].join("\n");
     exports.reportError("window.error", error);
     const body = await sent.promise;
-    for (const field of [JSON.parse(body).message, JSON.parse(body).stack]) assert.ok(field.endsWith(cleanInputs.join("\n")), field);
-    assert.doesNotMatch(body, /SampleClass|StudyPlan|fixture|example\.test|app\.js/);
+    for (const field of [JSON.parse(body).message, JSON.parse(body).stack]) assert.ok(field.endsWith(outputs.join("\n")), field);
+    assert.doesNotMatch(body, /Sample Seminar|Example Notes|資料|Course Notes|Week 1|SampleClass|StudyPlan|fixture|example\.test|app\.js/);
     assert.match(body, /<url>:2:4/);
     assert.match(body, /<path>/);
 

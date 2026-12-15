@@ -13,6 +13,7 @@ import { EtudeError } from "./errors.ts";
 import type { CardTypeDef, Deck, Item, Preset, PresetConfig, SchedulerDef } from "./model.ts";
 import { MAX_MEDIA_BYTES, mediaType } from "./media.ts";
 import { FSRS } from "./schedulers.ts";
+import { validateTypeShape } from "./types.ts";
 import { canonicalJson, deckParts, parse } from "./util.ts";
 
 /** What saving a type's assets did. `files`/`bytes` describe the set that was saved. */
@@ -235,6 +236,10 @@ function checkPackEnvelope(pack: unknown): asserts pack is PackEnvelope {
     for (const [i, value] of (list as unknown[]).entries()) {
       if (key === "tags" && typeof value === "string") continue;
       if (!plainObject(value)) throw new EtudeError(`${key}[${i}] must be an object`);
+      if (key === "types") {
+        const errors = validateTypeShape(value);
+        if (errors.length) throw new EtudeError(`invalid type at types[${i}]: ${errors.join("; ")}`);
+      }
       if ((key === "tags" || key === "decks") &&
           (typeof value.name !== "string" || !optionalText(value.description) || !optionalText(value.instructions))) {
         throw new EtudeError(`${key}[${i}] must have a name and optional text description and instructions`);

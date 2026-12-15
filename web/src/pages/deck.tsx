@@ -1,8 +1,10 @@
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenRefresh } from "@/lib/screen-refresh";
 import { Archive, ArchiveRestore, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronDown, ChevronRight, Download, Eye, FastForward, FolderInput, Library, Pencil, Play, Plus, Search, Smile, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Action, Panel, SearchField, ViewTabs } from "@/components/ui/workspace";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -429,24 +431,18 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2.5">
-        <div className="flex gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("decks.detail.searchPlaceholder")}
-              aria-label={t("decks.detail.searchPlaceholder")}
-              className={cn("h-10 pl-9", query && "pr-10 font-mono text-[13px]")}
-            />
-            {query && (
-              <button className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label={t("decks.detail.clearSearch")}>
-                <X className="size-4" />
-              </button>
-            )}
-          </div>
-          {onAdd && <Button variant="outline" className="h-10 gap-1.5 px-3.5" onClick={onAdd} aria-label={t("decks.detail.addCard")}><Plus className="size-4" /><span className="hidden min-[420px]:inline">{t("decks.detail.addShort")}</span></Button>}
+        <div className="flex items-center gap-2">
+          <SearchField
+            ref={searchRef}
+            containerClassName="flex-1"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("decks.detail.searchPlaceholder")}
+            aria-label={t("decks.detail.searchPlaceholder")}
+            className={query ? "font-mono text-[13px] phone:text-base" : undefined}
+            clear={query ? { label: t("decks.detail.clearSearch"), run: () => setQuery("") } : undefined}
+          />
+          {onAdd && <Action variant="outline" onClick={onAdd} aria-label={t("decks.detail.addCard")}><Plus className="size-4" /><span className="hidden min-[420px]:inline">{t("decks.detail.addShort")}</span></Action>}
         </div>
         <SearchHints onPick={(h) => setQuery((q) => (q ? `${q} ${h}` : h))} />
       </div>
@@ -767,10 +763,7 @@ function Count({ label, value, cls }: { label: string; value: number; cls: strin
 function Countdown({ deadline, margin }: { deadline: string; margin: number }) {
   const { t, fmtNumber: fn } = useI18n();
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  useVisibleInterval(() => setNow(Date.now()), 30_000);
   const ms = new Date(deadline).getTime() - now;
   const d = Math.floor(ms / 86400_000);
   const h = Math.floor((ms % 86400_000) / 3600_000);
@@ -971,20 +964,20 @@ function TextSection({ title, help, empty, value, markdown, mono, onSave }: { ti
       description={help}
       aside={
         !editing && (
-          <Button variant="ghost" size="sm" className="-my-1.5 -mr-2 gap-1.5 text-muted-foreground" onClick={() => { setEditing(true); setTab("write"); }}>
+          <Action variant="ghost" className="-my-1.5 -mr-2" onClick={() => { setEditing(true); setTab("write"); }}>
             <Pencil className="size-3.5" />{t("decks.common.edit")}
-          </Button>
+          </Action>
         )
       }
     >
       {editing ? (
-        <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-4">
+        <Panel>
           {markdown ? (
             <Tabs value={tab} onValueChange={setTab}>
-              <TabsList className="mb-3">
-                <TabsTrigger value="write" className="px-3">{t("decks.detail.tabWrite")}</TabsTrigger>
-                <TabsTrigger value="preview" className="px-3">{t("decks.detail.tabPreview")}</TabsTrigger>
-              </TabsList>
+              <ViewTabs className="mb-3">
+                <TabsTrigger value="write">{t("decks.detail.tabWrite")}</TabsTrigger>
+                <TabsTrigger value="preview">{t("decks.detail.tabPreview")}</TabsTrigger>
+              </ViewTabs>
               <TabsContent value="write">
                 <Textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} className="min-h-40" placeholder={t("decks.detail.markdownPlaceholder")} />
               </TabsContent>
@@ -996,12 +989,12 @@ function TextSection({ title, help, empty, value, markdown, mono, onSave }: { ti
             <Textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} className={cn("min-h-32", mono && "font-mono text-[13px]")} />
           )}
           <div className="mt-3 flex justify-end gap-2">
-            <Button variant="ghost" className="h-10" onClick={() => { setText(value); setEditing(false); }}>{t("decks.common.cancel")}</Button>
-            <Button className="h-10" disabled={busy || text === value} onClick={save}>{t("decks.common.save")}</Button>
+            <Action variant="ghost" onClick={() => { setText(value); setEditing(false); }}>{t("decks.common.cancel")}</Action>
+            <Action disabled={busy || text === value} onClick={save}>{t("decks.common.save")}</Action>
           </div>
-        </div>
+        </Panel>
       ) : value.trim() ? (
-        <div className={cn("rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-5 py-4 text-sm", mono && "font-mono text-[13px] whitespace-pre-wrap")}>{markdown ? <Markdown>{value}</Markdown> : value}</div>
+        <Panel className={cn("text-sm", mono && "font-mono text-[13px] whitespace-pre-wrap")}>{markdown ? <Markdown>{value}</Markdown> : value}</Panel>
       ) : (
         <button className="w-full rounded-[22px] border border-dashed border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]/50 px-5 py-4 text-left text-sm text-muted-foreground transition-colors hover:bg-[var(--et-tile-bg)] hover:text-foreground" onClick={() => setEditing(true)}>
           {empty}

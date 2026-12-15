@@ -1,12 +1,8 @@
-import { agentFor, AgentError, type AgentEvent, type AgentMessage, type AssistantContent, type Conversation, type UserContent } from "../../core/agent.ts";
+import { agentFor, type AgentEvent, type AgentMessage, type AssistantContent, type Conversation, type UserContent } from "../../core/agent.ts";
+import { agentError } from "../common.ts";
 import { command, group, CliError } from "../registry.ts";
 
 group({ name: "agent", summary: "The in-app assistant: ask it to change your collection, list and manage its conversations", defaultVerb: "list" });
-
-const agentError = (e: unknown) => {
-  if (!(e instanceof AgentError)) return e;
-  return new CliError(e.message, e.status === 404 ? "not_found" : e.status === 409 ? "conflict" : "validation", e.code ? { code: e.code, provider: e.provider } : undefined);
-};
 
 command({
   name: "agent readiness",

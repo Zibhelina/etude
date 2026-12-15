@@ -2,6 +2,7 @@
 // shims in ./shims, plus the web app wired to it (index.html). `npm run build:browser` writes
 // dist-browser/: the whole app as static files, and harness.html, a test page for the core alone.
 import { build, defineConfig } from "vite";
+import { appChunkGroups } from "../../web/vite.config.ts";
 import react from "@vitejs/plugin-react";
 import { excalidrawLocalFonts } from "../../web/vite-excalidraw.ts";
 import tailwindcss from "@tailwindcss/vite";
@@ -22,6 +23,21 @@ const scanWebApp = {
   enforce: "pre" as const,
   transform(code: string, id: string) {
     if (id.split("?")[0].endsWith("/web/src/index.css")) return `${code}\n@source "./";\n`;
+  },
+};
+
+const omitTerminal = {
+  name: "etude-omit-terminal",
+  enforce: "pre" as const,
+  transform(code: string, id: string) {
+    // Inline the null browser shim so the palette's memoized commands can be folded away.
+    if (id.endsWith("/web/src/components/deck-finder.tsx")) return code.replaceAll("useTerminal()", "null");
+    if (!/\/i18n\/locales\/[\w-]+\.json$/.test(id)) return;
+    const catalog = JSON.parse(code) as Record<string, unknown>;
+    for (const key of Object.keys(catalog)) {
+      if (key === "terminal" || key.startsWith("terminal.")) delete catalog[key];
+    }
+    return JSON.stringify(catalog);
   },
 };
 
@@ -56,7 +72,7 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
     // The first page load can finish before the worker takes control. Keep everyday
     // destinations available offline even if their lazy imports escaped that first fetch.
     const source = item.facadeModuleId?.replaceAll("\\", "/") ?? "";
-    const core = /\/web\/src\/(?:main|components\/(?:home-shelf|card-composer|agent-panel|winter-greeting|item-editor)|editor\/note-editor|pages\/(?:notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|course|plugin-screen))\.tsx$/.test(source);
+    const core = /\/web\/src\/(?:main|components\/(?:home-shelf|card-composer|agent-panel|winter-greeting|item-editor|lecture)|editor\/note-editor|pages\/(?:notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|course|plugin-screen))\.tsx$/.test(source);
     // A local note can be opened for the first time without a connection.
     // Include the viewers and syntax parsers, but keep diagram tools and translations lazy.
     const viewer = source.endsWith("/web/src/editor/canvas-excalidraw.tsx")
@@ -207,10 +223,11 @@ const editorKit = {
 export default defineConfig({
   root: here("."),
   base: `${webBase}/`,
-  plugins: [excalidrawLocalFonts(), scanWebApp, react(), tailwindcss(), webEdition, appCsp, editorKit],
+  plugins: [excalidrawLocalFonts(), scanWebApp, omitTerminal, react(), tailwindcss(), webEdition, appCsp, editorKit],
   publicDir: here("../../web/public"),
   resolve: {
     alias: [
+      { find: /^(?:@\/components\/terminal-host|\.\/(?:routes-)?terminal\.ts)$/, replacement: here("./shims/terminal.ts") },
       { find: /^@\//, replacement: here("../../web/src") + "/" },
       { find: /^node:fs$/, replacement: here("./shims/fs.ts") },
       { find: /^node:fs\/promises$/, replacement: here("./shims/fs-promises.ts") },
@@ -227,7 +244,7 @@ export default defineConfig({
   },
   // Vite swaps a bare `process.env` for `{}`, so the core's `process.env[name]` (API keys, see
   // worker-core.ts) would always be empty. Point it at the object shims/globals.ts creates instead.
-  define: { "process.env": "globalThis.process.env", "process.env.NODE_ENV": JSON.stringify("production"), "import.meta.env.VITE_APP_BASE": JSON.stringify(webBase) },
+  define: { __ETUDE_BROWSER__: "true", "process.env": "globalThis.process.env", "process.env.NODE_ENV": JSON.stringify("production"), "import.meta.env.VITE_APP_BASE": JSON.stringify(webBase) },
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@sqlite.org/sqlite-wasm"] },
   server: { fs: { allow: [here("../..")] }, headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" } },
@@ -236,6 +253,27 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2022",
     chunkSizeWarningLimit: 4000,
-    rollupOptions: { input: webBase ? { index: here("./index.html") } : { index: here("./index.html"), harness: here("./harness.html") } },
+    rolldownOptions: {
+      // Make the dynamic app entry eligible for $initial grouping without importing it before storage is ready.
+      input: {
+        index: here("./index.html"),
+        main: here("../../web/src/main.tsx"),
+        ...(!webBase && { harness: here("./harness.html") }),
+      },
+      output: {
+        codeSplitting: {
+          groups: [
+            // Capture the bootstrap's static dependencies (Capacitor, transport and preload helper) first.
+            {
+              name: "bootstrap",
+              tags: ["$initial"],
+              test: /[\\/]src[\\/]browser[\\/](?:client|android-documents|native-shell|storage-check)\.ts$|vite[\\/](?:preload-helper|modulepreload-polyfill)/,
+              priority: 50,
+            },
+            ...appChunkGroups,
+          ],
+        },
+      },
+    },
   },
 });

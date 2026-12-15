@@ -80,7 +80,7 @@ export class Activity {
   private get db() {
     if (!this.ready) {
       this.e.db.sql.exec(SCHEMA);
-      this.ready = true;
+      this.e.db.afterCommit(() => { this.ready = true; }, this);
     }
     return this.e.db;
   }

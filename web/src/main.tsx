@@ -4,6 +4,7 @@ import "./index.css";
 import "./components/ui/workspace.css";
 import "./agent-type.css";
 import "./lib/plugin-ui.css";
+import { LectureHost } from "@/components/lecture-host";
 import { App } from "./App";
 import { startThemeSync } from "@/lib/theme";
 import { startReduceMotion } from "@/lib/reduce-motion";
@@ -49,6 +50,7 @@ createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
       <I18nProvider>
         <App />
+        <LectureHost />
       </I18nProvider>
     </ErrorBoundary>
   </StrictMode>,

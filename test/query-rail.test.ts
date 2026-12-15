@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { sidebarChatTitle } from "../web/src/lib/chat-title.ts";
 import { describe, it } from "node:test";
 import {
   buildQueryRailEntries,
   extractQueryLabel,
+  isPointerInQueryRailMargin,
   pickActiveQueryIndex,
 } from "../web/src/components/agent/query-rail-model.ts";
 
@@ -60,4 +62,33 @@ describe("query-rail-model", () => {
     // At bottom of scroll, always highlights the newest query even if the last reply is huge.
     assert.equal(pickActiveQueryIndex([10, 80], 1890, vh, sh), 1);
   });
+
+  it("reveals when the pointer enters the right margin past the composer", () => {
+    // Wide pane [260, 1440] with centered 608px composer [546, 1154] -> right margin is (1154, 1440].
+    assert.equal(isPointerInQueryRailMargin(900, 260, 1440, 1154), false);
+    assert.equal(isPointerInQueryRailMargin(1154, 260, 1440, 1154), false);
+    assert.equal(isPointerInQueryRailMargin(1155, 260, 1440, 1154), true);
+    assert.equal(isPointerInQueryRailMargin(1438, 260, 1440, 1154), true);
+    // Outside the pane bounds never triggers.
+    assert.equal(isPointerInQueryRailMargin(259, 260, 1440, 1154), false);
+    assert.equal(isPointerInQueryRailMargin(1441, 260, 1440, 1154), false);
+
+    // Narrow pane [800, 1200] where composer fills up to px-4 right gutter (1184):
+    // hovering the Send button inside the composer (1160) stays hidden; gutter past 1184 reveals.
+    assert.equal(isPointerInQueryRailMargin(1160, 800, 1200, 1184), false);
+    assert.equal(isPointerInQueryRailMargin(1190, 800, 1200, 1184), true);
+
+    // Fallback edge strip when no composer/content rect is available.
+    assert.equal(isPointerInQueryRailMargin(1160, 800, 1200, null), false);
+    assert.equal(isPointerInQueryRailMargin(1170, 800, 1200, null), true);
+  });
+});
+
+it("shortens generated GitHub titles without rewriting custom titles or other links", () => {
+  const url = "https://github.com/example/project/pull/123?view=files";
+  assert.equal(sidebarChatTitle(url, true), "PR #123 · example/project");
+  assert.equal(sidebarChatTitle(url, false), url);
+  assert.equal(sidebarChatTitle("https://github.com/example/project/issues/7 More", true), "#7 · example/project More");
+  const other = "https://example.test/example/project/pull/123";
+  assert.equal(sidebarChatTitle(other, true), other);
 });

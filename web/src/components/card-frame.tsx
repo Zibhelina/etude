@@ -1,6 +1,6 @@
 // Hosts a card in a sandboxed iframe. The card's code runs with an opaque origin and talks to
 // the app only through postMessage, so a shared deck can't touch your data.
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { api, type Grade } from "@/lib/api";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
@@ -153,7 +153,6 @@ function prefsFor(type: string | null): Promise<Record<string, unknown>> {
 const FRAME_SLACK = 4;
 
 const NONCE_PLACEHOLDER = 'nonce="%ETUDE_NONCE%"';
-const withPageNonce = (html: string) => html.replaceAll(NONCE_PLACEHOLDER, `nonce="${(globalThis as { __etudeFrameNonce?: string }).__etudeFrameNonce ?? ""}"`);
 
 const THEME_VARS = [
   "--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground", "--muted",
@@ -527,7 +526,9 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
     };
   }, [props.frameKey, post, onField]);
 
-  const localDoc = (html: string | undefined) => (html !== undefined && isLocal() ? withPageNonce(html) : html);
+  const source = served ? undefined : props.html ?? (local ? localHtml : undefined);
+  const nonce = (globalThis as { __etudeFrameNonce?: string }).__etudeFrameNonce ?? "";
+  const srcDoc = useMemo(() => source?.replaceAll(NONCE_PLACEHOLDER, `nonce="${nonce}"`), [source, nonce]);
 
   // A theme change (or a live preview in Settings) restyles cards already on screen.
   const scheme = useScheme();
@@ -565,7 +566,7 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
       src={served ? (docUrl ?? undefined) : props.html !== undefined || local ? undefined : props.src}
       // Leave the initial about:blank in place until the offline HTML arrives.
       // Replacing an empty srcdoc would consume a Back press in the parent page.
-      srcDoc={served ? undefined : localDoc(props.html ?? (local ? (localHtml ?? undefined) : undefined))}
+      srcDoc={srcDoc}
       // No opacity fade: on macOS WebKit the faded-in card frame could stop painting.
       className={cn("block w-full border-0 bg-transparent", props.className)}
       style={{ height, colorScheme: scheme }}

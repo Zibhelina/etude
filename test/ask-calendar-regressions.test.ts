@@ -1091,3 +1091,80 @@ test("P3-11: syncSubscribedCalendar prunes deleted upstream events and overrides
   e.calendar.importIcs({ calendarId: localCal.id, ics: feedV2 });
   assert.equal(e.calendar.listRawEvents({ calendarIds: [localCal.id] }).length, 3);
 });
+
+test("refreshControls honors selected non-default harness on a new chat", async (t) => {
+  const { e, dir } = await openTempEtude(t);
+  const makeAgent = (file: string, modelValue: string, modelName: string) => {
+    const p = join(dir, file);
+    writeFileSync(
+      p,
+      `
+import { createInterface } from "node:readline";
+const rl = createInterface({ input: process.stdin });
+const send = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
+rl.on("line", (line) => {
+  if (!line.trim()) return;
+  const msg = JSON.parse(line);
+  if (msg.method === "initialize") {
+    send({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentInfo: { name: ${JSON.stringify(file)}, version: "1" }, agentCapabilities: {} } });
+  } else if (msg.method === "session/new") {
+    send({
+      jsonrpc: "2.0",
+      id: msg.id,
+      result: {
+        sessionId: "s-" + ${JSON.stringify(file)},
+        configOptions: [
+          {
+            id: "model",
+            name: "Model",
+            category: "model",
+            currentValue: ${JSON.stringify(modelValue)},
+            options: [{ value: ${JSON.stringify(modelValue)}, name: ${JSON.stringify(modelName)} }],
+          },
+        ],
+      },
+    });
+  }
+});
+`,
+    );
+    return p;
+  };
+  const defScript = makeAgent("def-harness.mjs", "default-model", "Default model");
+  const altScript = makeAgent("alt-harness.mjs", "provider:alternate-model", "Alternate model");
+  e.updateSettings({
+    ai: {
+      ...e.settings().ai,
+      agents: [
+        { id: "h-default", name: "DefaultHarness", command: process.execPath, args: [defScript] },
+        { id: "h-hermes", name: "HermesHarness", command: process.execPath, args: [altScript] },
+      ],
+    },
+  });
+  e.addAgentProfile({
+    id: "multi",
+    name: "Multi",
+    brain: {
+      kind: "external",
+      agent: "h-default",
+      harnesses: [
+        { agent: "h-default", name: "Antigravity" },
+        { agent: "h-hermes", name: "Hermes" },
+      ],
+    },
+  });
+  const app = createApp(e);
+  const res = await app.request("http://localhost/api/agent/controls/refresh?profile=multi&harness=h-hermes", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+  });
+  assert.equal(res.status, 200, res.ok ? "refresh controls" : await res.text());
+  const body = (await res.json()) as { controls: { id: string; currentValue: string; options: { value: string; name: string }[] }[] };
+  assert.equal(body.controls.find((c) => c.id === "harness")?.currentValue, "h-hermes");
+  const modelCtl = body.controls.find((c) => c.id === "model");
+  assert.equal(modelCtl?.currentValue, "provider:alternate-model");
+  assert.deepEqual(
+    modelCtl?.options.map((o) => o.value),
+    ["provider:alternate-model"],
+  );
+});

@@ -32,6 +32,12 @@ await runProfiles("navigation", async ({ width, phone, touch, page, site, record
       await page.getByRole("menu").waitFor({ state: "hidden" });
       return "open and dismiss More";
     }
+    if (label === "Inbox" && !phone) {
+      await page.locator("[data-notification-center]").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator("[data-notification-center]").waitFor({ state: "hidden" });
+      return "open and dismiss Inbox";
+    }
     const target = destinations.get(label);
     assert.ok(target, label);
     const path = new URL("/" + target, site.origin).pathname;
@@ -52,7 +58,7 @@ await runProfiles("navigation", async ({ width, phone, touch, page, site, record
     const indices = await shell.locator("[data-qa-control]").evaluateAll((els) => els.map((el) => Number(el.dataset.qaControl)));
     const actions = indices.map((i) => items[i]).filter((item) => !item.excluded);
     record({ route, items, actions });
-    assert.equal(actions.length, phone ? 4 : 5, route + " shell");
+    assert.equal(actions.length, phone ? 4 : 6, route + " shell");
     let passed = 0;
     for (const action of actions) {
       try {

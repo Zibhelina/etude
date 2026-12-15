@@ -1,6 +1,7 @@
 // Sharing in the Notebook, like Notion or Google Docs: Share in the top bar (or Share… on a row), type an email,
 // pick Can edit or Can view, Invite. The people with access are listed right there. Invites to you show as a card
 // at the top of the pages. The local server does the encryption and syncing (docs/sharing.md); this is only the UI.
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Eye, Lock, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -176,10 +177,7 @@ const where = (p: SharePerson, here: boolean) =>
 /** A ticking clock for "2 min ago" labels: re-renders every 30 s. */
 function useNow(ms = 30_000) {
   const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
+  useVisibleInterval(() => setNow(Date.now()), ms);
   return now;
 }
 

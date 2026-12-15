@@ -3,10 +3,11 @@
 import { date_diff } from "ts-fsrs";
 import type { Db, Row } from "./db.ts";
 import type { StudyScope } from "./engine-contracts.ts";
-import type { QueueScope } from "./queue-source.ts";
+import { scriptReader, withResultDecks } from "./engine-config.ts";
+import { deckAncestors, type QueueScope } from "./queue-source.ts";
 import type { CardRow, CardTypeDef, Deck, Grade, MetricSpec, PresetConfig, SchedulerDef } from "./model.ts";
 import * as sched from "./scheduler.ts";
-import { FSRS } from "./schedulers.ts";
+import { FSRS, schedulerName } from "./schedulers.ts";
 import { deckParts, parse } from "./util.ts";
 
 /** What the read-only stats helpers read through the engine. */
@@ -37,9 +38,20 @@ type MemoryCard = { last: Date; stability: number; engine: ReturnType<typeof sch
 
 // Match ts-fsrs get_retrievability for non-new cards with a last review. Normalize stability
 // once, not for every point on both charts. Elapsed days are whole 24h periods, not study days.
-function recallAt(card: MemoryCard, at: Date): number {
+export function recallAt(card: MemoryCard, at: Date): number {
   return card.engine.forgetting_curve(Math.max(0, date_diff(at, card.last, "days")), card.stability);
 }
+
+function archiveRoots<T extends { name: string }>(archived: T[]) {
+  const names = new Set(archived.map((r) => r.name));
+  return archived.filter((r) => !names.has(deckParts(r.name).slice(0, -1).join("::")));
+}
+
+export function archiveCount(db: Db) {
+  return archiveRoots(db.all<{ name: string }>("SELECT name FROM decks WHERE archived = 1")).length;
+}
+
+type ArchiveCard = Pick<CardRow, "state" | "due" | "suspended" | "last_review" | "stability"> & { deck: string; type: string };
 
 /**
  * The archive, one entry per archived deck whose parent isn't archived, with its subdecks folded in:
@@ -48,11 +60,47 @@ function recallAt(card: MemoryCard, at: Date): number {
  * review to some weeks ahead (`curve`, days relative to now, negative in the past).
  */
 export function archiveSummary(host: StatsHost) {
+  return host.scopeWhere({}).withDeckRead(() => readArchive(host));
+}
+
+function readArchive(host: StatsHost) {
   const t = now();
   const rows = host.orderedDecks(true);
-  const archived = rows.filter((r) => r.archived);
-  const names = new Set(archived.map((r) => r.name as string));
-  const roots = archived.filter((r) => !names.has(deckParts(r.name).slice(0, -1).join("::")));
+  const archived = rows.filter((r): r is Row & { name: string } => !!r.archived);
+  const roots = archiveRoots(archived);
+  if (!roots.length) return [];
+  // Include live descendants and preserve overlapping roots across missing or restored parents.
+  type Bucket = { cards: ArchiveCard[]; children: Map<string, number> };
+  const buckets = new Map<string, Bucket>(roots.map((r) => [r.name, { cards: [], children: new Map() }]));
+  const membership = new Map<string, { bucket: Bucket; child: string }[]>();
+  const ids: number[] = [];
+  for (const row of rows) {
+    const name: string = row.name;
+    const matches = [];
+    for (const parent of [...deckAncestors(name), name]) {
+      const bucket = buckets.get(parent);
+      if (!bucket) continue;
+      const end = name.indexOf("::", parent.length + 2);
+      const child = end < 0 ? name : name.slice(0, end);
+      if (row.archived && name !== parent && child === name) bucket.children.set(child, 0);
+      matches.push({ bucket, child });
+    }
+    if (matches.length) {
+      membership.set(name, matches);
+      ids.push(row.id);
+    }
+  }
+  for (const card of host.db.all<ArchiveCard>(
+    `SELECT c.state, c.due, c.suspended, c.last_review, c.stability, d.name AS deck, i.type
+       FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id
+      WHERE i.archived = 0 AND i.deck_id IN (SELECT value FROM json_each(?))`, JSON.stringify(ids),
+  )) {
+    for (const { bucket, child } of membership.get(card.deck) ?? []) {
+      bucket.cards.push(card);
+      const count = bucket.children.get(child);
+      if (count !== undefined) bucket.children.set(child, count + 1);
+    }
+  }
   const cfgs = new Map<string, PresetConfig>();
   const cfgOf = (deck: string, type: string) => {
     const key = `${deck}\0${type}`;
@@ -66,17 +114,9 @@ export function archiveSummary(host: StatsHost) {
   };
   const DAY = 86400_000;
   const tomorrow = host.nextDayStart(t);
-  const byDay = new Map<string, boolean>();
+  const scriptOf = scriptReader(host);
   return roots.map((r) => {
-    const prefix = r.name + "::";
-    const cards = host.db.all<Pick<CardRow, "state" | "due" | "suspended" | "last_review" | "stability"> & { deck: string; type: string }>(
-      `SELECT c.state, c.due, c.suspended, c.last_review, c.stability, d.name AS deck, i.type
-         FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id
-        WHERE i.archived = 0 AND (d.name = ? OR substr(d.name, 1, length(?)) = ?)`,
-      r.name,
-      prefix,
-      prefix,
-    );
+    const { cards, children } = buckets.get(r.name)!;
     const studied: MemoryCard[] = [];
     let last = 0, due = 0;
     for (const c of cards) {
@@ -84,9 +124,10 @@ export function archiveSummary(host: StatsHost) {
       const at = new Date(c.last_review);
       last = Math.max(last, at.getTime());
       // Due today by the queue's rule: a review card on its day, a learning card at its time.
-      if ((c.state === 2 && host.dueByDay(c.deck, c.type, byDay) ? new Date(c.due) < tomorrow : new Date(c.due) <= t) && !c.suspended) due++;
       const cfg = cfgOf(c.deck, c.type);
-      if (host.scriptFor(cfg)) continue;
+      const script = scriptOf(cfg);
+      if (!c.suspended && (c.state === 2 && script?.ratings !== false ? new Date(c.due) < tomorrow : new Date(c.due) <= t)) due++;
+      if (script) continue;
       studied.push({ last: at, stability: +c.stability.toFixed(8), engine: engOf(cfg) });
     }
     const meanRecall = (ms: number) => {
@@ -100,9 +141,7 @@ export function archiveSummary(host: StatsHost) {
     const curve = studied.length
       ? Array.from({ length: 25 }, (_, i) => -since + ((since + ahead) * i) / 24).map((days) => ({ days: Math.round(days * 100) / 100, recall: meanRecall(t.getTime() + days * DAY) }))
       : [];
-    const subdecks = archived
-      .filter((o) => deckParts(o.name).length === deckParts(r.name).length + 1 && o.name.startsWith(r.name + "::"))
-      .map((o) => ({ name: o.name as string, cards: cards.filter((c) => c.deck === o.name || c.deck.startsWith(o.name + "::")).length }));
+    const subdecks = [...children].map(([name, cards]) => ({ name, cards }));
     return {
       ...host.deckFromRow(r),
       cards: cards.length,
@@ -125,6 +164,14 @@ function typeMetrics(host: StatsHost, typeId: string): MetricSpec[] | null {
   } catch {
     return null;
   }
+}
+
+function valueAtPath(value: unknown, path: string): unknown {
+  for (const key of path.split(".")) {
+    if (value == null || !Object.hasOwn(Object(value), key)) return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
 }
 
 /**
@@ -157,18 +204,13 @@ function schedulerSummary(
   };
   const out = new Map<string, Summary & { values: Map<string, number>; deckSet: Set<string>; def: SchedulerDef | null }>();
   const idOf = (deck: string, type: string) => kindOf(deck, type).def?.id ?? FSRS;
-  const pick = (obj: unknown, path: string): unknown => {
-    let v: any = obj;
-    for (const k of path.split(".")) v = v == null ? undefined : v[k];
-    return v;
-  };
   const nowMs = t.getTime(), tomorrowMs = tomorrow.getTime();
   for (const c of cards) {
     const { kind, def } = kindOf(c.deck, c.type);
     const id = idOf(c.deck, c.type);
     let e = out.get(id);
     if (!e) {
-      e = { id, name: def?.name ?? "FSRS", kind, decks: [], cards: 0, new: 0, due: 0, answers: 0, rated: 0, passed: 0, passRate: null, groups: null, values: new Map(), deckSet: new Set(), def };
+      e = { id, name: def ? schedulerName(id, def.name) : "FSRS", kind, decks: [], cards: 0, new: 0, due: 0, answers: 0, rated: 0, passed: 0, passRate: null, groups: null, values: new Map(), deckSet: new Set(), def };
       out.set(id, e);
     }
     e.cards++;
@@ -178,7 +220,7 @@ function schedulerSummary(
     // The queue's rule: a review-state card is due on its study day, a learning one at its time.
     else if (c.state === 2 && kind !== "drill" ? due < tomorrowMs : due <= nowMs) e.due++;
     if (def?.stats && c.state !== 0) {
-      const v = pick(parse(c.sched_state ?? null, null), def.stats.groupBy);
+      const v = valueAtPath(parse(c.sched_state ?? null, null), def.stats.groupBy);
       const key = v == null || typeof v === "object" ? "" : String(v);
       e.values.set(key, (e.values.get(key) ?? 0) + 1);
     }
@@ -232,9 +274,7 @@ function practiceStats(host: StatsHost, cards: StatsCard[], sinceIso: string, da
     metrics: { key: string; label: string; unit: string; better: "higher" | "lower"; digits: number; first: number | null; last: number | null; best: number | null; mean: number | null; points: { at: string; value: number }[] }[];
     days: { day: string; sessions: number }[];
   }[] = [];
-  const pick = (obj: unknown, path: string): number | null => {
-    let v: any = obj;
-    for (const k of path.split(".")) v = v == null ? undefined : v[k];
+  const metricValue = (v: unknown): number | null => {
     const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
     return Number.isFinite(n) ? n : null;
   };
@@ -252,7 +292,7 @@ function practiceStats(host: StatsHost, cards: StatsCard[], sinceIso: string, da
     }
     const metrics = specs.map((m) => {
       const points = grades
-        .map(({ at, g }) => ({ at, value: m.key === "score" ? (g.score == null ? null : g.score * (m.unit === "%" ? 100 : 1)) : pick(g.details, m.key) }))
+        .map(({ at, g }) => ({ at, value: m.key === "score" ? (g.score == null ? null : g.score * (m.unit === "%" ? 100 : 1)) : metricValue(valueAtPath(g.details, m.key)) }))
         .filter((p): p is { at: string; value: number } => p.value != null);
       const vals = points.map((p) => p.value);
       const better = m.better ?? "higher";
@@ -297,6 +337,36 @@ export interface LibraryStats {
   forecast: { day: string; due: number }[];
 }
 
+const reviewFrom = "FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
+
+/** Start yesterday if today is quiet. Only the first missing day can require older history. */
+function currentStreak(
+  db: Db, scope: QueueScope, active: Set<string>, loadedDays: number,
+  dayAt: (offset: number) => Date, dayKey: (at: Date) => string,
+) {
+  const start = active.has(dayKey(dayAt(0))) ? 0 : -1;
+  let offset = start;
+  while (offset > -loadedDays) {
+    if (!active.has(dayKey(dayAt(offset)))) return start - offset;
+    offset--;
+  }
+  // Step by local calendar dates so the bounds follow DST and the study-day rollover.
+  for (;;) {
+    const first = offset - 29;
+    for (const { m } of db.all<{ m: string }>(
+      `SELECT DISTINCT substr(r.ts, 1, 16) AS m ${reviewFrom} WHERE r.ts >= ? AND r.ts < ? AND r.practice = 0 AND ${scope.where}`,
+      iso(dayAt(first)), iso(dayAt(offset + 1)), ...scope.params,
+    )) {
+      const dt = new Date(m + ":00Z");
+      if (!Number.isNaN(dt.getTime())) active.add(dayKey(dt));
+    }
+    while (offset >= first) {
+      if (!active.has(dayKey(dayAt(offset)))) return start - offset;
+      offset--;
+    }
+  }
+}
+
 /**
  * Lightweight summary for the Library view: today's activity, recent study days, streak, and
  * `[today, tomorrow]` due forecast. Skips the 24-point forgetting curve, tag tree, per-deck
@@ -304,7 +374,8 @@ export interface LibraryStats {
  */
 export function computeLibraryStats(host: StatsHost, scope: StudyScope = {}, days = 14): LibraryStats {
   days = Math.max(1, Math.min(3660, Math.floor(Number(days) || 14)));
-  const { where, params } = host.scopeWhere(scope);
+  const selection = host.scopeWhere(scope);
+  const { where, params } = selection;
   const t = now();
   const dayHour = host.dayStartHour();
   const today = host.dayStart(t, dayHour);
@@ -317,9 +388,8 @@ export function computeLibraryStats(host: StatsHost, scope: StudyScope = {}, day
   const sinceIso = iso(since);
   const todayIso = iso(today);
 
-  const rvFrom = "FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
   const rv = host.db.all<{ ts: string; rating: number; state: number; duration_ms: number | null }>(
-    `SELECT r.ts, r.rating, r.state, r.duration_ms ${rvFrom} WHERE r.ts >= ? AND r.practice = 0 AND ${where}`,
+    `SELECT r.ts, r.rating, r.state, r.duration_ms ${reviewFrom} WHERE r.ts >= ? AND r.practice = 0 AND ${where}`,
     sinceIso,
     ...params,
   );
@@ -347,19 +417,7 @@ export function computeLibraryStats(host: StatsHost, scope: StudyScope = {}, day
   }
 
   const todayKeyStr = dayKey(today);
-  const streakDays = new Set<string>(byDay.keys());
-  if (days < 2 || streakDays.has(todayKeyStr) || streakDays.has(dayKey(dayAt(-1)))) {
-    for (const r of host.db.all<{ m: string }>(
-      `SELECT DISTINCT substr(r.ts, 1, 16) AS m ${rvFrom} WHERE r.ts < ? AND r.practice = 0 AND ${where}`,
-      sinceIso,
-      ...params,
-    )) {
-      const dt = new Date(r.m + ":00Z");
-      if (!Number.isNaN(dt.getTime())) streakDays.add(dayKey(dt));
-    }
-  }
-  let streak = 0;
-  for (let i = streakDays.has(todayKeyStr) ? 0 : -1; streakDays.has(dayKey(dayAt(i))); i--) streak++;
+  const streak = currentStreak(host.db, selection, new Set(byDay.keys()), days, dayAt, dayKey);
 
   // 2-day forecast ([today, tomorrow]): bounded SQL seek on cards_due(state, due) with 1-day safety margin for any non-Z offsets.
   const b1 = dayAt(1).getTime();
@@ -373,24 +431,26 @@ export function computeLibraryStats(host: StatsHost, scope: StudyScope = {}, day
     ...params,
   );
   const drillCache = new Map<string, boolean>();
+  const scriptOf = scriptReader(host);
   const isDrill = (deck: string, type: string) => {
     const key = `${deck}\0${type}`;
     let v = drillCache.get(key);
     if (v === undefined) {
-      const def = host.scriptFor(host.cardConfig(deck, type));
-      v = !!def && def.ratings === false;
+      v = scriptOf(host.cardConfig(deck, type))?.ratings === false;
       drillCache.set(key, v);
     }
     return v;
   };
   let dueToday = 0;
   let dueTomorrow = 0;
-  for (const r of dueRows) {
-    if (isDrill(r.deck, r.type)) continue;
-    const ms = new Date(r.due).getTime();
-    if (ms < b1) dueToday++;
-    else if (ms < b2) dueTomorrow++;
-  }
+  withResultDecks(selection, dueRows, () => {
+    for (const r of dueRows) {
+      if (isDrill(r.deck, r.type)) continue;
+      const ms = new Date(r.due).getTime();
+      if (ms < b1) dueToday++;
+      else if (ms < b2) dueTomorrow++;
+    }
+  });
 
   return {
     today: { ...todayStats, runs: todayRuns, day: todayKeyStr },
@@ -409,7 +469,13 @@ export function computeLibraryStats(host: StatsHost, scope: StudyScope = {}, day
  */
 export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30) {
   days = Math.max(1, Math.min(3660, Math.floor(Number(days) || 30)));
-  const { where, params, cfg } = host.scopeWhere(scope);
+  const selection = host.scopeWhere(scope);
+  const read = () => readStats(host, scope, days, selection);
+  return scope.deck ? read() : selection.withDeckRead(read);
+}
+
+function readStats(host: StatsHost, scope: StudyScope, days: number, selection: QueueScope) {
+  const { where, params, cfg } = selection;
   const from = "FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
   const t = now();
   const dayHour = host.dayStartHour();
@@ -421,11 +487,12 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
     return engines.get(deck)!;
   };
   // A card's type can pick the scheduler when its deck doesn't, so the kind goes by deck and type.
+  const scriptOf = scriptReader(host);
   const kinds = new Map<string, { kind: "fsrs" | "rated" | "drill"; def: SchedulerDef | null }>();
   const kindOf = (deck: string, type: string) => {
     const key = `${deck}\0${type}`;
     if (!kinds.has(key)) {
-      const def = host.scriptFor(host.cardConfig(deck, type));
+      const def = scriptOf(host.cardConfig(deck, type));
       kinds.set(key, { kind: !def ? "fsrs" : def.ratings === false ? "drill" : "rated", def });
     }
     return kinds.get(key)!;
@@ -459,13 +526,13 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
   const dayAt = (offset: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset, dayHour);
   const since = dayAt(-(days - 1));
   const since30 = dayAt(-29);
-  const rvFrom = `FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id`;
   const windowStart = since < since30 ? since : since30;
-  const rv = host.db.all(`SELECT r.ts, r.rating, r.state, r.duration_ms, d.name AS deck, i.type ${rvFrom} WHERE r.ts >= ? AND r.practice = 0 AND ${where}`, iso(windowStart), ...params);
+  const streakDays = new Set<string>();
+  const rv = host.db.all(`SELECT r.ts, r.rating, r.state, r.duration_ms, d.name AS deck, i.type ${reviewFrom} WHERE r.ts >= ? AND r.practice = 0 AND ${where}`, iso(windowStart), ...params);
   // A quiet window isn't a first visit. Imports may keep scheduling without a log;
   // resetting a card does the opposite. Count unrated runs, but not practice ratings.
   const hasStudyHistory = rv.length > 0 || everything.some((c) => c.reps > 0 || !!c.last_review)
-    || !!host.db.get(`SELECT 1 ${rvFrom} WHERE r.practice = 0 AND ${where} LIMIT 1`, ...params);
+    || !!host.db.get(`SELECT 1 ${reviewFrom} WHERE r.practice = 0 AND ${where} LIMIT 1`, ...params);
   // Pass rates only count rated reviews; a drill's answers (rating 0) are runs, measured in its own metrics.
   // Retention is FSRS's: a script scheduler's pass rate is reported per scheduler.
   const byDay = new Map<string, { reviews: number; again: number; runs: number; ms: number }>();
@@ -489,8 +556,9 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
       if (r.state === 0 && r.rating >= 1) todayStats.new++;
       todayStats.ms += r.duration_ms ?? 0;
     }
-    if (r.ts < sinceIso) continue;
     const k = dayKey(r.ts);
+    streakDays.add(k);
+    if (r.ts < sinceIso) continue;
     const e = byDay.get(k) ?? { reviews: 0, again: 0, runs: 0, ms: 0 };
     if (run) e.runs++;
     else e.reviews++;
@@ -503,21 +571,7 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
       if (r.rating > 1) passed++;
     }
   }
-  // Consecutive study days ending today (or yesterday, if today has nothing yet),
-  // across all non-practice reviews matching the scope so a short `days` window never caps the streak.
-  const streakDays = new Set<string>(byDay.keys());
-  if (days < 2 || streakDays.has(dayKey(today)) || streakDays.has(dayKey(dayAt(-1)))) {
-    for (const r of host.db.all<{ m: string }>(
-      `SELECT DISTINCT substr(r.ts, 1, 16) AS m ${rvFrom} WHERE r.ts < ? AND r.practice = 0 AND ${where}`,
-      sinceIso,
-      ...params,
-    )) {
-      const dt = new Date(r.m + ":00Z");
-      if (!Number.isNaN(dt.getTime())) streakDays.add(dayKey(dt));
-    }
-  }
-  let streak = 0;
-  for (let i = streakDays.has(dayKey(today)) ? 0 : -1; streakDays.has(dayKey(dayAt(i))); i--) streak++;
+  const streak = currentStreak(host.db, selection, streakDays, Math.max(days, 30), dayAt, dayKey);
 
   // Grading verdicts from answered attempts (practice included: a verdict is a verdict).
   const verdicts = { correct: 0, partial: 0, incorrect: 0, ungraded: 0 };

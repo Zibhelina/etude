@@ -38,6 +38,7 @@
   margin-right: -4px;
 }
 
+.agent-qrail[data-revealed="true"] .agent-qrail-track,
 .agent-qrail-track:hover,
 .agent-qrail-track:focus-within,
 .agent-qrail:focus-within .agent-qrail-track {
@@ -107,8 +108,18 @@
   height: 4px;
 }
 
+:where(:root:not(.dark)) .agent-qrail-pip {
+  background: color-mix(in oklab, var(--foreground) 28%, transparent);
+}
+
+.agent-qrail[data-revealed="true"] .agent-qrail-pip,
 .agent-qrail-track:hover .agent-qrail-pip {
   background: color-mix(in oklab, var(--foreground) 36%, transparent);
+}
+
+:where(:root:not(.dark)) .agent-qrail[data-revealed="true"] .agent-qrail-pip,
+:where(:root:not(.dark)) .agent-qrail-track:hover .agent-qrail-pip {
+  background: color-mix(in oklab, var(--foreground) 38%, transparent);
 }
 
 .agent-qrail-btn[data-active="true"] .agent-qrail-pip {
@@ -174,10 +185,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
   margin-bottom: 3px;
-}
-
-:root:not(.dark) .agent-qrail-pip {
-  background: color-mix(in oklab, var(--foreground) 28%, transparent);
 }
 
 :root:not(.dark) .agent-qrail-tip {

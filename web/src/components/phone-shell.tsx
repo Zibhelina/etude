@@ -1,5 +1,6 @@
 // Only phones get the dock (lib/device.ts), at any width; a narrow desktop window keeps the sidebar.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { PageTitle } from "@/components/ui/workspace";
 import { HomeIcon, LibraryIcon, MoreIcon, NotesIcon } from "@/components/nav-icons";
 import { DOCK_ROUTES, dockIndex, shellDestination } from "@/lib/shell-navigation";
 import { useSyncProblem } from "@/lib/use-sync-problem";
@@ -103,7 +104,7 @@ export function PhoneTitle({ title, kicker, sub, back, actions, className }: {
         </div>
         <div ref={ref}>
           {back && kicker && <div className="score-kicker mt-2">{kicker}</div>}
-          <h1 className="score-serif score-display mt-1 text-[2.25rem] leading-[1.05] break-words">{title}</h1>
+          <PageTitle className="mt-1">{title}</PageTitle>
           {sub && <div className="mt-2 text-[15px] text-muted-foreground">{sub}</div>}
         </div>
       </header>

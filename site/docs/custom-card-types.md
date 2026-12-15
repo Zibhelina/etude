@@ -113,7 +113,7 @@ The host automatically injects the active light/dark theme into every frame. Alw
 
 ## QuickJS sandbox: `prepare.js` & `grade.js`
 
-Server-side scripts run in QuickJS WebAssembly with **no filesystem, network, timers, or host globals**, **64 MB RAM**, **1 MB stack**, and strict timeouts (**500 ms** for `prepare.js`, `demo.js`, and item `generator`; **1,000 ms** for `grade.js`).
+Server-side scripts run in QuickJS WebAssembly with **no filesystem, network, timers, or host globals**, **64 MB RAM**, **256 KiB stack**, and strict timeouts (**500 ms** for `prepare.js`, `demo.js`, and item `generator`; **1,000 ms** for `grade.js`).
 
 ### `prepare.js`
 

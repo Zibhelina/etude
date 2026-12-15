@@ -1,7 +1,8 @@
+import { rmSync } from "node:fs";
 import type { Etude } from "./engine.ts";
 import { EtudeError } from "./errors.ts";
 import { isFsId, type LocalNote } from "./folders.ts";
-import type { Note } from "./notes.ts";
+import { sceneFromExcalidraw, type CanvasScene, type Note } from "./notes.ts";
 import { notePaths } from "./notes-edit.ts";
 
 export type ResolvedNote = (Note & { local?: never }) | LocalNote;
@@ -43,25 +44,56 @@ export function resolveParentId(store: NoteStore, ref: string | undefined): stri
   }
 }
 
+/** Roll back only the files this import created. Existing content-addressed files may have other owners. */
+export function importDrawing<T>(store: Pick<Etude, "storeMedia">, raw: unknown, dryRun: boolean, save: (scene: CanvasScene) => T): T {
+  const created: string[] = [];
+  try {
+    const scene = sceneFromExcalidraw(raw, (name, data) => {
+      const media = store.storeMedia(name, data, { dryRun });
+      if (!dryRun && media.created) created.push(media.path);
+      return media;
+    });
+    return save(scene);
+  } catch (error) {
+    const failures: unknown[] = [];
+    for (const path of created) {
+      try {
+        rmSync(path, { force: true });
+      } catch (cleanup) {
+        failures.push(cleanup);
+      }
+    }
+    if (failures.length) throw new AggregateError([error, ...failures], "Canvas import and media cleanup failed");
+    throw error;
+  }
+}
+
 /** Update a collection note or a local-folder file (.etude page/canvas/kanban or text/web file). */
-export function updateNote(store: NoteStore, n: ResolvedNote, patch: NotePatch, dryRun = false): ResolvedNote {
+export function updateNote(store: NoteStore & Pick<Etude, "db">, n: ResolvedNote, patch: NotePatch, dryRun = false): ResolvedNote {
+  if (!isFsId(n.id)) {
+    const update = () => store.notes.update(n.id, { ...patch, base: n.updated });
+    return dryRun ? store.db.dryRunTx(update) : update();
+  }
+  if (patch.kind !== undefined) throw new EtudeError("a file on this computer can't change kind in place");
+  if (patch.scene !== undefined && n.kind !== "canvas") throw new EtudeError("only a canvas has a scene");
+  const native = n.kind === "page" || n.kind === "canvas" || n.kind === "kanban" || n.kind === "database";
+  const writePage = native && (patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.icon !== undefined || patch.look !== undefined);
+  const writeText = !native && patch.content !== undefined;
+  // Check a combined edit's destination before changing the file.
+  if (patch.title !== undefined && (dryRun || writePage || writeText)) store.folders.rename(n.id, patch.title, { dryRun: true });
+  const opts = { base: n.updated, dryRun };
+  let cur = n;
+  if (writePage) {
+    cur = store.folders.writePage(n.id, { doc: patch.doc, scene: patch.scene, board: patch.board, icon: patch.icon, look: patch.look }, opts);
+  } else if (writeText) {
+    cur = store.folders.write(n.id, patch.content, opts);
+  }
   if (dryRun) {
-    const preview = { ...n };
+    const preview = { ...cur };
     for (const [key, value] of Object.entries(patch)) {
       if (value !== undefined) Object.assign(preview, { [key]: value });
     }
     return preview;
-  }
-  if (!isFsId(n.id)) return store.notes.update(n.id, { ...patch, base: n.updated });
-  if (patch.kind !== undefined) throw new EtudeError("a file on this computer can't change kind in place");
-  let cur: ResolvedNote = n;
-  const isEtude = cur.kind === "page" || cur.kind === "canvas" || cur.kind === "kanban" || cur.kind === "database";
-  if (isEtude) {
-    if (patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.icon !== undefined || patch.look !== undefined) {
-      cur = store.folders.writePage(cur.id, { doc: patch.doc, scene: patch.scene, board: patch.board, icon: patch.icon, look: patch.look }, { base: n.updated });
-    }
-  } else if (patch.content !== undefined) {
-    cur = store.folders.write(cur.id, patch.content, { base: n.updated });
   }
   if (patch.title !== undefined) cur = store.folders.rename(cur.id, patch.title);
   return cur;

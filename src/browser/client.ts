@@ -26,7 +26,7 @@ type Pending = {
   preparing?: Promise<void>;
 };
 
-function checkWireValue(value: unknown, seen: Set<object>) {
+export function checkWireValue(value: unknown, seen = new Set<object>()) {
   if (typeof value === "function" || typeof value === "symbol") throw new TypeError("Unsupported worker argument");
   if (!value || typeof value !== "object" || seen.has(value)) return;
   if (value instanceof Uint8Array || value instanceof ArrayBuffer || value instanceof Date || (typeof Blob !== "undefined" && value instanceof Blob)) return;
@@ -242,7 +242,7 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
       // The pending id correlates this method's wire result with its caller.
       const message = { method, args } as BrowserRequest;
       return request((id) => {
-        checkWireValue(args, new Set());
+        checkWireValue(args);
         post({ id, ...message });
       }, (value) => value as BrowserResult<K>);
     },

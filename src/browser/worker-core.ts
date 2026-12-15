@@ -4,10 +4,10 @@
 //    desktop server uses and answers { status, headers, body }. A text/event-stream answer comes
 //    back in pieces ({ id, chunk }) and ends with { id, end }.
 import "./shims/globals.ts";
+import { checkWireValue } from "./client.ts";
 import { allReady, existsSync, filesUnder, flush, mkdirSync, mountOpfs, readFileSync, ready as readyFiles, rmSync, takeMissed, writeFileSync } from "./shims/vfs.ts";
 import { zipSync, type Zippable } from "fflate";
 import { Buffer } from "buffer";
-import { localCourseFrame, localFrame, localPluginFrame } from "./frame-local.ts";
 import { readBackup, safeBackupMediaPath } from "./backup-zip.ts";
 import { isAutomatedBrowser } from "../core/traffic-core.ts";
 import { keyNameProblem } from "../core/env-names.ts";
@@ -181,6 +181,25 @@ async function installNativeHost() {
 /** Active HTTP requests by message id, aborted when the page cancels a fetch or SSE stream. */
 const inflight = new Map<number, AbortController>();
 
+// Keep the embedded runtime and fonts off the boot path, even for concurrent first previews.
+type FrameModule = typeof import("./frame-local.ts");
+
+export function createFrameLoader(retry: () => Promise<FrameModule> = () => import("./frame-local.ts?retry" as "./frame-local.ts")) {
+  let frames: Promise<FrameModule> | undefined;
+  let failed = false;
+  function reset(error: unknown): never {
+    frames = undefined;
+    failed = true;
+    throw error;
+  }
+  return () => {
+    // A browser can cache a rejected module by URL. Keep both imports visible to Vite.
+    if (failed) return frames ??= retry().catch(reset);
+    return frames ??= import("./frame-local.ts").catch(reset);
+  };
+}
+const loadFrames = createFrameLoader();
+
 async function http(id: number, r: HttpRequest, signal: AbortSignal) {
   // Media files get their size and time after opening. A change waits for all of them, so it never runs twice. A
   // read goes now: a media file it serves is readied first, and one that met a file not ready yet is asked again.
@@ -236,17 +255,17 @@ async function http(id: number, r: HttpRequest, signal: AbortSignal) {
   if (signal.aborted) return;
   // Card, deck-home, plugin and course frames: make them self-contained (see frame-local.ts).
   if (res.ok && r.method === "GET" && (path.startsWith("/frame/") || path.startsWith("/frame-home/"))) {
-    body = new TextEncoder().encode(localFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
+    body = new TextEncoder().encode((await loadFrames()).localFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
     delete headers["content-length"];
   } else if (res.ok && r.method === "GET" && path.startsWith("/frame-plugin/")) {
-    body = new TextEncoder().encode(localPluginFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
+    body = new TextEncoder().encode((await loadFrames()).localPluginFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
     delete headers["content-length"];
   } else if (res.ok && r.method === "GET" && path.startsWith("/frame-course/")) {
-    body = new TextEncoder().encode(localCourseFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
+    body = new TextEncoder().encode((await loadFrames()).localCourseFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
     delete headers["content-length"];
   } else if (res.ok && r.method === "POST" && path === "/api/frame") {
     const j = JSON.parse(new TextDecoder().decode(body));
-    j.html = localFrame(j.html);
+    j.html = (await loadFrames()).localFrame(j.html);
     body = new TextEncoder().encode(JSON.stringify(j)).buffer as ArrayBuffer;
     delete headers["content-length"];
   }
@@ -326,10 +345,14 @@ function handle(ev: MessageEvent<WorkerRequest>) {
 async function respond(request: Extract<WorkerRequest, { id: number }>) {
   const { id } = request;
   const method = "method" in request ? request.method : null;
-  if (method === "_evals") return post({ id, ok: true, value: { ...counts } });
   const ac = "http" in request ? new AbortController() : null;
   if (ac) inflight.set(id, ac);
   try {
+    if ("method" in request) {
+      if (!Array.isArray(request.args)) throw new TypeError("Expected a worker argument tuple");
+      if (request.args.length || Reflect.ownKeys(request.args).length > 1) checkWireValue(request.args);
+      if (method === "_evals") return post({ id, ok: true, value: { ...counts } });
+    }
     const info = await ready;
     await nat.ready;
     await telemetryStarted;

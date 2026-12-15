@@ -301,6 +301,7 @@ These work on every command, before or after the command words.
   - [`note edit`](#note-edit) Change a note's title, icon, look (cover, width, font, text size) or whole body, or turn a page into a folder and back. For part of a page use note patch or note append.
   - [`note tree`](#note-tree) The notes as an indented tree, one per line: title, a mark for its kind (folders end in /) and the start of its id. Any id start, title or path works wherever a command takes a note.
   - [`note read`](#note-read) A note to read: a line with its path, kind, id and last change, then a page as Markdown, a file's or web file's text, a kanban board, a canvas's elements, a PDF's place in the media, or what's in a folder.
+  - [`note lecture`](#note-lecture) Send a transcript on stdin to the configured AI model and return editable lecture blocks for note append --json.
   - [`note append`](#note-append) Add to a page or file without touching what's there: Markdown (or block JSON) to a page, text to a file or web file. At the end, at the top, under a heading or before a block or line.
   - [`note patch`](#note-patch) Replace a piece of a page or file, like find-and-replace: on a page's Markdown (what `note read` shows), only the blocks it touches change; on a file or web file, the exact text.
   - [`note block`](#note-block) One top-level block of a page as JSON (the editor's own node: columns, toggles, portals, colours and all), or change it: replace it with JSON or Markdown, move it, or delete it.
@@ -399,6 +400,10 @@ These work on every command, before or after the command words.
   - [`view workspace`](#view-workspace) Show the current workspace focus preset, or switch to study, agents (Etudex), calendar, flashcards, or notes.
   - [`view home`](#view-home) Inspect or set the default startup home route (home/start -> /start, decks/library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).
   - [`view go`](#view-go) Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, types, market, settings, or any path.
+- **terminal**: Manage shell sessions on the local Etude server (`etude terminal` alone runs `list`)
+  - [`terminal list`](#terminal-list) List local terminals, including exited tabs.
+  - [`terminal new`](#terminal-new) Start a shell on the local Etude server. Open Terminal in Etudex to use it.
+  - [`terminal close`](#terminal-close) Stop a shell and remove its tab and scrollback.
 - **type**: Card types: fields, template (HTML/CSS/JS), prepare script and grader (`etude type` alone runs `list`)
   - [`type list`](#type-list) Card types with their grader, item count and whether they are shipped, edited or custom.
   - [`type decks`](#type-decks) Where a type is used: each deck holding its items (archived ones left out), with item and card counts, most cards first.
@@ -466,6 +471,12 @@ These work on every command, before or after the command words.
   - [`calendar export`](#calendar-export) Export one, several, or all calendars as an RFC 5545 .ics file.
   - [`calendar subscribe`](#calendar-subscribe) Subscribe to an external .ics or webcal:// feed URL (SSRF-checked).
   - [`calendar sync`](#calendar-sync) Refresh one subscribed .ics calendar or all subscriptions.
+- **notify**: Send and manage local inbox notifications (`etude notify` alone runs `list`)
+  - [`notify send`](#notify-send) Send a notification to windows connected to this collection.
+  - [`notify list`](#notify-list) List recent notifications, newest first, and the total unread count.
+  - [`notify read`](#notify-read) Mark a notification or the whole inbox as read.
+  - [`notify dismiss`](#notify-dismiss) Dismiss a notification.
+  - [`notify clear`](#notify-clear) Dismiss all notifications.
 - **activity**: Your own activity in the app (time and typing per page, file, chat and screen), for Stats. Off unless you turn it on (`etude activity` alone runs `status`)
   - [`activity status`](#activity-status) Whether Activity is on, how long it's kept, and how much is recorded.
   - [`activity on`](#activity-on) Start recording your activity on this device.
@@ -2834,6 +2845,29 @@ Output: text
 etude note read "Journal/2026-11-08"
 etude note read 31259d4a --blocks
 etude note read main.py --lines
+```
+
+### etude note lecture
+
+<a id="note-lecture"></a>
+
+Send a transcript on stdin to the configured AI model and return editable lecture blocks for note append --json.
+
+```
+etude note lecture [flags]
+```
+
+*read-only*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--visuals` | boolean | Include an Etudim diagram where useful. |
+| `--visuals-only` | boolean | Request a diagram without written notes. |
+
+Output: { blocks, warnings }
+
+```sh
+etude note lecture --visuals < transcript.txt
 ```
 
 ### etude note append
@@ -5433,6 +5467,90 @@ etude view go notes
 etude view go "/browse?q=tag:week3"
 ```
 
+## terminal
+
+Manage shell sessions on the local Etude server.
+
+### etude terminal list
+
+<a id="terminal-list"></a>
+
+List local terminals, including exited tabs.
+
+```
+etude terminal list [flags]
+```
+
+*read-only · no database*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--port <N>` | number | Loopback server port. Defaults to $ETUDE_PORT or 4610. |
+
+Output: { sessions: [{ id, title, cwd, shell, cols, rows, alive, created, code? }] }
+
+```sh
+etude terminal list
+```
+
+### etude terminal new
+
+<a id="terminal-new"></a>
+
+Start a shell on the local Etude server. Open Terminal in Etudex to use it.
+
+For a server started with a token, set ETUDE_TOKEN. Only the user can manage terminals.
+
+```
+etude terminal new [flags]
+```
+
+*writes · `--dry-run` · no database*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--port <N>` | number | Loopback server port. Defaults to $ETUDE_PORT or 4610. |
+| `--cwd <VALUE>` | string | Absolute working directory. Defaults to your home directory. |
+| `--title <VALUE>` | string | Tab title. |
+| `--cols <N>` | number | Columns, 10 to 500. |
+| `--rows <N>` | number | Rows, 4 to 200. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { session } or { dryRun, cwd, shell, title, cols, rows }
+
+```sh
+etude terminal new --title Build --cols 100 --rows 30
+```
+
+### etude terminal close
+
+<a id="terminal-close"></a>
+
+Stop a shell and remove its tab and scrollback.
+
+```
+etude terminal close <id> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes` · no database*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Session ID from terminal list. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--port <N>` | number | Loopback server port. Defaults to $ETUDE_PORT or 4610. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: { ok: true } or { dryRun, session }
+
+```sh
+etude terminal close <id> --dry-run
+etude terminal close <id> --yes
+```
+
 ## type
 
 Card types: fields, template (HTML/CSS/JS), prepare script and grader.
@@ -7082,6 +7200,139 @@ etude calendar sync Holidays
 etude calendar sync --all
 ```
 
+## notify
+
+Send and manage local inbox notifications.
+
+### etude notify send
+
+<a id="notify-send"></a>
+
+Send a notification to windows connected to this collection.
+
+Targets open in order of preference: chat, note, internal route. The local inbox keeps up to 200 items, evicting dismissed and read items first. Sync does not carry notifications.
+
+```
+etude notify send [flags]
+```
+
+*writes · `--dry-run`*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--title <VALUE>` | string | Required title, up to 160 characters. |
+| `--body <VALUE>` | string | Message, up to 600 characters. |
+| `--chat <VALUE>` | string | Conversation ID to open. |
+| `--note <VALUE>` | string | Note ID to open. |
+| `--route <VALUE>` | string | Internal app path. |
+| `--kind <info\|done\|warn\|error>` | string | Notification kind. Default `"info"`. |
+| `--silent` | boolean | Suppress the notification sound. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { notification, unread }
+
+```sh
+etude notify send --title "Review ready" --kind done --route /study
+```
+
+### etude notify list
+
+<a id="notify-list"></a>
+
+List recent notifications, newest first, and the total unread count.
+
+```
+etude notify list [flags]
+```
+
+*read-only*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--unread` | boolean | Show only unread notifications. |
+| `--limit <N>` | number | Number of results, 1 to 200. Default `50`. |
+
+Output: { notifications, unread }
+
+```sh
+etude notify list --unread --limit 10
+```
+
+### etude notify read
+
+<a id="notify-read"></a>
+
+Mark a notification or the whole inbox as read.
+
+```
+etude notify read [id] [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `id` (optional) | Notification ID, unless using --all. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--all` | boolean | Mark all as read. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { ok: true, unread }
+
+```sh
+etude notify read --all
+```
+
+### etude notify dismiss
+
+<a id="notify-dismiss"></a>
+
+Dismiss a notification.
+
+```
+etude notify dismiss <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Notification ID. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { ok: true, unread }
+
+```sh
+etude notify dismiss <id>
+```
+
+### etude notify clear
+
+<a id="notify-clear"></a>
+
+Dismiss all notifications.
+
+```
+etude notify clear [flags]
+```
+
+*writes · `--dry-run`*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { ok: true, unread }
+
+```sh
+etude notify clear
+```
+
 ## activity
 
 Your own activity in the app (time and typing per page, file, chat and screen), for Stats. Off unless you turn it on.
@@ -7653,7 +7904,7 @@ Encrypted offline collection sync over a folder or etude-cloud.
 
 Show connection, lock and pending change status.
 
-`bound` means the collection has opened a vault or has sync history and must keep the same destination. `mode` is how the vault key is kept: "password" (end-to-end, a Sync password or recovery key opens it) or "server" (the server keeps it, no password; not end-to-end), null before the vault exists. `passwordOptional`: the Sync server can keep vault keys, so Sync can start without a password. `busy`, `error` and `progress` describe the collection's sync: events, card type assets and the rebuild of what changed. Media files follow it in the background and report under `media`: `active` while that runs, its own `progress` and `error`, and `received`, the files from other devices written since the process started. `progress` gives the step (snapshot on a first sync from the vault's snapshot, download, types for card type files, check, upload, apply), bytes `done` (files for check), the `total` when known and the `rate` in bytes per second.
+`bound` means the collection has opened a vault or has sync history and must keep the same destination. `mode` is how the vault key is kept: "password" (end-to-end, a Sync password or recovery key opens it) or "server" (the server keeps it, no password; not end-to-end), null before the vault exists. `passwordOptional`: the Sync server can keep vault keys, so Sync can start without a password. `busy`, `error` and `progress` describe the collection's sync: events, card type assets and the rebuild of what changed. Media files follow it in the background and report under `media`: `active` while that runs, its own `progress` and `error`, and `received`, the files from other devices written since the process started. `progress` gives the step (snapshot on a first sync from the vault's snapshot, download, types for card type files, check, upload, apply), bytes `done` (files for check), the `total` when known and the `rate` in bytes per second. `rejectedNotesCount` counts notes waiting for a correction on the source device. `rejectedNotes` lists up to 20 affected IDs and reasons.
 
 ```
 etude sync status
@@ -7661,7 +7912,7 @@ etude sync status
 
 *read-only*
 
-Output: { configured, bound, kind, signedIn, unlocked, hasKeys, mode, passwordOptional, lastSync, pending, received, busy, error, progress, media: { active, progress, error, received } }
+Output: { configured, rejectedNotesCount, rejectedNotes: [{ id, reason }], bound, kind, signedIn, unlocked, hasKeys, mode, passwordOptional, lastSync, pending, received, busy, error, progress, media: { active, progress, error, received } }
 
 ### etude sync setup
 

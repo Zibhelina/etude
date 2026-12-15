@@ -1,5 +1,5 @@
 // Settings are restored tolerantly from older collections, but validated strictly on writes.
-import { ACP_PRESETS, checkAgents } from "./acp-agents.ts";
+import { ACP_PRESETS, checkAgents, type AcpAgentDef } from "./acp-agents.ts";
 import { checkProfile, checkProfiles, isModelRef, MINIMI_PROFILE, MINIMI_PROFILE_ID, PROFILES_MAX, ProfileError, type AgentProfile } from "./agent-profiles.ts";
 import { AGENT_EFFORTS, DEFAULT_AI, type AiSettings } from "./ai.ts";
 import { AI_PROVIDER_ID } from "./ai-providers.ts";
@@ -495,17 +495,33 @@ const aiChecks: GroupChecks<AiSettings> = {
     });
     return Object.hasOwn(agent, "model");
   },
-  agents(value, path) {
-    if (!Array.isArray(value)) return false;
-    for (const [i, agent] of value.entries()) {
-      checkedFields(`${path}[${i}]`, agent, {
-        id: text, name: text, command: text, args: Array.isArray, env: isObject, cwd: text,
-        preset: (v) => ACP_PRESETS.some((p) => p.id === v),
-      });
-    }
-    return true;
-  },
+  agents: Array.isArray,
 };
+
+function validatedAgents(value: unknown[]) {
+  for (const [i, agent] of value.entries()) {
+    checkedFields(`ai.agents[${i}]`, agent, {
+      id: text, name: text, command: text, args: Array.isArray, env: isObject, cwd: text,
+      preset: (v) => ACP_PRESETS.some((p) => p.id === v),
+    });
+  }
+  try {
+    return checkAgents(value);
+  } catch (e) {
+    throw new EtudeError((e as Error).message);
+  }
+}
+
+function restoreAgents(value: unknown[]) {
+  const valid = recover(() => validatedAgents(value), null);
+  if (valid) return valid;
+  const agents = new Map<string, AcpAgentDef>();
+  for (const raw of value) {
+    const agent = recover(() => validatedAgents([raw])[0], null);
+    if (agent && !agents.has(agent.id)) agents.set(agent.id, agent);
+  }
+  return checkAgents([...agents.values()]);
+}
 
 function mergeGroups(base: Settings, patch: SettingsPatch, restore = false) {
   function merge<K extends "market" | "privacy" | "onboarding">(key: K, checks: GroupChecks<Settings[K]>): Settings[K] {
@@ -520,12 +536,7 @@ function mergeGroups(base: Settings, patch: SettingsPatch, restore = false) {
       if (Object.hasOwn(patch.ai, key) && !Object.hasOwn(fields, key)) ai[key] = null;
     }
   }
-  try {
-    ai.agents = checkAgents(ai.agents);
-  } catch (e) {
-    if (!restore) throw new EtudeError((e as Error).message);
-    ai.agents = base.ai.agents;
-  }
+  ai.agents = restore ? restoreAgents(ai.agents ?? []) : validatedAgents(ai.agents ?? []);
   return {
     ai,
     privacy: merge("privacy", { errorReports: flag, usageStats: flag }),

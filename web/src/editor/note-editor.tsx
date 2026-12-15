@@ -535,6 +535,7 @@ function ColumnsBar({ editor }: { editor: Editor }) {
 }
 
 export interface NoteEditorHandle {
+  appendLecture(blocks: Record<string, unknown>[]): void;
   focusStart(): void;
   /** The cursor at the end, on a new line when the page ends in a block you can't type after. */
   focusEnd(): void;
@@ -834,6 +835,13 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
     if (!editorRef) return;
     // Focus at once (Tiptap's focus command waits a frame, and keys typed right after Enter in the title would land there).
     editorRef.current = {
+      appendLecture(blocks) {
+        if (!editor.isEditable || editor.isDestroyed) throw new Error(t("notes.lecture.changed"));
+        const nodes = blocks.map(block => editor.schema.nodeFromJSON(block));
+        const tr = editor.state.tr.insert(editor.state.doc.content.size, nodes);
+        tr.doc.check();
+        editor.view.dispatch(tr);
+      },
       focusStart: () => {
         if (!editor) return;
         editor.view.focus();

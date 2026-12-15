@@ -5,7 +5,7 @@
   --quiet: color-mix(in oklab, var(--foreground) 68%, var(--background));
   --accent: color-mix(in oklab, var(--primary) 71%, var(--foreground));
   --active: color-mix(in oklab, var(--primary) 12%, transparent);
-  --touch: 32px;
+  --touch: var(--ui-control);
   font: 400 13.5px/1.45 var(--font-sans);
   font-variant-numeric: tabular-nums;
   color:var(--foreground);letter-spacing:-.01em;
@@ -13,7 +13,7 @@
 .db-ui :is(button,summary,.db-value,.db-tile,.db-list-row,.db-span) { cursor:pointer; }
 .db-ui button, .db-ui summary {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--touch);min-width:var(--touch);
-  padding:4px 7px;border-radius:8px;font:inherit;font-weight:490;
+  padding:4px 7px;border-radius:var(--ui-action-radius);font:inherit;font-weight:490;
   color:var(--quiet);transition:background 145ms,color 145ms,transform 145ms var(--et-spring);
   text-align:left;white-space:nowrap;
 }
@@ -28,29 +28,16 @@
 .db-ui :where(input:not([type=checkbox],[type=file]),textarea,select):focus-visible { outline:none;border-color:color-mix(in oklab,var(--foreground) 28%,transparent);box-shadow:none; }
 .db-ui :where(input:not([type=checkbox],[type=file]),textarea,select) {
   min-width:0;max-width:100%;background-color:var(--et-input-bg);border:1px solid var(--et-tile-border);
-  border-radius:10px;min-height:var(--touch);padding:6px 10px;font-size:inherit;line-height:1.4;color:var(--foreground);
+  border-radius:var(--ui-field-radius);min-height:var(--touch);padding:6px 10px;font-size:inherit;line-height:1.4;color:var(--foreground);
 }
 .db-ui .db-select-trigger {
   min-width:0;max-width:100%;height:auto;min-height:var(--touch);padding:5px 10px;gap:8px;
-  border-radius:10px;border:1px solid var(--et-tile-border);background:var(--et-input-bg);
-  color:var(--foreground);font:inherit;font-weight:450;justify-content:space-between;box-shadow:none;
+  border-radius:var(--ui-field-radius);color:var(--foreground);font:inherit;font-weight:450;justify-content:space-between;
 }
-.db-ui .db-select-trigger:hover:not(:disabled),
-.db-ui .db-select-trigger[aria-expanded=true]:not(:disabled) {
-  background:var(--hover);color:var(--foreground);
-}
-.db-ui .db-select-trigger:focus-visible { outline:none;box-shadow:none;border-color:color-mix(in oklab,var(--foreground) 28%,transparent); }
-.db-ui .db-select-trigger [data-slot=select-value] { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.db-ui .db-select-trigger[aria-expanded=true]:not(:disabled) { background:var(--hover);color:var(--foreground); }
+.db-ui .db-select-trigger:focus-visible { outline:2px solid var(--primary);outline-offset:2px; }
 .db-ui .db-select-trigger svg { color:var(--quiet);opacity:.8; }
-.db-ui.db-select-pop {
-  background:var(--card);border:1px solid var(--et-tile-border);border-radius:12px;box-shadow:var(--et-glass-shadow);
-  backdrop-filter:none;-webkit-backdrop-filter:none;z-index:120;min-width:max(150px,var(--radix-select-trigger-width));
-  max-height:min(320px,var(--radix-select-content-available-height,60dvh));
-}
-.db-ui.db-select-pop .db-select-item {
-  border-radius:7px;padding:6px 28px 6px 10px;font-size:13.5px;font-weight:440;color:var(--foreground);cursor:pointer;
-}
-.db-ui.db-select-pop .db-select-item:is(:hover,[data-highlighted]) { background:var(--hover);color:var(--foreground); }
+.db-ui.db-select-pop .db-select-item { font-weight:440;color:var(--foreground);cursor:pointer; }
 .db-ui.db-select-pop .db-select-item [data-slot=select-item-indicator] svg { color:var(--foreground); }
 .db-ui input[type=checkbox]{width:15px;height:15px;accent-color:var(--primary);cursor:pointer;flex-shrink:0}
 .db-ui label { display:flex;align-items:center;gap:10px;min-height:var(--touch);color:var(--quiet); }
@@ -93,7 +80,7 @@
 .db-tabs {min-width:0;overflow:auto;scrollbar-width:none;gap:3px;margin-left:-8px}
 .db-tab {flex:none;border-radius:9999px;gap:0;transition:background 145ms}
 .db-tab:hover {background:var(--hover)}
-.db-ui .db-tabs button {border-radius:9999px;min-height:max(var(--touch),34px);padding:0 12px;font-size:14px;font-weight:500;letter-spacing:-.015em;gap:7px}
+.db-ui .db-tabs button {border-radius:9999px;min-height:var(--ui-filter);padding:0 12px;font-size:14px;font-weight:500;letter-spacing:-.015em;gap:7px}
 .db-ui .db-tabs button[aria-selected=true] {color:var(--foreground);font-weight:570}
 .db-tab[data-active=true],.db-tabs > button[aria-selected=true] {background:color-mix(in oklab,var(--foreground) 7%,transparent)}
 .db-tab[data-active=true]:hover {background:color-mix(in oklab,var(--foreground) 11%,transparent)}
@@ -159,12 +146,11 @@
 }
 
 .db-inline .db-ui {font-size:13px}
-.db-ui.db-pop,.db-ui.db-dialog,.db-bulk,.db-peek,.db-dialog,.et-glass-dialog.db-dialog {
+.db-ui.db-dialog,.db-bulk,.db-peek,.db-dialog,.et-glass-dialog.db-dialog {
   background:var(--card);border:1px solid var(--et-tile-border);box-shadow:var(--et-glass-shadow);
   backdrop-filter:none;-webkit-backdrop-filter:none;
 }
-.db-ui.db-pop,.db-dialog {display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:12px;max-height:min(80dvh,var(--radix-popover-content-available-height,90dvh));overflow:auto;overscroll-behavior:contain;width:min(310px,calc(100vw - 20px));z-index:105}
-.db-ui.db-pop {background:var(--card)}
+.db-ui.db-pop,.db-dialog {display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:var(--ui-surface-radius);max-height:min(80dvh,var(--radix-popover-content-available-height,90dvh));overflow:auto;overscroll-behavior:contain;width:min(310px,calc(100vw - 20px));z-index:105}
 .db-ui.db-pop button {border-radius:6px;font-size:14px;font-weight:440}
 .db-ui.db-pop button svg {color:var(--quiet)}
 .db-ui.db-pop.db-wide {width:min(520px,calc(100vw - 20px))}
@@ -461,7 +447,6 @@
   .db-ui .db-data .db-open {opacity:1;pointer-events:auto}
   .db-ui .db-data .db-sticky:has(.db-open) .db-value {padding-right:64px}
 }
-[data-device=phone] :is(.db-ui,.db-peek) {--touch:44px}
 [data-device=phone] .db-ui :is(input:not([type=checkbox]),select,textarea) {font-size:max(16px,1em)}
 [data-device=phone] .db-ui :is(input.db-name,input.db-page-title) {font-size:26px!important}
 [data-device=phone] .db-ui.db-inline .db-heading input.db-name {font-size:20px!important}

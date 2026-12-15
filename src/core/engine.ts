@@ -36,7 +36,7 @@ import {
 import { initSandbox } from "./sandbox.ts";
 import * as sched from "./scheduler.ts";
 import type { ScriptAttempt } from "./schedulers.ts";
-import type { LeftoverCard, LeftoverReport, StudyScope, StudyCard, WeightsSource, OptimizeResult, QueueResult, ResolvedHome } from "./engine-contracts.ts";
+import type { AddAgentProfileOptions, LeftoverCard, LeftoverReport, StudyScope, StudyCard, WeightsSource, OptimizeResult, QueueResult, ResolvedHome } from "./engine-contracts.ts";
 import type { Learner } from "./learner.ts";
 import { Adaptive, type AdaptContext } from "./adaptive.ts";
 import { Prereqs } from "./prereqs.ts";
@@ -98,6 +98,7 @@ import * as search from "./engine-search.ts";
 import { queueSource as readQueueSource, scopeWhere as studyScopeWhere, type QueueScope, type QueueSource, type QueueSourceHost } from "./queue-source.ts";
 import * as studyQueue from "./engine-queue.ts";
 import * as grading from "./engine-grading.ts";
+import * as inbox from "./notifications.ts";
 import * as reviews from "./engine-reviews.ts";
 import * as reviewReplay from "./review-replay.ts";
 
@@ -163,10 +164,13 @@ export class Etude {
   /** Notes (beta): pages in a tree of their own. */
   get notes(): Notes {
     if (!this.notesStore) {
-      this.notesStore = new Notes(this.db);
-      this.notesStore.mirrorDatabase = this.databases.mirror.bind(this.databases);
+      const notes = new Notes(this.db);
+      notes.mirrorDatabase = this.databases.mirror.bind(this.databases);
       // View-only shared folders refuse the user's writes, from the app, the CLI or an agent alike.
-      installShareGuard(this.notesStore, this.db);
+      installShareGuard(notes, this.db);
+      // A preview or failed transaction may roll the schema back with the data.
+      this.db.afterCommit(() => { this.notesStore = notes; }, Notes);
+      return notes;
     }
     return this.notesStore;
   }
@@ -176,6 +180,32 @@ export class Etude {
   importNotionZip(bytes: Uint8Array, options?: NotionOptions) {
     return importNotionZip(this, bytes, options);
   }
+  private readonly inboxListeners = new Set<() => void>();
+
+  onNotificationsChanged(listener: () => void) {
+    this.inboxListeners.add(listener);
+    return () => this.inboxListeners.delete(listener);
+  }
+
+  private changeInbox<T>(write: () => T): T {
+    const result = write();
+    this.db.afterCommit(() => {
+      for (const listener of this.inboxListeners) listener();
+    }, this.inboxListeners);
+    return result;
+  }
+
+  sendNotification(input: inbox.NotificationInput, source: "app" | "cli" | "mcp" | "agent" = "app") {
+    return this.changeInbox(() => inbox.sendNotification(this.db, input, source, randomUUID()));
+  }
+
+  listNotifications(query?: inbox.NotificationQuery) { return inbox.listNotifications(this.db, query); }
+  unreadNotificationCount() { return inbox.unreadNotificationCount(this.db); }
+  markNotificationRead(id: string) { return this.changeInbox(() => inbox.updateNotifications(this.db, "read", { id })); }
+  markAllNotificationsRead() { return this.changeInbox(() => inbox.updateNotifications(this.db, "read", "all")); }
+  dismissNotification(id: string) { return this.changeInbox(() => inbox.updateNotifications(this.db, "dismiss", { id })); }
+  clearNotifications() { return this.changeInbox(() => inbox.updateNotifications(this.db, "dismiss", "all")); }
+
   private calendarStore: CalendarStore | null = null;
   /** Local-first calendars, recurring events, .ics import/export, subscriptions, and due-card forecasts. */
   get calendar(): CalendarStore {
@@ -404,7 +434,7 @@ export class Etude {
     this.mediaHost = {
       db,
       mediaDir,
-      upsertItem: (input) => this.upsertItem(input),
+      writeItem: (input, opts) => this.writeItem(input, opts),
       mediaMentions: (needles, look) => this.folders.mediaMentions(needles, look),
     };
     this.statsHost = {
@@ -488,6 +518,7 @@ export class Etude {
    * underneath (an undo restore, which may come from a snapshot taken before those columns existed).
    */
   invalidateCaches(scope?: { items: Iterable<string> }) {
+    this.invalidateSettings();
     this.deckTrees.clear();
     this.libraryStatsCache.clear();
     this.cardTypesHost.typeCache.clear();
@@ -583,48 +614,53 @@ export class Etude {
     return restoreSettingsFor(this.db.isFreshInstall, this.db.setting<Partial<Settings>>("settings", {}));
   }
 
-  updateSettings(patch: SettingsPatch): Settings {
-    const save = () => {
-      const next = applySettingsPatch(this.settings(), patch);
-      this.db.setSetting("settings", settingsForStorage(next));
-      if (patch.privacy !== undefined) reconcileTelemetryPrivacy(this, next, patch.privacy);
-      return next;
-    };
-    return patch.privacy === undefined ? save() : this.db.tx(save);
+  private invalidateSettings() {
+    this.settingsCache = null;
+    if (this.deckRead) delete this.deckRead.settings;
   }
 
-  // Agent profiles and harnesses
+  updateSettings(patch: SettingsPatch): Settings {
+    return this.db.tx(() => {
+      const next = applySettingsPatch(this.readSettings(), patch);
+      this.db.setSetting("settings", settingsForStorage(next));
+      this.invalidateSettings();
+      if (patch.privacy !== undefined) reconcileTelemetryPrivacy(this, next, patch.privacy);
+      return next;
+    });
+  }
+
+  // Profile mutations replace lists. Lock before reading either profiles or device agents.
 
   agentProfiles(): { profiles: AgentProfile[]; default: string } { return profiles.agentProfiles(this.profilesHost); }
   agentProfile(id: string): AgentProfile { return profiles.agentProfile(this.profilesHost, id); }
-  addAgentProfile(input: Partial<AgentProfile>, opts: { makeDefault?: boolean; clipsChecked?: boolean } = {}): AgentProfile {
-    return profiles.addAgentProfile(this.profilesHost, input, opts);
+  addAgentProfile(input: Partial<AgentProfile>, opts: AddAgentProfileOptions = {}): AgentProfile {
+    return this.db.tx(() => profiles.addAgentProfile(this.profilesHost, input, opts));
   }
   editAgentProfile(id: string, patch: Partial<Omit<AgentProfile, "id">>, opts: { clipsChecked?: boolean } = {}): AgentProfile {
-    return profiles.editAgentProfile(this.profilesHost, id, patch, opts);
+    return this.db.tx(() => profiles.editAgentProfile(this.profilesHost, id, patch, opts));
   }
-  setAgentBrain(id: string, pick: unknown): AgentProfile { return profiles.setAgentBrain(this.profilesHost, id, pick); }
+  setAgentBrain(id: string, pick: unknown): AgentProfile { return this.db.tx(() => profiles.setAgentBrain(this.profilesHost, id, pick)); }
   connectLocalAgent(id: string, preset: HarnessPresetId, hermesProfile: string, validate: (def: AcpAgentDef) => void): Settings {
-    return profiles.connectLocalAgent(this.profilesHost, id, preset, hermesProfile, validate);
+    return this.db.tx(() => profiles.connectLocalAgent(this.profilesHost, id, preset, hermesProfile, validate));
   }
-  setAgentCwd(id: string, raw: string | null): AgentProfile { return profiles.setAgentCwd(this.profilesHost, id, raw); }
+  setAgentCwd(id: string, raw: string | null): AgentProfile { return this.db.tx(() => profiles.setAgentCwd(this.profilesHost, id, raw)); }
   setAgentHarnesses(id: string, harnesses: { agent: string; name: string }[]): AgentProfile {
-    return profiles.setAgentHarnesses(this.profilesHost, id, harnesses);
+    return this.db.tx(() => profiles.setAgentHarnesses(this.profilesHost, id, harnesses));
   }
   toggleAgentHarness(id: string, harness: HarnessPresetId, opts: { enabled: boolean; hermesProfile?: string }): AgentProfile {
-    return profiles.toggleAgentHarness(this.profilesHost, id, harness, opts);
+    return this.db.tx(() => profiles.toggleAgentHarness(this.profilesHost, id, harness, opts));
   }
   setDefaultAgentHarness(id: string, harness: HarnessPresetId, opts: { hermesProfile?: string } = {}): AgentProfile {
-    return profiles.setDefaultAgentHarness(this.profilesHost, id, harness, opts);
+    return this.db.tx(() => profiles.setDefaultAgentHarness(this.profilesHost, id, harness, opts));
   }
   private prunedAgents(before: AgentProfile[], after: AgentProfile[], agents: AcpAgentDef[]): AcpAgentDef[] {
     return profiles.prunedAgents(before, after, agents);
   }
-  removeAgentProfile(id: string): { removed: string; default: string } { return profiles.removeAgentProfile(this.profilesHost, id); }
+  removeAgentProfile(id: string): { removed: string; default: string } { return this.db.tx(() => profiles.removeAgentProfile(this.profilesHost, id)); }
   private checkedProfile(p: unknown) { return profiles.checkedProfile(p); }
   private checkClipMedia(clips: AgentClips | null | undefined) { return profiles.checkClipMedia(this.profilesHost, clips); }
-  setDefaultAgentProfile(id: string): { default: string } { return profiles.setDefaultAgentProfile(this.profilesHost, id); }
-  duplicateAgentProfile(id: string, name?: string): AgentProfile { return profiles.duplicateAgentProfile(this.profilesHost, id, name); }
+  setDefaultAgentProfile(id: string): { default: string } { return this.db.tx(() => profiles.setDefaultAgentProfile(this.profilesHost, id)); }
+  duplicateAgentProfile(id: string, name?: string): AgentProfile { return this.db.tx(() => profiles.duplicateAgentProfile(this.profilesHost, id, name)); }
 
   /**
    * Whether to show first-run setup: only while it isn't done and the collection has no decks. A

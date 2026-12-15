@@ -1,3 +1,4 @@
+import type { AcpAgentDef } from "./acp-agents.ts";
 import type { AdaptContext } from "./adaptive.ts";
 import type { AgentProfile, HarnessPresetId } from "./agent-profiles.ts";
 import type { ChatProvider } from "./ai.ts";
@@ -6,6 +7,7 @@ import type { Db } from "./db.ts";
 import type { Settings, SettingsPatch } from "./engine-settings.ts";
 import type { Folders } from "./folders.ts";
 import type { CardRow, CardTypeDef, Deck, DeckHomeSpec, Grade, Item, Prepared, Preset, PresetConfig, Rating, SchedulerDef } from "./model.ts";
+import type { InboxNotification, NotificationInput, NotificationQuery } from "./notifications.ts";
 import type { Notes } from "./notes.ts";
 import type { Fit } from "./optimize.ts";
 import type { Compiled } from "./query.ts";
@@ -153,6 +155,17 @@ export type StudyGrade = Grade & { selfReview?: true; noAi?: true };
 type PreparedCard = Prepared & { fields: Record<string, unknown> };
 type GradeOptions = { noAi?: boolean; asOf?: string; placement?: string | boolean };
 
+type InboxUpdate = { ok: boolean; unread: number };
+export interface NotificationCapabilities {
+  sendNotification(input: NotificationInput): InboxNotification;
+  listNotifications(query?: NotificationQuery): InboxNotification[];
+  unreadNotificationCount(): number;
+  markNotificationRead(id: string): InboxUpdate;
+  markAllNotificationsRead(): InboxUpdate;
+  dismissNotification(id: string): InboxUpdate;
+  clearNotifications(): InboxUpdate;
+}
+
 interface Storage { readonly db: Db }
 interface SettingsReader { settings(): Settings }
 export interface EngineSettingsWriter extends SettingsReader { updateSettings(patch: SettingsPatch): Settings }
@@ -230,9 +243,15 @@ export interface TypeCapabilities extends Storage, EngineSettingsWriter, TypeRea
   resetTypePrefs(id: string): Record<string, unknown>;
 }
 
+export interface AddAgentProfileOptions {
+  makeDefault?: boolean;
+  clipsChecked?: boolean;
+  copiedAgent?: AcpAgentDef;
+}
+
 export interface ProfileCapabilities extends EngineSettingsWriter, MediaReader {
   agentProfile(id: string): AgentProfile;
-  addAgentProfile(input: Partial<AgentProfile>): AgentProfile;
+  addAgentProfile(input: Partial<AgentProfile>, opts?: AddAgentProfileOptions): AgentProfile;
   toggleAgentHarness(id: string, harness: HarnessPresetId, opts: { enabled: boolean; hermesProfile?: string }): AgentProfile;
 }
 

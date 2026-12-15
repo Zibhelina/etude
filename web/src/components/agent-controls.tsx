@@ -76,14 +76,22 @@ function activeLocalModel(model: string | null, controls: ChatControl[]): string
   return LOCAL_MODEL_HINT.test(hay) ? mc.currentValue : null;
 }
 
+function subscribeVisibility(notify: () => void) {
+  document.addEventListener("visibilitychange", notify);
+  return () => document.removeEventListener("visibilitychange", notify);
+}
+const visible = () => document.visibilityState === "visible";
+const inactive = () => false;
+
 /** Polls local llama.cpp preload / prefill progress while a local model turn is busy, with smooth client-side ticking. */
 export function useLocalProgress(busy: boolean, model: string | null, controls: ChatControl[]): LocalProgress | null {
   const target = useMemo(() => activeLocalModel(model, controls), [model, controls]);
+  const enabled = useSyncExternalStore(subscribeVisibility, busy && target ? visible : inactive, inactive);
   const [snap, setSnap] = useState<{ data: LocalProgress; at: number } | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!busy || !target) {
+    if (!enabled || !target) {
       setSnap(null);
       return;
     }
@@ -106,16 +114,16 @@ export function useLocalProgress(busy: boolean, model: string | null, controls: 
       dead = true;
       if (timer) clearTimeout(timer);
     };
-  }, [busy, target]);
+  }, [enabled, target]);
 
   const activePhase = snap?.data.phase === "queued" || snap?.data.phase === "loading" || snap?.data.phase === "prefill";
   useEffect(() => {
-    if (!activePhase) return;
+    if (!enabled || !activePhase) return;
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [activePhase]);
+  }, [enabled, activePhase]);
 
-  if (!busy || !target || !snap) return null;
+  if (!enabled || !snap) return null;
   const d = snap.data;
   if (d.phase !== "queued" && d.phase !== "loading" && d.phase !== "prefill") return null;
 

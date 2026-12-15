@@ -86,13 +86,16 @@ function NotebookStatusSync({ layout }: { layout: Layout }) {
   return null;
 }
 
-function DraftRecovery() {
-  const drafts = useSyncExternalStore(notebookWrites.subscribe, notebookWrites.failedDetachedDrafts);
+export function DraftRecovery() {
+  const pages = useSyncExternalStore(notebookWrites.subscribe, notebookWrites.failedDetachedDrafts);
+  const { detachedEditorDrafts } = notebookWrites;
+  const embedded = useSyncExternalStore(detachedEditorDrafts.subscribe, detachedEditorDrafts.getSnapshot);
+  const drafts = [...pages, ...embedded];
   if (!drafts.length) return null;
 
   async function copy(draft: typeof drafts[number]) {
     try {
-      await navigator.clipboard.writeText(draft.copyText());
+      await navigator.clipboard.writeText(await draft.copyText());
       toast.success(tr("settings.common.copied"));
     } catch (error) {
       toast.error(tr("settings.common.copyFailed"), { description: String(error) });
@@ -101,29 +104,40 @@ function DraftRecovery() {
 
   return (
     <div className="max-h-[40dvh] divide-y overflow-y-auto border-b bg-muted/50 text-sm text-foreground" data-draft-recovery>
-      {drafts.map((draft) => (
-        <div key={draft.id} role="group" aria-label={draft.title} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
-          <div role="status" className="min-w-0 flex-1 basis-56 wrap-anywhere">
-            <strong className="font-medium">{draft.title}</strong>
-            <p className="text-muted-foreground">{tr("notes.view.saveError", { error: draft.error })}</p>
+      {drafts.map((draft) => {
+        const portal = "kind" in draft ? draft : null;
+        const saveLabel = portal?.kind === "web" ? tr("notes.editor.portal.saveDraft")
+          : tr("editor.common.save") + " · " + (portal?.kind === "canvas" ? tr("notes.menu.newCanvas") : tr("notes.menu.newKanban"));
+        return (
+          <div key={(portal?.kind ?? "page") + ":" + draft.id} role="group" aria-label={draft.title} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
+            <div role="status" className="min-w-0 flex-1 basis-56 wrap-anywhere">
+              <strong className="font-medium">{draft.title}</strong>
+              <p className="text-muted-foreground">{tr("notes.view.saveError", { error: draft.error })}</p>
+            </div>
+            {(!portal || portal.retry) && (
+              <Action variant="outline" disabled={portal?.busy} onClick={() => void (portal ? portal.retry?.() : notebookWrites.flushTarget(draft.id))}>{tr("notes.database.retry")}</Action>
+            )}
+            <Action variant="ghost" onClick={() => void copy(draft)}>{portal ? tr("notes.editor.portal.copyDraft") : tr("notes.database.copy")}</Action>
+            {portal && (
+              <Action variant="outline" disabled={portal.busy} className="h-auto max-w-full whitespace-normal py-2"
+                onClick={() => void portal.save().catch(error => toast.error(tr("notes.save.error"), { description: String(error) }))}>{saveLabel}</Action>
+            )}
+            <AlertDialog>
+              <AlertDialogTrigger asChild><Action variant="ghost" disabled={portal?.busy}>{portal ? tr("notes.editor.portal.discardDraft") : tr("editor.common.discard")}</Action></AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{tr("compose.discard")}</AlertDialogTitle>
+                  <AlertDialogDescription className="wrap-anywhere">{draft.title}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{tr("notes.common.cancel")}</AlertDialogCancel>
+                  <AlertDialogAction variant="destructive" disabled={portal?.busy} onClick={() => portal ? portal.discard() : notebookWrites.discardFailed(draft.id)}>{tr("compose.discardAction")}</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
-          <Action variant="outline" onClick={() => void notebookWrites.flushTarget(draft.id)}>{tr("notes.database.retry")}</Action>
-          <Action variant="ghost" onClick={() => void copy(draft)}>{tr("notes.database.copy")}</Action>
-          <AlertDialog>
-            <AlertDialogTrigger asChild><Action variant="ghost">{tr("editor.common.discard")}</Action></AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{tr("compose.discard")}</AlertDialogTitle>
-                <AlertDialogDescription className="wrap-anywhere">{draft.title}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{tr("notes.common.cancel")}</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => notebookWrites.discardFailed(draft.id)}>{tr("compose.discardAction")}</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

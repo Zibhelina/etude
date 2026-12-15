@@ -1,9 +1,9 @@
 .more-page {
   width: min(100%, 600px); margin-inline: auto;
-  padding: calc(28px + env(safe-area-inset-top)) 16px 16px;
+  padding: calc(var(--ui-page-top) + env(safe-area-inset-top)) 16px 16px;
 }
 .more-page h1 {
-  margin: 0 10px 16px; font: 550 2rem/1.12 var(--font-sans); letter-spacing: -.042em;
+  margin: 0 10px 16px;
 }
 .more-row {
   display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px;

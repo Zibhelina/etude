@@ -182,17 +182,7 @@
   opacity: 1;
 }
 
-.cal-new-btn {
-  min-height: 44px;
-  height: auto;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  padding-inline: 15px;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 550;
-}
+.cal-new-btn[data-ui=action] { min-height: var(--ui-control); height: auto; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 .cal-more { margin-inline-start: auto; }
 .cal-first {
@@ -226,65 +216,7 @@
   width: clamp(155px, 14cqi, 204px);
 }
 
-.cal-search-input {
-  position: relative;
-  z-index: 51;
-  width: 100%;
-  height: 34px;
-  padding: 0 32px;
-  border-radius: 999px;
-  border: 0;
-  background: color-mix(in oklab, var(--foreground) 3%, transparent);
-  color: var(--foreground);
-  font-size: 13px;
-  outline: none;
-  transition: box-shadow 140ms ease, background-color 140ms ease;
-}
-
-.cal-search-input::placeholder {
-  color: var(--muted-foreground);
-}
-
-.cal-search-input:hover {
-  background: var(--cal-hover);
-}
-
-.cal-search-input:focus {
-  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--primary) 65%, transparent);
-  background: var(--et-input-bg);
-}
-
-.cal-search-icon,
-.cal-search-hint,
-.cal-search-clear {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 52;
-  color: var(--muted-foreground);
-}
-
-.cal-search-icon,
-.cal-search-hint {
-  pointer-events: none;
-}
-
-.cal-search-icon {
-  left: 11px;
-}
-
-.cal-search-hint {
-  right: 14px;
-  font-size: 12px;
-}
-
-.cal-search-input:focus + .cal-search-hint {
-  visibility: hidden;
-}
-
-.cal-search-clear {
-  right: 0;
-}
+.cal-search-field { position: relative; z-index: 51; width: 100%; }
 
 .cal-search-results {
   position: absolute;
@@ -1647,13 +1579,13 @@ button.cal-agenda-row:hover {
   overflow: hidden;
 }
 
-.cal-dialog :is([data-slot="select-trigger"], [data-slot="input"], [data-slot="textarea"], .cal-native-input) {
-  border-color: transparent;
-  background: var(--cal-hover);
-  border-radius: 12px;
+.cal-dialog :is([data-slot="textarea"], .cal-native-input) {
+  border-color: var(--et-tile-border);
+  background: var(--et-input-bg);
+  border-radius: var(--ui-field-radius);
 }
 
-.cal-dialog :is([data-slot="select-trigger"], [data-slot="input"], [data-slot="textarea"], .cal-native-input):focus-visible {
+.cal-dialog :is([data-slot="textarea"], .cal-native-input):focus-visible {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 17%, transparent);
 }
@@ -1728,11 +1660,11 @@ button.cal-agenda-row:hover {
 
 .cal-native-input {
   min-width: 0;
-  height: 36px;
+  height: var(--ui-control);
   padding: 0 10px;
   border: 1px solid transparent;
   color: var(--foreground);
-  font-size: 13px;
+  font-size: var(--ui-text);
   font-variant-numeric: tabular-nums;
   outline: none;
   color-scheme: light;
@@ -1759,9 +1691,8 @@ html.dark .cal-native-input {
     margin-left: 4px;
   }
 
-  .cal-search-wrap {
-    width: 124px;
-  }
+  .cal-search-wrap { width: 124px; }
+  .cal-search-field kbd { display: none; }
 
   .cal-view-switch {
     gap: 0;
@@ -1844,13 +1775,11 @@ html.dark .cal-native-input {
     flex-basis: 100%;
     order: 1;
     z-index: 55;
-    border-radius: 999px;
+    border-radius: var(--ui-field-radius);
     box-shadow: var(--et-glass-shadow);
   }
 
-  .cal-search-wrap[data-mobile-open="true"] .cal-search-input {
-    height: 44px;
-    padding-right: 44px;
+  .cal-search-wrap[data-mobile-open="true"] .cal-search-field {
     background: var(--et-glass-bg-strong);
   }
 

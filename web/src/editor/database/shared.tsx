@@ -26,8 +26,9 @@ import {
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { ChoiceContent, ChoiceTrigger, ToolPopover } from "@/components/ui/workspace";
+import { Select, SelectItem, SelectValue } from "@/components/ui/select";
 import { NoteIcon, NoteIconPicker } from "../note-icon";
 import { t } from "@/lib/i18n";
 import type { Note, NoteSummary } from "@/lib/api";
@@ -155,7 +156,7 @@ export function Pop({
           {children}
         </button>
       </PopoverTrigger>
-      <PopoverContent
+      <ToolPopover
         align={align}
         collisionPadding={10}
         sideOffset={7}
@@ -164,7 +165,7 @@ export function Pop({
         onClick={(e) => e.stopPropagation()}
       >
         {typeof body === "function" ? body(() => setOpen(false)) : body}
-      </PopoverContent>
+      </ToolPopover>
     </Popover>
   );
 }
@@ -231,10 +232,10 @@ export function MenuSelect({
       value={encoded}
       onValueChange={(next) => change(next === EMPTY_SELECT ? "" : next)}
     >
-      <SelectTrigger aria-label={name} size="sm" className="db-select-trigger" style={style}>
+      <ChoiceTrigger aria-label={name} className="db-select-trigger" style={style}>
         <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent position="popper" align="start" className="db-ui db-select-pop">
+      </ChoiceTrigger>
+      <ChoiceContent className="db-ui db-select-pop">
         {options.map((o) => (
           <SelectItem
             key={o.value || EMPTY_SELECT}
@@ -246,7 +247,7 @@ export function MenuSelect({
             {o.label}
           </SelectItem>
         ))}
-      </SelectContent>
+      </ChoiceContent>
     </Select>
   );
 }

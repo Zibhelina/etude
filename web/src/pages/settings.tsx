@@ -1,11 +1,10 @@
+import { Action, ChoiceContent, ChoiceTrigger, SearchField, PageTitle } from "@/components/ui/workspace";
 import { currentLocale, fmtHour, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Shield } from "lucide-react";
-import { SearchField } from "@/components/ui/workspace";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectItem, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { StepsInput } from "@/components/deck-steps-input";
 import "./settings.css";
@@ -37,7 +36,7 @@ import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
 import { openFeedback } from "@/components/feedback-dialog";
 import { currentTheme, THEME_EVENT } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
-import { BigSwitch, Block, Disclosure, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
+import { BigSwitch, Block, Card, Disclosure, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
 import { draftOf, matchPreset, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
 
 // Desktop shows every section on one scrolling page with a table of contents; iPad (or a narrow window) shows
@@ -609,12 +608,12 @@ export function SettingsPage() {
 
   if (!saved || !draft) {
     return (
-      <div ref={rootRef} className="mx-auto w-full max-w-[1140px] px-5 py-10 phone:pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8 lg:px-12">
-        <h1 className="score-serif score-display mb-6 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
+      <div ref={rootRef} className="mx-auto w-full max-w-[1140px] px-5 pb-10 ui-page sm:px-8 lg:px-12">
+        <PageTitle className="mb-6">{tr("settings.page.settings_74a883")}</PageTitle>
         {loadError ? (
           <div className="rounded-[14px] p-6 text-sm ring-1 ring-destructive/40 ring-inset">
             <p className="text-destructive">{tr("settings.page.loadError", { error: loadError })}</p>
-            <Button variant="outline" size="sm" className="mt-4" onClick={load}>{tr("settings.page.try_again_d8b839")}</Button>
+            <Action variant="outline" className="mt-4" onClick={load}>{tr("settings.page.try_again_d8b839")}</Action>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -852,13 +851,13 @@ export function SettingsPage() {
                   stackAside
                   aside={
                     <Select value={draft.newOrder} onValueChange={(v) => setDraft({ ...draft, newOrder: v as SettingsDraft["newOrder"] })}>
-                      <SelectTrigger className="phone:h-10 h-9 w-full sm:w-56" aria-label={tr("decks.options.label.newOrder")}><SelectValue /></SelectTrigger>
-                      <SelectContent align="end">
+                      <ChoiceTrigger className="w-full sm:w-56" aria-label={tr("decks.options.label.newOrder")}><SelectValue /></ChoiceTrigger>
+                      <ChoiceContent align="end">
                         <SelectItem value="added">{tr("decks.options.newOrderAdded")}</SelectItem>
                         <SelectItem value="added-desc">{tr("decks.options.newOrderNewest")}</SelectItem>
                         <SelectItem value="deck">{tr("decks.options.newOrderDeck")}</SelectItem>
                         <SelectItem value="random">{tr("decks.options.orderRandom")}</SelectItem>
-                      </SelectContent>
+                      </ChoiceContent>
                     </Select>
                   }
                 />
@@ -868,13 +867,13 @@ export function SettingsPage() {
                   stackAside
                   aside={
                     <Select value={draft.reviewOrder} onValueChange={(v) => setDraft({ ...draft, reviewOrder: v as SettingsDraft["reviewOrder"] })}>
-                      <SelectTrigger className="phone:h-10 h-9 w-full sm:w-56" aria-label={tr("decks.options.label.reviewOrder")}><SelectValue /></SelectTrigger>
-                      <SelectContent align="end">
+                      <ChoiceTrigger className="w-full sm:w-56" aria-label={tr("decks.options.label.reviewOrder")}><SelectValue /></ChoiceTrigger>
+                      <ChoiceContent align="end">
                         <SelectItem value="due">{tr("decks.options.reviewOrderDue")}</SelectItem>
                         <SelectItem value="retrievability">{tr("decks.options.reviewOrderWeakest")}</SelectItem>
                         <SelectItem value="retrievability-desc">{tr("decks.options.reviewOrderStrongest")}</SelectItem>
                         <SelectItem value="random">{tr("decks.options.orderRandom")}</SelectItem>
-                      </SelectContent>
+                      </ChoiceContent>
                     </Select>
                   }
                 />
@@ -884,12 +883,12 @@ export function SettingsPage() {
                   stackAside
                   aside={
                     <Select value={draft.newMix} onValueChange={(v) => setDraft({ ...draft, newMix: v as SettingsDraft["newMix"] })}>
-                      <SelectTrigger className="phone:h-10 h-9 w-full sm:w-56" aria-label={tr("decks.options.label.newMix")}><SelectValue /></SelectTrigger>
-                      <SelectContent align="end">
+                      <ChoiceTrigger className="w-full sm:w-56" aria-label={tr("decks.options.label.newMix")}><SelectValue /></ChoiceTrigger>
+                      <ChoiceContent align="end">
                         <SelectItem value="mix">{tr("decks.options.newMixSpread")}</SelectItem>
                         <SelectItem value="first">{tr("decks.options.newMixFirst")}</SelectItem>
                         <SelectItem value="last">{tr("decks.options.newMixLast")}</SelectItem>
-                      </SelectContent>
+                      </ChoiceContent>
                     </Select>
                   }
                 />
@@ -940,11 +939,11 @@ export function SettingsPage() {
                   stackAside
                   aside={
                     <Select value={draft.leechAction} onValueChange={(v) => setDraft({ ...draft, leechAction: v as SettingsDraft["leechAction"] })}>
-                      <SelectTrigger className="phone:h-10 h-9 w-full sm:w-56" aria-label={tr("decks.options.label.leechAction")}><SelectValue /></SelectTrigger>
-                      <SelectContent align="end">
+                      <ChoiceTrigger className="w-full sm:w-56" aria-label={tr("decks.options.label.leechAction")}><SelectValue /></ChoiceTrigger>
+                      <ChoiceContent align="end">
                         <SelectItem value="tag">{tr("decks.options.leechActionTag")}</SelectItem>
                         <SelectItem value="suspend">{tr("decks.options.leechActionSuspend")}</SelectItem>
-                      </SelectContent>
+                      </ChoiceContent>
                     </Select>
                   }
                 />
@@ -1059,14 +1058,14 @@ export function SettingsPage() {
                 stackAside
                 aside={
                   <div className="flex gap-2" data-feedback-buttons>
-                    <Button variant="outline" size="sm" className="phone:h-10 h-8 gap-1.5" onClick={() => openFeedback({ kind: "bug", screen: "settings" })}>
+                    <Action variant="outline" onClick={() => openFeedback({ kind: "bug", screen: "settings" })}>
                       <Bug className="size-4" />
                       {tr("feedback.reportBug")}
-                    </Button>
-                    <Button variant="outline" size="sm" className="phone:h-10 h-8 gap-1.5" onClick={() => openFeedback({ kind: "idea", screen: "settings" })}>
+                    </Action>
+                    <Action variant="outline" onClick={() => openFeedback({ kind: "idea", screen: "settings" })}>
                       <Lightbulb className="size-4" />
                       {tr("feedback.suggestIdea")}
-                    </Button>
+                    </Action>
                   </div>
                 }
               />
@@ -1079,11 +1078,11 @@ export function SettingsPage() {
   };
 
   const sectionView = (g: GroupId, headingLevel: "h1" | "h2" = "h2") => {
-    const H = headingLevel;
+    const H = headingLevel === "h1" ? PageTitle : "h2";
     const height = defer && groupIndex(g) > through ? DEFERRED_HEIGHT[g] : undefined;
     return (
       <section key={g} data-group={g} data-deferred={height ? "" : undefined} aria-labelledby={`settings-h-${g}`} className="scroll-mt-6">
-        <H id={`settings-h-${g}`} className={cn("score-serif score-display text-foreground", H === "h1" ? "text-[2rem] leading-[1.1]" : "text-[1.625rem] leading-[1.15] max-lg:text-[1.5rem]")}>
+        <H id={`settings-h-${g}`} className={headingLevel === "h2" ? "score-serif score-display text-foreground text-[1.625rem] leading-[1.15] max-lg:text-[1.5rem]" : undefined}>
           {groupLabel(g)}
         </H>
         {intro[g] && (
@@ -1154,12 +1153,12 @@ export function SettingsPage() {
     >
       <span className="min-w-0 truncate text-sm">{invalid ? <span className="text-destructive">{tr("settings.page.some_fields_need_fixing_ecc2a1")}</span> : <span className="text-muted-foreground">{tr("settings.page.unsaved_changes_a710c2")}</span>}</span>
       <div className="flex-1" />
-      <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={saving} onClick={() => setDraft(draftOf(saved))} tabIndex={dirty ? 0 : -1}>
+      <Action variant="ghost" disabled={saving} onClick={() => setDraft(draftOf(saved))} tabIndex={dirty ? 0 : -1}>
         <RotateCcw className="size-4" />{tr("settings.page.discard")}
-      </Button>
-      <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={save} disabled={saving || invalid} tabIndex={dirty ? 0 : -1}>
+      </Action>
+      <Action onClick={save} disabled={saving || invalid} tabIndex={dirty ? 0 : -1}>
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{tr(studyOnly ? "settings.page.saveStudy" : "settings.common.save")}
-      </Button>
+      </Action>
     </div>
   );
 
@@ -1169,7 +1168,7 @@ export function SettingsPage() {
     return (
       <div ref={rootRef} data-settings-mode="phone">
         {!active && <ProfileHeader acct={acct} inner="max-w-xl px-5" onSignIn={openSignIn} />}
-        <div className={cn("mx-auto w-full max-w-xl px-5 pb-6", active ? "pt-[calc(1.25rem+env(safe-area-inset-top))]" : "pt-7")}>
+        <div className={cn("mx-auto w-full max-w-xl px-5 pb-6", active ? "ui-page" : "ui-page-after-cover")}>
         {active ? (
           <>
             <button
@@ -1184,7 +1183,7 @@ export function SettingsPage() {
           </>
         ) : (
           <>
-            <h1 className="score-serif score-display mb-4 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
+            <PageTitle className="mb-4">{tr("settings.page.settings_74a883")}</PageTitle>
             {searchBox(tr("settings.page.search_settings_255b07"), "mb-3")}
             {q ? (
               <div className="et-glass-popover rounded-[20px] p-1.5">{results}</div>
@@ -1211,8 +1210,8 @@ export function SettingsPage() {
       <div ref={rootRef} data-settings-mode="split">
         <ProfileHeader acct={acct} inner="max-w-[1040px] px-8 max-sm:px-5" onSignIn={openSignIn} />
         {/* A narrow desktop window: the sections become a row of chips above the section, still the desktop layout. */}
-        <div className="@container mx-auto w-full max-w-[1040px] px-8 pt-9 pb-10 max-sm:px-5">
-        <h1 className="score-serif score-display mb-6 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
+        <div className="@container mx-auto w-full max-w-[1040px] px-8 ui-page-after-cover pb-10 max-sm:px-5">
+        <PageTitle className="mb-6">{tr("settings.page.settings_74a883")}</PageTitle>
         <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-8 @max-[500px]:grid-cols-1 @max-[500px]:gap-5">
           <nav aria-label={tr("settings.page.sections_9bae91")} className="sticky top-6 flex flex-col gap-0.5 @max-[500px]:static @max-[500px]:flex-row @max-[500px]:flex-wrap @max-[500px]:gap-1">
             {searchBox(tr("settings.page.search"), "mb-3 @max-[500px]:w-full")}
@@ -1248,10 +1247,10 @@ export function SettingsPage() {
   return (
     <div ref={rootRef} data-settings-mode="page">
       <ProfileHeader acct={acct} inner="max-w-[1140px] px-12" onSignIn={openSignIn} />
-      <div className="mx-auto w-full max-w-[1140px] px-12 pt-10 pb-10">
+      <div className="mx-auto w-full max-w-[1140px] px-12 ui-page-after-cover pb-10">
       <div className="grid grid-cols-[minmax(0,1fr)_180px] items-start gap-x-14">
         <div className="relative mb-11">
-          <h1 className="score-serif score-display mb-5 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
+          <PageTitle className="mb-5">{tr("settings.page.settings_74a883")}</PageTitle>
           {searchBox(tr("settings.page.search_settings_255b07"), undefined, "roomy")}
           {q && <div className="et-glass-popover absolute top-full right-0 left-0 z-30 mt-2 rounded-[20px] p-1.5">{results}</div>}
         </div>
@@ -1284,7 +1283,7 @@ export function SettingsPage() {
 }
 
 function PhoneList({ children }: { children: React.ReactNode }) {
-  return <div className="settings-card overflow-hidden rounded-[24px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">{children}</div>;
+  return <Card>{children}</Card>;
 }
 
 function PhoneRow({ title, sub, Icon, icon, onClick }: { title: string; sub: string; Icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>; icon?: React.ReactNode; onClick(): void }) {

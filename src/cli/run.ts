@@ -23,8 +23,6 @@ export interface Io {
   env: Record<string, string | undefined>;
 }
 
-class DryRunRollback extends Error {}
-
 const findCommand = (name: string) => COMMANDS.find((c) => c.name === name);
 
 /** Splits argv into global flags, the command words and the rest. */
@@ -372,17 +370,11 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
         if (notes || cmd.name.startsWith("folder ")) e.folders.orderStamp();
         if (cmd.name.startsWith("calendar ")) void e.calendar;
       }
-      try {
-        e.db.tx(() => {
-          const r = cmd.run(ctx);
-          if (r instanceof Promise) throw new Error(`${cmd.name}: async commands can't use the generic dry run`);
-          result = r;
-          throw new DryRunRollback();
-        });
-      } catch (err) {
-        if (!(err instanceof DryRunRollback)) throw err;
-      }
-      result = withDryRun(result);
+      result = e.db.dryRunTx(() => {
+        const r = cmd.run(ctx);
+        if (r instanceof Promise) throw new Error(`${cmd.name}: async commands can't use the generic dry run`);
+        return withDryRun(r);
+      });
     } else result = await cmd.run(ctx);
 
     if (result === KEEP_OPEN) {

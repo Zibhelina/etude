@@ -1,4 +1,5 @@
-import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { app, dialog, ipcMain, Notification, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { validateNotification, type NotificationInput } from "../src/core/notifications.ts";
 import { commandState, installCommand } from "./command.ts";
 import type { Engine } from "./engine.ts";
 import type { DesktopI18n } from "./i18n.ts";
@@ -22,6 +23,28 @@ interface Bridge {
 
 export function registerIpcHandlers(bridge: Bridge) {
   const { fromWindow, i18n, windows, isUntrustedEnginePath } = bridge;
+  const recent = new Set<string>();
+  ipcMain.handle("etude:notify", (event, raw: unknown) => {
+    const sender = fromWindow(event);
+    if (!sender || !Notification.isSupported() || !raw || typeof raw !== "object") return false;
+    const { id, ...input } = raw as NotificationInput & { id: unknown };
+    if (typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)) return false;
+    if (recent.has(id)) return true;
+    const { title, body, silent, chatId, noteId, route } = validateNotification(input);
+    const notification = new Notification({ title, body, silent });
+    notification.once("click", () => {
+      const w = sender.isDestroyed() ? windows.allWindows().find((win) => !win.isDestroyed()) : sender;
+      if (!w) return;
+      if (w.isMinimized()) w.restore();
+      w.show();
+      w.focus();
+      w.webContents.send("etude:notification-click", { id, chatId, noteId, route });
+    });
+    notification.show();
+    recent.add(id);
+    if (recent.size > 200) recent.delete(recent.values().next().value!);
+    return true;
+  });
   ipcMain.handle("etude:telemetry-pending", (e) => fromWindow(e) ? bridge.takePending() : []);
   ipcMain.handle("etude:retry", (e) => {
     if (fromWindow(e)) void bridge.boot();

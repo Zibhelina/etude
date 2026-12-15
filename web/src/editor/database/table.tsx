@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowDown,
@@ -25,10 +25,11 @@ import {
   type DatabaseFilter,
   databaseId,
   editProperty,
-  editRow,
+  archiveRows,
+  deleteRows,
   isComputed,
   removeProperty,
-  removeRow,
+  updateRows,
 } from "../../../../src/core/database.ts";
 import { formatValue } from "../../../../src/core/database-query.ts";
 import {
@@ -432,9 +433,14 @@ function BulkField({
 function Bulk({ rows, clear }: { rows: DatabaseRow[]; clear: () => void }) {
   const { update, db, duplicate } = useDb();
 
-  const operate = (patch?: Partial<DatabaseRow>) => {
-    if (!patch && !confirm(dt("deleteRows"))) return;
-    if (update((d) => rows.reduce((all, r) => (patch ? editRow(all, r.id, patch) : removeRow(all, r.id)), d))) clear();
+  const operate = (action: "archive" | "delete" | DatabaseRow["props"]) => {
+    if (action === "delete" && !confirm(dt("deleteRows"))) return;
+    const ids = new Set(rows.map(r => r.id));
+    if (update(d => {
+      if (action === "delete") return deleteRows(d, ids);
+      if (action === "archive") return archiveRows(d, ids);
+      return updateRows(d, ids, { props: action });
+    })) clear();
   };
   return createPortal(
     <div className="db-ui db-bulk">
@@ -449,7 +455,7 @@ function Bulk({ rows, clear }: { rows: DatabaseRow[]; clear: () => void }) {
             properties={db.properties}
             close={close}
             apply={(props) => {
-              operate({ props });
+              operate(props);
               close();
             }}
           />
@@ -467,10 +473,10 @@ function Bulk({ rows, clear }: { rows: DatabaseRow[]; clear: () => void }) {
       >
         <Copy size={16} />
       </button>
-      <button title={dt("archive")} onClick={() => operate({ archived: true })}>
+      <button title={dt("archive")} onClick={() => operate("archive")}>
         <Archive size={16} />
       </button>
-      <button title={dt("delete")} onClick={() => operate()}>
+      <button title={dt("delete")} onClick={() => operate("delete")}>
         <Trash2 size={16} />
       </button>
     </div>,
@@ -484,7 +490,8 @@ function NewPage({ create }: { create: () => void }) {
 export function Table() {
   const { props, result, view, create, update, open, readonly } = useDb();
   const [selected, set] = useState<string[]>([]);
-  const rows = result.rows.filter((r) => selected.includes(r.id));
+  const selectedIds = useMemo(() => new Set(selected), [selected]);
+  const rows = result.rows.filter((r) => selectedIds.has(r.id));
   const root = useRef<HTMLDivElement>(null);
   const insert = (after: DatabaseRow) => {
     const id = databaseId();
@@ -542,40 +549,23 @@ export function Table() {
       return { ...d, rows: all.map((r, order) => ({ ...r, order })) };
     });
   };
+  // Keep each row's JSX stable across selection changes. Editing and focus stay local to GridCell.
+  const renderRow = useMemo(() => {
+    const cache = new WeakMap<DatabaseRow, { selected: boolean; element: React.ReactElement }>();
+    const select = (id: string, checked: boolean) =>
+      set(current => checked ? [...current, id] : current.filter(key => key !== id));
+    return (row: DatabaseRow, selected: boolean) => {
+      const previous = cache.get(row);
+      if (previous?.selected === selected) return previous.element;
+      const element = databaseTableRow(row, selected, props, readonly, select, insert, drop);
+      cache.set(row, { selected, element });
+      return element;
+    };
+  }, [props, readonly, view, update, open]);
   function body(list: DatabaseRow[], values: Record<string, unknown>): ReactNode {
     return (
       <>
-        {list.map((row) => (
-          <div
-            role="row"
-            key={row.id}
-            data-row={row.id}
-            className="db-gridline db-data"
-            data-selected={selected.includes(row.id)}
-            onDragOver={(e) => {
-              if (e.dataTransfer.types.includes("application/x-db-row")) e.preventDefault();
-            }}
-            onDrop={(e) => drop(e, row)}
-          >
-            {props.map((p) => (
-              <GridCell key={p.id} p={p} row={row} />
-            ))}
-            {!readonly && (
-              <div className="db-gutter">
-                <button title={dt("insertBelow")} onClick={() => insert(row)}><Plus size={15} /></button>
-                <span title={dt("order")} draggable onDragStart={(e) => e.dataTransfer.setData("application/x-db-row", row.id)}>
-                  <GripVertical size={14} />
-                </span>
-                <input
-                  type="checkbox"
-                  aria-label={dt("selectRow")}
-                  checked={selected.includes(row.id)}
-                  onChange={(e) => set(e.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))}
-                />
-              </div>
-            )}
-          </div>
-        ))}
+        {list.map(row => renderRow(row, selectedIds.has(row.id)))}
         {!readonly && !view.group && <NewPage create={() => create()} />}
         <Footer values={values} count={list.length} />
       </>
@@ -627,6 +617,48 @@ export function Table() {
         {!readonly && view.group && <NewPage create={() => create()} />}
         {!readonly && rows.length > 0 && <Bulk rows={rows} clear={() => set([])} />}
       </div>
+    </div>
+  );
+}
+
+function databaseTableRow(
+  row: DatabaseRow,
+  selected: boolean,
+  props: DatabaseProperty[],
+  readonly: boolean,
+  select: (id: string, checked: boolean) => void,
+  insert: (row: DatabaseRow) => void,
+  drop: (event: DragEvent, row: DatabaseRow) => void,
+) {
+  return (
+    <div
+      role="row"
+      key={row.id}
+      data-row={row.id}
+      className="db-gridline db-data"
+      data-selected={selected}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("application/x-db-row")) e.preventDefault();
+      }}
+      onDrop={(e) => drop(e, row)}
+    >
+      {props.map((p) => (
+        <GridCell key={p.id} p={p} row={row} />
+      ))}
+      {!readonly && (
+        <div className="db-gutter">
+          <button title={dt("insertBelow")} onClick={() => insert(row)}><Plus size={15} /></button>
+          <span title={dt("order")} draggable onDragStart={(e) => e.dataTransfer.setData("application/x-db-row", row.id)}>
+            <GripVertical size={14} />
+          </span>
+          <input
+            type="checkbox"
+            aria-label={dt("selectRow")}
+            checked={selected}
+            onChange={(e) => select(row.id, e.target.checked)}
+          />
+        </div>
+      )}
     </div>
   );
 }

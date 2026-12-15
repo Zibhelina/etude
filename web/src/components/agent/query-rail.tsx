@@ -2,12 +2,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
-import { pickActiveQueryIndex, type QueryRailEntry } from "./query-rail-model";
+import { atQueryBottom, isPointerInQueryRailMargin, pickActiveQueryIndex, type QueryRailEntry } from "./query-rail-model";
 import "./query-rail.css";
 
 interface QueryRailProps {
   items: readonly QueryRailEntry[];
   scrollerRef: React.RefObject<HTMLDivElement | null>;
+  following: React.RefObject<boolean>;
+  containerRef?: React.RefObject<HTMLDivElement | null>;
   onBeforeJump?: () => void;
 }
 
@@ -33,7 +35,7 @@ function relativeTop(node: HTMLElement, scroller: HTMLElement): number {
   return nRect.top - sRect.top + scroller.scrollTop;
 }
 
-export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJump }: QueryRailProps) {
+export const QueryRail = memo(function QueryRail({ items, scrollerRef, following, containerRef, onBeforeJump }: QueryRailProps) {
   const { fmtTime } = useI18n();
   const railRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -43,6 +45,8 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
 
   const [active, setActive] = useState(() => Math.max(0, items.length - 1));
   const [hovered, setHovered] = useState<{ index: number; top: number } | null>(null);
+  const [marginRevealed, setMarginRevealed] = useState(false);
+  const marginRevealedRef = useRef(false);
   // 0: hidden (<340), 1: tight (340..679), 2: wide (>=680) — avoids re-rendering on intermediate resize pixels.
   const [widthTier, setWidthTier] = useState<0 | 1 | 2>(2);
   const [overflowing, setOverflowing] = useState(false);
@@ -56,6 +60,7 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
 
   const idList = useMemo(() => items.map((it) => it.id), [items]);
   const cachedTopsRef = useRef<number[] | null>(null);
+  const layout = useRef<{ width: number; ids: string[] } | null>(null);
 
   const measureOffsets = useCallback(() => {
     const scroller = scrollerRef.current;
@@ -80,36 +85,34 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
       tops[i] = last;
     }
     cachedTopsRef.current = tops;
+    return { byId, tops };
   }, [idList, scrollerRef]);
 
-  const computeActive = useCallback(
-    (forceRemeasure = false) => {
-      const scroller = scrollerRef.current;
-      if (!scroller || idList.length < 2 || scroller.clientHeight === 0 || hiddenRef.current) return;
-      if (forceRemeasure || !cachedTopsRef.current || cachedTopsRef.current.length !== idList.length) {
-        measureOffsets();
-      }
-      const tops = cachedTopsRef.current;
-      if (!tops || tops.length < 2) return;
-      const next = pickActiveQueryIndex(tops, scroller.scrollTop, scroller.clientHeight, scroller.scrollHeight);
-      if (next >= 0) setActive((prev) => (prev === next ? prev : next));
-    },
-    [idList, scrollerRef, measureOffsets],
-  );
-
-  const dirtyOffsetsRef = useRef(true);
   const scheduleCompute = useCallback(
-    (remeasure = false) => {
-      if (remeasure) dirtyOffsetsRef.current = true;
+    (invalidate = false) => {
+      if (invalidate) cachedTopsRef.current = null;
       if (rafId.current !== null) return;
       rafId.current = window.requestAnimationFrame(() => {
         rafId.current = null;
-        const needMeasure = dirtyOffsetsRef.current;
-        dirtyOffsetsRef.current = false;
-        computeActive(needMeasure);
+        const scroller = scrollerRef.current;
+        if (!scroller || count < 2 || hiddenRef.current) return;
+        const { scrollTop, clientHeight, scrollHeight, clientWidth } = scroller;
+        if (!clientHeight) return;
+        // The log can grow before the chat adjusts scrollTop. Defer height-only changes
+        // while following, but refresh once for reflow or a different history.
+        const pinned = atQueryBottom(scrollTop, clientHeight, scrollHeight, following.current);
+        const prev = layout.current;
+        const historyChanged = prev && prev.ids !== idList &&
+          (prev.ids.length !== count || idList.some((id, i) => id !== prev.ids[i]));
+        const resized = prev && prev.width !== clientWidth;
+        if (!prev || resized || prev.ids !== idList) layout.current = { width: clientWidth, ids: idList };
+        if (historyChanged || resized || (!pinned && !cachedTopsRef.current)) measureOffsets();
+        const tops = cachedTopsRef.current;
+        if (pinned) setActive(count - 1);
+        else if (tops) setActive(pickActiveQueryIndex(tops, scrollTop, clientHeight, scrollHeight));
       });
     },
-    [computeActive],
+    [count, idList, scrollerRef, following, measureOffsets],
   );
 
   // Track scroller width tier, scroll position (O(log N) over cached offsets), and content geometry changes.
@@ -206,6 +209,80 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
     };
   }, []);
 
+  // Reveal the rail whenever a mouse/pen pointer enters the right margin past the composer/column.
+  useEffect(() => {
+    const setRevealed = (next: boolean) => {
+      if (marginRevealedRef.current === next) return;
+      marginRevealedRef.current = next;
+      setMarginRevealed(next);
+    };
+    if (hidden) {
+      setRevealed(false);
+      return;
+    }
+    const container =
+      containerRef?.current ??
+      scrollerRef.current?.parentElement?.parentElement ??
+      scrollerRef.current?.parentElement;
+    if (!container) return;
+
+    let cachedBounds: { containerLeft: number; containerRight: number; contentRight: number | null; at: number } | null = null;
+    const measureBounds = () => {
+      const cRect = container.getBoundingClientRect();
+      const anchor =
+        container.querySelector<HTMLElement>("[data-agent-composer-wrap] .achat-composer") ??
+        container.querySelector<HTMLElement>("[data-agent-log]");
+      const contentRight = anchor ? anchor.getBoundingClientRect().right : null;
+      cachedBounds = { containerLeft: cRect.left, containerRight: cRect.right, contentRight, at: performance.now() };
+      return cachedBounds;
+    };
+    const invalidate = () => {
+      cachedBounds = null;
+    };
+
+    let frame = 0, clientX = 0;
+    const reveal = () => {
+      frame = 0;
+      const now = performance.now();
+      const b = cachedBounds && now - cachedBounds.at < 200 ? cachedBounds : measureBounds();
+      setRevealed(isPointerInQueryRailMargin(clientX, b.containerLeft, b.containerRight, b.contentRight));
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || (e.buttons && !marginRevealedRef.current)) return;
+      clientX = e.clientX;
+      if (!frame) frame = window.requestAnimationFrame(reveal);
+    };
+    const onPointerLeave = () => {
+      window.cancelAnimationFrame(frame);
+      frame = 0;
+      setRevealed(false);
+    };
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(invalidate);
+      ro.observe(container);
+      const wrap = container.querySelector<HTMLElement>("[data-agent-composer-wrap]");
+      if (wrap) ro.observe(wrap);
+    }
+
+    container.addEventListener("pointermove", onPointerMove, { passive: true });
+    container.addEventListener("pointerenter", invalidate, { passive: true });
+    container.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    window.addEventListener("resize", invalidate, { passive: true });
+    window.addEventListener("blur", onPointerLeave);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      container.removeEventListener("pointermove", onPointerMove);
+      container.removeEventListener("pointerenter", invalidate);
+      container.removeEventListener("pointerleave", onPointerLeave);
+      window.removeEventListener("resize", invalidate);
+      window.removeEventListener("blur", onPointerLeave);
+      ro?.disconnect();
+    };
+  }, [containerRef, scrollerRef, hidden]);
+
   // Dismiss hover tooltip if item count shrinks out from under it.
   useEffect(() => {
     setHovered((cur) => (cur && cur.index >= count ? null : cur));
@@ -226,12 +303,14 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
       const entry = items[index];
       const scroller = scrollerRef.current;
       if (!entry || !scroller) return;
-      const node = findUserNode(scroller, entry.id);
+      const measured = cachedTopsRef.current ? null : measureOffsets();
+      const node = measured ? measured.byId.get(entry.id) : findUserNode(scroller, entry.id);
       if (!node) return;
 
       onBeforeJump?.();
       setActive(index);
-      const top = Math.max(0, relativeTop(node, scroller) - 20);
+      const offset = measured ? measured.tops[index] : relativeTop(node, scroller);
+      const top = Math.max(0, offset - 20);
       scroller.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
 
       if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
@@ -246,7 +325,7 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
         flashTimer.current = null;
       }, 980);
     },
-    [items, scrollerRef, onBeforeJump],
+    [items, scrollerRef, onBeforeJump, measureOffsets],
   );
 
   const onKeyDown = useCallback(
@@ -293,6 +372,7 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
       data-agent-query-rail
       data-dense={dense ? "true" : undefined}
       data-tight={tight ? "true" : undefined}
+      data-revealed={marginRevealed ? "true" : undefined}
       className="agent-qrail phone:hidden"
       onMouseLeave={() => setHovered(null)}
     >

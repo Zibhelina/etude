@@ -18,7 +18,7 @@ import {
   type HarnessPresetId,
 } from "./agent-profiles.ts";
 import type { Settings } from "./engine-settings.ts";
-import type { ProfileCapabilities } from "./engine-contracts.ts";
+import type { AddAgentProfileOptions, ProfileCapabilities } from "./engine-contracts.ts";
 
 export interface ProfileHost {
   engine: ProfileCapabilities;
@@ -42,14 +42,18 @@ export function agentProfile(host: ProfileHost, id: string): AgentProfile {
 }
 
 /** Adds a profile. The id comes from the name unless given; `makeDefault` also makes it the default. */
-export function addAgentProfile(host: ProfileHost, input: Partial<AgentProfile>, opts: { makeDefault?: boolean; clipsChecked?: boolean } = {}): AgentProfile {
+export function addAgentProfile(host: ProfileHost, input: Partial<AgentProfile>, opts: AddAgentProfileOptions = {}): AgentProfile {
   const s = host.engine.settings();
   const id = input.id ? String(input.id).trim() : profileId(String(input.name ?? ""), s.agentProfiles.map((p) => p.id));
   if (s.agentProfiles.some((p) => p.id === id)) throw new EtudeError(`an agent with the id "${id}" already exists`, 409);
   const p = { id, name: input.name ?? "", avatar: input.avatar ?? null, body: input.body ?? null, clips: input.clips ?? null, banner: input.banner ?? null, personality: input.personality ?? "", ...(input.tutor !== undefined ? { tutor: input.tutor } : {}), brain: input.brain ?? { kind: "model", model: null } };
   const checked = host.checkedProfile(p);
   if (!opts.clipsChecked) host.checkClipMedia(checked.clips);
-  const next = host.engine.updateSettings({ agentProfiles: [...s.agentProfiles, p as AgentProfile], ...(opts.makeDefault ? { agentProfile: id } : {}) });
+  const next = host.engine.updateSettings({
+    agentProfiles: [...s.agentProfiles, p],
+    ...(opts.makeDefault ? { agentProfile: id } : {}),
+    ...(opts.copiedAgent ? { ai: { agents: [...(s.ai.agents ?? []), opts.copiedAgent] } } : {}),
+  });
   return next.agentProfiles.find((x) => x.id === id)!;
 }
 
@@ -386,14 +390,6 @@ export function duplicateAgentProfile(host: ProfileHost, id: string, name?: stri
   const nid = profileId(n, s.agentProfiles.map((x) => x.id));
   const def = (s.ai.agents ?? []).find((a) => a.id === (p.brain as { agent: string }).agent);
   const copy = def && !(s.ai.agents ?? []).some((a) => a.id === nid);
-  if (copy) host.engine.updateSettings({ ai: { ...s.ai, agents: [...(s.ai.agents ?? []), { ...def, id: nid, name: n }] } });
-  try {
-    return host.engine.addAgentProfile({ ...p, id: nid, name: n, brain: { ...p.brain, agent: copy ? nid : p.brain.agent } });
-  } catch (e) {
-    if (copy) {
-      const cur = host.engine.settings();
-      host.engine.updateSettings({ ai: { ...cur.ai, agents: (cur.ai.agents ?? []).filter((a) => a.id !== nid) } });
-    }
-    throw e;
-  }
+  const profile = { ...p, id: nid, name: n, brain: { ...p.brain, agent: copy ? nid : p.brain.agent } };
+  return host.engine.addAgentProfile(profile, { copiedAgent: copy ? { ...def, id: nid, name: n } : undefined });
 }

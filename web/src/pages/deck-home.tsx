@@ -2,10 +2,10 @@
 // `home.html` (World Map, song browser, lesson path, tactic hub). Subdecks open recursively into
 // their own home (or straight into Study when they use the default queue).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Folder, Play, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Folder, Play, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/workspace";
 import { Breadcrumb, EmptyState, Page } from "@/components/page";
 import { DeckIcon } from "@/components/deck-icon";
 import { api, type DeckHomeData, type DeckHomeSubdeck } from "@/lib/api";
@@ -379,10 +379,9 @@ export function DeckHomePage({ name }: { name: string }) {
             {data.cards.length > 0 && (
               <section>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-[200px] flex-1">
-                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                    <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("decks.home.filterPlaceholder")} className="h-9 pl-8 text-[13.5px]" />
-                  </div>
+                  <SearchField containerClassName="flex-1 basis-[200px]" value={query} onChange={(e) => setQuery(e.target.value)}
+                    placeholder={tr("decks.home.filterPlaceholder")} aria-label={tr("decks.home.filterPlaceholder")}
+                    clear={query ? { label: tr("decks.detail.clearSearch"), run: () => setQuery("") } : undefined} />
                   {tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       <button

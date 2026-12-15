@@ -9,8 +9,9 @@ import * as jsx from "react/jsx-runtime";
 import { createPortal } from "react-dom";
 import type { startCore } from "../src/browser/client.ts";
 import { addCard, emptyBoard } from "../src/core/kanban.ts";
+import { coursesFor, packageFromHtml } from "../src/core/courses.ts";
 import { addRow } from "../src/core/database.ts";
-import type { Note } from "../src/core/notes.ts";
+import type { CanvasScene, Note } from "../src/core/notes.ts";
 import { backupLocalCollection, guardEditorSave, guardLocalSave, localCore } from "../web/src/lib/local-save.ts";
 import type { BrowserArgs, BrowserMethod, BrowserResult, Cloneable, WireArgs } from "../src/browser/protocol.ts";
 import { Etude } from "../src/core/engine.ts";
@@ -234,6 +235,23 @@ export type ResultMismatch = MustBeNever<{
 
 export function checkWireArguments(core: ReturnType<typeof startCore>) {
   const list = Object.assign([1, 2], { onReady: () => 0 });
+  const negative = Object.assign([1, 2], { "-1": () => 0 });
+  const padded = Object.assign([1, 2], { "01": "extra" });
+  const fractional = Object.assign([1, 2], { "1.5": "extra" });
+  // @ts-expect-error Negative properties are not array indices.
+  core.call("submit", 1, 2, negative);
+  // @ts-expect-error Leading zeros denote extra properties.
+  core.call("next", { allowedCardIds: padded });
+  // @ts-expect-error Fractional keys are not indices.
+  core.call("submit", 1, 2, fractional);
+  // @ts-expect-error Both clients must reject negative keys.
+  localCore()?.call("submit", 1, 2, negative);
+  // @ts-expect-error Both clients must reject leading zeros.
+  localCore()?.call("next", { allowedCardIds: padded });
+  // @ts-expect-error Both clients must reject fractional keys.
+  localCore()?.call("submit", 1, 2, fractional);
+  core.call("submit", 1, 2, [1, "a"] as const);
+  localCore()?.call("next", { allowedCardIds: [1, 2] });
   // @ts-expect-error A concrete wire tuple must reject the extra array key.
   const augmented: WireArgs<[typeof list]> = [list];
   // @ts-expect-error Array properties must also be safe on the wire.
@@ -323,6 +341,7 @@ async function editorWindow(t: import("node:test").TestContext, core: Core) {
   const globals = {
     window, matchMedia: () => ({ matches: true }), document: window.document, CustomEvent: window.CustomEvent, getComputedStyle: window.getComputedStyle, IS_REACT_ACT_ENVIRONMENT: true,
     __etudeCore: core, __etudeTransport: core.fetch,
+    ...Object.fromEntries(["Node", "NodeFilter", "HTMLElement", "HTMLInputElement", "MutationObserver"].map(key => [key, window[key]])),
   };
   Object.assign(globalThis, globals);
   // React detects input event support when the DOM client loads.
@@ -346,7 +365,8 @@ test("both core clients reject augmented arrays and unsafe nested values before 
   const sent = worker.sent.length;
   for (const core of [a, localCore()!]) {
     const call = core.call as Core["call"];
-    for (const value of [list, Object.assign([1], { extra: 3 }), { nested: [Symbol()] }, { fn: () => 0 }]) {
+    const invalid = ["-1", "01", "1.5"].map((key) => Object.assign([1, 2], { [key]: "extra" }));
+    for (const value of [list, ...invalid, Object.assign([1], { extra: 3 }), { nested: [Symbol()] }, { fn: () => 0 }]) {
       const result = call("submit", 1, 2, value);
       assert.equal(worker.sent.length, sent);
       await assert.rejects(result, { name: "TypeError" });
@@ -361,17 +381,31 @@ test("both core clients reject augmented arrays and unsafe nested values before 
 });
 
 // Keep the writers, API client and worker transport together, without the app shell.
-async function editorModule<T>(file: string, stubs: Record<string, unknown> = {}) {
+async function editorModule<T>(file: string | string[], stubs: Record<string, unknown> = {}) {
   const bundle = await rolldown({
-    input: fileURLToPath(new URL("../web/src/" + file, import.meta.url)),
+    input: "test-entry",
+    makeAbsoluteExternalsRelative: false,
+    plugins: [{
+      name: "test-entry",
+      resolveId(id) {
+        if (id === "test-entry") return "\0test-entry";
+        if (id.endsWith(".css")) return "\0test-style";
+      },
+      load(id) {
+        if (id === "\0test-style") return "";
+        if (id === "\0test-entry") return [file].flat().map((path) => `export * from "@/${path}";`).join("\n");
+      },
+    }],
     resolve: { alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) } },
-    external: (id) => Object.hasOwn(stubs, id) || id.startsWith("@/components/") || id.startsWith("react") ||
+    external: (id, importer) =>
+      (importer?.endsWith("/pages/notes.tsx") && !id.includes("local-save") && !id.includes("use-note-saver")) ||
+      Object.hasOwn(stubs, id) || id.startsWith("@/components/") || id.startsWith("react") ||
       ["sonner", "lucide-react", "@/lib/i18n", "@/lib/router", "@/lib/theme", "./i18n", "./home", "./router", "./kanban-template"].includes(id),
   });
   const { output } = await bundle.generate({ format: "cjs", dynamicImportInCjs: false });
   await bundle.close();
   const exports = {};
-  const shell = { withBase: String, useScheme: () => "light", t: String, translateApiError: String, toast: { error() {} }, useI18n: () => ({ t: String, fmtNumber: String }), THEME_EVENT: "theme", pageScheme: () => "light" };
+  const shell = { withBase: String, useScheme: () => "light", t: String, translateApiError: String, toast: { error() {}, success() {} }, useI18n: () => ({ t: String, fmtNumber: String }), THEME_EVENT: "theme", pageScheme: () => "light" };
   const controls = new Proxy({}, { get: () => () => null });
   new Function("exports", "location", "localStorage", "require", output[0].code)(exports, window.location, window.localStorage, (id: string) => {
     if (Object.hasOwn(stubs, id)) return stubs[id];
@@ -383,8 +417,7 @@ async function editorModule<T>(file: string, stubs: Record<string, unknown> = {}
   return exports as T;
 }
 
-// Mount the production node view and board. Only the Tiptap shell, code input and drawing surface are stand-ins.
-async function embedded(t: import("node:test").TestContext, kind: "web" | "canvas" | "kanban") {
+async function noteSession(t: import("node:test").TestContext, kind: "web" | "canvas" | "kanban") {
   const { a, b, worker, take } = await tabs(t);
   const collection = await Etude.open(":memory:");
   t.after(() => collection.close());
@@ -393,20 +426,6 @@ async function embedded(t: import("node:test").TestContext, kind: "web" | "canva
   const app = createApp(collection);
   const dispatch = await workerRuntime(collection, app);
   const { window, root } = await editorWindow(t, a);
-  const { document } = window;
-  let code!: (value: string) => void;
-  let draw!: (value: object) => void;
-  const name = kind === "web" ? "portal" : kind;
-  const views = await editorModule<Record<string, { addNodeView(): React.ComponentType<Record<string, unknown>> }>>(`editor/note-${name}.tsx`, {
-    "@tiptap/core": { Node: { create: (spec: object) => spec } },
-    "@tiptap/react": { NodeViewWrapper: "div", ReactNodeViewRenderer: (view: unknown) => view },
-    "./note-resize": { useResizable: () => ({ box: React.useRef(null) }) },
-    "./note-embed": { FullButton: () => null, WidgetFrame: () => null, useWidgetRoom: () => ({}) },
-    "@/components/live-editor": { AnyCodeEditor: (props: { onChange: typeof code }) => { code = props.onChange; return null; } },
-    "@/lib/local-url": {}, "@/lib/sounds": {}, "@excalidraw/excalidraw": {}, "@excalidraw/excalidraw/index.css": {},
-    "./canvas-excalidraw": (props: { onChange: typeof draw }) => { draw = props.onChange; return null; },
-  });
-  const View = views[{ web: "Portal", canvas: "CanvasEmbed", kanban: "KanbanEmbed" }[kind]].addNodeView();
   const path = "/api/notes/" + note.id;
   const latest = () => collection.notes.get(note.id);
   const patches = () => worker.sent.filter((r) => r.http?.method === "PATCH");
@@ -425,11 +444,69 @@ async function embedded(t: import("node:test").TestContext, kind: "web" | "canva
     worker.reply(request, { status: 503, headers: {}, body: new ArrayBuffer(0) });
     await tick();
   };
-  const open = async () => {
+  const release = async () => {
+    assert.equal(b.worker, null);
+    await reply(worker.flush());
+    assert.equal(a.state, "released");
+    assert.equal(b.state, "active");
+  };
+  return { a, b, worker, take, note, card, path, app, latest, patches, last, reply, fail, release, window, root };
+}
+
+// Mount the production node view and board. Only the Tiptap shell, code input and drawing surface are stand-ins.
+async function embedded(t: import("node:test").TestContext, kind: "web" | "canvas" | "kanban") {
+  const session = await noteSession(t, kind);
+  const { note, window, root, last, reply } = session;
+  const { document } = window;
+  const displayed: string[] = [];
+  let code!: (value: string) => void;
+  let draw!: (value: object) => void;
+  let initial!: Pick<CanvasScene, "elements"> & { files: Record<string, { dataURL: string }> };
+  const name = kind === "web" ? "portal" : kind;
+  type NodeView = { addNodeView(): React.ComponentType<Record<string, unknown>> };
+  const { AlertDialog } = await import("radix-ui");
+  const views = await editorModule<{
+    DraftRecovery: React.ComponentType;
+    detachedEditorDrafts: { getSnapshot(): { discard(): void }[] };
+    Portal: NodeView;
+    KanbanEmbed: NodeView;
+    CanvasEmbed: NodeView;
+    notebookWrites: {
+      attach(id: string, client: object): () => void;
+      queue(id: string, patch: object, client: object, snapshot: Note): void;
+      flushTarget(id: string): Promise<{ ok: boolean }>;
+      discardFailed(id: string): boolean;
+    };
+    conflictHooks(writes: object): object;
+    latestBoard(id: string): Note["board"];
+    kanbanChanged(id: string, board: Note["board"], from: string, options: { updated: string; origin: Note["board"] }): void;
+  }>(["pages/notes.tsx", "lib/local-save.ts", `editor/note-${name}.tsx`, ...(kind === "kanban" ? [
+    "editor/kanban-events.ts", "pages/notes/use-note-saver.ts", "pages/notes/note-conflicts.ts",
+  ] : [])], {
+    "@/lib/live-reload": {},
+    "@/components/ui/alert-dialog": {
+      AlertDialog: AlertDialog.Root, AlertDialogTrigger: AlertDialog.Trigger, AlertDialogContent: AlertDialog.Content,
+      AlertDialogHeader: "header", AlertDialogTitle: AlertDialog.Title, AlertDialogDescription: AlertDialog.Description,
+      AlertDialogFooter: "footer", AlertDialogCancel: AlertDialog.Cancel, AlertDialogAction: AlertDialog.Action,
+    },
+    "@tiptap/core": { Node: { create: (spec: object) => spec } },
+    "@tiptap/react": { NodeViewWrapper: "div", ReactNodeViewRenderer: (view: unknown) => view },
+    "./note-resize": { useResizable: () => ({ box: React.useRef(null) }) },
+    "./note-embed": { FullButton: () => null, WidgetFrame: () => null, useWidgetRoom: () => ({}) },
+    "@/components/ui/workspace": { Action: "button" },
+    "@/components/live-editor": { AnyCodeEditor: (props: { value: string; onChange: typeof code }) => { displayed.push(props.value); code = props.onChange; return null; } },
+    "@/lib/local-url": {}, "@/lib/sounds": {}, "@excalidraw/excalidraw": {},
+    "./canvas-excalidraw": (props: { initial: typeof initial; onChange: typeof draw }) => { initial = props.initial; draw = props.onChange; return null; },
+  });
+  const View = views[({ web: "Portal", canvas: "CanvasEmbed", kanban: "KanbanEmbed" } as const)[kind]].addNodeView();
+  const updates: { id: string; title: string }[] = [];
+  const open = async (status = 200, activate = true) => {
     await React.act(() => root.render(React.createElement(View, {
+      updateAttributes: (attrs: { id: string; title: string }) => updates.push(attrs),
       node: { attrs: { id: note.id, title: kind } }, editor: { isEditable: true }, extension: { options: { links: () => null } },
     })));
-    await reply(last("GET"));
+    await reply(last("GET"), status);
+    if (!activate) return;
     const button = kind === "web" ? [...document.querySelectorAll("button")].find((el) => el.textContent === "notes.editor.common.edit")
       : document.querySelector<HTMLElement>(kind === "canvas" ? ".note-canvas-rest" : ".kb-card");
     assert.ok(button, document.body.textContent ?? "");
@@ -450,14 +527,11 @@ async function embedded(t: import("node:test").TestContext, kind: "web" | "canva
     await React.act(() => root.render(null));
     await tick();
   };
-  const release = async () => {
-    assert.equal(b.worker, null);
-    await reply(worker.flush());
-    assert.equal(a.state, "released");
-    assert.equal(b.state, "active");
-  };
   await open();
-  return { a, b, worker, take, note, card, path, app, latest, patches, last, reply, fail, open, edit, detach, release, window };
+  const append = (id: string) => React.act(() => draw({
+    elements: [...initial.elements, { id, type: "rectangle", version: 1 }], files: initial.files, appState: {},
+  }));
+  return { ...session, append, initial: () => initial, views, updates, displayed, html: () => displayed.at(-1)!, open, edit, detach };
 }
 
 const patchBody = (r: RequestMessage) => JSON.parse(new TextDecoder().decode(r.http!.body));
@@ -493,20 +567,422 @@ function nextUpload(t: import("node:test").TestContext, worker: MockWorker) {
   return upload.promise;
 }
 
-test("a fresher Portal load retires a failed detached edit without replaying it", async (t) => {
-  const e = await embedded(t, "web");
-  await e.edit("old edit");
-  await e.detach();
-  await e.fail(e.last("PATCH"));
+async function fullPage(t: import("node:test").TestContext, kind: "web" | "canvas" | "kanban") {
+  const e = await noteSession(t, kind);
+  let draw!: (change: object) => void;
+  type Patch = Partial<Pick<Note, "scene" | "board" | "content" | "title">>;
+  type Writes = {
+    queue(id: string, patch: Patch, client: object, snapshot: Note): void;
+    attach(id: string, client: object): () => void;
+    recover(id: string): Note;
+    state(id: string): string;
+    failedDetachedDrafts(): { copyText(): string }[];
+    discardFailed(id: string): boolean;
+  };
+  const { notebookWrites: writes, conflictHooks, CanvasView, sceneForBoard } = await editorModule<{
+    notebookWrites: Writes;
+    conflictHooks(writes: Writes): object;
+    sceneForBoard(scene: CanvasScene): Promise<{ files: Record<string, { dataURL: string }> }>;
+    CanvasView: React.ComponentType<{ note: Note; all: Note[]; onScene(scene: CanvasScene): void }>;
+  }>(["pages/notes/use-note-saver.ts", "pages/notes/note-conflicts.ts", "pages/notes/views.tsx", "editor/canvas-board.tsx"], {
+    "@/lib/live-reload": {}, "@/lib/local-url": {}, "@/lib/agent-dock": {}, "@/lib/screen-tabs": {}, "@/lib/agent-profiles": {},
+    "@/lib/vim": {}, "@/lib/pane-zoom": {}, "@/lib/tab-scroll": {}, "@/lib/banner": {}, "@/lib/lazy-pages": {}, katex: {},
+    "@/editor/note-editor": {}, "@/editor/note-icon": {}, "@/editor/database": {}, "@/editor/kanban-board": {},
+    "@/editor/note-embed": {}, "@/editor/file-editor": {}, "@/editor/markdown-file": {},
+    "@/components/note-share": { ShareCtx: React.createContext(null), EditedBy: () => null, ShareBits: () => null, useReadOnly: () => false },
+    "@excalidraw/excalidraw": {},
+    "./canvas-excalidraw": (props: { onChange: typeof draw }) => { draw = props.onChange; return null; },
+  });
+  const client = { getHooks: () => conflictHooks(writes), changed() {}, onSaved() {} };
+  const { id } = e.note;
+  const detach = writes.attach(id, client);
+  const queue = (patch: Patch) => writes.queue(id, patch, client, e.note);
+  const mountCanvas = async () => {
+    await React.act(async () => {
+      e.root.render(React.createElement(CanvasView, { note: e.note, all: [], onScene: (scene) => queue({ scene }) }));
+    });
+    return draw;
+  };
+  return { ...e, writes, queue, detach, mountCanvas, sceneForBoard };
+}
+
+for (const kind of ["canvas", "kanban", "web"] as const) {
+  test(`a full-page ${kind} conflict protects both the external edit and the recoverable draft`, async (t) => {
+    const e = await fullPage(t, kind);
+    const { id, updated } = e.note;
+    const body = (text: string) => kind === "web" ? { content: text } : kind === "kanban"
+      ? { board: addCard(emptyBoard(), undefined, { title: text }).board }
+      : { scene: { ...e.note.scene!, elements: [{ id: text, type: "rectangle" }] } };
+    const local = body("mine");
+    e.queue(local);
+    const res = await e.app.request(e.path, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body("theirs")) });
+    assert.equal(res.status, 200);
+    const external = e.latest();
+    e.take();
+    await tick();
+    const patch = e.last("PATCH");
+    assert.equal(patchBody(patch).base, updated);
+    await e.reply(patch, 409);
+    assert.equal(e.a.state, "blocked");
+    assert.equal(e.b.worker, null);
+    assert.equal(e.writes.state(id), "error");
+    assert.deepEqual(e.writes.recover(id), { ...e.note, ...local });
+    e.detach();
+    await tick();
+    assert.equal(patchBody(e.last("PATCH")).base, updated);
+    await e.reply(e.last("PATCH"), 409);
+    assert.match(e.writes.failedDetachedDrafts()[0].copyText(), /mine/);
+    assert.deepEqual(e.latest(), external);
+    assert.ok(e.writes.discardFailed(id));
+    e.take();
+    await tick();
+    await e.release();
+  });
+}
+
+test("a detached Canvas copy imports pending picture bytes through HTTP after a failed upload", async t => {
+  const e = await fullPage(t, "canvas");
+  const draw = await e.mountCanvas();
+  const upload = nextUpload(t, e.worker);
+  const dataURL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const elements = [
+    { type: "image", id: "photo", fileId: "pic", x: 13, y: 42, width: 64, height: 64 },
+    { type: "rectangle", id: "box", x: 0, y: 30, width: 90, height: 90 },
+  ];
+  const title = "Sketch – 画";
+  e.queue({ title });
+  draw({ elements, appState: { viewBackgroundColor: "#abcdef" }, files: { pic: { mimeType: "image/png", dataURL } } });
+  e.detach();
+  await e.fail(await upload);
+  const data = e.writes.failedDetachedDrafts()[0].copyText();
+  const imported = await e.app.request("/api/notes/import-excalidraw", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data }),
+  });
+  assert.equal(imported.status, 200);
+  const drawing = JSON.parse(data);
+  assert.equal(drawing.type, "excalidraw");
+  assert.equal(drawing.version, 2);
+  assert.deepEqual(drawing.elements, elements);
+  assert.equal(drawing.files.pic.dataURL, dataURL);
+  const saved = await imported.json();
+  assert.equal(saved.title, title);
+  assert.deepEqual(saved.scene.elements, elements);
+  assert.equal(saved.scene.appState.viewBackgroundColor, "#abcdef");
+  assert.match(saved.scene.files.pic.media, /^files\//);
+  const exported = await e.app.request(`/api/notes/${saved.id}/export`);
+  assert.equal(exported.status, 200);
+  assert.equal((await exported.json()).files.pic.dataURL, dataURL);
+  const renamed = await e.app.request("/api/notes/import-excalidraw", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data, title: "Override.excalidraw" }),
+  });
+  assert.equal(renamed.status, 200);
+  assert.equal((await renamed.json()).title, "Override");
+  assert.equal(e.writes.state(e.note.id), "error");
+  assert.ok(e.writes.discardFailed(e.note.id));
+});
+
+test("full-page Canvas retains the picture after a 503 and saves only a complete scene on retry", async (t) => {
+  const e = await fullPage(t, "canvas");
+  const draw = await e.mountCanvas();
+  const upload = nextUpload(t, e.worker);
+  const dataURL = "data:image/png;base64,iVBORw0KGgo=";
+  const files = { pic: { mimeType: "image/png", dataURL } };
+  draw({ elements: [{ type: "image", id: "photo", fileId: "pic" }], appState: {}, files });
+  files.pic.dataURL = "";
+  assert.equal(e.writes.state(e.note.id), "saving");
+  e.take();
+  await e.fail(await upload);
+  assert.equal(e.a.state, "blocked");
+  assert.equal(e.writes.state(e.note.id), "error");
+  assert.equal(e.patches().length, 0);
+  assert.deepEqual(e.latest().scene, e.note.scene);
+  const recovered = await e.sceneForBoard(e.writes.recover(e.note.id).scene!);
+  assert.equal(recovered.files.pic.dataURL, dataURL);
+  const retryUpload = nextUpload(t, e.worker);
+  const retry = e.a.retryHandoff();
+  await e.reply(await retryUpload);
+  const patch = e.last("PATCH");
+  assert.equal(patchBody(patch).base, e.note.updated);
+  assert.match(patchBody(patch).scene.files.pic.media, /^files\//);
+  await e.reply(patch);
+  await e.release();
+  await retry;
+  assert.equal(e.patches().length, 1);
+  assert.equal(e.latest().scene!.elements[0].fileId, "pic");
+  assert.match(e.latest().scene!.files.pic.media, /^files\//);
+});
+
+async function externalWebEdit(e: Awaited<ReturnType<typeof embedded>>) {
   const res = await e.app.request(e.path, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: "external" }) });
   assert.equal(res.status, 200);
-  await e.open();
+  return e.latest().updated;
+}
+
+for (const dirty of [false, true]) {
+  test(`Portal refresh keeps the displayed HTML and base together when ${dirty ? "dirty" : "clean"}`, async (t) => {
+    const e = await embedded(t, "web");
+    if (dirty) await e.edit("local");
+    const external = await externalWebEdit(e);
+    e.window.dispatchEvent(new e.window.CustomEvent("etude:web-changed", { detail: e.note.id }));
+    await e.reply(e.last("GET"));
+    assert.equal(e.html(), dirty ? "local" : "external");
+    await e.edit(e.html() + " edit");
+    e.take();
+    await tick();
+    const patch = e.last("PATCH");
+    assert.equal(patchBody(patch).base, dirty ? e.note.updated : external);
+    await e.reply(patch, dirty ? 409 : 200);
+    if (dirty) {
+      assert.equal(e.a.state, "blocked");
+      assert.equal(e.latest().content, "external");
+    } else {
+      await e.release();
+      assert.equal(e.latest().content, "external edit");
+    }
+  });
+}
+
+test("Portal edits during a PATCH follow its acknowledgement without reverting the displayed text", async (t) => {
+  const e = await embedded(t, "web");
+  await e.edit("first");
+  e.window.dispatchEvent(new e.window.Event("pagehide"));
+  await tick();
+  const first = e.last("PATCH");
+  await e.edit("second");
+  e.displayed.length = 0;
+  await e.reply(first);
+  const second = e.last("PATCH");
+  assert.deepEqual(patchBody(second), { base: e.latest().updated, content: "second" });
+  await e.reply(second);
+  assert.equal(e.html(), "second");
+  assert.ok(e.displayed.every((text) => text === "second"));
+  await e.edit("third");
   e.take();
   await tick();
+  assert.equal(patchBody(e.last("PATCH")).base, e.latest().updated);
+  await e.reply(e.last("PATCH"));
   await e.release();
-  assert.equal(e.patches().length, 1);
-  assert.equal(e.latest().content, "external");
 });
+
+for (const pending of [false, true]) {
+  test(`a Portal reopened after an external edit retains its ${pending ? "in-flight" : "failed"} detached draft`, async (t) => {
+    const e = await embedded(t, "web");
+    await e.edit("old edit");
+    await e.detach();
+    const first = e.last("PATCH");
+    if (!pending) await e.fail(first);
+    await externalWebEdit(e);
+    await e.open();
+    if (pending) await e.reply(first, 409);
+    await React.act(async () => { e.take(); await tick(); });
+    if (!pending) {
+      assert.equal(e.patches().length, 2);
+      await e.reply(e.last("PATCH"), 409);
+    }
+    assert.equal(e.a.state, "blocked");
+    assert.ok(e.a.error);
+    assert.equal((e.a.error.cause as { status: number }).status, 409);
+    assert.equal(e.b.worker, null);
+    assert.ok(!e.worker.sent.some((r) => r.method === "_flush"));
+    assert.equal(e.html(), "old edit");
+    assert.equal(e.latest().content, "external");
+    assert.ok(e.patches().every((r) => patchBody(r).base === e.note.updated));
+    await assert.rejects(e.a.retryHandoff(), lifecycleError);
+    const discard = [...e.window.document.querySelectorAll("button")].find((el) => el.textContent === "editor.common.discard");
+    assert.ok(discard);
+    e.window.confirm = () => true;
+    await React.act(() => discard.click());
+    await e.reply(e.last("GET"));
+    assert.equal(e.html(), "external");
+    e.take();
+    await tick();
+    await e.release();
+  });
+}
+
+for (const state of ["failed", "in flight", "conflict"] as const) {
+  test(`reopening a Canvas with a detached ${state} PATCH starts with its actual drawing`, async t => {
+    const e = await embedded(t, "canvas");
+    await e.edit("first");
+    await e.detach();
+    const first = e.last("PATCH");
+    if (state === "failed") await e.fail(first);
+    if (state === "conflict") {
+      const res = await e.app.request(e.path, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "external" }) });
+      assert.equal(res.status, 200);
+      await e.reply(first, 409);
+    }
+    await e.open();
+    assert.deepEqual(e.initial().elements.map(x => x.id), ["first"]);
+    await e.append("second");
+    e.take();
+    await tick();
+    if (state === "conflict") {
+      assert.equal(e.a.state, "blocked");
+      assert.equal(e.patches().length, 1);
+      return;
+    }
+    if (state === "in flight") await e.reply(first);
+    assert.equal(e.patches().length, 2);
+    assert.equal(patchBody(e.last("PATCH")).base, e.latest().updated);
+    await e.reply(e.last("PATCH"));
+    await e.release();
+    assert.deepEqual(e.latest().scene!.elements.map(x => x.id), ["first", "second"]);
+  });
+}
+
+test("reopened Canvas preserves a pending picture across an upload failure and additive edit", async t => {
+  const e = await embedded(t, "canvas");
+  const upload = nextUpload(t, e.worker);
+  await e.edit("first", true);
+  await e.detach();
+  await e.fail(await upload);
+  await e.open();
+  assert.match(e.initial().files.pic.dataURL, /^data:image/);
+  const retry = nextUpload(t, e.worker);
+  await e.append("second");
+  e.take();
+  await e.reply(await retry);
+  await e.reply(e.last("PATCH"));
+  await e.release();
+  assert.deepEqual(e.latest().scene!.elements.map(x => x.id), ["first", "photo", "second"]);
+  assert.match(e.latest().scene!.files.pic.media, /^files\//);
+});
+
+for (const kind of ["canvas", "kanban", "web"] as const) {
+  for (const status of [404, 409, 503]) {
+    test(`detached ${kind} ${status} exposes global recovery until the draft is resolved`, async t => {
+      const e = await embedded(t, kind);
+      await e.edit("retained");
+      await e.detach();
+      const patch = e.last("PATCH");
+      const bar = () => e.window.document.querySelector("[data-draft-recovery]");
+      const mount = () => React.act(() => e.root.render(React.createElement(e.views.DraftRecovery)));
+      await mount();
+      assert.equal(bar(), null);
+      if (status === 503) await React.act(() => e.fail(patch));
+      else {
+        const res = await e.app.request(e.path + (status === 409 ? "/archive" : ""), {
+          method: status === 409 ? "POST" : "DELETE", headers: { "content-type": "application/json" },
+          body: status === 409 ? JSON.stringify({ archived: true }) : undefined,
+        });
+        assert.equal(res.status, 200);
+        await e.reply(patch, status);
+      }
+      assert.ok(bar());
+      const click = async (key: string) => {
+        const button = [...bar()!.querySelectorAll("button")].find(el => el.textContent?.includes(key));
+        assert.ok(button && !button.disabled, key);
+        await React.act(async () => { button.click(); await tick(); });
+      };
+      let copied = "";
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { copied = text; } } });
+      t.after(() => { Reflect.deleteProperty(navigator, "clipboard"); });
+      await click("notes.editor.portal.copyDraft");
+      if (kind === "web") assert.equal(copied, "retained");
+      else assert.match(copied, /retained/);
+      if (status === 503) {
+        await click("notes.database.retry");
+        await e.reply(e.last("PATCH"));
+      } else {
+        await click("notes.editor.portal.discardDraft");
+        assert.ok(bar()?.querySelector('[role="alertdialog"]'));
+        await click("notes.common.cancel");
+        assert.ok(bar());
+        e.take();
+        await tick();
+        assert.equal(e.a.state, "blocked");
+        const save = kind === "web" ? "notes.editor.portal.saveDraft" : "editor.common.save";
+        await click(save);
+        await React.act(() => e.fail(e.last("POST")));
+        assert.ok(bar());
+        if (status === 404) {
+          await click(save);
+          const request = e.last("POST");
+          assert.equal(patchBody(request).kind, kind);
+          assert.match(JSON.stringify(patchBody(request)), /retained/);
+          await e.reply(request);
+        } else {
+          const [stale] = e.views.detachedEditorDrafts.getSnapshot();
+          await e.open(200, false);
+          assert.deepEqual(e.views.detachedEditorDrafts.getSnapshot(), []);
+          stale.discard();
+          assert.match(e.window.document.body.textContent ?? "", /notes.editor.portal.copyDraft/);
+          await e.detach();
+          await mount();
+          await click("notes.editor.portal.discardDraft");
+          await click("compose.discardAction");
+        }
+        if (kind === "kanban") assert.equal(e.views.latestBoard(e.note.id), undefined);
+        assert.equal(e.patches().length, 1);
+      }
+      assert.equal(bar(), null);
+      e.take();
+      await tick();
+      await e.release();
+    });
+  }
+}
+
+for (const kind of ["canvas", "kanban"] as const) {
+  for (const archived of [false, true]) {
+    for (const action of ["save", "discard"]) {
+      test(`${kind} ${archived ? "archived" : "deleted"} target keeps takeover blocked until ${action}`, async t => {
+        const e = await embedded(t, kind);
+        await e.edit("retained");
+        e.window.dispatchEvent(new e.window.Event("pagehide"));
+        await tick();
+        const res = await e.app.request(e.path + (archived ? "/archive" : ""), {
+          method: archived ? "POST" : "DELETE", headers: { "content-type": "application/json" },
+          body: archived ? JSON.stringify({ archived: true }) : undefined,
+        });
+        assert.equal(res.status, 200);
+        await e.reply(e.last("PATCH"), archived ? 409 : 404);
+        const click = (key: string) => React.act(async () => {
+          const button = [...e.window.document.querySelectorAll("button")].find(el => el.textContent?.includes(key));
+          assert.ok(button, key);
+          assert.ok(!button.disabled);
+          button.click();
+          await tick();
+        });
+        let copied = "";
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { copied = text; } } });
+        t.after(() => { Reflect.deleteProperty(navigator, "clipboard"); });
+        await click("notes.editor.portal.copyDraft");
+        assert.match(copied, /retained/);
+        if (action === "save") {
+          await e.detach();
+          await e.open(archived ? 200 : 404, false);
+          await click("editor.common.save");
+          await React.act(async () => e.fail(e.last("POST")));
+        }
+        e.window.confirm = () => false;
+        await click("notes.editor.portal.discardDraft");
+        e.take();
+        await tick();
+        assert.equal(e.a.state, "blocked");
+        if (action === "save") {
+          await click("editor.common.save");
+          const request = e.last("POST");
+          assert.equal(patchBody(request).kind, kind);
+          await e.reply(request);
+          const id = e.updates.at(-1)!.id;
+          assert.notEqual(id, e.note.id);
+          const saved = await (await e.app.request("/api/notes/" + id)).json();
+          assert.equal(kind === "canvas" ? saved.scene.elements[0].id : saved.board.cards[e.card.id].title, "retained");
+        } else {
+          e.window.confirm = () => true;
+          await click("notes.editor.portal.discardDraft");
+        }
+        if (kind === "kanban") assert.equal(e.views.latestBoard(e.note.id), undefined);
+        assert.equal(e.patches().length, 1);
+        e.take();
+        await tick();
+        await e.release();
+      });
+    }
+  }
+}
 
 test("a second Canvas edit during a detached save uses the acknowledged base", async (t) => {
   const e = await embedded(t, "canvas");
@@ -570,6 +1046,194 @@ test("canvas takeover waits for picture preparation and the complete scene PATCH
   assert.deepEqual(e.latest().scene!.elements.map((el) => el.id), ["shape", "photo"]);
   assert.match(e.latest().scene!.files.pic.media, /^files\//);
 });
+
+test("reopening a failed Kanban edit before takeover retains the draft and conflicts on its original base", async (t) => {
+  const e = await embedded(t, "kanban");
+  await e.edit("mine");
+  await e.detach();
+  await e.fail(e.last("PATCH"));
+  const board = e.latest().board!;
+  board.cards[e.card.id].title = "theirs";
+  const res = await e.app.request(e.path, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ board }) });
+  assert.equal(res.status, 200);
+  await e.open();
+  await React.act(async () => { e.take(); await tick(); });
+  assert.equal(e.patches().length, 2);
+  const retry = e.last("PATCH");
+  assert.equal(patchBody(retry).board.cards[e.card.id].title, "mine");
+  assert.equal(patchBody(retry).base, e.note.updated);
+  await e.reply(retry, 409);
+  assert.equal(e.a.state, "blocked");
+  assert.equal(e.b.worker, null);
+  assert.equal(e.latest().board!.cards[e.card.id].title, "theirs");
+  assert.equal(e.window.document.querySelector<HTMLTextAreaElement>(".kb-sheet-title")!.value, "mine");
+});
+
+for (const external of [false, true]) {
+  test(`a page rename superseded by a portal edit ${external ? "keeps a real conflict" : "saves both edits"}`, async (t) => {
+    const e = await embedded(t, "kanban");
+    const { notebookWrites: writes, kanbanChanged, conflictHooks } = e.views;
+    const { id, updated } = e.note;
+    const saved: object[] = [];
+    const client = { changed() {}, onSaved(_note: Note, sent: object) { saved.push(sent); }, getHooks: () => conflictHooks(writes) };
+    const detach = writes.attach(id, client);
+    writes.queue(id, { title: "Renamed" }, client, e.note);
+    const { board, card } = addCard(e.note.board!, undefined, { title: "page" });
+    await React.act(() => kanbanChanged(id, board, "page", { updated, origin: e.note.board }));
+    writes.queue(id, { board }, client, e.note);
+    await e.edit("portal");
+    if (external) {
+      const theirs = addCard(e.note.board!, undefined, { title: "external" }).board;
+      const response = await e.app.request(e.path, {
+        method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ board: theirs, base: updated }),
+      });
+      assert.equal(response.status, 200);
+    }
+    const before = e.latest();
+    const saving = writes.flushTarget(id);
+    await tick();
+    assert.deepEqual(patchBody(e.last("PATCH")), { title: "Renamed" });
+    await e.reply(e.last("PATCH"));
+    assert.ok((await saving).ok);
+    assert.deepEqual(saved, [{ title: "Renamed" }]);
+    detach();
+    e.take();
+    await tick();
+    const portal = e.last("PATCH");
+    assert.equal(patchBody(portal).base, external ? updated : e.latest().updated);
+    await e.reply(portal, external ? 409 : 200);
+    assert.equal(e.latest().title, "Renamed");
+    if (external) {
+      assert.deepEqual(e.latest().board, before.board);
+      assert.equal(e.a.state, "blocked");
+    } else {
+      assert.equal(e.latest().board!.cards[card.id].title, "page");
+      assert.equal(e.latest().board!.cards[e.card.id].title, "portal");
+      await e.release();
+    }
+  });
+}
+
+test("a portal acknowledgement advances the next page edit on that board", async (t) => {
+  const e = await embedded(t, "kanban");
+  const { notebookWrites: writes, kanbanChanged, conflictHooks } = e.views;
+  const { id, updated } = e.note;
+  const client = { changed() {}, onSaved() {}, getHooks: () => conflictHooks(writes) };
+  const detach = writes.attach(id, client);
+  await e.edit("portal");
+  const origin = e.views.latestBoard(id);
+  e.window.dispatchEvent(new e.window.Event("pagehide"));
+  await tick();
+  await e.reply(e.last("PATCH"));
+  const saved = e.latest();
+  const board = saved.board!;
+  board.cards[e.card.id].title = "page";
+  await React.act(() => kanbanChanged(id, board, "page", { updated, origin }));
+  writes.queue(id, { board }, client, e.note);
+  const saving = writes.flushTarget(id);
+  await tick();
+  assert.equal(patchBody(e.last("PATCH")).base, saved.updated);
+  await e.reply(e.last("PATCH"));
+  assert.ok((await saving).ok);
+  assert.equal(e.latest().board!.cards[e.card.id].title, "page");
+  await e.edit("back in portal");
+  e.take();
+  await tick();
+  assert.equal(patchBody(e.last("PATCH")).base, e.latest().updated);
+  await e.reply(e.last("PATCH"));
+  assert.equal(e.latest().board!.cards[e.card.id].title, "back in portal");
+  detach();
+  await e.release();
+});
+
+test("discarding a detached page draft reloads the mounted portal and releases its guard", async (t) => {
+  const e = await embedded(t, "kanban");
+  const { notebookWrites: writes, kanbanChanged, conflictHooks } = e.views;
+  const { id, updated } = e.note;
+  const client = { changed() {}, onSaved() {}, getHooks: () => conflictHooks(writes) };
+  const detach = writes.attach(id, client);
+  const board = e.latest().board!;
+  board.cards[e.card.id].title = "discarded";
+  await React.act(() => kanbanChanged(id, board, "page", { updated, origin: e.note.board }));
+  writes.queue(id, { board }, client, e.note);
+  detach();
+  await tick();
+  await e.fail(e.last("PATCH"));
+  const previous = e.last("GET");
+  await React.act(async () => { assert.ok(writes.discardFailed(id)); await tick(); });
+  assert.notEqual(e.last("GET").id, previous.id);
+  await e.reply(e.last("GET"));
+  assert.equal(e.views.latestBoard(id)!.cards[e.card.id].title, "initial");
+  assert.match(e.window.document.querySelector(".kb-card")!.textContent!, /initial/);
+  e.take();
+  await tick();
+  await e.release();
+});
+
+for (const recover of ["save", "discard", "archive", "archive patch", "patch only"] as const) {
+  test(`a missing Web target retains its guarded HTML until recovery via ${recover}`, async (t) => {
+    const e = await embedded(t, "web");
+    const html = "<p>draft ✓</p>";
+    await e.edit(html);
+    const archive = recover.startsWith("archive");
+    const patch = recover !== "archive";
+    if (patch) {
+      e.window.dispatchEvent(new e.window.Event("pagehide"));
+      await tick();
+    }
+    const res = await e.app.request(e.path + (archive ? "/archive" : ""), archive
+      ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ archived: true }) }
+      : { method: "DELETE", headers: { "content-type": "application/json" } });
+    assert.equal(res.status, 200);
+    if (recover !== "patch only" && recover !== "archive patch") {
+      e.window.dispatchEvent(new e.window.CustomEvent("etude:web-changed", { detail: e.note.id }));
+      await e.reply(e.last("GET"), archive ? 200 : 404);
+    }
+    if (patch) await e.reply(e.last("PATCH"), archive ? 409 : 404);
+    if (recover === "archive patch") {
+      const get = e.last("GET");
+      assert.ok(get.id > e.last("PATCH").id);
+      await e.reply(get);
+    }
+    const button = (key: string) => {
+      const el = [...e.window.document.querySelectorAll("button")].find((el) => el.textContent === "notes.editor.portal." + key);
+      assert.ok(el, key);
+      return el;
+    };
+    const copy = button("copyDraft"), save = button("saveDraft"), discard = button("discardDraft");
+    let copied = "";
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { copied = text; } } });
+    t.after(() => { Reflect.deleteProperty(navigator, "clipboard"); });
+    await React.act(async () => copy.click());
+    assert.equal(copied, html);
+    e.window.confirm = () => false;
+    await React.act(() => discard.click());
+    e.take();
+    await tick();
+    assert.equal(e.a.state, "blocked");
+    assert.equal(e.patches().length, patch ? 1 : 0);
+    if (recover === "save") {
+      await React.act(async () => { save.click(); await tick(); });
+      await React.act(async () => e.fail(e.last("POST")));
+      assert.ok(button("saveDraft"));
+      await React.act(async () => { button("saveDraft").click(); await tick(); });
+      const request = e.last("POST");
+      assert.equal(patchBody(request).kind, "web");
+      assert.equal(patchBody(request).content, html);
+      await e.reply(request);
+      const created = e.updates.at(-1)!.id;
+      assert.notEqual(created, e.note.id);
+      assert.equal((await (await e.app.request("/api/notes/" + created)).json()).content, html);
+    } else {
+      e.window.confirm = () => true;
+      await React.act(() => discard.click());
+      assert.ok(!e.window.document.querySelector(".note-embed-code"));
+    }
+    e.take();
+    await tick();
+    await e.release();
+  });
+}
 
 test("Kanban takeover saves a focused CardSheet title without blur", async (t) => {
   const e = await embedded(t, "kanban");
@@ -705,10 +1369,23 @@ test("a delayed database PATCH that fails keeps ownership and retries the detach
   assert.equal(b.state, "active");
 });
 
-test("course takeover retries failed lesson state together with progress received during the save", async (t) => {
+async function courseReader(t: import("node:test").TestContext) {
   const { a, b, worker, take } = await tabs(t);
   const { window, root } = await editorWindow(t, a);
-  const { CoursePage } = await editorModule<{ CoursePage: React.ComponentType<{ id: string }> }>("pages/course.tsx");
+  const container = ({ children }: React.PropsWithChildren) => children;
+  const navigations: string[] = [];
+  const { CoursePage } = await editorModule<{ CoursePage: React.ComponentType<{ id: string }> }>("pages/course.tsx", {
+    "@/lib/router": { navigate: (path: string) => navigations.push(path), withBase: String },
+    "@/components/ui/dropdown-menu": {
+      DropdownMenu: container, DropdownMenuContent: container, DropdownMenuTrigger: container, DropdownMenuSeparator: () => null,
+      DropdownMenuItem: ({ onSelect, children }: React.PropsWithChildren<{ onSelect(): void }>) => React.createElement("button", { onClick: onSelect }, children),
+    },
+    "@/components/ui/dialog": {
+      Dialog: ({ open, children }: React.PropsWithChildren<{ open: boolean }>) => open && children,
+      DialogContent: container, DialogDescription: container, DialogFooter: container, DialogHeader: container, DialogTitle: container,
+    },
+    "@/components/ui/workspace": { Action: "button" },
+  });
   const id = "lesson";
   const reply = async (path: string, data: object, status = 200) => {
     const request = worker.sent.at(-1)!;
@@ -718,13 +1395,249 @@ test("course takeover retries failed lesson state together with progress receive
       await tick();
     });
   };
-  await React.act(() => root.render(React.createElement(CoursePage, { id })));
+  const render = (...keys: string[]) => React.act(() => root.render(keys.map((key) => React.createElement(CoursePage, { id, key }))));
+  await render("original");
   await reply("/api/courses/lesson", { id, manifest: { name: "Lesson" }, progress: {} });
   await reply("/frame-course/lesson", {});
   const source = window.document.querySelector("iframe")!.contentWindow;
   const post = (data: object) => React.act(() => {
     window.dispatchEvent(new window.MessageEvent("message", { source, data: { etudeCourse: id, ...data } }));
   });
+  const click = async (label: string) => {
+    const button = [...window.document.querySelectorAll("button")].find((el) => el.textContent?.trim() === label);
+    assert.ok(button, label);
+    await React.act(async () => { button.click(); await tick(); });
+  };
+  return { a, b, worker, take, reply, post, click, window, render, navigations };
+}
+
+for (const remove of [false, true]) {
+  const action = remove ? "removal" : "reset";
+  const course = "/api/courses/lesson";
+  const progress = course + "/progress";
+  for (const success of [true, false]) {
+    test(`reopening during course ${action} waits for DELETE (${success ? "committed, refresh offline" : "failed"})`, async (t) => {
+      const { worker, window, render, click, post, reply, b, take, navigations } = await courseReader(t);
+      const collection = await Etude.open(":memory:");
+      t.after(() => collection.close());
+      const store = coursesFor(collection);
+      store.install(packageFromHtml("<html><title>Lesson</title><body>Example</body></html>", { id: "lesson" }));
+      const dispatch = await workerRuntime(collection, createApp(collection));
+      const deliver = async (method: string) => {
+        const request = worker.sent.at(-1)!;
+        assert.equal(request.http?.method, method);
+        const result = await dispatch(request);
+        assert.ok(result.ok, result.error ?? "dispatcher failed");
+        assert.equal((result.value as { status: number }).status, 200);
+        await React.act(async () => { worker.reply(request, result.value); await tick(); });
+      };
+      const hide = async () => { window.dispatchEvent(new window.Event("pagehide")); await tick(); };
+      await post({ kind: "save", state: { lesson: 3 } });
+      await hide();
+      await deliver("PUT");
+      assert.deepEqual(store.getProgress("lesson").state, { lesson: 3 });
+      if (remove) await click("decks.course.removeCourse");
+      await click(remove ? "decks.common.remove" : "decks.courses.resetProgress");
+      const deletion = worker.sent.at(-1)!;
+      assert.equal(deletion.http?.method, "DELETE");
+      await post({ kind: "save", state: { lesson: 4 } });
+      await post({ kind: "progress", summary: { doneCount: 3 } });
+      await render();
+      await render("reopened");
+      assert.equal(worker.sent.at(-1), deletion, "no pre-commit progress GET");
+      assert.equal(window.document.querySelector("iframe"), null);
+      if (success) {
+        await deliver("DELETE");
+        assert.deepEqual(navigations, []);
+        assert.equal(worker.sent.at(-1)?.http?.method, "GET");
+        await reply(course, { error: "offline" }, 503);
+        assert.equal(window.document.querySelector("iframe"), null);
+        await post({ kind: "save", state: { lesson: 3 } });
+        await hide();
+        assert.equal(worker.sent.filter((r) => r.http?.method === "PUT").length, 1);
+        if (remove) assert.equal(store.get("lesson"), null);
+        else assert.deepEqual(store.getProgress("lesson").state, {});
+      } else {
+        await reply(remove ? course : progress, { error: "offline" }, 503);
+        const get = worker.sent.at(-1)!;
+        assert.equal(get.http?.method, "GET");
+        const stale = await dispatch(get);
+        assert.ok(stale.ok, stale.error ?? "dispatcher failed");
+        const unload = new window.Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(unload);
+        assert.ok(unload.defaultPrevented);
+        await tick();
+        assert.deepEqual(patchBody(worker.sent.at(-1)!), { state: { lesson: 4 }, doneCount: 3 });
+        await deliver("PUT");
+        assert.deepEqual(store.getProgress("lesson").state, { lesson: 4 });
+        assert.equal(store.getProgress("lesson").doneCount, 3);
+        // Deliver the earlier read after the buffered PUT has already drained.
+        await React.act(async () => { worker.reply(get, stale.value); await tick(); });
+        await reply("/frame-course/lesson", {});
+        const source = window.document.querySelector("iframe")!.contentWindow!;
+        const messages: unknown[] = [];
+        source.postMessage = (message: unknown) => { messages.push(message); };
+        window.dispatchEvent(new window.MessageEvent("message", { source, data: { etudeCourse: "lesson", kind: "ready" } }));
+        assert.deepEqual(messages.at(-1), { etudeCourse: "lesson", kind: "state", state: { lesson: 4 } });
+      }
+      take();
+      await tick();
+      worker.reply(worker.flush());
+      await tick();
+      assert.equal(b.state, "active");
+    });
+  }
+
+  test(`course ${action} invalidates an already mounted sibling before refresh`, async (t) => {
+    const { worker, window, render, click, reply, navigations } = await courseReader(t);
+    await render("original", "sibling");
+    await reply(course, { id: "lesson", manifest: { name: "Lesson" }, progress: { state: { lesson: 3 } } });
+    await reply("/frame-course/lesson", {});
+    const source = window.document.querySelectorAll("iframe")[1].contentWindow;
+    if (remove) await click("decks.course.removeCourse");
+    await click(remove ? "decks.common.remove" : "decks.courses.resetProgress");
+    await reply(remove ? course : progress, remove ? { removed: "lesson" } : { reset: "lesson" });
+    assert.deepEqual(navigations, remove ? ["/?library=1"] : []);
+    await React.act(() => {
+      window.dispatchEvent(new window.MessageEvent("message", {
+        source, data: { etudeCourse: "lesson", kind: "save", state: { lesson: 3 } },
+      }));
+    });
+    window.dispatchEvent(new window.Event("pagehide"));
+    await tick();
+    assert.ok(!worker.sent.some((r) => r.http?.method === "PUT"));
+    assert.equal(window.document.querySelector("iframe"), null);
+  });
+}
+
+for (const remove of [false, true]) {
+  test(`a failed course ${remove ? "removal" : "reset"} before debounce preserves lesson progress and its guard`, async (t) => {
+    const { b, worker, take, reply, post, click, window } = await courseReader(t);
+    const progress = { state: { lesson: 3 }, doneCount: 2 };
+    await post({ kind: "save", state: progress.state, summary: { doneCount: progress.doneCount } });
+    if (remove) await click("decks.course.removeCourse");
+    await click(remove ? "decks.common.remove" : "decks.courses.resetProgress");
+    assert.equal(worker.sent.at(-1)?.http?.method, "DELETE");
+    const path = "/api/courses/lesson/progress";
+    await reply(remove ? "/api/courses/lesson" : path, { error: "offline" }, 503);
+    const unload = new window.Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    assert.ok(unload.defaultPrevented);
+    take();
+    await tick();
+    assert.equal(b.worker, null);
+    assert.equal(worker.sent.at(-1)?.http?.method, "PUT");
+    assert.deepEqual(patchBody(worker.sent.at(-1)!), progress);
+    await reply(path, progress);
+    worker.reply(worker.flush());
+    await tick();
+    assert.equal(b.state, "active");
+  });
+}
+
+for (const remove of [false, true]) {
+  test(`progress arriving during a failed course ${remove ? "removal" : "reset"} wins over the previous lesson`, async (t) => {
+    const { worker, post, click, reply, take, b } = await courseReader(t);
+    await post({ kind: "save", state: { lesson: 3 } });
+    if (remove) await click("decks.course.removeCourse");
+    await click(remove ? "decks.common.remove" : "decks.courses.resetProgress");
+    await post({ kind: "save", state: { lesson: 4 } });
+    await post({ kind: "progress", summary: { doneCount: 3 } });
+    assert.equal(worker.sent.at(-1)?.http?.method, "DELETE");
+    const path = "/api/courses/lesson/progress";
+    await reply(remove ? "/api/courses/lesson" : path, { error: "offline" }, 503);
+    take();
+    await tick();
+    assert.equal(worker.sent.at(-1)?.http?.method, "PUT");
+    const progress = { state: { lesson: 4 }, doneCount: 3 };
+    assert.deepEqual(patchBody(worker.sent.at(-1)!), progress);
+    await reply(path, progress);
+    worker.reply(worker.flush());
+    await tick();
+    assert.equal(b.state, "active");
+  });
+}
+
+test("a successful reset releases the guard only after DELETE and never replays old progress", async (t) => {
+  const { a, b, worker, take, reply, post, click, window } = await courseReader(t);
+  await post({ kind: "save", state: { lesson: 3 } });
+  await click("decks.courses.resetProgress");
+  take();
+  await tick();
+  assert.equal(a.state, "blocked");
+  assert.equal(worker.sent.at(-1)?.http?.method, "DELETE");
+  await reply("/api/courses/lesson/progress", { reset: "lesson" });
+  await post({ kind: "save", state: { lesson: 3 } });
+  await reply("/api/courses/lesson", { error: "offline" }, 503);
+  await post({ kind: "save", state: { lesson: 3 } });
+  assert.ok(!window.document.querySelector("iframe"));
+  const unload = new window.Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  assert.equal(unload.defaultPrevented, false);
+  take();
+  await tick();
+  assert.ok(!worker.sent.some((r) => r.http?.method === "PUT"));
+  worker.reply(worker.flush());
+  await tick();
+  assert.equal(b.state, "active");
+});
+
+test("a reset ignores pre-commit reads and accepts progress only from the new frame", async (t) => {
+  const { window, render, post, click, reply, worker } = await courseReader(t);
+  await render("original", "loading");
+  const stale = worker.sent.at(-1)!;
+  assert.equal(stale.http?.method, "GET");
+  await click("decks.courses.resetProgress");
+  await render("loading");
+  await reply("/api/courses/lesson/progress", { reset: "lesson" });
+  const fresh = worker.sent.at(-1)!;
+  assert.notEqual(fresh.id, stale.id);
+  await reply("/api/courses/lesson", { id: "lesson", manifest: { name: "Lesson" }, progress: {} });
+  await reply("/frame-course/lesson", {});
+  const source = window.document.querySelector("iframe")!.contentWindow;
+  await React.act(async () => {
+    worker.reply(stale, { status: 503, headers: {}, body: new ArrayBuffer(0) });
+    await tick();
+  });
+  assert.equal(window.document.querySelector("iframe")?.contentWindow, source);
+  await post({ kind: "save", state: { lesson: 3 } });
+  await React.act(() => {
+    window.dispatchEvent(new window.MessageEvent("message", {
+      source, data: { etudeCourse: "lesson", kind: "save", state: { lesson: 1 } },
+    }));
+  });
+  window.dispatchEvent(new window.Event("pagehide"));
+  await tick();
+  assert.equal(worker.sent.at(-1)?.http?.method, "PUT");
+  assert.deepEqual(patchBody(worker.sent.at(-1)!), { state: { lesson: 1 } });
+  await reply("/api/courses/lesson/progress", { state: { lesson: 1 } });
+});
+
+test("a failed reset restores a failed in-flight lesson save and its newer summary", async (t) => {
+  const { worker, take, reply, post, click, window, b } = await courseReader(t);
+  const state = { lesson: 3 };
+  const path = "/api/courses/lesson/progress";
+  await post({ kind: "save", state });
+  window.dispatchEvent(new window.Event("pagehide"));
+  await tick();
+  await post({ kind: "progress", summary: { doneCount: 2 } });
+  await click("decks.courses.resetProgress");
+  assert.equal(worker.sent.at(-1)?.http?.method, "PUT");
+  await reply(path, { error: "offline" }, 503);
+  assert.equal(worker.sent.at(-1)?.http?.method, "DELETE");
+  await reply(path, { error: "offline" }, 503);
+  take();
+  await tick();
+  assert.equal(worker.sent.at(-1)?.http?.method, "PUT");
+  assert.deepEqual(patchBody(worker.sent.at(-1)!), { state, doneCount: 2 });
+  await reply(path, { state, doneCount: 2 });
+  worker.reply(worker.flush());
+  await tick();
+  assert.equal(b.state, "active");
+});
+
+test("course takeover retries failed lesson state together with progress received during the save", async (t) => {
+  const { a, b, worker, take, reply, post } = await courseReader(t);
   const state = { page: 2 };
   await post({ kind: "save", state, summary: { doneCount: 1 } });
   take();

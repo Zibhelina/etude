@@ -75,12 +75,22 @@ function sqlError(s: Sqlite3, db: any, e: unknown): Error {
 class WasmStatement implements SqlStatement {
   private readonly conn: WasmConnection;
   private readonly sql: string;
-  constructor(conn: WasmConnection, sql: string) {
+  private readonly lock: boolean;
+  private readonly returnsWrite: boolean;
+  constructor(conn: WasmConnection, sql: string, lock: boolean, returnsWrite: boolean) {
+    this.returnsWrite = returnsWrite;
+    this.lock = lock;
     this.conn = conn;
     this.sql = sql;
   }
 
   private step<T>(params: SqlValue[], collect: (stmt: any) => T): T {
+    const execute = () => this.execute(params, collect);
+    const step = this.returnsWrite ? () => this.conn.atomicRows(execute) : execute;
+    return this.lock ? this.conn.withWriteLock(step) : step();
+  }
+
+  private execute<T>(params: SqlValue[], collect: (stmt: any) => T): T {
     let writes = false;
     const out = this.conn.withStatement(this.sql, (stmt) => {
       if (params.length) stmt.bind(params.map(bindable));
@@ -120,18 +130,20 @@ function bindable(v: SqlValue, i: number): unknown {
   throw new TypeError(`Provided value cannot be bound to SQLite parameter ${i + 1}.`);
 }
 
+function safeInteger(value: bigint): number {
+  if (value > Number.MAX_SAFE_INTEGER || value < Number.MIN_SAFE_INTEGER) {
+    throw new RangeError(`Value is too large to be represented as a JavaScript number: ${value}`);
+  }
+  return Number(value);
+}
+
 /** A row as node:sqlite returns it: a null-prototype object; blobs as Uint8Array, integers as numbers. */
 function row(stmt: any, columns: string[] = []): Record<string, unknown> {
   const out: Record<string, unknown> = Object.create(null);
   const n = columns.length || stmt.columnCount;
   for (let i = 0; i < n; i++) {
     let v = stmt.get(i);
-    if (typeof v === "bigint") {
-      if (v > BigInt(Number.MAX_SAFE_INTEGER) || v < BigInt(Number.MIN_SAFE_INTEGER)) {
-        throw new RangeError(`Value is too large to be represented as a JavaScript number: ${v}`);
-      }
-      v = Number(v);
-    }
+    if (typeof v === "bigint") v = safeInteger(v);
     out[columns[i] ??= stmt.getColumnName(i)] = v;
   }
   return out;
@@ -177,14 +189,21 @@ class WasmConnection implements SqlConnection {
   private readonly changed?: () => Uint8Array | null;
   private readonly versionTable?: { dispose(): void };
   private dirty = false;
+  // Only the serialized-image driver commits SQLite before its durable write.
+  private committed?: Uint8Array;
+  private readonly acquire?: () => () => void;
+  private release?: () => void;
+  private writing = false;
 
-  constructor(s: Sqlite3, opts: WasmOptions & { db?: any }) {
+  constructor(s: Sqlite3, opts: WasmOptions & { db?: any; acquire?: () => () => void }) {
     this.s = s;
     this.db = opts.db ?? new s.oo1.DB(":memory:", "c");
     this.persist = opts.persist;
     this.changed = opts.changed;
+    this.acquire = opts.acquire;
     try {
       if (opts.bytes?.length) this.load(opts.bytes);
+      if (this.persist) this.committed = opts.bytes?.length ? new Uint8Array(opts.bytes) : this.serialize();
       if (this.changed) this.versionTable = snapshotVersionTable(s, this.db, () => 1 + this.reloads);
     } catch (err) {
       this.db.close();
@@ -218,12 +237,18 @@ class WasmConnection implements SqlConnection {
     this.db.exec("PRAGMA journal_mode = MEMORY;");
   }
 
+  private ensureOpen() {
+    if (!this.db.pointer) throw new Error("SQLite connection is closed");
+  }
+
   /** Reloads the file if another writer changed it (only between transactions). */
   private refresh() {
-    if (!this.changed || !this.db.pointer || !this.s.capi.sqlite3_get_autocommit(this.db.pointer)) return;
+    this.ensureOpen();
+    if (!this.changed || this.isTransaction) return;
     const bytes = this.changed();
     if (bytes) {
       this.load(bytes);
+      if (this.persist) this.committed = new Uint8Array(bytes);
       this.reloads++;
     }
   }
@@ -277,10 +302,33 @@ class WasmConnection implements SqlConnection {
 
   counts(): SqlRunResult {
     const { capi } = this.s;
-    return { changes: capi.sqlite3_changes(this.db.pointer), lastInsertRowid: Number(capi.sqlite3_last_insert_rowid(this.db.pointer)) };
+    return { changes: capi.sqlite3_changes(this.db.pointer), lastInsertRowid: safeInteger(capi.sqlite3_last_insert_rowid(this.db.pointer)) };
+  }
+
+  // Hold across BEGIN/SAVEPOINT through the final flush, including rollback and error paths.
+  withWriteLock<T>(fn: () => T): T {
+    if (!this.acquire || this.writing) return fn();
+    this.release ??= this.acquire();
+    this.writing = true;
+    try {
+      return fn();
+    } finally {
+      this.writing = false;
+      if (!this.isTransaction) this.unlock();
+    }
+  }
+
+  private unlock() {
+    const release = this.release;
+    this.release = undefined;
+    release?.();
   }
 
   exec(sql: string): void {
+    this.withWriteLock(() => this.execBatch(sql));
+  }
+
+  private execBatch(sql: string) {
     this.refresh();
     try {
       this.db.exec(sql);
@@ -296,11 +344,35 @@ class WasmConnection implements SqlConnection {
   prepare(sql: string): SqlStatement {
     if (this.changed && /^\s*PRAGMA\s+(?:main\s*\.\s*)?data_version\s*;?\s*$/i.test(sql)) sql = "SELECT data_version FROM pragma_data_version";
     // Compile now so a bad query fails here, the way node:sqlite does.
-    this.withStatement(sql, () => undefined);
-    return new WasmStatement(this, sql);
+    // SQLite calls deferred BEGIN and SAVEPOINT read-only, but they pin a writable snapshot.
+    return this.withStatement(sql, (stmt) => {
+      const writes = !this.s.capi.sqlite3_stmt_readonly(stmt.pointer);
+      const lock = !!this.acquire && (writes || !/^\s*(?:SELECT|WITH|PRAGMA|EXPLAIN|VALUES)\b/i.test(sql));
+      // Some PRAGMAs (journal_mode) return rows but must run outside a transaction.
+      const returnsWrite = writes && stmt.columnCount > 0 && !/^\s*PRAGMA\b/i.test(sql);
+      return new WasmStatement(this, sql, lock, returnsWrite);
+    });
+  }
+
+  /** Reset can commit a RETURNING statement even when converting its rows threw. */
+  atomicRows<T>(execute: () => T): T {
+    if (this.isTransaction) return execute();
+    this.refresh();
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = execute();
+      this.db.exec("COMMIT");
+      this.afterWrite();
+      return result;
+    } catch (error) {
+      if (this.isTransaction) this.db.exec("ROLLBACK");
+      this.dirty = false;
+      throw error;
+    }
   }
 
   function(name: string, options: { deterministic?: boolean }, fn: (...args: any[]) => SqlValue): void {
+    this.ensureOpen();
     this.db.createFunction({
       name,
       deterministic: !!options.deterministic,
@@ -320,16 +392,33 @@ class WasmConnection implements SqlConnection {
     if (!this.persist) return;
     this.dirty = !this.s.capi.sqlite3_get_autocommit(this.db.pointer);
     if (this.dirty) return;
-    this.persist(this.s.capi.sqlite3_js_db_export(this.db.pointer));
+    try {
+      const image = this.serialize();
+      this.persist(image);
+      this.committed = image;
+    } catch (error) {
+      // SQLite is already in autocommit. Reload main on the same handle to retain
+      // connection-local functions and pragmas, invalidating all compiled statements.
+      try {
+        this.load(this.committed!);
+        this.reloads++;
+      } catch (restore) {
+        this.close();
+        throw new AggregateError([error, restore], "Could not restore the last committed SQLite image");
+      }
+      throw error;
+    }
   }
 
   /** The whole database as an SQLite file image. */
   serialize(): Uint8Array {
+    this.ensureOpen();
     return this.s.capi.sqlite3_js_db_export(this.db.pointer);
   }
 
   /** `ATTACH` for an image in memory: there are no files for ATTACH to open here. */
   attachImage(schema: string, bytes: Uint8Array) {
+    this.ensureOpen();
     // Validate SQLite header before attaching so corrupt bytes never poison an attached schema slot.
     if (bytes.length > 0) {
       const MAGIC = "SQLite format 3\0";
@@ -364,9 +453,14 @@ class WasmConnection implements SqlConnection {
   close(): void {
     if (!this.db.pointer) return;
     // SQLite rolls back an open transaction on close. Never export its pending pages.
-    this.forget();
-    this.db.close();
-    this.versionTable?.dispose();
+    try {
+      this.forget();
+      this.db.close();
+      this.versionTable?.dispose();
+      this.committed = undefined;
+    } finally {
+      this.unlock();
+    }
   }
 }
 
@@ -433,54 +527,94 @@ export async function importOpfsImage(path: string, bytes: Uint8Array): Promise<
   await pool.importDb(path, bytes);
 }
 
+// SQLite's OS locks have bounded contention waits and disappear on process exit. Keep the
+// empty sidecar in place: unlinking it could let two processes lock different inodes.
+const heldLocks = new Map<string, { db: import("node:sqlite").DatabaseSync; users: number }>();
+
+function acquireFileLock(path: string, DatabaseSync: typeof import("node:sqlite").DatabaseSync) {
+  let lock = heldLocks.get(path);
+  if (!lock) {
+    const db = new DatabaseSync(path + ".wasm-lock", { timeout: 5000 });
+    try {
+      db.exec("BEGIN IMMEDIATE");
+    } catch (err) {
+      db.close();
+      throw err;
+    }
+    lock = { db, users: 0 };
+    heldLocks.set(path, lock);
+  }
+  // Synchronous callers on the same thread cannot wait on one another. Overlapping
+  // connections still compare their snapshot signatures before replacing the file.
+  lock.users++;
+  return () => {
+    if (--lock.users === 0) {
+      heldLocks.delete(path);
+      lock.db.close();
+    }
+  };
+}
+
 /** A collection file: OPFS in a browser; under Node, kept in WebAssembly memory and written back after every commit. */
 export async function openWasm(path: string): Promise<SqlConnection> {
   if (path === ":memory:") return createWasmConnection();
   if (inBrowser()) return openOpfs(path);
   const { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } = await import("node:fs");
-  const { dirname } = await import("node:path");
+  const { dirname, resolve } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const s = await loadSqliteWasm();
+  path = resolve(path);
   mkdirSync(dirname(path), { recursive: true });
-  // node:sqlite may have left WAL sidecar files; fold them in before reading the main file.
-  if (existsSync(path + "-wal")) {
-    const { DatabaseSync } = await import("node:sqlite");
-    const d = new DatabaseSync(path);
-    try {
-      d.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;");
-    } finally {
-      d.close();
-    }
-  }
+  const acquire = () => acquireFileLock(path, DatabaseSync);
   // Every write replaces the file by rename, so inode + size + mtime change whenever anyone writes.
-  const signature = () => {
+  const signature = (file = path) => {
     try {
-      const st = statSync(path);
-      return `${st.ino}:${st.size}:${st.mtimeMs}`;
-    } catch {
-      return "";
+      const st = statSync(file, { bigint: true });
+      return `${st.ino}:${st.size}:${st.mtimeNs}`;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return "";
+      throw err;
     }
   };
   const read = () => {
     const b = readFileSync(path);
     return new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
   };
-  let seen = signature();
-  const bytes = existsSync(path) ? read() : null;
-  return createWasmConnection({
-    bytes,
+  const release = acquire();
+  let seen: string, bytes: Uint8Array | null;
+  try {
+    // Fold any previous native WAL into the image before reading its signature.
+    if (existsSync(path + "-wal")) {
+      const d = new DatabaseSync(path);
+      try {
+        d.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;");
+      } finally {
+        d.close();
+      }
+    }
+    seen = signature();
+    bytes = seen ? read() : null;
+  } finally {
+    release();
+  }
+  return new WasmConnection(s, {
+    bytes, acquire,
     persist: (b) => {
       const tmp = `${path}.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`;
       try {
         writeFileSync(tmp, b, { mode: 0o600 });
         // A transaction works on its own image. Refuse to replace a newer commit.
         if (signature() !== seen) throw new Error("collection changed during this transaction; retry the operation");
+        // No fallible filesystem work after the atomic replacement.
+        const next = signature(tmp);
+        // A new WAL since opening belongs to a concurrent native writer.
+        if (existsSync(path + "-wal")) throw new Error("collection changed during this transaction; retry the operation");
         renameSync(tmp, path);
+        seen = next;
       } catch (err) {
         rmSync(tmp, { force: true });
         throw err;
       }
-      rmSync(path + "-wal", { force: true });
-      rmSync(path + "-shm", { force: true });
-      seen = signature();
     },
     // Two connections to one file under Node (the CLI next to an open collection, tests) each hold
     // a copy in memory; without this, one would never see the other's writes and would overwrite them.

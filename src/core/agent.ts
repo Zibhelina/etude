@@ -22,7 +22,7 @@ export { AGENT_DENY, helpText } from "./agent-command-adapter.ts";
 import { localDayKey } from "./calendar-time.ts";
 import { AgentTasks } from "./agent-tasks.ts";
 import { AgentContext, marketThemes, waitForTitle } from "./agent-context.ts";
-import type { LlmMessage, ToolCall } from "./agent-llm.ts";
+import { llmTurn, type LlmMessage, type ToolCall } from "./agent-llm.ts";
 import type { Etude } from "./engine.ts";
 import { acpAvailable, detectLocalAgents, type AcpAgentDef, type LocalAgentDiscovery } from "./acp-agents.ts";
 import { harnessesOf, HERMES_PROFILE, viaOf, type AgentProfile, type ExternalVia } from "./agent-profiles.ts";
@@ -73,7 +73,7 @@ export type {
 } from "./agent-types.ts";
 import { permissionText, sideNote, transcriptLines } from "./agent-labels.ts";
 export { acpDangerous, changeLabel, cleanView, commandLine, consequence, packDeck } from "./agent-labels.ts";
-import { changedSinceSnapshot, createSnapshot, restoreSnapshot } from "./agent-snapshots.ts";
+import { changedSinceSnapshot, createSnapshot, restoreSnapshot, snapshotBlockReason } from "./agent-snapshots.ts";
 import { MODEL_COMMANDS, withClear } from "./agent-commands.ts";
 export { btwQuestion } from "./agent-commands.ts";
 import { AGENT_COMPACT_AT, COMPACT_KEEP, historySize, sideChatContext } from "./agent-history.ts";
@@ -613,6 +613,9 @@ export class Agent {
   // ------------------------------------------------------------ snapshots
 
   private snapshot(convId: string): string {
+    // VACUUM INTO requires autocommit. An empty result skips capture for the
+    // entire turn, even if Sync is switched off after the first write.
+    if (snapshotBlockReason(this.etude.db)) return "";
     return createSnapshot(this.etude.db.sql, this.snapshotDir, convId);
   }
 
@@ -631,6 +634,17 @@ export class Agent {
     if (this.turns.size || this.starting.size) throw new AgentError("wait for the agent to finish (or stop it) before undoing", 409);
     let later: number[] = [];
     restoreSnapshot(this.etude.db, row.snapshot, () => this.etude.invalidateCaches(), () => {
+      // The selected turn may have been undone, removed or superseded while waiting for the lock.
+      let target;
+      try {
+        target = this.store.undoTarget(convId, messageId);
+      } catch (error) {
+        if (!(error instanceof AgentError)) throw error;
+        throw new AgentError(error.message, 409);
+      }
+      if (target.id !== row.id || target.snapshot !== row.snapshot) {
+        throw new AgentError("The undo target changed. Refresh the conversation and try again.", 409);
+      }
       later = this.store.markUndone(row.id);
     });
     return { restored: basename(row.snapshot), undone: later };
@@ -830,6 +844,18 @@ export class Agent {
     return { provider: id, name, message: `Etude needs your OK before it sends your messages to ${name}. Agree when the app asks, or in Settings → AI grading.` };
   }
 
+  async lecture(transcript: string, options: { summary: boolean; visuals: boolean }, signal?: AbortSignal) {
+    if (!transcript.trim() || transcript.length > 120000 || (!options.summary && !options.visuals)) {
+      throw new AgentError("Provide a transcript of up to 120,000 characters and choose notes or diagrams.", 400);
+    }
+    const { lecturePrompt, lectureBlocks } = await import("./lecture.ts");
+    const provider = this.resolveModel(this.defaultChatModel() ?? this.feedbackRef());
+    this.assertCanSend(provider);
+    const reply = await llmTurn({ provider, home: this.etude.home, system: lecturePrompt(options),
+      messages: [{ role: "user", content: transcript }], tools: [], effort: "low", signal });
+    return lectureBlocks(reply.text, options);
+  }
+
   private assertCanSend(provider: ChatProvider | null) {
     this.assertEnabled();
     const need = this.consentFor(provider);
@@ -1010,7 +1036,7 @@ export class Agent {
           llm: !cut && state ? savedExchanges(state.messages.slice(history.length + 1)) : [],
           model: state?.modelName || modelName || provider?.model || "",
           ms: Date.now() - t0,
-          changed: changed && !!snapshot,
+          changed,
           modelRef: model ?? this.feedbackRef() ?? undefined,
           ...(state?.changes.length ? { changes: state.changes } : {}),
           ...(error ? { error } : {}),
@@ -1020,7 +1046,7 @@ export class Agent {
           ...(used ? { usage: used } : {}),
         };
         const boundary = clearCmd ? "clear" : compactCmd && compacted ? "compact" : undefined;
-        return (kept = this.store.saveReply(convId, content, changed ? snapshot : null, boundary));
+        return (kept = this.store.saveReply(convId, content, snapshot || null, boundary));
       };
       turn.cut = () => {
         if (kept) return;
@@ -1042,7 +1068,7 @@ export class Agent {
             tutorSent: this.tutorSent,
             shownDir: this.shownDir(convId),
             version: () => Number(this.etude.db.get<{ v: number }>("SELECT data_version AS v FROM pragma_data_version")!.v),
-            snapshotFile: () => snapshot,
+            snapshotFile: () => snapshot || null,
             changedSince: (file) => this.changedSince(file),
             assertEnabled: () => this.assertEnabled(),
             permission: () => this.etude.settings().ai.assistantEnabled === false ? null : this.permission(),
@@ -1303,12 +1329,12 @@ export class Agent {
    * Asks again what a chat (or a profile) can pick. An external agent reads its model list when it starts, so it's
    * started anew; that waits until none of its chats is writing a reply, since they all share the one process.
    */
-  async refreshControls(convId: string | null, profileId?: string | null): Promise<ChatControls> {
+  async refreshControls(convId: string | null, profileId?: string | null, harness?: string | null): Promise<ChatControls> {
     this.assertEnabled();
     const conv = convId ? this.conversationMeta(convId) : null;
     const profile = this.profileOf(conv ? conv.profile : (profileId ?? undefined));
-    if (profile.brain.kind !== "external") return this.controls(convId, profileId);
-    const agentId = this.chatAgent(profile, conv);
+    if (profile.brain.kind !== "external") return this.controls(convId, profileId, false, harness);
+    const agentId = this.chatAgent(profile, conv, harness);
     const def = this.agentDefs().find((a) => a.id === agentId);
     if (!def) throw new AgentError(`${profile.name}'s agent isn't set up on this computer`, 404);
     const activeConvIds = new Set<string>([...[...this.turns.values()].map((t) => t.conversationId), ...this.starting]);
@@ -1325,7 +1351,7 @@ export class Agent {
     (await this.pool()).forget(def.id);
     this.spare.delete(def.id);
     this.store.setKv(`acp-controls:${def.id}`, "[]");
-    if (!convId) return this.controls(null, profile.id, true);
+    if (!convId) return this.controls(null, profile.id, true, harness);
     const { conn, sessionId } = await this.acpSession(def, convId);
     this.rememberControls(def, sessionOptionsOf(conn.sessionInfo.get(sessionId)));
     return this.withHarness(profile, conv ?? { model: null }, this.controlsOf(conn, sessionId, def), convId);

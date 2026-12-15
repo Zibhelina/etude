@@ -7,7 +7,7 @@ import { navigate } from "@/lib/router";
 import { PLUGINS_EVENT } from "@/lib/plugins";
 import { registerPluginScreenFrame, setPluginSafeMode, usePluginUiState } from "@/lib/plugin-ui";
 import { usePluginFrameSrc } from "@/components/plugin-host";
-import { Button } from "@/components/ui/button";
+import { Action, Panel } from "@/components/ui/workspace";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { useI18n } from "@/lib/i18n";
 
@@ -107,54 +107,54 @@ export function PluginScreenPage({ pluginId, screenId }: { pluginId: string; scr
         <EtudeLoadingScreen size={96} label={t("settings.plugins.loading")} className="flex-1 pb-10" />
       ) : !plugin ? (
         <div className="grid flex-1 place-items-center p-6">
-          <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-border bg-card p-6 text-center">
+          <Panel className="flex max-w-sm flex-col items-center gap-3 text-center">
             <p className="text-sm font-medium text-foreground">Plugin not installed</p>
             <p className="text-xs text-muted-foreground">
               <code>{pluginId}</code> is not installed in this collection.
             </p>
             <div className="flex gap-2">
-              <Button size="sm" variant="secondary" onClick={() => navigate("/?library=1")}>
+              <Action variant="secondary" onClick={() => navigate("/?library=1")}>
                 {t("shell.nav.library")}
-              </Button>
-              <Button size="sm" onClick={() => navigate("/settings#plugins")}>
+              </Action>
+              <Action onClick={() => navigate("/settings#plugins")}>
                 Open Plugins
-              </Button>
+              </Action>
             </div>
-          </div>
+          </Panel>
         </div>
       ) : !plugin.enabled ? (
         <div className="grid flex-1 place-items-center p-6">
-          <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-border bg-card p-6 text-center">
+          <Panel className="flex max-w-sm flex-col items-center gap-3 text-center">
             <p className="text-sm font-medium text-foreground">{plugin.manifest.name} is disabled</p>
             <p className="text-xs text-muted-foreground">Enable this plugin in Settings → Plugins to view its screen.</p>
-            <Button size="sm" onClick={() => navigate("/settings#plugins")}>
+            <Action onClick={() => navigate("/settings#plugins")}>
               Open Plugins
-            </Button>
-          </div>
+            </Action>
+          </Panel>
         </div>
       ) : !plugin.granted.includes("ui.screen") ? (
         <div className="grid flex-1 place-items-center p-6">
-          <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-border bg-card p-6 text-center">
+          <Panel className="flex max-w-sm flex-col items-center gap-3 text-center">
             <p className="text-sm font-medium text-foreground">Permission required</p>
             <p className="text-xs text-muted-foreground">
               Grant <code>ui.screen</code> to {plugin.manifest.name} in Settings → Plugins to open this screen.
             </p>
-            <Button size="sm" onClick={() => navigate("/settings#plugins")}>
+            <Action onClick={() => navigate("/settings#plugins")}>
               Open Plugins
-            </Button>
-          </div>
+            </Action>
+          </Panel>
         </div>
       ) : !viewExists ? (
         <div className="grid flex-1 place-items-center p-6">
-          <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-border bg-card p-6 text-center">
+          <Panel className="flex max-w-sm flex-col items-center gap-3 text-center">
             <p className="text-sm font-medium text-foreground">Screen not found</p>
             <p className="text-xs text-muted-foreground">
               {plugin.manifest.name} does not declare screen <code>{screenId}</code>.
             </p>
-            <Button size="sm" variant="secondary" onClick={() => navigate("/?library=1")}>
+            <Action variant="secondary" onClick={() => navigate("/?library=1")}>
               {t("shell.nav.library")}
-            </Button>
-          </div>
+            </Action>
+          </Panel>
         </div>
       ) : (
         <div className="relative min-h-0 flex-1">

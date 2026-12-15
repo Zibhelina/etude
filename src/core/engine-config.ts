@@ -23,6 +23,24 @@ const json = (v: unknown) => JSON.stringify(v ?? null);
 
 export const normDeck = (name: string) => deckParts(String(name ?? "").replace(/\u0000/g, "")).join("::");
 
+export interface DeckReadAccess {
+  withDeckRead<T>(fn: () => T): T;
+}
+
+/** Single-deck results can use indexed lookups without loading the entire collection. */
+export function withResultDecks<T>(access: DeckReadAccess, rows: readonly { deck: string }[], read: () => T): T {
+  return rows.some((r) => r.deck !== rows[0].deck) ? access.withDeckRead(read) : read();
+}
+
+/** Script definitions depend on the scheduler id alone, even across types and presets. */
+export function scriptReader(host: Pick<ConfigHost, "scriptFor">) {
+  const scripts = new Map<string, SchedulerDef | null>();
+  return (cfg: PresetConfig) => {
+    if (!scripts.has(cfg.scheduler)) scripts.set(cfg.scheduler, host.scriptFor(cfg));
+    return scripts.get(cfg.scheduler)!;
+  };
+}
+
 export interface DeckRead {
   stamp: string;
   settings?: Settings;
@@ -123,6 +141,11 @@ export function typeSchedulerLayer(host: ConfigHost, typeId: string): Partial<Pr
 
 export function configLayers(host: ConfigHost, deckName: string, opts: { excludeOwn?: boolean; excludePreset?: boolean } = {}): Partial<PresetConfig>[] {
   const read = host.deckRead();
+  // A single-deck read can turn out to span a large subtree. Promote it once.
+  if (read && !read.decks && read.configs.size >= 16) {
+    read.decks = new Map(host.engine.db.all("SELECT * FROM decks").map((r) => [r.name, r]));
+    read.presets = new Map(host.engine.db.all("SELECT id, config FROM presets").map((r) => [r.id, r]));
+  }
   const parts = deckParts(deckName);
   const layers: Partial<PresetConfig>[] = [host.defaultPresetLayer()];
   for (let i = 1; i <= parts.length; i++) {

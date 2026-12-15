@@ -135,11 +135,26 @@ type WireArg<T> = unknown extends T ? Cloneable
   : T extends readonly Cloneable[] ? CheckedWire<T>
   : T extends object ? { [P in keyof T]: CheckedWire<T[P]> } & Record<string, Cloneable> : Exclude<T, symbol>;
 export type WireArgs<A> = { [I in keyof A]: WireArg<A[I]> };
+// Remove the broad numeric index signature before inspecting literal keys like [-1].
+// Compare decimal digits against 2^32 - 2, keeping the first difference for equal lengths.
+type ArrayKeys<T> = keyof { [K in keyof T as number extends K ? never : K]: unknown };
+type WithinIndex<S extends string, Max extends string = "4294967294", Smaller extends boolean | null = null> =
+  S extends `${infer D}${infer Rest}` ? Max extends `${infer M}${infer Limit}`
+    ? WithinIndex<Rest, Limit, Smaller extends boolean ? Smaller : D extends M ? null
+      : "0123456789" extends `${string}${D}${string}${M}${string}` ? true : false>
+    : false
+  : Max extends "" ? Smaller extends false ? false : true : true;
+type InvalidIndex<K> = K extends string | number
+  ? `${K}` extends "0" | (`${bigint}` & `${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${string}`)
+    ? WithinIndex<`${K}`> extends true ? never : K
+    : K
+  : K;
+type ExtraArrayKeys<T> = InvalidIndex<Exclude<ArrayKeys<T>, Exclude<keyof unknown[], number>>>;
 // Validate the inferred tuple too. Structural assignment to a plain array erases
 // extra keys, even when the array is nested in an otherwise valid options object.
 type CheckedWire<T> = Cloneable extends T ? T
   : T extends Uint8Array | ArrayBuffer | Date | Blob ? T
-  : T extends readonly unknown[] ? Exclude<keyof T, keyof unknown[] | `${number}`> extends never
+  : T extends readonly unknown[] ? ExtraArrayKeys<T> extends never
     ? { [I in keyof T]: CheckedWire<T[I]> } : never
   : T extends object ? { [P in keyof T]: CheckedWire<T[P]> } : T;
 export type BrowserArgs<K extends BrowserMethod> = WireArgs<Parameters<Methods[K]>>;

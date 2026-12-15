@@ -3,9 +3,10 @@
 // point to pull it, drag the background to pan, scroll to zoom, hover to light up a page's neighbours, click to open it.
 // The gear opens settings (arrows, colours by folder or #tag, names, forces); ▶ replays the graph growing page by
 // page in the order you made them.
+import { SearchField } from "@/components/ui/workspace";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Pause, Play, Search, Settings2, X } from "lucide-react";
+import { Pause, Play, Settings2, X } from "lucide-react";
 import { api, type NoteGraph } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { fmtDate, t, useI18n } from "@/lib/i18n";
@@ -189,7 +190,9 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
   useEffect(() => {
     if (!playing || !total) return;
     const step = Math.max(60, Math.min(350, 20000 / total));
-    const t = setInterval(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const advance = () => {
+      if (document.hidden) return;
       setShown((s) => {
         const next = (s ?? 0) + 1;
         if (next >= total) {
@@ -198,8 +201,20 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
         }
         return next;
       });
-    }, step);
-    return () => clearInterval(t);
+    };
+    // Keep playing as the user's intent. Hiding the tab only suspends the clock.
+    const sync = () => {
+      if (document.hidden) {
+        clearInterval(timer);
+        timer = undefined;
+      } else if (timer === undefined) timer = setInterval(advance, step);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      clearInterval(timer);
+    };
   }, [playing, total]);
   const play = () => {
     if (playing) return setPlaying(false);
@@ -267,7 +282,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
     let raf = 0;
     let disposed = false;
     const wake = () => {
-      if (!disposed && !raf) raf = requestAnimationFrame(frame);
+      if (!disposed && !document.hidden && !raf) raf = requestAnimationFrame(frame);
     };
     const ro = new ResizeObserver(() => {
       fit();
@@ -411,7 +426,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
       }
       alpha = Math.max(0.02, alpha * 0.985);
     };
-    if (reduce) {
+    const settle = () => {
       const maxTicks = all.length > 400 ? 60 : all.length > 150 ? 120 : 220;
       const t0 = performance.now();
       for (let i = 0; i < maxTicks; i++) {
@@ -563,6 +578,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
     };
     const frame = () => {
       raf = 0;
+      if (disposed || document.hidden) return;
       const { st, q, groups: grp, legend: leg } = live.current;
       const colorOf = new Map(leg.map((g) => [g.name, g.color]));
       const simulating = alpha > 0.03;
@@ -682,13 +698,26 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
       }
       ctx.restore();
       // Pause animation once simulation, camera auto-fit, pop-ins, and hover glow settle.
-      if (!disposed && (simulating || camMoving || bornAnimating || glowAnimating || drag)) {
-        raf = requestAnimationFrame(frame);
-      }
+      if (simulating || camMoving || bornAnimating || glowAnimating || drag) wake();
     };
-    wake();
+    let settleOnShow = reduce;
+    const visibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        return;
+      }
+      if (settleOnShow) {
+        settleOnShow = false;
+        settle();
+      }
+      wake();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    visibility();
     return () => {
       disposed = true;
+      document.removeEventListener("visibilitychange", visibility);
       cancelAnimationFrame(raf);
       ro.disconnect();
       cv.removeEventListener("pointerdown", down);
@@ -727,10 +756,9 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
                   : t("notes.graph.loading")}
             </div>
           </div>
-          <label className="ml-auto flex h-9 min-w-0 flex-1 items-center sm:max-w-[260px] gap-2 rounded-full bg-muted/60 px-3 text-[13px] focus-within:ring-2 focus-within:ring-ring">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={narrow ? t("notes.graph.findShort") : t("notes.graph.findPlaceholder")} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
-          </label>
+          <SearchField containerClassName="ml-auto flex-1 sm:max-w-[260px]" value={q} onChange={(e) => setQ(e.target.value)}
+            aria-label={t("notes.graph.findPlaceholder")} placeholder={narrow ? t("notes.graph.findShort") : t("notes.graph.findPlaceholder")}
+            clear={q ? { label: t("editor.common.clearSearch"), run: () => setQ("") } : undefined} />
           <button type="button" onClick={() => setPanel(!panel)} aria-label={t("notes.graph.settingsAria")} aria-pressed={panel} className={cn("ng-gear grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground", panel && "bg-muted text-foreground")}>
             <Settings2 className="size-4" />
           </button>

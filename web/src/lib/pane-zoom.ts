@@ -2,6 +2,7 @@
 // or smaller and leave the rest of the window as it is. Most views just get CSS zoom; a view that draws itself
 // at a size (a PDF re-renders its pages) takes the keys for its pane instead, through useOwnZoom.
 import { createContext, useContext, useEffect, useRef } from "react";
+import { suppressScrollbar } from "./scrollbar.ts";
 
 export type ZoomBy = 1 | -1 | 0;
 /** A pinch (or Ctrl + scroll) going on: the size so far, relative to where it started; `end` when the fingers lift; where the pointer is. */
@@ -52,6 +53,31 @@ export function useOwnZoom(fn: Own): boolean {
 }
 export const ownZoom = (pane: string): Own | undefined => own.get(pane);
 
+type PaneZoomHandler = (by: ZoomBy) => boolean;
+const paneZoomHandlers = new Set<PaneZoomHandler>();
+
+/**
+ * Registers a handler for the desktop View menu's Zoom In / Zoom Out / Actual Size (`globalThis.etudePaneZoom`).
+ * Multiple workspaces (Notebook, Etudex, Ask side panel) can stay mounted at once without overwriting each other:
+ * the first registered handler that owns the active focus returns true.
+ */
+export function registerPaneZoom(fn: PaneZoomHandler): () => void {
+  const g = globalThis as { etudePaneZoom?: (by: ZoomBy) => boolean };
+  paneZoomHandlers.add(fn);
+  if (!g.etudePaneZoom) {
+    g.etudePaneZoom = (by: ZoomBy) => {
+      for (const h of paneZoomHandlers) {
+        if (h(by)) return true;
+      }
+      return false;
+    };
+  }
+  return () => {
+    paneZoomHandlers.delete(fn);
+    if (paneZoomHandlers.size === 0) delete g.etudePaneZoom;
+  };
+}
+
 /**
  * How much one wheel event zooms. A trackpad pinch comes as ctrl+wheel with deltaY = −100·ln(scale), so this gives
  * back the fingers' own scale; a mouse wheel's notch (50 and up, or a line) is one 10% step. Up (negative) is in.
@@ -77,56 +103,101 @@ export function anchorAt(x: number, y: number): Anchor | null {
   return { x, y, at: el, fx: (x - b.left) / (b.width || 1), fy: (y - b.top) / (b.height || 1) };
 }
 
-function applyKeepAnchor(a: Anchor) {
+function applyKeepAnchor(a: Anchor, boundary?: Element | null) {
   const node = a.at instanceof Range ? a.at.startContainer : a.at;
   if (!node.isConnected) return;
+  if (boundary && !boundary.contains(node)) return;
   const b = a.at.getBoundingClientRect();
   let dy = b.top + a.fy * b.height - a.y;
   let dx = a.at instanceof Range ? 0 : b.left + a.fx * b.width - a.x;
-  for (let p = node.parentElement; p && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5); p = p.parentElement) {
+  const start: Element | null = node instanceof Element ? node : node.parentElement;
+  for (let p = start; p && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5); p = p.parentElement) {
     const canY = p.scrollHeight > p.clientHeight;
     const canX = p.scrollWidth > p.clientWidth;
-    if (!canX && !canY) continue;
-    const cs = getComputedStyle(p);
-    const sy = canY && /auto|scroll/.test(cs.overflowY);
-    const sx = canX && /auto|scroll/.test(cs.overflowX);
-    if (!sx && !sy) continue;
-    const t = p.scrollTop;
-    const l = p.scrollLeft;
-    if (sy) p.scrollTop += dy;
-    if (sx) p.scrollLeft += dx;
-    dy -= p.scrollTop - t;
-    dx -= p.scrollLeft - l;
+    if (canX || canY) {
+      const cs = getComputedStyle(p);
+      const sy = canY && /auto|scroll/.test(cs.overflowY);
+      const sx = canX && /auto|scroll/.test(cs.overflowX);
+      if (sx || sy) {
+        suppressScrollbar(p);
+        const t = p.scrollTop;
+        const l = p.scrollLeft;
+        if (sy) p.scrollTop += dy;
+        if (sx) p.scrollLeft += dx;
+        dy -= p.scrollTop - t;
+        dx -= p.scrollLeft - l;
+      }
+    }
+    if (p === boundary) return;
   }
-  if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) window.scrollBy(dx, dy);
+  if (!boundary && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)) {
+    suppressScrollbar(document.documentElement);
+    window.scrollBy(dx, dy);
+  }
 }
 
-let anchorRaf = 0;
-let pendingAnchor: Anchor | null = null;
+type ZoomTarget = {
+  el: HTMLElement;
+  start: number;
+  property?: "--pane-zoom" | "--panel-zoom";
+  contained?(): boolean;
+  current(): boolean;
+  own?: Own;
+  commit(zoom: number): void;
+};
 
-/**
- * Scrolls what holds the anchor so its spot is back under the pointer.
- * Coalesced into a single animation frame so rapid wheel/pinch zoom ticks never force synchronous
- * read → write → read layout thrashing per event.
- */
-export function keepAnchor(a: Anchor | null) {
-  if (!a) return;
-  // Preserve the frame's initial anchor when multiple wheel ticks fire before paint at the same spot.
-  if (pendingAnchor) {
-    const prevNode = pendingAnchor.at instanceof Range ? pendingAnchor.at.startContainer : pendingAnchor.at;
-    const close = Math.hypot(a.x - pendingAnchor.x, a.y - pendingAnchor.y) <= 12;
-    if (!prevNode.isConnected || !close) pendingAnchor = a;
-  } else {
-    pendingAnchor = a;
+/** One gesture per workbench. Capture before the CSS write, then measure the
+ * reflowed anchor on the next frame so the write never forces a layout read. */
+export function createWheelZoom() {
+  let target: ZoomTarget | undefined;
+  let scale = 1, x = 0, y = 0;
+  let paint: number | undefined;
+  let restore: number | undefined;
+  let timer: number | undefined;
+  function cancel() {
+    if (paint !== undefined) cancelAnimationFrame(paint);
+    if (restore !== undefined) cancelAnimationFrame(restore);
+    window.clearTimeout(timer);
+    paint = restore = timer = undefined;
+    target = undefined;
   }
-  if (anchorRaf === 0) {
-    anchorRaf = requestAnimationFrame(() => {
-      anchorRaf = 0;
-      const target = pendingAnchor;
-      pendingAnchor = null;
-      if (target) applyKeepAnchor(target);
+  function render() {
+    paint = undefined;
+    const g = target;
+    if (!g?.property || !g.el.isConnected || !g.current()) return;
+    const anchor = anchorAt(x, y);
+    const boundary = g.contained?.() ? g.el : undefined;
+    const z = g.start * scale;
+    g.el.toggleAttribute("data-zoom", Math.abs(z - 1) >= 0.005);
+    g.el.style.setProperty(g.property, String(z));
+    if (anchor) restore = requestAnimationFrame(() => {
+      restore = undefined;
+      if (g.el.isConnected && g.current()) applyKeepAnchor(anchor, boundary);
     });
   }
+  function settle() {
+    const g = target;
+    cancel();
+    if (!g?.el.isConnected || !g.current()) return;
+    if (g.own) g.own({ scale, end: true, x, y });
+    else g.commit(g.start * scale);
+  }
+  function move(e: WheelEvent, el: HTMLElement, begin: () => ZoomTarget) {
+    if (target && (target.el !== el || !target.current())) settle();
+    if (!target) {
+      target = begin();
+      scale = 1;
+    }
+    const { start, own, property } = target;
+    x = e.clientX;
+    y = e.clientY;
+    scale = Math.min(3 / start, Math.max(0.5 / start, scale * wheelFactor(e.deltaY, e.deltaMode)));
+    if (own) own({ scale, end: false, x, y });
+    else if (property && paint === undefined) paint = requestAnimationFrame(render);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(settle, 160);
+  }
+  return { move, settle, cancel };
 }
 
 /** What a key press asks for: Ctrl/⌘ with + or = (in), − (out), 0 (back to 100%). */

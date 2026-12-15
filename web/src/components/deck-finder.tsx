@@ -1,7 +1,8 @@
-// Ctrl/⌘K anywhere outside a study session: a unified command palette over a blurred page that searches decks,
+// Ctrl/⌘K: a unified command palette over a blurred page that searches decks,
 // Notebook pages, app commands, and plugin commands together — with scope filters (All / Decks / Pages / Commands)
 // and ">" as a quick shorthand for Commands-only. Enter opens or runs, ⌘/Ctrl+Enter studies a deck, and Tab on a
 // page (or a placeable command) lets you pick which pane it opens in.
+import { useTerminal } from "@/components/terminal-host";
 import { NoteIcon } from "@/editor/note-icon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
@@ -155,14 +156,16 @@ function formatShortcutParts(shortcut: string): string[] {
 export function DeckFinder({ enabled }: { enabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [first, setFirst] = useState("");
+  const terminal = useTerminal();
+  const capture = !!terminal && !enabled;
   const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
+  enabledRef.current = enabled || capture;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (!((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k")) return;
       // In a canvas Ctrl/⌘+K adds a link to a shape.
       if ((e.target as HTMLElement | null)?.closest?.(".excalidraw")) return;
-      // Browse and a deck's page use ⌘K for their own search; they run first and claim the key.
+      // On terminal-capable desktops the palette also works in Study, Browse and Deck.
       if (!enabledRef.current || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (document.querySelector("[role=dialog]:not([data-deck-finder]), [role=alertdialog]")) return;
       e.preventDefault();
@@ -174,16 +177,16 @@ export function DeckFinder({ enabled }: { enabled: boolean }) {
       setFirst(((e as CustomEvent).detail as string | undefined) ?? "");
       setOpen(true);
     };
-    window.addEventListener("keydown", h);
+    window.addEventListener("keydown", h, capture);
     window.addEventListener(DECK_FINDER_EVENT, ev);
     return () => {
-      window.removeEventListener("keydown", h);
+      window.removeEventListener("keydown", h, capture);
       window.removeEventListener(DECK_FINDER_EVENT, ev);
     };
-  }, []);
+  }, [capture]);
   useEffect(() => {
-    if (!enabled) setOpen(false);
-  }, [enabled]);
+    if (!enabled && !capture) setOpen(false);
+  }, [enabled, capture]);
   return open ? <FinderPanel first={first} onClose={() => setOpen(false)} /> : null;
 }
 
@@ -495,7 +498,15 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
     requestAnimationFrame(() => input.current?.focus());
   };
 
-  const allCommands = useMemo(() => buildCommands(pluginCommands), [pluginCommands, locale]);
+  const terminal = useTerminal();
+  const allCommands = useMemo(() => {
+    const commands = buildCommands(pluginCommands);
+    if (terminal) commands.push(
+      { id: "terminal", label: t("terminal.toggle"), also: "terminal shell", icon: Terminal, shortcut: "Ctrl+`", run: () => terminal.toggle("floating") },
+      { id: "new-terminal", label: t("terminal.new"), also: "terminal shell", icon: Terminal, run: () => terminal.toggle("floating", true) },
+    );
+    return commands;
+  }, [pluginCommands, locale, terminal]);
 
   // Decks
   const deckResults = useMemo(() => {

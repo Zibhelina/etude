@@ -26,7 +26,7 @@ function runMcp(home: string, db: string, flags: string[], messages: object[]) {
     .map((line) => JSON.parse(line));
 }
 
-test("MCP tool counts across full (21), --core (16), and --read-only (11) profiles and initialize instructions", async (t) => {
+test("MCP tool counts across full (22), --core (17), and --read-only (12) profiles and initialize instructions", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "etude-mcp-profiles-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = join(dir, "etude.db");
@@ -38,7 +38,8 @@ test("MCP tool counts across full (21), --core (16), and --read-only (11) profil
     { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   ]);
   const fullTools = full[1].result.tools.map((x: { name: string }) => x.name);
-  assert.equal(fullTools.length, 21, `expected 21 full MCP tools, got ${fullTools.length}: ${fullTools.join(", ")}`);
+  assert.equal(fullTools.length, 22, `expected 22 full MCP tools, got ${fullTools.length}: ${fullTools.join(", ")}`);
+  assert.ok(fullTools.includes("notify"));
   assert.ok(fullTools.includes("home_summary"));
   assert.ok(fullTools.includes("widget_ui"));
   assert.ok(fullTools.includes("etudim"));
@@ -57,7 +58,8 @@ test("MCP tool counts across full (21), --core (16), and --read-only (11) profil
     { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   ]);
   const coreTools = core[1].result.tools.map((x: { name: string }) => x.name);
-  assert.equal(coreTools.length, 16, `expected 16 --core MCP tools, got ${coreTools.length}: ${coreTools.join(", ")}`);
+  assert.equal(coreTools.length, 17, `expected 17 --core MCP tools, got ${coreTools.length}: ${coreTools.join(", ")}`);
+  assert.ok(coreTools.includes("notify"));
   assert.ok(coreTools.includes("home_summary"));
   assert.ok(coreTools.includes("widget_ui"));
   assert.ok(coreTools.includes("etudim"));
@@ -73,7 +75,8 @@ test("MCP tool counts across full (21), --core (16), and --read-only (11) profil
     { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   ]);
   const roTools = ro[1].result.tools.map((x: { name: string }) => x.name);
-  assert.equal(roTools.length, 11, `expected 11 --read-only MCP tools, got ${roTools.length}: ${roTools.join(", ")}`);
+  assert.equal(roTools.length, 12, `expected 12 --read-only MCP tools, got ${roTools.length}: ${roTools.join(", ")}`);
+  assert.ok(roTools.includes("notify"));
   assert.ok(roTools.includes("home_summary"));
   assert.ok(roTools.includes("etudim"));
   assert.ok(roTools.includes("calendar_read"));

@@ -360,13 +360,14 @@ class SocketWsConnection implements WsConnection {
 }
 
 export interface UpgradeEmitter {
+  once?(event: "close", listener: () => void): unknown;
   on(event: "upgrade", listener: (req: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
   off?(event: "upgrade", listener: (req: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
   removeListener?(event: "upgrade", listener: (req: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
 }
 
 /** Attaches an RFC 6455 WebSocket handler to a Node http.Server. Returns a cleanup function. */
-export function attachWsServer(server: UpgradeEmitter, opts: WsServerOptions): () => void {
+export function attachWsServer(server: UpgradeEmitter, ...routes: WsServerOptions[]): () => void {
   const active = new Set<WsConnection>();
 
   const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -376,7 +377,8 @@ export function attachWsServer(server: UpgradeEmitter, opts: WsServerOptions): (
     } catch {
       return rejectUpgrade(socket, 400, "bad request url");
     }
-    if (url.pathname !== opts.path) {
+    const opts = routes.find((route) => url.pathname === route.path);
+    if (!opts) {
       return rejectUpgrade(socket, 404, "not found");
     }
     if (req.method !== "GET") {

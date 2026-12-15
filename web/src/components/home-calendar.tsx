@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Calendar, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
 import type { HomeSummary } from "@/lib/home";
 import { appointmentColor, homeCalendarDays, nextScheduledDay, type HomeMonth } from "@/lib/home-calendar";
@@ -100,17 +100,14 @@ export function HomeCalendar({ summary }: { summary: HomeSummary }) {
           })}
           {!rows.length && (
             <div className="home-day-empty">
-              <Calendar size={19} aria-hidden="true" />
-              <div>
-                {!loaded ? t("decks.common.loading") : !loaded.agenda || !loaded.calendar
-                  ? t("home.calendar.unavailable") : t("home.calendar.empty")}
-                {loaded && (next || !isToday) && (
-                  <button type="button" className="home-link" onClick={() => setSelection(next === today ? null : next ?? null)}>
-                    {next ? t("home.calendar.next", { date: fmtDate(fromDayKey(next), { month: "short", day: "numeric" }) })
-                      : t("home.calendar.back")}<ArrowRight size={14} />
-                  </button>
-                )}
-              </div>
+              <p>{!loaded ? t("decks.common.loading") : !loaded.agenda || !loaded.calendar
+                ? t("home.calendar.unavailable") : t("home.calendar.empty")}</p>
+              {loaded && (next || !isToday) && (
+                <button type="button" className="home-link" onClick={() => setSelection(next === today ? null : next ?? null)}>
+                  {next ? t("home.calendar.next", { date: fmtDate(fromDayKey(next), { month: "short", day: "numeric" }) })
+                    : t("home.calendar.back")}<ArrowRight size={14} aria-hidden="true" />
+                </button>
+              )}
             </div>
           )}
         </div>

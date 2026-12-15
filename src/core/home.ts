@@ -465,7 +465,66 @@ export function undoSpreadBacklog(
 }
 
 const HOME_CACHE_MS = 5000;
-const homeSummaryCache = new WeakMap<Etude, { stamp: string; dayKey: string; at: number; summary: HomeSummary }>();
+const activeDaysCache = new WeakMap<Etude, { stamp: string; zone: string; hour: number; count: number; probes: string; lastId: number | null }>();
+const dayFunctions = new WeakSet<Db>();
+const homeSummaryCache = new WeakMap<Etude, { stamp: string; zone: string; dayKey: string; at: number; summary: HomeSummary }>();
+
+function countActiveDays(etude: Etude, stamp: string, zone: string, hour: number) {
+  const db = etude.db;
+  const hit = !db.sql.isTransaction && activeDaysCache.get(etude);
+  if (hit && hit.zone === zone && hit.hour === hour) {
+    if (hit.stamp === stamp) return hit.count;
+    // Verify one indexed successor per occupied day, including the gaps and the empty tail.
+    // Counts or a high-water mark alone miss a history replacement with the same ids.
+    const unchanged = db.get<{ ok: number }>(
+      `SELECT (SELECT MAX(id) FROM reviews) IS ? AND NOT EXISTS (
+         SELECT 1 FROM json_each(?) p
+          WHERE substr((SELECT MIN(ts) FROM reviews WHERE practice = 0 AND ts >= (p.value ->> 0)), 1, 16) IS NOT (p.value ->> 1)
+       ) AS ok`, hit.lastId, hit.probes,
+    );
+    if (unchanged?.ok) {
+      hit.stamp = stamp;
+      return hit.count;
+    }
+  }
+
+  // Jump from the first review of each day to the next local rollover. SQLite's date
+  // modifiers cannot express the user's DST rules and fractional UTC offsets.
+  if (!dayFunctions.has(db)) {
+    db.sql.function("etude_next_rollover", {}, (ts, hour) => {
+      const at = new Date(String(ts).slice(0, 16) + ":00Z");
+      if (Number.isNaN(+at)) return String(ts) + " ";
+      const day = sched.studyDayStart(at, Number(hour));
+      const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, Number(hour)).toISOString();
+      return next > String(ts) ? next : String(ts) + " ";
+    });
+    dayFunctions.add(db);
+  }
+  const lastId = db.get<{ id: number | null }>("SELECT MAX(id) AS id FROM reviews")!.id;
+  const days = db.all<{ d: string }>(
+    `WITH RECURSIVE active(ts) AS (
+       SELECT MIN(ts) FROM reviews WHERE practice = 0
+       UNION ALL
+       SELECT (SELECT MIN(ts) FROM reviews WHERE practice = 0 AND ts >= etude_next_rollover(a.ts, ?))
+         FROM active a WHERE a.ts IS NOT NULL
+     ) SELECT DISTINCT substr(ts, 1, 16) AS d FROM active WHERE ts IS NOT NULL ORDER BY d`, hour,
+  );
+  const probes: [string, string | null][] = [];
+  let from = "";
+  for (const { d } of days) {
+    const at = new Date(d + ":00Z");
+    if (Number.isNaN(+at)) continue;
+    probes.push([from, d]);
+    from = etude.nextDayStart(at, hour).toISOString();
+  }
+  const count = probes.length;
+  probes.push([from, null]);
+  // Bound the retained probe list even for imports spanning many decades.
+  if (!db.sql.isTransaction && count <= 10000) {
+    activeDaysCache.set(etude, { stamp, zone, hour, count, probes: JSON.stringify(probes), lastId });
+  }
+  return count;
+}
 
 /** Empty-state checks for Study and Calendar must not build any study queues. */
 export function collectionActivity(db: Db) {
@@ -487,23 +546,24 @@ export function libraryDueBadge(etude: Etude): DueBadge {
 
 export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeSummary {
   const t = opts.now ?? new Date();
-  if (!opts.now) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!opts.now && !etude.db.sql.isTransaction) {
     const hit = homeSummaryCache.get(etude);
     const elapsed = t.getTime() - (hit?.at ?? 0);
-    if (hit && elapsed >= 0 && elapsed < HOME_CACHE_MS && hit.stamp === etude.db.changeStamp() &&
+    if (hit && hit.zone === zone && elapsed >= 0 && elapsed < HOME_CACHE_MS && hit.stamp === etude.db.changeStamp() &&
         hit.dayKey === sched.studyDayKey(etude.dayStart(t))) {
       const accountSignedIn = !!accountFor(etude).token();
       return hit.summary.accountSignedIn === accountSignedIn ? hit.summary : { ...hit.summary, accountSignedIn };
     }
   }
-  return etude.withDeckRead(() => readHome(etude, t, !opts.now, false));
+  return etude.withDeckRead(() => readHome(etude, t, !opts.now, false, zone));
 }
 
 function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: true): DueBadge;
-function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: false): HomeSummary;
-function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean): HomeSummary | DueBadge {
+function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: false, zone: string): HomeSummary;
+function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean, zone = ""): HomeSummary | DueBadge {
   const db = etude.db;
-  const stamp = cacheable && !badgeOnly ? db.changeStamp() : "";
+  const stamp = !badgeOnly ? db.changeStamp() : "";
   const nowIso = t.toISOString();
   const settings = etude.settings();
   const hour = settings.dayStartHour;
@@ -522,14 +582,13 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
   } = decks;
 
   // Review history metrics: done today, days since last review, active days, speed estimate.
-  const reviewStats = db.get<{ done_today: number; last_ts: string | null }>(
-    `SELECT SUM(CASE WHEN ts >= ? THEN 1 ELSE 0 END) AS done_today,
-            MAX(ts) AS last_ts
-     FROM reviews
-     WHERE practice = 0`,
-    dayStartIso,
-  );
-  const doneToday = Number(reviewStats?.done_today ?? 0);
+  const reviewStats: { done_today?: number; last_ts: string | null } | undefined = badgeOnly
+    ? db.get("SELECT MAX(ts) AS last_ts FROM reviews WHERE practice = 0")
+    : db.get(
+        `SELECT (SELECT COUNT(*) FROM reviews WHERE practice = 0 AND ts >= ?) AS done_today,
+                (SELECT MAX(ts) FROM reviews WHERE practice = 0) AS last_ts`,
+        dayStartIso,
+      );
   const lastReviewTs = reviewStats?.last_ts ?? null;
   let daysSinceLastReview: number | null = null;
   if (lastReviewTs) {
@@ -545,15 +604,8 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
   if (badgeOnly) return { dueTotal, returning };
   const accountSignedIn = !!accountFor(etude).token();
 
-  // Distinct active study days (fast scan over indexed ts values; minute precision preserves half/quarter-hour UTC offsets).
-  const activeDaySet = new Set<string>();
-  for (const row of db.all<{ d: string }>(
-    "SELECT DISTINCT substr(ts, 1, 16) AS d FROM reviews WHERE practice = 0",
-  )) {
-    const dt = new Date(row.d + ":00Z");
-    if (!Number.isNaN(dt.getTime())) activeDaySet.add(sched.studyDayKey(etude.dayStart(dt, hour)));
-  }
-  const activeDays = activeDaySet.size;
+  const doneToday = Number(reviewStats?.done_today ?? 0);
+  const activeDays = countActiveDays(etude, stamp, zone, hour);
 
   const speedRow = db.get<{ avg_ms: number | null; n: number }>(
     `SELECT AVG(duration_ms) AS avg_ms, COUNT(*) AS n
@@ -702,8 +754,8 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean)
       freeMarketDecks,
     },
   };
-  if (cacheable) {
-    homeSummaryCache.set(etude, { stamp, dayKey: todayKey, at: t.getTime(), summary });
+  if (cacheable && !db.sql.isTransaction) {
+    homeSummaryCache.set(etude, { stamp, zone, dayKey: todayKey, at: t.getTime(), summary });
   }
   return summary;
 }

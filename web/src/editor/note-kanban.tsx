@@ -3,17 +3,18 @@
 // the board on its own. Edits save to the board, so they show wherever it is.
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Folder, KanbanSquare } from "lucide-react";
 import { api, ApiError, type KanbanBoard, type Note, type NoteSummary } from "@/lib/api";
-import { createEditorWriters, saveEditorPatch } from "@/lib/local-save";
+import { Action } from "@/components/ui/workspace";
+import { createEditorWriters, draftRecoveryActions, missingEditorTarget, saveEditorPatch } from "@/lib/local-save";
 import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { t as tr, useI18n } from "@/lib/i18n";
 import { KanbanView, type CardEditorProps } from "./kanban-board";
-import { KANBAN_CHANGED, kanbanChanged, latestBoard, markBoardSaved, saveBoardPatch, syncLatestBoard } from "./kanban-events";
+import { KANBAN_CHANGED, KANBAN_DISCARDED, clearLatestBoard, kanbanChanged, latestBoard, queueBoard, retainBoard, saveBoardPatch, syncLatestBoard } from "./kanban-events";
 import type { NoteLinkOptions } from "./note-link";
 
 declare module "@tiptap/core" {
@@ -35,11 +36,26 @@ const SAVE_MS = 500;
 
 const writers = createEditorWriters<KanbanBoard, Note>({
   delay: SAVE_MS,
+  recovery: {
+    kind: "kanban",
+    create: (board, title) => api.createNote({ kind: "kanban", title, board }),
+    clear(id, board) {
+      if (board && latestBoard(id) === board) clearLatestBoard(id, "discard");
+    },
+  },
   error: (error) => toast.error(tr("notes.editor.kanban.saveError", { error: error.message })),
-  save: (id, board, base, keepalive) => saveBoardPatch(id, { board }, (current) =>
-    saveEditorPatch(id, { ...current, base }, keepalive, api.updateNote, ApiError)),
-  saved: (note, board) => markBoardSaved(note.id, note.updated, note.board ?? board, board),
+  save: (id, board, base, keepalive) => saveBoardPatch(id, { board, base }, async (current) => {
+    const saved = await saveEditorPatch(id, current, keepalive, api.updateNote, ApiError);
+    if (saved.archived || !saved.board) throw new ApiError(tr("notes.editor.kanban.missing"), 404);
+    return saved;
+  }),
+  saved: (note) => latestBoard(note.id) === note.board,
 });
+
+function hasBoardWrite(id: string) {
+  const writer = writers.get(id);
+  return !!(writer?.pending || writer?.inFlight.current);
+}
 
 const noLinks: NoteLinkOptions = { pages: () => [], create: async (title) => ({ id: "", title, icon: null, path: "" }), open: () => {}, titleOf: () => null };
 const display = (n: { title: string }) => n.title.trim() || tr("notes.editor.common.untitled");
@@ -200,34 +216,43 @@ export function useBoardNote(id: string | null) {
       .note(id)
       .then((n) => {
         if (!mounted.current || seq !== loadSeq.current) return;
-        if (n.kind !== "kanban" || n.archived) {
-          stamp.current = null;
-          setNote("missing");
-          return;
-        }
+        if (n.kind !== "kanban" || n.archived) throw new ApiError(tr("notes.editor.kanban.missing"), 404);
         const writer = writers.get(id);
         writer?.observe(n.updated);
-        if (writer?.pending && stamp.current) return;
-        stamp.current = n.updated;
+        const draft = writer?.draft;
+        // Reopening a known conflict offers the server copy for an explicit new edit.
+        // A transient failure or pending request must still display its original draft.
+        if (draft?.conflict && draft.detached && draft.base !== n.updated) {
+          stamp.current = n.updated;
+          setNote(n);
+          return;
+        }
+        stamp.current = draft?.base ?? n.updated;
         if (n.board && !syncLatestBoard(n.id, n.board, n.updated)) {
           setNote({ ...n, board: latestBoard(n.id) ?? n.board });
           return;
         }
         setNote(n);
       })
-      .catch(() => mounted.current && seq === loadSeq.current && setNote("missing"));
+      .catch((error) => {
+        if (!mounted.current || seq !== loadSeq.current) return;
+        if (missingEditorTarget(error)) writers.get(id)?.missing(error);
+        stamp.current = null;
+        setNote("missing");
+      });
   }, [id]);
   useEffect(load, [load]);
   const flush = useCallback((opts?: { keepalive?: boolean }) => writers.get(id)?.flush(opts) ?? Promise.resolve(), [id]);
   useEffect(() => {
     mounted.current = true;
     if (!id) return;
+    const release = retainBoard(id, hasBoardWrite);
     const detach = writers.attach(id, (saved) => {
       stamp.current = saved.updated;
       loadSeq.current++;
       setNote(saved);
     });
-    const onUnload = () => void flush({ keepalive: true });
+    const onUnload = () => flush({ keepalive: true });
     const onVisibility = () => {
       if (document.visibilityState === "hidden") void flush({ keepalive: true });
     };
@@ -239,19 +264,24 @@ export function useBoardNote(id: string | null) {
       window.removeEventListener("pagehide", onUnload);
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("visibilitychange", onVisibility);
-      onUnload();
+      // The writer clears inFlight after acknowledging the board. Trim only once that guard settles.
+      void onUnload().finally(release);
       detach();
     };
   }, [flush, id]);
   const change = useCallback(
     (b: KanbanBoard) => {
+      if (!id || !stamp.current || !note || note === "missing" || note.id !== id) return;
+      const writer = writers.get(id);
+      if (writer?.draft?.missing || writer?.draft?.recovering) return;
       loadSeq.current++;
       setNote((cur) => (cur && cur !== "missing" ? { ...cur, board: b } : cur));
-      if (stamp.current) writers.get(id)?.queue(stamp.current, () => b);
       lastEdit.current = Date.now();
-      if (id) kanbanChanged(id, b, me.current, { updated: stamp.current, dirty: true });
+      kanbanChanged(id, b, me.current, { updated: stamp.current, dirty: true, origin: note.board ?? undefined });
+      queueBoard(id, b, stamp.current);
+      writer?.queue(stamp.current, () => b, { preview: b, title: note.title || tr("notes.editor.kanban.untitledBoard") });
     },
-    [id],
+    [id, note],
   );
   // Another place in this window changed it: follow. Coming back to the window: read it again (the CLI, an agent).
   useEffect(() => {
@@ -259,14 +289,22 @@ export function useBoardNote(id: string | null) {
       const d = (e as CustomEvent).detail as { id: string; board: KanbanBoard; from: string };
       if (d.id === id && d.from !== me.current) setNote((cur) => (cur && cur !== "missing" ? { ...cur, board: d.board } : cur));
     };
+    const discarded = (e: Event) => {
+      if ((e as CustomEvent).detail !== id) return;
+      stamp.current = null;
+      setNote(null);
+      load();
+    };
     const back = () => {
       const writer = writers.get(id);
       if (document.visibilityState === "visible" && !writer?.pending && !writer?.inFlight.current && Date.now() - lastEdit.current > 1500) load();
     };
     window.addEventListener(KANBAN_CHANGED, h);
+    window.addEventListener(KANBAN_DISCARDED, discarded);
     window.addEventListener("focus", back);
     return () => {
       window.removeEventListener(KANBAN_CHANGED, h);
+      window.removeEventListener(KANBAN_DISCARDED, discarded);
       window.removeEventListener("focus", back);
     };
   }, [id, load]);
@@ -279,6 +317,17 @@ function KanbanBlock({ node, updateAttributes, deleteNode, selected, extension, 
   const id = (node.attrs.id as string | null) || null;
   const opts = extension.options as KanbanEmbedOptions;
   const { note, change, flush } = useBoardNote(id);
+  const subscribe = useCallback((notify: () => void) =>
+    id ? writers.attach(id, () => {}, notify) : () => {}, [id]);
+  const draft = useSyncExternalStore(subscribe, () => {
+    const pending = writers.get(id)?.draft;
+    return pending?.conflict || pending?.failure ? pending : null;
+  });
+  const target = useRef<string | null>(id);
+  useEffect(() => {
+    target.current = id;
+    return () => { target.current = null; };
+  }, [id]);
   const [fresh, setFresh] = useState(false);
   const [path, setPath] = useState("");
   useEffect(() => {
@@ -303,8 +352,30 @@ function KanbanBlock({ node, updateAttributes, deleteNode, selected, extension, 
   }, [editable, note && note !== "missing" ? note.title : null]);
   const title = note && note !== "missing" ? note.title.trim() || t("notes.editor.kanban.untitledBoard") : (node.attrs.title as string) || t("notes.editor.kanban.defaultBoardName");
   const links = opts.links() ?? noLinks;
+  const writer = writers.get(id);
+  const actions = writer && draft && id ? draftRecoveryActions(t, toast, {
+    newNote: t("notes.menu.newKanban"),
+    busy: !!(draft.recovering || writer.inFlight.current),
+    read: draft.read,
+    discard: () => writer.discard(draft),
+    save: async () => {
+      const saved = await writer.recover(draft, title);
+      if (!saved) return;
+      window.dispatchEvent(new window.Event("etude:notes-changed"));
+      if (target.current === id && editor.isEditable && !editor.isDestroyed) updateAttributes({ id: saved.id, title: saved.title });
+    },
+  }) : null;
   return (
     <NodeViewWrapper className={cn("kb-embed", selected && "is-on")}>
+      {actions && (
+        <div role="alert" contentEditable={false} className="kb-embed-inner flex flex-wrap items-center gap-2 p-3 text-sm">
+          <span>{draft?.missing ? t("notes.editor.kanban.missing") : t("notes.save.error")}</span>
+          {actions.map(({ label, onClick, disabled, destructive }) => (
+            <Action key={label} variant="outline" className={cn("h-auto min-h-10 max-w-full whitespace-normal py-2", destructive && "text-destructive")}
+              disabled={disabled} onClick={onClick}>{label}</Action>
+          ))}
+        </div>
+      )}
       {!id ? (
         editable ? (
           <Setup
@@ -316,7 +387,7 @@ function KanbanBlock({ node, updateAttributes, deleteNode, selected, extension, 
         ) : (
           <div className="kb-embed-empty" contentEditable={false}>{t("notes.editor.kanban.emptyReadOnly")}</div>
         )
-      ) : note === "missing" ? (
+      ) : draft?.missing ? null : note === "missing" ? (
         <div className="kb-embed-empty" contentEditable={false}>{t("notes.editor.kanban.missing")}</div>
       ) : note === null ? (
         <div className="kb-embed-empty" contentEditable={false}>{t("notes.editor.common.loading")}</div>
@@ -331,7 +402,7 @@ function KanbanBlock({ node, updateAttributes, deleteNode, selected, extension, 
               <ArrowUpRight className="size-4" /> {t("notes.editor.common.open")}
             </button>
           </div>
-          <KanbanView boardId={note.id} boardTitle={title} board={note.board!} onChange={change} links={links} compact startAdding={editable && fresh} readOnly={!editable} renderEditor={opts.renderEditor} />
+          <KanbanView boardId={note.id} boardTitle={title} board={note.board!} onChange={change} links={links} compact startAdding={editable && fresh} readOnly={!editable || draft?.recovering} renderEditor={opts.renderEditor} />
         </div>
       )}
     </NodeViewWrapper>

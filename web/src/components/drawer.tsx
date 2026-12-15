@@ -26,10 +26,10 @@ export function DrawerSearch({ value, onChange, label, room, onEnter }: {
       if (e.key !== "/" || e.defaultPrevented || e.isComposing || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return;
-      const drawer = field.current?.closest(".sb-dock-slot, .sb-flyout");
+      const drawer = field.current?.closest(".sb-dock-slot, .sb-flyout, .csb-shell.is-open");
       if (!field.current?.getClientRects().length || !drawer || field.current.closest(".sb-flyout:not(.is-open)") ||
           document.querySelector('[aria-modal="true"], [data-radix-popper-content-wrapper], [role="dialog"][data-state="open"]')) return;
-      const inPeek = drawer.classList.contains("sb-flyout");
+      const inPeek = drawer.classList.contains("sb-flyout") || drawer.classList.contains("csb-shell");
       const inDrawer = target instanceof Node && drawer.contains(target);
       const path = appPath();
       const onOwnRoom = room === "notes" ? isNotesPath(path) : isEtudexPath(path);

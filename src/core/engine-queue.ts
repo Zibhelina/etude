@@ -1,15 +1,16 @@
 import { EtudeError } from "./errors.ts";
-import type { CardRow, SchedulerDef, PresetConfig } from "./model.ts";
+import { scriptReader, type DeckReadAccess } from "./engine-config.ts";
+import type { SchedulerDef, PresetConfig } from "./model.ts";
 import * as sched from "./scheduler.ts";
 import { type Adaptive, placementSession } from "./adaptive.ts";
 import type { Prereqs } from "./prereqs.ts";
 import { hashString, interleave, parse } from "./util.ts";
 import type { QueueCapabilities, QueueResult, StudyScope, StudyCard } from "./engine-contracts.ts";
-import { queueRows, sessionProgress, dailyAnswers, type QueueScope, type QueueSource, type QueueRow } from "./queue-source.ts";
+import { queueRows, sessionProgress, dailyAnswers, type Candidate, type QueueScope, type QueueSource, type QueueRow } from "./queue-source.ts";
 import { optionalType } from "./engine-types.ts";
 
 export interface QueueHost {
-  engine: QueueCapabilities;
+  engine: QueueCapabilities & DeckReadAccess;
   scheduledQueue(scope: StudyScope, src?: QueueSource, reportIds?: Set<number>, countsOnly?: boolean): ReturnType<typeof scheduledQueue>;
   scopeWhere(scope: StudyScope): QueueScope;
   adaptive: Pick<Adaptive, "adaptiveRoot" | "placementPick" | "newCards">;
@@ -36,9 +37,14 @@ export function scopedQueue(host: QueueHost, scope: StudyScope, src?: QueueSourc
   return { ...q, learning: q.learning.filter(included), reviews: q.reviews.filter(included), news: q.news.filter(included) };
 }
 
-function orderReviews(host: QueueHost, reviews: QueueRow[], scope: StudyScope, cfg: PresetConfig, t: Date, dayStart: string) {
+function requireFull<T extends Candidate>(rows: T[]): asserts rows is (T & QueueRow)[] {
+  if (rows.length && !("stability" in rows[0])) throw new Error("Full scheduling state required");
+}
+
+function orderReviews(host: QueueHost, reviews: Candidate[], scope: StudyScope, cfg: PresetConfig, t: Date, dayStart: string) {
   const orderByRetrievabilityDesc = scope.warmup || scope.order === "retrievability" || cfg.reviewOrder === "retrievability-desc";
   if (orderByRetrievabilityDesc || cfg.reviewOrder === "retrievability") {
+    requireFull(reviews);
     // Cards on a script scheduler have no predicted recall; they sort after FSRS cards, by due.
     const cfgs = new Map<string, PresetConfig>();
     const cfgOf = (c: QueueRow) => {
@@ -47,7 +53,8 @@ function orderReviews(host: QueueHost, reviews: QueueRow[], scope: StudyScope, c
       return cfgs.get(key)!;
     };
     const desc = orderByRetrievabilityDesc;
-    const R = new Map(reviews.map((c) => [c.id, host.scriptFor(cfgOf(c)) ? null : (sched.retrievability(c, t, cfgOf(c)) ?? 1)]));
+    const scriptOf = scriptReader(host);
+    const R = new Map(reviews.map((c) => [c.id, scriptOf(cfgOf(c)) ? null : (sched.retrievability(c, t, cfgOf(c)) ?? 1)]));
     reviews.sort((a, b) => {
       const ra = R.get(a.id)!, rb = R.get(b.id)!;
       if (ra === null && rb === null) return a.due.localeCompare(b.due);
@@ -61,7 +68,7 @@ function orderReviews(host: QueueHost, reviews: QueueRow[], scope: StudyScope, c
   } else reviews.sort((a, b) => a.due.localeCompare(b.due));
 }
 
-function limitNew(news: QueueRow[], cfg: PresetConfig, firsts: { face: string }[], reviewCount: number) {
+function limitNew<T extends Candidate>(news: T[], cfg: PresetConfig, firsts: { face: string }[], reviewCount: number) {
   let room = Math.max(0, cfg.newPerDay - firsts.length);
   if (!cfg.newCardsIgnoreReviewLimit) {
     room = Math.min(room, Math.max(0, cfg.reviewsPerDay - reviewCount - firsts.length));
@@ -89,16 +96,36 @@ export function scheduledQueue(host: QueueHost, scope: StudyScope, src?: QueueSo
   if (src && (!scope.deck || scope.query || scope.placement || scope.ahead || scope.warmup || scope.noNew || scope.limit != null || scope.order)) src = undefined;
   const t = src?.at ?? now();
   const selection = host.scopeWhere(scope);
+  const deck = selection.deck;
+  const rows = src ? src.cards(deck!) : queueRows(host.engine.db, selection, t, watchIds(host, deck));
+  if (src) {
+    const watching = new Map<string, boolean>();
+    let kept = 0;
+    for (const row of rows) {
+      if (!watching.has(row.deck)) watching.set(row.deck, host.engine.configFor(row.deck).mode === "watch");
+      if (!watching.get(row.deck)) rows[kept++] = row;
+    }
+    rows.length = kept;
+  }
+  return scheduleRows(host, scope, selection, t, rows, src, reportIds, countsOnly);
+}
+
+// Exclude inherited Watch modes only from candidates. Progress and daily allowances still count past answers.
+function watchIds(host: QueueHost, deck?: string) {
+  // Under binary collation ":;" is the exclusive upper bound for the literal "::" prefix.
+  const within = deck ? " AND (name = ? OR (name >= ? AND name < ?))" : "";
+  const ids: number[] = [];
+  for (const d of host.engine.db.all<{ id: number; name: string }>(
+    `SELECT id, name FROM decks WHERE archived = 0${within}`, ...(deck ? [deck, deck + "::", deck + ":;"] : []),
+  )) {
+    if (host.engine.configFor(d.name).mode === "watch") ids.push(d.id);
+  }
+  return ids;
+}
+
+function scheduleRows<T extends Candidate>(host: QueueHost, scope: StudyScope, selection: QueueScope, t: Date, rows: T[], src?: QueueSource, reportIds?: Set<number>, countsOnly = false) {
   const { deck } = selection;
   let cfg = selection.cfg;
-  const rows = queueRows(host.engine.db, selection, t, src);
-  // Watch decks are tours, not study: their cards never enter the queue.
-  const watching = new Map<string, boolean>();
-  const watch = (deck: string) => {
-    if (!watching.has(deck)) watching.set(deck, host.engine.configFor(deck).mode === "watch");
-    return watching.get(deck)!;
-  };
-  for (let i = rows.length - 1; i >= 0; i--) if (watch(rows[i].deck)) rows.splice(i, 1);
   // Review cards are due by study day, like Anki's: one due at any time today (or earlier) is in today's queue
   // from the start of the day. Learning cards keep their exact time (minutes), and new cards their set date.
   const hour = host.engine.settings().dayStartHour;
@@ -120,6 +147,7 @@ export function scheduledQueue(host: QueueHost, scope: StudyScope, src?: QueueSo
 
   const root = deck ? host.adaptive.adaptiveRoot(deck) : null;
   if (scope.placement) {
+    requireFull(rows);
     const pick = host.adaptive.placementPick(root, rows, dayStart, placementSession(scope.placement));
     return { learning: [] as typeof rows, reviews: [] as typeof rows, news: pick ? [pick] : [], doneNew, doneRev, cfg, nowIso, nextLater: null as string | null, ahead: false, locked: 0, credited: 0, unlockWith: [] as string[] };
   }
@@ -136,7 +164,7 @@ export function scheduledQueue(host: QueueHost, scope: StudyScope, src?: QueueSo
   // A mixed subtree takes its mastery threshold from the first gated card.
   const orderNew = !countsOnly || !!root || (gated && !gateRoot) || Object.keys(cfg.newPerFace).length > 0;
   let locked = 0, credited = 0, unlockWith: string[] = [];
-  const gate = <T extends CardRow & { ord: number; deck: string }>(news: T[]): T[] => {
+  const gate = (news: T[]): T[] => {
     if (!gated || !news.length) return news;
     const plan = host.prereqs.plan(news, onDeck, gateRoot, gateRoot ? cfg : host.engine.configFor(news.find((c) => onDeck(c.deck))?.deck ?? news[0].deck));
     locked = reportIds ? [...plan.locked].filter((id) => reportIds.has(id)).length : plan.locked.size;
@@ -148,7 +176,7 @@ export function scheduledQueue(host: QueueHost, scope: StudyScope, src?: QueueSo
 
   if (scope.ahead) {
     // Study ahead: everything in scope, soonest due first, no daily limits. FSRS scales the gain for an early review.
-    const byDue = (a: CardRow, b: CardRow) => a.due.localeCompare(b.due);
+    const byDue = (a: Candidate, b: Candidate) => a.due.localeCompare(b.due);
     const learning = rows.filter((c) => c.state === 1 || c.state === 3).sort(byDue);
     const reviews = rows.filter((c) => c.state === 2).sort(byDue);
     const news = host.leadFirst(gate(rows.filter((c) => c.state === 0).sort((a, b) => a.ord - b.ord || a.id - b.id)));
@@ -156,7 +184,7 @@ export function scheduledQueue(host: QueueHost, scope: StudyScope, src?: QueueSo
   }
   const learning = rows.filter((c) => (c.state === 1 || c.state === 3) && c.due <= aheadIso).sort((a, b) => a.due.localeCompare(b.due));
   const byDay = src?.byDay ?? new Map<string, boolean>();
-  const reviewDue = (c: QueueRow) => (host.dueByDay(c.deck, c.type, byDay) ? c.due < tomorrowIso : c.due <= nowIso);
+  const reviewDue = (c: Candidate) => (host.dueByDay(c.deck, c.type, byDay) ? c.due < tomorrowIso : c.due <= nowIso);
   let reviews = rows.filter((c) => c.state === 2 && reviewDue(c));
   if (gated && cfg.implicitReviews) {
     // A passing answer to a card that needs this card's concept, after it fell due, stands in for its review.
@@ -190,7 +218,10 @@ export function scheduledQueue(host: QueueHost, scope: StudyScope, src?: QueueSo
   // Adaptive decks: the day's pace, quick checks after a placement (on top of the limits), and the level frontier.
   let firsts = answered.filter((r) => r.state === 0);
   let quick: typeof news = [];
-  if (root) ({ cfg, news, quick, firsts } = host.adaptive.newCards(root, cfg, news, firsts));
+  if (root) {
+    requireFull(news);
+    ({ cfg, news, quick, firsts } = host.adaptive.newCards(root, cfg, news, firsts));
+  }
   if (activeTodayLimits?.newPerDay != null) cfg = { ...cfg, newPerDay: activeTodayLimits.newPerDay };
   news = host.leadFirst(news);
   news = limitNew(news, cfg, firsts, doneRevToday + reviews.length);
@@ -198,10 +229,23 @@ export function scheduledQueue(host: QueueHost, scope: StudyScope, src?: QueueSo
   if (quick.length) news = interleave(quick, news, answered.filter((r) => r.state === 0).length - firsts.length, firsts.length);
 
   // A review card due on a later day comes up when that day starts.
-  const nextLater = rows
-    .filter((c) => (!reportIds || reportIds.has(c.id)) && (c.state === 2 ? !reviewDue(c) : c.state !== 0 ? c.due > aheadIso : c.due > nowIso))
-    .map((c) => (c.state === 2 && host.dueByDay(c.deck, c.type, byDay) ? iso(host.engine.dayStart(new Date(c.due), hour)) : c.due))
-    .reduce<string | null>((m, due) => (!m || due < m ? due : m), null);
+  const dueDays = new Map<string, string>();
+  let nextLater: string | null = null;
+  for (const c of rows) {
+    if (reportIds && !reportIds.has(c.id)) continue;
+    let due = c.due;
+    if (c.state === 2 && host.dueByDay(c.deck, c.type, byDay)) {
+      if (due < tomorrowIso) continue;
+      const cached = dueDays.get(due);
+      if (cached) due = cached;
+      else {
+        due = iso(host.engine.dayStart(new Date(c.due), hour));
+        if (dueDays.size >= 256) dueDays.clear();
+        dueDays.set(c.due, due);
+      }
+    } else if (due <= (c.state === 0 || c.state === 2 ? nowIso : aheadIso)) continue;
+    if (nextLater === null || due < nextLater) nextLater = due;
+  }
   return { learning, reviews, news, doneNew, doneRev, cfg, nowIso, nextLater, ahead: false, locked, credited, unlockWith };
 }
 
@@ -233,10 +277,11 @@ export function leadFirst<T extends { id: number; item_id: string; face: string;
 
 export function counts(host: QueueHost, scope: StudyScope, src?: QueueSource) {
   if (src && scope.allowedCardIds === undefined) return host.countsOf(host.scheduledQueue(scope, src, undefined, true));
-  return host.countsOf(host.engine.queue(scope, src));
+  const read = () => host.countsOf(host.engine.queue(scope, src));
+  return scope.deck ? read() : host.engine.withDeckRead(read);
 }
 
-export function countsOf(q: QueueResult) {
+export function countsOf(q: ReturnType<typeof scheduleRows>) {
   return {
     new: q.news.length,
     learning: q.ahead ? q.learning.length : q.learning.filter((c) => c.due <= q.nowIso).length,
@@ -255,13 +300,27 @@ export function countsOf(q: QueueResult) {
 
 /** Chooses the next card. `exclude` avoids showing the card that was just answered twice in a row. */
 export function next(host: QueueHost, scope: StudyScope, opts: { exclude?: number } = {}): { card: StudyCard | null; counts: ReturnType<typeof countsOf> } {
-  const q = host.engine.queue(scope);
-  const counts = host.countsOf(q);
-  const not = (list: CardRow[]) => list.filter((c) => c.id !== opts.exclude);
+  const read = () => pickNext(host, scope, opts);
+  return scope.deck ? read() : host.engine.withDeckRead(read);
+}
+
+function nextQueue(host: QueueHost, scope: StudyScope) {
+  // Deck queues may run adaptive placement. Recall ordering needs the full FSRS state.
+  if (scope.deck || scope.placement || scope.warmup || scope.order || scope.allowedCardIds !== undefined) return host.engine.queue(scope);
+  const t = now();
+  const selection = host.scopeWhere(scope);
+  const rows = queueRows(host.engine.db, selection, t, watchIds(host), true);
+  return scheduleRows(host, scope, selection, t, rows);
+}
+
+function pickNext(host: QueueHost, scope: StudyScope, opts: { exclude?: number }) {
+  const q = nextQueue(host, scope);
+  const counts = countsOf(q);
+  const not = (list: Candidate[]) => opts.exclude === undefined ? list : list.filter((c) => c.id !== opts.exclude);
   const learningNow = not(q.ahead ? q.learning : q.learning.filter((c) => c.due <= q.nowIso));
   const reviews = not(q.reviews);
   const news = not(q.news);
-  let pick: CardRow | undefined = learningNow[0];
+  let pick: Candidate | undefined = learningNow[0];
   if (!pick && (reviews.length || news.length)) {
     if (!news.length) pick = reviews[0];
     else if (!reviews.length) pick = news[0];

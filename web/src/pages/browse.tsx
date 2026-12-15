@@ -27,6 +27,7 @@ import { startDragResize } from "@/lib/drag-resize";
 import "./collection-empty.css";
 
 const PAGE = 200;
+const REFRESH_BATCH = 1000;
 const DESKTOP_ROW = 68;
 const PHONE_ROW = 94;
 const VIRTUALIZE_THRESHOLD = 100;
@@ -298,18 +299,23 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const filtered = chips.size > 0 || !!deckF || !!typeF;
 
   const [loadingMore, setLoadingMore] = useState(false);
-  const runSeq = useRef(0);
-  const run = useCallback(async (q = fullQuery, targetCount = PAGE) => {
-    const seq = ++runSeq.current;
+  type SearchRequest = { target: number; mode: "reset" | "refresh" | "more" };
+  const pending = useRef<SearchRequest | null>(null);
+  const run = useCallback(async (q = fullQuery, targetCount?: number) => {
+    const request: SearchRequest = targetCount === undefined || pending.current?.mode === "reset"
+      ? { target: PAGE, mode: "reset" }
+      : { target: Math.max(targetCount, pending.current?.target ?? 0), mode: pending.current?.mode ?? "refresh" };
+    pending.current = request;
+    setLoadingMore(request.mode !== "refresh");
     try {
       const collected: SearchRow[] = [];
       const seen = new Set<number>();
       let offset = 0;
       let totalCount = 0;
-      while (offset < targetCount) {
-        const chunk = Math.min(PAGE, targetCount - offset);
+      while (offset < request.target) {
+        const chunk = Math.min(REFRESH_BATCH, request.target - offset);
         const r = await api.search(q, { limit: chunk, offset, order, reverse });
-        if (runSeq.current !== seq) return;
+        if (pending.current !== request) return;
         totalCount = r.total;
         for (const row of r.rows) {
           if (!seen.has(row.cardId)) {
@@ -322,7 +328,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       }
       // Blank Browse excludes individually archived items. Don't hide the way back to them.
       const archived = !q.trim() && !totalCount && (await api.search("is:archived", { limit: 0 })).total > 0;
-      if (runSeq.current !== seq) return;
+      if (pending.current !== request) return;
       setOnlyArchived(archived);
       setResultQuery(q);
       if (!q.trim()) setLibrary(totalCount);
@@ -334,17 +340,30 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       setTotal(totalCount);
       setError(null);
     } catch (e) {
-      if (runSeq.current !== seq) return;
+      if (pending.current !== request) return;
       setError((e as Error).message);
+    } finally {
+      if (pending.current === request) {
+        pending.current = null;
+        setLoadingMore(false);
+      }
     }
   }, [fullQuery, order, reverse]);
   const loadMore = useCallback(async () => {
-    if (loadingMore || rows.length >= total) return;
-    const seq = runSeq.current;
+    if (loadingMore || rows.length >= total || (pending.current && pending.current.mode !== "refresh")) return;
+    const target = rows.length + PAGE;
     setLoadingMore(true);
+    // Let a refresh read the next page at its own offset, keeping the entire window in order.
+    if (pending.current) {
+      pending.current.target = target;
+      pending.current.mode = "more";
+      return;
+    }
+    const request: SearchRequest = { target, mode: "more" };
+    pending.current = request;
     try {
       const r = await api.search(fullQuery, { limit: PAGE, offset: rows.length, order, reverse });
-      if (runSeq.current !== seq) return;
+      if (pending.current !== request) return;
       setTotal(r.total);
       setRows((prev) => {
         const seen = new Set(prev.map((x) => x.cardId));
@@ -359,10 +378,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       });
       setError(null);
     } catch (e) {
-      if (runSeq.current !== seq) return;
+      if (pending.current !== request) return;
       setError((e as Error).message);
     } finally {
-      setLoadingMore(false);
+      if (pending.current === request) {
+        pending.current = null;
+        setLoadingMore(false);
+      }
     }
   }, [loadingMore, rows.length, total, fullQuery, order, reverse]);
   // A save or Undo can finish after the user has changed the search or sort.
@@ -374,13 +396,15 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   useEffect(() => {
     const typing = previousQuery.current !== query;
     previousQuery.current = query;
+    pending.current = { target: PAGE, mode: "reset" };
+    setLoadingMore(true);
     const t = setTimeout(() => {
       if (listRef.current) listRef.current.scrollTop = 0;
       void run(fullQuery);
     }, typing ? 180 : 0);
     return () => {
       clearTimeout(t);
-      runSeq.current++;
+      pending.current = null;
     };
   }, [query, fullQuery, order, reverse, run]);
 

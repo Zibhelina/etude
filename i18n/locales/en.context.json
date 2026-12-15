@@ -17464,6 +17464,55 @@
       "name": "Assistant/agent name, e.g. Etude, Minimi, or a custom agent name"
     }
   },
+  "inbox.title": {
+    "description": "Notification drawer heading and trigger.",
+    "kind": "label"
+  },
+  "inbox.count": {
+    "description": "Inbox trigger with unread count.",
+    "kind": "aria",
+    "vars": {
+      "n": "Localized count"
+    }
+  },
+  "inbox.unread": {
+    "description": "Filter to unread notifications.",
+    "kind": "label"
+  },
+  "inbox.markAll": {
+    "description": "Mark every notification as read.",
+    "kind": "label"
+  },
+  "inbox.clear": {
+    "description": "Dismiss all notifications.",
+    "kind": "label"
+  },
+  "inbox.empty": {
+    "description": "Empty notification list.",
+    "kind": "label"
+  },
+  "inbox.notify": {
+    "description": "Toggle a one-time completion alert for this conversation.",
+    "kind": "label"
+  },
+  "inbox.finished": {
+    "description": "Unread finished agent conversations.",
+    "kind": "aria",
+    "vars": {
+      "n": "Localized count"
+    }
+  },
+  "inbox.running": {
+    "description": "Agent conversations currently working.",
+    "kind": "aria",
+    "vars": {
+      "n": "Localized count"
+    }
+  },
+  "inbox.error": {
+    "description": "Notification request or display failed.",
+    "kind": "label"
+  },
   "agent.newChat": {
     "description": "Button label, tooltip, and fallback tab title for starting or showing a new blank chat.",
     "kind": "button",
@@ -20624,6 +20673,18 @@
   "notes.editor.portal.hideCardAria": {
     "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
     "kind": "aria"
+  },
+  "notes.editor.portal.copyDraft": {
+    "description": "Copy unsaved HTML from a missing web portal to the clipboard.",
+    "kind": "button"
+  },
+  "notes.editor.portal.saveDraft": {
+    "description": "Create a web note from the draft of a deleted or archived portal target.",
+    "kind": "button"
+  },
+  "notes.editor.portal.discardDraft": {
+    "description": "Ask for confirmation before discarding unsaved portal HTML.",
+    "kind": "button"
   },
   "notes.editor.portal.missing": {
     "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
@@ -29251,6 +29312,10 @@
     "description": "Settings interface, privacy button; used in web/src/components/settings-privacy.tsx.",
     "kind": "button"
   },
+  "settings.privacy.queueCleanupWarning": {
+    "description": "Warning after a telemetry opt-out was saved but the local queue may still need cleanup.",
+    "kind": "toast"
+  },
   "settings.privacy.resetIdToast": {
     "description": "Settings interface, privacy toast; used in web/src/components/settings-privacy.tsx.",
     "kind": "toast"
@@ -32267,5 +32332,279 @@
   "settings.appearance.winter.openGreeting": {
     "description": "Appearance setting that reopens the Christmas gift pack.",
     "kind": "button"
+  },
+  "terminal.name": {
+    "description": "Etudex terminal · Terminal",
+    "kind": "label"
+  },
+  "terminal.toggle": {
+    "description": "Etudex terminal · Toggle Terminal",
+    "kind": "label"
+  },
+  "terminal.new": {
+    "description": "Etudex terminal · New Terminal",
+    "kind": "label"
+  },
+  "terminal.dock": {
+    "description": "Etudex terminal · Dock in Etudex",
+    "kind": "label"
+  },
+  "terminal.float": {
+    "description": "Etudex terminal · Float terminal",
+    "kind": "label"
+  },
+  "terminal.hide": {
+    "description": "Etudex terminal · Hide terminal",
+    "kind": "label"
+  },
+  "terminal.exit": {
+    "description": "Etudex terminal · Exited with code {code}",
+    "kind": "label",
+    "vars": {
+      "code": "Numeric shell exit status"
+    }
+  },
+  "terminal.restart": {
+    "description": "Etudex terminal · Restart",
+    "kind": "label"
+  },
+  "terminal.limit": {
+    "description": "Etudex terminal · Up to 12 terminals can run at once.",
+    "kind": "label"
+  },
+  "terminal.failed": {
+    "description": "Etudex terminal · Couldn’t connect to the terminal.",
+    "kind": "label"
+  },
+  "notes.lecture.full": {
+    "description": "Notebook · Lecture recording and audio · Full transcript",
+    "kind": "label"
+  },
+  "notes.lecture.summary": {
+    "description": "Notebook · Lecture recording and audio · Lecture notes",
+    "kind": "label"
+  },
+  "notes.lecture.visuals": {
+    "description": "Notebook · Lecture recording and audio · Etudim visuals",
+    "kind": "label"
+  },
+  "notes.lecture.transcript": {
+    "description": "Notebook · Lecture recording and audio · Transcript",
+    "kind": "label"
+  },
+  "notes.lecture.startText": {
+    "description": "Notebook · Lecture recording and audio · Start transcribing",
+    "kind": "label"
+  },
+  "notes.lecture.start": {
+    "description": "Notebook · Lecture recording and audio · Start recording",
+    "kind": "label"
+  },
+  "notes.lecture.options": {
+    "description": "Notebook · Lecture recording and audio · Recording options",
+    "kind": "label"
+  },
+  "notes.lecture.model": {
+    "description": "Notebook · Lecture recording and audio · Transcription model",
+    "kind": "label"
+  },
+  "notes.lecture.choose": {
+    "description": "Notebook · Lecture recording and audio · Choose model…",
+    "kind": "label"
+  },
+  "notes.lecture.addTo": {
+    "description": "Notebook · Lecture recording and audio · Add to this page",
+    "kind": "label"
+  },
+  "notes.lecture.original": {
+    "description": "Notebook · Lecture recording and audio · Original audio",
+    "kind": "label"
+  },
+  "notes.lecture.dock": {
+    "description": "Notebook · Lecture recording and audio · Lecture recording",
+    "kind": "label"
+  },
+  "notes.lecture.resume": {
+    "description": "Notebook · Lecture recording and audio · Resume recording",
+    "kind": "label"
+  },
+  "notes.lecture.pause": {
+    "description": "Notebook · Lecture recording and audio · Pause recording",
+    "kind": "label"
+  },
+  "notes.lecture.stop": {
+    "description": "Notebook · Lecture recording and audio · Stop recording",
+    "kind": "label"
+  },
+  "notes.lecture.wait": {
+    "description": "Notebook · Lecture recording and audio · Waiting for microphone…",
+    "kind": "label"
+  },
+  "notes.lecture.saving": {
+    "description": "Notebook · Lecture recording and audio · Saving audio…",
+    "kind": "label"
+  },
+  "notes.lecture.play": {
+    "description": "Notebook · Lecture recording and audio · Play audio",
+    "kind": "label"
+  },
+  "notes.lecture.pauseAudio": {
+    "description": "Notebook · Lecture recording and audio · Pause audio",
+    "kind": "label"
+  },
+  "notes.lecture.seek": {
+    "description": "Notebook · Lecture recording and audio · Seek audio",
+    "kind": "label"
+  },
+  "notes.lecture.speed": {
+    "description": "Notebook · Lecture recording and audio · Playback speed",
+    "kind": "label"
+  },
+  "notes.lecture.transcribe": {
+    "description": "Notebook · Lecture recording and audio · Transcribe",
+    "kind": "label"
+  },
+  "notes.lecture.cancel": {
+    "description": "Notebook · Lecture recording and audio · Cancel transcription",
+    "kind": "label"
+  },
+  "notes.lecture.audio": {
+    "description": "Notebook · Lecture recording and audio · Audio options",
+    "kind": "label"
+  },
+  "notes.lecture.mute": {
+    "description": "Notebook · Lecture recording and audio · Mute",
+    "kind": "label"
+  },
+  "notes.lecture.unmute": {
+    "description": "Notebook · Lecture recording and audio · Unmute",
+    "kind": "label"
+  },
+  "notes.lecture.volume": {
+    "description": "Notebook · Lecture recording and audio · Audio volume",
+    "kind": "label"
+  },
+  "notes.lecture.download": {
+    "description": "Notebook · Lecture recording and audio · Download audio",
+    "kind": "label"
+  },
+  "notes.lecture.progress": {
+    "description": "Notebook · Lecture recording and audio · Transcribing {n}/{total}…",
+    "kind": "label",
+    "vars": {
+      "n": "Current audio segment",
+      "total": "Number of audio segments"
+    }
+  },
+  "notes.lecture.added": {
+    "description": "Notebook · Lecture recording and audio · Added recording to {title}",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the original page"
+    }
+  },
+  "notes.lecture.silent": {
+    "description": "Notebook · Lecture recording and audio · No speech detected",
+    "kind": "label"
+  },
+  "notes.lecture.transcribed": {
+    "description": "Notebook · Lecture recording and audio · Transcript added below the audio",
+    "kind": "label"
+  },
+  "notes.lecture.loading": {
+    "description": "Notebook · Lecture recording and audio · Reading audio…",
+    "kind": "label"
+  },
+  "notes.lecture.use": {
+    "description": "Notebook · Lecture recording and audio · Use model",
+    "kind": "label"
+  },
+  "notes.lecture.below": {
+    "description": "Notebook · Lecture recording and audio · Transcribe this audio below the player.",
+    "kind": "label"
+  },
+  "notes.lecture.select": {
+    "description": "Notebook · Lecture recording and audio · Choose how Etude transcribes your recordings.",
+    "kind": "label"
+  },
+  "notes.lecture.create": {
+    "description": "Notebook · Lecture recording and audio · Generating notes and visuals…",
+    "kind": "label"
+  },
+  "notes.lecture.noNotes": {
+    "description": "Notebook · Lecture recording · Warning when the model returns no usable sections.",
+    "kind": "warning"
+  },
+  "notes.lecture.noDiagram": {
+    "description": "Notebook · Lecture recording · Warning when the requested diagram is absent.",
+    "kind": "warning"
+  },
+  "notes.lecture.invalidDiagram": {
+    "description": "Notebook · Lecture recording · Warning when an invalid diagram was omitted from the notes.",
+    "kind": "warning"
+  },
+  "notes.lecture.unreadable": {
+    "description": "Notebook · Lecture recording · Error when the model response cannot be parsed as JSON.",
+    "kind": "error"
+  },
+  "notes.lecture.outline": {
+    "description": "Notebook · Lecture recording · Title of the automatically generated lecture topic map.",
+    "kind": "label"
+  },
+  "notes.lecture.topics": {
+    "description": "Notebook · Lecture recording · Root node of the automatically generated lecture topic map.",
+    "kind": "label"
+  },
+  "notes.lecture.saved": {
+    "description": "Notebook · Lecture recording and audio · Audio saved.",
+    "kind": "label"
+  },
+  "notes.lecture.share": {
+    "description": "Notebook · Lecture recording and audio · Others can access this shared page. Add the recording and selected outputs?",
+    "kind": "label"
+  },
+  "notes.lecture.changed": {
+    "description": "Notebook · Lecture recording and audio · The page or its sharing settings changed. Check the page before adding audio.",
+    "kind": "label"
+  },
+  "notes.lecture.rescue": {
+    "description": "Notebook · Lecture recording and audio · Download a copy before closing Etude.",
+    "kind": "label"
+  },
+  "notes.lecture.audioOnly": {
+    "description": "Notebook · Lecture recording and audio · Audio only. No AI requests.",
+    "kind": "label"
+  },
+  "notes.lecture.speech": {
+    "description": "Notebook · Lecture recording and audio · Your speech provider transcribes the audio after you stop.",
+    "kind": "label"
+  },
+  "notes.lecture.ai": {
+    "description": "Notebook · Lecture recording and audio · Your AI model also receives the transcript.",
+    "kind": "label"
+  },
+  "notes.lecture.unavailable": {
+    "description": "Notebook · Lecture recording and audio · Audio unavailable.",
+    "kind": "label"
+  },
+  "notes.lecture.interrupted": {
+    "description": "Notebook · Lecture recording and audio · Microphone disconnected. The partial recording was saved.",
+    "kind": "label"
+  },
+  "notes.lecture.failed": {
+    "description": "Notebook · Lecture recording and audio · Could not process the audio.",
+    "kind": "label"
+  },
+  "notes.lecture.pending": {
+    "description": "Notebook · Lecture recording and audio · Recording changes are still unsaved. Check the page before closing.",
+    "kind": "label"
+  },
+  "notes.lecture.mic": {
+    "description": "Notebook · Lecture recording and audio · Recording requires microphone access on HTTPS or localhost.",
+    "kind": "label"
+  },
+  "notes.lecture.empty": {
+    "description": "Notebook · Lecture recording and audio · The microphone returned no audio.",
+    "kind": "label"
   }
 }

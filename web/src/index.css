@@ -857,12 +857,22 @@ button.et-card:active,
     font-feature-settings: "cv11", "ss01";
   }
   ::selection { background: color-mix(in oklab, var(--highlight) 35%, transparent); }
-  /* Etude 3 scrollbar: a 10px pill, invisible at rest, revealed while scrolling via [data-scrolling]
-     (lib/scrollbar.ts toggles the attribute without JS rAF loops). */
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
-  [data-scrolling]::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--foreground) 16%, transparent); }
-  [data-scrolling]::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--foreground) 28%, transparent); }
+  /* Etude scrollbar: slim 3px pill inside a 7px track, invisible at rest, revealed smoothly only on
+     user scroll/drag via [data-scrolling] + --sbA (lib/scrollbar.ts). Uses background-color so
+     background-clip: padding-box is never reset, and avoids :hover jumps that flicker in Chromium. */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  [data-scrolling]::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--foreground) calc(var(--sbA, 1) * 16%), transparent);
+  }
+  [data-scrolling]::-webkit-scrollbar-thumb:active {
+    background-color: color-mix(in oklab, var(--foreground) calc(var(--sbA, 1) * 26%), transparent);
+  }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
   ::-webkit-scrollbar-button { display: none; }
 }
@@ -1575,9 +1585,6 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
 .csb-row-main { display: flex; min-width: 0; flex: 1; min-height: 31px; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 10px; font-size: 13.5px; color: color-mix(in oklab, var(--foreground) 88%, transparent); text-align: left; }
 .csb-row.is-on .csb-row-main { color: var(--foreground); font-weight: 520; }
 .csb-row-face { opacity: 0.9; }
-.csb-row.has-snippet .csb-row-main { align-items: flex-start; }
-.csb-row.has-snippet .csb-row-face { margin-top: 1px; }
-.csb-snippet { display: -webkit-box; margin-top: 2px; overflow: hidden; font-size: 12px; line-height: 1.4; color: var(--muted-foreground); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .csb-row b { font-weight: 650; color: var(--foreground); }
 .csb-who { color: color-mix(in oklab, var(--foreground) 70%, transparent); }
 .csb-count { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); transition: opacity 0.12s; }
@@ -1751,14 +1758,28 @@ body.note-dragging .sb-flyout {
 .sb-pages-flyout .note-row, .csb.in-drawer .csb-row { border-radius: 8px; transition: none; font-size: 13.5px; }
 body:not(.note-dragging) .sb-pages-flyout .note-row:hover:not(.is-sel, .is-on), .csb.in-drawer .csb-row:is(:hover,:focus-within):not(.is-on) { background: color-mix(in oklab, var(--foreground) 5%, transparent); }
 .sb-pages-flyout .note-row.is-on, .csb.in-drawer .csb-row.is-on { color: var(--foreground); font-weight: 540; background: color-mix(in oklab, var(--primary) 13%, transparent); }
-.csb.in-drawer .csb-row .csb-row-main { min-height: 33px; padding: 5px 8px; border-radius: inherit; font-weight: inherit; }
-.csb.in-drawer .csb-row-face.is-repeat { opacity: 0; transition: opacity 120ms; }
-.csb.in-drawer .csb-row:is(:hover,:focus-within) .csb-row-face.is-repeat { opacity: 0.72; }
-.csb.in-drawer .csb-row .csb-row-more { transition: opacity 120ms; }
-.csb.in-drawer .csb-count { width: 20px; display: flex; justify-content: flex-end; flex: none; font-size: 11px; }
-.csb.in-drawer .csb-row:focus-within .csb-count { opacity: 0; }
+/* Etudex: use weight and neutral surfaces for selection, spacing between groups. */
+.csb.in-drawer { --primary: var(--foreground); }
+.drawer-person[aria-pressed=true] {
+  color: var(--foreground); font-weight: 600; background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+.csb.in-drawer .drawer-section { padding-block: 8px 0; border: 0; }
+.csb.in-drawer .drawer-section-toggle { font-weight: 550; font-variant-numeric: tabular-nums; gap: 6px; }
+.csb.in-drawer .csb-row { border-radius: 6px; }
+.csb.in-drawer .csb-row.is-on { background: color-mix(in oklab, var(--foreground) 9%, transparent); }
+.csb.in-drawer .drawer-section-toggle[aria-expanded=true] > :last-child { display: none; }
+.csb.in-drawer .csb-row .csb-row-main { min-height: 32px; padding: 5px 7px; gap: 6px; border-radius: inherit; font-weight: inherit; }
+.csb.in-drawer [data-chat-title] { line-height: 18px; }
+.csb-glyph { display: grid; place-items: center; flex: none; width: 16px; color: var(--muted-foreground); }
 .csb.in-drawer .csb-row:focus-within .csb-row-more { opacity: 1; }
-@media (pointer: coarse) { .csb.in-drawer .csb-count { visibility: hidden; } }
+@media (pointer: fine) {
+  .csb.in-drawer .csb-row:is(:hover, :focus-within, :has([data-state="open"])) .csb-row-main { padding-right: 34px; }
+}
+@media (pointer: coarse) {
+  .csb.in-drawer .drawer-icon, .csb.in-drawer .drawer-section-toggle { min-height: 38px; }
+  .csb.in-drawer .csb-row .csb-row-main { min-height: 44px; padding-right: 40px; }
+  .csb.in-drawer .csb-row-more { width: 36px; height: 36px; }
+}
 .sb-pages-flyout .note-row { position: relative; gap: 5px; }
 .sb-pages-flyout .note-row-chev { width: 15px; }
 .sb-pages-flyout .note-row-icon { width: 17px; color: var(--muted-foreground); }
@@ -2958,6 +2979,7 @@ html:not(.dark) .achat-cm-stage .achat-spell-mark.is-hover {
 .achat-act:disabled { opacity: 0.45; pointer-events: none; }
 .achat-act svg { width: 14px; height: 14px; color: var(--muted-foreground); }
 .achat-thought-row { align-self: stretch; margin: -4px 0; }
+.achat-thought-row + .achat-thought-row { margin-top: 4px; }
 .achat-thought-toggle { display: inline-flex; height: 22px; align-items: center; gap: 4px; border-radius: 6px; font-size: 12.5px; color: color-mix(in oklab, var(--muted-foreground) 70%, transparent); transition: color 0.14s ease; }
 .achat-thought-toggle:hover, .achat-thought-toggle[aria-expanded="true"] { color: var(--muted-foreground); }
 .achat-thought { margin: 2px 0 6px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -3463,7 +3485,7 @@ html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboa
 }
 .lib-hair::before { content: ""; position: absolute; top: 0; left: 4.25rem; right: 0.5rem; height: 1px; background: var(--et-hairline); }
 .lib-hair.flat::before { left: 0.5rem; }
-.lib-phone-title h1 { font-family: var(--font-sans); font-weight: 650; font-size: 2rem; letter-spacing: -0.028em; -webkit-text-stroke: 0; }
+
 /* Browse · The open ledger collapses into an index beside the inspector. */
 .browse-root, .item-inspector { font-variant-numeric: tabular-nums; font-feature-settings: "cv11", "ss01"; }
 .browse-page {
@@ -3496,7 +3518,7 @@ html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboa
   .browse-new-btn { background: var(--primary); color: contrast-color(var(--primary)); }
 }
 .browse-new-btn:hover { opacity: .88; }
-.types-search kbd, .mk-search kbd, .browse-page :not([data-ui=search]) > kbd { font: 500 11px/18px var(--font-mono); padding: 0 5px; border: 1px solid color-mix(in oklab, currentColor 28%, transparent); border-radius: 8px; white-space: nowrap; }
+.browse-page :not([data-ui=search]) > kbd { font: 500 11px/18px var(--font-mono); padding: 0 5px; border: 1px solid color-mix(in oklab, currentColor 28%, transparent); border-radius: 8px; white-space: nowrap; }
 .browse-tools { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
 @container catalogue (min-width: 820px) {
   .browse-tools { grid-template-columns: minmax(0, 560px) max-content max-content auto; column-gap: 4px; }
@@ -3884,16 +3906,7 @@ body.browse-resizing iframe { pointer-events: none; }
 @keyframes stats-grow { from { transform: scaleY(0); } }
 @keyframes stats-grow-x { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .stats-grow, .stats-grow-x { animation: none; } }
-/* ---------------------------------------------------------------- Settings: velvety matte 24px grouped cards + inset hairlines */
-.settings-card {
-  border-radius: 24px !important;
-  background: var(--et-tile-elevated) !important;
-  border: 1px solid var(--et-tile-border) !important;
-  box-shadow: none !important;
-  --tw-ring-shadow: 0 0 #0000 !important;
-  --tw-ring-offset-shadow: 0 0 #0000 !important;
-  overflow: hidden;
-}
+/* Settings: grouped panels with inset hairlines. */
 .settings-block + .settings-block::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; height: 1px; background: var(--et-hairline); }
 .settings-flash { animation: settings-flash 1.6s ease-out; }
 @keyframes settings-flash { 0%, 30% { background: color-mix(in oklab, var(--foreground) 7%, transparent); } 100% { background: transparent; } }
@@ -5089,7 +5102,7 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .achat-docked { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .achat-docked [data-agent-scroll] > *, .achat-docked .achat-composer-below, .achat-docked [data-agent-composer] { width: 100%; max-width: 46rem; margin-left: auto; margin-right: auto; }
 .achat-docked [data-agent-composer-wrap] { max-width: none; }
-.note-chat-slot { display: flex; align-items: center; }
+.note-chat-slot { display: flex; align-items: center; flex-shrink: 0; margin-inline-start: auto; }
 /* A web tab (desktop app): a bar with back, forward, reload and the address, then the page. The page is a <webview>
    in .web-layer, set over .note-web-box every frame (lib/web-tabs.tsx). */
 .note-web-bar { display: flex; flex-shrink: 0; align-items: center; gap: 2px; height: 38px; padding: 0 8px; border-bottom: 1px solid var(--border); }
@@ -5465,6 +5478,9 @@ body.sb-dragging .note-split-bar { transition: none !important; }
 .note-pane { position: relative; }
 .note-pane[data-zoom] > :not(.pane-zoom-pill) { zoom: var(--pane-zoom); }
 .note-pane[data-zoom] .note-topbar { zoom: calc(1 / var(--pane-zoom)); }
+/* Ask side panel zoom (trackpad pinch / Ctrl+−0): scales chat messages and composer while leaving tabs and header bar crisp. */
+[data-agent-body][data-zoom] > :not(.pane-zoom-pill) { zoom: var(--panel-zoom); }
+[data-agent-body][data-zoom] .achat-bar { zoom: calc(1 / var(--panel-zoom)); }
 /* Excalidraw computes pointer hits in unzoomed canvas pixels; counter-zooming embedded boards keeps selection aligned. */
 .note-pane[data-zoom] .note-canvas-board { zoom: calc(1 / var(--pane-zoom)); }
 .note-pane[data-zoom] .note-cards.note-canvas.is-full { zoom: calc(1 / var(--pane-zoom)); }
@@ -6317,11 +6333,25 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   --home-event-color: color-mix(in oklab, var(--learn) 64%, var(--warning));
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--month-width, 308px));
+  justify-content: center;
   gap: 14px;
   padding-top: clamp(4px, 2.25cqi - 15px, 11px);
   container: home-calendar / inline-size;
 }
+/* Keep the month square as the agenda column grows. Let wrapped controls
+   and minimum touch targets take extra height on a narrow screen. */
+.home-calendar .cal-mini {
+  width: 100%;
+  aspect-ratio: 1;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+}
+@media (pointer: coarse) {
+  .home-calendar { --month-width: 350px; }
+}
+.home-calendar .cal-mini-grid { flex: 1; grid-template-rows: auto; grid-auto-rows: 1fr; }
 .home-calendar .cal-mini-head { padding-bottom: 8px; gap: 8px; }
 .home-calendar .cal-mini-title {
   font-size: 17px;
@@ -6342,20 +6372,32 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 }
 .cal-mini-today:hover { background: var(--cal-hover); }
 .home-calendar .cal-mini-dow { font-size: 11px; color: var(--home-muted); font-weight: 540; }
-.home-calendar .cal-mini-day { height: 30px; font-size: 12.5px; font-weight: 460; }
+.home-calendar .cal-mini-day {
+  --day-size: 30px;
+  height: auto; min-height: max(var(--day-size), var(--ui-control)); font-size: 12.5px; font-weight: 460;
+  isolation: isolate; background: transparent;
+}
+/* Keep the full grid cell clickable, but center a square behind its date. */
+.home-calendar .cal-mini-day::before {
+  content: ""; position: absolute; z-index: -1;
+  width: min(100%, var(--day-size)); aspect-ratio: 1; border-radius: inherit;
+  transition: background-color 100ms ease;
+}
+.home-calendar .cal-mini-day:hover::before { background: var(--cal-hover); }
 .home-calendar .cal-mini-day[data-outside="true"] { color: var(--home-muted); font-size: 11px; font-weight: 310; }
 .home-calendar .cal-mini-day[data-today="true"]:not([data-selected="true"]) {
-  background: transparent;
   color: var(--foreground);
-  box-shadow: inset 0 0 0 1px var(--primary);
   font-weight: 660;
 }
-.home-calendar .cal-mini-day[data-selected="true"] { background: var(--home-front); color: var(--home-front-ink); font-weight: 660; }
-.home-calendar .cal-mini-day:focus-visible { outline-offset: 0; z-index: 1; }
-.cal-mini-dots { position: absolute; bottom: 2px; display: flex; gap: 2px; }
+.home-calendar .cal-mini-day[data-today="true"]::before { box-shadow: inset 0 0 0 1px var(--primary); }
+.home-calendar .cal-mini-day[data-selected="true"] { color: var(--home-front-ink); font-weight: 660; }
+.home-calendar .cal-mini-day[data-selected="true"]::before { background: var(--home-front); box-shadow: none; }
+.home-calendar .cal-mini-day:focus-visible { outline: none; z-index: 1; }
+.home-calendar .cal-mini-day:focus-visible::before { outline: 2px solid var(--ring); }
+.cal-mini-dots { position: absolute; bottom: calc(50% - var(--day-size) / 2 + 2px); display: flex; gap: 2px; }
 .cal-mini-dots .cal-mini-dot { position: static; width: 4px; height: 4px; opacity: 1; }
-.home-day-panel { border-top: 1px solid var(--et-hairline); padding-top: 12px; }
-.home-day-panel .home-label { margin-bottom: 8px; padding-inline: 4px; }
+.home-day-panel { min-width: 0; border-top: 1px solid var(--et-hairline); padding-top: 10px; }
+.home-day-panel .home-label { margin-bottom: 2px; padding-inline-start: 6px; }
 .home-day-panel .home-label h2 { font-size: 15px; font-weight: 570; }
 .home-day-list { min-height: 60px; }
 .home-appointment {
@@ -6378,15 +6420,17 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .home-appointment small { font-size: 12px; line-height: 1.3; color: var(--home-muted); }
 .home-appointment svg { color: var(--muted-foreground); }
 .home-day-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-height: 60px;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding-inline: 6px;
   color: var(--home-muted);
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.home-day-empty .home-link { display: flex; color: var(--foreground); }
+.home-day-empty .home-link { margin-inline-start: -4px; color: var(--foreground); text-align: start; }
+.home-day-empty .home-link svg { flex: none; }
 @container home-calendar (max-width: 296px) {
   .home-calendar .cal-mini-title { font-size: 15px; }
   .home-calendar .cal-mini-head { flex-wrap: wrap; }
@@ -6570,13 +6614,13 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
   .home-duration { font-size: 13px; }
   .home-breakdown { gap: 6px 14px; }
   .home-progress svg { width: 74px; }
-  .home-calendar .cal-mini-day { height: 28px; }
+  .home-calendar .cal-mini-day { --day-size: 28px; }
   .home-calendar .cal-mini-title { font-size: 15px; }
 }
 @container home (max-width: 720px) {
   .home-desk { grid-template-columns: minmax(0, 1fr); margin-block: 22px; }
   .home-calendar { border-top: 1px solid var(--et-hairline); padding-top: 24px; }
-  .home-calendar .cal-mini-day { height: 36px; }
+  .home-calendar .cal-mini-day { --day-size: 36px; }
   .home-focus .home-hand { max-width: 354px; }
   .home-readout { font-size: 12px; }
   .home-tools span { display: none; }

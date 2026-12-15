@@ -2,6 +2,8 @@
 // Supports Day, Week (7-day or 5-day workweek), Month, Year, and Agenda views,
 // collapsible sidebar rail, .ics import/export & subscription sync, Etude overlays
 // (Exams, Board tasks, FSRS Due cards), live search, and keyboard shortcuts.
+import { useVisibleInterval } from "@/lib/use-visible-interval";
+import { Action, SearchField } from "@/components/ui/workspace";
 import { saveBlobFile } from "@/lib/local-url";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -12,10 +14,8 @@ import {
   Plus,
   Search,
   Upload,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { homeApi } from "@/lib/home";
 import {
@@ -275,15 +275,11 @@ export function CalendarPage() {
   }, [isRailOverlay]);
 
   const [todayKey, setTodayKey] = useState(() => dayKey(new Date()));
+  useVisibleInterval(() => setTodayKey(dayKey(new Date())), 30_000);
   useEffect(() => {
-    const checkDay = () => setTodayKey(dayKey(new Date()));
-    checkDay();
-    const tick = window.setInterval(checkDay, 30_000);
+    const checkDay = () => { if (!document.hidden) setTodayKey(dayKey(new Date())); };
     window.addEventListener("focus", checkDay);
-    return () => {
-      window.clearInterval(tick);
-      window.removeEventListener("focus", checkDay);
-    };
+    return () => window.removeEventListener("focus", checkDay);
   }, []);
 
   const setView = useCallback(
@@ -914,10 +910,9 @@ export function CalendarPage() {
 
           {/* Live search box */}
           <div className="cal-search-wrap" data-mobile-open={mobileSearchOpen}>
-            <Search className="cal-search-icon size-3.5" />
-            <input
+            <SearchField
+              containerClassName="cal-search-field"
               ref={searchRef}
-              type="text"
               className="cal-search-input"
               placeholder="Search"
               aria-keyshortcuts="/"
@@ -928,27 +923,12 @@ export function CalendarPage() {
                 setSearchOpen(true);
               }}
               aria-label="Search calendar events, exams, and tasks"
+              clear={searchQuery ? {
+                label: t("editor.common.clearSearch"), run: () => { setSearchQuery(""); setSearchHits([]); },
+              } : mobileSearchOpen ? {
+                label: t("editor.common.close"), restoreFocus: false, run: () => { setMobileSearchOpen(false); setSearchOpen(false); },
+              } : undefined}
             />
-            {!searchQuery && !mobileSearchOpen && <kbd className="cal-search-hint" aria-hidden="true">/</kbd>}
-            {(searchQuery || mobileSearchOpen) && (
-              <button
-                type="button"
-                className="cal-icon-btn cal-search-clear"
-                onClick={() => {
-                  if (searchQuery) {
-                    setSearchQuery("");
-                    setSearchHits([]);
-                    searchRef.current?.focus();
-                  } else {
-                    setMobileSearchOpen(false);
-                    setSearchOpen(false);
-                  }
-                }}
-                aria-label={searchQuery ? "Clear search" : "Close search"}
-              >
-                <X className="size-3" />
-              </button>
-            )}
 
             {searchPresence.mounted && shownSearch && (
               <>
@@ -1044,16 +1024,15 @@ export function CalendarPage() {
             ))}
           </div>
 
-          <Button
-            size="sm"
-            className="cal-new-btn rounded-full"
+          <Action
+            className="cal-new-btn"
             onClick={handleNewEvent}
             aria-keyshortcuts="C N"
             title={isPhone ? undefined : `${t("calendar.newEvent")} (C / N)`}
           >
             <Plus className="size-3.5" aria-hidden />
             <span>{t("calendar.newEvent")}</span>
-          </Button>
+          </Action>
         </div>
       </header>
 
@@ -1116,9 +1095,9 @@ export function CalendarPage() {
           {loadError && calendars.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
               <p className="text-sm text-muted-foreground">{loadError}</p>
-              <Button variant="outline" size="sm" onClick={refresh}>
+              <Action variant="outline" onClick={refresh}>
                 Retry
-              </Button>
+              </Action>
             </div>
           ) : view === "day" ? (
             <TimeGrid

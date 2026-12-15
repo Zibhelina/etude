@@ -4,10 +4,12 @@
 import * as fs from "node:fs";
 import type { FSWatcher } from "node:fs";
 import type { Etude } from "../core/engine.ts";
+import { INBOX_LIMIT } from "../core/notifications.ts";
 import { agentFor, type AgentEvent } from "../core/agent.ts";
 import { viewCommandsAfter, viewDir, viewQueueStamp } from "../core/view-remote.ts";
 import { hostAllowed, isNativeAppOrigin } from "./app.ts";
 import type { AppOptions } from "./route-ctx.ts";
+import { closeTerminals, terminalWs } from "./routes-terminal.ts";
 import { getViewOwner, onViewOwnerChange } from "./view-owner.ts";
 import { attachWsServer, type UpgradeEmitter, type WsConnection } from "./ws.ts";
 
@@ -54,6 +56,42 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
 
   const sendJson = (conn: WsConnection, msg: unknown) => {
     if (!conn.closed) conn.send(JSON.stringify(msg));
+  };
+
+  // One snapshot per server. In-process writes wake it after commit, external CLI/MCP
+  // commits change SQLite's data_version (or the WASM snapshot generation).
+  const clients = new Set<WsConnection>();
+  let inboxTimer: ReturnType<typeof setInterval> | undefined;
+  let stamp: number | undefined;
+  let previous = new Map<string, number | null>();
+  const reconcileInbox = (reason: "initial" | "commit" | "poll" = "poll") => {
+    if (!clients.size) return;
+    try {
+      const next = etude.db.get<{ data_version: number }>("PRAGMA data_version")!.data_version;
+      if (reason === "poll" && next === stamp) return;
+      const rows = etude.listNotifications({ limit: INBOX_LIMIT });
+      const snapshot = new Map(rows.map((n) => [n.id, n.readAt]));
+      if (reason !== "initial") {
+        const added = rows.filter((n) => !previous.has(n.id)).reverse();
+        const changed = snapshot.size !== previous.size + added.length ||
+          rows.some((n) => previous.has(n.id) && previous.get(n.id) !== n.readAt);
+        for (const client of clients) {
+          for (const notification of added) sendJson(client, { type: "notification", notification });
+          if (changed) sendJson(client, { type: "notifications.changed" });
+        }
+      }
+      previous = snapshot;
+      stamp = next;
+    } catch {
+      // Retry a transient read on the next tick without advancing the snapshot.
+      stamp = undefined;
+    }
+  };
+  const stopInbox = etude.onNotificationsChanged(() => reconcileInbox("commit"));
+  const stopInboxTimer = () => {
+    clearInterval(inboxTimer);
+    inboxTimer = undefined;
+    previous.clear();
   };
 
   const broadcastView = (forceOwner = false) => {
@@ -184,10 +222,18 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
       return null;
     },
     onConnection: (conn) => {
+      clients.add(conn);
+      if (!inboxTimer) {
+        reconcileInbox("initial");
+        inboxTimer = setInterval(reconcileInbox, 1000);
+        inboxTimer.unref?.();
+      }
       const taskUnsubs = new Map<string, () => void>();
       const turnUnsubs = new Map<string, () => void>();
 
       const cleanupConn = () => {
+        clients.delete(conn);
+        if (!clients.size) stopInboxTimer();
         if (viewSubs.delete(conn)) syncViewWatcher();
         for (const stop of taskUnsubs.values()) {
           try {
@@ -324,14 +370,19 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
         }
       });
     },
-  });
+  }, ...terminalWs(etude, opts));
 
   const closeAll = () => {
+    stopInbox();
+    stopInboxTimer();
+    clients.clear();
+    closeTerminals(etude);
     stopViewWatcher();
     viewSubs.clear();
     detachWs();
   };
 
+  server.once?.("close", closeAll);
   etude.onClose(closeAll);
   return closeAll;
 }

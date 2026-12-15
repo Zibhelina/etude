@@ -1,0 +1,46 @@
+.note-embed.note-video-box:has(> .note-audio) {
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  border: 1px solid var(--border);
+  container-type: inline-size;
+}
+.note-audio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  font: 500 12px/1 var(--font-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  color: var(--muted-foreground);
+}
+.note-audio audio { display: none; }
+.note-audio button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  height: 28px;
+  min-width: 26px;
+  padding: 0 5px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.note-audio button:first-of-type, .note-audio time:first-of-type { color: var(--foreground); }
+.note-audio button:hover { color: var(--foreground); background: var(--accent); }
+.note-audio :is(button,input):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.note-audio input[type=range] {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  background: linear-gradient(var(--foreground),var(--foreground)) no-repeat left center, linear-gradient(currentColor,currentColor) no-repeat left center;
+  color: color-mix(in srgb, var(--foreground) 18%, transparent);
+  cursor: pointer;
+}
+.note-audio input::-webkit-slider-thumb { appearance: none; background: var(--foreground); width: 8px; height: 8px; border-radius: 50%; }
+.note-audio input::-moz-range-thumb { background: var(--foreground); width: 8px; height: 8px; border: 0; border-radius: 50%; }
+@container (max-width: 440px) { .note-audio { gap: 5px; padding-inline: 4px; } .note-audio button span { display: none; } }
+@container (max-width: 270px) { .note-audio time:last-of-type { display: none; } }

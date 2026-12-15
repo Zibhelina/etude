@@ -521,7 +521,7 @@ export function renameTab(l: Layout, from: string, to: string): Layout {
 
 /** A pane's zoom steps, the ones a browser uses. */
 export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
-const clampZoom = (z: number) => Math.min(3, Math.max(0.5, Math.round(z * 100) / 100));
+export const clampZoom = (z: number) => Math.min(3, Math.max(0.5, Math.round(z * 100) / 100));
 /** The next step in (1), out (-1), back to 100% (0), or a size of its own. */
 export function nextZoom(z: number, by: 1 | -1 | 0 | { to: number }): number {
   if (typeof by === "object") return clampZoom(by.to);

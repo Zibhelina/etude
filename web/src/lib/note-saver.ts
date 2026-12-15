@@ -8,7 +8,19 @@ export type SavePatchLike = {
   doc?: unknown;
   content?: unknown;
   scene?: unknown;
+  board?: unknown;
 };
+
+export function hasNoteBody(patch: SavePatchLike) {
+  return patch.doc !== undefined || patch.content !== undefined || patch.scene !== undefined || patch.board !== undefined;
+}
+
+// Keep the draft renderable across pane changes without serializing the upload job.
+const scenePreparations = new WeakMap<object, () => Promise<unknown>>();
+export function deferScene<T extends object>(scene: T, prepare: () => Promise<T>): T {
+  scenePreparations.set(scene, prepare);
+  return scene;
+}
 
 export interface SaveRequestOptions {
   keepalive?: boolean;
@@ -17,7 +29,7 @@ export interface SaveRequestOptions {
 export interface SaveHooks<TNote, TPatch extends SavePatchLike> {
   base?(target: string): string | undefined;
   conflict?(target: string, patch: TPatch, absorbLatest: () => void): Promise<TNote | null>;
-  /** Same as base/conflict, for a local file on disk whose mtime moved on. */
+  /** A defined file base opts text content into the three-way file merge. */
   fileBase?(target: string): string | undefined;
   fileConflict?(target: string, patch: TPatch, absorbLatest: () => void): Promise<TNote | null>;
 }
@@ -30,8 +42,9 @@ export interface NoteSaverOptions<TNote, TPatch extends SavePatchLike> {
   retryActive?: (id: string) => boolean;
   /** Total attempts for a background/handover save before giving up (default 3: 1 initial + 2 retries). */
   maxRetries?: number;
+  /** Receives a private request copy. Transports may normalize it in place before sending. */
   save: (id: string, patch: TPatch & { base?: string }, opts?: SaveRequestOptions) => Promise<TNote | null>;
-  onSaved?: (note: TNote, sent: TPatch) => void;
+  onSaved?: (note: TNote, sent: TPatch & { base?: string }) => void;
   onError?: (error: unknown, target: string) => void;
   onStateChange?: (state: SaveState) => void;
   getHooks?: () => SaveHooks<TNote, TPatch> | undefined;
@@ -238,31 +251,35 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
           }
           try {
             const hooks = this.opts.getHooks?.();
-            const base =
-              p.doc !== undefined
-                ? hooks?.base?.(target)
-                : p.content !== undefined
-                  ? hooks?.fileBase?.(target)
-                  : undefined;
+            const body = hasNoteBody(p);
+            const fileBase = p.content !== undefined ? hooks?.fileBase?.(target) : undefined;
+            const base = body ? fileBase ?? hooks?.base?.(target) : undefined;
+            if (p.scene && typeof p.scene === "object") {
+              const prepare = scenePreparations.get(p.scene);
+              if (prepare) p.scene = await prepare();
+            }
             const reqOpts = this.flushKeepalive ? { keepalive: true } : undefined;
+            // Keep transport changes out of the recoverable draft and any retry.
+            let sent = base !== undefined ? { ...p, base } : { ...p };
             let n: TNote | null;
             try {
-              n = await this.opts.save(target, (base ? { ...p, base } : p) as TPatch & { base?: string }, reqOpts);
+              n = await this.opts.save(target, sent, reqOpts);
             } catch (e) {
               const settle =
                 p.doc !== undefined
                   ? hooks?.conflict
-                  : p.content !== undefined
+                  : p.content !== undefined && (!hooks?.fileBase || fileBase !== undefined)
                     ? hooks?.fileConflict
                     : undefined;
               if (!(errorStatus(e) === 409 && settle)) throw e;
               this.absorb(target, p);
               n = await settle(target, p, () => this.absorb(target, p));
+              sent = p;
             }
             // Clear activeJob before notifying onSaved so callers checking saver.has(target) see only truly newer queued edits.
             this.activeJob = null;
             errors.delete(target);
-            if (n) this.opts.onSaved?.(n, p);
+            if (n) this.opts.onSaved?.(n, sent);
           } catch (e) {
             this.activeJob = null;
             errors.set(target, e);
@@ -283,7 +300,7 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
               if (queued && this.flushIncludePending && !this.debounceTimer) continue;
               // A detached editor cannot trigger its own retry. Exhausting the timer
               // budget leaves the patch intact for reconnect or a later explicit flush.
-              if (!queued && this.opts.retryActive?.(target) && isRetryableSaveError(e)) {
+              if (!queued && this.opts.retryActive?.(target) && errorStatus(e) !== 409 && isRetryableSaveError(e)) {
                 const tries = (job.tries ?? 0) + 1;
                 this.pending.tries = tries;
                 if (tries < this.maxRetries) this.scheduleRetry(tries, false);

@@ -106,6 +106,8 @@ const DATABASE_COMMANDS = new Set([...DATABASE_READS, ...DATABASE_WRITES].map((v
 /** Opening and closing a folder from this computer, and what it shows (dot-names, its trash): only the user. */
 const FOLDER_USER_ONLY = new Set(["folder open", "folder close", "folder edit"]);
 
+const NOTIFY_COMMANDS = new Set(["notify send", "notify list", "notify read", "notify dismiss", "notify clear"]);
+
 /** Activity (src/core/activity.ts) records what the person does in the app: only they turn it on, keep or delete it. */
 export const ACTIVITY_USER_ONLY = new Set(["activity on", "activity off", "activity keep", "activity clear"]);
 
@@ -224,9 +226,12 @@ export interface GuardInput {
 
 /** Shared user-only command refusal enforced for both Ask Etude and `etude mcp`. */
 function sharedUserOnlyRefusal(name: string): string | null {
+  if (/^(?:terminal(?: |$)|\/api\/terminal(?:\/|$))/.test(name)) return "Only the user can control a terminal.";
+  if (name === "note lecture") return "Only the user can send a lecture transcript to an AI provider.";
   const user = `Ask the user to run it themselves if they want it.`;
   const profile = profileCommandRefusal(name);
   if (profile) return profile;
+  if (name.startsWith("notify ") && !NOTIFY_COMMANDS.has(name)) return "unknown notification operation";
   if (name.startsWith("note db ") && !DATABASE_COMMANDS.has(name)) return "unknown Notebook database operation";
   if (FOLDER_USER_ONLY.has(name)) return `the assistant can't choose which folders on this computer are open in the Notebook (\`etude ${name}\`). ${user}`;
   if (name === "agent cwd") return `the assistant can't change a chat's working folder on this computer (\`etude ${name}\`). ${user}`;

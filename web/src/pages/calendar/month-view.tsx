@@ -1,5 +1,6 @@
 // 6-row Month view with multi-day spanning horizontal bars, timed event dot rows,
 // FSRS due-card count badges, "+N more" day overflow popover, and drag-to-move between days.
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, MapPin, Plus, Repeat, X } from "lucide-react";
@@ -72,10 +73,7 @@ export const MonthView = memo(function MonthView({
   const [overflow, setOverflow] = useState<{ day: string; rect: DOMRect } | null>(null);
   const selectedDay = dayKey(anchor);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setNowMs(Date.now()), 60_000);
 
   const weeks = useMemo(() => {
     const all = monthGridDays(year, month, 0);

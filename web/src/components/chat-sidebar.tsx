@@ -2,17 +2,20 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DrawerHeader, DrawerSearch, DrawerSection } from "@/components/drawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Check, LayoutGrid, Loader2, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, Settings2, SlidersHorizontal, SquarePen, SquareArrowOutUpRight, Trash2, X } from "lucide-react";
+import { Check, ChevronsLeft, ListFilter, Loader2, MessageSquare, MoreHorizontal, Users, Pencil, Pin, PinOff, Plus, Search, Settings2, SlidersHorizontal, SquarePen, SquareArrowOutUpRight, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { AgentAvatar } from "@/components/agent-avatar";
+import { observeBackgroundChats } from "@/lib/notifications";
+import { threads } from "@/lib/workbench-status";
 import { agentApi, agentKeptSession, DATA_EVENT, type Conversation } from "@/lib/agent";
 import { announceChat, CHAT_CHANGED_EVENT, dock, etudexSide, frontDockedChat, requestChat, useDock } from "@/lib/agent-dock";
 import { openScreen } from "@/lib/screen-tabs";
 import { appPath, navigate } from "@/lib/router";
 import { isEtudexPath } from "@/lib/workbench-nav";
 import { tabKey } from "@/components/agent/helpers";
+import { sidebarChatTitle } from "@/lib/chat-title";
 import { buildDrawerChatGroups } from "@/lib/chat-groups";
 import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
@@ -59,7 +62,7 @@ const ChatRow = memo(function ChatRow({
   drawer,
   profile,
   showFace,
-  repeatFace,
+  timestamp,
   isActive,
   isBusy,
   isPinned,
@@ -77,7 +80,7 @@ const ChatRow = memo(function ChatRow({
   drawer: boolean;
   profile: ProfileView;
   showFace: boolean;
-  repeatFace?: boolean;
+  timestamp?: string;
   isActive: boolean;
   isBusy: boolean;
   isPinned: boolean;
@@ -94,16 +97,26 @@ const ChatRow = memo(function ChatRow({
   const { t } = useI18n();
   const [sure, setSure] = useState(false);
   const chatTitle = conv.title || t("agent.newChat");
+  const shortTitle = sidebarChatTitle(chatTitle, !!conv.autoTitle);
+  const displayTitle = searchQuery && !shortTitle.toLowerCase().includes(searchQuery.trim().toLowerCase()) ? chatTitle : shortTitle;
   if (isEditing) return <RenameField title={chatTitle} onDone={(title) => onFinishRename(conv, title)} />;
   return (
-    <li className={cn("csb-row group/row", drawer ? isActive && "is-on" : "!rounded-[12px] transition-colors", !drawer && (isActive ? "!bg-foreground/[0.075]" : "hover:!bg-foreground/[0.045]"), snippet && "has-snippet")} data-chat-row={conv.id}>
-      <button type="button" className={cn("csb-row-main outline-ring focus-visible:outline-2", !drawer && "!min-h-[34px] !rounded-[12px] !py-1.5 !pl-2.5 pr-2.5")} aria-current={isActive ? "true" : undefined} onClick={() => onPick(conv.id)} onDoubleClick={() => onStartEdit(conv.id)} title={drawer ? `${showFace ? `${agentLabel(profile)} · ` : ""}${chatTitle} · ${chatTime(conv.updated)}` : chatTitle}>
-        {showFace && <AgentAvatar profile={profile} size={18} className={cn("csb-row-face", repeatFace && "is-repeat")} />}
+    <li className={cn("csb-row group/row", drawer ? isActive && "is-on" : "!rounded-[12px] transition-colors", !drawer && (isActive ? "!bg-foreground/[0.075]" : "hover:!bg-foreground/[0.045]"))} data-chat-row={conv.id}>
+      <button type="button" className={cn("csb-row-main outline-ring focus-visible:outline-2", !drawer && "!min-h-[34px] !rounded-[12px] !py-1.5 !pl-2.5 pr-2.5")} aria-current={isActive ? "true" : undefined} onClick={() => onPick(conv.id)} onDoubleClick={() => onStartEdit(conv.id)} title={drawer ? `${agentLabel(profile)} · ${chatTitle} · ${timestamp}` : chatTitle}>
+        {drawer ? (
+          <span className="csb-glyph">
+            {isBusy ? <Loader2 className="size-3.5 animate-spin text-primary" aria-label={t("agent.sidebar.writingReplyAria")} />
+              : isPinned ? <Pin size={14} />
+              : showFace ? <AgentAvatar profile={profile} size={16} className="csb-row-face" />
+              : <MessageSquare size={14} strokeWidth={1.7} />}
+          </span>
+        ) : showFace && <AgentAvatar profile={profile} size={18} className="csb-row-face" />}
         <span className="min-w-0 flex-1">
-          <span className={cn("block truncate text-[13.5px]", !drawer && (isActive ? "font-semibold text-foreground" : "text-foreground/85"))} data-chat-title>{snippet && searchQuery ? <Marked text={chatTitle} q={searchQuery} /> : chatTitle}</span>
-          {snippet && <span className="csb-snippet">{snippet}</span>}
+          <span className={cn("block truncate text-[13.5px]", !drawer && (isActive ? "font-semibold text-foreground" : "text-foreground/85"))} data-chat-title>
+            {snippet ?? (searchQuery ? <Marked text={displayTitle} q={searchQuery} /> : displayTitle)}
+          </span>
         </span>
-        {(drawer || isBusy || isPinned) && (
+        {!drawer && (isBusy || isPinned) && (
           <span className="csb-count shrink-0">
             {isBusy ? <Loader2 className="size-3.5 animate-spin text-primary" aria-label={t("agent.sidebar.writingReplyAria")} />
               : isPinned ? <Pin className="size-3 text-primary" /> : null}
@@ -148,84 +161,56 @@ const ChatRow = memo(function ChatRow({
   );
 });
 
-function AgentRoster({ people, counts, who, onSelect, onNewWith, settings }: {
+function AgentRoster({ people, counts, who, onSelect, onNewWith, onSettings }: {
   people: ProfileView[]; counts: Record<string, number>; who: string | null;
-  onSelect(id: string | null): void; onNewWith(id: string): void; settings: React.ReactNode;
+  onSelect(id: string | null): void; onNewWith(id: string): void; onSettings(): void;
 }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
-  const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
-  const [barW, setBarW] = useState(268);
-  useEffect(() => {
-    if (!barEl) return;
-    const sync = () => {
-      const w = Math.round(barEl.getBoundingClientRect().width);
-      if (w > 0) setBarW(w);
-    };
-    sync();
-    const ro = new ResizeObserver(sync);
-    ro.observe(barEl);
-    return () => ro.disconnect();
-  }, [barEl]);
-  const withoutMore = Math.floor((barW - 75) / 53);
-  const slots = withoutMore >= people.length
-    ? people.length
-    : Math.max(1, Math.min(people.length, Math.floor((barW - 106) / 53)));
-  const baseQuick = people.slice(0, slots);
-  const activeOutside = who ? people.find((p) => p.id === who && !baseQuick.some((q) => q.id === p.id)) : undefined;
-  const quick = activeOutside ? [...baseQuick.slice(0, slots - 1), activeOutside] : baseQuick;
-  const more = people.length - quick.length;
-  const select = (id: string) => {
+  const select = (id: string | null) => {
     onSelect(id === who ? null : id);
     setOpen(false);
   };
   return (
-    <div className="drawer-bar" ref={setBarEl}>
-      <button className="drawer-tile" type="button" aria-pressed={!who} title={t("agent.sidebar.showEveryoneChats")} onClick={() => onSelect(null)}>
-        <LayoutGrid size={18} /><span className="truncate">{t("decks.common.all")}</span>
-      </button>
-      {quick.map((p) => (
-        <button key={p.id} type="button" className="drawer-tile" aria-pressed={who === p.id} onClick={() => select(p.id)}
-          title={who === p.id ? t("agent.sidebar.showEveryoneChats") : t("agent.sidebar.onlyChatsWith", { name: agentLabel(p) })}>
-          <AgentAvatar profile={p} size={19} /><span className="truncate">{agentLabel(p)}</span>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button className="drawer-icon csb-all-agents" type="button" title={t("settings.agents.title")} aria-label={t("settings.agents.title")}>
+          <ListFilter size={16} />
         </button>
-      ))}
-      {more > 0 && (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <button className="drawer-icon text-xs tabular-nums" type="button" aria-pressed={!!who && !quick.some((p) => p.id === who)}
-              aria-label={t("agent.sidebar.morePeople", { count: more, n: fmtNumber(more) })} title={t("settings.agents.title")}>+{fmtNumber(more)}</button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="max-h-[min(65vh,420px)] w-64 overflow-y-auto p-1.5" aria-label={t("settings.agents.title")}>
-            {people.map((p) => {
-              const name = agentLabel(p);
-              const create = t("agent.sidebar.newChatWith", { name });
-              return (
-                <div className="flex items-center" key={p.id}>
-                  <button type="button" className="drawer-person flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left text-[13px]" aria-pressed={who === p.id} onClick={() => select(p.id)}>
-                    <AgentAvatar profile={p} size={20} /><span className="flex-1 truncate">{name}</span>
-                    <span className="text-xs tabular-nums">{fmtNumber(counts[p.id] ?? 0)}</span>
-                  </button>
-                  {p.available && <button className="drawer-icon" type="button" aria-label={create} title={create} onClick={() => { setOpen(false); onNewWith(p.id); }}><Plus size={15} /></button>}
-                </div>
-              );
-            })}
-          </PopoverContent>
-        </Popover>
-      )}
-      {settings}
-    </div>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="max-h-[min(65vh,420px)] w-64 overflow-y-auto p-1.5" aria-label={t("settings.agents.title")}>
+        <button type="button" className="drawer-person flex w-full items-center gap-2 rounded-lg p-2 text-left text-[13px]" aria-pressed={!who} onClick={() => select(null)}>
+          <Users size={20} />{t("decks.common.all")}
+        </button>
+        {people.map((p) => {
+          const name = agentLabel(p);
+          const create = t("agent.sidebar.newChatWith", { name });
+          return (
+            <div className="flex items-center" key={p.id}>
+              <button type="button" className="drawer-person flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left text-[13px]" aria-pressed={who === p.id} onClick={() => select(p.id)}>
+                <AgentAvatar profile={p} size={20} /><span className="flex-1 truncate">{name}</span>
+                <span className="text-xs tabular-nums">{fmtNumber(counts[p.id] ?? 0)}</span>
+              </button>
+              {p.available && <button className="drawer-icon" type="button" aria-label={create} title={create} onClick={() => { setOpen(false); onNewWith(p.id); }}><Plus size={15} /></button>}
+            </div>
+          );
+        })}
+        <div className="mt-1 border-t pt-1">
+          <button type="button" className="drawer-person flex w-full items-center gap-2 rounded-lg p-2 text-left text-[13px]" onClick={() => { setOpen(false); onSettings(); }}>
+            <SlidersHorizontal size={15} />{t("agent.sidebar.agentsAndModels")}
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
 function chatTime(iso: string) {
   const d = new Date(iso);
   const now = new Date();
-  if (d.toDateString() === now.toDateString()) {
-    return fmtTime(d, { hour: "numeric", minute: "2-digit", hourCycle: "h23" });
-  }
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((day(now) - day(d)) / 86_400_000);
+  if (days <= 1) return fmtTime(d, { hour: "numeric", minute: "2-digit", hourCycle: "h23" });
   return days < 7 ? fmtDate(d, { weekday: "short" }) : fmtDate(d, { month: "short", day: "numeric" });
 }
 
@@ -260,7 +245,7 @@ function Marked({ text, q }: { text: string; q: string }) {
   return <>{parts}</>;
 }
 
-export function ChatSidebar({ convs, profiles, active, current, overlay, embedded = false, inFlyout = false, headerIcon, headerActionLabel, noPeople = false, running: runningProp, openChatIds, onClose, onPick, onNew, onNewWith, onDelete, onRenamed, onOpenNew, onSettings }: {
+export function ChatSidebar({ convs, profiles, active, current, overlay, embedded = false, inFlyout = false, standalone = false, headerIcon, headerActionLabel, noPeople = false, running: runningProp, openChatIds, onClose, onPick, onNew, onNewWith, onDelete, onRenamed, onOpenNew, onSettings }: {
   convs: Conversation[];
   profiles: ProfileView[];
   /** The chat open beside it. */
@@ -273,6 +258,8 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   embedded?: boolean;
   /** Inside the floating/docked sidebar drawer: fills its host seamlessly without double borders. */
   inFlyout?: boolean;
+  /** Reuse the Etudex drawer inside a chat pane, retaining its own outer shell. */
+  standalone?: boolean;
   /** Optional custom icon for the header's leading button (e.g., Pin while peeking vs SidebarIcon while docked). */
   headerIcon?: React.ReactNode;
   headerActionLabel?: string;
@@ -306,11 +293,12 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   const [visibleLimit, setVisibleLimit] = useState(CHAT_WINDOW_STEP);
   const field = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     setVisibleLimit(CHAT_WINDOW_STEP);
-    if (inFlyout && scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [who, inFlyout]);
+  useEffect(() => {
+    if (inFlyout && scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [q, who, inFlyout]);
   useEffect(() => {
     if (inFlyout && who && !convs.some((c) => c.profile === who) && !profiles.some((p) => p.id === who && p.available)) setWho(null);
   }, [inFlyout, who, profiles, convs]);
@@ -325,7 +313,11 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
       busy = true;
       void agentApi
         .list()
-        .then((r) => on && setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running)))
+        .then((r) => {
+          if (!on) return;
+          observeBackgroundChats(r);
+          setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
+        })
         .catch(() => {})
         .finally(() => {
           busy = false;
@@ -362,9 +354,20 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   const hits = useMemo<Hit[] | null>(() => {
     const query = q.trim();
     if (!query) return null;
-    if (search?.query === query) return search.hits;
+    // The full-text index has original titles, not drawer aliases such as #123.
+    const remote = search?.query === query ? search.hits : null;
+    if (remote && !query.includes("#")) return remote;
     const lower = query.toLowerCase();
-    return convs.filter((c) => c.title.toLowerCase().includes(lower)).map((c) => ({ id: c.id, role: "title", snippet: c.title }));
+    const seen = new Set(remote?.map((h) => h.id));
+    const local: Hit[] = [];
+    for (const c of convs) {
+      if (seen.has(c.id)) continue;
+      const title = sidebarChatTitle(c.title, !!c.autoTitle);
+      if ((!remote && c.title.toLowerCase().includes(lower)) || (title !== c.title && title.toLowerCase().includes(lower))) {
+        local.push({ id: c.id, role: "title", snippet: title });
+      }
+    }
+    return remote ? [...local, ...remote] : local;
   }, [q, search, convs]);
   const runningSet = useMemo(() => new Set(running), [running]);
   const openSet = useMemo(() => {
@@ -504,19 +507,19 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   );
   const showFace = people.length > 1 && !(inFlyout && who);
 
-  const row = (c: Conversation, snippet?: React.ReactNode, repeatFace = false) => (
+  const row = (c: Conversation, snippet?: React.ReactNode, groupFace = false) => (
     <ChatRow
       key={c.id}
       conv={c}
       drawer={inFlyout}
       profile={profilesById.get(c.profile) ?? fallbackProfile}
-      showFace={showFace}
-      repeatFace={repeatFace}
+      showFace={showFace && !groupFace}
+      timestamp={inFlyout ? chatTime(c.updated) : undefined}
       isActive={c.id === active}
       isBusy={runningSet.has(c.id)}
       isPinned={pinned(c)}
       isEditing={editing === c.id}
-      searchQuery={snippet ? q : undefined}
+      searchQuery={q.trim() || undefined}
       snippet={snippet}
       onPick={pick}
       onStartEdit={setEditing}
@@ -555,6 +558,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
 
   const showPeople = people.length > 0 && !noPeople;
   const roster = showPeople && people.length > 1;
+  const filteredAgent = who ? profilesById.get(who) : undefined;
   const results = hits?.filter((hit) => {
     const conv = byId.get(hit.id);
     return conv && (!inFlyout || !who || conv.profile === who);
@@ -569,9 +573,10 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     <aside
       className={cn(
         "csb",
-        inFlyout && "in-drawer !m-0 !h-full !w-full !rounded-none !border-0 !bg-transparent !pr-0",
-        !inFlyout && !embedded && !overlay && "!m-0 !h-full !w-full overflow-hidden rounded-none border-r border-[var(--et-tile-border)] !bg-[var(--et-tile-bg)] !pr-0",
-        !inFlyout && overlay && "is-overlay !w-full rounded-none border-r border-[var(--et-glass-border)] !bg-[var(--et-glass-bg-strong)] backdrop-blur-[20px]",
+        inFlyout && "in-drawer",
+        inFlyout && !standalone && "!m-0 !h-full !w-full !rounded-none !border-0 !bg-transparent !pr-0",
+        (!inFlyout || standalone) && !embedded && !overlay && "!m-0 !h-full !w-full overflow-hidden rounded-none border-r border-[var(--et-tile-border)] !bg-[var(--et-tile-bg)] !pr-0",
+        (!inFlyout || standalone) && overlay && "is-overlay !w-full rounded-none border-r border-[var(--et-glass-border)] !bg-[var(--et-glass-bg-strong)]",
         embedded && "is-embedded",
       )}
       data-chat-sidebar
@@ -579,13 +584,17 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     >
       {inFlyout && (
         <>
-          <DrawerHeader title={t("shell.nav.agents")} label={headerActionLabel ?? t("agent.sidebar.closeSidebarAria")} icon={headerIcon} onToggle={onClose}>
-            {!roster && settings}
-            <button type="button" className="drawer-icon" aria-label={t("agent.newChat")} title={t("agent.newChat")} onClick={onNew}><SquarePen size={16} /></button>
+          <DrawerHeader title={t("shell.nav.agents")} label={headerActionLabel ?? t("agent.sidebar.closeSidebarAria")} icon={headerIcon ?? <ChevronsLeft size={17} />} onToggle={onClose}>
+            {roster ? (
+              <AgentRoster people={people} counts={counts} who={who} onSelect={setWho} onNewWith={(profile) => { onNewWith(profile); if (overlay) onClose(); }} onSettings={onSettings} />
+            ) : settings}
+            <button type="button" className="drawer-icon" aria-label={t("agent.newChat")} title={t("agent.newChat")} onClick={() => { onNew(); if (overlay) onClose(); }}><Plus size={17} /></button>
           </DrawerHeader>
           <DrawerSearch room="agents" label={t("agent.sidebar.searchChats")} value={q} onChange={setQ} onEnter={() => results?.[0] && pick(results[0].id)} />
-          {roster && (
-            <AgentRoster people={people} counts={counts} who={who} onSelect={setWho} onNewWith={onNewWith} settings={settings} />
+          {roster && filteredAgent && (
+            <button type="button" className="mx-3 mt-1 flex max-w-full items-center gap-2 self-start rounded-md px-2 py-1 text-xs hover:bg-foreground/5" title={t("agent.sidebar.showEveryoneChats")} onClick={() => setWho(null)}>
+              <span className="truncate">{agentLabel(filteredAgent)}</span><X size={13} />
+            </button>
           )}
         </>
       )}
@@ -629,7 +638,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
             {results.length === 0 ? (
               <li className="csb-empty">{t("agent.sidebar.searchEmpty", { query: q.trim() })}</li>
             ) : (
-              results.map((h) => row(byId.get(h.id)!, h.role === "title" ? <span>{t("agent.sidebar.hitTitle")}</span> : <><span className="csb-who">{h.role === "user" ? t("agent.sidebar.hitYou") : agentLabel(profileFrom({ default: "", profiles }, byId.get(h.id)!.profile))}:</span> <Marked text={h.snippet.split(" · ").pop()!} q={q} /></>))
+              results.map((h) => row(byId.get(h.id)!, h.role === "title" ? undefined : <><span className="csb-who">{h.role === "user" ? t("agent.sidebar.hitYou") : agentLabel(profileFrom({ default: "", profiles }, byId.get(h.id)!.profile))}:</span> <Marked text={h.snippet.split(" · ").pop()!} q={q} /></>))
             )}
           </ul>
         ) : (
@@ -691,16 +700,24 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
               <p className="csb-empty">{who ? t("agent.sidebar.emptyFiltered") : t("agent.sidebar.empty")}</p>
             ) : (
               <>
-                {groups.map((g) => inFlyout ? (
-                  <DrawerSection key={g.key} label={g.label} count={g.items.length}>
-                    <ul className="csb-list">{g.items.map((c, i) => row(c, undefined, i > 0 && g.items[i - 1].profile === c.profile))}</ul>
-                  </DrawerSection>
-                ) : (
-                  <section key={g.key} className="pt-4">
-                    <h3 className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">{g.label}</h3>
-                    <ul className="flex flex-col gap-0.5">{g.items.map((c) => row(c))}</ul>
-                  </section>
-                ))}
+                {groups.map((g) => {
+                  if (inFlyout) {
+                    const sameAgent = g.items.every((c) => c.profile === g.items[0].profile);
+                    return (
+                      <DrawerSection key={g.key} label={g.label} count={g.items.length}>
+                        <ul className="csb-list">
+                          {g.items.map((c) => row(c, undefined, sameAgent))}
+                        </ul>
+                      </DrawerSection>
+                    );
+                  }
+                  return (
+                    <section key={g.key} className="pt-4">
+                      <h3 className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">{g.label}</h3>
+                      <ul className="flex flex-col gap-0.5">{g.items.map((c) => row(c))}</ul>
+                    </section>
+                  );
+                })}
                 {hasMoreChats && (
                   <div className="pt-3 text-center">
                     <button
@@ -790,6 +807,7 @@ export function SidebarChatsPanel({
         .list()
         .then((r) => {
           if (!alive) return;
+          observeBackgroundChats(r);
           setConvs((prev) => (sameConvs(prev, r.conversations) ? prev : r.conversations));
           setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
         })
@@ -906,6 +924,7 @@ export function SidebarChatsPanel({
           const kept = agentKeptSession(await agentApi.remove(id));
           if (kept) toast.warning(kept);
           setConvs((cs) => cs.filter((c) => c.id !== id));
+          threads.forget(id);
           announceChat({ deleted: id });
         } catch (e) {
           toast.error((e as Error).message);
@@ -942,6 +961,7 @@ export function NotesChats({ active, onOpen, onNewWith, onOpenNew, noPeople = fa
         .list()
         .then((r) => {
           if (!on) return;
+          observeBackgroundChats(r);
           setConvs((prev) => (sameConvs(prev, r.conversations) ? prev : r.conversations));
           setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
         })
@@ -995,6 +1015,7 @@ export function NotesChats({ active, onOpen, onNewWith, onOpenNew, noPeople = fa
           const kept = agentKeptSession(await agentApi.remove(id));
           if (kept) toast.warning(kept);
           setConvs((cs) => cs.filter((c) => c.id !== id));
+          threads.forget(id);
           announceChat({ deleted: id });
         } catch (e) {
           toast.error((e as Error).message);

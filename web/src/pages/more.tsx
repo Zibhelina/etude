@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { PageTitle } from "@/components/ui/workspace";
 import { ChevronRight, CircleArrowUp, CloudAlert } from "lucide-react";
 import { SettingsIcon } from "@/components/nav-icons";
 import { useMoreTools } from "@/components/more-tools";
@@ -44,7 +45,7 @@ export function MorePage() {
 
   return (
     <section ref={page} className="more-page" data-more-page>
-      <h1 tabIndex={-1} className="outline-none">{t("shell.more.title")}</h1>
+      <PageTitle tabIndex={-1} className="outline-none">{t("shell.more.title")}</PageTitle>
       <nav aria-label={t("shell.more.title")} onClickCapture={(event) => {
         const id = (event.target as Element).closest<HTMLElement>("[data-more-action]")?.dataset.moreAction;
         if (id && phone) history.replaceState({ ...history.state, moreAction: id }, "");

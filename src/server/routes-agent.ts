@@ -157,7 +157,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
     return c.json(agent.conversation(c.req.param("id")));
   });
   // A chat's pickers besides who it's with (model, effort, speed) and how full its context is. `warm=1` may start the agent to ask.
-  app.post("/api/agent/controls/refresh", async (c) => c.json(await agent.refreshControls(c.req.query("conv") || null, c.req.query("profile") || null)));
+  app.post("/api/agent/controls/refresh", async (c) => c.json(await agent.refreshControls(c.req.query("conv") || null, c.req.query("profile") || null, c.req.query("harness") || null)));
   app.get("/api/agent/controls", async (c) => c.json(await agent.controls(c.req.query("conv") || null, c.req.query("profile") || null, c.req.query("warm") === "1", c.req.query("harness") || null)));
   app.put("/api/agent/conversations/:id/controls/:control", async (c) => {
     const b = await body(c);
@@ -384,4 +384,12 @@ export function agentRoutes(app: Hono, etude: Etude) {
     return c.json(agent.undo(c.req.param("id"), id));
   });
   speechRoutes(app, etude);
+
+  app.post("/api/agent/lecture", async (c) => {
+    agent.assertEnabled();
+    const b = await body<{ transcript?: unknown; summary?: boolean; visuals?: boolean }>(c);
+    return c.json(await agent.lecture(typeof b.transcript === "string" ? b.transcript : "", {
+      summary: b.summary === true, visuals: b.visuals === true,
+    }, c.req.raw.signal));
+  });
 }

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { api, type ActivityStatus } from "@/lib/api";
+import { api, invalidateApiCache, type ActivityStatus } from "@/lib/api";
 import { fmtDate, useI18n } from "@/lib/i18n";
 import { activityChanged } from "@/lib/activity";
 import { cn } from "@/lib/utils";
@@ -34,8 +34,9 @@ export function PrivacySection() {
     return () => { live = false; };
   }, []);
 
-  const set = (patch: Partial<Prefs>) => {
+  const set = (key: keyof Prefs, value: boolean) => {
     if (!prefs) return;
+    const patch = { [key]: value };
     // Replay newer clicks over each server response, including changes from the CLI.
     setPending((edits) => [...edits, patch]);
     writes.current = writes.current.then(async () => {
@@ -43,7 +44,21 @@ export function PrivacySection() {
         const next = await api.saveSettings({ privacy: patch });
         setSaved(next.privacy);
       } catch (e) {
-        toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
+        // Queue cleanup can fail after commit. Read settings directly without reopening the queue.
+        invalidateApiCache("settings", "telemetry");
+        try {
+          const { privacy } = await api.settings({ fresh: true });
+          setSaved(privacy);
+          if (privacy[key] !== value) {
+            toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
+          } else if (!value) {
+            toast.warning(t("settings.common.saved"), {
+              description: t("settings.privacy.queueCleanupWarning"),
+            });
+          }
+        } catch (refreshError) {
+          toast.error(t("settings.common.couldNotSave"), { description: (refreshError as Error).message });
+        }
       } finally {
         setPending((edits) => edits.slice(1));
       }
@@ -71,12 +86,12 @@ export function PrivacySection() {
       <Block
         title={<label htmlFor="privacy-errors">{t("settings.privacy.errorsTitle")}</label>}
         description={t("settings.privacy.errorsDescription")}
-        aside={<BigSwitch id="privacy-errors" checked={prefs?.errorReports ?? true} disabled={!prefs || resetting} onCheckedChange={(v) => set({ errorReports: v })} />}
+        aside={<BigSwitch id="privacy-errors" checked={prefs?.errorReports ?? true} disabled={!prefs || resetting} onCheckedChange={(v) => set("errorReports", v)} />}
       />
       <Block
         title={<label htmlFor="privacy-usage">{t("settings.privacy.usageTitle")}</label>}
         description={t("settings.privacy.usageDescription")}
-        aside={<BigSwitch id="privacy-usage" checked={prefs?.usageStats ?? true} disabled={!prefs || resetting} onCheckedChange={(v) => set({ usageStats: v })} />}
+        aside={<BigSwitch id="privacy-usage" checked={prefs?.usageStats ?? true} disabled={!prefs || resetting} onCheckedChange={(v) => set("usageStats", v)} />}
       />
       {prefs?.usageStats && (
         <Block

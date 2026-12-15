@@ -17,8 +17,15 @@ const lf = (text: string | null | undefined) => (text ?? "").replace(/\r\n/g, "\
 // Look up the editor after each read. A different pane may now own the same draft.
 export function conflictHooks(writes: NoteWriteCoordinator): SaveHooks {
   return {
-    base: (id) => writes.snapshot(id)?.updated,
-    fileBase: (id) => isFsId(id) ? writes.snapshot(id)?.updated : undefined,
+    base: (id) => {
+      const snapshot = writes.snapshot(id);
+      if (!snapshot) throw new Error(tr("error.conflict"));
+      return snapshot.updated;
+    },
+    fileBase: (id) => {
+      const note = writes.snapshot(id);
+      return isFsId(id) || note?.kind === "file" ? note?.updated : undefined;
+    },
     conflict: async (id, patch, absorbLatest) => {
       for (let i = 0; i < 3; i++) {
         const latest = await api.note(id);

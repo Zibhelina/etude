@@ -6,6 +6,7 @@
 // Right-click → Resize shows a frame with a handle on his top-left corner: drag it (or scroll) and his feet and
 // right side stay put; Enter, Esc or a click elsewhere keeps the size. Saved per device size, like his spot.
 // Another agent profile with a body of its own (a transparent picture, optionally animated by clips like his Christmas ones) sits here the same way, at his size.
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import read from "@/assets/minimi/read.webp";
 import down from "@/assets/minimi/down.webp";
@@ -157,11 +158,9 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
   // In the outfit he's drawn by short clips (components/minimi-clips) where the browser can play them.
   const [clips] = useState(clipsOk);
   const [hover, setHover] = useState(false);
+  useVisibleInterval(() => setPage(p => !p), 2600, !holiday);
   useEffect(() => {
-    if (!holiday) {
-      const t = setInterval(() => setPage((p) => !p), 2600);
-      return () => clearInterval(t);
-    }
+    if (!holiday) return;
     let line = 0, t = 0;
     const step = (right: boolean) => {
       setPage(right);
@@ -169,8 +168,16 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
       const ms = right ? (line % 4 === 0 ? 4500 : 2400 + Math.random() * 800) : 1200 + Math.random() * 400;
       t = window.setTimeout(() => step(!right), ms);
     };
-    step(false);
-    return () => window.clearTimeout(t);
+    const visibility = () => {
+      window.clearTimeout(t);
+      if (!document.hidden) step(false);
+    };
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.clearTimeout(t);
+    };
   }, [holiday]);
 
   // Resize mode: his bottom-right corner (feet, right side) stays put while the top-left handle moves.

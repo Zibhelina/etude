@@ -1,6 +1,7 @@
 // The top of Settings: your banner across the whole page, your picture over its bottom edge, your name (edit it
 // in place) and how this collection syncs; the settings start under it. The picture opens the picture dialog; Change banner opens "Your banner".
 // Nothing here remounts the page: banners cross-fade in place, dialogs fade over it.
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Camera, Check, Image as ImageIcon, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
@@ -212,6 +213,7 @@ export function ProfileHeader({ acct, inner, onSignIn }: { acct: AccountStatus |
   // Sync's last run, kept current by the app's automatic syncs.
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  useVisibleInterval(() => setNow(Date.now()), 30_000);
   useEffect(() => {
     let live = true;
     void syncStatus().then((s) => live && setLastSync(s?.lastSync ?? null));
@@ -220,8 +222,7 @@ export function ProfileHeader({ acct, inner, onSignIn }: { acct: AccountStatus |
       if (s?.lastSync) setLastSync(s.lastSync);
     };
     window.addEventListener(STATUS_EVENT, h);
-    const t = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => ((live = false), window.removeEventListener(STATUS_EVENT, h), window.clearInterval(t));
+    return () => ((live = false), window.removeEventListener(STATUS_EVENT, h));
   }, []);
 
   // A small pop on the picture whenever the picture or the banner is saved (not on first paint).

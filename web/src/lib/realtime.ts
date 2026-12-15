@@ -5,6 +5,7 @@
 import { apiToken, etudeFetch, isLocal } from "./transport";
 import { safeJsonParse } from "./http";
 import type { AgentEvent, BackgroundTask } from "./agent";
+import type { InboxNotification } from "../../../src/core/notifications.ts";
 import type { ViewCommand } from "./api";
 
 type ViewCommandWithSeq = ViewCommand & { seq: number };
@@ -23,6 +24,8 @@ interface TurnSubscriber {
 
 type ServerMsg =
   | { type: "pong" }
+  | { type: "notification"; notification: InboxNotification }
+  | { type: "notifications.changed" }
   | { type: "view.init"; seq: number; owner: string | null }
   | { type: "view.commands"; seq: number; commands: ViewCommandWithSeq[]; owner: string | null }
   | { type: "tasks"; convId: string; tasks: BackgroundTask[] }
@@ -47,6 +50,7 @@ let subSeq = 0;
 
 const stateSubs = new Set<(connected: boolean) => void>();
 const openWaiters = new Set<() => void>();
+const notificationSubs = new Set<(item?: InboxNotification) => void>();
 const viewSubs = new Set<ViewSubscriber>();
 const taskSubs = new Map<string, Set<(tasks: BackgroundTask[]) => void>>();
 const lastTasks = new Map<string, BackgroundTask[]>();
@@ -184,6 +188,16 @@ function handleServerMsg(raw: string) {
   switch (msg.type) {
     case "pong":
       return;
+    case "notification":
+    case "notifications.changed":
+      for (const subscriber of notificationSubs) {
+        try {
+          subscriber(msg.type === "notification" ? msg.notification : undefined);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      return;
     case "view.init":
       for (const sub of viewSubs) {
         try {
@@ -313,6 +327,22 @@ function openSocket() {
   });
 }
 
+function stopSocket() {
+  started = false;
+  clearPingTimers();
+  stopFallbackTaskPoll();
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  const socket = ws;
+  ws = null;
+  dropCurrentSocket = null;
+  socket?.close(1000);
+}
+
+function stopIfIdle() {
+  if (!notificationSubs.size && !viewSubs.size && !taskSubs.size && !turnSubs.size && !openWaiters.size && !stateSubs.size) stopSocket();
+}
+
 function bindGlobalListeners() {
   if (listenersBound || typeof window === "undefined") return;
   listenersBound = true;
@@ -333,25 +363,13 @@ function bindGlobalListeners() {
   window.addEventListener("online", nudge);
   document.addEventListener("visibilitychange", nudge);
   window.addEventListener("pageshow", (e) => {
-    if ((e as PageTransitionEvent).persisted && (viewSubs.size || taskSubs.size)) {
+    if ((e as PageTransitionEvent).persisted && (viewSubs.size || taskSubs.size || notificationSubs.size)) {
       started = true;
       reconnectAttempt = 0;
       openSocket();
     }
   });
-  window.addEventListener("pagehide", () => {
-    started = false;
-    clearPingTimers();
-    stopFallbackTaskPoll();
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
-    try {
-      ws?.close(1000);
-    } catch {}
-    ws = null;
-  });
+  window.addEventListener("pagehide", stopSocket);
 }
 
 /** True when the shared `/api/ws` socket is currently open and ready. */
@@ -397,6 +415,16 @@ export function onRealtimeState(fn: (connected: boolean) => void): () => void {
   return () => void stateSubs.delete(fn);
 }
 
+// The server broadcasts Inbox changes to every connected window.
+export function subscribeNotifications(fn: (item?: InboxNotification) => void) {
+  notificationSubs.add(fn);
+  connectRealtime();
+  return () => {
+    notificationSubs.delete(fn);
+    stopIfIdle();
+  };
+}
+
 /** Subscribes to view remote commands over the shared WebSocket. */
 export function subscribeView(sub: ViewSubscriber): () => void {
   viewSubs.add(sub);
@@ -408,6 +436,7 @@ export function subscribeView(sub: ViewSubscriber): () => void {
   return () => {
     viewSubs.delete(sub);
     if (!viewSubs.size) sendMsg({ type: "view.unsub" });
+    stopIfIdle();
   };
 }
 
@@ -443,6 +472,7 @@ export function subscribeTasks(convId: string, onTasks: (tasks: BackgroundTask[]
       lastTasks.delete(convId);
       sendMsg({ type: "tasks.unsub", convId });
       syncFallbackTaskPoll();
+      stopIfIdle();
     }
   };
 }

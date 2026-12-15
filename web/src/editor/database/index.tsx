@@ -1,6 +1,6 @@
 import { useTouchDrag } from "./touch-drag";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type Note, type NoteSummary } from "@/lib/api";
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { api, isFsId, type Note, type NoteSummary } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useLocation } from "@/lib/router";
 import { useReadOnly } from "@/components/note-share";
@@ -31,6 +31,8 @@ import { Starter, starterDocument } from "./setup";
 import { boardTypes, FilterBar } from "./view-settings";
 import "./database.css";
 
+export const DatabaseWorkbenchActive = createContext(true);
+
 const views = { table: Table, board: Board, gallery: Gallery, list: ListView, calendar: Calendar, timeline: Timeline };
 interface Props {
   source: Note;
@@ -43,64 +45,204 @@ interface Props {
   onSaved?: (n: Note) => void;
   all?: NoteSummary[];
 }
-function useRelated(note: Note) {
-  const ids = JSON.stringify(
-    note.database!.properties.flatMap((p) =>
-      p.type === "relation" && p.databaseId && p.databaseId !== "self" ? [p.databaseId] : []
-    )
-  );
-  const [docs, set] = useState<Record<string, DatabaseDoc>>({});
+
+type Activity = { visible: boolean; settle(scope: string): void; onChange?: () => void };
+
+function useRefresh(visible: boolean) {
+  const [settled, settle] = useState<string>();
+  const activity = useMemo<Activity>(() => ({ visible: false, settle }), []);
+  const [minute, tick] = useState(0);
   useEffect(() => {
-    const roots = JSON.parse(ids) as string[];
-    if (!roots.length) {
-      set({});
+    if (!visible) {
+      settle(undefined);
       return;
     }
-    let live = true,
-      busy = false;
+    activity.visible = true;
+    activity.onChange?.();
+    const timer = setInterval(() => tick(t => t + 1), 60_000);
+    return () => {
+      clearInterval(timer);
+      activity.visible = false;
+      activity.onChange?.();
+    };
+  }, [activity, visible]);
+  // Relative dates can change during a pause, even when no row changed.
+  const clock = useMemo(() => ({ visible, minute }), [visible, minute]);
+  return { activity, clock, settled };
+}
+
+function useRelated(note: Note, activity?: Activity, scope = relationScope(note)) {
+  const targets = (db: DatabaseDoc) => relationTargets(db, note.id);
+  const [snapshot, set] = useState<{ scope: string; docs: Record<string, DatabaseDoc> }>();
+  const docs = snapshot?.scope === scope ? snapshot.docs : undefined;
+  useEffect(() => {
+    const roots = targets(note.database!);
+    if (!roots.length) {
+      set(undefined);
+      return;
+    }
+    let epoch = 0;
+    let busy = false;
+    let changed = false;
+    let treeStamp: string | undefined;
+    let sequence = 0;
+    const generations = new Map(roots.map(id => [id, 0]));
+    const advance = (id: string) => {
+      generations.set(id, ++sequence);
+      return sequence;
+    };
     const stamps = new Map<string, string>();
     const known = new Map<string, DatabaseDoc>();
+    const publish = () => set({ scope, docs: Object.fromEntries(known) });
+    const permitted = (n: NoteSummary) => !n.archived && (!note.share || n.share?.space === note.share.space);
+    // Walk from the owner so shared descendants survive and detached cycles disappear together.
+    const prune = () => {
+      const reachable = new Set(roots);
+      for (const id of reachable) {
+        const db = known.get(id);
+        if (db) for (const target of targets(db)) reachable.add(target);
+      }
+      let removed = false;
+      for (const id of generations.keys()) {
+        if (reachable.has(id)) continue;
+        generations.delete(id);
+        stamps.delete(id);
+        known.delete(id);
+        removed = true;
+      }
+      return removed;
+    };
+    const remember = (id: string, updated: string, db: DatabaseDoc) => {
+      const previous = known.get(id);
+      const newStamp = stamps.get(id) !== updated;
+      stamps.set(id, updated);
+      // Optimistic row edits share a stamp. Compare full bodies only on a new server revision.
+      if (previous === db || (previous && newStamp && JSON.stringify(previous) === JSON.stringify(db))) return "unchanged";
+      known.set(id, db);
+      const next = new Set(targets(db));
+      let added = false;
+      for (const target of next) {
+        if (generations.has(target)) continue;
+        generations.set(target, 0);
+        added = true;
+      }
+      if (previous && targets(previous).some(target => !next.has(target)) && prune()) publish();
+      return added ? "expanded" : "changed";
+    };
+    const remove = (id: string) => {
+      advance(id);
+      stamps.delete(id);
+      if (known.delete(id)) {
+        prune();
+        publish();
+      }
+    };
     const refresh = async () => {
-      if (busy || document.hidden) return;
+      if (busy || document.hidden || activity?.visible === false) return;
+      const run = epoch;
       busy = true;
-      const todo = new Set(roots);
-      let changed = false;
-      for (const id of todo) {
-        if (!live) break;
-        if (id === note.id || id === "self") continue;
+      const initialSequence = sequence;
+      let nextStamp = treeStamp;
+      let summaries: Map<string, NoteSummary> | undefined;
+      try {
+        // Archive and restore change the tree fingerprint without updating the body timestamp.
+        const { stamp } = await api.notesTreeStamp();
+        if (run === epoch && known.size && treeStamp !== stamp) {
+          summaries = new Map((await api.notes()).map(n => [n.id, n]));
+        }
+        nextStamp = stamp;
+      } catch {
+        // Retry the tree check next poll. Individual targets can still be refreshed.
+      }
+      // The iterator visits newly discovered targets and skips pruned ones.
+      for (const [id, version] of generations) {
+        if (run !== epoch) return;
+        if (version > initialSequence) continue;
+        let generation = advance(id);
+        const current = () => run === epoch && generations.get(id) === generation;
         try {
-          if (!known.has(id) || (await api.noteStamp(id)).updated !== stamps.get(id)) {
-            const n = await api.note(id);
-            if (n.database && !n.archived && (!note.share || n.share?.space === note.share.space)) {
-              stamps.set(id, n.updated);
-              known.set(id, n.database);
-              changed = true;
-            } else changed = known.delete(id) || changed;
+          let stamp: { updated: string; archived?: boolean } | undefined;
+          if (summaries && !isFsId(id)) {
+            const summary = summaries.get(id);
+            if (!summary || !permitted(summary)) {
+              remove(id);
+              continue;
+            }
+            stamp = summary;
+          } else if (known.has(id)) {
+            stamp = await api.noteStamp(id);
+            if (!current()) continue;
+            if (stamp.archived) {
+              remove(id);
+              continue;
+            }
           }
-          for (const p of known.get(id)?.properties ?? []) if (p.type === "relation" && p.databaseId) todo.add(p.databaseId);
+          if (!known.has(id) || stamp?.updated !== stamps.get(id)) {
+            generation = advance(id);
+            const n = await api.note(id);
+            if (!current()) continue;
+            if (!n.database || !permitted(n)) {
+              remove(id);
+              continue;
+            }
+            if (remember(id, n.updated, n.database) !== "unchanged") changed = true;
+          }
         } catch {
-          changed = known.delete(id) || changed;
+          if (current()) remove(id);
         }
       }
-      if (live && changed) set(Object.fromEntries(known));
+      if (run !== epoch) return;
+      treeStamp = nextStamp;
+      if (changed) publish();
+      changed = false;
       busy = false;
     };
     const follow = (e: Event) => {
       const { note: n } = (e as CustomEvent<{ note: Note }>).detail;
-      if (!n.database || !known.has(n.id)) return;
-      known.set(n.id, n.database);
-      set(Object.fromEntries(known));
+      if (!generations.has(n.id)) return;
+      if (!n.database || !permitted(n)) return remove(n.id);
+      advance(n.id);
+      const result = remember(n.id, n.updated, n.database);
+      if (result === "unchanged") return;
+      publish();
+      if (result === "expanded") void refresh();
     };
-    void refresh();
-    const timer = setInterval(refresh, 4000);
-    window.addEventListener(DATABASE_CHANGED, follow);
-    return () => {
-      live = false;
+    // Retain stamps across pauses, but invalidate every outstanding read.
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const stop = () => {
+      epoch++;
+      busy = false;
       clearInterval(timer);
       window.removeEventListener(DATABASE_CHANGED, follow);
     };
-  }, [ids, note.id, note.share?.space]);
+    const sync = () => {
+      if (activity?.visible === false) return stop();
+      const run = epoch;
+      void refresh().then(() => {
+        if (run === epoch) activity?.settle(scope);
+      });
+      timer = setInterval(refresh, 4000);
+      window.addEventListener(DATABASE_CHANGED, follow);
+    };
+    if (activity) activity.onChange = sync;
+    sync();
+    return () => {
+      if (activity) activity.onChange = undefined;
+      stop();
+    };
+  }, [scope, activity]);
   return useMemo(() => ({ ...docs, [note.id]: note.database! }), [docs, note.database, note.id]);
+}
+
+function relationTargets(db: DatabaseDoc, owner: string) {
+  return db.properties.flatMap(p =>
+    p.type === "relation" && p.databaseId && p.databaseId !== "self" && p.databaseId !== owner ? [p.databaseId] : []
+  );
+}
+
+function relationScope(note: Note) {
+  const ids = relationTargets(note.database!, note.id);
+  return ids.length ? JSON.stringify([note.id, note.share?.space, ids]) : "";
 }
 
 // Only offer schema replacement on an untouched blank database.
@@ -125,16 +267,76 @@ function linkedViews(db: DatabaseDoc, override?: Overrides) {
   return views.length ? { ...db, views, activeViewId: override.activeViewId } : db;
 }
 
-export function DatabaseEditor({ source, initial, links, renderEditor, readOnly, overrides, onOverrides, onSaved, all }: Props) {
+export function DatabaseEditor(props: Props) {
+  const { source, onSaved, onOverrides } = props;
+  const active = useContext(DatabaseWorkbenchActive);
+  const draft = useDatabaseDraft(source, active);
+  const { note, saving, error } = draft;
+  const { activity, clock, settled } = useRefresh(draft.visible);
   const { t } = useI18n();
-  const draft = useDatabaseDraft(source);
+  const canWrite = !useReadOnly(note) && !props.readOnly && !draft.missing;
+  const scope = relationScope(note);
+  const related = useRelated(note, activity, scope);
+  // A source read can change the relation graph while the previous graph is still loading.
+  const ready = draft.ready && (!scope || settled === scope || !!saving || !!error);
+  const [choices, setChoices] = useState<NoteSummary[]>([]);
+  const { params } = useLocation();
+  const link = !onOverrides && params.get("id") === note.id ? params.get("row") : null;
+  const saved = useRef(note);
+  useEffect(() => {
+    if (draft.missing || saving || error || saved.current === note) return;
+    saved.current = note;
+    onSaved?.(note);
+  }, [note, saving, error, draft.missing, onSaved]);
+  const catalogDirty = useRef(true);
+  useEffect(() => { catalogDirty.current = true; }, [note.id, note.share?.space]);
+  useEffect(() => {
+    let generation = 0;
+    const load = () => {
+      catalogDirty.current = true;
+      if (!draft.visible || document.hidden) return;
+      const run = ++generation;
+      void api.databases().then((list) => {
+        if (run !== generation) return;
+        catalogDirty.current = false;
+        const next = list.filter(n => n.kind === "database" && !n.archived && (!note.share || note.share.space === n.share?.space));
+        setChoices(prev => prev.length === next.length && prev.every((n, i) => n.id === next[i].id && n.title === next[i].title) ? prev : next);
+      }).catch(error => { if (run === generation) message(error); });
+    };
+    if (catalogDirty.current) load();
+    window.addEventListener("etude:notes-changed", load);
+    return () => {
+      generation++;
+      window.removeEventListener("etude:notes-changed", load);
+    };
+  }, [note.id, note.share?.space, draft.visible]);
+  return <DatabasePresentation {...props} ready={ready} draft={draft} clock={clock} related={related} choices={choices} link={link} t={t} canWrite={canWrite} />;
+}
+
+type BodyProps = Props & {
+  ready: boolean;
+  draft: ReturnType<typeof useDatabaseDraft>;
+  clock: { visible: boolean; minute: number };
+  t: ReturnType<typeof useI18n>["t"];
+  canWrite: boolean;
+  related: Record<string, DatabaseDoc>;
+  choices: NoteSummary[];
+  link: string | null;
+};
+
+// Keep the writer and its acknowledgements live without reformatting a background table.
+const DatabasePresentation = memo(
+  (props: BodyProps) => props.ready ? <DatabaseBody {...props} /> : null,
+  (previous, next) => !next.ready && previous.source.id === next.source.id,
+);
+
+const DatabaseBody = memo(function DatabaseBody({
+  draft, initial, links, renderEditor, canWrite, overrides, onOverrides, all, clock, related, choices, link, t,
+}: BodyProps) {
   const root = useTouchDrag();
   const { note, saving, error } = draft;
-  const canWrite = !useReadOnly(note) && !readOnly;
   const readonly = !canWrite || !!note.database!.locked;
   const db = useMemo(() => linkedViews(note.database!, overrides), [note.database, overrides]);
-  const related = useRelated(note);
-  const [choices, setChoices] = useState<NoteSummary[]>([]);
   const [search, setSearch] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [requested, requestFilter] = useState<string>();
@@ -155,37 +357,10 @@ export function DatabaseEditor({ source, initial, links, renderEditor, readOnly,
   useEffect(() => {
     if (initial?.focus) root.current?.querySelector<HTMLElement>(".db-data .db-sticky .db-value")?.click();
   }, []);
-  const { params } = useLocation();
-  const link = !onOverrides && params.get("id") === note.id ? params.get("row") : null;
   useEffect(() => {
     if (link) open(link);
   }, [link]);
   const { past, future } = draft;
-  const saved = useRef(note);
-  useEffect(() => {
-    if (saving || error || saved.current === note) return;
-    saved.current = note;
-    onSaved?.(note);
-  }, [note, saving, error, onSaved]);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      void api
-        .databases()
-        .then((list) => {
-          if (live)
-            setChoices(
-              list.filter((n) => n.kind === "database" && !n.archived && (!note.share || note.share.space === n.share?.space))
-            );
-        })
-        .catch(message);
-    load();
-    window.addEventListener("etude:notes-changed", load);
-    return () => {
-      live = false;
-      window.removeEventListener("etude:notes-changed", load);
-    };
-  }, [note.id, note.share?.space]);
   const view = useMemo(() => {
     const selected = db.views.find((x) => x.id === (localView ?? db.activeViewId)) ?? db.views[0];
     if (
@@ -196,12 +371,7 @@ export function DatabaseEditor({ source, initial, links, renderEditor, readOnly,
     const p = db.properties.find((p) => p.type === "status") ?? db.properties.find((p) => boardTypes.includes(p.type));
     return { ...selected, group: p ? { propertyId: p.id } : undefined };
   }, [db, localView]);
-  const [minute, tick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => tick((t) => t + 1), 60000);
-    return () => clearInterval(timer);
-  }, []);
-  const result = useMemo(() => queryDatabase(db, { view, databases: related, search }), [db, view, related, search, minute]);
+  const result = useMemo(() => queryDatabase(db, { view, databases: related, search }), [db, view, related, search, clock]);
   const row = peek ? db.rows.find((r) => r.id === peek) : undefined;
   const props = fieldOrder(db, view).filter((p) => !view.hidden?.includes(p.id));
   const update: Workspace["update"] = (fn) => {
@@ -297,6 +467,7 @@ export function DatabaseEditor({ source, initial, links, renderEditor, readOnly,
       setView({ [key]: { ...spec, collapsed: ids.includes(g.key) ? ids.filter((id) => id !== g.key) : [...ids, g.key] } });
     },
   };
+  if (draft.missing && !error) return <div role="status">{t("notes.database.unavailable")}</div>;
   const Layout = views[view.layout];
   const undo = !readonly && past.length ? () => rewind(past, future) : undefined;
   const redo = !readonly && future.length ? () => rewind(future, past) : undefined;
@@ -341,6 +512,7 @@ export function DatabaseEditor({ source, initial, links, renderEditor, readOnly,
           }}
           status={error ? t("notes.save.error") : saving ? t("notes.save.saving") : t("notes.save.saved")}
           error={error}
+          recovery={draft.recovery}
           reload={() => void draft.reload().catch(message)}
           retry={() => draft.change({})}
         />
@@ -362,4 +534,4 @@ export function DatabaseEditor({ source, initial, links, renderEditor, readOnly,
       </div>
     </DatabaseContext.Provider>
   );
-}
+});

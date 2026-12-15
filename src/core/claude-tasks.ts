@@ -24,6 +24,7 @@ const TRACKED_TOOLS = new Set(["Bash", "Monitor", "Agent", "Task", "TaskStop", "
 const MARKERS = ['"tool_use"', "backgroundTaskId", '"taskId"', '"isAsync"', "<task-notification>", "task_id", "shell_id"];
 const MAX_CHUNK = 8 * 1024 * 1024;
 const MAX_PENDING_TOOLS = 500;
+const MAX_CACHED_FILES = 128;
 
 interface OpenTask extends AcpBackgroundTask {
   expiresAt?: number;
@@ -31,6 +32,9 @@ interface OpenTask extends AcpBackgroundTask {
 
 interface FileState {
   ino: number;
+  ctimeMs: number;
+  mtimeMs: number;
+  since: number;
   decoder: TextDecoder;
   offset: number;
   rest: string;
@@ -40,6 +44,13 @@ interface FileState {
 
 const files = new Map<string, FileState>();
 const located = new Map<string, string>();
+
+function remember<T>(cache: Map<string, T>, key: string, value: T): T {
+  cache.delete(key);
+  cache.set(key, value);
+  if (cache.size > MAX_CACHED_FILES) cache.delete(cache.keys().next().value!);
+  return value;
+}
 
 function title(raw: unknown, fallback: string): string {
   return (String(raw ?? "").replace(/\s+/g, " ").trim() || fallback).slice(0, 120);
@@ -103,7 +114,7 @@ function apply(st: FileState, r: any) {
     const use = st.tools.get(b.tool_use_id);
     if (!use) continue;
     st.tools.delete(b.tool_use_id);
-    if (b.is_error) continue;
+    if (b.is_error || at < st.since) continue;
     const input = use.input;
     if (use.name === "Bash" && typeof res.backgroundTaskId === "string") {
       st.open.set(res.backgroundTaskId, { id: res.backgroundTaskId, name: "Bash", kind: "execute", title: title(input.description || input.command, "Background command"), startedAt: at });
@@ -121,19 +132,24 @@ function apply(st: FileState, r: any) {
 }
 
 /** Reads what was appended to a transcript since the last call. */
-function update(path: string): FileState | null {
-  let size: number, ino: number;
+function update(path: string, since: number): FileState | null {
+  let size: number, ino: number, ctimeMs: number, mtimeMs: number;
   try {
-    ({ size, ino } = statSync(path));
+    ({ size, ino, ctimeMs, mtimeMs } = statSync(path));
   } catch {
     files.delete(path);
     return null;
   }
   let st = files.get(path);
-  if (!st || ino !== st.ino || size < st.offset) {
-    st = { ino, decoder: new TextDecoder(), offset: 0, rest: "", tools: new Map(), open: new Map() };
-    files.set(path, st);
+  // A wider query needs records discarded by the previous process boundary.
+  if (!st || ino !== st.ino || size < st.offset || since < st.since ||
+      (size === st.offset && (ctimeMs !== st.ctimeMs || mtimeMs !== st.mtimeMs))) {
+    st = { ino, ctimeMs, mtimeMs, since, decoder: new TextDecoder(), offset: 0, rest: "", tools: new Map(), open: new Map() };
   }
+  st.ctimeMs = ctimeMs;
+  st.mtimeMs = mtimeMs;
+  st.since = since;
+  remember(files, path, st);
   if (size === st.offset) return st;
   let fd: number | null = null;
   try {
@@ -168,14 +184,12 @@ export function claudeTranscriptPath(def: Pick<AcpAgentDef, "env">, sessionId: s
   if (existsSync(direct)) return direct;
   const key = join(projects, `${sessionId}.jsonl`);
   const known = located.get(key);
-  if (known && existsSync(known)) return known;
+  if (known && existsSync(known)) return remember(located, key, known);
+  if (known) located.delete(key);
   try {
     for (const d of readdirSync(projects)) {
       const p = join(projects, d, `${sessionId}.jsonl`);
-      if (existsSync(p)) {
-        located.set(key, p);
-        return p;
-      }
+      if (existsSync(p)) return remember(located, key, p);
     }
   } catch {}
   return null;
@@ -190,11 +204,14 @@ export function claudeBackgroundTasks(def: AcpAgentDef, sessionId: string, chatC
   try {
     const cwd = chatCwd?.trim() ? agentCwd({ cwd: chatCwd }) : agentCwd(def);
     const path = claudeTranscriptPath(def, sessionId, cwd);
-    const st = path ? update(path) : null;
+    const st = path ? update(path, since) : null;
     if (!st) return [];
     const out: AcpBackgroundTask[] = [];
     for (const t of st.open.values()) {
-      if (t.startedAt < since || (t.expiresAt && t.expiresAt <= now)) continue;
+      if (t.startedAt < since || (t.expiresAt !== undefined && t.expiresAt <= now)) {
+        st.open.delete(t.id);
+        continue;
+      }
       out.push({ id: t.id, name: t.name, title: t.title, ...(t.kind ? { kind: t.kind } : {}), startedAt: t.startedAt });
     }
     return out.sort((a, b) => a.startedAt - b.startedAt);

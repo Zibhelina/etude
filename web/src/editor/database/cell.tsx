@@ -24,6 +24,7 @@ import {
   strings,
   isImage,
   message,
+  type DatabaseDoc,
   type DatabaseProperty,
   type DatabaseRow,
   type CellValue,
@@ -85,6 +86,18 @@ export async function copyLink(id: string, row: string) {
   return navigator.clipboard.writeText(new URL(withBase(rowUrl(id, row)), location.href).href);
 }
 
+// Cells share an index only while their resolved, immutable target is the same document.
+const relationIndexes = new WeakMap<DatabaseDoc, Map<string, DatabaseRow>>();
+function relationRow(db: DatabaseDoc, id: string) {
+  let rows = relationIndexes.get(db);
+  if (!rows) {
+    rows = new Map();
+    for (const row of db.rows) rows.set(row.id, row);
+    relationIndexes.set(db, rows);
+  }
+  return rows.get(id);
+}
+
 type CellProps = { p: DatabaseProperty; row: DatabaseRow };
 export function Value({ p, row, passive = false }: CellProps & { passive?: boolean }) {
   const { db, note, target, result, open } = useDb();
@@ -119,7 +132,7 @@ export function Value({ p, row, passive = false }: CellProps & { passive?: boole
     return (
       <>
         {strings(raw).map((id) => {
-          const r = db2?.rows.find((x) => x.id === id);
+          const r = db2 && relationRow(db2, id);
           const name = r && db2 ? rowTitle(db2, r) || dt("untitled") : dt("unavailable");
           const dest = !p.databaseId || p.databaseId === "self" ? note.id : p.databaseId;
           return passive || !r ? (

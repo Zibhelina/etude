@@ -3,9 +3,10 @@ import { test, type TestContext } from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applySettingsPatch, DEFAULT_SETTINGS, KNOWN_SETTINGS_KEYS } from "../src/core/engine-settings.ts";
+import { applySettingsPatch, DEFAULT_SETTINGS, KNOWN_SETTINGS_KEYS, type SettingsPatch } from "../src/core/engine-settings.ts";
 import { run } from "../src/cli/run.ts";
 import { Etude, EtudeError, type Settings } from "../src/core/engine.ts";
+import { onPrivacyOptOut } from "../src/core/privacy-effects.ts";
 import { createApp } from "../src/server/app.ts";
 
 async function fixture(t: TestContext, legacy = false) {
@@ -37,7 +38,7 @@ async function cli(etude: Etude, args: string[]) {
 
 interface Scenario {
   args: string[];
-  patch: (s: Settings, defaults: Settings) => Partial<Settings>;
+  patch: (s: Settings, defaults: Settings) => SettingsPatch;
   legacy?: boolean;
   selectedCustom?: boolean;
   failure?: { status: number; message: string };
@@ -48,20 +49,24 @@ const scenarios: Scenario[] = [
   { args: ["set", "sounds=true"], patch: () => ({ sounds: true }) },
   { args: ["unset", "sounds"], patch: () => ({ sounds: true }) },
   {
+    args: ["set", "onboarding.done=true", "market.url=https://example.test", "ai.language=English", "privacy.errorReports=true"],
+    patch: () => ({ onboarding: { done: true }, market: { url: "https://example.test" }, ai: { language: "English" }, privacy: { errorReports: true } }),
+  },
+  {
     args: ["set", "ai.feedback.model=updated", "ai.decision.model=sample", "privacy.usageStats=false", "learningSteps=2m 15m"],
     patch: (s, d) => ({
-      ai: { ...s.ai, feedback: { ...s.ai.feedback!, model: "updated" }, decision: { ...d.ai.decision!, model: "sample" } },
-      privacy: { ...s.privacy, usageStats: false }, learningSteps: ["2m", "15m"],
+      ai: { feedback: { ...s.ai.feedback!, model: "updated" }, decision: { ...d.ai.decision!, model: "sample" } },
+      privacy: { usageStats: false }, learningSteps: ["2m", "15m"],
     }),
   },
   {
     args: ["unset", "ai.language", "privacy.errorReports", "dayStartHour", "typePrefs.demo.hint"],
-    patch: (s, d) => ({
-      ai: { ...s.ai, language: d.ai.language }, privacy: d.privacy,
+    patch: (_, d) => ({
+      ai: { language: d.ai.language }, privacy: { errorReports: d.privacy.errorReports },
       dayStartHour: d.dayStartHour, typePrefs: { demo: { level: 2 } },
     }),
   },
-  { args: ["unset", "fun", "ai.assistantEnabled"], legacy: true, patch: (s) => ({ fun: true, ai: { ...s.ai, assistantEnabled: true } }) },
+  { args: ["unset", "fun", "ai.assistantEnabled"], legacy: true, patch: () => ({ fun: true, ai: { assistantEnabled: true } }) },
   { args: ["unset", "ai", "theme"], patch: (_, d) => ({ ai: d.ai, theme: d.theme }) },
   {
     args: ["set", "theme=missing", "dayStartHour=24", "sounds=true"],
@@ -244,4 +249,146 @@ test("rollback-only savepoints discard nested writes and hooks on success and fa
     assert.deepEqual(effects, []);
   });
   assert.deepEqual(effects, ["before", "after"]);
+});
+
+test("the CLI dry run rolls back settings and privacy hooks inside a committing transaction", async (t) => {
+  const e = await fixture(t);
+  const hooks: string[] = [];
+  t.after(onPrivacyOptOut(e.home, () => hooks.push("preview")));
+  const before = e.db.setting("settings", null);
+  const preview = e.db.tx(() => {
+    e.db.afterCommit(() => hooks.push("outer"));
+    e.db.setSetting("outer", true);
+    return cli(e, ["set", "sounds=true", "privacy.usageStats=false", "--dry-run"]);
+  });
+  const { code, out, err } = await preview;
+  assert.equal(code, 0, err);
+  assert.equal(JSON.parse(out).settings.privacy.usageStats, false);
+  assert.equal(JSON.parse(out).dryRun, true);
+  assert.equal(e.db.setting("outer", false), true);
+  assert.deepEqual(hooks, ["outer"]);
+  assert.deepEqual(e.db.setting("settings", null), before);
+  assert.equal(e.db.setting("telemetry_revocations", null), null);
+});
+
+for (const includeMinimi of [false, true]) {
+  test(`profile limit includes Minimi (explicit: ${includeMinimi})`, async (t) => {
+    const e = await fixture(t);
+    const [minimi] = e.settingsDefaults().agentProfiles;
+    const custom = Array.from({ length: 24 }, (_, i) => ({ ...minimi, id: "custom-" + i, name: "Custom " + i }));
+    const save = (n: number) => e.updateSettings({
+      agentProfiles: [...custom.slice(0, n), ...(includeMinimi ? [minimi] : [])], agentProfile: custom[n - 1].id,
+    });
+    assert.equal(save(23).agentProfiles.length, 24);
+    const before = e.settings();
+    assert.equal(before.agentProfile, custom[22].id);
+    assert.throws(() => save(24), /at most 24 agents/);
+    assert.deepEqual(e.settings(), before);
+  });
+}
+
+for (const invalid of [null, { id: "bad", command: " " }]) {
+  test(`restore valid agents around ${JSON.stringify(invalid)} and reject malformed writes`, async (t) => {
+    const e = await fixture(t);
+    const first = { id: "first", name: "First", command: "sample", args: [] };
+    const last = { ...first, id: "last", name: "Last" };
+    e.db.setSetting("settings", { ai: { agents: [first, invalid, last] } });
+    assert.deepEqual(e.settings().ai.agents, [first, last]);
+    e.updateSettings({ sounds: false });
+    assert.deepEqual(e.db.setting<Settings>("settings", DEFAULT_SETTINGS).ai.agents, [first, last]);
+    const badPatch = { ai: { agents: [first, invalid] } } as SettingsPatch;
+    assert.throws(() => e.updateSettings(badPatch), EtudeError);
+  });
+}
+
+test("legacy agents keep the first valid normalized ID while new duplicates are rejected", async (t) => {
+  const e = await fixture(t);
+  const first = { id: "sample", name: "Sample", command: "sample", args: [] };
+  const agents = [first, { ...first, id: " sample ", command: "duplicate" }];
+  e.db.setSetting("settings", { ai: { agents } });
+  assert.deepEqual(e.settings().ai.agents, [first]);
+  assert.throws(() => e.updateSettings({ ai: { agents } }), /two agents/);
+});
+
+test("optional AI settings reset in previews, individual edits and group resets", async (t) => {
+  const e = await fixture(t);
+  const url = "http://localhost:11434";
+  const args = ["set", "ai.localUrl=" + url, "ai.feedback.baseUrl=" + url];
+  const preview = await cli(e, [...args, "--dry-run"]);
+  assert.equal(preview.code, 0, preview.err);
+  assert.equal(JSON.parse(preview.out).settings.ai.localUrl, url);
+  assert.equal(e.settings().ai.localUrl, undefined);
+  for (const keys of [["ai.localUrl", "ai.feedback.baseUrl"], ["ai"]]) {
+    const set = await cli(e, args);
+    assert.equal(set.code, 0, set.err);
+    const before = e.settings();
+    assert.equal(before.ai.localUrl, url);
+    const dry = await cli(e, ["unset", ...keys, "--dry-run"]);
+    assert.equal(dry.code, 0, dry.err);
+    assert.deepEqual(e.settings(), before);
+    const unset = await cli(e, ["unset", ...keys]);
+    assert.equal(unset.code, 0, unset.err);
+    assert.deepEqual(JSON.parse(dry.out).settings, JSON.parse(unset.out).settings);
+    assert.deepEqual(e.settings(), JSON.parse(unset.out).settings);
+    assert.ok(!e.settings().ai.localUrl);
+    assert.ok(!Object.hasOwn(e.settings().ai.feedback!, "baseUrl"));
+    if (keys.length > 1) assert.equal(e.settings().ai.language, before.ai.language);
+  }
+});
+
+test("a CLI profile committed just before HTTP acquires the write lock keeps the last slot", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "etude-writers-"));
+  const e = await Etude.open(join(home, "test.db"), { home });
+  const other = await Etude.open(e.path, { home });
+  t.after(() => {
+    other.close();
+    e.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  const [minimi] = e.agentProfiles().profiles;
+  e.updateSettings({ agentProfiles: Array.from({ length: 22 }, (_, i) => ({ ...minimi, id: "custom-" + i })) });
+  assert.equal(e.agentProfiles().profiles.length, 23);
+  const app = createApp(e);
+  let error = "";
+  const add = (name: string) => run(["agents", "add", name], {
+    stdout: () => {}, stderr: (s) => { error += s; }, stdin: () => "", isTTY: false, env: {},
+  }, { etude: other });
+  let first: Promise<number> | undefined;
+  const tx = e.db.tx.bind(e.db);
+  t.mock.method(e.db, "tx", <T>(fn: () => T) => {
+    // The shared CLI runs its synchronous command before yielding to print the result.
+    first = add("First");
+    assert.equal(other.agentProfiles().profiles.length, 24);
+    return tx(fn);
+  }, { times: 1 });
+  const res = await app.request("/api/agent/profiles", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Second" }),
+  });
+  assert.equal(await first, 0, error);
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /at most 24 agents/);
+  assert.equal(await add("Third"), 4);
+  assert.equal(JSON.parse(error).code, "validation");
+  assert.equal(e.agentProfile("first").name, "First");
+  assert.deepEqual(e.agentProfiles(), other.agentProfiles());
+  assert.equal(e.agentProfiles().profiles.length, 24);
+});
+
+test("copying an external profile writes both lists together and leaves no agent at the limit", async (t) => {
+  const e = await fixture(t);
+  const profile = e.addAgentProfile({ name: "Example", brain: { kind: "external", agent: "example" } });
+  e.updateSettings({ ai: { agents: [{ id: profile.id, name: profile.name, command: "sample", args: [] }] } });
+  const writes = t.mock.method(e, "updateSettings");
+  const copy = e.duplicateAgentProfile(profile.id);
+  assert.equal(writes.mock.callCount(), 1);
+  assert.equal(copy.brain.kind, "external");
+  assert.equal(copy.brain.agent, copy.id);
+  assert.equal(e.settings().ai.agents!.at(-1)!.id, copy.id);
+  const current = e.agentProfiles().profiles;
+  e.updateSettings({ agentProfiles: [...current, ...Array.from({ length: 24 - current.length }, (_, i) => ({ ...profile, id: "extra-" + i }))] });
+  const before = e.settings();
+  writes.mock.resetCalls();
+  assert.throws(() => e.duplicateAgentProfile(profile.id), /at most 24 agents/);
+  assert.equal(writes.mock.callCount(), 1);
+  assert.deepEqual(e.settings(), before);
 });

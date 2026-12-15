@@ -1,10 +1,11 @@
 import { CliError, type Ctx } from "../registry.ts";
 import { DATABASE_READS, DATABASE_WRITES, mcpRefusal, PROFILE_WRITES } from "../../core/agent-guard.ts";
+import { NOTIFICATION_KINDS } from "../../core/notifications.ts";
 import { widgetUiGuide } from "../../core/widget-ui-guide.ts";
 import { validateWidgetSpec } from "../../core/widget-spec-schema.ts";
 import { etudimGuide, renderEtudimHtml, validateEtudimSpec } from "../../core/etudim.ts";
 
-const DENY = ["serve", "update", "mcp", "agent", "db restore", "settings chatgpt login", "settings chatgpt logout", "settings chatgpt import", "settings key set", "settings key unset", "market publish", "media prune", ...PROFILE_WRITES];
+const DENY = ["serve", "terminal", "update", "mcp", "agent", "db restore", "settings chatgpt login", "settings chatgpt logout", "settings chatgpt import", "settings key set", "settings key unset", "market publish", "media prune", ...PROFILE_WRITES];
 
 type Json = Record<string, unknown>;
 interface Tool {
@@ -35,7 +36,7 @@ const ELEMENT_PROPS: Record<string, Json> = {
   height: num(),
   dx: num("Move right"),
   dy: num("Move down"),
-  text: str("Text, label or frame name"),
+  text: str(),
   color: str("Stroke/text: #rrggbb or color name"),
   background: str("Fill color or transparent"),
   fill: { type: "string", enum: ["solid", "hachure", "cross-hatch", "zigzag"] },
@@ -50,8 +51,8 @@ const ELEMENT_PROPS: Record<string, Json> = {
   to: str("End element ID"),
   points: { type: "array", items: { type: "array", items: { type: "number" } }, description: "Relative to x,y" },
   head: { type: "string", enum: ["arrow", "triangle", "dot", "bar", "none"] },
-  link: str("URL"),
-  frame: str("Frame ID"),
+  link: str(),
+  frame: str(),
   file: str("Image path to copy"),
   order: { type: "string", enum: ["front", "back"] },
 };
@@ -63,6 +64,35 @@ const stepProperties = {
 };
 
 const TOOLS: Tool[] = [
+  {
+    name: "notify",
+    description: "Manage the local inbox. Send requires title. Read and dismiss require id.",
+    inputSchema: {
+      type: "object", required: ["action"], additionalProperties: false,
+      properties: {
+        action: { type: "string", enum: ["send", "list", "read", "read_all", "dismiss", "clear"] },
+        title: str(), body: str(), chat_id: str(), note_id: str(), route: str(), kind: { type: "string", enum: NOTIFICATION_KINDS },
+        silent: bool(), id: str(), unread: bool(), limit: { type: "integer", minimum: 1, maximum: 200 },
+      },
+    },
+    argv(a) {
+      const fields = this.inputSchema.properties as Record<string, Json>;
+      for (const [key, value] of Object.entries(a)) {
+        const type = fields[key]?.type;
+        if (!type || (type === "integer" ? !Number.isInteger(value) : typeof value !== type)) throw new CliError("Invalid notification field " + key);
+      }
+      switch (a.action) {
+        case "send": return { argv: ["notify", "send", ...flag("title", a.title), ...flag("body", a.body), ...flag("chat", a.chat_id),
+          ...flag("note", a.note_id), ...flag("route", a.route), ...flag("kind", a.kind), ...flag("silent", a.silent)] };
+        case "list": return { argv: ["notify", "list", ...flag("unread", a.unread), ...flag("limit", a.limit)] };
+        case "read_all": return { argv: ["notify", "read", "--all"] };
+        case "clear": return { argv: ["notify", "clear"] };
+        case "read":
+        case "dismiss": return { argv: ["notify", a.action, "--", pos(a.id, "id")] };
+        default: throw new CliError("Unknown notification action");
+      }
+    },
+  },
   {
     name: "notes_tree",
     description: "List the Notes tree with kinds and short IDs, or full paths as JSON.",
@@ -93,9 +123,9 @@ const TOOLS: Tool[] = [
         markdown: str("Page body; tasks - [ ] / - [/] / - [x], images ![alt|320](src)"),
         content: str("File text or HTML"),
         columns: str("Comma-separated column names"),
-        template: str("Database starter"),
-        pdf: str("PDF path"),
-        icon: str("One emoji"),
+        template: str(),
+        pdf: str(),
+        icon: str(),
       },
       required: ["title"],
     },
@@ -114,7 +144,7 @@ const TOOLS: Tool[] = [
     description: "Insert Markdown, rich JSON blocks or file text without replacing existing content. Default: append.",
     inputSchema: {
       type: "object",
-      properties: { note: NOTE, markdown: str("Or plain file text"), json: str("Node, list or doc JSON"), under: str("Heading"), at: num("Before block (0-based) or line (1-based)"), top: bool() },
+      properties: { note: NOTE, markdown: str("Or plain file text"), json: str("Node, list or doc JSON"), under: str(), at: num("Before block (0-based) or line (1-based)"), top: bool() },
       required: ["note"],
     },
     argv: (a) => {
@@ -215,15 +245,15 @@ const TOOLS: Tool[] = [
         card: str("ID or exact title; add: new title"),
         column: str("Name, ID or 1-based number"),
         at: num("Zero-based position"),
-        title: str("Rename card"),
+        title: str(),
         due: str("YYYY-MM-DD, today, tomorrow, or none."),
         labels: { type: "array", items: { type: "string" }, description: "name[:color]; replaces on edit" },
         cover: { type: "string", enum: ["grey", "red", "orange", "gold", "green", "teal", "blue", "purple", "pink", "none"] },
         markdown: str("Whole card body"),
         old: str("Exact text to replace"),
         new: str("Replacement; empty deletes"),
-        append: str("Markdown"),
-        rename: str("Rename column"),
+        append: str(),
+        rename: str(),
         color: { type: "string", enum: ["grey", "red", "orange", "gold", "green", "teal", "blue", "purple", "pink"] },
         limit: num("Column limit; 0 unlimits"),
         done: bool("Done column"),
@@ -335,7 +365,7 @@ const TOOLS: Tool[] = [
         parent: str("Destination folder/page"),
         top: bool("Move to root"),
         index: num("Zero-based position"),
-        page: str("Portal host"),
+        page: str(),
         at: num("Before block; default end"),
         confirm: bool("Required for permanent deletion"),
       },
@@ -371,15 +401,15 @@ const TOOLS: Tool[] = [
       properties: {
         action: { type: "string", enum: ["show", "open", "close", "close-others", "focus", "pin", "unpin", "icon", "move", "group", "group-edit", "ungroup", "group-close", "group-move", "resize", "zoom", "sidebar", "sidebar-items", "workspace", "home", "pages", "panel", "go"] },
         note: str("Note or tab ID; omit to open blank"),
-        tabs: { type: "array", items: { type: "string" }, description: "Tabs to group" },
-        where: { type: "string", enum: ["right", "left", "top", "bottom", "tab", "replace"], description: "Default tab" },
+        tabs: { type: "array", items: { type: "string" } },
+        where: { type: "string", enum: ["right", "left", "top", "bottom", "tab", "replace"] },
         beside: str("Pane to open beside/in; default focused"),
         pane: str("Number (1-based), tab or chat; move also accepts panel"),
-        before: str("Insert before tab"),
-        side: { type: "string", enum: ["right", "left", "top", "bottom"], description: "Split destination" },
+        before: str(),
+        side: { type: "string", enum: ["right", "left", "top", "bottom"] },
         group: str("Group ID or name"),
-        name: str("Group name"),
-        color: str("Group color or #rrggbb"),
+        name: str(),
+        color: str(),
         fold: { type: "boolean", description: "Collapse group" },
         icon: str("Pinned emoji or clear"),
         size: { type: "number", description: "Split share 0.05–0.95" },
@@ -474,14 +504,14 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["calendars", "events", "get", "agenda", "export_ics"], description: "Default events" },
+        action: { type: "string", enum: ["calendars", "events", "get", "agenda", "export_ics"] },
         start: str("Date or ISO time; default today"),
         end: str("Exclusive; default +30 days"),
         calendar: str("Calendar ID or name"),
         calendars: { type: "array", items: { type: "string" }, description: "IDs or names" },
         include_cancelled: bool(),
         query: str("Event substring"),
-        id: str("Event ID"),
+        id: str(),
         past: bool("Include past exams"),
         forecast: bool("Include daily due counts"),
       },
@@ -530,16 +560,16 @@ const TOOLS: Tool[] = [
           type: "string",
           enum: ["add_event", "update_event", "remove_event", "create_calendar", "edit_calendar", "delete_calendar", "import_ics"],
         },
-        id: str("Event ID"),
+        id: str(),
         calendar: str("Calendar ID or name"),
-        name: str("Calendar name"),
+        name: str(),
         title: str(),
         start: str("ISO time or YYYY-MM-DD"),
         end: str("Exclusive ISO time or date"),
         all_day: bool(),
         timezone: str("IANA zone; empty clears"),
         rrule: str("RFC 5545; empty clears"),
-        scope: { type: "string", enum: ["this", "following", "all"], description: "Default all" },
+        scope: { type: "string", enum: ["this", "following", "all"] },
         occurrence: str("Original occurrenceKey for this/following"),
         location: str(),
         url: str("http(s) or mailto; empty clears"),
@@ -682,8 +712,8 @@ const TOOLS: Tool[] = [
       type: "object",
       properties: {
         action: { type: "string", enum: ["list", "show", "validate_ui"] },
-        id: str("Installed plugin ID"),
-        css: str("Inline CSS"),
+        id: str(),
+        css: str(),
         layout: { description: "Layout object or JSON string" },
       },
     },
@@ -836,10 +866,10 @@ export async function createMcpTools(ctx: Pick<Ctx, "flags" | "dbPath">) {
   const readOnly = !!ctx.flags["read-only"];
   const profile = ctx.flags.slim ? "slim" : ctx.flags.core ? "core" : process.env.ETUDE_MCP_PROFILE;
   const tools = TOOLS.filter((t) => !(readOnly && t.writes)).map((t) => {
-    if (!readOnly || t.name !== "notes_database") return t;
+    if (!readOnly || (t.name !== "notes_database" && t.name !== "notify")) return t;
     const inputSchema = structuredClone(t.inputSchema);
     if (!isPlainObj(inputSchema.properties) || !isPlainObj(inputSchema.properties.action)) throw new Error("Missing database action schema");
-    inputSchema.properties.action.enum = DATABASE_READS;
+    inputSchema.properties.action.enum = t.name === "notify" ? ["list"] : DATABASE_READS;
     return { ...t, inputSchema };
   });
   const listedTools = tools.filter(({ name }) => {

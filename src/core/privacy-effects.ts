@@ -47,6 +47,23 @@ type Revocations = { errors: number; usage: number };
 const REVOCATIONS = "telemetry_revocations";
 const revocations = (db: Db) => db.setting<Revocations>(REVOCATIONS, { errors: 0, usage: 0 });
 
+/** Ask can undo collection edits, but the device's telemetry choices outlive the snapshot. */
+export function preserveTelemetryPrivacy(db: Db) {
+  const privacy = db.setting<{ privacy?: Privacy }>("settings", {})?.privacy;
+  const current = revocations(db);
+  return () => {
+    const restored = db.setting<{ privacy?: Privacy }>("settings", {});
+    if (privacy !== undefined || restored?.privacy !== undefined) db.setSetting("settings", { ...restored, privacy });
+    const previous = revocations(db);
+    if (current.errors > previous.errors || current.usage > previous.usage) {
+      db.setSetting(REVOCATIONS, {
+        errors: Math.max(current.errors, previous.errors),
+        usage: Math.max(current.usage, previous.usage),
+      });
+    }
+  };
+}
+
 export interface StoredQueue {
   reconciledRevocations: Revocations;
   flushClaim?: { ownerId: string; expiresAt: number };

@@ -5,6 +5,7 @@ import { saveBlobFile } from "@/lib/local-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type CanvasScene } from "@/lib/api";
+import { pendingPictures, type BoardPictures } from "@/lib/local-save";
 import { etudeFetch } from "@/lib/transport";
 import { withBase } from "@/lib/router";
 import { useScheme } from "@/lib/theme";
@@ -70,6 +71,9 @@ export async function sceneForBoard(s: CanvasScene) {
       if (dataURL) files[id] = { id, mimeType: f.mimeType, dataURL, created: f.created ?? Date.now() };
     }),
   );
+  for (const [id, f] of Object.entries(pendingPictures.get(s) ?? {})) {
+    if (f?.dataURL) files[id] = { id, mimeType: f.mimeType, dataURL: f.dataURL, created: f.created ?? Date.now() };
+  }
   return { elements: s.elements, appState: s.appState ?? {}, files };
 }
 
@@ -85,7 +89,7 @@ async function storePicture(id: string, mimeType: string, dataURL: string): Prom
 export interface BoardChange {
   elements: readonly Record<string, any>[];
   appState: Record<string, any>;
-  files: Record<string, { id: string; mimeType: string; dataURL?: string; created?: number }>;
+  files: BoardPictures;
 }
 
 // Only the latest snapshot can complete an upload, including after reopening a canvas.
@@ -124,7 +128,7 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
     if (id) uploading.delete(id);
     if (!unknown.length) return commit(scene());
     // Excalidraw can replace its file map before a detached retry runs.
-    const pictures = unknown.map((file) => [file, c.files[file]] as const);
+    const pictures = [...used].map((file) => [file, { ...c.files[file], id: file }] as const);
     const prepare = async () => {
       for (const [file, f] of pictures) {
         if (known.current[file]) continue;
@@ -141,8 +145,12 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
       }
       return scene();
     };
-    // The embedded writer must own the snapshot before the first media read.
-    if (onPrepare) return onPrepare(prepare);
+    // Register the draft before the first media read, even when the pane is about to close.
+    if (onPrepare) {
+      const draft = scene();
+      pendingPictures.set(draft, Object.fromEntries(pictures.filter(([, picture]) => picture.dataURL)));
+      return onPrepare(prepare, draft);
+    }
     const ticket = Symbol();
     if (id) uploading.set(id, ticket);
     pending.current = pending.current.then(async () => {
@@ -150,6 +158,8 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
       const ready = await prepare();
       if (id && uploading.get(id) !== ticket) return;
       if (id) uploading.delete(id);
+      // Standalone consumers can still keep unrelated shapes without dangling image references.
+      ready.elements = ready.elements.filter((el) => el.type !== "image" || !el.fileId || ready.files[String(el.fileId)]);
       commit(ready);
     });
   }, [id, onPrepare]);
@@ -158,7 +168,7 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
 export interface CanvasBoardProps {
   scene: CanvasScene;
   onChange(s: CanvasScene): void;
-  onPrepare?(prepare: () => Promise<CanvasScene>): void;
+  onPrepare(prepare: () => Promise<CanvasScene>, draft: CanvasScene): void;
   /** File name for image exports. */
   name?: string;
   className?: string;

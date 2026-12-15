@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pill } from "./cell";
 import { ArrowUpDown, ChevronDown, Eye, EyeOff, ListFilter, Plus, SlidersHorizontal, X } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { ToolPopover } from "@/components/ui/workspace";
 import { AGGREGATIONS, RELATIVE_DATES, rowTitle, type DatabaseFilter } from "../../../../src/core/database.ts";
 import {
   Choice,
@@ -508,7 +509,7 @@ function FilterPill({ rule, open, toggle, change, pending }: {
           <ChevronDown size={13} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="db-ui db-pop db-quick" collisionPadding={10} onKeyDown={e => e.stopPropagation()}>
+      <ToolPopover align="start" className="db-ui db-pop db-quick" collisionPadding={10} onKeyDown={e => e.stopPropagation()}>
         <div className="db-line">
           <span className="db-grow truncate">{p.name}</span>
           <button title={dt("remove")} onClick={() => change()}><X size={15} /></button>
@@ -518,7 +519,7 @@ function FilterPill({ rule, open, toggle, change, pending }: {
             <button key={operator} aria-pressed={!pending && first.operator === operator}
               onClick={() => change({ ...first, operator, value: operator === "is_checked" })}>{dt(operator)}</button>
           )) : <Rule quick rule={first} change={change} />}
-      </PopoverContent>
+      </ToolPopover>
     </Popover>
   );
 }

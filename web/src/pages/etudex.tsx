@@ -4,12 +4,16 @@
 // so streaming chats and interactive widgets never unmount.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTerminal } from "@/components/terminal-host";
 import { ChevronsRight, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { NoteSummary } from "@/lib/api";
 import { appPath, navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { fmtFixedPercent, useI18n } from "@/lib/i18n";
+import { usePhone } from "@/lib/phone";
+import { useWorkspaceZoom } from "./notes/use-workspace-zoom";
+import { watchChatFocus } from "@/lib/notifications";
 import { computeEtudexStatus, setEtudexStatus } from "@/lib/workbench-status";
 import { ETUDEX_LAYOUT_KEY, isEtudexPath, shouldShowPaneTabs } from "@/lib/workbench-nav";
 import { toggleSidebarDrawer, useDockedDrawer } from "@/lib/sidebar-slot";
@@ -48,6 +52,7 @@ import {
   openIn,
   openSplit,
   panes,
+  paneZoom,
   pinTab,
   prune,
   rects,
@@ -93,9 +98,13 @@ function isSoleBlankChat(p: PaneNode | undefined): boolean {
 }
 
 /** Leaf subscriber updating the reactive sidebar status store without re-rendering EtudexPage on chat meta ticks. */
-function EtudexStatusSync({ layout }: { layout: Layout }) {
+function EtudexStatusSync({ layout, active }: { layout: Layout; active: boolean }) {
   const d = useDock();
   const tab = focusedPane(layout).active;
+  const id = active && isChatTab(tab) ? d.chats.find((c) => c.key === chatKey(tab))?.conv : null;
+  useLayoutEffect(() => {
+    if (id) return watchChatFocus("etudex", id);
+  }, [id]);
   useLayoutEffect(() => {
     dock.setFocused(isChatTab(tab) ? chatKey(tab) : null);
   }, [tab]);
@@ -107,6 +116,8 @@ function EtudexStatusSync({ layout }: { layout: Layout }) {
 
 export function EtudexPage({ active = true }: { active?: boolean }) {
   const { t: tr } = useI18n();
+  const terminal = useTerminal();
+  const phone = usePhone();
   const dockedDrawer = useDockedDrawer();
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -160,7 +171,8 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
     if (coming.length) {
       setLayout((l) =>
         coming.reduce((acc, tid) => {
-          if (panes(acc.root).some((p) => p.tabs.includes(tid))) return acc;
+          const owner = panes(acc.root).find((p) => p.tabs.includes(tid));
+          if (owner) return activate(acc, owner.id, tid);
           const focused = focusedPane(acc);
           const mode = isSoleBlankChat(focused) ? "replace" : "new";
           const opened = openIn(acc, acc.focus, tid, mode);
@@ -552,6 +564,8 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
+  const zoomPane = useWorkspaceZoom({ phone, activeRef, layoutRef, setLayout }, null, { focusPane });
+
   // ---- Tab groups, pinned tab icons, and tab context menu
   const [editingGroup, setEditingGroupNow] = useState<string | null>(null);
   const cardOpened = useRef(0);
@@ -629,7 +643,7 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
 
   return (
     <div className="notes-shell" data-etudex-room>
-      <EtudexStatusSync layout={layout} />
+      <EtudexStatusSync layout={layout} active={active} />
       <div ref={area} className={cn("notes-split", multi && "is-multi")} data-panes={allPanes.length}>
         {allPanes.map((p) => {
           const g = geo?.panes.find((r) => r.id === p.id);
@@ -678,6 +692,7 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
               <Plus className="size-4" />
             </button>
           );
+          const zoom = paneZoom(p);
           return (
             <div
               key={p.id}
@@ -688,10 +703,23 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
                 data-pane={p.id}
                 data-pane-note={p.active ?? ""}
                 data-pane-kind="chat"
+                data-zoom={zoom !== 1 ? "" : undefined}
+                style={zoom !== 1 ? ({ "--pane-zoom": zoom } as React.CSSProperties) : undefined}
                 className={cn("notes-main note-pane", multi && layout.focus === p.id && "is-focus")}
                 onPointerDownCapture={() => focusPane(p.id)}
                 onFocusCapture={() => focusPane(p.id)}
               >
+                {zoom !== 1 && (
+                  <button
+                    key={zoom}
+                    type="button"
+                    className="pane-zoom-pill"
+                    onClick={() => zoomPane(p.id, 0)}
+                    title={`${tr("notes.pane.resetZoomTooltip")} (Ctrl 0)`}
+                  >
+                    {fmtFixedPercent(zoom, 0)}
+                  </button>
+                )}
                 {p.tabs
                   .filter((tid) => isChatTab(tid) && (tid === p.active || visitedTabs.has(tid) || !!dockState().metas[chatKey(tid)]?.busy))
                   .map((tid) => (
@@ -761,6 +789,7 @@ export function EtudexPage({ active = true }: { active?: boolean }) {
           </>,
           document.body,
         )}
+      {(typeof __ETUDE_BROWSER__ === "undefined" || !__ETUDE_BROWSER__) && terminal?.docked && <div ref={terminal.slot} className="etudex-terminal-slot" />}
     </div>
   );
 }

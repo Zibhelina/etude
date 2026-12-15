@@ -1,8 +1,9 @@
 // Leaf message/turn display components for Ask Etude: conversation messages, live streaming view,
 // folded work rows, tool groups/rows, navigation rows, confirmation/permission cards,
 // background tasks bar, empty state, attachment chips, and the model picker.
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Copy, CornerDownRight, FileText, Layers, ListChecks, Loader2, Pencil, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, CornerDownRight, FileText, Layers, ListChecks, Loader2, Pencil, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
 import { ReadAloudDialog } from "@/components/voice-dictation-dialog";
@@ -147,18 +148,9 @@ export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks }: { 
 
   // Elapsed timers are only visible while expanded; pause completely when collapsed, empty, or in a background tab.
   useEffect(() => {
-    if (!open || !hasTasks) return;
-    setNow(Date.now());
-    const tick = () => {
-      if (document.visibilityState === "visible") setNow(Date.now());
-    };
-    const timer = window.setInterval(tick, 1000);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
+    if (open && hasTasks && !document.hidden) setNow(Date.now());
   }, [open, hasTasks]);
+  useVisibleInterval(() => setNow(Date.now()), 1000, open && hasTasks);
 
   useEffect(() => {
     if (!open) return;
@@ -313,7 +305,6 @@ export const EmptyState = memo(function EmptyState({
   onFlipChange?(flipping: boolean): void;
 }) {
   const { t } = useI18n();
-  const [winterSnow] = useComposerSnow();
   const profile = useContext(ProfileContext);
   const { profiles } = useAgentProfiles();
   const nextAfterBanner = useMemo(() => {
@@ -324,6 +315,7 @@ export const EmptyState = memo(function EmptyState({
     const next = avail[(idx + 1) % avail.length];
     return next && next.id !== profile.id ? next : null;
   }, [profiles, profile, onPickProfile]);
+  const [winterSnow] = useComposerSnow();
   if (profile?.banner && profile.available && !flipping)
     return (
       <div className="my-auto w-full py-3" data-agent-empty>
@@ -1045,10 +1037,6 @@ export const Items = memo(function Items({ items, onAnswer, live = false, pendin
           ) : (
             b.item.options ? <PermissionCard key={b.key} item={b.item} onAnswer={onAnswer!} /> : <ConfirmCard key={b.key} item={b.item} onAnswer={onAnswer!} />
           )
-        ) : bubble ? (
-          <div key={b.key} data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">
-            <ToolGroup tools={b.tools} live={live} />
-          </div>
         ) : (
           <ToolGroup key={b.key} tools={b.tools} live={live} />
         ),
@@ -1072,7 +1060,6 @@ export const Items = memo(function Items({ items, onAnswer, live = false, pendin
 export const WorkFold = memo(function WorkFold({ blocks: work, render, pending }: { blocks: Block[]; render(b: Block): React.ReactNode; pending?: React.ReactNode }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
-  const bubble = useContext(BubbleContext);
   const tools = work.flatMap((b) => (b.kind === "tools" ? b.tools : b.kind === "confirm" ? [b.item] : []));
   const thoughts = work.filter((b) => b.kind === "thought");
   const ms = thoughts.reduce((n, b) => n + (b.kind === "thought" ? b.ms : 0), 0);
@@ -1081,17 +1068,12 @@ export const WorkFold = memo(function WorkFold({ blocks: work, render, pending }
     : ms >= 1000
       ? t("agent.work.workedThoughtsSeconds", { count: thoughts.length, n: fmtNumber(thoughts.length), seconds: fmtNumber(Math.round(ms / 1000)) })
       : t("agent.work.workedThoughts", { count: thoughts.length, n: fmtNumber(thoughts.length) });
-  const row = (
-    <RowShell onClick={() => setOpen((o) => !o)} expanded={open}>
-      <span className="truncate" data-agent-work>
-        {summary}
-      </span>
-      <Chevron open={open} />
-    </RowShell>
-  );
   return (
-    <div className="flex flex-col">
-      {bubble ? <div data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">{row}</div> : row}
+    <div className="achat-thought-row">
+      <button type="button" data-agent-work aria-expanded={open} onClick={() => setOpen((o) => !o)} className="achat-thought-toggle outline-ring focus-visible:outline-2">
+        {summary}
+        <ChevronRight className={cn("size-3 transition-transform duration-200 ease-[var(--et-liquid-spring)]", open && "rotate-90")} />
+      </button>
       <SmoothFold open={open}>
         {() => <div className="mt-0.5 ml-[0.45rem] flex flex-col gap-1.5 border-l pl-2.5">{pending ?? work.map(render)}</div>}
       </SmoothFold>

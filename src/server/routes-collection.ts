@@ -2,6 +2,7 @@
 // Mounted AFTER folderRoutes so fs:* note ids are intercepted there first.
 import type { Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
+import { archiveCount } from "../core/engine-stats.ts";
 import { isFsId } from "../core/folders.ts";
 import { DB_PARTS } from "../core/database-store.ts";
 import { NOTION_MAX_UPLOAD } from "../core/notion-types.ts";
@@ -16,9 +17,9 @@ export function collectionRoutes(app: Hono, etude: Etude) {
 
   // --------------------------------------------------------------- notes
   app.get("/api/notes", async (c) => {
-    const notes = etude.notes.list({ archived: c.req.query("archived") === "1" });
-    if (c.req.query("kind") !== "database") return c.json(notes);
-    return c.json([...notes.filter((n) => n.kind === "database"), ...await etude.folders.databases()]);
+    const kind = c.req.query("kind") === "database" ? "database" : undefined;
+    const notes = etude.notes.list({ archived: c.req.query("archived") === "1", kind });
+    return c.json(kind ? [...notes, ...await etude.folders.databases()] : notes);
   });
   app.get("/api/notes/graph", (c) => c.json(etude.notes.graph()));
   app.get("/api/notes/tree-stamp", (c) => c.json({ stamp: etude.notes.treeStamp() }, 200, { "Cache-Control": "no-store" }));
@@ -49,7 +50,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   // A .excalidraw file as a canvas (its inline pictures go into the media).
   app.post("/api/notes/import-excalidraw", async (c) => {
     const b = await body(c);
-    const { sceneFromExcalidraw } = await import("../core/notes.ts");
+    const { importDrawing } = await import("../core/note-operations.ts");
     if (typeof b.data !== "string" || b.data.length > 60 * 1024 * 1024) throw new EtudeError("give the drawing as data (the .excalidraw file's text, 60 MB at most)", b.data ? 413 : 400);
     let raw: unknown;
     try {
@@ -57,9 +58,9 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     } catch {
       throw new EtudeError("that file isn't an Excalidraw drawing (not JSON)");
     }
-    const scene = sceneFromExcalidraw(raw, (name, data) => etude.storeMedia(name, data));
-    const title = String(b.title ?? "").replace(/\.excalidraw(\.json)?$/i, "") || "Canvas";
-    return c.json(etude.notes.create({ title, parentId: b.parentId ?? null, kind: "canvas", scene }));
+    const name = (raw as { appState?: { name?: unknown } } | null)?.appState?.name;
+    const title = String(b.title ?? "").replace(/\.excalidraw(\.json)?$/i, "") || (typeof name === "string" && name.trim()) || "Canvas";
+    return c.json(importDrawing(etude, raw, false, scene => etude.notes.create({ title, parentId: b.parentId ?? null, kind: "canvas", scene })));
   });
   app.post("/api/notes/import", async (c) => {
     const b = await body(c);
@@ -200,6 +201,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
 
   // --------------------------------------------------------------- decks
   app.get("/api/decks", (c) => c.json(etude.deckTree({ archived: c.req.query("archived") === "1" })));
+  app.get("/api/decks/archive-count", (c) => c.json({ count: archiveCount(etude.db) }));
   app.get("/api/decks/archive", (c) => c.json(etude.archiveSummary()));
   app.post("/api/decks", async (c) => {
     const b = await body(c);

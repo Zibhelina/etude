@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { NOTION_MAX_UPLOAD } from "../../../src/core/notion-types";
 import { api, type NoteSummary, type NotionPreview } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { Action } from "@/components/ui/workspace";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const counts = [
@@ -98,7 +98,7 @@ export function NotionImportDialog({ notes, onClose, beforeImport, onImported }:
             <div className="flex min-w-0 items-center gap-2 text-sm">
               <FileArchive className="size-[17px] shrink-0 text-muted-foreground" />
               <span title={file.name} className="truncate font-medium">{file.name}</span>
-              <Button className="ml-auto" variant="ghost" size="sm" disabled={!!busy} onClick={() => input.current?.click()}>{t("notes.notion.change")}</Button>
+              <Action className="ml-auto" variant="ghost" disabled={!!busy} onClick={() => input.current?.click()}>{t("notes.notion.change")}</Action>
             </div>
             <dl className="grid grid-cols-2 border-t border-[var(--et-glass-border)] text-[13px] tabular-nums" aria-live="polite">
               {counts.map(([field, Icon, label], i) => (
@@ -134,11 +134,11 @@ export function NotionImportDialog({ notes, onClose, beforeImport, onImported }:
               </details>
             )}
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" disabled={!!busy} onClick={onClose}>{t("notes.common.cancel")}</Button>
-              <Button disabled={!!busy} onClick={() => void submit()}>
+              <Action variant="ghost" disabled={!!busy} onClick={onClose}>{t("notes.common.cancel")}</Action>
+              <Action disabled={!!busy} onClick={() => void submit()}>
                 {busy && <LoaderCircle className="motion-safe:animate-spin" />}
                 {t(busy ? "notes.import.loading" : "notes.start.import")}
-              </Button>
+              </Action>
             </div>
           </>
         ) : (

@@ -55,13 +55,7 @@
   min-width: 0;
 }
 .mk-head-bar { gap: 10px 18px; margin-bottom: 12px; }
-.mk-head-bar h1 {
-  margin-inline-end: auto;
-  font-size: clamp(30px, 4.4cqw, 38px);
-  line-height: 1.1;
-  font-weight: 560;
-  letter-spacing: -.033em;
-}
+.mk-head-bar h1 { margin-inline-end: auto; }
 .mk-head-actions { gap: 2px; }
 .mk-ghost-btn {
   display: inline-flex;
@@ -117,28 +111,7 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.mk-search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: clamp(210px, 30cqw, 296px);
-  min-width: 0;
-  padding-inline-start: 15px;
-  margin-inline-end: 14px;
-  color: var(--muted-foreground);
-  background: var(--et-input-bg);
-  border: 1px solid var(--et-hairline);
-  border-radius: 9999px;
-  cursor: text;
-}
-.mk-search:hover { border-color: var(--border); }
-.mk-search:focus-within { color: var(--foreground); border-color: var(--ring); }
-.mk-search input { flex: 1; min-width: 0; height: 42px; color: var(--foreground); font-size: 14px; outline: none; }
-.mk-search input::placeholder { color: var(--muted-foreground); text-overflow: ellipsis; }
-.mk-search > button { display: grid; place-items: center; width: 44px; height: 44px; margin-block: -1px; border-radius: 50%; cursor: pointer; }
-.mk-search > button:hover { color: var(--foreground); background: var(--et-hairline); }
-.mk-search kbd { margin-inline-end: 14px; }
-.mk-search:focus-within kbd { visibility: hidden; }
+.mk-search { width: clamp(210px, 30cqw, 296px); margin-inline-end: 14px; }
 
 /* Category rail. Only the removable restriction is a chip. */
 .mk-chips {
@@ -180,18 +153,20 @@
   .mk-chips { margin-bottom: 18px; }
 }
 @container (max-width: 540px) {
-  .mk-head-actions .mk-ghost-btn { padding-inline: 6px; font-size: 13px; }
+  .mk-head-actions [data-ui=action]:not([data-size=icon-sm]) { padding-inline: 6px; }
   .mk-publish span { display: none; }
   .mk-chips { justify-content: space-between; }
   .mk-chips button { font-size: 13px; }
 }
-@media (hover: none), (max-width: 639px) {
-  .mk-search:not(:has(> button)) { padding-inline-end: 15px; }
+@container (max-width: 340px) {
+  .mk-head-actions { display: flex; width: 100%; }
+  .mk-head-actions .mk-publish { margin-inline-start: auto; }
 }
+
 @media (pointer: coarse), (max-width: 600px) {
   .mk-chips button { min-width: 44px; }
   .mk-chips .mk-free-only { min-height: 44px; min-width: 44px; }
-  .mk-search input { font-size: 16px; height: 44px; }
+
 }
 
 /* Hero carousel: 24px cover canvas with crisp left scrim, Calm Liquid Glass eyebrow pill & secondary button, solid primary CTA. */
@@ -1281,12 +1256,7 @@
 }
 /* Narrow screens: the count stays on one line and the sort wraps below instead of being cut off. */
 .mk-results-head > span { white-space: nowrap; }
-.mk-sort {
-  border-radius: 9999px;
-  font-size: 13px;
-  font-weight: 520;
-  color: var(--foreground);
-}
+
 .mk-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1295,7 +1265,7 @@
 @container (max-width: 860px) { .mk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 600px) { .mk-grid { grid-template-columns: 1fr; gap: 18px; } }
 .mk-panel {
-  border-radius: 24px;
+  border-radius: var(--ui-surface-radius);
   background: var(--et-tile-bg);
   border: 1px solid var(--et-tile-border);
   box-shadow: none;

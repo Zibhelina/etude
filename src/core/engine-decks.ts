@@ -6,7 +6,7 @@ import * as sched from "./scheduler.ts";
 import { deckParts, parse } from "./util.ts";
 import { itemTitle } from "./engine-labels.ts";
 import type { DeckCapabilities, ResolvedHome } from "./engine-contracts.ts";
-import type { QueueSource } from "./queue-source.ts";
+import { deckAncestors, type QueueSource } from "./queue-source.ts";
 import { normDeck, type DeckRead } from "./engine-config.ts";
 import { optionalType } from "./engine-types.ts";
 
@@ -450,25 +450,50 @@ export function orderedDecks(host: DeckHost, includeArchived = false): Row[] {
  * names; siblings left out keep their current relative order after the listed ones.
  */
 export function reorderDecks(host: DeckHost, parent: string, order: string[]): string[] {
-  const p: string = normDeck(parent) ? host.deckRow(parent).name : "";
-  const depth = p ? deckParts(p).length + 1 : 1;
-  const isChild = (n: string) => deckParts(n).length === depth && (!p || n.startsWith(p + "::"));
-  const current = host.engine.db
-    .all("SELECT id, name, position FROM decks")
-    .filter((r) => isChild(r.name))
-    .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.name.localeCompare(b.name));
-  // Match SQLite NOCASE, which folds ASCII only.
-  const key = (name: string) => name.replace(/[A-Z]/g, (c) => c.toLowerCase());
-  const ids = new Map(current.map((r) => [key(r.name), r]));
-  const listed: Row[] = [];
-  for (const raw of order) {
-    const r = ids.get(key(normDeck(raw)));
-    if (!r) throw new EtudeError(`"${raw}" isn't a subdeck of ${p ? `"${p}"` : "the top level"}`);
-    if (!listed.includes(r)) listed.push(r);
+  return host.tx(() => {
+    const p: string = normDeck(parent) ? host.deckRow(parent).name : "";
+    const depth = p ? deckParts(p).length + 1 : 1;
+    const isChild = (n: string) => deckParts(n).length === depth && (!p || n.startsWith(p + "::"));
+    const current = host.engine.db
+      .all("SELECT id, name, position FROM decks")
+      .filter((r) => isChild(r.name))
+      .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.name.localeCompare(b.name));
+    // Match SQLite NOCASE, which folds ASCII only.
+    const key = (name: string) => name.replace(/[A-Z]/g, (c) => c.toLowerCase());
+    const ids = new Map(current.map((r) => [key(r.name), r]));
+    const listed: Row[] = [];
+    const seen = new Set<string>();
+    for (const raw of order) {
+      const r = ids.get(key(normDeck(raw)));
+      if (!r) throw new EtudeError(`"${raw}" isn't a subdeck of ${p ? `"${p}"` : "the top level"}`);
+      if (seen.has(r.name)) continue;
+      seen.add(r.name);
+      listed.push(r);
+    }
+    const final = [...listed, ...current.filter((r) => !seen.has(r.name))];
+    final.forEach((r, i) => {
+      if (r.position !== i) host.engine.db.run("UPDATE decks SET position = ? WHERE id = ?", i, r.id);
+    });
+    return final.map((r) => r.name);
+  });
+}
+
+function subtreeTotals(decks: Row[], totals: Map<number, Row>) {
+  const byName = new Map(decks.map((d) => [d.name as string, { archived: d.archived, cards: 0, unseen: 0 }]));
+  for (const deck of decks) {
+    const direct = totals.get(deck.id);
+    if (!direct) continue;
+    const add = (name: string) => {
+      const parent = byName.get(name);
+      if (parent && (!deck.archived || parent.archived)) {
+        parent.cards += Number(direct.cards ?? 0);
+        parent.unseen += Number(direct.new ?? 0);
+      }
+    };
+    add(deck.name);
+    for (const name of deckAncestors(deck.name)) add(name);
   }
-  const final = [...listed, ...current.filter((r) => !listed.includes(r))];
-  host.tx(() => final.forEach((r, i) => host.engine.db.run("UPDATE decks SET position = ? WHERE id = ?", i, r.id)));
-  return final.map((r) => r.name);
+  return byName;
 }
 
 export function buildDeckTree(host: DeckHost, archived: boolean) {
@@ -486,17 +511,17 @@ export function buildDeckTree(host: DeckHost, archived: boolean) {
             FROM items i LEFT JOIN cards c ON c.item_id = i.id WHERE i.archived = 0 GROUP BY i.deck_id`)
       .map((r) => [r.deck_id, r]),
   );
+  const subtrees = subtreeTotals(decks, totals);
+  const bundledNames = new Set<string>();
+  for (const { name } of examples) {
+    bundledNames.add(name);
+    for (const parent of deckAncestors(name)) bundledNames.add(parent);
+  }
   return decks.map((d) => {
-    const prefix = d.name + "::";
-    let cards = 0, unseen = 0;
-    for (const o of decks) if ((!o.archived || d.archived) && (o.name === d.name || o.name.startsWith(prefix))) {
-      const tt = totals.get(o.id);
-      cards += Number(tt?.cards ?? 0);
-      unseen += Number(tt?.new ?? 0);
-    }
+    const { cards, unseen } = subtrees.get(d.name)!;
     const counts = cards ? host.engine.counts({ deck: d.name }, (src ??= host.queueSource())) : { new: 0, learning: 0, learningSoon: 0, review: 0, doneToday: 0, nextDue: null, locked: 0, credited: 0 };
     const cfg = host.engine.configFor(d.name);
-    const bundled = examples.some(({ name }) => name === d.name || name.startsWith(prefix));
+    const bundled = bundledNames.has(d.name);
     const soleType = totals.get(d.id)?.soleType;
     const home = host.homeForRow(d, soleType == null ? [] : [soleType]).kind;
     return { ...host.deckFromRow(d), ...(bundled ? { examples: true } : {}), depth: deckParts(d.name).length - 1, cards, unseen, ...counts, deadline: cfg.deadline ?? null, mode: cfg.mode, home, at: iso(t) };
@@ -510,17 +535,14 @@ export function buildDeckAgenda(host: DeckHost, opts: { past?: boolean; now?: Da
       .all("SELECT i.deck_id, COUNT(*) AS cards, SUM(c.state = 0) AS new FROM cards c JOIN items i ON i.id = c.item_id WHERE i.archived = 0 GROUP BY i.deck_id")
       .map((r) => [r.deck_id, r]),
   );
+  const subtrees = subtreeTotals(decks, totals);
   return buildAgenda({
     now: opts.now ?? now(),
     past: opts.past,
     boards: host.engine.notes.liveBoards(),
     localTasks: host.engine.folders.databaseTasks(),
     decks: decks.map((d) => {
-      let cards = 0, unseen = 0;
-      for (const o of decks) if (o.name === d.name || o.name.startsWith(d.name + "::")) {
-        cards += Number(totals.get(o.id)?.cards ?? 0);
-        unseen += Number(totals.get(o.id)?.new ?? 0);
-      }
+      const { cards, unseen } = subtrees.get(d.name)!;
       const deadline = host.engine.configFor(d.name).deadline;
       const own = parse<Partial<PresetConfig>>(d.config, {}).deadline !== undefined || deadline !== host.engine.configFor(d.name, { excludeOwn: true, excludePreset: true }).deadline;
       return { name: d.name as string, cards, unseen, deadline, own };

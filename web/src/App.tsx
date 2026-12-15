@@ -8,6 +8,8 @@ import { tabShortcut } from "@/lib/tab-keys";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { navigate, navScroll, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { InboxTrigger } from "@/components/notification-center";
+import { NotificationToast } from "@/components/notification-toast";
 import { SidebarEdge, Sidebar } from "@/components/sidebar";
 import { StartPage } from "@/pages/start";
 import { DecksPage } from "@/pages/decks";
@@ -35,6 +37,7 @@ import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { loadAvatar } from "@/lib/avatar";
 import { AvatarDialogHost } from "@/components/avatar";
+import { TerminalHost } from "@/components/terminal-host";
 import { DeckFinder } from "@/components/deck-finder";
 import { NOTE_GRAPH_EVENT } from "@/lib/note-graph-event";
 import { PluginHost } from "@/components/plugin-host";
@@ -447,31 +450,24 @@ const ShellReporter = memo(function ShellReporter({
 });
 
 
-/**
- * Three ways to have the sidebar: open (icons and words), the rail (icons only) or none at all. The choice is
- * remembered; `auto` (Ask Etude open on a window too narrow for both) shows the rail for the moment without changing
- * it, and opening it then only peeks the full sidebar.
- * Keys: Ctrl/⌘+[ folds to the rail, Ctrl/⌘+] opens it wide (from the rail or from none), Ctrl/⌘+< switches between
- * the rail and no sidebar. Bare [ and ] do the same as their Ctrl versions outside a text field.
- */
+/** Default to the Studio Rail. Keep an explicit expanded preference while a narrow window forces the rail. */
 export type SidebarMode = "open" | "rail" | "none";
 const MODE_KEY = "etude.sidebar.mode";
 const readMode = (): SidebarMode => {
   const m = localStorage.getItem(MODE_KEY);
-  return m === "none" ? "none" : "rail";
+  return m === "open" || m === "none" ? m : "rail";
 };
-function useSidebar(_auto: boolean) {
+function useSidebar(auto: boolean) {
   const [mode, setMode] = useState<SidebarMode>(readMode);
 
   const set = useRef((_m: SidebarMode) => {});
-  set.current = (m) => {
-    const next: SidebarMode = m === "none" ? "none" : "rail";
+  set.current = (next) => {
     if (next !== shownRef.current) pulseShellMotion(220);
     localStorage.setItem(MODE_KEY, next);
     setMode(next);
   };
   const setStable = useCallback((m: SidebarMode) => set.current(m), []);
-  const shown: SidebarMode = mode === "none" ? "none" : "rail";
+  const shown: SidebarMode = auto && mode === "open" ? "rail" : mode;
   const shownRef = useRef<SidebarMode>(shown);
   shownRef.current = shown;
   useEffect(() => {
@@ -483,8 +479,8 @@ function useSidebar(_auto: boolean) {
       e.preventDefault();
       if (action === "dismiss") toast.dismiss();
       else if (action === "toggle") set.current(shownRef.current === "none" ? "rail" : "none");
-      else if (action === "rail") set.current("none");
-      else set.current("rail");
+      else if (action === "rail") set.current(shownRef.current === "open" ? "rail" : "none");
+      else set.current(shownRef.current === "none" ? "rail" : "open");
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -806,6 +802,7 @@ export function App() {
   }
 
   return (
+    <TerminalHost enabled={!phone && !isNativeApp() && !isLocal() && path !== "/embed" && window.top === window} active={onEtudex}>
     <TooltipProvider delayDuration={300}>
       <TooSmallHost disabled={path === "/embed"} />
       <ShellReporter
@@ -926,7 +923,14 @@ export function App() {
               onOpen={handleAgentOpen}
             />
           )}
-          {phone && <PhoneTabBar path={path} updateDot={updateDot} />}
+          {phone && (
+            <div className="contents [&_.phone-nav]:ml-14">
+              <PhoneTabBar path={path} updateDot={updateDot} />
+              <div data-shell-tabs className="fixed bottom-[calc(max(12px,env(safe-area-inset-bottom))+5px)] left-[max(14px,env(safe-area-inset-left))] z-[31]">
+                <InboxTrigger phone />
+              </div>
+            </div>
+          )}
         </div>
       )}
       {path !== "/embed" && <LazyDockHostGate workbenchActive={onWorkbench} onChanged={handleDataChanged} />}
@@ -939,13 +943,15 @@ export function App() {
         autoOpen={isWinterGreetingLandingRoute(path, search)}
         onChanged={handleDataChanged}
       />
-      {/* Ctrl/⌘K: find a deck. Browse and a deck's page keep the key for their own card search. */}
+      {/* Without a local terminal, Browse and Deck keep Ctrl/⌘K for their own search. */}
       <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck"} />
       {path !== "/embed" && !phone && <LazyNoteGraphGate />}
       {path !== "/embed" && <CalendarReminders />}
       {path !== "/embed" && !isNativeApp() && <PluginHost />}
       <HolidaySnow hidden={studying} />
+      {collectionReady && path !== "/embed" && <NotificationToast />}
       <Toaster position={phone ? "bottom-center" : "top-center"} mobileOffset={phone ? { bottom: studying ? 104 : 92, left: 12, right: 12 } : undefined} />
     </TooltipProvider>
+    </TerminalHost>
   );
 }

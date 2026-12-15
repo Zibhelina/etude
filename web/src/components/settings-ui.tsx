@@ -2,7 +2,7 @@
 import { Fragment, createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { toast } from "sonner";
-import { Input } from "@/components/ui/input";
+import { Field as Input, Panel } from "@/components/ui/workspace";
 import { SmoothFold } from "@/components/ui/smooth-fold";
 import { Switch } from "@/components/ui/switch";
 import { useI18n, type TranslateFn } from "@/lib/i18n";
@@ -66,7 +66,7 @@ export function GroupLabel({ children }: { children: React.ReactNode }) {
 
 /** The rounded panel rows sit in. */
 export function Card({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("settings-card rounded-[24px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]", className)}>{children}</div>;
+  return <Panel grouped className={cn("settings-card", className)}>{children}</Panel>;
 }
 
 /** A small line under a card, for context that doesn't need a row of its own. */
@@ -182,7 +182,7 @@ export function TextField({ label, hint, error, value, onChange, placeholder, mo
         spellCheck={false}
         autoComplete="off"
         aria-invalid={!!error}
-        className={cn("phone:h-10 h-9", mono && "font-mono text-[13px] md:text-[13px]")}
+        className={cn(mono && "font-mono")}
         onChange={(e) => onChange(e.target.value)}
       />
     </Field>
@@ -220,7 +220,8 @@ export function NumberField({ label, hint, error, value, onChange, suffix, step,
           min={min}
           max={max}
           aria-invalid={!!error}
-          className={cn("tabular phone:h-10 h-9", suffix && "pr-14")}
+          className="tabular"
+          style={suffix ? { paddingRight: "3.5rem" } : undefined}
           onChange={(e) => {
             setText(e.target.value);
             const t = e.target.value.trim();

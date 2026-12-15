@@ -325,7 +325,7 @@ export class Folders {
     this.db.sql.exec(`CREATE TABLE IF NOT EXISTS local_folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, host TEXT NOT NULL DEFAULT '', trash TEXT NOT NULL DEFAULT '.trash', hidden INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS local_marks (id TEXT PRIMARY KEY, pinned TEXT, opened TEXT);
       CREATE TABLE IF NOT EXISTS local_order (dir TEXT PRIMARY KEY, names TEXT NOT NULL);`);
-    this.ready = true;
+    this.db.afterCommit(() => { this.ready = true; }, this);
   }
 
   // ---------------------------------------------------------------- the folders
@@ -881,7 +881,7 @@ export class Folders {
    * Saves a file's text. With `base` (the `updated` the editor read), a file that changed on disk since is
    * refused with 409, so nothing written there by another program is lost. Line ends and a BOM stay as they were.
    */
-  write(id: string, content: unknown, opts: { base?: unknown } = {}): LocalNote {
+  write(id: string, content: unknown, opts: { base?: unknown; dryRun?: boolean } = {}): LocalNote {
     const { folder, rel, full } = this.at(id);
     if (typeof content !== "string") throw new EtudeError("a file's text is a string");
     const st = statOrNull(full);
@@ -911,6 +911,7 @@ export class Folders {
       }
     }
     if (opts.base !== undefined && opts.base !== null && String(opts.base) !== iso(st.mtimeMs)) throw new EtudeError("the file changed on disk since it was opened", 409);
+    if (opts.dryRun) return this.get(id);
     writeWhole(full, text, st);
     peekHeadCache.delete(full);
     return this.get(id);
@@ -988,7 +989,7 @@ export class Folders {
    * icon or look, whichever is given. The title is the page's own; renaming the file is `rename`. With `base` (the `updated` the editor read), a body written over a file that changed
    * on disk since is refused with 409, and the editor puts the two together.
    */
-  writePage(id: string, patch: { doc?: unknown; scene?: unknown; board?: unknown; database?: unknown; title?: unknown; icon?: unknown; look?: unknown }, opts: { base?: unknown; relocating?: boolean; mirrored?: boolean } = {}): LocalNote {
+  writePage(id: string, patch: { doc?: unknown; scene?: unknown; board?: unknown; database?: unknown; title?: unknown; icon?: unknown; look?: unknown }, opts: { base?: unknown; relocating?: boolean; mirrored?: boolean; dryRun?: boolean } = {}): LocalNote {
     const { folder, rel, full } = this.at(id);
     const st = statOrNull(full);
     if (!st || st.isDirectory()) throw new EtudeError(`no page at ${rel} in "${folder.name}"`, 404);
@@ -1014,6 +1015,7 @@ export class Folders {
     // Only a body is put together with what's on disk; a title, an icon or a look is one value, and the last one wins.
     const body = patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.database !== undefined;
     if (body && opts.base !== undefined && opts.base !== null && String(opts.base) !== iso(st.mtimeMs)) throw Object.assign(new EtudeError("this page was changed somewhere else since it was opened", 409), { code: "changed" });
+    if (opts.dryRun) return this.get(id);
     writeWhole(full, text, st);
     peekHeadCache.delete(full);
     if (was.kind === "database") {
@@ -1042,9 +1044,12 @@ export class Folders {
   }
 
   /** A new name in the same folder. Markdown and .etude files keep their own extension family when omitted. */
-  rename(id: string, title: unknown): LocalNote {
+  rename(id: string, title: unknown, opts: { dryRun?: boolean } = {}): LocalNote {
     const { folder, rel, full } = this.at(id);
-    if (!rel) return this.get(fsId(this.edit(folder.id, { name: String(title ?? "") }).id));
+    if (!rel) {
+      const rename = () => this.get(fsId(this.edit(folder.id, { name: String(title ?? "") }).id));
+      return opts.dryRun ? this.db.dryRunTx(rename) : rename();
+    }
     const old = basename(full);
     let name = cleanName(title);
     const st = statOrNull(full);
@@ -1053,7 +1058,7 @@ export class Folders {
       else if (MARKDOWN.test(old) && !MARKDOWN.test(name)) name += MARKDOWN.exec(old)![0];
     }
     if (name === old) return this.get(id);
-    return this.relocate(id, fsId(folder.id, parentRel(rel)), name);
+    return this.relocate(id, fsId(folder.id, parentRel(rel)), name, opts);
   }
 
   /**
@@ -1066,7 +1071,7 @@ export class Folders {
   }
 
   /** To another folder and another name in one move. */
-  relocate(id: string, toDirId: string, name: string): LocalNote {
+  relocate(id: string, toDirId: string, name: string, opts: { dryRun?: boolean } = {}): LocalNote {
     const from = this.at(id);
     const to = this.at(toDirId);
     if (!fs.existsSync(from.full)) throw new EtudeError("that file is gone", 404);
@@ -1081,6 +1086,7 @@ export class Folders {
     // On a disk that ignores case, a new capital in the name is the same file: let it through.
     if (there && !(there.ino && there.ino === statOrNull(from.full)?.ino && target.toLowerCase() === from.full.toLowerCase())) throw new EtudeError(`"${safeName}" is already there`, 409);
     this.beforeMove?.(id, toDirId);
+    if (opts.dryRun) return this.get(id);
     try {
       fs.renameSync(from.full, target);
     } catch (e) {

@@ -8,6 +8,7 @@ import {
   FSRS,
   FSRS_SUMMARY,
   loadBuiltinSchedulers,
+  readScheduler,
   resolveOptions,
   runSchedule,
   SchedulerError,
@@ -94,7 +95,7 @@ export function listSchedulers(host: SchedulerHost) {
     shipped = new Set();
   }
   const stored = host.engine.db.all("SELECT id, def, builtin, updated FROM schedulers ORDER BY builtin DESC, id").map((r) => {
-    const def = parse<SchedulerDef>(r.def, {} as SchedulerDef);
+    const def = readScheduler(r.id, r.def);
     return {
       id: r.id as string,
       name: def.name,
@@ -119,7 +120,7 @@ export function scheduler(host: SchedulerHost, id: string): SchedulerDef & { bui
   if (!row) throw new EtudeError(id === FSRS ? "FSRS is built in and has no script" : `unknown scheduler "${id}"`, 404);
   const cached = host.schedulerCache.get(id);
   if (cached && cached.updated === row.updated) return cached;
-  const def = { ...parse<SchedulerDef>(row.def, {} as SchedulerDef), builtin: !!row.builtin, updated: row.updated as string };
+  const def = { ...readScheduler(id, row.def), builtin: !!row.builtin, updated: row.updated as string };
   host.schedulerCache.set(id, def);
   return def;
 }

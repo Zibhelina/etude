@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
 import { syncFor } from "../src/core/sync/client.ts";
-import { install, localEvent, rows, TABLES } from "../src/core/sync/log.ts";
+import { install, localEvent, muted, rows, TABLES } from "../src/core/sync/log.ts";
 import { fingerprint, project, projectChanges, projectionPending } from "../src/core/sync/project.ts";
 
 const temp = () => mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "sync-notes-"));
@@ -99,7 +99,7 @@ test("a table this version doesn't know is kept, the sync goes on, and the versi
     assert.ok(b.db.get("SELECT 1 FROM sync_deleted WHERE tbl='future_table' AND key='k2'"));
     assert.equal(projectionPending(b), null);
     // An older app on b kept the notes' registers without building them; the version that knows notes builds them.
-    b.db.run("DELETE FROM notes WHERE id=?", page.id);
+    muted(b.db, () => b.db.run("DELETE FROM notes WHERE id=?", page.id));
     b.db.run("UPDATE sync_meta SET value=? WHERE key='projection'", JSON.stringify(fingerprint(b.db, TABLES.filter(t => t !== "notes"))));
     assert.equal(projectionPending(b), "full");
     projectChanges(b);

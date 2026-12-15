@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 // Real mobile & web voice dictation backed by OpenRouter Speech-to-Text (/api/v1/audio/transcriptions).
 // Records via MediaRecorder, encodes to compact 16 kHz mono WAV for universal model compatibility,
 // and sends base64 audio through Etude's /api/agent/stt/transcribe route (works on desktop server & iOS worker).
@@ -166,12 +167,13 @@ export async function fetchSttCatalog(): Promise<SttCatalog> {
   return { hasKey, models: sortSttModels(FALLBACK_MODELS) };
 }
 
-export async function transcribeAudio(opts: { data: string; format: string; model: string }): Promise<string> {
+export async function transcribeAudio(opts: { data: string; format: string; model: string }, signal?: AbortSignal): Promise<string> {
   const payload =
     opts.model === "local/custom"
       ? { ...opts, localUrl: getSavedLocalSttUrl(), localModel: getSavedLocalSttModel() }
       : opts;
   const res = await etudeFetch("/api/agent/stt/transcribe", {
+    signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -194,15 +196,15 @@ export async function transcribeAudio(opts: { data: string; format: string; mode
 }
 
 /** Downsamples any decoded AudioBuffer into a tiny 16 kHz mono 16-bit PCM WAV buffer. */
-function encodeWav16k(buffer: AudioBuffer): ArrayBuffer {
+function encodeWav16k(buffer: AudioBuffer, start = 0, end = buffer.length): ArrayBuffer {
   const targetRate = 16000;
   const srcRate = buffer.sampleRate;
   const ch = buffer.numberOfChannels;
-  const srcLen = buffer.length;
+  const srcLen = end - start;
   // Mix down to mono
   const mono = new Float32Array(srcLen);
   for (let c = 0; c < ch; c++) {
-    const data = buffer.getChannelData(c);
+    const data = buffer.getChannelData(c).subarray(start, end);
     for (let i = 0; i < srcLen; i++) mono[i] += data[i] / ch;
   }
   const ratio = srcRate / targetRate;
@@ -248,7 +250,24 @@ function arrayBufferToBase64(buf: ArrayBuffer): string {
   return btoa(chunks.join(""));
 }
 
-async function blobToAudioPayload(blob: Blob): Promise<{ data: string; format: string }> {
+export async function transcribeSavedAudio(src: string, model: string, signal: AbortSignal, progress: (label: string) => void) {
+  const res = await fetch(src, { signal });
+  if (!res.ok) throw new Error(t("notes.lecture.unavailable"));
+  const ctx = new OfflineAudioContext(1, 1, 16000);
+  const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
+  const step = 240 * decoded.sampleRate;
+  const parts: string[] = [];
+  for (let i = 0; i < decoded.length; i += step) {
+    signal.throwIfAborted();
+    progress(t("notes.lecture.progress", { n: i / step + 1, total: Math.ceil(decoded.length / step) }));
+    const data = arrayBufferToBase64(encodeWav16k(decoded, i, Math.min(i + step, decoded.length)));
+    const text = await transcribeAudio({ data, format: "wav", model }, signal);
+    if (text) parts.push(text);
+  }
+  return parts;
+}
+
+export async function blobToAudioPayload(blob: Blob): Promise<{ data: string; format: string }> {
   const rawBuf = await blob.arrayBuffer();
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;

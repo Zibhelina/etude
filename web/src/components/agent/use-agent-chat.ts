@@ -1,3 +1,4 @@
+import { suppressScrollbar } from "@/lib/scrollbar";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { formatQuotedMessage } from "@/lib/selection-text";
@@ -84,6 +85,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const scrollToBottom = useCallback(() => {
     const el = scroller.current;
     if (!el || el.clientHeight === 0) return;
+    suppressScrollbar(el);
     el.scrollTop = el.scrollHeight;
     lastScrollTop.current = el.scrollTop;
   }, []);

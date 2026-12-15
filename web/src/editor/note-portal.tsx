@@ -3,13 +3,14 @@
 // through every portal to it. (A canvas's portal is in note-canvas.)
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Code2, RotateCw, Square, SquareDashed } from "lucide-react";
 import { api, ApiError, type Note, type NoteSummary } from "@/lib/api";
 import { createEditorWriters, saveEditorPatch } from "@/lib/local-save";
 import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
+import { Action } from "@/components/ui/workspace";
 import { AnyCodeEditor } from "@/components/live-editor";
 import { cn } from "@/lib/utils";
 import { t as tr, useI18n } from "@/lib/i18n";
@@ -33,10 +34,23 @@ export const webChanged = (id: string) => window.dispatchEvent(new CustomEvent(W
 
 const SAVE_MS = 500;
 
+const isMissing = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 410);
+const missingTarget = () => new ApiError(tr("notes.editor.portal.missing"), 404);
+
 const writers = createEditorWriters<string, Note>({
   delay: SAVE_MS,
+  recovery: {
+    kind: "web",
+    create: (content, title) => api.createNote({ kind: "web", title, content }),
+    clear: id => webNoteCache.delete(id),
+  },
   error: (error) => toast.error(tr("notes.editor.portal.saveError", { error: error.message })),
-  save: (id, content, base, keepalive) => saveEditorPatch(id, { content, base }, keepalive, api.updateNote, ApiError),
+  isMissing,
+  async save(id, content, base, keepalive) {
+    const note = await saveEditorPatch(id, { content, base }, keepalive, api.updateNote, ApiError);
+    if (note.archived || note.kind !== "web") throw missingTarget();
+    return note;
+  },
   saved(note) {
     rememberWebNote(note);
     webChanged(note.id);
@@ -96,6 +110,7 @@ function Picker({ onPick, onNew, onCancel }: { onPick(n: NoteSummary): void; onN
 export function useWebNote(id: string | null) {
   const cached = id ? (webNoteCache.get(id) ?? null) : null;
   const [note, setNote] = useState<Note | null | "missing">(cached);
+  const [unavailable, setUnavailable] = useState(false);
   const seqRef = useRef(0);
   const stampRef = useRef<string | null>(cached?.updated ?? null);
   const checkingRef = useRef(false);
@@ -109,27 +124,24 @@ export function useWebNote(id: string | null) {
       .note(id)
       .then((n) => {
         if (seq !== seqRef.current) return;
-        if (n.kind === "web" && !n.archived) {
-          writers.get(id)?.observe(n.updated);
-          stampRef.current = n.updated;
-          rememberWebNote(n);
-          setNote((cur) =>
-            cur && cur !== "missing" && cur.id === n.id && cur.updated === n.updated && cur.content === n.content && cur.title === n.title ? cur : n,
-          );
-        } else {
-          stampRef.current = null;
-          webNoteCache.delete(id);
-          setNote("missing");
-        }
+        setUnavailable(false);
+        if (n.kind !== "web" || n.archived) throw missingTarget();
+        writers.get(id)?.observe(n.updated);
+        stampRef.current = n.updated;
+        rememberWebNote(n);
+        setNote((cur) =>
+          cur && cur !== "missing" && cur.id === n.id && cur.updated === n.updated && cur.content === n.content && cur.title === n.title ? cur : n,
+        );
       })
       .catch((e) => {
         if (seq !== seqRef.current) return;
         stampRef.current = null;
-        if (e instanceof ApiError && e.status === 404) {
+        if (isMissing(e)) {
           webNoteCache.delete(id);
+          writers.get(id)?.missing(e);
           setNote("missing");
         } else if (!webNoteCache.has(id)) {
-          setNote("missing");
+          setUnavailable(true);
         }
       });
   }, [id]);
@@ -181,7 +193,7 @@ export function useWebNote(id: string | null) {
       document.removeEventListener("visibilitychange", back);
     };
   }, [id, load]);
-  return [note, setNote] as const;
+  return [note, setNote, unavailable, load] as const;
 }
 
 function PortalView({ node, updateAttributes, deleteNode, selected, extension, editor }: NodeViewProps) {
@@ -189,9 +201,6 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
   const editable = editor.isEditable;
   const { id, bare } = node.attrs as { id: string | null; bare: boolean };
   const [editing, setEditing] = useState(false);
-  const editingRef = useRef(editing);
-  editingRef.current = editing;
-  const [draft, setDraft] = useState<string | null>(null);
   const [run, setRun] = useState(0);
   const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   // Latch once near the viewport so off-screen portals don't load iframes until scrolled close, while keeping state after.
@@ -216,9 +225,25 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
     io.observe(el);
     return () => io.disconnect();
   }, [active, rs.box]);
-  const [note, setNote] = useWebNote(active ? id : null);
+  const [note, setNote, unavailable, reload] = useWebNote(active ? id : null);
   const room = useWidgetRoom(rs.box, `${id}${run}`, editing);
-  const mounted = useRef(true);
+  const subscribe = useCallback((notify: () => void) =>
+    id ? writers.attach(id, setNote, notify) : () => {}, [id, setNote]);
+  const draft = useSyncExternalStore(subscribe, () => writers.get(id)?.draft ?? null);
+
+  // An archive and an ordinary revision conflict both return 409. Reuse the
+  // sequenced GET so a late response cannot replace a newer target or draft.
+  useEffect(() => {
+    if (draft?.conflict && !draft.missing) reload();
+  }, [draft?.conflict, draft?.missing, reload]);
+
+  const recovering = draft?.recovering || !!writers.get(id)?.inFlight.current;
+  useEffect(() => {
+    // A PATCH can be the first indication that the target disappeared.
+    if (!id || !draft?.missing) return;
+    webNoteCache.delete(id);
+    setNote("missing");
+  }, [id, draft?.missing, setNote]);
 
   useEffect(() => {
     if (!editable) setEditing(false);
@@ -240,9 +265,7 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
 
   const flush = useCallback((opts?: { keepalive?: boolean }) => writers.get(id)?.flush(opts) ?? Promise.resolve(), [id]);
   useEffect(() => {
-    mounted.current = true;
     if (!id) return;
-    const detach = writers.attach(id, setNote);
     const onUnload = () => void flush({ keepalive: true });
     const onVisibility = () => {
       if (document.visibilityState === "hidden") void flush({ keepalive: true });
@@ -251,19 +274,16 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
     if (!isLocal()) window.addEventListener("beforeunload", onUnload);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      mounted.current = false;
       window.removeEventListener("pagehide", onUnload);
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("visibilitychange", onVisibility);
       onUnload();
-      detach();
     };
   }, [flush, id]);
 
   const edit = (html: string) => {
     if (!editor.isEditable || !note || note === "missing" || note.id !== id) return;
-    setDraft(html);
-    writers.get(id)?.queue(note.updated, () => html);
+    writers.get(id)?.queue(draft?.base ?? note.updated, () => html, { title: note.title || t("notes.editor.portal.defaultTitle") });
   };
 
   // Keep the block's title in step with the web file's, for search, export and the start page.
@@ -279,17 +299,55 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
       window.dispatchEvent(new Event("etude:notes-changed"));
       updateAttributes({ id: n.id, title: n.title });
       setNote(n);
-      setDraft(n.content ?? "");
       setEditing(true);
     } catch (e) {
       toast.error(t("notes.editor.portal.createError", { error: (e as Error).message }));
     }
   };
 
-  const html = draft ?? (note && note !== "missing" ? note.content ?? "" : "");
+  const edited = draft?.read();
+  const html = typeof edited === "string" ? edited : note && note !== "missing" ? note.content ?? "" : "";
+  const copyDraft = async () => {
+    try {
+      await navigator.clipboard.writeText(html);
+      toast.success(t("settings.common.copied"));
+    } catch (error) {
+      toast.error(t("settings.common.copyFailed"), { description: String(error) });
+    }
+  };
+  const target = useRef(id);
+  target.current = id;
+  const saveDraft = async () => {
+    if (!id || !draft) return;
+    try {
+      const note = await writers.get(id)?.recover(draft, node.attrs.title || draft.title);
+      if (!note) return;
+      rememberWebNote(note);
+      window.dispatchEvent(new window.Event("etude:notes-changed"));
+      if (target.current === id && editor.isEditable && !editor.isDestroyed && rs.box.current?.isConnected) {
+        updateAttributes({ id: note.id, title: note.title });
+      }
+    } catch (error) {
+      toast.error(t("notes.editor.portal.createError", { error: (error as Error).message }));
+    }
+  };
+  const discard = () => {
+    const writer = writers.get(id);
+    if (!id || !(draft?.conflict || draft?.failure) || !writer || writer.inFlight.current) return;
+    if (window.confirm(t("compose.discard")) && writer.discard(draft)) webChanged(id);
+  };
   const title = note && note !== "missing" ? note.title.trim() || t("notes.editor.portal.untitled") : t("notes.editor.portal.defaultTitle");
   return (
     <NodeViewWrapper ref={rs.box} className={cn("note-embed note-html note-portal", bare && !editing && "is-bare", selected && "is-on", editing && "is-editing", rs.resizing && "is-resizing", room.overlay && "is-full")} style={{ width: rs.width ?? undefined, zoom: room.zoom }} data-drag-handle="">
+      {(draft?.conflict || draft?.failure) && (
+        <div role="alert" contentEditable={false} className="note-cards-setup flex flex-wrap items-center gap-2 p-3 text-sm [&>button]:h-auto [&>button]:min-h-10 [&>button]:max-w-full [&>button]:py-2 [&>button]:whitespace-normal">
+          <Action variant="outline" onClick={() => void copyDraft()}>{t("notes.editor.portal.copyDraft")}</Action>
+          <Action disabled={recovering} onClick={() => void saveDraft()}>{t("notes.editor.portal.saveDraft")}</Action>
+          <Action variant="ghost" className="text-destructive" disabled={recovering} onClick={discard}>
+            {draft.missing ? t("notes.editor.portal.discardDraft") : t("editor.common.discard")}
+          </Action>
+        </div>
+      )}
       {!id ? (
         editable ? (
           <Picker onNew={() => void makeNew()} onPick={(n) => updateAttributes({ id: n.id, title: n.title })} onCancel={() => deleteNode()} />
@@ -298,8 +356,12 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
         )
       ) : !active ? (
         <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? (id ? portalHeightCache.get(id) : undefined) ?? 160 }}>{node.attrs.title || t("notes.editor.portal.defaultTitle")}</div>
-      ) : note === "missing" ? (
-        <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.portal.missing")}</div>
+      ) : note === "missing" || draft?.missing ? (
+        <div className="note-canvas-empty flex-col gap-3 p-4 text-center" contentEditable={false}>
+          <span role="status">{t("notes.editor.portal.missing")}</span>
+        </div>
+      ) : unavailable ? (
+        <div className="note-canvas-empty" contentEditable={false}>{t("notes.graph.loadError")}</div>
       ) : note === null ? (
         <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? (id ? portalHeightCache.get(id) : undefined) ?? 160 }}>{t("notes.editor.common.loading")}</div>
       ) : (
@@ -323,16 +385,8 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
                 <button
                   type="button"
                   onClick={() => {
-                    if (editing) {
-                      setEditing(false);
-                      void flush().then(() => {
-                        const writer = writers.get(id);
-                        if (mounted.current && !editingRef.current && !writer?.pending && !writer?.inFlight.current) setDraft(null);
-                      });
-                    } else {
-                      setDraft((current) => current ?? note.content ?? "");
-                      setEditing(true);
-                    }
+                    if (editing) void flush();
+                    setEditing(!editing);
                   }}
                   className="note-cards-btn"
                 >
@@ -344,7 +398,7 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
               </button>
             </span>
           </div>
-          {editing && editable && (
+          {editing && editable && !draft?.recovering && (
             <div className="note-embed-code" contentEditable={false} onKeyDown={(e) => e.stopPropagation()} onPaste={(e) => e.stopPropagation()}>
               <AnyCodeEditor value={html} onChange={edit} language="html" minLines={8} className="px-1 py-1" />
             </div>
@@ -379,7 +433,7 @@ export const Portal = Node.create<PortalOptions>({
   renderHTML: ({ node, HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-etude-portal": "", "data-note": node.attrs.id ?? "", "data-title": node.attrs.title ?? "", ...(node.attrs.bare ? { "data-bare": "true" } : {}) })],
   addNodeView() {
     return ReactNodeViewRenderer(PortalView, {
-      stopEvent: ({ event }) => !!(event.target as HTMLElement | null)?.closest?.(".note-embed-code, .note-cards-setup"),
+      stopEvent: ({ event }) => !!(event.target as HTMLElement | null)?.closest?.(".note-embed-code, .note-cards-setup, .note-canvas-empty"),
     });
   },
   addCommands() {

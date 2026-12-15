@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve, sep } from "node:path";
 import type { Etude } from "../engine.ts";
-import { bootstrap, drain, install, localEvent, receive, rowFor, rows, type Change } from "./log.ts";
+import { bootstrap, drain, install, localEvent, pushBatch, receive, rowFor, rows, unsentBytes, type Change } from "./log.ts";
 import { changePassword as rewrapPassword, createVault, decryptBlob, decryptEvent, decryptSnapshotPart, encryptBlob, encryptEvent, encryptSnapshotPart, fromB64, generateVaultKey, protectVault, randomBytes, sha256Hex, syncKeys, toB64, unwrapWithPassword, unwrapWithRecovery, type SyncKeys } from "./crypto.ts";
 import { CloudTransport } from "./cloud.ts";
-import { FolderTransport, type Transport } from "./transport.ts";
+import { FolderTransport, type Transport, type WireEvent } from "./transport.ts";
 import { projectChanges, projectionPending } from "./project.ts";
 import { finishSnapshot, mergeSnapshotPart, PART_REGISTERS, snapshotParts } from "./snapshot.ts";
 import { accountFor, DEFAULT_CLOUD, secondStepBody, secondStepFrom, signInCode, type PendingSecondStep } from "../account.ts";
@@ -185,8 +185,6 @@ export class SyncClient {
   /** Starts a progress step of the collection, or of the media with `m`. */
   private step(step:SyncProgress["step"],total:number|null=null,m=this.meter):SyncProgress {return m.step(step,total);}
   private moved(n:number,m=this.meter) {m.moved(n);}
-  /** Bytes the unsent events take on the wire: base64 of the encrypted body. */
-  private unsentBytes() {return this.e.db.get("SELECT coalesce(sum(coalesce(length(ciphertext),(length(CAST(body AS BLOB))+29+2)/3*4)),0) n FROM sync_events WHERE sent=0")!.n as number;}
   /** A setup request can finish after another window or the CLI has changed destinations. */
   private updateFor(c:Config,write:(current:Config)=>void) {
     this.e.db.tx(()=>{
@@ -208,8 +206,11 @@ export class SyncClient {
     const sec = initialized ? this.secrets() : {};
     const tok = this.token(cfg, sec);
     const shared = !sec.token && !!tok;
+    const rejected = Object.entries(this.meta<Record<string, string>>("rejected_notes", {}));
     return {
       configured: !!cfg?.enabled,
+      rejectedNotesCount: rejected.length,
+      rejectedNotes: rejected.slice(0, 20).map(([id, reason]) => ({ id, reason })),
       bound: initialized && this.bound(cfg),
       kind: cfg?.kind ?? null,
       server: cfg?.server,
@@ -466,17 +467,16 @@ export class SyncClient {
     this.step("types");await this.assets(t,key);
     // Local changes go up before any media, so other devices don't wait for files.
     drain(db);
-    this.step("upload",this.unsentBytes());
+    this.step("upload",unsentBytes(db));
     await this.push(t,key);
     // Only the rows whose registers changed, here or on another device, are rewritten; their keys were
     // recorded with the change, so a run that stopped before this step leaves them for the next.
-    drain(db);
-    if(projectionPending(this.e)) {
+    if(projectionPending(this.e) || db.get("SELECT 1 FROM sync_outbox LIMIT 1")) {
       // Let a status request see this step before the projection holds the thread.
       this.step("apply");await new Promise(r=>setTimeout(r,0));
-      // No await while projecting. SQL triggers are muted only for this transaction.
-      drain(db);projectChanges(this.e);
     }
+    // The progress check is advisory. Decide again after draining under the projection lock.
+    projectChanges(this.e);
     this.set("config",{...this.config(),lastSync:new Date().toISOString()});
     // The collection is in step. The media follows in the background, and on the desktop a new snapshot when one is due.
     this.startMedia(t,key,news,quiet);
@@ -584,13 +584,20 @@ export class SyncClient {
   private async pushNow(t:Transport,key:SyncKeys,m:Meter) {
     const db=this.e.db;
     for(;;) {
-      const batch=db.all("SELECT * FROM sync_events WHERE sent=0 ORDER BY id LIMIT 200");if(!batch.length)break;
-      // etude-cloud refuses push bodies over 8 MiB, so a batch also stops at ~6 MiB of ciphertext.
-      const events=[];const sent:any[]=[];const made:[string,string][]=[];let bytes=0;
-      for(const r of batch) {const ciphertext=r.ciphertext??await encryptEvent(key,r.id,JSON.parse(r.body));if(!r.ciphertext)made.push([ciphertext,r.id]);if(events.length&&bytes+ciphertext.length>PUSH_BATCH_BYTES)break;events.push({id:r.id,ciphertext});sent.push(r);bytes+=ciphertext.length;}
+      const batch=pushBatch(db,PUSH_BATCH_BYTES);
+      if(!batch.length)break;
+      // Keep the exact wire check in case re-serializing a stored event changes its size.
+      const events:WireEvent[]=[];const made:[string,string][]=[];let bytes=0;
+      for(const r of batch) {
+        const ciphertext=r.ciphertext??await encryptEvent(key,r.id,JSON.parse(r.body));
+        if(r.ciphertext===null)made.push([ciphertext,r.id]);
+        if(events.length&&bytes+ciphertext.length>PUSH_BATCH_BYTES)break;
+        events.push({id:r.id,ciphertext});
+        bytes+=ciphertext.length;
+      }
       // Kept before sending, so a retry sends the same ciphertext; one transaction for the batch.
       db.tx(()=>{for(const [ciphertext,id] of made)db.run("UPDATE sync_events SET ciphertext=? WHERE id=?",ciphertext,id);});
-      await t.push(events);this.moved(bytes,m);db.tx(()=>{for(const r of sent)db.run("UPDATE sync_events SET sent=1 WHERE id=?",r.id);});
+      await t.push(events);this.moved(bytes,m);db.tx(()=>{for(const r of events)db.run("UPDATE sync_events SET sent=1 WHERE id=?",r.id);});
     }
   }
   /**
@@ -790,7 +797,7 @@ export class SyncClient {
     });
     this.scanned=Date.now();
     // The media and blob events made above.
-    up.total=up.done+this.unsentBytes();
+    up.total=up.done+unsentBytes(db);
     await this.push(t,key,m);
   }
 }

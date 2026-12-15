@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SchedulerDef, SchedulerOption } from "./model.ts";
+import { parse } from "./util.ts";
 import { checkSyntax, runScript } from "./sandbox.ts";
 
 export const FSRS = "fsrs";
@@ -40,37 +41,112 @@ export function loadBuiltinSchedulers(root: string): SchedulerDef[] {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+function optionName(name: unknown): name is string {
+  return typeof name === "string" && name.length <= 256 && /^[A-Za-z_]\w*$/.test(name) && name !== "__proto__";
+}
+
+function groupPath(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 256 && /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/.test(value);
+}
+
+function numericDefault(value: unknown, option: SchedulerOption): value is number {
+  return typeof value === "number" && Number.isFinite(value) &&
+    !(typeof option.min === "number" && value < option.min) && !(typeof option.max === "number" && value > option.max);
+}
+
+export function schedulerName(id: string, name: unknown): string {
+  return typeof name === "string" && name.trim() ? name : id;
+}
+
+/** Only persisted rows may predate validation. Project the supported fields without rewriting the original. */
+export function readScheduler(id: string, json: string): SchedulerDef {
+  const raw = parse<Partial<SchedulerDef> | null>(json, null) ?? {};
+  const def: SchedulerDef = { id, name: schedulerName(id, raw.name), schedule: typeof raw.schedule === "string" ? raw.schedule : "" };
+  if (typeof raw.description === "string") def.description = raw.description;
+  if (typeof raw.ratings === "boolean") def.ratings = raw.ratings;
+  if (groupPath(raw.stats?.groupBy)) {
+    def.stats = { groupBy: raw.stats.groupBy };
+    if (typeof raw.stats.label === "string") def.stats.label = raw.stats.label;
+  }
+  if (Array.isArray(raw.options)) {
+    const options = new Map<string, SchedulerOption>();
+    for (const o of raw.options) {
+      if (!optionName(o?.name) || !OPTION_KINDS.has(o.kind) || options.has(o.name)) continue;
+      const option: SchedulerOption = { name: o.name, kind: o.kind };
+      for (const key of ["label", "description", "suffix"] as const) {
+        if (typeof o[key] === "string") option[key] = o[key];
+      }
+      if (o.kind === "number") {
+        if (Number.isFinite(o.min)) option.min = o.min;
+        if (o.max !== undefined && Number.isFinite(o.max) && (option.min === undefined || o.max >= option.min)) option.max = o.max;
+        if (numericDefault(o.default, option)) option.default = o.default;
+      } else if ((o.kind === "text" && typeof o.default === "string") || (o.kind === "boolean" && typeof o.default === "boolean")) {
+        option.default = o.default;
+      }
+      options.set(o.name, option);
+    }
+    def.options = [...options.values()];
+  }
+  return def;
+}
+
 export function validateScheduler(def: unknown): string[] {
   const e: string[] = [];
   const s = def as Partial<SchedulerDef>;
-  if (!s || typeof s !== "object") return ["scheduler must be an object"];
+  if (!s || typeof s !== "object" || Array.isArray(s)) return ["scheduler must be an object"];
   if (typeof s.id !== "string" || !SCHEDULER_ID.test(s.id)) e.push("id must be a lowercase slug (a-z, 0-9, -)");
   else if (s.id === FSRS) e.push('"fsrs" is the built-in scheduler and can\'t be replaced');
   if (typeof s.name !== "string" || !s.name.trim()) e.push("name is required");
+  const text = (field: string, value: unknown, max = 256) => {
+    if (value !== undefined && (typeof value !== "string" || value.length > max || value.includes("\0"))) {
+      e.push(`${field} must be text of at most ${max} characters without NUL`);
+    }
+  };
+  text("name", s.name);
+  text("description", s.description, 4096);
   if (s.ratings !== undefined && typeof s.ratings !== "boolean") e.push("ratings must be true or false");
   if (s.stats !== undefined) {
     const st = s.stats as Partial<SchedulerDef["stats"] & object>;
     if (!st || typeof st !== "object" || Array.isArray(st)) e.push("stats must be an object");
     else {
-      if (typeof st.groupBy !== "string" || !/^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/.test(st.groupBy)) e.push("stats.groupBy must name a value in the state, e.g. \"box\"");
-      if (st.label !== undefined && typeof st.label !== "string") e.push("stats.label must be text");
+      if (!groupPath(st.groupBy)) e.push("stats.groupBy must name a value in the state, e.g. \"box\"");
+      text("stats.label", st.label);
     }
   }
   if (s.options !== undefined) {
-    if (!Array.isArray(s.options)) e.push("options must be an array");
+    if (!Array.isArray(s.options) || s.options.length > 256) e.push("options must be an array of at most 256 entries");
     else {
       const seen = new Set<string>();
-      s.options.forEach((o, i) => {
-        if (!o || typeof o.name !== "string" || !/^[A-Za-z_]\w*$/.test(o.name)) e.push(`options[${i}].name must be an identifier`);
+      for (const [i, o] of s.options.entries()) {
+        const path = `options[${i}]`;
+        if (!o || typeof o !== "object" || Array.isArray(o)) {
+          e.push(`${path} must be an object`);
+          continue;
+        }
+        if (!optionName(o.name)) e.push(`${path}.name must be an identifier`);
         else if (seen.has(o.name)) e.push(`option ${o.name} is defined twice`);
         else seen.add(o.name);
-        if (!OPTION_KINDS.has(o?.kind)) e.push(`options[${i}].kind must be number, boolean or text`);
-      });
+        text(`${path}.label`, o.label);
+        text(`${path}.description`, o.description, 4096);
+        text(`${path}.suffix`, o.suffix);
+        if (!OPTION_KINDS.has(o.kind)) e.push(`${path}.kind must be number, boolean or text`);
+        for (const key of ["min", "max"] as const) {
+          if (o[key] !== undefined && (o.kind !== "number" || !Number.isFinite(o[key]))) e.push(`${path}.${key} must be a finite bound on a number option`);
+        }
+        if (o.kind === "number") {
+          if (typeof o.min === "number" && typeof o.max === "number" && o.min > o.max) e.push(`${path}.min exceeds max`);
+          if (o.default !== undefined && !numericDefault(o.default, o)) {
+            e.push(`${path}.default must be a finite number within bounds`);
+          }
+        } else if (o.kind === "boolean" && o.default !== undefined && typeof o.default !== "boolean") {
+          e.push(`${path}.default must be true or false`);
+        } else if (o.kind === "text") text(`${path}.default`, o.default, 4096);
+      }
     }
   }
   if (typeof s.schedule !== "string" || !s.schedule.trim()) e.push("schedule (the script) is required");
   else {
-    const err = checkSyntax(s.schedule, SCHEDULE_PARAMS, `${s.id}/schedule`);
+    const err = checkSyntax(s.schedule, SCHEDULE_PARAMS, `${typeof s.id === "string" ? s.id : "scheduler"}/schedule`);
     if (err) e.push(err);
   }
   return e;

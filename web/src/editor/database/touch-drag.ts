@@ -30,14 +30,17 @@ export function useTouchDrag() {
       const stop = (e: Event) => {
         if (ghost) e.preventDefault();
       };
-      function track() {
-        if (!ghost) return;
-        ghost.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+      function resolveTarget() {
         const hit = document.elementFromPoint(x, y);
         const next = hit?.closest(".db-root") === root ? hit : null;
         if (target && target !== next) fire(target, "dragleave");
         target = next;
         if (target) fire(target, "dragover");
+      }
+      function track() {
+        if (!ghost) return;
+        ghost.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+        resolveTarget();
         const scroll = el!.closest(".db-table-scroll,.db-board-scroll,.db-calendar");
         if (scroll) {
           const rect = scroll.getBoundingClientRect();
@@ -67,11 +70,16 @@ export function useTouchDrag() {
       }
       function end(e: TouchEvent) {
         stop(e);
-        if (ghost && target) fire(target, "drop");
+        if (ghost) {
+          const release = e.changedTouches[0];
+          if (release) ({ clientX: x, clientY: y } = release);
+          resolveTarget();
+          if (target) fire(target, "drop");
+        }
         cleanup();
       }
       cleanup = () => {
-        clearTimeout(timer);
+        window.clearTimeout(timer);
         cancelAnimationFrame(raf);
         if (ghost) {
           if (target) fire(target, "dragleave");

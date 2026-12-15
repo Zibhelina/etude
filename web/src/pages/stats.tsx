@@ -2,16 +2,16 @@
 // the chart under it. Memory and today first, then habits, the forecast, the forgetting curve and weak spots;
 // quieter sections after. Each scheduler gets its own page: FSRS has a memory model, a rated script
 // (Leitner) has due dates and ratings but no recall, a drill is measured by its runs.
+import { Action, ChoiceContent, ChoiceTrigger, PageTitle } from "@/components/ui/workspace";
+import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { studyRemainingCounts } from "@/lib/study-counts";
-import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, ChevronDown, Clock3, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Shapes, SquareKanban, Database, Target, Timer, TrendingDown, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, Clock3, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Shapes, SquareKanban, Database, Target, Timer, TrendingDown, type LucideIcon } from "lucide-react";
 import { useDeckComposer } from "./deck-helpers";
 import "./collection-empty.css";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { PageTitle } from "@/components/ui/workspace";
-import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
-import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectItem, SelectSeparator, SelectValue } from "@/components/ui/select";
 import { Bars, Gauge, Heatmap, Keys, StackBar, TargetBar, dayKey, fmtDay, fmtDuration, hourName, parseDay, type Part } from "@/components/stats-charts";
 import { ForgettingCurve, Histogram, ProgressChart, crossing, spanWord } from "@/components/stats-viz";
 import { api, type ActivityKind, type ActivitySummary, type ConceptMap, type DeckNode, type LearnerSummary, type PracticeCard, type StatsScheduler, type Stats, type StatsDeck } from "@/lib/api";
@@ -88,7 +88,7 @@ export function StatsPage({ deck }: { deck?: string }) {
       {composer}
       {error ? (
         <div role="alert" className="border-t px-6 py-12 text-center text-muted-foreground">
-          {error} <Button variant="outline" onClick={reload}>{t("compose.retry")}</Button>
+          {error} <Action variant="outline" onClick={reload}>{t("compose.retry")}</Action>
         </div>
       ) : !stats ? <Loading /> : empty ? (
         <Stack>
@@ -107,17 +107,16 @@ function Header({ deck, decks, hideScope }: { deck?: string; decks: DeckNode[]; 
   return (
     <header className="mb-5 flex items-center justify-between gap-4">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
-        <PageTitle className="stats-heading">{t("stats.title")}</PageTitle>
+        <PageTitle>{t("stats.title")}</PageTitle>
         <span className="text-[13px] text-muted-foreground">{fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" })}</span>
       </div>
       {!hideScope && (
         <Select value={deck ?? "__all"} onValueChange={scope}>
-          <SelectTrigger aria-label={t("stats.scope.aria")} className="h-10 w-auto max-w-[min(44%,300px)] shrink-0 gap-2 rounded-full border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-muted dark:bg-transparent [&>svg:last-child]:hidden">
-            <Library className="size-[18px] shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-left"><SelectValue /></span>
-            <ChevronDown className="size-[15px] shrink-0 text-muted-foreground" strokeWidth={2.2} />
-          </SelectTrigger>
-          <SelectContent position="popper" className="max-h-96" align="end">
+          <ChoiceTrigger aria-label={t("stats.scope.aria")} className="shrink-0" style={{ maxWidth: "min(44%, 300px)" }}>
+            <Library aria-hidden />
+            <SelectValue />
+          </ChoiceTrigger>
+          <ChoiceContent align="end">
             <SelectItem value="__all">{t("stats.scope.allDecks")}</SelectItem>
             {live.length > 0 && <SelectSeparator />}
             {live.map((d) => (
@@ -126,7 +125,7 @@ function Header({ deck, decks, hideScope }: { deck?: string; decks: DeckNode[]; 
               </SelectItem>
             ))}
             {deck && !live.some((d) => d.name === deck) && <SelectItem value={deck}>{deck}</SelectItem>}
-          </SelectContent>
+          </ChoiceContent>
         </Select>
       )}
     </header>
@@ -1549,9 +1548,9 @@ function ActivityStats({ onlyRecorded = false }: { onlyRecorded?: boolean }) {
             <Empty>{t("stats.activity.workEmpty")}</Empty>
           )}
           {places.length > 8 && (
-            <Button variant="ghost" size="sm" className="mt-1.5" onClick={() => setAll(!all)}>
+            <Action variant="ghost" className="mt-1.5" onClick={() => setAll(!all)}>
               {all ? t("stats.action.showFewer") : t("stats.action.showAll", { n: num(places.length) })}
-            </Button>
+            </Action>
           )}
         </Section>
 
@@ -1632,7 +1631,7 @@ function ActivityInvite() {
   return (
     <Section icon={Activity} q={t("stats.activity.inviteQuestion")} a={t("stats.activity.inviteAnswer")}>
       <p className="mb-4 max-w-[640px] text-[14px] leading-normal text-pretty">{t("stats.activity.inviteBody")}</p>
-      <Button variant="outline" className="h-10 rounded-full px-5" onClick={() => navigate("/settings#privacy")} data-activity-invite>{t("stats.activity.inviteButton")}</Button>
+      <Action variant="outline" onClick={() => navigate("/settings#privacy")} data-activity-invite>{t("stats.activity.inviteButton")}</Action>
     </Section>
   );
 }

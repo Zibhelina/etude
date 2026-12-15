@@ -33,7 +33,7 @@ export function applyNotePatch(cur: Note, patch: CachePatch, nextDoc: NoteDoc | 
 type Entry = { note: Note; readDoc?: () => NoteDoc };
 const CAPACITY = 32;
 
-export function createNoteCache(clearBoard: (id: string) => void) {
+export function createNoteCache(clearBoard: (id: string, mode: "evict" | "discard") => void) {
   const entries = new Map<string, Entry>();
 
   function getCachedNote(id: string) {
@@ -47,13 +47,19 @@ export function createNoteCache(clearBoard: (id: string) => void) {
     return entry.note;
   }
 
+  function drop(id: string) {
+    const entry = entries.get(id);
+    entries.delete(id);
+    if (entry?.note.kind === "kanban") clearBoard(id, "evict");
+  }
+
   // Writes, not reads, promote an entry. Replacing a snapshot also discards its pending read.
   function store(id: string, entry: Entry) {
     entries.delete(id);
     entries.set(id, entry);
     if (entries.size > CAPACITY) {
       const oldest = entries.keys().next().value;
-      if (oldest !== undefined) entries.delete(oldest);
+      if (oldest !== undefined) drop(oldest);
     }
   }
 
@@ -76,10 +82,10 @@ export function createNoteCache(clearBoard: (id: string) => void) {
     store(id, { note: next, readDoc });
   }
 
-  function evictNote(id: string) {
+  function evictNote(id: string, mode: "evict" | "discard" = "evict") {
     entries.delete(id);
-    clearBoard(id);
-    for (const key of entries.keys()) if (key.startsWith(`${id}/`)) entries.delete(key);
+    clearBoard(id, mode);
+    for (const key of entries.keys()) if (key.startsWith(`${id}/`)) drop(key);
   }
 
   return { getCachedNote, cacheNote, patchCache, evictNote };

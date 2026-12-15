@@ -1,3 +1,4 @@
+import type { useDatabaseDraft } from "../database-events";
 import { toast } from "sonner";
 import { saveBlobFile } from "@/lib/local-url";
 import { useState } from "react";
@@ -116,6 +117,7 @@ type Props = {
   lock: () => void;
   status: string;
   error?: string;
+  recovery?: ReturnType<typeof useDatabaseDraft>["recovery"];
   reload: () => void;
   retry: () => void;
 };
@@ -137,6 +139,7 @@ export function Header({
   lock,
   status,
   error,
+  recovery,
   reload,
   retry,
 }: Props) {
@@ -293,13 +296,21 @@ export function Header({
           }}
         />
       </div>
-      {error && (
+      {recovery ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2">
+          <span className="db-danger">{dt("unavailable")} · {t("notes.save.error")}</span>
+          {recovery.map(({ label, onClick, disabled, destructive }) => (
+            <button key={label} type="button" className={destructive ? "db-danger" : undefined} style={{ whiteSpace: "normal" }}
+              disabled={disabled} onClick={onClick}>{label}</button>
+          ))}
+        </div>
+      ) : error && (
         <div className="db-line db-danger" role="alert">
           {error}
           <button onClick={retry}>{dt("retry")}</button>
           <button
             onClick={() => {
-              if (confirm(dt("reloadWarning"))) reload();
+              if (window.confirm(dt("reloadWarning"))) reload();
             }}
           >
             {dt("reload")}

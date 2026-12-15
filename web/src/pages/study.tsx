@@ -716,7 +716,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       if (e.defaultPrevented || e.isComposing) return;
       if (rootRef.current?.closest("[inert]")) return;
       if (rootRef.current?.closest(".notes-split.is-multi .note-pane:not(.is-focus)")) return;
-      if (document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"]), [role="menu"]:not([data-state="closed"])')) return;
+      if (document.querySelector('dialog[open], [role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"]), [role="menu"]:not([data-state="closed"])')) return;
       const t = e.target instanceof Element ? e.target : document.activeElement;
       if (t?.closest("input, textarea, select, [contenteditable], [data-agent-panel], [data-minimi-chat], .cm-editor, .excalidraw")) return;
       if ((e.key === " " || e.key === "Enter") && t?.closest("button, a[href]")) return;

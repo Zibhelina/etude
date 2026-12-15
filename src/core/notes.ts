@@ -6,6 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { isTextFile } from "./text-files.ts";
 export { isTextFile, TEXT_FILE_EXTENSIONS } from "./text-files.ts";
 import type { Db } from "./db.ts";
+import { planMedia } from "./engine-media.ts";
 import { ensureNotesSchema } from "./notes-schema.ts";
 export { NOTES_SCHEMA } from "./notes-schema.ts";
 import { EtudeError, deckIcon } from "./errors.ts";
@@ -94,7 +95,7 @@ export function checkScene(v: unknown): CanvasScene {
   const json = JSON.stringify(o);
   if (Buffer.byteLength(json) > MAX_DOC_BYTES) throw new EtudeError("that canvas is too big (5 MB at most; pictures go in the media, not inline)", 413);
   if (!Array.isArray(o.elements) || o.elements.some((e) => !e || typeof e !== "object" || typeof (e as any).type !== "string" || typeof (e as any).id !== "string")) throw new EtudeError("a canvas's elements must be a list of Excalidraw elements");
-  const files: CanvasScene["files"] = {};
+  const files: CanvasScene["files"] = Object.create(null);
   if (o.files != null) {
     if (typeof o.files !== "object" || Array.isArray(o.files)) throw new EtudeError("a canvas's files must be an object");
     for (const [id, f] of Object.entries(o.files as Record<string, any>)) {
@@ -109,7 +110,12 @@ export function checkScene(v: unknown): CanvasScene {
   if (typeof a.gridSize === "number" && a.gridSize > 0 && a.gridSize < 1000) appState.gridSize = a.gridSize;
   if (typeof a.gridModeEnabled === "boolean") appState.gridModeEnabled = a.gridModeEnabled;
   const elements = (o.elements as Record<string, unknown>[]).filter((e) => !e.isDeleted);
-  return { type: "excalidraw", version: 2, elements: JSON.parse(JSON.stringify(elements)), appState, files };
+  for (const { type, fileId } of elements) {
+    if (type !== "image" || fileId == null || fileId === "") continue;
+    if (typeof fileId !== "string") throw new EtudeError("canvas image fileId must be text");
+    if (!Object.hasOwn(files, fileId)) throw new EtudeError(`canvas image references missing file "${fileId.slice(0, 40)}"`);
+  }
+  return { type: "excalidraw", version: 2, elements: JSON.parse(JSON.stringify(elements)), appState, files: { ...files } };
 }
 
 /** A canvas's words (its text elements), for search and previews. */
@@ -139,17 +145,26 @@ export function sceneToExcalidraw(s: CanvasScene, read: (media: string) => Uint8
 export function sceneFromExcalidraw(raw: unknown, store: (name: string, data: Uint8Array) => { file: string }): CanvasScene {
   const o = (typeof raw === "string" ? JSON.parse(raw) : raw) as Record<string, any>;
   if (!o || typeof o !== "object" || !Array.isArray(o.elements)) throw new EtudeError("that isn't an Excalidraw drawing (no elements)");
-  const files: Record<string, any> = {};
+  if (o.files != null && (typeof o.files !== "object" || Array.isArray(o.files))) throw new EtudeError("a canvas's files must be an object");
+  const files: Record<string, unknown> = Object.create(null);
+  const pictures = new Map<string, { name: string; data: Uint8Array }>();
   for (const [id, f] of Object.entries((o.files ?? {}) as Record<string, any>)) {
     if (typeof f?.media === "string") files[id] = f;
     const m = /^data:([\w/+.-]+);base64,(.*)$/s.exec(String(f?.dataURL ?? ""));
     if (!m) continue;
     const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg", "image/avif": "avif", "image/bmp": "bmp" } as Record<string, string>)[m[1]];
     if (!ext) continue;
-    const stored = store(`${id.slice(0, 24)}.${ext}`, Buffer.from(m[2], "base64"));
-    files[id] = { mimeType: m[1], media: stored.file, created: f.created };
+    const name = `${id.slice(0, 24)}.${ext}`;
+    const data = Buffer.from(m[2], "base64");
+    const { file } = planMedia(name, data);
+    pictures.set(file, { name, data });
+    files[id] = { mimeType: m[1], media: file, created: f.created };
   }
-  return checkScene({ elements: o.elements, appState: o.appState ?? {}, files });
+  const scene = checkScene({ elements: o.elements, appState: o.appState ?? {}, files });
+  for (const [file, { name, data }] of pictures) {
+    if (store(name, data).file !== file) throw new EtudeError("canvas picture did not match the planned media file");
+  }
+  return scene;
 }
 
 /** A page's look. Every field is optional; a missing one is the default (no cover, normal width, the app font, normal size). */
@@ -323,6 +338,11 @@ function nextRevision(previous: string): string {
   return new Date(last >= time ? last + 1 : time).toISOString();
 }
 
+// Bulk writes advance the same ISO token in SQLite without loading each previous body.
+const BUMP_REVISION = "strftime('%Y-%m-%dT%H:%M:%fZ', notes.updated, '+0.001 seconds')";
+const CONTENT_CHANGED = ["kind", "title", "icon", "look", "doc", "scene", "file", "text", "archived"]
+  .map((key) => `notes.${key} IS NOT excluded.${key}`).join(" OR ");
+
 function emptyPage(doc: DocNode): boolean {
   return (doc.content ?? []).every((b) => b.type === "paragraph" &&
     (b.content ?? []).every((n) => n.type === "hardBreak" || (n.type === "text" && !n.text?.trim())));
@@ -353,6 +373,17 @@ function checkKind(k: unknown): NoteKind {
   if (k === "database") return "database";
   throw new EtudeError('a note is a "page", a "folder", a "canvas", a "pdf", a "file", a "web", a "kanban" or a "database"');
 }
+function checkKindChange(from: NoteKind, to: NoteKind, empty: boolean) {
+  if (from === to) return;
+  if ((from === "database") !== (to === "database")) throw new EtudeError("a database stays a database");
+  if ((from === "canvas") !== (to === "canvas")) throw new EtudeError("a canvas stays a canvas");
+  if ((from === "pdf") !== (to === "pdf")) throw new EtudeError("a PDF note stays a PDF");
+  if ((from === "file") !== (to === "file")) throw new EtudeError("a file stays a file");
+  if ((from === "web") !== (to === "web")) throw new EtudeError("a web file stays a web file");
+  if ((from === "kanban") !== (to === "kanban")) throw new EtudeError("a kanban board stays a kanban board");
+  if (to === "folder" && !empty) throw new EtudeError("only an empty page can become a folder");
+}
+
 const kindOf = (k: unknown): NoteKind => (k === "folder" ? "folder" : k === "canvas" ? "canvas" : k === "pdf" ? "pdf" : k === "file" ? "file" : k === "web" ? "web" : k === "kanban" ? "kanban" : k === "database" ? "database" : "page");
 /** Notes whose body is text kept exactly as written: a file (code, LaTeX) and a web file (its HTML). */
 const hasContent = (k: NoteKind) => k === "file" || k === "web";
@@ -370,6 +401,8 @@ function checkContent(v: unknown): string {
   if (v.includes("\u0000")) throw new EtudeError("that looks like a binary file; files hold text (code, LaTeX, notes)");
   return v;
 }
+const SUMMARY_COLUMNS = "id, kind, parent_id, title, icon, look, position, archived, created, updated, pinned, opened, text";
+
 const row = (r: any): NoteSummary => ({
   id: r.id,
   kind: kindOf(r.kind),
@@ -420,15 +453,15 @@ export class Notes {
   }
 
   /** Every page, in tree order (parents before children, siblings by position). */
-  list(opts: { archived?: boolean } = {}): NoteSummary[] {
+  list(opts: { archived?: boolean; kind?: "database" } = {}): NoteSummary[] {
     const rows = this.db.all(
       `SELECT n.id, n.kind, n.parent_id, n.title, n.icon, n.look, n.position, n.archived, n.created, n.updated, n.pinned, n.opened,
               (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.archived = 0) AS children, (trim(n.text) = '') AS empty,
               CASE WHEN n.kind = 'page' AND trim(n.text) = '' THEN n.doc END AS blank_doc
-         FROM notes n WHERE n.archived = ? ORDER BY n.position, n.created`,
+         FROM notes n WHERE n.archived = ?${opts.kind ? " AND n.kind = 'database'" : ""} ORDER BY n.position, n.created`,
       opts.archived ? 1 : 0,
     ).map((r) => r.blank_doc ? { ...row(r), empty: emptyPage(JSON.parse(r.blank_doc)) } : row(r));
-    this.annotate(rows, null);
+    this.annotate(rows, opts.kind ? undefined : null);
     if (opts.archived) return rows;
     const by = new Map<string | null, NoteSummary[]>();
     const ids = new Set(rows.map((r) => r.id));
@@ -486,33 +519,30 @@ export class Notes {
 
   /** Pins a page (or canvas, PDF, file, folder) to the start page. Pinning it again keeps its place. */
   pin(id: string): NoteSummary {
-    this.get(id);
     this.db.run("UPDATE notes SET pinned = ? WHERE id = ? AND pinned IS NULL", now(), id);
     return this.summary(id);
   }
 
   unpin(id: string): NoteSummary {
-    this.get(id);
     this.db.run("UPDATE notes SET pinned = NULL WHERE id = ?", id);
     return this.summary(id);
   }
 
   /** The pinned pages in the order they were pinned. Archived ones are left out (their pin comes back with them). */
   pinnedList(): NoteSummary[] {
-    return this.annotate(this.db.all("SELECT * FROM notes WHERE pinned IS NOT NULL AND archived = 0 ORDER BY pinned, created").map(row));
+    return this.annotate(this.db.all(`SELECT ${SUMMARY_COLUMNS} FROM notes WHERE pinned IS NOT NULL AND archived = 0 ORDER BY pinned, created`).map(row));
   }
 
   /** Marks that the app opened it, for the start page's Jump back in. Folders don't count; nothing else changes (not even its updated time). */
   markOpened(id: string): NoteSummary {
-    const n = this.get(id);
-    if (n.kind !== "folder") this.db.run("UPDATE notes SET opened = ? WHERE id = ?", now(), id);
+    this.db.run("UPDATE notes SET opened = ? WHERE id = ? AND kind != 'folder'", now(), id);
     return this.summary(id);
   }
 
   /** What was opened last, newest first (folders and archived ones left out). */
   recent(limit = 10): NoteSummary[] {
     const n = Math.max(1, Math.min(200, Math.floor(Number(limit) || 10)));
-    return this.annotate(this.db.all("SELECT * FROM notes WHERE opened IS NOT NULL AND archived = 0 AND kind != 'folder' ORDER BY opened DESC, id LIMIT ?", n).map(row));
+    return this.annotate(this.db.all(`SELECT ${SUMMARY_COLUMNS} FROM notes WHERE opened IS NOT NULL AND archived = 0 AND kind != 'folder' ORDER BY opened DESC, id LIMIT ?`, n).map(row));
   }
 
   /**
@@ -560,7 +590,8 @@ export class Notes {
   }
 
   private summary(id: string): NoteSummary {
-    const r = this.db.get("SELECT n.*, (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.archived = 0) AS children FROM notes n WHERE n.id = ?", id);
+    const r = this.db.get(`SELECT ${SUMMARY_COLUMNS}, (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.archived = 0) AS children FROM notes n WHERE n.id = ?`, id);
+    if (!r) throw new EtudeError(`no note "${id}"`, 404);
     return this.annotate([row(r)])[0];
   }
 
@@ -661,18 +692,12 @@ export class Notes {
       if (typeof patch.base === "string" && (patch.doc !== undefined || patch.scene !== undefined || patch.content !== undefined || patch.board !== undefined || patch.database !== undefined) && patch.base !== cur.updated) {
         throw Object.assign(new EtudeError("this page was changed somewhere else since it was opened", 409), { code: "changed" });
       }
-      if (patch.kind !== undefined && (cur.kind === "database") !== (patch.kind === "database")) throw new EtudeError("a database stays a database");
       if (patch.database !== undefined && cur.kind !== "database") throw new EtudeError("only a database has rows");
       if (patch.doc !== undefined && cur.kind === "database") throw new EtudeError("a database holds its pages in rows");
       if (patch.scene !== undefined && cur.kind !== "canvas") throw new EtudeError("only a canvas has a scene");
       if (patch.doc !== undefined && cur.kind === "canvas") throw new EtudeError("a canvas has a scene, not a doc");
-      if (patch.kind !== undefined && (cur.kind === "canvas") !== (patch.kind === "canvas")) throw new EtudeError("a canvas stays a canvas");
-      if (patch.kind !== undefined && (cur.kind === "pdf") !== (patch.kind === "pdf")) throw new EtudeError("a PDF note stays a PDF");
       if (patch.doc !== undefined && cur.kind === "pdf") throw new EtudeError("a PDF note is its file; it has no body of its own");
-      if (patch.kind !== undefined && (cur.kind === "file") !== (patch.kind === "file")) throw new EtudeError("a file stays a file");
-      if (patch.kind !== undefined && (cur.kind === "web") !== (patch.kind === "web")) throw new EtudeError("a web file stays a web file");
       if (patch.content !== undefined && !hasContent(cur.kind)) throw new EtudeError("only a file or a web file has content");
-      if (patch.kind !== undefined && (cur.kind === "kanban") !== (patch.kind === "kanban")) throw new EtudeError("a kanban board stays a kanban board");
       if (patch.board !== undefined && cur.kind !== "kanban") throw new EtudeError("only a kanban board has a board");
       if (patch.doc !== undefined && cur.kind === "kanban") throw new EtudeError("a kanban board has a board (columns and cards), not a doc");
       if (patch.doc !== undefined && cur.kind === "file") throw new EtudeError("a file has text content, not a doc");
@@ -681,8 +706,7 @@ export class Notes {
       const vals: any[] = [];
       if (patch.kind !== undefined) {
         const kind = checkKind(patch.kind);
-        // A page becomes a folder only when there's nothing written in it, so nothing gets hidden.
-        if (kind === "folder" && cur.kind === "page" && (!cur.empty || patch.doc !== undefined)) throw new EtudeError("only an empty page can become a folder");
+        checkKindChange(cur.kind, kind, !!cur.empty && patch.doc === undefined);
         if (kind !== cur.kind) sets.push("kind = ?"), vals.push(kind);
       }
       if (patch.doc !== undefined && (patch.kind ?? cur.kind) === "folder") throw new EtudeError("a folder holds pages; it has no body of its own");
@@ -760,7 +784,11 @@ export class Notes {
       const n = this.get(id);
       const ids = [id, ...this.descendants(id)];
       this.guard(ids, "archive");
-      for (const x of ids) this.db.run("UPDATE notes SET archived = ? WHERE id = ?", archived ? 1 : 0, x);
+      const time = now();
+      for (const x of ids) this.db.run(
+        `UPDATE notes SET archived = ?, updated = max(?, coalesce(${BUMP_REVISION}, ?)) WHERE id = ? AND archived != ?`,
+        Number(archived), time, time, x, Number(archived),
+      );
       // Back from the archive under a parent that's still archived: it comes back at the top level.
       if (!archived && n.parentId && this.db.get("SELECT archived FROM notes WHERE id = ?", n.parentId)?.archived) this.db.run("UPDATE notes SET parent_id = NULL WHERE id = ?", id);
       return { ids, archived };
@@ -811,7 +839,7 @@ export class Notes {
     if (!words.length) return [];
     const like = (w: string) => `%${w.replace(/[\\%_]/g, "\\$&")}%`;
     const cond = words.map(() => "(lower(title) LIKE ? ESCAPE '\\' OR lower(text) LIKE ? ESCAPE '\\')").join(" AND ");
-    const rows = this.db.all(`SELECT id, kind, parent_id, title, icon, look, position, archived, created, updated, pinned, opened, text FROM notes WHERE archived = 0 AND kind != 'folder' AND ${cond}`, ...words.flatMap((w) => [like(w), like(w)]));
+    const rows = this.db.all(`SELECT ${SUMMARY_COLUMNS} FROM notes WHERE archived = 0 AND kind != 'folder' AND ${cond}`, ...words.flatMap((w) => [like(w), like(w)]));
     const score = (r: any) => words.filter((w) => r.title.toLowerCase().includes(w)).length;
     return this.annotate(
       rows
@@ -853,7 +881,7 @@ export class Notes {
         const database = JSON.parse(r.scene) as DatabaseDoc;
         const docs = databaseDocs(database);
         if (resolveLinks(docs, (t) => (t.toLowerCase() === title.toLowerCase() ? id : null))) {
-          this.db.run("UPDATE notes SET scene = ?, updated = ? WHERE id = ?", JSON.stringify(database), now(), from_id);
+          this.db.run("UPDATE notes SET scene = ?, updated = ? WHERE id = ?", JSON.stringify(database), nextRevision(r.updated), from_id);
           this.writeLinks(from_id, docs);
         }
         continue;
@@ -1090,31 +1118,67 @@ export class Notes {
   }
 
   /**
-   * Writes a note as Sync's registers hold it, from another device of the same account: its place, pin and stamps as
-   * they came, checked like any input, with its search text and links worked out here. When this device last opened
-   * it stays this device's. A body that fails the checks leaves the note as it was and returns false.
+   * Projects a validated note from Sync. Search text, links, revision bumps and last-opened time stay local.
+   * A body that fails the checks leaves the note as it was and returns false.
    */
-  writeFromSync(id: string, r: Record<string, any>): boolean {
+  writeFromSync(id: string, r: Record<string, any>, onInvalid?: (reason: string) => void): boolean {
     let cols: Record<string, string | number | null>, links: DocNode;
     try {
-      const kind = checkKind(r.kind ?? "page");
-      const doc = kind === "page" && r.doc != null ? checkDoc(typeof r.doc === "string" ? JSON.parse(r.doc) : r.doc) : { type: "doc", content: [] };
+      const prior = this.db.get<{ kind: NoteKind; created: string }>("SELECT kind, created FROM notes WHERE id=?", id);
+      if (prior && prior.kind !== "page" && r.kind == null) throw new EtudeError(`missing kind for ${prior.kind} note`);
+      let kind = checkKind(r.kind);
+      // Kind and document merge independently. A concurrent document wins over an empty-folder conversion.
+      const doc = (kind === "page" || kind === "folder") && r.doc !== undefined
+        ? checkDoc(typeof r.doc === "string" ? JSON.parse(r.doc) : r.doc) : { type: "doc", content: [] };
+      if (kind === "folder" && !emptyPage(doc)) kind = "page";
+      if (prior && kind !== prior.kind) {
+        const empty = prior.kind === "page" && kind === "folder" && emptyPage(JSON.parse(this.db.get("SELECT doc FROM notes WHERE id=?", id)!.doc));
+        checkKindChange(prior.kind, kind, empty);
+      }
+      const body = kind === "page" ? "doc" : hasContent(kind) ? "text" :
+        kind === "canvas" || kind === "kanban" || kind === "database" ? "scene" : null;
+      // A removed field is absent from the assembled row, but still has a register.
+      const missing = body && r[body] == null;
+      if (missing && (Object.hasOwn(r, body) ||
+          (this.db.get("SELECT 1 FROM sqlite_master WHERE name='sync_registers'") &&
+           this.db.get("SELECT 1 FROM sync_registers WHERE tbl='notes' AND key=? AND field=?", id, "/" + body)))) {
+        throw new EtudeError(`missing ${kind} body (${body})`);
+      }
       const raw = typeof r.scene === "string" ? JSON.parse(r.scene) : r.scene;
-      const scene = kind === "canvas" ? (raw == null ? emptyScene() : checkScene(raw)) : null;
-      const board = kind === "kanban" ? (raw == null ? emptyBoard() : checkBoard(raw, checkDoc)) : null;
+      const scene = kind === "canvas" ? (raw === undefined ? emptyScene() : checkScene(raw)) : null;
+      const board = kind === "kanban" ? (raw === undefined ? emptyBoard() : checkBoard(raw, checkDoc)) : null;
       if (kind === "database" && r.databaseRelations) projectRelations(raw, r.databaseRelations);
       const database = kind === "database" ? checkDatabase(raw, checkDoc) : null;
       const content = hasContent(kind) ? checkContent(r.text ?? "") : null;
       const file = kind === "pdf" ? checkPdfFile(r.file) : null;
       const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : database ? databaseText(database, docText) : docText(doc as DocNode);
       const stamp = (v: unknown) => (typeof v === "string" && v ? v : now());
-      cols = { kind, parent_id: typeof r.parent_id === "string" && r.parent_id !== id ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
+      cols = { kind, parent_id: typeof r.parent_id === "string" && r.parent_id !== id ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene || board || database ? JSON.stringify(scene ?? board ?? database) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created ?? prior?.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
+      if (missing && prior) {
+        // Replaying a bodyless legacy record is a no-op only while its metadata is unchanged.
+        // Never replace a body from the local row with a freshly generated default.
+        const keys = Object.keys(cols).filter(k => k !== "updated" && k !== "scene" && k !== "doc" && k !== "text");
+        const old = this.db.get(`SELECT ${keys.join(",")} FROM notes WHERE id=?`, id)!;
+        if (keys.every(k => old[k] === cols[k])) return true;
+        throw new EtudeError(`missing ${kind} body (${body})`);
+      }
       links = board ? boardDocs(board) : database ? databaseDocs(database) : (doc as DocNode);
-    } catch {
+    } catch (error) {
+      onInvalid?.(error instanceof EtudeError ? error.message : "invalid note data");
       return false;
     }
     const names = Object.keys(cols);
-    this.db.run(`INSERT INTO notes (id, ${names.join(", ")}) VALUES (?, ${names.map(() => "?").join(", ")}) ON CONFLICT(id) DO UPDATE SET ${names.map((k) => `${k} = excluded.${k}`).join(", ")}`, id, ...Object.values(cols));
+    // A winning register can carry an older clock. Keep the bump local under muted capture,
+    // and never reset it to the wire timestamp on a later replay of the same content.
+    const updates = names.filter((k) => k !== "updated").map((k) => `${k} = excluded.${k}`);
+    this.db.run(
+      `INSERT INTO notes (id, ${names.join(", ")}) VALUES (?, ${names.map(() => "?").join(", ")})
+       ON CONFLICT(id) DO UPDATE SET ${updates.join(", ")}, updated = CASE
+         WHEN NOT (${CONTENT_CHANGED}) THEN notes.updated
+         WHEN excluded.updated > notes.updated THEN excluded.updated
+         ELSE coalesce(${BUMP_REVISION}, ?) END`,
+      id, ...Object.values(cols), now(),
+    );
     this.writeLinks(id, links);
     return true;
   }

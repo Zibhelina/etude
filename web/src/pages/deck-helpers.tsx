@@ -1,5 +1,6 @@
 // Shared Library helpers and dialogs used by both desktop (`decks.tsx`) and phone (`phone-decks.tsx`) views,
 // kept separate to avoid a circular dependency between those modules.
+import { Action, Field } from "@/components/ui/workspace";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { FolderPlus, Plus, Upload } from "lucide-react";
 import { navigate } from "@/lib/router";
@@ -8,7 +9,6 @@ import "./deck-entry.css";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Mark } from "@/components/phone-shell";
 import { api, type DeckNode, type InstalledCourseInfo, type LibraryStats, type Stats } from "@/lib/api";
 import { pickImportFiles } from "@/components/anki-import-button";
@@ -180,12 +180,12 @@ export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; o
         <DialogHeader><DialogTitle>{tr("decks.common.newDeck")}</DialogTitle></DialogHeader>
         <label className="grid gap-2 text-sm font-medium">
           {tr("decks.newDialog.namePlaceholder")}
-          <Input autoFocus value={name} disabled={busy} aria-invalid={!!error} onChange={(e) => { setName(e.target.value); setError(""); }}
+          <Field autoFocus value={name} disabled={busy} aria-invalid={!!error} onChange={(e) => { setName(e.target.value); setError(""); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.repeat) void create(); }} />
         </label>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <DialogFooter>
-          <Button onClick={create} disabled={busy || !name.trim()}>{tr("decks.common.create")}</Button>
+          <Action onClick={create} disabled={busy || !name.trim()}>{tr("decks.common.create")}</Action>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -200,7 +200,7 @@ export function ImportButton({ onDone, phone }: { onDone(): void; phone?: boolea
       <button onClick={pick} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border bg-card text-[15px] active:bg-accent"><Upload className="size-4" />{tr("decks.common.importFile")}</button>
     );
   return (
-    <Button variant="outline" size="sm" className="gap-1.5" onClick={pick}><Upload className="size-4" />{tr("decks.common.import")}</Button>
+    <Action variant="outline" onClick={pick}><Upload className="size-4" />{tr("decks.common.import")}</Action>
   );
 }
 

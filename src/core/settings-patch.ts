@@ -11,16 +11,21 @@ interface SettingPaths {
 }
 
 export function createSettingsPatch(current: Settings, { deepGet, deepSet, deepDelete }: SettingPaths) {
-  // Dotted edits materialize whole branches for the engine, including the four mergeable groups.
-  const patch: SettingsPatch<"complete"> = {};
+  const patch: SettingsPatch = {};
 
   // A setting's presence triggers validation. Only copy a branch on its first nested edit.
   function prepare(path: string, operation: "set" | "reset") {
     const keys = path.split(".");
     const top = keys[0];
     if (operation === "set") checkSettingKey(top);
-    if (keys.length > 1 && !Object.hasOwn(patch, top) && Object.hasOwn(current, top)) {
-      deepSet(patch, top, structuredClone(deepGet(current, top)));
+    // Copy only the unit the engine replaces, e.g. ai.feedback for ai.feedback.model.
+    const depth = ["ai", "market", "onboarding", "privacy"].includes(top) ? 2 : 1;
+    if (keys.length > depth) {
+      const branch = keys.slice(0, depth).join(".");
+      const existing = deepGet(current, branch);
+      if (existing !== undefined && deepGet(patch, branch) === undefined) {
+        deepSet(patch, branch, structuredClone(existing));
+      }
     }
     return keys.slice(0, -1).join(".");
   }
@@ -37,7 +42,12 @@ export function createSettingsPatch(current: Settings, { deepGet, deepSet, deepD
 
   function reset(path: string, defaults: Settings) {
     prepare(path, "reset");
-    const def = deepGet(defaults, path);
+    // ai is merged. Omitting its optional URL would retain the previous server.
+    const def = path === "ai.localUrl" ? "" : deepGet(defaults, path);
+    if (path === "ai" && current.ai.localUrl !== undefined) {
+      patch.ai = { ...structuredClone(defaults.ai), localUrl: "" };
+      return;
+    }
     if (def !== undefined) deepSet(patch, path, structuredClone(def));
     else if (!deepDelete(patch, path)) throw new EtudeError(`no setting "${path}"`, 404);
   }

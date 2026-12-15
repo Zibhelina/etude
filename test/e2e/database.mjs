@@ -179,7 +179,7 @@ const browser = await chromium.launch({
 });
 const get = () => call("notes/" + data.id);
 async function run(theme, width, height, tag) {
-  await call("settings", { theme, "onboarding.done": true }, "PATCH");
+  await call("settings", { theme, onboarding: { done: true } }, "PATCH");
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1000, deviceScaleFactor: 1, locale: "en-US" });
   const p = await ctx.newPage();
   p.setDefaultTimeout(5500);
@@ -292,7 +292,9 @@ async function exercise({ p, tab, shot, root, url, width }) {
   const preview = async (mode) => {
     await root.locator('.db-tools [title="View settings"]').click();
     await p.locator('.db-pop [role=combobox][aria-label="Preview"]').click();
-    await p.getByRole("option", { name: mode === "cover" ? "Page cover" : "Page content", exact: true }).click();
+    const choices = p.locator('[data-ui="choices"]');
+    await choices.getByRole("option", { name: mode === "cover" ? "Cover" : "Content", exact: true }).click();
+    await choices.waitFor({ state: "hidden" });
     await p.keyboard.press("Escape");
     await saved();
   };
@@ -555,6 +557,11 @@ async function editing(p, url, root, ctx) {
   await actions.getByText("Set as default", { exact: true }).click();
   await templates.locator(".db-line").first().getByText("Default", { exact: true }).waitFor();
   await p.keyboard.press("Escape");
+  // The optimistic marker can appear before both template edits reach storage.
+  await p.waitForFunction(async (id) => {
+    const { database } = await (await fetch(`/api/notes/${id}`)).json();
+    return database.templates.length === 1 && database.templates[0].isDefault;
+  }, id, { polling: 150, timeout: 5000 });
   assert.deepEqual((await read()).templates.map((item) => item.isDefault), [true]);
   await root.locator(".db-heading").getByTitle("More actions").click();
   await p.locator(".db-pop").getByText("Lock database").click();
@@ -728,7 +735,7 @@ async function browserStorage() {
         },
         { path, body, method }
       );
-    await request("settings", { "onboarding.done": true, theme: "midnight" }, "PATCH");
+    await request("settings", { onboarding: { done: true }, theme: "midnight" }, "PATCH");
     const db = await request("notes", { kind: "database", title: "Experiments", template: "habit" });
     await request("notes/" + db.id + "/database/rows", { props: { title: "First trial", score: 15, baseline: 4 } });
     await p.goto(base + "/notes?id=" + db.id);

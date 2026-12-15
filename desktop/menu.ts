@@ -35,7 +35,11 @@ export function installMenu(i18n: DesktopI18n, windows: WindowManager, getEngine
     const wc = front()?.webContents;
     if (!wc) return;
     if (!whole && getEngine()?.contains(wc.getURL())) {
-      const done = await wc.executeJavaScript(`globalThis.etudePaneZoom ? globalThis.etudePaneZoom(${by}) : false`).catch(() => false);
+      const done = await wc.executeJavaScript(`
+        document.activeElement?.closest("[data-terminal]")
+          ? !document.activeElement.dispatchEvent(new CustomEvent("etude:terminal-zoom", { detail: ${by}, bubbles: true, cancelable: true }))
+          : globalThis.etudePaneZoom ? globalThis.etudePaneZoom(${by}) : false
+      `).catch(() => false);
       if (done === true) return;
     }
     const { zoomFactor } = windows;

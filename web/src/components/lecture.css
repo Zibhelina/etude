@@ -1,0 +1,49 @@
+.lecture-split, .lecture-dock {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.lecture-split {
+  color: var(--muted-foreground);
+  gap: 0;
+}
+.lecture-split button, .lecture-dock button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lecture-split button { padding-inline: 5px; min-height: 28px; }
+.lecture-split button + button { padding-inline: 3px; }
+.lecture-split button:is(:hover,:focus-visible,[data-state=open]) { color: var(--foreground); }
+.lecture-split button:hover, .lecture-dock button:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.lecture-split button:focus-visible, .lecture-dock button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.lecture-dock {
+  position: fixed;
+  z-index: 45;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(420px, 94vw);
+  padding: 6px 8px 6px 14px;
+  gap: 10px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #0002;
+}
+.lecture-dock > svg { flex: none; }
+.lecture-dock button:last-child { background: var(--accent); }
+.lecture-dock [role=status] { padding: 6px; overflow-wrap: anywhere; }
+html[data-device=phone] .lecture-dock { bottom: calc(88px + env(safe-area-inset-bottom)); }
+@media (pointer: coarse) { .lecture-split button, .lecture-dock button { min-height: 36px; min-width: 30px; } }

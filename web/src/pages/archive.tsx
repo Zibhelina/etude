@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Archive, ArchiveRestore, ArrowDownUp, Check, ChevronRight, ListChecks, MoreHorizontal, SearchCode, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, type ArchivedDeck, type DeckNode } from "@/lib/api";
+import { jsonFetch } from "@/lib/http";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { usePhone } from "@/lib/phone";
@@ -62,6 +63,7 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
   const { t } = useI18n();
   const phone = usePhone();
   const [list, setList] = useState<ArchivedDeck[] | null>(null);
+  const [count, setCount] = useState<number>();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>(() => (localStorage.getItem("etude.archiveSort") as Sort) || "recent");
   const [open, setOpen] = useState<string | null>(null);
@@ -73,12 +75,22 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
 
   const rootRef = useRef<HTMLDivElement>(null);
   const loadVersion = useRef(0);
+  // Undo callbacks can outlive the expanded section or the entire page.
+  const mode = useRef<boolean | null>(null);
   const reload = async () => {
+    if (mode.current === null) return;
     const version = ++loadVersion.current;
     setLoadError(null);
     try {
+      if (!mode.current) {
+        const { res, data } = await jsonFetch<{ count: number }>("GET", "/api/decks/archive-count");
+        if (!res.ok || !data) throw new Error(t("error.requestFailed", { status: res.status }));
+        if (version === loadVersion.current) setCount(data.count);
+        return;
+      }
       const decks = await api.archive();
       if (version !== loadVersion.current) return;
+      setCount(decks.length);
       setList(decks);
       // A partial bulk delete or a restore in another window can shrink the confirmation.
       const byName = new Map(decks.map((d) => [d.name, d]));
@@ -96,11 +108,13 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
     }
   };
   useEffect(() => {
+    mode.current = expanded;
+    if (!expanded) setList(null);
     reload();
     const onFocus = () => reload();
     window.addEventListener("focus", onFocus);
-    return () => { loadVersion.current++; window.removeEventListener("focus", onFocus); };
-  }, [decks]);
+    return () => { mode.current = null; loadVersion.current++; window.removeEventListener("focus", onFocus); };
+  }, [decks, expanded]);
   useEffect(() => {
     if (initiallyOpen) setExpanded(true);
   }, [initiallyOpen]);
@@ -204,8 +218,7 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
     return () => window.removeEventListener("keydown", onKey);
   }, [open, selecting, deleting]);
 
-  if (hideIfEmpty && !expanded && !loadError && !list?.length) return null;
-  const count = list?.length;
+  if (hideIfEmpty && !expanded && !loadError && !count) return null;
   return (
     <div ref={rootRef} className={cn("archive-root", className, selecting && "pb-28")}>
       <div className="flex items-center gap-1 border-t border-[var(--et-hairline)] pt-2">
@@ -220,7 +233,7 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
             {t("decks.common.archive")}
           </ListRow>
         </div>
-        {expanded && !!count && (
+        {expanded && !!list?.length && (
           <div className="archive-tools flex items-center gap-1">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { toast } from "sonner";
 import { RotateCw } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
+import { DatabaseWorkbenchActive } from "@/editor/database";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { fmtFixedPercent, t as tr, useI18n } from "@/lib/i18n";
 import { api, isFsId, type Note, type NoteLook, type NoteSummary } from "@/lib/api";
@@ -298,6 +299,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
     [ctx.startList, ctx.navigation.pick, ctx.actions.setPinned, pane],
   );
   return (
+    <DatabaseWorkbenchActive.Provider value={workbenchActive}>
     <PaneIdCtx.Provider value={pane}>
     <NoteDrawerCtx.Provider value={drawer}>
     <NoteTabsCtx.Provider value={strip}>
@@ -448,6 +450,10 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
             />
           ) : shown ? (
             <PageView
+              flushLecture={async () => {
+                const saved = await saver.flush();
+                if (!saved.ok || saver.has(shown.id)) throw new Error(tr("notes.lecture.pending"));
+              }}
               key={shown.id}
               editorRef={edRef}
               note={shown}
@@ -514,5 +520,6 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
     </NoteTabsCtx.Provider>
     </NoteDrawerCtx.Provider>
     </PaneIdCtx.Provider>
+    </DatabaseWorkbenchActive.Provider>
   );
 });

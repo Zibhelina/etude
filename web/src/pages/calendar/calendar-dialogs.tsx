@@ -1,10 +1,9 @@
 // Compact supporting dialogs: create/edit calendar, subscribe to .ics/webcal URL,
 // recurring drag/resize scope prompt, and delete calendar confirmation.
+import { Action, Field } from "@/components/ui/workspace";
 import { useEffect, useState } from "react";
 import { Check, Globe } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { CalendarEditScope, CalendarInfo } from "@/lib/api";
@@ -81,13 +80,12 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
         <form onSubmit={(e) => void handleSubmit(e)} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cal-form-name" className="text-xs text-muted-foreground">Name</Label>
-            <Input
+            <Field
               id="cal-form-name"
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Classes, Work, Study"
-              className="h-9 text-sm"
             />
           </div>
 
@@ -113,12 +111,11 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cal-form-desc" className="text-xs text-muted-foreground">Description (optional)</Label>
-            <Input
+            <Field
               id="cal-form-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Short note about this calendar"
-              className="h-9 text-xs"
             />
           </div>
 
@@ -134,12 +131,12 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           <DialogFooter>
-            <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
+            <Action type="button" variant="ghost" onClick={onClose} disabled={busy}>
               Cancel
-            </Button>
-            <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy}>
+            </Action>
+            <Action type="submit" disabled={busy}>
               {busy ? "Saving…" : editing ? "Save" : "Create"}
-            </Button>
+            </Action>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -206,24 +203,22 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
         <form onSubmit={(e) => void handleSubmit(e)} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cal-sub-url" className="text-xs text-muted-foreground">Feed URL</Label>
-            <Input
+            <Field
               id="cal-sub-url"
               autoFocus
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://… or webcal://…"
-              className="h-9 text-xs"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cal-sub-name" className="text-xs text-muted-foreground">Name (optional)</Label>
-            <Input
+            <Field
               id="cal-sub-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Defaults to feed title or host"
-              className="h-9 text-xs"
             />
           </div>
 
@@ -250,12 +245,12 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           <DialogFooter>
-            <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={onClose} disabled={busy}>
+            <Action type="button" variant="ghost" onClick={onClose} disabled={busy}>
               Cancel
-            </Button>
-            <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy}>
+            </Action>
+            <Action type="submit" disabled={busy}>
               {busy ? "Subscribing…" : "Subscribe & sync"}
-            </Button>
+            </Action>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -282,20 +277,20 @@ export function ScopeDialog({ open, title, description, onCancel, onChoose }: Sc
           <DialogDescription className="text-xs">{description}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1.5 pt-1">
-          <Button variant="ghost" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("this")}>
+          <Action variant="ghost" className="justify-start" onClick={() => onChoose("this")}>
             This event
-          </Button>
-          <Button variant="ghost" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("following")}>
+          </Action>
+          <Action variant="ghost" className="justify-start" onClick={() => onChoose("following")}>
             This and following
-          </Button>
-          <Button variant="ghost" size="sm" className="h-9 justify-start text-xs" onClick={() => onChoose("all")}>
+          </Action>
+          <Action variant="ghost" className="justify-start" onClick={() => onChoose("all")}>
             All events
-          </Button>
+          </Action>
         </div>
         <DialogFooter>
-          <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onCancel}>
+          <Action variant="ghost" onClick={onCancel}>
             Cancel
-          </Button>
+          </Action>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -326,13 +321,11 @@ export function DeleteCalendarDialog({ calendar, onCancel, onConfirm }: DeleteCa
         </DialogHeader>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
-          <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onCancel} disabled={busy}>
+          <Action variant="ghost" onClick={onCancel} disabled={busy}>
             Cancel
-          </Button>
-          <Button
+          </Action>
+          <Action
             variant="destructive"
-            size="sm"
-            className="h-8 text-xs"
             disabled={busy}
             onClick={async () => {
               if (!calendar || busy) return;
@@ -349,7 +342,7 @@ export function DeleteCalendarDialog({ calendar, onCancel, onConfirm }: DeleteCa
             }}
           >
             {busy ? "Deleting…" : "Delete"}
-          </Button>
+          </Action>
         </DialogFooter>
       </DialogContent>
     </Dialog>

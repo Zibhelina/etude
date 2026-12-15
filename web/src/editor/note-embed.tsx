@@ -15,6 +15,7 @@ import { etudeDownload, useEtudeSrc } from "@/lib/local-url";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { AnyCodeEditor } from "@/components/live-editor";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
+import { NoteAudio } from "./note-audio";
 import { cn } from "@/lib/utils";
 import { cssZoom, PaneIdCtx, useOwnZoom, zoomKey, type Anchor } from "@/lib/pane-zoom";
 import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
@@ -626,7 +627,7 @@ async function upload(f: File, want: "video" | "document"): Promise<{ url: strin
   }
 }
 
-function VideoView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+function VideoView({ node, updateAttributes, deleteNode, selected, editor, getPos }: NodeViewProps) {
   const { t } = useI18n();
   const editable = editor.isEditable;
   const src = (node.attrs.src as string | null) ?? null;
@@ -666,8 +667,8 @@ function VideoView({ node, updateAttributes, deleteNode, selected, editor }: Nod
         <div className="note-yt" contentEditable={false}>
           <iframe src={player} title={t("notes.editor.embed.video")} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         </div>
-      ) : file && /\.(?:mp3|wav|ogg|flac|m4a|aac)$/i.test(file) ? (
-        <audio src={local} controls preload="metadata" className="w-full" contentEditable={false} />
+      ) : file && (node.attrs.audio === true || /\.(?:mp3|wav|ogg|flac|m4a|aac)$/i.test(file)) ? (
+        <NoteAudio key={file} src={local} file={file} editor={editor} getPos={getPos} />
       ) : (
         <video src={local} controls preload="metadata" className="note-video" contentEditable={false} />
       )}
@@ -1328,7 +1329,13 @@ export const VideoBlock = Node.create({
   name: "noteVideo",
   ...atom,
   addAttributes() {
-    return { src: { default: null, parseHTML: (el: HTMLElement) => el.dataset.src || null }, width: RESIZE_ATTRS.width };
+    return {
+      src: { default: null, parseHTML: (el: HTMLElement) => el.dataset.src || null },
+      // A WebM recording can contain only audio. Leave normal video embeds alone.
+      audio: { default: null, parseHTML: (el: HTMLElement) => el.hasAttribute("data-audio") || null,
+        renderHTML: (attrs) => attrs.audio === true ? { "data-audio": "" } : {} },
+      width: RESIZE_ATTRS.width,
+    };
   },
   parseHTML: () => [{ tag: "div[data-etude-video]" }],
   renderHTML: ({ node, HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-etude-video": "", "data-src": node.attrs.src ?? "" })],

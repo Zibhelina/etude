@@ -4,7 +4,7 @@ import { isLocal } from "@/lib/transport";
 import { t as tr } from "@/lib/i18n";
 import { api, ApiError, type Note, type NoteDoc, type NoteSummary } from "@/lib/api";
 import type { NoteEditorHandle } from "@/editor/note-editor";
-import { kanbanChanged, latestBoard, markBoardSaved, syncLatestBoard } from "@/editor/kanban-board";
+import { kanbanChanged, retainBoard, syncLatestBoard } from "@/editor/kanban-events";
 import { webChanged } from "@/editor/note-portal";
 import { isStartTab } from "@/components/note-start";
 import { isChatTab } from "@/lib/agent-dock";
@@ -24,7 +24,7 @@ export interface PaneDocuments {
   getCachedNote(id: string): Note | undefined;
   cacheNote(n: Note): void;
   patchCache(id: string, patch: CachePatch): void;
-  evictNote(id: string): void;
+  evictNote(id: string, mode?: "discard"): void;
   bumps: Record<string, number>;
   patchRow(id: string, p: Partial<NoteSummary>): void;
   missing(pane: string, id: string): void;
@@ -47,6 +47,9 @@ export function usePaneDocument(ctx: PaneDocuments, pane: string, noteId: string
     return writes.recover(noteId, cached) ?? cached ?? null;
   }, [noteId, bump, isNoteTab, writes]);
   const loaded = isNoteTab && note?.id === noteId ? note : initial;
+  useLayoutEffect(() => {
+    if (noteId && loaded?.kind === "kanban") return retainBoard(noteId, writes.has);
+  }, [noteId, loaded?.kind, writes]);
   const base = useRef<Note | null>(null);
   useLayoutEffect(() => {
     base.current = loaded && (writes.snapshot(loaded.id) ?? loaded);
@@ -88,9 +91,7 @@ export function usePaneDocument(ctx: PaneDocuments, pane: string, noteId: string
         ...(n.local && !writes.hasKey(n.id, "pageTitle") ? { local: n.local } : {}),
       };
       if (writes.has(n.id)) ctx.patchCache(n.id, metadata);
-      else if (n.kind === "kanban" && n.board && !markBoardSaved(n.id, n.updated, n.board, sent.board)) {
-        ctx.patchCache(n.id, { board: latestBoard(n.id) });
-      } else ctx.cacheNote(n);
+      else ctx.cacheNote(n);
       if (n.kind === "web" && sent.content !== undefined) webChanged(n.id);
       if (base.current?.id === n.id) base.current = n;
       ctx.patchRow(n.id, metadata);

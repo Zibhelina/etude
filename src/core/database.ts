@@ -547,31 +547,57 @@ export function addRows(db: DatabaseDoc, rows: Partial<DatabaseRow>[], templateI
 export function addRow(db: DatabaseDoc, input: Partial<DatabaseRow> = {}, templateId?: string | null): DatabaseDoc {
   return addRows(db, [input], templateId);
 }
-export function editRow(db: DatabaseDoc, id: string, patch: Partial<DatabaseRow>): DatabaseDoc {
-  writable(db);
-  const prev = requireId(db.rows, id, "row");
-  const row: DatabaseRow = {
-    ...prev, ...styleOf(patch, prev), props: { ...prev.props, ...propsReader(db.properties, true)(patch.props ?? {}) },
-    archived: bool(patch.archived ?? prev.archived), order: finite(patch.order ?? prev.order),
-    updated: new Date(Math.max(Date.now(), Date.parse(prev.updated) + 1)).toISOString(),
-  };
-  return { ...db, rows: db.rows.map((r) => r === prev ? row : r) };
+type RowIds = ReadonlySet<string> | readonly string[];
+
+function checkMissingRows(missing: Set<string>) {
+  for (const id of missing) throw new EtudeError(`no row with id "${String(id).slice(0, 120)}"`, 404);
 }
-export function removeRow(db: DatabaseDoc, id: string): DatabaseDoc {
+
+export function updateRows(db: DatabaseDoc, ids: RowIds, patch: Partial<DatabaseRow>): DatabaseDoc {
   writable(db);
-  requireId(db.rows, id, "row");
+  const missing = new Set(ids);
+  if (!missing.size) return db;
+  const propsOf = propsReader(db.properties, true);
+  const rows = db.rows.map((prev) => {
+    if (!missing.delete(prev.id)) return prev;
+    return {
+      ...prev, ...styleOf(patch, prev), props: { ...prev.props, ...propsOf(patch.props ?? {}) },
+      archived: bool(patch.archived ?? prev.archived), order: finite(patch.order ?? prev.order),
+      updated: new Date(Math.max(Date.now(), Date.parse(prev.updated) + 1)).toISOString(),
+    };
+  });
+  checkMissingRows(missing);
+  return { ...db, rows };
+}
+export function editRow(db: DatabaseDoc, id: string, patch: Partial<DatabaseRow>): DatabaseDoc {
+  return updateRows(db, [id], patch);
+}
+export function archiveRows(db: DatabaseDoc, ids: RowIds): DatabaseDoc {
+  return updateRows(db, ids, { archived: true });
+}
+export function deleteRows(db: DatabaseDoc, ids: RowIds): DatabaseDoc {
+  writable(db);
+  const selected = ids instanceof Set ? ids : new Set(ids);
+  if (!selected.size) return db;
+  const missing = new Set<string>(selected);
   const self = db.properties.filter((p) => p.type === "relation" && (!p.databaseId || p.databaseId === "self"));
   function unlink<T extends RowPage>(row: T): T {
     let props = row.props;
     for (const p of self) {
       const links = props[p.id];
-      if (!Array.isArray(links) || !links.includes(id)) continue;
+      if (!Array.isArray(links) || !links.some(key => selected.has(key))) continue;
       if (props === row.props) props = { ...row.props };
-      props[p.id] = links.filter((key) => key !== id);
+      props[p.id] = links.filter((key) => !selected.has(key));
     }
     return props === row.props ? row : { ...row, props, ...("updated" in row && { updated: now() }) };
   }
-  return { ...db, rows: db.rows.filter((r) => r.id !== id).map(unlink), templates: db.templates.map(unlink) };
+  const rows: DatabaseRow[] = [];
+  for (const row of db.rows) if (!missing.delete(row.id)) rows.push(unlink(row));
+  checkMissingRows(missing);
+  return { ...db, rows, templates: db.templates.map(unlink) };
+}
+export function removeRow(db: DatabaseDoc, id: string): DatabaseDoc {
+  return deleteRows(db, [id]);
 }
 
 function withoutFilter(f: DatabaseFilter, id: string): DatabaseFilter | undefined {

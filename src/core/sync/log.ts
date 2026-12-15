@@ -1,4 +1,5 @@
 import type { Db, Row } from "../db.ts";
+import { EtudeError } from "../errors.ts";
 import { ensureAgentSchema } from "../agent-schema.ts";
 import { checkProfiles, MINIMI_PROFILE, MINIMI_PROFILE_ID } from "../agent-profiles.ts";
 import { MINIMI_FACE_DEFAULT } from "../minimi.ts";
@@ -213,6 +214,33 @@ function allowed(table: string, p: string) {
   return "1";
 }
 
+// Base64 of the UTF-8 JSON plus version, nonce and tag. SQLite can read byte lengths from the record header.
+const wireBytes = "coalesce(octet_length(ciphertext), (octet_length(body) + 29 + 2) / 3 * 4)";
+
+export function unsentBytes(db: Db) {
+  return db.get<{ n: number }>(`SELECT coalesce(sum(${wireBytes}), 0) AS n FROM sync_events WHERE sent=0`)!.n;
+}
+
+type PendingEvent = { id: string } & ({ ciphertext: string; body: null } | { ciphertext: null; body: string });
+
+export function pushBatch(db: Db, budget: number): PendingEvent[] {
+  const pending = db.all<{ id: string; bytes: number }>(
+    `SELECT id, ${wireBytes} AS bytes FROM sync_events WHERE sent=0 ORDER BY id LIMIT 200`,
+  );
+  const ids: string[] = [];
+  for (const { id, bytes } of pending) {
+    if (ids.length && bytes > budget) break;
+    ids.push(id);
+    budget -= bytes;
+  }
+  if (!ids.length) return [];
+  return db.all<PendingEvent>(
+    `SELECT id, ciphertext, CASE WHEN ciphertext IS NULL THEN body END AS body
+     FROM sync_events WHERE sent=0 AND id IN (SELECT value FROM json_each(?)) ORDER BY id`,
+    JSON.stringify(ids),
+  );
+}
+
 /** Capture SQL writes before their foreign keys or rows disappear. Triggers join the caller's transaction. */
 export function install(db: Db) {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS sync_control (id INTEGER PRIMARY KEY CHECK(id=1), applying INTEGER NOT NULL DEFAULT 0, device TEXT NOT NULL, wall INTEGER NOT NULL DEFAULT 0, counter INTEGER NOT NULL DEFAULT 0);
@@ -373,6 +401,16 @@ function normal(table: string, raw: Row) {
  */
 export function apply(db: Db, event: Change) {
   if (event.v !== 1 || typeof event.table !== "string" || !event.table || typeof event.key !== "string" || !event.fields || typeof event.fields !== "object" || !Array.isArray(event.stamp) || event.stamp.length !== 3) throw new Error("unsupported sync event");
+  // JSON.parse accepts exponents outside the finite range. Reject them before the
+  // register or event body can turn them into null and hide them from projection.
+  if (event.table === "types") {
+    JSON.stringify(event.fields, (_key, value: unknown) => {
+      if (typeof value === "number" && !Number.isFinite(value)) {
+        throw new EtudeError(`Sync: fix card type "${event.key}" on the source device: numbers must be finite`);
+      }
+      return value;
+    });
+  }
   let changed = false;
   const marks = new Set<string>(), watched = Object.hasOwn(SCHEDULING, event.table) ? SCHEDULING[event.table] : undefined;
   if (event.deleted) {

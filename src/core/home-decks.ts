@@ -1,5 +1,7 @@
 import type { Etude } from "./engine.ts";
-import type { CardRow, PresetConfig } from "./model.ts";
+import type { CardRow } from "./model.ts";
+import { withQueueSnapshot } from "./queue-source.ts";
+import { recallAt } from "./engine-stats.ts";
 import * as sched from "./scheduler.ts";
 import { deckParts, parse } from "./util.ts";
 import type { HomeDeckRow, HomeSummary } from "./home.ts";
@@ -76,7 +78,8 @@ export function readHomeDecks(etude: Etude, window: DeckWindow) {
   const studyDeck = studyNames.length === 1 ? studyNames[0] : null;
   // The live deck tree shares queue calculation with Study, including prerequisites,
   // per-face and adaptive limits. Historical projections use the supplied clock.
-  const live = new Map((cacheable ? etude.deckTree() : []).map((d) => [d.name, d]));
+  const snapshot = cacheable ? withQueueSnapshot(etude, new Date(nowIso), () => etude.deckTree()) : undefined;
+  const live = new Map((snapshot?.value ?? []).map((d) => [d.name, d]));
   const empty = deckRows.filter((d) => deckMode.get(d.name) === "study" && !occupied.has(d.name) && !live.get(d.name)?.examples);
 
   const cardAgg = db.all<{
@@ -280,7 +283,7 @@ export function readHomeDecks(etude: Etude, window: DeckWindow) {
   const dueTotal = dueReview + dueLearning + dueNew;
 
   return {
-    roots, rootNameOf, deckMode, deckByName, live, empty, hasExamDeadline, hasStudyCards, studyDeck, watchDeck,
+    queueRows: snapshot?.rows, roots, rootNameOf, deckMode, deckByName, live, empty, hasExamDeadline, hasStudyCards, studyDeck, watchDeck,
     dueTotal, dueReview, dueLearning, dueNew, overdueReview, overdueDeckCount, tomorrowDue,
     dueDeckRows, tomorrowDeckRows, totalStudyCards,
   };
@@ -291,8 +294,10 @@ export function homeWarmup(etude: Etude, t: Date, tomorrowIso: string, decks: Re
   const { roots, rootNameOf, deckMode } = decks;
   const db = etude.db;
   const nowIso = t.toISOString();
-  const overdueRows = db.all<CardRow & { deck: string; type: string }>(
-    `SELECT c.*, i.type, d.name AS deck
+  type Review = Pick<CardRow, "id" | "state" | "due" | "stability" | "last_review"> & { deck: string; type: string };
+  // Historical projections and an already cached deck tree have no live rows to borrow.
+  const rows = decks.queueRows ?? db.all<Review>(
+    `SELECT c.id, c.state, c.due, c.stability, c.last_review, i.type, d.name AS deck
      FROM cards c
      JOIN items i ON i.id = c.item_id
      JOIN decks d ON d.id = i.deck_id
@@ -305,17 +310,32 @@ export function homeWarmup(etude: Etude, t: Date, tomorrowIso: string, decks: Re
     nowIso,
     tomorrowIso,
   );
-  const cfgs = new Map<string, PresetConfig>();
-  const cfgOf = (deck: string, type: string) => {
-    const k = `${deck}\0${type}`;
-    if (!cfgs.has(k)) cfgs.set(k, etude.cardConfig(deck, type));
-    return cfgs.get(k)!;
-  };
-  const top15 = overdueRows
-    .filter((c) => (deckMode.get(c.deck) ?? "study") !== "watch")
-    .map((c) => ({ c, r: sched.retrievability(c, t, cfgOf(c.deck, c.type)) ?? 1 }))
-    .sort((a, b) => b.r - a.r || a.c.due.localeCompare(b.c.due))
-    .slice(0, 15);
+  const engines = new Map<string, ReturnType<typeof sched.engine>>();
+  const top15: { c: Review; r: number }[] = [];
+  for (const c of rows) {
+    if (c.state !== 2 || c.due >= tomorrowIso || deckMode.get(c.deck) === "watch") continue;
+    let r = 1;
+    if (c.last_review) {
+      const key = `${c.deck}\0${c.type}`;
+      let engine = engines.get(key);
+      if (!engine) {
+        engine = sched.engine(etude.cardConfig(c.deck, c.type));
+        engines.set(key, engine);
+      }
+      r = recallAt({ last: new Date(c.last_review), stability: +c.stability.toFixed(8), engine }, t);
+    }
+    // The old cards_due scan broke ties by rowid. Keep at most 15 candidates in that order.
+    let i = top15.length;
+    while (i > 0) {
+      const prev = top15[i - 1];
+      if ((prev.r - r || c.due.localeCompare(prev.c.due) || c.id - prev.c.id) >= 0) break;
+      i--;
+    }
+    if (i < 15) {
+      top15.splice(i, 0, { c, r });
+      if (top15.length > 15) top15.pop();
+    }
+  }
   const byRoot = new Map<string, number>();
   for (const { c } of top15) {
     const rootName = rootNameOf(c.deck);

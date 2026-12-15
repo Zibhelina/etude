@@ -46,16 +46,16 @@ export const ToolGroup = memo(
     if (tools.length === 1) return <ToolRow item={tools[0]} />;
     const failed = tools.filter((t) => t.status === "error").length;
     const denied = tools.filter((t) => t.status === "denied").length;
-    const icon = failed ? <X className="size-3.5 text-destructive" /> : <Check className="size-3.5" />;
     return (
-      <div>
-        <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<Chevron open={open} />}>
-          <span className="truncate">
+      <div className="achat-thought-row">
+        <button type="button" data-agent-steps aria-expanded={open} onClick={() => setOpen((o) => !o)} className="achat-thought-toggle outline-ring focus-visible:outline-2">
+          <span>
             {t("agent.tools.steps", { count: tools.length, n: fmtNumber(tools.length) })}
             {failed ? <span className="text-destructive"> · {t("agent.tools.failed", { count: failed, n: fmtNumber(failed) })}</span> : null}
             {denied ? ` · ${t("agent.tools.notRun", { count: denied, n: fmtNumber(denied) })}` : null}
           </span>
-        </RowShell>
+          <ChevronRight className={cn("size-3 transition-transform duration-200 ease-[var(--et-liquid-spring)]", open && "rotate-90")} />
+        </button>
         <SmoothFold open={open}>
           {() => (
             <div className="mt-0.5 ml-[0.45rem] flex flex-col border-l pl-2.5">

@@ -1,6 +1,7 @@
 // Course player screen (`/course?id=<id>`): hosts an installed course inside a sandboxed iframe,
 // pushes the active Etude theme (variables + color scheme) live without reloading, and persists
 // course progress back to the collection's SQLite database.
+import { Action } from "@/components/ui/workspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +11,6 @@ import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT } from "@/lib/theme";
 import { guardLocalSave } from "@/lib/local-save";
 import { etudeFetch, isLocal } from "@/lib/transport";
-import { Button } from "@/components/ui/button";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -62,13 +62,33 @@ function applyCourseNonce(html: string): string {
 
 // A lesson can finish saving after the reader returns to the library or reopens the course.
 type ProgressPatch = Parameters<typeof api.saveCourseProgress>[1];
-type ProgressDraft = { current: ProgressPatch | null; writing?: Promise<boolean>; discarded?: boolean; unguard?: () => void };
+type CourseReader = (reload: boolean) => void;
+type ProgressDraft = {
+  current: ProgressPatch | null;
+  writing?: Promise<boolean>;
+  deleting?: Promise<void>;
+  unguard?: () => void;
+  generation: number;
+  readers: Set<CourseReader>;
+};
 const progressWrites = new Map<string, ProgressDraft>();
+// Never reuse a generation after the last reader releases its course.
+let nextGeneration = 0;
+
+function progressFor(id: string) {
+  let draft = progressWrites.get(id);
+  if (!draft) {
+    draft = { current: null, generation: ++nextGeneration, readers: new Set() };
+    progressWrites.set(id, draft);
+  }
+  return draft;
+}
 
 function releaseProgress(id: string, draft: ProgressDraft) {
-  if (progressWrites.get(id) !== draft) return;
+  if (progressWrites.get(id) !== draft || draft.current || draft.writing || draft.deleting) return;
   draft.unguard?.();
-  progressWrites.delete(id);
+  draft.unguard = undefined;
+  if (!draft.readers.size) progressWrites.delete(id);
 }
 
 export function CoursePage({ id }: { id: string }) {
@@ -84,7 +104,7 @@ export function CoursePage({ id }: { id: string }) {
   const courseRef = useRef<InstalledCourseInfo | null>(null);
   courseRef.current = course;
   const saveTimer = useRef<number | null>(null);
-  const resettingRef = useRef(false);
+  const reader = useRef<CourseReader | null>(null);
 
   useEffect(() => {
     if (!id) {
@@ -92,13 +112,40 @@ export function CoursePage({ id }: { id: string }) {
       return;
     }
     let live = true;
-    setError(null);
-    const previous = progressWrites.get(id)?.writing;
-    (previous ? previous.then(() => api.course(id)) : api.course(id))
-      .then((c) => live && setCourse({ ...c, progress: { ...c.progress, ...progressWrites.get(id)?.current } }))
-      .catch((e) => live && setError((e as Error).message));
+    const draft = progressFor(id);
+    const load = async () => {
+      const generation = draft.generation;
+      const current = () => live && generation === draft.generation;
+      try {
+        while (current() && (draft.deleting || draft.writing)) await (draft.deleting ?? draft.writing);
+        if (!current()) return;
+        // The debounce can drain while this GET is in flight after a failed DELETE.
+        const buffered = draft.current;
+        const c = await api.course(id);
+        if (draft.deleting) await draft.deleting;
+        if (!current()) return;
+        setRun(generation);
+        setCourse({ ...c, progress: { ...c.progress, ...buffered, ...draft.current } });
+      } catch (e) {
+        if (current()) setError((e as Error).message || t("decks.course.loadError"));
+      }
+    };
+    const refresh: CourseReader = (reload) => {
+      frameRef.current = null;
+      setCourse(null);
+      setLocalHtml(null);
+      setRemoving(false);
+      setError(null);
+      if (reload) void load();
+    };
+    reader.current = refresh;
+    draft.readers.add(refresh);
+    refresh(true);
     return () => {
       live = false;
+      reader.current = null;
+      draft.readers.delete(refresh);
+      releaseProgress(id, draft);
     };
   }, [id]);
 
@@ -115,16 +162,18 @@ export function CoursePage({ id }: { id: string }) {
         if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);
         return r.text();
       })
-      .then((html) => {
-        if (live) setLocalHtml(applyCourseNonce(html));
+      .then(async (html) => {
+        const draft = progressWrites.get(id);
+        if (draft?.deleting) await draft.deleting;
+        if (live && draft?.generation === run) setLocalHtml(applyCourseNonce(html));
       })
       .catch((e) => {
-        if (live) setError((e as Error).message || t("decks.course.loadError"));
+        if (live && progressWrites.get(id)?.generation === run) setError((e as Error).message || t("decks.course.loadError"));
       });
     return () => {
       live = false;
     };
-  }, [local, course?.id, course?.hash, run]);
+  }, [id, local, course?.id, course?.hash, run]);
 
   const pushTheme = useCallback(() => {
     const win = frameRef.current?.contentWindow;
@@ -153,18 +202,19 @@ export function CoursePage({ id }: { id: string }) {
       saveTimer.current = null;
     }
     const pendingSave = progressWrites.get(id);
+    if (pendingSave?.deleting) return Promise.resolve(false);
     if (pendingSave?.writing) return pendingSave.writing;
     if (!pendingSave?.current) return Promise.resolve(true);
     const drain = async () => {
-      while (pendingSave.current) {
+      while (pendingSave.current && !pendingSave.deleting) {
         const payload = pendingSave.current;
         pendingSave.current = null;
         try {
           const progress = await api.saveCourseProgress(id, payload);
-          if (!pendingSave.current && !resettingRef.current) setCourse((cur) => cur && { ...cur, progress });
+          if (!pendingSave.current && !pendingSave.deleting) setCourse((cur) => cur && { ...cur, progress });
         } catch (error) {
           // A later summary may omit the lesson state carried by the failed save.
-          if (!pendingSave.discarded) pendingSave.current = Object.assign({}, payload, pendingSave.current);
+          pendingSave.current = Object.assign({}, payload, pendingSave.current);
           toast.error(t("notes.view.saveError", { error: String(error instanceof Error ? error.message : error) }));
           return false;
         }
@@ -173,14 +223,29 @@ export function CoursePage({ id }: { id: string }) {
     };
     pendingSave.writing = drain().finally(() => {
       pendingSave.writing = undefined;
-      if (!pendingSave.current) releaseProgress(id, pendingSave);
+      releaseProgress(id, pendingSave);
     });
     return pendingSave.writing;
   }, [id, t]);
 
+  const getDraft = useCallback(() => {
+    const draft = progressFor(id);
+    draft.unguard ??= guardLocalSave(() => !!draft.current || !!draft.writing || !!draft.deleting, flushSave);
+    return draft;
+  }, [id, flushSave]);
+
+  const scheduleSave = useCallback(() => {
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = null;
+      void flushSave();
+    }, 350);
+  }, [flushSave]);
+
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
-      if (ev.source !== frameRef.current?.contentWindow) return;
+      if (progressWrites.get(id)?.generation !== run) return;
+      if (!frameRef.current || ev.source !== frameRef.current.contentWindow) return;
       const d = ev.data;
       if (!d || d.etudeCourse !== id) return;
       if (d.kind === "ready") {
@@ -190,7 +255,6 @@ export function CoursePage({ id }: { id: string }) {
         return;
       }
       if (d.kind === "save" || d.kind === "progress") {
-        if (resettingRef.current) return;
         const s = d.summary && typeof d.summary === "object" ? d.summary : {};
         const next: ProgressPatch = {
           ...(d.kind === "save" && d.state && typeof d.state === "object" ? { state: d.state } : {}),
@@ -202,56 +266,64 @@ export function CoursePage({ id }: { id: string }) {
         };
         // Update visible header immediately, debounce the DB write.
         setCourse((cur) => cur && { ...cur, progress: { ...cur.progress, ...next } });
-        const pendingSave: ProgressDraft = progressWrites.get(id) ?? { current: null };
-        progressWrites.set(id, pendingSave);
-        pendingSave.unguard ??= guardLocalSave(() => !!pendingSave.current || !!pendingSave.writing, flushSave);
-        pendingSave.current = { ...(pendingSave.current ?? {}), ...next };
-        if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
-        saveTimer.current = window.setTimeout(() => {
-          saveTimer.current = null;
-          void flushSave();
-        }, 350);
+        const pendingSave = getDraft();
+        pendingSave.current = { ...pendingSave.current, ...next };
+        if (!pendingSave.deleting) scheduleSave();
       }
     };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [id, run, pushTheme, pushState, getDraft, scheduleSave]);
+
+  useEffect(() => {
     const hide = () => void flushSave();
     const onVisibility = () => { if (document.visibilityState === "hidden") hide(); };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", hide);
-    window.addEventListener("message", onMsg);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", hide);
-      window.removeEventListener("message", onMsg);
       hide();
     };
-  }, [id, pushTheme, pushState, flushSave]);
+  }, [flushSave]);
 
-  const resetProgress = async () => {
-    if (!course) return;
+  const resetProgressOrRemoveCourse = async (action: "reset" | "remove") => {
+    const remove = action === "remove";
+    if (!course || course.id !== id || progressWrites.get(id)?.generation !== run) return;
+    const initiator = reader.current;
+    const pendingSave = getDraft();
+    if (pendingSave.deleting) return;
     if (saveTimer.current !== null) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = null;
     }
-    const pendingSave = progressWrites.get(course.id);
-    if (pendingSave) {
-      pendingSave.current = null;
-      pendingSave.discarded = true;
-      if (!pendingSave.writing) releaseProgress(course.id, pendingSave);
-    }
-    resettingRef.current = true;
+    // Pause the drain, keeping its guard and any failed in-flight payload until DELETE commits.
+    let finish!: () => void;
+    pendingSave.deleting = new Promise<void>((resolve) => { finish = resolve; });
     setBusy(true);
     try {
-      await pendingSave?.writing;
-      await api.resetCourseProgress(course.id);
-      const fresh = await api.course(course.id);
-      setCourse(fresh);
-      setRun((r) => r + 1);
-      toast.success(t("decks.course.progressReset"));
+      await pendingSave.writing;
+      if (remove) await api.removeCourse(id);
+      else await api.resetCourseProgress(id);
+      // Invalidate every old frame and pre-DELETE GET before waking waiting readers.
+      pendingSave.generation = ++nextGeneration;
+      pendingSave.current = null;
     } catch (e) {
-      toast.error(t("decks.courses.resetError"), { description: (e as Error).message });
+      if (pendingSave.current) scheduleSave();
+      toast.error(t(remove ? "decks.courses.removeError" : "decks.courses.resetError"), { description: (e as Error).message });
+      return;
     } finally {
-      resettingRef.current = false;
+      pendingSave.deleting = undefined;
+      finish();
       setBusy(false);
+      releaseProgress(id, pendingSave);
+    }
+    for (const refresh of pendingSave.readers) refresh(!remove || refresh !== initiator);
+    if (remove) {
+      toast.success(t("decks.courses.removedSuccess", { name: course.manifest.name }));
+      if (initiator && reader.current === initiator) navigate("/?library=1");
+    } else {
+      toast.success(t("decks.course.progressReset"));
     }
   };
 
@@ -265,41 +337,14 @@ export function CoursePage({ id }: { id: string }) {
     }
   };
 
-  const removeCourse = async () => {
-    if (!course) return;
-    if (saveTimer.current !== null) {
-      window.clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-    }
-    const pendingSave = progressWrites.get(course.id);
-    if (pendingSave) {
-      pendingSave.current = null;
-      pendingSave.discarded = true;
-      if (!pendingSave.writing) releaseProgress(course.id, pendingSave);
-    }
-    resettingRef.current = true;
-    setBusy(true);
-    try {
-      await pendingSave?.writing;
-      await api.removeCourse(course.id);
-      toast.success(t("decks.courses.removedSuccess", { name: course.manifest.name }));
-      navigate("/?library=1");
-    } catch (e) {
-      toast.error(t("decks.courses.removeError"), { description: (e as Error).message });
-    } finally {
-      resettingRef.current = false;
-      setBusy(false);
-    }
-  };
-
   if (error) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-start gap-4 px-6 py-16">
         <h1 className="lib-title text-2xl font-semibold">{t("decks.course.notAvailable")}</h1>
         <p className="text-sm text-muted-foreground">{error}</p>
-        <Button variant="outline" onClick={() => navigate("/?library=1")}>
+        <Action variant="outline" onClick={() => navigate("/?library=1")}>
           <ArrowLeft className="mr-1.5 size-4" /> {t("decks.course.backToLibrary")}
-        </Button>
+        </Action>
       </div>
     );
   }
@@ -339,7 +384,7 @@ export function CoursePage({ id }: { id: string }) {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem disabled={busy} onSelect={() => void resetProgress()}>
+              <DropdownMenuItem disabled={busy} onSelect={() => void resetProgressOrRemoveCourse("reset")}>
                 <RotateCcw className="size-4" /> {t("decks.courses.resetProgress")}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void exportPkg()}>
@@ -377,8 +422,8 @@ export function CoursePage({ id }: { id: string }) {
             <DialogDescription>{t("decks.courses.removeBody")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setRemoving(false)}>{t("decks.common.cancel")}</Button>
-            <Button variant="destructive" disabled={busy} onClick={() => void removeCourse()}>{t("decks.common.remove")}</Button>
+            <Action variant="ghost" onClick={() => setRemoving(false)}>{t("decks.common.cancel")}</Action>
+            <Action variant="destructive" disabled={busy} onClick={() => void resetProgressOrRemoveCourse("remove")}>{t("decks.common.remove")}</Action>
           </DialogFooter>
         </DialogContent>
       </Dialog>

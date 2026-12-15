@@ -56,21 +56,23 @@ command({
   output: "{ changed: { key: { from, to } }, settings }",
   run(ctx) {
     const e = ctx.e;
-    const cur = e.settings();
-    const { patch, set } = createSettingsPatch(cur, settingPaths);
-    const changed: Record<string, { from: unknown; to: unknown }> = {};
-    for (const p of ctx.args.pairs) {
-      const [k, raw] = splitPair(p, "key=value");
-      const refused = ctx.agent || ctx.mcp ? agentSettingRefusal(k) : null;
-      if (refused) throw new CliError(refused, "validation");
-      if (/apiKey$|secret|token/i.test(k) && !/Env$/.test(k)) throw new CliError(`refusing to store a secret in settings; put it in the environment or ${ctx.home}/.env and set ${k}Env instead`, "validation");
-      const rawVal = looseValue(raw);
-      const v = (k === "learningSteps" || k === "relearningSteps") && typeof rawVal === "string" ? rawVal.split(/[\s,]+/).filter(Boolean) : rawVal;
-      set(k, v);
-      changed[k] = { from: deepGet(cur, k) ?? null, to: v };
-    }
-    const settings = e.updateSettings(patch);
-    return { changed, settings };
+    return e.db.tx(() => {
+      const cur = e.settings();
+      const { patch, set } = createSettingsPatch(cur, settingPaths);
+      const changed: Record<string, { from: unknown; to: unknown }> = {};
+      for (const p of ctx.args.pairs) {
+        const [k, raw] = splitPair(p, "key=value");
+        const refused = ctx.agent || ctx.mcp ? agentSettingRefusal(k) : null;
+        if (refused) throw new CliError(refused, "validation");
+        if (/apiKey$|secret|token/i.test(k) && !/Env$/.test(k)) throw new CliError(`refusing to store a secret in settings; put it in the environment or ${ctx.home}/.env and set ${k}Env instead`, "validation");
+        const rawVal = looseValue(raw);
+        const v = (k === "learningSteps" || k === "relearningSteps") && typeof rawVal === "string" ? rawVal.split(/[\s,]+/).filter(Boolean) : rawVal;
+        set(k, v);
+        changed[k] = { from: deepGet(cur, k) ?? null, to: v };
+      }
+      const settings = e.updateSettings(patch);
+      return { changed, settings };
+    });
   },
 });
 
@@ -83,15 +85,17 @@ command({
   examples: ["etude settings unset ai.feedback.model dayStartHour"],
   run(ctx) {
     const e = ctx.e;
-    const { patch, reset } = createSettingsPatch(e.settings(), settingPaths);
-    const defaults = e.settingsDefaults();
-    for (const k of ctx.args.keys) {
-      const refused = ctx.agent || ctx.mcp ? agentSettingRefusal(k) : null;
-      if (refused) throw new CliError(refused, "validation");
-      reset(k, defaults);
-    }
-    const settings = e.updateSettings(patch);
-    return { reset: ctx.args.keys, settings };
+    return e.db.tx(() => {
+      const { patch, reset } = createSettingsPatch(e.settings(), settingPaths);
+      const defaults = e.settingsDefaults();
+      for (const k of ctx.args.keys) {
+        const refused = ctx.agent || ctx.mcp ? agentSettingRefusal(k) : null;
+        if (refused) throw new CliError(refused, "validation");
+        reset(k, defaults);
+      }
+      const settings = e.updateSettings(patch);
+      return { reset: ctx.args.keys, settings };
+    });
   },
 });
 

@@ -2,7 +2,6 @@
 // the full agent-panel.tsx + CodeMirror + KaTeX bundle until the user opens Ask.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AgentAvatar } from "@/components/agent-avatar";
 import { Logo } from "@/components/logo";
 import { PointMenu } from "@/components/point-menu";
 import { Slider } from "@/components/ui/slider";
@@ -176,7 +175,7 @@ export function useAgentPanel(
   return { open, setOpen, mini, setMini, width, setWidth, side, setSide, toggleSide };
 }
 
-/** The round button in the corner: flat avatar (or Etude mark) with a detached flat label sliding out to its left on hover/focus. */
+/** The round button in the corner: Etude's Oru mark with a detached flat label sliding out to its left on hover/focus. */
 export function AgentLauncher({ onOpen, profile, closing = false, animateEnter = false, presenceProps }: { onOpen(): void; profile?: ProfileView; closing?: boolean; animateEnter?: boolean; presenceProps?: PresenceProps }) {
   const { t } = useI18n();
   const fun = useFunMode();
@@ -224,11 +223,7 @@ export function AgentLauncher({ onOpen, profile, closing = false, animateEnter =
             closing ? "pointer-events-none" : "pointer-events-auto",
           )}
         >
-          {other && other.avatar !== "minimi" ? (
-            <AgentAvatar profile={other} size={size} className="!shadow-none transition-[width,height] duration-150 motion-reduce:transition-none" />
-          ) : (
-            <Logo className="size-[54%]" />
-          )}
+          <Logo className="size-[62%]" />
         </button>
         <span
           aria-hidden="true"

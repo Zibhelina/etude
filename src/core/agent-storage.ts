@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { basename } from "node:path";
 import type { Db } from "./db.ts";
 import type { SqlConnection, SqlValue } from "./sql.ts";
+import { KEEP_SNAPSHOTS, snapshotBlockReason } from "./agent-snapshots.ts";
 import { ensureAgentSchema } from "./agent-schema.ts";
 import { MINIMI_PROFILE_ID } from "./agent-profiles.ts";
 import { compactableMessages, compactMessage, deferredItems, shownMessage } from "./agent-history.ts";
@@ -31,12 +32,24 @@ interface UserWrite {
 
 export class AgentStorage {
   readonly sql: SqlConnection;
-  private readonly db: Db;
+  private readonly database: Db;
+  private ready = false;
 
   constructor(db: Db) {
-    this.db = db;
+    this.database = db;
     this.sql = db.sql;
-    ensureAgentSchema(db);
+    this.ensureSchema();
+  }
+
+  private ensureSchema() {
+    ensureAgentSchema(this.database);
+    this.database.afterCommit(() => { this.ready = true; }, this);
+  }
+
+  // Keep the Agent and its live sessions even if its first transaction was rolled back.
+  private get db() {
+    if (!this.ready) this.ensureSchema();
+    return this.database;
   }
 
   all<T = Record<string, unknown>>(q: string, ...p: SqlValue[]) {
@@ -232,10 +245,11 @@ export class AgentStorage {
     const rows = before === undefined
       ? this.all<MessageRow>("SELECT * FROM agent_messages WHERE conversation_id = ? ORDER BY id", convId)
       : this.all<MessageRow>("SELECT * FROM agent_messages WHERE conversation_id = ? AND id < ? ORDER BY id", convId, before);
-    return rows.map((r) => this.message(r));
+    const eligible = rows.some(r => r.snapshot && !r.undone) && !snapshotBlockReason(this.db);
+    return rows.map((r) => this.message(r, eligible));
   }
 
-  private message(r: MessageRow): AgentMessage {
+  private message(r: MessageRow, eligible: boolean): AgentMessage {
     const content = JSON.parse(r.content) as AgentMessage["content"];
     if (r.role === "assistant" && content && typeof content === "object") {
       const reply = content as AssistantContent;
@@ -251,14 +265,14 @@ export class AgentStorage {
       created: r.created,
       snapshot: snap ? basename(snap) : null,
       undone: !!r.undone,
-      canUndo: r.role === "assistant" && !r.undone && !!snap && existsSync(snap),
+      canUndo: eligible && r.role === "assistant" && !r.undone && !!snap && existsSync(snap),
     };
   }
 
-  private messageById(id: number) {
+  private messageById(id: number, eligible = false) {
     const row = this.get<MessageRow>("SELECT * FROM agent_messages WHERE id = ?", id);
     if (!row) throw new AgentError("message was not saved");
-    return this.message(row);
+    return this.message(row, eligible);
   }
 
   userCount(id: string) {
@@ -310,12 +324,32 @@ export class AgentStorage {
     });
   }
 
+  private readonly obsoleteSnapshots = new Set<string>();
+
+  private cleanSnapshots(obsolete: string | null) {
+    if (obsolete) this.obsoleteSnapshots.add(obsolete);
+    for (const file of this.obsoleteSnapshots) {
+      try {
+        rmSync(file, { force: true });
+        this.obsoleteSnapshots.delete(file);
+      } catch {
+        // A busy snapshot can wait for the next reply. Normal snapshot rotation also prunes old files.
+        if (this.obsoleteSnapshots.size > KEEP_SNAPSHOTS) this.obsoleteSnapshots.delete(file);
+      }
+    }
+  }
+
   saveReply(id: string, content: AssistantContent, snapshot: string | null, boundary?: "clear" | "compact") {
     return this.db.tx(() => {
       const now = new Date().toISOString();
-      const inserted = this.run("INSERT INTO agent_messages (conversation_id, role, content, created, snapshot) VALUES (?, 'assistant', ?, ?, ?)", id, JSON.stringify(content), now, snapshot);
+      const keep = snapshot && content.changed && !snapshotBlockReason(this.db) ? snapshot : null;
+      if (snapshot || this.obsoleteSnapshots.size) this.db.afterCommit(() => {
+        if (keep) this.obsoleteSnapshots.delete(keep);
+        this.cleanSnapshots(keep ? null : snapshot);
+      });
+      const inserted = this.run("INSERT INTO agent_messages (conversation_id, role, content, created, snapshot) VALUES (?, 'assistant', ?, ?, ?)", id, JSON.stringify(content), now, keep);
       if (!inserted.changes) throw new AgentError("reply was not saved");
-      const message = this.messageById(Number(inserted.lastInsertRowid));
+      const message = this.messageById(Number(inserted.lastInsertRowid), !!keep);
       this.run("UPDATE agent_conversations SET updated = ? WHERE id = ?", now, id);
       if (boundary === "clear") this.setKv(`cleared:${id}`, String(message.id));
       if (boundary === "compact") {

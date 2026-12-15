@@ -15,6 +15,28 @@ type Hover = { pos: number; el: HTMLTableElement; wrap: HTMLElement; row: number
 type Menu = { kind: "row" | "col"; index: number; x: number; y: number; pos: number; el: HTMLTableElement };
 type AddGeom = { left: number; top: number; bottom: number; right: number; height: number };
 type MenuSnap = { menu: Menu; rows: number; cols: number };
+type Bounds = [number, number][];
+type TableGeometry = { el: HTMLTableElement; rowBounds: Bounds; colBounds: Bounds; width: number; height: number };
+
+function measureLines(table: HTMLTableElement, kind: "row" | "col", rect: DOMRect): Bounds {
+  const row = kind === "row";
+  const lines = row ? table.rows : table.rows[0]?.cells ?? [];
+  return [...lines].map(line => {
+    const b = line.getBoundingClientRect();
+    return row ? [b.top - rect.top, b.bottom - rect.top] : [b.left - rect.left, b.right - rect.left];
+  });
+}
+
+// Offsets stay valid when either the page or the horizontal table wrapper scrolls.
+function measureTable(el: HTMLTableElement, rect: DOMRect, previous: TableGeometry | null, refresh?: "row" | "col"): TableGeometry {
+  const cached = previous?.el === el && previous.width === rect.width && previous.height === rect.height ? previous : null;
+  if (cached && !refresh) return cached;
+  return {
+    el, width: rect.width, height: rect.height,
+    rowBounds: cached && refresh !== "row" ? cached.rowBounds : measureLines(el, "row", rect),
+    colBounds: cached && refresh !== "col" ? cached.colBounds : measureLines(el, "col", rect),
+  };
+}
 
 const stop = (e: React.MouseEvent) => e.preventDefault();
 
@@ -78,12 +100,13 @@ export function TableControls({ editor }: { editor: Editor }) {
   const { t, fmtNumber } = useI18n();
   const [hover, setHover] = useState<Hover | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
-  const [drag, setDrag] = useState<{ kind: "row" | "col"; from: number; to: number } | null>(null);
+  const [drag, setDrag] = useState<{ kind: "row" | "col"; from: number; to: number; geometry: TableGeometry } | null>(null);
   const [, tick] = useState(0);
   const menuBox = useRef<HTMLDivElement>(null);
   const hoverRef = useRef(hover);
   hoverRef.current = hover;
-  const tableGeomCache = useRef<{ el: HTMLTableElement; rowBounds: [number, number][]; colBounds: [number, number][] } | null>(null);
+  const tableGeomCache = useRef<TableGeometry | null>(null);
+  const dragRefresh = useRef<(() => void) | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => dragCleanupRef.current?.(), []);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -110,7 +133,7 @@ export function TableControls({ editor }: { editor: Editor }) {
         if (hoverRef.current) setHover(null);
         return;
       }
-      if (drag || menu || !t) return;
+      if (dragCleanupRef.current || drag || menu || !t) return;
       if (t.closest?.(".note-tbl-ui")) {
         clearHide();
         return;
@@ -135,24 +158,11 @@ export function TableControls({ editor }: { editor: Editor }) {
       clearHide();
       const pos = tablePos(editor, el);
       if (pos === null) return;
-      let geom = tableGeomCache.current;
-      if (!geom || geom.el !== el) {
-        const rows = [...el.rows];
-        const first = rows[0];
-        const cells = first ? [...first.cells] : [];
-        geom = {
-          el,
-          rowBounds: rows.map((r) => {
-            const b = r.getBoundingClientRect();
-            return [b.top, b.bottom] as [number, number];
-          }),
-          colBounds: cells.map((c) => {
-            const b = c.getBoundingClientRect();
-            return [b.left, b.right] as [number, number];
-          }),
-        };
-        tableGeomCache.current = geom;
-      }
+      const rect = el.getBoundingClientRect();
+      const geom = measureTable(el, rect, tableGeomCache.current);
+      tableGeomCache.current = geom;
+      ptX -= rect.left;
+      ptY -= rect.top;
       let row = -1;
       for (let i = 0; i < geom.rowBounds.length; i++) {
         const [top, bottom] = geom.rowBounds[i];
@@ -217,12 +227,17 @@ export function TableControls({ editor }: { editor: Editor }) {
   // Redraw on edits and scroll (the table moves), only when a table overlay is active.
   useEffect(() => {
     let raf = 0;
-    const f = () => {
-      tableGeomCache.current = null;
+    const f = (event: Event | { transaction: { docChanged: boolean } }) => {
+      const changed = "transaction" in event && event.transaction.docChanged;
+      if (changed) tableGeomCache.current = null;
       if (!hoverRef.current) return;
       if (!editor.isEditable || !hoverRef.current.el.isConnected) {
         setHover(null);
         setMenu(null);
+        return;
+      }
+      if (dragRefresh.current) {
+        dragRefresh.current();
         return;
       }
       if (!raf) {
@@ -306,43 +321,69 @@ export function TableControls({ editor }: { editor: Editor }) {
     e.preventDefault();
     dragCleanupRef.current?.();
     const h = hover;
-    const gripEl = e.target as HTMLElement;
+    const gripEl = e.currentTarget;
     const x0 = e.clientX;
     const y0 = e.clientY;
     let moved = false;
-    let to = from;
-    const lines = () => (kind === "row" ? [...h.el.rows].map((r) => r.getBoundingClientRect()) : [...(h.el.rows[0]?.cells ?? [])].map((c) => c.getBoundingClientRect()));
+    const row = kind === "row";
+    tableGeomCache.current = measureTable(h.el, h.el.getBoundingClientRect(), tableGeomCache.current, kind);
+    let raf = 0;
+    let point = row ? y0 : x0;
+    const gap = (coordinate: number) => {
+      const live = h.el.getBoundingClientRect();
+      const geometry = measureTable(h.el, live, tableGeomCache.current);
+      tableGeomCache.current = geometry;
+      const v = coordinate - (row ? live.top : live.left);
+      const bounds = row ? geometry.rowBounds : geometry.colBounds;
+      let lo = 0, hi = bounds.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        const [start, end] = bounds[mid];
+        if (v < (start + end) / 2) hi = mid;
+        else lo = mid + 1;
+      }
+      return { to: lo, geometry };
+    };
+    const schedule = () => {
+      if (!moved || raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        setDrag({ kind, from, ...gap(point) });
+      });
+    };
+    dragRefresh.current = schedule;
     const mv = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
       moved = true;
-      const ls = lines();
-      const v = kind === "row" ? ev.clientY : ev.clientX;
-      to = ls.findIndex((b) => (kind === "row" ? v < b.top + b.height / 2 : v < b.left + b.width / 2));
-      if (to < 0) to = ls.length;
-      // `to` is a gap index (0..n); the target row index after removing `from`.
-      setDrag({ kind, from, to });
+      point = row ? ev.clientY : ev.clientX;
+      schedule();
     };
     const detach = () => {
+      if (raf) cancelAnimationFrame(raf);
+      dragRefresh.current = null;
       window.removeEventListener("pointermove", mv);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
       if (dragCleanupRef.current === detach) dragCleanupRef.current = null;
     };
-    const cancel = () => {
+    const cancel = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       detach();
       setDrag(null);
     };
-    const up = () => {
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       detach();
       setDrag(null);
-      if (!editor.isEditable) return;
+      if (!editor.isEditable || !h.el.isConnected) return;
       const resolved = resolveTable(editor, h.pos, h.el);
       if (!resolved) {
         setHover(null);
         setMenu(null);
         return;
       }
-      if (!moved) {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) {
         // A click: the menu.
         const g = gripEl.getBoundingClientRect();
         selectLine(editor, resolved.pos, kind, from);
@@ -352,6 +393,7 @@ export function TableControls({ editor }: { editor: Editor }) {
       const map = TableMap.get(resolved.table);
       const max = kind === "row" ? map.height : map.width;
       if (from < 0 || from >= max) return;
+      const { to } = gap(row ? ev.clientY : ev.clientX);
       const target = Math.max(0, Math.min(max - 1, to > from ? to - 1 : to));
       if (target === from) return;
       if (!focusCell(editor, resolved.pos, kind === "row" ? from : 0, kind === "col" ? from : 0)) return;
@@ -381,22 +423,22 @@ export function TableControls({ editor }: { editor: Editor }) {
 
   if (!editable || (!addPresence.mounted && !menuPresence.mounted)) return null;
 
-  const rowEl = liveHover ? liveHover.el.rows[liveHover.row] : undefined;
-  const colEl = liveHover ? liveHover.el.rows[0]?.cells[liveHover.col] : undefined;
-  const rb = rowEl?.getBoundingClientRect();
-  const cb = colEl?.getBoundingClientRect();
-  // Drop marker while dragging.
+  const geometry = drag?.geometry ?? tableGeomCache.current;
+  const cached = geometry && liveHover && tb && geometry.el === liveHover.el && geometry.width === tb.width && geometry.height === tb.height
+    ? geometry : null;
+  const rb = liveHover && cached?.rowBounds[liveHover.row];
+  const cb = liveHover && cached?.colBounds[liveHover.col];
+  const rowRect = !rb && liveHover?.el.rows[liveHover.row]?.getBoundingClientRect();
+  const colRect = !cb && liveHover?.el.rows[0]?.cells[liveHover.col]?.getBoundingClientRect();
+  const rowY = rb && tb ? tb.top + (rb[0] + rb[1]) / 2 : rowRect ? rowRect.top + rowRect.height / 2 : undefined;
+  const colX = cb && tb ? tb.left + (cb[0] + cb[1]) / 2 : colRect ? colRect.left + colRect.width / 2 : undefined;
   let marker: React.ReactNode = null;
-  if (drag && liveHover && tb) {
-    if (drag.kind === "row") {
-      const rs = [...liveHover.el.rows].map((r) => r.getBoundingClientRect());
-      const y = drag.to >= rs.length ? rs[rs.length - 1].bottom : rs[drag.to].top;
-      marker = <div className="note-tbl-mark" style={{ left: tb.left, top: y - 1.5, width: right - tb.left, height: 3 }} />;
-    } else {
-      const cs = [...(liveHover.el.rows[0]?.cells ?? [])].map((c) => c.getBoundingClientRect());
-      const x = drag.to >= cs.length ? cs[cs.length - 1].right : cs[drag.to].left;
-      marker = <div className="note-tbl-mark" style={{ left: x - 1.5, top: tb.top, width: 3, height: tb.height }} />;
-    }
+  const bounds = drag?.kind === "row" ? cached?.rowBounds : cached?.colBounds;
+  if (drag && tb && bounds?.length) {
+    const edge = bounds[drag.to]?.[0] ?? bounds[bounds.length - 1][1];
+    marker = drag.kind === "row"
+      ? <div className="note-tbl-mark" style={{ left: tb.left, top: tb.top + edge - 1.5, width: right - tb.left, height: 3 }} />
+      : <div className="note-tbl-mark" style={{ left: tb.left + edge - 1.5, top: tb.top, width: 3, height: tb.height }} />;
   }
   const run = (f: (pos: number, map: TableMap) => void) => () => {
     if (!menu || !editor.isEditable) return;
@@ -424,13 +466,13 @@ export function TableControls({ editor }: { editor: Editor }) {
         scheduleHide();
       }}
     >
-      {liveHover && tb && rb && (
-        <button type="button" className={cn("note-tbl-grip is-row", drag?.kind === "row" && "is-drag")} style={{ left: tb.left - 9, top: rb.top + rb.height / 2 - 12 }} onMouseDown={stop} onPointerDown={startDrag("row", liveHover.row)} title={t("notes.editor.table.rowGripTitle")} aria-label={t("notes.editor.table.rowOptionsAria", { n: fmtNumber(liveHover.row + 1) })}>
+      {liveHover && tb && rowY !== undefined && (
+        <button type="button" className={cn("note-tbl-grip is-row", drag?.kind === "row" && "is-drag")} style={{ left: tb.left - 9, top: rowY - 12 }} onMouseDown={stop} onPointerDown={startDrag("row", liveHover.row)} title={t("notes.editor.table.rowGripTitle")} aria-label={t("notes.editor.table.rowOptionsAria", { n: fmtNumber(liveHover.row + 1) })}>
           <svg viewBox="0 0 10 16" width="8" height="14" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></g></svg>
         </button>
       )}
-      {liveHover && tb && cb && (
-        <button type="button" className={cn("note-tbl-grip is-col", drag?.kind === "col" && "is-drag")} style={{ left: cb.left + cb.width / 2 - 12, top: tb.top - 9 }} onMouseDown={stop} onPointerDown={startDrag("col", liveHover.col)} title={t("notes.editor.table.colGripTitle")} aria-label={t("notes.editor.table.colOptionsAria", { n: fmtNumber(liveHover.col + 1) })}>
+      {liveHover && tb && colX !== undefined && (
+        <button type="button" className={cn("note-tbl-grip is-col", drag?.kind === "col" && "is-drag")} style={{ left: colX - 12, top: tb.top - 9 }} onMouseDown={stop} onPointerDown={startDrag("col", liveHover.col)} title={t("notes.editor.table.colGripTitle")} aria-label={t("notes.editor.table.colOptionsAria", { n: fmtNumber(liveHover.col + 1) })}>
           <svg viewBox="0 0 16 10" width="14" height="8" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="2.5" r="1.4" /><circle cx="8" cy="2.5" r="1.4" /><circle cx="13" cy="2.5" r="1.4" /><circle cx="3" cy="7.5" r="1.4" /><circle cx="8" cy="7.5" r="1.4" /><circle cx="13" cy="7.5" r="1.4" /></g></svg>
         </button>
       )}

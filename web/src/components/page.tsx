@@ -1,5 +1,6 @@
 // Layout pieces every page uses, so headers, sections, rows, fields and empty states look the same everywhere.
 import { ChevronRight } from "lucide-react";
+import { PageTitle } from "@/components/ui/workspace";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
@@ -45,7 +46,7 @@ export function PageHeader({ title, description, actions, crumbs, titleAside, cl
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-40">
           <div className="flex min-w-0 items-start gap-1">
-            <h1 className={cn("min-w-0 text-[1.9rem] leading-[1.12] font-[660] tracking-[-0.03em] break-words", PHONE_H1)}>{title}</h1>
+            <PageTitle>{title}</PageTitle>
             {titleAside}
           </div>
           {description && <div className="mt-1 text-sm text-pretty text-muted-foreground">{description}</div>}

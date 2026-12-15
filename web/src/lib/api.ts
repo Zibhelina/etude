@@ -1,4 +1,5 @@
 // Typed client for the Etude API.
+import type { InboxNotification, NotificationInput } from "../../../src/core/notifications.ts";
 import type { ConnectLocalAgent, Settings, SettingsPatch, SettingsResponse } from "../../../src/core/settings-contract.ts";
 import type { ResetTelemetryIdResult } from "../../../src/core/traffic-core.ts";
 import type { ProfilesState } from "./agent-profiles";
@@ -977,7 +978,16 @@ function saveItem(id: string, item: ItemWrite & { createOnly?: boolean }) {
   return item.createOnly ? createItem(id, item) : call<{ result: string; item: ItemDetail }>("PUT", `/api/items/${encodeURIComponent(id)}`, item);
 }
 
+type InboxUpdate = { ok: true; unread: number };
 export const api = {
+  notifications: {
+    list: () => call<{ notifications: InboxNotification[]; unread: number }>("GET", "/api/notifications?limit=200"),
+    send: (input: NotificationInput) => call<{ notification: InboxNotification; unread: number }>("POST", "/api/notifications", input),
+    read: (id: string) => call<InboxUpdate>("POST", `/api/notifications/${encodeURIComponent(id)}/read`),
+    readAll: () => call<InboxUpdate>("POST", "/api/notifications/read-all"),
+    dismiss: (id: string) => call<InboxUpdate>("DELETE", `/api/notifications/${encodeURIComponent(id)}`),
+    clear: () => call<InboxUpdate>("POST", "/api/notifications/clear"),
+  },
   databases: () => call<NoteSummary[]>("GET", "/api/notes?kind=database"),
   notes: (archived = false, opts?: { signal?: AbortSignal }) => call<NoteSummary[]>("GET", `/api/notes${qs({ archived: archived ? 1 : undefined })}`, undefined, undefined, opts?.signal),
   viewCommands: (after?: number, opts?: { wait?: number; signal?: AbortSignal }) =>

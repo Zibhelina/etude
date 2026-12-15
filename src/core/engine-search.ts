@@ -5,11 +5,12 @@ import * as sched from "./scheduler.ts";
 import { parse } from "./util.ts";
 import { compile, itemSearchText, QueryError, type Compiled } from "./query.ts";
 import { itemTitle } from "./engine-labels.ts";
+import { scriptReader, withResultDecks, type DeckReadAccess } from "./engine-config.ts";
 import type { SearchCapabilities } from "./engine-contracts.ts";
 import { optionalType } from "./engine-types.ts";
 
 export interface SearchHost {
-  engine: SearchCapabilities;
+  engine: SearchCapabilities & DeckReadAccess;
   tx: Db["tx"];
   dueByDay(deck: string, type: string, cache?: Map<string, boolean>): boolean;
   scriptFor(cfg: PresetConfig): SchedulerDef | null;
@@ -71,10 +72,12 @@ export function compileSearch(host: SearchHost, query: string): Compiled {
     const tomorrow = host.engine.nextDayStart(at);
     const laterTimedReviews = () => {
       const byDay = new Map<string, boolean>();
-      return host.engine.db.all<{ id: number; deck: string; type: string }>(
+      const rows = host.engine.db.all<{ id: number; deck: string; type: string }>(
         `SELECT c.id, d.name AS deck, i.type FROM cards c JOIN items i ON i.id=c.item_id JOIN decks d ON d.id=i.deck_id
          WHERE c.state=2 AND c.due>? AND c.due<?`, iso(at), iso(tomorrow),
-      ).filter((c) => !host.dueByDay(c.deck, c.type, byDay)).map((c) => c.id);
+      );
+      const timed = () => rows.filter((c) => !host.dueByDay(c.deck, c.type, byDay)).map((c) => c.id);
+      return withResultDecks(host.engine, rows, timed);
     };
     return compile(query, at, { fieldNames, leftoverCards: () => host.engine.leftoverCards().map((c) => c.cardId), tomorrow, laterTimedReviews });
   } catch (e) {
@@ -146,7 +149,7 @@ export function search(host: SearchHost, query: string, opts: { limit?: number; 
   const offset = opts.offset === undefined ? 0 : Math.max(0, Math.floor(Number(opts.offset) || 0));
   const from = "FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
   const total = host.engine.db.get(`SELECT COUNT(*) AS n ${from} WHERE ${c.where}`, ...c.params)!.n;
-  const rows = host.engine.db.all(
+  const rows = host.engine.db.all<CardRow & { type: string; fields: string; tags: string; source: string; archived: number; title: string; updated: string; deck: string }>(
     `SELECT c.*, i.type, i.fields, i.tags, i.source, i.archived, i.title, i.updated, d.name AS deck ${from} WHERE ${c.where} ORDER BY ${order} LIMIT ? OFFSET ?`,
     ...c.params,
     ...(ranked ? c.rank!.params : []),
@@ -155,35 +158,35 @@ export function search(host: SearchHost, query: string, opts: { limit?: number; 
   );
   const t = now();
   const cfgs = new Map<string, PresetConfig>();
-  return {
-    total,
-    rows: rows.map((r) => {
-      const key = `${r.deck}\0${r.type}`;
-      if (!cfgs.has(key)) cfgs.set(key, host.engine.cardConfig(r.deck, r.type));
-      const fields = parse<Record<string, unknown>>(r.fields, {});
-      return {
-        cardId: r.id,
-        itemId: r.item_id,
-        face: r.face,
-        type: r.type,
-        deck: r.deck,
-        tags: parse(r.tags, []),
-        title: r.title,
-        state: r.state,
-        due: r.due,
-        reps: r.reps,
-        lapses: r.lapses,
-        stability: r.stability,
-        difficulty: r.difficulty,
-        interval: r.state === 2 ? r.scheduled_days : null,
-        updated: r.updated,
-        suspended: !!r.suspended,
-        archived: !!r.archived,
-        generated: typeof fields.generator === "string",
-        retrievability: host.scriptFor(cfgs.get(key)!) ? null : sched.retrievability(r as CardRow, t, cfgs.get(key)!),
-      };
-    }),
-  };
+  const script = scriptReader(host);
+  const resolve = () => rows.map((r) => {
+    const key = `${r.deck}\0${r.type}`;
+    if (!cfgs.has(key)) cfgs.set(key, host.engine.cardConfig(r.deck, r.type));
+    const cfg = cfgs.get(key)!;
+    const fields = parse<Record<string, unknown>>(r.fields, {});
+    return {
+      cardId: r.id,
+      itemId: r.item_id,
+      face: r.face,
+      type: r.type,
+      deck: r.deck,
+      tags: parse(r.tags, []),
+      title: r.title,
+      state: r.state,
+      due: r.due,
+      reps: r.reps,
+      lapses: r.lapses,
+      stability: r.stability,
+      difficulty: r.difficulty,
+      interval: r.state === 2 ? r.scheduled_days : null,
+      updated: r.updated,
+      suspended: !!r.suspended,
+      archived: !!r.archived,
+      generated: typeof fields.generator === "string",
+      retrievability: script(cfg) ? null : sched.retrievability(r, t, cfg),
+    };
+  });
+  return { total, rows: withResultDecks(host.engine, rows, resolve) };
 }
 
 /** A one-line label for an item (see `itemTitle`). Public fields only unless `private` is set. */

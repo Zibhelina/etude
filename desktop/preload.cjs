@@ -3,6 +3,12 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("etudeDesktop", {
   platform: process.platform,
+  notify: (input) => ipcRenderer.invoke("etude:notify", input),
+  onNotificationClick: (callback) => {
+    const listener = (_event, target) => callback(target);
+    ipcRenderer.on("etude:notification-click", listener);
+    return () => ipcRenderer.off("etude:notification-click", listener);
+  },
   /** A folder picked in the system dialog, or null. */
   pickFolder: () => ipcRenderer.invoke("etude:pick-folder"),
   showLogs: () => ipcRenderer.invoke("etude:show-logs"),

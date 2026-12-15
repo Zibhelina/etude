@@ -184,6 +184,14 @@ async function prompt(id, { sessionId, prompt }) {
     chunk(sessionId, "lo!");
     return done();
   }
+  if (text === "steps") {
+    update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Checking both sources." } });
+    for (const n of [1, 2]) {
+      update(sessionId, { sessionUpdate: "tool_call", toolCallId: `step${n}`, title: `Read source ${n}`, kind: "read", status: "completed", content: [{ type: "content", content: { type: "text", text: `Source ${n} checked.` } }] });
+    }
+    chunk(sessionId, "Both sources checked.");
+    return done();
+  }
   if (text === "tool") {
     update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t1", title: "Listing decks", kind: "read", status: "pending" });
     update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed", content: [{ type: "content", content: { type: "text", text: "3 decks" } }] });

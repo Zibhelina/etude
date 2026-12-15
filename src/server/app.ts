@@ -16,11 +16,13 @@ import { shareRoutes } from "./share.ts";
 import { accountRoutes } from "./account.ts";
 import { folderRoutes } from "./folders.ts";
 import { collectionRoutes } from "./routes-collection.ts";
+import { notificationRoutes } from "./routes-notifications.ts";
 import { calendarRoutes } from "./routes-calendar.ts";
 import { studyRoutes } from "./routes-study.ts";
 import { settingsRoutes } from "./routes-settings.ts";
 import { agentRoutes } from "./routes-agent.ts";
 import { marketRoutes } from "./routes-market.ts";
+import { desktopTerminalOrigin, terminalGuard, terminalRoutes } from "./routes-terminal.ts";
 import { frameRoutes } from "./routes-frames.ts";
 
 export type { AppOptions };
@@ -135,6 +137,8 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     } catch {}
     return c.json({ error: String(err?.message ?? err) }, 500);
   });
+
+  terminalGuard(app, etude, opts);
 
   // DNS rebinding: a page on evil.example that re-resolves to 127.0.0.1 still sends Host: evil.example.
   // Only names that can't be rebound by a stranger are served without a token.
@@ -294,7 +298,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
       } else if (essence !== "application/json" && !binary) return c.json({ error: "expected application/json" }, 415);
       const origin = c.req.header("origin")?.trim();
       if (origin?.toLowerCase() === "null") return c.json({ error: "cross-origin write refused" }, 403);
-      if (origin && !isNativeAppOrigin(origin)) {
+      if (origin && !isNativeAppOrigin(origin) && !desktopTerminalOrigin(c.req.path, origin)) {
         const host = c.req.header("host");
         try {
           const o = new URL(origin);
@@ -339,11 +343,13 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
 
   // Mount route modules. Order matters: folderRoutes precedes collectionRoutes (fs:* note ids),
   // and frameRoutes runs last so the SPA `*` fallback never shadows API or asset routes.
+  terminalRoutes(app, etude, opts);
   syncRoutes(app, etude);
   shareRoutes(app as any, etude);
   accountRoutes(app as any, etude);
   folderRoutes(app, etude, body);
   collectionRoutes(app, etude);
+  notificationRoutes(app, etude);
   calendarRoutes(app, etude);
   studyRoutes(app, etude);
   settingsRoutes(app, etude);

@@ -63,10 +63,11 @@ import {
   type SidebarLayoutEntry,
   type SidebarRoute,
 } from "@/lib/sidebar-prefs";
-import { SB_RAIL, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, useDockedDrawer, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
+import { SB_RAIL, useSidebarWidth, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, useDockedDrawer, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { startDragResize } from "@/lib/drag-resize";
-import { useWorkbenchStatus } from "@/lib/workbench-status";
+import { countBadge, InboxTrigger, railBadge } from "@/components/notification-center";
+import { badgeNumber, useWorkbenchStatus } from "@/lib/workbench-status";
 import { canPeekDrawer, drawerForPath, isEtudexPath, isNotesPath, planSidebarClick, visibleDockedDrawer, type SidebarClickIntent } from "@/lib/workbench-nav";
 
 type Item = { to: string; label: string; labelKey?: string; beta?: boolean; icon: (p: { className?: string }) => React.ReactNode; match(p: string): boolean };
@@ -206,16 +207,19 @@ function pointInTriangle(px: number, py: number, ax: number, ay: number, bx: num
 // into the rail, drag the rail out and it opens again; double-click the edge for the usual width.
 export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mode: "open" | "rail" | "none"; onMode(m: "open" | "rail" | "none"): void }) {
   const { t } = useI18n();
-  const collapsed = true;
+  const collapsed = mode !== "open";
+  const expandedWidth = useSidebarWidth();
   const none = mode === "none";
-  const modeRef = useRef<"rail" | "none">(none ? "none" : "rail");
-  modeRef.current = none ? "none" : "rail";
   const prefs = useSidebarPrefs();
   const layout = useSidebarLayout();
   const compact = useCompactNavigation();
   const showAll = useShowAllTools();
   const libraryBadge = useSidebarDueBadge();
   const wbStatus = useWorkbenchStatus();
+  const agentActivity = [
+    wbStatus.finishedChats > 0 && t("inbox.finished", { n: fmtNumber(wbStatus.finishedChats) }),
+    wbStatus.busyChats > 0 && t("inbox.running", { n: fmtNumber(wbStatus.busyChats) }),
+  ].filter(Boolean).join(" · ");
   const onNotes = isNotesPath(path);
   const onEtudex = isEtudexPath(path);
   const needsBadge = !none && !prefs.hidden.includes("/") && path !== "/start";
@@ -236,7 +240,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
   );
   const visibleEntriesRef = useRef(visibleEntries);
   visibleEntriesRef.current = visibleEntries;
-  const shown = none ? 0 : SB_RAIL;
+  const shown = none ? 0 : collapsed ? SB_RAIL : expandedWidth;
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
@@ -895,7 +899,10 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       data-none={none || undefined}
       inert={none || undefined}
       style={{ width: shown }}
-      className="shell-sb sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar px-0 py-2 desktop:flex"
+      className={cn(
+        "shell-sb sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar py-2 desktop:flex",
+        !collapsed && "px-2 text-sm [&_.sb-item]:w-full [&_.sb-item]:justify-start [&_.sb-item]:gap-2.5 [&_.sb-item]:px-2 [&_.sb-slide]:truncate",
+      )}
     >
       <div
         aria-hidden
@@ -962,8 +969,8 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
               ? `${itemLabel} · ${libraryBadge}`
               : isNotes && !onNotes && wbStatus.openDocs > 0
                 ? `${itemLabel} · ${wbStatus.openDocs}`
-                : isAgents && !onEtudex && wbStatus.busyChats > 0
-                  ? `${itemLabel} · ${t("agent.sidebar.writingReplyAria")}`
+                : isAgents && agentActivity
+                  ? `${itemLabel} · ${agentActivity}`
                   : isAgents && !onEtudex && wbStatus.openChats > 0
                     ? `${itemLabel} · ${wbStatus.openChats}`
                     : itemLabel;
@@ -1007,7 +1014,8 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
                     if (e.button !== 1) return;
                     runNav("new");
                   }}
-                  aria-label={itemLabel}
+                  aria-label={isAgents ? tipLabel : itemLabel}
+                  title={isAgents && !showTip ? tipLabel : undefined}
                   aria-current={on ? "page" : undefined}
                   aria-expanded={drawerKind ? drawerOn : undefined}
                   data-sidebar-flyout-trigger={drawerKind ?? undefined}
@@ -1025,7 +1033,10 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
                       className="sb-rail-only pointer-events-none absolute top-[6px] right-[6px] size-[5px] rounded-full bg-primary"
                     />
                   )}
-                  {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
+                  {isAgents && wbStatus.finishedChats > 0 && (
+                    <span aria-hidden data-sidebar-agents-finished-rail className={cn("sb-rail-only", railBadge)}>{badgeNumber(wbStatus.finishedChats)}</span>
+                  )}
+                  {isAgents && wbStatus.finishedChats === 0 && wbStatus.busyChats > 0 && (
                     <span
                       aria-hidden
                       data-sidebar-agents-busy-rail
@@ -1043,7 +1054,10 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
                       {wbStatus.openDocs}
                     </span>
                   )}
-                  {isAgents && !onEtudex && wbStatus.busyChats > 0 && (
+                  {isAgents && wbStatus.finishedChats > 0 && (
+                    <span aria-hidden data-sidebar-agents-finished className={cn("sb-fade ml-auto", countBadge)}>{badgeNumber(wbStatus.finishedChats)}</span>
+                  )}
+                  {isAgents && wbStatus.finishedChats === 0 && wbStatus.busyChats > 0 && (
                     <span
                       className="sb-fade ml-auto size-2 shrink-0 rounded-full bg-primary"
                       data-sidebar-agents-busy
@@ -1052,7 +1066,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
                       title={t("agent.sidebar.writingReplyAria")}
                     />
                   )}
-                  {isAgents && !onEtudex && wbStatus.busyChats === 0 && wbStatus.openChats > 0 && (
+                  {isAgents && !onEtudex && !agentActivity && wbStatus.openChats > 0 && (
                     <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-open-chats>
                       {wbStatus.openChats}
                     </span>
@@ -1060,7 +1074,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
                   {drawerKind && (() => {
                     const hasBadge =
                       (isNotes && !onNotes && wbStatus.openDocs > 0) ||
-                      (isAgents && !onEtudex && (wbStatus.busyChats > 0 || wbStatus.openChats > 0));
+                      (isAgents && (!!agentActivity || (!onEtudex && wbStatus.openChats > 0)));
                     return visibleDocked === drawerKind ? (
                       <ChevronLeft
                         aria-hidden
@@ -1120,6 +1134,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       </nav>
 
       <div className="flex shrink-0 flex-col items-center gap-1.5 pt-2">
+        <InboxTrigger expanded={!collapsed} />
         <SidebarUpdate collapsed={collapsed} />
         {compact ? <CompactFooter collapsed={collapsed} settingsOn={path === "/settings"} />
           : <ProfileRow collapsed={collapsed} settingsOn={path === "/settings"} />}
@@ -1147,7 +1162,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
           }}
           className={cn(
             "pointer-events-none fixed z-[90] flex items-center rounded-[8px] bg-sidebar-accent/95 text-foreground shadow-lg ring-1 ring-border/75 backdrop-blur-sm",
-            dragState.ghostKind === "route" && "size-9 justify-center",
+            dragState.ghostKind === "route" && (collapsed ? "size-9 justify-center" : "h-9 gap-2.5 px-2"),
             dragState.ghostKind === "label" && "h-8 px-4 shell-group-label text-foreground!",
             dragState.ghostKind === "spacer" && "h-7 justify-center px-3 text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase",
           )}

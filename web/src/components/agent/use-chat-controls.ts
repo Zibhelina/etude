@@ -82,11 +82,11 @@ export function useChatControls({ conv, convRef, setConv, convs, setConvs, openi
   }, [connected, profile.brain.kind]);
 
   // Reading controls can start an external agent. Wait for this exact target to be ready.
-  const controlsMounted = useRef(false);
+  const previousProfile = useRef<string | null>(null);
   useEffect(() => {
     if (!connected) return;
-    const first = !controlsMounted.current;
-    controlsMounted.current = true;
+    const profileChanged = previousProfile.current !== null && previousProfile.current !== profile.id;
+    previousProfile.current = profile.id;
     if (convId && skipControlsFor.current === convId) {
       skipControlsFor.current = null;
       return;
@@ -107,7 +107,7 @@ export function useChatControls({ conv, convRef, setConv, convs, setConvs, openi
         .catch(() => {});
     };
     // Debounce empty-chat profile switches longer than a ~467ms coin flip so spinning through agents on the coin only warms the one you land on.
-    const t = !convId && !first ? window.setTimeout(run, 650) : null;
+    const t = !convId && profileChanged ? window.setTimeout(run, 650) : null;
     if (t == null) run();
     return () => {
       on = false;
@@ -263,7 +263,8 @@ export function useChatControls({ conv, convRef, setConv, convs, setConvs, openi
   const reloadModels = useCallback(async () => setModels(await agentApi.models(true)), []);
   const reloadControls = useCallback(async () => {
     const seq = ++controlsSeq.current;
-    const c = await agentApi.refreshControls(convRef.current?.id ?? null, profileRef.current);
+    const forConv = convRef.current?.id ?? null;
+    const c = await agentApi.refreshControls(forConv, profileRef.current, !forConv ? picksRef.current.harness : undefined);
     if (seq !== controlsSeq.current) return;
     setOffered(c);
     if (c.usage) setUsage(c.usage);

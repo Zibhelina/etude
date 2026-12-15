@@ -97,17 +97,20 @@ try {
   }
   await page.goto(`${base}/agents`);
   await peekAndPin("agents");
-  const bar = page.locator(".drawer-bar");
+  const filter = page.locator(".drawer-head .csb-all-agents");
   const chats = page.locator("[data-chat-row]");
-  await bar.getByText("Atlas", { exact: true }).click();
+  const agents = page.locator(".drawer-person[aria-pressed]");
+  assert.equal(await page.locator(".csb .drawer-bar, .csb-group-agent").count(), 0);
+  await filter.click();
+  await agents.filter({ hasText: "Atlas" }).click();
   assert.deepEqual(await chats.locator("[data-chat-title]").allTextContents(), ["Atlas review"]);
-  await bar.getByText("+3", { exact: true }).click();
-  const agents = page.locator(".drawer-person");
+  await filter.click();
   await agents.first().waitFor();
-  assert.equal(await agents.count(), 6);
+  assert.equal(await agents.count(), 7); // All, the default agent and five sample profiles.
   await agents.filter({ hasText: "Quill" }).click();
   assert.deepEqual(await chats.locator("[data-chat-title]").allTextContents(), ["Quill review"]);
-  await bar.getByText("All", { exact: true }).click();
+  await filter.click();
+  await agents.filter({ hasText: /^All$/ }).click();
   assert.equal(await chats.count(), 5);
   // Leaving Etudex for Home hides the Etudex sidebar, and returning restores it.
   await page.locator("nav").getByRole("button", { name: "Home" }).click();

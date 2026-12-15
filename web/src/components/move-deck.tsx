@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { ArrowUpToLine, Check, FolderInput, Layers } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Action, Field } from "@/components/ui/workspace";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { api, type DeckNode } from "@/lib/api";
 import { t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -146,7 +145,7 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] text-muted-foreground">{pick ? renderNewDeckInside() : tr("decks.move.newDeckTopLevel")}</span>
-            <Input value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder={tr("decks.move.newDeckNamePlaceholder")} className="h-10" aria-label={tr("decks.move.newDeckNamePlaceholder")} />
+            <Field value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder={tr("decks.move.newDeckNamePlaceholder")} aria-label={tr("decks.move.newDeckNamePlaceholder")} />
           </div>
           {taken && (
             <p className="text-[13px] text-destructive">
@@ -154,10 +153,10 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
             </p>
           )}
           <DialogFooter>
-            <Button onClick={go} disabled={dest === current || taken || busy} className="h-10 gap-1.5 sm:h-9">
+            <Action onClick={go} disabled={dest === current || taken || busy}>
               <FolderInput className="size-4" />
               {freshName ? tr("decks.move.moveIntoNew", { name: freshName }) : dest ? tr("decks.move.moveInto", { name: leafOf(dest) }) : tr("decks.common.makeOwnDeck")}
-            </Button>
+            </Action>
           </DialogFooter>
         </DialogContent>
       )}

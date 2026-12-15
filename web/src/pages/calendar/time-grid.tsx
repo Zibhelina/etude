@@ -1,6 +1,7 @@
 // Interactive 24-hour time grid powering both Week (5-day or 7-day) and Day views.
 // Supports drag-to-create (15-min snap), drag-to-move across times & days, bottom-edge resize,
 // overlapping column packing, multi-day spanning strip, past-event dimming, GMT badge, and live time pill.
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, FileText, MapPin, Repeat } from "lucide-react";
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
@@ -138,10 +139,7 @@ export const TimeGrid = memo(function TimeGrid({
 
   // Live current-time tick every 30 s for the horizontal line, dot, gutter pill, and past-event dimming.
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setNow(new Date()), 30_000);
 
   // Auto-scroll to ~07:30 (or slightly before current time when earlier) once on mount.
   useEffect(() => {

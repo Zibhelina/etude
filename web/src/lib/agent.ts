@@ -238,7 +238,10 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
 
 const enc = encodeURIComponent;
 type ConvListResponse = { conversations: Conversation[]; running: string[]; background?: string[] };
-let listInflight: Promise<ConvListResponse> | null = null;
+type ConversationRequest = Promise<ConvListResponse> & { readonly startedAtGen: number };
+let listInflight: ConversationRequest | null = null;
+let chatGeneration = 0;
+export const nextChatGeneration = () => ++chatGeneration;
 
 export interface AgentTarget {
   conversation?: string | null;
@@ -299,9 +302,10 @@ export const agentApi = {
   localProgress: (model?: string | null) => call<LocalProgress>("GET", `/api/agent/local-progress${model ? `?model=${enc(model)}` : ""}`),
   list: () => {
     if (listInflight) return listInflight;
-    const p = call<ConvListResponse>("GET", "/api/agent/conversations").finally(() => {
+    const startedAtGen = nextChatGeneration();
+    const p = Object.assign(call<ConvListResponse>("GET", "/api/agent/conversations").finally(() => {
       if (listInflight === p) listInflight = null;
-    });
+    }), { startedAtGen });
     listInflight = p;
     return p;
   },
@@ -320,7 +324,8 @@ export const agentApi = {
   rename: (id: string, title: string) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { title }),
   controls: (conv: string | null, profile: string, warm = false, harness?: string, signal?: AbortSignal) =>
     call<ChatControls>("GET", `/api/agent/controls?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}${warm ? "&warm=1" : ""}${harness ? `&harness=${enc(harness)}` : ""}`, undefined, signal),
-  refreshControls: (conv: string | null, profile: string) => call<ChatControls>("POST", `/api/agent/controls/refresh?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}`),
+  refreshControls: (conv: string | null, profile: string, harness?: string) =>
+    call<ChatControls>("POST", `/api/agent/controls/refresh?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}${!conv && harness ? `&harness=${enc(harness)}` : ""}`),
   setControl: (conv: string, id: string, value: string, confirmed = false) => call<ChatControls>("PUT", `/api/agent/conversations/${enc(conv)}/controls/${enc(id)}`, { value, ...(confirmed ? { confirmed } : {}) }),
   confirm: (turn: string, callId: string, allow: boolean, optionId?: string) => call("POST", `/api/agent/turns/${enc(turn)}/confirm`, { callId, allow, ...(optionId ? { optionId } : {}) }),
   look: (turn: string, callId: string, r: { text?: string; image?: string; width?: number; height?: number; error?: string }) => call("POST", `/api/agent/turns/${enc(turn)}/look`, { callId, ...r }),

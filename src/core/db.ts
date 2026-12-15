@@ -154,6 +154,22 @@ CREATE INDEX IF NOT EXISTS reviews_card ON reviews(card_id, ts);
 CREATE INDEX IF NOT EXISTS reviews_ts ON reviews(ts);
 CREATE INDEX IF NOT EXISTS reviews_practice_ts ON reviews(practice, ts);
 
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'info',
+  chat_id TEXT,
+  note_id TEXT,
+  route TEXT,
+  silent INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'app',
+  created INTEGER NOT NULL,
+  read_at INTEGER,
+  dismissed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS notifications_inbox ON notifications(dismissed_at, read_at, created DESC);
+
 CREATE TABLE IF NOT EXISTS settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -261,26 +277,27 @@ export class Db {
     return `${r.d}:${r.t}:${this.sql.reloads ?? 0}`;
   }
 
-  private commitHooks: (() => void)[] = [];
+  private commitHooks = new Map<unknown, () => void>();
   private dryRunId = 0;
 
   /** Nested transactions share the outer commit and its effects. */
-  afterCommit(fn: () => void) {
-    if (this.depth || this.sql.isTransaction) this.commitHooks.push(fn);
-    else fn();
+  afterCommit(fn: () => void, key: unknown = Symbol()) {
+    if (!this.depth && !this.sql.isTransaction) return fn();
+    if (!this.commitHooks.has(key)) this.commitHooks.set(key, fn);
   }
 
   /** A preview owns its rollback even when ordinary nested writes join the caller's transaction. */
   dryRunTx<T>(fn: () => T): T {
     const name = `etude_dry_run_${++this.dryRunId}`;
-    const hooks = this.commitHooks.length;
+    const hooks = this.commitHooks;
     this.sql.exec(`SAVEPOINT ${name}`);
     this.depth++;
+    this.commitHooks = new Map();
     try {
       return fn();
     } finally {
       this.depth--;
-      this.commitHooks.length = hooks;
+      this.commitHooks = hooks;
       this.sql.exec(`ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
     }
   }
@@ -295,20 +312,24 @@ export class Db {
       out = fn();
       this.sql.exec("COMMIT");
     } catch (e) {
-      this.commitHooks = [];
-      try {
-        this.sql.exec("ROLLBACK");
-      } catch {}
+      this.commitHooks.clear();
+      if (this.sql.isTransaction !== false) {
+        try {
+          this.sql.exec("ROLLBACK");
+        } catch (rollback) {
+          throw new AggregateError([e, rollback], "Transaction and rollback failed");
+        }
+      }
       throw e;
     } finally {
       this.depth--;
     }
-    if (!this.commitHooks.length) return out;
+    if (!this.commitHooks.size) return out;
     // Detach before dispatch so a hook can start another transaction.
     const hooks = this.commitHooks;
-    this.commitHooks = [];
+    this.commitHooks = new Map();
     const failures: unknown[] = [];
-    for (const hook of hooks) {
+    for (const hook of hooks.values()) {
       try {
         hook();
       } catch (error) {

@@ -1,11 +1,12 @@
 import type { Db, Row } from "./db.ts";
+import type { DeckReadAccess } from "./engine-config.ts";
 import type { PresetConfig } from "./model.ts";
 import * as sched from "./scheduler.ts";
 import type { Compiled } from "./query.ts";
 import type { QueueSourceCapabilities, QueueAnswer as Answer, QueueRow, QueueSource, QueueReader, StudyScope } from "./engine-contracts.ts";
 
 export interface QueueSourceHost {
-  engine: QueueSourceCapabilities;
+  engine: QueueSourceCapabilities & DeckReadAccess;
   deckRow(nameOrId: string | number): Row;
 }
 
@@ -14,7 +15,7 @@ const iso = (d = now()) => d.toISOString();
 
 export type { QueueRow, QueueSource } from "./engine-contracts.ts";
 
-export type QueueScope = { where: string; activityWhere: string; params: Compiled["params"]; cfg: PresetConfig; deck?: string };
+export type QueueScope = DeckReadAccess & { where: string; activityWhere: string; params: Compiled["params"]; cfg: PresetConfig; deck?: string };
 
 /** `deck`: the deck's name as stored, which a name in another case resolves to. */
 export function scopeWhere(host: QueueSourceHost, scope: StudyScope): QueueScope {
@@ -37,15 +38,34 @@ export function scopeWhere(host: QueueSourceHost, scope: StudyScope): QueueScope
   }
   // Suspending a card removes it from the queue without refunding a review already done.
   const activityWhere = parts.join(" AND ");
-  return { where: activityWhere + " AND c.suspended = 0", activityWhere, params, cfg, deck };
+  return { withDeckRead: (fn) => host.engine.withDeckRead(fn), where: activityWhere + " AND c.suspended = 0", activityWhere, params, cfg, deck };
 }
 
-/**
- * Every card a deck scope can study, read once, with today's answers, for building many decks' queues: the same
- * filter as `scopeWhere` for a deck (SQLite's LIKE ignores ASCII case, so a subdeck is matched the same way).
- */
+/** All literal prefixes, even if an intermediate deck is missing. */
+export function* deckAncestors(name: string) {
+  for (let i = name.indexOf("::"); i >= 0; i = name.indexOf("::", i + 1)) yield name.slice(0, i);
+}
+
+// Borrow the tree's rows only while its caller builds a snapshot. A tree cache hit reads no rows.
+type QueueCapture = { at: Date; rows?: QueueRow[] };
+const captures = new WeakMap<QueueReader, QueueCapture>();
+
+export function withQueueSnapshot<T>(engine: QueueReader, at: Date, read: () => T) {
+  const previous = captures.get(engine);
+  const capture: QueueCapture = { at };
+  captures.set(engine, capture);
+  try {
+    return { value: read(), rows: capture.rows };
+  } finally {
+    if (previous) captures.set(engine, previous);
+    else captures.delete(engine);
+  }
+}
+
+/** Group cards and answers once, preserving the encounter order of their decks. */
 export function queueSource(engine: QueueReader): QueueSource {
-  const at = now();
+  const capture = captures.get(engine);
+  const at = capture?.at ?? now();
   const base = "i.archived = 0 AND d.archived = 0";
   const from = "FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
   const byDeck = <T extends { deck: string }>(list: T[]) => {
@@ -57,26 +77,50 @@ export function queueSource(engine: QueueReader): QueueSource {
     }
     return m;
   };
-  const cards = byDeck(engine.db.all<QueueRow>(`SELECT c.*, i.ord, i.type, d.name AS deck ${from} WHERE ${base} AND c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?)`, iso(at)));
+  const rows = engine.db.all<QueueRow>(`SELECT c.*, i.ord, i.type, d.name AS deck ${from} WHERE ${base} AND c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?)`, iso(at));
+  if (capture) capture.rows = rows;
+  const cards = byDeck(rows);
   const answers = byDeck(engine.db.all<Answer & { deck: string }>(`SELECT c.id, c.face, r.state, d.name AS deck FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND r.ts >= ? AND ${base}`, iso(engine.dayStart(at))));
   const lower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
-  const names = [...new Set([...cards.keys(), ...answers.keys()])].map((n) => [n, lower(n)] as const);
+  // Only descendant matching folds ASCII. The deck itself must match exactly.
+  const ownIndex = new Map<string, number>();
+  const descendants = new Map<string, string[]>();
+  for (const name of new Set([...cards.keys(), ...answers.keys()])) {
+    const folded = lower(name);
+    // The deck may have been encountered after some of its descendants.
+    ownIndex.set(name, descendants.get(folded)?.length ?? 0);
+    for (const parent of deckAncestors(folded)) {
+      const list = descendants.get(parent);
+      if (list) list.push(name);
+      else descendants.set(parent, [name]);
+    }
+  }
   const within = (deck: string) => {
-    const prefix = lower(deck) + "::";
-    return names.filter(([n, l]) => n === deck || l.startsWith(prefix)).map(([n]) => n);
+    const children = descendants.get(lower(deck)) ?? [];
+    const i = ownIndex.get(deck);
+    if (i === undefined) return children;
+    return children.length ? [...children.slice(0, i), deck, ...children.slice(i)] : [deck];
   };
   return { at, cards: (deck) => within(deck).flatMap((n) => cards.get(n) ?? []), answers: (deck) => within(deck).flatMap((n) => answers.get(n) ?? []), byDay: new Map() };
 }
 
-export function queueRows(db: Db, { where, params, deck }: QueueScope, t: Date, src?: QueueSource): QueueRow[] {
-  const from = "FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
-  return src
-    ? src.cards(deck!)
-    : db.all<QueueRow>(
-        `SELECT c.*, i.ord, i.type, d.name AS deck ${from} WHERE ${where} AND (c.buried_until IS NULL OR c.buried_until <= ?)`,
-        ...params,
-        iso(t),
-      );
+export type Candidate = Pick<QueueRow, "id" | "item_id" | "face" | "state" | "due" | "last_review" | "ord" | "type" | "deck">;
+
+export function queueRows(db: Db, selection: QueueScope, t: Date, watch: number[], narrow: true): Candidate[];
+export function queueRows(db: Db, selection: QueueScope, t: Date, watch: number[], narrow?: false): QueueRow[];
+export function queueRows(db: Db, { where, params }: QueueScope, t: Date, watch: number[], narrow = false): Candidate[] {
+  const exclude = watch.length ? " AND i.deck_id NOT IN (SELECT value FROM json_each(?))" : "";
+  const from = `FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id
+      WHERE ${where} AND (c.buried_until IS NULL OR c.buried_until <= ?)${exclude}`;
+  const args = [...params, iso(t), ...(watch.length ? [JSON.stringify(watch)] : [])];
+  if (!narrow) return db.all<QueueRow>(`SELECT c.*, i.ord, i.type, d.name AS deck ${from}`, ...args);
+  // One value per candidate cuts WASM boundary crossings without building a collection-sized JSON blob.
+  const rows = db.all<{ candidate: string }>(
+    `SELECT json_object('id', c.id, 'item_id', c.item_id, 'face', c.face, 'state', c.state,
+       'due', c.due, 'last_review', c.last_review, 'ord', i.ord, 'type', i.type, 'deck', d.name) AS candidate ${from}`,
+    ...args,
+  );
+  return rows.map(({ candidate }) => JSON.parse(candidate) as Candidate);
 }
 
 /** Restricted card ids affect reported progress only. Daily limits charge every answer in scope. */

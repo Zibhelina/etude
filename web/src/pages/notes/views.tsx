@@ -7,7 +7,7 @@ import { Archive, ArrowUpRight, Check, ChevronRight, Code2, Download, FileCode2,
 import katex from "katex";
 import type { NoteLinkOptions } from "@/editor/note-link";
 import { etudeFetch, withApiToken } from "@/lib/transport";
-import type { SaveState } from "@/lib/note-saver";
+import { deferScene, type SaveState } from "@/lib/note-saver";
 import { api, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
 import { BANNER_PRESETS } from "@/lib/banner";
 import { saveBlobFile, useEtudeSrc } from "@/lib/local-url";
@@ -39,6 +39,8 @@ import { ScreenView } from "@/components/screen-view";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { profileFrom, useAgentProfiles } from "@/lib/agent-profiles";
 import { PaneIdCtx } from "@/lib/pane-zoom";
+import { LazyLectureButton } from "@/lib/lazy-pages";
+import { suppressScrollbar } from "@/lib/scrollbar";
 import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
 import { buildCrumbs, display, fallbackIcon, isFile, isFolder, isMarkdownFile, isWeb, saveSource, saveWrap, sourceOf, wrapOf, type Tree } from "./helpers";
 
@@ -340,7 +342,8 @@ export function titleHint(typed: string, name: string): string {
 
 const FIND_KEYS = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? { find: "⌘F", replace: "⇧⌘H" } : { find: "Ctrl+F", replace: "Ctrl+H" };
 
-export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveState, onPick, links, onIcon, onLook, onBack, editorRef }: {
+export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveState, onPick, links, onIcon, onLook, onBack, editorRef, flushLecture }: {
+  flushLecture(): Promise<void>;
   note: Note;
   /** The pane's hold on the editor, to put in a page saved somewhere else. */
   editorRef?: React.MutableRefObject<NoteEditorHandle | null>;
@@ -445,6 +448,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
           <EditedBy note={note} />
           {!ro && <span className={cn("note-save", saveState)} aria-live="polite">{saveState === "saving" ? t("notes.save.saving") : saveState === "error" ? t("notes.save.error") : t("notes.save.saved")}</span>}
           <ShareBits note={note} />
+          {!ro && <LazyLectureButton id={note.id} title={titleText} shared={!!shareNow} editor={ed} flush={flushLecture} />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label={t("notes.view.pageOptionsAria")} className="note-row-act is-visible"><MoreHorizontal className="size-4" /></button>
@@ -716,7 +720,9 @@ export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
           </DropdownMenu>
         </span>
       </div>
-      <CanvasBoard key={`${note.id}:${ro}`} scene={note.scene!} onChange={onScene} name={noteTitle} onApi={(a) => (xapi.current = a)} className="note-canvas-full" readOnly={ro} presenceNote={canvasShared ? note.id : undefined} stateKey={note.id} />
+      <CanvasBoard key={`${note.id}:${ro}`} scene={note.scene!} onChange={onScene}
+        onPrepare={(prepare, draft) => onScene(deferScene(draft, prepare))}
+        name={noteTitle} onApi={(a) => (xapi.current = a)} className="note-canvas-full" readOnly={ro} presenceNote={canvasShared ? note.id : undefined} stateKey={note.id} />
     </article>
   );
 }
@@ -796,10 +802,10 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
   const change = useCallback(
     (b: KanbanBoard) => {
       setBoard(b);
-      kanbanChanged(note.id, b, me.current, { updated: note.updated, dirty: true });
+      kanbanChanged(note.id, b, me.current, { updated: note.updated, dirty: true, origin: board });
       onBoard(b);
     },
-    [note.id, note.updated, onBoard],
+    [note.id, note.updated, board, onBoard],
   );
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
@@ -1364,7 +1370,10 @@ export function ChatPage({ id, active = true, roomActive = true, drawer, strip, 
       el.appendChild(node);
       // A box that just mounted or moved from another pane starts at its top: back to the newest message.
       const log = node.querySelector<HTMLElement>("[data-agent-scroll]");
-      if (log) log.scrollTop = log.scrollHeight;
+      if (log) {
+        suppressScrollbar(log);
+        log.scrollTop = log.scrollHeight;
+      }
     }
     // The chat isn't this pane's child for React, so the pane hears about clicks and focus from the box itself.
     const f = () => focusPane.current();

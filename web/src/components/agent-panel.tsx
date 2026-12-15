@@ -1,15 +1,18 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
-import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type TypeSummary } from "@/lib/api";
 import { createPortal } from "react-dom";
-import { ArrowLeftRight, ChevronLeft, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ArrowLeftRight, Bell, BellRing, ChevronLeft, ChevronsLeft, ChevronsRight, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useTerminal } from "@/components/terminal-host";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RichContext } from "@/components/agent-rich";
 import { extractRangeText, rangeHasKatex } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
 import { agentApi, type Conversation, type Message } from "@/lib/agent";
+import { completeReply, observeBackgroundChats, observeRunning, watchChatFocus } from "@/lib/notifications";
+import { threads } from "@/lib/workbench-status";
 import { appPath } from "@/lib/router";
 import { isWorkbenchPath } from "@/lib/workbench-nav";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
@@ -37,7 +40,10 @@ import {
   TAB_PREFILL_EVENT,
   type AgentPanelSide,
 } from "@/lib/agent-events";
-import { useI18n } from "@/lib/i18n";
+import { fmtFixedPercent, useI18n } from "@/lib/i18n";
+import { clampZoom, nextZoom } from "@/lib/note-layout";
+import { createWheelZoom, registerPaneZoom, zoomKey } from "@/lib/pane-zoom";
+import { windowStore } from "@/lib/window-store";
 import {
   CONV_KEY,
   openAiSettings,
@@ -69,16 +75,39 @@ export { askName, openAiSettings } from "./agent/helpers";
 export { AttachmentChip, BubbleContext, LiveView, MessageView, ModelPicker, YouContext } from "./agent/message-list";
 
 /** Round 32 px header button, matching the sidebar icon toggle. */
-function RoundButton({ label, tip, onClick, disabled, children, ...rest }: { label: string; tip?: React.ReactNode; onClick?(): void; disabled?: boolean; children: React.ReactNode } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "disabled" | "aria-label" | "children">) {
+function RoundButton({ label, tip, onClick, disabled, children, className, ...rest }: { label: string; tip?: React.ReactNode; onClick?(): void; disabled?: boolean; children: React.ReactNode } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "disabled" | "aria-label" | "children">) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[17px]" {...rest}>
+        <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[17px]", className)} {...rest}>
           {children}
         </button>
       </TooltipTrigger>
       <TooltipContent>{tip ?? label}</TooltipContent>
     </Tooltip>
+  );
+}
+
+function EtudexTerminalButton() {
+  const terminal = useTerminal();
+  const { t } = useI18n();
+  if (!terminal) return null;
+  const label = t("terminal.name");
+  return (
+    <RoundButton label={label} title={label} data-etudex-terminal aria-pressed={terminal.docked}
+      className="rounded-[6px] aria-pressed:text-primary" onClick={() => terminal.toggle("sidebar")}>
+      <Terminal />
+    </RoundButton>
+  );
+}
+
+function CompletionBell({ id }: { id: string }) {
+  const { t } = useI18n();
+  const enabled = useSyncExternalStore(threads.subscribe, () => threads.wantsNotification(id));
+  return (
+    <RoundButton label={t("inbox.notify")} aria-pressed={enabled} data-notify-on-done onClick={() => threads.toggle(id)}>
+      {enabled ? <BellRing className="text-primary" /> : <Bell />}
+    </RoundButton>
   );
 }
 
@@ -125,6 +154,7 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
     let alive = true;
     void agentApi.list().then((res) => {
       if (!alive) return;
+      observeBackgroundChats(res);
       const byId = new Map(res.conversations.map((c) => [c.id, c]));
       const runningSet = new Set(res.running);
       const runningKeys: string[] = [];
@@ -152,13 +182,84 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
     <>
       {d.chats.filter((c) => mountedKeys.has(c.key)).map((c) =>
         createPortal(
-          <ChatTab tab={c} active={!!d.shown[c.key]} ask={false} phone={false} docked onClose={noop} onChanged={onChanged} onMeta={dock.setMeta} onConv={onConv} onPick={never} onDeleted={noop} onOpenNew={onOpenNew} />,
+          <ChatTab tab={c} header={d.slots[c.key]} focused={d.focused === c.key} active={!!d.shown[c.key]} ask={false} phone={false} docked onClose={noop} onChanged={onChanged} onMeta={dock.setMeta} onConv={onConv} onPick={never} onDeleted={noop} onOpenNew={onOpenNew} />,
           dockNode(c.key),
           c.key,
         ),
       )}
     </>
   );
+}
+
+export function usePanelZoom(phone: boolean, closingRef: React.RefObject<boolean>, panelBodyRef: React.RefObject<HTMLDivElement | null>) {
+  // Independent zoom for the Ask side panel (trackpad pinch, Ctrl/⌘ + − 0, and View menu).
+  const zoomBodyRef = useRef<HTMLDivElement>(null);
+  const [panelZoom, setPanelZoomState] = useState<number>(() => {
+    const raw = Number(windowStore.get("etude.agent.zoom"));
+    return Number.isFinite(raw) && raw > 0 ? clampZoom(raw) : 1;
+  });
+  const panelZoomRef = useRef(panelZoom);
+  panelZoomRef.current = panelZoom;
+  const commitPanelZoom = useCallback((raw: number) => {
+    const z = clampZoom(raw);
+    panelZoomRef.current = z;
+    setPanelZoomState(z);
+    windowStore.set("etude.agent.zoom", z === 1 ? "" : String(z));
+  }, []);
+  useEffect(() => {
+    let keyAt = 0;
+    let menuAt = 0;
+    const key = (e: KeyboardEvent) => {
+      if (!e.isTrusted || phone || closingRef.current) return;
+      const by = zoomKey(e);
+      if (by === null || e.defaultPrevented) return;
+      const panelEl = panelBodyRef.current;
+      if (!panelEl || (e.target as HTMLElement | null)?.closest?.("[data-agent-panel]") !== panelEl) return;
+      if (performance.now() - menuAt < 400) return void e.preventDefault();
+      keyAt = performance.now();
+      pinch.settle();
+      commitPanelZoom(nextZoom(panelZoomRef.current, by));
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", key, true);
+
+    const pinch = createWheelZoom();
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey || e.metaKey || phone || closingRef.current) return;
+      const panelEl = panelBodyRef.current;
+      const bodyEl = zoomBodyRef.current;
+      if (!panelEl || !bodyEl) return;
+      if ((e.target as Element | null)?.closest?.("[data-agent-panel]") !== panelEl) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pinch.move(e, bodyEl, () => ({
+        el: bodyEl, start: panelZoomRef.current, property: "--panel-zoom",
+        current: () => !closingRef.current && zoomBodyRef.current === bodyEl,
+        contained: () => true,
+        commit: commitPanelZoom,
+      }));
+    };
+    window.addEventListener("wheel", wheel, { passive: false, capture: true });
+
+    const unregisterZoom = registerPaneZoom((by) => {
+      if (phone || closingRef.current) return false;
+      const panelEl = panelBodyRef.current;
+      if (!panelEl || document.activeElement?.closest?.("[data-agent-panel]") !== panelEl) return false;
+      if (performance.now() - keyAt < 400) return true;
+      pinch.settle();
+      commitPanelZoom(nextZoom(panelZoomRef.current, by));
+      menuAt = performance.now();
+      return true;
+    });
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("wheel", wheel, { capture: true });
+      pinch.cancel();
+      unregisterZoom();
+    };
+  }, [phone, commitPanelZoom]);
+  return { panelZoom, zoomBodyRef, commitPanelZoom };
 }
 
 /** The side panel: one live chat beside the active screen, with its own chat sidebar at the top and left/right side swapping. */
@@ -374,6 +475,8 @@ export function AgentPanel({
 
   const isDockSettled = settled && !closing;
 
+  const { panelZoom, zoomBodyRef, commitPanelZoom } = usePanelZoom(phone, closingRef, panelBodyRef);
+
   return (
     <div
       ref={panel}
@@ -422,7 +525,24 @@ export function AgentPanel({
         />
       )}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain">
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        ref={zoomBodyRef}
+        data-agent-body
+        data-zoom={panelZoom !== 1 ? "" : undefined}
+        style={panelZoom !== 1 ? ({ "--panel-zoom": panelZoom } as CSSProperties) : undefined}
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        {panelZoom !== 1 && (
+          <button
+            key={panelZoom}
+            type="button"
+            className="pane-zoom-pill"
+            onClick={() => commitPanelZoom(1)}
+            title={`${t("notes.pane.resetZoomTooltip")} (Ctrl 0)`}
+          >
+            {fmtFixedPercent(panelZoom, 0)}
+          </button>
+        )}
         <ChatTab
           key={tab.key}
           tab={tab}
@@ -492,7 +612,7 @@ const StaticMessageHistory = memo(function StaticMessageHistory({
 });
 
 /** One tab of the panel: a chat of its own, which keeps working while another tab is in front. */
-const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone, docked = false, panelSide = "right", onToggleSide, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
+const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = false, ask, phone, docked = false, panelSide = "right", onToggleSide, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
   tab: PanelTab;
   active: boolean;
   /** The host Ask panel is playing its slide-out exit animation: keep visual layout intact, disable hotkeys/input. */
@@ -506,6 +626,8 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   onToggleSide?(): void;
   onClose(): void;
   onChanged(final: boolean): void;
+  header?: HTMLElement | null;
+  focused?: boolean;
   onMeta(key: string, meta: TabMeta): void;
   onConv(key: string, conv: string | null): void;
   /** A chat picked from the history: true when another tab already has it (that tab comes forward). */
@@ -541,6 +663,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   );
   const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active: interactive, lastWith: false, onSide });
   const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, edit, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, prefill, loadList } = chat;
+  const paneRef = useRef<HTMLDivElement>(null);
   const queryItems = useMemo(() => buildQueryRailEntries(messages, live?.user), [messages, live?.user]);
   const stopStick = useCallback(() => {
     stick.current = false;
@@ -549,6 +672,21 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const richSend = notConfigured || busy || !chat.ready ? undefined : suggest;
   const host = useMemo(() => ({ conv: conv?.id ?? "", send: richSend, docked: !!docked }), [conv?.id, richSend, docked]);
   const title = conv?.title || "";
+  const running = busy || chat.bgTasks.length > 0;
+  const chatId = conv?.id;
+  useLayoutEffect(() => {
+    if (interactive && !docked && chatId) return watchChatFocus("ask", chatId);
+  }, [interactive, docked, chatId]);
+  const previousTurn = useRef<{ id: string; last?: number } | null>(null);
+  const last = conv?.messages.at(-1);
+  useEffect(() => {
+    const previous = previousTurn.current;
+    previousTurn.current = running && chatId ? { id: chatId, last: last?.id } : null;
+    if (running && chatId) return observeRunning(chatId, title);
+    // A new answer proves completion. A stream disappearing on its own may just be a tab switch.
+    if (previous && previous.id === chatId && last?.role === "assistant" && last.id !== previous.last) completeReply(previous.id);
+  }, [running, chatId, title, last?.id, last?.role]);
+  const bell = running && chatId ? <CompletionBell id={chatId} /> : null;
   const isReady = chat.readiness.status === "ready";
   useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0, ready: isReady }), [tab.key, title, profile.id, busy, chat.bgTasks.length, isReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coming to the front: its history catches up with the other tabs (composer stays passive unless it has a draft).
@@ -577,6 +715,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
     const h = (e: Event) => {
       const c = (e as CustomEvent<ChatChange>).detail;
       if ("deleted" in c) {
+        threads.forget(c.deleted);
         if (conv?.id === c.deleted) openConv(null);
       } else if (c.conv.id === conv?.id) touchConv(c.conv as Conversation);
       loadList();
@@ -716,6 +855,8 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
             active={conv?.id ?? null}
             current={profile}
             overlay={!roomy}
+            inFlyout
+            standalone
             onClose={() => setSide(false)}
             onPick={(id) => void (!onPick(id) && openConv(id))}
             onNew={() => openConv(null)}
@@ -762,6 +903,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
               <BackgroundTasksBar tasks={shownBgTasks} />
             </div>
           )}
+          {bell}
           {!phone && !docked && onToggleSide && (
             <RoundButton
               label={panelSide === "left" ? t("agent.panel.moveRight") : t("agent.panel.moveLeft")}
@@ -783,13 +925,18 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
           )}
         </div>
       ) : (
-        bgPresence.mounted && shownBgTasks.length > 0 && (
-          <div className="achat-bg-float et-bar" style={{ "--et-bar-y": "6px" } as CSSProperties} data-chat-bar {...bgPresence.props}>
-            <BackgroundTasksBar tasks={shownBgTasks} />
-          </div>
-        )
+        <>
+          {header && createPortal(<>{(typeof __ETUDE_BROWSER__ === "undefined" || !__ETUDE_BROWSER__) && active && focused && <EtudexTerminalButton />}{bell}</>, header)}
+          {bgPresence.mounted && shownBgTasks.length > 0 && (
+            <div className="achat-bg-float flex items-center" data-chat-bar>
+              <div className="et-bar" style={{ "--et-bar-y": "6px" } as CSSProperties} {...bgPresence.props}>
+                <BackgroundTasksBar tasks={shownBgTasks} />
+              </div>
+            </div>
+          )}
+        </>
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col" data-agent-empty={quietEmpty ? "" : undefined}>
+      <div ref={paneRef} className="relative flex min-h-0 flex-1 flex-col" data-agent-empty={quietEmpty ? "" : undefined}>
       <div className={cn("relative min-h-0", quietEmpty ? "flex-[1_1_auto]" : "flex-1")}>
         <div aria-hidden data-agent-fade className={cn("achat-top-fade pointer-events-none absolute inset-x-0 top-0 z-[4] h-7 transition-opacity duration-200", scrolled ? "opacity-100" : "opacity-0")} />
         <div
@@ -846,7 +993,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
           <SelectionReplyPill logRef={logRef} scrollerRef={scroller} onReply={chat.replyTo} />
         )}
         {!empty && active && queryItems.length >= 2 && (
-          <QueryRail items={queryItems} scrollerRef={scroller} onBeforeJump={stopStick} />
+          <QueryRail items={queryItems} scrollerRef={scroller} following={stick} containerRef={paneRef} onBeforeJump={stopStick} />
         )}
       </div>
 

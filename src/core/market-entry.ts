@@ -178,17 +178,6 @@ function packConfig(value: unknown) {
   return validateConfig(value).length === 0;
 }
 
-function validTypeMetadata(t: Record<string, unknown>) {
-  return optionalText(t.description) && optionalText(t.instructions) && optionalText(t.prepare) &&
-    isRecord(t.template) && optionalText(t.template.css) && optionalText(t.template.js) &&
-    isRecord(t.grader) && optionalText(t.grader.instructions) && (t.grader.vision === undefined || typeof t.grader.vision === "boolean") &&
-    Array.isArray(t.fields) && t.fields.every((f: unknown) => isRecord(f) && optionalText(f.label) && optionalText(f.description) &&
-      optionalText(f.language) && (f.required === undefined || typeof f.required === "boolean") && (f.private === undefined || typeof f.private === "boolean") &&
-      (f.editor === undefined || (text(f.editor) && ["choices", "pairs", "parts", "occlusion"].includes(f.editor)))) &&
-    (t.metrics === undefined || (Array.isArray(t.metrics) && t.metrics.every((m: unknown) =>
-      isRecord(m) && optionalText(m.label) && optionalText(m.unit) && (m.digits === undefined || Number.isFinite(m.digits)))));
-}
-
 /** Problems with an entry file's shape and content (empty when it's fine). Doesn't touch a database. */
 function entryErrors(file: unknown): string[] {
   const errors: string[] = [];
@@ -244,12 +233,15 @@ function entryErrors(file: unknown): string[] {
       isRecord(p) && text(p.id) && optionalText(p.name) && packConfig(p.config)))) errors.push("content.presets must be a list of presets");
     if (c.tags !== undefined && (!Array.isArray(c.tags) || !c.tags.every((t: unknown) =>
       isRecord(t) && text(t.name) && optionalText(t.instructions) && optionalText(t.description)))) errors.push("content.tags must be a list of named tags");
-    if (c.schedulers !== undefined && (!Array.isArray(c.schedulers) || !c.schedulers.every((v: unknown) => !validateScheduler(v).length)))
-      errors.push("content.schedulers must be a list of schedulers");
+    if (c.schedulers !== undefined) {
+      if (!Array.isArray(c.schedulers)) errors.push("content.schedulers must be a list of schedulers");
+      else for (const [i, scheduler] of c.schedulers.entries()) {
+        for (const error of validateScheduler(scheduler)) errors.push(`content.schedulers[${i}].${error}`);
+      }
+    }
     if (c.mediaFiles !== undefined && (!isRecord(c.mediaFiles) || !Object.values(c.mediaFiles).every(text))) errors.push("content.mediaFiles must map names to data");
     for (const t of types) {
       const te = validateType(t);
-      if (isRecord(t) && !validTypeMetadata(t)) te.push("invalid type metadata");
       if (te.length) errors.push(`type ${isRecord(t) && text(t.id) ? t.id : "?"}: ${te.join("; ")}`);
     }
     if (file.kind === "deck" && !items.length) errors.push("a deck needs at least one item");

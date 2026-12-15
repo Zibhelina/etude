@@ -37,7 +37,7 @@ export function ComposerControlsBar({
       }
     };
     const onWheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth + 4) return;
+      if (e.ctrlKey || el.scrollWidth <= el.clientWidth + 4) return;
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         el.scrollLeft += e.deltaY;
         e.preventDefault();

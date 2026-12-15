@@ -1,38 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-<defs>
-    <linearGradient id="et-jade" x1="0.2" y1="1" x2="0.85" y2="0.05">
-      <stop offset="0%" stop-color="#3D836E"/>
-      <stop offset="55%" stop-color="#539E88"/>
-      <stop offset="100%" stop-color="#6BB9A1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Back wing: deep jade crease rising to luminous jade tip -->
+    <linearGradient id="g-back-wing" gradientUnits="userSpaceOnUse" x1="410" y1="585" x2="600" y2="180">
+      <stop offset="0%" stop-color="#387D68"/>
+      <stop offset="52%" stop-color="#53A089"/>
+      <stop offset="100%" stop-color="#73C4AC"/>
     </linearGradient>
-    <linearGradient id="et-chest" x1="0" y1="0.5" x2="1" y2="0.5">
-      <stop offset="0%" stop-color="#4A937D"/>
-      <stop offset="100%" stop-color="#3A7A67"/>
+    <!-- Chest strip: crisp jade fold deepening into center crease -->
+    <linearGradient id="g-chest" gradientUnits="userSpaceOnUse" x1="295" y1="735" x2="410" y2="585">
+      <stop offset="0%" stop-color="#529D85"/>
+      <stop offset="68%" stop-color="#418771"/>
+      <stop offset="100%" stop-color="#2D6755"/>
     </linearGradient>
-    <linearGradient id="et-blue" x1="0.1" y1="0.85" x2="0.95" y2="0.1">
-      <stop offset="0%" stop-color="#669BA4"/>
-      <stop offset="55%" stop-color="#79ADB5"/>
-      <stop offset="100%" stop-color="#94C9D2"/>
+    <!-- Front wing: teal-blue base sweeping to bright sky tip -->
+    <linearGradient id="g-front-wing" gradientUnits="userSpaceOnUse" x1="520" y1="715" x2="919" y2="363">
+      <stop offset="0%" stop-color="#5B939E"/>
+      <stop offset="55%" stop-color="#77B0BA"/>
+      <stop offset="100%" stop-color="#9BD3DD"/>
     </linearGradient>
-    <linearGradient id="et-ivory" x1="0.15" y1="0" x2="0.85" y2="1">
-      <stop offset="0%" stop-color="#EFE6D7"/>
-      <stop offset="100%" stop-color="#D9CCBA"/>
+    <!-- Tail: recessed warm sand emerging to bright ivory tip -->
+    <linearGradient id="g-tail" gradientUnits="userSpaceOnUse" x1="628" y1="775" x2="854" y2="547">
+      <stop offset="0%" stop-color="#B9AA95"/>
+      <stop offset="48%" stop-color="#DCD1C0"/>
+      <stop offset="100%" stop-color="#F4EDE2"/>
     </linearGradient>
-    <linearGradient id="et-tail" x1="0.1" y1="0.8" x2="0.9" y2="0.1">
-      <stop offset="0%" stop-color="#CBBCA7"/>
-      <stop offset="45%" stop-color="#E1D6C5"/>
-      <stop offset="100%" stop-color="#EFE6D7"/>
+    <!-- Neck: warm ivory shaded gently toward left crease -->
+    <linearGradient id="g-neck" gradientUnits="userSpaceOnUse" x1="238" y1="450" x2="345" y2="575">
+      <stop offset="0%" stop-color="#DBD0BE"/>
+      <stop offset="35%" stop-color="#EAE1D3"/>
+      <stop offset="100%" stop-color="#EFE7DA"/>
+    </linearGradient>
+    <!-- Beak: crisp sunlit ivory tapering to warm fold -->
+    <linearGradient id="g-beak" gradientUnits="userSpaceOnUse" x1="120" y1="455" x2="238" y2="415">
+      <stop offset="0%" stop-color="#FAF5EC"/>
+      <stop offset="100%" stop-color="#EAE0D1"/>
+    </linearGradient>
+    <!-- Front body: bright apex warming gently toward base -->
+    <linearGradient id="g-body" gradientUnits="userSpaceOnUse" x1="420" y1="594" x2="545" y2="798">
+      <stop offset="0%" stop-color="#F7F1E7"/>
+      <stop offset="65%" stop-color="#EDE4D6"/>
+      <stop offset="100%" stop-color="#E1D6C4"/>
     </linearGradient>
   </defs>
-  <polygon points="23.36,37.70 38.20,10.74 39.64,33.00 25.80,39.33" fill="url(#et-jade)"/>
-  <polygon points="39.46,50.91 42.90,43.85 55.48,36.07 41.73,53.26" fill="url(#et-tail)" stroke="#8B7D6A" stroke-width="0.65" stroke-linejoin="round" stroke-opacity="0.32"/>
-  <polygon points="25.80,39.33 60.00,23.41 39.46,50.91" fill="url(#et-blue)"/>
-  <polygon points="23.36,37.70 25.80,39.33 23.90,42.77" fill="#2E6454"/>
-  <polygon points="16.30,44.21 23.36,37.70 25.80,39.33 18.38,53.26" fill="url(#et-chest)"/>
-  <polygon points="12.41,23.13 16.85,25.03 23.36,37.70 16.30,44.21 13.05,27.75" fill="url(#et-ivory)" stroke="#8B7D6A" stroke-width="0.65" stroke-linejoin="round" stroke-opacity="0.34"/>
-  <polygon points="4.00,30.55 12.41,23.13 13.05,27.75" fill="#EBE1D1" stroke="#8B7D6A" stroke-width="0.65" stroke-linejoin="round" stroke-opacity="0.38"/>
-  <polygon points="18.38,53.26 25.80,39.33 41.73,53.26" fill="url(#et-ivory)" stroke="#8B7D6A" stroke-width="0.65" stroke-linejoin="round" stroke-opacity="0.32"/>
-  <polyline points="12.41,23.13 13.05,27.75" stroke="#A69682" stroke-width="0.45" stroke-linecap="round" opacity="0.8"/>
-  <polyline points="25.80,39.33 60.00,23.41" stroke="#B8E0E7" stroke-width="0.42" stroke-linecap="round" opacity="0.75"/>
-  <polyline points="25.80,39.33 39.46,50.91" stroke="#2F5961" stroke-width="0.42" stroke-linecap="round" opacity="0.32"/>
+
+  <!-- Back wing -->
+  <polygon points="385,571 600,180 622,525 420,612" fill="url(#g-back-wing)"/>
+  <!-- Tail -->
+  <polygon points="598,774 670,664 854,547 652,798" fill="url(#g-tail)"/>
+  <!-- Chest strip -->
+  <polygon points="284,663 292,650 385,571 426,598 314,798" fill="url(#g-chest)"/>
+  <!-- Front wing -->
+  <polygon points="420,594 919,363 600,773 414,610" fill="url(#g-front-wing)"/>
+  <!-- Neck -->
+  <polygon points="226,360 289,387 385,571 284,663 238,426 226,422" fill="url(#g-neck)"/>
+  <!-- Beak -->
+  <polygon points="104,466 226,360 238,426" fill="url(#g-beak)"/>
+  <!-- Front body -->
+  <polygon points="314,798 420,594 652,798" fill="url(#g-body)"/>
 </svg>

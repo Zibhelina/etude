@@ -271,10 +271,11 @@ test("database picker filters summaries in SQL, including databases below ordina
 for (const rollback of ["savepoint", "outer"]) for (const store of ["notes", "folders", "Ask", "Activity", "Folder Sync"]) {
   test(`${store} can initialize again after ${rollback} rollback`, async t => {
     const e = await collection(t);
+    let folderPath = e.home;
     if (store === "Folder Sync") {
       install(e.db);
       e.db.run("INSERT INTO sync_meta VALUES('config',?)", JSON.stringify({ enabled: true }));
-      e.folders.open(e.home);
+      folderPath = e.folders.open(e.home).path;
     }
     function use() {
       switch (store) {
@@ -282,7 +283,7 @@ for (const rollback of ["savepoint", "outer"]) for (const store of ["notes", "fo
         case "folders": return e.folders.open(e.home);
         case "Ask": return agentFor(e).createConversation();
         case "Activity": return activityFor(e).status();
-        case "Folder Sync": return e.folderSync.mark(e.home);
+        case "Folder Sync": return e.folderSync.mark(folderPath);
       }
     }
     if (rollback === "savepoint") e.db.tx(() => e.db.dryRunTx(use));

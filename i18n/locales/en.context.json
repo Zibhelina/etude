@@ -29144,6 +29144,11 @@
     "description": "Ask empty chat general subtitle variant 1.",
     "kind": "sentence"
   },
+  "agent.notebook.welcome": {"description": "Notebook assistant sidebar: Welcome heading.", "kind": "sentence"},
+  "agent.notebook.schedule": {"description": "Notebook assistant sidebar: Schedule a task.", "kind": "button"},
+  "agent.notebook.summarize": {"description": "Notebook assistant sidebar: Summarize the open page.", "kind": "button"},
+  "agent.notebook.translate": {"description": "Notebook assistant sidebar: Translate the open page.", "kind": "button"},
+  "agent.notebook.analyze": {"description": "Notebook assistant sidebar: Analyze the open page for insights.", "kind": "button"},
   "agent.welcome.sub.general.2": {
     "description": "Ask empty chat general subtitle variant 2.",
     "kind": "sentence"

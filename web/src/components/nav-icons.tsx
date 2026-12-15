@@ -37,17 +37,7 @@ export const HomeIcon = ({ className, strokeWidth }: P) => (
   </Glyph>
 );
 
-/** Six-triangle monochrome stencil Oru brand mark anchored at the top of the desktop Studio Rail. */
-export const OruNavIcon = ({ className }: P) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-    <polygon points="0,11.09 3.4,7.22 3.86,9.96" />
-    <polygon points="4.52,7.22 9.03,13.57 6.12,18.95" />
-    <polygon points="9.68,12.87 14.49,2.01 15.02,10.21" />
-    <polygon points="10.42,13.99 23.71,7.38 14.95,18.48" />
-    <polygon points="6.96,20 9.61,15.13 14.52,20" />
-    <polygon points="15.59,20 19.31,15.29 23.96,14.06" />
-  </svg>
-);
+export { Logo as OruNavIcon } from "./logo";
 
 /** Layered portrait flashcards deck: a tilted card peeking behind a crisp upright front card. */
 export const LibraryIcon = ({ className, strokeWidth }: P) => (

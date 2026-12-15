@@ -2261,10 +2261,11 @@ body:not(.note-dragging) .sb-pages-flyout .note-row:hover:not(.is-sel, .is-on), 
 /* Two-tier composer: clean card (prompt + attach/agent/model/mic/send) with a quiet scrollable status rail below. */
 .achat-composer-below { display: flex; width: 100%; flex-direction: column; gap: 6px; }
 .achat-composer.is-below,
-.achat-composer.is-card { border-radius: 22px; padding: 0; transition: box-shadow 180ms ease; }
-.achat-composer.is-card { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 11%, transparent), var(--mchat-shadow); }
-.achat-composer.is-below:focus-within,
-.achat-composer.is-card:focus-within { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 24%, transparent), var(--mchat-shadow); }
+.achat-composer.is-card { border-radius: 22px; padding: 0; box-shadow: var(--mchat-shadow); }
+.achat-composer.is-card.is-notebook { border-radius: 14px; }
+.is-notebook .achat-card-primary .achat-pill + .achat-pill:last-child { flex-shrink: 0; max-width: 42%; }
+.notebook-session-options .achat-pill { width: 100%; max-width: 100%; justify-content: flex-start; border-radius: 8px; padding-inline: 10px; }
+.notebook-session-options .achat-pill > :last-child { margin-left: auto; }
 .achat-composer.is-below .achat-atts,
 .achat-composer.is-card .achat-atts { padding: 12px 14px 0; }
 .achat-quote-wrap { padding: 10px 10px 0; }

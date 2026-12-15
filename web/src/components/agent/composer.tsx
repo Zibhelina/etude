@@ -13,7 +13,8 @@ import {
   type ActiveRecording,
 } from "@/lib/voice-dictation";
 import { localizedModelControl } from "@/lib/agent-control-labels";
-import { ArrowUp, CornerDownRight, CornerUpRight, Loader2, Maximize2, Mic, Minimize2, Plus, Square, X } from "lucide-react";
+import { ArrowUp, CornerDownRight, CornerUpRight, Loader2, Maximize2, Mic, Minimize2, Paperclip, Plus, Square, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Markdown } from "@/components/markdown";
@@ -51,7 +52,8 @@ export function Composer(props: React.ComponentProps<typeof ReadyComposer>) {
   return props.chat.notConfigured ? null : <ReadyComposer {...props} />;
 }
 
-function ReadyComposer({ chat, phone, compact = false, below = false, active: _active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** Compact mini-chat variant (no mic button, send hides when empty). */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
+function ReadyComposer({ chat, phone, notebookSidebar = false, compact = false, below = false, active: _active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; notebookSidebar?: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** Compact mini-chat variant (no mic button, send hides when empty). */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
+  const [moreOpen, setMoreOpen] = useState(false);
   const { t } = useI18n();
   const { conv, models, model, profile, pickProfile, showModel, text, setText, quote, setQuote, atts, setAtts, busy, input, fileInput, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
   useEffect(() => {
@@ -373,7 +375,7 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
   const sessionLeftOptions = (
     <>
             {sessionControls.map((item) => (
-              <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} disabled={busy && item.category !== "thought_level"} />
+              !(notebookSidebar && item.category === "thought_level") && <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} disabled={busy && item.category !== "thought_level"} />
             ))}
             {hasFolderControl && (
               <FolderPicker value={cwd} defaultCwd={profile.setup?.cwd ?? null} recent={recentFolders} onPick={pickCwd} disabled={busy} />
@@ -397,11 +399,13 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => {
                     e.stopPropagation();
+                    setMoreOpen(false);
                     toggleDictation();
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    setMoreOpen(false);
                     setVoiceStartOnPick(false);
                     setVoiceDialogOpen(true);
                   }}
@@ -781,7 +785,7 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
       <div
         data-agent-composer
         data-winter-snow={showWinterSnow ? "" : undefined}
-        className={cn("mchat-pill achat-composer is-card relative", showExpandButton && "has-expand-btn", showWinterSnow && "has-winter-snow")}
+        className={cn("mchat-pill achat-composer is-card relative", notebookSidebar && "is-notebook", showExpandButton && "has-expand-btn", showWinterSnow && "has-winter-snow")}
         onClick={(e) => {
           if (e.target === e.currentTarget) input.current?.focus();
         }}
@@ -802,8 +806,25 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
           {editorEl}
           <div className={cn("achat-card-bar", voiceState !== "idle" && "pointer-events-none opacity-0")} onClick={focusOnBlank}>
             <div className="achat-card-primary" onClick={focusOnBlank}>
-              {attachButton}
-              <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} className={PILL} />
+              {notebookSidebar ? (
+                <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" data-notebook-more aria-label={t("compose.more")} className="achat-ring grid size-8 shrink-0 place-items-center text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2">
+                      <Plus className="size-[18px]" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent data-notebook-options align="start" side="top" sideOffset={10} className="flex max-h-[var(--radix-popover-content-available-height)] w-56 flex-col overflow-y-auto rounded-xl p-1.5">
+                    <button type="button" className="flex min-h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium hover:bg-accent focus-visible:bg-accent" onClick={() => { setMoreOpen(false); fileInput.current?.click(); }}>
+                      <Paperclip className="size-4" />{t("agent.composer.attachAria")}
+                    </button>
+                    <div className="notebook-session-options my-1 flex flex-col border-y border-border py-1">
+                      <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} className={PILL} />
+                      {sessionLeftOptions}
+                    </div>
+                    <div className="flex items-center justify-between px-1">{micButton}{rightMetaOptions}</div>
+                  </PopoverContent>
+                </Popover>
+              ) : <>{attachButton}<AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} className={PILL} /></>}
               {showModel && <ModelPicker models={models} value={model} onPick={pickModel} className={PILL} onReload={reloadModels} />}
               {primaryModelItem && (
                 <ControlPicker
@@ -813,16 +834,19 @@ function ReadyComposer({ chat, phone, compact = false, below = false, active: _a
                   onReload={reloadControls}
                 />
               )}
+              {notebookSidebar && sessionControls.filter(item => item.category === "thought_level").map(item => (
+                <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} />
+              ))}
             </div>
             <div className="achat-card-actions">
-              {micButton}
+              {!notebookSidebar && micButton}
               {sendButton}
             </div>
           </div>
           {!expanded && voiceBarEl}
         </div>
       </div>
-      <ComposerControlsBar left={sessionLeftOptions} right={rightMetaOptions} hasLeft={hasSessionLeft} onBlankClick={focusOnBlank} dimmed={voiceState !== "idle"} />
+      {!notebookSidebar && <ComposerControlsBar left={sessionLeftOptions} right={rightMetaOptions} hasLeft={hasSessionLeft} onBlankClick={focusOnBlank} dimmed={voiceState !== "idle"} />}
       {fullscreenModal}
       <VoiceDictationDialog
         open={voiceDialogOpen}

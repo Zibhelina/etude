@@ -1,8 +1,8 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
-import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type TypeSummary } from "@/lib/api";
 import { createPortal } from "react-dom";
-import { ArrowLeftRight, Bell, BellRing, ChevronLeft, ChevronsLeft, ChevronsRight, Terminal } from "lucide-react";
+import { AlignLeft, ArrowLeftRight, Bell, BellRing, ChevronLeft, ChevronsLeft, ChevronsRight, ClockPlus, Languages, SearchCheck, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useTerminal } from "@/components/terminal-host";
@@ -13,7 +13,7 @@ import { Logo } from "@/components/logo";
 import { agentApi, type Conversation, type Message } from "@/lib/agent";
 import { completeReply, observeBackgroundChats, observeRunning, watchChatFocus } from "@/lib/notifications";
 import { threads } from "@/lib/workbench-status";
-import { appPath } from "@/lib/router";
+import { appPath, useLocation } from "@/lib/router";
 import { isWorkbenchPath } from "@/lib/workbench-nav";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { cn } from "@/lib/utils";
@@ -95,7 +95,7 @@ function EtudexTerminalButton() {
   const label = t("terminal.name");
   return (
     <RoundButton label={label} title={label} data-etudex-terminal aria-pressed={terminal.docked}
-      className="rounded-[6px] aria-pressed:text-primary" onClick={() => terminal.toggle("sidebar")}>
+      className="aria-pressed:text-primary" onClick={() => terminal.toggle("sidebar")}>
       <Terminal />
     </RoundButton>
   );
@@ -805,7 +805,10 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
   const shownBgTasks = useRetainedValue(chat.bgTasks.length > 0 ? chat.bgTasks : null, bgPresence.mounted) ?? [];
 
   const [coinFlipping, setCoinFlipping] = useState(false);
-  const quietEmpty = !notConfigured && empty && (!(profile?.banner && profile.available) || coinFlipping);
+  const { path } = useLocation();
+  const notebookSidebar = !docked && !phone && path === "/notes";
+  const notebookWelcome = notebookSidebar && empty && !notConfigured && profile.available && !profile.banner;
+  const quietEmpty = !notebookWelcome && !notConfigured && empty && (!(profile?.banner && profile.available) || coinFlipping);
   const emptyToday = useAgentToday(quietEmpty);
   useLayoutEffect(() => {
     if (panel.current) panel.current.inert = !interactive && !docked;
@@ -942,7 +945,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
         <div
           ref={scroller}
           data-agent-scroll
-          className={cn("flex h-full flex-col overflow-y-auto overscroll-contain px-4 pt-3 phone:px-3.5", queryItems.length >= 2 && "pr-7 phone:pr-3.5", quietEmpty ? "pb-0" : "pb-14")}
+          className={cn("flex h-full flex-col overflow-y-auto overscroll-contain px-4 pt-3 phone:px-3.5", queryItems.length >= 2 && "pr-7 phone:pr-3.5", notebookWelcome ? "pb-2" : quietEmpty ? "pb-0" : "pb-14")}
           onScroll={(e) => {
             const el = e.currentTarget;
             if (el.clientHeight === 0) return;
@@ -953,7 +956,23 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
             setScrolled(el.scrollTop > 4);
           }}
         >
-          {empty && !notConfigured && (
+          {notebookWelcome ? (
+            <div data-ask-welcome="notebook" className="mx-auto mt-auto w-full max-w-[608px] shrink-0">
+              <Logo className="mb-3 ml-1.5 size-12" />
+              <h2 className="mb-2 px-2 text-[17px] leading-6 font-semibold tracking-[-0.025em]">{t("agent.notebook.welcome")}</h2>
+              {([
+                [ClockPlus, "agent.notebook.schedule"],
+                [AlignLeft, "agent.notebook.summarize"],
+                [Languages, "agent.notebook.translate"],
+                [SearchCheck, "agent.notebook.analyze"],
+              ] as const).map(([Icon, key]) => (
+                <button key={key} type="button" onClick={() => prefill(chat.text ? `${chat.text}\n${t(key)}` : t(key))}
+                  className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[14px] leading-5 font-medium tracking-[-0.01em] outline-ring hover:bg-accent/70 focus-visible:outline-2">
+                  <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={1.75} />{t(key)}
+                </button>
+              ))}
+            </div>
+          ) : empty && !notConfigured && (
             <div className="mx-auto flex w-full max-w-[608px] flex-1 flex-col">
               <EmptyState onPick={prefill} onFile={openFilePicker} today={emptyToday} seedKey={conv?.id ?? "new"} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
             </div>
@@ -1006,32 +1025,8 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
             : "max-w-[640px] pt-1 pb-[max(0.65rem,env(safe-area-inset-bottom))] phone:pb-[max(0.5rem,env(safe-area-inset-bottom))]",
         )}
       >
-        <Composer chat={chat} phone={phone} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
+        <Composer chat={chat} phone={phone} notebookSidebar={notebookSidebar} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
       </div>}
-      {quietEmpty && (
-        <div
-          data-ask-starter-chips
-          className="agent-empty-links mx-auto flex w-full max-w-[608px] flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 pt-7 phone:gap-x-2.5 phone:px-3.5 phone:pt-6"
-        >
-          {([
-            ["agent.starter.notesToCardsShort", "agent.starter.notesToCards"],
-            ["agent.starter.quizWeakShort", "agent.starter.quizWeak"],
-            ["agent.starter.explainVisualShort", "agent.starter.explainVisual"],
-          ] as const).map(([labelKey, promptKey], i) => (
-            <Fragment key={promptKey}>
-              {i > 0 && <span aria-hidden className="agent-empty-dot size-[3px] shrink-0 rounded-full bg-muted-foreground/75" />}
-              <button
-                type="button"
-                data-suggestion
-                onClick={() => prefill(t(promptKey))}
-                className="inline-flex min-h-[30px] max-w-full cursor-pointer items-center rounded-[5px] px-0.5 text-[13px] font-[475] tracking-[-0.008em] text-[color-mix(in_oklab,var(--foreground)_68%,transparent)] transition-colors outline-ring hover:text-foreground focus-visible:outline-2 pointer-coarse:min-h-[38px] phone:text-[12.5px]"
-              >
-                <span className="truncate">{t(labelKey)}</span>
-              </button>
-            </Fragment>
-          ))}
-        </div>
-      )}
       {quietEmpty && <div className="mt-2.5 min-h-0 flex-[1.15_1_auto] shrink-0" />}
       </div>
       </div>

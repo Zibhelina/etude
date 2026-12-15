@@ -219,7 +219,7 @@ export function AgentLauncher({ onOpen, profile, closing = false, animateEnter =
           data-agent-launcher-size={size}
           style={{ width: size, height: size }}
           className={cn(
-            "peer grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-card ring-2 ring-primary transition-[width,height,transform,filter] duration-150 outline-ring hover:brightness-105 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-4 motion-reduce:transition-none",
+            "peer grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-card dark:bg-[color-mix(in_oklab,var(--card),var(--foreground)_4%)] transition-[width,height,transform,filter] duration-150 outline-muted-foreground hover:brightness-105 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-4 motion-reduce:transition-none",
             closing ? "pointer-events-none" : "pointer-events-auto",
           )}
         >

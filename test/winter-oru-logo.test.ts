@@ -18,11 +18,11 @@ const hooks = registerHooks({
 });
 const components = "../web/src/components";
 const { WinterOruBrand, computeFacetHighlights } = await import(`${components}/winter-oru-logo.tsx`);
-const { Logo } = await import(`${components}/logo.tsx`);
+import { points } from "./fixtures/oru-master.ts";
 hooks.deregister();
 
 const brand = JSDOM.fragment(renderToStaticMarkup(createElement(WinterOruBrand, { title: "Etudex" })));
-const original = JSDOM.fragment(renderToStaticMarkup(createElement(Logo, { tone: "background" })));
+
 
 test("Oru lighting is bounded across the mark and surrounding wordmark", () => {
   for (let x = -2; x <= 12; x++) {
@@ -50,7 +50,7 @@ test("the winter lockup retains the Etudex selectors and all seven Oru polygons 
   assert.equal(brand.querySelector("h1.agent-empty-title")?.textContent, "Etudex");
   const svg = brand.querySelector("svg")!;
   assert.equal(svg.getAttribute("viewBox"), "88 164 848 650");
-  const points = Array.from(original.querySelectorAll("polygon"), (p) => p.getAttribute("points"));
+
   assert.equal(points.length, 7);
   const shapes = (selector: string) => Array.from(svg.querySelectorAll(selector), (use) =>
     brand.getElementById(use.getAttribute("href")!.slice(1))!.getAttribute("points"));

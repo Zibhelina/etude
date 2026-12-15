@@ -100,8 +100,13 @@ const { WinterOruBrand } = await import(`${components}/winter-oru-logo.tsx`);
 const { Logo } = await import(`${components}/logo.tsx`);
 hooks.deregister();
 
-const original = JSDOM.fragment(renderToStaticMarkup(createElement(Logo, { tone: "background" })));
-const points = Array.from(original.querySelectorAll("polygon"), (p) => p.getAttribute("points")!);
+import { points } from "./fixtures/oru-master.ts";
+
+test("the compact UI mark uses one cut-paper path without gradients", () => {
+  const mark = JSDOM.fragment(renderToStaticMarkup(createElement(Logo, {})));
+  assert.equal(mark.querySelectorAll('svg[data-oru-mark="cut"] > path').length, 1);
+  assert.equal(mark.querySelectorAll("linearGradient, radialGradient").length, 0);
+});
 
 test("every projected fold is finite and the landing frame exactly matches the master artwork", () => {
   for (let i = 0; i <= 500; i++) {

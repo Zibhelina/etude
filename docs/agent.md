@@ -12,6 +12,7 @@ A chat inside Etude that can do anything the CLI can: make decks from your notes
 - Hover any of your own messages to **Copy** or **Edit** it: editing rewinds the conversation to just before that message (`replace` on send, or `etude agent edit`) and sends the revised text (database changes already made stay unless you run **Undo** first).
 - Dictate prompts with the microphone button (local offline Voxtype, a local OpenAI-compatible STT server, direct Groq/OpenAI/Gemini keys, or OpenRouter STT via `/api/agent/stt/transcribe`) and play replies aloud with OpenRouter TTS (`/api/agent/tts/speak`).
 - Attach files with the paperclip, by dropping them on the panel, or by pasting: images (png, jpg, webp, gif), PDFs, text files (markdown, csv, json, code) and Anki packages (`.apkg`, `.colpkg`). Up to 50 MB each.
+- When a question appears in the chat, click a choice or press its number (1–9) while the chat has focus. A single choice answers immediately. For multiple selections, choose all that apply and click **Submit**. Use **Other** to write your own answer when available, or **Skip** to continue without answering. Typing in the message box keeps the number keys for your draft.
 - Each command the assistant runs shows as a row; click it to see the output.
 - History (the clock icon) lists past conversations and searches them by title or message text (`GET /api/agent/conversations/search`, `etude agent search`); the plus starts a new one. With [Sync](sync.md) enabled, Ask conversations and compact message history sync across devices (while machine-local ACP session IDs, working folders, and snapshots stay on this device).
 
@@ -141,6 +142,7 @@ Conversations are stored in the collection's database (`agent_conversations`, `a
 | POST | `/api/agent/conversations/:id/messages` | `{ text, attachments, model?, effort?, controls?, page?, view?, replace?, async? }`; streams SSE or returns `{ turnId, conversation, userMessage }` immediately in `async` mode for `/api/ws` |
 | POST | `/api/agent/conversations/:id/btw` | Start a `/btw` side chat that sees the main conversation as it stands right now (even mid-reply) without touching it |
 | POST | `/api/agent/turns/:turn/confirm` | `{ callId, allow, optionId? }` (`optionId`: one of an external agent's options) |
+| POST | `/api/agent/turns/:turn/answer` | Answer a pending question with `{ callId, action, content? }`. Use `accept` with values keyed by field, `decline` to skip, or `cancel` to dismiss. |
 | POST | `/api/agent/turns/:turn/look` | Deliver the app's `read_screen` text or `screenshot` image for a pending screen look |
 | POST | `/api/agent/turns/:turn/stop` | Stop a running turn |
 | POST | `/api/agent/turns/:turn/steer` | `{ text, attachments? }` for the running reply; `{ steered }` is false when the turn is over or its agent can't take words mid-reply |
@@ -149,7 +151,9 @@ Conversations are stored in the collection's database (`agent_conversations`, `a
 | GET, POST | `/api/agent/stt/models`, `/api/agent/stt/transcribe` | List voice dictation models and transcribe base64 audio clips (local Voxtype, local OpenAI-compatible server, direct Groq/OpenAI/Gemini, or OpenRouter) |
 | GET, POST | `/api/agent/tts/models`, `/api/agent/tts/speak` | List OpenRouter TTS voices and synthesize spoken MP3 audio for "Read aloud" |
 
-Stream events (over SSE or `/api/ws`): `start` (turn id, conversation, the saved user message), `text` (a delta), `tool_start`, `tool_end`, `confirm` (a command waiting for Allow/Deny), `steer` (words taken mid-reply), `plan` (the plan as it stands), `controls` (the pickers and commands changed), `ui`, `changed`, `error`, `done` (the saved reply). Closing the tab doesn't stop a reply; it is saved and shows up when the panel opens again.
+Stream events (over SSE or `/api/ws`): `start` (turn id, conversation, the saved user message), `text` (a delta), `tool_start`, `tool_end`, `confirm` (a permission request, or an interactive question when `item.question` is present), `steer` (words taken mid-reply), `plan` (the plan as it stands), `controls` (the pickers and commands changed), `ui`, `changed`, `error`, `done` (the saved reply). Closing the tab doesn't stop a reply; it is saved and shows up when the panel opens again.
+
+Interactive chats support the model's `ask_question` tool and form requests from external agents via ACP. Questions never grant permission to run a command. Turns without a view, including `etude agent ask`, continue without waiting for a card. ACP URL requests are declined.
 
 ## CLI
 

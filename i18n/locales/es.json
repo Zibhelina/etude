@@ -8346,5 +8346,19 @@
   "calendar.rollover.detail": "Tu día de estudio cambia a las {hour}, así que las tarjetas pendientes ahora cuentan para {date}. Puedes cambiarlo en Ajustes → Estudiar.",
   "calendar.dueBadge.studyTitle": "{count} pendientes — haz clic para estudiar solo las pendientes",
   "calendar.dueBadge.studyRolloverTitle": "{count} pendientes — haz clic para estudiar solo las pendientes (el día de estudio cambia a las {hour})",
-  "calendar.dueBadge.futureTitle": "{count} programadas — haz clic para ver las tarjetas en Explorar"
+  "calendar.dueBadge.futureTitle": "{count} programadas — haz clic para ver las tarjetas en Explorar",
+  "agent.tool.verb.asked": "Preguntó",
+  "agent.question.cardAria": "Pregunta",
+  "agent.question.recommended": "Recomendado",
+  "agent.question.other": "Otro…",
+  "agent.question.otherPlaceholder": "Escribe tu respuesta…",
+  "agent.question.multiHint": "Selecciona una o más opciones",
+  "agent.question.skip": "Omitir",
+  "agent.question.skipped": "Omitida",
+  "agent.question.submit": "Enviar",
+  "agent.question.back": "Anterior",
+  "agent.question.next": "Siguiente",
+  "agent.question.yes": "Sí",
+  "agent.question.no": "No",
+  "agent.question.stepOf": "{current} de {total}"
 }

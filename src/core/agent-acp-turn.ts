@@ -2,15 +2,16 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpSessionInfo } from "./acp.ts";
+import type { AcpConfigOption, AcpConnection, AcpElicitationRequest, AcpElicitationResponse, AcpPermissionOutcome, AcpPermissionRequest, AcpSessionInfo } from "./acp.ts";
 import type { AcpAgentDef } from "./acp-agents.ts";
 import { AGENT_MAX_ATTACHMENT_BYTES, publicMeta } from "./agent-attachments.ts";
 import { acpDangerous, formatTranscript, truncate } from "./agent-labels.ts";
 import type { LlmMessage } from "./agent-llm.ts";
 import { harnessesOf, type AgentProfile } from "./agent-profiles.ts";
+import { normalizeElicitationForm, summarizeQuestionAnswer } from "./agent-questions.ts";
 import { SHOW_MIME } from "./agent-show.ts";
 import { cleanPlan, diffsOf, setPlan } from "./agent-steps.ts";
-import { askConfirmation, type TurnContext } from "./agent-turn.ts";
+import { askConfirmation, askQuestion, type TurnContext } from "./agent-turn.ts";
 import { AgentError, type AgentItem, type AgentPermission, type AttachmentMeta, type BackgroundTask, type ChatControls, type ContextUse, type SendInput } from "./agent-types.ts";
 
 interface Session {
@@ -191,9 +192,9 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
       textItem = null;
       thought = null;
     }
-    if (u.title) it.label = String(u.title);
+    if (u.title && !it.question) it.label = String(u.title);
     const st = toolStatus(u.status);
-    if (st) it.status = st;
+    if (st && !it.question) it.status = st;
     const out = acpToolOutput(u);
     if (out) it.output = out;
     const diffs = diffsOf(u.content);
@@ -259,6 +260,7 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
       case "tool_call":
       case "tool_call_update": {
         const it = toolFrom(u);
+        if (it.question) return;
         if (u.sessionUpdate === "tool_call" && it.writes) beforeWrite();
         emit({ type: it.status === "running" ? "tool_start" : "tool_end", item: { ...it } });
         if (it.status !== "running") checkWrites();
@@ -320,6 +322,50 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
     return { outcome: "selected", optionId: picked.id };
   };
 
+  const onElicitation = async (req: AcpElicitationRequest, reqSignal: AbortSignal): Promise<AcpElicitationResponse> => {
+    if (settled || signal.aborted || reqSignal.aborted) return { action: "cancel" };
+    if (host.permission() === null) return { action: "cancel" };
+    // Non-interactive runs (`etude agent ask`, or a client with no screen to answer on) decline so they never block.
+    if (Object.hasOwn(input, "autoConfirm") || !input.view) return { action: "decline" };
+    const form = normalizeElicitationForm(req);
+    if (!form) return { action: "decline" };
+
+    const reqToolId = typeof req.toolCallId === "string" && req.toolCallId ? req.toolCallId : undefined;
+    const existing = reqToolId ? tools.get(reqToolId) : undefined;
+    let it: AgentItem & { type: "tool" };
+    if (existing && existing.status !== "waiting") {
+      it = existing;
+      it.tool = "ask_question";
+      delete it.writes;
+      it.label = form.title || form.message || it.label;
+    } else {
+      const id = reqToolId && !tools.has(reqToolId) ? reqToolId : `elicit-${randomUUID().slice(0, 8)}`;
+      it = { type: "tool", id, tool: "ask_question", label: form.title || form.message, status: "waiting" };
+      tools.set(id, it);
+      items.push(it);
+      textItem = null;
+      thought = null;
+    }
+    it.question = form;
+    it.status = "waiting";
+    if (settled || signal.aborted || reqSignal.aborted) {
+      delete it.question;
+      it.status = "denied";
+      return { action: "cancel" };
+    }
+    const res = await askQuestion(turn, it, emit, reqSignal);
+    delete it.question;
+    const summary = summarizeQuestionAnswer(form, res);
+    if (summary.chose) it.chose = summary.chose;
+    else delete it.chose;
+    it.output = summary.output;
+    if (res.action === "decline") it.skipped = true;
+    else delete it.skipped;
+    it.status = res.action === "accept" ? "done" : "denied";
+    if (!settled) emit({ type: "tool_end", item: { ...it } });
+    return res;
+  };
+
   // Steer: the agent's own way of taking words mid-turn, when it has one.
   turn.onSteer = async (words, atts) => {
     // Its place in the reply is where it was sent, whatever the agent writes while it's being handed over.
@@ -352,7 +398,7 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
     };
   });
   host.assertEnabled();
-  const promptRun = conn.prompt(sid, prompt, { onUpdate, onPermission });
+  const promptRun = conn.prompt(sid, prompt, { onUpdate, onPermission, onElicitation });
   let r: { stopReason: string };
   try {
     r = await Promise.race([promptRun, wound]);
@@ -364,7 +410,12 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
     if (woundTimer) clearTimeout(woundTimer);
     checkWrites();
   }
-  for (const it of tools.values()) if (it.status === "running" || it.status === "waiting") it.status = cancelled ? "denied" : "done";
+  for (const it of tools.values()) {
+    if (it.status === "running" || it.status === "waiting") {
+      delete it.question;
+      it.status = cancelled ? "denied" : "done";
+    }
+  }
   emit({ type: "tasks", tasks: host.tasks() });
   usage = conn.sessionInfo.get(sid)?.usage ?? usage;
   if (cancelled || r.stopReason === "cancelled") return { text: text.trimStart(), name, stopped: true, usage };

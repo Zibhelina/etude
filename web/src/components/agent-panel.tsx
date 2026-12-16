@@ -663,7 +663,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
     [docked, onOpenNew],
   );
   const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active: interactive, lastWith: false, onSide });
-  const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, edit, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, prefill, loadList } = chat;
+  const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, answerQuestion, undo, edit, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, prefill, loadList } = chat;
   const paneRef = useRef<HTMLDivElement>(null);
   const queryItems = useMemo(() => buildQueryRailEntries(messages, live?.user), [messages, live?.user]);
   const stopStick = useCallback(() => {
@@ -996,7 +996,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
                   {live && (
                     <>
                       {live.user && <MessageView m={live.user} conv={conv?.id ?? ""} launch />}
-                      <LiveView live={live} onAnswer={answer} />
+                      <LiveView live={live} onAnswer={answer} onAnswerQuestion={answerQuestion} />
                     </>
                   )}
                 </div>

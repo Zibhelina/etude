@@ -8653,5 +8653,19 @@
   "calendar.rollover.detail": "Seu dia de estudo vira às {hour}, então os cards para revisar agora contam para {date}. Você pode mudar isso em Configurações → Estudar.",
   "calendar.dueBadge.studyTitle": "{count} para revisar — clique para estudar só os pendentes",
   "calendar.dueBadge.studyRolloverTitle": "{count} para revisar — clique para estudar só os pendentes (o dia de estudo vira às {hour})",
-  "calendar.dueBadge.futureTitle": "{count} agendados — clique para ver os cards programados em Explorar"
+  "calendar.dueBadge.futureTitle": "{count} agendados — clique para ver os cards programados em Explorar",
+  "agent.tool.verb.asked": "Perguntou",
+  "agent.question.cardAria": "Pergunta",
+  "agent.question.recommended": "Recomendado",
+  "agent.question.other": "Outro…",
+  "agent.question.otherPlaceholder": "Digite sua resposta…",
+  "agent.question.multiHint": "Selecione uma ou mais opções",
+  "agent.question.skip": "Pular",
+  "agent.question.skipped": "Pulada",
+  "agent.question.submit": "Enviar",
+  "agent.question.back": "Anterior",
+  "agent.question.next": "Próxima",
+  "agent.question.yes": "Sim",
+  "agent.question.no": "Não",
+  "agent.question.stepOf": "{current} de {total}"
 }

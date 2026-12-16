@@ -54,6 +54,7 @@ import {
 import { foldWorkBlocks, type DisplaySegment } from "./work-fold";
 
 import { AttachmentChip } from "./attachment-chip";
+import { QuestionCard, type AnswerQuestion } from "./question-card";
 import { Chevron, PlanCard, RowShell, ToolGroup } from "./tool-rows";
 
 export { AttachmentChip };
@@ -889,7 +890,7 @@ export const MessageView = memo(function MessageView({ m, conv, last, launch, on
 
 type AnswerTool = (item: ToolItem, allow: boolean, optionId?: string) => Promise<boolean>;
 
-export const LiveView = memo(function LiveView({ live, onAnswer }: { live: Live; onAnswer: AnswerTool }) {
+export const LiveView = memo(function LiveView({ live, onAnswer, onAnswerQuestion }: { live: Live; onAnswer: AnswerTool; onAnswerQuestion?: AnswerQuestion }) {
   const { t } = useI18n();
   const bubble = useContext(BubbleContext);
   const waiting = live.items.some((i) => i.type === "tool" && i.status === "waiting");
@@ -898,7 +899,7 @@ export const LiveView = memo(function LiveView({ live, onAnswer }: { live: Live;
   return (
     <div className={cn("flex flex-col", bubble ? "gap-2.5" : "gap-1.5")}>
       <Said>
-        <Items items={live.items} onAnswer={onAnswer} live />
+        <Items items={live.items} onAnswer={onAnswer} onAnswerQuestion={onAnswerQuestion} live />
       {live.error &&
         (isChatGptReauthError(live.error) ? (
           <ChatGptReauthNotice message={live.error} bubble={bubble} />
@@ -976,11 +977,11 @@ function DeferredItems({ message, items }: { message: Message; items: Item[] }) 
   return <Items items={resolved ?? items} pending={resolved ? undefined : pending} />;
 }
 
-export const Items = memo(function Items({ items, onAnswer, live = false, pending }: { items: Item[]; onAnswer?: AnswerTool; live?: boolean; pending?: React.ReactNode }) {
+export const Items = memo(function Items({ items, onAnswer, onAnswerQuestion, live = false, pending }: { items: Item[]; onAnswer?: AnswerTool; onAnswerQuestion?: AnswerQuestion; live?: boolean; pending?: React.ReactNode }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   const rich = useContext(RichContext);
-  const canConfirm = live && !!onAnswer;
+  const canConfirm = live && (!!onAnswer || !!onAnswerQuestion);
   const { plans, segments, lastTextKey } = useMemo(() => {
     // The plan stands apart: above the reply once it's done, and in the bar over the message box while it's written.
     const blocksAll = blocks(items, canConfirm);
@@ -1032,15 +1033,25 @@ export const Items = memo(function Items({ items, onAnswer, live = false, pendin
         ) : b.kind === "confirm" ? (
           bubble ? (
             <div key={b.key} data-mbub className="mchat-b self-stretch">
-              {b.item.options ? <PermissionCard item={b.item} onAnswer={onAnswer!} /> : <ConfirmCard item={b.item} onAnswer={onAnswer!} />}
+              {b.item.question && onAnswerQuestion ? (
+                <QuestionCard item={b.item} onAnswer={onAnswerQuestion} bubble />
+              ) : b.item.options ? (
+                <PermissionCard item={b.item} onAnswer={onAnswer!} />
+              ) : (
+                <ConfirmCard item={b.item} onAnswer={onAnswer!} />
+              )}
             </div>
+          ) : b.item.question && onAnswerQuestion ? (
+            <QuestionCard key={b.key} item={b.item} onAnswer={onAnswerQuestion} />
+          ) : b.item.options ? (
+            <PermissionCard key={b.key} item={b.item} onAnswer={onAnswer!} />
           ) : (
-            b.item.options ? <PermissionCard key={b.key} item={b.item} onAnswer={onAnswer!} /> : <ConfirmCard key={b.key} item={b.item} onAnswer={onAnswer!} />
+            <ConfirmCard key={b.key} item={b.item} onAnswer={onAnswer!} />
           )
         ) : (
           <ToolGroup key={b.key} tools={b.tools} live={live} />
         ),
-    [live, lastTextKey, bubble, you, rich.conv, onAnswer, pending],
+    [live, lastTextKey, bubble, you, rich.conv, onAnswer, onAnswerQuestion, pending],
   );
   return (
     <>

@@ -86,7 +86,7 @@ Work fast:
 
 ${showGuide(false)}
 ${profile.tutor ? `<etude-tutor>\n${tutorPromptText()}\n</etude-tutor>\n` : ""}${screen ? `
-What's on screen: the lines at the end say which page, tabs, card and selection the user has open. When they ask about "this", "here", what they're looking at or what's on their screen, look before answering: read_screen gives the text visible right now (fresh, so it also shows a page you just opened), screenshot gives a picture of the Etude window when layout, a drawing, a canvas or an image matters. For the whole of an open note, \`note read <id>\` with the id from those lines. You see only Etude's window, never the rest of the computer; say so if asked. While the user is answering a card, don't look up or reveal its answer.
+What's on screen: the lines at the end say which page, tabs, card and selection the user has open. When they ask about "this", "here", what they're looking at or what's on their screen, look before answering: read_screen gives the text visible right now (fresh, so it also shows a page you just opened), screenshot gives a picture of the Etude window when layout, a drawing, a canvas or an image matters. For the whole of an open note, \`note read <id>\` with the id from those lines. You see only Etude's window, never the rest of the computer; say so if asked. While the user is answering a card, don't look up or reveal its answer. When you need the user to pick between concrete options, approaches, or preferences, call ask_question so they can click their choice instead of typing a numbered reply.
 ` : ""}
 Card types:
 ${types}

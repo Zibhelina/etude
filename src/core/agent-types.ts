@@ -2,7 +2,10 @@
 // Kept in a leaf module with type-only imports to avoid circular dependencies.
 import type { AcpBackgroundTask, AcpConfigOption } from "./acp.ts";
 import type { LlmMessage } from "./agent-llm.ts";
+import type { QuestionField, QuestionOption, QuestionPrompt, QuestionResponse, QuestionValue } from "./agent-questions.ts";
 import type { AgentEffort } from "./ai.ts";
+
+export type { QuestionField, QuestionOption, QuestionPrompt, QuestionResponse, QuestionValue };
 
 export class AgentError extends Error {
   status: number;
@@ -79,8 +82,12 @@ export type AgentItem =
       lookup?: boolean;
       /** An external agent asking permission: its own choices, shown as buttons. */
       options?: { id: string; name: string; kind: string }[];
+      /** An interactive question waiting for the user's answer. */
+      question?: QuestionPrompt;
       /** The option the user picked. */
       chose?: string;
+      /** The user skipped the question (not set when it was cancelled). */
+      skipped?: boolean;
       /** Files the step changed (an external agent's edits). */
       diffs?: FileDiff[];
     }

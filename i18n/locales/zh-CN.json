@@ -7614,5 +7614,19 @@
   "calendar.rollover.detail": "你的学习日在 {hour} 切换，因此当前到期卡片计入 {date}。可在 设置 → 学习 中更改。",
   "calendar.dueBadge.studyTitle": "{count} 张到期 — 点击仅学习到期卡片",
   "calendar.dueBadge.studyRolloverTitle": "{count} 张到期 — 点击仅学习到期卡片（学习日于 {hour} 切换）",
-  "calendar.dueBadge.futureTitle": "{count} 张已安排 — 点击在 浏览 中查看卡片"
+  "calendar.dueBadge.futureTitle": "{count} 张已安排 — 点击在 浏览 中查看卡片",
+  "agent.tool.verb.asked": "已询问",
+  "agent.question.cardAria": "问题",
+  "agent.question.recommended": "推荐",
+  "agent.question.other": "其他…",
+  "agent.question.otherPlaceholder": "输入你的回答…",
+  "agent.question.multiHint": "选择一个或多个选项",
+  "agent.question.skip": "跳过",
+  "agent.question.skipped": "已跳过",
+  "agent.question.submit": "提交",
+  "agent.question.back": "上一步",
+  "agent.question.next": "下一步",
+  "agent.question.yes": "是",
+  "agent.question.no": "否",
+  "agent.question.stepOf": "{current} / {total}"
 }

@@ -7980,5 +7980,19 @@
   "calendar.rollover.detail": "Çalışma gününüz saat {hour} olduğunda yenilenir; bu yüzden şu an sırası gelen kartlar {date} için sayılır. Bunu Ayarlar → Çalışma bölümünden değiştirebilirsiniz.",
   "calendar.dueBadge.studyTitle": "{count} bekliyor — yalnızca sırası gelen kartları çalışmak için tıklayın",
   "calendar.dueBadge.studyRolloverTitle": "{count} bekliyor — yalnızca sırası gelen kartları çalışmak için tıklayın (çalışma günü {hour} saatinde yenilenir)",
-  "calendar.dueBadge.futureTitle": "{count} planlandı — kartları Göz at içinde görmek için tıklayın"
+  "calendar.dueBadge.futureTitle": "{count} planlandı — kartları Göz at içinde görmek için tıklayın",
+  "agent.tool.verb.asked": "Sordu",
+  "agent.question.cardAria": "Soru",
+  "agent.question.recommended": "Önerilen",
+  "agent.question.other": "Diğer…",
+  "agent.question.otherPlaceholder": "Yanıtınızı yazın…",
+  "agent.question.multiHint": "Bir veya daha fazla seçenek seçin",
+  "agent.question.skip": "Atla",
+  "agent.question.skipped": "Atlandı",
+  "agent.question.submit": "Gönder",
+  "agent.question.back": "Geri",
+  "agent.question.next": "İleri",
+  "agent.question.yes": "Evet",
+  "agent.question.no": "Hayır",
+  "agent.question.stepOf": "{current} / {total}"
 }

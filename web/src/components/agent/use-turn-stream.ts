@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { agentApi, type AgentEvent, type BackgroundTask, type Conversation, type Message, type ToolItem } from "@/lib/agent";
+import { agentApi, type AgentEvent, type BackgroundTask, type Conversation, type Message, type QuestionResponse, type ToolItem } from "@/lib/agent";
 import { navigate } from "@/lib/router";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { refreshTheme } from "@/lib/theme";
@@ -365,5 +365,17 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
     }
   }, []);
 
-  return { sending, runTurn, leaveReply, setResume, resume, setBgState, bgTasks, stop, answer };
+  const answerQuestion = useCallback(async (item: ToolItem, response: QuestionResponse) => {
+    const turnId = liveRef.current?.turnId;
+    if (!connectedRef.current || !turnId) return false;
+    try {
+      await agentApi.answerQuestion(turnId, item.id, response);
+      return true;
+    } catch (e) {
+      toast.error((e as Error).message);
+      return false;
+    }
+  }, []);
+
+  return { sending, runTurn, leaveReply, setResume, resume, setBgState, bgTasks, stop, answer, answerQuestion };
 }

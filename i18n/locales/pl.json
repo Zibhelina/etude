@@ -8712,5 +8712,19 @@
   "calendar.rollover.detail": "Twój dzień nauki zmienia się o {hour}, więc karty do powtórki teraz liczą się do {date}. Możesz to zmienić w Ustawienia → Nauka.",
   "calendar.dueBadge.studyTitle": "{count} do powtórki — kliknij, aby uczyć się tylko zaległych kart",
   "calendar.dueBadge.studyRolloverTitle": "{count} do powtórki — kliknij, aby uczyć się tylko zaległych kart (dzień nauki zmienia się o {hour})",
-  "calendar.dueBadge.futureTitle": "{count} zaplanowanych — kliknij, aby zobaczyć karty w Przeglądaj"
+  "calendar.dueBadge.futureTitle": "{count} zaplanowanych — kliknij, aby zobaczyć karty w Przeglądaj",
+  "agent.tool.verb.asked": "Zapytano",
+  "agent.question.cardAria": "Pytanie",
+  "agent.question.recommended": "Zalecane",
+  "agent.question.other": "Inne…",
+  "agent.question.otherPlaceholder": "Wpisz swoją odpowiedź…",
+  "agent.question.multiHint": "Wybierz jedną lub więcej opcji",
+  "agent.question.skip": "Pomiń",
+  "agent.question.skipped": "Pominięto",
+  "agent.question.submit": "Wyślij",
+  "agent.question.back": "Wstecz",
+  "agent.question.next": "Dalej",
+  "agent.question.yes": "Tak",
+  "agent.question.no": "Nie",
+  "agent.question.stepOf": "{current} z {total}"
 }

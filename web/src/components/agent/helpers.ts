@@ -158,6 +158,7 @@ export function blocks(items: Item[], live: boolean): Block[] {
 }
 
 export function toolVerb(item: ToolItem, live = false) {
+  if (item.tool === "ask_question") return t("agent.tool.verb.asked");
   if (item.tool === "plan") return t("agent.tool.verb.planned");
   if (item.tool === "clear") return t("agent.tool.verb.cleared");
   if (item.tool === "compact") return item.status === "running" ? t("agent.tool.verb.compacting") : item.status === "error" ? t("agent.tool.verb.couldNotCompact") : t("agent.tool.verb.compacted");
@@ -173,7 +174,8 @@ export function toolVerb(item: ToolItem, live = false) {
 export function toolLabel(item: ToolItem) {
   if (item.tool === "clear") return t("agent.tool.label.context");
   if (item.tool === "compact") return item.status === "done" && item.label ? t("agent.tool.label.earlierMessagesCount", { count: Number(item.label), n: fmtNumber(Number(item.label)) }) : t("agent.tool.label.earlierMessages");
-  if (item.tool === "acp" || item.tool === "plan") return item.label + (item.chose ? ` · ${item.chose}` : "");
+  if (item.tool === "ask_question") return [item.label, item.chose ?? (item.skipped ? t("agent.question.skipped") : "")].filter(Boolean).join(" · ");
+  if (item.tool === "acp" || item.tool === "plan") return [item.label, item.chose].filter(Boolean).join(" · ");
   if (item.tool === "etude_run") return item.label.replace(/^etude /, "").replace(/ --yes\b/, "").replace(/ -(?= |$)/g, "");
   if (item.tool === "read_attachment") return item.label.replace(/^read /, "");
   if (item.tool === "read_screen" || item.tool === "screenshot") return t("agent.tool.label.yourScreen");

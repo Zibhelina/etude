@@ -7614,5 +7614,19 @@
   "calendar.rollover.detail": "학습일이 {hour}에 넘어가므로 지금 복습할 카드는 {date}에 포함됩니다. 설정 → 학습에서 변경할 수 있습니다.",
   "calendar.dueBadge.studyTitle": "{count}개 복습 예정 — 클릭하여 예정된 카드만 학습",
   "calendar.dueBadge.studyRolloverTitle": "{count}개 복습 예정 — 클릭하여 예정된 카드만 학습 (학습일 전환: {hour})",
-  "calendar.dueBadge.futureTitle": "{count}개 예약됨 — 클릭하여 탐색에서 예정 카드 보기"
+  "calendar.dueBadge.futureTitle": "{count}개 예약됨 — 클릭하여 탐색에서 예정 카드 보기",
+  "agent.tool.verb.asked": "질문함",
+  "agent.question.cardAria": "질문",
+  "agent.question.recommended": "추천",
+  "agent.question.other": "기타…",
+  "agent.question.otherPlaceholder": "답변을 입력하세요…",
+  "agent.question.multiHint": "하나 이상의 옵션을 선택하세요",
+  "agent.question.skip": "건너뛰기",
+  "agent.question.skipped": "건너뜀",
+  "agent.question.submit": "제출",
+  "agent.question.back": "이전",
+  "agent.question.next": "다음",
+  "agent.question.yes": "예",
+  "agent.question.no": "아니요",
+  "agent.question.stepOf": "{current} / {total}"
 }

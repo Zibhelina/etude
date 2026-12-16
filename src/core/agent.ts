@@ -15,6 +15,7 @@ import { AgentModels } from "./agent-models.ts";
 import { runAcpTurn, sessionOptionsOf } from "./agent-acp-turn.ts";
 import { modelMessage, runModelTurn, savedExchanges, type ModelTurn } from "./agent-model-turn.ts";
 import { executeTool, isReadOnly } from "./agent-tool-runner.ts";
+import { validateQuestionResponse } from "./agent-questions.ts";
 import type { Turn, TurnContext } from "./agent-turn.ts";
 export { AGENT_MAX_ATTACHMENT_BYTES, attachmentKind, copyAttachment } from "./agent-attachments.ts";
 export { AGENT_MAX_TOOL_CALLS } from "./agent-model-turn.ts";
@@ -66,6 +67,11 @@ export type {
   ModelChoice,
   ModelGroup,
   PlanEntry,
+  QuestionField,
+  QuestionOption,
+  QuestionPrompt,
+  QuestionResponse,
+  QuestionValue,
   ScreenView,
   SendInput,
   SideOrigin,
@@ -729,6 +735,7 @@ export class Agent {
     if (!t) return false;
     t.abort.abort();
     for (const p of t.pending.values()) p.resolve(false);
+    for (const q of t.questions.values()) q.resolve({ action: "cancel" });
     t.onStop?.();
     return true;
   }
@@ -776,6 +783,20 @@ export class Agent {
     }
     if (this.etude.settings().ai.assistantEnabled === false) p.resolve(false);
     else p.resolve(allow, optionId);
+    return true;
+  }
+
+  /** Answers a waiting interactive question (ACP form elicitation or ask_question). */
+  answerQuestion(turnId: string, callId: string, raw: unknown): boolean {
+    const p = this.turns.get(turnId)?.questions.get(callId);
+    if (!p || !p.item.question) return false;
+    if (this.etude.settings().ai.assistantEnabled === false) {
+      p.resolve({ action: "cancel" });
+      return true;
+    }
+    const validated = validateQuestionResponse(p.item.question, raw);
+    if (!validated) throw new AgentError("invalid question response", 400);
+    p.resolve(validated);
     return true;
   }
 
@@ -934,7 +955,7 @@ export class Agent {
           // Cleanup is best effort. The replacement has already committed.
         });
       }
-      turn = { id: randomUUID().slice(0, 12), conversationId: convId, abort: new AbortController(), pending: new Map(), looks: new Map() };
+      turn = { id: randomUUID().slice(0, 12), conversationId: convId, abort: new AbortController(), pending: new Map(), questions: new Map(), looks: new Map() };
       this.turns.set(turn.id, turn);
     } finally {
       this.starting.delete(convId);
@@ -1024,7 +1045,12 @@ export class Agent {
       let kept: AgentMessage | null = null;
       const save = (): AgentMessage => {
         if (kept) return kept;
-        for (const it of items) if (it.type === "tool" && (it.status === "running" || it.status === "waiting")) it.status = cut ? "denied" : "error";
+        for (const it of items) {
+          if (it.type === "tool" && (it.status === "running" || it.status === "waiting")) {
+            delete it.question;
+            it.status = cut ? "denied" : "error";
+          }
+        }
 
         // An agent on this computer can point at files (a picture it made, a voice note): the chat keeps a copy.
         const said = items.filter((i) => i.type === "text").map((i) => i.text).join("\n\n");

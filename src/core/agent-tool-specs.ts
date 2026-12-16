@@ -84,6 +84,49 @@ const SCREEN_SPECS: ToolSpec[] = [
       "A picture of the Etude window as the user sees it (without this chat panel). Use it when layout, a drawing, a canvas, a PDF page or an image matters; read_screen is cheaper for text. Only Etude's own window, never the rest of the computer.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
   },
+  {
+    name: "ask_question",
+    description:
+      "Ask the user one or more structured questions with clickable options directly in the chat. Prefer this over listing numbered choices in plain text whenever you need the user to pick between concrete options, approaches, or preferences.",
+    parameters: {
+      type: "object",
+      properties: {
+        questions: {
+          type: "array",
+          minItems: 1,
+          maxItems: 8,
+          items: {
+            type: "object",
+            properties: {
+              question: { type: "string", description: "The question to ask, in the user's language. Use distinct question text for each field." },
+              header: { type: "string", description: "Optional short label (1-3 words) for this question." },
+              multiSelect: { type: "boolean", description: "Allow selecting multiple options. Defaults to false." },
+              allowOther: { type: "boolean", description: "Include a free-text 'Other' option. Defaults to true." },
+              options: {
+                type: "array",
+                minItems: 1,
+                maxItems: 12,
+                items: {
+                  type: "object",
+                  properties: {
+                    label: { type: "string", description: "Concise choice label." },
+                    description: { type: "string", description: "Optional brief explanation of this choice." },
+                    recommended: { type: "boolean", description: "Mark this choice as recommended." },
+                  },
+                  required: ["label"],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ["question", "options"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["questions"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export function toolSpecsFor(screen: boolean, provider: { vision?: boolean } | null): ToolSpec[] {

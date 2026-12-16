@@ -32803,5 +32803,77 @@
     "vars": {
       "count": "Number of cards scheduled on that future day"
     }
+  },
+  "agent.tool.verb.asked": {
+    "description": "Leading verb on a completed ask_question or ACP elicitation tool row.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.question.cardAria": {
+    "description": "Accessible alertdialog label on an agent interactive question card.",
+    "kind": "aria"
+  },
+  "agent.question.recommended": {
+    "description": "Short badge shown next to an option marked as recommended by the agent.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "agent.question.other": {
+    "description": "Label for the free-text custom answer option in an interactive question card.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.question.otherPlaceholder": {
+    "description": "Input placeholder when typing a custom answer in an interactive question card.",
+    "kind": "placeholder",
+    "maxChars": 48
+  },
+  "agent.question.multiHint": {
+    "description": "Brief helper text below a multi-select question indicating multiple options can be chosen.",
+    "kind": "hint",
+    "maxChars": 48
+  },
+  "agent.question.skip": {
+    "description": "Secondary button to skip/decline an agent interactive question.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "agent.question.skipped": {
+    "description": "Shown after an agent question's step label once the user skipped (declined) the question.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.question.submit": {
+    "description": "Primary button to submit the selected answer(s) to an agent interactive question.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "agent.question.back": {
+    "description": "Button to move to the previous question in a multi-question form.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "agent.question.next": {
+    "description": "Button to move to the next question in a multi-question form.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "agent.question.yes": {
+    "description": "Affirmative option button in a yes/no agent question.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "agent.question.no": {
+    "description": "Negative option button in a yes/no agent question.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "agent.question.stepOf": {
+    "description": "Accessible label describing the current step out of total questions in a multi-question card.",
+    "kind": "aria",
+    "vars": {
+      "current": "Formatted 1-based index of the current question",
+      "total": "Formatted total number of questions"
+    }
   }
 }

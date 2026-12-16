@@ -5,7 +5,8 @@ import { agentRefusal } from "./agent-guard.ts";
 import { changeLabel, commandLine, consequence, lastPart, packDeck, splitArgs, truncate } from "./agent-labels.ts";
 import type { ToolCall } from "./agent-llm.ts";
 import { cleanPlan, setPlan } from "./agent-steps.ts";
-import { askConfirmation, type TurnContext } from "./agent-turn.ts";
+import { questionsFromToolArgs, summarizeQuestionAnswer } from "./agent-questions.ts";
+import { askConfirmation, askQuestion, type TurnContext } from "./agent-turn.ts";
 import type { AgentItem, AgentPermission, LookResult, SendInput } from "./agent-types.ts";
 import type { Etude } from "./engine.ts";
 
@@ -132,6 +133,57 @@ export async function executeTool(call: ToolCall, host: ToolHost, ctx: ToolConte
     setPlan(items, entries);
     emit({ type: "plan", entries });
     return { output: "ok", wrote: false };
+  }
+  if (call.name === "ask_question") {
+    if (Object.hasOwn(input, "autoConfirm") || !input.view) {
+      return { output: "Interactive questions are not available here because there is no interactive app screen attached to this turn.", wrote: false };
+    }
+    const built = questionsFromToolArgs(args);
+    if (!built) {
+      return { output: "Provide 1–8 distinct question texts, each with 1–12 options: [{ question, options: [{ label, description?, recommended? }] }]", wrote: false };
+    }
+    const { prompt, questions } = built;
+    const item: AgentItem & { type: "tool" } = {
+      type: "tool",
+      id: call.id,
+      tool: "ask_question",
+      label: prompt.title || prompt.message || questions[0].question,
+      status: "waiting",
+      question: prompt,
+    };
+    items.push(item);
+    const res = await askQuestion(ctx.turn, item, emit);
+    delete item.question;
+    const summary = summarizeQuestionAnswer(prompt, res);
+    if (summary.chose) item.chose = summary.chose;
+    else delete item.chose;
+    item.output = summary.output;
+    if (res.action === "decline") item.skipped = true;
+    else delete item.skipped;
+    item.status = res.action === "accept" ? "done" : "denied";
+    emit({ type: "tool_end", item: { ...item } });
+    if (ctx.turn.abort.signal.aborted) {
+      throw new AiError("stopped");
+    }
+    if (res.action === "decline") {
+      return { output: JSON.stringify({ answered: false, skipped: true }), wrote: false };
+    }
+    if (res.action === "cancel") {
+      return { output: JSON.stringify({ answered: false, cancelled: true }), wrote: false };
+    }
+    const answers: Record<string, string | string[]> = Object.create(null);
+    for (const q of questions) {
+      const val = res.content[q.key];
+      const other = q.otherKey && typeof res.content[q.otherKey] === "string" ? String(res.content[q.otherKey]) : "";
+      if (q.multiSelect) {
+        const list = Array.isArray(val) ? [...val] : [];
+        if (other) list.push(other);
+        answers[q.question] = list;
+      } else {
+        answers[q.question] = other || (typeof val === "string" ? val : "");
+      }
+    }
+    return { output: JSON.stringify({ answered: true, answers }), wrote: false };
   }
   if (call.name === "ui") {
     const action = String(args.action ?? "");

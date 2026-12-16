@@ -7980,5 +7980,19 @@
   "calendar.rollover.detail": "Your study day rolls over at {hour}, so cards due right now count toward {date}. You can change this in Settings → Study.",
   "calendar.dueBadge.studyTitle": "{count} due — click to study due cards only",
   "calendar.dueBadge.studyRolloverTitle": "{count} due — click to study due cards only (study day rolls over at {hour})",
-  "calendar.dueBadge.futureTitle": "{count} scheduled — click to view due cards in Browse"
+  "calendar.dueBadge.futureTitle": "{count} scheduled — click to view due cards in Browse",
+  "agent.tool.verb.asked": "Asked",
+  "agent.question.cardAria": "Question",
+  "agent.question.recommended": "Recommended",
+  "agent.question.other": "Other…",
+  "agent.question.otherPlaceholder": "Type your answer…",
+  "agent.question.multiHint": "Select one or more options",
+  "agent.question.skip": "Skip",
+  "agent.question.skipped": "Skipped",
+  "agent.question.submit": "Submit",
+  "agent.question.back": "Back",
+  "agent.question.next": "Next",
+  "agent.question.yes": "Yes",
+  "agent.question.no": "No",
+  "agent.question.stepOf": "{current} of {total}"
 }

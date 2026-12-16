@@ -139,10 +139,11 @@ test("screen tools extend, rather than change, the shared model descriptors", ()
   const screen = toolSpecsFor(true, {});
   assert.equal(toolSpecsFor(false, { vision: true }), base);
   assert.deepEqual(base.map((t) => t.name), ["etude_help", "etude_run", "read_attachment", "plan", "ui"]);
-  assert.deepEqual(text.slice(base.length).map((t) => t.name), ["read_screen"]);
-  assert.deepEqual(screen.slice(base.length).map((t) => t.name), ["read_screen", "screenshot"]);
+  assert.deepEqual(text.slice(base.length).map((t) => t.name), ["read_screen", "ask_question"]);
+  assert.deepEqual(screen.slice(base.length).map((t) => t.name), ["read_screen", "screenshot", "ask_question"]);
   assert.equal(screen[0], base[0]);
-  assert.equal(screen.at(-2), text.at(-1));
+  assert.equal(screen[base.length], text[base.length]);
+  assert.equal(screen.at(-1), text.at(-1));
 });
 
 async function editFixture(t: TestContext) {
@@ -287,7 +288,7 @@ test("a successful edit disposes the old session after commit and streams only t
 
 test("tool runner classifies commands and handles invalid input, plans and synchronous denial", async (t) => {
   const { a, id } = await editFixture(t);
-  const turn: Turn = { id: "turn", conversationId: id, abort: new AbortController(), pending: new Map(), looks: new Map() };
+  const turn: Turn = { id: "turn", conversationId: id, abort: new AbortController(), pending: new Map(), questions: new Map(), looks: new Map() };
   const host: ToolHost = {
     etude: a.etude, attachmentDir: a.attachmentDir, permission: () => "ask", assertEnabled: () => a.assertEnabled(),
     attachmentName: () => assert.fail(), readAttachment: () => assert.fail(), requestLook: () => assert.fail(),

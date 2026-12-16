@@ -125,9 +125,26 @@ function cleanOptions(raw: unknown): AcpConfigOption[] {
 
 export type AcpPermissionOutcome = { outcome: "selected"; optionId: string } | { outcome: "cancelled" };
 
+export interface AcpElicitationRequest {
+  sessionId?: string;
+  toolCallId?: string;
+  mode: "form" | "url" | string;
+  message: string;
+  requestedSchema?: Record<string, unknown>;
+  elicitationId?: string;
+  url?: string;
+  _meta?: Record<string, unknown>;
+}
+
+export type AcpElicitationResponse =
+  | { action: "accept"; content: Record<string, string | number | boolean | string[]> }
+  | { action: "decline" }
+  | { action: "cancel" };
+
 export interface AcpTurnHandlers {
   onUpdate(update: any): void;
   onPermission(req: AcpPermissionRequest): Promise<AcpPermissionOutcome>;
+  onElicitation?(req: AcpElicitationRequest, signal: AbortSignal): Promise<AcpElicitationResponse>;
 }
 
 export class AcpError extends Error {
@@ -218,6 +235,8 @@ export class AcpConnection {
   private child: ChildProcess | null = null;
   private nextId = 1;
   private pending = new Map<number, Pending>();
+  /** Active server-initiated requests (such as form elicitations) tracked by JSON-RPC id for `$/cancel_request`. */
+  private inFlight = new Map<string | number, { sessionId?: string; ctl: AbortController }>();
   private buf = "";
   private started: Promise<AcpInit> | null = null;
   private turns = new Map<string, { handlers: AcpTurnHandlers; chained: Promise<{ stopReason?: string }>[] }>();
@@ -311,6 +330,7 @@ export class AcpConnection {
       if (this.child !== child) return;
       this.exited = `exit ${code ?? signal}`;
       untrack(this);
+      this.abortInFlight();
       this.clearAllTasks();
       const why = this.lastError() ?? `${def.name} stopped (${code !== null ? `exit code ${code}` : signal})`;
       this.rejectPending(why);
@@ -318,7 +338,7 @@ export class AcpConnection {
     const init = (await Promise.race([
       this.request("initialize", {
         protocolVersion: ACP_PROTOCOL_VERSION,
-        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } },
         clientInfo: { name: "etude", title: "Etude", version: "1" },
       }, 60_000),
       failed,
@@ -409,6 +429,11 @@ export class AcpConnection {
       this.turns.get(params.sessionId)?.handlers.onUpdate(params.update ?? {});
       return;
     }
+    if (m.method === "$/cancel_request") {
+      if (params.requestId !== undefined) this.inFlight.get(params.requestId)?.ctl.abort();
+      return;
+    }
+    if (m.method === "elicitation/complete") return;
     if (m.id === undefined) return; // other notifications
     if (m.method === "session/request_permission") {
       const h = this.turns.get(params.sessionId)?.handlers.onPermission ?? this.picking.get(params.sessionId);
@@ -417,6 +442,32 @@ export class AcpConnection {
         (outcome) => this.write({ jsonrpc: "2.0", id: m.id, result: { outcome } }),
         () => this.write({ jsonrpc: "2.0", id: m.id, result: { outcome: { outcome: "cancelled" } } }),
       );
+      return;
+    }
+    if (m.method === "elicitation/create") {
+      if (params.mode !== "form") {
+        this.write({ jsonrpc: "2.0", id: m.id, result: { action: "decline" } });
+        return;
+      }
+      const sessionId =
+        typeof params.sessionId === "string" && params.sessionId ? params.sessionId : this.turns.size === 1 ? [...this.turns.keys()][0] : undefined;
+      const h = sessionId ? this.turns.get(sessionId)?.handlers.onElicitation : undefined;
+      if (!h) {
+        this.write({ jsonrpc: "2.0", id: m.id, result: { action: "cancel" } });
+        return;
+      }
+      const ctl = new AbortController();
+      const entry = { sessionId, ctl };
+      this.inFlight.set(m.id, entry);
+      Promise.resolve()
+        .then(() => h(params as AcpElicitationRequest, ctl.signal))
+        .then(
+          (response) => this.write({ jsonrpc: "2.0", id: m.id, result: response }),
+          () => this.write({ jsonrpc: "2.0", id: m.id, result: { action: "cancel" } }),
+        )
+        .finally(() => {
+          if (this.inFlight.get(m.id) === entry) this.inFlight.delete(m.id);
+        });
       return;
     }
     // Etude offers no file system, terminal or anything else to the agent.
@@ -610,6 +661,7 @@ export class AcpConnection {
     } finally {
       if (this.turns.get(sessionId) === entry) {
         this.turns.delete(sessionId);
+        this.abortInFlight(sessionId);
         const m = this.activeTools.get(sessionId);
         if (m) {
           let changed = false;
@@ -727,6 +779,20 @@ export class AcpConnection {
     this.notify("session/cancel", { sessionId });
   }
 
+  private abortInFlight(sessionId?: string) {
+    if (sessionId === undefined) {
+      for (const entry of this.inFlight.values()) entry.ctl.abort();
+      this.inFlight.clear();
+      return;
+    }
+    for (const [id, entry] of this.inFlight) {
+      if (entry.sessionId === sessionId) {
+        entry.ctl.abort();
+        this.inFlight.delete(id);
+      }
+    }
+  }
+
   private rejectPending(why: string) {
     for (const p of this.pending.values()) {
       p.onSettle?.();
@@ -741,6 +807,7 @@ export class AcpConnection {
     this.child = null;
     this.started = null;
     this.buf = "";
+    this.abortInFlight();
     this.rejectPending(`${this.def.name} stopped`);
     this.sessions.clear();
     this.sessionOpened.clear();

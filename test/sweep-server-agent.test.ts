@@ -512,7 +512,7 @@ test("Background session IDs match literally, including underscores", (t) => {
 
 test("Ask returns a tool error for null arguments without aborting the turn", async (t) => {
   const agent = agentFor(await collection(t));
-  const turn = { id: "t", conversationId: "c", abort: new AbortController(), pending: new Map(), looks: new Map() };
+  const turn = { id: "t", conversationId: "c", abort: new AbortController(), pending: new Map(), questions: new Map(), looks: new Map() };
   const result = await agent["execute"]({ id: "1", name: "etude_help", arguments: "null" }, "c", turn, { text: "" }, [], () => {}, () => {});
   assert.equal(result.wrote, false);
   assert.match(result.output, /object/);
@@ -523,7 +523,7 @@ test("Ask previews never turn flags into positional arguments or write on denial
   const a = agentFor(e);
   e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true } });
   a.setPermission("ask");
-  const turn = { id: "t", conversationId: "c", abort: new AbortController(), pending: new Map(), looks: new Map() };
+  const turn = { id: "t", conversationId: "c", abort: new AbortController(), pending: new Map(), questions: new Map(), looks: new Map() };
   const call = (argv: string[]) => ({ id: "1", name: "etude_run", arguments: JSON.stringify({ argv }) });
   const run = (args: string[], autoConfirm: "deny" | true) => a["execute"](call(args), "c", turn, { text: "", autoConfirm }, [], () => {}, () => {});
   const result = await run(["market", "hide-author", "--", "example"], "deny");

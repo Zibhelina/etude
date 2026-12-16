@@ -7980,5 +7980,19 @@
   "calendar.rollover.detail": "Je studiedag wisselt om {hour}, dus kaarten die nu aan de beurt zijn tellen mee voor {date}. Wijzig dit bij Instellingen → Studeren.",
   "calendar.dueBadge.studyTitle": "{count} aan de beurt — klik om alleen deze kaarten te studeren",
   "calendar.dueBadge.studyRolloverTitle": "{count} aan de beurt — klik om alleen deze kaarten te studeren (studiedag wisselt om {hour})",
-  "calendar.dueBadge.futureTitle": "{count} gepland — klik om geplande kaarten in Bladeren te bekijken"
+  "calendar.dueBadge.futureTitle": "{count} gepland — klik om geplande kaarten in Bladeren te bekijken",
+  "agent.tool.verb.asked": "Gevraagd",
+  "agent.question.cardAria": "Vraag",
+  "agent.question.recommended": "Aanbevolen",
+  "agent.question.other": "Anders…",
+  "agent.question.otherPlaceholder": "Typ je antwoord…",
+  "agent.question.multiHint": "Selecteer een of meer opties",
+  "agent.question.skip": "Overslaan",
+  "agent.question.skipped": "Overgeslagen",
+  "agent.question.submit": "Versturen",
+  "agent.question.back": "Vorige",
+  "agent.question.next": "Volgende",
+  "agent.question.yes": "Ja",
+  "agent.question.no": "Nee",
+  "agent.question.stepOf": "{current} van {total}"
 }

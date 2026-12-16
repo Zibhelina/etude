@@ -7614,5 +7614,19 @@
   "calendar.rollover.detail": "学習日は{hour}に切り替わるため、現在期限のカードは{date}分として集計されます。設定 → 学習で変更できます。",
   "calendar.dueBadge.studyTitle": "期限到来 {count}枚 — クリックして期限カードのみ学習",
   "calendar.dueBadge.studyRolloverTitle": "期限到来 {count}枚 — クリックして期限カードのみ学習（学習日は{hour}に切替）",
-  "calendar.dueBadge.futureTitle": "予定 {count}枚 — クリックしてブラウザでカードを表示"
+  "calendar.dueBadge.futureTitle": "予定 {count}枚 — クリックしてブラウザでカードを表示",
+  "agent.tool.verb.asked": "質問",
+  "agent.question.cardAria": "質問",
+  "agent.question.recommended": "推奨",
+  "agent.question.other": "その他…",
+  "agent.question.otherPlaceholder": "回答を入力…",
+  "agent.question.multiHint": "1つ以上選択してください",
+  "agent.question.skip": "スキップ",
+  "agent.question.skipped": "スキップ済み",
+  "agent.question.submit": "送信",
+  "agent.question.back": "戻る",
+  "agent.question.next": "次へ",
+  "agent.question.yes": "はい",
+  "agent.question.no": "いいえ",
+  "agent.question.stepOf": "{current} / {total}"
 }

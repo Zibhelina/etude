@@ -527,7 +527,7 @@ test("Ask records exact creation counts before the tool preview is truncated", a
     etude: e, attachmentDir: home, permission: () => "allow", assertEnabled: () => {},
     attachmentName: () => assert.fail(), readAttachment: () => assert.fail(), requestLook: () => assert.fail(),
   }, {
-    items, turn: { id: "turn", conversationId: id, abort: new AbortController(), pending: new Map(), looks: new Map() },
+    items, turn: { id: "turn", conversationId: id, abort: new AbortController(), pending: new Map(), questions: new Map(), looks: new Map() },
     emit: () => {}, beforeWrite: () => {},
   }, { text: "Import" });
   const argv = ["pack", "import", "-"];

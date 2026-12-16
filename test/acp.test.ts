@@ -69,7 +69,7 @@ test("acp: initialize, session/new with the etude MCP server, streamed text, one
   const got = received();
   const init = got.find((x) => x.method === "initialize");
   assert.equal(init.params.protocolVersion, 1);
-  assert.deepEqual(init.params.clientCapabilities, { fs: { readTextFile: false, writeTextFile: false }, terminal: false });
+  assert.deepEqual(init.params.clientCapabilities, { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } });
   const sn = got.find((x) => x.method === "session/new");
   assert.equal(sn.params.mcpServers.length, 1);
   const mcp = sn.params.mcpServers[0];
@@ -1196,5 +1196,211 @@ test("acp: per-chat cwd validation, HTTP routes, and CLI commands", async () => 
   const clearRes = await runJson(["agent", "cwd", askRes.out.conversation, "none"]);
   assert.equal(clearRes.code, 0, clearRes.err);
   assert.equal(clearRes.out.cwd, undefined);
+  e.close();
+});
+
+test("acp elicitation: single-select works even under permission=allow, preserves original const, pairs custom answer", async () => {
+  const { e, a, received } = await setup();
+  a.setPermission("allow");
+  const conv = chat(e, a, "fake");
+  let turnId = "";
+  let waiting: any = null;
+  const done = a.send(conv.id, { text: "elicit", view: {} }, (ev) => {
+    if (ev.type === "start") turnId = ev.turnId;
+    if (ev.type === "confirm" && ev.item.question) waiting = ev.item;
+  });
+  assert.ok(await waitFor(() => !!waiting));
+  assert.equal(waiting.status, "waiting");
+  assert.equal(waiting.tool, "ask_question");
+  assert.equal(waiting.question.fields.length, 1);
+  const f = waiting.question.fields[0];
+  assert.equal(f.key, "question_0");
+  assert.equal(f.kind, "single");
+  assert.equal(f.otherKey, "question_0_custom");
+  assert.equal(f.options[0].value, "basic (Recommended)");
+  assert.equal(f.options[0].label, "Basic");
+  assert.equal(f.options[0].recommended, true);
+  assert.equal(f.options[0].preview, "Q: Bonjour\nA: Hello");
+
+  assert.throws(() => a.answerQuestion(turnId, waiting.id, { action: "accept", content: { question_0: "bogus" } }), /invalid question response/);
+  assert.equal(a.answerQuestion(turnId, waiting.id, { action: "accept", content: { question_0: "basic (Recommended)" } }), true);
+
+  const c = (await done).content as AssistantContent;
+  assert.equal(c.text, 'elicited:{"action":"accept","content":{"question_0":"basic (Recommended)"}}');
+  const step = c.items.find((i) => i.type === "tool") as any;
+  assert.equal(step.status, "done");
+  assert.equal(step.chose, "Basic");
+  assert.equal(step.question, undefined);
+  assert.deepEqual(received().filter((x) => x.elicitation).at(-1).elicitation, { action: "accept", content: { question_0: "basic (Recommended)" } });
+  e.close();
+});
+
+test("acp elicitation: multi-select + Other, decline, stop cancel, $/cancel_request, CLI autoConfirm, and follow() replay", async () => {
+  const { e, a, received } = await setup({ FAKE_CANCEL_MS: "80" });
+  const conv = chat(e, a, "fake");
+
+  // 1. Multi-select + 2nd question + Other text.
+  {
+    let turnId = "";
+    let waiting: any = null;
+    const done = a.send(conv.id, { text: "elicit-multi", view: {} }, (ev) => {
+      if (ev.type === "start") turnId = ev.turnId;
+      if (ev.type === "confirm" && ev.item.question) waiting = ev.item;
+    });
+    assert.ok(await waitFor(() => !!waiting));
+    assert.equal(waiting.question.fields.length, 2);
+    assert.equal(waiting.question.fields[0].kind, "multi");
+    assert.equal(waiting.question.fields[0].otherKey, "topics_other");
+    assert.equal(waiting.question.fields[1].kind, "single");
+    assert.equal(waiting.question.fields[1].options[1].recommended, true);
+    assert.equal(waiting.question.fields[1].options[1].label, "Steady");
+    assert.equal(
+      a.answerQuestion(turnId, waiting.id, {
+        action: "accept",
+        content: { topics: ["verbs", "idioms"], topics_other: "pronunciation", pace: "steady" },
+      }),
+      true,
+    );
+    const c = (await done).content as AssistantContent;
+    assert.match(c.text, /^elicited-multi:/);
+    const payload = JSON.parse(c.text.slice("elicited-multi:".length));
+    assert.deepEqual(payload, {
+      action: "accept",
+      content: { topics: ["verbs", "idioms"], topics_other: "pronunciation", pace: "steady" },
+    });
+    const step = c.items.find((i) => i.type === "tool") as any;
+    assert.equal(step.status, "done");
+  }
+
+  // 2. Decline / skip.
+  {
+    let turnId = "";
+    let waiting: any = null;
+    const done = a.send(conv.id, { text: "elicit", view: {} }, (ev) => {
+      if (ev.type === "start") turnId = ev.turnId;
+      if (ev.type === "confirm" && ev.item.question) waiting = ev.item;
+    });
+    assert.ok(await waitFor(() => !!waiting));
+    assert.equal(a.answerQuestion(turnId, waiting.id, { action: "decline" }), true);
+    const c = (await done).content as AssistantContent;
+    assert.equal(c.text, 'elicited:{"action":"decline"}');
+    const step = c.items.find((i) => i.type === "tool") as any;
+    assert.equal(step.status, "denied");
+    assert.equal(step.chose, undefined);
+    assert.equal(step.skipped, true);
+  }
+
+  // 3. Cancel via stop() while waiting.
+  {
+    let turnId = "";
+    let waiting: any = null;
+    const done = a.send(conv.id, { text: "elicit", view: {} }, (ev) => {
+      if (ev.type === "start") turnId = ev.turnId;
+      if (ev.type === "confirm" && ev.item.question) waiting = ev.item;
+    });
+    assert.ok(await waitFor(() => !!waiting));
+    assert.equal(a.stop(turnId), true);
+    const c = (await done).content as AssistantContent;
+    assert.equal(c.stopped, true);
+    assert.deepEqual(received().filter((x) => x.elicitation).at(-1).elicitation, { action: "cancel" });
+  }
+
+  // 4. Agent-initiated $/cancel_request aborts the pending elicitation cleanly.
+  {
+    const c = (await a.send(conv.id, { text: "elicit-cancel", view: {} })).content as AssistantContent;
+    assert.equal(c.text, "elicit-cancelled:cancel");
+    const step = c.items.find((i) => i.type === "tool") as any;
+    assert.equal(step.status, "denied");
+    assert.equal(step.question, undefined);
+  }
+
+  // 5. Non-interactive CLI autoConfirm declines immediately without blocking.
+  {
+    const c = (await a.send(conv.id, { text: "elicit", autoConfirm: true })).content as AssistantContent;
+    assert.equal(c.text, 'elicited:{"action":"decline"}');
+    // A client with no screen attached can't answer either, so it declines too instead of waiting forever.
+    const headless = (await a.send(conv.id, { text: "elicit" })).content as AssistantContent;
+    assert.equal(headless.text, 'elicited:{"action":"decline"}');
+  }
+
+  // 6. follow() replay preserves question payload for a reloaded window.
+  {
+    let turnId = "";
+    let waiting: any = null;
+    const done = a.send(conv.id, { text: "elicit", view: {} }, (ev) => {
+      if (ev.type === "start") turnId = ev.turnId;
+      if (ev.type === "confirm" && ev.item.question) waiting = ev.item;
+    });
+    assert.ok(await waitFor(() => !!waiting));
+    const replayed: AgentEvent[] = [];
+    const unsub = a.follow(turnId, (ev, replay) => {
+      if (replay) replayed.push(ev);
+    });
+    assert.ok(unsub);
+    const replayedConfirm = replayed.find((ev) => ev.type === "confirm") as any;
+    assert.ok(replayedConfirm?.item?.question);
+    assert.equal(replayedConfirm.item.question.fields[0].key, "question_0");
+    assert.equal(a.answerQuestion(turnId, replayedConfirm.item.id, { action: "accept", content: { question_0_custom: "audio cards" } }), true);
+    const c = (await done).content as AssistantContent;
+    assert.equal(c.text, 'elicited:{"action":"accept","content":{"question_0_custom":"audio cards"}}');
+    unsub();
+  }
+
+  // 7. Reusing a toolCallId clears writes, sets tool=ask_question, ignores in_progress tool_call_update while waiting, and ignores elicitation/complete.
+  {
+    let turnId = "";
+    let waiting: any = null;
+    const eventsAfterConfirm: AgentEvent[] = [];
+    const done = a.send(conv.id, { text: "elicit-reuse", view: {} }, (ev) => {
+      if (ev.type === "start") turnId = ev.turnId;
+      if (waiting) eventsAfterConfirm.push(ev);
+      if (ev.type === "confirm" && ev.item.question) waiting = ev.item;
+    });
+    assert.ok(await waitFor(() => !!waiting));
+    assert.equal(waiting.id, "el-reuse");
+    assert.equal(waiting.tool, "ask_question");
+    assert.equal(waiting.writes, undefined);
+    assert.equal(waiting.status, "waiting");
+    assert.equal(waiting.label, "Confirm target deck");
+    // Wait past the 20ms in_progress tool_call_update sent by the fake agent while still waiting.
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(eventsAfterConfirm.some((ev) => ev.type === "tool_start" || ev.type === "tool_end"), false, "tool_call_update must not emit tool events while waiting");
+    assert.equal(waiting.status, "waiting");
+    assert.equal(waiting.label, "Confirm target deck");
+    assert.equal(a.answerQuestion(turnId, waiting.id, { action: "accept", content: { deck: "Spanish" } }), true);
+    const c = (await done).content as AssistantContent;
+    assert.equal(c.text, 'reused:{"action":"accept","content":{"deck":"Spanish"}}');
+    const step = c.items.find((i) => i.type === "tool" && i.id === "el-reuse") as any;
+    assert.equal(step.tool, "ask_question");
+    assert.equal(step.status, "done");
+    assert.equal(step.chose, "Spanish");
+    assert.equal(step.label, "Confirm target deck");
+    assert.equal(step.writes, undefined);
+  }
+
+  // Two consecutive forms from the same tool must keep independent answers and card identities.
+  {
+    let turnId = "";
+    const ids: string[] = [];
+    const done = a.send(conv.id, { text: "elicit-twice", view: {} }, (ev) => {
+      if (ev.type === "start") turnId = ev.turnId;
+      if (ev.type !== "confirm" || !ev.item.question) return;
+      ids.push(ev.item.id);
+      a.answerQuestion(turnId, ev.item.id, { action: "accept", content: { language: ids.length === 1 ? "French" : "English" } });
+    });
+    const c = (await done).content as AssistantContent;
+    assert.equal(new Set(ids).size, 2);
+    assert.deepEqual(c.items.filter((i) => i.type === "tool").map((i) => [i.label, i.chose]), [
+      ["Front language", "French"],
+      ["Back language", "English"],
+    ]);
+  }
+
+  // Non-form elicitation (mode: "url") is declined automatically.
+  {
+    const c = (await a.send(conv.id, { text: "elicit-url" })).content as AssistantContent;
+    assert.equal(c.text, "url-elicit:decline");
+  }
+
   e.close();
 });

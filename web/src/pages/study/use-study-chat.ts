@@ -183,12 +183,17 @@ export function useStudyChat({ card, result, feedback, hasAsk, phone, cardGenRef
       }
       let acc = "";
       let failed = "";
+      let turnId = "";
       await agentApi.send(
         c.id,
         { text, attachments: attached ? [attached.id] : [], model: c.model, page: appPath() + location.search, view: currentView() },
         (e) => {
           if (gen !== cardGenRef.current || ctl.signal.aborted) return;
-          if (e.type === "text") {
+          if (e.type === "start") {
+            turnId = e.turnId;
+          } else if (e.type === "confirm" && e.item.question && turnId) {
+            void agentApi.answerQuestion(turnId, e.item.id, { action: "decline" }).catch(() => {});
+          } else if (e.type === "text") {
             acc += e.delta;
             setLast((m) => ({ ...m, text: acc }));
           } else if (e.type === "error") failed = e.error;

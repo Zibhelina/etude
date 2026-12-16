@@ -7980,5 +7980,19 @@
   "calendar.rollover.detail": "आपका अध्ययन दिन {hour} बजे बदलता है, इसलिए अभी नियत कार्ड {date} में गिने जाते हैं। इसे सेटिंग्स → अध्ययन में बदलें।",
   "calendar.dueBadge.studyTitle": "{count} नियत — केवल नियत कार्ड पढ़ने के लिए क्लिक करें",
   "calendar.dueBadge.studyRolloverTitle": "{count} नियत — केवल नियत कार्ड पढ़ने के लिए क्लिक करें (अध्ययन दिन {hour} बजे बदलता है)",
-  "calendar.dueBadge.futureTitle": "{count} निर्धारित — ब्राउज़ में नियत कार्ड देखने के लिए क्लिक करें"
+  "calendar.dueBadge.futureTitle": "{count} निर्धारित — ब्राउज़ में नियत कार्ड देखने के लिए क्लिक करें",
+  "agent.tool.verb.asked": "पूछा",
+  "agent.question.cardAria": "प्रश्न",
+  "agent.question.recommended": "अनुशंसित",
+  "agent.question.other": "अन्य…",
+  "agent.question.otherPlaceholder": "अपना उत्तर लिखें…",
+  "agent.question.multiHint": "एक या अधिक विकल्प चुनें",
+  "agent.question.skip": "छोड़ें",
+  "agent.question.skipped": "छोड़ा गया",
+  "agent.question.submit": "भेजें",
+  "agent.question.back": "पिछला",
+  "agent.question.next": "अगला",
+  "agent.question.yes": "हाँ",
+  "agent.question.no": "नहीं",
+  "agent.question.stepOf": "{current} / {total}"
 }

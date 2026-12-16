@@ -8712,5 +8712,19 @@
   "calendar.rollover.detail": "Ваш учебный день сменяется в {hour}, поэтому карточки на сейчас засчитываются за {date}. Это можно изменить в Настройки → Обучение.",
   "calendar.dueBadge.studyTitle": "{count} к повторению — нажмите, чтобы учить только их",
   "calendar.dueBadge.studyRolloverTitle": "{count} к повторению — нажмите, чтобы учить только их (смена учебного дня в {hour})",
-  "calendar.dueBadge.futureTitle": "{count} запланировано — нажмите, чтобы открыть карточки в Обзор"
+  "calendar.dueBadge.futureTitle": "{count} запланировано — нажмите, чтобы открыть карточки в Обзор",
+  "agent.tool.verb.asked": "Спросил",
+  "agent.question.cardAria": "Вопрос",
+  "agent.question.recommended": "Рекомендуется",
+  "agent.question.other": "Другое…",
+  "agent.question.otherPlaceholder": "Введите ответ…",
+  "agent.question.multiHint": "Выберите один или несколько вариантов",
+  "agent.question.skip": "Пропустить",
+  "agent.question.skipped": "Пропущено",
+  "agent.question.submit": "Отправить",
+  "agent.question.back": "Назад",
+  "agent.question.next": "Далее",
+  "agent.question.yes": "Да",
+  "agent.question.no": "Нет",
+  "agent.question.stepOf": "{current} из {total}"
 }

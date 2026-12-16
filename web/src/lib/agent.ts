@@ -1,6 +1,15 @@
 // Client for the in-app assistant: conversations, attachments, and the streamed turn.
 import type { LocalAgentDiscovery } from "../../../src/core/acp-agents.ts";
+import type {
+  QuestionField,
+  QuestionOption,
+  QuestionPrompt,
+  QuestionResponse,
+  QuestionValue,
+} from "../../../src/core/agent-questions.ts";
 import { useCallback, useEffect, useState } from "react";
+
+export type { QuestionField, QuestionOption, QuestionPrompt, QuestionResponse, QuestionValue };
 import { onWindowWake } from "@/lib/focus-wake";
 import { apiToken, etudeFetch, isLocal } from "./transport";
 import { safeJsonParse } from "./http";
@@ -59,7 +68,10 @@ export interface ToolItem {
   lookup?: boolean;
   /** An external agent asking permission: its own choices. */
   options?: { id: string; name: string; kind: string }[];
+  /** An interactive question waiting for the user's answer. */
+  question?: QuestionPrompt;
   chose?: string;
+  skipped?: boolean;
   /** Files the step changed. */
   diffs?: FileDiff[];
 }
@@ -328,6 +340,8 @@ export const agentApi = {
     call<ChatControls>("POST", `/api/agent/controls/refresh?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}${!conv && harness ? `&harness=${enc(harness)}` : ""}`),
   setControl: (conv: string, id: string, value: string, confirmed = false) => call<ChatControls>("PUT", `/api/agent/conversations/${enc(conv)}/controls/${enc(id)}`, { value, ...(confirmed ? { confirmed } : {}) }),
   confirm: (turn: string, callId: string, allow: boolean, optionId?: string) => call("POST", `/api/agent/turns/${enc(turn)}/confirm`, { callId, allow, ...(optionId ? { optionId } : {}) }),
+  answerQuestion: (turn: string, callId: string, response: QuestionResponse) =>
+    call("POST", `/api/agent/turns/${enc(turn)}/answer`, { callId, ...response }),
   look: (turn: string, callId: string, r: { text?: string; image?: string; width?: number; height?: number; error?: string }) => call("POST", `/api/agent/turns/${enc(turn)}/look`, { callId, ...r }),
   stop: (turn: string) => call("POST", `/api/agent/turns/${enc(turn)}/stop`, {}),
   /** /btw: a side chat beside `conv`, asked `text` right away; follow its turn like any running one. */

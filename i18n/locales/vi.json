@@ -7980,5 +7980,19 @@
   "calendar.rollover.detail": "Ngày học của bạn chuyển sang ngày mới lúc {hour}, nên các thẻ đến hạn lúc này được tính cho {date}. Bạn có thể đổi trong Cài đặt → Học tập.",
   "calendar.dueBadge.studyTitle": "{count} đến hạn — nhấp để chỉ học các thẻ đến hạn",
   "calendar.dueBadge.studyRolloverTitle": "{count} đến hạn — nhấp để chỉ học các thẻ đến hạn (ngày học đổi lúc {hour})",
-  "calendar.dueBadge.futureTitle": "{count} đã lên lịch — nhấp để xem các thẻ trong Duyệt"
+  "calendar.dueBadge.futureTitle": "{count} đã lên lịch — nhấp để xem các thẻ trong Duyệt",
+  "agent.tool.verb.asked": "Đã hỏi",
+  "agent.question.cardAria": "Câu hỏi",
+  "agent.question.recommended": "Khuyên dùng",
+  "agent.question.other": "Khác…",
+  "agent.question.otherPlaceholder": "Nhập câu trả lời của bạn…",
+  "agent.question.multiHint": "Chọn một hoặc nhiều tùy chọn",
+  "agent.question.skip": "Bỏ qua",
+  "agent.question.skipped": "Đã bỏ qua",
+  "agent.question.submit": "Gửi",
+  "agent.question.back": "Quay lại",
+  "agent.question.next": "Tiếp theo",
+  "agent.question.yes": "Có",
+  "agent.question.no": "Không",
+  "agent.question.stepOf": "{current} / {total}"
 }

@@ -8712,5 +8712,19 @@
   "calendar.rollover.detail": "Ваш навчальний день змінюється о {hour}, тому картки на зараз зараховуються до {date}. Це можна змінити в Налаштування → Навчання.",
   "calendar.dueBadge.studyTitle": "{count} до повторення — натисніть, щоб вчити лише їх",
   "calendar.dueBadge.studyRolloverTitle": "{count} до повторення — натисніть, щоб вчити лише їх (навчальний день змінюється о {hour})",
-  "calendar.dueBadge.futureTitle": "{count} заплановано — натисніть, щоб переглянути картки в Огляд"
+  "calendar.dueBadge.futureTitle": "{count} заплановано — натисніть, щоб переглянути картки в Огляд",
+  "agent.tool.verb.asked": "Запитав",
+  "agent.question.cardAria": "Запитання",
+  "agent.question.recommended": "Рекомендовано",
+  "agent.question.other": "Інше…",
+  "agent.question.otherPlaceholder": "Введіть відповідь…",
+  "agent.question.multiHint": "Виберіть один або кілька варіантів",
+  "agent.question.skip": "Пропустити",
+  "agent.question.skipped": "Пропущено",
+  "agent.question.submit": "Надіслати",
+  "agent.question.back": "Назад",
+  "agent.question.next": "Далі",
+  "agent.question.yes": "Так",
+  "agent.question.no": "Ні",
+  "agent.question.stepOf": "{current} з {total}"
 }

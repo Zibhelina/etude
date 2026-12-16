@@ -7614,5 +7614,19 @@
   "calendar.rollover.detail": "Hari belajar Anda berganti pada {hour}, jadi kartu yang jatuh tempo sekarang masuk ke {date}. Ubah ini di Pengaturan → Belajar.",
   "calendar.dueBadge.studyTitle": "{count} jatuh tempo — klik untuk belajar kartu jatuh tempo saja",
   "calendar.dueBadge.studyRolloverTitle": "{count} jatuh tempo — klik untuk belajar kartu jatuh tempo saja (hari belajar berganti pada {hour})",
-  "calendar.dueBadge.futureTitle": "{count} terjadwal — klik untuk melihat kartu di Jelajah"
+  "calendar.dueBadge.futureTitle": "{count} terjadwal — klik untuk melihat kartu di Jelajah",
+  "agent.tool.verb.asked": "Bertanya",
+  "agent.question.cardAria": "Pertanyaan",
+  "agent.question.recommended": "Disarankan",
+  "agent.question.other": "Lainnya…",
+  "agent.question.otherPlaceholder": "Ketik jawaban Anda…",
+  "agent.question.multiHint": "Pilih satu atau beberapa opsi",
+  "agent.question.skip": "Lewati",
+  "agent.question.skipped": "Dilewati",
+  "agent.question.submit": "Kirim",
+  "agent.question.back": "Kembali",
+  "agent.question.next": "Berikutnya",
+  "agent.question.yes": "Ya",
+  "agent.question.no": "Tidak",
+  "agent.question.stepOf": "{current} dari {total}"
 }

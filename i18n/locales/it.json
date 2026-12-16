@@ -8346,5 +8346,19 @@
   "calendar.rollover.detail": "La giornata di studio cambia alle {hour}, quindi le carte in scadenza ora valgono per {date}. Puoi cambiarlo in Impostazioni → Studio.",
   "calendar.dueBadge.studyTitle": "{count} in scadenza — clicca per studiare solo le carte in scadenza",
   "calendar.dueBadge.studyRolloverTitle": "{count} in scadenza — clicca per studiare solo le carte in scadenza (la giornata di studio cambia alle {hour})",
-  "calendar.dueBadge.futureTitle": "{count} programmate — clicca per vedere le carte in Sfoglia"
+  "calendar.dueBadge.futureTitle": "{count} programmate — clicca per vedere le carte in Sfoglia",
+  "agent.tool.verb.asked": "Ha chiesto",
+  "agent.question.cardAria": "Domanda",
+  "agent.question.recommended": "Consigliato",
+  "agent.question.other": "Altro…",
+  "agent.question.otherPlaceholder": "Scrivi la tua risposta…",
+  "agent.question.multiHint": "Seleziona una o più opzioni",
+  "agent.question.skip": "Salta",
+  "agent.question.skipped": "Saltata",
+  "agent.question.submit": "Invia",
+  "agent.question.back": "Indietro",
+  "agent.question.next": "Avanti",
+  "agent.question.yes": "Sì",
+  "agent.question.no": "No",
+  "agent.question.stepOf": "{current} di {total}"
 }

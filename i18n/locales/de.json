@@ -7980,5 +7980,19 @@
   "calendar.rollover.detail": "Dein Lerntag wechselt um {hour}, daher zählen jetzt fällige Karten zu {date}. Du kannst das unter Einstellungen → Lernen ändern.",
   "calendar.dueBadge.studyTitle": "{count} fällig — klicken, um nur fällige Karten zu lernen",
   "calendar.dueBadge.studyRolloverTitle": "{count} fällig — klicken, um nur fällige Karten zu lernen (Lerntag wechselt um {hour})",
-  "calendar.dueBadge.futureTitle": "{count} geplant — klicken, um fällige Karten in Durchsuchen anzuzeigen"
+  "calendar.dueBadge.futureTitle": "{count} geplant — klicken, um fällige Karten in Durchsuchen anzuzeigen",
+  "agent.tool.verb.asked": "Gefragt",
+  "agent.question.cardAria": "Frage",
+  "agent.question.recommended": "Empfohlen",
+  "agent.question.other": "Andere…",
+  "agent.question.otherPlaceholder": "Antwort eingeben…",
+  "agent.question.multiHint": "Eine oder mehrere Optionen auswählen",
+  "agent.question.skip": "Überspringen",
+  "agent.question.skipped": "Übersprungen",
+  "agent.question.submit": "Senden",
+  "agent.question.back": "Zurück",
+  "agent.question.next": "Weiter",
+  "agent.question.yes": "Ja",
+  "agent.question.no": "Nein",
+  "agent.question.stepOf": "{current} von {total}"
 }

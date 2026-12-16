@@ -98,7 +98,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const stream = useTurnStream({
     controls: settings, convId: conv?.id ?? null, setConv, setConvs, liveRef, setLive, mounted, activeRef, stick, phone, onClose, onChanged, loadList,
   });
-  const { sending, setResume, resume, setBgState, bgTasks, stop, answer } = stream;
+  const { sending, setResume, resume, setBgState, bgTasks, stop, answer, answerQuestion } = stream;
 
   const ensureConv = async (forSend = false): Promise<string | null> => {
     if (conv) return conv.id;
@@ -562,7 +562,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const sideOf = (conv?.messages[0]?.content as UserContent | undefined)?.btw ?? (live?.user?.content as UserContent | undefined)?.btw ?? null;
   return {
     ...settings.view, ...draftState.view, sideQuestion, sideOf, phone, convs, conv, pickProfile, live, busy, bgTasks,
-    scroller, logRef, stick, lastScrollTop, scrollToBottom, openConv, send, stop, steer, canSteer, answer, undo, edit,
+    scroller, logRef, stick, lastScrollTop, scrollToBottom, openConv, send, stop, steer, canSteer, answer, answerQuestion, undo, edit,
     rename, removeConv, touchConv, messages, empty, canSend, suggest, prefill, loadList, consentDialog: connected ? consent.dialog : null,
   };
 }

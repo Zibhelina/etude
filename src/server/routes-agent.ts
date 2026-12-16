@@ -309,6 +309,13 @@ export function agentRoutes(app: Hono, etude: Etude) {
     if (!agent.confirm(c.req.param("turn"), String(b.callId ?? ""), b.allow, b.optionId)) throw new AgentError("nothing is waiting for that confirmation", 404);
     return c.json({ ok: true });
   });
+  app.post("/api/agent/turns/:turn/answer", async (c) => {
+    const b = await body(c);
+    if (!agent.answerQuestion(c.req.param("turn"), String(b.callId ?? ""), { action: b.action, content: b.content })) {
+      throw new AgentError("nothing is waiting for that question", 404);
+    }
+    return c.json({ ok: true });
+  });
   // The app's answer when the model asked to see the screen (read_screen, screenshot).
   app.post("/api/agent/turns/:turn/look", async (c) => {
     const b = await body(c);

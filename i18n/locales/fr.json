@@ -8346,5 +8346,19 @@
   "calendar.rollover.detail": "Votre journée d'étude change à {hour}, donc les cartes à réviser maintenant comptent pour {date}. Modifiez cela dans Paramètres → Étude.",
   "calendar.dueBadge.studyTitle": "{count} à réviser — cliquez pour étudier uniquement les cartes dues",
   "calendar.dueBadge.studyRolloverTitle": "{count} à réviser — cliquez pour étudier uniquement les cartes dues (la journée d'étude change à {hour})",
-  "calendar.dueBadge.futureTitle": "{count} prévues — cliquez pour voir les cartes dans Parcourir"
+  "calendar.dueBadge.futureTitle": "{count} prévues — cliquez pour voir les cartes dans Parcourir",
+  "agent.tool.verb.asked": "A demandé",
+  "agent.question.cardAria": "Question",
+  "agent.question.recommended": "Recommandé",
+  "agent.question.other": "Autre…",
+  "agent.question.otherPlaceholder": "Saisissez votre réponse…",
+  "agent.question.multiHint": "Sélectionnez une ou plusieurs options",
+  "agent.question.skip": "Ignorer",
+  "agent.question.skipped": "Ignorée",
+  "agent.question.submit": "Envoyer",
+  "agent.question.back": "Précédent",
+  "agent.question.next": "Suivant",
+  "agent.question.yes": "Oui",
+  "agent.question.no": "Non",
+  "agent.question.stepOf": "{current} sur {total}"
 }

@@ -20,6 +20,14 @@ const ask = (method, params) =>
     waiting.set(id, resolve);
     send({ jsonrpc: "2.0", id, method, params });
   });
+const askWithId = (method, params) => {
+  const id = nextId++;
+  const promise = new Promise((resolve) => {
+    waiting.set(id, resolve);
+    send({ jsonrpc: "2.0", id, method, params });
+  });
+  return { id, promise };
+};
 let sessions = 0;
 // Each session's pickers, the way Hermes offers them: a model, a reasoning effort, an edit mode.
 const picks = new Map();
@@ -231,6 +239,147 @@ async function prompt(id, { sessionId, prompt }) {
   if (text === "plan") {
     update(sessionId, { sessionUpdate: "plan", entries: [{ content: "Look", priority: "high", status: "completed" }, { content: "Make", priority: "high", status: "pending" }] });
     chunk(sessionId, "Planned.");
+    return done();
+  }
+  if (text === "elicit") {
+    const r = await ask("elicitation/create", {
+      sessionId,
+      toolCallId: "el1",
+      mode: "form",
+      message: "Choose a format for the deck",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          question_0: {
+            type: "string",
+            title: "Which card style?",
+            oneOf: [
+              {
+                const: "basic (Recommended)",
+                title: "Basic (Recommended)",
+                description: "Front and back",
+                _meta: { "_claude/askUserQuestionOption": { preview: "Q: Bonjour\nA: Hello" } },
+              },
+              { const: "cloze", title: "Cloze", description: "Fill in the blank" },
+            ],
+          },
+          question_0_custom: {
+            type: "string",
+            title: "Other",
+            description: "Describe another style",
+          },
+        },
+        required: ["question_0"],
+      },
+    });
+    log({ elicitation: r });
+    chunk(sessionId, `elicited:${JSON.stringify(r)}`);
+    return done();
+  }
+  if (text === "elicit-multi") {
+    const r = await ask("elicitation/create", {
+      sessionId,
+      mode: "form",
+      message: "Configure your study plan",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          topics: {
+            type: "array",
+            title: "Topics to include",
+            minItems: 1,
+            items: {
+              anyOf: [
+                { const: "verbs", title: "Verbs" },
+                { const: "nouns", title: "Nouns" },
+                { const: "idioms", title: "Idioms" },
+              ],
+            },
+          },
+          topics_other: {
+            type: "string",
+            title: "Other topic",
+          },
+          pace: {
+            type: "string",
+            title: "Daily pace",
+            enum: ["light", "steady"],
+            enumNames: ["Light", "Steady (Recommended)"],
+          },
+        },
+        required: ["topics", "pace"],
+      },
+    });
+    log({ elicitation: r });
+    chunk(sessionId, `elicited-multi:${JSON.stringify(r)}`);
+    return done();
+  }
+  if (text === "elicit-cancel") {
+    const req = askWithId("elicitation/create", {
+      sessionId,
+      mode: "form",
+      message: "Quick check",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          choice: { type: "string", title: "Pick one", enum: ["a", "b"] },
+        },
+        required: ["choice"],
+      },
+    });
+    setTimeout(() => {
+      send({ jsonrpc: "2.0", method: "$/cancel_request", params: { requestId: req.id } });
+    }, Number(process.env.FAKE_CANCEL_MS ?? 80));
+    const r = await req.promise;
+    log({ elicitation: r });
+    chunk(sessionId, `elicit-cancelled:${r?.action ?? "none"}`);
+    return done();
+  }
+  if (text === "elicit-reuse") {
+    update(sessionId, { sessionUpdate: "tool_call", toolCallId: "el-reuse", title: "AskUserQuestion", kind: "edit", status: "in_progress" });
+    const req = askWithId("elicitation/create", {
+      sessionId,
+      toolCallId: "el-reuse",
+      mode: "form",
+      message: "Confirm target deck",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          deck: { type: "string", title: "Target deck", enum: ["Spanish", "French"] },
+        },
+        required: ["deck"],
+      },
+    });
+    setTimeout(() => {
+      update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "el-reuse", title: "Still running", status: "in_progress" });
+      update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "el-reuse", title: "Finished early", status: "completed" });
+    }, 20);
+    const r = await req.promise;
+    send({ jsonrpc: "2.0", method: "elicitation/complete", params: { elicitationId: "e-reuse" } });
+    log({ elicitation: r });
+    chunk(sessionId, `reused:${JSON.stringify(r)}`);
+    return done();
+  }
+  if (text === "elicit-twice") {
+    for (const message of ["Front language", "Back language"]) {
+      await ask("elicitation/create", {
+        sessionId, toolCallId: "languages", mode: "form", message,
+        requestedSchema: { type: "object", properties: { language: { type: "string", enum: ["French", "English"] } }, required: ["language"] },
+      });
+    }
+    update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "languages", title: "Finished", status: "completed" });
+    return done();
+  }
+  if (text === "elicit-url") {
+    const r = await ask("elicitation/create", {
+      sessionId,
+      mode: "url",
+      message: "Sign in via browser",
+      url: "https://example.com/auth",
+      elicitationId: "e-url",
+    });
+    log({ elicitation: r });
+    chunk(sessionId, `url-elicit:${r?.action ?? "none"}`);
     return done();
   }
   if (text === "ask") {

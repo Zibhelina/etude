@@ -246,6 +246,21 @@ async function run(theme, width, height, tag) {
     await root.waitFor();
     await tab("Table");
     await shot("table");
+    const stickyCheck = await p.evaluate(() => {
+      const scroller = document.querySelector(".db-table-scroll");
+      if (!scroller) return null;
+      const before = scroller.scrollLeft;
+      scroller.scrollLeft = 360;
+      const sc = scroller.getBoundingClientRect();
+      const head = scroller.querySelector(".db-head > .db-sticky")?.getBoundingClientRect();
+      const cell = scroller.querySelector(".db-data > .db-sticky")?.getBoundingClientRect();
+      const scrolled = scroller.scrollLeft;
+      scroller.scrollLeft = before;
+      return { scrolled, scLeft: sc.left, headLeft: head?.left ?? null, cellLeft: cell?.left ?? null };
+    });
+    assert.ok(stickyCheck && stickyCheck.scrolled > 0, "table scrolls horizontally");
+    assert.ok(stickyCheck.headLeft <= stickyCheck.scLeft + 1, `sticky header leaves left gap: ${JSON.stringify(stickyCheck)}`);
+    assert.ok(stickyCheck.cellLeft <= stickyCheck.scLeft + 1, `sticky cell leaves left gap: ${JSON.stringify(stickyCheck)}`);
     await exercise({ p, tab, shot, root, url, width });
   } catch (e) {
     console.error((await p.locator("body").innerText()).slice(-1100));
@@ -616,7 +631,18 @@ async function quickInteractions(p, url, root) {
   assert.equal(await peek.locator(".db-page-title").inputValue(), "Page todo");
   const editor = peek.locator(".ProseMirror").first();
   await editor.click();
-  await p.keyboard.type("/heading", { delay: 25 });
+  await p.keyboard.type("/", { delay: 25 });
+  const slashMenu = p.locator(".note-slash-host .note-slash");
+  await slashMenu.waitFor();
+  const slashBox = await slashMenu.boundingBox();
+  assert.ok(slashBox, "slash menu visible inside row peek");
+  assert.ok(await slashMenu.evaluate((el) => el.scrollHeight > el.clientHeight), "slash menu overflows vertically");
+  await p.mouse.move(slashBox.x + slashBox.width / 2, slashBox.y + slashBox.height / 2);
+  await p.mouse.wheel(0, 180);
+  await p.waitForTimeout(120);
+  const slashScrollTop = await slashMenu.evaluate((el) => el.scrollTop);
+  assert.ok(slashScrollTop > 0, `slash menu inside modal dialog must scroll with wheel/trackpad, got scrollTop=${slashScrollTop}`);
+  await p.keyboard.type("heading", { delay: 25 });
   await p.locator(".note-slash-host").waitFor();
   await p.keyboard.press("Escape");
   await p.locator(".note-slash-host").waitFor({ state: "detached" });

@@ -83,13 +83,30 @@ function Picker({ rows, query, onPick, handle }: { rows: Row[]; query: string; o
   const { t } = useI18n();
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => setAt(0), [rows]);
-  useEffect(() => list.current?.querySelector<HTMLElement>(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" }), [at]);
+  const revealSelection = useRef(false);
+  useEffect(() => {
+    revealSelection.current = false;
+    setAt(0);
+    if (list.current) list.current.scrollTop = 0;
+  }, [rows]);
+  useEffect(() => {
+    if (!revealSelection.current) return;
+    revealSelection.current = false;
+    list.current?.querySelector<HTMLElement>(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [at]);
   handle.current = {
     key(e) {
       if (!rows.length) return false;
-      if (e.key === "ArrowDown") return setAt((a) => (a + 1) % rows.length), true;
-      if (e.key === "ArrowUp") return setAt((a) => (a - 1 + rows.length) % rows.length), true;
+      if (e.key === "ArrowDown") {
+        revealSelection.current = true;
+        setAt((a) => (a + 1) % rows.length);
+        return true;
+      }
+      if (e.key === "ArrowUp") {
+        revealSelection.current = true;
+        setAt((a) => (a - 1 + rows.length) % rows.length);
+        return true;
+      }
       if (e.key === "Enter" || e.key === "Tab") return onPick(rows[at] ?? rows[0]), true;
       return false;
     },
@@ -104,7 +121,9 @@ function Picker({ rows, query, onPick, handle }: { rows: Row[]; query: string; o
           data-i={i}
           role="option"
           aria-selected={i === at}
-          onMouseMove={() => setAt(i)}
+          onMouseMove={() => {
+            if (at !== i) setAt(i);
+          }}
           onMouseDown={(e) => {
             e.preventDefault();
             onPick(r);

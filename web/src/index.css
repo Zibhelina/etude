@@ -4332,7 +4332,7 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .note-bubble { display: flex; gap: 2px; padding: 4px; border-radius: 10px; border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); z-index: 50; }
 .note-slash-host { position: fixed; z-index: 60; pointer-events: auto; }
 .note-slash-host[data-closing] { pointer-events: none; }
-.note-slash { width: 312px; max-height: 356px; overflow-y: auto; padding: 6px; border-radius: 20px; border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); color: var(--foreground); box-shadow: var(--et-glass-shadow-lg); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); transform-origin: top left; animation: et-pop-in var(--et-dur-pop-in) var(--et-liquid-spring) backwards; }
+.note-slash { width: 312px; max-height: 356px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 20px; border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); color: var(--foreground); box-shadow: var(--et-glass-shadow-lg); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); transform-origin: top left; animation: et-pop-in var(--et-dur-pop-in) var(--et-liquid-spring) backwards; }
 .note-slash:has(.note-slash-db) { width:min(346px,calc(100vw - 16px)); max-height:min(356px,calc(100dvh - 24px)); }
 .note-slash .note-slash-db { min-height:36px; gap:11px; }
 .note-slash-db small { font-size:13px; color:var(--muted-foreground); }

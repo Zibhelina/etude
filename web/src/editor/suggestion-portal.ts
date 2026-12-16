@@ -65,6 +65,15 @@ export function createSuggestionPortal(editor: Editor, pluginKey: PluginKey): Su
       active?.close();
       const host = document.createElement("div");
       host.className = "note-slash-host";
+      // Modal dialogs (e.g. database row peek) attach react-remove-scroll on document,
+      // which calls preventDefault() on wheel/touchmove outside Dialog.Content.
+      // Keep native trackpad/wheel/touch scrolling working inside the portalled menu.
+      const allowScroll = (e: Event) => {
+        if (e instanceof WheelEvent && e.ctrlKey) return;
+        e.stopPropagation();
+      };
+      host.addEventListener("wheel", allowScroll);
+      host.addEventListener("touchmove", allowScroll);
       document.body.appendChild(host);
       const root = createRoot(host);
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -74,6 +83,8 @@ export function createSuggestionPortal(editor: Editor, pluginKey: PluginKey): Su
         finished = true;
         stopWatching();
         clearTimeout(timer);
+        host.removeEventListener("wheel", allowScroll);
+        host.removeEventListener("touchmove", allowScroll);
         host.removeEventListener("animationend", onEnd);
         host.remove();
         setTimeout(() => root.unmount(), 0);

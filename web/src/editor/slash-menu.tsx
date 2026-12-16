@@ -118,15 +118,30 @@ function Menu({ items, onPick, handle }: { items: SlashItem[]; onPick(i: SlashIt
   const { t } = useI18n();
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => setAt(0), [items]);
+  const revealSelection = useRef(false);
   useEffect(() => {
+    revealSelection.current = false;
+    setAt(0);
+    if (list.current) list.current.scrollTop = 0;
+  }, [items]);
+  useEffect(() => {
+    if (!revealSelection.current) return;
+    revealSelection.current = false;
     list.current?.querySelector<HTMLElement>(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" });
   }, [at]);
   handle.current = {
     key(e) {
       if (!items.length) return false;
-      if (e.key === "ArrowDown") return setAt((a) => (a + 1) % items.length), true;
-      if (e.key === "ArrowUp") return setAt((a) => (a - 1 + items.length) % items.length), true;
+      if (e.key === "ArrowDown") {
+        revealSelection.current = true;
+        setAt((a) => (a + 1) % items.length);
+        return true;
+      }
+      if (e.key === "ArrowUp") {
+        revealSelection.current = true;
+        setAt((a) => (a - 1 + items.length) % items.length);
+        return true;
+      }
       if (e.key === "Enter" || e.key === "Tab") return onPick(items[at] ?? items[0]), true;
       return false;
     },
@@ -141,7 +156,9 @@ function Menu({ items, onPick, handle }: { items: SlashItem[]; onPick(i: SlashIt
           data-i={i}
           role="option"
           aria-selected={i === at}
-          onMouseMove={() => setAt(i)}
+          onMouseMove={() => {
+            if (at !== i) setAt(i);
+          }}
           onMouseDown={(e) => {
             e.preventDefault();
             onPick(it);

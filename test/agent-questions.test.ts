@@ -201,6 +201,23 @@ test("normalizeElicitationForm: text, number, integer, boolean, flat meta, and i
   assert.equal(defaultsForm.fields[3].kind === "multi" && defaultsForm.fields[3].defaultValue, undefined);
 });
 
+test("optional multiple-choice fields only enforce minItems when supplied", () => {
+  const form = normalizeElicitationForm({
+    requestedSchema: {
+      properties: {
+        pace: { type: "string", enum: ["steady", "fast"] },
+        topics: { type: "array", items: { enum: ["verbs", "nouns"] }, minItems: 2 },
+      },
+      required: ["pace"],
+    },
+  })!;
+  const action = "accept";
+  const content = { pace: "steady" };
+  assert.deepEqual(validateQuestionResponse(form, { action, content }), { action, content });
+  assert.equal(validateQuestionResponse(form, { action, content: { ...content, topics: [] } }), null);
+  assert.equal(validateQuestionResponse(form, { action, content: { ...content, topics: ["verbs"] } }), null);
+});
+
 test("validateQuestionResponse and summarizeQuestionAnswer", () => {
   const form = normalizeElicitationForm({
     message: "Setup",

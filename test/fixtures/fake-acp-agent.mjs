@@ -360,6 +360,16 @@ async function prompt(id, { sessionId, prompt }) {
     chunk(sessionId, `reused:${JSON.stringify(r)}`);
     return done();
   }
+  if (text === "elicit-twice") {
+    for (const message of ["Front language", "Back language"]) {
+      await ask("elicitation/create", {
+        sessionId, toolCallId: "languages", mode: "form", message,
+        requestedSchema: { type: "object", properties: { language: { type: "string", enum: ["French", "English"] } }, required: ["language"] },
+      });
+    }
+    update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "languages", title: "Finished", status: "completed" });
+    return done();
+  }
   if (text === "elicit-url") {
     const r = await ask("elicitation/create", {
       sessionId,

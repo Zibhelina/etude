@@ -64,7 +64,7 @@ function isFieldValid(field: QuestionField, state: FormState): boolean {
     const hasOther = Boolean(field.otherKey && state.other[field.otherKey]?.trim());
     const total = selected + (hasOther ? 1 : 0);
     if (field.maxItems !== undefined && selected > field.maxItems) return false;
-    if (field.minItems !== undefined && total < field.minItems) return false;
+    if (total > 0 && field.minItems !== undefined && total < field.minItems) return false;
     return !field.required || total > 0;
   }
   if (field.kind === "text") {

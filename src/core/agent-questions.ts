@@ -509,7 +509,7 @@ export function validateQuestionResponse(prompt: QuestionPrompt, raw: unknown): 
         }
       }
       const totalCount = selected.length + (hasOther ? 1 : 0);
-      if (field.minItems !== undefined && totalCount < field.minItems) return null;
+      if ((hasKey || hasOther) && field.minItems !== undefined && totalCount < field.minItems) return null;
       if (field.required && totalCount === 0) return null;
       if (selected.length > 0 || (hasKey && !hasOther)) {
         content[field.key] = selected;

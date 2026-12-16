@@ -192,9 +192,10 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
       textItem = null;
       thought = null;
     }
-    if (u.title && !it.question) it.label = String(u.title);
+    if (it.tool === "ask_question") return it;
+    if (u.title) it.label = String(u.title);
     const st = toolStatus(u.status);
-    if (st && !it.question) it.status = st;
+    if (st) it.status = st;
     const out = acpToolOutput(u);
     if (out) it.output = out;
     const diffs = diffsOf(u.content);
@@ -260,7 +261,7 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
       case "tool_call":
       case "tool_call_update": {
         const it = toolFrom(u);
-        if (it.question) return;
+        if (it.tool === "ask_question") return;
         if (u.sessionUpdate === "tool_call" && it.writes) beforeWrite();
         emit({ type: it.status === "running" ? "tool_start" : "tool_end", item: { ...it } });
         if (it.status !== "running") checkWrites();
@@ -293,6 +294,7 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
     const allowOpt = options.find((o) => o.kind === "allow_once") ?? options.find((o) => o.kind.startsWith("allow"));
     const rejectOpt = options.find((o) => o.kind === "reject_once") ?? options.find((o) => o.kind.startsWith("reject"));
     const it = toolFrom({ ...req.toolCall, status: undefined });
+    if (it.tool === "ask_question") return { outcome: "cancelled" };
     // The permission picked for Ask answers for the user: everything, or everything that isn't dangerous.
     const ownAutoConfirm = Object.hasOwn(input, "autoConfirm") ? input.autoConfirm : undefined;
     const auto = ownAutoConfirm !== undefined ? ownAutoConfirm : level === "allow" || (level === "dangerous" && !acpDangerous(req.toolCall)) ? true : undefined;
@@ -333,7 +335,8 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
     const reqToolId = typeof req.toolCallId === "string" && req.toolCallId ? req.toolCallId : undefined;
     const existing = reqToolId ? tools.get(reqToolId) : undefined;
     let it: AgentItem & { type: "tool" };
-    if (existing && existing.status !== "waiting") {
+    // Only convert the original tool placeholder. Each subsequent form needs its own answer and UI state.
+    if (existing && existing.tool !== "ask_question" && existing.status !== "waiting") {
       it = existing;
       it.tool = "ask_question";
       delete it.writes;

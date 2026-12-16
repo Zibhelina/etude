@@ -1378,7 +1378,25 @@ test("acp elicitation: multi-select + Other, decline, stop cancel, $/cancel_requ
     assert.equal(step.writes, undefined);
   }
 
-  // 8. Non-form elicitation (mode: "url") is declined automatically.
+  // Two consecutive forms from the same tool must keep independent answers and card identities.
+  {
+    let turnId = "";
+    const ids: string[] = [];
+    const done = a.send(conv.id, { text: "elicit-twice", view: {} }, (ev) => {
+      if (ev.type === "start") turnId = ev.turnId;
+      if (ev.type !== "confirm" || !ev.item.question) return;
+      ids.push(ev.item.id);
+      a.answerQuestion(turnId, ev.item.id, { action: "accept", content: { language: ids.length === 1 ? "French" : "English" } });
+    });
+    const c = (await done).content as AssistantContent;
+    assert.equal(new Set(ids).size, 2);
+    assert.deepEqual(c.items.filter((i) => i.type === "tool").map((i) => [i.label, i.chose]), [
+      ["Front language", "French"],
+      ["Back language", "English"],
+    ]);
+  }
+
+  // Non-form elicitation (mode: "url") is declined automatically.
   {
     const c = (await a.send(conv.id, { text: "elicit-url" })).content as AssistantContent;
     assert.equal(c.text, "url-elicit:decline");

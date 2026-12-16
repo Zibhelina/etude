@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.9.6
+
+- **Editor & Database fixes:** Fixed trackpad and wheel scrolling inside the editor `/` slash menu and `[[` page-link menu when opened inside modal dialogs such as database row peek, and fixed horizontal table scrolling in full-page databases so scrolled columns no longer peek out to the left of the pinned primary column.
+- **Ask sidebar & interactive questions (#222):** Unified the compact Ask sidebar composer and contextual shortcuts across all desktop pages, and added inline interactive question cards so Ask can clarify choices directly in chat.
+
 ## 3.9.5
 
 - **First-contact onboarding & quick tour:** Promoted **Market** directly into the primary sidebar, refreshed initial onboarding and empty-state screens to match Etude's crisp hairline styling, added an instant inline Oru boot loader for web startup, and introduced a skippable 4-step spotlight quick tour localized across all 18 languages.

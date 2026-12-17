@@ -1,0 +1,81 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    if: github.repository == 'Zibhelina/etude'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build:browser
+      - name: Install Playwright
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+        run: npm install --prefix "$PLAYWRIGHT_FROM" --no-audit --no-fund playwright-core@1.66.0
+      - name: Heavy browser and editor fuzzing
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+          LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR"
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          FUZZ_POPULATED=1 FUZZ_STEPS=600 FUZZ_STRIDE=30 FUZZ_SEED=151 node test/fuzz/browser.mjs 2>&1 | tee "$LOG_DIR/fuzz-browser-populated.log"
+          FUZZ_COMPACT=1 FUZZ_STEPS=440 FUZZ_SEED=13 FUZZ_LOCALE=pt-BR node test/fuzz/browser.mjs 2>&1 | tee "$LOG_DIR/fuzz-browser-compact.log"
+          CHECK_UNLOAD=1 FUZZ_SEED=7 FUZZ_STEPS=300 node test/fuzz/editor.mjs 2>&1 | tee "$LOG_DIR/fuzz-editor.log"
+      - name: Action inventory
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+          LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR"
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          node test/fuzz/actions.mjs more browse stats notes agenda settings types 2>&1 | tee "$LOG_DIR/fuzz-actions.log"
+      - name: Full volume and backup suites
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+          LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs
+          SHOTS: ${{ runner.temp }}/nightly-artifacts/shots
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR" "$SHOTS"
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          QA_CARDS=2501 QA_IMAGES=64 node test/e2e/browser-backup.mjs 2>&1 | tee "$LOG_DIR/browser-backup.log"
+          QA_CARDS=2501 node test/e2e/browser-volume.mjs 2>&1 | tee "$LOG_DIR/browser-volume.log"
+      - name: Collect failure evidence
+        if: failure()
+        run: |
+          mkdir -p "${{ runner.temp }}/nightly-artifacts/evidence"
+          base_tmp="${TMPDIR:-/tmp}"
+          for dir in "${base_tmp%/}"/etude-explore-* "${base_tmp%/}"/etude-editor-* "${base_tmp%/}"/etude-actions-*; do
+            if [ -d "$dir" ]; then
+              cp -a "$dir" "${{ runner.temp }}/nightly-artifacts/evidence/"
+            fi
+          done
+      - name: Upload failure logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-failure-artifacts
+          path: ${{ runner.temp }}/nightly-artifacts
+          if-no-files-found: ignore
+          retention-days: 14

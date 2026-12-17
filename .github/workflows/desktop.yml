@@ -99,7 +99,7 @@ jobs:
             SHOTS="$SHOTS/recovery" node test/e2e/desktop-pack.ts
           fi
       - name: Install, update and uninstall Etude on a disposable Windows runner
-        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.event_name == 'pull_request'
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
         timeout-minutes: 5
         shell: pwsh
         env:

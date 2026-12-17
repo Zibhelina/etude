@@ -33,7 +33,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - name: Test with coverage
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 26
+        run: npm run test:coverage
+      - name: Test
+        if: matrix.os != 'ubuntu-latest' || matrix.node != 26
+        run: npm test
       - name: SQLite WASM tests
         if: matrix.os == 'ubuntu-latest'
         run: npm run test:wasm
@@ -77,3 +82,95 @@ jobs:
           node test/e2e/browser-offline.mjs
           node test/e2e/browser-restart.mjs
           node test/e2e/browser-update.mjs
+
+  e2e-desktop:
+    if: github.repository == 'Zibhelina/etude'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Desktop E2E suites
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+        run: |
+          npm install --prefix "$PLAYWRIGHT_FROM" --no-audit --no-fund playwright-core@1.66.0
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          node test/e2e/ask-question.ts
+          node test/e2e/ask-steps.ts
+          node test/e2e/card-composer.ts
+          node test/e2e/deck-entry.ts
+          node test/e2e/lecture.ts
+          node test/e2e/manual-review.ts
+          node test/e2e/stale-route.ts
+          node test/e2e/study-batch.ts
+          node test/e2e/tonal-drawers.ts
+          node test/e2e/workspace-controls.ts
+          node test/e2e/workspace-pages.ts
+          (
+            base_tmp="${TMPDIR:-/tmp}"
+            export ETUDE_HOME="$(mktemp -d "${base_tmp%/}/etude-db-XXXXXXXX")"
+            server_pid=""
+            cleanup() {
+              if [ -n "$server_pid" ]; then
+                kill "$server_pid" 2>/dev/null || true
+                wait "$server_pid" 2>/dev/null || true
+              fi
+              rm -rf "$ETUDE_HOME"
+            }
+            trap cleanup EXIT
+            node src/cli/main.ts serve --port 4688 &
+            server_pid=$!
+            for _ in $(seq 1 60); do
+              if curl -sf http://127.0.0.1:4688/api/settings > /dev/null 2>&1; then
+                break
+              fi
+              if ! kill -0 "$server_pid" 2>/dev/null; then
+                echo "etude serve exited unexpectedly" >&2
+                exit 1
+              fi
+              sleep 0.5
+            done
+            curl -sf http://127.0.0.1:4688/api/settings > /dev/null
+            node test/e2e/database.mjs
+          )
+
+  cross-browser:
+    if: github.repository == 'Zibhelina/etude'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build:browser
+      - name: Cross-browser journeys (${{ matrix.browser }})
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+          BROWSER_ENGINE: ${{ matrix.browser }}
+        run: |
+          npm install --prefix "$PLAYWRIGHT_FROM" --no-audit --no-fund playwright-core@1.66.0
+          "$PLAYWRIGHT_FROM/node_modules/.bin/playwright-core" install --with-deps ${{ matrix.browser }}
+          node test/e2e/browser-routes.mjs
+          node test/e2e/browser-review.mjs
+          node test/e2e/browser-calendar.mjs
+          node test/fuzz/navigation.mjs browse notes agenda study
+          node test/fuzz/calendar.mjs
+          node test/fuzz/closing.mjs

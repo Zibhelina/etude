@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
+    inputs:
+      notify:
+        description: "Open/update GitHub issue on failure (always on for scheduled runs)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,7 +17,13 @@ jobs:
   nightly:
     if: github.repository == 'Zibhelina/etude'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
+    outputs:
+      env_ready: ${{ steps.env_ready.outputs.ready }}
+      build_outcome: ${{ steps.build.outcome }}
+      fuzz_outcome: ${{ steps.fuzz.outcome }}
+      actions_outcome: ${{ steps.actions.outcome }}
+      volume_outcome: ${{ steps.volume.outcome }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -22,12 +33,25 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npm run build:browser
       - name: Install Playwright
         env:
           PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
         run: npm install --prefix "$PLAYWRIGHT_FROM" --no-audit --no-fund playwright-core@1.66.0
+      - name: Mark environment ready
+        id: env_ready
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Build browser bundle
+        id: build
+        timeout-minutes: 5
+        env:
+          LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR"
+          npm run build:browser 2>&1 | tee "$LOG_DIR/build-browser.log"
       - name: Heavy browser and editor fuzzing
+        id: fuzz
+        timeout-minutes: 20
         env:
           PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
           LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs
@@ -40,6 +64,8 @@ jobs:
           FUZZ_COMPACT=1 FUZZ_STEPS=440 FUZZ_SEED=13 FUZZ_LOCALE=pt-BR node test/fuzz/browser.mjs 2>&1 | tee "$LOG_DIR/fuzz-browser-compact.log"
           CHECK_UNLOAD=1 FUZZ_SEED=7 FUZZ_STEPS=300 node test/fuzz/editor.mjs 2>&1 | tee "$LOG_DIR/fuzz-editor.log"
       - name: Action inventory
+        id: actions
+        timeout-minutes: 10
         env:
           PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
           LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs
@@ -50,6 +76,8 @@ jobs:
           test -x "$CHROMIUM"
           node test/fuzz/actions.mjs more browse stats notes agenda settings types 2>&1 | tee "$LOG_DIR/fuzz-actions.log"
       - name: Full volume and backup suites
+        id: volume
+        timeout-minutes: 15
         env:
           PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
           LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs
@@ -79,3 +107,180 @@ jobs:
           path: ${{ runner.temp }}/nightly-artifacts
           if-no-files-found: ignore
           retention-days: 14
+
+  notify:
+    needs: nightly
+    if: >-
+      always() &&
+      github.repository == 'Zibhelina/etude' &&
+      (github.event_name == 'schedule' || inputs.notify == true) &&
+      (needs.nightly.result == 'failure' || needs.nightly.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - name: Download failure logs
+        if: needs.nightly.result == 'failure' && needs.nightly.outputs.env_ready == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: nightly-failure-artifacts
+          path: ${{ runner.temp }}/nightly-artifacts
+      - name: Open, update, or close nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NIGHTLY_RESULT: ${{ needs.nightly.result }}
+          ENV_READY: ${{ needs.nightly.outputs.env_ready }}
+          BUILD_OUTCOME: ${{ needs.nightly.outputs.build_outcome }}
+          FUZZ_OUTCOME: ${{ needs.nightly.outputs.fuzz_outcome }}
+          ACTIONS_OUTCOME: ${{ needs.nightly.outputs.actions_outcome }}
+          VOLUME_OUTCOME: ${{ needs.nightly.outputs.volume_outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+          ARTIFACT_DIR: ${{ runner.temp }}/nightly-artifacts
+          NOTIFY_HANDLE: victorbonato
+        run: |
+          node - <<'EOF'
+          const { execFileSync } = require("node:child_process");
+          const fs = require("node:fs");
+          const os = require("node:os");
+          const path = require("node:path");
+
+          const gh = (args) => execFileSync("gh", args, { encoding: "utf8" }).trim();
+          const result = process.env.NIGHTLY_RESULT;
+          const runUrl = process.env.RUN_URL;
+          const sha = process.env.COMMIT_SHA || "";
+          const shortSha = sha.slice(0, 8) || "unknown";
+          const handle = process.env.NOTIFY_HANDLE || "victorbonato";
+
+          const findOpenIssue = () => {
+            const raw = gh([
+              "issue",
+              "list",
+              "--state",
+              "open",
+              "--label",
+              "nightly",
+              "--limit",
+              "1",
+              "--json",
+              "number",
+            ]);
+            const list = JSON.parse(raw || "[]");
+            return list[0]?.number ?? null;
+          };
+
+          const writeBody = (text) => {
+            const file = path.join(os.tmpdir(), `nightly-issue-${process.pid}.md`);
+            fs.writeFileSync(file, text, "utf8");
+            return file;
+          };
+
+          if (result === "success") {
+            const openNum = findOpenIssue();
+            if (!openNum) {
+              console.log("Nightly passed and no open nightly issue exists.");
+              process.exit(0);
+            }
+            const bodyFile = writeBody(
+              `Nightly passou novamente em \`${shortSha}\` ([ver run](${runUrl})). Fechando automaticamente.\n`,
+            );
+            gh(["issue", "comment", String(openNum), "--body-file", bodyFile]);
+            gh(["issue", "close", String(openNum), "--reason", "completed"]);
+            console.log(`Closed nightly issue #${openNum}.`);
+            process.exit(0);
+          }
+
+          if (process.env.ENV_READY !== "true") {
+            console.log("Failure happened during setup before build/test suites; skipping issue alert.");
+            process.exit(0);
+          }
+
+          const failedSuite =
+            process.env.BUILD_OUTCOME === "failure"
+              ? "Build browser bundle"
+              : process.env.FUZZ_OUTCOME === "failure"
+                ? "Heavy browser and editor fuzzing"
+                : process.env.ACTIONS_OUTCOME === "failure"
+                  ? "Action inventory"
+                  : process.env.VOLUME_OUTCOME === "failure"
+                    ? "Full volume and backup suites"
+                    : "Timeout or unexpected failure after setup";
+
+          const logOrder = [
+            "build-browser.log",
+            "fuzz-browser-populated.log",
+            "fuzz-browser-compact.log",
+            "fuzz-editor.log",
+            "fuzz-actions.log",
+            "browser-backup.log",
+            "browser-volume.log",
+          ];
+          const logsDir = path.join(process.env.ARTIFACT_DIR || "", "logs");
+          let lastLogName = null;
+          let lastLogTail = "";
+          for (const name of logOrder) {
+            const full = path.join(logsDir, name);
+            if (!fs.existsSync(full)) continue;
+            const text = fs.readFileSync(full, "utf8").trim();
+            if (!text) continue;
+            lastLogName = name;
+            const clean = text.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, "");
+            const lines = clean.split(/\r?\n/).slice(-40).join("\n");
+            lastLogTail = lines.slice(-4000).replace(/`{4,}/g, "'''");
+          }
+
+          const sections = [
+            `@${handle} o workflow **Nightly** falhou em \`${shortSha}\`.`,
+            "",
+            `- **Suíte:** ${failedSuite}`,
+            `- **Run e artefatos (logs/screenshots por 14 dias):** ${runUrl}`,
+          ];
+          if (lastLogName && lastLogTail) {
+            sections.push(
+              "",
+              `<details><summary>Últimas linhas de <code>${lastLogName}</code></summary>`,
+              "",
+              "````text",
+              lastLogTail,
+              "````",
+              "",
+              "</details>",
+            );
+          }
+          const bodyFile = writeBody(`${sections.join("\n")}\n`);
+
+          gh([
+            "label",
+            "create",
+            "nightly",
+            "--color",
+            "d93f0b",
+            "--description",
+            "Automated nightly QA failure",
+            "--force",
+          ]);
+
+          const openNum = findOpenIssue();
+          if (openNum) {
+            gh(["issue", "comment", String(openNum), "--body-file", bodyFile]);
+            console.log(`Updated nightly issue #${openNum}.`);
+          } else {
+            const url = gh([
+              "issue",
+              "create",
+              "--title",
+              "Nightly QA falhou",
+              "--label",
+              "bug",
+              "--label",
+              "nightly",
+              "--body-file",
+              bodyFile,
+            ]);
+            console.log(`Created nightly issue: ${url}`);
+          }
+          EOF

@@ -64,6 +64,7 @@
     "desktop": "npm --prefix desktop install --no-audit --no-fund --loglevel=error && npm --prefix desktop start",
     "lint": "oxlint --deny-warnings",
     "test": "node --test \"test/**/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"test/**\" --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=84 \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json && tsc --noEmit -p src/browser/tsconfig.json",
     "prepack": "npm run build",
     "site": "node site/build.ts",

@@ -450,7 +450,7 @@
   .db-ui .db-data .db-sticky:has(.db-open) .db-value {padding-right:64px}
 }
 [data-device=phone] .db-ui :is(input:not([type=checkbox]),select,textarea) {font-size:max(16px,1em)}
-[data-device=phone] .db-ui :is(input.db-name,input.db-page-title) {font-size:26px!important}
+[data-device=phone] .db-ui :is(input.db-name,input.db-page-title) {font-size:22px!important}
 [data-device=phone] .db-ui.db-inline .db-heading input.db-name {font-size:20px!important}
 [data-device=phone] .db-ui .db-value a {min-height:44px;min-width:44px;display:inline-flex;align-items:center}
 [data-device=phone] .db-body .note-prose ul[data-type=taskList]>li {min-height:44px}

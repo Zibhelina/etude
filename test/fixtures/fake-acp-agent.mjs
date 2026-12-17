@@ -5,7 +5,7 @@
 // "edit <path>", "planwork" (a plan that moves while the turn runs), "diff" (a step that changes two files) or "/help …" (its own slash command). FAKE_ACP_MODES=1 offers
 // its modes the older way (`modes` and session/set_mode) instead of as a config option.
 import { spawn } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 
 const log = (m) => process.env.FAKE_ACP_LOG && appendFileSync(process.env.FAKE_ACP_LOG, JSON.stringify(m) + "\n");
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
@@ -116,9 +116,19 @@ async function prompt(id, { sessionId, prompt }) {
     update(sessionId, { sessionUpdate: "tool_call", toolCallId: "bg1", name: "run_command", title: "sleep 10", args: { toolSummary: "Building bundle" }, kind: "execute", status: "in_progress" });
     chunk(sessionId, "Running it in the background.");
     done();
-    setTimeout(() => {
-      update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "bg1", name: "run_command", status: "completed" });
-    }, Number(process.env.FAKE_BG_MS ?? 250));
+    const finishBg = () => update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "bg1", name: "run_command", status: "completed" });
+    const gate = process.env.FAKE_BG_FILE;
+    if (gate) {
+      const poll = setInterval(() => {
+        if (existsSync(gate)) {
+          clearInterval(poll);
+          finishBg();
+        }
+      }, 20);
+      poll.unref();
+    } else {
+      setTimeout(finishBg, Number(process.env.FAKE_BG_MS ?? 250));
+    }
     return;
   }
   // "work": a step, some words, then it waits for a steer and says what it was told.

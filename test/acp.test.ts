@@ -1,6 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
@@ -745,32 +745,39 @@ test("acp: Antigravity-style prompt-steer sends a plain concurrent session/promp
   e.close();
 });
 
-test("acp: tool calls left in_progress after end_turn surface as live background tasks and clear on completion", async () => {
-  const { e, a } = await setup({ FAKE_BG_MS: "250" });
+test("acp: tool calls left in_progress after end_turn surface as live background tasks and clear on completion", async (t) => {
+  const gateDir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-acp-bg-"));
+  const gate = join(gateDir, "release");
+  t.after(() => rmSync(gateDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const { e, a } = await setup({ FAKE_BG_FILE: gate });
   const conv = chat(e, a, "fake");
   const events: AgentEvent[] = [];
-  await a.send(conv.id, { text: "background" }, (ev) => events.push(ev));
-
-  const taskEvent = events.find((ev) => ev.type === "tasks");
-  assert.ok(taskEvent && taskEvent.type === "tasks");
-  assert.equal(taskEvent.tasks.length, 1);
-  assert.equal(taskEvent.tasks[0].id, "bg1");
-  assert.equal(taskEvent.tasks[0].title, "Building bundle");
-
-  const active = a.backgroundTasks(conv.id);
-  assert.equal(active.length, 1);
-  assert.equal(active[0].title, "Building bundle");
-
-  const updates: number[] = [];
-  const stop = a.followTasks(conv.id, (tasks) => updates.push(tasks.length));
   try {
-    assert.equal(updates[0], 1, "subscriber gets current background tasks immediately");
-    assert.ok(await waitFor(() => a.backgroundTasks(conv.id).length === 0, 3000));
-    assert.equal(updates.at(-1), 0, "subscriber is notified when the background task finishes");
+    await a.send(conv.id, { text: "background" }, (ev) => events.push(ev));
+
+    const taskEvent = events.find((ev) => ev.type === "tasks");
+    assert.ok(taskEvent && taskEvent.type === "tasks");
+    assert.equal(taskEvent.tasks.length, 1);
+    assert.equal(taskEvent.tasks[0].id, "bg1");
+    assert.equal(taskEvent.tasks[0].title, "Building bundle");
+
+    const active = a.backgroundTasks(conv.id);
+    assert.equal(active.length, 1);
+    assert.equal(active[0].title, "Building bundle");
+
+    const updates: number[] = [];
+    const stop = a.followTasks(conv.id, (tasks) => updates.push(tasks.length));
+    try {
+      assert.equal(updates[0], 1, "subscriber gets current background tasks immediately");
+      writeFileSync(gate, "1");
+      assert.ok(await waitFor(() => a.backgroundTasks(conv.id).length === 0, 3000));
+      assert.equal(updates.at(-1), 0, "subscriber is notified when the background task finishes");
+    } finally {
+      stop();
+    }
   } finally {
-    stop();
+    e.close();
   }
-  e.close();
 });
 
 test("hermes background tasks: reads live async_delegations subagents and processes.json, ignoring dead PIDs", async (t) => {

@@ -22,11 +22,13 @@ export function guardLocalSave(busy: () => boolean, flush: (leaving: boolean) =>
     if (typeof result === "object" && !result.ok) return result;
     return busy() ? false : result;
   });
-  if (!unregister && !isLocal()) return () => {};
+  if (typeof window === "undefined") return () => { unregister?.(); };
   const beforeUnload = (event: BeforeUnloadEvent) => {
     if (!busy()) return;
-    event.preventDefault();
-    event.returnValue = true;
+    if (unregister || isLocal()) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
     void flush(true).catch(console.error);
   };
   window.addEventListener("beforeunload", beforeUnload);
@@ -59,7 +61,7 @@ export async function saveEditorPatch<P extends { base: string }, N>(
   id: string, patch: P, keepalive: boolean, update: (id: string, patch: P) => Promise<N>,
   ApiError: new (message: string, status: number) => Error,
 ) {
-  if (!keepalive || new TextEncoder().encode(JSON.stringify(patch)).byteLength >= 56_000) return update(id, patch);
+  if (!keepalive || isLocal() || new TextEncoder().encode(JSON.stringify(patch)).byteLength >= 56_000) return update(id, patch);
   const { res, data } = await jsonFetch<N & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(id)}`, patch, { keepalive: true });
   if (!res.ok || !data) throw new ApiError(data?.error ?? res.statusText, res.status);
   return data;

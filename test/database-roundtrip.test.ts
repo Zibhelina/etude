@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { run } from "../src/cli/run.ts";
-import { addProperty, addRow, addTemplate, editView, emptyDatabase } from "../src/core/database.ts";
+import { addProperty, addRow, addTemplate, addView, editView, emptyDatabase } from "../src/core/database.ts";
+import { enableDependencies, enableSubitems } from "../src/core/database-structure.ts";
 import { Etude } from "../src/core/engine.ts";
 import { markdownToDoc } from "../src/core/notes-md.ts";
 import { installShareTables, mediaOf, stateHash, stateOf } from "../src/core/share/local.ts";
@@ -135,6 +136,103 @@ test("CLI backup and restore recover a database with its row pages, views and me
     const restored = await open(root);
     try { verify(restored, fixture); } finally { restored.close(); }
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("full-fidelity JSON export and import-json preserve schema, views, templates, subitems, dependencies, automations, conditional colors, page layout, people and row bodies", async () => {
+  const root = temp();
+  let e: Etude | undefined;
+  try {
+    e = await open(root);
+    let db = emptyDatabase("tasks");
+    db.description = "Roadmap Q4";
+    db.people = [{ id: "u1", name: "Alex", email: "alex@example.invalid", color: "blue" }];
+    db = addProperty(db, { id: "owner", name: "Owner", type: "person", defaultPerson: "u1" });
+    db = addProperty(db, { id: "ver", name: "Verification", type: "verification", verificationDefaultDays: 90, ownerPropertyId: "owner" });
+    db = addProperty(db, {
+      id: "btn", name: "Complete", type: "button", buttonLabel: "Mark complete",
+      actions: [{ type: "edit_row", props: { status: "done", done: true } }, { type: "notify", message: "Completed" }],
+    });
+    db = enableSubitems(db);
+    db = enableDependencies(db, { shiftMode: "shift_maintain_gap", avoidWeekends: true });
+    db = addView(db, {
+      id: "chart1", name: "Summary chart", layout: "chart",
+      chart: { type: "column", xPropertyId: "status", yAggregation: "count_all", showDataLabels: true },
+    });
+    db = addView(db, {
+      id: "form1", name: "Intake", layout: "form",
+      form: { title: "New task", questions: [{ id: "q1", propertyId: "title", required: true }] },
+    });
+    db = addView(db, {
+      id: "feed1", name: "Updates", layout: "feed",
+      feed: { excerptLines: 3, showCover: true, showAuthor: true },
+    });
+    db = editView(db, "table", {
+      frozenColumns: 1,
+      showVerticalLines: true,
+      conditionalColors: [{
+        id: "cc1", enabled: true, color: "red", scope: "row",
+        filter: { propertyId: "priority", operator: "is", value: "high" },
+      }],
+    });
+    db = addTemplate(db, {
+      id: "tpl1", name: "Feature", isDefault: true,
+      props: { priority: "high" },
+      doc: markdownToDoc("## Spec\n\n- [ ] Write tests"),
+    });
+    db.pageLayout = {
+      pinned: ["status", "owner"],
+      visibility: { notes: "hide_when_empty" },
+      fullWidth: true,
+      subitemsDisplay: "section",
+    };
+    db.automations = [{
+      id: "auto1", name: "Auto-check", enabled: true,
+      triggers: [{ type: "property_edited", propertyId: "status", operator: "is", value: "done" }],
+      actions: [{ type: "edit_row", props: { done: true } }],
+    }];
+    db = addRow(db, {
+      id: "parent1",
+      props: {
+        title: "Ship parity", priority: "high", estimate: 8, owner: ["u1"],
+        ver: { state: "verified", verifiedBy: "u1", start: "2026-01-01T00:00:00.000Z", end: null },
+      },
+      doc: markdownToDoc("## Launch plan\n\nPreserve rich row body."),
+    }, null, "u1");
+    db = addRow(db, {
+      id: "child1",
+      props: { title: "Subtask A", [db.subitems!.parentPropertyId]: ["parent1"] },
+      doc: markdownToDoc("Child body."),
+    }, null, "u1");
+
+    const source = e.notes.create({ title: "Source DB", kind: "database", database: db });
+    const exported = e.databases.export(source.id, "json");
+
+    // 1. Replace import into a fresh database restores every single field identically.
+    const target = e.notes.create({ title: "Imported DB", kind: "database" });
+    const replaced = e.databases.change(target.id, "import-json", { database: exported, mode: "replace" });
+    const expected = e.databases.get(source.id).database;
+    assert.deepEqual(replaced.database, expected);
+    assert.deepEqual(e.databases.get(target.id).database, expected);
+
+    // 2. Merge import into an existing database preserves existing rows and appends incoming rows + views + schema.
+    const existing = e.notes.create({ title: "Existing DB", kind: "database", template: "tasks" });
+    e.databases.change(existing.id, "row-add", { id: "keep1", props: { title: "Keep me" } });
+    const merged = e.databases.change(existing.id, "import-json", { database: exported, mode: "merge" });
+    assert.equal(merged.database!.rows.length, 3);
+    assert.equal(merged.database!.rows[0].props.title, "Keep me");
+    assert.ok(merged.database!.rows.some((r) => r.props.title === "Ship parity"));
+    assert.ok(merged.database!.subitems?.enabled);
+    assert.ok(merged.database!.dependencies?.enabled);
+    assert.ok(merged.database!.automations?.some((a) => a.name === "Auto-check"));
+    assert.ok(merged.database!.views.some((v) => v.layout === "chart"));
+    assert.ok(merged.database!.views.some((v) => v.layout === "form"));
+    assert.ok(merged.database!.views.some((v) => v.layout === "feed"));
+    assert.equal(merged.database!.people?.[0].name, "Alex");
+    assert.equal(merged.database!.pageLayout?.fullWidth, true);
+  } finally {
+    e?.close();
     rmSync(root, { recursive: true, force: true });
   }
 });

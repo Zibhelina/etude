@@ -8,7 +8,11 @@ import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
 import { createSuggestionPortal } from "@/editor/suggestion-portal";
 import { useEffect, useRef, useState } from "react";
+import { ExternalLink, Table2 } from "lucide-react";
 import { toast } from "sonner";
+import { Popover, PopoverAnchor } from "@/components/ui/popover";
+import { ToolPopover } from "@/components/ui/workspace";
+import { api } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { t as tr, useI18n } from "@/lib/i18n";
@@ -38,7 +42,80 @@ declare module "@tiptap/core" {
   }
 }
 
-function LinkView({ node, extension, editor }: NodeViewProps) {
+const dbLinkIds = new Set<string>();
+const dbLinkListeners = new Set<() => void>();
+let dbLinkLoaded = false;
+let dbLinkFetch: Promise<void> | null = null;
+let dbLinkEpoch = 0;
+
+function refreshDatabaseLinkIds(force = false) {
+  if (!force && (dbLinkLoaded || dbLinkFetch)) return;
+  const run = ++dbLinkEpoch;
+  dbLinkFetch = api
+    .databases()
+    .then((list) => {
+      if (run !== dbLinkEpoch) return;
+      dbLinkIds.clear();
+      for (const n of list) {
+        if (n.kind === "database" && !n.archived) dbLinkIds.add(n.id);
+      }
+      dbLinkLoaded = true;
+      dbLinkListeners.forEach((fn) => fn());
+    })
+    .catch(() => {
+      // Allow clean retry on next mount or change event.
+    })
+    .finally(() => {
+      if (run === dbLinkEpoch) dbLinkFetch = null;
+    });
+}
+
+function onNotesChangedForDbLinks() {
+  dbLinkLoaded = false;
+  refreshDatabaseLinkIds(true);
+}
+
+function useIsDatabaseLink(id: string | null, active: boolean): boolean {
+  const [match, setMatch] = useState(() => (active && id ? dbLinkIds.has(id) : false));
+  useEffect(() => {
+    if (!active || !id) {
+      setMatch(false);
+      return;
+    }
+    const sync = () => setMatch(dbLinkIds.has(id));
+    sync();
+    const first = dbLinkListeners.size === 0;
+    dbLinkListeners.add(sync);
+    if (first) window.addEventListener("etude:notes-changed", onNotesChangedForDbLinks);
+    refreshDatabaseLinkIds();
+    return () => {
+      dbLinkListeners.delete(sync);
+      if (dbLinkListeners.size === 0) {
+        window.removeEventListener("etude:notes-changed", onNotesChangedForDbLinks);
+        dbLinkEpoch++;
+        dbLinkFetch = null;
+        dbLinkLoaded = false;
+      }
+    };
+  }, [id, active]);
+  return match;
+}
+
+function linkAloneInParagraph(editor: Editor, pos: number): { before: number; after: number } | null {
+  const docSize = editor.state.doc.content.size;
+  if (pos < 0 || pos > docSize) return null;
+  const $pos = editor.state.doc.resolve(pos);
+  if ($pos.parent.type.name !== "paragraph") return null;
+  const targetOffset = pos - $pos.start();
+  let alone = true;
+  $pos.parent.forEach((child, offset) => {
+    if (offset === targetOffset) return;
+    if (!child.isText || (child.text ?? "").trim() !== "") alone = false;
+  });
+  return alone ? { before: $pos.before($pos.depth), after: $pos.after($pos.depth) } : null;
+}
+
+function LinkView({ node, extension, editor, getPos }: NodeViewProps) {
   const { t } = useI18n();
   const opts = extension.options as NoteLinkOptions;
   const editable = editor.isEditable;
@@ -49,27 +126,141 @@ function LinkView({ node, extension, editor }: NodeViewProps) {
   // the folders that are unfolded, so the file may not be in the list), and never taken for a page to make.
   const onDisk = !!id && id.startsWith("fs:");
   const missing = !id || (current === null && !onDisk);
-  return (
-    <NodeViewWrapper as="span" className={cn("note-link", missing && "is-missing")} data-note-link="" title={missing ? (editable ? t("notes.editor.link.missingEditableTitle", { title: String(node.attrs.title) }) : t("notes.editor.link.missingReadOnlyTitle", { title: String(node.attrs.title) })) : undefined}>
-      <span
-        role="link"
-        tabIndex={-1}
-        onMouseDown={(e) => {
-          // A plain click follows the link; Alt/Shift-click puts the cursor there instead.
-          if (e.button !== 0 || e.altKey || e.shiftKey) return;
-          e.preventDefault();
-          if (id && !missing && node.attrs.rowId) navigate(`/notes?id=${encodeURIComponent(id)}&row=${encodeURIComponent(node.attrs.rowId)}`);
-          else if (id && !missing) opts.open(id);
-          else if (editor.isEditable) {
-            void opts
-              .create(String(node.attrs.title))
-              .then((p) => opts.open(p.id))
-              .catch((err) => toast.error(t("notes.editor.link.createError", { error: (err as Error).message })));
-          }
-        }}
+  const canEmbed = editable && !!id && !missing && !node.attrs.rowId && !!editor.schema.nodes.databaseEmbed;
+  const isDatabase = useIsDatabaseLink(id, canEmbed);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const pos = typeof getPos === "function" ? getPos() : undefined;
+  const docSize = editor.state.doc.content.size;
+  const alone = isDatabase && typeof pos === "number" && pos >= 0 && pos <= docSize ? !!linkAloneInParagraph(editor, pos) : false;
+
+  const turnIntoInline = () => {
+    if (!id || !canEmbed || editor.isDestroyed || typeof getPos !== "function") return;
+    const at = getPos();
+    const size = editor.state.doc.content.size;
+    if (typeof at !== "number" || at < 0 || at + node.nodeSize > size) return;
+    setMenuOpen(false);
+    const para = linkAloneInParagraph(editor, at);
+    const range = para ? { from: para.before, to: para.after } : { from: at, to: at + node.nodeSize };
+    if (range.from < 0 || range.to > size || range.from > range.to) return;
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(range, { type: "databaseEmbed", attrs: { id, title: label } })
+      .run();
+  };
+
+  const inlineLabel = (() => {
+    const key = "notes.database.turnIntoInline";
+    const value = t(key);
+    return value === key ? "Turn into inline database" : value;
+  })();
+
+  const openDbLabel = (() => {
+    const key = "notes.database.openDatabase";
+    const value = t(key);
+    return value === key ? "Open database" : value;
+  })();
+
+  const linkSpan = (
+    <span
+      role="link"
+      tabIndex={-1}
+      onMouseDown={(e) => {
+        // A plain click follows the link; Alt/Shift-click puts the cursor there instead.
+        if (e.button !== 0 || e.altKey || e.shiftKey) return;
+        e.preventDefault();
+        if (id && !missing && node.attrs.rowId) navigate(`/notes?id=${encodeURIComponent(id)}&row=${encodeURIComponent(node.attrs.rowId)}`);
+        else if (id && !missing) opts.open(id);
+        else if (editor.isEditable) {
+          void opts
+            .create(String(node.attrs.title))
+            .then((p) => opts.open(p.id))
+            .catch((err) => toast.error(t("notes.editor.link.createError", { error: (err as Error).message })));
+        }
+      }}
+      onContextMenu={
+        isDatabase
+          ? (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setMenuOpen(true);
+            }
+          : undefined
+      }
+    >
+      {label}
+    </span>
+  );
+
+  if (!isDatabase) {
+    return (
+      <NodeViewWrapper
+        as="span"
+        className={cn("note-link", missing && "is-missing")}
+        data-note-link=""
+        title={
+          missing
+            ? editable
+              ? t("notes.editor.link.missingEditableTitle", { title: String(node.attrs.title) })
+              : t("notes.editor.link.missingReadOnlyTitle", { title: String(node.attrs.title) })
+            : undefined
+        }
       >
-        {label}
-      </span>
+        {linkSpan}
+      </NodeViewWrapper>
+    );
+  }
+
+  return (
+    <NodeViewWrapper as="span" className="note-link group/dblink inline-flex items-center" data-note-link="" data-database-link="">
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverAnchor asChild>{linkSpan}</PopoverAnchor>
+        <ToolPopover
+          align="start"
+          sideOffset={6}
+          collisionPadding={10}
+          className="db-ui db-pop !w-auto min-w-[210px] !bg-card !backdrop-blur-none"
+          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="db-action"
+            onClick={() => {
+              setMenuOpen(false);
+              if (id) opts.open(id);
+            }}
+          >
+            <ExternalLink size={15} />
+            {openDbLabel}
+          </button>
+          <button type="button" className="db-action" onClick={turnIntoInline}>
+            <Table2 size={15} />
+            {inlineLabel}
+          </button>
+        </ToolPopover>
+      </Popover>
+      {alone && (
+        <button
+          type="button"
+          contentEditable={false}
+          title={inlineLabel}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            turnIntoInline();
+          }}
+          className="ml-1.5 inline-flex items-center gap-1 rounded-md border border-[var(--et-tile-border)] bg-[var(--card)] px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/dblink:opacity-100 group-focus-within/dblink:opacity-100 pointer-coarse:opacity-100"
+        >
+          <Table2 className="size-3" />
+          <span>{inlineLabel}</span>
+        </button>
+      )}
     </NodeViewWrapper>
   );
 }

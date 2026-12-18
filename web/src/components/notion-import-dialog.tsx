@@ -128,7 +128,16 @@ export function NotionImportDialog({ notes, onClose, beforeImport, onImported }:
                 <ul className="mt-2 list-disc space-y-1 pl-5 [overflow-wrap:anywhere] text-muted-foreground">
                   {preview.warnings.map((warning, i) => {
                     const info = preview.warningDetails?.[i];
-                    return <li key={warning}>{info ? t("notes.notion." + info.kind) + " · " + info.detail : warning}</li>;
+                    if (!info) return <li key={`${i}-${warning}`}>{warning}</li>;
+                    const key = "notes.notion." + info.kind;
+                    const label = t(key);
+                    const heading =
+                      label !== key
+                        ? label
+                        : info.kind === "button"
+                          ? "Notion button actions are not included in Markdown & CSV exports"
+                          : warning;
+                    return <li key={`${i}-${warning}`}>{heading === warning ? warning : `${heading} · ${info.detail}`}</li>;
                   })}
                 </ul>
               </details>

@@ -98,8 +98,15 @@ const AGENT_MARKET_SOCIAL_WRITES = new Set(["market vote", "market comment", "ma
 /** Notebook databases are collection operations. Import and export may also name files. */
 export const DATABASE_READS = ["show", "schema", "query", "row-show", "export"];
 export const DATABASE_WRITES = [
-  "create", "edit", "row-add", "row-edit", "row-rm", "prop-add", "prop-edit", "prop-rm",
-  "view-add", "view-edit", "view-rm", "template-add", "template-edit", "template-rm", "import-csv",
+  "create", "edit", "row-add", "row-edit", "row-rm",
+  "prop-add", "prop-edit", "prop-rm", "prop-restore", "prop-purge",
+  "view-add", "view-edit", "view-rm",
+  "template-add", "template-edit", "template-rm",
+  "import-csv", "import-json",
+  "button-run", "verify-row",
+  "subitems-enable", "subitems-disable",
+  "dependencies-enable", "dependencies-disable",
+  "automation-add", "automation-edit", "automation-rm",
 ];
 const DATABASE_COMMANDS = new Set([...DATABASE_READS, ...DATABASE_WRITES].map((verb) => "note db " + verb));
 
@@ -269,6 +276,7 @@ export function mcpRefusal(cmd: CommandDescriptor, values: Record<string, any> =
   if (shared) return shared;
   if (name === "note db export" && values.output !== undefined) return "export over MCP returns text only, omit --output";
   if (name === "note db import-csv" && values["csv-file"] !== undefined && values["csv-file"] !== "-") return "import over MCP takes inline --csv or stdin";
+  if (name === "note db import-json" && values["json-file"] !== undefined && values["json-file"] !== "-") return "import over MCP takes inline --json or stdin";
   if (name === "note import-notion" && named.file !== "-") return "import a Notion ZIP over MCP with - and base64 stdin";
   if (name === "settings chatgpt import" || name === "media prune") return `\`etude ${name}\` isn't available over MCP. Ask the user to run it themselves.`;
   if (name === "etudim render") {
@@ -308,6 +316,7 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
 
   if (name === "note db export" && values.output !== undefined) return "database export returns text only, omit --output";
   if (name === "note db import-csv" && values["csv-file"] !== undefined && values["csv-file"] !== "-" && !isInsideAttachmentDir(values["csv-file"], attachmentDir)) return "import only an attached CSV or use inline --csv";
+  if (name === "note db import-json" && values["json-file"] !== undefined && values["json-file"] !== "-" && !isInsideAttachmentDir(values["json-file"], attachmentDir)) return "import only an attached JSON file or use inline --json";
   if (name === "note import-notion" && named.file !== "-" && (typeof named.file !== "string" || !isInsideAttachmentDir(resolve(named.file), attachmentDir)))
     return "the assistant can only import a Notion ZIP attached to this chat or supplied as base64 on stdin";
   const folder = name === "folder" || name.startsWith("folder ");

@@ -60,17 +60,19 @@ function exams(decks: AgendaDeck[]): Extract<AgendaItem, { kind: "exam" }>[] {
 /** A row can have several dates. Preserve the row id for navigation and distinguish each date by property. */
 export function databaseTasks(board: Pick<AgendaBoard, "id" | "title">, d: DatabaseDoc): Extract<AgendaItem, { kind: "task" }>[] {
   if (!Array.isArray(d.rows) || !Array.isArray(d.properties)) return [];
-  const dates = d.properties.filter((p) => p?.type === "date");
+  const dates = d.properties.filter((p) => p?.type === "date" && p.showInAgenda !== false);
   const title = d.properties.find((p) => p?.type === "title");
   const status = d.properties.filter((p) => p?.type === "status" && Array.isArray(p.options));
+  const doneBoxes = d.properties.filter((p) => p?.type === "checkbox" && (p.id === "done" || /^(?:done|complete|completed)$/i.test(String(p.name ?? "").trim())));
   const out: Extract<AgendaItem, { kind: "task" }>[] = [];
   if (!title || !dates.length) return out;
   for (const r of d.rows) {
     if (!r?.props || r.archived || typeof r.id !== "string") continue;
     if (status.some((p) => p.options!.some((o) => o?.group === "complete" && o.id === r.props[p.id]))) continue;
+    if (doneBoxes.some((p) => r.props[p.id] === true)) continue;
     for (const p of dates) {
       const v = r.props[p.id];
-      if (!v || typeof v !== "object" || Array.isArray(v) || typeof v.start !== "string") continue;
+      if (!v || typeof v !== "object" || Array.isArray(v) || "state" in v || typeof v.start !== "string") continue;
       const date = v.start.slice(0, 10);
       const end = typeof v.end === "string" ? v.end.slice(0, 10) : undefined;
       if (!isDay(date)) continue;

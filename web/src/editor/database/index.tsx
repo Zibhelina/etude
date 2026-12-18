@@ -1,16 +1,43 @@
+import "@/lib/database-locale";
 import { useTouchDrag } from "./touch-drag";
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { api, isFsId, type Note, type NoteSummary } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { useLocation } from "@/lib/router";
+import { navigate, useLocation } from "@/lib/router";
 import { useReadOnly } from "@/components/note-share";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { NoteLinkOptions } from "../note-link";
-import { addRow, addRows, checkDatabase, emptyDatabase, checkDatabaseView, databaseId, editRow, editView } from "../../../../src/core/database.ts";
+import {
+  addPerson,
+  addRow,
+  addRows,
+  checkDatabase,
+  checkDatabaseView,
+  databaseId,
+  editRow,
+  editView,
+  emptyDatabase,
+  isSafeOpenTarget,
+  type DatabasePerson,
+  type DatabaseRow,
+} from "../../../../src/core/database.ts";
 import { inverseChanges } from "../../../../src/core/database-relations.ts";
 import { queryDatabase } from "../../../../src/core/database-query.ts";
-import { DATABASE_CHANGED, useDatabaseDraft } from "../database-events";
 import {
+  executeSteps,
+  runAutomations,
+  setRowParent,
+  verifyRow,
+  type AutomationRunResult,
+  type ConfirmationRequest,
+  type ExternalRowWrite,
+} from "../../../../src/core/database-structure.ts";
+import { DATABASE_CHANGED, DATABASE_INVALIDATED, useDatabaseDraft } from "../database-events";
+import {
+  colors,
   DatabaseContext,
+  dt,
   fieldOrder,
   message,
   moved,
@@ -27,13 +54,27 @@ import { PropertyDialog } from "./property";
 import { Table } from "./table";
 import { Board, Gallery, ListView } from "./cards";
 import { Calendar, Timeline } from "./dates";
+import { ChartView } from "./chart-view";
+import { FormView } from "./form-view";
+import { FeedView } from "./feed-view";
 import { Starter, starterDocument } from "./setup";
 import { boardTypes, FilterBar } from "./view-settings";
 import "./database.css";
 
 export const DatabaseWorkbenchActive = createContext(true);
 
-const views = { table: Table, board: Board, gallery: Gallery, list: ListView, calendar: Calendar, timeline: Timeline };
+const views = {
+  table: Table,
+  board: Board,
+  gallery: Gallery,
+  list: ListView,
+  calendar: Calendar,
+  timeline: Timeline,
+  chart: ChartView,
+  form: FormView,
+  feed: FeedView,
+};
+
 interface Props {
   source: Note;
   initial?: { csv?: string; focus?: boolean };
@@ -43,10 +84,16 @@ interface Props {
   overrides?: Overrides;
   onOverrides?: (value: Overrides) => void;
   onSaved?: (n: Note) => void;
+  onTurnIntoPage?: () => void;
   all?: NoteSummary[];
 }
 
 type Activity = { visible: boolean; settle(scope: string): void; onChange?: () => void };
+
+function isMacPlatform(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+}
 
 function useRefresh(visible: boolean) {
   const [settled, settle] = useState<string>();
@@ -59,7 +106,7 @@ function useRefresh(visible: boolean) {
     }
     activity.visible = true;
     activity.onChange?.();
-    const timer = setInterval(() => tick(t => t + 1), 60_000);
+    const timer = setInterval(() => tick((t) => t + 1), 60_000);
     return () => {
       clearInterval(timer);
       activity.visible = false;
@@ -86,7 +133,7 @@ function useRelated(note: Note, activity?: Activity, scope = relationScope(note)
     let changed = false;
     let treeStamp: string | undefined;
     let sequence = 0;
-    const generations = new Map(roots.map(id => [id, 0]));
+    const generations = new Map(roots.map((id) => [id, 0]));
     const advance = (id: string) => {
       generations.set(id, ++sequence);
       return sequence;
@@ -126,7 +173,7 @@ function useRelated(note: Note, activity?: Activity, scope = relationScope(note)
         generations.set(target, 0);
         added = true;
       }
-      if (previous && targets(previous).some(target => !next.has(target)) && prune()) publish();
+      if (previous && targets(previous).some((target) => !next.has(target)) && prune()) publish();
       return added ? "expanded" : "changed";
     };
     const remove = (id: string) => {
@@ -148,7 +195,7 @@ function useRelated(note: Note, activity?: Activity, scope = relationScope(note)
         // Archive and restore change the tree fingerprint without updating the body timestamp.
         const { stamp } = await api.notesTreeStamp();
         if (run === epoch && known.size && treeStamp !== stamp) {
-          summaries = new Map((await api.notes()).map(n => [n.id, n]));
+          summaries = new Map((await api.notes()).map((n) => [n.id, n]));
         }
         nextStamp = stamp;
       } catch {
@@ -235,8 +282,8 @@ function useRelated(note: Note, activity?: Activity, scope = relationScope(note)
 }
 
 function relationTargets(db: DatabaseDoc, owner: string) {
-  return db.properties.flatMap(p =>
-    p.type === "relation" && p.databaseId && p.databaseId !== "self" && p.databaseId !== owner ? [p.databaseId] : []
+  return db.properties.flatMap((p) =>
+    p.type === "relation" && p.databaseId && p.databaseId !== "self" && p.databaseId !== owner ? [p.databaseId] : [],
   );
 }
 
@@ -250,8 +297,8 @@ function isBlank(db: DatabaseDoc) {
   if (db.nextUniqueId !== 1 || db.rows.length || db.templates.length || db.description || db.activeViewId !== "table") return false;
   const schema = (d: DatabaseDoc) => JSON.stringify([d.properties, d.views]);
   const current = schema(db);
-  return [emptyDatabase(), starterDocument("blank")].some(blank =>
-    current === schema(checkDatabase(blank, () => ({ type: "doc", content: [] })))
+  return [emptyDatabase(), starterDocument("blank")].some(
+    (blank) => current === schema(checkDatabase(blank, () => ({ type: "doc", content: [] }))),
   );
 }
 
@@ -273,7 +320,7 @@ export function DatabaseEditor(props: Props) {
   const draft = useDatabaseDraft(source, active);
   const { note, saving, error } = draft;
   const { activity, clock, settled } = useRefresh(draft.visible);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const canWrite = !useReadOnly(note) && !props.readOnly && !draft.missing;
   const scope = relationScope(note);
   const related = useRelated(note, activity, scope);
@@ -289,19 +336,28 @@ export function DatabaseEditor(props: Props) {
     onSaved?.(note);
   }, [note, saving, error, draft.missing, onSaved]);
   const catalogDirty = useRef(true);
-  useEffect(() => { catalogDirty.current = true; }, [note.id, note.share?.space]);
+  useEffect(() => {
+    catalogDirty.current = true;
+  }, [note.id, note.share?.space]);
   useEffect(() => {
     let generation = 0;
     const load = () => {
       catalogDirty.current = true;
       if (!draft.visible || document.hidden) return;
       const run = ++generation;
-      void api.databases().then((list) => {
-        if (run !== generation) return;
-        catalogDirty.current = false;
-        const next = list.filter(n => n.kind === "database" && !n.archived && (!note.share || note.share.space === n.share?.space));
-        setChoices(prev => prev.length === next.length && prev.every((n, i) => n.id === next[i].id && n.title === next[i].title) ? prev : next);
-      }).catch(error => { if (run === generation) message(error); });
+      void api
+        .databases()
+        .then((list) => {
+          if (run !== generation) return;
+          catalogDirty.current = false;
+          const next = list.filter((n) => n.kind === "database" && !n.archived && (!note.share || note.share.space === n.share?.space));
+          setChoices((prev) =>
+            prev.length === next.length && prev.every((n, i) => n.id === next[i].id && n.title === next[i].title) ? prev : next,
+          );
+        })
+        .catch((err) => {
+          if (run === generation) message(err);
+        });
     };
     if (catalogDirty.current) load();
     window.addEventListener("etude:notes-changed", load);
@@ -310,7 +366,20 @@ export function DatabaseEditor(props: Props) {
       window.removeEventListener("etude:notes-changed", load);
     };
   }, [note.id, note.share?.space, draft.visible]);
-  return <DatabasePresentation {...props} ready={ready} draft={draft} clock={clock} related={related} choices={choices} link={link} t={t} canWrite={canWrite} />;
+  return (
+    <DatabasePresentation
+      {...props}
+      ready={ready}
+      draft={draft}
+      clock={clock}
+      related={related}
+      choices={choices}
+      link={link}
+      t={t}
+      locale={locale}
+      canWrite={canWrite}
+    />
+  );
 }
 
 type BodyProps = Props & {
@@ -318,6 +387,7 @@ type BodyProps = Props & {
   draft: ReturnType<typeof useDatabaseDraft>;
   clock: { visible: boolean; minute: number };
   t: ReturnType<typeof useI18n>["t"];
+  locale: string;
   canWrite: boolean;
   related: Record<string, DatabaseDoc>;
   choices: NoteSummary[];
@@ -326,22 +396,57 @@ type BodyProps = Props & {
 
 // Keep the writer and its acknowledgements live without reformatting a background table.
 const DatabasePresentation = memo(
-  (props: BodyProps) => props.ready ? <DatabaseBody {...props} /> : null,
+  (props: BodyProps) => (props.ready ? <DatabaseBody {...props} /> : null),
   (previous, next) => !next.ready && previous.source.id === next.source.id,
 );
 
 const DatabaseBody = memo(function DatabaseBody({
-  draft, initial, links, renderEditor, canWrite, overrides, onOverrides, all, clock, related, choices, link, t,
+  draft,
+  initial,
+  links,
+  renderEditor,
+  canWrite,
+  overrides,
+  onOverrides,
+  onSaved,
+  onTurnIntoPage,
+  all,
+  clock,
+  related,
+  choices,
+  link,
+  t,
+  locale,
 }: BodyProps) {
   const root = useTouchDrag();
   const { note, saving, error } = draft;
   const readonly = !canWrite || !!note.database!.locked;
   const db = useMemo(() => linkedViews(note.database!, overrides), [note.database, overrides]);
+  const actor = db.people?.[0]?.id || "Me";
   const [search, setSearch] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [requested, requestFilter] = useState<string>();
   const [side, setSide] = useState(false);
+  const [localPeek, setLocalPeek] = useState<"side" | "center" | "full">();
+  const [customizeLayoutOpen, setCustomizeLayoutOpen] = useState(false);
+  const [jsonImportOpen, setJsonImportOpen] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    request: ConfirmationRequest;
+    resolve: (confirmed: boolean) => void;
+  } | null>(null);
+  const pendingConfirmRef = useRef(pendingConfirm);
+  pendingConfirmRef.current = pendingConfirm;
+  useEffect(() => {
+    return () => {
+      pendingConfirmRef.current?.resolve(false);
+    };
+  }, []);
   const file = useRef<HTMLInputElement>(null);
+  const workRef = useRef<HTMLDivElement>(null);
+  const reloadRef = useRef(draft.reload);
+  reloadRef.current = draft.reload;
+  const turningInlineRef = useRef(false);
+
   const starterKey = "etude.database.started." + note.id;
   const [dismissed, dismiss] = useState(() => localStorage.getItem(starterKey) === "yes");
   const closeStarter = () => {
@@ -352,7 +457,11 @@ const DatabaseBody = memo(function DatabaseBody({
   const starter = !onOverrides && !readonly && !dismissed && blank;
   const [field, setField] = useState<DatabaseProperty | null>();
   const [peek, setPeek] = useState<string | null>(null);
-  const open = (id: string | null, forceSide = false) => { setSide(forceSide); setPeek(id); };
+  const open = (id: string | null, forceSide = false) => {
+    setSide(forceSide);
+    setLocalPeek(id && forceSide ? "side" : undefined);
+    setPeek(id);
+  };
   const [localView, setLocal] = useState<string>();
   useEffect(() => {
     if (initial?.focus) root.current?.querySelector<HTMLElement>(".db-data .db-sticky .db-value")?.click();
@@ -366,17 +475,36 @@ const DatabaseBody = memo(function DatabaseBody({
     if (
       selected.layout !== "board" ||
       (selected.group && db.properties.some((p) => p.id === selected.group?.propertyId && boardTypes.includes(p.type)))
-    )
+    ) {
       return selected;
-    const p = db.properties.find((p) => p.type === "status") ?? db.properties.find((p) => boardTypes.includes(p.type));
+    }
+    const p = db.properties.find((x) => x.type === "status") ?? db.properties.find((x) => boardTypes.includes(x.type));
     return { ...selected, group: p ? { propertyId: p.id } : undefined };
   }, [db, localView]);
-  const result = useMemo(() => queryDatabase(db, { view, databases: related, search }), [db, view, related, search, clock]);
+
+  const defaultPeekMode: "side" | "center" | "full" =
+    view.openPagesIn ?? (view.layout === "gallery" || view.layout === "calendar" ? "center" : "side");
+  const peekMode = localPeek ?? defaultPeekMode;
+
+  useEffect(() => {
+    const work = workRef.current;
+    if (!work) return;
+    work.scrollTop = 0;
+    const nested = work.querySelector<HTMLElement>(".db-table-scroll, .db-board-scroll, .db-timeline");
+    if (nested) nested.scrollTop = 0;
+  }, [view.id]);
+
+  const result = useMemo(
+    () => queryDatabase(db, { view, databases: related, search, actor, locale }),
+    [db, view, related, search, actor, locale, clock],
+  );
   const row = peek ? db.rows.find((r) => r.id === peek) : undefined;
+  const titleProp = db.properties.find((p) => p.type === "title")!;
   const props = fieldOrder(db, view).filter((p) => !view.hidden?.includes(p.id));
-  const update: Workspace["update"] = (fn) => {
-    if (readonly) return false;
+
+  const commit = (fn: (d: DatabaseDoc) => DatabaseDoc, immediate = false): boolean => {
     const before = draft.latest().database!;
+    if (readonly || before.locked) return false;
     try {
       const next = fn(before);
       if (next !== before) {
@@ -389,7 +517,7 @@ const DatabaseBody = memo(function DatabaseBody({
         past.push(before);
         if (past.length > 60) past.shift();
         future.length = 0;
-        draft.change({ database: mirrored ?? next });
+        draft.change({ database: mirrored ?? next }, immediate ? { immediate: true } : undefined);
       }
       return true;
     } catch (e) {
@@ -397,13 +525,51 @@ const DatabaseBody = memo(function DatabaseBody({
       return false;
     }
   };
+  const update: Workspace["update"] = (fn) => commit(fn, false);
+
   const rewind = (stack: DatabaseDoc[], other: DatabaseDoc[]) => {
-    const before = draft.latest().database!,
-      next = stack.pop();
-    if (!next || readonly) return;
+    const before = draft.latest().database!;
+    const next = stack.pop();
+    if (!next || readonly || before.locked) return;
     other.push(before);
     draft.change({ database: { ...next, nextUniqueId: Math.max(before.nextUniqueId, next.nextUniqueId) } });
   };
+
+  const undo = !readonly && past.length ? () => rewind(past, future) : undefined;
+  const redo = !readonly && future.length ? () => rewind(future, past) : undefined;
+  const historyRef = useRef<{ undo?: () => void; redo?: () => void; embedded: boolean; visible: boolean }>({
+    undo,
+    redo,
+    embedded: !!onOverrides,
+    visible: draft.visible,
+  });
+  historyRef.current = { undo, redo, embedded: !!onOverrides, visible: draft.visible };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const { undo: runUndo, redo: runRedo, embedded, visible } = historyRef.current;
+      if (!visible) return;
+      const key = e.key.toLowerCase();
+      const isUndo = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === "z";
+      const isRedo =
+        ((e.ctrlKey || e.metaKey) && !e.altKey && e.shiftKey && key === "z") ||
+        (!isMacPlatform() && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && key === "y");
+      if (!isUndo && !isRedo) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.closest("input,textarea,[contenteditable=true],[role=dialog]")) return;
+      const inRoot = !!active && !!root?.current?.contains(active);
+      if (embedded && !inRoot) return;
+      if (!embedded && !inRoot && active?.closest(".db-root")) return;
+      const action = isRedo ? runRedo : runUndo;
+      if (!action) return;
+      e.preventDefault();
+      action();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [root]);
+
   function transformViews(fn: (d: DatabaseDoc) => DatabaseDoc) {
     if (readonly) {
       setLocal(fn({ ...db, locked: false }).activeViewId);
@@ -415,13 +581,367 @@ const DatabaseBody = memo(function DatabaseBody({
       return;
     }
     try {
-      const { activeViewId, views } = fn(db);
-      onOverrides({ activeViewId, views });
+      const { activeViewId, views: nextViews } = fn(db);
+      onOverrides({ activeViewId, views: nextViews });
     } catch (e) {
       message(e);
     }
   }
+
   const setView = (patch: Partial<DatabaseView>) => transformViews((d) => editView(d, view.id, patch));
+
+  const setPeekMode: Workspace["setPeekMode"] = (mode) => {
+    if (readonly) {
+      setLocalPeek(mode);
+    } else {
+      setLocalPeek(undefined);
+      setView({ openPagesIn: mode });
+    }
+  };
+
+  const refreshAfterServerWrite = async (updatedNote?: Note) => {
+    if (updatedNote?.database) {
+      draft.receiveNote(updatedNote);
+      return;
+    }
+    await reloadRef.current().catch(message);
+  };
+
+  const dispatchExternalWrites = (writes: ExternalRowWrite[]) => {
+    if (!writes.length) return;
+    void (async () => {
+      const extIds: string[] = [];
+      for (const w of writes) {
+        try {
+          const updatedNote = await api.databaseChange(w.databaseId, "rows", "POST", {
+            ...w.row,
+            ...(w.templateId !== undefined ? { templateId: w.templateId } : {}),
+            ...(actor ? { actor } : {}),
+            skipAutomations: true,
+          });
+          extIds.push(w.databaseId);
+          window.dispatchEvent(new CustomEvent(DATABASE_CHANGED, { detail: { note: updatedNote } }));
+        } catch (err) {
+          message(err);
+        }
+      }
+      if (extIds.length) {
+        window.dispatchEvent(new CustomEvent(DATABASE_INVALIDATED, { detail: { ids: [...new Set(extIds)] } }));
+        window.dispatchEvent(new Event("etude:notes-changed"));
+      }
+    })();
+  };
+
+  type AutomationEffects = {
+    notifications: string[];
+    errors: string[];
+    externalWrites: ExternalRowWrite[];
+  };
+
+  const createEffects = (): AutomationEffects => ({ notifications: [], errors: [], externalWrites: [] });
+
+  const collectAuto = (fx: AutomationEffects, autoRes: AutomationRunResult): DatabaseDoc => {
+    fx.notifications.push(...autoRes.notifications);
+    fx.errors.push(...Object.values(autoRes.errors));
+    let cur = autoRes.doc;
+    for (const w of autoRes.externalWrites) {
+      if (w.databaseId === note.id || w.databaseId === "self") {
+        cur = addRow(cur, w.row, w.templateId, actor);
+      } else {
+        fx.externalWrites.push(w);
+      }
+    }
+    return cur;
+  };
+
+  const flushEffects = (fx: AutomationEffects) => {
+    for (const msg of fx.notifications) toast.info(msg);
+    for (const err of fx.errors) toast.error(err);
+    if (fx.externalWrites.length) dispatchExternalWrites(fx.externalWrites);
+  };
+
+  const handleOpenTarget = (dest: string | undefined, latestDoc: DatabaseDoc) => {
+    if (!dest || /[\u0000-\u001f\u007f]/.test(dest)) return;
+    const trimmed = dest.trim();
+    if (!trimmed || /^\/[\\/]/.test(trimmed) || trimmed.startsWith("\\") || !isSafeOpenTarget(trimmed)) return;
+    if (trimmed.startsWith("fs:")) {
+      const raw = trimmed.slice(3);
+      if (!raw || /[\\]|%2e|%2f|%5c/i.test(raw)) return;
+      let decoded = raw;
+      try {
+        for (let i = 0; i < 4; i++) {
+          const next = decodeURIComponent(decoded);
+          if (next === decoded) break;
+          decoded = next;
+        }
+      } catch {
+        return;
+      }
+      if (/[\\]|[\u0000-\u001f\u007f]/.test(decoded) || decoded.split("/").some((seg) => seg === ".." || seg === ".")) return;
+    }
+    if (latestDoc.rows.some((r) => r.id === trimmed)) {
+      open(trimmed);
+      return;
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          window.open(trimmed, "_blank", "noopener,noreferrer");
+        }
+      } catch {
+        // Ignore malformed external URL.
+      }
+      return;
+    }
+    if (trimmed.startsWith("/") && !/^\/[\\/]/.test(trimmed)) {
+      navigate(trimmed);
+      return;
+    }
+    links.open(trimmed);
+  };
+
+  const askConfirmation = (request: ConfirmationRequest) =>
+    new Promise<boolean>((resolve) => {
+      pendingConfirmRef.current?.resolve(false);
+      setPendingConfirm({ request, resolve });
+    });
+
+  const runButton: Workspace["runButton"] = async (targetRow, prop) => {
+    if (readonly || prop.type !== "button" || !prop.actions?.length) return;
+    let initialCheck;
+    try {
+      initialCheck = executeSteps(draft.latest().database!, targetRow.id, prop.actions, {
+        actor,
+        databases: related,
+        confirmed: false,
+        depth: 0,
+      });
+    } catch (e) {
+      message(e);
+      return;
+    }
+
+    if (initialCheck.needsConfirmation) {
+      const ok = await askConfirmation(initialCheck.needsConfirmation);
+      if (!ok) return;
+    }
+
+    let preview;
+    try {
+      preview = executeSteps(draft.latest().database!, targetRow.id, prop.actions, {
+        actor,
+        databases: related,
+        confirmed: true,
+        depth: 0,
+      });
+    } catch (e) {
+      message(e);
+      return;
+    }
+
+    if (preview.externalWrites.length > 0) {
+      try {
+        const flushed = await draft.flush();
+        if (!flushed) return;
+        const { note: updatedNote, result: serverResult } = await api.runDatabaseButton(note.id, targetRow.id, prop.id, true, actor);
+        onSaved?.(updatedNote);
+        await refreshAfterServerWrite(updatedNote);
+        const extIds = [
+          ...new Set(
+            [...preview.externalWrites, ...(serverResult.externalWrites ?? [])]
+              .map((w) => w.databaseId)
+              .filter((id) => id !== "self" && id !== note.id),
+          ),
+        ];
+        if (extIds.length) {
+          window.dispatchEvent(new CustomEvent(DATABASE_INVALIDATED, { detail: { ids: extIds } }));
+        }
+        window.dispatchEvent(new Event("etude:notes-changed"));
+        for (const msg of serverResult.notifications) toast.info(msg);
+        handleOpenTarget(serverResult.openTarget, updatedNote.database ?? draft.latest().database!);
+      } catch (e) {
+        message(e);
+      }
+      return;
+    }
+
+    const fx = createEffects();
+    let openTarget: string | undefined;
+    let finalDoc = draft.latest().database!;
+    const ok = commit((latest) => {
+      const beforeById = new Map(latest.rows.map((r) => [r.id, r]));
+      const nowIso = new Date().toISOString();
+      const exec = executeSteps(latest, targetRow.id, prop.actions ?? [], {
+        actor,
+        now: nowIso,
+        databases: related,
+        confirmed: true,
+        depth: 0,
+      });
+      let cur = exec.doc;
+      fx.notifications.push(...exec.notifications);
+      for (const w of exec.externalWrites) {
+        if (w.databaseId === note.id || w.databaseId === "self") {
+          cur = addRow(cur, w.row, w.templateId, actor);
+        } else {
+          fx.externalWrites.push(w);
+        }
+      }
+      openTarget = exec.openTarget;
+      const createdSet = new Set(exec.createdRowIds);
+      for (const createdId of exec.createdRowIds) {
+        cur = collectAuto(fx, runAutomations(cur, { type: "page_added", rowId: createdId }, { depth: 0, actor, now: nowIso, databases: related }));
+      }
+      for (const afterRow of exec.doc.rows) {
+        if (createdSet.has(afterRow.id)) continue;
+        const beforeRow = beforeById.get(afterRow.id);
+        if (!beforeRow) continue;
+        const propKeys = new Set([...Object.keys(beforeRow.props), ...Object.keys(afterRow.props)]);
+        const changedProps = [...propKeys].filter((k) => JSON.stringify(beforeRow.props[k]) !== JSON.stringify(afterRow.props[k]));
+        if (!changedProps.length) continue;
+        cur = collectAuto(
+          fx,
+          runAutomations(
+            cur,
+            { type: "property_edited", rowId: afterRow.id, changedProps, beforeRow },
+            { depth: 0, actor, now: nowIso, databases: related },
+          ),
+        );
+      }
+      finalDoc = cur;
+      return cur;
+    }, true);
+
+    if (ok) {
+      flushEffects(fx);
+      handleOpenTarget(openTarget, finalDoc);
+    }
+  };
+
+  const verify: Workspace["verify"] = (targetRow, prop, opts) => {
+    const fx = createEffects();
+    const ok = commit((d) => {
+      const beforeRow = d.rows.find((r) => r.id === targetRow.id);
+      const nowIso = new Date().toISOString();
+      const verified = verifyRow(d, targetRow.id, prop.id, { ...opts, verifiedBy: actor, now: nowIso });
+      return collectAuto(
+        fx,
+        runAutomations(
+          verified,
+          { type: "property_edited", rowId: targetRow.id, changedProps: [prop.id], beforeRow },
+          { depth: 0, actor, now: nowIso, databases: related },
+        ),
+      );
+    }, true);
+    if (ok) flushEffects(fx);
+  };
+
+  const addPersonOption: Workspace["addPersonOption"] = (name, email) => {
+    const trimmed = name.trim();
+    const person: DatabasePerson = {
+      id: databaseId(),
+      name: trimmed,
+      ...(email?.trim() ? { email: email.trim() } : {}),
+      color: colors[((draft.latest().database?.people?.length ?? 0) + 1) % colors.length],
+    };
+    commit((d) => addPerson(d, person), true);
+    return person;
+  };
+
+  const parentPageSummary =
+    !onOverrides && !readonly && note.parentId
+      ? all?.find((n) => n.id === note.parentId && n.kind === "page" && !n.archived && !n.local)
+      : undefined;
+
+  const turnIntoInline = parentPageSummary
+    ? () => {
+        if (turningInlineRef.current) return;
+        turningInlineRef.current = true;
+        void (async () => {
+          try {
+            const flushed = await draft.flush();
+            if (!flushed) return;
+            const parent = await api.note(parentPageSummary.id);
+            if (parent.archived || parent.kind !== "page" || parent.doc?.type !== "doc") {
+              throw new Error(dt("unavailable"));
+            }
+            const embedNode = { type: "databaseEmbed", attrs: { id: note.id, title: note.title } };
+            const existingContent = Array.isArray(parent.doc.content) ? parent.doc.content : [];
+            let replaced = false;
+            const nextContent = existingContent.map((block) => {
+              if (replaced || block?.type !== "paragraph" || !Array.isArray(block.content)) return block;
+              const meaningful = block.content.filter((child) => !(child.type === "text" && !(child.text ?? "").trim()));
+              if (meaningful.length === 1 && meaningful[0].type === "noteLink" && meaningful[0].attrs?.id === note.id) {
+                replaced = true;
+                return embedNode;
+              }
+              return block;
+            });
+            const nextDoc = {
+              ...parent.doc,
+              content: replaced ? nextContent : [...nextContent, embedNode],
+            };
+            await api.updateNote(parent.id, { base: parent.updated, doc: nextDoc });
+            window.dispatchEvent(new Event("etude:notes-changed"));
+            toast.success(t("notes.save.saved"));
+            links.open(parent.id);
+          } catch (e) {
+            message(e);
+          } finally {
+            turningInlineRef.current = false;
+          }
+        })();
+      }
+    : undefined;
+
+  const handleImportJson = async (doc: DatabaseDoc, mode: "replace" | "merge") => {
+    const flushed = await draft.flush();
+    if (!flushed) throw new Error(t("notes.save.error"));
+    const updated = await api.importDatabaseJson(note.id, doc, mode);
+    onSaved?.(updated);
+    await refreshAfterServerWrite(updated);
+    window.dispatchEvent(new Event("etude:notes-changed"));
+    toast.success(t("notes.save.saved"));
+  };
+
+  const mutate: Workspace["mutate"] = (fn, immediate = false) => {
+    const fx = createEffects();
+    const ok = commit((d) => {
+      const res = fn(d, { actor });
+      if ("doc" in res) {
+        let cur = res.doc;
+        const nowIso = new Date().toISOString();
+        for (const addedId of res.addedIds ?? []) {
+          if (cur.rows.some((r) => r.id === addedId)) {
+            cur = collectAuto(fx, runAutomations(cur, { type: "page_added", rowId: addedId }, { depth: 0, actor, now: nowIso, databases: related }));
+          }
+        }
+        for (const edited of res.editedRows ?? []) {
+          if (cur.rows.some((r) => r.id === edited.rowId)) {
+            cur = collectAuto(
+              fx,
+              runAutomations(
+                cur,
+                {
+                  type: "property_edited",
+                  rowId: edited.rowId,
+                  ...(edited.changedProps ? { changedProps: edited.changedProps } : {}),
+                  ...(edited.beforeRow ? { beforeRow: edited.beforeRow } : {}),
+                },
+                { depth: 0, actor, now: nowIso, databases: related },
+              ),
+            );
+          }
+        }
+        return cur;
+      }
+      return res;
+    }, immediate);
+    if (ok) flushEffects(fx);
+    return ok;
+  };
+
   const value: Workspace = {
     note,
     db,
@@ -431,25 +951,101 @@ const DatabaseBody = memo(function DatabaseBody({
     choices: [...choices, ...(all?.filter((n) => n.local && n.kind === "database" && !choices.some((x) => x.id === n.id)) ?? [])],
     readonly,
     result,
-    title: props[0],
+    title: titleProp,
     open,
     update,
+    mutate,
     setView,
     target: (p) => (!p.databaseId || p.databaseId === "self" ? db : related[p.databaseId]),
-    edit: (r, patch) => update((d) => editRow(d, r.id, patch)),
-    create: (props = {}, template) => {
-      const id = databaseId();
-      if (update((d) => addRow(d, { id, props }, template))) open(id);
+    edit: (r, patch) => {
+      const fx = createEffects();
+      const ok = update((d) => {
+        const beforeRow = d.rows.find((x) => x.id === r.id);
+        const nowIso = new Date().toISOString();
+        const edited = editRow(d, r.id, patch, actor);
+        if (!patch.props) return edited;
+        const changedProps = Object.keys(patch.props);
+        if (!changedProps.length) return edited;
+        return collectAuto(
+          fx,
+          runAutomations(
+            edited,
+            { type: "property_edited", rowId: r.id, changedProps, beforeRow },
+            { depth: 0, actor, now: nowIso, databases: related },
+          ),
+        );
+      });
+      if (ok) flushEffects(fx);
     },
-    duplicate: (rows) =>
-      update((d) =>
-        addRows(
+    create: (rowProps = {}, template, opts) => {
+      const id = databaseId();
+      const fx = createEffects();
+      const effectiveActor = opts?.actor === null ? undefined : (opts?.actor ?? actor);
+      const ok = update((d) => {
+        const nowIso = new Date().toISOString();
+        let cur = addRow(d, { id, props: rowProps, ...(opts?.doc ? { doc: opts.doc } : {}) }, template, effectiveActor);
+        if (opts?.parentId) {
+          cur = setRowParent(cur, id, opts.parentId);
+        }
+        if (opts?.afterRowId) {
+          const added = cur.rows.find((r) => r.id === id);
+          if (added) {
+            const ordered = cur.rows.filter((r) => r.id !== id).toSorted((a, b) => a.order - b.order);
+            const at = ordered.findIndex((r) => r.id === opts.afterRowId);
+            ordered.splice(at >= 0 ? at + 1 : ordered.length, 0, added);
+            cur = { ...cur, rows: ordered.map((r, order) => (r.order === order ? r : { ...r, order })) };
+          }
+        }
+        return collectAuto(
+          fx,
+          runAutomations(
+            cur,
+            { type: "page_added", rowId: id },
+            { depth: 0, ...(effectiveActor ? { actor: effectiveActor } : {}), now: nowIso, databases: related },
+          ),
+        );
+      });
+      if (!ok) return null;
+      flushEffects(fx);
+      if (opts?.open !== false) open(id);
+      return id;
+    },
+    duplicate: (rows) => {
+      const fx = createEffects();
+      const ok = update((d) => {
+        const beforeIds = new Set(d.rows.map((r) => r.id));
+        const nowIso = new Date().toISOString();
+        let cur = addRows(
           d,
-          rows.map(({ icon, cover, props, doc }) => ({ icon, cover, props, doc })),
-          null
-        )
-      ),
-    setCell: (r, p, v) => update((d) => editRow(d, r.id, { props: { [p.id]: v } })),
+          rows.map(({ icon, cover, props: p, doc }) => ({ icon, cover, props: p, doc })),
+          null,
+          actor,
+        );
+        for (const added of cur.rows) {
+          if (beforeIds.has(added.id)) continue;
+          cur = collectAuto(fx, runAutomations(cur, { type: "page_added", rowId: added.id }, { depth: 0, actor, now: nowIso, databases: related }));
+        }
+        return cur;
+      });
+      if (ok) flushEffects(fx);
+    },
+    setCell: (r, p, v) => {
+      const fx = createEffects();
+      const ok = update((d) => {
+        const beforeRow = d.rows.find((x) => x.id === r.id);
+        const nowIso = new Date().toISOString();
+        const edited = editRow(d, r.id, { props: { [p.id]: v } }, actor);
+        return collectAuto(
+          fx,
+          runAutomations(
+            edited,
+            { type: "property_edited", rowId: r.id, changedProps: [p.id], beforeRow },
+            { depth: 0, actor, now: nowIso, databases: related },
+          ),
+        );
+      });
+      if (ok) flushEffects(fx);
+    },
     property: (p) => setField(p ?? null),
     filter: (p) => {
       requestFilter(p.id);
@@ -460,17 +1056,28 @@ const DatabaseBody = memo(function DatabaseBody({
       setView({ propertyOrder: moved(ids, ids.indexOf(from), ids.indexOf(to)) });
     },
     collapse: (g, sub) => {
-      const key = sub ? "subgroup" : "group",
-        spec = view[key];
+      const key = sub ? "subgroup" : "group";
+      const spec = view[key];
       if (!spec) return;
       const ids = spec.collapsed ?? [];
       setView({ [key]: { ...spec, collapsed: ids.includes(g.key) ? ids.filter((id) => id !== g.key) : [...ids, g.key] } });
     },
+    peekingId: row ? peek : null,
+    peekMode,
+    setPeekMode,
+    actor,
+    runButton,
+    verify,
+    addPersonOption,
+    turnIntoPage: onOverrides ? onTurnIntoPage : undefined,
+    turnIntoInline,
+    customizeLayoutOpen,
+    setCustomizeLayoutOpen,
   };
+
   if (draft.missing && !error) return <div role="status">{t("notes.database.unavailable")}</div>;
   const Layout = views[view.layout];
-  const undo = !readonly && past.length ? () => rewind(past, future) : undefined;
-  const redo = !readonly && future.length ? () => rewind(future, past) : undefined;
+
   return (
     <DatabaseContext.Provider value={value}>
       <div
@@ -478,13 +1085,21 @@ const DatabaseBody = memo(function DatabaseBody({
         className={"db-ui db-root" + (onOverrides ? " db-inline" : "")}
         data-layout={view.layout}
         onKeyDown={(e) => {
-          if (
-            (e.ctrlKey || e.metaKey) &&
-            e.key.toLowerCase() === "z" &&
-            !(e.target as HTMLElement).closest("input,textarea,[contenteditable=true]")
-          ) {
-            e.preventDefault();
-            (e.shiftKey ? redo : undo)?.();
+          const target = e.target as HTMLElement;
+          if (!e.defaultPrevented && !target.closest("input,textarea,[contenteditable=true],[role=dialog]")) {
+            const key = e.key.toLowerCase();
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && key === "z") {
+              const action = e.shiftKey ? redo : undo;
+              if (action) {
+                e.preventDefault();
+                action();
+              }
+            } else if (!isMacPlatform() && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && key === "y") {
+              if (redo) {
+                e.preventDefault();
+                redo();
+              }
+            }
           }
           e.stopPropagation();
         }}
@@ -493,6 +1108,9 @@ const DatabaseBody = memo(function DatabaseBody({
           embedded={!!onOverrides}
           file={file}
           initialCsv={initial?.csv}
+          jsonImportOpen={jsonImportOpen}
+          setJsonImportOpen={setJsonImportOpen}
+          onImportJson={handleImportJson}
           canWrite={canWrite}
           newRows={<NewRows links={links} renderEditor={renderEditor} />}
           transformViews={transformViews}
@@ -517,20 +1135,71 @@ const DatabaseBody = memo(function DatabaseBody({
           retry={() => draft.change({})}
         />
         {filterOpen && !readonly && <FilterBar key={view.id} requested={requested} handled={() => requestFilter(undefined)} />}
-        <div className="db-work">
+        <div className="db-work" ref={workRef}>
           <div className="db-layout">
             <Layout key={view.id} />
           </div>
-          {starter && <Starter close={closeStarter} csv={() => { file.current?.click(); closeStarter(); }}
-            choose={key => {
-              if (update(d => key === "blank" ? addRow(d) : starterDocument(key))) {
+          {starter && (
+            <Starter
+              close={closeStarter}
+              csv={() => {
+                file.current?.click();
                 closeStarter();
-                if (key === "blank") requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".db-data .db-sticky .db-value")?.click());
-              }
-            }} />}
+              }}
+              json={() => {
+                setJsonImportOpen(true);
+                closeStarter();
+              }}
+              choose={(key) => {
+                if (update((d) => (key === "blank" ? addRow(d, {}, undefined, actor) : starterDocument(key)))) {
+                  closeStarter();
+                  if (key === "blank") {
+                    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".db-data .db-sticky .db-value")?.click());
+                  }
+                }
+              }}
+            />
+          )}
         </div>
         {row && <RowPeek row={row} side={side} links={links} renderEditor={renderEditor} />}
-        {field !== undefined && <PropertyDialog original={field ?? undefined} close={() => setField(undefined)} />}
+        {field !== undefined && <PropertyDialog property={field} open onClose={() => setField(undefined)} />}
+        {pendingConfirm && (
+          <Dialog
+            open
+            onOpenChange={(v) => {
+              if (!v) {
+                pendingConfirm.resolve(false);
+                setPendingConfirm(null);
+              }
+            }}
+          >
+            <DialogContent className="db-dialog db-ui" aria-describedby={undefined}>
+              <DialogTitle>{pendingConfirm.request.title}</DialogTitle>
+              {pendingConfirm.request.body && <p className="db-muted text-[13.5px] leading-relaxed">{pendingConfirm.request.body}</p>}
+              <div className="db-line db-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    pendingConfirm.resolve(false);
+                    setPendingConfirm(null);
+                  }}
+                >
+                  {pendingConfirm.request.cancelLabel || dt("cancel")}
+                </button>
+                <button
+                  type="button"
+                  className="db-primary"
+                  onClick={() => {
+                    pendingConfirm.resolve(true);
+                    setPendingConfirm(null);
+                  }}
+                >
+                  {pendingConfirm.request.confirmLabel || dt("confirm")}
+                </button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
     </DatabaseContext.Provider>
   );

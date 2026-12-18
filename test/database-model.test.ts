@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  LAYOUTS, PROPERTY_TYPES, STARTERS, addProperty, addRow, addRows, addTemplate, addView, checkDatabase, checkDatabaseView,
+  DEFAULT_LAYOUTS, LAYOUTS, PROPERTY_TYPES, STARTERS, addPerson, addProperty, addRow, addRows, addTemplate, addView, checkDatabase, checkDatabaseView,
   databaseDocs, databaseText, editProperty, editRow, editTemplate, editView, emptyDatabase, isDatabaseDate, removeProperty,
   removeRow, removeTemplate, removeView, rowTitle, type DatabaseDoc, type DatabaseProperty,
 } from "../src/core/database.ts";
@@ -13,23 +13,28 @@ const roundTrip = (db: DatabaseDoc) => checkDatabase(JSON.parse(JSON.stringify(d
 const image = "files/" + "e".repeat(64) + ".png";
 const body = () => markdownToDoc("## Observation\n\n- [ ] Check [[Reference]]\n\n$x^2$", { page: () => "source" });
 
-test("all five starter schemas have a working view of every layout and accept blank rows", () => {
+test("all five starter schemas have a working view of every default layout and accept blank rows", () => {
   for (const name of STARTERS) {
     const db = addRow(emptyDatabase(name));
     assert.deepEqual(roundTrip(db), db);
-    assert.deepEqual(db.views.map((v) => v.layout), LAYOUTS);
+    assert.deepEqual(db.views.map((v) => v.layout), DEFAULT_LAYOUTS);
     for (const view of db.views) {
       const result = queryDatabase(db, { view });
       assert.equal(result.rows.length, 1);
       assert.deepEqual(result.errors, {});
     }
   }
+  let extended = emptyDatabase("blank");
+  for (const layout of LAYOUTS.filter((l) => !(DEFAULT_LAYOUTS as readonly string[]).includes(l))) {
+    extended = addView(extended, { layout });
+  }
+  assert.deepEqual(roundTrip(extended), extended);
   const log = addRow(emptyDatabase("habit"), { props: { score: 12, baseline: 7 } });
   assert.equal(queryDatabase(log).values[log.rows[0].id].delta, 5);
 });
 
 test("every property type round-trips with rich row pages, labels, files and searchable links", () => {
-  let db = emptyDatabase("tasks");
+  let db = addPerson(emptyDatabase("tasks"), { id: "alice", name: "Alice Chen", email: "alice@example.invalid", color: "teal" });
   const extras: DatabaseProperty[] = [
     { id: "tags", name: "Tags", type: "multi_select", options: [{ id: "tag", name: "Important", color: "orange" }] },
     { id: "url", name: "Source", type: "url" },
@@ -42,6 +47,11 @@ test("every property type round-trips with rich row pages, labels, files and sea
     { id: "created", name: "Created", type: "created_time" },
     { id: "updated", name: "Updated", type: "last_edited_time" },
     { id: "id", name: "ID", type: "unique_id", prefix: "ITEM" },
+    { id: "owner", name: "Owner", type: "person" },
+    { id: "creator", name: "Created by", type: "created_by" },
+    { id: "editor", name: "Last edited by", type: "last_edited_by" },
+    { id: "approve", name: "Approve", type: "button", buttonLabel: "Mark done", actions: [{ type: "edit_row", props: { done: true } }] },
+    { id: "verified", name: "Verification", type: "verification", verificationDefaultDays: 30, ownerPropertyId: "owner" },
   ];
   for (const p of extras) db = addProperty(db, p);
   assert.deepEqual(new Set(db.properties.map((p) => p.type)), new Set(PROPERTY_TYPES));
@@ -50,7 +60,8 @@ test("every property type round-trips with rich row pages, labels, files and sea
     Title: "Prepare comparison", status: "In progress", Priority: "high", notes: "Line 1\nLine 2", estimate: 6.5,
     "Due date": { start: "2028-02-29T14:00:00Z", end: "2028-03-02T12:00:00Z", includeTime: true }, tags: ["tag", "Important"], done: true,
     url: "https://example.invalid", email: "inbox@example.invalid", phone: "+1-555-0100", files: [image], relation: ["p1"],
-  } });
+    owner: ["alice"], verified: { state: "verified", verifiedBy: "alice", start: "2028-02-29T14:00:00Z", end: "2028-03-30T14:00:00Z" },
+  } }, undefined, "alice");
   assert.deepEqual(roundTrip(db), db);
   const row = db.rows[0];
   assert.equal(rowTitle(db, row), "Prepare comparison");
@@ -58,9 +69,9 @@ test("every property type round-trips with rich row pages, labels, files and sea
   assert.deepEqual(row.props.tags, ["tag"]);
   assert.deepEqual(docLinks(databaseDocs(db)), ["source", "project"]);
   const text = databaseText(db, docText);
-  for (const word of ["Important", "In progress", "ITEM-1", "Line 2", "Observation", "Reference", "2028-03-02"]) assert.ok(text.includes(word), word);
+  for (const word of ["Important", "In progress", "ITEM-1", "Line 2", "Observation", "Reference", "2028-03-02", "Alice Chen", "verified"]) assert.ok(text.includes(word), word);
   assert.equal(queryDatabase(db).values[row.id].double, 13);
-  for (const key of ["total", "double", "id", "created", "updated"]) {
+  for (const key of ["total", "double", "id", "created", "updated", "creator", "editor", "approve"]) {
     assert.throws(() => editRow(db, row.id, { props: { [key]: 10 } }), /computed/);
   }
 });

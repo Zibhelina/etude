@@ -107,7 +107,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "notes_read",
-    description: "Read metadata and Markdown, file text, board, canvas JSON or folder. Use blocks for page edits (* marks rich blocks), lines for files.",
+    description: "Read note metadata and body (Markdown, file, board, canvas JSON or folder). Use blocks for pages (* = rich), lines for files.",
     inputSchema: { type: "object", properties: { note: NOTE, blocks: bool("Number page blocks"), lines: bool("Number file lines") }, required: ["note"] },
     argv: (a) => ({ argv: ["note", "read", ...flag("blocks", a.blocks), ...flag("lines", a.lines), "--", pos(a.note, "note")] }),
   },
@@ -236,7 +236,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "notes_kanban",
-    description: "Manage a kanban board. Show lists cards; card reads one page. Edit can patch, append or replace it. Column adds or changes a column.",
+    description: "Manage a kanban board: show cards, read a card, add/move/edit/archive cards, or edit columns.",
     inputSchema: {
       type: "object",
       properties: {
@@ -302,31 +302,54 @@ const TOOLS: Tool[] = [
   },
   {
     name: "notes_database",
-    description: "Notebook database by id or title. Pass row {props,doc}, property, view or query as data. Use data.csv for import, data.format for export. Set confirm for removal.",
+    description: "Notebook database by id/title. Pass row, property, view, automation or query as data. Use data.csv/data.database to import, data.format/view to export. Confirm removals.",
     inputSchema: {
       type: "object",
       properties: {
         database: str(), action: { type: "string", enum: [...DATABASE_READS, ...DATABASE_WRITES] },
-        id: str("Row, property, template or view id"), data: { type: "object" }, confirm: bool(),
+        id: str("Row, prop, template, view or automation id"), data: { type: "object" }, confirm: bool(),
       },
       required: ["database"],
     },
     argv: (a) => {
-      const action = String(a.action ?? "show");
+      const rawAction = String(a.action ?? "show");
+      const action = rawAction === "restore-prop" ? "prop-restore" : rawAction;
       if (!DATABASE_READS.includes(action) && !DATABASE_WRITES.includes(action)) throw new CliError("unknown database action");
       const db = pos(a.database, "database");
       const argv = ["note", "db", action];
       const data = a.data ?? {};
       if (!isPlainObj(data)) throw new CliError("data must be an object");
-      if (action === "create") return { argv: [...argv, ...flag("template", data.template), ...flag("parent", data.parent), ...flag("icon", data.icon), "--", db] };
-      if (action === "export") return { argv: [...argv, ...flag("as", data.format), "--", db] };
+      if (action === "create") {
+        const dbPayload = data.database ?? data.data ?? (data.type === "database" ? data : undefined);
+        if (dbPayload !== undefined) {
+          const jsonStr = typeof dbPayload === "string" ? dbPayload : JSON.stringify(dbPayload);
+          return { argv: [...argv, ...flag("parent", data.parent), ...flag("icon", data.icon), "--data=-", "--", db], stdin: jsonStr };
+        }
+        return { argv: [...argv, ...flag("template", data.template), ...flag("parent", data.parent), ...flag("icon", data.icon), "--", db] };
+      }
+      if (action === "export") return { argv: [...argv, ...flag("as", data.format), ...flag("view", data.view ?? data.viewId), "--", db] };
       if (action === "import-csv") return { argv: [...argv, "--csv=-", "--", db], stdin: pos(data.csv, "data.csv") };
-      if (action.endsWith("-rm")) {
+      if (action === "import-json") {
+        const payload = data.database ?? data.json ?? (data.type === "database" ? data : undefined);
+        if (payload === undefined) throw new CliError("data.database is required");
+        const jsonStr = typeof payload === "string" ? payload : JSON.stringify(payload);
+        return { argv: [...argv, ...flag("mode", data.mode), "--json=-", "--", db], stdin: jsonStr };
+      }
+      if (action.endsWith("-rm") || action === "prop-purge") {
         if (a.confirm !== true) throw new CliError("permanent removal needs confirm: true");
         argv.push("--yes");
-      } else if (!["show", "row-show", "schema"].includes(action)) argv.push("--data=" + JSON.stringify(data));
+      } else if (!["show", "row-show", "schema"].includes(action)) {
+        const payload = action === "button-run" && a.confirm !== undefined && data.confirmed === undefined
+          ? { ...data, confirmed: a.confirm }
+          : data;
+        argv.push("--data=" + JSON.stringify(payload));
+      }
       argv.push("--", db);
-      if (action.endsWith("-edit") || action.endsWith("-rm") || action === "row-show") argv.push(pos(a.id, "id"));
+      if (action.endsWith("-edit") || action.endsWith("-rm") || action === "row-show" || action === "prop-restore" || action === "prop-purge" || action === "verify-row") {
+        argv.push(pos(a.id, "id"));
+      } else if (action === "button-run" && a.id !== undefined && a.id !== null && a.id !== "") {
+        argv.push(String(a.id));
+      }
       return { argv };
     },
   },
@@ -356,7 +379,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "notes_organize",
-    description: "Move, pin, archive or permanently delete a note and descendants, or embed it in a page as a portal.",
+    description: "Move, pin, archive, delete a note and descendants, or embed it as a portal.",
     inputSchema: {
       type: "object",
       properties: {
@@ -395,7 +418,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "notes_view",
-    description: "Control the open app. Start with show for tabs, groups and panes. Use sidebar-items for visibility, workspace for presets, home for startup, go to navigate.",
+    description: "Control the open app: show tabs/groups/panes, sidebar-items, workspace presets, home startup, go to navigate.",
     inputSchema: {
       type: "object",
       properties: {
@@ -415,8 +438,8 @@ const TOOLS: Tool[] = [
         size: { type: "number", description: "Split share 0.05–0.95" },
         zoom: str("in/out/reset or 50%–300%"),
         mode: { type: "string", enum: ["open", "rail", "none"] },
-        show: { type: "array", items: { type: "string" }, description: "Sidebar routes or screens" },
-        hide: { type: "array", items: { type: "string" }, description: "Sidebar routes or screens" },
+        show: { type: "array", items: { type: "string" }, description: "Sidebar routes/screens" },
+        hide: { type: "array", items: { type: "string" }, description: "Sidebar routes/screens" },
         only: { type: "array", items: { type: "string" }, description: "Keep only these routes" },
         reset: bool("Restore default sidebar"),
         preset: { type: "string", enum: ["study", "agents", "calendar", "flashcards", "notes"] },
@@ -552,7 +575,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "calendar_write",
-    description: "Write local calendars or events; import raw ICS by upsert. For recurring edits specify scope and occurrence. Delete calendar requires confirm.",
+    description: "Write local calendars/events or upsert ICS. Recurring edits need scope and occurrence. Delete calendar needs confirm.",
     inputSchema: {
       type: "object",
       properties: {
@@ -583,7 +606,7 @@ const TOOLS: Tool[] = [
         linked_note: str("Note ID; empty clears"),
         linked_deck: str("Deck name; empty clears"),
         ics: str("Raw iCalendar text, not a path"),
-        confirm: bool("Required to delete calendar and events"),
+        confirm: bool("Required to delete calendar"),
       },
       required: ["action"],
     },

@@ -18,7 +18,11 @@ export function prepareDatabase(next: DatabaseDoc, before: DatabaseDoc | null, r
       if (row.created !== old.created || row.uniqueId !== old.uniqueId) throw new EtudeError("a row's creation time and unique id are permanent");
       if (!relocating && Date.parse(row.updated) <= Date.parse(old.updated)) {
         row.updated = old.updated;
-        if (JSON.stringify(row) !== JSON.stringify(old)) row.updated = new Date(Math.max(Date.now(), Date.parse(old.updated) + 1)).toISOString();
+        const nextOrder = row.order;
+        row.order = old.order;
+        const changed = JSON.stringify(row) !== JSON.stringify(old);
+        row.order = nextOrder;
+        if (changed) row.updated = new Date(Math.max(Date.now(), Date.parse(old.updated) + 1)).toISOString();
       }
     }
   }
@@ -62,6 +66,7 @@ export function inverseChanges(
   const old = before?.properties.filter(paired) ?? [];
   const current = after.properties.filter(paired);
   const changes = new Map<string, DatabaseDoc>();
+  const disconnectedSelf = new Set<string>();
   function apply(p: Pair, removing: boolean) {
     const target = targetId(p, sourceId);
     const previous = old.find((x) => same(p, x));
@@ -93,9 +98,12 @@ export function inverseChanges(
     }
     if (removing) {
       if (!inverse || inverse.inverseId !== p.id) return;
-      // Keep the other property's identity for views and rollups. It is now a one-way relation.
+      // Keep the other property's identity and existing links intact as a one-way relation for views and rollups.
       delete inverse.inverseId;
       delete inverse.inverseName;
+      if (target === sourceId) disconnectedSelf.add(inverse.id);
+      changes.set(target, doc);
+      return;
     } else if (!inverse) {
       const base = (p.inverseName || sourceTitle || "Related").slice(0, 80);
       let name = base;
@@ -106,20 +114,45 @@ export function inverseChanges(
       inverse.inverseName = p.name;
       if (rename) doc = editProperty(doc, inverse.id, { name: p.inverseName });
     }
+    const targetInverse = doc.properties.find((x) => x.id === p.inverseId);
+    const evictedForward: { sourceRowId: string; targetRowId: string }[] = [];
     for (const row of doc.rows) {
       if (!diff.delete(row.id)) continue;
       const existing = ids(row, p.inverseId);
       const keep = existing.filter((id) => !was.get(row.id)?.has(id) || next.get(row.id)?.has(id));
-      const linked = [...new Set([...keep, ...(next.get(row.id) ?? [])])];
+      let linked = [...new Set([...keep, ...(next.get(row.id) ?? [])])];
+      if (targetInverse?.limit === 1 && linked.length > 1) {
+        const kept = linked[linked.length - 1];
+        for (const evictedId of linked.slice(0, -1)) {
+          evictedForward.push({ sourceRowId: evictedId, targetRowId: row.id });
+        }
+        linked = [kept];
+      }
       if (linked.length === existing.length && linked.every((v, i) => existing[i] === v)) continue;
       row.props[p.inverseId] = linked;
       row.updated = new Date().toISOString();
     }
     if ([...diff].some((id) => next.has(id))) throw new EtudeError("the related row no longer exists", 409);
     changes.set(target, doc);
+    if (evictedForward.length) {
+      const sourceDoc = changes.get(sourceId) ?? structuredClone(after);
+      let sourceModified = false;
+      for (const { sourceRowId, targetRowId } of evictedForward) {
+        const srcRow = sourceDoc.rows.find((r) => r.id === sourceRowId);
+        if (!srcRow) continue;
+        const cur = ids(srcRow, p.id);
+        const filtered = cur.filter((id) => id !== targetRowId);
+        if (filtered.length !== cur.length) {
+          srcRow.props[p.id] = filtered;
+          srcRow.updated = new Date().toISOString();
+          sourceModified = true;
+        }
+      }
+      if (sourceModified) changes.set(sourceId, sourceDoc);
+    }
   }
   for (const p of old) if (!current.some((x) => same(x, p))) apply(p, true);
-  for (const p of current) apply(p, false);
+  for (const p of current) if (!disconnectedSelf.has(p.id)) apply(p, false);
   return changes;
 }
 

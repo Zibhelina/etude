@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { RotateCw } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { DatabaseWorkbenchActive } from "@/editor/database";
+import { DATABASE_CHANGED, DATABASE_INVALIDATED } from "@/editor/database-events";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { fmtFixedPercent, t as tr, useI18n } from "@/lib/i18n";
 import { api, isFsId, type Note, type NoteLook, type NoteSummary } from "@/lib/api";
@@ -17,7 +18,21 @@ import { PaneIdCtx, type ZoomBy } from "@/lib/pane-zoom";
 import { capturePaneScroll, primaryScroller, startScrollRestore, tabScroll, tabScrollKey } from "@/lib/tab-scroll";
 import { buildCrumbs, display, tabDisplay, isFile, isFolder, isKanban, isWeb, type Tree } from "./helpers";
 import { CanvasView, FileView, FolderView, DatabaseNoteView, KanbanNoteView, NotebookBack, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, PageView, PdfNoteView, ScreenPane, WebNoteView, type FileLink } from "./views";
+import { invalidateCachedNotes } from "./note-cache";
 import { usePaneDocument, type PaneDocuments } from "./use-pane-document";
+
+const DATABASE_INVALIDATED_LISTENER = Symbol.for("etude.noteCache.databaseInvalidated");
+if (typeof window !== "undefined") {
+  const host = window as unknown as Record<symbol, EventListener | undefined>;
+  const prev = host[DATABASE_INVALIDATED_LISTENER];
+  if (prev) window.removeEventListener(DATABASE_INVALIDATED, prev);
+  const onInvalidated: EventListener = (event: Event) => {
+    const ids = (event as CustomEvent<{ ids?: string[] }>).detail?.ids;
+    if (Array.isArray(ids) && ids.length) invalidateCachedNotes(ids);
+  };
+  host[DATABASE_INVALIDATED_LISTENER] = onInvalidated;
+  window.addEventListener(DATABASE_INVALIDATED, onInvalidated);
+}
 
 export interface PaneNavigation {
   registerScroll(pane: string, capture: () => void): () => void;
@@ -115,6 +130,41 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
   const paneRef = useRef<HTMLElement>(null);
   const { loaded, saver, edRef, rev, isNoteTab, queueSave, scheduleTitlePatch,
     loadError, loadingSlow, setRetryNonce } = usePaneDocument(ctx.documents, pane, noteId, workbenchActive);
+
+  useEffect(() => {
+    const onInvalidated = (event: Event) => {
+      const ids = (event as CustomEvent<{ ids?: string[] }>).detail?.ids;
+      if (!Array.isArray(ids)) return;
+      for (const targetId of ids) {
+        ctx.documents.evictNote(targetId);
+        ctx.documents.primed.delete(targetId);
+      }
+    };
+    const onDatabaseChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ note?: Note; saving?: boolean; error?: string; missing?: boolean }>).detail;
+      if (!detail?.note) return;
+      const fresh = detail.note;
+      if (detail.missing) {
+        ctx.documents.evictNote(fresh.id);
+        ctx.documents.primed.delete(fresh.id);
+        return;
+      }
+      if (detail.saving || detail.error) return;
+      if (ctx.documents.getCachedNote(fresh.id)) ctx.documents.cacheNote(fresh);
+      ctx.documents.patchRow(fresh.id, {
+        title: fresh.title,
+        icon: fresh.icon,
+        updated: fresh.updated,
+        ...(fresh.local ? { local: fresh.local } : {}),
+      });
+    };
+    window.addEventListener(DATABASE_INVALIDATED, onInvalidated);
+    window.addEventListener(DATABASE_CHANGED, onDatabaseChanged);
+    return () => {
+      window.removeEventListener(DATABASE_INVALIDATED, onInvalidated);
+      window.removeEventListener(DATABASE_CHANGED, onDatabaseChanged);
+    };
+  }, [ctx.documents]);
 
   const onPick = useCallback((oid: string) => ctx.navigation.pick(pane, oid), [ctx.navigation.pick, pane]);
   // What [[links]] in the editor see: the pages as they are now. A link opens in this pane.

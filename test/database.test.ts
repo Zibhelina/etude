@@ -32,6 +32,7 @@ test("database scenes keep all property kinds, rich pages, media, search, links 
   const { e } = await setup(t);
   const media = "files/" + "a".repeat(64) + ".png";
   const starter = emptyDatabase("tasks");
+  starter.people = [{ id: "u1", name: "Alex" }];
   const columns: DatabaseProperty[] = [
     { id: "tags", type: "multi_select", name: "Tags", options: [{ id: "art", name: "Illustration", color: "blue" }] },
     { id: "source", type: "url", name: "Source" },
@@ -44,6 +45,11 @@ test("database scenes keep all property kinds, rich pages, media, search, links 
     { id: "created", type: "created_time", name: "Created" },
     { id: "updated", type: "last_edited_time", name: "Updated" },
     { id: "key", type: "unique_id", name: "ID", prefix: "TASK" },
+    { id: "assignee", type: "person", name: "Assignee" },
+    { id: "author", type: "created_by", name: "Created by" },
+    { id: "editor", type: "last_edited_by", name: "Last edited by" },
+    { id: "action", type: "button", name: "Complete", buttonLabel: "Mark done", actions: [{ type: "edit_row", props: { done: true } }] },
+    { id: "verified", type: "verification", name: "Verification", verificationDefaultDays: 30, ownerPropertyId: "assignee" },
   ];
   starter.properties.push(...columns);
   const database = addRow(starter, {
@@ -51,9 +57,10 @@ test("database scenes keep all property kinds, rich pages, media, search, links 
     props: {
       title: "Illustrate", status: "doing", priority: "high", due: { start: "2030-01-01", end: "2030-01-03" },
       notes: "Watercolor", estimate: 4, progress: 75, done: false, tags: ["art"], files: [media], source: "https://example.invalid",
-      address: "contact@example.invalid", contact: "+1-555-0100", linked: [],
+      address: "contact@example.invalid", contact: "+1-555-0100", linked: [], assignee: ["u1"],
+      verified: { state: "verified", verifiedBy: "u1", start: "2029-12-01T00:00:00.000Z", end: "2030-01-01T00:00:00.000Z" },
     },
-  });
+  }, undefined, "u1");
   const n = e.notes.create({ title: "Editorial", kind: "database", database });
   const saved = e.databases.get(n.id);
   assert.deepEqual(new Set(saved.database.properties.map((p) => p.type)), new Set(PROPERTY_TYPES));
@@ -351,7 +358,11 @@ test("CLI database commands share storage, support dry run and use explicit Agen
   await command("prop-rm", db, "score", "--yes");
   const cmds = COMMANDS.filter((c) => c.name.startsWith("note db "));
   assert.deepEqual(new Set(cmds.map((c) => c.name.slice(8))), new Set([...DATABASE_READS, ...DATABASE_WRITES]));
-  for (const argv of [["export", db, "-o", "output.csv"], ["import-csv", db, "--csv-file", "input.csv"]]) {
+  for (const argv of [
+    ["export", db, "-o", "output.csv"],
+    ["import-csv", db, "--csv-file", "input.csv"],
+    ["import-json", db, "--json-file", "input.json"],
+  ]) {
     const inv = parseInvocation(["note", "db", ...argv])!;
     assert.ok(mcpRefusal(inv.cmd, inv.values, inv.named));
     assert.ok(agentRefusal({ ...inv, attachmentDir: join(dir, "attachments") }));
@@ -474,4 +485,154 @@ test("Agenda includes active dated rows in local databases and follows edits, mo
   assert.deepEqual(agenda(), [{ ...task, date: "2030-02-02", noteId: next.id }]);
   e.folders.close(folder.id);
   assert.deepEqual(agenda(), []);
+});
+
+test("structural actions (button-run, verify-row, subitems, dependencies, prop-restore, automations, import-json) work across Engine, HTTP, CLI and MCP", async (t) => {
+  const { e, dir, file } = await setup(t);
+  const app = createApp(e);
+  const req = async (method: string, path: string, data?: unknown, status = 200) => {
+    const res = await app.request("/api/notes" + path, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
+    });
+    const json = await res.json();
+    assert.equal(res.status, status, `${method} ${path}: ${JSON.stringify(json)}`);
+    return json;
+  };
+
+  // Create target log database for atomic external button add_row writes.
+  const logDb = e.notes.create({ title: "Audit Log", kind: "database" });
+  const main = e.notes.create({ title: "Sprint", kind: "database", template: "tasks" });
+
+  // Edit database metadata with people & pageLayout.
+  const editedMeta = e.databases.change(main.id, "edit", {
+    people: [{ id: "u1", name: "Ada" }],
+    pageLayout: { pinned: ["status"], fullWidth: true },
+  });
+  assert.equal(editedMeta.database!.people?.[0].name, "Ada");
+  assert.equal(editedMeta.database!.pageLayout?.fullWidth, true);
+
+  // Enable/disable subitems & dependencies.
+  const withSub = e.databases.change(main.id, "subitems-enable", { parent: "Parent item", child: "Sub-item" });
+  assert.equal(withSub.database!.subitems?.enabled, true);
+  assert.equal(e.databases.change(main.id, "subitems-disable").database!.subitems?.enabled, false);
+  assert.equal(e.databases.change(main.id, "subitems-enable").database!.subitems?.enabled, true);
+
+  const withDep = e.databases.change(main.id, "dependencies-enable", { shiftMode: "shift_maintain_gap", avoidWeekends: true });
+  assert.equal(withDep.database!.dependencies?.enabled, true);
+  assert.equal(withDep.database!.dependencies?.shiftMode, "shift_maintain_gap");
+  assert.equal(e.databases.change(main.id, "dependencies-disable").database!.dependencies?.enabled, false);
+
+  // Soft-delete property -> prop-restore -> delete again -> prop-purge.
+  e.databases.change(main.id, "prop-add", { id: "temp", name: "Temp", type: "text" });
+  const afterRm = e.databases.change(main.id, "prop-rm", {}, "temp");
+  assert.ok(!afterRm.database!.properties.some((p) => p.id === "temp"));
+  assert.ok(afterRm.database!.deletedProperties?.some((dp) => dp.property.id === "temp"));
+  const restored = e.databases.change(main.id, "prop-restore", {}, "temp");
+  assert.ok(restored.database!.properties.some((p) => p.id === "temp"));
+  assert.equal(restored.database!.deletedProperties, undefined);
+  e.databases.change(main.id, "prop-rm", {}, "temp");
+  const purged = e.databases.change(main.id, "prop-purge", {}, "temp");
+  assert.equal(purged.database!.deletedProperties, undefined);
+
+  // Verification property + verify-row.
+  e.databases.change(main.id, "prop-add", { id: "ver", name: "Verification", type: "verification", verificationDefaultDays: 30 });
+  e.databases.change(main.id, "row-add", { id: "r1", props: { title: "Release spec", priority: "high", estimate: 5 } });
+  const verified = e.databases.change(main.id, "verify-row", { propId: "ver", state: "verified", days: 60, verifiedBy: "u1" }, "r1");
+  assert.equal((verified.database!.rows[0].props.ver as { state: string }).state, "verified");
+
+  // Automation: when done becomes true, set notes = "Automated"; plus another automation that would chain on notes (must NOT chain!).
+  e.databases.change(main.id, "automation-add", {
+    id: "a1", name: "Stamp notes", enabled: true,
+    triggers: [{ type: "property_edited", propertyId: "done", operator: "is_checked" }],
+    actions: [{ type: "edit_row", props: { notes: "Automated" } }],
+  });
+  e.databases.change(main.id, "automation-add", {
+    id: "a2", name: "No chain", enabled: true,
+    triggers: [{ type: "property_edited", propertyId: "notes", operator: "is", value: "Automated" }],
+    actions: [{ type: "edit_row", props: { estimate: 999 } }],
+  });
+
+  // Button property with confirm + edit_row + external add_row to Audit Log.
+  e.databases.change(main.id, "prop-add", {
+    id: "ship", name: "Ship", type: "button", buttonLabel: "Ship item",
+    actions: [
+      { type: "confirm", title: "Ship this item?" },
+      { type: "edit_row", props: { done: true, status: "done" } },
+      { type: "add_row", databaseId: logDb.id, props: { Title: "Shipped r1" } },
+      { type: "notify", message: "Shipped!" },
+    ],
+  });
+
+  // Unconfirmed button-run pauses cleanly without mutating either DB.
+  const pause = e.databases.change(main.id, "button-run", { propId: "ship", confirmed: false }, "r1");
+  assert.equal(pause.result.needsConfirmation?.title, "Ship this item?");
+  assert.equal(e.databases.get(main.id).database.rows[0].props.done, false);
+  assert.equal(e.databases.get(logDb.id).database.rows.length, 0);
+
+  // Confirmed button-run over HTTP commits local + external write atomically AND triggers automation a1 (not chained a2).
+  const ran = await req("POST", `/${main.id}/database/buttons/ship/run`, { rowId: "r1", confirmed: true, actor: "u1" });
+  assert.deepEqual(ran.result.notifications, ["Shipped!"]);
+  const mainAfter = e.databases.get(main.id).database;
+  assert.equal(mainAfter.rows[0].props.done, true);
+  assert.equal(mainAfter.rows[0].props.notes, "Automated");
+  assert.equal(mainAfter.rows[0].props.estimate, 5, "automations must never chain into another automation");
+  assert.equal(e.databases.get(logDb.id).database.rows.length, 1);
+  assert.equal(e.databases.get(logDb.id).database.rows[0].props.title, "Shipped r1");
+
+  // Current-view CSV export via GET /api/notes/:id/database/export?view=table.
+  e.databases.change(main.id, "row-add", { id: "r2", props: { title: "Backlog item", priority: "low", estimate: 2 } });
+  e.databases.change(main.id, "view-edit", {
+    filter: { propertyId: "priority", operator: "is", value: "high" },
+    hidden: ["status", "due", "progress", "done", "notes", "ver", "ship", mainAfter.subitems!.parentPropertyId, mainAfter.subitems!.childPropertyId, mainAfter.dependencies!.blockingPropertyId, mainAfter.dependencies!.blockedByPropertyId],
+    propertyOrder: ["title", "estimate"],
+  }, "table");
+  const viewRes = await app.request(`/api/notes/${main.id}/database/export?format=csv&view=table`);
+  assert.equal(viewRes.status, 200);
+  const viewCsv = await viewRes.text();
+  assert.match(viewCsv, /Release spec/);
+  assert.doesNotMatch(viewCsv, /Backlog item/);
+
+  // HTTP import-json & POST /api/notes with JSON database string.
+  const exportedJson = await (await app.request(`/api/notes/${main.id}/database/export?format=json`)).text();
+  const createdFromJson = await req("POST", "", { title: "Cloned via POST", kind: "database", database: exportedJson });
+  assert.equal(createdFromJson.database.rows.length, 2);
+  const freshTarget = await req("POST", "", { title: "Import Target", kind: "database" });
+  const importedHttp = await req("POST", `/${freshTarget.id}/database/import-json`, { database: exportedJson, mode: "replace" });
+  assert.equal(importedHttp.database.rows.length, 2);
+  assert.equal(importedHttp.database.subitems?.enabled, true);
+
+  // MCP parity: create with --data, import-json, button-run, verify-row, subitems-enable, dependencies-enable, restore-prop, automation-add/edit/rm!
+  const mcpCall = (...params: object[]) => {
+    const args = [join(import.meta.dirname, "..", "src", "cli", "main.ts"), "--db", file, "mcp"];
+    const proc = spawnSync(process.execPath, args, {
+      env: { ...process.env, ETUDE_HOME: join(dir, "home"), ETUDE_MCP_PROFILE: "" }, encoding: "utf8", timeout: 30_000,
+      input: params.map((p, i) => JSON.stringify({ jsonrpc: "2.0", id: i, method: "tools/call", params: p })).join("\n") + "\n",
+    });
+    assert.equal(proc.status, 0, proc.stderr);
+    return proc.stdout.trim().split("\n").map((line) => JSON.parse(line).result);
+  };
+  const mdb = (database: string, action: string, data: object = {}, id?: string, confirm?: boolean) =>
+    ({ name: "notes_database", arguments: { database, action, data, id, confirm } });
+  const mcpReplies = mcpCall(
+    mdb("FromJSON", "create", { database: JSON.parse(exportedJson) }),
+    mdb("FromJSON", "subitems-enable", {}),
+    mdb("FromJSON", "dependencies-enable", { shiftMode: "no_shift" }),
+    mdb("FromJSON", "verify-row", { propId: "ver", state: "unverified" }, "r1"),
+    mdb("FromJSON", "button-run", { propId: "ship", confirmed: true }, "r2"),
+    mdb("FromJSON", "prop-add", { id: "ephem", name: "Ephemeral", type: "text" }),
+    mdb("FromJSON", "prop-rm", {}, "ephem", true),
+    mdb("FromJSON", "restore-prop", {}, "ephem"),
+    mdb("FromJSON", "automation-add", { id: "ma1", name: "MCP Auto", triggers: [{ type: "page_added" }], actions: [{ type: "notify", message: "Hi" }] }),
+    mdb("FromJSON", "automation-edit", { enabled: false }, "ma1"),
+    mdb("FromJSON", "automation-rm", {}, "ma1", true),
+    mdb("FromJSON", "import-json", { database: JSON.parse(exportedJson), mode: "replace" }),
+  );
+  for (const [idx, r] of mcpReplies.entries()) {
+    assert.ok(!r.isError, `MCP step ${idx} failed: ${r.content[0].text}`);
+  }
+  assert.equal(JSON.parse(mcpReplies[0].content[0].text).database.rows.length, 2);
+  assert.equal(JSON.parse(mcpReplies[4].content[0].text).note.database.rows[1].props.done, true);
+  assert.ok(JSON.parse(mcpReplies[7].content[0].text).database.properties.some((p: { id: string }) => p.id === "ephem"));
 });

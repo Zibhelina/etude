@@ -222,6 +222,8 @@ const extOf = (name: string) => /\.([^./\\]+)$/.exec(name)?.[1]?.toLowerCase() ?
 
 /** The most text the editor takes in one file. */
 export const MAX_TEXT_BYTES = 5 * 1024 * 1024;
+/** The most bytes an Etude native file (.etude) takes on disk, matching database validation (16 MB). */
+export const MAX_NATIVE_BYTES = 16 * 1024 * 1024;
 /** A file with no known extension is read as text when it's small and reads as text. */
 const SNIFF_BYTES = 1024 * 1024;
 const MAX_ENTRIES = 5000;
@@ -816,9 +818,9 @@ export class Folders {
     let content: string | null = null;
     if (local.type === "etude") {
       // A page kept as a file. One that can't be read as a page opens as its text, so it can be seen and mended.
-      const raw = local.size > MAX_TEXT_BYTES ? null : decodeText(fs.readFileSync(full));
+      const raw = local.size > MAX_NATIVE_BYTES ? null : decodeText(fs.readFileSync(full));
       try {
-        if (raw === null) throw new EtudeError(local.size > MAX_TEXT_BYTES ? "it's bigger than a page here can be (5 MB)" : "it isn't UTF-8 text");
+        if (raw === null) throw new EtudeError(local.size > MAX_NATIVE_BYTES ? "it's bigger than a page here can be (16 MB)" : "it isn't UTF-8 text");
         const f = nativeFromText(raw);
         if (f.title) local.pageTitle = f.title;
         const head = { ...base, kind: f.kind, local, icon: f.icon, look: f.look, content: null, src };
@@ -829,7 +831,7 @@ export class Folders {
       } catch (e) {
         local.broken = (e as Error).message;
         local.type = "text";
-        if (raw === null) local.locked = local.size > MAX_TEXT_BYTES ? "large" : "encoding";
+        if (raw === null) local.locked = local.size > MAX_NATIVE_BYTES ? "large" : "encoding";
         return { ...base, kind: "file", title: local.name, local, content: raw, src };
       }
     }
@@ -887,13 +889,14 @@ export class Folders {
     const st = statOrNull(full);
     if (!st) throw new EtudeError(`no file at ${rel} in "${folder.name}"`, 404);
     if (st.isDirectory()) throw new EtudeError(`${rel || folder.name} is a folder`);
-    const bytes = editableBytes(full, st);
+    const maxBytes = PAGE.test(full) ? MAX_NATIVE_BYTES : MAX_TEXT_BYTES;
+    const bytes = editableBytes(full, st, maxBytes);
     const current = decodeText(bytes);
     if (current === null) throw new EtudeError(`${basename(full)} isn't text Etude can edit`);
     let next = content.replace(/\r\n/g, "\n");
     if (isCrlf(current)) next = next.replace(/\n/g, "\r\n");
     if (next === current) return this.get(id);
-    const text = checkedText((hasBom(bytes) ? "\uFEFF" : "") + next);
+    const text = checkedText((hasBom(bytes) ? "\uFEFF" : "") + next, maxBytes);
     // A page's file is written as a page (writePage), unless it's one that couldn't be read and is being mended as text.
     if (PAGE.test(full)) {
       let readable = true;
@@ -966,7 +969,7 @@ export class Folders {
             ? { kind, ...head, board: input.board === undefined || input.board === null ? emptyBoard(input.template as never) : checkBoard(input.board, checkDoc) }
             : { kind: "page", ...head, doc: checkDoc(input.doc ?? { type: "doc", content: [] }) };
       if (file.database) prepareDatabase(file.database, null);
-      const text = checkedText(nativeToText(file));
+      const text = checkedText(nativeToText(file), MAX_NATIVE_BYTES);
       fs.writeFileSync(target, text, { flag: "wx" });
       if (file.database && this.mirrorDatabase) {
         try {
@@ -994,7 +997,7 @@ export class Folders {
     const st = statOrNull(full);
     if (!st || st.isDirectory()) throw new EtudeError(`no page at ${rel} in "${folder.name}"`, 404);
     if (!PAGE.test(full)) throw new EtudeError(`${basename(full)} isn't an Etude page: its text is what's saved`);
-    const before = decodeText(editableBytes(full, st));
+    const before = decodeText(editableBytes(full, st, MAX_NATIVE_BYTES));
     if (before === null) throw new EtudeError(`${basename(full)} isn't text`);
     const was = nativeFromText(before);
     if (patch.database !== undefined && was.kind !== "database") throw new EtudeError("only a database has rows");
@@ -1010,7 +1013,7 @@ export class Folders {
       ...(was.kind === "database" ? { database: patch.database === undefined ? was.database : checkDatabase(patch.database, checkDoc) } : was.kind === "canvas" ? { scene: patch.scene === undefined ? was.scene : checkScene(patch.scene) } : was.kind === "kanban" ? { board: patch.board === undefined ? was.board : checkBoard(patch.board, checkDoc) } : { doc: patch.doc === undefined ? was.doc : checkDoc(patch.doc) }),
     };
     if (patch.database !== undefined) prepareDatabase(next.database!, was.database!, opts.relocating);
-    const text = checkedText(nativeToText(next));
+    const text = checkedText(nativeToText(next), MAX_NATIVE_BYTES);
     if (text === before) return this.get(id);
     // Only a body is put together with what's on disk; a title, an icon or a look is one value, and the last one wins.
     const body = patch.doc !== undefined || patch.scene !== undefined || patch.board !== undefined || patch.database !== undefined;
@@ -1401,7 +1404,7 @@ export class Folders {
           if (!PAGE.test(rel)) continue;
           try {
             const path = resolve(folder.path, ...rel.split("/"));
-            if (fs.statSync(path).size > MAX_TEXT_BYTES) continue;
+            if (fs.statSync(path).size > MAX_NATIVE_BYTES) continue;
             const text = fs.readFileSync(path, "utf8");
             if (want.some((n) => text.includes(n))) found.push(rel);
           } catch {}
@@ -1461,7 +1464,7 @@ export class Folders {
       for (const [id, entry] of cache.files) {
         try {
           const st = statOrNull(this.at(id, false, ctx).full);
-          if (!st || !st.isFile() || st.size > MAX_TEXT_BYTES) continue;
+          if (!st || !st.isFile() || st.size > MAX_NATIVE_BYTES) continue;
           if (entry.mtime !== st.mtimeMs) {
             const n = this.get(id);
             entry.items = n.database ? databaseTasks({ id, title: n.local.pageTitle || n.title }, n.database) : [];
@@ -1603,13 +1606,13 @@ export function freeName(dir: string, name: string): string {
   throw new EtudeError(`too many files called "${name}"`, 409);
 }
 
-function editableBytes(path: string, st: fs.Stats) {
-  if (st.size > MAX_TEXT_BYTES) throw new EtudeError(`${basename(path)} is too big to edit here (5 MB at most)`, 413);
+function editableBytes(path: string, st: fs.Stats, maxBytes = MAX_TEXT_BYTES) {
+  if (st.size > maxBytes) throw new EtudeError(`${basename(path)} is too big to edit here (${Math.round(maxBytes / (1024 * 1024))} MB at most)`, 413);
   return fs.readFileSync(path);
 }
 
-function checkedText(text: string) {
-  if (Buffer.byteLength(text) > MAX_TEXT_BYTES) throw new EtudeError("that's too big for one file (5 MB at most)", 413);
+function checkedText(text: string, maxBytes = MAX_TEXT_BYTES) {
+  if (Buffer.byteLength(text) > maxBytes) throw new EtudeError(`that's too big for one file (${Math.round(maxBytes / (1024 * 1024))} MB at most)`, 413);
   return text;
 }
 

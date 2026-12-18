@@ -32,6 +32,28 @@ export function applyNotePatch(cur: Note, patch: CachePatch, nextDoc: NoteDoc | 
 // A single entry owns the snapshot and any deferred editor read. Never serialize a document on each keystroke.
 type Entry = { note: Note; readDoc?: () => NoteDoc };
 const CAPACITY = 32;
+type CacheKey = (id: string) => Note | undefined;
+const liveCaches = new Set<WeakRef<CacheKey>>();
+const invalidateEntry = new WeakMap<CacheKey, (id: string) => void>();
+
+/** Evict one or more notes from every live Notebook cache that currently holds them. */
+export function invalidateCachedNotes(ids: Iterable<string>) {
+  const list = Array.isArray(ids) ? ids : [...ids];
+  if (!list.length) return;
+  for (const ref of liveCaches) {
+    const key = ref.deref();
+    if (!key) {
+      liveCaches.delete(ref);
+      continue;
+    }
+    const evict = invalidateEntry.get(key);
+    if (evict) for (const id of list) evict(id);
+  }
+}
+
+export function invalidateCachedNote(id: string) {
+  invalidateCachedNotes([id]);
+}
 
 export function createNoteCache(clearBoard: (id: string, mode: "evict" | "discard") => void) {
   const entries = new Map<string, Entry>();
@@ -87,6 +109,12 @@ export function createNoteCache(clearBoard: (id: string, mode: "evict" | "discar
     clearBoard(id, mode);
     for (const key of entries.keys()) if (key.startsWith(`${id}/`)) drop(key);
   }
+
+  invalidateEntry.set(getCachedNote, (id: string) => {
+    if (entries.has(id)) drop(id);
+    for (const key of entries.keys()) if (key.startsWith(`${id}/`)) drop(key);
+  });
+  liveCaches.add(new WeakRef(getCachedNote));
 
   return { getCachedNote, cacheNote, patchCache, evictNote };
 }

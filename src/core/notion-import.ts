@@ -37,6 +37,7 @@ function plan(bytes: Uint8Array, rootTitle?: string, engine?: Etude) {
     const reason = {
       ambiguous: "Ambiguous row kept as a page", unresolved: "Unresolved or mixed relation kept as text",
       units: "Mixed units kept as text", missingFiles: "Missing attachments", emptyFile: "Skipped empty file", missingLink: "Missing link",
+      button: "Notion button actions are not included in Markdown & CSV exports",
     }[kind];
     messages.set(reason + ": " + detail, { kind, detail });
   };
@@ -165,6 +166,44 @@ function plan(bytes: Uint8Array, rootTitle?: string, engine?: Etude) {
     return { item, match };
   }
   const relations = connectRows(tables, (path, href, label) => target(path, href, label).match, warn);
+  const subitemParent = /^parent(?:[\s_-]+(?:item|task|page|issue|card|row|project))?s?$/i;
+  const subitemChild = /^sub(?:[\s_-]+(?:item|task|page|issue|card|row|project))?s?$/i;
+  const depBlocking = /^(?:blocking|blocks)$/i;
+  const depBlockedBy = /^blocked[\s_-]+by$/i;
+  for (const table of tables) {
+    const db = table.database;
+    const selfRels = db.properties.filter((p) => p.type === "relation" && (!p.databaseId || p.databaseId === "self") && p.inverseId);
+    if (!db.subitems) {
+      const parentProp = selfRels.find((p) => {
+        if (!subitemParent.test(p.name)) return false;
+        const childProp = selfRels.find((q) => q.id === p.inverseId && q.inverseId === p.id);
+        return !!childProp && subitemChild.test(childProp.name);
+      });
+      if (parentProp) {
+        const childProp = selfRels.find((q) => q.id === parentProp.inverseId)!;
+        if (db.rows.every((r) => !Array.isArray(r.props[parentProp.id]) || (r.props[parentProp.id] as string[]).length <= 1)) {
+          parentProp.limit = 1;
+        }
+        db.subitems = { enabled: true, parentPropertyId: parentProp.id, childPropertyId: childProp.id };
+      }
+    }
+    if (!db.dependencies) {
+      const blockingProp = selfRels.find((p) => {
+        if (!depBlocking.test(p.name)) return false;
+        const blockedProp = selfRels.find((q) => q.id === p.inverseId && q.inverseId === p.id);
+        return !!blockedProp && depBlockedBy.test(blockedProp.name);
+      });
+      if (blockingProp) {
+        const blockedProp = selfRels.find((q) => q.id === blockingProp.inverseId)!;
+        db.dependencies = {
+          enabled: true,
+          blockingPropertyId: blockingProp.id,
+          blockedByPropertyId: blockedProp.id,
+          shiftMode: "shift_overlapping",
+        };
+      }
+    }
+  }
   const titles = new Map<string, Entry | null>();
   for (const item of sources) {
     if (item.kind === "page" && !item.match) {

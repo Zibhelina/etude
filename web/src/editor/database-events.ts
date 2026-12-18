@@ -20,22 +20,29 @@ type Draft = {
   writing?: Promise<boolean>;
   unguard?: () => void;
   notice?: string | number;
+  refreshGen?: number;
 };
 const drafts = new Map<string, Draft>();
 export const DATABASE_CHANGED = "etude:database-changed";
+export const DATABASE_INVALIDATED = "etude:database-invalidated";
+const DEBOUNCED_PROP_TYPES = new Set(["title", "text", "number", "url", "email", "phone"]);
 
-function publish(d: Draft, next: Entry) {
-  d.current = next;
-  // The shared draft can outlive the last view while a write is pending or needs a retry.
-  if (next.saving || next.error) {
+function syncGuard(d: Draft) {
+  // The shared draft can outlive the last view while a write is pending, in flight, or needs a retry.
+  if (d.current.saving || d.current.error || d.writing) {
     d.unguard ??= guardLocalSave(
-      () => !!(d.current.saving || d.current.error),
-      (leaving) => (leaving && !d.current.saving ? Promise.resolve(false) : flush(d, leaving))
+      () => !!(d.current.saving || d.current.error || d.writing),
+      (leaving) => (leaving && !d.current.saving && !d.writing ? Promise.resolve(false) : flush(d, leaving))
     );
   } else {
     d.unguard?.();
     d.unguard = undefined;
   }
+}
+
+function publish(d: Draft, next: Entry) {
+  d.current = next;
+  syncGuard(d);
   if (d.notice !== undefined && !next.error) dismissRecovery(d);
   d.listeners.forEach((f) => f());
   window.dispatchEvent(new CustomEvent(DATABASE_CHANGED, { detail: next }));
@@ -53,7 +60,7 @@ function dismissRecovery(d: Draft) {
 
 function release(d: Draft) {
   if (d.listeners.size || drafts.get(d.saved.id) !== d) return;
-  if (!d.current.saving && !d.current.error) drafts.delete(d.saved.id);
+  if (!d.current.saving && !d.current.error && !d.writing) drafts.delete(d.saved.id);
   // A deleted note cannot mount its editor again to show the recovery controls.
   if (d.current.missing && d.current.error && !d.current.recovering && d.notice === undefined) {
     const buttons = recoveryActions(d, d.current).map(({ label, onClick }) =>
@@ -67,7 +74,8 @@ function release(d: Draft) {
 
 async function write(id: string, patch: Parameters<typeof api.updateNote>[1], leaving: boolean) {
   // Browsers cap outstanding keepalive payloads at 64 KiB across the whole page.
-  if (leaving && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56000) {
+  // Local/WASM mode has no HTTP server; keepalive raw fetches bypass the worker client contract.
+  if (leaving && !isLocal() && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56000) {
     const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", "/api/notes/" + encodeURIComponent(id), patch, {
       keepalive: true,
     });
@@ -75,6 +83,177 @@ async function write(id: string, patch: Parameters<typeof api.updateNote>[1], le
     return data as Note;
   }
   return api.updateNote(id, patch);
+}
+
+function sameCellValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, i) => v === b[i]);
+  }
+  return false;
+}
+
+function hasStructuralOrRelationDelta(saved: DatabaseDoc | undefined, next: DatabaseDoc): boolean {
+  if (!saved) return true;
+  if (saved.properties !== next.properties) return true;
+  if (next.rows.length < saved.rows.length || next.rows.length > saved.rows.length + 1) return true;
+  const relationIds: string[] = [];
+  for (const p of next.properties) {
+    if (p.type === "relation") relationIds.push(p.id);
+  }
+  if (!relationIds.length) return false;
+  for (let i = 0; i < saved.rows.length; i++) {
+    const a = saved.rows[i];
+    const b = next.rows[i];
+    if (a === b) continue;
+    if (a.id !== b.id || a.archived !== b.archived) return true;
+    for (const id of relationIds) {
+      if (!sameCellValue(a.props[id], b.props[id])) return true;
+    }
+  }
+  if (next.rows.length > saved.rows.length) {
+    const added = next.rows[saved.rows.length];
+    for (const id of relationIds) {
+      const value = added.props[id];
+      if (Array.isArray(value) ? value.length > 0 : value != null) return true;
+    }
+  }
+  return false;
+}
+
+function isSingleNewTextRow(before: DatabaseDoc, after: DatabaseDoc): boolean {
+  if (after.rows.length !== before.rows.length + 1) return false;
+  for (let i = 0; i < before.rows.length; i++) {
+    if (before.rows[i] !== after.rows[i]) return false;
+  }
+  const added = after.rows[before.rows.length];
+  if (added.archived || added.icon != null || added.cover != null) return false;
+  const propsById = new Map(after.properties.map((p) => [p.id, p]));
+  for (const [key, value] of Object.entries(added.props)) {
+    if (value == null || value === "" || (Array.isArray(value) && value.length === 0)) continue;
+    const prop = propsById.get(key);
+    if (!prop) return false;
+    if (DEBOUNCED_PROP_TYPES.has(prop.type)) continue;
+    // addRow() seeds status properties with their default first option.
+    if (prop.type === "status" && value === prop.options?.[0]?.id) continue;
+    return false;
+  }
+  return true;
+}
+
+function isTextOnlyDatabaseEdit(before: DatabaseDoc | undefined, after: DatabaseDoc): boolean {
+  if (!before) return false;
+  if (
+    before.properties !== after.properties ||
+    before.views !== after.views ||
+    before.templates !== after.templates ||
+    before.activeViewId !== after.activeViewId ||
+    before.locked !== after.locked
+  ) {
+    return false;
+  }
+  if (before.description !== after.description) {
+    return before.rows === after.rows && before.nextUniqueId === after.nextUniqueId;
+  }
+  if (after.rows.length !== before.rows.length) {
+    return isSingleNewTextRow(before, after);
+  }
+  if (before.nextUniqueId !== after.nextUniqueId || before.rows === after.rows) return false;
+  let changedIndex = -1;
+  for (let i = 0; i < before.rows.length; i++) {
+    if (before.rows[i] === after.rows[i]) continue;
+    if (changedIndex !== -1) return false;
+    changedIndex = i;
+  }
+  if (changedIndex === -1) return false;
+  const a = before.rows[changedIndex];
+  const b = after.rows[changedIndex];
+  if (
+    a.id !== b.id ||
+    a.archived !== b.archived ||
+    a.order !== b.order ||
+    a.icon !== b.icon ||
+    a.cover !== b.cover ||
+    a.uniqueId !== b.uniqueId
+  ) {
+    return false;
+  }
+  const types = new Map(after.properties.map((p) => [p.id, p.type]));
+  let diffProps = 0;
+  const keys = new Set([...Object.keys(a.props), ...Object.keys(b.props)]);
+  for (const key of keys) {
+    if (sameCellValue(a.props[key], b.props[key])) continue;
+    diffProps++;
+    const type = types.get(key);
+    if (!type || !DEBOUNCED_PROP_TYPES.has(type)) return false;
+  }
+  if (a.doc !== b.doc) return diffProps === 0;
+  return diffProps > 0;
+}
+
+function shouldDebounceChange(
+  d: Draft,
+  patch: Partial<Note> & { database?: DatabaseDoc },
+  options?: { immediate?: boolean },
+): boolean {
+  if (options?.immediate === true) return false;
+  if (options?.immediate === false) return true;
+  if (patch.database !== undefined) {
+    if (patch.icon !== undefined || patch.look !== undefined) return false;
+    if (hasStructuralOrRelationDelta(d.saved.database, patch.database)) return false;
+    return isTextOnlyDatabaseEdit(d.current.note.database, patch.database);
+  }
+  const hasTitleText = patch.title !== undefined || patch.local?.pageTitle !== d.current.note.local?.pageTitle;
+  const hasDiscreteMeta = patch.icon !== undefined || patch.look !== undefined;
+  return hasTitleText && !hasDiscreteMeta;
+}
+
+function pairedRelationTargets(db: DatabaseDoc | undefined, ownerId: string): string[] {
+  if (!db) return [];
+  const targets: string[] = [];
+  for (const p of db.properties) {
+    if (p.type === "relation" && p.inverseId && p.databaseId && p.databaseId !== "self" && p.databaseId !== ownerId) {
+      targets.push(p.databaseId);
+    }
+  }
+  return targets;
+}
+
+function notifyMirroredInvalidation(ids: Iterable<string>) {
+  const list = [...new Set(ids)];
+  if (!list.length) return;
+  window.dispatchEvent(new CustomEvent(DATABASE_INVALIDATED, { detail: { ids: list } }));
+}
+
+async function refreshMirroredDrafts(ids: Iterable<string>) {
+  const tasks: Promise<void>[] = [];
+  for (const targetId of new Set(ids)) {
+    const target = drafts.get(targetId);
+    if (!target || target.current.saving || target.current.error || target.writing) continue;
+    const gen = (target.refreshGen ?? 0) + 1;
+    target.refreshGen = gen;
+    tasks.push((async () => {
+      try {
+        const fresh = await api.note(targetId);
+        if (
+          drafts.get(targetId) !== target ||
+          target.refreshGen !== gen ||
+          target.current.saving ||
+          target.current.error ||
+          target.writing
+        ) return;
+        if (fresh.archived || !fresh.database) return;
+        if (
+          fresh.updated === target.saved.updated &&
+          JSON.stringify(fresh.database) === JSON.stringify(target.saved.database)
+        ) return;
+        receive(target, fresh, true);
+      } catch {
+        /* Retry on the mirrored database's next poll or reopen. */
+      }
+    })());
+  }
+  if (tasks.length) await Promise.all(tasks);
 }
 
 function metadata(before: Note, after: Note) {
@@ -92,6 +271,7 @@ async function flush(d: Draft, leaving = false) {
   if (d.current.error) publish(d, { note: d.current.note, revision: d.current.revision, saving: true });
   if (!d.current.saving) return true;
   d.writing = (async () => {
+    const pendingRefreshes = new Set<string>();
     try {
       while (d.current.saving) {
         const { note, revision } = d.current;
@@ -108,6 +288,12 @@ async function flush(d: Draft, leaving = false) {
           leaving
         );
         if (fresh.archived || !fresh.database) throw new ApiError(t("notes.database.unavailable"), 404);
+        const mirroredTargets = body
+          ? [
+              ...pairedRelationTargets(old.database, note.id),
+              ...pairedRelationTargets(fresh.database, note.id),
+            ]
+          : [];
         const pending = d.current.note;
         const dirty = pending.database !== note.database;
         // A metadata write can succeed against a different body. Its revision cannot authorize our queued rows.
@@ -123,6 +309,15 @@ async function flush(d: Draft, leaving = false) {
             ...(dirty && { database: pending.database }),
             ...(pending.local !== note.local && { local: pending.local }),
           } });
+        }
+        if (mirroredTargets.length) {
+          notifyMirroredInvalidation(mirroredTargets);
+          for (const targetId of mirroredTargets) pendingRefreshes.add(targetId);
+        }
+        if (!d.current.saving && !leaving && pendingRefreshes.size) {
+          const targets = [...pendingRefreshes];
+          pendingRefreshes.clear();
+          await refreshMirroredDrafts(targets);
         }
       }
       return true;
@@ -142,10 +337,22 @@ async function flush(d: Draft, leaving = false) {
       return false;
     } finally {
       d.writing = undefined;
+      syncGuard(d);
       release(d);
     }
   })();
+  syncGuard(d);
   return d.writing;
+}
+
+export function flushDatabaseDraft(id: string, leaving = false): Promise<boolean> {
+  const d = drafts.get(id);
+  if (!d) return Promise.resolve(true);
+  return flush(d, leaving);
+}
+
+export function flushAllDatabaseDrafts(leaving = false): Promise<boolean[]> {
+  return Promise.all([...drafts.values()].map((d) => flush(d, leaving)));
 }
 function discard(d: Draft, entry: Entry) {
   if (d.current !== entry || !entry.missing || !entry.error || d.writing) return;
@@ -182,18 +389,18 @@ export function useDatabaseDraft(initial: Note, active = true) {
   useEffect(() => {
     drafts.set(id, d);
     dismissRecovery(d);
-    const save = () => {
+    const saveLeaving = () => {
       if (d.current.saving) void flush(d, true);
     };
-    const visibility = () => { if (document.hidden) save(); };
+    const visibility = () => { if (document.hidden) saveLeaving(); };
     document.addEventListener("visibilitychange", visibility);
-    if (!isLocal()) window.addEventListener("beforeunload", save);
-    window.addEventListener("pagehide", save);
+    if (!isLocal()) window.addEventListener("beforeunload", saveLeaving);
+    window.addEventListener("pagehide", saveLeaving);
     return () => {
       document.removeEventListener("visibilitychange", visibility);
-      window.removeEventListener("beforeunload", save);
-      window.removeEventListener("pagehide", save);
-      save();
+      window.removeEventListener("beforeunload", saveLeaving);
+      window.removeEventListener("pagehide", saveLeaving);
+      if (d.current.saving) void flush(d, false);
       queueMicrotask(() => release(d));
     };
   }, [id, d]);
@@ -230,12 +437,16 @@ export function useDatabaseDraft(initial: Note, active = true) {
       window.removeEventListener("focus", check);
     };
   }, [id, d, visible]);
-  const change = (patch: Partial<Note> & { database?: DatabaseDoc }) => {
+  const change = (patch: Partial<Note> & { database?: DatabaseDoc }, options?: { immediate?: boolean }) => {
     const current = d.current;
     if (current.missing) return;
+    const debounce = shouldDebounceChange(d, patch, options);
     publish(d, { note: { ...current.note, ...patch }, saving: true, revision: current.revision + 1 });
     window.clearTimeout(d.timer);
-    if (!d.writing) d.timer = window.setTimeout(() => void flush(d), 180);
+    if (!d.writing) {
+      if (debounce) d.timer = window.setTimeout(() => void flush(d), 180);
+      else void flush(d);
+    }
   };
   // Pending edits and recovery controls must never wait on a source read.
   const present = visible && (ready || !!snapshot.saving || !!snapshot.error);
@@ -248,6 +459,7 @@ export function useDatabaseDraft(initial: Note, active = true) {
     change,
     latest: () => d.current.note,
     flush: () => flush(d),
+    receiveNote: (note: Note) => receive(d, note, true),
     reload: async () => {
       // A retry also replaces the entry, even when it keeps the same edit revision.
       if (snapshot !== d.current || d.writing || snapshot.saving || snapshot.missing) return;

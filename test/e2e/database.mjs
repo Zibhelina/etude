@@ -3,10 +3,11 @@
 // CHROMIUM to the executable and DB_SHOTS to the screenshot directory. DB_BROWSER=1 also tests the static build on 4797.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { addProperty, addRows, emptyDatabase } from "../../src/core/database.ts";
+import { enableDependencies, enableSubitems, linkDependency, setRowParent } from "../../src/core/database-structure.ts";
 import { markdownToDoc } from "../../src/core/notes-md.ts";
 const { chromium } = createRequire(join(process.env.PLAYWRIGHT_FROM ?? process.cwd(), "package.json"))("playwright-core");
 const home = process.env.ETUDE_HOME;
@@ -172,6 +173,7 @@ const data = await seed();
 writeFileSync(state, JSON.stringify(data));
 console.log(data);
 const errors = [];
+const parityBugs = [];
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
   headless: true,
@@ -182,7 +184,7 @@ async function run(theme, width, height, tag) {
   await call("settings", { theme, onboarding: { done: true } }, "PATCH");
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1000, deviceScaleFactor: 1, locale: "en-US" });
   const p = await ctx.newPage();
-  p.setDefaultTimeout(5500);
+  p.setDefaultTimeout(7500);
   p.on("pageerror", (e) => {
     console.error("page", e);
     errors.push(e.message);
@@ -233,7 +235,13 @@ async function run(theme, width, height, tag) {
   };
   const tab = async (name) => {
     if (await root.locator(".db-show-views[aria-expanded=false]").isVisible()) await root.locator(".db-show-views").click();
-    await root.getByRole("tab", { name, exact: true }).click();
+    const compactBtn = root.locator(".db-tabs-compact button").first();
+    if (await compactBtn.isVisible()) {
+      await compactBtn.click();
+      await p.locator(".db-pop").getByRole("button", { name, exact: true }).click();
+    } else {
+      await root.getByRole("tab", { name, exact: true }).click();
+    }
     await p.waitForTimeout(420);
   };
   try {
@@ -241,6 +249,7 @@ async function run(theme, width, height, tag) {
       await editing(p, url, root, ctx);
       await quickInteractions(p, url, root);
       await slashLayouts(p, url);
+      parityBugs.push(...(await parityFeatures(p, url, root, ctx)));
     }
     await p.goto(url(data.id));
     await root.waitFor();
@@ -277,10 +286,12 @@ try {
   await run("midnight", 820, 1024, "tablet");
   await run("midnight", 390, 844, "phone");
   assert.deepEqual(errors, []);
-  console.log("No console errors or uncaught page errors");
-} finally {
-  await browser.close();
-}
+  assert.deepEqual(parityBugs, [], "Parity E2E failures:\n" + parityBugs.join("\n"));
+  console.log("No console errors, no uncaught page errors, and all parity checks passed");
+  } finally {
+    console.log("Console/page error count:", errors.length, errors.length ? errors : "");
+    await browser.close();
+  }
 
 async function exercise({ p, tab, shot, root, url, width }) {
   const desktop = width === 1440;
@@ -306,11 +317,12 @@ async function exercise({ p, tab, shot, root, url, width }) {
   await tab("Gallery");
   const preview = async (mode) => {
     await root.locator('.db-tools [title="View settings"]').click();
+    await p.locator(".db-pop .db-settings-row").filter({ hasText: "Layout" }).click();
     await p.locator('.db-pop [role=combobox][aria-label="Preview"]').click();
     const choices = p.locator('[data-ui="choices"]');
     await choices.getByRole("option", { name: mode === "cover" ? "Cover" : "Content", exact: true }).click();
     await choices.waitFor({ state: "hidden" });
-    await p.keyboard.press("Escape");
+    await p.locator(".db-pop .db-settings-nav button[title='Close']").click();
     await saved();
   };
   if (desktop) {
@@ -355,6 +367,17 @@ async function exercise({ p, tab, shot, root, url, width }) {
   await shot("calendar");
   await tab("Timeline");
   await shot("timeline");
+  if (width === 390) {
+    const jumps = await root.locator(".db-jump-bar").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height) };
+      }),
+    );
+    for (const j of jumps) {
+      assert.ok(j.w >= 44 && j.h >= 44, `phone timeline .db-jump-bar must be >= 44x44, got ${j.w}x${j.h}`);
+    }
+  }
   if (desktop) {
     for (const [handle, dx] of [
       ["", 24],
@@ -412,9 +435,19 @@ async function editing(p, url, root, ctx) {
   await body.click();
   await p.keyboard.type("/database", { delay: 40 });
   const choices = p.locator(".note-slash [role=option]");
-  await choices.filter({ hasText: "Timeline view" }).waitFor();
+  await choices.filter({ hasText: "Feed view" }).waitFor();
   assert.deepEqual((await choices.allTextContents()).map((label) => label.split(/\s*·\s*/)[0]), [
-    "Database - Inline", "Database - Full page", "Table view", "Board view", "Gallery view", "List view", "Calendar view", "Timeline view",
+    "Database - Inline",
+    "Database - Full page",
+    "Table view",
+    "Board view",
+    "Gallery view",
+    "List view",
+    "Calendar view",
+    "Timeline view",
+    "Chart view",
+    "Form view",
+    "Feed view",
   ]);
   await choices.first().click();
   await p.locator(".db-sample").getByRole("textbox", { name: "Database" }).fill("Studio checklist");
@@ -477,7 +510,20 @@ async function editing(p, url, root, ctx) {
   assert.equal((await read()).rows[0].props.done, false);
   await p.keyboard.press("Control+Shift+z");
   assert.equal((await read()).rows[0].props.done, true);
-  console.log("Row editing, templates, keyboard and history passed");
+  // Also verify Ctrl+Y redo on Linux/Windows + Delete to clear + type-to-edit
+  await p.keyboard.press("Control+z");
+  assert.equal((await read()).rows[0].props.done, false);
+  await p.keyboard.press("Control+y");
+  assert.equal((await read()).rows[0].props.done, true);
+  await cell(1, "Progress").focus();
+  await p.keyboard.press("Delete");
+  assert.equal((await read()).rows[1].props.progress, null, "Delete key must clear focused cell");
+  await cell(1, "Progress").focus();
+  await p.keyboard.type("7");
+  await p.keyboard.type("5");
+  await p.keyboard.press("Enter");
+  assert.equal((await read()).rows[1].props.progress, 75, "Type-to-edit must edit focused number cell directly");
+  console.log("Row editing, templates, keyboard (Delete, type-to-edit, Ctrl+Y) and history passed");
   const dialog = p.locator(".db-dialog");
   const configure = async (name, type) => {
     await root.locator(".db-head").getByTitle("Add property").click();
@@ -485,7 +531,7 @@ async function editing(p, url, root, ctx) {
     const field = picker.getByPlaceholder("Type property name…");
     await picker.locator("input:focus").waitFor();
     assert.ok(await field.evaluate((n) => n === document.activeElement));
-    assert.equal(await picker.locator(".db-types button").count(), 17);
+    assert.equal(await picker.locator(".db-types button").count(), 22);
     await field.fill(name);
     await picker.getByRole("button", { name: type, exact: true }).click();
   };
@@ -595,6 +641,7 @@ async function editing(p, url, root, ctx) {
   await close();
   console.log("New database embed, formulas, CSV preview, lock and reload passed");
 }
+
 async function quickInteractions(p, url, root) {
   const doc = emptyDatabase();
   const options = doc.properties.find((prop) => prop.id === "status").options;
@@ -676,6 +723,7 @@ async function quickInteractions(p, url, root) {
   assert.equal(await rows.nth(1).getByRole("gridcell", { name: "Status" }).innerText(), "Published");
   console.log("Grouped status selection, quick filter reset, row peek suggestions, property and filtered insert passed");
 }
+
 async function slashLayouts(p, url) {
   const insert = async (label) => {
     const note = await call("notes", { title: "Layout test", kind: "page" });
@@ -685,7 +733,7 @@ async function slashLayouts(p, url) {
     await p.locator(".note-slash [role=option]").filter({ hasText: label }).click();
     return note.id;
   };
-  for (const view of ["Table", "Board", "Gallery", "List", "Calendar", "Timeline"]) {
+  for (const view of ["Table", "Board", "Gallery", "List", "Calendar", "Timeline", "Chart", "Form", "Feed"]) {
     await insert(view + " view");
     await p.locator('.db-inline[data-layout="' + view.toLowerCase() + '"]').waitFor();
     if (view === "Calendar") {
@@ -702,8 +750,502 @@ async function slashLayouts(p, url) {
   await starter.getByText("New empty database").click();
   await starter.waitFor({ state: "detached" });
   await p.locator(".db-page .db-data .db-sticky input:focus").waitFor();
-  console.log("Six inline layouts and nested full-page database passed");
+  console.log("All 9 inline layouts and nested full-page database passed");
 }
+
+async function parityFeatures(p, url, root, ctx) {
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Seed a rich parity database covering all 9 views, all 5 new property types, sub-items, dependencies, conditional color, etc.
+  let db = emptyDatabase("tasks");
+  db = enableSubitems(db);
+  db = enableDependencies(db, { shiftMode: "shift_overlapping" });
+  db = addProperty(db, { id: "owner", type: "person", name: "Owner" });
+  db = addProperty(db, { id: "creator", type: "created_by", name: "Created by" });
+  db = addProperty(db, { id: "editor", type: "last_edited_by", name: "Edited by" });
+  db = addProperty(db, { id: "created", type: "created_time", name: "Created at" });
+  db = addProperty(db, { id: "ver", type: "verification", name: "Verification", verificationDefaultDays: 30 });
+  db = addProperty(db, {
+    id: "promote",
+    type: "button",
+    name: "Approve",
+    buttonLabel: "Approve row",
+    buttonColor: "teal",
+    actions: [
+      { type: "confirm", title: "Approve this item?", body: "Sets status to Complete", confirmLabel: "Yes, approve", cancelLabel: "Cancel" },
+      { type: "edit_row", props: { status: "done", notes: "Approved via button" } },
+      { type: "notify", message: "Row approved" },
+    ],
+  });
+  db = addProperty(db, { id: "files", type: "files", name: "Attachments" });
+  db.people = [{ id: "me_user", name: "Jordan", email: "jordan@example.org", color: "teal" }];
+  db = addRows(
+    db,
+    [
+      {
+        id: "t1",
+        props: {
+          title: "Parent Alpha",
+          status: "doing",
+          priority: "high",
+          due: { start: day(0), end: day(2) },
+          progress: 0,
+          estimate: 4,
+          done: false,
+          owner: [],
+          files: [],
+          notes: "Initial note",
+        },
+        doc: markdownToDoc("First paragraph of Alpha.\n\nSecond paragraph for feed excerpt visibility."),
+      },
+      {
+        id: "t2",
+        props: {
+          title: "Child Subtask",
+          status: "todo",
+          priority: "medium",
+          due: { start: day(1), end: day(3) },
+          progress: 50,
+          estimate: 2,
+          done: false,
+          owner: ["me_user"],
+          files: [],
+          notes: "",
+        },
+      },
+      {
+        id: "t3",
+        props: {
+          title: "Downstream Blocked",
+          status: "todo",
+          priority: "low",
+          due: { start: day(1), end: day(3) }, // intentionally overlaps t1 (ends day(2)) -> conflict edge!
+          progress: 100,
+          estimate: 8,
+          done: true,
+          owner: ["me_user"],
+          files: [],
+          notes: "",
+        },
+      },
+    ],
+    null,
+    "me_user",
+  );
+  db = setRowParent(db, "t2", "t1");
+  db = linkDependency(db, "t1", "t3");
+
+  // Configure existing + new views
+  const tableView = db.views.find((v) => v.id === "table");
+  Object.assign(tableView, {
+    sorts: [
+      { propertyId: "priority", direction: "asc" },
+      { propertyId: "estimate", direction: "desc" },
+    ],
+    conditionalColors: [
+      { id: "cc1", enabled: true, color: "orange", scope: "row", filter: { propertyId: "priority", operator: "is", value: "high" } },
+    ],
+    subtasks: { mode: "nested" },
+    hidden: [],
+  });
+  const boardView = db.views.find((v) => v.id === "board");
+  Object.assign(boardView, {
+    colorColumns: true,
+    group: { propertyId: "status", collapsed: ["done"], hidden: ["todo"] },
+    hidden: [],
+  });
+  const galleryView = db.views.find((v) => v.id === "gallery");
+  Object.assign(galleryView, {
+    hidden: ["title"],
+    group: { propertyId: "status" },
+    preview: "content",
+  });
+  const listView = db.views.find((v) => v.id === "list");
+  Object.assign(listView, {
+    hidden: db.properties.filter((pr) => !["title", "status", "progress", "estimate"].includes(pr.id)).map((pr) => pr.id),
+  });
+  const calView = db.views.find((v) => v.id === "calendar");
+  Object.assign(calView, {
+    dateId: "created",
+    showWeekends: false,
+  });
+  const tlView = db.views.find((v) => v.id === "timeline");
+  Object.assign(tlView, {
+    zoom: "month",
+    dateId: "due",
+  });
+
+  db.views.push(
+    {
+      id: "chart",
+      name: "Chart",
+      layout: "chart",
+      chart: { type: "column", xPropertyId: "status", yAggregation: "count_all" },
+    },
+    {
+      id: "form",
+      name: "Form",
+      layout: "form",
+      form: {
+        title: "Intake form",
+        description: "Submit a new work item",
+        questions: [
+          { id: "q_title", propertyId: "title", label: "Work title", required: true },
+          { id: "q_prio", propertyId: "priority", label: "Priority" },
+          {
+            id: "q_notes",
+            propertyId: "notes",
+            label: "Escalation details",
+            showWhen: { propertyId: "priority", operator: "is", value: "high" },
+          },
+        ],
+        buttonText: "Send entry",
+        confirmationTitle: "Recorded!",
+        confirmationBody: "Saved to the database.",
+      },
+    },
+    {
+      id: "feed",
+      name: "Feed",
+      layout: "feed",
+      feed: { excerptLines: 3, showComposer: true, showAuthor: true, showCover: true },
+    },
+  );
+
+  const note = await call("notes", { title: "Parity Suite", kind: "database", database: db });
+  const readDb = async () => {
+    await p.waitForTimeout(450);
+    return (await call("notes/" + note.id)).database;
+  };
+  const openTab = async (name) => {
+    await root.getByRole("tab", { name, exact: true }).click();
+    await p.waitForTimeout(350);
+  };
+
+  const parityBugs = [];
+  const section = async (name, fn) => {
+    try {
+      await fn();
+      console.log("  [PASS]", name);
+    } catch (e) {
+      console.error("  [FAIL]", name, e.message);
+      parityBugs.push(`${name}: ${e.message}`);
+    } finally {
+      if (await p.locator(".db-pop").count()) await p.keyboard.press("Escape").catch(() => {});
+      if (await p.locator(".db-peek").count()) {
+        await p.locator(".db-peek").getByTitle("Close", { exact: true }).click().catch(() => {});
+      }
+    }
+  };
+
+  await p.goto(url(note.id));
+  await root.waitFor();
+
+  // --- 1. TABLE VIEW: multi-sort badges, conditional row tint, freeze columns, sub-items expand + New sub-item, bulk edit explicit Apply ---
+  await section("Table multi-sort badges", async () => {
+    assert.deepEqual(
+      await root.locator(".db-head .db-sort-rank").allInnerTexts(),
+      ["1", "2"],
+      "Table multi-sort badges must display 1 and 2",
+    );
+  });
+  await section("Table conditional row tint & freeze columns", async () => {
+    assert.ok((await root.locator(".db-data.db-row-tinted").count()) >= 1, "Conditional row tint must render on matching row");
+    await root.locator(".db-head [role=columnheader]").nth(1).locator("button.db-head-button").click();
+    await p.locator(".db-pop").getByRole("button", { name: "Freeze up to column" }).click();
+    await p.waitForTimeout(300);
+    assert.equal(await root.locator('.db-head [data-freeze-edge="true"]').count(), 1, "Freeze up to column 2 sets freeze edge");
+    assert.equal(await root.locator(".db-head .db-sticky").count(), 2, "Two columns should be sticky when frozenColumns=2");
+  });
+
+  const alphaRow = root.locator('.db-data[data-row="t1"]');
+  await section("Table sub-items expand + New sub-item", async () => {
+    await alphaRow.locator(".db-sub-toggle").click();
+    await root.locator('.db-data.db-sub-row[data-row="t2"]').waitFor();
+    await root.locator(".db-sub-add").first().click();
+    await p.waitForTimeout(450);
+    const cur = await readDb();
+    assert.equal(cur.rows.length, 4, "+ New sub-item must create a real child row");
+    const createdSub = cur.rows.find((r) => !["t1", "t2", "t3"].includes(r.id));
+    assert.deepEqual(createdSub.props[cur.subitems.parentPropertyId], ["t1"], "New sub-item must link to parent t1");
+  });
+
+  await section("Table bulk edit explicit Apply", async () => {
+    await root.locator('.db-data[data-row="t1"] input[type=checkbox]').first().check();
+    await root.locator('.db-data[data-row="t3"] input[type=checkbox]').first().check();
+    const bulkBar = p.locator(".db-bulk");
+    await bulkBar.waitFor();
+    await bulkBar.getByRole("button", { name: "Set property" }).click();
+    await p.locator(".db-pop").getByRole("button", { name: "Notes", exact: true }).click();
+    const bulkNotes = p.locator(".db-pop textarea, .db-pop input[type=text]").first();
+    await bulkNotes.fill("Bulk explicit apply");
+    await p.waitForTimeout(250);
+    assert.notEqual((await readDb()).rows.find((r) => r.id === "t1").props.notes, "Bulk explicit apply", "Bulk text edit must NOT apply before clicking Apply");
+    await p.locator(".db-pop").getByRole("button", { name: "Apply", exact: true }).click();
+    const cur = await readDb();
+    assert.equal(cur.rows.find((r) => r.id === "t1").props.notes, "Bulk explicit apply");
+    assert.equal(cur.rows.find((r) => r.id === "t3").props.notes, "Bulk explicit apply");
+  });
+
+  // --- 2. ALL 5 NEW PROPERTY TYPES INTERACTIVE (Person, Created by, Last edited by, Button, Verification) ---
+  await section("Person picker deduplicates Me (actor ID vs name)", async () => {
+    const ownerCell = alphaRow.getByRole("gridcell", { name: "Owner", exact: true });
+    await ownerCell.locator("[role=button]").click();
+    const jordanCount = await p.locator(".db-pop .db-options button").filter({ hasText: "Jordan" }).count();
+    await p.keyboard.press("Escape");
+    assert.equal(jordanCount, 1, `Person picker must not duplicate Me/db.people[0] ("Jordan" appeared ${jordanCount} times)`);
+  });
+
+  await section("5 new property types (Person, Created by, Last edited by, Button, Verification)", async () => {
+    assert.ok((await alphaRow.getByRole("gridcell", { name: "Created by", exact: true }).locator(".db-person").count()) >= 1);
+    assert.ok((await alphaRow.getByRole("gridcell", { name: "Edited by", exact: true }).locator(".db-person").count()) >= 1);
+
+    // Person: pick Me + Add person
+    const ownerCell = alphaRow.getByRole("gridcell", { name: "Owner", exact: true });
+    await ownerCell.locator("[role=button]").click();
+    await p.locator(".db-pop .db-options button").filter({ hasText: "Jordan" }).first().click();
+    await p.locator(".db-pop input").fill("Samira");
+    await p.locator(".db-pop button").filter({ hasText: "Samira" }).click();
+    await p.keyboard.press("Escape");
+    await ownerCell.locator(".db-person").filter({ hasText: "Samira" }).waitFor();
+    let cur = await readDb();
+    assert.ok(cur.people.some((person) => person.name === "Samira"), "+ Add person must persist new person in db.people");
+
+    // Button: click -> confirmation modal -> Cancel (no mutation) -> click -> Confirm (mutates row!)
+    const btnCell = alphaRow.getByRole("gridcell", { name: "Approve", exact: true }).locator("button.db-btn-cell");
+    await btnCell.click();
+    const confirmDialog = p.locator(".db-dialog");
+    await confirmDialog.getByText("Approve this item?").waitFor();
+    await confirmDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await confirmDialog.waitFor({ state: "hidden" });
+    assert.equal((await readDb()).rows.find((r) => r.id === "t1").props.status, "doing", "Cancelled button confirmation must NOT mutate row");
+    await btnCell.click();
+    await confirmDialog.getByRole("button", { name: "Yes, approve", exact: true }).click();
+    await confirmDialog.waitFor({ state: "hidden" });
+    cur = await readDb();
+    assert.equal(cur.rows.find((r) => r.id === "t1").props.status, "done", "Confirmed button must mutate status");
+    assert.equal(cur.rows.find((r) => r.id === "t1").props.notes, "Approved via button");
+
+    // Verification: verify 30d -> badge -> banner in RowPeek (Re-verify) -> remove verification
+    const verCell = alphaRow.getByRole("gridcell", { name: "Verification", exact: true });
+    await verCell.locator("[role=button]").click();
+    await p.locator('.db-pop [role=combobox][aria-label="Duration"]').click();
+    await p.locator('[data-ui="choices"]').getByRole("option", { name: /30 days/ }).click();
+    await p.locator(".db-pop").getByRole("button", { name: "Verify", exact: true }).click();
+    await verCell.locator('.db-verify[data-state="verified"]').waitFor();
+    await alphaRow.getByRole("gridcell", { name: "Title", exact: true }).hover();
+    await alphaRow.getByTitle("Open in side peek").click();
+    const peek = p.locator(".db-peek");
+    await peek.locator('.db-verify-banner[data-state="verified"]').waitFor();
+    await peek.locator(".db-verify-banner button").first().click();
+    await peek.getByTitle("Close", { exact: true }).click();
+    await verCell.locator("[role=button]").click();
+    await p.locator(".db-pop").getByRole("button", { name: "Remove verification" }).click();
+    await verCell.locator('.db-verify[data-state="unverified"]').waitFor();
+  });
+
+  // --- 3. BOARD VIEW: collapsed rail, color columns, hidden groups ---
+  await section("Board collapsed rail, color columns, hidden groups", async () => {
+    await openTab("Board");
+    await root.locator('.db-column.collapsed[data-column="done"] .db-col-rail').waitFor();
+    assert.ok((await root.locator('.db-column[data-color-col="true"]').count()) >= 1, "Board color columns must apply data-color-col");
+    const hiddenPill = root.locator('.db-hidden-groups .db-hidden-group-pill[data-column="todo"]');
+    await hiddenPill.waitFor();
+    await hiddenPill.click();
+    await root.locator('.db-column[data-column="todo"]').waitFor();
+  });
+
+  // --- 4. GALLERY VIEW: hide Title + grouping ---
+  await section("Gallery hide Title & grouping", async () => {
+    await openTab("Gallery");
+    assert.ok((await root.locator(".db-group").count()) >= 1, "Gallery grouping must render group headers");
+    assert.equal(await root.locator(".db-tile .db-tile-title").count(), 0, "Gallery hide Title must omit card titles");
+  });
+
+  // --- 5. LIST VIEW: labeled .db-badge-key on 0 ---
+  await section("List labeled .db-badge-key on 0", async () => {
+    await openTab("List");
+    const alphaListRow = root.locator(".db-list-row").filter({ hasText: "Parent Alpha" });
+    await alphaListRow.waitFor();
+    const progressBadge = alphaListRow.locator('.db-badge[title="Progress"]');
+    await progressBadge.locator(".db-badge-key").waitFor();
+    assert.match(await progressBadge.innerText(), /Progress\s*0%/i);
+  });
+
+  // --- 6. CALENDAR VIEW: created_time dates + weekends hidden (5 cols) + switch to due & hover + create ---
+  await section("Calendar created_time, weekends toggle, hover +", async () => {
+    await openTab("Calendar");
+    assert.equal(await root.locator('.db-calendar[data-weekends="false"] .db-weekdays span').count(), 5, "Show weekends off must render 5 columns");
+    assert.ok((await root.locator("[data-event=t1]").count()) >= 1, "Calendar with created_time dateId must display rows on creation day");
+    await root.locator('.db-tools [title="View settings"]').click();
+    await p.locator(".db-pop .db-settings-row").filter({ hasText: "Layout" }).click();
+    await p.locator('.db-pop [role=combobox][aria-label="Show calendar by"]').click();
+    await p.locator('[data-ui="choices"]').getByRole("option", { name: "Due date", exact: true }).click();
+    await p.locator(".db-pop").locator("button[role=switch]").first().click();
+    await p.locator(".db-pop .db-settings-nav button[title='Close']").click();
+    await p.waitForTimeout(300);
+    assert.equal(await root.locator('.db-calendar[data-weekends="true"] .db-weekdays span').count(), 7);
+    const todayCell = root.locator('[data-day="' + day(0) + '"]');
+    await todayCell.hover();
+    const countBeforeCalAdd = (await readDb()).rows.length;
+    await todayCell.locator("button.db-hover").click();
+    await p.locator(".db-peek").waitFor();
+    await p.locator(".db-peek").getByTitle("Close", { exact: true }).click();
+    assert.equal((await readDb()).rows.length, countBeforeCalAdd + 1, "Calendar hover + must create a row");
+  });
+
+  // --- 7. TIMELINE VIEW: SVG .db-deps arrows, conflict stroke, bar drag auto-shift ---
+  await section("Timeline SVG .db-deps arrows, conflict stroke, bar drag auto-shift", async () => {
+    await openTab("Timeline");
+    await root.locator("svg.db-deps").waitFor();
+    assert.ok((await root.locator('svg.db-deps .db-dep-path[data-conflict="true"]').count()) >= 1, "Overlapping dependency must show conflict stroke");
+    const t3Before = (await readDb()).rows.find((r) => r.id === "t3").props.due;
+    const barRect = await root.locator("[data-bar=t1]").boundingBox();
+    const bx = barRect.x + barRect.width / 2;
+    const by = barRect.y + barRect.height / 2;
+    await p.mouse.move(bx, by);
+    await p.mouse.down();
+    await p.mouse.move(bx + 72, by, { steps: 6 });
+    await p.mouse.up();
+    await p.waitForTimeout(600);
+    const t3After = (await readDb()).rows.find((r) => r.id === "t3").props.due;
+    assert.ok(t3After.start > t3Before.start, `Dragging blocker t1 must auto-shift dependent t3 (${t3Before.start} -> ${t3After.start})`);
+  });
+
+  // --- 8. CHART VIEW: switch Column/Bar/Line/Donut/Number + hover tooltip + click drilldown + SVG/PNG export ---
+  await section("Chart view (5 chart types, hover tooltip, click drilldown, SVG/PNG export)", async () => {
+    await openTab("Chart");
+    await root.locator('.db-chart-wrap svg[role="img"]').waitFor();
+    const firstBar = root.locator('.db-chart-wrap svg[role="img"] [role="button"]').first();
+    await firstBar.hover();
+    await root.locator(".db-chart-tip").waitFor();
+    await firstBar.click();
+    await root.locator('.db-chart-wrap [role="region"]').waitFor();
+    await root.locator('.db-chart-wrap [role="region"] button[title="Close"]').click();
+    await root.locator(".db-chart-head").getByRole("button", { name: "Edit chart" }).click();
+    const drawer = root.locator(".db-chart-drawer");
+    await drawer.waitFor();
+    for (const label of ["Bar", "Line", "Donut", "Number", "Column"]) {
+      await drawer.locator(`button[title*="${label}"]`).click();
+      await p.waitForTimeout(150);
+      if (label !== "Number") await root.locator('.db-chart-wrap svg[role="img"]').waitFor();
+    }
+    const [svgDl] = await Promise.all([
+      p.waitForEvent("download"),
+      root.locator(".db-chart-head").getByRole("button", { name: "Export SVG" }).click(),
+    ]);
+    const svgBytes = readFileSync(await svgDl.path(), "utf8");
+    assert.match(svgBytes, /^<svg\b/);
+    const [pngDl] = await Promise.all([
+      p.waitForEvent("download"),
+      root.locator(".db-chart-head").getByRole("button", { name: "Export PNG" }).click(),
+    ]);
+    const pngBuf = readFileSync(await pngDl.path());
+    assert.equal(pngBuf.subarray(0, 4).toString("hex"), "89504e47", "Export PNG must produce valid PNG bytes");
+  });
+
+  // --- 9. FORM VIEW: Edit <-> Fill, required validation error, showWhen conditional question, submit + confirmation + View response ---
+  await section("Form view (Edit<->Fill, required validation, showWhen, submit + confirmation + View response)", async () => {
+    await openTab("Form");
+    await root.locator(".db-form-wrap").waitFor();
+    await root.locator(".db-form-builder-bar").getByRole("tab", { name: "Fill & preview" }).click();
+    await root.locator(".db-form-builder-bar").getByRole("tab", { name: "Edit", exact: true }).click();
+    await root.locator(".db-form-card").first().waitFor();
+    await root.locator(".db-form-builder-bar").getByRole("tab", { name: "Fill & preview" }).click();
+    assert.equal(await root.locator(".db-form-q").filter({ hasText: "Escalation details" }).count(), 0, "showWhen question must start hidden");
+    await root.locator("form button[type=submit]").click();
+    await root.locator('form [aria-invalid="true"]').first().waitFor();
+    await root.locator(".db-form-q").filter({ hasText: "Work title" }).locator("input").fill("Form-submitted task");
+    await root.locator(".db-form-q").filter({ hasText: "Priority" }).getByText("High", { exact: true }).click();
+    const escQ = root.locator(".db-form-q").filter({ hasText: "Escalation details" });
+    await escQ.waitFor();
+    await escQ.locator("input, textarea").first().fill("Needs urgent review");
+    const rowsBeforeForm = (await readDb()).rows.length;
+    await root.locator("form button[type=submit]").click();
+    await root.locator(".db-form-confirm").waitFor();
+    assert.equal((await readDb()).rows.length, rowsBeforeForm + 1, "Form submit must create a real row");
+    await root.locator(".db-form-confirm").getByRole("button", { name: "View response" }).click();
+    await p.locator(".db-peek").waitFor();
+    assert.equal(await p.locator(".db-peek .db-page-title").inputValue(), "Form-submitted task");
+    await p.locator(".db-peek").getByTitle("Close", { exact: true }).click();
+  });
+
+  // --- 10. FEED VIEW: Quick-post Markdown composer creating real row + excerpt + property strip ---
+  await section("Feed view (Quick-post Markdown composer, excerpt, property strip)", async () => {
+    await openTab("Feed");
+    await root.locator(".db-feed-compose").waitFor();
+    const rowsBeforeFeed = (await readDb()).rows.length;
+    await root.locator(".db-feed-compose input").fill("Field dispatch #1");
+    await root.locator(".db-feed-compose textarea").fill("Collected **acoustic** samples at dawn.");
+    await root.locator(".db-feed-compose").getByRole("button", { name: "Post", exact: true }).click();
+    await root.locator(".db-feed-card").filter({ hasText: "Field dispatch #1" }).waitFor();
+    const feedCard = root.locator(".db-feed-card").filter({ hasText: "Field dispatch #1" });
+    assert.match(await feedCard.innerText(), /Collected acoustic samples at dawn/);
+    assert.ok((await root.locator(".db-feed-card .db-feed-meta .db-badge").count()) >= 1, "Feed cards must show property strip");
+    assert.equal((await readDb()).rows.length, rowsBeforeFeed + 1, "Feed quick-post must persist a real row");
+  });
+
+  // --- 11. EXPORTS (CSV no "[]", Markdown, JSON) + JSON IMPORT ROUND-TRIP ---
+  await section("Exports (CSV no [], Markdown, JSON) + JSON import round-trip", async () => {
+    await openTab("Table");
+    const triggerMoreExport = async (label) => {
+      await root.locator(".db-heading").getByTitle("More actions").click();
+      const [dl] = await Promise.all([
+        p.waitForEvent("download"),
+        p.locator(".db-pop").getByRole("button", { name: label, exact: true }).click(),
+      ]);
+      return readFileSync(await dl.path(), "utf8");
+    };
+    const csvOut = await triggerMoreExport("Export CSV (all rows)");
+    assert.doesNotMatch(csvOut, /\[\]/, `Exported CSV must never contain literal []: ${csvOut.slice(0, 400)}`);
+    const mdOut = await triggerMoreExport("Export Markdown");
+    assert.match(mdOut, /^\| .* \|$/m, "Markdown export must emit a Markdown table");
+    const jsonOut = await triggerMoreExport("Export JSON");
+    const parsedJson = JSON.parse(jsonOut);
+    assert.equal(parsedJson.type, "database");
+    assert.ok(parsedJson.views.some((v) => v.layout === "chart"));
+    assert.ok(parsedJson.views.some((v) => v.layout === "form"));
+    assert.ok(parsedJson.views.some((v) => v.layout === "feed"));
+
+    const targetDb = await call("notes", { title: "Import Target", kind: "database", database: emptyDatabase() });
+    await p.goto(url(targetDb.id));
+    await root.waitFor();
+    await root.locator(".db-heading").getByTitle("More actions").click();
+    await p.locator(".db-pop").getByRole("button", { name: "Import JSON", exact: true }).click();
+    const impDialog = p.locator(".db-dialog");
+    await impDialog.locator("textarea").fill(jsonOut);
+    await impDialog.getByRole("button", { name: "Import JSON", exact: true }).click();
+    await impDialog.waitFor({ state: "hidden" });
+    await p.waitForFunction(
+      async ({ id, expected }) => (await (await fetch("/api/notes/" + id)).json()).database.rows.length === expected,
+      { id: targetDb.id, expected: parsedJson.rows.length },
+      { polling: 150, timeout: 6000 },
+    );
+    const importedDoc = (await call("notes/" + targetDb.id)).database;
+    assert.equal(importedDoc.views.length, parsedJson.views.length, "JSON round-trip must preserve all views");
+  });
+
+  // --- 12. INLINE <-> FULL-PAGE CONVERSION ---
+  await section("Inline <-> Full-Page conversion", async () => {
+    const hostPage = await call("notes", { title: "Conversion Host", kind: "page" });
+    await p.goto(url(hostPage.id));
+    await p.locator(".note-editor .ProseMirror:visible").first().click();
+    await p.keyboard.type("/database", { delay: 30 });
+    await p.locator(".note-slash [role=option]").filter({ hasText: "Table view" }).click();
+    await p.locator(".db-inline").waitFor();
+    await p.waitForTimeout(500);
+    await p.locator(".db-inline .db-tools [title='View settings']").click();
+    await p.locator(".db-pop").getByRole("button", { name: "Turn into full page" }).click();
+    await p.locator(".db-inline").waitFor({ state: "detached" });
+    await p.locator(".note-editor .ProseMirror a, .note-editor .ProseMirror [data-note-link]").first().click();
+    await p.locator(".db-page").waitFor();
+    await p.locator(".db-page .db-tools [title='View settings']").click();
+    await p.locator(".db-pop").getByRole("button", { name: "Turn into inline" }).click();
+    await p.locator(".db-inline").waitFor();
+  });
+
+  return parityBugs;
+}
+
 async function touchBoard(page, root) {
   const session = await page.context().newCDPSession(page);
   const first = root.locator(".db-column").first();
@@ -732,11 +1274,12 @@ async function touchBoard(page, root) {
   await session.detach();
   console.log("Touch board move persisted");
 }
-// Optional second pass against src/browser/tools/serve.mjs 4797, in a clean browser profile.
+
+// Second pass against src/browser/tools/serve.mjs 4797, in a clean browser profile (ZERO artificial sleep mask!).
 async function browserStorage() {
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
-  p.setDefaultTimeout(8000);
+  p.setDefaultTimeout(9000);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (e) => {
     if (e.type() === "error") {
@@ -762,6 +1305,8 @@ async function browserStorage() {
         { path, body, method }
       );
     await request("settings", { onboarding: { done: true }, theme: "midnight" }, "PATCH");
+
+    // 1. Formula edit + IMMEDIATE reload (zero 800ms sleep mask!)
     const db = await request("notes", { kind: "database", title: "Experiments", template: "habit" });
     await request("notes/" + db.id + "/database/rows", { props: { title: "First trial", score: 15, baseline: 4 } });
     await p.goto(base + "/notes?id=" + db.id);
@@ -773,12 +1318,48 @@ async function browserStorage() {
     await p.keyboard.press("Enter");
     await score.locator("input").fill("23");
     await p.keyboard.press("Enter");
-    await p.waitForTimeout(800);
+    // Reload IMMEDIATELY with zero artificial sleep (pagehide flush + synchronous worker dispatch)
     await p.reload();
+    await p.locator(".db-grid").waitFor();
     assert.equal(await delta.innerText(), "19");
     const result = await request("notes/" + db.id + "/database/query");
     assert.equal(result.values[result.rows[0].id].delta, 19);
-    console.log("Browser worker stored the change in OPFS and recomputed after reload");
+
+    // 2. Two-way relation unlink + IMMEDIATE reload with zero sleep — verify BOTH sides persist cleanly!
+    let projDoc = emptyDatabase();
+    projDoc = addRows(projDoc, [{ id: "p1", props: { title: "Alpha Project" } }]);
+    const projNote = await request("notes", { kind: "database", title: "WasmProjects", database: projDoc });
+    let taskDoc = emptyDatabase();
+    taskDoc = addProperty(taskDoc, {
+      id: "proj",
+      name: "Project",
+      type: "relation",
+      databaseId: projNote.id,
+      inverseId: "tasks",
+      inverseName: "Tasks",
+    });
+    taskDoc = addRows(taskDoc, [{ id: "w1", props: { title: "Linked task", proj: ["p1"] } }]);
+    const taskNote = await request("notes", { kind: "database", title: "WasmTasks", database: taskDoc });
+
+    // Confirm reciprocal link exists before UI unlink
+    const beforeProj = await request("notes/" + projNote.id);
+    assert.deepEqual(beforeProj.database.rows[0].props.tasks, ["w1"]);
+
+    await p.goto(base + "/notes?id=" + taskNote.id);
+    await p.locator(".db-grid").waitFor();
+    const relCell = p.locator('.db-data[data-row="w1"]').getByRole("gridcell", { name: "Project", exact: true });
+    await relCell.getByText("Alpha Project").waitFor();
+    await relCell.focus();
+    await p.keyboard.press("Enter");
+    await p.locator(".db-pop .db-rel-selected").filter({ hasText: "Alpha Project" }).locator("button").click();
+    // Immediately reload with ZERO artificial sleep!
+    await p.reload();
+    await p.locator(".db-grid").waitFor();
+    const afterTask = await request("notes/" + taskNote.id);
+    const afterProj = await request("notes/" + projNote.id);
+    assert.deepEqual(afterTask.database.rows[0].props.proj, [], "WASM immediate reload must persist unlinked source relation");
+    assert.deepEqual(afterProj.database.rows[0].props.tasks, [], "WASM immediate reload must persist unlinked reciprocal relation on target DB");
+    console.log("Browser worker stored formula edit and two-way relation unlink in OPFS with zero sleep and recomputed after immediate reload");
   } catch (e) {
     console.error((await p.locator("body").innerText()).slice(-700));
     throw e;

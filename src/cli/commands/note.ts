@@ -6,7 +6,7 @@ import { parseJson, readSource, textInput } from "../input.ts";
 import { isInsideAttachmentDir } from "../../core/agent-guard.ts";
 import { checkDoc, docFromText, isTextFile, normalizeLook, type CanvasScene, type DocNode, type Note, type NoteLook } from "../../core/notes.ts";
 import { importDrawing, resolveNote, resolveParentId, resolvedPath, updateNote, type NotePatch, type ResolvedNote } from "../../core/note-operations.ts";
-import { checkDatabase, emptyDatabase, LAYOUTS, PROPERTY_TYPES, STARTERS } from "../../core/database.ts";
+import { emptyDatabase, LAYOUTS, PROPERTY_TYPES, STARTERS } from "../../core/database.ts";
 import type { DatabaseAction } from "../../core/database-store.ts";
 import { NOTION_MAX_UPLOAD } from "../../core/notion-types.ts";
 import { markdownToDoc } from "../../core/notes-md.ts";
@@ -1160,7 +1160,10 @@ command({
   run(ctx) {
     const parentId = resolveParentId(ctx.e, ctx.flags.parent);
     if (ctx.flags.data !== undefined && ctx.flags.template !== undefined) throw new CliError("choose --template or --data");
-    const database = ctx.flags.data === undefined ? emptyDatabase(ctx.flags.template) : checkDatabase(dbInput(ctx), checkDoc);
+    const space = parentId && !isFsId(parentId) ? ctx.e.notes.get(parentId).share?.space : undefined;
+    const database = ctx.flags.data === undefined
+      ? emptyDatabase(ctx.flags.template)
+      : ctx.e.databases.prepareImportedDatabase(dbInput(ctx), { space });
     const input = { kind: "database" as const, title: ctx.args.title, icon: ctx.flags.icon, database };
     if (ctx.dry) return { dryRun: true, parentId, ...input };
     return isFsId(parentId) ? ctx.e.folders.create(parentId, input) : ctx.e.notes.create({ parentId, ...input });
@@ -1174,10 +1177,21 @@ command({
 });
 command({
   name: "note db schema", summary: "Read the column definitions, saved views and row templates.",
-  args: [dbArg], examples: ['etude note db schema "Projects"'], output: "{ properties, views, activeViewId, templates, locked, description }",
+  args: [dbArg], examples: ['etude note db schema "Projects"'], output: "{ properties, views, activeViewId, templates, locked, description, people?, subitems?, dependencies?, automations?, pageLayout?, deletedProperties? }",
   run(ctx) {
-    const { properties, views, activeViewId, templates, locked, description } = databaseNote(ctx).database;
-    return { properties, views, activeViewId, templates, locked: !!locked, description };
+    const {
+      properties, views, activeViewId, templates, locked, description,
+      people, subitems, dependencies, automations, pageLayout, deletedProperties,
+    } = databaseNote(ctx).database;
+    return {
+      properties, views, activeViewId, templates, locked: !!locked, description,
+      ...(people && { people }),
+      ...(subitems && { subitems }),
+      ...(dependencies && { dependencies }),
+      ...(automations && { automations }),
+      ...(pageLayout && { pageLayout }),
+      ...(deletedProperties && { deletedProperties }),
+    };
   },
 });
 command({
@@ -1212,46 +1226,110 @@ command({
 });
 
 const dbEdits: Record<DatabaseAction, [string, string]> = {
-  edit: ["Change the description, activeViewId or locked setting.", `--data '{"description":"This quarter"}'`],
+  edit: ["Change the description, activeViewId, locked, people, pageLayout, subitems, dependencies or automations setting.", `--data '{"description":"This quarter"}'`],
   "row-add": ["Add a row and its page. Use templateId in --data, null for blank.", `--title "First draft" --props '{"estimate":2}' --md "Check [[Outline]]"`],
   "row-edit": ["Change a row. Merge props by property name or id, set archived to archive or restore.", `r1 --props '{"estimate":4}'`],
   "row-rm": ["Permanently remove the row and page.", "r1 --yes"],
   "prop-add": ["Add a property. Set options, formats, formulas and relation targets in --data.", "--name Budget --type number"],
   "prop-edit": ["Rename or reconfigure a property.", "estimate --name Hours"],
-  "prop-rm": ["Remove a non-title property and its values.", "estimate --yes"],
+  "prop-rm": ["Remove a non-title property and move its definition to deletedProperties.", "estimate --yes"],
+  "prop-restore": ["Restore a soft-deleted property from deletedProperties.", "estimate"],
+  "prop-purge": ["Permanently remove a soft-deleted property from deletedProperties.", "estimate --yes"],
   "view-add": ["Add and activate a view.", '--name Schedule --layout calendar'],
   "view-edit": ["Change a view, including its filters, ordering, grouping or layout.", `table --data '{"calculations":{"estimate":"sum"}}'`],
   "view-rm": ["Remove one view, keeping its rows.", "gallery --yes"],
   "template-add": ["Save a reusable row page, optionally the default.", `--name Review --data '{"isDefault":true}' --md "## Checklist"`],
   "template-edit": ["Edit a row template.", 'review --name Checklist'],
   "template-rm": ["Remove a template. Existing rows are unchanged.", "review --yes"],
+  "automation-add": ["Add a local automation rule.", `--name "Auto-tag" --data '{"triggers":[{"type":"page_added"}],"actions":[{"type":"notify","message":"Added"}]}'`],
+  "automation-edit": ["Edit a local automation rule.", `a1 --data '{"enabled":false}'`],
+  "automation-rm": ["Remove a local automation rule.", "a1 --yes"],
   "import-csv": ["Append CSV data, matching header names and inferring new properties.", "--csv -"],
+  "import-json": ["Import a full-fidelity DatabaseDoc JSON (replace or merge), preserving views, templates, relations, subitems, dependencies, automations and row pages.", "--json -"],
+  "button-run": ["Run a button property's configured actions on a row.", "r1 --prop action"],
+  "verify-row": ["Mark a row verified or unverified on a verification property.", "r1 --prop verified --state verified --days 90"],
+  "subitems-enable": ["Enable sub-items (Parent item / Sub-item self-relations).", ""],
+  "subitems-disable": ["Disable sub-items while keeping existing links.", ""],
+  "dependencies-enable": ["Enable dependencies (Blocking / Blocked by self-relations).", "--shift-mode shift_overlapping"],
+  "dependencies-disable": ["Disable dependencies while keeping existing links.", ""],
 };
 for (const action of Object.keys(dbEdits) as DatabaseAction[]) {
   const [summary, sample] = dbEdits[action];
-  const remove = action.endsWith("-rm");
+  const remove = action.endsWith("-rm") || action === "prop-purge";
+  const needsKey = remove || action.endsWith("-edit") || action === "prop-restore" || action === "verify-row";
+  const optionalKey = action === "button-run";
   const flags: FlagSpec[] = [];
   if (action === "import-csv") {
     flags.push({ name: "csv", type: "string", description: "CSV text, or a dash for stdin." }, { name: "csv-file", type: "string", description: "CSV file to import." });
+  } else if (action === "import-json") {
+    flags.push(
+      dbData,
+      { name: "json", type: "string", description: "DatabaseDoc JSON text, or a dash for stdin." },
+      { name: "json-file", type: "string", description: "JSON file to import." },
+      { name: "mode", type: "string", values: ["replace", "merge"], description: "replace (default) or merge." },
+    );
+  } else if (action === "button-run") {
+    flags.push(
+      dbData,
+      { name: "prop", type: "string", description: "Button property id or name." },
+      { name: "confirm", type: "boolean", description: "Confirm a button that has a confirmation step." },
+      { name: "actor", type: "string", description: "Person id or name for @me and audit metadata." },
+    );
+  } else if (action === "verify-row") {
+    flags.push(
+      dbData,
+      { name: "prop", type: "string", description: "Verification property id." },
+      { name: "state", type: "string", values: ["verified", "unverified"], description: "Verification state." },
+      { name: "days", type: "number", description: "Days until verification expires." },
+      { name: "end", type: "string", description: "Explicit ISO expiration date." },
+      { name: "by", type: "string", description: "Verifier person id or name." },
+    );
+  } else if (action === "subitems-enable") {
+    flags.push(
+      dbData,
+      { name: "parent", type: "string", description: "Parent relation property name." },
+      { name: "child", type: "string", description: "Child relation property name." },
+    );
+  } else if (action === "dependencies-enable") {
+    flags.push(
+      dbData,
+      { name: "blocking", type: "string", description: "Blocking relation property name." },
+      { name: "blocked-by", type: "string", description: "Blocked-by relation property name." },
+      { name: "shift-mode", type: "string", values: ["shift_overlapping", "shift_maintain_gap", "no_shift"], description: "Date auto-shift mode." },
+      { name: "avoid-weekends", type: "boolean", description: "Skip weekends when shifting dependent dates." },
+    );
   } else if (!remove) {
     flags.push(dbData);
     if (action.startsWith("row-") || action.startsWith("template-")) {
       flags.push({ name: "props", type: "string", description: "JSON cells by property id or name." }, { name: "md", type: "string", description: "Page as Markdown. A dash reads stdin." });
     }
     if (action.startsWith("row-")) flags.push({ name: "title", type: "string", description: "Row title." });
-    else if (action !== "edit") flags.push({ name: "name", type: "string", description: "Display name." });
-    if (action.startsWith("prop-")) flags.push({ name: "type", type: "string", values: [...PROPERTY_TYPES], description: "Property type." });
+    else if (action !== "edit" && action !== "prop-restore" && action !== "subitems-disable" && action !== "dependencies-disable") {
+      flags.push({ name: "name", type: "string", description: "Display name." });
+    }
+    if (action === "prop-add" || action === "prop-edit") flags.push({ name: "type", type: "string", values: [...PROPERTY_TYPES], description: "Property type." });
     if (action.startsWith("view-")) flags.push({ name: "layout", type: "string", values: [...LAYOUTS], description: "View layout." });
   }
+  const args = needsKey ? [dbArg, dbKey] : optionalKey ? [dbArg, { ...dbKey, required: false }] : [dbArg];
   command({
     name: "note db " + action, summary,
-    args: remove || action.endsWith("-edit") ? [dbArg, dbKey] : [dbArg], flags,
+    args, flags,
     writes: true, dryRun: true, confirm: remove,
-    examples: [`etude note db ${action} Projects ${sample}`], output: dbOut,
+    examples: [`etude note db ${action} Projects${sample ? " " + sample : ""}`],
+    output: action === "button-run" ? "{ note, result }" : dbOut,
     run(ctx) {
       const n = databaseNote(ctx);
       const input = dbInput(ctx);
-      for (const k of ["type", "name", "layout"]) if (ctx.flags[k] !== undefined) input[k] = ctx.flags[k];
+      for (const k of ["type", "name", "layout", "mode", "parent", "child", "blocking", "state", "end", "actor"]) {
+        if (ctx.flags[k] !== undefined) input[k] = ctx.flags[k];
+      }
+      if (ctx.flags.prop !== undefined) input.propId = ctx.flags.prop;
+      if (ctx.flags.confirm) input.confirmed = true;
+      if (ctx.flags.days !== undefined) input.days = ctx.flags.days;
+      if (ctx.flags.by !== undefined) input.verifiedBy = ctx.flags.by;
+      if (ctx.flags["blocked-by"] !== undefined) input.blockedBy = ctx.flags["blocked-by"];
+      if (ctx.flags["shift-mode"] !== undefined) input.shiftMode = ctx.flags["shift-mode"];
+      if (ctx.flags["avoid-weekends"]) input.avoidWeekends = true;
       if (ctx.flags.props !== undefined) input.props = parseJson(ctx.flags.props, "--props");
       if (ctx.flags.title !== undefined) {
         if (input.props !== undefined && (!input.props || Array.isArray(input.props) || typeof input.props !== "object")) throw new CliError("--props must be a JSON object");
@@ -1260,7 +1338,12 @@ for (const action of Object.keys(dbEdits) as DatabaseAction[]) {
       const md = textInput(ctx, ctx.flags.md, undefined);
       if (md !== undefined) input.doc = markdownToDoc(md, { page: mdContext(ctx).page });
       if (action === "import-csv") input.csv = textInput(ctx, ctx.flags.csv, ctx.flags["csv-file"]) ?? ctx.stdin();
-      return ctx.e.databases.change(n.id, action, input, ctx.args.id, ctx.dry);
+      if (action === "import-json") {
+        const rawJson = textInput(ctx, ctx.flags.json, ctx.flags["json-file"]);
+        if (rawJson !== undefined) input.database = rawJson;
+        else if (input.database === undefined && input.json === undefined && input.type !== "database") input.database = ctx.stdin();
+      }
+      return ctx.e.databases.change(n.id, action, input, ctx.args.id ?? "", ctx.dry);
     },
   });
 }
@@ -1269,12 +1352,13 @@ command({
   name: "note db export", summary: "Export active rows as CSV or Markdown, or the entire database as JSON.",
   args: [dbArg], flags: [
     { name: "as", type: "string", values: ["csv", "json", "md"], default: "csv", description: "Export format." },
+    { name: "view", type: "string", description: "Export only rows and visible columns from this saved view id (CSV)." },
     { name: "output", short: "o", type: "string", description: "Write to a file instead of stdout." },
   ],
-  writes: true, examples: ["etude note db export Projects -o projects.csv", "etude note db export Projects --as md"],
+  writes: true, examples: ["etude note db export Projects -o projects.csv", "etude note db export Projects --as md", "etude note db export Projects --view table"],
   output: "CSV, Markdown or JSON text, or { file } with -o",
   async run(ctx) {
-    const text = ctx.e.databases.export(databaseNote(ctx).id, ctx.flags.as);
+    const text = ctx.e.databases.export(databaseNote(ctx).id, ctx.flags.as, ctx.flags.view ? { viewId: ctx.flags.view } : undefined);
     if (ctx.flags.output) {
       const { writeFileSync } = await import("node:fs");
       writeFileSync(ctx.flags.output, text);

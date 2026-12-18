@@ -1,7 +1,7 @@
 export const NOTION_MAX_UPLOAD = 128 * 1024 ** 2;
 
 export interface NotionWarning {
-  kind: "ambiguous" | "unresolved" | "units" | "missingFiles" | "emptyFile" | "missingLink";
+  kind: "ambiguous" | "unresolved" | "units" | "missingFiles" | "emptyFile" | "missingLink" | "button";
   detail: string;
 }
 export type Warn = (kind: NotionWarning["kind"], detail: string) => void;

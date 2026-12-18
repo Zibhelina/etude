@@ -338,20 +338,32 @@ These work on every command, before or after the command words.
   - [`note db schema`](#note-db-schema) Read the column definitions, saved views and row templates.
   - [`note db row-show`](#note-db-row-show) Read one row, including its rich page.
   - [`note db query`](#note-db-query) Search and evaluate rows, computed values, groups and calculations.
-  - [`note db edit`](#note-db-edit) Change the description, activeViewId or locked setting.
+  - [`note db edit`](#note-db-edit) Change the description, activeViewId, locked, people, pageLayout, subitems, dependencies or automations setting.
   - [`note db row-add`](#note-db-row-add) Add a row and its page. Use templateId in --data, null for blank.
   - [`note db row-edit`](#note-db-row-edit) Change a row. Merge props by property name or id, set archived to archive or restore.
   - [`note db row-rm`](#note-db-row-rm) Permanently remove the row and page.
   - [`note db prop-add`](#note-db-prop-add) Add a property. Set options, formats, formulas and relation targets in --data.
   - [`note db prop-edit`](#note-db-prop-edit) Rename or reconfigure a property.
-  - [`note db prop-rm`](#note-db-prop-rm) Remove a non-title property and its values.
+  - [`note db prop-rm`](#note-db-prop-rm) Remove a non-title property and move its definition to deletedProperties.
+  - [`note db prop-restore`](#note-db-prop-restore) Restore a soft-deleted property from deletedProperties.
+  - [`note db prop-purge`](#note-db-prop-purge) Permanently remove a soft-deleted property from deletedProperties.
   - [`note db view-add`](#note-db-view-add) Add and activate a view.
   - [`note db view-edit`](#note-db-view-edit) Change a view, including its filters, ordering, grouping or layout.
   - [`note db view-rm`](#note-db-view-rm) Remove one view, keeping its rows.
   - [`note db template-add`](#note-db-template-add) Save a reusable row page, optionally the default.
   - [`note db template-edit`](#note-db-template-edit) Edit a row template.
   - [`note db template-rm`](#note-db-template-rm) Remove a template. Existing rows are unchanged.
+  - [`note db automation-add`](#note-db-automation-add) Add a local automation rule.
+  - [`note db automation-edit`](#note-db-automation-edit) Edit a local automation rule.
+  - [`note db automation-rm`](#note-db-automation-rm) Remove a local automation rule.
   - [`note db import-csv`](#note-db-import-csv) Append CSV data, matching header names and inferring new properties.
+  - [`note db import-json`](#note-db-import-json) Import a full-fidelity DatabaseDoc JSON (replace or merge), preserving views, templates, relations, subitems, dependencies, automations and row pages.
+  - [`note db button-run`](#note-db-button-run) Run a button property's configured actions on a row.
+  - [`note db verify-row`](#note-db-verify-row) Mark a row verified or unverified on a verification property.
+  - [`note db subitems-enable`](#note-db-subitems-enable) Enable sub-items (Parent item / Sub-item self-relations).
+  - [`note db subitems-disable`](#note-db-subitems-disable) Disable sub-items while keeping existing links.
+  - [`note db dependencies-enable`](#note-db-dependencies-enable) Enable dependencies (Blocking / Blocked by self-relations).
+  - [`note db dependencies-disable`](#note-db-dependencies-disable) Disable dependencies while keeping existing links.
   - [`note db export`](#note-db-export) Export active rows as CSV or Markdown, or the entire database as JSON.
 - **folder**: Folders on this computer, open in the Notebook: read and changed where they are, nothing copied. Each file keeps its format: Markdown and text as text, a page as a .etude file (`etude folder` alone runs `list`)
   - [`folder list`](#folder-list) The folders open in the Notebook.
@@ -3806,7 +3818,7 @@ etude note db schema <database>
 | --- | --- |
 | `database` | Database note id, title, path or open folder file. |
 
-Output: { properties, views, activeViewId, templates, locked, description }
+Output: { properties, views, activeViewId, templates, locked, description, people?, subitems?, dependencies?, automations?, pageLayout?, deletedProperties? }
 
 ```sh
 etude note db schema "Projects"
@@ -3874,7 +3886,7 @@ etude note db query Projects --filter '{"propertyId":"estimate","operator":">","
 
 <a id="note-db-edit"></a>
 
-Change the description, activeViewId or locked setting.
+Change the description, activeViewId, locked, people, pageLayout, subitems, dependencies or automations setting.
 
 ```
 etude note db edit <database> [flags]
@@ -4006,7 +4018,7 @@ etude note db prop-add <database> [flags]
 | --- | --- | --- |
 | `--data <JSON>` | string | JSON object. A dash reads stdin. |
 | `--name <VALUE>` | string | Display name. |
-| `--type <title\|text\|number\|select\|multi_select\|status\|checkbox\|date\|url\|email\|phone\|files\|relation\|rollup\|formula\|created_time\|last_edited_time\|unique_id>` | string | Property type. |
+| `--type <title\|text\|number\|select\|multi_select\|status\|checkbox\|date\|url\|email\|phone\|files\|relation\|rollup\|formula\|created_time\|last_edited_time\|unique_id\|person\|created_by\|last_edited_by\|button\|verification>` | string | Property type. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
 Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
@@ -4036,7 +4048,7 @@ etude note db prop-edit <database> <id> [flags]
 | --- | --- | --- |
 | `--data <JSON>` | string | JSON object. A dash reads stdin. |
 | `--name <VALUE>` | string | Display name. |
-| `--type <title\|text\|number\|select\|multi_select\|status\|checkbox\|date\|url\|email\|phone\|files\|relation\|rollup\|formula\|created_time\|last_edited_time\|unique_id>` | string | Property type. |
+| `--type <title\|text\|number\|select\|multi_select\|status\|checkbox\|date\|url\|email\|phone\|files\|relation\|rollup\|formula\|created_time\|last_edited_time\|unique_id\|person\|created_by\|last_edited_by\|button\|verification>` | string | Property type. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
 Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
@@ -4049,7 +4061,7 @@ etude note db prop-edit Projects estimate --name Hours
 
 <a id="note-db-prop-rm"></a>
 
-Remove a non-title property and its values.
+Remove a non-title property and move its definition to deletedProperties.
 
 ```
 etude note db prop-rm <database> <id> [flags]
@@ -4073,6 +4085,62 @@ Output: the saved note, including database with properties, rows, views, templat
 etude note db prop-rm Projects estimate --yes
 ```
 
+### etude note db prop-restore
+
+<a id="note-db-prop-restore"></a>
+
+Restore a soft-deleted property from deletedProperties.
+
+```
+etude note db prop-restore <database> <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db prop-restore Projects estimate
+```
+
+### etude note db prop-purge
+
+<a id="note-db-prop-purge"></a>
+
+Permanently remove a soft-deleted property from deletedProperties.
+
+```
+etude note db prop-purge <database> <id> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db prop-purge Projects estimate --yes
+```
+
 ### etude note db view-add
 
 <a id="note-db-view-add"></a>
@@ -4093,7 +4161,7 @@ etude note db view-add <database> [flags]
 | --- | --- | --- |
 | `--data <JSON>` | string | JSON object. A dash reads stdin. |
 | `--name <VALUE>` | string | Display name. |
-| `--layout <table\|board\|gallery\|list\|calendar\|timeline>` | string | View layout. |
+| `--layout <table\|board\|gallery\|list\|calendar\|timeline\|chart\|form\|feed>` | string | View layout. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
 Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
@@ -4123,7 +4191,7 @@ etude note db view-edit <database> <id> [flags]
 | --- | --- | --- |
 | `--data <JSON>` | string | JSON object. A dash reads stdin. |
 | `--name <VALUE>` | string | Display name. |
-| `--layout <table\|board\|gallery\|list\|calendar\|timeline>` | string | View layout. |
+| `--layout <table\|board\|gallery\|list\|calendar\|timeline\|chart\|form\|feed>` | string | View layout. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
 Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
@@ -4249,6 +4317,91 @@ Output: the saved note, including database with properties, rows, views, templat
 etude note db template-rm Projects review --yes
 ```
 
+### etude note db automation-add
+
+<a id="note-db-automation-add"></a>
+
+Add a local automation rule.
+
+```
+etude note db automation-add <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--name <VALUE>` | string | Display name. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db automation-add Projects --name "Auto-tag" --data '{"triggers":[{"type":"page_added"}],"actions":[{"type":"notify","message":"Added"}]}'
+```
+
+### etude note db automation-edit
+
+<a id="note-db-automation-edit"></a>
+
+Edit a local automation rule.
+
+```
+etude note db automation-edit <database> <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--name <VALUE>` | string | Display name. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db automation-edit Projects a1 --data '{"enabled":false}'
+```
+
+### etude note db automation-rm
+
+<a id="note-db-automation-rm"></a>
+
+Remove a local automation rule.
+
+```
+etude note db automation-rm <database> <id> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db automation-rm Projects a1 --yes
+```
+
 ### etude note db import-csv
 
 <a id="note-db-import-csv"></a>
@@ -4277,6 +4430,214 @@ Output: the saved note, including database with properties, rows, views, templat
 etude note db import-csv Projects --csv -
 ```
 
+### etude note db import-json
+
+<a id="note-db-import-json"></a>
+
+Import a full-fidelity DatabaseDoc JSON (replace or merge), preserving views, templates, relations, subitems, dependencies, automations and row pages.
+
+```
+etude note db import-json <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--json <VALUE>` | string | DatabaseDoc JSON text, or a dash for stdin. |
+| `--json-file <VALUE>` | string | JSON file to import. |
+| `--mode <replace\|merge>` | string | replace (default) or merge. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db import-json Projects --json -
+```
+
+### etude note db button-run
+
+<a id="note-db-button-run"></a>
+
+Run a button property's configured actions on a row.
+
+```
+etude note db button-run <database> [id] [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` (optional) | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--prop <VALUE>` | string | Button property id or name. |
+| `--confirm` | boolean | Confirm a button that has a confirmation step. |
+| `--actor <VALUE>` | string | Person id or name for @me and audit metadata. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { note, result }
+
+```sh
+etude note db button-run Projects r1 --prop action
+```
+
+### etude note db verify-row
+
+<a id="note-db-verify-row"></a>
+
+Mark a row verified or unverified on a verification property.
+
+```
+etude note db verify-row <database> <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+| `id` | Row, property, view or template id from note db show. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--prop <VALUE>` | string | Verification property id. |
+| `--state <verified\|unverified>` | string | Verification state. |
+| `--days <N>` | number | Days until verification expires. |
+| `--end <VALUE>` | string | Explicit ISO expiration date. |
+| `--by <VALUE>` | string | Verifier person id or name. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db verify-row Projects r1 --prop verified --state verified --days 90
+```
+
+### etude note db subitems-enable
+
+<a id="note-db-subitems-enable"></a>
+
+Enable sub-items (Parent item / Sub-item self-relations).
+
+```
+etude note db subitems-enable <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--parent <VALUE>` | string | Parent relation property name. |
+| `--child <VALUE>` | string | Child relation property name. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db subitems-enable Projects
+```
+
+### etude note db subitems-disable
+
+<a id="note-db-subitems-disable"></a>
+
+Disable sub-items while keeping existing links.
+
+```
+etude note db subitems-disable <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db subitems-disable Projects
+```
+
+### etude note db dependencies-enable
+
+<a id="note-db-dependencies-enable"></a>
+
+Enable dependencies (Blocking / Blocked by self-relations).
+
+```
+etude note db dependencies-enable <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--blocking <VALUE>` | string | Blocking relation property name. |
+| `--blocked-by <VALUE>` | string | Blocked-by relation property name. |
+| `--shift-mode <shift_overlapping\|shift_maintain_gap\|no_shift>` | string | Date auto-shift mode. |
+| `--avoid-weekends` | boolean | Skip weekends when shifting dependent dates. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db dependencies-enable Projects --shift-mode shift_overlapping
+```
+
+### etude note db dependencies-disable
+
+<a id="note-db-dependencies-disable"></a>
+
+Disable dependencies while keeping existing links.
+
+```
+etude note db dependencies-disable <database> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `database` | Database note id, title, path or open folder file. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--data <JSON>` | string | JSON object. A dash reads stdin. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the saved note, including database with properties, rows, views, templates and nextUniqueId
+
+```sh
+etude note db dependencies-disable Projects
+```
+
 ### etude note db export
 
 <a id="note-db-export"></a>
@@ -4296,6 +4657,7 @@ etude note db export <database> [flags]
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--as <csv\|json\|md>` | string | Export format. Default `"csv"`. |
+| `--view <VALUE>` | string | Export only rows and visible columns from this saved view id (CSV). |
 | `-o, --output <VALUE>` | string | Write to a file instead of stdout. |
 
 Output: CSV, Markdown or JSON text, or { file } with -o
@@ -4303,6 +4665,7 @@ Output: CSV, Markdown or JSON text, or { file } with -o
 ```sh
 etude note db export Projects -o projects.csv
 etude note db export Projects --as md
+etude note db export Projects --view table
 ```
 
 ## folder

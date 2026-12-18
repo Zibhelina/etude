@@ -91,7 +91,7 @@ test("a partial temp write never replaces the original or leaves scratch files",
 
 test("folder size limits include restored CRLF and BOM and precede native page reads", async (t) => {
   const { default: fs } = await import("node:fs");
-  const { MAX_TEXT_BYTES } = await import("../src/core/folders.ts");
+  const { MAX_TEXT_BYTES, MAX_NATIVE_BYTES } = await import("../src/core/folders.ts");
   const e = await collection(t);
   const dir = join(e.home, "files");
   fs.mkdirSync(dir);
@@ -103,7 +103,7 @@ test("folder size limits include restored CRLF and BOM and precede native page r
   assert.equal(fs.readFileSync(path, "utf8"), "\uFEFForiginal\r\n");
   const page = join(dir, "large.etude");
   fs.writeFileSync(page, "");
-  fs.truncateSync(page, MAX_TEXT_BYTES + 1);
+  fs.truncateSync(page, MAX_NATIVE_BYTES + 1);
   const reads = t.mock.method(fs, "readFileSync");
   const id = fsId(folder.id, "large.etude");
   assert.throws(() => e.folders.write(id, "{}"), { status: 413 });

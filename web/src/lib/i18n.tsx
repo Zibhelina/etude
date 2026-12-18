@@ -43,7 +43,7 @@ export const I18N_EVENT = "etude:locale";
 const IS_DEV = Boolean(import.meta.env?.DEV);
 let allowPseudo = IS_DEV;
 
-const enCatalog = enCatalogJson as MessageCatalog;
+const enCatalog: MessageCatalog = { ...(enCatalogJson as MessageCatalog) };
 const loadedCatalogs = new Map<string, MessageCatalog>([[SOURCE_LOCALE, enCatalog]]);
 
 // Lazy-loaded locale chunks so adding new languages does not bloat the initial bundle.
@@ -143,6 +143,22 @@ function emit() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(I18N_EVENT, { detail: { pref, locale: activeLocale } }));
   }
+}
+
+/** Merges lazy-loaded English catalog chunks into the shared source catalog and notifies listeners if keys were added. */
+export function registerEnCatalog(part: MessageCatalog | undefined): void {
+  if (!part) return;
+  const missing: MessageCatalog = {};
+  let added = false;
+  for (const [key, value] of Object.entries(part)) {
+    if (!Object.hasOwn(enCatalog, key)) {
+      missing[key] = value;
+      added = true;
+    }
+  }
+  if (!added) return;
+  Object.assign(enCatalog, missing);
+  if (activeLocale === SOURCE_LOCALE || activeLocale === PSEUDO_LOCALE) emit();
 }
 
 async function ensureCatalog(locale: LocaleId): Promise<void> {

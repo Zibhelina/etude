@@ -812,8 +812,8 @@ export function CalendarPage() {
 
   const openAgendaItem = useCallback((item: AgendaItem) => {
     if (item.kind === "exam") navigate(`/deck?name=${encodeURIComponent(item.deck)}`);
-    else if (!isPhone) navigate(`/notes?id=${encodeURIComponent(item.noteId)}${item.propertyId ? "&row=" + encodeURIComponent(item.cardId) : ""}`);
-  }, [isPhone]);
+    else navigate(`/notes?id=${encodeURIComponent(item.noteId)}${item.propertyId ? "&row=" + encodeURIComponent(item.cardId) : ""}`);
+  }, []);
 
   const handleOpenStudy = useCallback((dk: string) => navigate(dueBadgeDestination(dk, studyTodayKey)), [studyTodayKey]);
   const handleClickEvent = useCallback((ev: CalendarOccurrence, rect: DOMRect) => setPopover({ event: ev, rect }), []);
@@ -1235,7 +1235,7 @@ export function CalendarPage() {
               onExportCalendarIcs={() => void handleExportCalendar(undefined)}
               onExportAgendaIcs={(k) => void handleExportAgendaIcs(k)}
               loaded={!!agenda && !loadError}
-              isPhone={isPhone}
+              isPhone={false}
             />
           )}
         </section>

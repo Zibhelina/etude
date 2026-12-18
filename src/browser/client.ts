@@ -12,6 +12,30 @@ import { BrowserCollectionLifecycleError, type BrowserArgs, type BrowserMethod, 
 
 const LOCK = "etude-collection";
 const FLUSH_TIMEOUT_MS = 2000;
+const textEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+
+function syncBody(input: RequestInfo | URL, init: RequestInit): ArrayBuffer | null {
+  if (input instanceof Request) return null;
+  // Preserve custom Request subclasses (such as test doubles overriding arrayBuffer()).
+  const proto = Object.getPrototypeOf(Request.prototype);
+  if (proto && Object.getPrototypeOf(proto) !== null) return null;
+  const { body } = init;
+  if (body == null) return new ArrayBuffer(0);
+  if (typeof body === "string") {
+    if (!textEncoder) return null;
+    const bytes = textEncoder.encode(body);
+    return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength && bytes.buffer instanceof ArrayBuffer
+      ? bytes.buffer
+      : bytes.slice().buffer;
+  }
+  if (body instanceof ArrayBuffer) return body.slice(0);
+  if (ArrayBuffer.isView(body)) {
+    const copy = new Uint8Array(body.byteLength);
+    copy.set(new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
+    return copy.buffer;
+  }
+  return null;
+}
 type BarrierResult = boolean | { ok: boolean; status?: string; error?: unknown };
 type Barrier = {
   flush: () => BarrierResult | Promise<BarrierResult>;
@@ -251,8 +275,10 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
       const req = new Request(input instanceof Request ? input : new URL(String(input), location.href), init);
       const { method, url } = req;
       const headers = Object.fromEntries(req.headers.entries());
+      const immediate = method === "GET" || method === "HEAD" ? null : syncBody(input, init);
       return request((id) => {
         if (method === "GET" || method === "HEAD") return post({ id, http: { method, url, headers, body: null } });
+        if (immediate !== null) return post({ id, http: { method, url, headers, body: immediate } }, [immediate]);
         const entry = pending.get(id)!;
         // Aborting a Request doesn't necessarily stop a stream supplying its body.
         const cancelled = Promise.withResolvers<void>();

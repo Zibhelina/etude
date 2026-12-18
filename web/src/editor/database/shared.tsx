@@ -1,12 +1,17 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
 import {
   AlignLeft,
   ArrowUpRight,
   AtSign,
+  BadgeCheck,
+  BarChart3,
   CalendarDays,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   CircleDashed,
   CircleDot,
+  ClipboardList,
   Clock,
   Columns3,
   Database,
@@ -15,16 +20,20 @@ import {
   GalleryHorizontal,
   GanttChart,
   Hash,
+  Link2,
   List,
   ListChecks,
-  Link2,
   LucideImage,
+  MousePointerClick,
+  Newspaper,
   Phone,
   Search,
   Table2,
   Type,
-  ChevronUp,
-  ChevronDown,
+  UserCheck,
+  UserPen,
+  Users,
+  type LucideIcon,
 } from "lucide-react";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { ChoiceContent, ChoiceTrigger, ToolPopover } from "@/components/ui/workspace";
@@ -34,22 +43,58 @@ import { t } from "@/lib/i18n";
 import type { Note, NoteSummary } from "@/lib/api";
 import type { CardEditorProps } from "../kanban-board";
 import type {
-  DatabaseDoc,
-  DatabaseRow,
-  DatabaseProperty,
-  DatabaseView,
-  DatabaseGrouping,
+  ActionPropValue,
   CellValue,
+  DatabaseActionStep,
+  DatabaseDate,
+  DatabaseDoc,
+  DatabaseGrouping,
+  DatabaseLayout,
+  DatabasePerson,
+  DatabaseProperty,
+  DatabaseRow,
+  DatabaseVerification,
+  DatabaseView,
   PropertyType,
 } from "../../../../src/core/database.ts";
+import type { DocNode } from "../../../../src/core/notes-md.ts";
 import type { queryDatabase } from "../../../../src/core/database-query.ts";
 import { toast } from "sonner";
 
-export type { DatabaseDoc, DatabaseRow, DatabaseProperty, DatabaseView, DatabaseGrouping, CellValue, PropertyType };
+export type {
+  ActionPropValue,
+  CellValue,
+  DatabaseActionStep,
+  DatabaseDate,
+  DatabaseDoc,
+  DatabaseGrouping,
+  DatabaseLayout,
+  DatabasePerson,
+  DatabaseProperty,
+  DatabaseRow,
+  DatabaseVerification,
+  DatabaseView,
+  PropertyType,
+};
 export type Result = ReturnType<typeof queryDatabase>;
 export type Group = Result["groups"][number];
 export type Editor = (props: CardEditorProps) => ReactNode;
 export type Overrides = { activeViewId?: string; views?: DatabaseView[] };
+
+export interface CreateRowOptions {
+  doc?: DocNode;
+  open?: boolean;
+  actor?: string | null;
+  parentId?: string;
+  afterRowId?: string;
+}
+
+export interface RowMutationOutcome {
+  doc: DatabaseDoc;
+  addedIds?: string[];
+  editedRows?: { rowId: string; changedProps?: string[]; beforeRow?: DatabaseRow }[];
+}
+
 export interface Workspace {
   db: DatabaseDoc;
   note: Note;
@@ -62,9 +107,10 @@ export interface Workspace {
   result: Result;
   target(p: DatabaseProperty): DatabaseDoc | undefined;
   update(transform: (db: DatabaseDoc) => DatabaseDoc): boolean;
+  mutate(transform: (db: DatabaseDoc, ctx: { actor: string }) => RowMutationOutcome | DatabaseDoc, immediate?: boolean): boolean;
   setView(patch: Partial<DatabaseView>): void;
   open(id: string | null, side?: boolean): void;
-  create(props?: Record<string, CellValue>, template?: string | null): void;
+  create(props?: Record<string, CellValue>, template?: string | null, opts?: CreateRowOptions): string | null;
   edit(row: DatabaseRow, patch: Partial<DatabaseRow>): void;
   duplicate(rows: DatabaseRow[]): void;
   setCell(row: DatabaseRow, p: DatabaseProperty, v: CellValue): void;
@@ -72,13 +118,53 @@ export interface Workspace {
   filter(p: DatabaseProperty): void;
   order(from: string, to: string): void;
   collapse(group: Group, sub?: boolean): void;
+  peekingId: string | null;
+  peekMode: "side" | "center" | "full";
+  setPeekMode(mode: "side" | "center" | "full"): void;
+  actor: string;
+  runButton(row: DatabaseRow, prop: DatabaseProperty): Promise<void>;
+  verify(
+    row: DatabaseRow,
+    prop: DatabaseProperty,
+    opts: { state: "verified" | "unverified"; days?: number | null; end?: string | null },
+  ): void;
+  addPersonOption(name: string, email?: string): DatabasePerson;
+  turnIntoPage?: () => void;
+  turnIntoInline?: () => void;
+  customizeLayoutOpen: boolean;
+  setCustomizeLayoutOpen(open: boolean): void;
 }
+
 export const DatabaseContext = createContext<Workspace | null>(null);
 export const useDb = () => useContext(DatabaseContext)!;
-export const dt = (key: string) => t("notes.database." + key);
+
+function formatFallbackKey(key: string): string {
+  const leaf = key.includes(".") ? key.slice(key.lastIndexOf(".") + 1) : key;
+  const spaced = leaf
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!spaced) return key;
+  return spaced[0].toUpperCase() + spaced.slice(1).toLowerCase();
+}
+
+export const dt = (key: string, params?: Record<string, string | number>): string => {
+  const full = "notes.database." + key;
+  const out = t(full, params);
+  if (out === full && t("notes.database.table") !== "notes.database.table") return formatFallbackKey(key);
+  return out;
+};
+
 export function groupName(p: DatabaseProperty | undefined, group: Group, interval?: string) {
   if (!group.key) return dt("empty") + (p ? " · " + p.name : "");
   if (p?.type === "checkbox") return dt(group.key === "true" ? "checked" : "unchecked");
+  if (p?.type === "verification" && (group.key === "verified" || group.key === "expired" || group.key === "unverified")) {
+    return dt(group.key);
+  }
+  if (p?.type === "status" && (group.key === "todo" || group.key === "in_progress" || group.key === "complete")) {
+    return dt(group.key);
+  }
   if (p?.type === "date" && interval === "relative") {
     if (group.key === "Older") return t("agent.sidebar.group.older");
     if (group.key === "Later") return t("decks.agenda.groupLater");
@@ -86,15 +172,20 @@ export function groupName(p: DatabaseProperty | undefined, group: Group, interva
   }
   return group.label;
 }
-export const layouts = {
+
+export const layouts: Record<DatabaseLayout, LucideIcon> = {
   table: Table2,
   board: Columns3,
   gallery: GalleryHorizontal,
   list: List,
   calendar: CalendarDays,
   timeline: GanttChart,
+  chart: BarChart3,
+  form: ClipboardList,
+  feed: Newspaper,
 };
-export const glyphs = {
+
+export const glyphs: Record<PropertyType, LucideIcon> = {
   title: Type,
   text: AlignLeft,
   number: Hash,
@@ -113,22 +204,95 @@ export const glyphs = {
   created_time: Clock,
   last_edited_time: Clock,
   unique_id: Hash,
+  person: Users,
+  created_by: UserCheck,
+  last_edited_by: UserPen,
+  button: MousePointerClick,
+  verification: BadgeCheck,
 };
-export const colors = ["grey", "blue", "green", "teal", "gold", "orange", "red", "pink", "purple"];
+
+export const colors = ["grey", "blue", "green", "teal", "gold", "orange", "red", "pink", "purple", "brown"] as const;
+const COLOR_SET: ReadonlySet<string> = new Set(colors);
+
 export const tone = (name?: string) =>
-  name && /^#[\da-f]{6}$/i.test(name) ? name : colors.includes(name ?? "") ? "var(--kb-" + name + ")" : "var(--primary)";
+  name && /^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i.test(name)
+    ? name
+    : name && COLOR_SET.has(name)
+      ? "var(--kb-" + name + ")"
+      : "var(--primary)";
+
 export const message = (err: unknown) => {
-  toast.error((err as Error).message);
+  toast.error(err instanceof Error ? err.message : String(err));
 };
+
+function hashString(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function personInitials(name: string): string {
+  const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
+  if (!parts.length) return "?";
+  if (parts.length === 1) {
+    const chars = [...parts[0]];
+    return chars.slice(0, 2).join("").toUpperCase();
+  }
+  const first = [...parts[0]][0] ?? "";
+  const last = [...parts[parts.length - 1]][0] ?? "";
+  return (first + last).toUpperCase() || "?";
+}
+
+export function personLabel(
+  db: DatabaseDoc,
+  id: string,
+): { id: string; name: string; email?: string; color: string; avatar?: string; initials: string } {
+  const people = db.people ?? [];
+  const lower = id.toLowerCase();
+  const found = people.find((p) => p.id === id) ?? people.find((p) => p.name.toLowerCase() === lower);
+  const name = found?.name || id;
+  const color = found?.color && COLOR_SET.has(found.color)
+    ? found.color
+    : colors[1 + (hashString(found?.id ?? id) % (colors.length - 1))];
+  return {
+    id: found?.id ?? id,
+    name,
+    ...(found?.email ? { email: found.email } : {}),
+    color,
+    ...(found?.avatar ? { avatar: found.avatar } : {}),
+    initials: personInitials(name),
+  };
+}
+
+const AMBIGUOUS_SCALARS: ReadonlySet<PropertyType> = new Set([
+  "number",
+  "rollup",
+  "formula",
+  "checkbox",
+  "unique_id",
+  "created_time",
+  "last_edited_time",
+]);
+
+export function isAmbiguousScalar(p: DatabaseProperty): boolean {
+  return AMBIGUOUS_SCALARS.has(p.type);
+}
+
 export function Glyph({ p }: { p: DatabaseProperty }) {
   if (p.type === "title") return <span aria-hidden className="db-aa">Aa</span>;
   const Icon = glyphs[p.type];
   return <Icon size={15} aria-hidden />;
 }
+
 export const label = (row: DatabaseRow, title: DatabaseProperty) => String(row.props[title.id] || dt("untitled"));
+
 export function RowIcon({ row }: { row: DatabaseRow }) {
   return row.icon ? <NoteIcon icon={row.icon} size={18} /> : <File className="db-muted" size={15} />;
 }
+
 export function Pop({
   children,
   label,
@@ -169,6 +333,7 @@ export function Pop({
     </Popover>
   );
 }
+
 export function IconPicker({
   icon,
   onPick,
@@ -202,13 +367,14 @@ export function IconPicker({
     </Pop>
   );
 }
+
 const EMPTY_SELECT = "__db_empty__";
 
 export interface SelectOption {
   value: string;
   label: ReactNode;
   disabled?: boolean;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
 }
 
 export function MenuSelect({
@@ -224,7 +390,7 @@ export function MenuSelect({
   change: (value: string) => void;
   name?: string;
   placeholder?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
 }) {
   const encoded = value ? value : options.some((o) => o.value === "") ? EMPTY_SELECT : undefined;
   return (
@@ -276,6 +442,7 @@ export function Choice<T extends string>({
   ];
   return <MenuSelect name={name} value={value ?? ""} options={items} change={(next) => change(next as T)} />;
 }
+
 export function PropertyChoice({
   value,
   options,
@@ -303,11 +470,13 @@ export function PropertyChoice({
     />
   );
 }
+
 export function moved<T>(items: T[], from: number, to: number) {
   const list = [...items];
   if (from >= 0 && to >= 0 && to < list.length) list.splice(to, 0, ...list.splice(from, 1));
   return list;
 }
+
 export function Reorder({ i, n, move }: { i: number; n: number; move: (to: number) => void }) {
   return (
     <>
@@ -320,16 +489,65 @@ export function Reorder({ i, n, move }: { i: number; n: number; move: (to: numbe
     </>
   );
 }
+
 export function fieldOrder(db: DatabaseDoc, view: DatabaseView) {
   const map = new Map(db.properties.map((p) => [p.id, p]));
   return [...new Set([db.properties.find((p) => p.type === "title")!.id, ...(view.propertyOrder ?? []), ...map.keys()])].flatMap(
-    (id) => map.get(id) ?? []
+    (id) => map.get(id) ?? [],
   );
 }
+
 export function dayKey(d = new Date()) {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
+
 export const shift = (day: string, n: number) =>
   new Date(Date.parse(day.slice(0, 10)) + n * 86400000).toISOString().slice(0, 10) + day.slice(10);
+
 export const isImage = (path: string) => /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(path);
+
 export const strings = (v: unknown): string[] => (Array.isArray(v) ? v : []);
+
+/** Returns a schema-valid default ActionPropValue for button steps and automations. */
+export function defaultActionPropValue(prop: DatabaseProperty | undefined): ActionPropValue {
+  if (!prop) return "";
+  switch (prop.type) {
+    case "checkbox":
+      return true;
+    case "number":
+      return 0;
+    case "date":
+      return "@today";
+    case "person":
+      return "@me";
+    case "multi_select":
+      return prop.options?.[0]?.id ? [prop.options[0].id] : [];
+    case "relation":
+    case "files":
+      return [];
+    case "verification":
+      return { state: "unverified" };
+    case "select":
+    case "status":
+      return prop.options?.[0]?.id ?? "";
+    default:
+      return "";
+  }
+}
+
+/** Converts a YYYY-MM-DD expiry picker date to a local end-of-day ISO timestamp so same-day expiry stays valid. */
+export function toVerifyEndIso(dateStr: string): string {
+  const trimmed = dateStr.trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("T")) return trimmed;
+  const parsed = new Date(trimmed + "T23:59:59.999");
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : trimmed;
+}
+
+/** Formats a stored verification expiry timestamp back to a YYYY-MM-DD value for `<input type="date">`. */
+export function verifyEndToDateInput(end: string | null | undefined): string {
+  if (!end) return "";
+  if (!end.includes("T")) return end.slice(0, 10);
+  const parsed = new Date(end);
+  return Number.isFinite(parsed.getTime()) ? dayKey(parsed) : end.slice(0, 10);
+}

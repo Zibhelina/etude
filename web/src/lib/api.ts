@@ -8,13 +8,14 @@ import type { CardRow } from "../../../src/core/model.ts";
 export type { AiConsentStatus } from "./api/settings";
 import type { DatabaseDoc, DatabaseStarter } from "../../../src/core/database.ts";
 import type { queryDatabase } from "../../../src/core/database-query.ts";
+import type { StepExecutionResult } from "../../../src/core/database-structure.ts";
 import type { NotionImportResult, NotionPreview } from "../../../src/core/notion-types.ts";
 import type { ItemReceipt } from "./composer";
 import type { ItemEditBase } from "../../../src/core/item-edit.ts";
-import { jsonFetch } from "./http";
+import { jsonFetch, safeJsonParse } from "./http";
 import { refreshQueueBadge } from "./home";
 import { withBase } from "./router";
-import { apiToken, withApiToken } from "./transport";
+import { apiToken, etudeFetch, withApiToken } from "./transport";
 import type { NoteShare } from "./share";
 import { fmtNumber, t, translateApiError } from "./i18n";
 import { localizedKanbanBoard } from "./kanban-template";
@@ -1007,9 +1008,30 @@ export const api = {
   createNote: (input: { /** In a folder on this computer: a name already taken gets a number instead of an error. */ unique?: boolean; title?: string; parentId?: string | null; doc?: NoteDoc; icon?: string | null; after?: string | null; kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban" | "database"; scene?: CanvasScene; file?: string; content?: string; database?: DatabaseDoc; board?: KanbanBoard; template?: DatabaseStarter | "basic" | "week" | "empty" }) => call<Note>("POST", "/api/notes", input.kind === "kanban" && input.board === undefined ? { ...input, board: localizedKanbanBoard(input.template === "week" || input.template === "empty" ? input.template : "basic", t) } : input),
   /** With `base` (the `updated` it last read), a body change refuses with 409 when the page was saved somewhere else since. */
   databaseQuery: (id: string, query: Parameters<typeof queryDatabase>[1] = {}) => call<ReturnType<typeof queryDatabase>>("POST", `/api/notes/${encodeURIComponent(id)}/database/query`, query),
-  databaseChange: (id: string, part: "rows" | "properties" | "views", action: "POST" | "PATCH" | "DELETE", data?: unknown, key?: string) =>
+  databaseChange: (id: string, part: "rows" | "properties" | "views" | "templates" | "automations", action: "POST" | "PATCH" | "DELETE", data?: unknown, key?: string) =>
     call<Note>(action, `/api/notes/${encodeURIComponent(id)}/database/${part}${key ? "/" + encodeURIComponent(key) : ""}`, data),
   databaseImport: (id: string, csv: string) => call<Note>("POST", `/api/notes/${encodeURIComponent(id)}/database/import-csv`, { csv }),
+  importDatabaseJson: (id: string, data: DatabaseDoc | string, mode: "replace" | "merge" = "replace") =>
+    call<Note>("POST", `/api/notes/${encodeURIComponent(id)}/database/import-json`, { database: data, mode }),
+  exportDatabase: async (id: string, format: "csv" | "json" | "md" = "csv", viewId?: string): Promise<string> => {
+    const res = await etudeFetch(`/api/notes/${encodeURIComponent(id)}/database/export${qs({ format, view: viewId })}`);
+    const text = await res.text();
+    if (!res.ok) {
+      const failure = safeJsonParse<{ error?: string | { message?: string; code?: string }; code?: string }>(text);
+      const message = typeof failure?.error === "string" ? failure.error : failure?.error?.message ?? (res.statusText || t("error.requestFailed", { status: res.status }));
+      const code = typeof failure?.code === "string" ? failure.code : typeof failure?.error === "object" && typeof failure?.error?.code === "string" ? failure.error.code : undefined;
+      throw new ApiError(message, res.status, code);
+    }
+    return text;
+  },
+  databaseExportUrl: (id: string, format: "csv" | "json" | "md" = "csv", viewId?: string) =>
+    withApiToken(`/api/notes/${encodeURIComponent(id)}/database/export${qs({ format, view: viewId })}`),
+  runDatabaseButton: (id: string, rowId: string | null, propId: string, confirmed = false, actor?: string) =>
+    call<{ note: Note; result: StepExecutionResult }>(
+      "POST",
+      `/api/notes/${encodeURIComponent(id)}/database/buttons/${encodeURIComponent(propId)}/run`,
+      { rowId, confirmed, ...(actor ? { actor } : {}) },
+    ),
   updateNote: (id: string, patch: { title?: string; pageTitle?: string | null; doc?: NoteDoc; icon?: string | null; look?: NoteLook; kind?: "page" | "folder"; scene?: CanvasScene; content?: string; database?: DatabaseDoc; board?: KanbanBoard; base?: string }) => call<Note>("PATCH", `/api/notes/${encodeURIComponent(id)}`, patch),
   noteStamp: (id: string) => call<{ updated: string }>("GET", `/api/notes/${encodeURIComponent(id)}/stamp`),
   /** The web app build the server hands out now (its entry script), to notice a new one. */

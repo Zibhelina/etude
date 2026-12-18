@@ -2,6 +2,7 @@ import type { CodeSplittingGroup } from "rolldown";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { excalidrawLocalFonts } from "./vite-excalidraw.ts";
+import { enDatabaseLocaleSplit } from "./vite-locale-split.ts";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 
@@ -49,7 +50,7 @@ export const appChunkGroups: CodeSplittingGroup[] = [
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   define: { __ETUDE_BROWSER__: "false" },
-  plugins: [excalidrawLocalFonts(), react(), tailwindcss()],
+  plugins: [excalidrawLocalFonts(), enDatabaseLocaleSplit(), react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 4611,

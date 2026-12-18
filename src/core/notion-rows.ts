@@ -136,13 +136,24 @@ export function connectRows(tables: Table[], resolve: (from: string, href: strin
       relations.push({ source, target, prop, edges });
     }
   }
+  const namedSelfPair = (a: string, b: string) =>
+    (/^parent(?:[\s_-]+(?:item|task|page|issue|card|row|project))?s?$/i.test(a) && /^sub(?:[\s_-]+(?:item|task|page|issue|card|row|project))?s?$/i.test(b))
+    || (/^sub(?:[\s_-]+(?:item|task|page|issue|card|row|project))?s?$/i.test(a) && /^parent(?:[\s_-]+(?:item|task|page|issue|card|row|project))?s?$/i.test(b))
+    || (/^(?:blocking|blocks)$/i.test(a) && /^blocked[\s_-]+by$/i.test(b))
+    || (/^blocked[\s_-]+by$/i.test(a) && /^(?:blocking|blocks)$/i.test(b));
   const inverse = (a: typeof relations[number]) => relations.filter((b) =>
     b !== a && b.target === a.source && b.source === a.target && b.edges.size === a.edges.size &&
     [...b.edges].every((pair) => a.edges.has(pair.split("/").reverse().join("/"))));
   for (const rel of relations) {
     if (rel.prop.inverseId) continue;
-    const candidates = inverse(rel);
-    if (candidates.length !== 1 || inverse(candidates[0]).length !== 1) continue;
+    let candidates = inverse(rel).filter((c) => !c.prop.inverseId);
+    if (candidates.length > 1 && rel.source === rel.target) {
+      const named = candidates.filter((c) => namedSelfPair(rel.prop.name, c.prop.name));
+      if (named.length === 1) candidates = named;
+    }
+    if (candidates.length !== 1) continue;
+    const targetInv = inverse(candidates[0]).filter((c) => !c.prop.inverseId);
+    if (targetInv.length > 1 && !(rel.source === rel.target && namedSelfPair(rel.prop.name, candidates[0].prop.name))) continue;
     const other = candidates[0].prop;
     rel.prop.inverseId = other.id;
     rel.prop.inverseName = other.name;

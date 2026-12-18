@@ -32875,5 +32875,1651 @@
       "current": "Formatted 1-based index of the current question",
       "total": "Formatted total number of questions"
     }
+  },
+  "notes.database.12_hour": {
+    "description": "Notebook database · 12-hour time format option",
+    "kind": "label"
+  },
+  "notes.database.15m": {
+    "description": "Notebook database · Date reminder option · 15 minutes before",
+    "kind": "label"
+  },
+  "notes.database.1d": {
+    "description": "Notebook database · Date reminder option · 1 day before",
+    "kind": "label"
+  },
+  "notes.database.1h": {
+    "description": "Notebook database · Date reminder option · 1 hour before",
+    "kind": "label"
+  },
+  "notes.database.1w": {
+    "description": "Notebook database · Date reminder option · 1 week before",
+    "kind": "label"
+  },
+  "notes.database.24_hour": {
+    "description": "Notebook database · 24-hour time format option",
+    "kind": "label"
+  },
+  "notes.database.2d": {
+    "description": "Notebook database · Date reminder option · 2 days before",
+    "kind": "label"
+  },
+  "notes.database.30m": {
+    "description": "Notebook database · Date reminder option · 30 minutes before",
+    "kind": "label"
+  },
+  "notes.database.5_years": {
+    "description": "Notebook database · Timeline zoom scale · 5 years",
+    "kind": "label"
+  },
+  "notes.database.5m": {
+    "description": "Notebook database · Date reminder option · 5 minutes before",
+    "kind": "label"
+  },
+  "notes.database.acceptResponses": {
+    "description": "Notebook database · Form setting toggle to accept submissions",
+    "kind": "label"
+  },
+  "notes.database.action": {
+    "description": "Notebook database · Automation or button action label",
+    "kind": "label"
+  },
+  "notes.database.actionAddRow": {
+    "description": "Notebook database · Automation action to add a new row",
+    "kind": "label"
+  },
+  "notes.database.actionArchiveRow": {
+    "description": "Notebook database · Automation action to archive a row",
+    "kind": "label"
+  },
+  "notes.database.actionEditProp": {
+    "description": "Notebook database · Automation action to edit a property value",
+    "kind": "label"
+  },
+  "notes.database.actionNotify": {
+    "description": "Notebook database · Automation action to show a notification",
+    "kind": "label"
+  },
+  "notes.database.actionVerifyRow": {
+    "description": "Notebook database · Automation action to verify or unverify a row",
+    "kind": "label"
+  },
+  "notes.database.actionsCount": {
+    "description": "Notebook database · Action count in automation summary",
+    "kind": "label",
+    "vars": {
+      "count": "Number of actions"
+    }
+  },
+  "notes.database.active": {
+    "description": "Notebook database · Count suffix for enabled rules or automations",
+    "kind": "label"
+  },
+  "notes.database.add": {
+    "description": "Notebook database · Add button label",
+    "kind": "label"
+  },
+  "notes.database.addAction": {
+    "description": "Notebook database · Button to add an automation action",
+    "kind": "label"
+  },
+  "notes.database.addCover": {
+    "description": "Notebook database · Button to add a form cover image or color",
+    "kind": "label"
+  },
+  "notes.database.addPerson": {
+    "description": "Notebook database · Action to add a new person to the database directory",
+    "kind": "label"
+  },
+  "notes.database.addQuestion": {
+    "description": "Notebook database · Button to add a question to a form view",
+    "kind": "label"
+  },
+  "notes.database.addSection": {
+    "description": "Notebook database · Button to add a custom property section in page layout",
+    "kind": "label"
+  },
+  "notes.database.addStep": {
+    "description": "Notebook database · Button to add an action step to a button property",
+    "kind": "label"
+  },
+  "notes.database.addTrigger": {
+    "description": "Notebook database · Button to add a trigger to an automation",
+    "kind": "label"
+  },
+  "notes.database.all": {
+    "description": "Notebook database · Option selecting all items or views",
+    "kind": "label"
+  },
+  "notes.database.allViews": {
+    "description": "Notebook database · Automation scope covering all views",
+    "kind": "label"
+  },
+  "notes.database.alwaysHide": {
+    "description": "Notebook database · Page layout visibility mode · always hide property",
+    "kind": "label"
+  },
+  "notes.database.alwaysShow": {
+    "description": "Notebook database · Page layout visibility mode · always show property",
+    "kind": "label"
+  },
+  "notes.database.anonymousResponses": {
+    "description": "Notebook database · Form toggle to submit without recording the author",
+    "kind": "label"
+  },
+  "notes.database.applyTo": {
+    "description": "Notebook database · Conditional color target label",
+    "kind": "label"
+  },
+  "notes.database.archiveCurrentRow": {
+    "description": "Notebook database · Description of the archive row button step",
+    "kind": "label"
+  },
+  "notes.database.at_time": {
+    "description": "Notebook database · Date reminder option · at the scheduled time",
+    "kind": "label"
+  },
+  "notes.database.auto": {
+    "description": "Notebook database · Automatic setting option",
+    "kind": "label"
+  },
+  "notes.database.autoShift": {
+    "description": "Notebook database · Dependencies auto-shift mode label",
+    "kind": "label"
+  },
+  "notes.database.automationName": {
+    "description": "Notebook database · Input placeholder for an automation rule name",
+    "kind": "placeholder"
+  },
+  "notes.database.automations": {
+    "description": "Notebook database · Database automations panel title",
+    "kind": "label"
+  },
+  "notes.database.avoidWeekends": {
+    "description": "Notebook database · Dependencies toggle to skip Saturday and Sunday when auto-shifting",
+    "kind": "label"
+  },
+  "notes.database.axisLabels": {
+    "description": "Notebook database · Chart setting for axis label visibility",
+    "kind": "label"
+  },
+  "notes.database.back": {
+    "description": "Notebook database · Back navigation button inside settings popover",
+    "kind": "label"
+  },
+  "notes.database.backlinks": {
+    "description": "Notebook database · Page layout backlinks display setting",
+    "kind": "label"
+  },
+  "notes.database.barStyle": {
+    "description": "Notebook database · Chart setting for grouped bar layout",
+    "kind": "label"
+  },
+  "notes.database.biWeek": {
+    "description": "Notebook database · Timeline zoom label · two weeks",
+    "kind": "label"
+  },
+  "notes.database.bi_week": {
+    "description": "Notebook database · Timeline zoom scale · two weeks",
+    "kind": "label"
+  },
+  "notes.database.blockedBy": {
+    "description": "Notebook database · Dependencies section label for blocking predecessors",
+    "kind": "label"
+  },
+  "notes.database.blocking": {
+    "description": "Notebook database · Dependencies section label for blocked successors",
+    "kind": "label"
+  },
+  "notes.database.both": {
+    "description": "Notebook database · Chart option showing both axes or both grid orientations",
+    "kind": "label"
+  },
+  "notes.database.bottom": {
+    "description": "Notebook database · Legend placement at bottom",
+    "kind": "label"
+  },
+  "notes.database.brown": {
+    "description": "Notebook database · Color option · Brown",
+    "kind": "label"
+  },
+  "notes.database.button": {
+    "description": "Notebook database · Property type · Button",
+    "kind": "label"
+  },
+  "notes.database.buttonColor": {
+    "description": "Notebook database · Form submit button color setting",
+    "kind": "label"
+  },
+  "notes.database.buttonLabel": {
+    "description": "Notebook database · Button property display text field",
+    "kind": "label"
+  },
+  "notes.database.caption": {
+    "description": "Notebook database · Chart caption input label",
+    "kind": "label"
+  },
+  "notes.database.cardLayout": {
+    "description": "Notebook database · Feed or card layout style setting",
+    "kind": "label"
+  },
+  "notes.database.changeCover": {
+    "description": "Notebook database · Button to replace a form cover",
+    "kind": "label"
+  },
+  "notes.database.chart": {
+    "description": "Notebook database · View layout · Chart",
+    "kind": "label"
+  },
+  "notes.database.chartBar": {
+    "description": "Notebook database · Chart type · Horizontal bar",
+    "kind": "label"
+  },
+  "notes.database.chartColumn": {
+    "description": "Notebook database · Chart type · Vertical column",
+    "kind": "label"
+  },
+  "notes.database.chartDonut": {
+    "description": "Notebook database · Chart type · Donut",
+    "kind": "label"
+  },
+  "notes.database.chartEmpty": {
+    "description": "Notebook database · Empty state title in Chart view",
+    "kind": "description"
+  },
+  "notes.database.chartLine": {
+    "description": "Notebook database · Chart type · Line",
+    "kind": "label"
+  },
+  "notes.database.chartNumber": {
+    "description": "Notebook database · Chart type · Single KPI number",
+    "kind": "label"
+  },
+  "notes.database.chartSubitemsHint": {
+    "description": "Notebook database · Banner note in Chart view when sub-items are nested",
+    "kind": "description"
+  },
+  "notes.database.chartType": {
+    "description": "Notebook database · Chart type selector label",
+    "kind": "label"
+  },
+  "notes.database.chartView": {
+    "description": "Notebook database · Slash command to insert Chart view",
+    "kind": "label"
+  },
+  "notes.database.chooseGroupFirst": {
+    "description": "Notebook database · Hint shown when sub-grouping is disabled",
+    "kind": "description"
+  },
+  "notes.database.chooseJsonFile": {
+    "description": "Notebook database · Dropzone prompt in JSON import dialog",
+    "kind": "label"
+  },
+  "notes.database.closeForm": {
+    "description": "Notebook database · Toggle to stop accepting form submissions",
+    "kind": "label"
+  },
+  "notes.database.collapseGroup": {
+    "description": "Notebook database · Action to collapse a group",
+    "kind": "label"
+  },
+  "notes.database.collapseSubitems": {
+    "description": "Notebook database · Button tooltip to collapse nested sub-items",
+    "kind": "label"
+  },
+  "notes.database.colorByValue": {
+    "description": "Notebook database · Chart toggle to color bars/slices by category value",
+    "kind": "label"
+  },
+  "notes.database.colorColumns": {
+    "description": "Notebook database · Board view toggle to tint column backgrounds",
+    "kind": "label"
+  },
+  "notes.database.colorful": {
+    "description": "Notebook database · Chart color palette · multi-color",
+    "kind": "label"
+  },
+  "notes.database.column": {
+    "description": "Notebook database · Chart type option · Column",
+    "kind": "label"
+  },
+  "notes.database.compact": {
+    "description": "Notebook database · Compact card layout option",
+    "kind": "label"
+  },
+  "notes.database.conditionalColor": {
+    "description": "Notebook database · Conditional color rules panel title",
+    "kind": "label"
+  },
+  "notes.database.configureChart": {
+    "description": "Notebook database · Button to open chart configuration drawer",
+    "kind": "label"
+  },
+  "notes.database.confirm": {
+    "description": "Notebook database · Default confirm button label for button action prompts",
+    "kind": "label"
+  },
+  "notes.database.confirmationMessage": {
+    "description": "Notebook database · Form post-submission body message setting",
+    "kind": "label"
+  },
+  "notes.database.confirmationTitle": {
+    "description": "Notebook database · Form post-submission heading setting",
+    "kind": "label"
+  },
+  "notes.database.connectDependency": {
+    "description": "Notebook database · Timeline bar handle tooltip for linking dependencies",
+    "kind": "label"
+  },
+  "notes.database.convertedToFullPage": {
+    "description": "Notebook database · Toast shown after turning an inline database into a full page",
+    "kind": "description"
+  },
+  "notes.database.count_per_group": {
+    "description": "Notebook database · Aggregation · Count per group",
+    "kind": "label"
+  },
+  "notes.database.createNewProperty": {
+    "description": "Notebook database · Form builder heading to create a new database property for a question",
+    "kind": "label"
+  },
+  "notes.database.created_by": {
+    "description": "Notebook database · Property type · Created by",
+    "kind": "label"
+  },
+  "notes.database.csvSchemaLossNote": {
+    "description": "Notebook database · Notice in CSV import dialog about schema fidelity",
+    "kind": "body"
+  },
+  "notes.database.cumulative": {
+    "description": "Notebook database · Line chart toggle for cumulative running total",
+    "kind": "label"
+  },
+  "notes.database.customDate": {
+    "description": "Notebook database · Date picker mode for an explicit custom date",
+    "kind": "label"
+  },
+  "notes.database.customizeLayout": {
+    "description": "Notebook database · Row peek action to customize page layout",
+    "kind": "label"
+  },
+  "notes.database.customizePage": {
+    "description": "Notebook database · View settings action to open page layout customization",
+    "kind": "label"
+  },
+  "notes.database.dashed": {
+    "description": "Notebook database · Chart reference line style · dashed",
+    "kind": "label"
+  },
+  "notes.database.data": {
+    "description": "Notebook database · Chart drawer section heading for axes and data",
+    "kind": "heading"
+  },
+  "notes.database.dateFormat": {
+    "description": "Notebook database · Date property display format selector",
+    "kind": "label"
+  },
+  "notes.database.day_month_year": {
+    "description": "Notebook database · Date format option · day/month/year",
+    "kind": "label"
+  },
+  "notes.database.days30": {
+    "description": "Notebook database · Verification duration option · 30 days",
+    "kind": "label"
+  },
+  "notes.database.days7": {
+    "description": "Notebook database · Verification duration option · 7 days",
+    "kind": "label"
+  },
+  "notes.database.days90": {
+    "description": "Notebook database · Verification duration option · 90 days",
+    "kind": "label"
+  },
+  "notes.database.defaultExpiry": {
+    "description": "Notebook database · Verification property default expiration selector",
+    "kind": "label"
+  },
+  "notes.database.defaultOption": {
+    "description": "Notebook database · Status property default option selector",
+    "kind": "label"
+  },
+  "notes.database.deleteRowsWithSubitems": {
+    "description": "Notebook database · Confirmation dialog when deleting rows that have sub-items",
+    "kind": "description"
+  },
+  "notes.database.deletedProperties": {
+    "description": "Notebook database · Soft-deleted properties recovery section",
+    "kind": "label"
+  },
+  "notes.database.dependencies": {
+    "description": "Notebook database · Dependencies feature title",
+    "kind": "label"
+  },
+  "notes.database.dependenciesHint": {
+    "description": "Notebook database · Description of the Dependencies feature",
+    "kind": "body"
+  },
+  "notes.database.dependencyArrows": {
+    "description": "Notebook database · Timeline toggle to show or hide dependency arrows",
+    "kind": "label"
+  },
+  "notes.database.disabled": {
+    "description": "Notebook database · Feature status · disabled",
+    "kind": "label"
+  },
+  "notes.database.divideBy": {
+    "description": "Notebook database · Progress bar/ring divisor label",
+    "kind": "label"
+  },
+  "notes.database.donut": {
+    "description": "Notebook database · Chart type option · Donut",
+    "kind": "label"
+  },
+  "notes.database.dragToReorder": {
+    "description": "Notebook database · Drag handle tooltip for form questions",
+    "kind": "label"
+  },
+  "notes.database.dropdown": {
+    "description": "Notebook database · Form select question input style · dropdown",
+    "kind": "label"
+  },
+  "notes.database.duplicateView": {
+    "description": "Notebook database · Action to duplicate the active view",
+    "kind": "label"
+  },
+  "notes.database.duration": {
+    "description": "Notebook database · Verification duration selector label",
+    "kind": "label"
+  },
+  "notes.database.editAutomation": {
+    "description": "Notebook database · Heading when editing an existing automation",
+    "kind": "label"
+  },
+  "notes.database.editChart": {
+    "description": "Notebook database · Button and drawer heading for chart configuration",
+    "kind": "label"
+  },
+  "notes.database.enableDependencies": {
+    "description": "Notebook database · Button to turn on Dependencies",
+    "kind": "label"
+  },
+  "notes.database.enableSubitems": {
+    "description": "Notebook database · Button to turn on Sub-items",
+    "kind": "label"
+  },
+  "notes.database.endDate": {
+    "description": "Notebook database · Toggle to include an end date in a date range",
+    "kind": "label"
+  },
+  "notes.database.entireRow": {
+    "description": "Notebook database · Conditional color scope · entire row",
+    "kind": "label"
+  },
+  "notes.database.entryBody": {
+    "description": "Notebook database · Feed composer Markdown body aria-label",
+    "kind": "label"
+  },
+  "notes.database.error": {
+    "description": "Notebook database · Generic error label in automation status",
+    "kind": "label"
+  },
+  "notes.database.example": {
+    "description": "Notebook database · Formula function reference example label",
+    "kind": "label"
+  },
+  "notes.database.excerptLines": {
+    "description": "Notebook database · Feed view setting for maximum body preview lines",
+    "kind": "label"
+  },
+  "notes.database.existingProperties": {
+    "description": "Notebook database · Form add-question picker heading for existing database properties",
+    "kind": "label"
+  },
+  "notes.database.expandGroup": {
+    "description": "Notebook database · Action to expand a collapsed group",
+    "kind": "label"
+  },
+  "notes.database.expandSubitems": {
+    "description": "Notebook database · Button tooltip to expand nested sub-items",
+    "kind": "label"
+  },
+  "notes.database.expired": {
+    "description": "Notebook database · Verification status · expired",
+    "kind": "label"
+  },
+  "notes.database.expiredOn": {
+    "description": "Notebook database · Prefix before an expired verification date",
+    "kind": "label"
+  },
+  "notes.database.expires": {
+    "description": "Notebook database · Verification expiration date label",
+    "kind": "label"
+  },
+  "notes.database.expiresIn": {
+    "description": "Notebook database · Automation verification expiration selector label",
+    "kind": "label"
+  },
+  "notes.database.exportCsvAll": {
+    "description": "Notebook database · Export action for all active rows as CSV",
+    "kind": "label"
+  },
+  "notes.database.exportCsvView": {
+    "description": "Notebook database · Export action for filtered/sorted current view as CSV",
+    "kind": "label"
+  },
+  "notes.database.exportMarkdown": {
+    "description": "Notebook database · Export action for Markdown",
+    "kind": "label"
+  },
+  "notes.database.exportMenu": {
+    "description": "Notebook database · Export submenu label",
+    "kind": "label"
+  },
+  "notes.database.exportPng": {
+    "description": "Notebook database · Chart toolbar button to download PNG",
+    "kind": "label"
+  },
+  "notes.database.exportSvg": {
+    "description": "Notebook database · Chart toolbar button to download SVG",
+    "kind": "label"
+  },
+  "notes.database.extraLarge": {
+    "description": "Notebook database · Chart height size option · Extra large",
+    "kind": "label"
+  },
+  "notes.database.false": {
+    "description": "Notebook database · Boolean false option in action builder",
+    "kind": "label"
+  },
+  "notes.database.feed": {
+    "description": "Notebook database · View layout · Feed",
+    "kind": "label"
+  },
+  "notes.database.feedEmpty": {
+    "description": "Notebook database · Empty state title in Feed view",
+    "kind": "description"
+  },
+  "notes.database.feedEmptyComposerHint": {
+    "description": "Notebook database · Empty state hint in Feed view when inline composer is visible",
+    "kind": "body"
+  },
+  "notes.database.feedEmptyHint": {
+    "description": "Notebook database · Empty state hint in Feed view when inline composer is hidden",
+    "kind": "body"
+  },
+  "notes.database.feedView": {
+    "description": "Notebook database · Slash command to insert Feed view",
+    "kind": "label"
+  },
+  "notes.database.fieldRequired": {
+    "description": "Notebook database · Validation error for an empty required form question",
+    "kind": "description"
+  },
+  "notes.database.fillArea": {
+    "description": "Notebook database · Line chart toggle to fill area under line",
+    "kind": "label"
+  },
+  "notes.database.fillPreview": {
+    "description": "Notebook database · Form view tab to preview and submit responses",
+    "kind": "label"
+  },
+  "notes.database.filterScope": {
+    "description": "Notebook database · Sub-items filter scope selector label",
+    "kind": "label"
+  },
+  "notes.database.findOrAddPerson": {
+    "description": "Notebook database · Search input placeholder in person cell picker",
+    "kind": "placeholder"
+  },
+  "notes.database.fitImage": {
+    "description": "Notebook database · Gallery/board cover fit toggle",
+    "kind": "label"
+  },
+  "notes.database.fiveYears": {
+    "description": "Notebook database · Timeline zoom label · 5 years",
+    "kind": "label"
+  },
+  "notes.database.flattenSubitems": {
+    "description": "Notebook database · Chart banner button to switch sub-items to flattened mode",
+    "kind": "label"
+  },
+  "notes.database.flattened": {
+    "description": "Notebook database · Sub-items display mode · flattened list",
+    "kind": "label"
+  },
+  "notes.database.form": {
+    "description": "Notebook database · View layout · Form",
+    "kind": "label"
+  },
+  "notes.database.formClosed": {
+    "description": "Notebook database · Status badge and heading when form is closed",
+    "kind": "label"
+  },
+  "notes.database.formClosedBody": {
+    "description": "Notebook database · Body text shown when a form is closed",
+    "kind": "body"
+  },
+  "notes.database.formDescriptionPlaceholder": {
+    "description": "Notebook database · Placeholder for the form view description",
+    "kind": "placeholder"
+  },
+  "notes.database.formMode": {
+    "description": "Notebook database · Accessible label for Edit / Fill & preview tablist",
+    "kind": "label"
+  },
+  "notes.database.formSettings": {
+    "description": "Notebook database · Popover button and heading for form settings",
+    "kind": "label"
+  },
+  "notes.database.formTitle": {
+    "description": "Notebook database · Accessible label for form title input",
+    "kind": "label"
+  },
+  "notes.database.formUnavailableLinked": {
+    "description": "Notebook database · Tooltip when Form layout is disabled on a linked view",
+    "kind": "description"
+  },
+  "notes.database.formView": {
+    "description": "Notebook database · Slash command to insert Form view",
+    "kind": "label"
+  },
+  "notes.database.freezeUpToColumn": {
+    "description": "Notebook database · Table action to freeze columns up to the selected column",
+    "kind": "label"
+  },
+  "notes.database.fullWidthPage": {
+    "description": "Notebook database · Page layout toggle for wide content area",
+    "kind": "label"
+  },
+  "notes.database.gridLines": {
+    "description": "Notebook database · Chart grid lines orientation selector",
+    "kind": "label"
+  },
+  "notes.database.groupBy": {
+    "description": "Notebook database · Group-by selector label",
+    "kind": "label"
+  },
+  "notes.database.group_is": {
+    "description": "Notebook database · Status filter operator · matches status group",
+    "kind": "label"
+  },
+  "notes.database.group_is_not": {
+    "description": "Notebook database · Status filter operator · excludes status group",
+    "kind": "label"
+  },
+  "notes.database.groups": {
+    "description": "Notebook database · Groups section heading",
+    "kind": "label"
+  },
+  "notes.database.height": {
+    "description": "Notebook database · Chart height selector label",
+    "kind": "label"
+  },
+  "notes.database.hidden": {
+    "description": "Notebook database · Hidden state label for properties or time format",
+    "kind": "label"
+  },
+  "notes.database.hiddenGroups": {
+    "description": "Notebook database · Board view rail heading for hidden columns",
+    "kind": "label"
+  },
+  "notes.database.hideWhenEmpty": {
+    "description": "Notebook database · Page layout visibility mode · hide property when empty",
+    "kind": "label"
+  },
+  "notes.database.horizontal": {
+    "description": "Notebook database · Chart grid lines option · horizontal",
+    "kind": "label"
+  },
+  "notes.database.hours": {
+    "description": "Notebook database · Timeline zoom scale · Hours",
+    "kind": "label"
+  },
+  "notes.database.importJson": {
+    "description": "Notebook database · Action to import a lossless DatabaseDoc JSON file",
+    "kind": "label"
+  },
+  "notes.database.importMode": {
+    "description": "Notebook database · JSON import mode selector (replace vs merge)",
+    "kind": "label"
+  },
+  "notes.database.importWarnings": {
+    "description": "Notebook database · CSV import preview warning section heading",
+    "kind": "label"
+  },
+  "notes.database.indefinitely": {
+    "description": "Notebook database · Verification expiry option · never expires",
+    "kind": "label"
+  },
+  "notes.database.insert": {
+    "description": "Notebook database · Formula editor button to insert a function signature",
+    "kind": "label"
+  },
+  "notes.database.insertExample": {
+    "description": "Notebook database · Formula editor button to insert an example expression",
+    "kind": "label"
+  },
+  "notes.database.insertLeft": {
+    "description": "Notebook database · Table column menu action to insert a column to the left",
+    "kind": "label"
+  },
+  "notes.database.insertRight": {
+    "description": "Notebook database · Table column menu action to insert a column to the right",
+    "kind": "label"
+  },
+  "notes.database.invalidDateRange": {
+    "description": "Notebook database · Form validation error for inverted date range",
+    "kind": "description"
+  },
+  "notes.database.invalidEmail": {
+    "description": "Notebook database · Form validation error for invalid email",
+    "kind": "description"
+  },
+  "notes.database.invalidNumber": {
+    "description": "Notebook database · Form validation error for invalid number",
+    "kind": "description"
+  },
+  "notes.database.invalidUrl": {
+    "description": "Notebook database · Form validation error for invalid URL",
+    "kind": "description"
+  },
+  "notes.database.is_relative_to_today": {
+    "description": "Notebook database · Date filter operator · dynamic window relative to today",
+    "kind": "label"
+  },
+  "notes.database.jumpToBar": {
+    "description": "Notebook database · Timeline sidebar button tooltip to scroll to a row's bar",
+    "kind": "label"
+  },
+  "notes.database.label": {
+    "description": "Notebook database · Chart reference line text label",
+    "kind": "label"
+  },
+  "notes.database.last_edited_by": {
+    "description": "Notebook database · Property type · Last edited by",
+    "kind": "label"
+  },
+  "notes.database.legend": {
+    "description": "Notebook database · Chart legend placement selector",
+    "kind": "label"
+  },
+  "notes.database.limitToOnePage": {
+    "description": "Notebook database · Relation property toggle to allow at most one linked row",
+    "kind": "label"
+  },
+  "notes.database.limitToOnePerson": {
+    "description": "Notebook database · Person property toggle to allow at most one person",
+    "kind": "label"
+  },
+  "notes.database.line": {
+    "description": "Notebook database · Chart type option · Line",
+    "kind": "label"
+  },
+  "notes.database.loadLimit": {
+    "description": "Notebook database · View setting for initial page load count",
+    "kind": "label"
+  },
+  "notes.database.loadMore": {
+    "description": "Notebook database · Button to reveal additional rows past load limit",
+    "kind": "label"
+  },
+  "notes.database.locked": {
+    "description": "Notebook database · Indicator when the database is locked",
+    "kind": "label"
+  },
+  "notes.database.longAnswer": {
+    "description": "Notebook database · Form text question toggle for multi-line textarea",
+    "kind": "label"
+  },
+  "notes.database.matchOptionColors": {
+    "description": "Notebook database · Chart color mode using select/status option colors",
+    "kind": "label"
+  },
+  "notes.database.maxSelections": {
+    "description": "Notebook database · Form multi-select limit label and error prefix",
+    "kind": "label"
+  },
+  "notes.database.maxValue": {
+    "description": "Notebook database · Number property maximum bound input label",
+    "kind": "label"
+  },
+  "notes.database.me": {
+    "description": "Notebook database · Quick shortcut for the current user in person pickers and filters",
+    "kind": "label"
+  },
+  "notes.database.mergeRowsSchema": {
+    "description": "Notebook database · JSON import mode that merges into existing database",
+    "kind": "label"
+  },
+  "notes.database.message": {
+    "description": "Notebook database · Notification message input label",
+    "kind": "label"
+  },
+  "notes.database.minExceedsMax": {
+    "description": "Notebook database · Validation error when number min is greater than max",
+    "kind": "description"
+  },
+  "notes.database.minValue": {
+    "description": "Notebook database · Number property minimum bound input label",
+    "kind": "label"
+  },
+  "notes.database.mode": {
+    "description": "Notebook database · Multi-select/relation button step mode selector (set/add/remove)",
+    "kind": "label"
+  },
+  "notes.database.monday": {
+    "description": "Notebook database · Calendar week start option · Monday",
+    "kind": "label"
+  },
+  "notes.database.monochrome": {
+    "description": "Notebook database · Chart color palette · single color",
+    "kind": "label"
+  },
+  "notes.database.month_day_year": {
+    "description": "Notebook database · Date format option · month/day/year",
+    "kind": "label"
+  },
+  "notes.database.nameAndValue": {
+    "description": "Notebook database · Donut chart slice label option showing both name and value",
+    "kind": "label"
+  },
+  "notes.database.nested": {
+    "description": "Notebook database · Sub-items display mode · nested tree",
+    "kind": "label"
+  },
+  "notes.database.newAutomation": {
+    "description": "Notebook database · Button to create a new automation rule",
+    "kind": "label"
+  },
+  "notes.database.newAutomationName": {
+    "description": "Notebook database · Default name for a newly created automation rule",
+    "kind": "label"
+  },
+  "notes.database.newColorRule": {
+    "description": "Notebook database · Button to add a new conditional color rule",
+    "kind": "label"
+  },
+  "notes.database.newEntry": {
+    "description": "Notebook database · Feed composer title input accessible label",
+    "kind": "label"
+  },
+  "notes.database.newRowTitle": {
+    "description": "Notebook database · Automation add-row action title input placeholder",
+    "kind": "placeholder"
+  },
+  "notes.database.newSectionName": {
+    "description": "Notebook database · Page layout custom section name input placeholder",
+    "kind": "placeholder"
+  },
+  "notes.database.newSubitem": {
+    "description": "Notebook database · Action to create a child sub-item row",
+    "kind": "label"
+  },
+  "notes.database.noArchivedRows": {
+    "description": "Notebook database · Empty state when there are no archived rows",
+    "kind": "description"
+  },
+  "notes.database.noAutomations": {
+    "description": "Notebook database · Empty state description in Automations panel",
+    "kind": "body"
+  },
+  "notes.database.noColorRules": {
+    "description": "Notebook database · Empty state description in Conditional color panel",
+    "kind": "body"
+  },
+  "notes.database.noOptions": {
+    "description": "Notebook database · Empty state when a select/status property has no options",
+    "kind": "description"
+  },
+  "notes.database.noQuestions": {
+    "description": "Notebook database · Empty state in form fill mode when there are no questions",
+    "kind": "description"
+  },
+  "notes.database.noShift": {
+    "description": "Notebook database · Dependencies shift mode · manual only",
+    "kind": "label"
+  },
+  "notes.database.notificationMessage": {
+    "description": "Notebook database · Automation notify action message input placeholder",
+    "kind": "placeholder"
+  },
+  "notes.database.numberFormat": {
+    "description": "Notebook database · Formula/rollup number formatting collapsible section",
+    "kind": "label"
+  },
+  "notes.database.off": {
+    "description": "Notebook database · Setting turned off",
+    "kind": "label"
+  },
+  "notes.database.omitZeroValues": {
+    "description": "Notebook database · Chart toggle to hide zero-value buckets",
+    "kind": "label"
+  },
+  "notes.database.on": {
+    "description": "Notebook database · Setting turned on",
+    "kind": "label"
+  },
+  "notes.database.openFull": {
+    "description": "Notebook database · Feed card button to open the entry in full page mode",
+    "kind": "label"
+  },
+  "notes.database.openPagesIn": {
+    "description": "Notebook database · View setting for default row peek mode",
+    "kind": "label"
+  },
+  "notes.database.option": {
+    "description": "Notebook database · Default name prefix for a new select or status option",
+    "kind": "label"
+  },
+  "notes.database.ownerProperty": {
+    "description": "Notebook database · Verification property setting linking an owner person column",
+    "kind": "label"
+  },
+  "notes.database.pageAdded": {
+    "description": "Notebook database · Automation trigger when a row is added",
+    "kind": "label"
+  },
+  "notes.database.pageDisplay": {
+    "description": "Notebook database · Page layout customization section heading",
+    "kind": "heading"
+  },
+  "notes.database.pages": {
+    "description": "Notebook database · Unit suffix after row count in chart drilldown/KPI",
+    "kind": "label"
+  },
+  "notes.database.parentItem": {
+    "description": "Notebook database · Row peek parent breadcrumb accessible label",
+    "kind": "label"
+  },
+  "notes.database.parentsAndSubitems": {
+    "description": "Notebook database · Sub-items filter scope · match both parents and children",
+    "kind": "label"
+  },
+  "notes.database.parentsOnly": {
+    "description": "Notebook database · Sub-items filter scope · match top-level parents only",
+    "kind": "label"
+  },
+  "notes.database.past": {
+    "description": "Notebook database · Relative-to-today date filter direction · past",
+    "kind": "label"
+  },
+  "notes.database.pasteJson": {
+    "description": "Notebook database · Textarea label/placeholder in JSON import dialog",
+    "kind": "label"
+  },
+  "notes.database.percentStacked": {
+    "description": "Notebook database · Chart bar style · 100% stacked",
+    "kind": "label"
+  },
+  "notes.database.percent_per_group": {
+    "description": "Notebook database · Aggregation · Percent per group",
+    "kind": "label"
+  },
+  "notes.database.percent_unchecked": {
+    "description": "Notebook database · Aggregation · Percent unchecked",
+    "kind": "label"
+  },
+  "notes.database.permanentlyDelete": {
+    "description": "Notebook database · Action to permanently purge a soft-deleted property",
+    "kind": "label"
+  },
+  "notes.database.person": {
+    "description": "Notebook database · Property type · Person",
+    "kind": "label"
+  },
+  "notes.database.pinProperty": {
+    "description": "Notebook database · Page layout button tooltip to pin a property to the top bar",
+    "kind": "label"
+  },
+  "notes.database.post": {
+    "description": "Notebook database · Feed composer submit button",
+    "kind": "label"
+  },
+  "notes.database.propertyEdited": {
+    "description": "Notebook database · Automation trigger when a property value changes",
+    "kind": "label"
+  },
+  "notes.database.purgePropertyConfirm": {
+    "description": "Notebook database · Confirmation prompt before purging a deleted property",
+    "kind": "description"
+  },
+  "notes.database.questionDescription": {
+    "description": "Notebook database · Form builder accessible label for question helper text",
+    "kind": "label"
+  },
+  "notes.database.questionDescriptionPlaceholder": {
+    "description": "Notebook database · Form builder placeholder for question helper text",
+    "kind": "placeholder"
+  },
+  "notes.database.questionLabel": {
+    "description": "Notebook database · Form builder accessible label for question title input",
+    "kind": "label"
+  },
+  "notes.database.rangeEnd": {
+    "description": "Notebook database · Numeric range upper bound label in conditional color or filters",
+    "kind": "label"
+  },
+  "notes.database.rangeStart": {
+    "description": "Notebook database · Numeric range lower bound label in conditional color or filters",
+    "kind": "label"
+  },
+  "notes.database.readOnlyForm": {
+    "description": "Notebook database · Message when viewing a form without write permission",
+    "kind": "description"
+  },
+  "notes.database.referenceLines": {
+    "description": "Notebook database · Chart reference lines section heading",
+    "kind": "label"
+  },
+  "notes.database.rel.next": {
+    "description": "Notebook database · Relative date filter direction · Next",
+    "kind": "label"
+  },
+  "notes.database.rel.past": {
+    "description": "Notebook database · Relative date filter direction · Past",
+    "kind": "label"
+  },
+  "notes.database.rel.this": {
+    "description": "Notebook database · Relative date filter direction · This",
+    "kind": "label"
+  },
+  "notes.database.remind": {
+    "description": "Notebook database · Date cell reminder selector label",
+    "kind": "label"
+  },
+  "notes.database.removeDependency": {
+    "description": "Notebook database · Button to remove a blocking/blocked-by dependency link",
+    "kind": "label"
+  },
+  "notes.database.removeVerification": {
+    "description": "Notebook database · Button to clear a page's verification",
+    "kind": "label"
+  },
+  "notes.database.reopenForm": {
+    "description": "Notebook database · Button to reopen a closed form",
+    "kind": "label"
+  },
+  "notes.database.replaceDatabase": {
+    "description": "Notebook database · JSON import mode that replaces the current database",
+    "kind": "label"
+  },
+  "notes.database.required": {
+    "description": "Notebook database · Form question toggle marking a field required",
+    "kind": "label"
+  },
+  "notes.database.resetForm": {
+    "description": "Notebook database · Form fill button to clear entered answers",
+    "kind": "label"
+  },
+  "notes.database.resetLayout": {
+    "description": "Notebook database · Page layout customization button to restore defaults",
+    "kind": "label"
+  },
+  "notes.database.resetQuestions": {
+    "description": "Notebook database · Form settings button to reset question list to defaults",
+    "kind": "label"
+  },
+  "notes.database.responseSavedMessage": {
+    "description": "Notebook database · Default form confirmation message after submitting",
+    "kind": "body"
+  },
+  "notes.database.responseSubmitted": {
+    "description": "Notebook database · Default form confirmation title after submitting",
+    "kind": "heading"
+  },
+  "notes.database.reverify": {
+    "description": "Notebook database · Action to extend or renew page verification",
+    "kind": "label"
+  },
+  "notes.database.rows": {
+    "description": "Notebook database · Rows count label in JSON import preview",
+    "kind": "label"
+  },
+  "notes.database.rulesLabel": {
+    "description": "Notebook database · Active conditional color rule count badge in filter bar",
+    "kind": "label",
+    "vars": {
+      "count": "Number of active conditional color rules"
+    }
+  },
+  "notes.database.sampleRow": {
+    "description": "Notebook database · Formula editor row picker for live preview",
+    "kind": "label"
+  },
+  "notes.database.scopeView": {
+    "description": "Notebook database · Automation scope label for targeting a specific view",
+    "kind": "label"
+  },
+  "notes.database.section": {
+    "description": "Notebook database · Page layout option to show sub-items as a dedicated section",
+    "kind": "label"
+  },
+  "notes.database.sections": {
+    "description": "Notebook database · Page layout custom sections heading",
+    "kind": "heading"
+  },
+  "notes.database.selected": {
+    "description": "Notebook database · Label for selected relation items or choices",
+    "kind": "label"
+  },
+  "notes.database.set": {
+    "description": "Notebook database · Button step mode · replace values",
+    "kind": "label"
+  },
+  "notes.database.shiftMaintainGap": {
+    "description": "Notebook database · Dependencies shift mode preserving original gap",
+    "kind": "label"
+  },
+  "notes.database.shiftOverlapping": {
+    "description": "Notebook database · Dependencies shift mode pushing only overlapping dates",
+    "kind": "label"
+  },
+  "notes.database.short": {
+    "description": "Notebook database · Date format option · Short",
+    "kind": "label"
+  },
+  "notes.database.showAll": {
+    "description": "Notebook database · Button to show all remaining rows",
+    "kind": "label"
+  },
+  "notes.database.showAs": {
+    "description": "Notebook database · Display style selector (e.g. Status vs Checkbox, Nested vs Flattened)",
+    "kind": "label"
+  },
+  "notes.database.showAuthor": {
+    "description": "Notebook database · Feed view toggle to show entry author",
+    "kind": "label"
+  },
+  "notes.database.showCalendarBy": {
+    "description": "Notebook database · Calendar view date property selector",
+    "kind": "label"
+  },
+  "notes.database.showCenterValue": {
+    "description": "Notebook database · Donut chart toggle to show total in the center",
+    "kind": "label"
+  },
+  "notes.database.showComposer": {
+    "description": "Notebook database · Feed view toggle to show the inline post composer",
+    "kind": "label"
+  },
+  "notes.database.showCover": {
+    "description": "Notebook database · Feed view toggle to display entry cover images",
+    "kind": "label"
+  },
+  "notes.database.showDataLabels": {
+    "description": "Notebook database · Chart toggle to display numeric values on bars/points",
+    "kind": "label"
+  },
+  "notes.database.showGroup": {
+    "description": "Notebook database · Board view tooltip to unhide a hidden column",
+    "kind": "label"
+  },
+  "notes.database.showInAgenda": {
+    "description": "Notebook database · Date property toggle to include rows in Agenda",
+    "kind": "label"
+  },
+  "notes.database.showLess": {
+    "description": "Notebook database · Feed card button to collapse long excerpt",
+    "kind": "label"
+  },
+  "notes.database.showMore": {
+    "description": "Notebook database · Feed card button to expand long excerpt",
+    "kind": "label"
+  },
+  "notes.database.showOnHover": {
+    "description": "Notebook database · Page layout backlinks mode · reveal on hover",
+    "kind": "label"
+  },
+  "notes.database.showPropertiesOnLinks": {
+    "description": "Notebook database · Relation property collapsible section to show target properties inline",
+    "kind": "label"
+  },
+  "notes.database.showPropertyIcons": {
+    "description": "Notebook database · Page layout toggle for property icons",
+    "kind": "label"
+  },
+  "notes.database.showPropertyNames": {
+    "description": "Notebook database · View toggle to show property labels on cards/entries",
+    "kind": "label"
+  },
+  "notes.database.showVerticalLines": {
+    "description": "Notebook database · Table view toggle for vertical column borders",
+    "kind": "label"
+  },
+  "notes.database.showWeekends": {
+    "description": "Notebook database · Calendar view toggle to show Saturday and Sunday",
+    "kind": "label"
+  },
+  "notes.database.showWhen": {
+    "description": "Notebook database · Form conditional visibility rule label",
+    "kind": "label"
+  },
+  "notes.database.show_unique": {
+    "description": "Notebook database · Aggregation · Show unique values",
+    "kind": "label"
+  },
+  "notes.database.shown": {
+    "description": "Notebook database · Count suffix for visible properties",
+    "kind": "label"
+  },
+  "notes.database.sideBySide": {
+    "description": "Notebook database · Chart bar style · clustered side by side",
+    "kind": "label"
+  },
+  "notes.database.sideLabel": {
+    "description": "Notebook database · Chart legend placement on the side",
+    "kind": "label"
+  },
+  "notes.database.sliceLabels": {
+    "description": "Notebook database · Donut chart slice label mode selector",
+    "kind": "label"
+  },
+  "notes.database.smoothLine": {
+    "description": "Notebook database · Line chart toggle for smooth curves",
+    "kind": "label"
+  },
+  "notes.database.solid": {
+    "description": "Notebook database · Chart reference line style · solid",
+    "kind": "label"
+  },
+  "notes.database.sortsLabel": {
+    "description": "Notebook database · Active sort count badge in filter bar",
+    "kind": "label",
+    "vars": {
+      "count": "Number of active sorts"
+    }
+  },
+  "notes.database.specificCell": {
+    "description": "Notebook database · Conditional color scope · single column cell",
+    "kind": "label"
+  },
+  "notes.database.specificDate": {
+    "description": "Notebook database · Automation date option for an explicit date",
+    "kind": "label"
+  },
+  "notes.database.stacked": {
+    "description": "Notebook database · Chart bar style · stacked",
+    "kind": "label"
+  },
+  "notes.database.startWeekOn": {
+    "description": "Notebook database · Calendar view first day of week selector",
+    "kind": "label"
+  },
+  "notes.database.state": {
+    "description": "Notebook database · Verification state selector in button action builder",
+    "kind": "label"
+  },
+  "notes.database.steps": {
+    "description": "Notebook database · Button property action steps heading",
+    "kind": "label"
+  },
+  "notes.database.style": {
+    "description": "Notebook database · Chart drawer section heading for visual styling",
+    "kind": "heading"
+  },
+  "notes.database.subitems": {
+    "description": "Notebook database · Sub-items feature title and badge",
+    "kind": "label"
+  },
+  "notes.database.subitemsHint": {
+    "description": "Notebook database · Description of the Sub-items feature",
+    "kind": "body"
+  },
+  "notes.database.subitemsOnly": {
+    "description": "Notebook database · Sub-items filter scope · match child sub-items only",
+    "kind": "label"
+  },
+  "notes.database.subitemsSection": {
+    "description": "Notebook database · Page layout selector for how sub-items appear on a row page",
+    "kind": "label"
+  },
+  "notes.database.submission": {
+    "description": "Notebook database · Form builder card heading for submit button and confirmation",
+    "kind": "heading"
+  },
+  "notes.database.submit": {
+    "description": "Notebook database · Default form submit button text",
+    "kind": "label"
+  },
+  "notes.database.submitAnotherResponse": {
+    "description": "Notebook database · Form confirmation button to submit again",
+    "kind": "label"
+  },
+  "notes.database.submitButtonText": {
+    "description": "Notebook database · Form builder input label for custom submit button text",
+    "kind": "label"
+  },
+  "notes.database.suggestions": {
+    "description": "Notebook database · Formula autocomplete listbox accessible label",
+    "kind": "label"
+  },
+  "notes.database.sunday": {
+    "description": "Notebook database · Calendar week start option · Sunday",
+    "kind": "label"
+  },
+  "notes.database.syncPropertyName": {
+    "description": "Notebook database · Form question toggle to keep label synced with property name",
+    "kind": "label"
+  },
+  "notes.database.targetColumn": {
+    "description": "Notebook database · Conditional color target column selector label",
+    "kind": "label"
+  },
+  "notes.database.template": {
+    "description": "Notebook database · Row template selector in button add-row step",
+    "kind": "label"
+  },
+  "notes.database.thenDo": {
+    "description": "Notebook database · Automation actions section heading",
+    "kind": "label"
+  },
+  "notes.database.this": {
+    "description": "Notebook database · Relative-to-today date filter direction · this",
+    "kind": "label"
+  },
+  "notes.database.timeFormat": {
+    "description": "Notebook database · Date property time format selector",
+    "kind": "label"
+  },
+  "notes.database.timeZone": {
+    "description": "Notebook database · Date property and cell time zone selector",
+    "kind": "label"
+  },
+  "notes.database.timelineBy": {
+    "description": "Notebook database · Timeline view date property selector",
+    "kind": "label"
+  },
+  "notes.database.total": {
+    "description": "Notebook database · Donut chart center total label",
+    "kind": "label"
+  },
+  "notes.database.trigger": {
+    "description": "Notebook database · Automation trigger selector label",
+    "kind": "label"
+  },
+  "notes.database.triggersCount": {
+    "description": "Notebook database · Trigger count in automation summary",
+    "kind": "label",
+    "vars": {
+      "count": "Number of triggers"
+    }
+  },
+  "notes.database.true": {
+    "description": "Notebook database · Boolean true option in action builder",
+    "kind": "label"
+  },
+  "notes.database.truncated": {
+    "description": "Notebook database · Chart note when categories exceed the maximum bucket count",
+    "kind": "label"
+  },
+  "notes.database.turnIntoFullPage": {
+    "description": "Notebook database · Action converting an inline database into a full-page database",
+    "kind": "label"
+  },
+  "notes.database.turnIntoInline": {
+    "description": "Notebook database · Action converting a full-page database link into an inline database",
+    "kind": "label"
+  },
+  "notes.database.unfreezeColumns": {
+    "description": "Notebook database · Table column menu action to clear frozen columns",
+    "kind": "label"
+  },
+  "notes.database.unit": {
+    "description": "Notebook database · Relative date filter unit selector (day/week/month/year)",
+    "kind": "label"
+  },
+  "notes.database.unlinkSubitem": {
+    "description": "Notebook database · Row peek button tooltip to detach a child sub-item from its parent",
+    "kind": "label"
+  },
+  "notes.database.unlockToSubmit": {
+    "description": "Notebook database · Notice in Form view when the database is locked",
+    "kind": "description"
+  },
+  "notes.database.unpinProperty": {
+    "description": "Notebook database · Page layout button tooltip to unpin a property",
+    "kind": "label"
+  },
+  "notes.database.unsafeTarget": {
+    "description": "Notebook database · Validation warning for unsafe URL in button open-page step",
+    "kind": "description"
+  },
+  "notes.database.untilDate": {
+    "description": "Notebook database · Verification popover custom expiration date label",
+    "kind": "label"
+  },
+  "notes.database.unverified": {
+    "description": "Notebook database · Verification status · unverified",
+    "kind": "label"
+  },
+  "notes.database.validUntil": {
+    "description": "Notebook database · Prefix before an active verification expiry date",
+    "kind": "label"
+  },
+  "notes.database.valueOrToken": {
+    "description": "Notebook database · Automation value input placeholder supporting @today, @now, @me tokens",
+    "kind": "placeholder"
+  },
+  "notes.database.verification": {
+    "description": "Notebook database · Property type · Verification",
+    "kind": "label"
+  },
+  "notes.database.verificationExpired": {
+    "description": "Notebook database · Row peek banner title when verification has expired",
+    "kind": "label"
+  },
+  "notes.database.verified": {
+    "description": "Notebook database · Verification status · verified",
+    "kind": "label"
+  },
+  "notes.database.verifiedBy": {
+    "description": "Notebook database · Prefix before the verifier's name",
+    "kind": "label"
+  },
+  "notes.database.verify": {
+    "description": "Notebook database · Action button to verify a page",
+    "kind": "label"
+  },
+  "notes.database.verify1y": {
+    "description": "Notebook database · Verification preset · 1 year",
+    "kind": "label"
+  },
+  "notes.database.verify30d": {
+    "description": "Notebook database · Verification preset · 30 days",
+    "kind": "label"
+  },
+  "notes.database.verify6m": {
+    "description": "Notebook database · Verification preset · 6 months",
+    "kind": "label"
+  },
+  "notes.database.verify7d": {
+    "description": "Notebook database · Verification preset · 7 days",
+    "kind": "label"
+  },
+  "notes.database.verify90d": {
+    "description": "Notebook database · Verification preset · 90 days",
+    "kind": "label"
+  },
+  "notes.database.verifyIndefinitely": {
+    "description": "Notebook database · Verification preset · no expiration",
+    "kind": "label"
+  },
+  "notes.database.verifyPage": {
+    "description": "Notebook database · Verification popover heading",
+    "kind": "heading"
+  },
+  "notes.database.vertical": {
+    "description": "Notebook database · Chart grid lines option · vertical",
+    "kind": "label"
+  },
+  "notes.database.viewResponse": {
+    "description": "Notebook database · Form confirmation button to open the newly created row",
+    "kind": "label"
+  },
+  "notes.database.views": {
+    "description": "Notebook database · Views count label in JSON import preview",
+    "kind": "label"
+  },
+  "notes.database.visibility": {
+    "description": "Notebook database · Page layout property visibility selector label",
+    "kind": "label"
+  },
+  "notes.database.visibleGroups": {
+    "description": "Notebook database · Chart drawer collapsible section for toggling category visibility",
+    "kind": "label"
+  },
+  "notes.database.whenTrigger": {
+    "description": "Notebook database · Automation triggers section heading",
+    "kind": "label"
+  },
+  "notes.database.wrapAllColumns": {
+    "description": "Notebook database · Table setting toggle to wrap text across all columns",
+    "kind": "label"
+  },
+  "notes.database.writeFirstEntry": {
+    "description": "Notebook database · Feed empty state CTA button",
+    "kind": "label"
+  },
+  "notes.database.writeMarkdownBody": {
+    "description": "Notebook database · Feed composer body textarea placeholder",
+    "kind": "placeholder"
+  },
+  "notes.database.writeNewEntry": {
+    "description": "Notebook database · Feed composer title input placeholder",
+    "kind": "placeholder"
+  },
+  "notes.database.xAsc": {
+    "description": "Notebook database · Chart sort option · X-axis ascending",
+    "kind": "label"
+  },
+  "notes.database.xAxis": {
+    "description": "Notebook database · Chart horizontal axis label",
+    "kind": "label"
+  },
+  "notes.database.xDesc": {
+    "description": "Notebook database · Chart sort option · X-axis descending",
+    "kind": "label"
+  },
+  "notes.database.yAsc": {
+    "description": "Notebook database · Chart sort option · Y-axis ascending",
+    "kind": "label"
+  },
+  "notes.database.yAxis": {
+    "description": "Notebook database · Chart vertical axis label",
+    "kind": "label"
+  },
+  "notes.database.yDesc": {
+    "description": "Notebook database · Chart sort option · Y-axis descending",
+    "kind": "label"
+  },
+  "notes.database.yMax": {
+    "description": "Notebook database · Chart Y-axis upper bound accessible label",
+    "kind": "label"
+  },
+  "notes.database.yMin": {
+    "description": "Notebook database · Chart Y-axis lower bound accessible label",
+    "kind": "label"
+  },
+  "notes.database.year1": {
+    "description": "Notebook database · Verification duration option · 1 year",
+    "kind": "label"
+  },
+  "notes.database.year_month_day": {
+    "description": "Notebook database · Date format option · ISO year-month-day",
+    "kind": "label"
+  },
+  "notes.database.yourAnswer": {
+    "description": "Notebook database · Form text input placeholder",
+    "kind": "placeholder"
+  },
+  "notes.database.zoom": {
+    "description": "Notebook database · Timeline zoom scale setting label",
+    "kind": "label"
+  },
+  "notes.notion.button": {
+    "description": "Notebook · Notion import warning · Button columns import without action definitions",
+    "kind": "label"
+  },
+  "notes.database.months6": {
+    "description": "Notebook database · Verification duration option · 6 months",
+    "kind": "label"
+  },
+  "notes.database.remindAtTime": {
+    "description": "Notebook database · Date reminder option · at the time of the event",
+    "kind": "label"
+  },
+  "notes.database.remind5m": {
+    "description": "Notebook database · Date reminder option · 5 minutes before",
+    "kind": "label"
+  },
+  "notes.database.remind15m": {
+    "description": "Notebook database · Date reminder option · 15 minutes before",
+    "kind": "label"
+  },
+  "notes.database.remind30m": {
+    "description": "Notebook database · Date reminder option · 30 minutes before",
+    "kind": "label"
+  },
+  "notes.database.remind1h": {
+    "description": "Notebook database · Date reminder option · 1 hour before",
+    "kind": "label"
+  },
+  "notes.database.remind1d": {
+    "description": "Notebook database · Date reminder option · 1 day before",
+    "kind": "label"
+  },
+  "notes.database.remind2d": {
+    "description": "Notebook database · Date reminder option · 2 days before",
+    "kind": "label"
+  },
+  "notes.database.remind1w": {
+    "description": "Notebook database · Date reminder option · 1 week before",
+    "kind": "label"
+  },
+  "notes.database.actionConfirm": {
+    "description": "Notebook database · Button action step · show confirmation dialog",
+    "kind": "label"
+  },
+  "notes.database.actionOpenPage": {
+    "description": "Notebook database · Button action step · open page or URL",
+    "kind": "label"
+  },
+  "notes.database.thisPage": {
+    "description": "Notebook database · Open page target option · current row page",
+    "kind": "label"
+  },
+  "notes.database.createdPage": {
+    "description": "Notebook database · Open page target option · newly created row page",
+    "kind": "label"
+  },
+  "notes.database.customUrlOrPath": {
+    "description": "Notebook database · Open page target option · custom URL or internal path",
+    "kind": "label"
+  },
+  "notes.database.confirmDefaultTitle": {
+    "description": "Notebook database · Default title for a button confirmation step",
+    "kind": "label"
+  },
+  "notes.database.ruleCount": {
+    "description": "Notebook database · Active conditional color rule count pill in the filter bar",
+    "kind": "label",
+    "vars": {
+      "count": "Number of active conditional color rules"
+    }
+  },
+  "notes.database.sortCount": {
+    "description": "Notebook database · Active sort count pill in the filter bar",
+    "kind": "label",
+    "vars": {
+      "count": "Number of active sorts"
+    }
+  },
+  "notes.database.verifyCustomDate": {
+    "description": "Notebook database · Verification preset option · pick a custom expiration date",
+    "kind": "label"
+  },
+  "notes.database.remindNone": {
+    "description": "Notebook database · Date reminder option · no reminder",
+    "kind": "label"
   }
 }

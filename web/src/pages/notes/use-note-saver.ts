@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { toast } from "sonner";
 import { jsonFetch } from "@/lib/http";
+import { isLocal } from "@/lib/transport";
 import { t as tr } from "@/lib/i18n";
 import { type SaveHooks as SaverHooks } from "@/lib/note-saver";
 import { api, ApiError, type Note } from "@/lib/api";
@@ -20,7 +21,7 @@ export const notebookWrites = createNoteWriteCoordinator({
     }
     return saveBoardPatch(target, pending as ResolvedSavePatch & { base?: string }, async (patch) => {
       // Use keepalive on unload/hide when payload fits safely under the browser 64 KiB keepalive cap.
-      if (opts?.keepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
+      if (opts?.keepalive && !isLocal() && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
         const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(target)}`, patch, { keepalive: true });
         if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
         return data as Note;

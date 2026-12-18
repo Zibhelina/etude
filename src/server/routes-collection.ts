@@ -43,9 +43,17 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   });
   app.post("/api/notes", async (c) => {
     const b = await body(c);
+    let database = b.database;
+    if (database !== undefined && database !== null) {
+      let space: string | undefined;
+      if (b.parentId && !isFsId(b.parentId)) {
+        try { space = etude.notes.get(b.parentId).share?.space; } catch { /* validated on create */ }
+      }
+      database = etude.databases.prepareImportedDatabase(database, { space });
+    }
     // Made inside a folder on this computer: a file or folder on disk.
-    if (isFsId(b.parentId)) return c.json(etude.folders.create(b.parentId, { title: b.title, kind: b.kind, content: b.content, doc: b.doc, scene: b.scene, board: b.board, database: b.database, template: b.template, icon: b.icon, look: b.look, unique: !b.title || b.unique === true || b.title === "New folder" }));
-    return c.json(etude.notes.create({ title: b.title, parentId: b.parentId ?? null, doc: b.doc, icon: b.icon, look: b.look, after: b.after ?? null, kind: b.kind, scene: b.scene, file: b.file, content: b.content, board: b.board, database: b.database, template: b.template }));
+    if (isFsId(b.parentId)) return c.json(etude.folders.create(b.parentId, { title: b.title, kind: b.kind, content: b.content, doc: b.doc, scene: b.scene, board: b.board, database, template: b.template, icon: b.icon, look: b.look, unique: !b.title || b.unique === true || b.title === "New folder" }));
+    return c.json(etude.notes.create({ title: b.title, parentId: b.parentId ?? null, doc: b.doc, icon: b.icon, look: b.look, after: b.after ?? null, kind: b.kind, scene: b.scene, file: b.file, content: b.content, board: b.board, database, template: b.template }));
   });
   // A .excalidraw file as a canvas (its inline pictures go into the media).
   app.post("/api/notes/import-excalidraw", async (c) => {
@@ -131,7 +139,36 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     app.patch(`${path}/:key`, async (c) => c.json(etude.databases.change(c.req.param("id"), `${noun}-edit`, await body(c), c.req.param("key"))));
     app.delete(`${path}/:key`, async (c) => c.json(etude.databases.change(c.req.param("id"), `${noun}-rm`, await body(c), c.req.param("key"))));
   }
+  app.patch("/api/notes/:id/database", async (c) => c.json(etude.databases.change(c.req.param("id"), "edit", await body(c))));
   app.post("/api/notes/:id/database/import-csv", async (c) => c.json(etude.databases.change(c.req.param("id"), "import-csv", await body(c))));
+  app.post("/api/notes/:id/database/import-json", async (c) => c.json(etude.databases.change(c.req.param("id"), "import-json", await body(c))));
+  app.post("/api/notes/:id/database/buttons/:propId/run", async (c) => {
+    const b = await body(c);
+    const rowId = typeof b.rowId === "string" ? b.rowId : "";
+    return c.json(etude.databases.change(c.req.param("id"), "button-run", { ...b, propId: c.req.param("propId") }, rowId));
+  });
+  app.post("/api/notes/:id/database/rows/:rowId/verify", async (c) =>
+    c.json(etude.databases.change(c.req.param("id"), "verify-row", await body(c), c.req.param("rowId"))));
+  app.post("/api/notes/:id/database/subitems/enable", async (c) =>
+    c.json(etude.databases.change(c.req.param("id"), "subitems-enable", await body(c))));
+  app.post("/api/notes/:id/database/subitems/disable", async (c) =>
+    c.json(etude.databases.change(c.req.param("id"), "subitems-disable", await body(c))));
+  app.post("/api/notes/:id/database/dependencies/enable", async (c) =>
+    c.json(etude.databases.change(c.req.param("id"), "dependencies-enable", await body(c))));
+  app.post("/api/notes/:id/database/dependencies/disable", async (c) =>
+    c.json(etude.databases.change(c.req.param("id"), "dependencies-disable", await body(c))));
+  app.post("/api/notes/:id/database/properties/:key/restore", async (c) =>
+    c.json(etude.databases.change(c.req.param("id"), "prop-restore", await body(c), c.req.param("key"))));
+  app.delete("/api/notes/:id/database/deleted-properties/:key", async (c) =>
+    c.json(etude.databases.change(c.req.param("id"), "prop-purge", await body(c), c.req.param("key"))));
+  const exportDatabaseResponse = (id: string, format: string, viewId?: string) => {
+    const n = etude.databases.get(id);
+    const name = (n.title.trim() || "Untitled").replace(/[\\/:*?"<>|]+/g, " ").trim();
+    const text = etude.databases.export(n.id, format, viewId ? { viewId } : undefined);
+    const mime = format === "csv" ? "text/csv" : format === "json" ? "application/json" : "text/markdown";
+    return new Response(text, { headers: { "content-type": `${mime}; charset=utf-8`, "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}.${format}` } });
+  };
+  app.get("/api/notes/:id/database/export", (c) => exportDatabaseResponse(c.req.param("id"), c.req.query("format") ?? "csv", c.req.query("view") || undefined));
   app.get("/api/notes/:id/export", async (c) => {
     const { docToHtml, docToMarkdown } = await import("../core/notes-md.ts");
     const id = c.req.param("id");
@@ -139,10 +176,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     const html = c.req.query("format") === "html";
     const name = (n.title.trim() || "Untitled").replace(/[\\/:*?"<>|]+/g, " ").trim();
     if (n.kind === "database") {
-      const format = c.req.query("format") ?? "csv";
-      const text = etude.databases.export(n.id, format);
-      const mime = format === "csv" ? "text/csv" : format === "json" ? "application/json" : "text/markdown";
-      return new Response(text, { headers: { "content-type": `${mime}; charset=utf-8`, "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}.${format}` } });
+      return exportDatabaseResponse(n.id, c.req.query("format") ?? "csv", c.req.query("view") || undefined);
     }
     if (n.kind === "pdf") {
       const data = n.file ? etude.readMediaFile(n.file) : null;

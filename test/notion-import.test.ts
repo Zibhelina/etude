@@ -470,3 +470,106 @@ test("Notion renders media blocks and keeps inline file links in paragraphs", as
   assert.deepEqual(nodes(doc, "noteVideo").map((n) => n.attrs?.src), ["mp3", "mov"].map((ext) => "/media/" + media(bytes, ext)));
   assert.equal(nodes(doc, "paragraph")[0].content?.[1].marks?.[0].attrs?.href, "/media/" + media(bytes, "pdf"));
 });
+
+test("Notion preserves comma text like City, ST and prose without corrupting into multi_select, and supports all 21 currencies", async (t) => {
+  const { e } = await setup(t);
+  const csv = serializeCsv([
+    ["Name", "Location", "HQ", "Contact Name", "Summary", "Topics", "JPY", "KRW", "INR", "CHF", "AUD", "NZD", "SGD", "HKD", "MXN", "SEK", "PLN", "TRY"],
+    ["Alpha", "Austin, TX", "Portland, OR", "Smith, Jane", "Short note, with a comma that is longer than forty characters.", "Math, Physics", "¥5000", "₩15000", "₹750", "CHF 85", "A$42", "NZ$30", "S$18", "HK$90", "MX$250", "199 kr", "45 zł", "₺120"],
+    ["Beta", "Denver, CO", "Seattle, WA", "Doe, John", "Second sentence, also containing a comma and over forty chars.", "Math, CS", "¥1200", "₩2000", "₹150", "CHF 10", "A$12", "NZ$10", "S$5", "HK$20", "MX$50", "50 kr", "15 zł", "₺30"],
+  ]);
+  const res = e.importNotionZip(zipSync({ "Directory.csv": strToU8(csv) }));
+  assert.deepEqual(res.warnings, []);
+  const d = e.notes.resolve("Directory").database!;
+  // Comma-containing locations, Last/First names, and prose stay text!
+  assert.equal(column(d, "Location").type, "text");
+  assert.equal(values(d, "Location")[0], "Austin, TX");
+  assert.equal(column(d, "HQ").type, "text");
+  assert.equal(values(d, "HQ")[0], "Portland, OR");
+  assert.equal(column(d, "Contact Name").type, "text");
+  assert.equal(column(d, "Summary").type, "text");
+  // Repeating comma tags still become multi_select!
+  assert.equal(column(d, "Topics").type, "multi_select");
+  // Currencies map accurately.
+  const expectedCurrencies = [
+    ["JPY", "JPY", 5000], ["KRW", "KRW", 15000], ["INR", "INR", 750], ["CHF", "CHF", 85],
+    ["AUD", "AUD", 42], ["NZD", "NZD", 30], ["SGD", "SGD", 18], ["HKD", "HKD", 90],
+    ["MXN", "MXN", 250], ["SEK", "SEK", 199], ["PLN", "PLN", 45], ["TRY", "TRY", 120],
+  ] as const;
+  for (const [colName, code, amount] of expectedCurrencies) {
+    assert.equal(column(d, colName).type, "number", colName);
+    assert.equal(column(d, colName).format, "currency", colName);
+    assert.equal(column(d, colName).currency, code, colName);
+    assert.equal(values(d, colName)[0], amount, colName);
+  }
+});
+
+test("Notion detects Person, Created by, Last edited by, Created/Edited time, Unique ID, Verification, Sub-items, Dependencies and warns on Button columns", async (t) => {
+  const { e } = await setup(t);
+  const dbDir = "Roadmap " + "a".repeat(32);
+  const p1 = "Epic " + "1".repeat(32);
+  const p2 = "Task A " + "2".repeat(32);
+  const p3 = "Task B " + "3".repeat(32);
+  const ref = (title: string, page: string) => `${title} (${encodeURI(dbDir + "/" + page + ".md")})`;
+  const csv = serializeCsv([
+    ["Name", "ID", "Assignee", "Created by", "Last edited by", "Created time", "Last edited time", "Verification", "Parent item", "Sub-item", "Blocking", "Blocked by", "Action"],
+    ["Epic", "ENG-10", "Ada Lovelace, Alan Turing", "Ada Lovelace", "Grace Hopper", "August 1, 2025 9:00 AM", "August 10, 2025 2:15 PM", "Verified until December 31, 2030", "", ref("Task A", p2), "", "", ""],
+    ["Task A", "ENG-11", "Grace Hopper", "Alan Turing", "Ada Lovelace", "August 2, 2025", "August 11, 2025 4:00 PM", "Expired", ref("Epic", p1), "", ref("Task B", p3), "", ""],
+    ["Task B", "ENG-15", "sam@example.invalid", "Grace Hopper", "Grace Hopper", "2025-08-03", "2025-08-12 10:30", "Unverified", "", "", "", ref("Task A", p2), ""],
+  ]);
+  const bytes = zipSync({
+    [dbDir + ".csv"]: strToU8(csv),
+    [dbDir + "/" + p1 + ".md"]: strToU8("# Epic\n\nTop level milestone."),
+    [dbDir + "/" + p2 + ".md"]: strToU8("# Task A\n\nFirst deliverable."),
+    [dbDir + "/" + p3 + ".md"]: strToU8("# Task B\n\nDependent deliverable."),
+  });
+  const result = e.importNotionZip(bytes);
+  const d = e.notes.resolve("Roadmap").database!;
+
+  // Button warning emitted non-silently.
+  assert.ok(result.warnings.some((w) => w.includes("Notion button actions are not included in Markdown & CSV exports") && w.includes("Action")));
+  assert.equal(column(d, "Action").type, "button");
+
+  // Unique ID with prefix and nextUniqueId = max + 1.
+  assert.equal(column(d, "ID").type, "unique_id");
+  assert.equal(column(d, "ID").prefix, "ENG");
+  assert.deepEqual(d.rows.map((r) => r.uniqueId), [10, 11, 15]);
+  assert.equal(d.nextUniqueId, 16);
+
+  // Person, Created by, Last edited by + db.people directory.
+  assert.equal(column(d, "Assignee").type, "person");
+  assert.equal(column(d, "Created by").type, "created_by");
+  assert.equal(column(d, "Last edited by").type, "last_edited_by");
+  assert.ok(d.people && d.people.length === 4);
+  const personName = (id: string | undefined) => d.people!.find((p) => p.id === id)?.name;
+  assert.deepEqual((values(d, "Assignee")[0] as string[]).map(personName), ["Ada Lovelace", "Alan Turing"]);
+  assert.equal(personName(d.rows[0].createdBy), "Ada Lovelace");
+  assert.equal(personName(d.rows[0].updatedBy), "Grace Hopper");
+  assert.equal(d.people.find((p) => p.email === "sam@example.invalid")?.name, "sam@example.invalid");
+
+  // Created time & Last edited time preserve real timestamps.
+  assert.equal(column(d, "Created time").type, "created_time");
+  assert.equal(column(d, "Last edited time").type, "last_edited_time");
+  assert.equal(d.rows[0].created, "2025-08-01T09:00");
+  assert.equal(d.rows[0].updated, "2025-08-10T14:15");
+  assert.equal(d.rows[1].created, "2025-08-02T00:00:00.000Z");
+
+  // Verification cells.
+  assert.equal(column(d, "Verification").type, "verification");
+  assert.deepEqual(values(d, "Verification")[0], { state: "verified", end: "2030-12-31" });
+  assert.deepEqual(values(d, "Verification")[1], { state: "verified", end: "1970-01-01T00:00:00.000Z" });
+  assert.deepEqual(values(d, "Verification")[2], { state: "unverified" });
+
+  // Sub-items & Dependencies auto-wired from paired self-relations.
+  assert.equal(d.subitems?.enabled, true);
+  assert.equal(d.subitems?.parentPropertyId, column(d, "Parent item").id);
+  assert.equal(d.subitems?.childPropertyId, column(d, "Sub-item").id);
+  assert.deepEqual(d.rows[0].props[d.subitems!.childPropertyId], [d.rows[1].id]);
+  assert.deepEqual(d.rows[1].props[d.subitems!.parentPropertyId], [d.rows[0].id]);
+
+  assert.equal(d.dependencies?.enabled, true);
+  assert.equal(d.dependencies?.blockingPropertyId, column(d, "Blocking").id);
+  assert.equal(d.dependencies?.blockedByPropertyId, column(d, "Blocked by").id);
+  assert.deepEqual(d.rows[1].props[d.dependencies!.blockingPropertyId], [d.rows[2].id]);
+  assert.deepEqual(d.rows[2].props[d.dependencies!.blockedByPropertyId], [d.rows[1].id]);
+});

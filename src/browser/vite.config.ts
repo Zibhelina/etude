@@ -5,6 +5,7 @@ import { build, defineConfig } from "vite";
 import { appChunkGroups } from "../../web/vite.config.ts";
 import react from "@vitejs/plugin-react";
 import { excalidrawLocalFonts } from "../../web/vite-excalidraw.ts";
+import { enDatabaseLocaleSplit } from "../../web/vite-locale-split.ts";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { readFileSync, readdirSync } from "node:fs";
@@ -223,7 +224,7 @@ const editorKit = {
 export default defineConfig({
   root: here("."),
   base: `${webBase}/`,
-  plugins: [excalidrawLocalFonts(), scanWebApp, omitTerminal, react(), tailwindcss(), webEdition, appCsp, editorKit],
+  plugins: [excalidrawLocalFonts(), scanWebApp, omitTerminal, enDatabaseLocaleSplit(), react(), tailwindcss(), webEdition, appCsp, editorKit],
   publicDir: here("../../web/public"),
   resolve: {
     alias: [

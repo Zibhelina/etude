@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import { JSDOM } from "jsdom";
 import * as React from "react";
 import { act, createElement } from "react";
@@ -15,8 +16,18 @@ import type { DatabaseDoc } from "../src/core/database.ts";
 import { Etude } from "../src/core/engine.ts";
 import { fsId, isFsId, type LocalInfo } from "../src/core/folders.ts";
 import type { Note } from "../src/core/notes.ts";
-import { draftRecoveryActions, missingEditorTarget } from "../web/src/lib/local-save.ts";
+import { draftRecoveryActions, guardLocalSave, missingEditorTarget, saveEditorPatch } from "../web/src/lib/local-save.ts";
 import { createApp } from "../src/server/app.ts";
+
+const noteCachePath = "../web/src/pages/notes/note-cache.ts";
+const { createNoteCache, invalidateCachedNotes } = await import(noteCachePath) as {
+  createNoteCache(clearBoard: (id: string, mode: "evict" | "discard") => void): {
+    getCachedNote(id: string): Note | undefined;
+    cacheNote(note: Note): void;
+    evictNote(id: string): void;
+  };
+  invalidateCachedNotes(ids: Iterable<string>): void;
+};
 
 const { addProperty, addRow, addRows, emptyDatabase } = model;
 const { window } = new JSDOM("<main/>", { url: "https://example.test/", pretendToBeVisual: true });
@@ -49,8 +60,9 @@ await bundle.close();
 const require = createRequire(import.meta.url);
 type Draft = {
   note: Note;
+  saving?: boolean;
   error?: string;
-  change(patch: Partial<Note> & { local?: LocalInfo }): void;
+  change(patch: Partial<Note> & { local?: LocalInfo }, options?: { immediate?: boolean }): void;
   flush(): Promise<boolean>;
   reload(): Promise<void>;
 };
@@ -59,9 +71,12 @@ type Editor = {
   DatabaseEditor: React.ComponentType<{ source: Note; links: object }>;
   useDb(): { related: Record<string, DatabaseDoc>; db: DatabaseDoc };
   DATABASE_CHANGED: string;
+  DATABASE_INVALIDATED: string;
+  flushDatabaseDraft(id: string, leaving?: boolean): Promise<boolean>;
+  flushAllDatabaseDrafts(leaving?: boolean): Promise<boolean[]>;
 };
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, opts?: { local?: boolean }) {
   const e = await Etude.open(":memory:");
   const app = createApp(e);
   const root = createRoot(window.document.querySelector("main")!);
@@ -69,8 +84,17 @@ async function setup(t: TestContext) {
     await act(() => root.unmount());
     e.close();
   });
-  const requests: { patch: Partial<Note> & { base: string }; status: number }[] = [];
+  let local = opts?.local ?? true;
+  const requests: { id: string; patch: Partial<Note> & { base: string }; status: number }[] = [];
+  const jsonFetches: { method: string; path: string; body: unknown; opts?: { keepalive?: boolean } }[] = [];
   const guards = new Set<() => boolean>();
+  class TestApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
   const api = {
     async createNote(input: object) {
       const response = await app.request("/api/notes", {
@@ -83,9 +107,9 @@ async function setup(t: TestContext) {
       const response = await app.request("/api/notes/" + encodeURIComponent(id), {
         method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(patch),
       });
-      requests.push({ patch, status: response.status });
+      requests.push({ id, patch, status: response.status });
       const body = await response.json();
-      if (!response.ok) throw Object.assign(new Error(body.error), { status: response.status });
+      if (!response.ok) throw new TestApiError(body.error, response.status);
       return body as Note;
     },
     note: async (id: string) => isFsId(id) ? e.folders.get(id) : e.notes.get(id),
@@ -100,7 +124,16 @@ async function setup(t: TestContext) {
   const formats: unknown[] = [];
   let notice: React.ReactNode;
   const shell = {
-    api, draftRecoveryActions, missingEditorTarget, isFsId, isLocal: () => true, guardLocalSave: (busy: () => boolean) => {
+    api, ApiError: TestApiError, draftRecoveryActions, missingEditorTarget, isFsId, isLocal: () => local,
+    async jsonFetch(method: string, path: string, body?: unknown, fetchOpts?: { keepalive?: boolean }) {
+      jsonFetches.push({ method, path, body, opts: fetchOpts });
+      const res = await app.request(path, {
+        method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      return { res, data };
+    },
+    guardLocalSave: (busy: () => boolean) => {
       guards.add(busy);
       return () => guards.delete(busy);
     },
@@ -114,7 +147,7 @@ async function setup(t: TestContext) {
     },
     navigate() {},
     useReadOnly: () => false, useLocation: () => ({ params: new URLSearchParams() }),
-    useI18n: () => ({ t: String }), t: String, useTouchDrag: () => null,
+    useI18n: () => ({ t: String, lang: "en" }), t: String, currentLocale: () => "en", intlLocale: () => "en-US", useTouchDrag: () => null,
     Tools() { workspace = hooks.useDb(); return null; },
     starterDocument: () => emptyDatabase(), boardTypes: [],
   };
@@ -144,21 +177,31 @@ async function setup(t: TestContext) {
     }, (fn: () => void) => minutes.delete(fn),
   );
   let draft!: Draft;
+  const mountedDrafts = new Map<string, Draft>();
   function Writer({ note }: { note: Note }) {
-    draft = hooks.useDatabaseDraft(note);
+    const current = hooks.useDatabaseDraft(note);
+    draft = current;
+    mountedDrafts.set(note.id, current);
     return null;
   }
   const mount = (note: Note, table = false) => act(async () => {
     root.render(createElement(React.Fragment, null, createElement(Writer, { note }),
       table && createElement(hooks.DatabaseEditor, { source: note, links: {} })));
   });
+  const mountPair = (a: Note, b: Note) => act(async () => {
+    root.render(createElement(React.Fragment, null,
+      createElement(Writer, { key: a.id, note: a }),
+      createElement(Writer, { key: b.id, note: b }),
+    ));
+  });
   const change = (note: Note) => act(() => {
     window.dispatchEvent(new window.CustomEvent(hooks.DATABASE_CHANGED, { detail: { note } }));
   });
   const detach = () => act(async () => { root.render(null); });
   const showNotice = () => act(() => root.render(notice));
-  return { e, api, requests, mount, change, formats, guards, minutes, detach, showNotice,
-    poll: () => poll(), draft: () => draft, workspace: () => workspace };
+  return { e, api, hooks, requests, jsonFetches, mount, mountPair, change, formats, guards, minutes, detach, showNotice,
+    setLocal: (value: boolean) => { local = value; },
+    poll: () => poll(), draft: () => draft, draftOf: (id: string) => mountedDrafts.get(id)!, workspace: () => workspace };
 }
 
 function click(key: string) {
@@ -526,7 +569,394 @@ test("grouped selection keeps keyboard focus and bulk archive takes one undo acr
   await act(async () => { assert.ok(await draft().flush()); });
   assert.ok(e.notes.get(initial.id).database!.rows.every(r => r.archived));
   await key(find(".db-root"), "z", true);
-  assert.deepEqual(workspace().db.rows, initial.database!.rows);
+  assert.deepEqual(
+    workspace().db.rows.map(({ updated: _u, ...row }) => row),
+    initial.database!.rows.map(({ updated: _u, ...row }) => row),
+  );
   await act(async () => { assert.ok(await draft().flush()); });
   assert.ok(e.notes.get(initial.id).database!.rows.every(r => !r.archived));
+});
+
+test("isLocal pagehide and visibilitychange(hidden) route pending writes through api.updateNote and guard in-flight commits", async t => {
+  const { e, api, hooks, mount, draft, requests, jsonFetches, guards } = await setup(t, { local: true });
+  const initial = e.notes.create({
+    kind: "database",
+    database: addRows(emptyDatabase(), [{ id: "r1", props: { title: "Before" } }]),
+  });
+  await mount(initial);
+
+  // Debounced text edit stays pending until pagehide flushes it via api.updateNote (never raw keepalive jsonFetch).
+  await act(async () => {
+    draft().change({ database: model.editRow(draft().note.database!, "r1", { props: { title: "Pagehide edit" } }) });
+  });
+  assert.equal(requests.length, 0);
+  await act(async () => {
+    window.dispatchEvent(new window.Event("pagehide"));
+    assert.ok(await hooks.flushDatabaseDraft(initial.id));
+  });
+  assert.equal(jsonFetches.length, 0);
+  assert.equal(requests.length, 1);
+  assert.equal(e.notes.get(initial.id).database!.rows[0].props.title, "Pagehide edit");
+
+  // visibilitychange(hidden) also flushes via api.updateNote without keepalive jsonFetch.
+  t.after(() => { Reflect.deleteProperty(window.document, "hidden"); });
+  await act(async () => {
+    draft().change({ database: model.editRow(draft().note.database!, "r1", { props: { title: "Hidden edit" } }) });
+  });
+  assert.equal(requests.length, 1);
+  Object.defineProperty(window.document, "hidden", { value: true, configurable: true });
+  await act(async () => {
+    window.document.dispatchEvent(new window.Event("visibilitychange"));
+    assert.ok(await hooks.flushDatabaseDraft(initial.id));
+  });
+  assert.equal(jsonFetches.length, 0);
+  assert.equal(requests.length, 2);
+  assert.equal(e.notes.get(initial.id).database!.rows[0].props.title, "Hidden edit");
+
+  // While an OPFS/WASM write is in flight, guardLocalSave stays active until settlement.
+  const gate = Promise.withResolvers<void>();
+  const origUpdate = api.updateNote;
+  api.updateNote = async (id, patch) => {
+    await gate.promise;
+    return origUpdate(id, patch);
+  };
+  let inflight!: Promise<boolean>;
+  await act(async () => {
+    draft().change({ database: model.editRow(draft().note.database!, "r1", { props: { status: "done" } }) });
+    inflight = hooks.flushDatabaseDraft(initial.id);
+  });
+  assert.ok([...guards].some(busy => busy()), "guard must remain active while write is in flight");
+  gate.resolve();
+  await act(async () => { assert.ok(await inflight); });
+  assert.equal(guards.size, 0);
+  assert.equal(e.notes.get(initial.id).database!.rows[0].props.status, "done");
+});
+
+test("discrete relation unlink flushes immediately without waiting for the 180ms debounce timer", async t => {
+  const { e, hooks, mount, draft, requests } = await setup(t, { local: true });
+  const dbB = e.notes.create({
+    kind: "database",
+    title: "DB B",
+    database: addRows(emptyDatabase(), [{ id: "b1", props: { title: "Target 1" } }]),
+  });
+  const schemaA = addProperty(emptyDatabase(), {
+    id: "rel", name: "To B", type: "relation", databaseId: dbB.id, inverseName: "From A",
+  });
+  const dbA = e.notes.create({
+    kind: "database",
+    title: "DB A",
+    database: addRows(schemaA, [{ id: "a1", props: { title: "Source 1", rel: ["b1"] } }]),
+  });
+  const inverseId = dbA.database!.properties.find(p => p.id === "rel")!.inverseId!;
+  assert.deepEqual(e.notes.get(dbB.id).database!.rows[0].props[inverseId], ["a1"]);
+
+  await mount(dbA);
+
+  // Rapid text keystroke in a row cell MUST still debounce (180ms timer, not flushed immediately).
+  const scheduled: number[] = [];
+  const origSetTimeout = window.setTimeout.bind(window);
+  t.mock.method(window, "setTimeout", ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+    scheduled.push(Number(ms ?? 0));
+    return origSetTimeout(fn, ms, ...args);
+  }) as typeof window.setTimeout);
+  await act(async () => {
+    draft().change({ database: model.editRow(draft().note.database!, "a1", { props: { title: "Typing..." } }) });
+  });
+  assert.equal(requests.length, 0);
+  assert.deepEqual(scheduled, [180]);
+  await act(async () => { assert.ok(await draft().flush()); });
+  assert.equal(requests.length, 1);
+
+  // Discrete relation unlink MUST flush immediately (zero 180ms timer wait!).
+  scheduled.length = 0;
+  await act(async () => {
+    draft().change({ database: model.editRow(draft().note.database!, "a1", { props: { rel: [] } }) });
+  });
+  assert.deepEqual(scheduled, [], "relation unlink must not sit in a 180ms debounce timer");
+  await act(async () => { assert.ok(await hooks.flushDatabaseDraft(dbA.id)); });
+  assert.equal(requests.length, 2);
+  assert.deepEqual(e.notes.get(dbA.id).database!.rows[0].props.rel, []);
+  assert.deepEqual(e.notes.get(dbB.id).database!.rows[0].props[inverseId], []);
+
+  // Discrete checkbox / status / explicit immediate:true edits also flush immediately without 180ms wait.
+  scheduled.length = 0;
+  await act(async () => {
+    draft().change({ database: model.editRow(draft().note.database!, "a1", { props: { status: "done" } }) });
+  });
+  assert.deepEqual(scheduled, []);
+  await act(async () => { assert.ok(await hooks.flushDatabaseDraft(dbA.id)); });
+  assert.equal(e.notes.get(dbA.id).database!.rows[0].props.status, "done");
+
+  scheduled.length = 0;
+  await act(async () => {
+    draft().change({ title: "Explicit immediate" }, { immediate: true });
+  });
+  assert.deepEqual(scheduled, []);
+  await act(async () => { assert.ok(await hooks.flushDatabaseDraft(dbA.id)); });
+  assert.equal(e.notes.get(dbA.id).title, "Explicit immediate");
+});
+
+test("normal SPA unmount flushes with leaving=false (never keepalive), whereas server pagehide uses keepalive", async t => {
+  const { e, hooks, mount, detach, draft, requests, jsonFetches } = await setup(t, { local: false });
+  const initial = e.notes.create({
+    kind: "database",
+    database: addRows(emptyDatabase(), [{ id: "r1", props: { title: "Initial" } }]),
+  });
+  await mount(initial);
+
+  // Normal React component unmount flushes via api.updateNote (leaving=false), NEVER keepalive jsonFetch.
+  await act(async () => {
+    draft().change({ database: model.editRow(draft().note.database!, "r1", { props: { title: "On unmount" } }) });
+  });
+  assert.equal(requests.length, 0);
+  await detach();
+  await act(async () => { assert.ok(await hooks.flushAllDatabaseDrafts()); });
+  assert.equal(jsonFetches.length, 0, "SPA unmount must not use keepalive fetch");
+  assert.equal(requests.length, 1);
+  assert.equal(e.notes.get(initial.id).database!.rows[0].props.title, "On unmount");
+
+  // Server-mode pagehide DOES use keepalive:true for small payloads.
+  const latest = e.notes.get(initial.id);
+  await mount(latest);
+  await act(async () => {
+    draft().change({ database: model.editRow(draft().note.database!, "r1", { props: { title: "On pagehide" } }) });
+  });
+  await act(async () => {
+    window.dispatchEvent(new window.Event("pagehide"));
+    assert.ok(await hooks.flushDatabaseDraft(initial.id));
+  });
+  assert.equal(jsonFetches.length, 1);
+  assert.equal(jsonFetches[0].opts?.keepalive, true);
+  assert.equal(e.notes.get(initial.id).database!.rows[0].props.title, "On pagehide");
+});
+
+test("two-way relation edit on DB A immediately invalidates cache and refreshes open draft for DB B with zero 409", async t => {
+  const { e, hooks, mountPair, draftOf, requests } = await setup(t, { local: true });
+  const dbB = e.notes.create({
+    kind: "database",
+    title: "DB B",
+    database: addRows(emptyDatabase(), [{ id: "b1", props: { title: "Item B1" } }]),
+  });
+  const schemaA = addProperty(emptyDatabase(), {
+    id: "rel", name: "Link B", type: "relation", databaseId: dbB.id, inverseName: "Link A",
+  });
+  const dbA = e.notes.create({
+    kind: "database",
+    title: "DB A",
+    database: addRows(schemaA, [{ id: "a1", props: { title: "Item A1", rel: ["b1"] } }]),
+  });
+  const inverseId = dbA.database!.properties.find(p => p.id === "rel")!.inverseId!;
+  const freshB0 = e.notes.get(dbB.id);
+  assert.deepEqual(freshB0.database!.rows[0].props[inverseId], ["a1"]);
+
+  // Populate Notebook note-cache with DB B and attach the DATABASE_INVALIDATED listener (exact NotePane contract).
+  const cache = createNoteCache(() => {});
+  cache.cacheNote(freshB0);
+  assert.ok(cache.getCachedNote(dbB.id));
+  const invalidated: string[][] = [];
+  const onInvalidated = (event: Event) => {
+    const ids = (event as CustomEvent<{ ids?: string[] }>).detail?.ids ?? [];
+    invalidated.push(ids);
+    invalidateCachedNotes(ids);
+  };
+  window.addEventListener(hooks.DATABASE_INVALIDATED, onInvalidated);
+  t.after(() => window.removeEventListener(hooks.DATABASE_INVALIDATED, onInvalidated));
+
+  // Mount BOTH DB A and DB B simultaneously (no 3.5s poll timer runs!).
+  await mountPair(dbA, freshB0);
+  assert.deepEqual(draftOf(dbB.id).note.database!.rows[0].props[inverseId], ["a1"]);
+
+  // Unlink b1 from a1 on DB A.
+  await act(async () => {
+    draftOf(dbA.id).change({ database: model.editRow(draftOf(dbA.id).note.database!, "a1", { props: { rel: [] } }) });
+    assert.ok(await hooks.flushDatabaseDraft(dbA.id));
+  });
+
+  // DB B's note-cache entry is immediately evicted, AND live draftB already reflects the mirrored unlink.
+  assert.deepEqual(invalidated, [[dbB.id]]);
+  assert.equal(cache.getCachedNote(dbB.id), undefined, "mirrored DB B must be evicted from note-cache immediately");
+  assert.deepEqual(draftOf(dbB.id).note.database!.rows[0].props[inverseId], []);
+  assert.equal(draftOf(dbB.id).note.updated, e.notes.get(dbB.id).updated);
+
+  // Rapidly editing DB B right after DB A's mirrored write succeeds with HTTP 200 (zero HTTP 409!).
+  await act(async () => {
+    draftOf(dbB.id).change({ database: model.editRow(draftOf(dbB.id).note.database!, "b1", { props: { status: "done" } }) });
+    assert.ok(await hooks.flushDatabaseDraft(dbB.id));
+  });
+  const bRequests = requests.filter(r => r.id === dbB.id);
+  assert.deepEqual(bRequests.map(r => r.status), [200]);
+  assert.equal(draftOf(dbB.id).error, undefined);
+  assert.equal(e.notes.get(dbB.id).database!.rows[0].props.status, "done");
+  assert.deepEqual(e.notes.get(dbB.id).database!.rows[0].props[inverseId], []);
+});
+
+test("saveEditorPatch respects !isLocal() and browser core.fetch dispatches string/binary bodies synchronously", async t => {
+  const prevTransport = Object.getOwnPropertyDescriptor(globalThis, "__etudeTransport");
+  const prevFetch = Object.getOwnPropertyDescriptor(globalThis, "fetch");
+  t.after(() => {
+    if (prevTransport) Object.defineProperty(globalThis, "__etudeTransport", prevTransport);
+    else Reflect.deleteProperty(globalThis, "__etudeTransport");
+    if (prevFetch) Object.defineProperty(globalThis, "fetch", prevFetch);
+    else Reflect.deleteProperty(globalThis, "fetch");
+  });
+
+  class PatchApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
+
+  // 1. When isLocal() === true, saveEditorPatch NEVER passes keepalive:true to __etudeTransport; it routes via update().
+  const transportCalls: { input: unknown; init?: RequestInit }[] = [];
+  (globalThis as { __etudeTransport?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> }).__etudeTransport =
+    async (input, init) => {
+      transportCalls.push({ input, init });
+      return new Response(JSON.stringify({ id: "n1", updated: "v2" }), { status: 200 });
+    };
+  let updateCalls = 0;
+  const localOut = await saveEditorPatch(
+    "n1",
+    { base: "v1", content: "local" },
+    true,
+    async (_id, _patch) => {
+      updateCalls++;
+      return { id: "n1", updated: "v2" };
+    },
+    PatchApiError,
+  );
+  assert.deepEqual(localOut, { id: "n1", updated: "v2" });
+  assert.equal(updateCalls, 1);
+  assert.equal(transportCalls.length, 0, "isLocal() must bypass raw keepalive jsonFetch");
+
+  // 2. When isLocal() === false, saveEditorPatch DOES send keepalive:true for small payloads.
+  Reflect.deleteProperty(globalThis, "__etudeTransport");
+  const fetchCalls: { input: unknown; init?: RequestInit }[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    fetchCalls.push({ input, init });
+    return new Response(JSON.stringify({ id: "n1", updated: "v3" }), { status: 200 });
+  }) as typeof fetch;
+  const serverOut = await saveEditorPatch(
+    "n1",
+    { base: "v2", content: "server" },
+    true,
+    async () => {
+      updateCalls++;
+      return { id: "n1", updated: "should-not-run" };
+    },
+    PatchApiError,
+  );
+  assert.deepEqual(serverOut, { id: "n1", updated: "v3" });
+  assert.equal(updateCalls, 1);
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(fetchCalls[0].init?.keepalive, true);
+
+  // 3. guardLocalSave flushes on beforeunload on both server (!isLocal) and local (isLocal), prompting only on local.
+  let flushedServer = 0;
+  const releaseServer = guardLocalSave(() => true, async (leaving) => {
+    if (leaving) flushedServer++;
+    return true;
+  });
+  const serverEv = new window.Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(serverEv);
+  assert.equal(flushedServer, 1, "server beforeunload must still flush pending writes");
+  assert.equal(serverEv.defaultPrevented, false);
+  releaseServer();
+
+  (globalThis as { __etudeTransport?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> }).__etudeTransport =
+    async () => new Response("{}", { status: 200 });
+  let flushedLocal = 0;
+  const releaseLocal = guardLocalSave(() => true, async (leaving) => {
+    if (leaving) flushedLocal++;
+    return true;
+  });
+  const localEv = new window.Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(localEv);
+  assert.equal(flushedLocal, 1, "local beforeunload must flush pending writes");
+  assert.equal(localEv.defaultPrevented, true, "local beforeunload must prevent unload while writes are pending");
+  releaseLocal();
+  Reflect.deleteProperty(globalThis, "__etudeTransport");
+
+  // 4. src/browser/client.ts core.fetch dispatches string, Uint8Array, and ArrayBuffer synchronously BEFORE any await tick.
+  const clientBundle = await rolldown({
+    input: fileURLToPath(new URL("../src/browser/client.ts", import.meta.url)),
+    external: ["./native-chatgpt.ts"],
+    transform: { define: { "import.meta.url": '"https://example.test/"', "import.meta.env.BASE_URL": '"/"' } },
+  });
+  const clientOut = await clientBundle.generate({ format: "cjs" });
+  await clientBundle.close();
+  const posted: { id: number; http?: { method: string; url: string; body: ArrayBuffer | null } }[] = [];
+  let onPost: (() => void) | undefined;
+  let activeWorker!: { onmessage?: (ev: { data: unknown }) => void };
+  class SyncMockWorker {
+    onmessage?: (ev: { data: unknown }) => void;
+    onerror?: () => void;
+    onmessageerror?: () => void;
+    constructor() { activeWorker = this; }
+    postMessage(msg: { id?: number; http?: { method: string; url: string; body: ArrayBuffer | null } }) {
+      if (msg.http) {
+        posted.push(msg as { id: number; http: { method: string; url: string; body: ArrayBuffer | null } });
+        onPost?.();
+      }
+    }
+    terminate() {}
+  }
+  const dom = new JSDOM("<body/>", { url: "https://example.test/" });
+  t.after(() => dom.window.close());
+  const ctx = vm.createContext({
+    document: dom.window.document,
+    navigator: {},
+    location: dom.window.location,
+    Blob, Uint8Array, ArrayBuffer, Date, TextEncoder,
+    Worker: SyncMockWorker,
+    URL, Request, Response, ReadableStream,
+    setTimeout, clearTimeout, DOMException, AbortController,
+    exports: {},
+    require: () => ({ nativeError: String }),
+  });
+  const core = new vm.Script(clientOut.output[0].code + "\nexports.startCore()").runInContext(ctx) as {
+    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+  };
+  await new Promise<void>(resolve => setImmediate(resolve));
+
+  const payload = JSON.stringify({ title: "sync-body" });
+  const pStr = core.fetch("/api/notes/n1", { method: "PATCH", headers: { "content-type": "application/json" }, body: payload });
+  assert.equal(posted.length, 1, "string body must postMessage synchronously before any await tick");
+  assert.equal(new TextDecoder().decode(posted[0].http!.body!), payload);
+  activeWorker.onmessage?.({ data: { id: posted[0].id, ok: true, value: { status: 204, headers: {}, body: new ArrayBuffer(0) } } });
+  assert.equal((await pStr).status, 204);
+
+  const bytes = new Uint8Array([10, 20, 30, 40]);
+  const pBin = core.fetch("/api/notes/n2", { method: "PATCH", body: bytes });
+  assert.equal(posted.length, 2, "Uint8Array body must postMessage synchronously before any await tick");
+  assert.deepEqual([...new Uint8Array(posted[1].http!.body!)], [10, 20, 30, 40]);
+  assert.equal(bytes.byteLength, 4, "caller Uint8Array must not be detached");
+  activeWorker.onmessage?.({ data: { id: posted[1].id, ok: true, value: { status: 204, headers: {}, body: new ArrayBuffer(0) } } });
+  assert.equal((await pBin).status, 204);
+
+  const rawBuf = new Uint8Array([1, 2, 3]).buffer;
+  const pBuf = core.fetch("/api/notes/n3", { method: "PATCH", body: rawBuf });
+  assert.equal(posted.length, 3, "ArrayBuffer body must postMessage synchronously before any await tick");
+  assert.deepEqual([...new Uint8Array(posted[2].http!.body!)], [1, 2, 3]);
+  assert.equal(rawBuf.byteLength, 3, "caller ArrayBuffer must not be detached");
+  activeWorker.onmessage?.({ data: { id: posted[2].id, ok: true, value: { status: 204, headers: {}, body: new ArrayBuffer(0) } } });
+  assert.equal((await pBuf).status, 204);
+
+  const blobPosted = Promise.withResolvers<void>();
+  onPost = () => blobPosted.resolve();
+  const pBlob = core.fetch("/api/notes/n4", { method: "POST", body: new Blob(["blob-ok"]) });
+  await blobPosted.promise;
+  assert.equal(posted.length, 4, "Blob body remains supported via async req.arrayBuffer()");
+  assert.equal(new TextDecoder().decode(posted[3].http!.body!), "blob-ok");
+  activeWorker.onmessage?.({ data: { id: posted[3].id, ok: true, value: { status: 204, headers: {}, body: new ArrayBuffer(0) } } });
+  assert.equal((await pBlob).status, 204);
+});
+
+test("Calendar Agenda opens database row tasks on phones without blocking on isPhone", () => {
+  const src = readFileSync(new URL("../web/src/pages/calendar/index.tsx", import.meta.url), "utf8");
+  const openBlock = src.slice(src.indexOf("const openAgendaItem"), src.indexOf("const handleOpenStudy"));
+  assert.doesNotMatch(openBlock, /!isPhone/, "openAgendaItem must allow tapping database rows on phones");
+  assert.match(openBlock, /navigate\(`\/notes\?id=\$\{encodeURIComponent\(item\.noteId\)\}\$\{item\.propertyId \? "&row=" \+ encodeURIComponent\(item\.cardId\) : ""\}`\)/);
+  assert.match(src, /<AgendaView[\s\S]*?isPhone=\{false\}/);
 });

@@ -254,14 +254,15 @@
 
 .db-work {
   display: flex;
+  align-items: flex-start;
   flex: 1;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--margin) 104px;
+  padding: 0 var(--margin);
   scrollbar-width: thin;
 }
-.db-layout { min-width: 0; flex: 1; }
+.db-layout { min-width: 0; flex: 1; height: max-content; padding-bottom: 104px; }
 .db-embed { margin: 22px 0; isolation: isolate; max-width: 100%; user-select: text; }
 
 /* Inline / Embedded Database */
@@ -283,7 +284,8 @@
 .db-inline .db-setup { margin-top: 12px; }
 .db-ui .db-name:not(:focus), .db-ui .db-page-title:not(:focus) { text-overflow: ellipsis; }
 .db-ui.db-inline .db-heading .db-name { font-size: 18px; letter-spacing: -0.025em; }
-.db-inline .db-work { max-height: 65dvh; flex: auto; padding-bottom: 12px; }
+.db-inline .db-work { max-height: 65dvh; flex: auto; }
+.db-inline .db-layout { padding-bottom: 24px; }
 .db-inline .db-table-scroll { padding-bottom: 8px; }
 .db-inline .db-grid { padding-left: 60px; }
 @container database (min-width: 540px) {
@@ -1626,7 +1628,7 @@ html:not(.dark) .db-tile {
 /* ================================================================ Form View */
 .db-form-wrap {
   max-width: 680px;
-  margin: 16px auto 36px;
+  margin: 16px auto 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1688,7 +1690,7 @@ html:not(.dark) .db-tile {
 /* ================================================================ Feed View */
 .db-feed-wrap {
   max-width: 720px;
-  margin: 14px auto 36px;
+  margin: 14px auto 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1845,7 +1847,7 @@ html:not(.dark) .db-tile {
   width: min(300px, 42%);
   border-left: var(--line);
   background: var(--card);
-  padding: 16px;
+  padding: 16px 16px 40px;
   overflow-y: auto;
   flex: none;
 }
@@ -2133,8 +2135,8 @@ html:not(.dark) .db-tile {
 
 /* Phone Shell Rules (44px touch targets, >= 16px inputs to prevent iOS zoom) */
 [data-device=phone] .db-ui, [data-device=phone] .db-peek { --touch: 44px; }
-[data-device=phone] .db-work { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-[data-device=phone] .db-root:not(.db-inline) .db-layout { height: max-content; }
+[data-device=phone] .db-root:not(.db-inline) .db-layout { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+[data-device=phone] .db-inline .db-layout { padding-bottom: 24px; }
 [data-device=phone] .db-ui .db-tabs-compact > button { min-height: var(--touch); max-width: 100%; }
 [data-device=phone] .db-ui :is(input:not([type=checkbox]), select, textarea) { font-size: max(16px, 1em); }
 [data-device=phone] .db-ui :is(input.db-name, input.db-page-title) { font-size: 22px !important; }

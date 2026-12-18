@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.7
+
+- **Notebook Databases — Chart, Form & Feed views:** Added **Chart** (Column, Bar, Line, Donut, and Number KPI with drilldown and SVG/PNG export including titles and legends), **Form** (Edit and Fill modes with conditional field visibility and validation), and **Feed** views alongside polished Table (multi-column freeze, multi-sort badges, bulk edit), Board (collapsed rails, colored columns), Calendar (week view and event drag), and Timeline (SVG dependency arrows with auto-shift and viewport-tracking header) views.
+- **Formula 2.0, new property types & structure:** Added **Person**, **Created by**, **Last edited by**, **Button** (multi-step actions with confirmation), and **Verification** (expiry tracking and banners) properties; upgraded Formula 2.0 with `let`/`lets`, lambdas, lists, `style()`/`link()`, two-hop relations, and an interactive autocomplete catalog; and added **Sub-items** (with cycle prevention), **Dependencies**, **Conditional Colors**, **Local Automations** (with undoable deletion), deleted-property value restore, Row Peek layout customization, and global undo/redo.
+- **Portability, security & performance:** Added lossless JSON export/import (Merge and Replace with external-relation warnings), lossless CSV Verification expiry round-trip, Markdown export, upgraded Notion `.zip` import, Inline ↔ Full-page conversion, a 16 MB `.etude` database limit, 18-locale translation sync with lazy database locale splitting to keep web startup lean, and fail-closed dangling-symlink protection in agent attachment guards.
+
 ## 3.9.6
 
 - **Editor & Database fixes:** Fixed trackpad and wheel scrolling inside the editor `/` slash menu and `[[` page-link menu when opened inside modal dialogs such as database row peek, and fixed horizontal table scrolling in full-page databases so scrolled columns no longer peek out to the left of the pinned primary column.

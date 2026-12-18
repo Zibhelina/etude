@@ -553,12 +553,20 @@ test("AgentGuard and MCP block --json-file /etc/passwd, enforce --read-only acro
   assert.ok(agentRefusal({ ...parsedEtc, attachmentDir: attachDir }), "agentRefusal must reject --json-file /etc/passwd");
   assert.ok(mcpRefusal(parsedEtc.cmd, parsedEtc.values, parsedEtc.named), "mcpRefusal must reject --json-file /etc/passwd");
 
-  // Symlink inside attachmentDir pointing to /etc/passwd must also be rejected
+  // Symlink inside attachmentDir pointing outside (both live and dangling) must be rejected on all OSes
+  const outsideSecret = join(dir, "outside-secret.json");
+  writeFileSync(outsideSecret, JSON.stringify({ secret: true }));
   const escapedLink = join(attachDir, "escape.json");
-  symlinkSync("/etc/passwd", escapedLink);
+  symlinkSync(outsideSecret, escapedLink);
   const parsedEscaped = parseInvocation(["note", "db", "import-json", "GuardDB", "--json-file", escapedLink]);
   assert.ok(parsedEscaped);
   assert.ok(agentRefusal({ ...parsedEscaped, attachmentDir: attachDir }), "symlink escape out of attachmentDir must be rejected");
+
+  const danglingLink = join(attachDir, "dangling-escape.json");
+  symlinkSync(join(dir, "missing-outside.json"), danglingLink);
+  const parsedDangling = parseInvocation(["note", "db", "import-json", "GuardDB", "--json-file", danglingLink]);
+  assert.ok(parsedDangling);
+  assert.ok(agentRefusal({ ...parsedDangling, attachmentDir: attachDir }), "dangling symlink out of attachmentDir must be rejected");
 
   // 7b. --read-only MCP blocks EVERY write verb in DATABASE_WRITES (and allows reads)
   const writeCalls = DATABASE_WRITES.map((action) => ({

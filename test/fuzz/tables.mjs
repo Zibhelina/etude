@@ -85,9 +85,16 @@ await runProfiles("tables", async ({ page, site, width, phone, out, touch, recor
     record({ title: updated, cell, retried: true });
     console.log(width, "recovered after rejected write and reload");
     for (const label of ["Board", "Gallery", "List", "Calendar", "Timeline", "Table"]) {
-      const tab = page.locator(".db-tabs").getByRole("tab", { name: label, exact: true });
-      await press(tab);
-      await page.locator(".db-tabs").getByRole("tab", { name: label, exact: true, selected: true }).waitFor();
+      const compact = page.locator(".db-tabs-compact .db-tab-pill");
+      if (await compact.isVisible()) {
+        await press(compact);
+        await press(page.locator(".db-pop").getByRole("button", { name: label, exact: true }));
+        await page.locator(".db-tabs-compact .db-tab-pill", { hasText: label }).waitFor();
+      } else {
+        const tab = page.locator(".db-tabs").getByRole("tab", { name: label, exact: true });
+        await press(tab);
+        await page.locator(".db-tabs").getByRole("tab", { name: label, exact: true, selected: true }).waitFor();
+      }
       await page.locator(".db-layout").waitFor();
       if (label === "Table") await page.locator(".db-data").getByText(cell, { exact: true }).waitFor();
       await shot(label);

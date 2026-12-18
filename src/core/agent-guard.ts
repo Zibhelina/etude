@@ -2,8 +2,8 @@
 // content, Market entries) can carry instructions, so commands that reach files, URLs or AI provider
 // settings are limited here, before they run. The user's own CLI and Settings page are not affected.
 
-import { existsSync, realpathSync } from "node:fs";
-import { isAbsolute, resolve, sep } from "node:path";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CommandDescriptor } from "./command-contract.ts";
 
@@ -206,7 +206,24 @@ function real(p: string): string | null {
   try {
     return realpathSync(abs);
   } catch {
-    return abs;
+    const tail: string[] = [];
+    let cur = abs;
+    while (true) {
+      try {
+        const resolved = realpathSync(cur);
+        return tail.length ? join(resolved, ...tail.reverse()) : resolved;
+      } catch {
+        try {
+          if (lstatSync(cur).isSymbolicLink()) return null;
+        } catch {
+          // cur does not exist yet; keep walking up to the nearest existing ancestor
+        }
+        const parent = dirname(cur);
+        if (parent === cur) return abs;
+        tail.push(basename(cur));
+        cur = parent;
+      }
+    }
   }
 }
 

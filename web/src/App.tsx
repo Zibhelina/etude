@@ -452,24 +452,25 @@ const ShellReporter = memo(function ShellReporter({
 });
 
 
-/** Default to the Studio Rail. Keep an explicit expanded preference while a narrow window forces the rail. */
+/** Permanent desktop Studio Rail: visible as the 52 px rail or hidden completely. */
 export type SidebarMode = "open" | "rail" | "none";
 const MODE_KEY = "etude.sidebar.mode";
 const readMode = (): SidebarMode => {
   const m = localStorage.getItem(MODE_KEY);
-  return m === "open" || m === "none" ? m : "rail";
+  return m === "none" ? "none" : "rail";
 };
-function useSidebar(auto: boolean) {
+function useSidebar(_auto: boolean) {
   const [mode, setMode] = useState<SidebarMode>(readMode);
 
   const set = useRef((_m: SidebarMode) => {});
-  set.current = (next) => {
+  set.current = (m) => {
+    const next: SidebarMode = m === "none" ? "none" : "rail";
     if (next !== shownRef.current) pulseShellMotion(220);
     localStorage.setItem(MODE_KEY, next);
     setMode(next);
   };
   const setStable = useCallback((m: SidebarMode) => set.current(m), []);
-  const shown: SidebarMode = auto && mode === "open" ? "rail" : mode;
+  const shown: SidebarMode = mode === "none" ? "none" : "rail";
   const shownRef = useRef<SidebarMode>(shown);
   shownRef.current = shown;
   useEffect(() => {
@@ -481,8 +482,8 @@ function useSidebar(auto: boolean) {
       e.preventDefault();
       if (action === "dismiss") toast.dismiss();
       else if (action === "toggle") set.current(shownRef.current === "none" ? "rail" : "none");
-      else if (action === "rail") set.current(shownRef.current === "open" ? "rail" : "none");
-      else set.current(shownRef.current === "none" ? "rail" : "open");
+      else if (action === "rail") set.current("none");
+      else set.current("rail");
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);

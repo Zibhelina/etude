@@ -97,6 +97,38 @@ test("sidebar shortcuts respect inputs, composition, open dialogs and keyboard l
   main.replaceChildren();
 });
 
+test("useSidebar locks desktop mode to the 52px Studio Rail or hidden", async (t) => {
+  const { sidebarShortcut } = await import("../web/src/lib/shortcut-blocked.ts");
+  localStorage.setItem("etude.sidebar.mode", "open");
+  t.after(() => localStorage.removeItem("etude.sidebar.mode"));
+  const { useSidebar } = await load("App.tsx", {
+    sidebarShortcut,
+    tabShortcut: () => false,
+    pulseShellMotion: noop,
+  }, "useSidebar");
+  const states: string[] = [];
+  let setMode: ((m: "open" | "rail" | "none") => void) | null = null;
+  function Probe() {
+    const [mode, set] = useSidebar(false);
+    states.push(mode);
+    setMode = set;
+    return h("aside", { "data-shell-sidebar": "" }, mode);
+  }
+  const render = mount(t);
+  await render(Probe);
+  assert.equal(states.at(-1), "rail");
+  await act(async () => setMode!("open"));
+  assert.equal(states.at(-1), "rail");
+  assert.equal(localStorage.getItem("etude.sidebar.mode"), "rail");
+  await press("]", document.body, { ctrlKey: true });
+  assert.equal(states.at(-1), "rail");
+  await press("[", document.body, { ctrlKey: true });
+  assert.equal(states.at(-1), "none");
+  assert.equal(localStorage.getItem("etude.sidebar.mode"), "none");
+  await press("]", document.body, { ctrlKey: true });
+  assert.equal(states.at(-1), "rail");
+});
+
 test("resize tracks a single pointer in layout pixels and releases shell motion on blur", async () => {
   const { startDragResize } = await import("../web/src/lib/drag-resize.ts");
   const { isShellMoving } = await import("../web/src/lib/shell-motion.ts");

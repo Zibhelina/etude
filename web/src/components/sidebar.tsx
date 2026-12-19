@@ -63,7 +63,7 @@ import {
   type SidebarLayoutEntry,
   type SidebarRoute,
 } from "@/lib/sidebar-prefs";
-import { SB_RAIL, useSidebarWidth, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, useDockedDrawer, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
+import { SB_RAIL, NOTE_PICK_EVENT, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, runNotesAction, setDockedDrawer, setNotesPagesOpen, setNotesSlot, useDockedDrawer, type NotesAction, type SidebarDrawerKind } from "@/lib/sidebar-slot";
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { startDragResize } from "@/lib/drag-resize";
 import { countBadge, InboxTrigger, railBadge } from "@/components/notification-center";
@@ -216,8 +216,7 @@ function pointInTriangle(px: number, py: number, ax: number, ay: number, bx: num
 // into the rail, drag the rail out and it opens again; double-click the edge for the usual width.
 export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mode: "open" | "rail" | "none"; onMode(m: "open" | "rail" | "none"): void }) {
   const { t } = useI18n();
-  const collapsed = mode !== "open";
-  const expandedWidth = useSidebarWidth();
+  const collapsed = true;
   const none = mode === "none";
   const prefs = useSidebarPrefs();
   const layout = useSidebarLayout();
@@ -249,7 +248,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
   );
   const visibleEntriesRef = useRef(visibleEntries);
   visibleEntriesRef.current = visibleEntries;
-  const shown = none ? 0 : collapsed ? SB_RAIL : expandedWidth;
+  const shown = none ? 0 : SB_RAIL;
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
@@ -908,10 +907,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       data-none={none || undefined}
       inert={none || undefined}
       style={{ width: shown }}
-      className={cn(
-        "shell-sb sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar py-2 desktop:flex",
-        !collapsed && "px-2 text-sm [&_.sb-item]:w-full [&_.sb-item]:justify-start [&_.sb-item]:gap-2.5 [&_.sb-item]:px-2 [&_.sb-slide]:truncate",
-      )}
+      className="shell-sb sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar px-0 py-2 desktop:flex"
     >
       <div
         aria-hidden
@@ -1144,7 +1140,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       </nav>
 
       <div className="flex shrink-0 flex-col items-center gap-1.5 pt-2">
-        <InboxTrigger expanded={!collapsed} />
+        <InboxTrigger />
         <SidebarUpdate collapsed={collapsed} />
         {compact ? <CompactFooter collapsed={collapsed} settingsOn={path === "/settings"} />
           : <ProfileRow collapsed={collapsed} settingsOn={path === "/settings"} />}
@@ -1172,7 +1168,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
           }}
           className={cn(
             "pointer-events-none fixed z-[90] flex items-center rounded-[8px] bg-sidebar-accent/95 text-foreground shadow-lg ring-1 ring-border/75 backdrop-blur-sm",
-            dragState.ghostKind === "route" && (collapsed ? "size-9 justify-center" : "h-9 gap-2.5 px-2"),
+            dragState.ghostKind === "route" && "size-9 justify-center",
             dragState.ghostKind === "label" && "h-8 px-4 shell-group-label text-foreground!",
             dragState.ghostKind === "spacer" && "h-7 justify-center px-3 text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase",
           )}

@@ -1075,15 +1075,16 @@ async function parityFeatures(p, url, root, ctx) {
   await section("Calendar created_time, weekends toggle, hover +", async () => {
     await openTab("Calendar");
     assert.equal(await root.locator('.db-calendar[data-weekends="false"] .db-weekdays span').count(), 5, "Show weekends off must render 5 columns");
-    assert.ok((await root.locator("[data-event=t1]").count()) >= 1, "Calendar with created_time dateId must display rows on creation day");
     await root.locator('.db-tools [title="View settings"]').click();
     await p.locator(".db-pop .db-settings-row").filter({ hasText: "Layout" }).click();
+    await p.locator(".db-pop").locator("button[role=switch]").first().click();
+    await root.locator('.db-calendar[data-weekends="true"] .db-weekdays span').nth(6).waitFor();
+    assert.equal(await root.locator('.db-calendar[data-weekends="true"] .db-weekdays span').count(), 7);
+    assert.ok((await root.locator("[data-event=t1]").count()) >= 1, "Calendar with created_time dateId must display rows on creation day");
     await p.locator('.db-pop [role=combobox][aria-label="Show calendar by"]').click();
     await p.locator('[data-ui="choices"]').getByRole("option", { name: "Due date", exact: true }).click();
-    await p.locator(".db-pop").locator("button[role=switch]").first().click();
     await p.locator(".db-pop .db-settings-nav button[title='Close']").click();
     await p.waitForTimeout(300);
-    assert.equal(await root.locator('.db-calendar[data-weekends="true"] .db-weekdays span').count(), 7);
     const todayCell = root.locator('[data-day="' + day(0) + '"]');
     await todayCell.hover();
     const countBeforeCalAdd = (await readDb()).rows.length;

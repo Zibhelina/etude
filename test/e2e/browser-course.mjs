@@ -42,7 +42,7 @@ async function run(width, height, touch) {
     page.on("pageerror", (e) => errors.push(e.message));
     const activate = (locator) => touch ? locator.tap() : locator.click();
     await page.goto(server.origin + "/?library=1");
-    const pick = page.getByRole("button", { name: /^Import( file)?$/ }).first();
+    const pick = page.getByRole("button", { name: /^Import( file| from Anki)?$/ }).first();
     await pick.waitFor();
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), activate(pick)]);
     await chooser.setFiles({ name: "qa-circuits.html", mimeType: "text/html", buffer: Buffer.from(html) });

@@ -624,7 +624,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
                 )
               ) : simpleTwoSide && frontKey ? (
                 <>
-                  <div className="pdr-ce-field-block">
+                  <div className="pdr-ce-field-block" data-field={frontKey}>
                     <label className="pdr-ce-lbl" htmlFor="pdr-cc-front">{t("notes.editor.card.fieldFront")}</label>
                     <textarea
                       ref={phoneFrontRef}
@@ -638,7 +638,7 @@ function Composer({ handle, inline, onExpandedChange, defaultDeck, initialTab, t
                     />
                   </div>
                   {backKey && (
-                    <div className="pdr-ce-field-block">
+                    <div className="pdr-ce-field-block" data-field={backKey}>
                       <label className="pdr-ce-lbl" htmlFor="pdr-cc-back">{t("notes.editor.card.fieldBack")}</label>
                       <textarea
                         ref={phoneBackRef}

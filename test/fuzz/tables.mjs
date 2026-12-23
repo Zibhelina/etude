@@ -41,9 +41,16 @@ await runProfiles("tables", async ({ page, site, width, phone, out, touch, recor
     await shot("pending");
     assert.equal(await name.inputValue(), value);
     await checkReloadGuard(page, true, "database row and title pending");
-    if (phone) await press(button("Back to Notebook"));
-    const shell = page.locator(phone ? "[data-phone-dock]" : "[data-shell-sidebar]");
-    await press(shell.getByRole("button", { name: "Home", exact: true }));
+    if (phone) {
+      await press(button("Back to Notebook"));
+      await press(page.locator("[data-phone-menu-button]:visible").first());
+      const drawer = page.locator("nav[data-phone-drawer]");
+      await drawer.waitFor();
+      await press(drawer.locator('[data-drawer-nav="home"]'));
+    } else {
+      const shell = page.locator("[data-shell-sidebar]");
+      await press(shell.getByRole("button", { name: "Home", exact: true }));
+    }
     await page.waitForURL("**/start");
     await checkReloadGuard(page, true, "database pending after leaving");
     await write.release();

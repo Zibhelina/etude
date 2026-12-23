@@ -18,3 +18,18 @@ export const routes = {
   etudex: "Set up AI",
   ask: "Set up AI",
 };
+
+export const phoneRoutes = {
+  ...routes,
+  start: "Welcome",
+  "?library=1": "Ready for your first deck",
+  notes: "Notebook",
+  agenda: "Dial",
+  calendar: "Dial",
+  settings: "Appearance",
+  agents: "Etudex is turned off",
+  etudex: "Etudex is turned off",
+  ask: "Etudex is turned off",
+};
+
+export const routeText = (route, phone) => (phone ? phoneRoutes : routes)[route];

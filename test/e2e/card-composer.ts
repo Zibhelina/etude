@@ -26,6 +26,8 @@ try {
     plugins: [{ name: "inline-host", enforce: "pre", transform(_, id) {
       if (id.endsWith("/components/desktop-home.tsx")) return `import { CompactComposer } from '@/components/item-editor';
         export function DesktopHome() { return <div style={{padding:16}}><CompactComposer /></div>; }`;
+      if (id.endsWith("/components/phone-home.tsx")) return `import { CompactComposer } from '@/components/item-editor';
+        export function PhoneHome() { return <div style={{padding:16}}><CompactComposer /></div>; }`;
     } }],
   });
   await vite.listen();
@@ -39,7 +41,7 @@ try {
     const errors: string[] = [];
     page.on("pageerror", (err: Error) => errors.push(err.message));
     await page.route("**/api/update**", (route: any) => route.abort());
-    const side = (name: string) => page.locator(`[data-field=${name}] [contenteditable=true]`).first();
+    const side = (name: string) => page.locator(`[data-field=${name}] :is([contenteditable=true], textarea)`).first();
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const fill = async (name: string, text: string) => { await side(name).click(); await page.keyboard.press("Control+a"); await page.keyboard.insertText(text); };
     const shot = async (label: string) => { if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${label}-${width}.png`) }); };
@@ -53,14 +55,25 @@ try {
         await page.getByText("Try to remember the answer.", { exact: true }).waitFor();
         await page.locator("#study-main").click();
         await page.locator(".st-rb.r3").click();
-        await page.getByText("1 card reviewed · Saved in My cards", { exact: true }).waitFor();
+        await page.getByText("1 card reviewed", { exact: true }).waitFor();
+        await page.getByText("Saved in My cards", { exact: true }).waitFor();
         await shot("review");
         await button("Add another card").click();
         await side("front").waitFor();
         await fill("front", "sol"); await fill("back", "sun");
         await button("Preview").click();
-        await button("Show answer").click(); await button("Show front").click();
-        await button("Back").click(); await side("back").waitFor();
+        await page.locator(".pdr-fc-card").getByText("sol", { exact: true }).waitFor();
+        await page.locator(".pdr-fc-card").getByText("sun", { exact: true }).waitFor();
+        await button("Edit").click();
+        await side("back").waitFor();
+        await button("Add & next").click();
+        await side("front").waitFor();
+        await fill("front", "agua"); await fill("back", "water");
+        await button("Save").click();
+        await page.getByText(/My cards/).first().waitFor();
+        assert.deepEqual(errors, []);
+        console.log(`${width}px inline, study, phone composer preview and save passed`);
+        continue;
       } else {
         await button("More options").click();
         await page.locator(".cc-dialog").waitFor();

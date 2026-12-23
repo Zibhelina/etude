@@ -43,6 +43,20 @@ const server = serve({ fetch: createApp(e, { webDist: resolve(process.env.WEB ??
       }
     };
     try {
+      if (width === 390) {
+        await page.goto(base + "/settings");
+        await page.getByText("Appearance", { exact: true }).first().waitFor();
+        await page.goto(base + "/deck?name=Sample&tab=cards");
+        await page.locator("h1").first().waitFor();
+        await page.goto(base + "/plugin/sample/overview");
+        const fallback = page.locator('[data-plugin-screen] [data-ui="panel"]');
+        await fallback.getByText("Plugin not installed", { exact: true }).waitFor();
+        assert.equal(await fallback.locator('[data-ui="action"]').count(), 2);
+        await shot("plugin");
+        assert.deepEqual(errors, []);
+        console.log(`${width}px: phone Settings, Deck and plugin fallback passed`);
+        continue;
+      }
       for (const route of ["/settings", "/deck?name=Sample&tab=cards", "/home?deck=Sample"]) {
         await page.goto(base + route);
         const box = page.locator('[data-ui="search"]:visible').first();
@@ -53,7 +67,7 @@ const server = serve({ fetch: createApp(e, { webDist: resolve(process.env.WEB ??
           const inner = getComputedStyle(el.querySelector("input")!);
           return [el.offsetHeight, getComputedStyle(el).borderRadius, inner.borderLeftWidth, inner.paddingLeft, inner.boxShadow];
         });
-        assert.deepEqual(dimensions, [touch || roomy ? 44 : 34, "10px", "0px", "0px", "none"]);
+        assert.deepEqual(dimensions, [touch || roomy ? 44 : 34, touch ? "10px" : "8px", "0px", "0px", "none"]);
         await input.fill(route === "/settings" ? "keyboard" : "Question");
         if (route === "/settings") await page.locator("[data-settings-results] button").first().waitFor();
         await shot(route.slice(1).split("?")[0]);

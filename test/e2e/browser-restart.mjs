@@ -134,6 +134,9 @@ async function exercise(width, height, locale, preference, showAnswer) {
 
     await launch(true);
     await open(paths.note);
+    await page.locator(".ProseMirror:visible").filter({ hasText: "Café 日本語 Etude" }).first().waitFor();
+    const editMode = page.locator('button[data-note-mode="reading"]:visible');
+    if (await editMode.count()) await press(editMode.first());
     const note = page.locator(".ProseMirror[contenteditable=true]:visible").filter({ hasText: "Café 日本語 Etude" }).first();
     await press(note.locator("p").first());
     await page.keyboard.press("Control+End");

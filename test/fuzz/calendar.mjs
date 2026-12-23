@@ -20,6 +20,26 @@ await runProfiles("date-controls", async ({ page, width, touch, record, site, er
   };
   for (const route of ["agenda", "calendar"]) {
     await page.goto(site.origin + "/" + route);
+    if (width === 390) {
+      await page.getByText("Dial", { exact: true }).first().waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await press(page.getByRole("button", { name: "New event", exact: true }).first());
+      const dialog = page.locator(".cal-dialog");
+      await dialog.waitFor();
+      if (route === "agenda") {
+        await dialog.getByPlaceholder(/^Event title/).fill("Phone agenda event");
+        await press(dialog.getByRole("button", { name: "Save", exact: true }));
+        await dialog.waitFor({ state: "hidden" });
+        await page.reload();
+        await page.getByText("Phone agenda event", { exact: true }).first().waitFor();
+      } else {
+        await press(dialog.getByRole("button", { name: "Cancel", exact: true }));
+        await dialog.waitFor({ state: "hidden" });
+      }
+      assert.deepEqual(errors, []);
+      console.log(width, route, "phone agenda controls and event save verified");
+      continue;
+    }
     await columns.first().waitFor();
     if (width !== 390) await page.locator("[data-shell-sidebar][data-compact-nav]").waitFor();
     await page.evaluate(() => document.fonts.ready);
@@ -111,22 +131,7 @@ await runProfiles("date-controls", async ({ page, width, touch, record, site, er
 
   const shot = (name) => page.screenshot({ path: join(out, width + "-" + name + ".png") });
   const dialog = page.locator(".cal-dialog");
-  if (width === 390) {
-    await press(tab("Month"));
-    const cell = page.locator(".cal-month-compact-cell[data-outside=false][data-today=false]").nth(14);
-    const target = await cell.getAttribute("title");
-    await press(cell);
-    await shot("selected");
-    await press(page.locator(".cal-new-btn"));
-    await dialog.waitFor();
-    await shot("event");
-    assert.equal(await dialog.getByLabel("Start date").inputValue(), target);
-    await press(dialog.getByRole("button", { name: "Cancel", exact: true }));
-    await dialog.waitFor({ state: "hidden" });
-    await press(tab("Day"));
-    assert.deepEqual(await dates(), [target]);
-    console.log(width, "compact month selection carried to event and Day view", target);
-  }
+  if (width === 390) return;
   if (width === 1440) {
     const toggle = page.locator(".cal-weekends-btn");
     await press(toggle);

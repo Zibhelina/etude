@@ -1009,10 +1009,10 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       deckNodes={decks}
       tags={tags}
       onDirtyChange={(d) => interactive && setDirtyId(d ? id : null)}
-      onSaved={() => {
+      onSaved={(stillDirty) => {
         if (!interactive) return;
         changed();
-        if (phone && phoneEditing) setPhoneEditing(false);
+        if (phone && phoneEditing && !stillDirty) setPhoneEditing(false);
       }}
       onDeleted={() => {
         if (!interactive) return;

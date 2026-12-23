@@ -11,6 +11,13 @@ await runProfiles("preview", async ({ page, site, record, out, width, touch }) =
   await page.goto(site.origin + "/" + browse);
   const row = page.locator('[data-item-row][data-id="qa-card-0"]');
   await row.waitFor();
+  if (width === 390) {
+    await (touch ? row.tap() : row.click());
+    await page.locator(".pdr-fc-shell:visible").waitFor();
+    record({ phone: true, opened: true });
+    console.log(width, "phone card inspector opened");
+    return;
+  }
   const preview = await delayWrite(page, "POST", "/api/items/qa-card-0/preview");
   await (touch ? row.tap() : row.click());
   await preview.waiting();

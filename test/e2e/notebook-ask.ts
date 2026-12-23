@@ -13,7 +13,7 @@ for (const width of [1440, 820, 390, 320]) {
     const note = e.notes.create({ title: "Notebook round trip" });
     const text = `A draft at ${width}`;
     const url = `${base}notes?id=${note.id}${width < 600 ? "&device=phone" : ""}`;
-    const prose = page.locator(".note-prose[contenteditable=true]").first();
+    const prose = page.locator(".note-prose").first();
     await page.goto(url);
     await prose.click();
     await Promise.all([

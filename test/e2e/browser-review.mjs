@@ -33,20 +33,38 @@ async function review(width, height, touch) {
         if (!reopen) {
           await page.waitForURL(server.origin + "/start");
           console.log(engine, width, "fresh launch opened Start");
-          for (const [field, value] of [["front", question], ["back", "Doze"]]) {
-            await activate(page.locator(`.cc-inline [data-field=${field}] [contenteditable=true]`).first());
-            await page.keyboard.insertText(value);
+          if (width === 390) {
+            await page.goto(server.origin + "/?library=1");
+            await activate(page.getByRole("button", { name: "Make a flashcard", exact: true }).first());
+            await page.locator('[data-field="front"] textarea').fill(question);
+            await page.locator('[data-field="back"] textarea').fill("Doze");
+            await activate(page.getByRole("button", { name: "Save", exact: true }).first());
+            await page.getByText("1 card added to My cards", { exact: true }).waitFor();
+            await page.evaluate(() => {
+              const fetch = window.__etudeTransport;
+              const gate = new Promise((resolve) => { window.releaseFrame = resolve; });
+              window.__etudeTransport = async (url, init) => {
+                if (String(url).startsWith("/frame/")) await gate;
+                return fetch(url, init);
+              };
+            });
+            await page.goto(server.origin + "/study?deck=My+cards");
+          } else {
+            for (const [field, value] of [["front", question], ["back", "Doze"]]) {
+              await activate(page.locator(`.cc-inline [data-field=${field}] [contenteditable=true]`).first());
+              await page.keyboard.insertText(value);
+            }
+            // Hold the offline frame so even a slow startup gets a deterministic first click.
+            await page.evaluate(() => {
+              const fetch = window.__etudeTransport;
+              const gate = new Promise((resolve) => { window.releaseFrame = resolve; });
+              window.__etudeTransport = async (url, init) => {
+                if (String(url).startsWith("/frame/")) await gate;
+                return fetch(url, init);
+              };
+            });
+            await activate(page.getByText("Save & study", { exact: true }).first());
           }
-          // Hold the offline frame so even a slow startup gets a deterministic first click.
-          await page.evaluate(() => {
-            const fetch = window.__etudeTransport;
-            const gate = new Promise((resolve) => { window.releaseFrame = resolve; });
-            window.__etudeTransport = async (url, init) => {
-              if (String(url).startsWith("/frame/")) await gate;
-              return fetch(url, init);
-            };
-          });
-          await activate(page.getByText("Save & study", { exact: true }).first());
           const reveal = page.locator("#study-main");
           await reveal.waitFor();
           assert.ok(await reveal.isDisabled(), "Show answer must wait for the question to load");
@@ -56,7 +74,8 @@ async function review(width, height, touch) {
           await activate(reveal);
           await frame.getByText("Doze", { exact: true }).waitFor();
           await activate(page.locator(".st-rb.r4"));
-          await page.locator(".st-batch-end time").waitFor();
+          if (width === 390) await page.getByText("All done for now", { exact: true }).waitFor();
+          else await page.locator(".st-batch-end time").waitFor();
         } else {
           await page.getByText(question, { exact: false }).first().waitFor();
         }
@@ -70,13 +89,23 @@ async function review(width, height, touch) {
         if (out) await page.screenshot({ path: join(out, width + (reopen ? "-reopened.png" : "-reviewed.png")) });
         if (reopen) {
           // A populated gallery loads an offline card preview. Back must leave the gallery in one step.
-          await page.goto(server.origin + "/?library=1");
-          const types = page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/types"]');
-          await activate(types);
-          await page.waitForURL(server.origin + "/types");
-          await page.frameLocator("iframe:visible").first().getByText(question, { exact: false }).first().waitFor();
-          await page.goBack();
-          await types.waitFor({ timeout: 3500 });
+          if (width === 390) {
+            await page.goto(server.origin + "/more");
+            const types = page.locator('[data-more-page] [data-more-action="/types"]');
+            await activate(types);
+            await page.waitForURL(server.origin + "/types");
+            await page.frameLocator("iframe:visible").first().getByText(question, { exact: false }).first().waitFor();
+            await page.goBack();
+            await types.waitFor({ timeout: 3500 });
+          } else {
+            await page.goto(server.origin + "/?library=1");
+            const types = page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/types"]');
+            await activate(types);
+            await page.waitForURL(server.origin + "/types");
+            await page.frameLocator("iframe:visible").first().getByText(question, { exact: false }).first().waitFor();
+            await page.goBack();
+            await types.waitFor({ timeout: 3500 });
+          }
           console.log(engine, width, "Decks → populated gallery → Back");
           for (const [route, expected] of [
             ["deck?name=My+cards", "Overview"],

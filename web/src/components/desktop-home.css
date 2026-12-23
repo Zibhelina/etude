@@ -313,8 +313,9 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 .dh-covers { position: relative; isolation: isolate; display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .dh-covers:is([data-count="1"], [data-count="2"], [data-count="3"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dh-section[data-span="1"] .dh-covers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dh-covers .dh-aura { display: none; }
 .dh-aura { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.dh-aura img { width: 100%; height: 100%; object-fit: cover; filter: blur(34px) saturate(1.3); opacity: .115; }
+.dh-aura img { width: 100%; height: 100%; object-fit: cover; filter: blur(34px) saturate(1.25); opacity: .16; }
 .dh-cover {
   width: 100%;
   aspect-ratio: 1;
@@ -335,6 +336,14 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
   overflow: hidden;
   background: transparent;
   text-align: start;
+}
+.dark .dh-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09);
+  pointer-events: none;
 }
 .dh-art > :first-child {
   position: absolute;
@@ -362,7 +371,15 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
   inset: -1px;
   padding: 15px 16px;
   justify-content: flex-end;
-  background: linear-gradient(#05080cba, #05080c88 13%, transparent 31%, transparent 39%, #05080ca6 58%, #05080cd4 70%, #05080cf2);
+  background: linear-gradient(
+    to bottom,
+    rgb(8 10 14 / .28) 0%,
+    rgb(8 10 14 / .08) 14%,
+    transparent 26%,
+    transparent 56%,
+    rgb(8 10 14 / .36) 78%,
+    rgb(8 10 14 / .68) 100%
+  );
 }
 .dh-caption b {
   display: -webkit-box;
@@ -376,9 +393,10 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 }
 .dh-caption small { position: absolute; top: 12px; inset-inline-start: 15px; font-size: 12.5px; font-weight: 530; }
 .dh-caption strong { margin-top: 2px; font-weight: 560; }
-.dh-cover[aria-pressed="true"] { transform: translateY(-2px); box-shadow: 0 10px 24px rgb(0 0 0 / .2); }
-.dh-cover[aria-pressed="false"] { opacity: .72; transform: scale(.985); }
-.dh-cover[aria-pressed="false"]:is(:hover, :focus-visible) { opacity: .96; transform: translateY(-2px); }
+.dh-cover[aria-pressed="true"] { transform: translateY(-2px); box-shadow: none; }
+.dark .dh-cover[aria-pressed="true"] .dh-art::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .24); }
+.dh-cover[aria-pressed="false"] { opacity: .94; transform: none; }
+.dh-cover[aria-pressed="false"]:is(:hover, :focus-visible) { opacity: 1; transform: translateY(-2px); }
 
 .dh-study, .dh-due, .dh-tomorrow, .dh-sum-foot { font-size: 13px; color: var(--home-muted); }
 .dh-tomorrow { margin-bottom: 10px; }

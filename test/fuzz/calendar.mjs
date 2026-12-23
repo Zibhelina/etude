@@ -28,6 +28,14 @@ await runProfiles("date-controls", async ({ page, width, touch, record, site, er
       await dialog.waitFor();
       if (route === "agenda") {
         await dialog.getByPlaceholder(/^Event title/).fill("Phone agenda event");
+        const todayKey = await page.evaluate(() => {
+          const d = new Date();
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        });
+        await dialog.getByLabel("Start date").fill(todayKey);
+        await dialog.getByLabel("Start time").fill("09:00");
+        await dialog.getByLabel("End date").fill(todayKey);
+        await dialog.getByLabel("End time").fill("10:00");
         await press(dialog.getByRole("button", { name: "Save", exact: true }));
         await dialog.waitFor({ state: "hidden" });
         await page.reload();

@@ -94,7 +94,7 @@
 .skin-card:is(:hover, :focus-visible) .skin-edit { opacity: 1; }
 .skin-card:focus-visible, .skin-grid button:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
 
-.skin-gallery { display: grid; grid-template-columns: 35% 1fr; gap: 24px; }
+.skin-gallery { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; }
 .skin-preview {
   display: flex;
   flex-direction: column;

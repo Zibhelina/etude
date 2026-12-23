@@ -17,6 +17,15 @@ export const DECK_SKINS = {
     "editorial-paper-planes",
     "editorial-moon-bowl",
   ] as const,
+  studio: [
+    "night-sky",
+    "botanical-atlas",
+    "impressionist-harbor",
+    "jazz-brass",
+    "anatomical-heart",
+    "walnut-knight",
+    "kyoto-autumn",
+  ] as const,
   winter: [
     "winter-frosted-engraving",
     "winter-frost-crane",

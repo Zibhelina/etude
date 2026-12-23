@@ -7949,12 +7949,20 @@
     "description": "Deck cover picker or layout selector: Add skin",
     "kind": "label"
   },
+  "decks.skin.art.anatomical-heart": {
+    "description": "Deck cover artwork label in the skin picker (Anatomical Heart)",
+    "kind": "label"
+  },
   "decks.skin.art.arcane-relic": {
     "description": "Name of a built-in deck cover: Arcane relic",
     "kind": "label"
   },
   "decks.skin.art.astral-lighthouse": {
     "description": "Name of a built-in deck cover: Astral lighthouse",
+    "kind": "label"
+  },
+  "decks.skin.art.botanical-atlas": {
+    "description": "Deck cover artwork label in the skin picker (Botanical Atlas)",
     "kind": "label"
   },
   "decks.skin.art.cathedral-owl": {
@@ -8077,12 +8085,24 @@
     "description": "Name of a built-in deck cover: History",
     "kind": "label"
   },
+  "decks.skin.art.impressionist-harbor": {
+    "description": "Deck cover artwork label in the skin picker (Impressionist Harbor)",
+    "kind": "label"
+  },
   "decks.skin.art.japanese": {
     "description": "Name of a built-in deck cover: Japanese",
     "kind": "label"
   },
+  "decks.skin.art.jazz-brass": {
+    "description": "Deck cover artwork label in the skin picker (Jazz Brass)",
+    "kind": "label"
+  },
   "decks.skin.art.kintsugi-dragon": {
     "description": "Name of a built-in deck cover: Kintsugi dragon",
+    "kind": "label"
+  },
+  "decks.skin.art.kyoto-autumn": {
+    "description": "Deck cover artwork label in the skin picker (Kyoto Autumn)",
     "kind": "label"
   },
   "decks.skin.art.languages": {
@@ -8137,6 +8157,10 @@
     "description": "Name of a built-in deck cover: Night herbarium",
     "kind": "label"
   },
+  "decks.skin.art.night-sky": {
+    "description": "Deck cover artwork label in the skin picker (Night Sky)",
+    "kind": "label"
+  },
   "decks.skin.art.obsidian-prism": {
     "description": "Name of a built-in deck cover: Obsidian prism",
     "kind": "label"
@@ -8151,6 +8175,10 @@
   },
   "decks.skin.art.vector-core": {
     "description": "Name of a built-in deck cover: Vector core",
+    "kind": "label"
+  },
+  "decks.skin.art.walnut-knight": {
+    "description": "Deck cover artwork label in the skin picker (Walnut Knight)",
     "kind": "label"
   },
   "decks.skin.art.winter-crimson-crest": {
@@ -8203,6 +8231,10 @@
   },
   "decks.skin.group.mythic": {
     "description": "Short tab name for the Mythic collection of animated deck covers.",
+    "kind": "label"
+  },
+  "decks.skin.group.studio": {
+    "description": "Tab name for the Studio illustrated art covers in the Deck skin picker",
     "kind": "label"
   },
   "decks.skin.headerAuraStack": {

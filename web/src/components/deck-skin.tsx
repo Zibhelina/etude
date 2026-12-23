@@ -44,7 +44,7 @@ export function SkinButton({ skin, onClick }: { skin?: string | null; onClick():
   );
 }
 
-const groups = ["editorial", "winter", "mythic", "engraved", "subjects", "collectibles"] as const;
+const groups = ["editorial", "studio", "winter", "mythic", "engraved", "subjects", "collectibles"] as const;
 const formats = ".png,.jpg,.jpeg,.webp,.gif,.avif";
 
 interface SkinDialogProps {
@@ -65,7 +65,7 @@ export function SkinDialog(props: SkinDialogProps) {
   if (phone) return visit ? <PhoneSkinSheet key={visit} {...props} saving={saving} setSaving={setSaving} /> : null;
   return (
     <Dialog open={props.open} onOpenChange={(open) => { if (!saving) props.onOpenChange(open); }}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-[800px]">
         <SkinGallery {...props} saving={saving} setSaving={setSaving} />
       </DialogContent>
     </Dialog>
@@ -75,7 +75,7 @@ export function SkinDialog(props: SkinDialogProps) {
 type SkinPickerProps = SkinDialogProps & { saving: boolean; setSaving(value: boolean): void };
 
 const groupLabel = (group: (typeof groups)[number]) =>
-  group === "mythic" || group === "editorial" ? `decks.skin.group.${group}` : `decks.skin.${group}`;
+  group === "studio" || group === "mythic" || group === "editorial" ? `decks.skin.group.${group}` : `decks.skin.${group}`;
 
 /** The draft choice, an uploaded image included, and saving it. Shared by the dialog and the phone sheet. */
 function useSkinDraft({ deck, onOpenChange, onSaved, saving, setSaving }: SkinPickerProps, initial: string) {
@@ -255,7 +255,7 @@ function SkinGallery(props: SkinPickerProps) {
           <TabsList className="skin-tabs w-full">
             {groups.map((group) => (
               <TabsTrigger key={group} value={group} data-winter-tab={group === "winter" || undefined}
-                data-mythic-tab={group === "mythic" || undefined} className="px-1.5 text-[13px]">
+                data-mythic-tab={group === "mythic" || undefined} className="px-2 text-[12.5px]">
                 {group === "winter" && <Snowflake aria-hidden className="size-3.5 shrink-0" />}
                 {t(groupLabel(group))}
               </TabsTrigger>

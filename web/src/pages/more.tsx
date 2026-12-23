@@ -24,7 +24,7 @@ import {
   type HubId,
 } from "@/lib/phone-nav";
 import { isNativeApp } from "@/lib/platform";
-import { navigate } from "@/lib/router";
+import { appPath, navigate } from "@/lib/router";
 import { shellDestination } from "@/lib/shell-navigation";
 import { useSidebarPrefs } from "@/lib/sidebar-prefs";
 import { useSyncProblem } from "@/lib/use-sync-problem";
@@ -81,6 +81,19 @@ export function MorePage() {
   useEffect(() => {
     if (!phone) return;
     clearOpenedFromMore();
+    if (appPath() !== "/more") return;
+    const rows = page.current?.querySelectorAll<HTMLButtonElement>("[data-more-action]");
+    const last = Array.from(rows ?? []).find((el) => el.dataset.moreAction === history.state?.moreAction);
+    (last ?? page.current?.querySelector("h1"))?.focus();
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || appPath() !== "/more") return;
+      if (document.querySelector("[role=dialog], [role=alertdialog], [role=menu], [data-agent-panel]")) return;
+      e.preventDefault();
+      if (history.state?.fromDock) history.back();
+      else navigate("/start", { replace: true });
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
   }, [phone]);
 
   if (phone) {
@@ -92,10 +105,12 @@ export function MorePage() {
     };
     const row = (id: HubId) => {
       const item = HUB_ITEMS.find((x) => x.id === id)!;
+      const actionKey = id === "settings" ? "settings" : item.to;
       return (
         <HubRow
           key={id}
           data-hub-tile={id}
+          data-more-action={actionKey}
           icon={<HubTabIcon id={id} />}
           title={t(item.labelKey)}
           sub={t(item.subKey)}
@@ -107,7 +122,16 @@ export function MorePage() {
     // Help links out to the website, so it stays off the native apps.
     const helpAction = isNativeApp() ? undefined : actions.find((action) => action.id === "help");
     return (
-      <div data-phone-more className="min-h-dvh pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <section
+        ref={page}
+        data-phone-more
+        data-more-page
+        className="min-h-dvh pb-[calc(2rem+env(safe-area-inset-bottom))]"
+        onClickCapture={(event) => {
+          const id = (event.target as Element).closest<HTMLElement>("[data-more-action]")?.dataset.moreAction;
+          if (id) history.replaceState({ ...history.state, moreAction: id }, "");
+        }}
+      >
         <PhoneTitle
           title={t("shell.more.title")}
           menu={<PhoneMenuButton className="-ml-2" dot={showUpdate} />}
@@ -157,7 +181,7 @@ export function MorePage() {
           </div>
         </div>
         {dialog}
-      </div>
+      </section>
     );
   }
 

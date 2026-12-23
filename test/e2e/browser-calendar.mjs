@@ -154,6 +154,8 @@ async function check(width, height) {
     await dialog.getByLabel("End date").fill(dates[0]);
     await activate(dialog.getByText("Does not repeat", { exact: true }).first());
     await activate(page.getByRole("option", { name: "Daily", exact: true }));
+    const moreOptions = dialog.getByRole("button", { name: "More options", exact: true });
+    if (await moreOptions.isVisible()) await activate(moreOptions);
     await dialog.getByPlaceholder("Location", { exact: true }).fill("Sala 北");
     await dialog.getByPlaceholder("Notes or agenda…").fill("Etude QA");
     await shot("create");
@@ -174,6 +176,35 @@ async function check(width, height) {
       );
       await shot(name);
     };
+    if (width === 390) {
+      await verify(
+        Array.from({ length: 6 }, (_, i) => [i, series]),
+        "daily"
+      );
+      const tomorrowNum = String(Number(dates[0].split("-")[2]));
+      await activate(page.locator(".cal-p-date-cell").getByText(tomorrowNum, { exact: true }).first());
+      await page.getByText(series, { exact: true }).first().waitFor();
+      await activate(page.getByText(series, { exact: true }).first());
+      await activate(button("Edit"));
+      await title.fill(changed);
+      await activate(button("Save"));
+      await activate(button("This event"));
+      await page.getByText(changed, { exact: true }).first().waitFor();
+      await verify(
+        Array.from({ length: 6 }, (_, i) => [i, i === 0 ? changed : series]),
+        "one"
+      );
+      await page.reload();
+      await activate(page.locator(".cal-p-date-cell").getByText(tomorrowNum, { exact: true }).first());
+      await page.getByText(changed, { exact: true }).first().waitFor();
+      await activate(page.getByText(changed, { exact: true }).first());
+      await activate(button("Delete"));
+      await activate(button("All events"));
+      await page.getByText(changed, { exact: true }).first().waitFor({ state: "hidden" });
+      await verify([], "empty");
+      assert.deepEqual(errors, []);
+      return;
+    }
     await rows.filter({ hasText: series }).nth(5).waitFor();
     await verify(
       Array.from({ length: 6 }, (_, i) => [i, series]),

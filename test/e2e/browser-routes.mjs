@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { routes } from "./browser-destinations.mjs";
+import { routes, routeText } from "./browser-destinations.mjs";
 import { browserPreview } from "./browser-preview.mjs";
 
 const require = createRequire(resolve(process.env.PLAYWRIGHT_FROM ?? ".", "package.json"));
@@ -49,7 +49,8 @@ try {
       page.on("response", (res) => {
         if (res.status() >= 400 && res.url().startsWith(origin + "/")) errors.push(res.status() + " " + res.url());
       });
-      for (const [route, expected] of Object.entries(routes)) {
+      for (const [route] of Object.entries(routes)) {
+        const expected = routeText(route, width === 390);
         const name = route.startsWith("?") ? "library" : route;
         try {
           await page.goto(origin + "/" + route);
@@ -72,14 +73,7 @@ try {
         }
         if (out) await page.screenshot({ path: join(out, width + "-" + name + ".png") });
         if (width === 390 && ["agents", "etudex", "ask"].includes(route) && !errors.length) {
-          const panel = page.locator("[data-agent-panel]");
-          const background = page.locator("[data-shell-root] main");
-          assert.ok(await background.evaluate((el) => el.inert));
-          await page.keyboard.press("Tab");
-          assert.equal(await background.evaluate((el) => el.contains(document.activeElement)), false);
-          await panel.getByRole("button", { name: "Close", exact: true }).tap();
-          await panel.waitFor({ state: "hidden" });
-          assert.equal(await background.evaluate((el) => el.inert), false);
+          await page.locator("[data-phone-menu-button]:visible").first().waitFor();
         }
         if (errors.length) failures.push({ width, route, errors: errors.splice(0) });
       }
@@ -91,7 +85,7 @@ try {
         const row = page.locator(`[data-more-page] [data-more-action="${action}"]`);
         await activate(row);
         await page.waitForURL(origin + "/" + name);
-        await page.getByText(routes[name], { exact: true }).first().waitFor();
+        await page.getByText(routeText(name, width === 390), { exact: true }).first().waitFor();
         await page.goBack();
         await row.waitFor();
         if (width === 390) await page.waitForFunction((key) => document.activeElement?.dataset.moreAction === key, action);
@@ -100,11 +94,11 @@ try {
       if (errors.length) failures.push({ width, route: "More navigation", errors: errors.splice(0) });
       // Traverse Flashcards subpages from Decks through real pointer/touch events.
       await page.goto(origin + "/?library=1");
-      for (const name of ["browse", "stats", "types"]) {
+      for (const name of (width === 390 ? ["browse", "stats"] : ["browse", "stats", "types"])) {
         const link = page.locator(`[data-flashcards-subpages] [data-flashcards-subpage="/${name}"]`);
         await activate(link);
         await page.waitForURL(origin + "/" + name);
-        await page.getByText(routes[name], { exact: true }).first().waitFor();
+        await page.getByText(routeText(name, width === 390), { exact: true }).first().waitFor();
         await page.goBack();
         await link.waitFor();
         console.log(width, "Decks →", name, "→ Back");

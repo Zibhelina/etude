@@ -71,18 +71,18 @@ try {
     };
     try {
       await page.goto(`${base}study?deck=Spanish&batch=missing&card=${outside}&ahead=1`);
-      await page.locator(".st-batch-end [role=alert]").waitFor();
+      await page.locator(":is(.st-batch-end, .st-end-phone) [role=alert]").waitFor();
       assert.equal(scopes.length, 0);
       if (!mobile) assert.equal(e.undo()?.cardId, one); // Start with no prior history.
       await start(mobile ? [one] : [...ten, ten[0]]);
       if (mobile) {
-        await page.locator(".st-batch-end [role=alert]").waitFor();
+        await page.locator(":is(.st-batch-end, .st-end-phone) [role=alert]").waitFor();
         failLoad = false;
-        await page.locator(".st-batch-actions .st-pri").click();
+        await page.locator(":is(.st-batch-actions, .st-end-actions) .st-pri").click();
         await reveal();
         assert.equal(await page.locator(".st-guide-caption").count(), 4);
         const boxes = await page.locator(".st-rb").evaluateAll((els: any[]) => els.map((el) => el.getBoundingClientRect().x));
-        assert.equal(new Set(boxes).size, 2);
+        assert.equal(new Set(boxes).size, 4);
         if (process.env.SHOTS) {
           await page.waitForFunction("getComputedStyle(document.querySelector('.st-rt')).opacity === '1'");
           await page.screenshot({ path: join(process.env.SHOTS, "guide.png") });

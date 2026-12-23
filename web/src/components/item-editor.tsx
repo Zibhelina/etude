@@ -292,11 +292,13 @@ export function useItemEditor() {
  * `closeX` puts a close button after the actions (for a drawer beside a table) instead of a back arrow;
  * it also lets the inspector fill a wide drawer instead of stopping at 760px.
  */
-export function ItemEditor({ ref, id, decks, deckNodes, tags, onSaved, onDeleted, onDuplicate, onBack, closeAlways, closeX, gutter, onDirtyChange }: { ref?: Ref<EditorHandle>; id: string; decks: string[]; deckNodes?: readonly DeckCoverCandidate[]; tags: string[]; onSaved(): void; onDeleted(): void; onDuplicate(id: string): void; onBack(): void; closeAlways?: boolean; closeX?: boolean; gutter?: boolean; onDirtyChange?(dirty: boolean): void }) {
+export function ItemEditor({ ref, id, decks, deckNodes, tags, onSaved, onDeleted, onDuplicate, onBack, closeAlways, closeX, gutter, onDirtyChange }: { ref?: Ref<EditorHandle>; id: string; decks: string[]; deckNodes?: readonly DeckCoverCandidate[]; tags: string[]; onSaved(stillDirty?: boolean): void; onDeleted(): void; onDuplicate(id: string): void; onBack(): void; closeAlways?: boolean; closeX?: boolean; gutter?: boolean; onDirtyChange?(dirty: boolean): void }) {
   const { t, fmtNumber } = useI18n();
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [type, setType] = useState<CardType | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const draftRef = useRef<Draft | null>(null);
+  draftRef.current = draft;
   const [loadError, setLoadError] = useState<string | null>(null);
   const inspector = useRef<HTMLDivElement>(null);
   const loadId = useRef(0);
@@ -397,10 +399,11 @@ export function ItemEditor({ ref, id, decks, deckNodes, tags, onSaved, onDeleted
     setSaving(true);
     try {
       const r = await api.saveItem(item.id, { type: item.type, ...draft, archived: item.archived });
+      const stillDirty = !!(draftRef.current && draftRef.current !== draft);
       setItem(r.item);
       setDraft((current) => current && current !== draft ? rebaseDraft(draft, current, r.item) : draftOf(r.item));
       toast.success(t("editor.common.saved"));
-      onSaved();
+      onSaved(stillDirty);
     } catch (e) {
       if ((e as { status?: number }).status === 409) setConflict(true);
       else toast.error(t("editor.common.couldNotSave"), { description: (e as Error).message });
@@ -677,7 +680,7 @@ export function ItemEditor({ ref, id, decks, deckNodes, tags, onSaved, onDeleted
             <>
               {simpleTwoSide && frontKey ? (
                 <>
-                  <div className="pdr-ce-field-block">
+                  <div className="pdr-ce-field-block" data-field={frontKey}>
                     <label className="pdr-ce-lbl" htmlFor="pdr-ie-front">{t("notes.editor.card.fieldFront")}</label>
                     <textarea
                       ref={phoneFrontRef}
@@ -691,7 +694,7 @@ export function ItemEditor({ ref, id, decks, deckNodes, tags, onSaved, onDeleted
                     />
                   </div>
                   {backKey && (
-                    <div className="pdr-ce-field-block">
+                    <div className="pdr-ce-field-block" data-field={backKey}>
                       <label className="pdr-ce-lbl" htmlFor="pdr-ie-back">{t("notes.editor.card.fieldBack")}</label>
                       <textarea
                         ref={phoneBackRef}

@@ -153,7 +153,7 @@ try {
   await page.locator(".sb-flyout").waitFor({ state: "detached" });
   await page.locator('[data-slot="tooltip-content"]', { hasText: "Notes" }).waitFor();
   await page.goto(`${base}/notes?device=phone`);
-  await page.locator('[data-device="phone"] [data-note-row]').first().waitFor();
+  await page.locator('[data-device="phone"] :is([data-note-row], [data-pn-card], [data-pn-row], [data-phone-notebook])').first().waitFor();
   assert.equal(await page.locator(".drawer-search").count(), 0);
   assert.deepEqual(errors, []);
   console.log("Tonal drawer checks passed");

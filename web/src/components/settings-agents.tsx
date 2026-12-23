@@ -318,7 +318,7 @@ function RemoteAgentHostSection({ onChanged }: { onChanged(): void }) {
                 autoCorrect="off"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="https://my-host.tailnet.ts.net:4610"
+                placeholder="https://etude.example.com:4610"
                 value={urlInput}
                 onChange={(e) => {
                   setUrlInput(e.target.value);

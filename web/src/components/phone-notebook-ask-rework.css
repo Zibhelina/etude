@@ -324,7 +324,7 @@
 
 [data-device="phone"] .db-ui .db-tabs button,
 [data-device="phone"] .db-ui .db-tabs button[aria-selected="true"] {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 2px;
   border-radius: 0;
   border: 0;

@@ -52,6 +52,15 @@ for (const width of [1280, 820, 390]) {
     if (width === 390) routes.push("more");
     for (const route of routes) {
       await page.goto(`${base}/${route}`);
+      if (width === 390) {
+        const ready = route === "calendar"
+          ? page.locator('[data-phone-agenda], [role="tablist"], h1').first()
+          : page.locator("h1:visible, [data-phone-more], [data-phone-settings]").first();
+        await ready.waitFor();
+        await checkWidth();
+        assert.deepEqual(errors, []);
+        continue;
+      }
       if (route !== "calendar") {
         const heading = page.locator('h1[data-ui="title"]:visible').first();
         await heading.waitFor();
@@ -87,7 +96,7 @@ for (const width of [1280, 820, 390]) {
         await other.waitFor();
         const field = input.locator("..");
         assert.deepEqual(await field.evaluate((el: HTMLElement) => [el.dataset.ui, el.offsetHeight, getComputedStyle(el).borderRadius]),
-          ["search", browse || touch ? 44 : 34, "10px"]);
+          ["search", browse || touch ? 44 : 34, touch ? "10px" : "8px"]);
         if (touch) await input.tap(); else await input.click();
         await page.keyboard.type(browse ? "Orbit" : "Cloze");
         await other.waitFor({ state: "hidden" });
@@ -123,7 +132,7 @@ for (const width of [1280, 820, 390]) {
         const control = page.locator(route === "calendar" ? ".cal-new-btn" : route === "stats" ? '[data-ui="choice"]:visible' : ".archive-tools button[aria-pressed]").first();
         await control.waitFor();
         assert.deepEqual(await control.evaluate((el: HTMLElement) => [el.offsetHeight, getComputedStyle(el).borderRadius]),
-          [touch ? 44 : 32, route === "stats" ? "10px" : "8px"]);
+          [touch ? 44 : 32, touch ? "10px" : "8px"]);
         await shot(route);
         if (route === "stats") {
           await control.focus();

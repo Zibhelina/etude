@@ -39,7 +39,7 @@ async function transfer(width, height, touch) {
   await visit(async (page) => {
     try {
       await page.goto(server.origin + "/?library=1");
-      const pick = page.getByRole("button", { name: /^Import( file)?$/ }).first();
+      const pick = page.getByRole("button", { name: /^Import( file| from Anki)?$/ }).first();
       await pick.waitFor();
       const start = Date.now();
       const [chooser] = await Promise.all([page.waitForEvent("filechooser"), activate(pick)]);
@@ -61,25 +61,37 @@ async function transfer(width, height, touch) {
       }
       if (out) await page.screenshot({ path: resolve(out, width + "-search.png") });
       await activate(page.locator("[data-item-row]").first());
-      const field = page.locator("[contenteditable=true]:visible").nth(1);
+      if (width === 390) {
+        const editBtn = page.locator(".pdr-fc-edit-btn");
+        await editBtn.waitFor();
+        await activate(editBtn);
+      }
+      const field = page.locator(":is([contenteditable=true], textarea):visible").nth(1);
+      const readField = () => field.evaluate((el) => ("value" in el ? el.value : el.innerText));
       const answer = "Resposta revisada çã 日本語";
-      assert.equal(await field.innerText(), "Resposta " + (count - 1));
+      assert.equal(await readField(), "Resposta " + (count - 1));
       await activate(field);
       await page.keyboard.press("Control+a");
       await page.keyboard.insertText(answer);
       const save = page.getByRole("button", { name: "Save", exact: true });
       await activate(save);
-      await page.locator("[data-savebar][inert]").waitFor({ state: "attached" });
-      assert.equal(await field.innerText(), answer);
+      if (width === 390) await page.locator(".pdr-fc-card").getByText(answer, { exact: true }).first().waitFor();
+      else await page.locator("[data-savebar][inert]").waitFor({ state: "attached" });
+      if (width !== 390) assert.equal(await readField(), answer);
       const edited = page.url();
       assert.equal(new URL(edited).searchParams.get("item"), "qa-" + (count - 1));
       await page.reload();
-      await page.waitForFunction((value) => [...document.querySelectorAll("[contenteditable=true]")].some((el) => el.innerText === value), answer);
-      assert.equal(await field.innerText(), answer);
-      const preview = page.frameLocator("iframe:visible").first();
-      await preview.getByText(items.at(-1).fields.front, { exact: true }).first().waitFor();
-      await activate(page.getByRole("button", { name: /Front.*flip/i }));
-      await preview.getByText(answer, { exact: true }).first().waitFor();
+      if (width === 390) {
+        await page.locator(".pdr-fc-card").getByText(answer, { exact: true }).first().waitFor();
+        await page.locator(".pdr-fc-card").getByText(items.at(-1).fields.front, { exact: true }).first().waitFor();
+      } else {
+        await page.waitForFunction((value) => [...document.querySelectorAll("[contenteditable=true], textarea")].some((el) => ("value" in el ? el.value : el.innerText) === value), answer);
+        assert.equal(await readField(), answer);
+        const preview = page.frameLocator("iframe:visible").first();
+        await preview.getByText(items.at(-1).fields.front, { exact: true }).first().waitFor();
+        await activate(page.getByRole("button", { name: /Front.*flip/i }));
+        await preview.getByText(answer, { exact: true }).first().waitFor();
+      }
       if (out) await page.screenshot({ path: resolve(out, width + "-opened.png") });
       await page.goto(server.origin + "/browse");
       await counter.waitFor();

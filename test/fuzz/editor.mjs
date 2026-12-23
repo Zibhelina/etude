@@ -32,7 +32,7 @@ async function edit(width, height, touch) {
   log({ width, height, touch, runSeed, steps, pace, model });
   try {
     await page.goto(server.origin + "/notes");
-    await page.getByText("Write your first note.", { exact: true }).first().waitFor();
+    await page.getByText(width === 390 ? "No pages yet." : "Write your first note.", { exact: true }).first().waitFor();
     const id = await page.evaluate(async (text) => {
       const response = await window.__etudeCore.fetch("/api/notes", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -43,9 +43,14 @@ async function edit(width, height, touch) {
     }, model);
     assert.ok(id);
     await page.goto(server.origin + "/notes?id=" + encodeURIComponent(id));
+    await page.locator(".ProseMirror:visible").filter({ hasText: "Etude" }).first().waitFor({ timeout: 12000 });
+    const editMode = page.locator('button[data-note-mode="reading"]:visible');
+    if (await editMode.count()) {
+      if (touch) await editMode.first().tap(); else await editMode.first().click();
+    }
     const editor = page.locator(".ProseMirror[contenteditable=true]:visible").filter({ hasText: "Etude" }).first();
     await editor.waitFor({ timeout: 12000 });
-    const body = page.locator(".ProseMirror[contenteditable=true]:visible").first();
+    const body = page.locator(".ProseMirror:visible").first();
     const read = () => body.evaluate((el) => [...el.children].map((p) => p.textContent).join("\n"));
     const check = async () => {
       const visible = await read();

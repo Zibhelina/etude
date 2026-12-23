@@ -44,7 +44,7 @@ async function exercise(width, height, touch) {
       await context.close();
     }
   }
-  const button = (el, name) => el.getByRole("button", { name, exact: true });
+  const button = (el, name) => el.getByRole("button", { name: typeof name === "string" ? new RegExp("^" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : name });
   const api = (page, url) => page.evaluate(async (path) => {
     const res = await window.__etudeCore.fetch(path);
     if (!res.ok) throw new Error(await res.text());
@@ -149,7 +149,9 @@ async function exercise(width, height, touch) {
     });
     await visit("destination", async (page) => {
       await page.goto(server.origin + "/browse?item=media-" + (count - 1));
-      const img = page.frameLocator("iframe:visible").first().locator("img").first();
+      const img = width === 390
+        ? page.locator(".pdr-fc-q img").first()
+        : page.frameLocator("iframe:visible").first().locator("img").first();
       await img.waitFor({ state: "attached" });
       await img.evaluate((el) => el.decode());
       assert.equal(await img.evaluate((el) => el.naturalWidth), 256);

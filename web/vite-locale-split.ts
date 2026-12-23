@@ -8,6 +8,8 @@ const EN_LOCALE_PATH = fileURLToPath(new URL("../i18n/locales/en.json", import.m
 const SHELL_DATABASE_KEYS = new Set([
   "notes.database.filter",
   "notes.database.retry",
+  "notes.database.month",
+  "notes.database.dragToReorder",
   "notes.database.copy",
   "notes.database.copied",
   "notes.database.copyLink",

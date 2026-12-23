@@ -31178,6 +31178,106 @@
     "description": "Selected day could not be loaded",
     "kind": "label"
   },
+  "home.calendar.freeWindow": {
+    "description": "Desktop Home · Time available for study before the next appointment",
+    "kind": "label",
+    "vars": {
+      "duration": "Localized duration of the free interval"
+    }
+  },
+  "home.calendar.nothing": {
+    "description": "Desktop Home · No appointments or tasks for the selected date",
+    "kind": "label"
+  },
+  "home.calendar.jump": {
+    "description": "Desktop Home · Jump to the next day with an appointment or task",
+    "kind": "button"
+  },
+  "home.desktop.deckFirst": {
+    "description": "Desktop Home · Layout preset with flashcards at the top",
+    "kind": "button"
+  },
+  "home.desktop.notesFirst": {
+    "description": "Desktop Home · Layout preset with the notebook at the top",
+    "kind": "button"
+  },
+  "home.desktop.agendaFirst": {
+    "description": "Desktop Home · Layout preset with the calendar at the top",
+    "kind": "button"
+  },
+  "home.desktop.addSection": {
+    "description": "Desktop Home · Show the menu for choosing visible sections",
+    "kind": "button"
+  },
+  "home.desktop.clear": {
+    "description": "Desktop Home · Empty state when the user has hidden every section",
+    "kind": "heading"
+  },
+  "home.desktop.customize": {
+    "description": "Desktop Home · Open the layout editor from the empty state",
+    "kind": "button"
+  },
+  "home.desktop.full": {
+    "description": "Desktop Home · Make the section span both columns",
+    "kind": "button"
+  },
+  "home.desktop.half": {
+    "description": "Desktop Home · Make the section span one column",
+    "kind": "button"
+  },
+  "home.desktop.activity": {
+    "description": "Desktop Home · Study history heatmap section",
+    "kind": "heading"
+  },
+  "home.desktop.covers": {
+    "description": "Desktop Home · Display flashcard decks as artwork covers",
+    "kind": "menu"
+  },
+  "home.desktop.summary": {
+    "description": "Desktop Home · Display aggregate study counts",
+    "kind": "menu"
+  },
+  "home.desktop.both": {
+    "description": "Desktop Home · Show pinned notes above a list of recent files",
+    "kind": "menu"
+  },
+  "home.desktop.ring": {
+    "description": "Desktop Home · Show the circular daily schedule and progress",
+    "kind": "menu"
+  },
+  "home.desktop.schedule": {
+    "description": "Desktop Home · Show only the list of scheduled items",
+    "kind": "menu"
+  },
+  "home.desktop.studyAll": {
+    "description": "Desktop Home · Start studying all due cards across decks",
+    "kind": "button"
+  },
+  "home.desktop.warmUp": {
+    "description": "Desktop Home · Start a short study session after a break",
+    "kind": "button"
+  },
+  "home.desktop.noNotes": {
+    "description": "Desktop Home · Empty state for the notebook section",
+    "kind": "heading"
+  },
+  "home.desktop.blocks": {
+    "description": "Desktop Home · Completion of scheduled blocks today",
+    "kind": "status",
+    "vars": {
+      "count": "Total blocks for plural selection",
+      "done": "Formatted count of completed blocks",
+      "total": "Formatted count of all blocks"
+    }
+  },
+  "home.desktop.orStudyAll": {
+    "description": "Desktop Home · Alternative to studying the selected deck",
+    "kind": "button",
+    "vars": {
+      "count": "Due card count for plural selection",
+      "n": "Formatted count of all cards due"
+    }
+  },
   "settings.agents.tutor.label": {
     "description": "Toggle label for enabling the optional built-in Etude Tutor skill on an agent profile.",
     "kind": "label"

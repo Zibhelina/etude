@@ -4,6 +4,19 @@ const files = import.meta.env
   : {};
 
 export const DECK_SKINS = {
+  editorial: [
+    "editorial-sea-bridge",
+    "editorial-dawn-ridge",
+    "editorial-emerald-meadow",
+    "editorial-dusk-snow",
+    "editorial-alpine-twilight",
+    "editorial-nordic-cottage",
+    "editorial-cerulean-gulls",
+    "editorial-faceted-peak",
+    "editorial-clock-sea",
+    "editorial-paper-planes",
+    "editorial-moon-bowl",
+  ] as const,
   winter: [
     "winter-frosted-engraving",
     "winter-frost-crane",
@@ -169,4 +182,15 @@ export function skinUrl(value?: string | null): string | undefined {
   if (!value || typeof value !== "string") return;
   if (value.startsWith("skin:")) return files[`../assets/deck-skins/${value.slice(5)}.webp`];
   if (/^media:files\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|svg|bmp)$/.test(value)) return `/media/${value.slice(6)}`;
+}
+
+/** Deterministic curated editorial skin fallback for decks or pinned cards without a custom cover. */
+export function defaultEditorialSkin(seed: string): string {
+  const list = DECK_SKINS.editorial;
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `skin:${list[Math.abs(hash) % list.length]}`;
 }

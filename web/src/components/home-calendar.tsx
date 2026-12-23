@@ -27,12 +27,7 @@ function DayRow({ title, detail, color, onOpen }: {
   );
 }
 
-export function HomeCalendar({ summary }: { summary: HomeSummary }) {
-  const { t, locale, fmtDate, fmtTime, fmtNumber } = useI18n();
-  const today = dayKey(new Date());
-  const [selection, setSelection] = useState<string | null>(null);
-  const selected = selection ?? today;
-  const date = fromDayKey(selected);
+export function useHomeMonth(date: Date, summary: HomeSummary) {
   const { start, end, startDay, endDay } = viewQueryWindow(date, "month");
   const [month, setMonth] = useState<(HomeMonth & { start: string }) | null>(null);
   useEffect(() => {
@@ -55,6 +50,16 @@ export function HomeCalendar({ summary }: { summary: HomeSummary }) {
   const loaded = month?.start === start ? month : null;
   const days = useMemo(() => homeCalendarDays({ startDay, endDay }, loaded ?? {}, summary.upcoming),
     [startDay, endDay, loaded, summary.upcoming]);
+  return { loaded, days, startDay, endDay };
+}
+
+export function HomeCalendar({ summary }: { summary: HomeSummary }) {
+  const { t, locale, fmtDate, fmtTime, fmtNumber } = useI18n();
+  const today = dayKey(new Date());
+  const [selection, setSelection] = useState<string | null>(null);
+  const selected = selection ?? today;
+  const date = fromDayKey(selected);
+  const { loaded, days } = useHomeMonth(date, summary);
   const dots: Record<string, string[]> = {};
   for (const [key, rows] of days) {
     dots[key] = [...new Set(rows.map(appointmentColor))].slice(0, 3);

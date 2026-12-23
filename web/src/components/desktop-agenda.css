@@ -1,0 +1,175 @@
+.dh-cal {
+  --dh-cal-track: color-mix(in oklab, var(--foreground) 13%, transparent);
+  container: dh-cal / inline-size;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dh-cal h3 {
+  font-size: 13px;
+  font-weight: 560;
+}
+.dh-cal p,
+.dh-cal small,
+.dh-cal-row button:first-child > span:first-child { color: var(--home-muted); }
+.dh-cal button { cursor: pointer; }
+.dh-cal button:hover { background-color: var(--home-hover); }
+
+.dh-cal.home-calendar {
+  --home-front: var(--foreground);
+  --home-front-ink: var(--background);
+  border: 0;
+  padding: 0;
+}
+.dh-cal.home-calendar .cal-mini-day {
+  --day-size: 32px;
+  background: transparent;
+  border-radius: 50%;
+}
+.dh-cal.home-calendar .cal-mini-day::before {
+  border-radius: 50%;
+}
+.dh-cal.home-calendar .cal-mini-day[data-today="true"]:not([data-selected="true"])::before {
+  box-shadow: inset 0 0 0 1.5px var(--foreground);
+}
+.dh-cal.home-calendar .cal-mini-title { font-size: 14px; }
+.dh-cal.home-calendar .cal-mini-today { border: 0; }
+
+.dh-cal-week {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 10px 0 6px;
+}
+.dh-cal-week button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 12px;
+  width: 46px;
+  min-width: 0;
+  height: 68px;
+  background: transparent;
+}
+.dh-cal-week button:hover { background-color: transparent; }
+.dh-cal-week small { font-size: 11.5px; color: var(--home-muted); }
+.dh-cal-week b {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 14.5px;
+  font-weight: 560;
+  line-height: 1;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.dh-cal-week button:hover b { background-color: var(--home-hover); }
+.dh-cal-week span { display: flex; gap: 3px; height: 4px; }
+.dh-cal-week i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--foreground);
+  opacity: .55;
+}
+.dh-cal-week button[aria-current] b { box-shadow: inset 0 0 0 1.5px var(--foreground); }
+.dh-cal-week button[aria-pressed="true"] {
+  color: var(--foreground);
+  background: transparent;
+}
+.dh-cal-week button[aria-pressed="true"] small { color: var(--foreground); font-weight: 580; }
+.dh-cal-week button[aria-pressed="true"] b {
+  color: var(--background);
+  background: var(--foreground);
+  box-shadow: none;
+}
+.dh-cal-week button[aria-pressed="true"] i { opacity: .9; }
+.dh-cal-row [aria-checked="true"] i {
+  color: var(--background);
+  background: var(--foreground);
+  border-color: transparent;
+}
+
+.dh-cal[data-view="ring"] .dh-cal-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.dh-cal-dial {
+  position: relative;
+  width: clamp(106px, 22cqi, 152px);
+  flex: none;
+}
+.dh-cal-dial > div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.dh-cal-dial b { font-size: 18px; letter-spacing: -.045em; line-height: 1.24; }
+.dh-cal-dial small { font-size: 11px; }
+
+.dh-cal-row {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dh-cal-row + .dh-cal-row { border-top: 1px solid var(--home-line); }
+.dh-cal-row button {
+  display: grid;
+  align-items: center;
+  border-radius: 8px;
+  min-height: 40px;
+}
+.dh-cal-row button:first-child {
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(46px, min-content) minmax(0, 1fr);
+  gap: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+.dh-cal-row button:first-child > span:first-child { font-size: 12.5px; }
+.dh-cal-row button[role="checkbox"] { width: 40px; justify-items: center; }
+.dh-cal-row i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.4px solid var(--home-muted);
+  border-radius: 50%;
+}
+.dh-cal-row .et-shimmer { height: 10px; width: 68%; border-radius: 99px; }
+.dh-cal-row:nth-child(2) .et-shimmer { width: 44%; }
+.dh-cal-empty { padding: 16px 0; }
+.dh-cal-empty button,
+.dh-cal-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.dh-cal-hint { margin-top: 8px; }
+.dh-cal-hint span { color: var(--home-muted); }
+
+.dh-cal:is([data-view="week"], [data-view="ring"]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  column-gap: 40px;
+  align-items: start;
+}
+.dh-cal-summary strong {
+  display: block;
+  font-size: 24px;
+  letter-spacing: -.04em;
+  font-weight: 550;
+}

@@ -997,9 +997,6 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
                 isDraggingThis && "opacity-35",
               )}
             >
-              {!layoutCustomized && n.to === "/market" && idx > 0 && (
-                <div aria-hidden className="mx-auto my-1 h-px w-5 shrink-0 bg-[var(--et-hairline)]" />
-              )}
               {showDropBefore && <div aria-hidden className="sb-drop-line sb-drop-line-top" />}
               <Tip show={showTip} label={tipLabel}>
                 <button

@@ -2,6 +2,7 @@
 // Notebook pages, app commands, and plugin commands together — with scope filters (All / Decks / Pages / Commands)
 // and ">" as a quick shorthand for Commands-only. Enter opens or runs, ⌘/Ctrl+Enter studies a deck, and Tab on a
 // page (or a placeable command) lets you pick which pane it opens in.
+import { shortcutBlocked } from "@/lib/shortcut-blocked";
 import { useTerminal } from "@/components/terminal-host";
 import { NoteIcon } from "@/editor/note-icon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
@@ -30,7 +31,7 @@ import { isLocal } from "@/lib/transport";
 import { findPages, fold, pagePaths, recentPages, type PageHit } from "@/lib/page-find";
 import { isPhone } from "@/lib/device";
 import { isNativeApp } from "@/lib/platform";
-import { navigate } from "@/lib/router";
+import { appPath, navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { DeckBadge } from "@/components/deck-icon";
 import { AgentsIcon, HomeIcon, TypesIcon } from "@/components/nav-icons";
@@ -166,6 +167,7 @@ export function DeckFinder({ enabled }: { enabled: boolean }) {
       if (!((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k")) return;
       // In a canvas Ctrl/⌘+K adds a link to a shape.
       if ((e.target as HTMLElement | null)?.closest?.(".excalidraw")) return;
+      if (!isPhone() && appPath() === "/start" && shortcutBlocked(e)) return;
       // On terminal-capable desktops the palette also works in Study, Browse and Deck.
       if (!enabledRef.current || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (document.querySelector("[role=dialog]:not([data-deck-finder]), [role=alertdialog]")) return;

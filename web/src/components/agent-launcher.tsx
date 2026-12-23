@@ -1,5 +1,6 @@
 // Lightweight Ask Etude open-state hook and corner launcher button so App.tsx doesn't pull
 // the full agent-panel.tsx + CodeMirror + KaTeX bundle until the user opens Ask.
+import { shortcutBlocked } from "@/lib/shortcut-blocked";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Logo } from "@/components/logo";
@@ -32,6 +33,7 @@ import {
 } from "@/lib/agent-launcher-size";
 import { prefersReducedMotion, type PresenceProps } from "@/lib/motion-presence";
 import { appPath } from "@/lib/router";
+import { isPhone } from "@/lib/device";
 import { track, trackEvent } from "@/lib/telemetry";
 import { cn } from "@/lib/utils";
 import { isEtudexPath } from "@/lib/workbench-nav";
@@ -145,6 +147,7 @@ export function useAgentPanel(
         // Inside full-screen Etudex (/agents), the redundant right sidebar is suppressed; never mutate agent.open invisibly.
         if (isEtudexPath(appPath()) || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
         if ((e.target as HTMLElement | null)?.closest?.(".excalidraw")) return;
+        if (!isPhone() && appPath() === "/start" && shortcutBlocked(e)) return;
         if (document.querySelector("[role=dialog], [role=alertdialog]")) return;
         if (openNow.current) {
           e.preventDefault();

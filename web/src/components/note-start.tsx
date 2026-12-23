@@ -368,7 +368,8 @@ export function useNotePreviews(want: PreviewNote[]) {
   return previews;
 }
 
-export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin, pinBusy }: {
+export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin, pinBusy, children }: {
+  children?: ReactNode;
   note: PreviewNote;
   preview?: NotePreview;
   where?: string;
@@ -397,9 +398,9 @@ export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin
     <ContextMenu modal={false}>
       <ContextMenuTrigger asChild>
         <div className="ns-card" data-note={note.id} title={hint} {...dragProps}>
-          <div className="ns-pv" aria-hidden="true">
+          {children ?? <div className="ns-pv" aria-hidden="true">
             <Peek n={note} p={preview} />
-          </div>
+          </div>}
           <button
             type="button"
             role="link"

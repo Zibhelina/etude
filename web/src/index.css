@@ -10,8 +10,8 @@
 
 @property --sbA { syntax: "<number>"; inherits: true; initial-value: 0; }
 
-/* Prevent desktop horizontal layout jump when switching between outer-scroll rooms (Decks/Stats/Types) and fill rooms (Browse). */
-html:not([data-device="phone"]) { scrollbar-gutter: stable; }
+/* Prevent desktop horizontal layout jump when switching between Flashcards outer-scroll rooms (Decks/Stats/Types) and fill room (Browse). */
+html:not([data-device="phone"]):has(.dk-page, .bu-page, .sd-page) { scrollbar-gutter: stable; }
 
 /* Unified desktop Flashcards subnav shared verbatim across Decks, Browse, Stats, and Card types (0px tab shift). */
 .fc-subnav {

@@ -75,9 +75,10 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 .dh-shape-seg {
   display: inline-flex;
   align-items: center;
+  gap: 2px;
   padding: 2px;
   border-radius: 9999px;
-  background: var(--et-matte);
+  background: var(--dh-wash);
 }
 .dh-shape-seg button {
   min-height: 24px;
@@ -90,9 +91,14 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 }
 .dh-shape-seg button:hover { color: var(--foreground); }
 .dh-shape-seg button[aria-pressed="true"] {
-  background: var(--foreground);
-  color: var(--background);
+  background: var(--background);
+  color: var(--foreground);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .12);
+}
+.dark .dh-shape-seg button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--foreground) 14%, var(--et-matte));
+  box-shadow: none;
 }
 .dh-link { padding: 0; gap: 3px; font-size: 12.5px; }
 .dh-column .home-cta, .dh-pill {
@@ -310,6 +316,7 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 .dh-aura { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .dh-aura img { width: 100%; height: 100%; object-fit: cover; filter: blur(34px) saturate(1.3); opacity: .115; }
 .dh-cover {
+  width: 100%;
   aspect-ratio: 1;
   min-width: 0;
   border-radius: 16px;
@@ -556,7 +563,6 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 @media (min-width: 1000px) and (max-height: 940px) {
   .dh-column { padding-block: 30px 40px; }
   .dh-pulse, .dh-loading .dh-lines { margin-bottom: 24px; }
-  .dh-section[data-span="2"] :is(.dh-cover, .dh-sk-cover) { height: 174px; }
 }
 @media (max-height: 940px) {
   .dh-grid[data-editing="false"] { row-gap: 36px; }

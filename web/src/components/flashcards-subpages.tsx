@@ -22,7 +22,12 @@ const DESKTOP_TABS = [
 export function FlashcardsDesktopNav({ current, className }: { current: FlashcardsDesktopTab; className?: string }) {
   const { t } = useI18n();
   return (
-    <nav aria-label={t("decks.common.decks")} data-flashcards-subnav className={cn("fc-subnav", className)}>
+    <nav
+      aria-label={t("decks.common.decks")}
+      data-flashcards-subnav
+      data-flashcards-subpages={current === "decks" ? "" : undefined}
+      className={cn("fc-subnav", className)}
+    >
       {DESKTOP_TABS.map(({ id, to, labelKey, Icon }) => {
         const active = current === id;
         return (

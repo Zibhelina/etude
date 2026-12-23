@@ -838,7 +838,13 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
                 </div>
               </>
             )}
-            <button type="button" className="dk-btn dk-btn-sm" onClick={() => setSkinOpen(true)} title={t(skin ? "decks.skin.change" : "decks.skin.add")}>
+            <button
+              type="button"
+              className="dk-btn dk-btn-sm"
+              onClick={() => setSkinOpen(true)}
+              aria-label={t(skin ? "decks.skin.change" : "decks.skin.add")}
+              title={t(skin ? "decks.skin.change" : "decks.skin.add")}
+            >
               <ImagePlus size={14} />{t("home.desktop.covers")}
             </button>
             {tool(t("decks.detail.renameDeckAria"), <Pencil size={16} />, () => setEditing(true))}

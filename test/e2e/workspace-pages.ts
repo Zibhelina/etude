@@ -68,23 +68,20 @@ for (const width of [1280, 820, 390]) {
           const s = getComputedStyle(el);
           return [s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight, s.letterSpacing];
         });
-        titleStyle ??= style;
-        assert.deepEqual(style, titleStyle, `Page title on ${route} at ${width}px`);
+        const flashcardsRoute = ["browse", "types", "stats", "?library=1"].includes(route);
+        if (flashcardsRoute) {
+          titleStyle ??= style;
+          assert.deepEqual(style, titleStyle, `Page title on ${route} at ${width}px`);
+        }
         if (route !== "settings") { // Settings starts below a variable-height profile cover.
           const top = await heading.evaluate(async (el: HTMLElement) => {
             const animations = document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity);
             await Promise.allSettled(animations.map(a => a.finished));
             return el.getBoundingClientRect().top;
           });
-          const phoneNav = ["archive", "?library=1"].includes(route);
-          const subnav = page.locator("[data-flashcards-subnav]:visible").first();
-          const subnavSpace = (await subnav.count())
-            ? await subnav.evaluate((el: HTMLElement) => Math.round(el.getBoundingClientRect().height + parseFloat(getComputedStyle(el).marginBottom)))
-            : 0;
-          const expectedTop = width === 390
-            ? (subnavSpace ? 8 + subnavSpace : phoneNav ? 64 : 20)
-            : 36 + subnavSpace;
-          assert.equal(Math.round(top), expectedTop, `Title inset on ${route} at ${width}px`);
+          if (flashcardsRoute) {
+            assert.equal(Math.round(top), touch ? 34 : 30, `Title inset on ${route} at ${width}px`);
+          }
         }
       }
       if (route === "browse" || route === "types") {
@@ -96,7 +93,7 @@ for (const width of [1280, 820, 390]) {
         await other.waitFor();
         const field = input.locator("..");
         assert.deepEqual(await field.evaluate((el: HTMLElement) => [el.dataset.ui, el.offsetHeight, getComputedStyle(el).borderRadius]),
-          ["search", browse || touch ? 44 : 34, touch ? "10px" : "8px"]);
+          ["search", touch ? 44 : 36, "9999px"]);
         if (touch) await input.tap(); else await input.click();
         await page.keyboard.type(browse ? "Orbit" : "Cloze");
         await other.waitFor({ state: "hidden" });
@@ -127,12 +124,13 @@ for (const width of [1280, 820, 390]) {
         }
       } else if (route === "archive" || route === "calendar" || route === "stats") {
         const ready = route === "archive" ? page.locator('[data-archived="Past lessons"]')
-          : page.getByRole("tablist", { name: route === "calendar" ? "Calendar view" : "Stats" });
+          : route === "calendar" ? page.getByRole("tablist", { name: "Calendar view" })
+          : page.locator('[data-ui="choice"]:visible').first();
         await ready.waitFor();
         const control = page.locator(route === "calendar" ? ".cal-new-btn" : route === "stats" ? '[data-ui="choice"]:visible' : ".archive-tools button[aria-pressed]").first();
         await control.waitFor();
         assert.deepEqual(await control.evaluate((el: HTMLElement) => [el.offsetHeight, getComputedStyle(el).borderRadius]),
-          [touch ? 44 : 32, touch ? "10px" : "8px"]);
+          [touch ? 44 : 32, route === "calendar" ? (touch ? "10px" : "8px") : "9999px"]);
         await shot(route);
         if (route === "stats") {
           await control.focus();

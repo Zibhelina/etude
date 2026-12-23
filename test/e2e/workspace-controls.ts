@@ -67,7 +67,13 @@ const server = serve({ fetch: createApp(e, { webDist: resolve(process.env.WEB ??
           const inner = getComputedStyle(el.querySelector("input")!);
           return [el.offsetHeight, getComputedStyle(el).borderRadius, inner.borderLeftWidth, inner.paddingLeft, inner.boxShadow];
         });
-        assert.deepEqual(dimensions, [touch || roomy ? 44 : 34, touch ? "10px" : "8px", "0px", "0px", "none"]);
+        assert.deepEqual(dimensions, [
+          touch || roomy ? 44 : 36,
+          "9999px",
+          "0px",
+          "0px",
+          "none",
+        ]);
         await input.fill(route === "/settings" ? "keyboard" : "Question");
         if (route === "/settings") await page.locator("[data-settings-results] button").first().waitFor();
         await shot(route.slice(1).split("?")[0]);
@@ -81,7 +87,7 @@ const server = serve({ fetch: createApp(e, { webDist: resolve(process.env.WEB ??
       await panel.locator("textarea").fill("Sample description");
       await panel.getByRole("tab", { name: "Preview" }).click();
       await panel.getByText("Sample description", { exact: true }).waitFor();
-      assert.equal(await panel.evaluate((el: HTMLElement) => getComputedStyle(el).borderRadius), "12px");
+      assert.equal(await panel.evaluate((el: HTMLElement) => getComputedStyle(el).borderRadius), "16px");
       await panel.scrollIntoViewIfNeeded();
       await shot("editor");
       await panel.getByRole("button", { name: "Cancel" }).click();

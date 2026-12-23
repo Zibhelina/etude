@@ -98,6 +98,12 @@ export function socialCells(s: EntryStats | null) {
 // ------------------------------------------------------------------ ratings & reviews
 
 type ReviewsProps = { k: string; stats: EntryStats | null; setStats(s: EntryStats): void; signedIn: boolean };
+type CommentsProps = { k: string; signedIn: boolean; onCount?(d: number): void };
+
+/** Comments list for surfaces (e.g. phone Market) that render ratings separately. */
+export function Comments(props: CommentsProps) {
+  return showComments() ? <CommentList k={props.k} signedIn={props.signedIn} onCountProp={props.onCount} /> : null;
+}
 
 /** Votes summed up as a score, then the comments. The iPhone app gets the score alone. */
 export function Reviews(props: ReviewsProps) {
@@ -141,7 +147,15 @@ function Score({ stats }: { stats: EntryStats | null }) {
   );
 }
 
-function CommentList({ k, stats, setStats, signedIn }: ReviewsProps) {
+type CommentListProps = {
+  k: string;
+  stats?: EntryStats | null;
+  setStats?: (s: EntryStats) => void;
+  signedIn: boolean;
+  onCountProp?: (d: number) => void;
+};
+
+function CommentList({ k, stats, setStats, signedIn, onCountProp }: CommentListProps) {
   const { t, fmtNumber } = useI18n();
   const [list, setList] = useState<MarketComment[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
@@ -159,8 +173,9 @@ function CommentList({ k, stats, setStats, signedIn }: ReviewsProps) {
   const latest = useRef(stats);
   latest.current = stats;
   const onCount = (d: number) => {
+    onCountProp?.(d);
     const now = latest.current;
-    if (now) setStats({ ...now, comments: Math.max(0, now.comments + d) });
+    if (now && setStats) setStats({ ...now, comments: Math.max(0, now.comments + d) });
   };
 
   const load = useCallback(async (before?: string) => {
@@ -228,14 +243,14 @@ function CommentList({ k, stats, setStats, signedIn }: ReviewsProps) {
   };
 
   return (
-    <section id="market-comments" className="mk-section" data-comments>
+    <section id="market-comments" className={setStats ? "mk-section" : "mt-4"} data-comments>
       <div className="mk-sec-head">
-        <h2>{copy("market.reviews.title", "market.social.comments")}</h2>
+        <h2>{setStats ? copy("market.reviews.title", "market.social.comments") : t("market.social.comments")}</h2>
         <button type="button" className="mk-pill is-sm is-tonal" aria-expanded={writing} onClick={() => (setWriting(!writing), setAskName(false))} data-write-review>
           {writing ? t("market.action.cancel") : copy("market.reviews.write", "market.social.writeCommentAria")}
         </button>
       </div>
-      <Score stats={stats} />
+      {setStats && <Score stats={stats ?? null} />}
       {writing && (signedIn ? (
         <div className="mk-compose mk-review-form">
           <Textarea
@@ -256,7 +271,7 @@ function CommentList({ k, stats, setStats, signedIn }: ReviewsProps) {
             </div>
           )}
           <div className="mk-compose-bar">
-            <Votes k={k} stats={stats} setStats={setStats} signedIn={signedIn} />
+            {setStats && <Votes k={k} stats={stats ?? null} setStats={setStats} signedIn={signedIn} />}
             <span>{text.length > 1800 ? t("market.social.charsLeft", { count: 2000 - text.length, n: fmtNumber(2000 - text.length) }) : t("market.social.shortcutToPost")}</span>
             <button type="button" className="mk-pill is-primary" disabled={sending || !text.trim() || (askName && !name.trim())} onClick={() => void send()} data-post>{sending && <Loader2 className="size-3.5 animate-spin" />}{askName ? t("market.social.saveNameAndPost") : t("market.social.post")}</button>
           </div>

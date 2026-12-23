@@ -27323,7 +27323,7 @@
     "kind": "label"
   },
   "settings.data.backup.description": {
-    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "description": "Backup summary for Etude on the web and in the mobile app. State what is included, that API keys are excluded and where it can be restored.",
     "kind": "label"
   },
   "settings.data.backup.download": {
@@ -27346,7 +27346,7 @@
     "kind": "label"
   },
   "settings.data.backup.restoreDescription": {
-    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "description": "Irreversible restore on the web and in the mobile app. Only the local collection is replaced. Mention saving a backup first and setting up Sync again.",
     "kind": "label"
   },
   "settings.data.backup.restoreTitle": {
@@ -27369,7 +27369,7 @@
     "kind": "label"
   },
   "settings.data.descriptionServerless": {
-    "description": "Settings interface: settings.data.descriptionServerless.",
+    "description": "Web and mobile storage warning. Clearing local Etude data deletes the collection.",
     "kind": "label"
   },
   "settings.data.export.button": {
@@ -28673,7 +28673,7 @@
     }
   },
   "settings.page.introDataBrowser": {
-    "description": "Introductory paragraph for the Data settings section.",
+    "description": "Short introduction to Data settings, shared by the web and mobile apps.",
     "kind": "sentence"
   },
   "settings.page.introDataLocal": {

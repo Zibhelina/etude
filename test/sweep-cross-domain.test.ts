@@ -338,7 +338,7 @@ test("Canvas and PDF render the same mobile Notebook action and omit it on deskt
   ].join("\n"), "({ CanvasView, PdfNoteView })", {
     useRef: React.useRef, useMemo: React.useMemo, useContext: React.useContext, useState: React.useState,
     useI18n: () => ({ t: String }), useScheme: noop, useReadOnly: noop, useEtudeSrc: noop, buildCrumbs: noop, crumbsOf: () => [],
-    isPhone: () => false, PhoneBackCtx: context, PhoneMoreButton: noop,
+    isPhone: () => false, usePhone: () => false, PhoneBackCtx: context, PhoneMoreButton: noop,
     NoteTabsCtx: context, NotePlusCtx: context, NoteDrawerCtx: context, ShareCtx: context, display: noop, cn: noop,
     ChevronRight: noop, EditedBy: noop, ShareBits: noop, MoreHorizontal: noop, NoteBreadcrumbs: noop, CanvasBoard: noop,
     DropdownMenu: noop, DropdownMenuTrigger: noop, DropdownMenuContent: noop, DropdownMenuItem: noop, Download: noop,

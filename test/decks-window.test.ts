@@ -55,7 +55,8 @@ const stubs: Record<string, string> = {
   "@/components/anki-import-button": "export const pickImportFiles = () => null",
   "@/components/archive-link": "export const ArchiveLink = () => null, useArchiveCount = () => 0",
   "@/components/deck-finder": "export const FINDER_KEY = '', openDeckFinder = () => null",
-  "@/components/flashcards-subpages": "export const FlashcardsSubpageStrip = () => null",
+  "@/lib/deck-cover-shape": "export const useDeckCoverShape = () => ['square', () => {}]",
+  "@/components/flashcards-subpages": "export const FlashcardsSubpageStrip = () => null, FlashcardsDesktopNav = () => null",
   "@/pages/archive": "export const ArchivePage = () => null",
   sonner: "export const toast = { success() {}, error(e) { throw Error(e) } }",
 };
@@ -100,6 +101,7 @@ const { act, createElement } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const row = (n: number) => main.querySelector<HTMLElement>(`[data-deck="Set ${n}"]`)!;
 const rings = () => main.querySelectorAll("[data-deck-ring]").length;
+const tallies = () => main.querySelectorAll(".dk-tally").length;
 
 test("desktop: keep find, tab stops and drag targets; move the expensive content without replacing focused buttons", async (t) => {
   const root = createRoot(main);
@@ -108,7 +110,7 @@ test("desktop: keep find, tab stops and drag targets; move the expensive content
   assert.equal(observed.size, decks.length);
   assert.equal(main.querySelectorAll("[data-deck-name]").length, decks.length);
   assert.equal(main.querySelectorAll("[data-grip]").length, decks.length);
-  assert.ok(rings() > 0 && rings() < 30);
+  assert.ok(tallies() > 0 && tallies() < 30);
   assert.equal(row(279).querySelector("svg"), null);
   const name = row(279).querySelector<HTMLButtonElement>("[data-deck-name]")!;
   assert.equal(name.textContent, "Set 279");
@@ -116,8 +118,8 @@ test("desktop: keep find, tab stops and drag targets; move the expensive content
   const last = row(279);
   await act(() => changes([...observed].map((target) => ({ target, isIntersecting: target === last }))));
   assert.equal(document.activeElement, name);
-  assert.equal(rings(), 1);
-  assert.ok(row(279).querySelector("[data-deck-ring]"));
+  assert.equal(tallies(), 1);
+  assert.ok(row(279).querySelector(".dk-tally"));
   await act(() => row(0).querySelector<HTMLButtonElement>("[aria-expanded]")!.click());
   assert.equal(observed.size, decks.length - 1);
   assert.ok(!main.textContent?.includes("Leaf"));
@@ -186,7 +188,7 @@ test("desktop: windowing cuts the 280-deck DOM by more than half vs. the no-obse
     Object.assign(globalThis, { IntersectionObserver: undefined });
     await act(async () => root.render(createElement(DecksPage, { key: "fallback" })));
     assert.equal(observed.size, 0);
-    assert.equal(rings(), decks.length - 1);
+    assert.equal(tallies(), decks.length);
     const eager = main.querySelectorAll("*").length;
     t.diagnostic(`Synthetic Library elements: ${initial} initial, ${eager} eager`);
     assert.ok(initial < eager / 2);

@@ -26,6 +26,7 @@ const common = {
   cn: (...parts: string[]) => parts.filter(Boolean).join(" "),
   t: String, fmtNumber: String, fmtDate: String, fmtFixed: String,
   useI18n: () => ({ t: String, fmtNumber: String }),
+  useDeckCoverShape: () => ["square", noop] as const,
   usePresence: (open: boolean) => ({ mounted: open }), useRetainedValue: (v: unknown) => v, EXIT_MS: {},
   toast: Object.assign(noop, { error: noop, success: noop }), Button: "button", Input: "input", Page: children,
   PageTitle: "h1",

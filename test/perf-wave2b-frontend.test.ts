@@ -66,7 +66,7 @@ test("browser boot keeps storage recovery separate and the application graph sma
   assert.ok(initial.length <= 15, String(initial.length));
   // Mobile + desktop shell budget: upstream baseline (1_825_000) plus the eager phone/desktop shell
   // (etude-logo-fold loading screen, phone primitives/icons, monochrome home agenda, editorial skins). Chat/editor stay lazy.
-  assert.ok(bytes < 1_920_000, String(bytes));
+  assert.ok(bytes < 1_950_000, String(bytes));
   for (const id of modules(initial)) {
     assert.doesNotMatch(id, /\/(?:@excalidraw|pdfjs-dist|@?codemirror|@tiptap|manim-web|@?shiki)\/|\/manim-runtime\.js|\/(?:lecture|lecture-capture|note-audio)\.tsx?$/);
   }

@@ -53,6 +53,7 @@ async function setup(t: TestContext) {
     const exports: Record<string, ComponentType> = {};
     const stubs = new Proxy({
       cn: (...classes: string[]) => classes.filter(Boolean).join(" "), useI18n: () => ({ t: String, fmtNumber: String }),
+      useDeckCoverShape: () => ["square", () => {}],
       EXIT_MS: {}, usePresence: (mounted: boolean) => ({ mounted }), useRetainedValue: (v: unknown) => v,
       ...shell,
     } as Record<string, unknown>, { get: (obj, key: string) => obj[key] ?? (() => null) });

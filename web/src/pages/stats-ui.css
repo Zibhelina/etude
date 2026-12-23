@@ -31,6 +31,7 @@
 /* ---- Two-row header */
 .sd-head { display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; }
 .sd-head-row { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+@media (pointer: coarse) { .sd-head-row { min-height: 44px; } }
 .sd-head [data-ui=title] { font-size: 30px; font-weight: 650; line-height: 36px; letter-spacing: -.034em; }
 .sd-subrow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; min-height: 32px; }
 .sd-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 22px; }

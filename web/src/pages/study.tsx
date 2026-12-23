@@ -1138,7 +1138,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
               ) : (
                 <button className="st-pri" id="study-main" disabled={(phase === "grading" && !flipping) || phase === "loading" || waitingForFrame || (!ready && card.grader !== "self")} onClick={() => reveal()}>
                   {phase === "grading" && !flipping ? <><Loader2 className="size-4 animate-spin" /> {t("study.checking")}</> : <>
-                    {card.grader === "self" ? t("study.showAnswer") : t("study.check")}
+                    <span>{card.grader === "self" ? t("study.showAnswer") : t("study.check")}</span>
                     {!phone && <kbd className="st-kbd" aria-hidden>{card.grader === "self" ? "Space" : `${modKey()} ↵`}</kbd>}
                   </>}
                 </button>

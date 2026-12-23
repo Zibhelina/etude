@@ -73,7 +73,7 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
     // The first page load can finish before the worker takes control. Keep everyday
     // destinations available offline even if their lazy imports escaped that first fetch.
     const source = item.facadeModuleId?.replaceAll("\\", "/") ?? "";
-    const core = /\/web\/src\/(?:main|components\/(?:home-shelf|card-composer|agent-panel|winter-greeting|item-editor|lecture|phone-home|phone-drawer|phone-decks|phone-ask|phone-ask-popup|phone-ask-starters)|editor\/note-editor|pages\/(?:notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|course|plugin-screen))\.tsx$/.test(source);
+    const core = /\/web\/src\/(?:main|components\/(?:home-shelf|desktop-home|desktop-notes|card-composer|agent-panel|winter-greeting|item-editor|lecture|phone-home|phone-drawer|phone-decks|phone-ask|phone-ask-popup|phone-ask-starters)|editor\/note-editor|pages\/(?:notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|course|plugin-screen))\.tsx$/.test(source);
     // A local note can be opened for the first time without a connection.
     // Include the viewers and syntax parsers, but keep diagram tools and translations lazy.
     const viewer = source.endsWith("/web/src/editor/canvas-excalidraw.tsx")
@@ -87,7 +87,7 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
   for (const [name, item] of Object.entries(bundle)) {
     if (item.type !== "asset") continue;
     // A populated library can show any of the built-in covers and icons on its first visit.
-    if (item.originalFileNames?.some((path) => /(?:^|\/)assets\/(?:deck-(?:skins|icons)|winter)\/[^/]+\.webp$/.test(path.replaceAll("\\", "/")))) files.add(name);
+    if (item.originalFileNames?.some((path) => /(?:^|\/)assets\/(?:(?:deck-(?:skins|icons)|winter)\/[^/]+|home-horizon)\.webp$/.test(path.replaceAll("\\", "/")))) files.add(name);
     if (/(^|\/)sqlite3[^/]*\.wasm$/i.test(name)) files.add(name);
     if (/(^|\/)worker(?:-[^/]*)?\.js$/i.test(name)) workerQueue.push(name);
   }

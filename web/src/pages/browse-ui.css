@@ -223,7 +223,7 @@
 /* Last row: flag and suspend on the left, the editor's own Practice and menu on the right. */
 .bu-page #browse-inspector > .bu-foot { order: 9; display: flex; flex: 1 1 auto; align-self: flex-start; align-items: center; gap: 6px; padding-top: 16px; border-top: 1px solid var(--bu-rule); }
 .bu-page #browse-inspector[data-ready] .item-inspector > div > div:first-child:not(.browse-flip, :has(.browse-flip)) { order: 10; flex: 0 0 auto; align-self: flex-start; justify-content: flex-end; min-height: 0; margin: 0; padding-top: 16px; border-top: 1px solid var(--bu-rule); }
-.bu-page #browse-inspector[data-ready] .item-inspector > div > div:first-child > span, .bu-page #browse-inspector[data-ready] .item-inspector > div > div:first-child:not(.browse-flip, :has(.browse-flip)) > :last-child { display: none; }
+.bu-page #browse-inspector[data-ready] .item-inspector > div > div:first-child > span:not([data-item-badge]), .bu-page #browse-inspector[data-ready] .item-inspector > div > div:first-child:not(.browse-flip, :has(.browse-flip)) > :last-child { display: none; }
 .bu-page .item-inspector > div > div:first-child button[data-touch-target] { min-height: 36px; height: 36px; font-size: 13.5px; }
 .bu-page .item-inspector > div > div:first-child [data-variant=secondary] { min-width: 0; padding-inline: 14px; background: var(--bu-ink); color: var(--background); font-weight: 600; }
 

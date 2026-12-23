@@ -509,8 +509,8 @@ export function ItemEditor({ ref, id, decks, deckNodes, tags, onSaved, onDeleted
   );
   const badges = (
     <>
-      {item.archived && <span className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground border">{t("editor.item.archivedBadge")}</span>}
-      {allSuspended && <span className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground border">{t("editor.stateLower.suspended")}</span>}
+      {item.archived && <span data-item-badge="" className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground border">{t("editor.item.archivedBadge")}</span>}
+      {allSuspended && <span data-item-badge="" className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground border">{t("editor.stateLower.suspended")}</span>}
     </>
   );
   const back = closeAlways || phone;

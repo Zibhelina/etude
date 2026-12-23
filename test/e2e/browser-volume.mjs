@@ -61,11 +61,18 @@ async function transfer(width, height, touch) {
       }
       if (out) await page.screenshot({ path: resolve(out, width + "-search.png") });
       await activate(page.locator("[data-item-row]").first());
-      if (width === 390) {
-        const editBtn = page.locator(".pdr-fc-edit-btn");
-        await editBtn.waitFor();
-        await activate(editBtn);
-      }
+      const openEdit = async () => {
+        if (width === 390) {
+          const editBtn = page.locator(".pdr-fc-edit-btn");
+          await editBtn.waitFor();
+          await activate(editBtn);
+        } else {
+          const editBtn = page.locator("#browse-inspector .bu-seg").getByRole("button", { name: "Edit", exact: true });
+          await editBtn.waitFor();
+          await activate(editBtn);
+        }
+      };
+      await openEdit();
       const field = page.locator(":is([contenteditable=true], textarea):visible").nth(1);
       const readField = () => field.evaluate((el) => ("value" in el ? el.value : el.innerText));
       const answer = "Resposta revisada çã 日本語";
@@ -85,12 +92,13 @@ async function transfer(width, height, touch) {
         await page.locator(".pdr-fc-card").getByText(answer, { exact: true }).first().waitFor();
         await page.locator(".pdr-fc-card").getByText(items.at(-1).fields.front, { exact: true }).first().waitFor();
       } else {
-        await page.waitForFunction((value) => [...document.querySelectorAll("[contenteditable=true], textarea")].some((el) => ("value" in el ? el.value : el.innerText) === value), answer);
-        assert.equal(await readField(), answer);
         const preview = page.frameLocator("iframe:visible").first();
         await preview.getByText(items.at(-1).fields.front, { exact: true }).first().waitFor();
         await activate(page.getByRole("button", { name: /Front.*flip/i }));
         await preview.getByText(answer, { exact: true }).first().waitFor();
+        await openEdit();
+        await page.waitForFunction((value) => [...document.querySelectorAll("[contenteditable=true], textarea")].some((el) => ("value" in el ? el.value : el.innerText) === value), answer);
+        assert.equal(await readField(), answer);
       }
       if (out) await page.screenshot({ path: resolve(out, width + "-opened.png") });
       await page.goto(server.origin + "/browse");

@@ -300,8 +300,10 @@ const LazyWinterGreetingGate = memo(function LazyWinterGreetingGate({
   autoOpen: boolean;
   onChanged?: () => void;
 }) {
+  const launchedOnLandingRef = useRef<boolean | null>(null);
   const [trigger, setTrigger] = useState<"none" | "auto" | "manual">(() => {
     if (!enabled) return "none";
+    launchedOnLandingRef.current = autoOpen;
     if (new URLSearchParams(location.search).get("winter-card") === "1") return "auto";
     if (autoOpen && shouldShowWinterGreeting()) return "auto";
     return "none";
@@ -309,7 +311,8 @@ const LazyWinterGreetingGate = memo(function LazyWinterGreetingGate({
 
   useEffect(() => {
     if (!enabled || trigger !== "none") return;
-    if (new URLSearchParams(location.search).get("winter-card") === "1" || (autoOpen && shouldShowWinterGreeting())) {
+    if (launchedOnLandingRef.current === null) launchedOnLandingRef.current = autoOpen;
+    if (new URLSearchParams(location.search).get("winter-card") === "1" || (launchedOnLandingRef.current && autoOpen && shouldShowWinterGreeting())) {
       setTrigger("auto");
       return;
     }

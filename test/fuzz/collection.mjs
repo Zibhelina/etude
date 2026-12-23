@@ -3,6 +3,7 @@ export async function populate(page, origin) {
   await page.goto(origin + "/start");
   await page.waitForFunction(() => window.__etudeCore?.fetch != null);
   const records = await page.evaluate(async () => {
+    try { localStorage.setItem("etude.winter.greetingSeen2026", "1"); } catch {}
     async function create(path, body) {
       const response = await window.__etudeCore.fetch("/api/" + path, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),

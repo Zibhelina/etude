@@ -65,7 +65,7 @@ try {
     console.log("Offline course opened");
     const paths = await populate(page, base.slice(0, -1));
     const populated = {
-      library: "First session ready", deck: "Overview", home: "Study queue", note: "Café 日本語 Etude",
+      library: "QA & Notes", deck: "Overview", home: "Study queue", note: "Café 日本語 Etude",
       board: "Add column", database: "Link to existing database", browse: "数学", type: "Try it",
       study: "Show answer", watch: "Show an answer", embed: "Show answer",
     };
@@ -74,12 +74,14 @@ try {
       assert.ok(response?.fromServiceWorker(), name + " served by worker");
       await page.getByText(expected, { exact: true }).first().waitFor();
       if (name === "library") {
-        const covers = page.locator("section").filter({ hasText: expected }).locator('img[src*=".webp"]:visible');
+        await page.getByRole("button", { name: "Covers", exact: true }).click();
+        const covers = page.locator("section.dk-covers").locator('img[src*=".webp"]:visible');
+        await covers.first().waitFor();
         const decoded = await covers.evaluateAll(async (images) => {
           await Promise.allSettled(images.map((image) => image.decode()));
           return images.filter((image) => image.naturalWidth > 0).length;
         });
-        assert.ok(decoded >= 3, "Expected all three deck covers");
+        assert.ok(decoded >= 2, "Expected top-level deck covers");
       }
       if (name === "embed" || name === "study" || name === "watch") {
         const question = page.frameLocator("iframe:visible").first().getByText(/\d \+ 3 = \?/).first();

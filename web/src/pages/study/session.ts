@@ -10,3 +10,18 @@ export const clip = (v: unknown, n: number) => {
 export function warmupLimit(limit: number, reviewedIds: ReadonlySet<number>) {
   return Math.max(0, limit - reviewedIds.size);
 }
+
+/** One saved review of this sitting. Rating 0 is a drill run, which has no right or wrong. */
+export interface SessionReview { cardId: number; rating: number; ms: number }
+
+export interface SessionTotals { reviews: number; correct: number | null; seconds: number }
+
+export function sessionTotals(log: readonly SessionReview[]): SessionTotals | null {
+  if (!log.length) return null;
+  const rated = log.filter((r) => r.rating > 0);
+  return {
+    reviews: log.length,
+    correct: rated.length ? rated.filter((r) => r.rating > 1).length / rated.length : null,
+    seconds: Math.round(log.reduce((sum, r) => sum + r.ms, 0) / 1000),
+  };
+}

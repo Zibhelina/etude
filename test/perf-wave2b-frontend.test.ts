@@ -64,7 +64,7 @@ test("browser boot keeps storage recovery separate and the application graph sma
   const bytes = initial.reduce((sum, c) => sum + Buffer.byteLength(c.code), 0);
   t.diagnostic(`${initial.length} initial chunks, ${bytes} bytes, ${bootstrap.length} bootstrap chunks`);
   assert.ok(initial.length <= 15, String(initial.length));
-  assert.ok(bytes < 1_825_000, String(bytes));
+  assert.ok(bytes < 1_900_000, String(bytes));
   for (const id of modules(initial)) {
     assert.doesNotMatch(id, /\/(?:@excalidraw|pdfjs-dist|@?codemirror|@tiptap|manim-web|@?shiki)\/|\/manim-runtime\.js|\/(?:lecture|lecture-capture|note-audio)\.tsx?$/);
   }

@@ -11,7 +11,7 @@ export function TitledCover({ src, eyebrow, name, official, local = true }: { sr
       {local ? <EtudeImg src={src} alt="" loading="lazy" /> : <img src={src} alt="" loading="lazy" />}
       <div className="mk-tcover-text" aria-hidden="true">
         <div className="mk-tcover-eyebrow">{eyebrow}</div>
-        <div className="mk-serif mk-tcover-name">{name}{official && <OfficialSeal size={18} className="mk-seal-title" />}</div>
+        <div className="mk-tcover-name">{name}{official && <OfficialSeal size={18} />}</div>
       </div>
     </div>
   );

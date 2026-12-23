@@ -90,7 +90,7 @@ export function DataSection({ dbPath, mediaDir }: { dbPath: string; mediaDir: st
         {reports.length > 0 && (
           <ul className="flex flex-col gap-2">
             {reports.map((r, i) => (
-              <li key={i} className="flex gap-3 rounded-lg border px-3.5 py-3 text-sm">
+              <li key={i} className="flex gap-3 rounded-[12px] bg-foreground/[0.04] px-3.5 py-3 text-sm">
                 {r.ok ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" /> : <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />}
                 <div className="min-w-0 flex-1">
                   <div className="break-all font-medium">{r.file}</div>

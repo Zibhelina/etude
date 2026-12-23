@@ -10,7 +10,7 @@ import { EtudeImg } from "@/lib/local-url";
 import { openDeckFinder } from "./deck-finder";
 import { DesktopAgenda } from "./desktop-agenda";
 import { DesktopLayout } from "./desktop-layout";
-import { HomeBreakdown, HomeProgress } from "./home-primitives";
+import { HomeMeter, HomeTally } from "./home-primitives";
 
 interface CanvasProps {
   summary: HomeSummary;
@@ -26,36 +26,48 @@ interface CanvasProps {
   onAdd(): void;
 }
 
-function DeckShelf({ summary, decks, view, primary, onPrimary, onDeck, onAdd, onNote }: Pick<CanvasProps,
-  "summary" | "decks" | "primary" | "onPrimary" | "onDeck" | "onAdd" | "onNote"> & { view: Layout["views"]["deck"] }) {
+const art = (d: HomeDeckRow) => skinUrl(d.skin) ?? skinUrl(defaultEditorialSkin(d.name));
+
+function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimary, onDeck, onAdd, onNote }: Pick<CanvasProps,
+  "summary" | "decks" | "primary" | "onPrimary" | "onDeck" | "onAdd" | "onNote"> & {
+  view: Layout["views"]["deck"]; selected?: HomeDeckRow; onSelect(id: string): void;
+}) {
   const { t, fmtNumber } = useI18n();
-  const [choice, setChoice] = useState<string>();
-  const selected = decks.find(d => d.id === choice) ?? decks[0];
   const { today, state, progress } = summary;
   const caughtUp = state === "caught_up";
   const returning = state === "returning";
   const regular = !caughtUp && !returning;
   const total = today.dueTotal;
   const studySelected = regular && view === "covers" && !!selected;
-  const art = (d: HomeDeckRow) => skinUrl(d.skin) ?? skinUrl(defaultEditorialSkin(d.name));
   const due = (n: number) => t("decks.common.countDue", { n: fmtNumber(n), count: n });
+  const cards = (n: number) => t("decks.common.cardsCount", { n: fmtNumber(n), count: n });
+  const minutes = "≈ " + t("stats.duration.minutes", { count: today.estimatedMinutes, n: fmtNumber(today.estimatedMinutes) });
+  const deckAction = t(caughtUp ? "notes.editor.cards.openDeck" : "home.returning.studyDeck");
   const latest = progress.latestNote;
+  const add = <button type="button" className="dh-link dh-add" onClick={onAdd} aria-keyshortcuts="C"><Plus size={15} />{t("decks.detail.addCards")}</button>;
+  const recentNote = caughtUp && latest && <button type="button" className="dh-link" onClick={() => onNote(latest.id)}>
+    <FileText size={15} />{t("home.caughtUp.openRecentNote")}
+  </button>;
+  const studyAll = <button type="button" className="dh-pill" aria-keyshortcuts="R" data-study-primary onClick={onPrimary}>
+    <Play size={13} fill="currentColor" />
+    <span className="truncate">{t("home.desktop.studyAll")}</span>
+    <span>· {fmtNumber(total)}</span>
+  </button>;
 
-  const singleEarly = regular && view === "covers" && decks.length === 1 && state === "early" && !!selected;
-
-  if (singleEarly) {
+  if (regular && view === "covers" && decks.length === 1 && state === "early" && selected) {
     return (
       <div className="dh-early-hero">
         <button type="button" className="dh-early-cover" onClick={() => onDeck(selected)} aria-label={selected.name + " · " + due(selected.due)}>
-          <EtudeImg className="dh-aura" src={art(selected)} alt="" />
-          <EtudeImg src={art(selected)} alt="" draggable={false} />
+          <span className="dh-aura" aria-hidden="true"><EtudeImg src={art(selected)} alt="" /></span>
+          <span className="dh-art">
+            <EtudeImg src={art(selected)} alt="" draggable={false} />
+            <span className="dh-caption"><small>{cards(selected.cards)}</small><b>{selected.leaf}</b></span>
+          </span>
         </button>
         <div className="dh-early-body">
-          <span className="dh-early-kicker">
-            ≈ {t("stats.duration.minutes", { count: today.estimatedMinutes, n: fmtNumber(today.estimatedMinutes) })}
-          </span>
-          <h3>{selected.leaf}</h3>
-          <HomeBreakdown review={selected.review} learning={selected.learning} news={selected.new} />
+          <span className="dh-early-kicker">{due(selected.due)} · {minutes}</span>
+          <h3>{t("home.hero.earlyKicker")}</h3>
+          <HomeTally news={selected.new} learning={selected.learning} review={selected.review} />
           <div className="dh-early-actions">
             <button type="button" className="dh-pill" aria-keyshortcuts="R" data-study-primary onClick={() => onDeck(selected)}>
               <Play size={13} fill="currentColor" />
@@ -70,67 +82,103 @@ function DeckShelf({ summary, decks, view, primary, onPrimary, onDeck, onAdd, on
     );
   }
 
+  if (view === "summary") {
+    const reviewed = t("home.hero.reviewedToday", { count: today.done, n: fmtNumber(today.done) });
+    const queueTitle = t(caughtUp ? "home.caughtUp.tomorrowLabel" : returning ? "home.returning.warmupLabel" : "home.hero.upNext");
+    const Trigger = caughtUp ? ChevronRight : Play;
+    return (
+      <div className="dh-summary">
+        <div className="dh-sum-card dh-sum-hero">
+          <div className="dh-sum-head">
+            <div className="dh-sum-count">
+              <strong>{due(caughtUp ? today.tomorrowDue : total)}</strong>
+              <span>{[caughtUp ? t("home.caughtUp.tomorrowLabel") : minutes, (!caughtUp || today.done > 0) && reviewed].filter(Boolean).join(" · ")}</span>
+            </div>
+            {regular ? studyAll : primary}
+          </div>
+          {today.done + total > 0 && <HomeMeter done={today.done} due={total} label={reviewed} />}
+          <div className="dh-sum-foot">
+            {!caughtUp && <HomeTally news={today.dueNew} learning={today.dueLearning} review={today.dueReview} />}
+            {returning && <span>{t("home.returning.noNew")}</span>}
+            {recentNote}
+            {add}
+          </div>
+        </div>
+        <div className="dh-sum-card dh-sum-queue" role="group" aria-label={queueTitle}>
+          <span className="dh-sum-label" aria-hidden="true">{queueTitle}</span>
+          {decks.slice(0, 3).map(d => (
+            <button key={d.id} type="button" className="dh-sum-row" onClick={() => onDeck(d)} title={d.name}
+              aria-label={`${deckAction} · ${d.name} · ${due(d.due)}`}>
+              <span className="dh-thumb"><EtudeImg alt="" src={art(d)} draggable={false} /></span>
+              <span className="dh-sum-name truncate">{d.leaf}</span>
+              <span className="dh-due">{due(d.due)}</span>
+              <span className="dh-sum-go" aria-hidden="true"><Trigger size={caughtUp ? 14 : 11} fill={caughtUp ? "none" : "currentColor"} /></span>
+            </button>
+          ))}
+          {!decks.length && <p className="dh-sum-empty">{t(caughtUp ? "home.caughtUp.tomorrowEmpty" : "home.caughtUp.headlineIdle")}</p>}
+        </div>
+      </div>
+    );
+  }
+
   return <>
-    {caughtUp && decks.length > 0 && <p className="dh-tomorrow">{t("home.caughtUp.tomorrowLabel")}
-      {view === "summary" && " · " + due(today.tomorrowDue)}
-    </p>}
-    {view === "covers" && decks.length > 0 && <div className="dh-covers">
-      {decks.map(d => <button key={d.id} className="dh-cover" aria-pressed={selected === d} title={d.name}
+    {caughtUp && decks.length > 0 && <p className="dh-tomorrow">{t("home.caughtUp.tomorrowLabel")}</p>}
+    {view === "covers" && decks.length > 0 && <div className="dh-covers" data-count={decks.length}>
+      {selected && <span className="dh-aura" aria-hidden="true" style={{ gridColumn: `1 / span ${decks.length}` }}><EtudeImg src={art(selected)} alt="" /></span>}
+      {decks.map(d => <button key={d.id} type="button" className="dh-cover" aria-pressed={selected === d} title={d.name}
         aria-label={d.name + " · " + due(d.due)}
-        onClick={() => setChoice(d.id)} onDoubleClick={() => onDeck(d)}>
+        onClick={() => onSelect(d.id)} onDoubleClick={() => onDeck(d)}>
         <span className="dh-art">
-          {selected === d && <EtudeImg className="dh-aura" src={art(d)} alt="" />}
           <EtudeImg src={art(d)} alt="" draggable={false} />
-          <span aria-hidden>{fmtNumber(d.due)}</span>
+          <span className="dh-caption">
+            <small>{cards(d.cards)}</small><b>{d.leaf}</b><strong>{due(d.due)}</strong>
+          </span>
         </span>
-        <strong className="truncate">{d.leaf}</strong>
-        <small>{due(d.due)}</small>
       </button>)}
     </div>}
-    {view === "list" && decks.map(d => <div key={d.id} className="dh-deck-row">
-      <EtudeImg width="38" height="38" alt="" src={art(d)} />
-      <strong className="truncate" title={d.name}>{d.leaf}</strong>
-      <span>{due(d.due)}</span>
-      <HomeBreakdown review={d.review} learning={d.learning} news={d.new} />
-      <button className="dh-pill" onClick={() => onDeck(d)}>
-        {t(caughtUp ? "notes.editor.cards.openDeck" : "home.returning.studyDeck")}
-      </button>
-    </div>)}
-    {view === "summary" && !caughtUp && <div className="dh-summary">
-      <strong>{due(total)}</strong>
-      <span>≈ {t("stats.duration.minutes", { count: today.estimatedMinutes, n: fmtNumber(today.estimatedMinutes) })}</span>
-      <HomeBreakdown review={today.dueReview} learning={today.dueLearning} news={today.dueNew} />
-      <HomeProgress done={today.done} due={total} />
+    {view === "list" && decks.length > 0 && <div className="dh-deck-list">
+      {decks.map(d => {
+        const parent = d.name.split("::").slice(0, -1).join(" › ");
+        return <div key={d.id} className="dh-deck-row">
+          <span className="dh-thumb"><EtudeImg alt="" src={art(d)} draggable={false} /></span>
+          <span className="dh-deck-meta" title={d.name}>
+            <strong className="truncate">{d.leaf}</strong>
+            <small className="truncate">{parent && parent + " · "}{cards(d.cards)}</small>
+          </span>
+          <span className="dh-due">{due(d.due)}</span>
+          <button type="button" className="dh-deck-go" onClick={() => onDeck(d)} aria-label={`${deckAction} · ${d.name}`}>{deckAction}</button>
+        </div>;
+      })}
     </div>}
     <div className="dh-study" aria-live="polite">
-      {regular ? <button className="dh-pill" aria-keyshortcuts="R" data-study-primary
-        onClick={() => studySelected ? onDeck(selected) : onPrimary()}>
-        <Play size={13} fill="currentColor" />
-        <span className="truncate">{studySelected ? t("home.returning.studyDeck") + " " + selected.leaf : t("home.desktop.studyAll")}</span>
-        <span>· {fmtNumber(studySelected ? selected.due : total)}</span>
-      </button> : primary}
+      {!regular ? primary : !studySelected ? studyAll
+        : <button type="button" className="dh-pill" aria-keyshortcuts="R" data-study-primary onClick={() => onDeck(selected)}>
+          <Play size={13} fill="currentColor" />
+          <span className="truncate">{t("home.returning.studyDeck") + " " + selected.leaf}</span>
+          <span>· {fmtNumber(selected.due)}</span>
+        </button>}
       {studySelected && <>
-        <HomeBreakdown review={selected.review} learning={selected.learning} news={selected.new} />
-        {total > selected.due && <button className="dh-link" onClick={onPrimary}>
+        <HomeTally news={selected.new} learning={selected.learning} review={selected.review} />
+        {total > selected.due && <button type="button" className="dh-link" onClick={onPrimary}>
           {t("home.desktop.orStudyAll", { n: fmtNumber(total), count: total })}<ChevronRight size={14} />
         </button>}
       </>}
-      {caughtUp && latest && <button className="dh-link" onClick={() => onNote(latest.id)}>
-        <FileText size={15} />{t("home.caughtUp.openRecentNote")}
-      </button>}
+      {recentNote}
       {returning && <span>{t("home.returning.noNew")}</span>}
-      <button className="dh-link dh-add" onClick={onAdd} aria-keyshortcuts="C"><Plus size={15} />{t("decks.detail.addCards")}</button>
+      {add}
     </div>
   </>;
 }
 
 export function DesktopCanvas(props: CanvasProps) {
-  const { summary, menu, notices, primary, suggestions, onPrimary, onNote, onCreate, onAdd } = props;
+  const { summary, decks, menu, notices, primary, suggestions, onPrimary, onNote, onCreate, onAdd } = props;
   const { today, state, lead, progress } = summary;
   const { t, fmtDate, fmtNumber } = useI18n();
   const [layout, setLayout] = useState(readLayout);
   const [editing, setEditing] = useState(false);
   const [blocks, setBlocks] = useState("");
+  const [choice, setChoice] = useState<string>();
+  const selected = decks.find(d => d.id === choice) ?? decks[0];
   const edit = useRef<HTMLButtonElement>(null);
   const onProgress = useCallback((done: number, total: number) =>
     setBlocks(total ? t("home.desktop.blocks", { done: fmtNumber(done), total: fmtNumber(total), count: total }) : ""), [t, fmtNumber]);
@@ -164,7 +212,11 @@ export function DesktopCanvas(props: CanvasProps) {
       : t("home.caughtUp.tomorrowEmpty"),
   ] : returning ? [t("home.returning.headlineB"), t("home.returning.warmupMinutes")]
     : [study && t("stats.forecast.tipDue", { count: today.dueTotal, n: fmtNumber(today.dueTotal) }), has("agenda") && blocks];
-  return <div className="dh-column">
+  return <div className="dh-canvas">
+    {study && !caughtUp && !editing && selected && has("deck") && <div className="dh-top-aura" aria-hidden="true">
+      <EtudeImg src={art(selected)} alt="" />
+    </div>}
+    <div className="dh-column">
     <header className="dh-pulse">
       <div>
         <button className="dh-date" onClick={() => navigate("/agenda")} title={t("shell.nav.agenda")}>
@@ -194,7 +246,7 @@ export function DesktopCanvas(props: CanvasProps) {
     }}>
       {(id, full) => {
         switch (id) {
-          case "deck": return study ? <DeckShelf {...props} view={layout.views.deck} />
+          case "deck": return study ? <DeckShelf {...props} view={layout.views.deck} selected={selected} onSelect={setChoice} />
             : <button className="dh-pill" onClick={onAdd} aria-keyshortcuts="C"><Plus size={15} />{t("decks.detail.addCards")}</button>;
           case "agenda": return <DesktopAgenda summary={summary} view={layout.views.agenda} onStudy={onPrimary} onProgress={onProgress} />;
           case "notes": return <LazyDesktopNotes items={summary.jumpBackIn} onOpen={onNote}
@@ -204,5 +256,6 @@ export function DesktopCanvas(props: CanvasProps) {
       }}
     </DesktopLayout>
     {!editing && layout.sections.some(s => !s.hidden) && suggestions}
+    </div>
   </div>;
 }

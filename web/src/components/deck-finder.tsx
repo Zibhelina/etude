@@ -33,6 +33,8 @@ import { isPhone } from "@/lib/device";
 import { isNativeApp } from "@/lib/platform";
 import { appPath, navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { EtudeImg } from "@/lib/local-url";
 import { DeckBadge } from "@/components/deck-icon";
 import { AgentsIcon, HomeIcon, TypesIcon } from "@/components/nav-icons";
 import { toast } from "sonner";
@@ -406,6 +408,24 @@ let cachedDecks: DeckNode[] | null = null;
 let cachedPages: NoteSummary[] | null = null;
 let cachedFolders: Map<string, string> | null = null;
 
+/** Rows still on their way: shimmer bones on a Veil plate, at the height of real rows. */
+function FinderSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="et-sk-plate m-1.5 rounded-[14px]! px-3 py-1" aria-hidden="true" data-finder-loading="">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex h-12 items-center gap-3">
+          <span className="et-shimmer size-8 shrink-0 rounded-lg" />
+          <span className="grid flex-1 gap-2">
+            <span className={cn("et-shimmer h-3 rounded-full", ["w-2/5", "w-1/3", "w-1/2"][i % 3])} />
+            <span className={cn("et-shimmer h-2 rounded-full", ["w-1/4", "w-1/5", "w-1/3"][i % 3])} />
+          </span>
+          <span className="et-shimmer h-2.5 w-14 shrink-0 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
   const { t: tr, locale, fmtNumber } = useI18n();
   const phone = isPhone();
@@ -716,6 +736,8 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
   const flatItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
   const count = flatItems.length;
   const activeItem = flatItems[active];
+  const deckRowsPending = decks === null && (effectiveScope === "all" || effectiveScope === "decks");
+  const pageRowsPending = pages === null && !phone && effectiveScope === "pages";
 
   useEffect(() => setActive(0), [query, effectiveScope]);
   useEffect(() => {
@@ -872,7 +894,11 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
           onClick={(e) => goDeck(d, e.metaKey || e.ctrlKey)}
         >
           <span className="flex size-8 shrink-0 items-center justify-center">
-            {d.icon === "none" ? <span className="size-2 rounded-full bg-muted-foreground/40" /> : <DeckBadge icon={d.icon} d={d} size={30} />}
+            {!phone && !d.icon ? (
+              <span className="relative size-8 overflow-hidden rounded-lg">
+                <EtudeImg src={skinUrl(d.config?.skin) ?? skinUrl(defaultEditorialSkin(d.name))} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
+              </span>
+            ) : d.icon === "none" ? <span className="size-2 rounded-full bg-muted-foreground/40" /> : <DeckBadge icon={d.icon} d={d} size={30} />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] text-foreground/85">
@@ -1009,12 +1035,23 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
       )}
       <div className="deck-finder-veil" aria-hidden style={{ backdropFilter: "blur(14px) saturate(0.9)", WebkitBackdropFilter: "blur(14px) saturate(0.9)" }} />
       <div
-        className="deck-finder-box et-glass-dialog relative flex max-h-[min(600px,74dvh)] w-full max-w-[640px] flex-col self-start overflow-hidden rounded-[24px] text-popover-foreground"
+        className={cn(
+          "deck-finder-box et-glass-dialog relative flex max-h-[min(600px,74dvh)] w-full max-w-[640px] flex-col self-start overflow-hidden text-popover-foreground",
+          phone ? "rounded-[24px]" : "rounded-[20px]!",
+        )}
         onAnimationEnd={(e) => {
           if (closingRef.current && e.target === e.currentTarget) finishClose();
         }}
       >
-        <label className="flex h-14 shrink-0 items-center gap-3 px-4.5">
+        <label
+          data-finder-search=""
+          className={cn(
+            "flex shrink-0 items-center gap-3",
+            phone
+              ? "h-14 px-4.5"
+              : "mx-3 mt-3 mb-2.5 h-11 rounded-full bg-[var(--et-input-bg)] pr-2.5 pl-4 transition-shadow duration-150 focus-within:shadow-[inset_0_0_0_1px_var(--border)]",
+          )}
+        >
           {effectiveScope === "commands" ? (
             <Terminal className="size-5 shrink-0 text-primary" aria-hidden />
           ) : (
@@ -1049,7 +1086,20 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
               <X className="size-3.5" />
             </button>
           )}
-          <kbd className="hidden shrink-0 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 py-0.5 text-[11px] font-medium text-muted-foreground sm:block">esc</kbd>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={tr(placing ? "decks.finder.footerBack" : "decks.common.close")}
+            className="hidden shrink-0 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2.5 py-px font-sans text-[11.5px] leading-[18px] font-medium text-muted-foreground transition-colors hover:text-foreground sm:block"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              if (!placing) return close();
+              setPlacing(null);
+              input.current?.focus();
+            }}
+          >
+            esc
+          </button>
         </label>
 
         {!placing && (
@@ -1067,7 +1117,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
                   role="tab"
                   aria-selected={selected}
                   data-scope={tab.id}
-                  className={cn("deck-finder-scope", selected && "is-selected")}
+                  className={cn("deck-finder-scope", !phone && "h-8! rounded-full! px-3! text-[13px]!", selected && "is-selected")}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => selectScope(tab.id)}
                 >
@@ -1084,7 +1134,9 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
         <div className="h-px shrink-0 bg-[var(--et-hairline)]" />
 
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {count > 0
+          {deckRowsPending || pageRowsPending
+            ? tr(pageRowsPending ? "decks.common.loading" : "decks.finder.loadingDecks")
+            : count > 0
             ? `${count}`
             : query && ((effectiveScope === "pages" ? pages !== null : decks !== null) || effectiveScope === "commands")
               ? tr("decks.finder.noMatch", { query })
@@ -1094,12 +1146,9 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
         {placing && !live ? (
           <PlacePicker what={placing.what} panel={placing.panel} initial={placing.initial} slot={placing.slot} titleOf={titleOf} onPick={placed} onBack={() => (setPlacing(null), requestAnimationFrame(() => input.current?.focus()))} />
         ) : (
-          <div ref={list} id="deck-finder-list" role="listbox" aria-label={tr("decks.finder.findDeckAria")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-            {(decks === null && (effectiveScope === "decks" || (effectiveScope === "all" && !count))) ||
-            (pages === null && !phone && effectiveScope === "pages" && !count) ? (
-              <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-                {effectiveScope === "pages" ? tr("decks.common.loading") : tr("decks.finder.loadingDecks")}
-              </div>
+          <div ref={list} id="deck-finder-list" role="listbox" aria-busy={deckRowsPending || pageRowsPending || undefined} aria-label={tr("decks.finder.findDeckAria")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+            {(deckRowsPending || pageRowsPending) && !count ? (
+              <FinderSkeleton rows={5} />
             ) : !count ? (
               <div className="px-3 py-8 text-center text-sm text-muted-foreground">
                 {query
@@ -1110,6 +1159,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
               </div>
             ) : (
               <>
+                {deckRowsPending && !query && <FinderSkeleton rows={3} />}
                 {sections.map((section, si) => {
                   const headingId = `deck-finder-sec-${section.id}`;
                   const rendered = section.items.map((item, idx) => renderItem(item, flatCursor++, idx));
@@ -1135,9 +1185,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
                     </div>
                   );
                 })}
-                {decks === null && effectiveScope === "all" && (
-                  <div className="px-3 py-2 text-center text-xs text-muted-foreground">{tr("decks.finder.loadingDecks")}</div>
-                )}
+                {deckRowsPending && query && <FinderSkeleton rows={1} />}
               </>
             )}
           </div>

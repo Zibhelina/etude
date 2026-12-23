@@ -11,9 +11,37 @@ import { studyRemainingCounts } from "@/lib/study-counts";
 import { navigate } from "@/lib/router";
 import { splitSlot } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { usePhone } from "@/lib/phone";
+import { Logo } from "@/components/logo";
+import horizon from "./session-horizon.webp";
+import type { SessionTotals } from "./session";
 
-export function BatchEnd({ batch, counts, failed, onExit, onUndo, onLoad }: {
-  batch: StudyBatch; counts: Counts | null; failed: boolean; onExit(): void; onUndo(): void; onLoad(): void;
+/** What this sitting came to: reviews, how many were right, and the time they took. */
+function Totals({ totals }: { totals: SessionTotals }) {
+  const { t, fmtNumber, fmtPercent } = useI18n();
+  const unit = (n: number, name: "minute" | "second") => fmtNumber(n, { style: "unit", unit: name, unitDisplay: "narrow" });
+  const minutes = Math.floor(totals.seconds / 60), seconds = totals.seconds % 60;
+  const time = [minutes > 0 && unit(minutes, "minute"), (seconds > 0 || !minutes) && unit(seconds, "second")].filter(Boolean).join(" ");
+  const rows = [
+    [t("editor.memory.factReviews"), fmtNumber(totals.reviews)],
+    ...(totals.correct === null ? [] : [[t("stats.verdict.correct"), fmtPercent(totals.correct, { maximumFractionDigits: 0 })]]),
+    [t("stats.today.studied"), time],
+  ];
+  return (
+    <dl className="sx-totals">
+      {rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+    </dl>
+  );
+}
+
+/** The dusk ridge behind a finished session, dissolving into the page. */
+export function Horizon() {
+  return <div className="sx-horizon" aria-hidden><img src={horizon} alt="" decoding="async" /></div>;
+}
+
+export function BatchEnd({ totals, batch, counts, failed, onExit, onUndo, onLoad }: {
+  totals: SessionTotals | null; batch: StudyBatch; counts: Counts | null; failed: boolean; onExit(): void; onUndo(): void; onLoad(): void;
 }) {
   const { t, fmtNumber, fmtDateTime } = useI18n();
   const n = reviewed(batch).size;
@@ -28,8 +56,11 @@ export function BatchEnd({ batch, counts, failed, onExit, onUndo, onLoad }: {
   useEffect(() => {
     if (showTicket) markGoldenTicketSeen();
   }, [showTicket]);
+  const phone = usePhone();
+  const ticket = showTicket && <GoldenTicket onOpen={() => openOutside(DISCORD_INVITE)} />;
   return (
     <main className="st-batch-end">
+      {!phone && ticket}
       <h2 role="status">{!n ? t("reviewGuide.saved", { count: batch.cardIds.length })
         : single ? t("reviewGuide.reviewed", { deck: batch.deck })
         : t("reviewGuide.studied", { count: n, n: fmtNumber(n), deck: batch.deck })}</h2>
@@ -38,17 +69,14 @@ export function BatchEnd({ batch, counts, failed, onExit, onUndo, onLoad }: {
         <p>{t("reviewGuide.none")}</p>
       </> : again ? <p>{t("reviewGuide.againReady")}</p> : null}
       {due && Number.isFinite(Date.parse(due)) && <p><time dateTime={due}>{t("reviewGuide.nextDue", { when: fmtDateTime(due, { dateStyle: "medium", timeStyle: "short" }) })}</time></p>}
+      {!phone && !failed && !single && totals && <Totals totals={totals} />}
       <div className="st-batch-actions">
         {failed || again ? <button className="st-pri" onClick={onLoad}>{t(failed ? "reviewGuide.retry" : "reviewGuide.continue")}</button>
           : single && n > 0 ? <button className="st-pri" onClick={() => navigate(batchDeckUrl(batch.deck, true), { replace: true })}>{t("reviewGuide.add")}</button> : null}
         <button className={failed || again || (single && n) ? "st-sec" : "st-pri"} onClick={onExit}>{t(failed || !n ? "reviewGuide.openDeck" : "reviewGuide.done")}</button>
       </div>
       {n > 0 && <button className="st-batch-undo" onClick={onUndo}><Undo2 className="size-4" />{t("study.toast.undo")}</button>}
-      {showTicket && (
-        <div className="mt-8 w-full max-w-[520px]">
-          <GoldenTicket onOpen={() => openOutside(DISCORD_INVITE)} />
-        </div>
-      )}
+      {phone && ticket && <div className="mt-8 w-full max-w-[520px]">{ticket}</div>}
     </main>
   );
 }
@@ -61,7 +89,7 @@ export function PlacementDone({ deck }: { deck: string }) {
   }, [deck]);
   const skills = summary?.adaptive ? summary.skills.filter((s) => s.placement) : [];
   return (
-    <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+    <div className="sx-end st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
       <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.6rem]">{t("study.placement.doneTitle")}</h2>
       {skills.length > 0 ? (
         <ul className="flex flex-col gap-1 text-muted-foreground">
@@ -78,7 +106,7 @@ export function PlacementDone({ deck }: { deck: string }) {
         <p className="max-w-sm text-muted-foreground">{t("study.placement.nothingToPlace")}</p>
       )}
       <p className="max-w-sm text-sm text-muted-foreground">{t("study.placement.quickChecksHint")}</p>
-      <div className="mt-5 flex flex-wrap justify-center gap-3">
+      <div className="sx-end-actions mt-5 flex flex-wrap justify-center gap-3">
         <button className="st-sec" onClick={() => navigate(`/deck?${new URLSearchParams({ name: deck })}`)}>{t("study.placement.backToDeck")}</button>
         <button className="st-pri" onClick={() => navigate(`/study?${new URLSearchParams({ deck })}`)}>{t("study.placement.startStudying")}</button>
       </div>
@@ -89,7 +117,8 @@ export function PlacementDone({ deck }: { deck: string }) {
 /** A concept path as people read it: the last segment, dashes as spaces. */
 const conceptName = (path: string) => (path.split("::").pop() ?? path).replace(/[-_]+/g, " ");
 
-export function Done({ counts, scope }: { counts: Counts | null; scope: Scope }) {
+export function Done({ counts, scope, totals }: { counts: Counts | null; scope: Scope; totals: SessionTotals | null }) {
+  const phone = usePhone();
   const { t, fmtNumber, fmtList } = useI18n();
   useEffect(() => { void autoSync(); }, []);
   const aheadUrl = () => {
@@ -107,11 +136,13 @@ export function Done({ counts, scope }: { counts: Counts | null; scope: Scope })
         concepts: fmtList(unlockConcepts.map((_, i) => `\u0001${i}\u0001`)),
       })
     : "";
+  const ahead = !scope.ahead && !!counts?.nextDue;
   return (
-    <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+    <div className="sx-end st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+      {!phone && <><Horizon /><Logo className="sx-mark" /></>}
       <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">{scope.ahead ? t("study.done.aheadTitle") : t("study.done.title")}</h2>
       <p className="max-w-sm text-muted-foreground">
-        {counts?.doneToday ? `${t("study.done.reviewsToday", { count: counts.doneToday, n: fmtNumber(counts.doneToday) })} ` : ""}
+        {counts?.doneToday && (phone || !totals) ? `${t("study.done.reviewsToday", { count: counts.doneToday, n: fmtNumber(counts.doneToday) })} ` : ""}
         {scope.ahead ? t("study.done.noCardsInDeck") : counts?.nextDue ? t("study.done.nextCardBack", { when: relative(counts.nextDue) }) : t("study.done.nothingScheduled")}
       </p>
       {!!counts?.locked && (
@@ -124,9 +155,10 @@ export function Done({ counts, scope }: { counts: Counts | null; scope: Scope })
           })}
         </p>
       )}
-      <div className="mt-5 flex flex-wrap justify-center gap-3">
-        <button className="st-sec" onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
-        {!scope.ahead && counts?.nextDue && (
+      {!phone && totals && <Totals totals={totals} />}
+      <div className="sx-end-actions mt-5 flex flex-wrap justify-center gap-3">
+        <button className={cn(phone || ahead ? "st-sec" : "st-pri")} onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
+        {ahead && (
           <button className="st-pri" onClick={() => navigate(aheadUrl())} title={t("study.done.practiceAheadTitle")}>
             <FastForward className="size-4" />{t("study.done.practiceAhead")}
           </button>

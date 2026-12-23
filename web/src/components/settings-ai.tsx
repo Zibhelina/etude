@@ -108,7 +108,7 @@ export function AiSection({ ai, saved, errors, onChange, onConnected }: { ai: Ai
         </Group>
         <LocalAgents scan={local} enabled={saved.ai.assistantEnabled !== false} onConnected={onConnected} />
         <Group title={t("settings.ai.whoGrades")}>
-          <div role="radiogroup" aria-label={t("settings.ai.whoGrades")} data-settings-row className="settings-block relative first:rounded-t-[14px] last:rounded-b-[14px]">
+          <div role="radiogroup" aria-label={t("settings.ai.whoGrades")} data-settings-row className="settings-block relative first:rounded-t-[16px] last:rounded-b-[16px]">
             <span data-settings-title className="sr-only">{t("settings.ai.quickSetup")}</span>
             {presets.map((p) => (
               <button
@@ -119,14 +119,14 @@ export function AiSection({ ai, saved, errors, onChange, onConnected }: { ai: Ai
                 data-preset={p.id}
                 onClick={() => defaults && onChange(presetAi(p.id, defaults, ai))}
                 disabled={!defaults}
-                className="group relative flex w-full items-start gap-3.5 px-4 py-3.5 text-left transition-colors first:rounded-t-[14px] hover:bg-accent/50 disabled:opacity-50 sm:px-[18px] [&+&]:before:absolute [&+&]:before:inset-x-4 [&+&]:before:top-0 [&+&]:before:h-px [&+&]:before:bg-border sm:[&+&]:before:inset-x-[18px]"
+                className="group relative flex w-full items-start gap-3.5 px-[18px] py-3 text-left transition-colors first:rounded-t-[16px] hover:bg-accent/50 disabled:opacity-50 sm:px-[18px] [&+&]:border-t [&+&]:border-[var(--et-hairline)]"
               >
-                <span className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full ring-[1.5px] ring-border ring-inset", preset === p.id && "ring-foreground")}>
+                <span className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full ring-[1.5px] ring-muted-foreground/45 ring-inset", preset === p.id && "ring-foreground")}>
                   {preset === p.id && <span className="size-2 rounded-full bg-foreground" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={cn("block text-[14.5px] font-semibold", preset === p.id ? "text-foreground" : "text-foreground/90")}>{p.labelKey ? t(p.labelKey) : p.label}</span>
-                  <span className="mt-0.5 block text-[13px] leading-[1.45] text-muted-foreground">{t(p.hintKey)}</span>
+                  <span className={cn("block text-[14px] leading-[1.35] font-[540]", preset === p.id ? "text-foreground" : "text-foreground/90")}>{p.labelKey ? t(p.labelKey) : p.label}</span>
+                  <span className="mt-0.5 block text-[12.5px] leading-[1.4] text-muted-foreground">{t(p.hintKey)}</span>
                 </span>
               </button>
             ))}
@@ -305,7 +305,7 @@ export function AiSection({ ai, saved, errors, onChange, onConnected }: { ai: Ai
                   />
                   <NumberField label={t("settings.ai.field.timeout")} suffix="s" value={sec(fbAnth.timeoutMs ?? 45000)} error={err("feedback.timeoutMs")} onChange={(v) => setFbAnth({ timeoutMs: ms(v) })} />
                   <NumberField label={t("settings.ai.field.temperature")} step={0.1} value={fbAnth.temperature ?? 0.3} error={err("feedback.temperature")} hint={t("settings.ai.field.temperatureHint")} onChange={(v) => setFbAnth({ temperature: v })} />
-                  <div className="flex items-center justify-between gap-4 border-t pt-4 sm:col-span-2">
+                  <div className="flex items-center justify-between gap-4 border-t border-[var(--et-hairline)] pt-4 sm:col-span-2">
                     <label htmlFor="fb-vision" className="min-w-0">
                       <span className="block text-sm">{t("settings.ai.feedbackModel.acceptsImages")}</span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t("settings.ai.feedbackModel.acceptsImagesHintCustom")}</span>
@@ -355,7 +355,7 @@ export function AiSection({ ai, saved, errors, onChange, onConnected }: { ai: Ai
                   />
                   <NumberField label={t("settings.ai.field.timeout")} suffix="s" value={sec(fbOpen?.timeoutMs ?? 45000)} error={err("feedback.timeoutMs")} onChange={(v) => setFb({ timeoutMs: ms(v) })} />
                   <NumberField label={t("settings.ai.field.temperature")} step={0.1} value={fbOpen?.temperature ?? 0.3} error={err("feedback.temperature")} hint={t("settings.ai.field.temperatureHint")} onChange={(v) => setFb({ temperature: v })} />
-                  <div className="flex items-center justify-between gap-4 border-t pt-4 sm:col-span-2">
+                  <div className="flex items-center justify-between gap-4 border-t border-[var(--et-hairline)] pt-4 sm:col-span-2">
                     <label htmlFor="fb-vision" className="min-w-0">
                       <span className="block text-sm">{t("settings.ai.feedbackModel.acceptsImages")}</span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t("settings.ai.feedbackModel.acceptsImagesHintCustom")}</span>
@@ -883,7 +883,7 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
 
 function TestPart({ title, error, children }: { title: string; error?: string; children: React.ReactNode }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-3 rounded-lg border p-3.5", error && "border-destructive/40")}>
+    <div className={cn("flex min-w-0 flex-col gap-3 rounded-[12px] border border-transparent bg-foreground/[0.04] p-3.5", error && "border-destructive/40")}>
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         {error && <CircleAlert className="size-3.5 text-destructive" />}
         {title}

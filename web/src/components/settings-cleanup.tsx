@@ -83,7 +83,7 @@ export function CleanupSection() {
         {error && <p className="text-sm text-destructive">{error}</p>}
         {checking}
         {left && (left.cards ? (
-          <ul className="flex flex-col divide-y rounded-lg border text-sm">
+          <ul className="settings-list text-sm">
             {left.faces.map((f) => {
               const name = typeLabel(f.type, f.typeName);
               const cardsText = t("settings.cleanup.countCards", { count: f.cards, n: fmtNumber(f.cards) });

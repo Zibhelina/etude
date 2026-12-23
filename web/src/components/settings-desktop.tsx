@@ -58,7 +58,7 @@ function AgentSetup({ cmd }: { cmd: DesktopCommandState | null }) {
         <div key={who} className="flex flex-col gap-1">
           <span className="text-[12.5px] text-muted-foreground">{who}</span>
           <div className="flex items-start gap-2">
-            <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[12px] leading-relaxed">{text}</pre>
+            <pre className="min-w-0 flex-1 overflow-x-auto rounded-[10px] bg-foreground/[0.05] px-2.5 py-1.5 font-mono text-[12px] leading-relaxed">{text}</pre>
             <Button variant="ghost" size="icon" className="phone:size-10 size-8 shrink-0" aria-label={t("settings.desktop.mcp.copyAria", { who })} onClick={() => copy(text)}>
               <Copy className="size-3.5" />
             </Button>
@@ -74,7 +74,7 @@ function AgentSetup({ cmd }: { cmd: DesktopCommandState | null }) {
       <div className="flex flex-col gap-1 pt-1">
         <span className="text-[12.5px] text-muted-foreground">{t("settings.desktop.mcp.tutorSkillLabel")}</span>
         <div className="flex items-start gap-2">
-          <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[12px] leading-relaxed">{install}</pre>
+          <pre className="min-w-0 flex-1 overflow-x-auto rounded-[10px] bg-foreground/[0.05] px-2.5 py-1.5 font-mono text-[12px] leading-relaxed">{install}</pre>
           <Button
             variant="ghost"
             size="icon"

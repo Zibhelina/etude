@@ -67,14 +67,14 @@ export function FieldsSchema({
           {t("editor.schema.existingItemsNote", { count: itemCount, n: fmtNumber(itemCount) })}
         </p>
       )}
-      {!fields.length && <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("editor.schema.noFields")}</div>}
+      {!fields.length && <div className="te-group rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("editor.schema.noFields")}</div>}
       <div className="flex flex-col gap-2">
         {fields.map((f, i) => {
           const badName = !FIELD_NAME.test(f.name);
           const dup = names.indexOf(f.name) !== i;
           const expanded = open === i;
           return (
-            <div key={i} className={cn("rounded-lg border bg-card/30", (badName || dup) && "border-destructive/60")}>
+            <div key={i} className={cn("te-group rounded-lg border bg-card/30", (badName || dup) && "border-destructive/60")}>
               <div className="flex flex-wrap items-center gap-2 p-2 sm:flex-nowrap">
                 <button
                   className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"

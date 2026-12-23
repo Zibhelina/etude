@@ -1,7 +1,7 @@
 // Keyboard reference. Keep in sync with the handlers in pages/study.tsx, pages/browse.tsx,
 // runtime/runtime.js and the built-in card scripts in types/*/card.js.
 import { toast } from "sonner";
-import { BigSwitch, Block, Kbd, Section, rich } from "@/components/settings-ui";
+import { BigSwitch, Block, Group, Kbd, Section, rich } from "@/components/settings-ui";
 import { useI18n } from "@/lib/i18n";
 import { setVimMode, useVimMode } from "@/lib/vim";
 import { usePhone } from "@/lib/device";
@@ -140,15 +140,17 @@ export function ShortcutsSection() {
   const { t } = useI18n();
   const phone = usePhone();
   return (
-    <Section id="keys" title={t("settings.shortcuts.title")}>
+    <Section id="keys" title={t("settings.shortcuts.title")} bare>
+      <div className="flex flex-col gap-6">
       {/* Notes, its file editor, and desktop sidebar shortcuts aren't on phones. */}
-      {!phone && <VimBlock />}
+      {!phone && <Group><VimBlock /></Group>}
       {GROUPS.filter((g) => !phone || (g.id !== "notes-files" && g.id !== "notebook-pages" && g.id !== "anywhere")).map((g) => (
-        <Block key={g.id} title={t(g.titleKey)} description={g.descriptionKey ? t(g.descriptionKey) : undefined}>
-          <dl className="flex flex-col">
+        <Group key={g.id} title={t(g.titleKey)} note={g.descriptionKey ? t(g.descriptionKey) : undefined} landmark>
+          <Block className="py-0">
+          <dl className="-mx-[18px] flex flex-col">
             {g.rows.map((r, i) => (
-              <div key={i} className="flex flex-col gap-1.5 border-t border-border/60 py-2.5 first:border-t-0 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-6">
-                <dt className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 sm:w-60">
+              <div key={i} className="flex flex-col gap-1.5 border-t border-[var(--et-hairline)] px-[18px] py-2.5 first:border-t-0 sm:flex-row-reverse sm:items-center sm:justify-between sm:gap-6">
+                <dt className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 sm:max-w-[55%] sm:justify-end">
                   {r.keys.map((k, j) => (
                     <span key={j} className="flex items-center gap-1.5">
                       {j > 0 && <span className="px-0.5 text-xs text-foreground/60">{t("settings.common.or")}</span>}
@@ -156,12 +158,14 @@ export function ShortcutsSection() {
                     </span>
                   ))}
                 </dt>
-                <dd className="text-sm text-foreground/75">{t(r.whatKey)}</dd>
+                <dd className="min-w-0 text-[14px] text-foreground">{t(r.whatKey)}</dd>
               </div>
             ))}
           </dl>
-        </Block>
+          </Block>
+        </Group>
       ))}
+      </div>
     </Section>
   );
 }

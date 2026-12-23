@@ -8,7 +8,6 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { api, invalidateApiCache, type ActivityStatus } from "@/lib/api";
 import { fmtDate, useI18n } from "@/lib/i18n";
 import { activityChanged } from "@/lib/activity";
-import { cn } from "@/lib/utils";
 import { BigSwitch, Block, Section } from "@/components/settings-ui";
 
 type Prefs = { errorReports: boolean; usageStats: boolean };
@@ -176,7 +175,7 @@ export function ActivitySection() {
           description={s.rows ? t("settings.privacy.activity.keepSince", { date: fmtDate(s.since!, { month: "short", day: "numeric", year: "numeric" }) }) : t("settings.privacy.activity.keepDropped")}
           stackAside
           aside={
-            <span className="inline-flex flex-wrap items-center gap-0.5 rounded-[10px] border border-border bg-background/60 p-[3px]" role="radiogroup" aria-label={t("settings.privacy.activity.keepAria")}>
+            <span className="settings-seg" role="radiogroup" aria-label={t("settings.privacy.activity.keepAria")}>
               {KEEP.map((k) => {
                 const active = s.keepDays === k.days;
                 return (
@@ -188,10 +187,6 @@ export function ActivitySection() {
                     disabled={busy}
                     data-activity-keep={k.days}
                     onClick={() => void save({ keepDays: k.days })}
-                    className={cn(
-                      "h-8 phone:h-9 rounded-[8px] px-2.5 phone:px-3 text-[12.5px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
-                      active ? "bg-primary font-semibold text-primary-foreground" : "font-medium text-muted-foreground hover:text-foreground",
-                    )}
                   >
                     {t(k.labelKey)}
                   </button>

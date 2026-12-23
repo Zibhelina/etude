@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import "./settings.css";
 import { PageTitle } from "@/components/ui/workspace";
 import { ChevronRight, CircleArrowUp, CloudAlert } from "lucide-react";
 import { SettingsIcon } from "@/components/nav-icons";
@@ -50,12 +51,12 @@ export function MorePage() {
         const id = (event.target as Element).closest<HTMLElement>("[data-more-action]")?.dataset.moreAction;
         if (id && phone) history.replaceState({ ...history.state, moreAction: id }, "");
       }}>
-        {tools.map(({ id, label, icon, hint, select }) => (
+        {tools.length > 0 && <div className="more-group">{tools.map(({ id, label, icon, hint, select }) => (
           <button type="button" key={id} data-more-action={id} className="more-row" onClick={select} aria-label={label} aria-description={hint ?? undefined}>
             {icon}<span className="flex-1">{label}{hint && <small>{hint}</small>}</span><ChevronRight />
           </button>
-        ))}
-        <div className="more-divider" />
+        ))}</div>}
+        <div className="more-group">
         {actions.map(({ id, label, icon, select }) => (
           <button type="button" key={id} ref={id === "help" ? invoker : undefined} data-more-action={id} className="more-row" onClick={select}>
             {icon}<span className="flex-1">{label}</span><ChevronRight />
@@ -74,6 +75,7 @@ export function MorePage() {
             <CircleArrowUp /><span className="flex-1">{t("shell.more.updateReady")}</span><ChevronRight />
           </button>
         )}
+        </div>
       </nav>
       {dialog}
     </section>

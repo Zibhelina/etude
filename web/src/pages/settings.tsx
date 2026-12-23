@@ -1,15 +1,14 @@
 import { Action, ChoiceContent, ChoiceTrigger, SearchField, PageTitle } from "@/components/ui/workspace";
 import { currentLocale, fmtHour, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Shield } from "lucide-react";
+import { ArrowRight, BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { Select, SelectItem, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { StepsInput } from "@/components/deck-steps-input";
 import "./settings.css";
 import { ProfileHeader } from "@/components/profile-header";
-import { Skeleton } from "@/components/ui/skeleton";
 import { api, peekSettings } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { UpdateSettingsRow } from "@/components/update-bar";
@@ -36,11 +35,11 @@ import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
 import { openFeedback } from "@/components/feedback-dialog";
 import { currentTheme, THEME_EVENT } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
-import { BigSwitch, Block, Card, Disclosure, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
+import { BigSwitch, Block, Card, Disclosure, Group, GroupLabel, NumberField, REVEAL_EVENT, RowsSkeleton, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
 import { draftOf, matchPreset, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
 
-// Desktop shows every section on one scrolling page with a table of contents; iPad (or a narrow window) shows
-// a section list beside one section; a phone shows the list, and a tap opens the section on its own page.
+// Desktop shows every section on one scrolling page beside a rail that follows it; iPad (or a narrow window) shows
+// the same rail beside one section; a phone shows the list, and a tap opens the section on its own page.
 type Mode = "page" | "split" | "phone";
 
 const ALL_GROUPS = [
@@ -56,6 +55,8 @@ const ALL_GROUPS = [
 ] as const;
 const GROUPS = ALL_GROUPS.filter((g) => g.id !== "plugins" || !isNativeApp());
 type GroupId = (typeof ALL_GROUPS)[number]["id"];
+/** Sections the rail sets apart with a hairline above. */
+const RAIL_BREAKS = new Set<GroupId>(["ai", "keys"]);
 const isGroup = (id: string): id is GroupId => GROUPS.some((g) => g.id === id);
 const groupLabel = (id: GroupId) => tr(`settings.section.${id}`);
 const groupIndex = (id: GroupId) => GROUPS.findIndex((g) => g.id === id);
@@ -215,7 +216,7 @@ const SEARCH_LABEL_KEYS: Record<string, string> = {
 };
 const searchLabel = (label: string) => SEARCH_LABEL_KEYS[label] ? tr(SEARCH_LABEL_KEYS[label]) : label;
 
-function searchHits(q: string) {
+function searchHits(q: string, limit = 8) {
   const w = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   if (!w.length) return [];
   return INDEX.filter((e) => desktopApp() || !["The etude command", "Use with an AI agent", "Logs"].includes(e.label))
@@ -226,7 +227,7 @@ function searchHits(q: string) {
       const t = `${e.label} ${searchLabel(e.label)} ${e.words} ${ALL_GROUPS.find((group) => group.id === e.g)?.label ?? ""} ${groupLabel(e.g)}`.toLowerCase();
       return w.every((v) => t.includes(v));
     })
-    .slice(0, 8);
+    .slice(0, limit);
 }
 type Hit = (typeof INDEX)[number];
 
@@ -234,7 +235,7 @@ function Marked({ text, q }: { text: string; q: string }) {
   const words = q.trim().split(/\s+/).filter((v) => v.length > 1);
   if (!words.length) return <>{text}</>;
   const re = new RegExp(`(${words.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "ig");
-  return <>{text.split(re).map((part, i) => (i % 2 ? <b key={i} className="font-bold text-foreground">{part}</b> : part))}</>;
+  return <>{text.split(re).map((part, i) => (i % 2 ? <mark key={i} className="bg-transparent font-semibold text-foreground">{part}</mark> : part))}</>;
 }
 
 function GithubMark({ className }: { className?: string }) {
@@ -333,6 +334,24 @@ export function SettingsPage() {
   const [spy, setSpy] = useState<GroupId>(initialGroup ?? "study");
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  // Results replace the sections on wide layouts, so leaving a search returns to where it began.
+  const searching = !!q && mode !== "phone";
+  const beforeSearch = useRef<number | null>(null);
+  const changeQuery = (next: string) => {
+    if (!q && next) beforeSearch.current = window.scrollY;
+    setQ(next);
+  };
+  useLayoutEffect(() => {
+    const y = beforeSearch.current;
+    if (y === null) return;
+    if (!searching) {
+      beforeSearch.current = null;
+      window.scrollTo(0, y);
+      return;
+    }
+    const grid = rootRef.current?.querySelector(".settings-grid");
+    if (grid) window.scrollTo(0, Math.min(y, Math.max(0, grid.getBoundingClientRect().top + window.scrollY - 20)));
+  }, [searching]);
   const loadVersion = useRef(0);
 
   // Mount through the destination, never back out: earlier sections must have
@@ -499,6 +518,7 @@ export function SettingsPage() {
     mountThrough(groupIndex(g));
   };
   const open = (g: GroupId) => {
+    beforeSearch.current = null;
     setQ("");
     remember(g);
     if (mode === "page") {
@@ -514,6 +534,7 @@ export function SettingsPage() {
 
   const pending = useRef<Hit | null>(null);
   const goHit = (h: Hit) => {
+    beforeSearch.current = null;
     setQ("");
     searchRef.current?.blur();
     if (PROFILE_HITS.has(h.label)) {
@@ -553,7 +574,7 @@ export function SettingsPage() {
   useEffect(() => {
     if (!saved || mode !== "page") return;
     const onScroll = () => {
-      if (jumping.current) return;
+      if (jumping.current || rootRef.current?.querySelector("[data-settings-results]")) return;
       let cur: GroupId = GROUPS[0].id;
       for (const g of GROUPS) {
         const el = rootRef.current?.querySelector(`[data-group="${g.id}"]`);
@@ -606,22 +627,43 @@ export function SettingsPage() {
   // Older providers can be incomplete. Only flag errors in edits being saved.
   const shown = dirty ? errors : {};
 
+  if (loadError && (!saved || !draft)) {
+    return (
+      <div ref={rootRef} data-settings-mode={mode} className="mx-auto w-full max-w-[1070px] px-8 pb-10 ui-page max-sm:px-5">
+        <PageTitle className="mb-6">{tr("settings.page.settings_74a883")}</PageTitle>
+        <div className="rounded-[16px] bg-[var(--et-matte)] px-[18px] py-4 text-sm">
+          <p className="text-destructive">{tr("settings.page.loadError", { error: loadError })}</p>
+          <Action variant="outline" className="mt-4" onClick={load}>{tr("settings.page.try_again_d8b839")}</Action>
+        </div>
+      </div>
+    );
+  }
   if (!saved || !draft) {
     return (
-      <div ref={rootRef} className="mx-auto w-full max-w-[1140px] px-5 pb-10 ui-page sm:px-8 lg:px-12">
-        <PageTitle className="mb-6">{tr("settings.page.settings_74a883")}</PageTitle>
-        {loadError ? (
-          <div className="rounded-[14px] p-6 text-sm ring-1 ring-destructive/40 ring-inset">
-            <p className="text-destructive">{tr("settings.page.loadError", { error: loadError })}</p>
-            <Action variant="outline" className="mt-4" onClick={load}>{tr("settings.page.try_again_d8b839")}</Action>
+      <div ref={rootRef} data-settings-mode={mode} aria-busy="true">
+        <ProfileHeader acct={acct} inner={mode === "phone" ? "max-w-xl px-5" : "max-w-[1070px] px-8 max-sm:px-5"} onSignIn={() => open("account")} />
+        <div className="mx-auto w-full max-w-[1070px] px-8 pb-10 ui-page-after-cover max-sm:px-5">
+          <div className="settings-frame">
+            <div className="settings-grid">
+              <div className="settings-rail">
+                <div className="settings-rail-head"><PageTitle>{tr("settings.page.settings_74a883")}</PageTitle></div>
+                <span aria-hidden="true" className="et-shimmer mb-4 block h-9 shrink-0 rounded-full" />
+                <div aria-hidden="true" className="phone:hidden">
+                  {GROUPS.map((g, i) => <span key={g.id} className="et-shimmer mx-2.5 my-3 block h-3 rounded-full" style={{ width: `${[38, 56, 64, 44][i % 4]}%` }} />)}
+                </div>
+              </div>
+              <div className="flex min-w-0 flex-col gap-6">
+                <div className="flex flex-col gap-2.5 phone:hidden" aria-hidden="true">
+                  <span className="et-shimmer block h-6 w-36 rounded-full" />
+                  <span className="et-shimmer block h-[13px] w-80 max-w-full rounded-full" />
+                </div>
+                <RowsSkeleton />
+                <RowsSkeleton />
+                <RowsSkeleton rows={2} />
+              </div>
+            </div>
           </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <Skeleton className="h-6 w-80 max-w-full rounded-full" />
-            <Skeleton className="h-80 w-full rounded-[24px]" />
-            <Skeleton className="h-40 w-full rounded-[24px]" />
-          </div>
-        )}
+        </div>
       </div>
     );
   }
@@ -798,31 +840,28 @@ export function SettingsPage() {
                 }
               />
             </Group>
-            <Disclosure id="study-defaults" open={!!(shown.desiredRetention || shown.leechThreshold || shown.maxAnswerSeconds)} title={tr("settings.page.studyDefaultsDisclosure")}>
+            <Disclosure id="study-defaults" defaultOpen open={!!(shown.desiredRetention || shown.leechThreshold || shown.maxAnswerSeconds)} title={tr("settings.page.studyDefaultsDisclosure")}>
               <Group title={tr("settings.page.studyDefaultsFsrsGroup")} note={tr("settings.page.studyDefaultsNote")}>
                 <Block
                   title={tr("decks.options.label.desiredRetention")}
                   description={tr("settings.page.desiredRetentionDescription")}
-                  stackAside
-                  aside={
-                    <div className="w-full sm:w-56">
-                      <div className="flex items-center gap-3">
-                        <Slider
-                          min={0.7}
-                          max={0.99}
-                          step={0.01}
-                          value={[draft.desiredRetention]}
-                          onValueChange={([v]) => setDraft({ ...draft, desiredRetention: Math.round(v * 100) / 100 })}
-                          aria-label={tr("decks.options.label.desiredRetention")}
-                          className="flex-1 py-2"
-                        />
-                        <span className="tabular w-11 text-right text-sm font-medium">{fmtPercent(draft.desiredRetention, { maximumFractionDigits: 0 })}</span>
-                      </div>
-                      <div className="tabular -mt-1 flex justify-between pr-14 text-[11px] text-muted-foreground"><span>70%</span><span>99%</span></div>
-                      {shown.desiredRetention && <p className="mt-1 text-xs text-destructive">{translateSettingsError(shown.desiredRetention, tr)}</p>}
-                    </div>
-                  }
-                />
+                  aside={<span className="settings-retention">{fmtPercent(draft.desiredRetention, { maximumFractionDigits: 0 })}</span>}
+                >
+                  <div>
+                    <Slider
+                      min={0.7}
+                      max={0.99}
+                      step={0.01}
+                      value={[draft.desiredRetention]}
+                      onValueChange={([v]) => setDraft({ ...draft, desiredRetention: Math.round(v * 100) / 100 })}
+                      aria-label={tr("decks.options.label.desiredRetention")}
+                      aria-valuetext={fmtPercent(draft.desiredRetention, { maximumFractionDigits: 0 })}
+                      className="py-2"
+                    />
+                    <div className="tabular flex justify-between text-xs text-muted-foreground"><span>{fmtPercent(0.7, { maximumFractionDigits: 0 })}</span><span>{fmtPercent(0.99, { maximumFractionDigits: 0 })}</span></div>
+                    {shown.desiredRetention && <p className="mt-1 text-xs text-destructive">{translateSettingsError(shown.desiredRetention, tr)}</p>}
+                  </div>
+                </Block>
                 <Block
                   title={tr("decks.options.label.learningSteps")}
                   description={tr("settings.page.learningStepsDescription")}
@@ -1082,29 +1121,28 @@ export function SettingsPage() {
     const height = defer && groupIndex(g) > through ? DEFERRED_HEIGHT[g] : undefined;
     return (
       <section key={g} data-group={g} data-deferred={height ? "" : undefined} aria-labelledby={`settings-h-${g}`} className="scroll-mt-6">
-        <H id={`settings-h-${g}`} className={headingLevel === "h2" ? "score-serif score-display text-foreground text-[1.625rem] leading-[1.15] max-lg:text-[1.5rem]" : undefined}>
+        <H id={`settings-h-${g}`} className={headingLevel === "h2" ? "settings-heading" : undefined}>
           {groupLabel(g)}
         </H>
         {intro[g] && (
-          <p data-settings-intro className="mt-2 mb-6 max-w-[600px] text-[15px] leading-normal text-pretty text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
+          <p data-settings-intro className="settings-intro">
             {intro[g]}
           </p>
         )}
         <SettingsPageContext.Provider value={g}>
-          <div className="flex flex-col gap-7" style={height ? { height } : undefined}>{body(g, !!height)}</div>
+          <div className="flex flex-col gap-6" style={height ? { height } : undefined}>{body(g, !!height)}</div>
         </SettingsPageContext.Provider>
       </section>
     );
   };
 
-  const hits = searchHits(q);
-  const searchBox = (placeholder: string, containerClassName?: string, size?: "roomy") => (
+  const hits = searchHits(q, mode === "phone" ? 8 : INDEX.length);
+  const searchBox = (placeholder: string, containerClassName?: string) => (
     <SearchField
-      size={size}
       containerClassName={containerClassName}
       ref={searchRef}
       value={q}
-      onChange={(e) => setQ(e.target.value)}
+      onChange={(e) => changeQuery(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter" && hits[0]) {
           e.preventDefault();
@@ -1140,6 +1178,67 @@ export function SettingsPage() {
       ) : (
         <p className="px-3 py-2 text-[13.5px] leading-snug text-muted-foreground">{tr("settings.page.noSearchResults", { query: q })}</p>
       )}
+    </div>
+  );
+
+  const hitGroups = GROUPS.map((g) => ({ g, rows: hits.filter((h) => h.g === g.id) })).filter((x) => x.rows.length);
+  const resultsPage = (
+    <div className="settings-results">
+      <h2 className="settings-heading">{tr("settings.page.search_results_e978b0")}</h2>
+      <div role="listbox" aria-label={tr("settings.page.search_results_e978b0")} data-settings-results className="flex flex-col gap-5">
+        {hitGroups.map(({ g, rows }) => (
+          <div key={g.id} role="group" aria-label={groupLabel(g.id)}>
+            <GroupLabel>{groupLabel(g.id)}</GroupLabel>
+            <Card>
+              {rows.map((h) => (
+                <button key={h.label} type="button" role="option" aria-selected={h === hits[0]} onMouseDown={(e) => e.preventDefault()} onClick={() => goHit(h)} className="settings-hit">
+                  <span className="min-w-0"><Marked text={searchLabel(h.label)} q={q} /></span>
+                  <ArrowRight aria-hidden />
+                </button>
+              ))}
+            </Card>
+          </div>
+        ))}
+      </div>
+      {!hits.length && (
+        <Card className="settings-empty">
+          <p role="status">{tr("settings.page.noSearchResults", { query: q })}</p>
+          <Action variant="outline" onClick={() => setQ("")}>{tr("settings.page.clear_search_3b7ea5")}</Action>
+        </Card>
+      )}
+    </div>
+  );
+
+  const rail = (current: GroupId) => (
+    <div className="settings-rail">
+      <div className="settings-rail-head">
+        <PageTitle>{tr("settings.page.settings_74a883")}</PageTitle>
+        {saved.version && <span>v{saved.version}</span>}
+      </div>
+      <div className="settings-search">
+        {searchBox(tr("settings.page.search_settings_255b07"))}
+        {!q && <kbd aria-hidden="true">/</kbd>}
+      </div>
+      <nav aria-label={tr("settings.page.sections_9bae91")}>
+        {GROUPS.map((g) => (
+          <Fragment key={g.id}>
+            {RAIL_BREAKS.has(g.id) && <hr />}
+            <a
+              href={`#${g.id}`}
+              data-id={g.id}
+              aria-current={!searching && current === g.id ? (mode === "page" ? "true" : "page") : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                open(g.id);
+              }}
+              className="settings-rail-item"
+            >
+              <g.icon strokeWidth={1.8} />
+              {groupLabel(g.id)}
+            </a>
+          </Fragment>
+        ))}
+      </nav>
     </div>
   );
 
@@ -1204,79 +1303,24 @@ export function SettingsPage() {
     );
   }
 
-  if (mode === "split") {
-    const cur = active ?? spy;
-    return (
-      <div ref={rootRef} data-settings-mode="split">
-        <ProfileHeader acct={acct} inner="max-w-[1040px] px-8 max-sm:px-5" onSignIn={openSignIn} />
-        {/* A narrow desktop window: the sections become a row of chips above the section, still the desktop layout. */}
-        <div className="@container mx-auto w-full max-w-[1040px] px-8 ui-page-after-cover pb-10 max-sm:px-5">
-        <PageTitle className="mb-6">{tr("settings.page.settings_74a883")}</PageTitle>
-        <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-8 @max-[500px]:grid-cols-1 @max-[500px]:gap-5">
-          <nav aria-label={tr("settings.page.sections_9bae91")} className="sticky top-6 flex flex-col gap-0.5 @max-[500px]:static @max-[500px]:flex-row @max-[500px]:flex-wrap @max-[500px]:gap-1">
-            {searchBox(tr("settings.page.search"), "mb-3 @max-[500px]:w-full")}
-            {q
-              ? results
-              : GROUPS.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    data-id={g.id}
-                    aria-current={cur === g.id ? "page" : undefined}
-                    onClick={() => open(g.id)}
-                    className={cn(
-                      "flex h-10 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[14.5px] whitespace-nowrap text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground @max-[500px]:h-9 @max-[500px]:w-auto @max-[500px]:rounded-full",
-                      cur === g.id && "bg-sidebar-accent font-semibold text-foreground",
-                    )}
-                  >
-                    <g.icon className="size-[18px] shrink-0" strokeWidth={1.9} />
-                    <span className="truncate">{groupLabel(g.id)}</span>
-                  </button>
-                ))}
-          </nav>
-          <div className="min-w-0 max-w-[660px]">
-            {sectionView(cur)}
-            {saveBar}
+  const current = mode === "split" ? active ?? spy : spy;
+  return (
+    <div ref={rootRef} data-settings-mode={mode}>
+      <ProfileHeader acct={acct} inner="max-w-[1070px] px-8 max-sm:px-5" onSignIn={openSignIn} />
+      <div className="mx-auto w-full max-w-[1070px] px-8 pb-10 ui-page-after-cover max-sm:px-5">
+        <div className="settings-frame">
+          <div className="settings-grid">
+            {rail(current)}
+            <div className="min-w-0">
+              {searching && resultsPage}
+              {/* Hidden, not unmounted: open editors keep their drafts through a search. */}
+              <div hidden={searching} className="flex flex-col gap-[54px]">
+                {mode === "split" ? sectionView(current) : GROUPS.map((g) => sectionView(g.id))}
+              </div>
+              {saveBar}
+            </div>
           </div>
         </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div ref={rootRef} data-settings-mode="page">
-      <ProfileHeader acct={acct} inner="max-w-[1140px] px-12" onSignIn={openSignIn} />
-      <div className="mx-auto w-full max-w-[1140px] px-12 ui-page-after-cover pb-10">
-      <div className="grid grid-cols-[minmax(0,1fr)_180px] items-start gap-x-14">
-        <div className="relative mb-11">
-          <PageTitle className="mb-5">{tr("settings.page.settings_74a883")}</PageTitle>
-          {searchBox(tr("settings.page.search_settings_255b07"), undefined, "roomy")}
-          {q && <div className="et-glass-popover absolute top-full right-0 left-0 z-30 mt-2 rounded-[20px] p-1.5">{results}</div>}
-        </div>
-        <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-[54px]">
-          {GROUPS.map((g) => sectionView(g.id))}
-          {saveBar}
-        </div>
-        <nav aria-label={tr("settings.page.on_this_page_b5658f")} className="sticky top-8 col-start-2 row-span-2 row-start-1 flex flex-col gap-px pt-2.5">
-          <div className="px-2.5 pb-2 text-[11.5px] font-bold tracking-[0.12em] text-muted-foreground/70 uppercase">{tr("settings.page.on_this_page_b5658f")}</div>
-          {GROUPS.map((g) => (
-            <a
-              key={g.id}
-              href={`#${g.id}`}
-              data-id={g.id}
-              aria-current={spy === g.id ? "true" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                open(g.id);
-              }}
-              className={cn("rounded-[10px] px-3 py-1.5 text-[14px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground", spy === g.id && "bg-sidebar-accent font-semibold text-foreground")}
-            >
-              {groupLabel(g.id)}
-            </a>
-          ))}
-        </nav>
-      </div>
       </div>
     </div>
   );

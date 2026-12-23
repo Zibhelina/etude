@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtDate, fmtNumber, fmtUsd, t as translate, useI18n } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Block, Section } from "@/components/settings-ui";
+import { Block, RowsSkeleton, Section } from "@/components/settings-ui";
 import { isLocal } from "@/lib/transport";
 import { decorateCloudUrl } from "@/lib/traffic";
 import { cn } from "@/lib/utils";
@@ -58,8 +58,10 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
     serverVault, endToEnd, changing, acctSignedIn, waitingForAccountOnEmail, viaAccountSignin,
     viaSignedInAccount, billingOn, planActive, cloud, flow, folderSetup, afterPlan, steps,
   } = state;
+  const pending = loading && !status && !loadError;
   const syncPanel = (
     <Section
+      bare={pending}
       key="sync"
       id="sync-status"
       title={t("sync.title")}
@@ -73,14 +75,7 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
               : t("sync.description.default")
       }
     >
-      {loading && !status && !loadError && (
-        <Block>
-          <div className="flex flex-col gap-3">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-10 w-full sm:max-w-md" />
-          </div>
-        </Block>
-      )}
+      {pending && <RowsSkeleton />}
 
       {loadError && !status && (
         <Block>
@@ -666,7 +661,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
   const priceLabel = (cents: number) => fmtUsd(cents / 100, cents % 100 === 0 ? 0 : 2);
   return (
     <div className="flex flex-col gap-4">
-      <div className="inline-flex self-start rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5 text-xs" role="radiogroup" aria-label={t("sync.plan.billingIntervalAria")}>
+      <div className="settings-seg self-start" role="radiogroup" aria-label={t("sync.plan.billingIntervalAria")}>
         {(["yearly", "monthly"] as const).map((interval) => (
           <button
             key={interval}
@@ -675,10 +670,6 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
             aria-checked={plan === interval}
             data-plan-option={interval}
             onClick={() => setPlan(interval)}
-            className={cn(
-              "rounded-full px-3.5 py-1.5 font-medium transition-colors",
-              plan === interval ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
           >
             {interval === "yearly" ? t("sync.plan.yearlySave") : t("sync.plans.period.monthly")}
           </button>
@@ -697,7 +688,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
               data-tier-option={item.id}
               onClick={() => setTier(item.id)}
               className={cn(
-                "flex flex-col items-start gap-1 rounded-[20px] border bg-[var(--et-tile-bg)] px-4 py-3.5 text-left transition-colors",
+                "flex flex-col items-start gap-1 rounded-[14px] border bg-transparent px-4 py-3.5 text-left transition-colors",
                 tier === item.id ? "border-primary bg-primary/8 ring-1 ring-primary" : "border-[var(--et-tile-border)] hover:border-foreground/22",
               )}
             >

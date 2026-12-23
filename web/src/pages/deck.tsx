@@ -1,7 +1,7 @@
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenRefresh } from "@/lib/screen-refresh";
-import { Archive, ArchiveRestore, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FastForward, FolderInput, ImagePlus, Layers, Library, Pencil, Play, Plus, Search, Smile, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FastForward, FolderInput, ImagePlus, Library, Pencil, Play, Plus, Search, Smile, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Action, Panel, SearchField, ViewTabs } from "@/components/ui/workspace";
@@ -17,6 +17,7 @@ import { DeckOptions, formatDeadline, type DeckFull } from "@/components/deck-op
 import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow } from "@/lib/api";
 import { SkinButton, SkinCard, SkinDialog } from "@/components/deck-skin";
 import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { useDeckCoverShape, useDeckDetailLayout } from "@/lib/deck-cover-shape";
 import "./decks-ui.css";
 import { etudeDownload, useEtudeSrc } from "@/lib/local-url";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
@@ -270,7 +271,7 @@ export function DeckPage({ name }: { name: string }) {
 
         <TabsContent value="overview" className="mt-6 flex flex-col gap-8">
           {firstCard}
-          {children.length > 0 && <Subdecks parent={deck.name} decks={children} skin={deck.config.skin} />}
+          {children.length > 0 && <Subdecks parent={deck.name} decks={children} />}
           {overviewText}
         </TabsContent>
 
@@ -544,6 +545,8 @@ function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { d
 
 function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, onChanged, onAdd, phone, compact, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; breadcrumb?: React.ReactNode; onSkinChange(skin: string | null): void; onRenamed(to: string): void; onChanged(): void; onAdd?(): void; phone?: boolean; compact?: boolean; subdecks?: number }) {
   const { t, fmtNumber: fn } = useI18n();
+  const [detailLayout, setDetailLayout] = useDeckDetailLayout();
+  const [coverShape, setCoverShape] = useDeckCoverShape();
   const [iconOpen, setIconOpen] = useState(false);
   const [skinOpen, setSkinOpen] = useState(false);
   const [failed, setFailed] = useState<string>();
@@ -631,21 +634,54 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
   );
 
   if (!phone) {
-    const art = src && src !== failed ? { src, skin } : { src: skinUrl(defaultEditorialSkin(deck.name)), skin: null };
+    const isSubdeck = deck.name.includes("::");
+    const art = src && src !== failed
+      ? { src, skin }
+      : isSubdeck
+        ? { src: null, skin: null }
+        : { src: skinUrl(defaultEditorialSkin(deck.name)), skin: null };
     const topic = deck.description.split("\n").find((line) => line.trim())?.replace(/[*_`#>$]/g, "").trim();
     const tool = (label: string, icon: React.ReactNode, onClick: () => void) => (
       <button type="button" className="dk-tool" aria-label={label} title={label} onClick={onClick}>{icon}</button>
     );
+    const cardStackMode = detailLayout === "card" && !compact;
+    const primaryAction = deck.resolved.mode === "watch" ? (
+      <Button title={t("decks.detail.watchTitle")} onClick={() => navigate(`/watch?deck=${enc(deck.name)}`)}><Eye />{t("decks.common.watch")}</Button>
+    ) : work ? (
+      <Button onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}><Play className="size-3.5 fill-current" />{t("decks.detail.studyCount", { n: fn(work) })}</Button>
+    ) : (
+      <Button title={t("decks.detail.practiceAheadTitle")} onClick={() => navigate(`/study?deck=${enc(deck.name)}&ahead=1`)}><FastForward />{t("decks.common.practiceAhead")}</Button>
+    );
+
     return (
-      <header>
+      <header className={cardStackMode ? "dk-detail-header is-card-stack" : "dk-detail-header"}>
         {dialogs}
         {deckActions.deleteDialog}
+        {cardStackMode && art.src && (
+          <div className="dk-stack-backdrop" aria-hidden>
+            <DeckArt skin={skin} name={deck.name} />
+          </div>
+        )}
         <div className="dk-topbar">
           <div className="dk-back"><ChevronLeft size={16} aria-hidden />{breadcrumb}</div>
           <div className="dk-topbar-tools">
+            {!compact && (
+              <>
+                <div className="dk-seg dk-seg-sm" role="group" aria-label="Deck layout">
+                  <button type="button" aria-pressed={detailLayout === "card"} onClick={() => setDetailLayout("card")}>Card</button>
+                  <button type="button" aria-pressed={detailLayout === "split"} onClick={() => setDetailLayout("split")}>Split</button>
+                </div>
+                <div className="dk-seg dk-seg-sm" role="group" aria-label="Cover shape">
+                  <button type="button" aria-pressed={coverShape === "square"} onClick={() => setCoverShape("square")}>1:1</button>
+                  <button type="button" aria-pressed={coverShape === "card"} onClick={() => setCoverShape("card")}>3:4</button>
+                </div>
+              </>
+            )}
+            <button type="button" className="dk-btn dk-btn-sm" onClick={() => setSkinOpen(true)} title={t(skin ? "decks.skin.change" : "decks.skin.add")}>
+              <ImagePlus size={14} />{t("home.desktop.covers")}
+            </button>
             {tool(t("decks.detail.renameDeckAria"), <Pencil size={16} />, () => setEditing(true))}
             {tool(t("decks.common.changeIcon"), <Smile size={16} />, () => setIconOpen(true))}
-            {tool(t(skin ? "decks.skin.change" : "decks.skin.add"), <ImagePlus size={16} />, () => setSkinOpen(true))}
             <DeckMenu name={deck.name} archived={deck.archived} disabled={deckActions.busy}
               onArchive={() => deckActions.archive(deck.name, !deck.archived)} onDelete={() => deckActions.requestDelete(deck.name)}
               extra={[
@@ -654,44 +690,87 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
               ]} />
           </div>
         </div>
-        <div className="dk-hero" data-compact={compact || undefined}>
-          <div className="dk-hero-art">
-            <div className="dk-aura" aria-hidden><DeckArt skin={skin} name={deck.name} /></div>
-            {art.src && <SkinCard src={art.src} skin={art.skin} onClick={() => setSkinOpen(true)} onError={() => setFailed(art.src)} />}
-          </div>
-          <div className="dk-hero-info">
-            <div className="dk-eyebrow">
-              <span>{t("decks.common.cardsCount", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) })}</span>
-              {subdecks > 0 && <span>{t("decks.common.subdecksCount", { count: subdecks, n: fn(subdecks) })}</span>}
-              {!!node?.doneToday && <span>{t("decks.detail.doneTodayPart", { n: fn(node.doneToday) })}</span>}
-              {deck.archived && <span>{t("decks.detail.archivedBadge")}</span>}
+
+        {cardStackMode ? (
+          <div className="dk-stack-hero" data-shape={coverShape}>
+            <div className="dk-stack-deck" role="button" tabIndex={0} onClick={() => setSkinOpen(true)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSkinOpen(true); } }}
+              title={t(skin ? "decks.skin.change" : "decks.skin.add")}>
+              <span className="dk-stack-back" aria-hidden />
+              <div className={art.src ? "dk-stack-face" : "dk-stack-face is-plain"}>
+                {art.src && <SkinCard src={art.src} skin={art.skin} onClick={() => setSkinOpen(true)} onError={() => setFailed(art.src)} />}
+                <div className="dk-stack-overlay" aria-hidden>
+                  <span className="dk-stack-count">{t("decks.common.cardsCount", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) })}</span>
+                  <div className="dk-stack-title">
+                    {hasPicture(deck.icon) && <DeckIcon icon={deck.icon} size={26} />}
+                    <strong>{leaf}</strong>
+                  </div>
+                  {topic && <p className="dk-stack-topic">{topic}</p>}
+                  <span className="dk-stack-foot">
+                    {subdecks > 0
+                      ? t("decks.common.subdecksCount", { count: subdecks, n: fn(subdecks) })
+                      : node?.doneToday
+                        ? t("decks.detail.doneTodayPart", { n: fn(node.doneToday) })
+                        : deck.archived
+                          ? t("decks.detail.archivedBadge")
+                          : t(skin ? "decks.skin.change" : "decks.skin.add")}
+                  </span>
+                </div>
+              </div>
             </div>
-            {editing ? nameField : (
-              <h1 className="flex items-center gap-3">
-                {hasPicture(deck.icon) && !compact && <DeckIcon icon={deck.icon} size={36} />}
-                <span className="min-w-0">{leaf}</span>
-              </h1>
-            )}
-            {topic && <p className="dk-topic">{topic}</p>}
-            {!!node?.cards && <DeckTally d={node} labels />}
+            {editing && <div className="dk-stack-rename">{nameField}</div>}
+            {!!node?.cards && <div className="dk-stack-tally"><DeckTally d={node} labels /></div>}
             {!!node?.cards && !deck.archived && (
-              <div className="dk-hero-actions">
-                {deck.resolved.mode === "watch" ? (
-                  <Button title={t("decks.detail.watchTitle")} onClick={() => navigate(`/watch?deck=${enc(deck.name)}`)}><Eye />{t("decks.common.watch")}</Button>
-                ) : work ? (
-                  <Button onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}><Play className="size-3.5 fill-current" />{t("decks.detail.studyCount", { n: fn(work) })}</Button>
-                ) : (
-                  <Button title={t("decks.detail.practiceAheadTitle")} onClick={() => navigate(`/study?deck=${enc(deck.name)}&ahead=1`)}><FastForward />{t("decks.common.practiceAhead")}</Button>
+              <div className="dk-hero-actions is-centered">
+                {primaryAction}
+                {onAdd && (
+                  <button type="button" className="dk-stack-add" onClick={onAdd} aria-label={t("decks.detail.addCards")} title={t("decks.detail.addCards")}>
+                    <Plus size={18} />
+                  </button>
                 )}
                 {node.home && node.home !== "queue" && deck.resolved.mode !== "watch" && (
                   <Button variant="outline" onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}><Library />{t("decks.detail.openHome")}</Button>
                 )}
-                {onAdd && !compact && <Button variant="outline" onClick={onAdd}><Plus />{t("decks.detail.addCards")}</Button>}
                 {deck.resolved.mode !== "watch" && <CustomStudy deck={deck.name} tags={tags} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />}
               </div>
             )}
           </div>
-        </div>
+        ) : (
+          <div className={art.src ? "dk-hero" : "dk-hero is-text-only"} data-compact={compact || undefined} data-shape={coverShape}>
+            {art.src && (
+              <div className="dk-hero-art">
+                <div className="dk-aura" aria-hidden><DeckArt skin={skin} name={deck.name} /></div>
+                <SkinCard src={art.src} skin={art.skin} onClick={() => setSkinOpen(true)} onError={() => setFailed(art.src)} />
+              </div>
+            )}
+            <div className="dk-hero-info">
+              <div className="dk-eyebrow">
+                <span>{t("decks.common.cardsCount", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) })}</span>
+                {subdecks > 0 && <span>{t("decks.common.subdecksCount", { count: subdecks, n: fn(subdecks) })}</span>}
+                {!!node?.doneToday && <span>{t("decks.detail.doneTodayPart", { n: fn(node.doneToday) })}</span>}
+                {deck.archived && <span>{t("decks.detail.archivedBadge")}</span>}
+              </div>
+              {editing ? nameField : (
+                <h1 className="flex items-center gap-3">
+                  {hasPicture(deck.icon) && !compact && <DeckIcon icon={deck.icon} size={36} />}
+                  <span className="min-w-0">{leaf}</span>
+                </h1>
+              )}
+              {topic && <p className="dk-topic">{topic}</p>}
+              {!!node?.cards && <DeckTally d={node} labels />}
+              {!!node?.cards && !deck.archived && (
+                <div className="dk-hero-actions">
+                  {primaryAction}
+                  {node.home && node.home !== "queue" && deck.resolved.mode !== "watch" && (
+                    <Button variant="outline" onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}><Library />{t("decks.detail.openHome")}</Button>
+                  )}
+                  {onAdd && !compact && <Button variant="outline" onClick={onAdd}><Plus />{t("decks.detail.addCards")}</Button>}
+                  {deck.resolved.mode !== "watch" && <CustomStudy deck={deck.name} tags={tags} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         {notices}
       </header>
     );
@@ -937,11 +1016,9 @@ function CustomStudy({ deck, tags, phone, adaptive }: { deck: string; tags: stri
   );
 }
 
-function Subdecks({ parent, decks, skin }: { parent: string; decks: DeckNode[]; skin?: string | null }) {
+function Subdecks({ parent, decks }: { parent: string; decks: DeckNode[] }) {
   const { t, fmtNumber: fn } = useI18n();
   const depth0 = parent.split("::").length;
-  const skins = new Map(decks.map((d) => [d.name, d.config?.skin]));
-  const inherited = (name: string) => skinUrl(skins.get(parentOf(name))) ? skins.get(parentOf(name)) : skin;
   return (
     <section>
       <h2 className="dk-section-title">{t("decks.detail.subdecks")}</h2>
@@ -949,14 +1026,14 @@ function Subdecks({ parent, decks, skin }: { parent: string; decks: DeckNode[]; 
         const w = studyRemainingCounts(d).total;
         const kids = decks.filter((o) => parentOf(o.name) === d.name).length;
         const note = kids ? t("decks.common.subdecksCount", { count: kids, n: fn(kids) }) : t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) });
-        const art = skinUrl(d.config?.skin) ? d.config.skin : inherited(d.name);
+        const ownSkin = skinUrl(d.config?.skin) ? d.config?.skin : null;
         const open = () => navigate(`/deck?name=${enc(d.name)}`);
         return (
           <div key={d.id} className="lib-row dk-row is-child" style={{ "--depth": d.name.split("::").length - depth0 - 1 } as React.CSSProperties}
             onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) open(); }}>
-            {hasPicture(d.icon) && !skinUrl(d.config?.skin) ? <span className="dk-thumb"><DeckIcon icon={d.icon} size={32} /></span>
-              : art ? <span className="dk-thumb"><DeckArt skin={art} name={d.name} /></span>
-                : <span className="dk-thumb is-plain" aria-hidden><Layers size={15} /></span>}
+            {ownSkin ? <span className="dk-thumb"><DeckArt skin={ownSkin} name={d.name} /></span>
+              : hasPicture(d.icon) ? <span className="dk-thumb"><DeckIcon icon={d.icon} size={32} /></span>
+                : null}
             <div className="dk-name"><button onClick={open}>{leafOf(d.name)}</button><small className="max-sm:hidden">{note}</small></div>
             <DeckTally d={d} tracks="repeat(3, minmax(46px, auto))" />
             {!d.archived && d.cards > 0 ? (

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Braces, ChartNoAxesColumn, ChevronLeft, ChevronRight, Layers, Table2 } from "lucide-react";
 import { BrowseIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
 import { Action } from "@/components/ui/workspace";
 import { leafOf } from "@/components/move-deck";
@@ -9,6 +9,40 @@ import { shellDestination } from "@/lib/shell-navigation";
 import { cn } from "@/lib/utils";
 
 export type FlashcardsSubpage = "browse" | "stats" | "types";
+export type FlashcardsDesktopTab = "decks" | FlashcardsSubpage;
+
+const DESKTOP_TABS = [
+  { id: "decks", to: "/", labelKey: "shell.nav.library", Icon: Layers },
+  { id: "browse", to: "/browse", labelKey: "shell.nav.browse", Icon: Table2 },
+  { id: "stats", to: "/stats", labelKey: "shell.nav.stats", Icon: ChartNoAxesColumn },
+  { id: "types", to: "/types", labelKey: "shell.nav.cardTypes", Icon: Braces },
+] as const;
+
+/** Unified desktop Flashcards sub-navigation shared verbatim across Decks, Browse, Stats, and Card types. */
+export function FlashcardsDesktopNav({ current, className }: { current: FlashcardsDesktopTab; className?: string }) {
+  const { t } = useI18n();
+  return (
+    <nav aria-label={t("decks.common.decks")} data-flashcards-subnav className={cn("fc-subnav", className)}>
+      {DESKTOP_TABS.map(({ id, to, labelKey, Icon }) => {
+        const active = current === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            data-flashcards-subpage={to}
+            aria-current={active ? "page" : undefined}
+            onPointerEnter={() => preloadRoute(to)}
+            onFocus={() => preloadRoute(to)}
+            onClick={() => { if (!active) navigate(to === "/" ? shellDestination("/") : to); }}
+          >
+            <Icon size={15} aria-hidden />
+            <span>{t(labelKey)}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
 
 const SUBPAGES = [
   { id: "browse", to: "/browse", labelKey: "shell.nav.browse", Icon: BrowseIcon },

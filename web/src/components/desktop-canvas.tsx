@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, CircleCheck, FilePlus2, FileText, Pencil, Play, Plus, Search } from "lucide-react";
 import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { useDeckCoverShape } from "@/lib/deck-cover-shape";
 import { layoutKey, readLayout, type Layout } from "@/lib/desktop-home-layout";
 import type { HomeDeckRow, HomeSummary } from "@/lib/home";
 import { useI18n } from "@/lib/i18n";
@@ -33,6 +34,7 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
   view: Layout["views"]["deck"]; selected?: HomeDeckRow; onSelect(id: string): void;
 }) {
   const { t, fmtNumber } = useI18n();
+  const [coverShape] = useDeckCoverShape();
   const { today, state, progress } = summary;
   const caughtUp = state === "caught_up";
   const returning = state === "returning";
@@ -56,7 +58,7 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
 
   if (regular && view === "covers" && decks.length === 1 && state === "early" && selected) {
     return (
-      <div className="dh-early-hero">
+      <div className="dh-early-hero" data-shape={coverShape}>
         <button type="button" className="dh-early-cover" onClick={() => onDeck(selected)} aria-label={selected.name + " · " + due(selected.due)}>
           <span className="dh-aura" aria-hidden="true"><EtudeImg src={art(selected)} alt="" /></span>
           <span className="dh-art">
@@ -123,7 +125,7 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
 
   return <>
     {caughtUp && decks.length > 0 && <p className="dh-tomorrow">{t("home.caughtUp.tomorrowLabel")}</p>}
-    {view === "covers" && decks.length > 0 && <div className="dh-covers" data-count={decks.length}>
+    {view === "covers" && decks.length > 0 && <div className="dh-covers" data-count={decks.length} data-shape={coverShape}>
       {selected && <span className="dh-aura" aria-hidden="true" style={{ gridColumn: `1 / span ${decks.length}` }}><EtudeImg src={art(selected)} alt="" /></span>}
       {decks.map(d => <button key={d.id} type="button" className="dh-cover" aria-pressed={selected === d} title={d.name}
         aria-label={d.name + " · " + due(d.due)}

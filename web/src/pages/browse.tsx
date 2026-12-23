@@ -3,7 +3,7 @@
 import { Action, SearchField, PageTitle } from "@/components/ui/workspace";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenRefresh } from "@/lib/screen-refresh";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, Braces, CalendarSync, ChartNoAxesColumn, ChevronLeft, ChevronRight, CirclePause, Flag, Layers, Minus, Table2, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, CalendarSync, ChevronLeft, ChevronRight, CirclePause, Flag, Minus, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -17,12 +17,10 @@ import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
 import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
 import { hasPicture } from "@/lib/deck-icons";
 import { useEtudeSrc } from "@/lib/local-url";
-import { preloadRoute } from "@/lib/lazy-pages";
-import { shellDestination } from "@/lib/shell-navigation";
 import { useLongPress, usePhone } from "@/lib/phone";
 import { useNarrow } from "@/lib/device";
 import { HomeMark } from "@/components/home-primitives";
-import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav, FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
@@ -196,13 +194,6 @@ function Blank() {
 }
 
 // ------------------------------------------------------------------ desktop parts
-
-const LIBRARY = [
-  { to: "/", label: "shell.nav.library", Icon: Layers },
-  { to: "/browse", label: "shell.nav.browse", Icon: Table2 },
-  { to: "/stats", label: "shell.nav.stats", Icon: ChartNoAxesColumn },
-  { to: "/types", label: "shell.nav.cardTypes", Icon: Braces },
-] as const;
 
 type DeckMap = Map<string, DeckNode>;
 
@@ -1164,14 +1155,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
             )}
           </div>
           <div className="bu-head-row">
-            <nav className="bu-nav" aria-label={t("decks.common.decks")} data-flashcards-subnav>
-              {LIBRARY.map(({ to, label, Icon }) => (
-                <button key={to} type="button" data-flashcards-subpage={to} aria-current={to === "/browse" ? "page" : undefined}
-                  onPointerEnter={() => preloadRoute(to)} onFocus={() => preloadRoute(to)} onClick={() => navigate(to === "/" ? shellDestination("/") : to)}>
-                  <Icon size={15} aria-hidden />{t(label)}
-                </button>
-              ))}
-            </nav>
+            <FlashcardsDesktopNav current="browse" />
             {showTools && (
               <div className="bu-controls">
                 <div className="bu-chips" role="group" aria-label={t("notes.database.filter")}>

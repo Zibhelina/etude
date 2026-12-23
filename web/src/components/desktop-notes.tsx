@@ -1,8 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { api, type LibraryStats, type NoteLook, type NoteSummary } from "@/lib/api";
+import { api, type LibraryStats, type NoteDoc, type NoteLook, type NotePreview, type NoteSummary } from "@/lib/api";
 import { BANNER_PRESETS } from "@/lib/banner";
-import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
 import type { HomeRecentItem, HomeSummary } from "@/lib/home";
 import { useI18n } from "@/lib/i18n";
 import { EtudeImg } from "@/lib/local-url";
@@ -10,16 +9,45 @@ import { navigate } from "@/lib/router";
 import { addDaysKey, fromDayKey } from "@/pages/calendar/calendar-utils";
 import { display } from "@/pages/notes/helpers";
 import { useHomeShelf } from "./home-shelf";
-import { ago, KindIcon, NotePreviewCard, type PreviewNote } from "./note-start";
+import { ago, KindIcon, NotePreviewCard, useNotePreviews, type PreviewNote } from "./note-start";
 import "./desktop-notes.css";
 
-function NoteArt({ id, cover }: { id: string; cover?: NoteLook["cover"] }) {
-  if (cover?.kind === "image") return <EtudeImg src={`/media/${cover.media}`} alt="" style={{ objectPosition: `50% ${cover.y}%` }} />;
-  if (cover?.kind === "preset") {
-    const preset = BANNER_PRESETS.find(p => p.id === cover.id);
-    if (preset) return <div style={{ background: preset.bg }} />;
+function NoteCoverArt({ cover }: { cover: NonNullable<NoteLook["cover"]> }) {
+  if (cover.kind === "image") {
+    return <EtudeImg src={`/media/${cover.media}`} alt="" style={{ objectPosition: `50% ${cover.y}%` }} />;
   }
-  return <img alt="" src={skinUrl(defaultEditorialSkin(id))} loading="lazy" />;
+  const preset = BANNER_PRESETS.find(p => p.id === cover.id);
+  if (preset) return <div style={{ background: preset.bg }} />;
+  return null;
+}
+
+function docText(node: NoteDoc | undefined): string {
+  if (!node) return "";
+  if (node.type === "text") return node.text ?? "";
+  if (node.type === "hardBreak") return " ";
+  if (node.type === "mathInline") return String(node.attrs?.latex ?? "");
+  if (node.type === "noteLink") return String(node.attrs?.label || node.attrs?.title || "");
+  return (node.content ?? []).map(docText).join("");
+}
+
+function previewLines(note: PreviewNote, preview: NotePreview | undefined, fallback?: string): string[] {
+  if (preview?.blocks?.length) {
+    const title = display(note).trim().toLowerCase();
+    const lines: string[] = [];
+    for (const block of preview.blocks) {
+      const text = docText(block).replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      if (!lines.length && block.type === "heading" && text.toLowerCase() === title) continue;
+      lines.push(text);
+      if (lines.length >= 3) break;
+    }
+    if (lines.length) return lines;
+  }
+  if (preview?.head) {
+    const lines = preview.head.split("\n").map(l => l.trim()).filter(Boolean).slice(0, 3);
+    if (lines.length) return lines;
+  }
+  return fallback ? [fallback] : [];
 }
 
 type Shelf = ReturnType<typeof useHomeShelf>;
@@ -35,8 +63,10 @@ function NotesGroup({ notes, cards, limit, label, shelf, byId, items }: {
 }) {
   const { t, fmtNumber } = useI18n();
   const [expanded, setExpanded] = useState(false);
+  const visible = useMemo(() => (expanded ? notes : notes.slice(0, limit)), [expanded, notes, limit]);
+  const previewTargets = useMemo(() => (cards ? visible : []), [cards, visible]);
+  const previews = useNotePreviews(previewTargets);
   if (!notes.length) return null;
-  const visible = expanded ? notes : notes.slice(0, limit);
   return <div className="dh-notes-group">
     {label && <h3>{label}</h3>}
     <div className={cards ? "dh-note-cards" : "dh-note-files"}>
@@ -46,14 +76,28 @@ function NotesGroup({ notes, cards, limit, label, shelf, byId, items }: {
         const where = parent ? display(parent) : undefined;
         const item = items.find(i => i.id === note.id);
         const time = note.opened ?? note.updated;
+        const cover = row?.look?.cover;
+        const hasArt = Boolean(cover && (cover.kind === "image" || BANNER_PRESETS.some(p => p.id === cover.id)));
+        const excerpt = item && "excerpt" in item ? item.excerpt : undefined;
+        const lines = cards ? previewLines(note, previews.get(note.id), excerpt) : [];
+        const kicker = [where, ago(time)].filter(Boolean).join(" · ");
         return <NotePreviewCard key={note.id} note={note} where={where} onOpen={shelf.open}
           onPin={on => shelf.pin(note.id, on)} pinBusy={shelf.busy.has(note.id)}>
-          {cards ? <div className="dh-note-card" aria-hidden="true">
-            <div className="dh-note-art"><NoteArt id={note.id} cover={row?.look?.cover} /></div>
+          {cards ? <div className={`dh-note-card ${hasArt ? "has-art" : "no-art"}`} aria-hidden="true">
+            {hasArt && cover && <div className="dh-note-art"><NoteCoverArt cover={cover} /></div>}
             <div className="dh-note-body">
+              {!hasArt && (
+                <div className="dh-note-kicker">
+                  <KindIcon n={note} size={13} />
+                  <span className="truncate">{kicker || t("notes.kind.page")}</span>
+                </div>
+              )}
               <b>{display(note)}</b>
-              {item && "excerpt" in item && item.excerpt && <span>{item.excerpt}</span>}
-              <small className="truncate">{where || ago(time)}</small>
+              {lines.length > 0 && (
+                <div className="dh-note-paper">
+                  {lines.map((line, idx) => <p key={idx}>{line}</p>)}
+                </div>
+              )}
             </div>
           </div> : <div className="dh-note-file" aria-hidden="true">
             <KindIcon n={note} />

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, Plus, X } 
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CompactMenu } from "@/components/ui/workspace";
 import { moveSection, preset, sectionIds, views, type Layout, type SectionId } from "@/lib/desktop-home-layout";
+import { useDeckCoverShape } from "@/lib/deck-cover-shape";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 
@@ -24,6 +25,7 @@ export function DesktopLayout({ layout, change, editing, onEdit, children }: {
   children(id: SectionId, full: boolean): ReactNode;
 }) {
   const { t } = useI18n();
+  const [coverShape, setCoverShape] = useDeckCoverShape();
   const dragged = useRef<SectionId | null>(null);
   const [target, setTarget] = useState<SectionId>();
   const [showAdd, setShowAdd] = useState(false);
@@ -93,6 +95,12 @@ export function DesktopLayout({ layout, change, editing, onEdit, children }: {
                 e.dataTransfer.setData("text/plain", title);
               }} onDragEnd={endDrag}><GripVertical size={17} /></span>}
             <h2>{title}</h2>
+            {id === "deck" && layout.views.deck === "covers" && !editing && (
+              <div className="dh-shape-seg" role="group" aria-label="Cover shape">
+                <button type="button" aria-pressed={coverShape === "square"} onClick={() => setCoverShape("square")}>Square</button>
+                <button type="button" aria-pressed={coverShape === "card"} onClick={() => setCoverShape("card")}>Card</button>
+              </div>
+            )}
             {id !== "activity" && <DropdownMenu>
               <DropdownMenuTrigger className="dh-vpick">{t(viewKeys[layout.views[id]])}<ChevronDown size={13} /></DropdownMenuTrigger>
               <CompactMenu align="end">

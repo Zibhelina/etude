@@ -10,6 +10,50 @@
 
 @property --sbA { syntax: "<number>"; inherits: true; initial-value: 0; }
 
+/* Prevent desktop horizontal layout jump when switching between outer-scroll rooms (Decks/Stats/Types) and fill rooms (Browse). */
+html:not([data-device="phone"]) { scrollbar-gutter: stable; }
+
+/* Unified desktop Flashcards subnav shared verbatim across Decks, Browse, Stats, and Card types (0px tab shift). */
+.fc-subnav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  min-height: 32px;
+}
+.fc-subnav button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  transition: color 140ms ease-out;
+}
+.fc-subnav button:hover,
+.fc-subnav button[aria-current="page"] {
+  color: var(--foreground);
+}
+.fc-subnav button[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--foreground);
+}
+.fc-subnav button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
 /* Default theme: Midnight + slate-blue accent (#7db0b3) until the saved theme loads. Other themes
    (src/core/themes.ts) override these from a <style id="etude-theme"> with html:root, which wins over :root. */
 :root {

@@ -30,6 +30,7 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { Action, ToolPopover } from "@/components/ui/workspace";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { usePhone } from "@/lib/phone";
 import { t, useI18n } from "@/lib/i18n";
 import { EditedBy, ShareBits, ShareCtx, useReadOnly } from "@/components/note-share";
 import { chatKey, dock, dockNode, useDock } from "@/lib/agent-dock";
@@ -54,7 +55,21 @@ export const NoteDrawerCtx = createContext<React.ReactNode>(null);
 
 export function NotebookBack({ onBack }: { onBack?: () => void }) {
   const { t } = useI18n();
+  const phone = usePhone();
   if (!onBack) return null;
+  if (!phone) {
+    return (
+      <button
+        type="button"
+        className="note-back flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
+        onClick={onBack}
+        title={t("desktop.menu.back")}
+        aria-label={t("notes.view.backToNotebookAria")}
+      >
+        <ChevronRight className="size-4 rotate-180" />
+      </button>
+    );
+  }
   return (
     <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
       <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}

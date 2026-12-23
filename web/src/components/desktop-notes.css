@@ -16,39 +16,148 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.dh-note-cards .ns-card { aspect-ratio: 1; container-type: inline-size; border-radius: 14px; }
-.dh-note-card { height: 100%; display: flex; flex-direction: column; }
-.dh-note-art { height: 44%; flex: none; overflow: hidden; }
-.dh-note-art > * { width: 100%; height: 100%; object-fit: cover; object-position: 50% 47%; }
-.dh-note-body {
-  flex: 1;
+
+/* Locked Mobile A · Dissolve Note Cards: borderless matte surface, seamless gradient cover melt, live paper excerpt */
+.dh-note-cards .ns-card {
+  aspect-ratio: 1;
+  container-type: inline-size;
+  border: 0;
+  border-radius: 16px;
+  background: var(--et-matte);
+  transition: background-color 160ms ease, transform 180ms var(--et-spring);
+}
+.dh-note-cards .ns-card:hover,
+.dh-note-cards .ns-card[data-state="open"] {
+  border-color: transparent;
+  background: var(--et-matte-hi);
+  transform: translateY(-1px);
+}
+.dh-note-card {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  padding: 12px 13px 11px;
-  gap: 5px;
+  overflow: hidden;
+  border-radius: inherit;
 }
-.dh-note-body b,
-.dh-note-body span {
+.dh-note-art {
+  position: relative;
+  height: 48%;
+  flex: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 32%,
+    rgba(0, 0, 0, 0.78) 54%,
+    rgba(0, 0, 0, 0.36) 75%,
+    rgba(0, 0, 0, 0.08) 90%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 32%,
+    rgba(0, 0, 0, 0.78) 54%,
+    rgba(0, 0, 0, 0.36) 75%,
+    rgba(0, 0, 0, 0.08) 90%,
+    transparent 100%
+  );
+}
+.dh-note-art > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  display: block;
+}
+.dh-note-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 15px 14px;
+  overflow: hidden;
+}
+.dh-note-card.has-art .dh-note-body {
+  margin-top: -24px;
+  padding: 0 15px 14px;
+}
+.dh-note-kicker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 26px;
+  font-size: 11px;
+  font-weight: 540;
+  color: var(--muted-foreground);
+  letter-spacing: -0.005em;
+}
+.dh-note-kicker svg { flex: none; opacity: 0.78; }
+.dh-note-body b {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.24;
+  letter-spacing: -0.022em;
+  color: var(--foreground);
+  flex: none;
 }
-.dh-note-body b { font-size: 14px; font-weight: 600; line-height: 1.25; flex: none; }
-.dh-note-body span { font-size: 12px; line-height: 1.4; color: var(--muted-foreground); }
-.dh-note-body small { margin-top: auto; font-size: 11.5px; color: var(--muted-foreground); flex: none; }
-@container (max-width: 218px) {
-  .dh-note-body span { -webkit-line-clamp: 1; }
+.dh-note-card.no-art .dh-note-body b {
+  padding-right: 22px;
 }
+.dh-note-paper {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--muted-foreground);
+  -webkit-mask-image: linear-gradient(to bottom, #000 66%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 66%, transparent 100%);
+}
+.dh-note-paper p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 @container (max-width: 182px) {
-  .dh-note-body span { display: none; }
-  .dh-note-body { padding: 8px 10px; }
+  .dh-note-body { padding: 12px 12px 10px; gap: 4px; }
+  .dh-note-card.has-art .dh-note-body { margin-top: -18px; padding: 0 12px 10px; }
+  .dh-note-body b { font-size: 14px; }
 }
-@container (max-width: 145px) {
-  .dh-note-body small { display: none; }
+
+.dh-note-cards .ns-pin {
+  top: 9px;
+  right: 9px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  z-index: 4;
 }
+.dh-note-cards .ns-card:has(.dh-note-card.has-art) .ns-pin {
+  background: rgba(16, 16, 18, 0.42);
+  color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.dh-note-cards .ns-pin.is-on { color: var(--foreground); }
+.dh-note-cards .ns-card:has(.dh-note-card.has-art) .ns-pin.is-on {
+  background: rgba(16, 16, 18, 0.56);
+  color: #ffffff;
+}
+
 .dh-note-files { grid-template-columns: minmax(0, 1fr); gap: 0 40px; margin-top: -4px; }
 .dh-note-files .ns-card {
   border: 0;
@@ -71,10 +180,8 @@
 .dh-note-file > span.truncate { flex: 1; color: var(--foreground); }
 .dh-note-file small { max-width: 25%; font-size: 12px; }
 .dh-note-file time { font-size: 12px; font-variant-numeric: tabular-nums; }
-.dh-note-files .ns-pin { inset-block: 0; inset-inline-end: 2px; margin-block: auto; }
-.dh-notes .ns-pin { color: var(--foreground); }
-.dh-note-cards .ns-pin { background: var(--card); }
-.dh-notes .ns-pin:hover { background: var(--accent); }
+.dh-note-files .ns-pin { inset-block: 0; inset-inline-end: 2px; margin-block: auto; border-radius: 9999px; }
+.dh-notes .ns-pin:hover { background: var(--accent); color: var(--foreground); }
 .dh-notes .ns-pin:disabled { opacity: .65; cursor: progress; }
 @media (hover: hover) and (pointer: fine) {
   .dh-notes .ns-card:not(:hover, :focus-within) .ns-pin:enabled { opacity: 0; }

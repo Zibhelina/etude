@@ -1,6 +1,6 @@
 import { PageTitle, SearchField } from "@/components/ui/workspace";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronRight, Eye, FastForward, FolderInput, GripVertical, Layers, LayoutGrid, List, Pencil, Play, Plus, SlidersHorizontal, Smile, Upload } from "lucide-react";
+import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronRight, Eye, FastForward, FolderInput, GripVertical, LayoutGrid, List, Pencil, Play, Plus, SlidersHorizontal, Smile, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { relative, type DeckNode, type LibraryStats, type Stats } from "@/lib/api";
 import { safeJsonParse } from "@/lib/http";
@@ -20,9 +20,10 @@ import { ArchivePage } from "@/pages/archive";
 import { DeckArt, DeckTally, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { useI18n } from "@/lib/i18n";
 import { useDeckWindow, WindowedDeck } from "./decks-window";
-import { FlashcardsSubpageStrip } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav } from "@/components/flashcards-subpages";
 import { studyRemainingCounts } from "@/lib/study-counts";
 import { skinUrl } from "@/lib/deck-skins";
+import { useDeckCoverShape } from "@/lib/deck-cover-shape";
 import "./decks-ui.css";
 
 export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
@@ -74,6 +75,7 @@ export function DecksPage({ archived = false }: { archived?: boolean }) {
 
 function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   const { t, fmtNumber } = useI18n();
+  const [coverShape, setCoverShape] = useDeckCoverShape();
   const { decks, courses, stats, reload, afterSave } = useLibrary();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
@@ -432,7 +434,6 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
     ...(d.depth > 0 && !clashes(all, d.name, "") ? [{ icon: <ArrowUpToLine />, label: t("decks.common.makeOwnDeck"), onSelect: () => place(d.name, "", childrenOf(all, "").indexOf(d.name.split("::")[0]) + 1) }] : []),
   ];
 
-  const skins = useMemo(() => new Map(withDepth.map((d) => [d.name, d.config?.skin])), [withDepth]);
   const contextMenu = (name: string) => {
     const deck = kept.find((d) => d.name === name);
     return deck && { name, onArchive: () => deckActions.archive(name, true), onDelete: () => deckActions.requestDelete(name), extra: menuFor(deck) };
@@ -461,7 +462,7 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
           )}
         </div>
         <div className="dk-head-row">
-          <FlashcardsSubpageStrip />
+          <FlashcardsDesktopNav current="decks" />
           {!decks && <div className="dk-controls" aria-hidden>{[170, 158].map((w) => <span key={w} className="et-shimmer dk-bone is-pill" style={{ width: w, height: 32 }} />)}</div>}
           {hasDecks && (
             <div className="dk-controls">
@@ -470,6 +471,12 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
                   <button key={id} type="button" className="dk-chip" aria-pressed={filter === id} onClick={() => setFilter(id)}>{t(key)}</button>
                 ))}
               </div>
+              {view === "covers" && (
+                <div className="dk-seg" role="group" aria-label="Cover shape">
+                  <button type="button" aria-pressed={coverShape === "square"} onClick={() => setCoverShape("square")}>Square</button>
+                  <button type="button" aria-pressed={coverShape === "card"} onClick={() => setCoverShape("card")}>Card</button>
+                </div>
+              )}
               <div className="dk-seg" role="group" aria-label={t("editor.common.view")}>
                 <button type="button" aria-pressed={view === "covers"} onClick={() => setView("covers")}><LayoutGrid size={14} />{t("home.desktop.covers")}</button>
                 <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={14} />{t("notes.folder.list")}</button>
@@ -487,7 +494,7 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
 
       {view === "covers" && shownTop.length > 0 && (
         <DeckContextMenu disabled={deckActions.busy} menuFor={contextMenu}>
-          <section className="dk-covers" aria-label={t("decks.common.decks")} data-loaded-fade>
+          <section className="dk-covers" data-shape={coverShape} aria-label={t("decks.common.decks")} data-loaded-fade>
             {shownTop.map((d) => <DeckCover key={d.id} d={d} subdecks={childrenOf(all, d.name).length} stats={stats} />)}
           </section>
         </DeckContextMenu>
@@ -542,7 +549,9 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
                         {near && <ChevronRight size={15} />}
                       </button>
                     ) : <span className="dk-chevron" aria-hidden />)}
-                    {near ? <DeckThumb d={d} inherited={ancestorsOf(d.name).map((n) => skins.get(n)).findLast((x) => skinUrl(x))} /> : d.icon !== "none" && <span className="dk-thumb" />}
+                    {near
+                      ? <DeckThumb d={d} />
+                      : (!d.displayDepth || skinUrl(d.config?.skin) || (d.icon && d.icon !== "none")) && <span className="dk-thumb" />}
                     <div className="dk-name">
                       <button data-deck-name onClick={() => navigate(`/deck?name=${enc(d.name)}`)}>{sub ? name : d.name}</button>
                       {near && note && <small className="max-sm:hidden">{note}</small>}
@@ -622,14 +631,14 @@ function findLabel(t: ReturnType<typeof useI18n>["t"]) {
   return t("decks.list.findDeckTitle", { shortcut: "\0" }).replace(/\s*[(（]\0[)）]/, "");
 }
 
-/** A row's picture: its cover, else its icon, else today's rings; a plain subdeck borrows the cover above it. */
-function DeckThumb({ d, inherited }: { d: DeckNode & { displayDepth: number }; inherited?: string | null }) {
+/** A row's picture: its own cover, else its own icon, else today's rings for top-level decks; subdecks stay clean with no inherited cover unless the user sets one. */
+function DeckThumb({ d }: { d: DeckNode & { displayDepth: number } }) {
   const own = d.config?.skin;
   if (skinUrl(own)) return <span className="dk-thumb"><DeckArt skin={own} name={d.name} /></span>;
   if (d.icon === "none") return null;
   if (d.icon) return <span className="dk-thumb"><DeckIcon icon={d.icon} size={32} /></span>;
   if (!d.displayDepth) return <span className="dk-thumb rounded-full"><DeckBadge icon={d.icon} d={d} size={32} /></span>;
-  return inherited ? <span className="dk-thumb"><DeckArt skin={inherited} name={d.name} /></span> : <span className="dk-thumb is-plain" aria-hidden><Layers size={15} /></span>;
+  return null;
 }
 
 function DeckCover({ d, subdecks, stats }: { d: DeckNode; subdecks: number; stats: LibraryStats | Stats | null }) {

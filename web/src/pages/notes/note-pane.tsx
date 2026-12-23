@@ -11,7 +11,7 @@ import { navigate } from "@/lib/router";
 import { diskPath, fsParent, LocalMediaView, LocalOtherView } from "@/components/local-files";
 import { cn } from "@/lib/utils";
 import { HomeNotebookContext } from "@/components/home-shelf";
-import { FirstNote, NoteStart, isStartTab, type StartActions } from "@/components/note-start";
+import { FirstNote, NoteStart, isStartTab, newStartTab, type StartActions } from "@/components/note-start";
 import { isScreenTab, openScreen, useScreenRoutes } from "@/lib/screen-tabs";
 import { WEB_HOME, WebPage, canWebTabs, isWebTab, webTabs, webTitle } from "@/lib/web-tabs";
 import { PaneIdCtx, type ZoomBy } from "@/lib/pane-zoom";
@@ -311,7 +311,33 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
       cancel();
     };
   }, [pane, phone, workbenchActive, scrollKey, scrollReady, multi]);
-  const back = phone ? () => navigate("/notes") : undefined;
+  // Track in-pane navigation history (including the main Notebook start tab) so desktop < steps back cleanly.
+  const paneHistoryRef = useRef<string[]>([]);
+  const prevNoteIdRef = useRef<string | null>(noteId);
+  const poppingHistoryRef = useRef(false);
+  if (prevNoteIdRef.current !== noteId) {
+    const prev = prevNoteIdRef.current;
+    prevNoteIdRef.current = noteId;
+    if (poppingHistoryRef.current) {
+      poppingHistoryRef.current = false;
+    } else if (prev && prev !== noteId) {
+      const stack = paneHistoryRef.current;
+      if (stack[stack.length - 1] !== prev) {
+        stack.push(prev);
+        if (stack.length > 50) stack.shift();
+      }
+    }
+  }
+  const canStepBack = !phone && (paneHistoryRef.current.length > 0 || (!!noteId && !isStartTab(noteId)));
+  const back = phone
+    ? () => navigate("/notes")
+    : canStepBack
+      ? () => {
+          const prev = paneHistoryRef.current.pop();
+          poppingHistoryRef.current = true;
+          ctx.navigation.pick(pane, prev ?? newStartTab(), "replace");
+        }
+      : undefined;
   // The top bar of a file from disk that isn't text: its tabs (or its name), nothing to save.
   const localTop = (n: Note) => (
     <div className="note-topbar">
@@ -399,6 +425,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
               <NoteStart
                 key={noteId}
                 list={ctx.startList}
+                tree={ctx.tree}
                 phone={phone}
                 autoFocus={workbenchActive && activePane}
                 bar={fallbackTop}

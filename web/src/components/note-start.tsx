@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { ArrowUpRight, AppWindow, Copy, PinOff, Code2, Ellipsis, Database, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus } from "lucide-react";
+import { ArrowUpRight, AppWindow, ChevronRight, Copy, PinOff, Code2, Ellipsis, Database, LayoutGrid, List, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus } from "lucide-react";
 import { api, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
@@ -16,7 +16,7 @@ import { fileLanguage } from "@/editor/file-editor";
 import { NoteIcon } from "@/editor/note-icon";
 import { Preview as CanvasPreview } from "@/editor/note-canvas";
 import { pdfFirstPage } from "@/editor/note-embed";
-import { Action, ListGroup, SearchField } from "@/components/ui/workspace";
+import { SearchField } from "@/components/ui/workspace";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { canOpenWindows, openNewWindow } from "@/lib/window-store";
 import { withBase } from "@/lib/router";
@@ -26,7 +26,8 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AgentsIcon } from "@/components/nav-icons";
 import { openDeckFinder } from "@/components/deck-finder";
-import { buildCrumbs, display } from "@/pages/notes/helpers";
+import { buildCrumbs, display, isFolder, type Tree } from "@/pages/notes/helpers";
+import { useSubfolderChildren } from "@/pages/notes/use-subfolder-children";
 import "./note-start.css";
 
 // ---------------------------------------------------------------- the tab itself
@@ -436,27 +437,6 @@ export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin
   );
 }
 
-// Fetch each pair of rows only as it approaches the viewport. The preview API caps each request.
-type GalleryCard = (note: NoteSummary, previews: Map<string, NotePreview>) => ReactNode;
-function GalleryBatch({ notes, card }: { notes: NoteSummary[]; card: GalleryCard }) {
-  const [ref, seen] = useSeen<HTMLDivElement>();
-  const previews = useNotePreviews(seen ? notes.filter(n => n.kind !== "canvas" && n.kind !== "pdf") : []);
-  return <div ref={ref} className="ns-shelf">{notes.map(n => card(n, previews))}</div>;
-}
-
-function GalleryFolder({ name, notes, card }: { name: string; notes: NoteSummary[]; card: GalleryCard }) {
-  const { t, fmtNumber } = useI18n();
-  const [limit, setLimit] = useState(8);
-  const shown = Math.min(limit, notes.length);
-  return <ListGroup label={name} tools={<span className="ns-count">{fmtNumber(notes.length)}</span>}>
-    {Array.from({ length: Math.ceil(shown / 8) }, (_, i) =>
-      <GalleryBatch key={i} notes={notes.slice(i * 8, i * 8 + 8)} card={card} />)}
-    {shown < notes.length && <Action variant="ghost" onClick={() => setLimit(value => value + 8)}>
-      {t("decks.detail.showMore", { n: fmtNumber(Math.min(8, notes.length - shown)) })}
-    </Action>}
-  </ListGroup>;
-}
-
 // ---------------------------------------------------------------- the page
 
 export interface StartActions {
@@ -543,10 +523,78 @@ export function FirstNote({ actions, bar }: { actions: StartActions; bar: ReactN
   );
 }
 
-export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate, onPin, actions }: {
+const START_VIEW_KEY = "etude.noteStartView.v1";
+
+function readStartView(): "cards" | "list" {
+  try {
+    return localStorage.getItem(START_VIEW_KEY) === "list" ? "list" : "cards";
+  } catch {
+    return "cards";
+  }
+}
+
+function RootFolderCard({ folder, children, onOpen, onRetry }: {
+  folder: NoteSummary;
+  children: NoteSummary[] | null | undefined;
+  onOpen(id: string, tab?: "new" | "background"): void;
+  onRetry(): void;
+}) {
+  const { t, fmtNumber } = useI18n();
+  const total = children ? children.length : folder.children;
+  return (
+    <div className="ns-folder-card" data-note={folder.id}>
+      <button
+        type="button"
+        className="ns-folder-head"
+        onClick={(e) => onOpen(folder.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
+      >
+        <span className="ns-folder-ic"><KindIcon n={folder} size={20} /></span>
+        <span className="ns-folder-name truncate">{display(folder)}</span>
+        <span className="ns-folder-count">{total < 0 ? "…" : fmtNumber(total)}</span>
+      </button>
+      <div className="ns-folder-tray">
+        {children === null ? (
+          <button type="button" className="ns-folder-child" onClick={onRetry}>
+            {t("notes.folder.loadError")} · {t("notes.database.retry")}
+          </button>
+        ) : !children ? (
+          <span className="ns-folder-empty">…</span>
+        ) : !children.length ? (
+          <span className="ns-folder-empty">{t("notes.folder.empty")}</span>
+        ) : (
+          <>
+            {children.slice(0, 4).map((child) => (
+              <button
+                key={child.id}
+                type="button"
+                className="ns-folder-child"
+                onClick={(e) => onOpen(child.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
+              >
+                <KindIcon n={child} size={15} />
+                <span className="truncate">{display(child)}</span>
+              </button>
+            ))}
+            {children.length > 4 && (
+              <button
+                type="button"
+                className="ns-folder-child is-more"
+                onClick={(e) => onOpen(folder.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
+              >
+                {t("notes.folder.moreItems", { n: fmtNumber(children.length - 4) })}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function NoteStart({ bar, list, tree, phone, autoFocus = true, onOpen, onCreate, onPin, actions }: {
   /** The top bar (tabs and +), the same as a page's. */
   bar: ReactNode;
   list: NoteSummary[];
+  tree?: Tree;
   phone?: boolean;
   /** Focus the search box on mount (false while mounted warm behind an App Room). */
   autoFocus?: boolean;
@@ -560,6 +608,11 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
   const { t } = useI18n();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
+  const [dirView, setDirViewState] = useState<"cards" | "list">(readStartView);
+  const setDirView = (next: "cards" | "list") => {
+    setDirViewState(next);
+    try { localStorage.setItem(START_VIEW_KEY, next); } catch {}
+  };
   const box = useRef<HTMLInputElement>(null);
   const resRef = useRef<HTMLDivElement>(null);
 
@@ -567,6 +620,18 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
     if (!phone && autoFocus) box.current?.focus({ preventScroll: true });
   }, [phone, autoFocus]);
   const by = useMemo(() => new Map(list.map((n) => [n.id, n])), [list]);
+  const fallbackTree = useMemo<Tree>(() => {
+    const kids: Tree = new Map();
+    for (const n of list) {
+      if (n.archived) continue;
+      const k = n.parentId ?? null;
+      const arr = kids.get(k);
+      if (arr) arr.push(n);
+      else kids.set(k, [n]);
+    }
+    return kids;
+  }, [list]);
+  const activeTree = tree ?? fallbackTree;
   const pathMap = useMemo(() => {
     const m = new Map<string, string>();
     for (let i = 0; i < list.length; i++) {
@@ -616,34 +681,28 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
     }
   };
 
-  const { pinned, jump, folders } = useMemo(() => {
-    const pinned = list.filter(n => n.pinned).sort((a, b) => a.pinned!.localeCompare(b.pinned!));
-    // Files from folded folders have a local path but may have no ancestors in the tree.
-    // Don't read arbitrary, never-opened disk files just because a folder was expanded.
-    const pages = list.filter(n => !n.archived && !n.pinned && n.kind !== "folder" && (!n.local || n.opened));
+  const { pinned, rootFolders, rootFiles, jump } = useMemo(() => {
+    const pinned = list.filter(n => n.pinned && !n.archived).sort((a, b) => a.pinned!.localeCompare(b.pinned!));
+    const rootItems = list.filter(n => !n.archived && !n.parentId);
+    const rootFolders = rootItems.filter(n => isFolder(n));
+    const rootFiles = rootItems
+      .filter(n => !isFolder(n) && !n.pinned)
+      .sort((a, b) => (b.opened ?? b.updated).localeCompare(a.opened ?? a.updated));
+    const rootFileIds = new Set(rootFiles.map(n => n.id));
+    const pages = list.filter(n => !n.archived && !n.pinned && !isFolder(n) && !rootFileIds.has(n.id) && (!n.local || n.opened));
     const jump = pages.filter(n => n.opened).sort((a, b) => b.opened!.localeCompare(a.opened!)).slice(0, 4);
-    const featured = new Set(jump.map(n => n.id));
-    const grouped = new Map<string, { id: string; name: string; notes: NoteSummary[] }>();
-    for (const n of pages.sort((a, b) => (b.opened ?? b.updated).localeCompare(a.opened ?? a.updated))) {
-      if (featured.has(n.id)) continue;
-      const directory = n.local?.path.split("/").slice(0, -1).join("/");
-      const id = n.local ? `fs:${n.local.folder}/${directory}` : n.parentId ?? "";
-      let folder = grouped.get(id);
-      if (!folder) {
-        const name = pathMap.get(n.id) || directory?.split("/").join(" › ") || (n.local ? by.get(`fs:${n.local.folder}/`)?.title : undefined);
-        folder = { id, name: name || "", notes: [] };
-        grouped.set(id, folder);
-      }
-      folder.notes.push(n);
-    }
-    return { pinned, jump, folders: [...grouped.values()] };
-  }, [list, by, pathMap]);
-  const nothing = !pinned.length && !jump.length && !folders.length;
-  const [folderLimit, setFolderLimit] = useState(4);
-  const want = [...pinned, ...jump].filter(n => n.kind !== "pdf" && n.kind !== "canvas" && n.kind !== "folder");
+    return { pinned, rootFolders, rootFiles, jump };
+  }, [list]);
+
+  const dirs = useSubfolderChildren(activeTree, rootFolders);
+  const nothing = !pinned.length && !rootFolders.length && !rootFiles.length && !jump.length;
+  const want = useMemo(
+    () => [...pinned, ...rootFiles.slice(0, 12), ...jump].filter(n => n.kind !== "pdf" && n.kind !== "canvas" && !isFolder(n)),
+    [pinned, rootFiles, jump],
+  );
   const previews = useNotePreviews(want);
 
-  // Dragging a gallery or recent card into Pinned pins it; a pinned card dragged back down unpins it.
+  // Dragging a file or recent card into Pinned pins it; a pinned card dragged back down unpins it.
   const DND = "application/x-etude-note";
   const [dragFrom, setDragFrom] = useState<"pinned" | "recent" | null>(null);
   const [over, setOver] = useState<"pinned" | "recent" | null>(null);
@@ -685,7 +744,6 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
     );
   };
 
-  // Quiet chips under the box; the shortcut is in the tooltip (and still works anywhere on this page).
   const act = (label: string, icon: ReactNode, onClick: () => void, keys?: string[]) => (
     <button type="button" className="ns-act" onClick={onClick} title={keys ? `${label} · ${keys.join(" ")}` : label}>
       <span className="ns-act-ic" aria-hidden>{icon}</span>
@@ -698,30 +756,43 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
       {bar}
       <div className="ns-scroll">
         <div className="ns-in">
-          <div className="ns-hero">
-            <h1 className="ns-title lib-title">{t("notes.notebook")}</h1>
-            <p className="ns-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p>
-          </div>
-          <SearchField prominent containerClassName="ns-search"
-            clear={q ? { label: t("editor.common.clearSearch"), run: () => setQ("") } : undefined}
-            aria-description={query && !phone ? t("notes.start.enterOpen") : undefined}
-            ref={box}
-            value={q}
-            onChange={(e) => {
-              // A ">" first is the app's commands: they live in the Ctrl/⌘K palette.
-              if (e.target.value.startsWith(">")) return (setQ(""), openDeckFinder(e.target.value));
-              setQ(e.target.value);
-            }}
-            onKeyDown={onKey}
-            placeholder={t(phone ? "notes.sidebar.search" : "notes.start.searchPlaceholder")}
-            aria-label={t("notes.start.searchPlaceholder")}
-            autoComplete="off"
-            spellCheck={false}
-            role="combobox"
-            aria-expanded={!!query}
-            aria-controls="ns-results"
-            aria-activedescendant={query ? `ns-r-${sel}` : undefined}
-          />
+          <header className="ns-head">
+            <div className="ns-head-row">
+              <div className="ns-hero">
+                <h1 className="ns-title lib-title">{t("notes.notebook")}</h1>
+                <p className="ns-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p>
+              </div>
+              <SearchField prominent containerClassName="ns-search"
+                clear={q ? { label: t("editor.common.clearSearch"), run: () => setQ("") } : undefined}
+                aria-description={query && !phone ? t("notes.start.enterOpen") : undefined}
+                ref={box}
+                value={q}
+                onChange={(e) => {
+                  if (e.target.value.startsWith(">")) return (setQ(""), openDeckFinder(e.target.value));
+                  setQ(e.target.value);
+                }}
+                onKeyDown={onKey}
+                placeholder={t(phone ? "notes.sidebar.search" : "notes.start.searchPlaceholder")}
+                aria-label={t("notes.start.searchPlaceholder")}
+                autoComplete="off"
+                spellCheck={false}
+                role="combobox"
+                aria-expanded={!!query}
+                aria-controls="ns-results"
+                aria-activedescendant={query ? `ns-r-${sel}` : undefined}
+              />
+            </div>
+            {!query && (
+              <div className="ns-acts">
+                {actions.chat && act(t("agent.newChat"), <AgentsIcon className="size-4" />, actions.chat)}
+                {act(t("notes.kind.page"), <FilePlus2 className="size-4" />, actions.page, [MOD, ALT, "N"])}
+                {act(t("notes.kind.canvas"), <PenTool className="size-4" />, actions.canvas, [MOD, ALT, "C"])}
+                {act(t("notes.kind.folder"), <FolderPlus className="size-4" />, actions.folder)}
+                {act(t("notes.kind.pdf"), <FileText className="size-4" />, actions.pdf)}
+                <StartMenus actions={actions} />
+              </div>
+            )}
+          </header>
 
           {query ? (
             <div ref={resRef} id="ns-results" role="listbox" aria-label={t("notes.pagesAria")} className="ns-results">
@@ -761,54 +832,100 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
             </div>
           ) : (
             <>
-              <div className="ns-acts">
-                {actions.chat && act(t("agent.newChat"), <AgentsIcon className="size-4" />, actions.chat)}
-                {act(t("notes.kind.page"), <FilePlus2 className="size-4" />, actions.page, [MOD, ALT, "N"])}
-                {act(t("notes.kind.canvas"), <PenTool className="size-4" />, actions.canvas, [MOD, ALT, "C"])}
-                {act(t("notes.kind.folder"), <FolderPlus className="size-4" />, actions.folder)}
-                {act(t("notes.kind.pdf"), <FileText className="size-4" />, actions.pdf)}
-                <StartMenus actions={actions} />
-              </div>
-
               {nothing ? (
                 <p className="ns-none">{t("notes.start.empty")}</p>
               ) : (
                 <>
-                  <section className={cn("ns-sec ns-drop", dragFrom === "recent" && "is-target", over === "pinned" && "is-over")} aria-label={t("notes.start.pinned")} {...dropProps("pinned")}>
-                    <div className="ns-lbl">{t("notes.start.pinned")}</div>
-                    {pinned.length ? (
-                      <div className="ns-shelf">
-                        {pinned.map(n => card(n))}
-                        {/* Empty slots close the last row (4 across, 2 when narrow), so Pinned lines up with Jump back in. */}
-                        {Array.from({ length: (4 - (pinned.length % 4)) % 4 }, (_, i) => (
-                          <div key={`ghost-${i}`} className={cn("ns-ghost", i >= (2 - (pinned.length % 2)) % 2 && "ns-ghost-wide")} aria-hidden>
-                            <Pin className="size-4" />
-                            <span>{dragFrom === "recent" ? t("notes.start.dropToPin") : t("notes.start.dragToPin")}</span>
-                          </div>
-                        ))}
+                  {(pinned.length > 0 || dragFrom === "recent") && (
+                    <section className={cn("ns-sec ns-drop", dragFrom === "recent" && "is-target", over === "pinned" && "is-over")} aria-label={t("notes.start.pinned")} {...dropProps("pinned")}>
+                      <div className="ns-sec-head">
+                        <h2 className="ns-sec-title">{t("notes.start.pinned")}</h2>
+                        <span className="ns-sec-count">{fmtNumber(pinned.length)}</span>
                       </div>
-                    ) : (
-                      <div className="ns-pinnone">
-                        <Pin className="size-[18px] shrink-0" aria-hidden />
-                        {dragFrom === "recent" ? t("notes.start.dropToPinSentence") : t("notes.start.pinEmptyHint")}
-                      </div>
-                    )}
-                  </section>
-                  {jump.length > 0 && (
-                    <section className={cn("ns-sec ns-drop", dragFrom === "pinned" && "is-target", over === "recent" && "is-over")} aria-label={t("notes.start.jumpBackIn")} {...dropProps("recent")}>
-                      <div className="ns-lbl">{t("notes.start.jumpBackIn")}</div>
-                      <div className="ns-shelf">{jump.map(n => card(n))}</div>
+                      {pinned.length ? (
+                        <div className="ns-shelf">{pinned.map(n => card(n))}</div>
+                      ) : (
+                        <div className="ns-pinnone">
+                          <Pin className="size-[18px] shrink-0" aria-hidden />
+                          {t("notes.start.dropToPinSentence")}
+                        </div>
+                      )}
                     </section>
                   )}
-                  {folders.length > 0 && (
-                    <section className="ns-sec ns-gallery" aria-label={t("notes.database.gallery")}>
-                      <div className="ns-lbl">{t("notes.database.gallery")}</div>
-                      {folders.slice(0, folderLimit).map(folder => (
-                        <GalleryFolder key={folder.id} name={folder.name || t("notes.graph.notInFolder")} notes={folder.notes} card={card} />
-                      ))}
-                      {folderLimit < folders.length && <Action variant="ghost" onClick={() => setFolderLimit(limit => limit + 4)}>
-                        {t("decks.detail.showMore", { n: fmtNumber(Math.min(4, folders.length - folderLimit)) })}
-                      </Action>}
+
+                  {(rootFolders.length > 0 || rootFiles.length > 0) && (
+                    <section className={cn("ns-sec ns-drop", dragFrom === "pinned" && "is-target", over === "recent" && "is-over")} aria-label={t("notes.folder.foldersSection")} {...dropProps("recent")}>
+                      <div className="ns-sec-head">
+                        <h2 className="ns-sec-title">
+                          {rootFolders.length && rootFiles.length
+                            ? `${t("notes.folder.foldersSection")} & ${t("notes.folder.filesSection")}`
+                            : t(rootFolders.length ? "notes.folder.foldersSection" : "notes.folder.filesSection")}
+                        </h2>
+                        <span className="ns-sec-count">{fmtNumber(rootFolders.length + rootFiles.length)}</span>
+                        <div className="ns-seg" role="group" aria-label={t("editor.common.view")}>
+                          <button type="button" aria-pressed={dirView === "cards"} onClick={() => setDirView("cards")}>
+                            <LayoutGrid size={13} />{t("decks.detail.tabCards")}
+                          </button>
+                          <button type="button" aria-pressed={dirView === "list"} onClick={() => setDirView("list")}>
+                            <List size={13} />{t("notes.folder.list")}
+                          </button>
+                        </div>
+                      </div>
+
+                      {dirView === "cards" ? (
+                        <div className="ns-dir-cards">
+                          {rootFolders.length > 0 && (
+                            <div className="ns-folders-grid">
+                              {rootFolders.map((folder) => (
+                                <RootFolderCard
+                                  key={folder.id}
+                                  folder={folder}
+                                  children={dirs.read(folder)}
+                                  onOpen={onOpen}
+                                  onRetry={() => dirs.retry(folder)}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          {rootFiles.length > 0 && (
+                            <div className="ns-shelf">{rootFiles.map((n) => card(n))}</div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="ns-dir-list">
+                          {[...rootFolders, ...rootFiles].map((n) => {
+                            const folder = isFolder(n);
+                            const kids = folder ? dirs.read(n) : undefined;
+                            const nCount = folder ? (kids ? kids.length : n.children) : 0;
+                            return (
+                              <button
+                                key={n.id}
+                                type="button"
+                                className="ns-dir-row"
+                                onClick={(e) => onOpen(n.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
+                              >
+                                <span className="ns-dir-ic"><KindIcon n={n} size={17} /></span>
+                                <span className="ns-dir-name truncate">{display(n)}</span>
+                                <span className="ns-dir-meta">
+                                  {folder
+                                    ? (nCount < 0 ? "…" : t("notes.folder.items", { count: nCount, n: fmtNumber(nCount) }))
+                                    : ago(n.opened ?? n.updated)}
+                                </span>
+                                {folder && <ChevronRight size={15} className="ns-dir-chev" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {jump.length > 0 && (
+                    <section className={cn("ns-sec ns-drop", dragFrom === "pinned" && "is-target", over === "recent" && "is-over")} aria-label={t("notes.start.jumpBackIn")} {...dropProps("recent")}>
+                      <div className="ns-sec-head">
+                        <h2 className="ns-sec-title">{t("notes.start.jumpBackIn")}</h2>
+                      </div>
+                      <div className="ns-shelf">{jump.map(n => card(n))}</div>
                     </section>
                   )}
                 </>

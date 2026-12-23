@@ -5,10 +5,10 @@
 // Desktop is one open page (figures, a year of activity, charts, decks) with the deeper sections in tabs under it;
 // phones keep the tabbed questions.
 import { Action, ChoiceContent, ChoiceTrigger, PageTitle } from "@/components/ui/workspace";
-import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav, FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { studyRemainingCounts } from "@/lib/study-counts";
-import { Activity, BookOpen, Braces, CalendarDays, ChartNoAxesColumn, ChartColumn, ChartLine, Check, ChevronRight, Clock3, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Shapes, SquareKanban, Database, Table2, Target, Timer, TrendingDown, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, ChevronRight, Clock3, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Shapes, SquareKanban, Database, Target, Timer, TrendingDown, type LucideIcon } from "lucide-react";
 import { useDeckComposer } from "./deck-helpers";
 import "./collection-empty.css";
 import "./stats-ui.css";
@@ -26,8 +26,6 @@ import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
 import { hasPicture } from "@/lib/deck-icons";
 import { useEtudeSrc } from "@/lib/local-url";
 import { cssZoom } from "@/lib/pane-zoom";
-import { preloadRoute } from "@/lib/lazy-pages";
-import { shellDestination } from "@/lib/shell-navigation";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateTime, fmtFixed, fmtFixedPercent, fmtNumber, t, translateApiError, useI18n } from "@/lib/i18n";
 import { useNarrow, usePhone } from "@/lib/device";
@@ -1705,29 +1703,16 @@ function useRangeStats(base: Stats, deck: string | undefined, range: RangeKey, o
   return range === "1y" ? { range, stats: base } : read;
 }
 
-const LIBRARY = [
-  { to: "/", label: "shell.nav.library", Icon: Layers },
-  { to: "/browse", label: "shell.nav.browse", Icon: Table2 },
-  { to: "/stats", label: "shell.nav.stats", Icon: ChartNoAxesColumn },
-  { to: "/types", label: "shell.nav.cardTypes", Icon: Braces },
-] as const;
-
 function DeskHeader({ deck, decks, hideScope, range, onRange }: { deck?: string; decks: DeckNode[]; hideScope: boolean; range: RangeKey | null; onRange(r: RangeKey): void }) {
   const { t, rangeName, rangeLabel, copy } = useCopy();
   const live = decks.filter((d) => !d.archived);
   return (
     <header className="sd-head">
-      <PageTitle>{t("stats.title")}</PageTitle>
+      <div className="sd-head-row">
+        <PageTitle>{t("stats.title")}</PageTitle>
+      </div>
       <div className="sd-subrow">
-        <nav className="sd-nav" aria-label={t("decks.common.decks")} data-flashcards-subnav>
-          {LIBRARY.map(({ to, label, Icon }) => (
-            <button key={to} type="button" data-flashcards-subpage={to} aria-current={to === "/stats" ? "page" : undefined}
-              onPointerEnter={() => preloadRoute(to)} onFocus={() => preloadRoute(to)}
-              onClick={() => navigate(to === "/" ? shellDestination("/") : to)}>
-              <Icon size={15} aria-hidden />{t(label)}
-            </button>
-          ))}
-        </nav>
+        <FlashcardsDesktopNav current="stats" />
         <div className="sd-controls">
           {!hideScope && (
             <Select value={deck ?? "__all"} onValueChange={(v) => navigate(v === "__all" ? "/stats" : `/stats?deck=${encodeURIComponent(v)}`, { replace: true })}>
@@ -1767,12 +1752,15 @@ function Pills<T extends string>({ label, value, options, onChange }: { label: s
   );
 }
 
-/** A deck's own cover or icon, its top deck's, or the editorial cover its name always gets. */
-function Cover({ deck, decks, size }: { deck: string; decks: DeckNode[]; size: number }) {
-  const own = decks.find((d) => d.name === deck), top = decks.find((d) => d.name === deck.split("::")[0]);
+/** A deck's own cover or icon; top-level decks fall back to their editorial cover while subdecks stay clean unless the user sets one. */
+function Cover({ deck, decks, size, ownOnly = false }: { deck: string; decks: DeckNode[]; size: number; ownOnly?: boolean }) {
+  const own = decks.find((d) => d.name === deck);
+  const top = ownOnly ? undefined : decks.find((d) => d.name === deck.split("::")[0]);
   const skin = own?.config?.skin ?? top?.config?.skin;
   const icon = [own?.icon, top?.icon].find(hasPicture);
-  const src = useEtudeSrc(skinUrl(skin) ?? (icon ? null : skinUrl(defaultEditorialSkin(deck.split("::")[0]))));
+  const fallback = ownOnly ? null : skinUrl(defaultEditorialSkin(deck.split("::")[0]));
+  const src = useEtudeSrc(skinUrl(skin) ?? (icon ? null : fallback));
+  if (ownOnly && !src && !icon) return null;
   return (
     <span className="sd-cover" style={{ width: size, height: size }} aria-hidden>
       {src ? <img src={src} alt="" draggable={false} /> : icon ? <DeckIcon icon={icon} size={size} /> : null}
@@ -2331,7 +2319,7 @@ function DeckMastery({ s, d, deck, decks }: { s: Stats; d: D; deck?: string; dec
                 <button type="button" className="sd-twist" aria-expanded={open.has(x.name)} aria-label={t(open.has(x.name) ? "decks.list.collapseAria" : "decks.list.expandAria", { name })} onClick={() => toggle(x.name)}><ChevronRight size={14} aria-hidden /></button>
               ) : <span className="sd-twist" />}
               <button type="button" className="sd-open" onClick={() => navigate(x.name === deck ? `/deck?name=${encodeURIComponent(x.name)}` : `/stats?deck=${encodeURIComponent(x.name)}`)}>
-                <Cover deck={x.name} decks={decks} size={32} /><b>{name}</b>
+                <Cover deck={x.name} decks={decks} size={32} ownOnly={x.depth > 0} /><b>{name}</b>
                 <small>{kids ? t("decks.common.subdecksCount", { count: kids, n: num(kids) }) : t("stats.count.cards", { count: x.cards, n: num(x.cards) })}</small>
               </button>
               {scripted ? <span className="sd-scripted">{scripted.kind === "drill" ? t("stats.decks.drillSummary") : t("stats.decks.ratedSummary", { name: scripted.name })}</span> : (

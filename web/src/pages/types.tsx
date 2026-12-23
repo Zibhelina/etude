@@ -18,7 +18,7 @@ import { api, type TypeSummary } from "@/lib/api";
 import { navigate, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
-import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav, FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { fmtNumber, useI18n } from "@/lib/i18n";
 import { useRetainedValue } from "@/lib/motion-presence";
 import { usePhone } from "@/lib/phone";
@@ -329,7 +329,7 @@ function TypeLibrary() {
             </div>
           </div>
           <div className="dk-head-row">
-            <FlashcardsSubpageNav current="types" />
+            <FlashcardsDesktopNav current="types" />
             <div className="dk-controls">{scopes}{groupingControl}</div>
           </div>
         </header>

@@ -21,34 +21,34 @@ await runProfiles("preview", async ({ page, site, record, out, width, touch }) =
   const preview = await delayWrite(page, "POST", "/api/items/qa-card-0/preview");
   await (touch ? row.tap() : row.click());
   await preview.waiting();
-  const editor = page.locator(".item-inspector:visible");
-  const tab = editor.getByRole("tab", { name: "Memory", exact: true });
-  await tab.waitFor();
+  const inspector = page.locator("#browse-inspector:visible");
+  const target = inspector.locator('.bu-foot button, .item-inspector [role="tab"][name="Memory"]').first();
+  await target.waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(420);
-  const before = await tab.boundingBox();
+  const before = await target.boundingBox();
   assert.ok(before);
   const x = before.x + before.width / 2,
     y = before.y + before.height / 2;
   const shot = (name) => page.screenshot({ path: join(out, width + "-" + name + ".png") });
   await shot("waiting");
   await preview.release();
-  await editor
+  await inspector
     .frameLocator("iframe:visible")
     .first()
     .getByText(/0 \+ 3 = \?/)
     .first()
     .waitFor();
   await page.waitForTimeout(420);
-  const after = await tab.boundingBox();
+  const after = await target.boundingBox();
   assert.ok(after);
   await shot("loaded");
   if (touch) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
   await page.waitForTimeout(360);
-  const selected = (await tab.getAttribute("aria-selected")) === "true";
+  const selected = (await target.getAttribute("aria-pressed")) === "true" || (await target.getAttribute("aria-selected")) === "true";
   record({ before, after, selected });
   await shot("clicked");
-  console.log(width, "Memory tab", Math.round(before.y), Math.round(after.y), "selected", selected);
-  assert.ok(selected, "The preview moved the Memory tab away from the initial tap target");
+  console.log(width, "Inspector action", Math.round(before.y), Math.round(after.y), "activated", selected);
+  assert.ok(selected, "The preview moved the inspector action away from the initial tap target");
 });

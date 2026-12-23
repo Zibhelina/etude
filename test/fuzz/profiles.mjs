@@ -25,6 +25,9 @@ export async function runProfiles(name, run) {
       viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: "en-US", reducedMotion: "reduce",
       serviceWorkers: "block", acceptDownloads: false,
     });
+    await context.addInitScript(() => {
+      try { localStorage.setItem("etude.winter.greetingSeen2026", "1"); } catch {}
+    });
     try {
       const page = context.pages()[0] ?? await context.newPage();
       page.setDefaultTimeout(6500);

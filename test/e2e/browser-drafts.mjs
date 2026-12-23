@@ -25,17 +25,47 @@ async function exercise(width, height, touch) {
   };
   const press = (el) => touch ? el.tap() : el.click();
   const editor = page.locator(".item-inspector:visible");
-  const answer = editor.locator("[contenteditable=true]:visible").nth(1);
+  const answer = editor.locator(":is([contenteditable=true], textarea):visible").nth(1);
+  const readAnswer = () => answer.evaluate((el) => ("value" in el ? el.value : el.innerText));
   const dialog = page.getByRole("alertdialog", { name: "Unsaved changes" });
   const button = (el, name) => el.getByRole("button", { name, exact: true });
   const row = (n) => page.locator('[data-item-row][data-id="qa-card-' + n + '"]');
   const draft = "Meu rascunho 日本語";
+  async function enterEditMode() {
+    if (width === 390) {
+      const editBtn = page.locator(".pdr-fc-edit-btn");
+      await editBtn.waitFor();
+      await press(editBtn);
+    } else {
+      await page.locator('#browse-inspector .bu-seg button:has-text("Edit"), .item-inspector :is([contenteditable=true], textarea):visible').first().waitFor();
+      const editBtn = page.locator('#browse-inspector .bu-seg button:has-text("Edit")');
+      if (await editBtn.count() && await editBtn.getAttribute("aria-pressed") !== "true") await press(editBtn);
+    }
+    await answer.waitFor();
+  }
+  async function openCard(target) {
+    if (width === 390 && await page.locator(".pdr-fc-back:visible").count()) {
+      await press(page.locator(".pdr-fc-back:visible").first());
+    }
+    await press(target);
+    await enterEditMode();
+  }
+  async function waitDirty() {
+    if (width === 390) {
+      await page.waitForFunction(() => {
+        const b = Array.from(document.querySelectorAll(".item-inspector button")).find((x) => x.textContent?.trim() === "Save");
+        return !!b && !b.disabled;
+      });
+    } else {
+      await editor.locator("[data-savebar]:not([inert])").waitFor();
+    }
+  }
   async function edit() {
-    assert.equal(await answer.innerText(), "3");
+    assert.equal(await readAnswer(), "3");
     await press(answer);
     await page.keyboard.press("Control+a");
     await page.keyboard.insertText(draft);
-    await editor.locator("[data-savebar]:not([inert])").waitFor();
+    await waitDirty();
   }
   async function keep(step, leave) {
     const url = page.url();
@@ -44,7 +74,7 @@ async function exercise(width, height, touch) {
     await snap(step);
     await press(button(dialog, "Keep editing"));
     await dialog.waitFor({ state: "detached" });
-    assert.equal(await answer.innerText(), draft);
+    assert.equal(await readAnswer(), draft);
     assert.equal(page.url(), url);
     console.log(engine, width, step, "retained");
   }
@@ -53,9 +83,9 @@ async function exercise(width, height, touch) {
     page.on("pageerror", (err) => errors.push(err.message));
     const paths = await populate(page, server.origin);
     await page.goto(server.origin + "/?library=1");
-    const browse = page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/browse"]');
+    const browse = page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/browse"], [data-flashcards-subnav] [data-flashcards-subpage="/browse"]').first();
     await press(browse);
-    await press(row(0));
+    await openCard(row(0));
     const home = button(page.locator("[data-shell-sidebar]"), "Home");
     if (width === 1440) {
       await answer.waitFor();
@@ -63,12 +93,24 @@ async function exercise(width, height, touch) {
       await page.waitForURL("**/start");
       await editor.waitFor({ state: "hidden" });
       await page.evaluate(() => history.back());
+      await enterEditMode();
     }
     await edit();
     await keep("escape", () => page.keyboard.press("Escape"));
-    const close = () => press(button(editor, width === 390 ? "Back to list" : "Close"));
+    const closeBtn = () => width === 390
+      ? button(editor, "Cancel")
+      : page.locator('#browse-inspector button[aria-label="Close"], .item-inspector button[aria-label="Close"]').first();
+    const close = () => press(closeBtn());
     await keep("close", close);
-    await keep("practice", () => press(button(editor, "Practice")));
+    const triggerPractice = async () => {
+      if (width === 390) {
+        await press(button(editor, "More actions"));
+        await press(page.getByRole("button", { name: "Practice", exact: true }).last());
+      } else {
+        await press(button(editor, "Practice"));
+      }
+    };
+    await keep("practice", triggerPractice);
     const historyBack = () => page.evaluate(() => history.back());
     await keep("history", historyBack);
     if (width === 1440) {
@@ -78,7 +120,7 @@ async function exercise(width, height, touch) {
       assert.equal(await page.evaluate(() => history.length), length);
       await keep("sidebar", () => press(home));
       await keep("row", () => press(row(1)));
-      await button(editor, "Close").focus();
+      await closeBtn().focus();
       await keep("arrow", () => page.keyboard.press("ArrowDown"));
     }
     if (engine === "chromium") {
@@ -87,24 +129,31 @@ async function exercise(width, height, touch) {
       const warning = await unload;
       assert.equal(warning.type(), "beforeunload");
       await warning.dismiss();
-      assert.equal(await answer.innerText(), draft);
+      assert.equal(await readAnswer(), draft);
       console.log(engine, width, "reload cancelled");
     }
     await close();
     await press(button(dialog, "Discard"));
     await editor.waitFor({ state: "hidden" });
-    await press(row(0));
-    assert.equal(await answer.innerText(), "3");
+    await openCard(row(0));
+    assert.equal(await readAnswer(), "3");
     await close();
     await editor.waitFor({ state: "hidden" });
-    await press(row(0));
+    await openCard(row(0));
     await edit();
     await historyBack();
     await press(button(dialog, "Discard"));
     await browse.waitFor();
     assert.equal(new URL(page.url()).pathname, "/");
     await page.evaluate(() => history.forward());
-    assert.equal(await answer.innerText(), "3");
+    if (width === 390) {
+      const editBtn = page.locator(".pdr-fc-edit-btn");
+      if (await editBtn.count()) await press(editBtn);
+      else await openCard(row(0));
+    } else {
+      await enterEditMode();
+    }
+    assert.equal(await readAnswer(), "3");
     await close();
     await editor.waitFor({ state: "hidden" });
     if (width === 1440) {
@@ -116,7 +165,7 @@ async function exercise(width, height, touch) {
       const pane = page.locator("[data-screen-pane]");
       await pane.waitFor({ state: "attached" });
       await press(pane.locator('[data-flashcards-subpage="/browse"]'));
-      await press(row(0));
+      await openCard(row(0));
       await edit();
       const newTab = () => press(button(pane, "New tab"));
       const closeTab = () => press(button(pane, "Close Browse"));
@@ -127,7 +176,8 @@ async function exercise(width, height, touch) {
       await press(button(dialog, "Discard"));
       await editor.waitFor({ state: "hidden" });
       await press(page.getByRole("tab", { name: /^Browse/ }));
-      assert.equal(await answer.innerText(), "3");
+      await enterEditMode();
+      assert.equal(await readAnswer(), "3");
       await edit();
       await closeTab();
       await press(button(dialog, "Discard"));
@@ -136,26 +186,31 @@ async function exercise(width, height, touch) {
     }
     await page.goto(server.origin + "/" + paths.deck);
     await press(page.getByRole("tab", { name: "Cards", exact: true }));
-    await press(page.getByText(/^0 \+ 3/).first());
+    await openCard(page.getByText(/^0 \+ 3/).first());
     await edit();
     await keep("sheet", () => page.keyboard.press("Escape"));
-    const back = () => press(button(editor, "Back to list"));
+    const back = () => press(button(editor, width === 390 ? "Cancel" : "Back to list"));
     await keep("sheet-back", back);
     await press(button(editor, "Save"));
-    await editor.locator("[data-savebar][inert]").waitFor({ state: "attached" });
-    await back();
-    await editor.waitFor({ state: "hidden" });
+    if (width === 390) {
+      await editor.waitFor({ state: "hidden" });
+    } else {
+      await editor.locator("[data-savebar][inert]").waitFor({ state: "attached" });
+      await back();
+      await editor.waitFor({ state: "hidden" });
+    }
     await page.goto(server.origin + "/browse");
-    await press(row(0));
-    assert.equal(await answer.innerText(), draft);
+    await openCard(row(0));
+    assert.equal(await readAnswer(), draft);
     if (width === 1440) {
       // The inspector stays mounted while bulk actions update the same card.
-      const bulk = page.locator(".browse-bulk");
+      const bulk = page.locator(".bu-bulk, .browse-bulk");
       const modal = page.getByRole("dialog");
       const deck = editor.locator('input[list^="decks-"]');
       async function select(action) {
-        await press(page.locator('.browse-page button[aria-label="Select"]').first());
-        await press(row(0));
+        const cb = row(0).locator(".browse-check");
+        if (await cb.getAttribute("aria-checked") !== "true") await press(cb);
+        await bulk.waitFor();
         await press(button(bulk, action));
       }
       async function move(destination) {
@@ -184,13 +239,16 @@ async function exercise(width, height, touch) {
       await editor.getByText("revisar", { exact: true }).first().waitFor();
       await select("More actions");
       await press(page.getByRole("menuitem", { name: "Archive", exact: true }));
-      await editor.getByText("archived", { exact: true }).first().waitFor();
-      assert.equal(await answer.innerText(), revised);
+      await waitForResult(page, async () => {
+        const res = await window.__etudeCore.fetch("/api/items/qa-card-0");
+        return Boolean((await res.json()).archived);
+      }, undefined, "card archived");
+      assert.equal(await readAnswer(), revised);
       await snap("bulk");
       await press(button(editor, "Save"));
       await editor.locator("[data-savebar][inert]").waitFor({ state: "attached" });
       await page.reload();
-      await answer.waitFor();
+      await enterEditMode();
       const stored = await page.evaluate(async () => (await window.__etudeCore.fetch("/api/items/qa-card-0")).json());
       assert.equal(stored.deck, "数学");
       assert.deepEqual(stored.tags, ["revisar"]);
@@ -202,30 +260,52 @@ async function exercise(width, height, touch) {
     const sizes = width === 390 ? [[844, 390], [390, 492]] :
       width === 820 ? [[1180, 820], [507, 1180], [375, 820]] : [[816, 564], [550, 640]];
     const save = button(editor, "Save");
-    let expected = await answer.innerText();
+    let expected = await readAnswer();
     async function append(text) {
       await press(answer);
-      await page.keyboard.press("End");
+      await answer.evaluate((el) => {
+        if ("selectionStart" in el) {
+          el.focus();
+          el.selectionStart = el.selectionEnd = el.value.length;
+        } else {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          range.collapse(false);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+        }
+      });
       await page.keyboard.insertText(text);
       expected += text;
-      assert.equal(await answer.innerText(), expected);
+      assert.equal(await readAnswer(), expected);
     }
     await append(" →");
-    await press(button(editor, "More"));
-    await press(page.getByRole("menuitem", { name: "Suspend", exact: true }));
-    const suspended = editor.getByText("suspended", { exact: true }).first();
-    await suspended.waitFor();
+    if (width === 390) {
+      await press(button(editor, "More actions"));
+      await press(page.getByRole("button", { name: "Suspend", exact: true }).last());
+    } else {
+      await press(button(editor, "More"));
+      await press(page.getByRole("menuitem", { name: "Suspend", exact: true }));
+    }
     const flags = () => page.evaluate(async () => {
       const res = await window.__etudeCore.fetch("/api/items/qa-card-0");
       return (await res.json()).cards.map((card) => Boolean(card.suspended));
     });
+    await waitForResult(page, async () => {
+      const res = await window.__etudeCore.fetch("/api/items/qa-card-0");
+      return (await res.json()).cards.every((c) => Boolean(c.suspended));
+    }, undefined, "card suspended");
     assert.deepEqual(await flags(), [true]);
-    assert.equal(await answer.innerText(), expected);
+    assert.equal(await readAnswer(), expected);
     await snap("suspended");
     await press(page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo", exact: true }).last());
-    await suspended.waitFor({ state: "hidden" });
+    await waitForResult(page, async () => {
+      const res = await window.__etudeCore.fetch("/api/items/qa-card-0");
+      return (await res.json()).cards.every((c) => !c.suspended);
+    }, undefined, "card unsuspended");
     assert.deepEqual(await flags(), [false]);
-    assert.equal(await answer.innerText(), expected);
+    assert.equal(await readAnswer(), expected);
     console.log(engine, width, "suspend and undo persisted without losing the draft");
     for (const [w, h] of sizes) {
       await page.setViewportSize({ width: w, height: h });
@@ -238,10 +318,12 @@ async function exercise(width, height, touch) {
       await save.click({ trial: true });
     }
     await press(save);
-    await editor.locator("[data-savebar][inert]").waitFor({ state: "attached" });
+    if (width === 390) await editor.waitFor({ state: "hidden" });
+    else await editor.locator("[data-savebar][inert]").waitFor({ state: "attached" });
     await page.setViewportSize({ width, height });
     await page.reload();
-    assert.equal(await answer.innerText(), expected);
+    await enterEditMode();
+    assert.equal(await readAnswer(), expected);
     console.log(engine, width, "typing after resize, save and reload verified");
 
     const note = await page.evaluate(async () => {
@@ -261,6 +343,8 @@ async function exercise(width, height, touch) {
       } })).id;
     });
     await page.goto(server.origin + "/notes?id=" + encodeURIComponent(note));
+    const readingBtn = page.locator('button[data-note-mode="reading"]:visible');
+    if (await readingBtn.count()) await press(readingBtn.first());
     const block = page.locator(".note-card");
     await press(button(block, "Edit"));
     const inlineAnswer = block.locator("[contenteditable=true]").nth(1);

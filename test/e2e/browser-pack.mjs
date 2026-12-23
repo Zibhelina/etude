@@ -67,7 +67,7 @@ async function transfer(width, height, touch) {
     await activate(page.getByRole("tab", { name: "Manage" }));
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      activate(page.getByRole("link", { name: "Download", exact: true })),
+      activate(page.getByRole("link", { name: /^(Download|Export as a pack)$/ })),
     ]);
     const name = download.suggestedFilename();
     assert.ok(name.endsWith(".pack.json"), name);
@@ -81,7 +81,7 @@ async function transfer(width, height, touch) {
   assert.deepEqual(pack.items.map((i) => i.id).sort(), ["qa-card-0", "qa-card-1", "qa-card-2", "qa-card-3"]);
   await visit(async (page) => {
     await page.goto(server.origin + "/?library=1");
-    const pick = page.getByRole("button", { name: /^Import( file)?$/ }).first();
+    const pick = page.getByRole("button", { name: /^Import( file| from Anki)?$/ }).first();
     await pick.waitFor();
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), activate(pick)]);
     await chooser.setFiles(file);
@@ -112,14 +112,16 @@ async function transfer(width, height, touch) {
     const subnav = page.locator("[data-flashcards-subnav] [data-flashcards-subpage]:visible");
     if (width === 390) assert.equal(await subnav.count(), 3);
     await activate(row);
-    const img = page.frameLocator("iframe:visible").first().locator("img").first();
+    const img = width === 390
+      ? page.locator("#browse-inspector .pdr-fc-q img:visible").first()
+      : page.frameLocator("iframe:visible").first().locator("img").first();
     await img.waitFor({ state: "attached" });
     await img.evaluate((el) => el.decode());
     assert.deepEqual(await img.evaluate((el) => [el.naturalWidth, el.naturalHeight]), [200, 120]);
     if (out) await page.screenshot({ path: resolve(out, width + "-media.png") });
     if (width === 390) {
       assert.equal(await subnav.count(), 0);
-      await activate(page.locator("#browse-inspector").getByRole("button", { name: "Back to list", exact: true }));
+      await activate(page.locator("#browse-inspector").locator('[data-phone-back], button:has-text("Back to list")').first());
       await subnav.first().waitFor();
       assert.equal(await subnav.count(), 3);
     }

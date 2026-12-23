@@ -25,6 +25,10 @@ await runProfiles("closing", async ({ page, site, width, out, touch, record }) =
       const editBtn = page.locator(".pdr-fc-edit-btn");
       await editBtn.waitFor();
       await press(editBtn);
+    } else {
+      const editBtn = page.locator('#browse-inspector .bu-seg button:has-text("Edit")');
+      await editBtn.waitFor();
+      if (await editBtn.getAttribute("aria-pressed") !== "true") await press(editBtn);
     }
     await answer.waitFor();
   };

@@ -362,6 +362,17 @@ function DeckCards({ deck, deckNodes, hasChildren, active, created, onAdd, onCha
   const [sorting, setSorting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!phone || !selected || !editing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      e.preventDefault();
+      requestExit(() => setEditing(false));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phone, selected, editing, requestExit]);
   const scoped = [`deck:"${deck}"`, query.trim() && `(${query.trim()})`, ...terms].filter(Boolean).join(" ");
   const runSeq = useRef(0);
   const run = useCallback(async (targetCount = CARDS_PAGE) => {
@@ -503,10 +514,10 @@ function DeckCards({ deck, deckNodes, hasChildren, active, created, onAdd, onCha
       decks={decks}
       deckNodes={deckNodes}
       tags={tags}
-      onSaved={() => {
+      onSaved={(stillDirty) => {
         if (!selected) return;
         changed();
-        if (phone) { setEditing(false); setRevision((n) => n + 1); }
+        if (phone && !stillDirty) { setEditing(false); setRevision((n) => n + 1); }
       }}
       onDeleted={() => {
         if (!selected) return;

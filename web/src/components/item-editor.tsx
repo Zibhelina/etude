@@ -452,24 +452,24 @@ export function ItemEditor({ ref, id, decks, deckNodes, tags, onSaved, onDeleted
   const archive = action(async () => {
     await api.bulkItems(item.archived ? "unarchive" : "archive", [item.id]);
     await load(item);
-    onSaved();
+    onSaved(true);
     toast(item.archived ? t("editor.item.unarchivedToast") : t("editor.item.archivedToast"), {
-      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkItems(item.archived ? "archive" : "unarchive", [item.id]); await load(item); onSaved(); }) },
+      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkItems(item.archived ? "archive" : "unarchive", [item.id]); await load(item); onSaved(true); }) },
     });
   });
   const suspend = action(async () => {
     const ids = item.cards.filter((c) => Boolean(c.suspended) === allSuspended).map((c) => c.id);
     await api.bulkCards(allSuspended ? "unsuspend" : "suspend", ids);
     await load(item);
-    onSaved();
+    onSaved(true);
     toast(allSuspended ? t("editor.item.unsuspendedToast") : t("editor.item.suspendedToast"), {
-      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkCards(allSuspended ? "suspend" : "unsuspend", ids); await load(item); onSaved(); }) },
+      action: { label: t("editor.common.undo"), onClick: action(async () => { await api.bulkCards(allSuspended ? "suspend" : "unsuspend", ids); await load(item); onSaved(true); }) },
     });
   });
   const forget = action(async () => {
     await api.bulkCards("reset", item.cards.map((c) => c.id));
     await load(item);
-    onSaved();
+    onSaved(true);
     toast(t("editor.item.resetToast"));
   });
   const duplicate = action(async () => {

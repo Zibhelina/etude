@@ -41,6 +41,7 @@ Etude (v{{VERSION}}) is a **simple, intuitive, gamified, free, open-source (AGPL
 
 :::cards
 - [Etude Sync & End-to-End Encryption](sync) — Keep desktop, web, and phone in step with AES-256-GCM + Argon2id Sync, free self-hosting, or shared folders.
+- [Self-Hosting Etude Sync](self-hosting) — Run your own AGPL-3.0 etude-cloud server with Docker Compose, Tailscale, Synology NAS, or file-based sign-in codes (no SMTP required).
 - [Sharing Notes & Decks](sharing) — Collaborate on Notebook folders and pages via encrypted shared spaces with live presence, or share decks via packs and Market.
 - [Etude Market & Publishing](market) — Browse, preview, install, and publish decks, interactive courses, custom card types, plugins, and themes.
 :::

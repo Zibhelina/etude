@@ -1,6 +1,6 @@
 # Etude Sync
 
-Sync keeps a local collection on every device. Work offline, then exchange encrypted events through a shared folder or etude-cloud. The CLI reference lists the `sync` commands. Settings → Sync uses the same core and API in Node and the browser worker.
+Sync keeps a local collection on every device. Work offline, then exchange encrypted events through a shared folder or [etude-cloud](https://github.com/Zibhelina/etude-cloud-public) (see [docs/self-hosting.md](self-hosting.md) to self-host). The CLI reference lists the `sync` commands. Settings → Sync uses the same core and API in Node and the browser worker.
 
 ## Local log and identities
 

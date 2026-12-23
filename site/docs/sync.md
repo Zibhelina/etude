@@ -116,7 +116,7 @@ etude sync off                               # sign out & remove local Sync key
 
 You never have to pay for Sync if you prefer to run your own infrastructure:
 
-- **Self-hosted `etude-cloud` (AGPL-3.0):** Run the open-source Sync server on your own machine or VPS with no storage limits beyond your disk. Point Etude at it via **Settings → Account → Server**, `etude account server https://sync.example.com`, `etude sync setup --server https://sync.example.com`, or the `ETUDE_CLOUD_URL` environment variable (a saved server choice takes precedence over the env var). HTTPS is required for all non-localhost URLs, and browser clients need their exact origin listed in the server's `ETUDE_CLOUD_ORIGINS`.
+- **Self-hosted `etude-cloud` (AGPL-3.0):** Run the open-source Sync server from [Zibhelina/etude-cloud-public](https://github.com/Zibhelina/etude-cloud-public) on your own machine, NAS, or VPS with no storage limits beyond your disk — including Docker Compose, Tailscale, and file-based verification codes without SMTP. See the full [Self-Hosting Etude Sync guide](self-hosting). Point Etude at it via **Settings → Account → Server**, `etude account server https://sync.example.com`, `etude sync setup --server https://sync.example.com`, or the `ETUDE_CLOUD_URL` environment variable (a saved server choice takes precedence over the env var). HTTPS is required for all non-localhost URLs, and browser/PWA clients need their exact origin (`https://etude.study`) listed in the server's `ETUDE_CLOUD_ORIGINS`.
 - **Accountless shared folder (desktop & CLI):** Sync through any directory mirrored by Syncthing, Dropbox, iCloud Drive, or a NAS—no account and no server required:
 
 ```bash
@@ -129,6 +129,7 @@ The folder stores `keys.json`, per-device encrypted event files, and encrypted b
 
 ## Related docs
 
+- [Self-Hosting Etude Sync](self-hosting) — Docker Compose, Tailscale, Synology NAS, file-based verification codes, and connecting desktop + mobile PWAs
 - [Sharing Notes & Decks](sharing) — E2E-encrypted collaborative spaces, JSON packs, and Market publishing
 - [Security, Privacy & Data Flow](security) — full network matrix and cryptographic trust model
 - [Local HTTP API & Embeds](http-api) — `/api/sync/*` and `/api/account/*` endpoints

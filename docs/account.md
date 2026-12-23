@@ -2,7 +2,7 @@
 
 The account is optional. Etude works fully offline without one. An account gives three things: Etude Sync (encrypted sync between devices, with monthly Etude AI credits — Basic US$5/month or US$40/year with 2 GB and 5,000 credits, Plus US$10/month or US$80/year with 20 GB and 20,000 credits, Max US$20/month or US$160/year with 100 GB and 60,000 credits, plus optional prepaid AI credit packs `pack_10k` and `pack_50k`; prices on the website, the App Store and Google Play show their own), hosted Etude AI grading and Ask chat (default chat model: `meta/muse-ember-1.1`), and buying or selling decks on the paid Market.
 
-The app talks to an etude-cloud server. The default is `https://sync.etude.study`. Change it in Settings → Account → Server, with `etude account server <url>`, or with `$ETUDE_CLOUD_URL` (the saved choice wins). The account token lives in `<ETUDE_HOME>/account.json` (mode 600) and never reaches the web page; the UI goes through `/api/account/*` on the local server, which forwards to the cloud.
+The app talks to an [etude-cloud](https://github.com/Zibhelina/etude-cloud-public) server. The default is `https://sync.etude.study`. Change it in Settings → Account → Server, with `etude account server <url>`, or with `$ETUDE_CLOUD_URL` (the saved choice wins). See [docs/self-hosting.md](self-hosting.md) to run your own server. The account token lives in `<ETUDE_HOME>/account.json` (mode 600) and never reaches the web page; the UI goes through `/api/account/*` on the local server, which forwards to the cloud.
 
 ## Settings → Account
 

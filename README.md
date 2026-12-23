@@ -497,7 +497,7 @@ desktop/      the Electron desktop app around the engine (npm run desktop)
 site/         public website and legal docs (etude.study)
 examples/     showcase.pack.json (built from examples/showcase/), Notes tutorial, sample plugins
 skill/        the agent skill and Notebook/authoring references
-docs/         packs, card types, schedulers, folders, sync, sharing, agents, MCP, plugins, CLI
+docs/         packs, card types, schedulers, folders, sync, self-hosting, sharing, agents, MCP, plugins, CLI
 test/         node:test unit suites and Playwright E2E scripts
 ```
 
@@ -515,7 +515,7 @@ Card, course and plugin code runs in sandboxed iframes with opaque origins and s
 - **Is Etude only for programmers or STEM students?** No. It works out of the box in 18 languages for medicine and anatomy (free unlimited image occlusion + Anki `.apkg` import), languages, law, humanities, music, high school, and university.
 - **What if I get stuck on a feature, want to share feedback, or need help?** Watch our growing library of tutorials on [YouTube (@etudeapp)](https://www.youtube.com/@etudeapp) and [etude.study/tutorials](https://etude.study/tutorials), ask the built-in **Ask Etude** assistant right inside the app, search [etude.study/docs](https://etude.study/docs/), paste a question into ChatGPT/Claude/Gemini (they can read our `llms-full.txt` and `.md` docs directly), or drop into the [Etude Discord](https://discord.gg/zJzT8MQVc) for direct contact with the Etude team and our growing community of learners.
 - **Is Etude safe and trustworthy for long-term study data?** Even more so than closed cloud apps: because Etude is **100% open source (AGPL-3.0)**, all code is publicly auditable, you can always run completely offline or self-host on `localhost` / your own server, and you keep total control over where your SQLite database and plain Markdown files live and move — with zero hidden telemetry and optional end-to-end encrypted Sync.
-- **Is Etude really free and open source?** Yes — **AGPL-3.0**, US$0 forever for the full desktop and offline web app (installable free on iPhone and Android home screens), with unlimited decks, cards, notes, databases, PDFs, canvases, image occlusion, and exam deadlines. Optional paid plans only cover hosted E2E Sync and extra hosted AI credits (self-hosting Sync is free).
+- **Is Etude really free and open source?** Yes — **AGPL-3.0**, US$0 forever for the full desktop and offline web app (installable free on iPhone and Android home screens), with unlimited decks, cards, notes, databases, PDFs, canvases, image occlusion, and exam deadlines. Optional paid plans only cover hosted E2E Sync and extra hosted AI credits — self-hosting Sync is free using [`etude-cloud-public`](https://github.com/Zibhelina/etude-cloud-public) (see [docs/self-hosting.md](docs/self-hosting.md)).
 
 See the full [FAQ](https://etude.study/docs/faq), [current screenshots gallery](https://etude.study/gallery), [video tutorials](https://etude.study/tutorials), [Discord community](https://discord.gg/zJzT8MQVc), and [side-by-side comparisons](https://etude.study/compare).
 

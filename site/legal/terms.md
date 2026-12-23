@@ -85,7 +85,7 @@ In both cases, the underlying model provider's terms apply, and AI output can be
 
 ## 8. Open source and third-party services
 
-The Etude app and the etude-cloud server are open source. You're free to run your own sync server; these terms apply only to the services we run. Links to other sites (GitHub, YouTube, Ko-fi) are governed by those sites' own terms.
+The Etude app and the [etude-cloud](https://github.com/Zibhelina/etude-cloud-public) server are open source (AGPL-3.0). You're free to run your own sync server; these terms apply only to the services we run. Links to other sites (GitHub, YouTube, Ko-fi) are governed by those sites' own terms.
 
 ## 9. Changes and ending the service
 

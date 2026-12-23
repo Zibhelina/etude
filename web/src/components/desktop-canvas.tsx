@@ -40,7 +40,6 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
   const returning = state === "returning";
   const regular = !caughtUp && !returning;
   const total = today.dueTotal;
-  const studySelected = regular && view === "covers" && !!selected;
   const due = (n: number) => t("decks.common.countDue", { n: fmtNumber(n), count: n });
   const cards = (n: number) => t("decks.common.cardsCount", { n: fmtNumber(n), count: n });
   const minutes = "≈ " + t("stats.duration.minutes", { count: today.estimatedMinutes, n: fmtNumber(today.estimatedMinutes) });
@@ -127,16 +126,31 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
     {caughtUp && decks.length > 0 && <p className="dh-tomorrow">{t("home.caughtUp.tomorrowLabel")}</p>}
     {view === "covers" && decks.length > 0 && <div className="dh-covers" data-count={decks.length} data-shape={coverShape}>
       {selected && <span className="dh-aura" aria-hidden="true" style={{ gridColumn: `1 / span ${decks.length}` }}><EtudeImg src={art(selected)} alt="" /></span>}
-      {decks.map(d => <button key={d.id} type="button" className="dh-cover" aria-pressed={selected === d} title={d.name}
-        aria-label={d.name + " · " + due(d.due)}
-        onClick={() => onSelect(d.id)} onDoubleClick={() => onDeck(d)}>
-        <span className="dh-art">
-          <EtudeImg src={art(d)} alt="" draggable={false} />
-          <span className="dh-caption">
-            <small>{cards(d.cards)}</small><b>{d.leaf}</b><strong>{due(d.due)}</strong>
-          </span>
-        </span>
-      </button>)}
+      {decks.map(d => {
+        const isSelected = selected === d;
+        return <div key={d.id} className="dh-cover" data-selected={isSelected || undefined}>
+          <button type="button" className="dh-cover-hit" aria-pressed={isSelected} title={d.name}
+            aria-label={d.name + " · " + due(d.due)}
+            onClick={() => onSelect(d.id)} onDoubleClick={() => onDeck(d)}>
+            <span className="dh-art">
+              <EtudeImg src={art(d)} alt="" draggable={false} />
+              <span className="dh-caption">
+                <small>{cards(d.cards)}</small><b>{d.leaf}</b><strong>{due(d.due)}</strong>
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="dh-cover-play"
+            tabIndex={isSelected ? 0 : -1}
+            aria-label={`${deckAction} · ${d.name}`}
+            title={`${deckAction} · ${d.leaf}`}
+            onClick={() => onDeck(d)}
+          >
+            <Play size={15} fill="currentColor" className="translate-x-px" />
+          </button>
+        </div>;
+      })}
     </div>}
     {view === "list" && decks.length > 0 && <div className="dh-deck-list">
       {decks.map(d => {
@@ -153,18 +167,8 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
       })}
     </div>}
     <div className="dh-study" aria-live="polite">
-      {!regular ? primary : !studySelected ? studyAll
-        : <button type="button" className="dh-pill" aria-keyshortcuts="R" data-study-primary onClick={() => onDeck(selected)}>
-          <Play size={13} fill="currentColor" />
-          <span className="truncate">{t("home.returning.studyDeck") + " " + selected.leaf}</span>
-          <span>· {fmtNumber(selected.due)}</span>
-        </button>}
-      {studySelected && <>
-        <HomeTally news={selected.new} learning={selected.learning} review={selected.review} />
-        {total > selected.due && <button type="button" className="dh-link" onClick={onPrimary}>
-          {t("home.desktop.orStudyAll", { n: fmtNumber(total), count: total })}<ChevronRight size={14} />
-        </button>}
-      </>}
+      {regular ? studyAll : primary}
+      {regular && <HomeTally news={today.dueNew} learning={today.dueLearning} review={today.dueReview} />}
       {recentNote}
       {returning && <span>{t("home.returning.noNew")}</span>}
       {add}

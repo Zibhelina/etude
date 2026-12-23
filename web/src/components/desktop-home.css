@@ -317,11 +317,51 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 .dh-aura { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .dh-aura img { width: 100%; height: 100%; object-fit: cover; filter: blur(34px) saturate(1.25); opacity: .16; }
 .dh-cover {
+  position: relative;
   width: 100%;
   aspect-ratio: 1;
   min-width: 0;
   border-radius: 16px;
   container-type: inline-size;
+}
+.dh-cover-hit {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: inherit;
+}
+.dh-cover-play {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #141414;
+  box-shadow: 0 6px 18px rgb(0 0 0 / .36);
+  opacity: 0;
+  transform: translateY(4px) scale(.92);
+  pointer-events: none;
+  transition: opacity 170ms ease-out, transform 220ms var(--et-spring), background-color 140ms ease;
+}
+.dh-cover[data-selected] .dh-cover-play,
+.dh-cover:focus-within .dh-cover-play {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.dh-cover-play:hover {
+  background: #ececec;
+  transform: scale(1.06);
+}
+.dh-cover-play:active {
+  transform: scale(.96);
 }
 .dh-covers[data-shape="card"] .dh-cover {
   aspect-ratio: 3 / 4;
@@ -369,7 +409,7 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 .dh-cover .dh-caption {
   /* Overscan with the art: at inset 0 an unshaded line of art shows along the rim when the cover is scaled. */
   inset: -1px;
-  padding: 15px 16px;
+  padding: 15px 58px 15px 16px;
   justify-content: flex-end;
   background: linear-gradient(
     to bottom,
@@ -393,10 +433,10 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
 }
 .dh-caption small { position: absolute; top: 12px; inset-inline-start: 15px; font-size: 12.5px; font-weight: 530; }
 .dh-caption strong { margin-top: 2px; font-weight: 560; }
-.dh-cover[aria-pressed="true"] { transform: translateY(-2px); box-shadow: none; }
-.dark .dh-cover[aria-pressed="true"] .dh-art::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .24); }
-.dh-cover[aria-pressed="false"] { opacity: .94; transform: none; }
-.dh-cover[aria-pressed="false"]:is(:hover, :focus-visible) { opacity: 1; transform: translateY(-2px); }
+.dh-cover[data-selected] { transform: translateY(-2px); box-shadow: none; }
+.dark .dh-cover[data-selected] .dh-art::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .24); }
+.dh-cover:not([data-selected]) { opacity: .94; transform: none; }
+.dh-cover:not([data-selected]):is(:hover, :focus-within) { opacity: 1; transform: translateY(-2px); }
 
 .dh-study, .dh-due, .dh-tomorrow, .dh-sum-foot { font-size: 13px; color: var(--home-muted); }
 .dh-tomorrow { margin-bottom: 10px; }

@@ -7134,6 +7134,7 @@
   "home.returning.headlineB": "15枚のウォームアップ",
   "home.returning.body": "{decks}件のデッキで{overdue}件の復習が待っています",
   "home.returning.cta": "ウォームアップを開始",
+  "home.returning.reviewAll": "すべて復習",
   "home.returning.spreadAction": "7日間に分散",
   "home.returning.triageAction": "デッキを選ぶ",
   "home.returning.warmupLabel": "ウォームアップ用デッキ",

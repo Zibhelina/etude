@@ -532,6 +532,10 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => navigate("/study")}>
+            <Play size={15} />{t("home.returning.reviewAll")}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setSpreadOpen(true)}>
             <SlidersHorizontal size={16} />{t("home.returning.spreadAction")}
           </DropdownMenuItem>

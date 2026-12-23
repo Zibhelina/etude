@@ -7134,6 +7134,7 @@
   "home.returning.headlineB": "15장 워밍업",
   "home.returning.body": "{decks}개 덱에 복습 {overdue}개가 기다리고 있어요",
   "home.returning.cta": "워밍업 시작",
+  "home.returning.reviewAll": "모두 복습",
   "home.returning.spreadAction": "7일에 나눠 배분",
   "home.returning.triageAction": "덱 선택",
   "home.returning.warmupLabel": "워밍업 덱",

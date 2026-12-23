@@ -1026,14 +1026,11 @@ function Subdecks({ parent, decks }: { parent: string; decks: DeckNode[] }) {
         const w = studyRemainingCounts(d).total;
         const kids = decks.filter((o) => parentOf(o.name) === d.name).length;
         const note = kids ? t("decks.common.subdecksCount", { count: kids, n: fn(kids) }) : t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) });
-        const ownSkin = skinUrl(d.config?.skin) ? d.config?.skin : null;
         const open = () => navigate(`/deck?name=${enc(d.name)}`);
         return (
           <div key={d.id} className="lib-row dk-row is-child" style={{ "--depth": d.name.split("::").length - depth0 - 1 } as React.CSSProperties}
             onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) open(); }}>
-            {ownSkin ? <span className="dk-thumb"><DeckArt skin={ownSkin} name={d.name} /></span>
-              : hasPicture(d.icon) ? <span className="dk-thumb"><DeckIcon icon={d.icon} size={32} /></span>
-                : null}
+            {hasPicture(d.icon) ? <span className="dk-thumb"><DeckIcon icon={d.icon} size={28} /></span> : null}
             <div className="dk-name"><button onClick={open}>{leafOf(d.name)}</button><small className="max-sm:hidden">{note}</small></div>
             <DeckTally d={d} tracks="repeat(3, minmax(46px, auto))" />
             {!d.archived && d.cards > 0 ? (

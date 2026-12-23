@@ -7134,6 +7134,7 @@
   "home.returning.headlineB": "15 張卡片暖身",
   "home.returning.body": "{decks} 個牌組中有 {overdue} 筆複習等待中",
   "home.returning.cta": "開始暖身",
+  "home.returning.reviewAll": "全部複習",
   "home.returning.spreadAction": "分攤到 7 天",
   "home.returning.triageAction": "選擇牌組",
   "home.returning.warmupLabel": "暖身牌組",

@@ -8199,6 +8199,7 @@
   "home.returning.headlineB": "Розминка на 15 карток",
   "home.returning.body": "{overdue} повторень чекають у {decks} колодах",
   "home.returning.cta": "Почати розминку",
+  "home.returning.reviewAll": "Повторити все",
   "home.returning.spreadAction": "Розподілити на 7 днів",
   "home.returning.triageAction": "Вибрати колоди",
   "home.returning.warmupLabel": "Колоди для розминки",

@@ -7489,6 +7489,7 @@
   "home.returning.headlineB": "15-card warm-up",
   "home.returning.body": "{overdue} reviews waiting across {decks} decks",
   "home.returning.cta": "Start warm-up",
+  "home.returning.reviewAll": "Review all",
   "home.returning.spreadAction": "Spread over 7 days",
   "home.returning.triageAction": "Choose decks",
   "home.returning.warmupLabel": "Warm-up decks",

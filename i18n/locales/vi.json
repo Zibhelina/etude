@@ -7489,6 +7489,7 @@
   "home.returning.headlineB": "Khởi động 15 thẻ",
   "home.returning.body": "{overdue} lượt ôn đang chờ trong {decks} bộ thẻ",
   "home.returning.cta": "Bắt đầu khởi động",
+  "home.returning.reviewAll": "Ôn tập tất cả",
   "home.returning.spreadAction": "Chia đều trong 7 ngày",
   "home.returning.triageAction": "Chọn bộ thẻ",
   "home.returning.warmupLabel": "Bộ thẻ khởi động",

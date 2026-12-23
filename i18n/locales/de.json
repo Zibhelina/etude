@@ -7489,6 +7489,7 @@
   "home.returning.headlineB": "15-Karten-Aufwärmrunde",
   "home.returning.body": "{overdue} fällige Wiederholungen in {decks} Stapeln",
   "home.returning.cta": "Aufwärmrunde starten",
+  "home.returning.reviewAll": "Alle wiederholen",
   "home.returning.spreadAction": "Auf 7 Tage verteilen",
   "home.returning.triageAction": "Stapel auswählen",
   "home.returning.warmupLabel": "Aufwärm-Stapel",

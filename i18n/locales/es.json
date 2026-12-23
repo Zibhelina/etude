@@ -7844,6 +7844,7 @@
   "home.returning.headlineB": "Calentamiento de 15 tarjetas",
   "home.returning.body": "{overdue} repasos pendientes en {decks} mazos",
   "home.returning.cta": "Empezar calentamiento",
+  "home.returning.reviewAll": "Repasar todo",
   "home.returning.spreadAction": "Repartir en 7 días",
   "home.returning.triageAction": "Elegir mazos",
   "home.returning.warmupLabel": "Mazos de calentamiento",

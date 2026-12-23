@@ -8146,6 +8146,7 @@
   "home.returning.headlineB": "Aquecimento de 15 cards",
   "home.returning.body": "{overdue} revisões pendentes em {decks} baralhos",
   "home.returning.cta": "Começar aquecimento",
+  "home.returning.reviewAll": "Revisar tudo",
   "home.returning.spreadAction": "Distribuir em 7 dias",
   "home.returning.triageAction": "Escolher baralhos",
   "home.returning.warmupLabel": "Baralhos do aquecimento",

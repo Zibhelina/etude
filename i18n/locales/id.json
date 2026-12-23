@@ -7134,6 +7134,7 @@
   "home.returning.headlineB": "Pemanasan 15 kartu",
   "home.returning.body": "{overdue} tinjauan menunggu di {decks} dek",
   "home.returning.cta": "Mulai pemanasan",
+  "home.returning.reviewAll": "Ulas semua",
   "home.returning.spreadAction": "Sebar selama 7 hari",
   "home.returning.triageAction": "Pilih dek",
   "home.returning.warmupLabel": "Dek pemanasan",

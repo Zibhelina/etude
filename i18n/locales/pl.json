@@ -8199,6 +8199,7 @@
   "home.returning.headlineB": "Rozgrzewka na 15 kart",
   "home.returning.body": "{overdue} powtórek czeka w {decks} taliach",
   "home.returning.cta": "Zacznij rozgrzewkę",
+  "home.returning.reviewAll": "Powtórz wszystko",
   "home.returning.spreadAction": "Rozłóż na 7 dni",
   "home.returning.triageAction": "Wybierz talie",
   "home.returning.warmupLabel": "Talie na rozgrzewkę",

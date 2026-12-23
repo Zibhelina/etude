@@ -7489,6 +7489,7 @@
   "home.returning.headlineB": "15 kartlık ısınma",
   "home.returning.body": "{decks} destede {overdue} tekrar bekliyor",
   "home.returning.cta": "Isınmayı başlat",
+  "home.returning.reviewAll": "Tümünü gözden geçir",
   "home.returning.spreadAction": "7 güne yay",
   "home.returning.triageAction": "Desteleri seç",
   "home.returning.warmupLabel": "Isınma desteleri",

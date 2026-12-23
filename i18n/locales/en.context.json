@@ -30790,6 +30790,10 @@
     "description": "Primary CTA for returning state",
     "kind": "button"
   },
+  "home.returning.reviewAll": {
+    "description": "Action in the returning warm-up dropdown menu to review all due cards across decks without the 15-card warm-up limit.",
+    "kind": "button"
+  },
   "home.returning.spreadAction": {
     "description": "Secondary action to non-destructively spread overdue backlog over 7 days",
     "kind": "button"

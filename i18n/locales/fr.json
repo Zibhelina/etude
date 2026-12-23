@@ -7844,6 +7844,7 @@
   "home.returning.headlineB": "Échauffement de 15 cartes",
   "home.returning.body": "{overdue} révisions en attente dans {decks} paquets",
   "home.returning.cta": "Démarrer l’échauffement",
+  "home.returning.reviewAll": "Tout réviser",
   "home.returning.spreadAction": "Étaler sur 7 jours",
   "home.returning.triageAction": "Choisir des paquets",
   "home.returning.warmupLabel": "Paquets d’échauffement",
@@ -7968,9 +7969,9 @@
   "home.desktop.warmUp": "S’échauffer",
   "home.desktop.noNotes": "Aucune note pour le moment",
   "home.desktop.blocks": {
-    "one": "Blocs terminés\u00a0: {done} sur {total}",
-    "many": "Blocs terminés\u00a0: {done} sur {total}",
-    "other": "Blocs terminés\u00a0: {done} sur {total}"
+    "one": "Blocs terminés : {done} sur {total}",
+    "many": "Blocs terminés : {done} sur {total}",
+    "other": "Blocs terminés : {done} sur {total}"
   },
   "home.desktop.orStudyAll": {
     "zero": "ou réviser les {n} cartes prévues",

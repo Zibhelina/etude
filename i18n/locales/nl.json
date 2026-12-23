@@ -7489,6 +7489,7 @@
   "home.returning.headlineB": "Warming-up van 15 kaarten",
   "home.returning.body": "{overdue} wachtende herhalingen in {decks} sets",
   "home.returning.cta": "Warming-up starten",
+  "home.returning.reviewAll": "Alles herhalen",
   "home.returning.spreadAction": "Verdelen over 7 dagen",
   "home.returning.triageAction": "Sets kiezen",
   "home.returning.warmupLabel": "Warming-upsets",

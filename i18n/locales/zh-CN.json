@@ -7134,6 +7134,7 @@
   "home.returning.headlineB": "15 张卡片热身",
   "home.returning.body": "{decks} 个牌组中共有 {overdue} 条待复习",
   "home.returning.cta": "开始热身",
+  "home.returning.reviewAll": "全部复习",
   "home.returning.spreadAction": "分摊到 7 天",
   "home.returning.triageAction": "选择牌组",
   "home.returning.warmupLabel": "热身牌组",

@@ -7489,6 +7489,7 @@
   "home.returning.headlineB": "15 कार्ड का वॉर्म-अप",
   "home.returning.body": "{decks} डेक में {overdue} समीक्षाएँ बाकी हैं",
   "home.returning.cta": "वॉर्म-अप शुरू करें",
+  "home.returning.reviewAll": "सभी दोहराएं",
   "home.returning.spreadAction": "7 दिनों में बाँटें",
   "home.returning.triageAction": "डेक चुनें",
   "home.returning.warmupLabel": "वॉर्म-अप डेक",

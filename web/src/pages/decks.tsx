@@ -14,7 +14,7 @@ import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from 
 import { usePhone } from "@/lib/phone";
 import { PhoneDecks } from "@/components/phone-decks";
 import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
-import { ChangeIconDialog, DeckBadge, DeckIcon } from "@/components/deck-icon";
+import { ChangeIconDialog, DeckIcon } from "@/components/deck-icon";
 import { StreakCelebration, useMilestone } from "@/components/library-session";
 import { ArchivePage } from "@/pages/archive";
 import { DeckArt, DeckTally, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
@@ -22,7 +22,6 @@ import { useI18n } from "@/lib/i18n";
 import { useDeckWindow, WindowedDeck } from "./decks-window";
 import { FlashcardsDesktopNav } from "@/components/flashcards-subpages";
 import { studyRemainingCounts } from "@/lib/study-counts";
-import { skinUrl } from "@/lib/deck-skins";
 import { useDeckCoverShape } from "@/lib/deck-cover-shape";
 import "./decks-ui.css";
 
@@ -551,7 +550,7 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
                     ) : <span className="dk-chevron" aria-hidden />)}
                     {near
                       ? <DeckThumb d={d} />
-                      : (!d.displayDepth || skinUrl(d.config?.skin) || (d.icon && d.icon !== "none")) && <span className="dk-thumb" />}
+                      : (d.icon && d.icon !== "none") && <span className="dk-thumb" />}
                     <div className="dk-name">
                       <button data-deck-name onClick={() => navigate(`/deck?name=${enc(d.name)}`)}>{sub ? name : d.name}</button>
                       {near && note && <small className="max-sm:hidden">{note}</small>}
@@ -631,14 +630,10 @@ function findLabel(t: ReturnType<typeof useI18n>["t"]) {
   return t("decks.list.findDeckTitle", { shortcut: "\0" }).replace(/\s*[(（]\0[)）]/, "");
 }
 
-/** A row's picture: its own cover, else its own icon, else today's rings for top-level decks; subdecks stay clean with no inherited cover unless the user sets one. */
+/** List view stays coverless for clean scanning; only an explicit custom deck icon is shown. */
 function DeckThumb({ d }: { d: DeckNode & { displayDepth: number } }) {
-  const own = d.config?.skin;
-  if (skinUrl(own)) return <span className="dk-thumb"><DeckArt skin={own} name={d.name} /></span>;
-  if (d.icon === "none") return null;
-  if (d.icon) return <span className="dk-thumb"><DeckIcon icon={d.icon} size={32} /></span>;
-  if (!d.displayDepth) return <span className="dk-thumb rounded-full"><DeckBadge icon={d.icon} d={d} size={32} /></span>;
-  return null;
+  if (!d.icon || d.icon === "none") return null;
+  return <span className="dk-thumb"><DeckIcon icon={d.icon} size={28} /></span>;
 }
 
 function DeckCover({ d, subdecks, stats }: { d: DeckNode; subdecks: number; stats: LibraryStats | Stats | null }) {

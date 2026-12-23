@@ -7844,6 +7844,7 @@
   "home.returning.headlineB": "Riscaldamento da 15 carte",
   "home.returning.body": "{overdue} ripassi in attesa in {decks} mazzi",
   "home.returning.cta": "Inizia riscaldamento",
+  "home.returning.reviewAll": "Ripassa tutto",
   "home.returning.spreadAction": "Distribuisci su 7 giorni",
   "home.returning.triageAction": "Scegli mazzi",
   "home.returning.warmupLabel": "Mazzi di riscaldamento",

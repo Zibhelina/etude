@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.10.0
+
+- **Desktop UI overhaul:** Reworked **Home**, **Study**, **Decks**, **Deck Detail**, **Browse**, **Stats**, **Market**, **Notebook Start**, and **Settings** around a calm pure-neutral design system (`Midnight` / `Snow` defaults plus opt-in `Paper` and `High contrast` themes), unified pixel-locked 4-tab Flashcards navigation (`Decks`, `Browse`, `Stats`, `Card types`), persisted `Square | Card` deck cover shapes, floating play action on the highlighted Home deck alongside `Warm up` + `Review all`, a Mobile-inspired Deck Detail Card Stack hero (`Card | Split` and `1:1 | 3:4`), coverless Decks and subdecks lists, split `Preview | Edit` card inspection in Browse, a reworked Notebook Start page with root folders/files, 3-mode Folder Explorer with Quick Peek, and circular Back navigation, a traditional rectangular right-click menu, Market ratings & details, and calm Veil sweep skeletons.
+- **Mobile UI rework & editorial deck skins:** Shipped the full phone UI overhaul across Home, Decks, Deck Detail, Browse, Card Inspector/Editor, Study, Stats, Notebook, Calendar, Market, and Settings, paired with editorial deck skins, pure-neutral themes (`Obsidian`, `Snow`, `Cotton Paper`, `OLED`), and 18-locale localization.
+- **Website overhaul, offline PWA & stability:** Refreshed `etude.study` with illustrated Japanese editorial print artwork, pure-neutral + Paper theme switching, and updated Desktop Studio showcases; added offline service-worker precaching for the new desktop chunks and backdrop assets; scoped the seasonal Winter Greeting strictly to calm launches; and tightened cross-browser and desktop packaging checks.
+
 ## 3.9.7
 
 - **Notebook Databases — Chart, Form & Feed views:** Added **Chart** (Column, Bar, Line, Donut, and Number KPI with drilldown and SVG/PNG export including titles and legends), **Form** (Edit and Fill modes with conditional field visibility and validation), and **Feed** views alongside polished Table (multi-column freeze, multi-sort badges, bulk edit), Board (collapsed rails, colored columns), Calendar (week view and event drag), and Timeline (SVG dependency arrows with auto-shift and viewport-tracking header) views.

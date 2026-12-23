@@ -100,6 +100,9 @@ async function launch(again: boolean) {
     await sidebar.getByRole("button", { name: "Decks", exact: true }).click();
     await page.locator('[data-flashcards-subpages] [data-flashcards-subpage="/browse"]').click();
     await page.locator('[data-item-row][data-id="qa-desktop"]').click();
+    const editBtn = page.locator('#browse-inspector .bu-seg').getByRole("button", { name: "Edit", exact: true });
+    await editBtn.waitFor();
+    if (await editBtn.getAttribute("aria-pressed") !== "true") await editBtn.click();
     const editor = page.locator(".item-inspector:visible");
     const answer = editor.locator("[contenteditable=true]:visible").nth(1);
     assert.equal(await answer.innerText(), again ? draft : "Original");

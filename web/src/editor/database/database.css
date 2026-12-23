@@ -2140,7 +2140,7 @@ html:not(.dark) .db-tile {
 [data-device=phone] .db-ui .db-tabs-compact > button { min-height: var(--touch); max-width: 100%; }
 [data-device=phone] .db-ui :is(input:not([type=checkbox]), select, textarea) { font-size: max(16px, 1em); }
 [data-device=phone] .db-ui input.db-page-title { font-size: 22px !important; }
-[data-device=phone] .db-ui input.db-name { font-size: 28px !important; font-weight: 640; letter-spacing: -0.035em; }
+[data-device=phone] .db-ui input.db-name { font-size: 22px !important; font-weight: 640; letter-spacing: -0.03em; }
 [data-device=phone] .db-ui .db-feed-compose input.db-name { font-size: 16px !important; font-weight: 480; letter-spacing: -0.012em; }
 [data-device=phone] .db-ui.db-inline .db-heading input.db-name { font-size: 20px !important; }
 [data-device=phone] .db-ui .db-value a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; }

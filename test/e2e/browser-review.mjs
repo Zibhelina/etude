@@ -47,8 +47,9 @@ async function review(width, height, touch) {
                 if (String(url).startsWith("/frame/")) await gate;
                 return fetch(url, init);
               };
+              history.pushState(null, "", "/study?deck=My+cards");
+              window.dispatchEvent(new PopStateEvent("popstate"));
             });
-            await page.goto(server.origin + "/study?deck=My+cards");
           } else {
             for (const [field, value] of [["front", question], ["back", "Doze"]]) {
               await activate(page.locator(`.cc-inline [data-field=${field}] [contenteditable=true]`).first());

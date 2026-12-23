@@ -81,7 +81,10 @@ if (ann) {
   });
 }
 
-// Live Light / Dark theme toggle with real-time card iframe sync
+// Obsidian / Snow / Cotton Paper themes with real-time card iframe sync
+const THEME_META = { dark: "#141414", light: "#ffffff", paper: "#f6f2e9" };
+const THEME_CYCLE = { dark: "light", light: "paper", paper: "dark" };
+const currentTheme = () => Object.hasOwn(THEME_META, document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : "light";
 const THEME_VARS = ["--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground", "--muted", "--muted-foreground", "--secondary", "--secondary-foreground", "--border", "--input", "--primary", "--primary-foreground", "--accent", "--accent-foreground", "--ring", "--destructive", "--success", "--warning", "--danger", "--highlight", "--again", "--hard", "--good", "--easy", "--new", "--learn", "--review", "--radius", "--font-sans", "--font-mono"];
 const liveFrames = new Set();
 
@@ -90,8 +93,8 @@ function theme(seamless = false) {
   const vars = {};
   for (const v of THEME_VARS) { const val = cs.getPropertyValue(v).trim(); if (val) vars[v] = val; }
   if (seamless && vars["--background"]) vars["--card"] = vars["--background"];
-  const scheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  return { scheme, vars };
+  // Card frames only know two schemes; paper is a light one with its own variables.
+  return { scheme: currentTheme() === "dark" ? "dark" : "light", vars };
 }
 
 function broadcastTheme() {
@@ -101,25 +104,52 @@ function broadcastTheme() {
   }
 }
 
+// Fill in a Paper option where the markup only has Light and Dark, and give the footer its own switcher.
+function mountThemeControls() {
+  const names = PT ? { light: "Claro", paper: "Papel", dark: "Escuro" } : { light: "Light", paper: "Paper", dark: "Dark" };
+  const button = (id) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.themeSet = id;
+    b.textContent = names[id];
+    return b;
+  };
+  const fine = $(".footer .fine");
+  if (fine && !$(".footer [data-theme-set]")) {
+    const seg = document.createElement("span");
+    seg.className = "footer-theme-seg";
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", PT ? "Tema de cores" : "Color theme");
+    seg.append(button("light"), button("paper"), button("dark"));
+    const langs = $(".footer-langs", fine);
+    if (langs) langs.after(seg); else fine.prepend(seg);
+  }
+  for (const dark of $$('.nav-seg [data-theme-set="dark"]')) {
+    const seg = dark.parentElement;
+    if (!$('[data-theme-set="paper"]', seg)) dark.before(button("paper"));
+    seg.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+  }
+}
+
 function syncThemeControls() {
-  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const cur = currentTheme();
   $$("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === cur)));
 }
 
 let navLogoFold = null;
+let themeTransition = null;
 function commitTheme(next) {
   document.documentElement.dataset.theme = next;
   const meta = $("#meta-theme");
-  if (meta) meta.content = next === "dark" ? "#0d0e10" : "#ffffff";
+  if (meta) meta.content = THEME_META[next];
   try { localStorage.setItem("etude.site.theme", next); } catch {}
   syncThemeControls();
   broadcastTheme();
-  navLogoFold?.setTheme(next === "light" ? "light" : "dark");
+  navLogoFold?.setTheme(next === "dark" ? "dark" : "light");
 }
 
 function applyTheme(next, triggerEl = null, ev = null) {
-  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  if (next === cur) return;
+  if (!Object.hasOwn(THEME_META, next) || next === currentTheme()) return;
 
   const btn = $("[data-theme-toggle]");
   if (btn) {
@@ -151,14 +181,16 @@ function applyTheme(next, triggerEl = null, ev = null) {
       commitTheme(next);
       void document.documentElement.offsetWidth;
     });
+    themeTransition = vt;
     vt.ready.then(() => {
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
         { duration: 540, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
       );
     }).catch(() => {});
+    // A quick second click skips this transition; only the newest one may drop the class.
     vt.finished.finally(() => {
-      document.documentElement.classList.remove("theme-vt");
+      if (themeTransition === vt) document.documentElement.classList.remove("theme-vt");
     });
     return;
   }
@@ -168,14 +200,24 @@ function applyTheme(next, triggerEl = null, ev = null) {
   setTimeout(() => document.documentElement.classList.remove("theme-fading"), 360);
 }
 
+// The inline head script may predate a theme, so restore the saved choice here too.
+try {
+  const saved = localStorage.getItem("etude.site.theme");
+  if (Object.hasOwn(THEME_META, saved) && saved !== document.documentElement.dataset.theme) document.documentElement.dataset.theme = saved;
+} catch {}
+{
+  const meta = $("#meta-theme");
+  if (meta) meta.content = THEME_META[currentTheme()];
+}
+mountThemeControls();
 syncThemeControls();
 
 $("[data-theme-toggle]")?.addEventListener("click", (e) => {
-  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", e.currentTarget, e);
+  applyTheme(THEME_CYCLE[currentTheme()], e.currentTarget, e);
 });
 
 $$("[data-theme-set]").forEach((b) => {
-  b.addEventListener("click", (e) => applyTheme(b.dataset.themeSet === "dark" ? "dark" : "light", e.currentTarget, e));
+  b.addEventListener("click", (e) => applyTheme(b.dataset.themeSet, e.currentTarget, e));
 });
 
 // Mobile glass navigation drawer (slide-down sheet with ESC, backdrop click, focus trap, inert, scroll lock, resize cleanup)
@@ -480,7 +522,7 @@ function createCardRunner(box) {
     $("[aria-selected=true]", chips).focus({ preventScroll: true });
   });
   const shortcut = $("kbd", checkBtn);
-  if (!/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.textContent = "Ctrl ↵";
+  if (shortcut && !/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.textContent = "Ctrl ↵";
   const post = msg => cur?.frame?.contentWindow?.postMessage({ etude: 1, ...msg }, "*");
 
   function shortcutCheck() {
@@ -1135,6 +1177,37 @@ function initPractice(gallery) {
     languages: ["The kanji for water", "Write the character in four strokes."],
     chess: ["Smothered mate", "Find the move that ends the game."],
   };
+  const PLATES = PT
+    ? { math: "Matemática", music: "Música", maps: "Mapas e ciências", code: "Código", languages: "Idiomas", chess: "Xadrez" }
+    : { math: "Mathematics", music: "Music", maps: "Maps & Science", code: "Code", languages: "Languages", chess: "Chess" };
+  let plateIndex = $(".mdisc-plate-index", plate);
+  if (!plateIndex) {
+    plateIndex = document.createElement("span");
+    plateIndex.className = "mdisc-plate-index";
+    wash.after(plateIndex);
+  }
+  plateIndex.setAttribute("aria-hidden", "true");
+
+  const printUrl = (sub) => `${SITE_ROOT}assets/art/gallery-${({ maps: "med", languages: "lang" })[sub] ?? sub}.webp`;
+  let printRequest = 0;
+  async function loadPrint(sub) {
+    const img = new Image();
+    img.alt = "";
+    img.src = printUrl(sub);
+    await img.decode();
+    return img;
+  }
+  // The old print stays up until the next one has decoded, and for good if it never loads.
+  async function showPrint(sub, animate) {
+    const request = ++printRequest;
+    const img = await loadPrint(sub).catch(() => null);
+    if (!img || request !== printRequest) return;
+    if (!animate || live || !wash.childElementCount) { wash.replaceChildren(img); return; }
+    wash.append(img);
+    await img.animate([{ opacity: 0, scale: 1.018 }, { opacity: 1, scale: 1 }], { duration: 520, easing: "cubic-bezier(.22,1,.36,1)" }).finished;
+    while (img.previousElementSibling) img.previousElementSibling.remove();
+  }
+
   const pieces = { h8: "king", g8: "rook", g7: "pawn", h7: "pawn", g5: "knight" };
   const prints = {
     math: tex(String.raw`A=\begin{bmatrix}0&-1\\1&0\end{bmatrix}`),
@@ -1200,18 +1273,8 @@ function initPractice(gallery) {
     if (titleEl) titleEl.textContent = prompts[sub][0];
     if (promptEl) promptEl.textContent = prompts[sub][1];
     paper.innerHTML = `<span class="mdisc-face" aria-hidden="true">${prints[sub]}</span>`;
-    const img = new Image();
-    img.alt = "";
-    img.src = `${SITE_ROOT}assets/art/gallery-${({ maps: "med", languages: "lang" })[sub] ?? sub}.webp`;
-    img.onload = () => {
-      if (active !== sub) return;
-      wash.append(img);
-      if (animate && !live) {
-        img.animate([{ opacity: 0 }, { opacity: 1 }], 370).finished.then(() => {
-          while (img.previousElementSibling) img.previousElementSibling.remove();
-        });
-      } else wash.replaceChildren(img);
-    };
+    plateIndex.textContent = `${PT ? "Prancha" : "Plate"} ${String(Object.keys(PLATES).indexOf(sub) + 1).padStart(2, "0")} · ${PLATES[sub]}`;
+    showPrint(sub, animate);
     if (live) {
       runner.openSubject(sub, name);
       if (stage.getBoundingClientRect().top > innerHeight / 2) {
@@ -1223,6 +1286,7 @@ function initPractice(gallery) {
       if (!live) {
         $(".mdisc-face", paper)?.animate([{ opacity: 0, transform: "translateY(7px)" }, { opacity: 1, transform: "none" }], 320);
         $(".mdisc-caption", cover)?.animate([{ opacity: 0 }, { opacity: 1 }], 320);
+        plateIndex.animate([{ opacity: 0 }, { opacity: 1 }], 320);
       }
     }
   }
@@ -1273,7 +1337,7 @@ function initPractice(gallery) {
         { transform: turn(-dx * 0.32, -dy * 0.32, 90, 0, midStageScale), opacity: 0, offset: .5 },
         { transform: turn(-dx * 0.6, -dy * 0.6, 180, 0, midStageScale * 0.85), opacity: 0 },
       ], timing);
-      const fade = [wash, $(".mdisc-caption", cover)].filter(Boolean).map(el => el.animate(open ? [
+      const fade = [wash, plateIndex, $(".mdisc-caption", cover)].filter(Boolean).map(el => el.animate(open ? [
         { opacity: 1 }, { opacity: 0, offset: .55 }, { opacity: 0 },
       ] : [
         { opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1 },
@@ -1314,7 +1378,10 @@ function initPractice(gallery) {
     const focus = live ? $("[aria-selected=true]", stage) : trigger;
     (focus?.isConnected ? focus : plate).focus({ preventScroll: true });
   }
-  picks.forEach(pick => pick.addEventListener("click", () => select(pick)));
+  picks.forEach(pick => {
+    pick.addEventListener("click", () => select(pick));
+    for (const type of ["pointerenter", "focus"]) pick.addEventListener(type, () => loadPrint(pick.dataset.discPick).catch(() => {}), { passive: true });
+  });
   select(picks[0]);
   if (reduced) $(".mdisc-market-link", gallery).addEventListener("click", e => {
     e.preventDefault();
@@ -2070,8 +2137,8 @@ $$("[data-yt-embed]").forEach((box) => {
   }
 }
 
-// Dynamic transparent navbar at the top over the crane hero (zero separator; switches to frosted bar on scroll)
-// On the hero screen only "etude" shows; scrolling down opens the folding origami crane logo beside it.
+// The nav stays transparent (and its Download button tucked away) while the hero is prominently in view, then turns
+// into the solid bar as the page moves on. Leaving the hero also opens the folding origami crane logo beside "etude".
 {
   const navEl = $("#nav");
   const heroArt = $(".hero-art");
@@ -2083,33 +2150,36 @@ $$("[data-yt-embed]").forEach((box) => {
         mode: "intro",
         size: 27,
         speed: 1.35,
-        theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
+        theme: currentTheme() === "dark" ? "dark" : "light",
         autoplay: false,
         respectReducedMotion: true,
       });
       if (reduced) navLogoFold.seek(1);
     }
     let navRaf = 0;
-    let wasAtTop = null;
+    let overArt = null;
     let resetTimer = 0;
     const syncNavOverArt = () => {
       navRaf = 0;
-      const atTop = window.scrollY < 24;
-      navEl.classList.toggle("nav-over-art", atTop);
-      if (navLogoFold && atTop !== wasAtTop) {
-        wasAtTop = atTop;
-        if (resetTimer) { clearTimeout(resetTimer); resetTimer = 0; }
-        if (atTop) {
-          navLogoFold.pause();
-          resetTimer = setTimeout(() => {
-            resetTimer = 0;
-            if (wasAtTop && !reduced) navLogoFold.seek(0);
-          }, 320);
-        } else if (reduced) {
-          navLogoFold.seek(1);
-        } else {
-          navLogoFold.replay();
-        }
+      const box = heroArt.getBoundingClientRect();
+      const passed = -box.top / Math.max(1, box.height);
+      // Separate enter and leave points, so resting on the boundary can't flicker.
+      const next = passed < (overArt === false ? 0.54 : 0.6) && box.bottom > navEl.offsetHeight + 24;
+      if (next === overArt) return;
+      overArt = next;
+      navEl.classList.toggle("nav-over-art", overArt);
+      if (!navLogoFold) return;
+      if (resetTimer) { clearTimeout(resetTimer); resetTimer = 0; }
+      if (overArt) {
+        navLogoFold.pause();
+        resetTimer = setTimeout(() => {
+          resetTimer = 0;
+          if (overArt && !reduced) navLogoFold.seek(0);
+        }, 320);
+      } else if (reduced) {
+        navLogoFold.seek(1);
+      } else {
+        navLogoFold.replay();
       }
     };
     const scheduleNavSync = () => {
@@ -2151,7 +2221,7 @@ $$("[data-watch-tour]").forEach((trigger) => {
   let sweepAbove = () => {};
   if (!reduced) {
     // 1. Tag editorial headings, stages, and staggered card groups across all acts (EN & PT-BR)
-    $$(".section .sec-head-left, .arch-head, .market-head, .plans-footnote, .film-copy, .art-band-copy, .cta-art-copy").forEach((el) => markReveal(el, "up", 0));
+    $$(".section .sec-head-left, .mdisc-intro, .arch-head, .market-head, .plans-footnote, .film-copy, .art-band-copy, .cta-art-copy").forEach((el) => markReveal(el, "up", 0));
     $$(".film-media, .workspace, .mg-showcase, .arch-canvas, .market-panel, .cta .wrap").forEach((el) => markReveal(el, "stage", 70));
     $$(".memory-grid > .mem-col").forEach((el, i) => markReveal(el, "stage", i * 110));
     $$(".tri-cols").forEach((grid) => $$(".tri-col", grid).forEach((el, i) => markReveal(el, "up", i * 85)));
@@ -2159,48 +2229,65 @@ $$("[data-watch-tour]").forEach((trigger) => {
     $$(".plans-grid > .plan-card").forEach((el, i) => markReveal(el, "stage", i * 75));
 
     const pending = new Set($$("[data-rv]"));
-    const revealNow = (el) => {
-      el.classList.add("is-in");
-      pending.delete(el);
-    };
-
-    // Pre-mark anything already visible or above current scroll so mid-page reloads never flash blank
-    for (const el of [...pending]) {
-      if (el.getBoundingClientRect().top < innerHeight * 0.96) revealNow(el);
-    }
-
-    document.documentElement.classList.add("has-reveal");
-
     let io = null;
-    if (typeof IntersectionObserver !== "undefined") {
-      io = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries) {
-            if (e.isIntersecting || e.boundingClientRect.top < innerHeight * 0.96) {
-              revealNow(e.target);
-              io.unobserve(e.target);
-            }
-          }
-        },
-        { threshold: 0.02, rootMargin: "0px 0px -3% 0px" }
-      );
-      for (const el of pending) io.observe(el);
-    } else {
-      for (const el of [...pending]) revealNow(el);
-    }
+    const revealNow = (el) => {
+      if (!pending.delete(el)) return;
+      io?.unobserve(el);
+      el.classList.add("is-in");
+      // Hand the element back to its own styles (hover transitions, stacking) once it has settled.
+      const delay = parseFloat(el.style.getPropertyValue("--rv-d")) || 0;
+      setTimeout(() => {
+        el.removeAttribute("data-rv");
+        el.style.removeProperty("--rv-d");
+      }, delay + 1000);
+    };
+    const revealAll = () => { for (const el of [...pending]) revealNow(el); };
 
-    // Ironclad sweep on scroll & hash jumps so fast scrolls or reaching the bottom NEVER leave an element hidden
+    // Sweep on scroll, jumps and restores, so nothing in or above the viewport can stay hidden
     sweepAbove = (nearBottom = false) => {
       if (!pending.size) return;
       const cutoff = window.innerHeight * 0.96;
       for (const el of [...pending]) {
-        if (nearBottom || el.getBoundingClientRect().top < cutoff) {
-          revealNow(el);
-          io?.unobserve(el);
-        }
+        if (nearBottom || el.getBoundingClientRect().top < cutoff) revealNow(el);
       }
     };
-    window.addEventListener("hashchange", () => setTimeout(() => sweepAbove(false), 80), { passive: true });
+
+    // Reveal what's already visible before anything is hidden, so mid-page reloads never flash blank
+    sweepAbove();
+
+    if (typeof IntersectionObserver === "undefined") {
+      revealAll();
+    } else {
+      try {
+        io = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (e.isIntersecting || e.boundingClientRect.top < innerHeight * 0.96) revealNow(e.target);
+            }
+          },
+          { threshold: 0.02, rootMargin: "0px 0px -3% 0px" }
+        );
+        for (const el of pending) io.observe(el);
+        document.documentElement.classList.add("has-reveal");
+      } catch {
+        revealAll();
+      }
+    }
+
+    // Backstops for the ways into a section that don't scroll: hash jumps, bfcache, focus, print, late layout
+    const sweepSoon = () => setTimeout(sweepAbove, 80);
+    window.addEventListener("hashchange", sweepSoon);
+    window.addEventListener("pageshow", sweepSoon);
+    window.addEventListener("load", sweepSoon);
+    setTimeout(sweepAbove, 1500);
+    document.addEventListener("focusin", (e) => {
+      const el = pending.size && e.target.closest?.("[data-rv]");
+      if (el) revealNow(el);
+    });
+    window.addEventListener("beforeprint", () => {
+      revealAll();
+      document.documentElement.classList.remove("has-reveal");
+    });
   }
 
   // 2. Reading progress hairline + subtle Hero painterly-frame scroll glide + active nav highlight

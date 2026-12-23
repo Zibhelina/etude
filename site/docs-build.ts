@@ -779,7 +779,7 @@ function renderDocHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escAttr(titleTag)}</title>
 <meta name="description" content="${escAttr(p.description)}">
-<meta name="theme-color" content="#0d0e10" id="meta-theme">
+<meta name="theme-color" content="#141414" id="meta-theme">
 ${head({ path: docCanonicalPath(p.slug), title: titleTag, description: p.description, markdown: docMarkdownPath(p.slug), date: p.lastUpdated,
   parents: p.slug === "index" ? [] : p.isCliGroup ? [["Documentation", "/docs/"], ["CLI Reference", "/docs/cli"]] : [["Documentation", "/docs/"]],
   kind: p.schema === "collection" ? "CollectionPage" : "TechArticle", faq: faqItems, steps: p.schema === "howto" ? howToSteps : [] })}
@@ -794,7 +794,7 @@ ${head({ path: docCanonicalPath(p.slug), title: titleTag, description: p.descrip
 <link rel="stylesheet" href="${siteRoot}assets/pages.css">
 <link rel="stylesheet" href="${siteRoot}assets/docs.css">
 <link rel="stylesheet" href="${siteRoot}assets/mobile.css">
-<script>(function(){try{var t=localStorage.getItem("etude.site.theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;var m=document.getElementById("meta-theme");if(m)m.content=t==="dark"?"#0d0e10":"#ffffff";}}catch(e){}})();</script>
+<script>(function(){try{var t=localStorage.getItem("etude.site.theme");if(t==="dark"||t==="light"||t==="paper"){document.documentElement.dataset.theme=t;var m=document.getElementById("meta-theme");if(m)m.content=t==="dark"?"#141414":t==="paper"?"#f6f2e9":"#ffffff";}}catch(e){}})();</script>
 <script type="module" src="${siteRoot}assets/page.js"></script>
 <script type="module" src="${siteRoot}assets/docs.js"></script>
 </head>

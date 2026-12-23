@@ -15,22 +15,54 @@ onScroll();
 const PT = document.documentElement.lang?.toLowerCase().startsWith("pt");
 const SITE_ROOT = document.documentElement.dataset.siteRoot ?? "";
 
+const THEMES = ["light", "paper", "dark"];
+const THEME_COLORS = { dark: "#141414", light: "#ffffff", paper: "#f6f2e9" };
+const curTheme = () => {
+  const t = document.documentElement.dataset.theme;
+  return THEMES.includes(t) ? t : "dark";
+};
+
+let themeTransition = null;
+
 function syncThemeControls() {
-  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const cur = curTheme();
   $$("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === cur)));
 }
 
+function mountThemeControls() {
+  const names = PT ? { light: "Claro", paper: "Papel", dark: "Escuro" } : { light: "Light", paper: "Paper", dark: "Dark" };
+  const mk = (id) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.themeSet = id;
+    b.textContent = names[id];
+    return b;
+  };
+  const fine = $(".footer .fine");
+  if (fine && !$(".footer [data-theme-set]")) {
+    const seg = document.createElement("span");
+    seg.className = "footer-theme-seg";
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", PT ? "Tema de cores" : "Color theme");
+    seg.append(mk("light"), mk("paper"), mk("dark"));
+    const langs = $(".footer-langs", fine);
+    if (langs) langs.after(seg); else fine.prepend(seg);
+  }
+}
+
 function commitTheme(next) {
-  document.documentElement.dataset.theme = next;
+  const valid = THEMES.includes(next) ? next : "dark";
+  document.documentElement.dataset.theme = valid;
   const meta = $("#meta-theme");
-  if (meta) meta.content = next === "dark" ? "#0d0e10" : "#ffffff";
-  try { localStorage.setItem("etude.site.theme", next); } catch {}
+  if (meta) meta.content = THEME_COLORS[valid];
+  try { localStorage.setItem("etude.site.theme", valid); } catch {}
   syncThemeControls();
 }
 
 function applyTheme(next, triggerEl = null, ev = null) {
-  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  if (next === cur) return;
+  const valid = THEMES.includes(next) ? next : "dark";
+  const cur = curTheme();
+  if (valid === cur) return;
   const btn = $("[data-theme-toggle]");
   if (btn) { btn.classList.add("is-spinning"); setTimeout(() => btn.classList.remove("is-spinning"), 360); }
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -40,21 +72,24 @@ function applyTheme(next, triggerEl = null, ev = null) {
     else if (triggerEl) { const r = triggerEl.getBoundingClientRect(); if (r.width || r.height) { x = r.left + r.width / 2; y = r.top + r.height / 2; } }
     const endRadius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     document.documentElement.classList.add("theme-vt");
-    const vt = document.startViewTransition(() => { commitTheme(next); void document.documentElement.offsetWidth; });
+    const vt = document.startViewTransition(() => { commitTheme(valid); void document.documentElement.offsetWidth; });
+    themeTransition = vt;
     vt.ready.then(() => {
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
         { duration: 540, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
       );
     }).catch(() => {});
-    vt.finished.finally(() => document.documentElement.classList.remove("theme-vt"));
+    vt.finished.finally(() => { if (themeTransition === vt) document.documentElement.classList.remove("theme-vt"); });
     return;
   }
-  commitTheme(next);
+  commitTheme(valid);
 }
 
 $("[data-theme-toggle]")?.addEventListener("click", (e) => {
-  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", e.currentTarget, e);
+  const cur = curTheme();
+  const next = cur === "dark" ? "light" : cur === "light" ? "paper" : "dark";
+  applyTheme(next, e.currentTarget, e);
 });
 
 {
@@ -83,6 +118,7 @@ $("[data-theme-toggle]")?.addEventListener("click", (e) => {
               <span class="nav-drawer-label">${PT ? "Aparência" : "Appearance"}</span>
               <div class="nav-seg" role="group" aria-label="${PT ? "Tema de cores" : "Color theme"}">
                 <button type="button" data-theme-set="light" aria-pressed="false">${PT ? "Claro" : "Light"}</button>
+                <button type="button" data-theme-set="paper" aria-pressed="false">${PT ? "Papel" : "Paper"}</button>
                 <button type="button" data-theme-set="dark" aria-pressed="true">${PT ? "Escuro" : "Dark"}</button>
               </div>
             </div>
@@ -104,9 +140,10 @@ $("[data-theme-toggle]")?.addEventListener("click", (e) => {
           </div>
         </div>`;
     }
+    mountThemeControls();
     syncThemeControls();
-    $$("[data-theme-set]", drawer).forEach((b) => {
-      b.addEventListener("click", () => applyTheme(b.dataset.themeSet === "dark" ? "dark" : "light"));
+    $$("[data-theme-set]").forEach((b) => {
+      b.addEventListener("click", (e) => applyTheme(b.dataset.themeSet || "dark", b, e));
     });
     const panel = $(".nav-drawer-panel", drawer);
     const openLabel = PT ? "Abrir menu" : "Open menu";

@@ -33,15 +33,15 @@ export function initWorkspace(root, pt) {
     { id: "agents", name: t("AI Agents", "Agentes de IA"), short: t("Agents", "IA"), caption: t("Ask Etude · Built-in & local AI agents over MCP/ACP", "Perguntar · Agentes nativos e locais via MCP/ACP") },
   ];
 
-  // 7 calm, eye-friendly editorial themes matching the real captures in assets/shots/
+  // 7 calm, eye-friendly editorial themes matching the current Desktop Studio UI captures in assets/shots/
   const themes = [
-    { id: "midnight", name: "Midnight", scheme: "dark", sample: "#111214", tint: "#7db0b3", vars: { base: "#111214", rail: "#15171a", paper: "#181a1e", ink: "#f2f4f5", dim: "#969fa6", key: "#7db0b3", on: "#121617" } },
+    { id: "midnight", name: "Obsidian", scheme: "dark", sample: "#141414", tint: "#d4d4d4", vars: { base: "#141414", rail: "#181818", paper: "#1c1c1c", ink: "#e4e4e4", dim: "#a8a8a8", key: "#e4e4e4", on: "#141414" } },
     { id: "espresso", name: "Espresso", scheme: "dark", sample: "#171412", tint: "#c7946d", vars: { base: "#171412", rail: "#13100e", paper: "#1f1b18", ink: "#efe8de", dim: "#a89d90", key: "#c7946d", on: "#171412" } },
     { id: "pine", name: "Pine", scheme: "dark", sample: "#111715", tint: "#7fa893", vars: { base: "#111715", rail: "#0e1412", paper: "#17201d", ink: "#e8f0ec", dim: "#92a69c", key: "#7fa893", on: "#111715" } },
     { id: "nord", name: "Nord", scheme: "dark", sample: "#181c24", tint: "#83a2c4", vars: { base: "#181c24", rail: "#141820", paper: "#1f242f", ink: "#eaeff6", dim: "#96a3b8", key: "#83a2c4", on: "#181c24" } },
-    { id: "alabaster", name: "Alabaster", scheme: "light", sample: "#f8f7f3", tint: "#2f6f6d", vars: { base: "#f8f7f3", rail: "#f2f0ea", paper: "#fffefa", ink: "#191e1e", dim: "#5d6766", key: "#2f6f6d", on: "#fffefa" } },
-    { id: "paper", name: "Paper", scheme: "light", sample: "#ebe4d6", tint: "#2c6662", vars: { base: "#ebe4d6", rail: "#e3dbc9", paper: "#f3ede0", ink: "#221e19", dim: "#675f55", key: "#2c6662", on: "#faf7f0" } },
-    { id: "mist", name: "Mist", scheme: "light", sample: "#eef2f4", tint: "#4c6b88", vars: { base: "#eef2f4", rail: "#e6ecf0", paper: "#f7f9fa", ink: "#18222b", dim: "#576878", key: "#4c6b88", on: "#f7f9fa" } },
+    { id: "alabaster", name: "Snow", scheme: "light", sample: "#ffffff", tint: "#d6d6d6", vars: { base: "#ffffff", rail: "#f7f7f7", paper: "#ffffff", ink: "#171717", dim: "#666666", key: "#171717", on: "#ffffff" } },
+    { id: "paper", name: "Paper", scheme: "light", sample: "#f6f2e9", tint: "#d3c4a6", vars: { base: "#f6f2e9", rail: "#efe9dc", paper: "#faf6ed", ink: "#1f1e1c", dim: "#6e695f", key: "#1f1e1c", on: "#f6f2e9" } },
+    { id: "mist", name: "Mist", scheme: "light", sample: "#eef2f4", tint: "#6f90ad", vars: { base: "#eef2f4", rail: "#e6ecf0", paper: "#f7f9fa", ink: "#18222b", dim: "#576878", key: "#4c6b88", on: "#f7f9fa" } },
   ];
 
   const vaultFiles = [
@@ -89,7 +89,7 @@ export function initWorkspace(root, pt) {
     },
   ];
 
-  const siteTheme = () => host.dataset.theme === "light" ? 4 : 0;
+  const siteTheme = () => (host.dataset.theme === "paper" ? 5 : host.dataset.theme === "light" ? 4 : 0);
   const state = {
     preset: 0, // Full Study (Morning Desk) first — shows the real modern Home immediately
     theme: siteTheme(),
@@ -297,9 +297,7 @@ export function initWorkspace(root, pt) {
     bar.style.setProperty("--active-size", `${active.offsetWidth}px`);
   }
 
-  const step = 360 / themes.length;
   const wrapTheme = (index) => (index + themes.length) % themes.length;
-  let rotationDeg = state.theme * step;
   const swatches = $(".swatches");
   const spinLabel = t("Next theme", "Próximo tema");
 
@@ -307,36 +305,26 @@ export function initWorkspace(root, pt) {
     `<button type="button" data-act="preset:${i}"><span class="long">${esc(p.name)}</span><span class="short">${esc(p.short)}</span></button>`
   ).join("");
   swatches.innerHTML = `
-    <button type="button" class="ws-dial" data-act="spin" title="${spinLabel}" aria-keyshortcuts="ArrowLeft ArrowRight">
-      <span class="ws-wheel" aria-hidden="true">
-        <svg class="ws-rotor" viewBox="0 0 48 48" fill="none" stroke-width="5.5" stroke-linecap="round">
-          ${themes.map((th, i) => `<circle cx="24" cy="24" r="16.5" pathLength="${themes.length}" stroke="${th.tint}"
-            stroke-dasharray=".5 ${themes.length - .5}" stroke-dashoffset=".25" transform="rotate(${-90 - i * step} 24 24)"/>`).join("")}
-        </svg>
-        <span class="ws-core"></span>
-      </span>
-      <span class="ws-readout">
+    <div class="ws-theme-bar">
+      <button type="button" class="ws-theme-label" data-act="spin" title="${spinLabel}" aria-keyshortcuts="ArrowLeft ArrowRight">
         <span class="ws-names">${themes.map(th => `<span>${th.name}</span>`).join("")}</span>
-        ${path("M20 5v6h-6M20 11a8 8 0 1 0-2 6")}
-      </span>
-    </button>
-    <div class="ws-ticks">
-      ${themes.map((th, i) => `<button type="button" data-act="theme:${i}" aria-label="${th.name}" title="${th.name}" style="--tint:${th.tint}"></button>`).join("")}
+      </button>
+      <span class="ws-theme-sep" aria-hidden="true"></span>
+      <div class="ws-ticks">
+        ${themes.map((th, i) => `<button type="button" data-act="theme:${i}" aria-label="${th.name}" title="${th.name}" style="--sample:${th.sample};--tint:${th.tint}"></button>`).join("")}
+      </div>
     </div>`;
   $(".tools").innerHTML =
     `<button type="button" class="inline" data-act="files">${icon("folder")}<span>${t("Files", "Arquivos")}</span></button>` +
     `<a class="inline ws-open-app" href="${base}app/"><span>${t("Open app", "Abrir app")}</span>${icon("ext")}</a>`;
 
-  const dial = $(".ws-dial");
+  const dial = $(".ws-theme-label");
   const presetButtons = $(".presets").children;
   const ticks = $(".ws-ticks").children;
   const names = $(".ws-names").children;
 
   function updateControls() {
     const th = themes[state.theme];
-    dial.style.setProperty("--dial-rot", `${rotationDeg}deg`);
-    dial.style.setProperty("--sample", th.sample);
-    dial.style.setProperty("--tint", th.tint);
     dial.setAttribute("aria-label", `${th.name} · ${spinLabel}`);
     themes.forEach((_, i) => {
       const active = i === state.theme;
@@ -351,9 +339,6 @@ export function initWorkspace(root, pt) {
   }
 
   function selectTheme(index, custom = true) {
-    // Keep a cumulative angle so the last-to-first step is always clockwise.
-    const delta = wrapTheme(index - state.theme);
-    rotationDeg += (delta > themes.length / 2 ? delta - themes.length : delta) * step;
     state.theme = index;
     if (custom) {
       state.customTheme = true;

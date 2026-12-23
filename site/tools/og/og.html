@@ -1,66 +1,55 @@
 <!doctype html>
-<html><head><meta charset="utf-8">
-<!-- The social share image (site/src/assets/og.png). Render with site/tools/shoot.mjs after a build. -->
-<link rel="stylesheet" href="../../dist/assets/site.css">
+<html lang="en"><head><meta charset="utf-8">
+<title>Etude social share image</title>
+<!-- The social share image (site/src/assets/og.png), 1200 x 630 at scale 1. Reads source assets directly, so no build is needed. Render with site/tools/shoot.mjs. -->
 <style>
-  html, body { width: 1200px; height: 630px; overflow: hidden; margin: 0; background: oklch(0.13 0 0); }
-  .og {
-    position: relative; width: 1200px; height: 630px;
-    display: grid; grid-template-columns: 1.25fr 0.75fr; align-items: center; gap: 3.5rem;
-    padding: 0 4.5rem; isolation: isolate; overflow: hidden;
+  @font-face { font-family: "Inter"; src: url("../../src/assets/fonts/inter.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Inter Tight"; src: url("../../src/assets/fonts/inter-tight-wordmark.woff2") format("woff2"); font-weight: 700; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../../src/assets/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+  @font-face { font-family: "KaTeX_Main"; src: url("../../../node_modules/katex/dist/fonts/KaTeX_Main-Italic.woff2") format("woff2"); font-weight: 400; font-style: italic; }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; background: #06222e; }
+  body { font-family: "Inter", sans-serif; font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+
+  .og { position: relative; width: 1200px; height: 630px; overflow: hidden; isolation: isolate; color: #fbfcf6; }
+
+  /* Slightly enlarged and shifted left so the crane and its shadow clear the copy. */
+  .og-art { position: absolute; z-index: -2; left: -132px; top: -52px; width: 1336px; height: 752px; display: block; }
+  .og-shade {
+    position: absolute; inset: 0; z-index: -1;
     background:
-      radial-gradient(48% 65% at 78% 48%, rgb(125 176 179 / 18%), transparent 70%),
-      radial-gradient(42% 58% at 62% 28%, rgb(83 158 136 / 14%), transparent 72%),
-      oklch(0.13 0 0);
+      radial-gradient(70% 95% at 82% 50%, rgb(2 18 28 / 46%), transparent 78%),
+      linear-gradient(90deg, transparent 34%, rgb(2 18 28 / 34%) 56%, rgb(2 18 28 / 66%) 100%);
   }
-  .og::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
-    background-image: linear-gradient(oklch(1 0 0 / 3.5%) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / 3.5%) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(75% 75% at 68% 50%, #000, transparent 85%);
+
+  .og-copy { position: absolute; left: 566px; right: 64px; top: 0; bottom: 0; }
+  .og-brand { position: absolute; left: 0; top: 50px; display: flex; align-items: center; gap: 10px; }
+  .og-brand img { width: 62px; height: 62px; margin-left: -7px; display: block; }
+  .og-brand span { font: 700 38px/1 "Inter Tight", "Inter", sans-serif; letter-spacing: -0.025em; }
+
+  .og-main { position: absolute; left: 0; right: 0; top: 176px; }
+  .og h1 { margin: 0; font-size: 62px; font-weight: 500; line-height: 1; letter-spacing: -0.056em; white-space: nowrap; }
+  .og h1 em { display: block; margin-top: 4px; font: italic 400 92px/1 "KaTeX_Main", serif; letter-spacing: -0.03em; }
+  .og p { margin: 26px 0 0; font-size: 24px; line-height: 1.42; letter-spacing: -0.012em; color: rgb(251 252 246 / 84%); }
+
+  .og-badges { display: flex; gap: 10px; margin-top: 30px; }
+  .og-badges span {
+    padding: 9px 16px; border-radius: 999px; font-size: 17px; font-weight: 520; line-height: 1.2; letter-spacing: -0.008em; white-space: nowrap;
+    background: rgb(255 255 255 / 11%); border: 1px solid rgb(255 255 255 / 20%); backdrop-filter: blur(14px);
   }
-  .og-brand { display: inline-flex; align-items: center; gap: 0.9rem; }
-  .og-brand .wordmark { font-size: 2.35rem; color: var(--foreground); }
-  .og h1 {
-    font-size: 4.55rem; line-height: 0.99; letter-spacing: -0.042em; font-weight: 690;
-    margin: 1.4rem 0 0; color: var(--foreground);
-  }
-  .og h1 em { font-style: normal; color: var(--highlight); }
-  .og p { color: var(--muted-foreground); font-size: 1.32rem; line-height: 1.5; margin: 1.35rem 0 0; max-width: 34rem; }
-  .og-pills { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.85rem; }
-  .og-pills span {
-    padding: 0.42rem 0.95rem; border-radius: 9999px; font-size: 0.88rem; font-weight: 580;
-    color: var(--foreground); background: oklch(0.175 0 0 / 90%);
-    border: 1px solid oklch(1 0 0 / 11%); box-shadow: inset 0 0.5px 0 oklch(1 0 0 / 12%);
-  }
-  .og-art {
-    display: grid; place-items: center;
-  }
-  .og-art img {
-    width: 340px; height: 340px; display: block;
-    filter: drop-shadow(0 28px 48px oklch(0 0 0 / 55%)) drop-shadow(0 0 42px rgb(125 176 179 / 22%));
-  }
-  .og .url {
-    position: absolute; left: 4.5rem; bottom: 2.2rem;
-    font: 500 0.95rem var(--font-mono); color: var(--highlight); letter-spacing: 0.01em;
-  }
+  .og-url { position: absolute; left: 0; bottom: 52px; font: 500 19px/1 "JetBrains Mono", monospace; color: rgb(251 252 246 / 78%); }
 </style></head>
 <body><div class="og">
-  <div>
-    <div class="og-brand">
-      <span class="wordmark">etude</span>
+  <img class="og-art" src="../../src/assets/art/hero-crane.webp" alt="" width="2560" height="1440">
+  <div class="og-shade"></div>
+  <div class="og-copy">
+    <div class="og-brand"><img src="../../src/favicon.svg" alt=""><span>etude</span></div>
+    <div class="og-main">
+      <h1>Don't just memorize. <em>Master it.</em></h1>
+      <p>Interactive flashcards and local notes.<br>Free, offline, and yours to shape.</p>
+      <div class="og-badges"><span>Interactive cards</span><span>FSRS-6</span><span>Open source</span></div>
     </div>
-    <h1>Practice <em>anything.</em></h1>
-    <p>Every card type is a small program. Compute, drag, play, draw or prove — graded by scripts or AI.</p>
-    <div class="og-pills">
-      <span>Programmable cards</span>
-      <span>FSRS-6 &amp; exams</span>
-      <span>AI grading</span>
-      <span>Open source</span>
-    </div>
+    <div class="og-url">etude.study</div>
   </div>
-  <div class="og-art">
-    <img src="../../src/assets/logo.svg" alt="">
-  </div>
-  <div class="url">etude.study</div>
 </div></body></html>

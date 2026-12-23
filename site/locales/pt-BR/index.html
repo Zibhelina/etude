@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Etude — Flashcards grátis, repetição espaçada e notas locais</title>
 <meta name="description" content="Flashcards intuitivos, gamificados e grátis com notas locais em Markdown. Guia de IA embutido no app, 9 tutoriais em vídeo e FSRS-6 offline — sem conta nem programação. Open source.">
-<meta name="theme-color" content="#0d0e10" id="meta-theme">
+<meta name="theme-color" content="#141414" id="meta-theme">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png">
@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="assets/showcase.css">
 <link rel="stylesheet" href="assets/modularity.css">
 <link rel="stylesheet" href="assets/mobile.css">
-<script>(function(){try{var t=localStorage.getItem("etude.site.theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;var m=document.getElementById("meta-theme");if(m)m.content=t==="dark"?"#0d0e10":"#ffffff";}}catch(e){}})();</script>
+<script>(function(){try{var t=localStorage.getItem("etude.site.theme");if(t==="dark"||t==="light"||t==="paper"){document.documentElement.dataset.theme=t;var m=document.getElementById("meta-theme");if(m)m.content=t==="dark"?"#141414":t==="paper"?"#f6f2e9":"#ffffff";}}catch(e){}})();</script>
 <script type="module" src="assets/site.js"></script>
 </head>
 <body>
@@ -74,6 +74,7 @@
         <span class="nav-drawer-label">Aparência</span>
         <div class="nav-seg" role="group" aria-label="Tema de cores">
           <button type="button" data-theme-set="light" aria-pressed="false">Claro</button>
+          <button type="button" data-theme-set="paper" aria-pressed="false">Papel</button>
           <button type="button" data-theme-set="dark" aria-pressed="true">Escuro</button>
         </div>
       </div>
@@ -105,7 +106,7 @@
   <section class="hero hero-art">
     <picture class="art-bg" aria-hidden="true">
       <source media="(max-width: 559px), (max-width: 740px) and (orientation: portrait)" srcset="assets/art/hero-crane-mobile.webp">
-      <img src="assets/art/hero-crane.webp" alt="" width="2688" height="1512" fetchpriority="high" decoding="async">
+      <img src="assets/art/hero-crane.webp" alt="" width="2560" height="1440" fetchpriority="high" decoding="async">
     </picture>
     <div class="hero-art-copy">
       <h1 class="hero-h1">Não apenas memorize.<br><em>Domine.</em></h1>
@@ -133,7 +134,7 @@
       </div>
       <div class="film-media" data-yt-embed="WqGrVgkUvTA" data-video-webm="assets/video/etude-tour.webm" data-video-src="assets/video/etude-tour.mp4" data-yt-title="Etude — pratique qualquer coisa">
         <button type="button" class="yt-facade" aria-label="Assistir ao filme do Etude (2 min e 26 s)">
-          <img class="yt-poster" src="assets/video/yt-tour-poster.webp" alt="" width="1344" height="756" loading="lazy" decoding="async">
+          <img class="yt-poster" src="assets/video/yt-tour-poster.webp" alt="" width="1672" height="941" loading="lazy" decoding="async">
           <svg class="film-play" viewBox="0 0 100 100" fill="none" aria-hidden="true">
             <circle cx="50" cy="50" r="48" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke"/>
             <path d="M37 27 77 50 37 73Z" fill="#f9f5e9"/>
@@ -272,7 +273,7 @@
               <div class="ex-foot">
                 <button type="button" class="btn btn-ghost ex-next-btn" data-ex-next>Outro exemplo</button>
                 <div class="verdict ex-verdict" aria-live="polite"></div>
-                <button type="button" class="btn btn-primary ex-check-btn" data-ex-check data-check disabled>Conferir <kbd>⌘↵</kbd></button>
+                <button type="button" class="btn btn-primary ex-check-btn" data-ex-check data-check aria-keyshortcuts="Meta+Enter Control+Enter" disabled>Conferir</button>
                 <button type="button" class="btn btn-primary" data-advance hidden>Próximo card →</button>
               </div>
               <div class="ex-ratings" hidden></div>
@@ -301,7 +302,7 @@
   <!-- =================================== ATO 3: MEMÓRIA (PRAIA + PROVA) -->
   <section class="mem-a" id="memory">
     <div class="mem-a-shore" id="exam" aria-labelledby="exam-title">
-      <img class="mem-a-bg" src="assets/art/memory-sand.webp" width="2200" height="1238" alt="" loading="lazy" decoding="async">
+      <img class="mem-a-bg" src="assets/art/memory-sand.webp" width="1672" height="941" alt="" loading="lazy" decoding="async">
       <div class="mem-a-shore-layout">
         <div class="mem-a-forecast">
           <h2 id="exam-title">Afiado no dia da prova.</h2>
@@ -485,7 +486,7 @@
   <!-- ==================================== ATO 4B2: ARQUIVOS LOCAIS & PERMANÊNCIA -->
   <section class="art-band craft-band" id="craft">
     <picture class="art-bg" aria-hidden="true">
-      <img src="assets/art/craft-desk.webp" alt="" width="2352" height="1323" loading="lazy" decoding="async">
+      <img src="assets/art/craft-desk.webp" alt="" width="2560" height="1440" loading="lazy" decoding="async">
     </picture>
     <div class="art-band-copy">
       <h2>Feito para durar.<br>Seu no disco.</h2>
@@ -806,7 +807,7 @@
   <!-- CTA Final (Horizonte com Barquinho de Papel) -->
   <section class="cta cta-art">
     <picture class="art-bg" aria-hidden="true">
-      <img src="assets/art/cta-horizon.webp" alt="" width="2352" height="1323" loading="lazy" decoding="async">
+      <img src="assets/art/cta-horizon.webp" alt="" width="1672" height="941" loading="lazy" decoding="async">
     </picture>
     <div class="cta-art-copy">
       <h2>Comece a praticar<br>hoje.</h2>

@@ -8,22 +8,54 @@ const PT = document.documentElement.lang?.toLowerCase().startsWith("pt");
 const SITE_ROOT = document.documentElement.dataset.siteRoot ?? "";
 const LOCALE_ROOT = document.documentElement.dataset.localeRoot ?? "";
 
+// Obsidian / Snow / Cotton Paper themes
+const THEME_META = { dark: "#141414", light: "#ffffff", paper: "#f6f2e9" };
+const THEME_CYCLE = { dark: "light", light: "paper", paper: "dark" };
+const currentTheme = () => Object.hasOwn(THEME_META, document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : "light";
+let themeTransition = null;
+
 function syncThemeControls() {
-  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const cur = currentTheme();
   document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === cur)));
+}
+
+// Fill in a Paper option where the markup only has Light and Dark, and give the footer its own switcher.
+function mountThemeControls() {
+  const names = PT ? { light: "Claro", paper: "Papel", dark: "Escuro" } : { light: "Light", paper: "Paper", dark: "Dark" };
+  const button = (id) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.themeSet = id;
+    b.textContent = names[id];
+    return b;
+  };
+  const fine = document.querySelector(".footer .fine");
+  if (fine && !document.querySelector(".footer [data-theme-set]")) {
+    const seg = document.createElement("span");
+    seg.className = "footer-theme-seg";
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", PT ? "Tema de cores" : "Color theme");
+    seg.append(button("light"), button("paper"), button("dark"));
+    const langs = fine.querySelector(".footer-langs");
+    if (langs) langs.after(seg); else fine.prepend(seg);
+  }
+  for (const dark of document.querySelectorAll('.nav-seg [data-theme-set="dark"]')) {
+    const seg = dark.parentElement;
+    if (!seg.querySelector('[data-theme-set="paper"]')) dark.before(button("paper"));
+    seg.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+  }
 }
 
 function commitTheme(next) {
   document.documentElement.dataset.theme = next;
   const meta = document.getElementById("meta-theme");
-  if (meta) meta.content = next === "dark" ? "#0d0e10" : "#ffffff";
+  if (meta) meta.content = THEME_META[next];
   try { localStorage.setItem("etude.site.theme", next); } catch {}
   syncThemeControls();
 }
 
 function applyTheme(next, triggerEl = null, ev = null) {
-  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  if (next === cur) return;
+  if (!Object.hasOwn(THEME_META, next) || next === currentTheme()) return;
   const btn = document.querySelector("[data-theme-toggle]");
   if (btn) { btn.classList.add("is-spinning"); setTimeout(() => btn.classList.remove("is-spinning"), 360); }
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -34,20 +66,32 @@ function applyTheme(next, triggerEl = null, ev = null) {
     const endRadius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     document.documentElement.classList.add("theme-vt");
     const vt = document.startViewTransition(() => { commitTheme(next); void document.documentElement.offsetWidth; });
+    themeTransition = vt;
     vt.ready.then(() => {
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
         { duration: 540, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
       );
     }).catch(() => {});
-    vt.finished.finally(() => document.documentElement.classList.remove("theme-vt"));
+    // A quick second click skips this transition; only the newest one may drop the class.
+    vt.finished.finally(() => { if (themeTransition === vt) document.documentElement.classList.remove("theme-vt"); });
     return;
   }
   commitTheme(next);
 }
 
+// The inline head script may predate a theme, so restore the saved choice here too.
+try {
+  const saved = localStorage.getItem("etude.site.theme");
+  if (Object.hasOwn(THEME_META, saved) && saved !== document.documentElement.dataset.theme) document.documentElement.dataset.theme = saved;
+} catch {}
+{
+  const meta = document.getElementById("meta-theme");
+  if (meta) meta.content = THEME_META[currentTheme()];
+}
+
 document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => {
-  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", e.currentTarget, e);
+  applyTheme(THEME_CYCLE[currentTheme()], e.currentTarget, e);
 });
 
 // Hydrate & wire mobile glass navigation drawer
@@ -78,6 +122,7 @@ document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => 
               <span class="nav-drawer-label">${PT ? "Aparência" : "Appearance"}</span>
               <div class="nav-seg" role="group" aria-label="${PT ? "Tema de cores" : "Color theme"}">
                 <button type="button" data-theme-set="light" aria-pressed="false">${PT ? "Claro" : "Light"}</button>
+                <button type="button" data-theme-set="paper" aria-pressed="false">${PT ? "Papel" : "Paper"}</button>
                 <button type="button" data-theme-set="dark" aria-pressed="true">${PT ? "Escuro" : "Dark"}</button>
               </div>
             </div>
@@ -99,10 +144,6 @@ document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => 
           </div>
         </div>`;
     }
-    syncThemeControls();
-    drawer.querySelectorAll("[data-theme-set]").forEach((b) => {
-      b.addEventListener("click", () => applyTheme(b.dataset.themeSet === "dark" ? "dark" : "light"));
-    });
     const panel = drawer.querySelector(".nav-drawer-panel");
     const openLabel = PT ? "Abrir menu" : "Open menu";
     const closeLabel = PT ? "Fechar menu" : "Close menu";
@@ -156,6 +197,13 @@ document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => 
     });
   }
 }
+
+// Wire every theme switcher (drawer and footer) once the drawer has been hydrated
+mountThemeControls();
+syncThemeControls();
+document.querySelectorAll("[data-theme-set]").forEach((b) => {
+  b.addEventListener("click", (e) => applyTheme(b.dataset.themeSet, e.currentTarget, e));
+});
 
 // /sync billing toggle + ?bill=monthly|yearly URL query sync
 {

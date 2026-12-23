@@ -3,15 +3,15 @@
 #card:has(.cd-chord) .sc-eyebrow, .cd-prompt { display:none }
 .cd-chord { justify-content:center; margin:0!important; align-items:center!important }
 .cd-chord .cd-sym { font-size:2rem }
-.cd-kb.kb { flex-wrap:nowrap; gap:0; padding:5px 4px 8px; background:#1c1d21; border-radius:9px; box-shadow:0 3px 8px #0003, inset 0 1px 0 #ffffff40 }
+.cd-kb.kb { flex-wrap:nowrap; gap:0; padding:5px 4px 8px; background:#1c1c1c; border:1px solid var(--border); border-radius:10px; box-shadow:0 2px 6px -2px #0003 }
 .cd-kb.kb .kb-oct { max-width:none; flex:1 1 0 }
-.cd-kb .key.white path { filter:drop-shadow(0 2px 0 #bab5aa) }
-:where(.cd-kb) .key.black path { filter:drop-shadow(0 2px 1px #0006); fill:#191b1f }
+.cd-kb .key.white path { filter:drop-shadow(0 2px 0 #b8b8b8) }
+:where(.cd-kb) .key.black path { filter:drop-shadow(0 2px 1px #0006); fill:#1a1a1a }
 .cd-kb .key path { transition:transform .14s,fill .15s }
 .cd-kb .key.sel path, .cd-kb .key.down path { transform:translateY(1.5px) }
-@media (hover:hover) { .cd-kb:not(.static) .key:hover:not(.sel) path { fill:#9bbdba } }
+@media (hover:hover) { .cd-kb:not(.static) .key:hover:not(.sel) path { fill:#dedede } }
 .cd-bar { justify-content:center }
-.cd-bar .e-btn, .cd-bar .play-btn.small { min-height:36px; background:transparent; padding:.25rem .5rem; border:0; font:500 .85rem var(--font-sans) }
+.cd-bar .e-btn, .cd-bar .play-btn.small { min-height:36px; background:transparent; padding:.25rem .5rem; border:0; border-radius:8px; font:500 .85rem var(--font-sans) }
 .cd-bar:has(.cd-count:empty), .cd-bar:has(.cd-count:not(:empty)) + .cd-help { display:none }
 .cd-help.only-answer { margin:0; display:flex; justify-content:center; align-items:center; text-align:center; min-height:36px }
 body[data-mode=result] .cd-help { display:none }
@@ -31,7 +31,7 @@ body[data-mode=answer] .ch-board { max-width:340px }
 .a3-work { padding-bottom: 0 }
 .a3-hint {
   background: color-mix(in oklab, var(--card) 90%, transparent);
-  padding: .18rem .6rem; border-radius: 1rem; bottom: .15rem;
+  padding: .18rem .6rem; border: 1px solid var(--border); border-radius: 8px; bottom: .15rem;
   width: max-content; max-width: 95%; white-space: normal; text-align: center;
 }
 

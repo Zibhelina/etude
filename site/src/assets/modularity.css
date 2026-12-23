@@ -1,16 +1,15 @@
 /* Etude Open Architecture & Modularity section (#architecture, [data-architecture])
-   Editorial restraint inspired by Notion's architecture flow — calm surfaces, crisp
-   hairlines, live SVG dotted conduits, subtle animated signal dots, full Light & Dark
-   mode fidelity, zero layout shift, and zero horizontal overflow at any viewport. */
+   Archival schematic — calm surfaces, 1px hairlines, live SVG dotted conduits,
+   subtle animated signal dots, full Light, Dark & Paper fidelity, zero layout shift, and zero horizontal overflow at any viewport. */
 
 #architecture {
-  --arch-wire: rgba(13, 13, 13, 0.22);
+  --arch-wire: rgba(13, 13, 13, 0.3);
   --arch-wire-dim: rgba(13, 13, 13, 0.08);
-  --arch-card-shadow: 0 1px 3px rgba(13, 13, 13, 0.035), 0 6px 18px -10px rgba(13, 13, 13, 0.07);
-  --arch-os-shadow: 0 2px 18px -6px rgba(13, 13, 13, 0.055), 0 0 0 1px rgba(13, 13, 13, 0.04);
-  --arch-hub-shadow: 0 12px 28px -12px rgba(13, 13, 13, 0.16), 0 0 0 6px var(--background);
-  --arch-mod-bg: color-mix(in oklab, var(--surface) 64%, var(--card));
-  --arch-mod-border: color-mix(in oklab, var(--border) 78%, transparent);
+  --arch-card-shadow: 0 1px 2px rgba(13, 13, 13, 0.035);
+  --arch-os-shadow: 0 1px 2px rgba(13, 13, 13, 0.035), 0 20px 40px -34px rgba(13, 13, 13, 0.22);
+  --arch-hub-shadow: 0 0 0 6px var(--background);
+  --arch-mod-bg: color-mix(in srgb, var(--foreground) 2.5%, var(--card));
+  --arch-mod-border: var(--border);
   --arch-check-bg: transparent;
   --arch-check-border: var(--border-strong);
   --arch-check-fg: var(--muted-foreground);
@@ -21,13 +20,11 @@
 }
 
 [data-theme="dark"] #architecture {
-  --arch-wire: rgba(255, 255, 255, 0.22);
+  --arch-wire: rgba(255, 255, 255, 0.3);
   --arch-wire-dim: rgba(255, 255, 255, 0.075);
-  --arch-card-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.035);
-  --arch-os-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.03);
-  --arch-hub-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.72), 0 0 0 6px var(--background);
-  --arch-mod-bg: var(--secondary);
-  --arch-mod-border: var(--border);
+  --arch-card-shadow: none;
+  --arch-os-shadow: 0 24px 48px -34px rgba(0, 0, 0, 0.7);
+  --arch-hub-shadow: 0 0 0 6px var(--background);
   --arch-check-bg: transparent;
   --arch-check-border: rgba(255, 255, 255, 0.14);
   --arch-check-fg: rgba(255, 255, 255, 0.45);
@@ -35,6 +32,17 @@
   --arch-dot-2: rgba(255, 255, 255, 0.38);
   --arch-dot-3: var(--brand);
   --arch-dot-4: rgba(255, 255, 255, 0.38);
+}
+
+[data-theme="paper"] #architecture {
+  --arch-wire: rgba(60, 45, 26, 0.36);
+  --arch-wire-dim: rgba(60, 45, 26, 0.12);
+  --arch-card-shadow: 0 1px 2px rgba(60, 45, 26, 0.05);
+  --arch-os-shadow: 0 1px 2px rgba(60, 45, 26, 0.05), 0 20px 40px -34px rgba(60, 45, 26, 0.3);
+  --arch-hub-shadow: 0 0 0 6px var(--background);
+  --arch-check-border: rgba(60, 45, 26, 0.26);
+  --arch-dot-2: rgba(60, 45, 26, 0.5);
+  --arch-dot-4: rgba(60, 45, 26, 0.5);
 }
 
 /* ----------------------------------------------------- Top Editorial Header */
@@ -116,8 +124,8 @@
 .arch-wire-base {
   fill: none;
   stroke: var(--arch-wire);
-  stroke-width: 1.25;
-  stroke-dasharray: 2.5 4.5;
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
   stroke-linecap: round;
   transition: stroke 0.22s var(--ease), opacity 0.22s var(--ease);
 }
@@ -134,7 +142,7 @@
 .arch-wire-hi {
   fill: none;
   stroke: var(--brand);
-  stroke-width: 1.75;
+  stroke-width: 1.5;
   stroke-dasharray: 3.5 5;
   stroke-linecap: round;
   opacity: 0;
@@ -213,7 +221,7 @@
   width: 100%;
   min-width: 0;
   padding: 0.7rem 0.86rem;
-  border-radius: 13px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--card);
   box-shadow: var(--arch-card-shadow);
@@ -236,13 +244,12 @@
 }
 
 .arch-stage.has-active .arch-node:not(.is-active) {
-  opacity: 0.56;
+  opacity: 0.7;
 }
 
 .arch-node.is-active {
   border-color: color-mix(in oklab, var(--brand) 52%, transparent);
   box-shadow:
-    0 8px 22px -10px color-mix(in oklab, var(--brand) 28%, rgba(0, 0, 0, 0.14)),
     0 0 0 1px color-mix(in oklab, var(--brand) 24%, transparent);
 }
 
@@ -259,7 +266,7 @@
 .arch-node-ic {
   width: 2.2rem;
   height: 2.2rem;
-  border-radius: 9px;
+  border-radius: 8px;
   flex: none;
   display: grid;
   place-items: center;
@@ -362,7 +369,7 @@
   place-items: center;
   height: 1.3rem;
   padding: 0 0.32rem;
-  border-radius: 5px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
   font-family: var(--font-mono);
@@ -410,8 +417,8 @@
 
 .arch-vbridge line {
   stroke: var(--arch-wire);
-  stroke-width: 1.4;
-  stroke-dasharray: 2.5 4.5;
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
   stroke-linecap: round;
   transition: stroke 0.22s var(--ease);
 }
@@ -433,8 +440,10 @@
   height: 4.75rem;
   border-radius: 50%;
   background: var(--card);
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   box-shadow: var(--arch-hub-shadow);
+  outline: 1px solid var(--border);
+  outline-offset: 3px;
   display: grid;
   place-items: center;
   transition:
@@ -458,7 +467,7 @@
   height: 2.7rem;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 1px 1.5px rgba(13, 20, 18, 0.18));
+  filter: drop-shadow(0 1px 1.5px rgba(13, 13, 13, 0.16));
 }
 
 [data-theme="dark"] .arch-hub-mark {
@@ -476,7 +485,7 @@
   justify-content: space-between;
   gap: 1.05rem;
   padding: clamp(1.2rem, 2.2vw, 1.65rem);
-  border-radius: 20px;
+  border-radius: 16px;
   border: 1px solid var(--border);
   background: var(--card);
   box-shadow: var(--arch-os-shadow);
@@ -536,7 +545,7 @@
   gap: 0.62rem;
   min-width: 0;
   padding: 0.92rem 0.98rem;
-  border-radius: 13px;
+  border-radius: 12px;
   border: 1px solid var(--arch-mod-border);
   background: var(--arch-mod-bg);
   text-align: left;
@@ -557,22 +566,20 @@
 }
 
 .arch-stage.has-active .arch-mod:not(.is-active) {
-  opacity: 0.54;
+  opacity: 0.7;
 }
 
 .arch-mod.is-active {
   border-color: color-mix(in oklab, var(--brand) 52%, transparent);
   background: color-mix(in oklab, var(--brand) 6.5%, var(--card));
   box-shadow:
-    0 6px 20px -12px color-mix(in oklab, var(--brand) 28%, rgba(0, 0, 0, 0.14)),
     0 0 0 1px color-mix(in oklab, var(--brand) 20%, transparent);
 }
 
 [data-theme="dark"] .arch-mod.is-active {
-  background: color-mix(in oklab, var(--brand) 10%, var(--secondary));
+  background: color-mix(in oklab, var(--brand) 10%, var(--card));
   border-color: color-mix(in oklab, var(--brand) 58%, transparent);
   box-shadow:
-    0 8px 24px -12px rgba(0, 0, 0, 0.5),
     0 0 0 1px color-mix(in oklab, var(--brand) 24%, transparent);
 }
 
@@ -586,7 +593,7 @@
 .arch-mod-ic {
   width: 1.8rem;
   height: 1.8rem;
-  border-radius: 7px;
+  border-radius: 8px;
   flex: none;
   display: grid;
   place-items: center;
@@ -730,7 +737,6 @@
   }
   .arch-os {
     padding: 1.25rem 1.1rem;
-    border-radius: 16px;
   }
 }
 

@@ -1,0 +1,693 @@
+/* Phone Market Phase 1 Rework: Tall Peeking Featured Carousel, Clean 48px Rounded Square Icons,
+   Full-Bleed Top Fade Detail Banner with dynamic .hero-scrolled silky header fade, and
+   App-Store Swipeable Lightbox (Done + dots only). Scoped strictly to [data-device="phone"]. */
+
+[data-device="phone"] .m-market-phone,
+[data-device="phone"] .m-market-detail,
+[data-device="phone"] .pmk-lightbox {
+  --pmk-mono-ink: var(--foreground);
+  --pmk-mono-on: var(--background);
+  --pmk-rule: var(--phone-rule);
+  --pmk-border: var(--phone-border);
+  --pmk-wash: var(--phone-wash);
+}
+
+/* Override neon-green OfficialSeal rosette to quiet monochrome everywhere on phone */
+[data-device="phone"] .mk-seal {
+  --mk-seal: var(--phone-sub);
+  --mk-seal-check: var(--background);
+  filter: none;
+}
+
+/* Inline Search Market bar on Browse */
+[data-device="phone"] .pmk-search-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  border-radius: var(--et-r-pill);
+  background: var(--phone-wash);
+  border: 0;
+  padding-inline: 16px 12px;
+  transition: background-color 160ms ease;
+}
+
+[data-device="phone"] .pmk-search-pill:focus-within {
+  background: var(--phone-wash-strong);
+}
+
+/* Monochrome buttons & active controls across Phone Market */
+[data-device="phone"] .pmk-pill-primary {
+  background: var(--pmk-mono-ink);
+  color: var(--pmk-mono-on);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+[data-device="phone"] .pmk-pill-surface {
+  background: var(--pmk-wash);
+  color: var(--pmk-mono-ink);
+}
+
+[data-device="phone"] .pmk-pill-surface:active {
+  background: color-mix(in srgb, var(--foreground) 13%, transparent);
+}
+
+/* Tall Peeking Featured Editorial Carousel — with room for the cover shadow */
+[data-device="phone"] .pmk-featured-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 20px;
+  padding: 12px 20px 36px;
+  margin-block: -10px -28px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-device="phone"] .pmk-featured-rail::-webkit-scrollbar {
+  display: none;
+}
+
+[data-device="phone"] .pmk-feature-slide {
+  position: relative;
+  flex: 0 0 calc(100% - 24px);
+  width: calc(100% - 24px);
+  height: 376px;
+  min-height: 376px;
+  scroll-snap-align: start;
+  border-radius: var(--et-r-xl);
+  overflow: hidden;
+  background: var(--card);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html[data-device="phone"]:not(.dark) .pmk-feature-slide {
+  box-shadow:
+    0 14px 32px rgba(23, 23, 23, 0.16),
+    0 0 0 1px rgba(23, 23, 23, 0.1);
+}
+
+[data-device="phone"] .pmk-feature-slide.is-single {
+  flex: 0 0 100%;
+  width: 100%;
+}
+
+[data-device="phone"] .pmk-feature-slide:active {
+  transform: scale(0.985);
+}
+
+[data-device="phone"] .pmk-feature-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+[data-device="phone"] .pmk-feature-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 16, 24, 0.64) 0%,
+    rgba(10, 16, 24, 0.38) 32%,
+    rgba(10, 16, 24, 0.04) 56%,
+    rgba(10, 16, 24, 0) 76%,
+    rgba(10, 16, 24, 0.34) 100%
+  );
+}
+
+[data-device="phone"] .pmk-feature-copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 22px 22px 76px;
+  text-align: left;
+  gap: 4px;
+}
+
+[data-device="phone"] .pmk-feature-kicker {
+  font-size: 10.5px;
+  font-weight: 680;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+  margin-bottom: 2px;
+}
+
+[data-device="phone"] .pmk-feature-title {
+  font-size: 26px;
+  font-weight: 680;
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.3);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+[data-device="phone"] .pmk-feature-sub {
+  font-size: 13px;
+  line-height: 1.32;
+  color: rgba(255, 255, 255, 0.84);
+  margin-top: 3px;
+  text-shadow: 0 1px 6px rgba(10, 16, 26, 0.32);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+[data-device="phone"] .pmk-feature-cta {
+  position: absolute;
+  right: 18px;
+  bottom: 20px;
+  z-index: 3;
+}
+
+[data-device="phone"] .pmk-ivory-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 76px;
+  padding: 0 18px;
+  border-radius: var(--et-r-sm);
+  border: 0;
+  /* On artwork in every theme, so its ivory doesn't follow the canvas. */
+  background: #e4e4e4;
+  color: #171717;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+
+[data-device="phone"] .pmk-ivory-pill:active {
+  transform: scale(0.94);
+}
+
+/* Clean 48x48 rounded square icons in Popular / Browse rows (no glossy book-crease line) */
+[data-device="phone"] .pmk-icon {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+html[data-device="phone"]:not(.dark) .pmk-icon {
+  box-shadow:
+    0 4px 10px rgba(23, 23, 23, 0.13),
+    0 0 0 1px rgba(23, 23, 23, 0.1);
+}
+
+[data-device="phone"] .pmk-icon::after {
+  display: none;
+}
+
+/* Full-Bleed Top Fade Artwork Banner on Detail + dynamic .hero-scrolled silky 12-stop header fade */
+[data-device="phone"] .m-market-detail.has-detail-hero .m-market-bar::before {
+  inset: 0 0 -48px 0;
+  border-bottom: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    var(--background) 65%,
+    color-mix(in srgb, var(--background) 97%, transparent) 69%,
+    color-mix(in srgb, var(--background) 90%, transparent) 73%,
+    color-mix(in srgb, var(--background) 79%, transparent) 77%,
+    color-mix(in srgb, var(--background) 65%, transparent) 81%,
+    color-mix(in srgb, var(--background) 49%, transparent) 85%,
+    color-mix(in srgb, var(--background) 34%, transparent) 89%,
+    color-mix(in srgb, var(--background) 20%, transparent) 92.5%,
+    color-mix(in srgb, var(--background) 9%, transparent) 96%,
+    color-mix(in srgb, var(--background) 3%, transparent) 98.5%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+[data-device="phone"] .m-market-detail.has-detail-hero.hero-scrolled .m-market-bar::before {
+  opacity: 1;
+}
+
+[data-device="phone"] .m-market-detail.has-detail-hero:not(.hero-scrolled) .m-market-bar {
+  color: #ffffff;
+}
+
+[data-device="phone"] .m-market-detail.has-detail-hero:not(.hero-scrolled) .m-market-bar .m-glass-btn,
+[data-device="phone"] .m-market-detail.has-detail-hero:not(.hero-scrolled) .m-market-bar .pmk-back-btn {
+  color: #ffffff;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-shadow: 0 1px 10px rgba(10, 16, 24, 0.44);
+}
+
+[data-device="phone"] .m-market-detail.has-detail-hero:not(.hero-scrolled) .m-market-bar svg {
+  filter: drop-shadow(0 1px 6px rgba(10, 16, 24, 0.42));
+}
+
+[data-device="phone"] .pmk-hero-banner {
+  position: relative;
+  height: calc(222px + env(safe-area-inset-top));
+  margin-bottom: -40px;
+  overflow: hidden;
+  background: var(--card);
+  z-index: 0;
+}
+
+[data-device="phone"] .pmk-hero-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 46%;
+  display: block;
+  transform: scale(1.03);
+}
+
+/* Protective top scrim behind status bar & < Market nav for bright-highlight legibility */
+[data-device="phone"] .pmk-hero-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: calc(116px + env(safe-area-inset-top));
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 16, 24, 0.62) 0%,
+    rgba(10, 16, 24, 0.3) 52%,
+    rgba(10, 16, 24, 0) 100%
+  );
+}
+
+/* Silky multi-stop fade reaching 96% by 62% and solid var(--background) from 70%..100% so artwork never bleeds behind H1/subtitle */
+[data-device="phone"] .pmk-hero-banner::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 156px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--background) 0%, transparent) 0%,
+    color-mix(in srgb, var(--background) 28%, transparent) 22%,
+    color-mix(in srgb, var(--background) 72%, transparent) 44%,
+    color-mix(in srgb, var(--background) 96%, transparent) 62%,
+    var(--background) 70%,
+    var(--background) 100%
+  );
+}
+
+[data-device="phone"] .pmk-detail-head {
+  position: relative;
+  z-index: 2;
+}
+
+[data-device="phone"] .m-market-detail.has-detail-hero .pmk-detail-icon {
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+html[data-device="phone"]:not(.dark) .m-market-detail.has-detail-hero .pmk-detail-icon {
+  box-shadow:
+    0 10px 24px rgba(23, 23, 23, 0.18),
+    0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+/* Swipeable Preview Screenshots Row — aligned to 16px margin, uncropped object-fit: contain frames */
+[data-device="phone"] .pmk-shots {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  padding: 2px 16px 14px;
+  margin-bottom: -6px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-device="phone"] .pmk-shots::-webkit-scrollbar {
+  display: none;
+}
+
+[data-device="phone"] .pmk-shot-card {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 196px;
+  min-height: 180px;
+  max-width: min(286px, calc(100vw - 56px));
+  border-radius: var(--et-r-lg);
+  overflow: hidden;
+  scroll-snap-align: start;
+  background: var(--card);
+  border: 1px solid var(--pmk-border);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html[data-device="phone"]:not(.dark) .pmk-shot-card {
+  box-shadow: 0 8px 20px rgba(23, 23, 23, 0.09);
+}
+
+[data-device="phone"] .pmk-shot-card.is-node {
+  width: min(268px, calc(100vw - 64px));
+  aspect-ratio: 16 / 10.5;
+}
+
+[data-device="phone"] .pmk-shot-card.is-single {
+  max-width: 100%;
+}
+
+[data-device="phone"] .pmk-shot-card.is-node.is-single {
+  width: 100%;
+}
+
+[data-device="phone"] .pmk-shot-card:active {
+  transform: scale(0.98);
+}
+
+[data-device="phone"] .pmk-shot-card img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(286px, calc(100vw - 56px));
+  max-height: 332px;
+  object-fit: contain;
+}
+
+[data-device="phone"] .pmk-shot-card.is-single img {
+  max-width: calc(100vw - 34px);
+}
+
+[data-device="phone"] .pmk-shot-card video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* App-Store Full-Screen Swipeable Lightbox — Done + bottom dots ONLY (no Prev/Next/Zoom buttons) */
+.pmk-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(8, 8, 9, 0.96);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  display: flex;
+  flex-direction: column;
+  padding: max(12px, env(safe-area-inset-top)) 0 max(20px, env(safe-area-inset-bottom));
+}
+
+html:not(.dark) .pmk-lightbox {
+  background: color-mix(in srgb, var(--background) 97%, transparent);
+}
+
+.pmk-lb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  padding: 0 20px;
+  flex: none;
+}
+
+.pmk-lb-done {
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 640;
+  color: var(--pmk-mono-ink, var(--foreground));
+  cursor: pointer;
+}
+
+.pmk-lb-rail {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pmk-lb-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.pmk-lb-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 18px;
+  scroll-snap-align: center;
+}
+
+:where([data-device="phone"]) .pmk-lb-frame {
+  width: fit-content;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--et-r-xl);
+  overflow: hidden;
+  border: 1px solid var(--pmk-border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  background: var(--card);
+}
+
+.pmk-lb-frame img {
+  width: auto;
+  height: auto;
+  max-width: calc(100vw - 36px);
+  max-height: calc(100dvh - 150px);
+  object-fit: contain;
+  display: block;
+}
+
+.pmk-lb-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 12px;
+  min-height: 28px;
+}
+
+.pmk-lb-dots {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.pmk-lb-dots i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--foreground) 24%, transparent);
+  transition: width 180ms ease, background-color 180ms ease;
+}
+
+.pmk-lb-dots i.is-on {
+  width: 18px;
+  background: var(--pmk-mono-ink, var(--foreground));
+}
+
+/* A list row; the press highlight is inset and rounded, and reaches a little past the text margin. */
+[data-device="phone"] .pmk-row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-block: 10px;
+  outline: none;
+}
+[data-device="phone"] .pmk-row::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2px -10px;
+  border-radius: 12px;
+  background: var(--phone-wash);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+[data-device="phone"] .pmk-row:active:not(:has(button:active))::after,
+[data-device="phone"] .pmk-row:focus-visible::after { opacity: 1; }
+[data-device="phone"] .pmk-row:focus-visible::after { box-shadow: 0 0 0 2px var(--ring); }
+
+/* Compact row button, with a finger-sized hit area */
+[data-device="phone"] .pmk-compact-pill {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 30px;
+  padding-inline: 14px;
+  border-radius: var(--et-r-sm);
+  font-size: 14px;
+  font-weight: 660;
+  letter-spacing: -0.01em;
+  transition: transform 150ms ease;
+}
+[data-device="phone"] .pmk-compact-pill::after { content: ""; position: absolute; inset: -7px -4px; }
+[data-device="phone"] .pmk-compact-pill:active { transform: scale(0.94); }
+[data-device="phone"] .pmk-compact-pill:disabled { opacity: 0.55; }
+
+/* Nothing matches, or no connection */
+[data-device="phone"] .pmk-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 64px 28px 48px;
+  text-align: center;
+}
+[data-device="phone"] .pmk-state-icon > svg { width: 30px; height: 30px; margin-bottom: 6px; stroke-width: 1.6; color: var(--phone-muted); }
+[data-device="phone"] .pmk-state h2 { font-size: 17px; font-weight: 620; line-height: 1.3; letter-spacing: -0.015em; overflow-wrap: anywhere; color: var(--foreground); }
+[data-device="phone"] .pmk-state p { max-width: 300px; font-size: 14px; line-height: 1.48; text-wrap: balance; overflow-wrap: anywhere; color: var(--phone-sub); }
+[data-device="phone"] .pmk-state > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+[data-device="phone"] .pmk-state .pmk-sample-button { flex: none; }
+
+/* Try sample cards */
+[data-device="phone"] .pmk-sample-button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: var(--et-r-control);
+  box-shadow: none;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: transform 150ms ease, opacity 150ms ease;
+}
+[data-device="phone"] .pmk-sample-button:active { transform: scale(0.98); }
+[data-device="phone"] .pmk-sample-button:disabled { opacity: 0.55; }
+[data-device="phone"] .pmk-sample-invite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--et-r-lg);
+  background: var(--phone-surface);
+}
+[data-device="phone"] .pmk-sample-invite-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--phone-wash);
+  color: var(--phone-sub);
+}
+[data-device="phone"] .pmk-sample-invite-icon > svg { width: 20px; height: 20px; stroke-width: 1.8; }
+[data-device="phone"] .pmk-sample-invite p { flex: 1; min-width: 0; line-height: 1.36; }
+[data-device="phone"] .pmk-sample-invite b { display: block; font-size: 14.5px; font-weight: 570; letter-spacing: -0.01em; color: var(--foreground); }
+[data-device="phone"] .pmk-sample-invite p > span { display: block; margin-top: 2px; font-size: 13px; color: var(--phone-muted); }
+[data-device="phone"] .pmk-sample-step { display: grid; place-items: center; width: 40px; height: 44px; margin-block: -8px; border-radius: 9999px; color: var(--foreground); }
+[data-device="phone"] .pmk-sample-step:active { background: var(--phone-wash); }
+[data-device="phone"] .pmk-sample-step:disabled { opacity: 0.3; }
+[data-device="phone"] .pmk-sample-stage { overflow: hidden; padding: 14px; border-radius: var(--et-r-lg); background: var(--phone-surface); }
+[data-device="phone"] .pmk-flip { flex: none; width: 250px; height: 156px; scroll-snap-align: start; perspective: 900px; text-align: start; }
+[data-device="phone"] .pmk-flip.is-single { width: 100%; }
+[data-device="phone"] .pmk-flip-inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+[data-device="phone"] .pmk-flip-inner[data-turned] { transform: rotateY(180deg); }
+[data-device="phone"] .pmk-flip-side {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--et-r-lg);
+  background: var(--phone-surface);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+[data-device="phone"] .pmk-flip-side[data-side="back"] { transform: rotateY(180deg); }
+[data-device="phone"] .pmk-flip-side b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; font-size: 16px; font-weight: 560; line-height: 1.36; letter-spacing: -0.01em; color: var(--foreground); }
+[data-device="phone"] .pmk-flip-side small { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; color: var(--phone-muted); }
+@media (prefers-reduced-motion: reduce) {
+  [data-device="phone"] .pmk-flip-inner { transition: none; }
+}
+
+/* Yours: the same open headings and matte groups as the rest of the phone Market */
+html[data-device="phone"] .m-market-phone .mk-panel { border: 0; background: var(--phone-surface); }
+html[data-device="phone"] .m-market-phone .mk-list { padding: 4px 0; }
+html[data-device="phone"] .m-market-phone .mk-update { gap: 14px; padding: 16px; }
+html[data-device="phone"] .m-market-phone .mk-lhead { align-items: center; margin: 0 0 10px; }
+html[data-device="phone"] .m-market-phone .mk-lhead > span {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-transform: none;
+  color: var(--foreground);
+}
+html[data-device="phone"] .m-market-phone .mk-lhead > span i { font-size: 15px; font-weight: 560; color: var(--phone-muted); }
+html[data-device="phone"] .m-market-phone .mk-li { gap: 13px; margin-inline: 4px; padding: 11px 10px; border-radius: 12px; }
+html[data-device="phone"] .m-market-phone .mk-li[role="button"]:hover { background: none; }
+html[data-device="phone"] .m-market-phone .mk-li[role="button"]:active { background: var(--phone-wash); }
+html[data-device="phone"] .m-market-phone .mk-li + .mk-li::before { left: 71px; right: 10px; background: var(--phone-rule); opacity: 1; }
+html[data-device="phone"] .m-market-phone .mk-li-thumb { width: 48px; aspect-ratio: 1; border: 0; border-radius: 10px; background: var(--phone-wash); }
+html[data-device="phone"] .m-market-phone .mk-li-text b { font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em; }
+html[data-device="phone"] .m-market-phone .mk-li-text small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 1.36; white-space: normal; }
+html[data-device="phone"] .m-market-phone .mk-get { position: relative; min-width: 72px; height: 30px; border-radius: var(--et-r-sm); font-size: 14px; }
+html[data-device="phone"] .m-market-phone .mk-get::after { content: ""; position: absolute; inset: -7px -4px; }
+html[data-device="phone"] .m-market-phone .mk-get.ghost { border: 0; background: var(--phone-wash-strong); }
+html[data-device="phone"] .m-market-phone .mk-li:not([role="button"]) .mk-li-text b { white-space: normal; line-height: 1.3; }
+
+/* A section whose rail reaches both screen edges, with the rule kept to the text margin */
+[data-device="phone"] .pmk-rail-section { position: relative; }
+[data-device="phone"] .pmk-rail-section::after { content: ""; position: absolute; inset: auto 16px 0; height: 1px; background: var(--pmk-rule); }

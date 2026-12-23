@@ -3,7 +3,19 @@ import type { HomeUpcomingItem } from "./home";
 import { addDaysKey, eventDaySpan } from "../pages/calendar/calendar-utils.ts";
 
 type Appointment =
-  | { kind: "event"; id: string; title: string; calendarName: string; at?: string; timeLabel?: string | null; color?: string }
+  | {
+      kind: "event";
+      id: string;
+      title: string;
+      calendarName: string;
+      at?: string;
+      endAt?: string;
+      location?: string | null;
+      allDay?: boolean;
+      occurrence?: CalendarOccurrence;
+      timeLabel?: string | null;
+      color?: string;
+    }
   | { kind: "exam"; id: string; title: string; deck: string; at?: string; cards: number; unseen: number }
   | { kind: "task"; id: string; title: string; noteId: string; boardTitle: string };
 
@@ -46,6 +58,10 @@ export function homeCalendarDays(
           kind: "event", id: `event:${event.masterId}:${event.occurrenceKey}`, title: event.title,
           calendarName: cal.name, color: event.color || cal.color,
           at: !event.allDay && key === span.startDay ? event.startAt : undefined,
+          endAt: !event.allDay && key === span.startDay ? event.endAt : undefined,
+          location: event.location,
+          allDay: event.allDay,
+          occurrence: event,
         });
       }
     }

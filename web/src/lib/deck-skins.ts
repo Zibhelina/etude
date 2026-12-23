@@ -4,6 +4,19 @@ const files = import.meta.env
   : {};
 
 export const DECK_SKINS = {
+  editorial: [
+    "editorial-sea-bridge",
+    "editorial-dawn-ridge",
+    "editorial-emerald-meadow",
+    "editorial-dusk-snow",
+    "editorial-alpine-twilight",
+    "editorial-nordic-cottage",
+    "editorial-cerulean-gulls",
+    "editorial-faceted-peak",
+    "editorial-clock-sea",
+    "editorial-paper-planes",
+    "editorial-moon-bowl",
+  ] as const,
   winter: [
     "winter-frosted-engraving",
     "winter-frost-crane",
@@ -128,6 +141,123 @@ function catalogueId(value?: string | null) {
   return value.startsWith("skin:") ? value.slice(5) : value;
 }
 
+export type EditorialSkinId = typeof DECK_SKINS.editorial[number];
+export type RgbTriplet = readonly [number, number, number];
+
+export interface EditorialArtProfile {
+  /** Safe negative-space center in normalized [0..1] card coordinates (S1 336/434 frame). */
+  cx: number;
+  cy: number;
+  /** Optional vertical center override for full-bleed Deck Detail H1 hero. */
+  heroCy?: number;
+  /** Scale multiplier for the subject diagram inside the safe zone. */
+  scale: number;
+  /** Subtle horizon/water-plane perspective foreshortening (1 = flat, 0.76 = gentle isometric). */
+  perspectiveY?: number;
+  /** Gentle inclination angle in radians echoing dominant landscape lines. */
+  tilt?: number;
+  /** Ink polarity tuned to the local zone: "light" = luminous parchment; "dark" = deep pigment ink. */
+  polarity: "light" | "dark";
+  /** Harmonized studio palette sampled directly from the painting. */
+  primaryRgb: RgbTriplet;
+  accentRgb: RgbTriplet;
+  secondaryRgb: RgbTriplet;
+  haloRgb: RgbTriplet;
+  haloAlpha: number;
+  /** Painting shadow color for optical top/bottom typography scrims. */
+  scrimRgb: RgbTriplet;
+  /** Top/bottom luminance hints (0..1) so bright skies/fields receive clean protective contrast. */
+  topLuma: number;
+  botLuma: number;
+}
+
+export const EDITORIAL_ART_PROFILES: Record<EditorialSkinId, EditorialArtProfile> = {
+  "editorial-cerulean-gulls": {
+    cx: 0.48, cy: 0.515, heroCy: 0.49, scale: 0.80, perspectiveY: 0.78, tilt: -0.04,
+    polarity: "light",
+    primaryRgb: [252, 248, 240], accentRgb: [248, 214, 162], secondaryRgb: [204, 234, 250],
+    haloRgb: [20, 56, 92], haloAlpha: 0.16, scrimRgb: [22, 36, 56], topLuma: 0.76, botLuma: 0.28,
+  },
+  "editorial-dawn-ridge": {
+    cx: 0.44, cy: 0.65, heroCy: 0.54, scale: 0.78, tilt: -0.04,
+    polarity: "light",
+    primaryRgb: [253, 245, 237], accentRgb: [246, 192, 152], secondaryRgb: [196, 212, 244],
+    haloRgb: [24, 30, 52], haloAlpha: 0.12, scrimRgb: [24, 26, 44], topLuma: 0.52, botLuma: 0.20,
+  },
+  "editorial-emerald-meadow": {
+    cx: 0.36, cy: 0.64, heroCy: 0.54, scale: 0.74, tilt: -0.14,
+    polarity: "light",
+    primaryRgb: [247, 244, 232], accentRgb: [238, 212, 140], secondaryRgb: [188, 220, 196],
+    haloRgb: [16, 40, 28], haloAlpha: 0.14, scrimRgb: [18, 34, 24], topLuma: 0.44, botLuma: 0.26,
+  },
+  "editorial-dusk-snow": {
+    cx: 0.50, cy: 0.45, heroCy: 0.46, scale: 0.82,
+    polarity: "light",
+    primaryRgb: [252, 242, 235], accentRgb: [244, 194, 162], secondaryRgb: [198, 210, 236],
+    haloRgb: [30, 34, 52], haloAlpha: 0.18, scrimRgb: [28, 28, 42], topLuma: 0.68, botLuma: 0.72,
+  },
+  "editorial-alpine-twilight": {
+    cx: 0.50, cy: 0.48, heroCy: 0.47, scale: 0.84,
+    polarity: "light",
+    primaryRgb: [253, 245, 236], accentRgb: [244, 184, 148], secondaryRgb: [172, 210, 230],
+    haloRgb: [18, 36, 54], haloAlpha: 0.17, scrimRgb: [16, 30, 44], topLuma: 0.34, botLuma: 0.18,
+  },
+  "editorial-nordic-cottage": {
+    cx: 0.54, cy: 0.48, heroCy: 0.48, scale: 0.88,
+    polarity: "light",
+    primaryRgb: [246, 242, 234], accentRgb: [232, 128, 94], secondaryRgb: [168, 196, 218],
+    haloRgb: [16, 23, 36], haloAlpha: 0.08, scrimRgb: [16, 22, 34], topLuma: 0.82, botLuma: 0.68,
+  },
+  "editorial-faceted-peak": {
+    cx: 0.50, cy: 0.37, heroCy: 0.40, scale: 0.78,
+    polarity: "dark",
+    primaryRgb: [32, 40, 72], accentRgb: [178, 78, 54], secondaryRgb: [60, 88, 134],
+    haloRgb: [244, 232, 240], haloAlpha: 0.14, scrimRgb: [28, 30, 52], topLuma: 0.72, botLuma: 0.28,
+  },
+  "editorial-clock-sea": {
+    cx: 0.50, cy: 0.39, heroCy: 0.41, scale: 0.78,
+    polarity: "dark",
+    primaryRgb: [22, 46, 74], accentRgb: [146, 98, 48], secondaryRgb: [52, 92, 134],
+    haloRgb: [212, 224, 236], haloAlpha: 0.12, scrimRgb: [22, 40, 62], topLuma: 0.74, botLuma: 0.54,
+  },
+  "editorial-paper-planes": {
+    cx: 0.50, cy: 0.35, heroCy: 0.39, scale: 0.74,
+    polarity: "light",
+    primaryRgb: [252, 253, 255], accentRgb: [250, 224, 178], secondaryRgb: [204, 222, 248],
+    haloRgb: [68, 88, 126], haloAlpha: 0.12, scrimRgb: [32, 44, 70], topLuma: 0.48, botLuma: 0.48,
+  },
+  "editorial-moon-bowl": {
+    cx: 0.50, cy: 0.35, heroCy: 0.39, scale: 0.72,
+    polarity: "light",
+    primaryRgb: [248, 242, 238], accentRgb: [244, 188, 182], secondaryRgb: [194, 210, 232],
+    haloRgb: [62, 76, 102], haloAlpha: 0.10, scrimRgb: [30, 38, 54], topLuma: 0.46, botLuma: 0.44,
+  },
+  "editorial-sea-bridge": {
+    cx: 0.43, cy: 0.35, heroCy: 0.40, scale: 0.76, tilt: -0.16,
+    polarity: "light",
+    primaryRgb: [246, 252, 252], accentRgb: [248, 224, 184], secondaryRgb: [186, 236, 240],
+    haloRgb: [20, 88, 108], haloAlpha: 0.14, scrimRgb: [14, 46, 60], topLuma: 0.46, botLuma: 0.78,
+  },
+};
+
+export function editorialSkinId(value?: string | null): EditorialSkinId | undefined {
+  const id = catalogueId(value);
+  return DECK_SKINS.editorial.find((entry) => entry === id);
+}
+
+export function getEditorialArtProfile(value?: string | null): EditorialArtProfile | undefined {
+  const id = editorialSkinId(value);
+  return id && EDITORIAL_ART_PROFILES[id];
+}
+
+/** Editorial landscape skins, default fallbacks, and user-uploaded covers pair with Etudim plates;
+ *  ornate/animated catalog skins (winter, mythic, engraved, subjects, collectibles) remain clean. */
+export function supportsEtudimOverlay(value?: string | null): boolean {
+  if (!value || typeof value !== "string") return true;
+  if (editorialSkinId(value) !== undefined) return true;
+  return value.startsWith("media:");
+}
+
 export function animatedSkinId(value?: string | null): AnimatedSkinId | undefined {
   return winterSkinId(value) ?? mythicSkinId(value);
 }
@@ -169,4 +299,75 @@ export function skinUrl(value?: string | null): string | undefined {
   if (!value || typeof value !== "string") return;
   if (value.startsWith("skin:")) return files[`../assets/deck-skins/${value.slice(5)}.webp`];
   if (/^media:files\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|svg|bmp)$/.test(value)) return `/media/${value.slice(6)}`;
+}
+
+/** Deterministic curated editorial skin fallback for decks or pinned cards without a custom cover. */
+export function defaultEditorialSkin(seed: string): string {
+  const list = DECK_SKINS.editorial;
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `skin:${list[Math.abs(hash) % list.length]}`;
+}
+
+export function editorialSkinUrl(seed: string): string | undefined {
+  return skinUrl(defaultEditorialSkin(seed));
+}
+
+export interface DeckCoverCandidate {
+  name: string;
+  config?: { skin?: string | null } | null;
+}
+
+/** Resolve the effective skin reference by walking from `deckName` up through ancestor decks,
+ *  falling back to the root deck's deterministic editorial skin. */
+export function resolveDeckSkin(
+  deckName: string | null | undefined,
+  decks?: readonly DeckCoverCandidate[],
+): string {
+  const clean = (deckName ?? "").trim();
+  if (clean && decks?.length) {
+    const parts = clean.split("::");
+    for (let i = parts.length; i >= 1; i--) {
+      const candidate = parts.slice(0, i).join("::");
+      const found = decks.find((d) => d.name === candidate);
+      const raw = found?.config?.skin;
+      if (raw && skinUrl(raw)) return raw;
+    }
+  }
+  const root = clean.split("::")[0] || "deck";
+  return defaultEditorialSkin(root);
+}
+
+/** Resolve a deck cover URL by walking from `deckName` up through ancestor decks for any custom skin,
+ *  falling back to the root deck's curated editorial cover so subdecks inherit their parent's artwork. */
+export function resolveDeckCover(
+  deckName: string | null | undefined,
+  decks?: readonly DeckCoverCandidate[],
+): string | undefined {
+  return skinUrl(resolveDeckSkin(deckName, decks));
+}
+
+export type PhoneDeckHeaderStyle = "full-bleed" | "aura-stack";
+const DECK_HEADER_STYLE_KEY = "etude.phone.deckHeaderStyle";
+
+export function getPhoneDeckHeaderStyle(): PhoneDeckHeaderStyle {
+  try {
+    const raw = localStorage.getItem(DECK_HEADER_STYLE_KEY);
+    if (raw === "aura-stack" || raw === "full-bleed") return raw;
+  } catch {
+    // ignore storage access errors in restricted frames
+  }
+  return "full-bleed";
+}
+
+export function setPhoneDeckHeaderStyle(style: PhoneDeckHeaderStyle): void {
+  try {
+    localStorage.setItem(DECK_HEADER_STYLE_KEY, style);
+    window.dispatchEvent(new CustomEvent("etude:phone-deck-header-style", { detail: style }));
+  } catch {
+    // ignore
+  }
 }

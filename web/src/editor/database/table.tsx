@@ -1045,7 +1045,11 @@ export function Table() {
       720,
       Math.max(96, view.widths?.[p.id] ?? (p.type === "title" ? 302 : p.type === "date" ? 178 : p.type === "checkbox" ? 104 : 164))
     );
-  const colTerms = props.map((p) => "var(--col-" + p.id + ", " + colWidthPx(p) + "px)");
+  const colTerms = props.map((p) => {
+    const saved = view.widths?.[p.id];
+    const fallback = saved == null && p.type === "title" ? "var(--db-title-default, 302px)" : colWidthPx(p) + "px";
+    return "var(--col-" + p.id + ", " + fallback + ")";
+  });
   const stickyVars = props.map((_, i) =>
     i === 0 ? "0px" : i === 1 ? colTerms[0] : "calc(" + colTerms.slice(0, i).join(" + ") + ")"
   );

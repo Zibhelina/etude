@@ -16,11 +16,14 @@ import {
   usePluginUiState,
 } from "@/lib/plugin-ui";
 import { bundledPluginDescription, pluginPermissionLabel } from "@/lib/plugin-labels";
+import { usePhone } from "@/lib/phone";
+import { cn } from "@/lib/utils";
 
 const UI_CUSTOM_PERMS = ["ui.style", "ui.layout", "ui.screen"];
 
 export function PluginsSection() {
   const { t } = useI18n();
+  const phone = usePhone();
   const uiState = usePluginUiState();
   const [plugins, setPlugins] = useState<InstalledPluginInfo[]>([]);
   const [bundled, setBundled] = useState<BundledPluginInfo[]>([]);
@@ -304,15 +307,22 @@ export function PluginsSection() {
                     </div>
                   )}
                   {p.manifest.permissions.length > 0 && (
-                    <div className="flex flex-col gap-1.5 rounded-lg bg-muted/40 px-3 py-2.5">
-                      <div className="text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">{t("settings.plugins.permissionsTitle")}</div>
+                    <div
+                      className={cn(
+                        phone
+                          ? "mt-1 border-t border-border/50 pt-3 flex flex-col gap-2.5"
+                          : "flex flex-col gap-1.5 rounded-lg bg-muted/40 px-3 py-2.5",
+                      )}
+                    >
+                      <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t("settings.plugins.permissionsTitle")}</div>
+                      <div className={cn("flex flex-col", phone ? "divide-y divide-border/40" : "gap-1.5")}>
                       {p.manifest.permissions.map((perm) => {
                         const on = p.granted.includes(perm);
                         return (
-                          <label key={perm} className="flex items-center justify-between gap-3 text-[13px]">
-                            <span className="text-foreground/90">
-                              {pluginPermissionLabel(perm, p.permissionLabels?.[perm], t)}{" "}
-                              <code className="text-[11px] text-muted-foreground">{perm}</code>
+                          <label key={perm} className={cn("flex items-center justify-between gap-3 text-[13.5px]", phone && "py-2.5 first:pt-0.5 last:pb-0")}>
+                            <span className="min-w-0 leading-snug text-foreground/90">
+                              {pluginPermissionLabel(perm, p.permissionLabels?.[perm], t)}
+                              <code className={cn("text-[11px] text-muted-foreground", phone ? "mt-0.5 block font-mono opacity-75" : "ml-1.5")}>{perm}</code>
                             </span>
                             <Switch
                               checked={on}
@@ -323,6 +333,7 @@ export function PluginsSection() {
                           </label>
                         );
                       })}
+                      </div>
                     </div>
                   )}
                 </div>

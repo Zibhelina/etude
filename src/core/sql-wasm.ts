@@ -105,15 +105,16 @@ class WasmStatement implements SqlStatement {
   all(...params: SqlValue[]): unknown[] {
     return this.step(params, (stmt) => {
       const rows: unknown[] = [];
-      // Column names cross the WASM boundary once per result, after the first step can recompile it.
-      const columns: string[] = [];
-      while (stmt.step()) rows.push(row(stmt, columns));
+      if (!stmt.step()) return rows;
+      const read = rowReader(this.conn.sqlite, stmt);
+      do rows.push(read());
+      while (stmt.step());
       return rows;
     });
   }
 
   get(...params: SqlValue[]): unknown {
-    return this.step(params, (stmt) => (stmt.step() ? row(stmt) : undefined));
+    return this.step(params, (stmt) => (stmt.step() ? rowReader(this.conn.sqlite, stmt)() : undefined));
   }
 
   run(...params: SqlValue[]): SqlRunResult {
@@ -137,16 +138,52 @@ function safeInteger(value: bigint): number {
   return Number(value);
 }
 
-/** A row as node:sqlite returns it: a null-prototype object; blobs as Uint8Array, integers as numbers. */
-function row(stmt: any, columns: string[] = []): Record<string, unknown> {
-  const out: Record<string, unknown> = Object.create(null);
-  const n = columns.length || stmt.columnCount;
-  for (let i = 0; i < n; i++) {
-    let v = stmt.get(i);
-    if (typeof v === "bigint") v = safeInteger(v);
-    out[columns[i] ??= stmt.getColumnName(i)] = v;
-  }
-  return out;
+const utf8 = new TextDecoder();
+
+/**
+ * Reads the current row of `stmt` as node:sqlite returns it: a null-prototype object; blobs as
+ * Uint8Array, integers as numbers. The column names are read once per query and the values straight
+ * from the WebAssembly exports: the sqlite3 JS wrappers cost more than the query on big reads.
+ */
+function rowReader(s: Sqlite3, stmt: any): () => Record<string, unknown> {
+  const n: number = stmt.columnCount;
+  const names: string[] = [];
+  for (let i = 0; i < n; i++) names.push(stmt.getColumnName(i));
+  const x = s.wasm.exports;
+  const p = stmt.pointer;
+  return () => {
+    const out: Record<string, unknown> = Object.create(null);
+    for (let i = 0; i < n; i++) {
+      let v: unknown;
+      switch (x.sqlite3_column_type(p, i)) {
+        case 1: {
+          const d = x.sqlite3_column_double(p, i);
+          if (!Number.isSafeInteger(d)) throw new RangeError(`Value is too large to be represented as a JavaScript number: ${x.sqlite3_column_int64(p, i)}`);
+          v = d;
+          break;
+        }
+        case 2:
+          v = x.sqlite3_column_double(p, i);
+          break;
+        case 3: {
+          const ptr = x.sqlite3_column_text(p, i);
+          const len = x.sqlite3_column_bytes(p, i);
+          v = len ? utf8.decode(s.wasm.heap8u().subarray(ptr, ptr + len)) : "";
+          break;
+        }
+        case 4: {
+          const ptr = x.sqlite3_column_blob(p, i);
+          const len = x.sqlite3_column_bytes(p, i);
+          v = len ? s.wasm.heap8u().slice(ptr, ptr + len) : new Uint8Array(0);
+          break;
+        }
+        default:
+          v = null;
+      }
+      out[names[i]] = v;
+    }
+    return out;
+  };
 }
 
 // Deserializing a replacement snapshot resets SQLite's data_version. Expose the connection's
@@ -185,6 +222,9 @@ function snapshotVersionTable({ capi, vtab }: Sqlite3, db: Sqlite3, version: () 
 class WasmConnection implements SqlConnection {
   private readonly s: Sqlite3;
   private readonly db: any;
+  get sqlite(): Sqlite3 {
+    return this.s;
+  }
   private readonly persist?: (bytes: Uint8Array) => void;
   private readonly changed?: () => Uint8Array | null;
   private readonly versionTable?: { dispose(): void };
@@ -470,34 +510,71 @@ export async function createWasmConnection(opts: WasmOptions = {}): Promise<SqlC
 
 const inBrowser = () => typeof process === "undefined" || !process.versions?.node;
 let opfsPool: Promise<any> | null = null;
+let opfsPoolPreviouslyFailed = false;
+
+/**
+ * Releases all OPFS SyncAccessHandle locks held by the pool (without deleting any files) so a
+ * reloading or resuming WebView can open the collection immediately without InvalidStateError.
+ */
+export async function releaseOpfsPool(): Promise<void> {
+  const pending = opfsPool;
+  opfsPool = null;
+  if (!pending) return;
+  try {
+    const pool = await pending;
+    if (pool && typeof pool.pauseVfs === "function" && !pool.isPaused?.()) {
+      pool.pauseVfs();
+    }
+  } catch {
+    // Pool never finished initializing or was already torn down; nothing left to release.
+  }
+}
 
 /**
  * The pool holds exclusive handles on its OPFS files. Right after a reload the previous page's
- * worker may still hold them for a moment, so wait for it (up to ~10 s) instead of failing.
+ * worker may still hold them for a moment, so retry briefly (~7 s budget) instead of failing.
  */
-async function installPool(s: Sqlite3): Promise<any> {
+async function installPool(s: Sqlite3, budgetMs = 7000): Promise<any> {
   let last: unknown;
-  for (let i = 0; i < 40; i++) {
+  const deadline = Date.now() + budgetMs;
+  for (let i = 0; ; i++) {
     try {
       // preserveOnInitFailure: without it, a failed start (the old tab's worker still holding the
       // files) deletes the pool's storage, which is the whole collection.
-      return await s.installOpfsSAHPoolVfs({
+      const pool = await s.installOpfsSAHPoolVfs({
         name: "etude-opfs",
         directory: "/etude-sqlite",
         initialCapacity: 8,
         preserveOnInitFailure: true,
-        forceReinitIfPreviouslyFailed: i > 0,
+        forceReinitIfPreviouslyFailed: i > 0 || opfsPoolPreviouslyFailed,
         // Quiet: while the old worker still holds the files, each try logs NoModificationAllowedError.
         // A real failure is thrown below after the last try.
         verbosity: 0,
       });
+      if (pool?.isPaused?.()) await pool.unpauseVfs();
+      opfsPoolPreviouslyFailed = false;
+      return pool;
     } catch (e) {
       last = e;
-      await new Promise((r) => setTimeout(r, Math.min(100 + i * 50, 500)));
+      opfsPoolPreviouslyFailed = true;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      await new Promise((r) => setTimeout(r, Math.min(40 + i * 35, 300, remaining)));
     }
   }
   opfsPool = null;
   throw new Error(`couldn't open the collection storage (is Etude open in another tab?): ${last}`);
+}
+
+/** Installs (or reuses/unpauses) the OPFS SAH pool, clearing the cache on failure so the next call retries cleanly. */
+export function installOpfsPool(s: Sqlite3, budgetMs = 7000): Promise<any> {
+  if (!opfsPool) {
+    opfsPool = installPool(s, budgetMs).catch((err) => {
+      opfsPool = null;
+      throw err;
+    });
+  }
+  return opfsPool;
 }
 
 /**
@@ -506,11 +583,10 @@ async function installPool(s: Sqlite3): Promise<any> {
  */
 async function openOpfs(path: string): Promise<SqlConnection> {
   const s = await loadSqliteWasm();
-  opfsPool ??= installPool(s);
-  const pool = await opfsPool;
+  const pool = await installOpfsPool(s);
   const db = new pool.OpfsSAHPoolDb(path);
   try {
-    db.exec("PRAGMA journal_mode = DELETE;");
+    db.exec("PRAGMA journal_mode = DELETE; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;");
     return new WasmConnection(s, { db });
   } catch (err) {
     db.close();
@@ -522,8 +598,7 @@ async function openOpfs(path: string): Promise<SqlConnection> {
 export async function importOpfsImage(path: string, bytes: Uint8Array): Promise<void> {
   if (!inBrowser()) throw new Error("importOpfsImage only runs in a browser");
   const s = await loadSqliteWasm();
-  opfsPool ??= installPool(s);
-  const pool = await opfsPool;
+  const pool = await installOpfsPool(s);
   await pool.importDb(path, bytes);
 }
 

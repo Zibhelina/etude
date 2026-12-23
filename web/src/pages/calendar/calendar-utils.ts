@@ -82,6 +82,180 @@ export function monthGridDays(year: number, monthIndex: number, weekStartsOn = 0
   return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
 }
 
+/** Dynamic month grid (4, 5, or 6 weeks) with zero dead trailing week outside the month (M3 Apple Pure). */
+export function dynamicMonthWeeks(year: number, monthIndex: number, weekStartsOn = 1): { days: Date[]; rows: number } {
+  const first = new Date(year, monthIndex, 1);
+  const last = new Date(year, monthIndex + 1, 0);
+  const start = startOfWeek(first, weekStartsOn);
+  const totalSpan = diffDaysKey(dayKey(start), dayKey(last)) + 1;
+  const rows = Math.max(4, Math.ceil(totalSpan / 7));
+  const days = Array.from({ length: rows * 7 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+  return { days, rows };
+}
+
+export function formatDurationCompact(totalMinutes: number): string {
+  const mins = Math.max(0, Math.round(totalMinutes));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
+export function formatClock24(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60, Math.round(totalMinutes)));
+  const h = Math.floor(clamped / 60) % 24;
+  const m = clamped % 60;
+  return `${pad2(h)}:${pad2(m)}`;
+}
+
+export function dialPolar(cx: number, cy: number, deg: number, r: number): [number, number] {
+  const rad = ((deg - 90) * Math.PI) / 180;
+  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+}
+
+/**
+ * Annular sector SVG path for the Q1 proportional day dial.
+ * Uses a bulletproof 2-semicircle annulus when `a1 - a0 >= 359.5` so single-task days
+ * never collapse into a degenerate 360° arc where start === end.
+ */
+export function dialSectorPath(cx: number, cy: number, rIn: number, rOut: number, a0: number, a1: number): string {
+  if (a1 - a0 >= 359.5) {
+    return (
+      `M${cx} ${(cy - rOut).toFixed(2)} ` +
+      `A${rOut} ${rOut} 0 1 1 ${cx} ${(cy + rOut).toFixed(2)} ` +
+      `A${rOut} ${rOut} 0 1 1 ${cx} ${(cy - rOut).toFixed(2)} Z ` +
+      `M${cx} ${(cy - rIn).toFixed(2)} ` +
+      `A${rIn} ${rIn} 0 1 0 ${cx} ${(cy + rIn).toFixed(2)} ` +
+      `A${rIn} ${rIn} 0 1 0 ${cx} ${(cy - rIn).toFixed(2)} Z`
+    );
+  }
+  const [ox0, oy0] = dialPolar(cx, cy, a0, rOut);
+  const [ox1, oy1] = dialPolar(cx, cy, a1, rOut);
+  const [ix1, iy1] = dialPolar(cx, cy, a1, rIn);
+  const [ix0, iy0] = dialPolar(cx, cy, a0, rIn);
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return (
+    `M${ox0.toFixed(2)} ${oy0.toFixed(2)} ` +
+    `A${rOut} ${rOut} 0 ${large} 1 ${ox1.toFixed(2)} ${oy1.toFixed(2)} ` +
+    `L${ix1.toFixed(2)} ${iy1.toFixed(2)} ` +
+    `A${rIn} ${rIn} 0 ${large} 0 ${ix0.toFixed(2)} ${iy0.toFixed(2)} Z`
+  );
+}
+
+export interface PhoneTimedEntry {
+  key: string;
+  event: CalendarOccurrence;
+  startMin: number;
+  endMin: number;
+  isMoment: boolean;
+  durationMin: number;
+}
+
+export interface PhoneDialSegment {
+  key: string;
+  entry: PhoneTimedEntry;
+  mins: number;
+  a0: number;
+  a1: number;
+  mid: number;
+  done: boolean;
+  isNext: boolean;
+  pct: number;
+}
+
+/**
+ * Computes proportional 360° Q1 Day Dial sectors for a day's timed events.
+ * Single-task days occupy the full 360° ring with zero gap; multi-task days share
+ * the ring proportionally by duration with a crisp 2.6° radial separation.
+ */
+export function computeDialSegments(timed: PhoneTimedEntry[], doneKeys: ReadonlySet<string>): PhoneDialSegment[] {
+  if (!timed.length) return [];
+  const weights = timed.map((item) => (item.isMoment ? 20 : Math.max(25, item.durationMin)));
+  const sumW = weights.reduce((acc, w) => acc + w, 0) || 1;
+  const gapDeg = timed.length === 1 ? 0 : 2.6;
+  const firstPendingIdx = timed.findIndex((item) => !doneKeys.has(item.key));
+  let cursor = 0;
+
+  return timed.map((entry, idx) => {
+    const mins = entry.isMoment ? 15 : Math.max(15, entry.durationMin);
+    const span = (weights[idx] / sumW) * 360;
+    const halfGap = Math.min(gapDeg / 2, span * 0.25);
+    const a0 = cursor + halfGap;
+    const a1 = cursor + span - halfGap;
+    cursor += span;
+    return {
+      key: entry.key,
+      entry,
+      mins,
+      a0,
+      a1,
+      mid: (a0 + a1) / 2,
+      done: doneKeys.has(entry.key),
+      isNext: idx === firstPendingIdx,
+      pct: Math.round((weights[idx] / sumW) * 100),
+    };
+  });
+}
+
+export interface PhoneTimelineBlock {
+  entry: PhoneTimedEntry;
+  col: number;
+  colCount: number;
+  /** When the next entry in the same column starts, so short blocks can shrink instead of overlapping. */
+  nextStart: number;
+  /** A moment row is centred on its time and would cover the end of a block that finishes there. */
+  coversPrevious: boolean;
+}
+
+/** Splits overlapping phone timeline entries (sorted by start) into columns. */
+export function packPhoneTimeline(timed: PhoneTimedEntry[]): PhoneTimelineBlock[] {
+  const out: PhoneTimelineBlock[] = [];
+  let cluster: { entry: PhoneTimedEntry; col: number }[] = [];
+  let colEnds: number[] = [];
+  const flush = () => {
+    for (const { entry, col } of cluster) {
+      const next = timed.find((item) => item !== entry && item.startMin >= entry.startMin + 15 && item.startMin >= entry.endMin);
+      out.push({
+        entry,
+        col,
+        colCount: colEnds.length,
+        nextStart: next ? next.startMin - (next.isMoment && next.startMin - entry.endMin >= 15 ? 14 : 0) : 1440,
+        coversPrevious: timed.some((item) => !item.isMoment && item.endMin <= entry.startMin && item.endMin > entry.startMin - 15),
+      });
+    }
+    cluster = [];
+    colEnds = [];
+  };
+  for (const entry of timed) {
+    const end = entry.isMoment ? entry.startMin + 15 : Math.max(entry.endMin, entry.startMin + 30);
+    if (cluster.length && colEnds.every((e) => e <= entry.startMin)) flush();
+    let col = colEnds.findIndex((e) => e <= entry.startMin);
+    if (col < 0) col = colEnds.length;
+    colEnds[col] = end;
+    cluster.push({ entry, col });
+  }
+  flush();
+  return out;
+}
+
+/** The phone shows whole Monday-first weeks, which can start before or end after the Sunday-first month window. */
+export function phoneQueryWindow(anchor: Date): ReturnType<typeof viewQueryWindow> {
+  const month = viewQueryWindow(anchor, "month");
+  const { days } = dynamicMonthWeeks(anchor.getFullYear(), anchor.getMonth(), 1);
+  const start = days[0];
+  const last = days[days.length - 1];
+  const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+  const early = dayKey(start) < month.startDay;
+  const late = dayKey(end) > month.endDay;
+  return {
+    start: early ? start.toISOString() : month.start,
+    startDay: early ? dayKey(start) : month.startDay,
+    end: late ? end.toISOString() : month.end,
+    endDay: late ? dayKey(end) : month.endDay,
+  };
+}
+
 export function stepAnchor(anchor: Date, view: CalendarView, dir: -1 | 1, compactWeek = false): Date {
   if (view === "day") return new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir);
   if (view === "week") return new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir * (compactWeek ? 3 : 7));

@@ -390,6 +390,9 @@ test("a stale chat cannot replace its successor, keep reload blocked, or transfe
     holdReload: (check: () => boolean) => { busy = check; }, btwQuestion: () => null,
     peekAsked: noop, peekAskedPrefill: noop, t: String, appPath: noop, currentView: noop,
     location: window.location, toast: Object.assign(() => {}, { error: noop }), agentKeptSession: noop, asksAiConsent: () => false,
+    SYNC_RECEIVED_EVENT: "etude:sync-received", REMOTE_AGENT_EVENT: "etude:remote-agent",
+    isRemoteAgentConnected: () => false, remoteAgentNow: () => ({ status: "idle", connected: false, host: null }),
+    isLocal: () => false, isPhone: () => false, autoSync: noop, setActivePhoneConvId: noop, setLocalRunningConv: noop,
     announceChat: noop, refreshPage: noop, refreshTheme: noop, notifyEtudeAiQuotaExhausted: noop, formatQuotedMessage: (q: string, msg: string) => `${q}\n${msg}`,
     pageLabel: () => "", folderBase: (p: string) => p, CONV_KEY: "etude.agent.conv", WITH_KEY: "etude.agent.with", tabKey: () => "tab",
   };

@@ -74,6 +74,7 @@ import { GROUP_DRAG, hitTabDrop, loadEtudexLayout, type PanelDrop, type TabDragV
 import type { MenuEntry } from "./notes/tree";
 import { groupLabel, NoteTabs, type GroupActions, type IconActions } from "./notes/note-tabs";
 import { ChatPage } from "./notes/views";
+import "@/components/phone-etudex-parity.css";
 
 const EMPTY_NOTES: NoteSummary[] = [];
 

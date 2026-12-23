@@ -20,7 +20,7 @@ export function openAgentSettings() {
 }
 
 /** Display name for an agent profile: hides the legacy "Minimi" name while Minimi is retired. */
-const displayProfileName = (p: Pick<ProfileView, "id" | "name">) => (p.id === MINIMI_PROFILE_ID && p.name === "Minimi" ? "Etude" : p.name);
+export const displayProfileName = (p: Pick<ProfileView, "id" | "name">) => (p.id === MINIMI_PROFILE_ID && p.name === "Minimi" ? "Etudex" : p.name);
 
 /** A profile's round picture: Etude's Origami Tsuru mark for the default profile, a picture from the media, or the name's first letter. */
 export const AgentAvatar = memo(function AgentAvatar({ profile, size = 34, className, mark = true }: { profile: Pick<ProfileView, "id" | "name" | "avatar">; size?: number; className?: string; mark?: boolean }) {

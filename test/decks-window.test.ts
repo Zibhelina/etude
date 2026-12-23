@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { JSDOM } from "jsdom";
@@ -38,12 +38,17 @@ Object.assign(globalThis, { IntersectionObserver: Observer });
 const stubs: Record<string, string> = {
   "@/lib/api": "export const api = globalThis.api, relative = String",
   "@/lib/router": "export const navigate = url => globalThis.routes.push(url)",
-  "@/lib/i18n": "export const t = k => k, fmtNumber = String, fmtDate = String, useI18n = () => ({ t, fmtNumber })",
-  "@/lib/device": "export const isPhone = () => false, usePhone = isPhone, dialogClasses = () => ''",
+  "@/lib/i18n": "export const t = k => k, fmtNumber = String, fmtDate = String, translateApiError = String, useI18n = () => ({ t, fmtNumber })",
+  "@/lib/device": "export const isPhone = () => false, usePhone = isPhone, useNarrow = isPhone, dialogClasses = () => ''",
   "@/lib/deck-icons": "export const artUrl = String, DECK_ART = [], EMOJI_SUGGESTIONS = [], parseDeckIcon = () => null",
+  "@/lib/deck-skins": "export const skinUrl = () => '', editorialSkinUrl = () => '', resolveDeckCover = () => '', defaultEditorialSkin = () => 'editorial-sea-bridge', DECK_SKINS = [], getPhoneDeckHeaderStyle = () => 'full-bleed', setPhoneDeckHeaderStyle = () => {}, getEditorialArtProfile = () => null, supportsEtudimOverlay = () => false",
+  "@/components/deck-etudim-overlay": "export const DeckEtudimOverlay = () => null",
+  "@/lib/local-url": "export const useEtudeSrc = (s) => s ?? undefined",
+  "@/lib/lazy-pages": "export const LazyPhoneDecks = () => null",
   "@/lib/http": "export const safeJsonParse = JSON.parse",
   "@/lib/composer": "export const archivedPath = () => false, samePath = archivedPath",
-  "@/components/phone-shell": "export const Mark = () => null, ActionSheet = Mark, PhoneTitle = Mark, PhoneIconButton = Mark",
+  "@/components/phone-shell": "export const Mark = () => null, ActionSheet = Mark, PhoneTitle = Mark, PhoneIconButton = Mark, PhoneAskButton = Mark, PhoneMenuButton = Mark, useSheetDetent = () => ({ expanded: false, toggle: () => {} })",
+  "@/components/phone-home-primitives": "export const HomeCoverShelf = () => null",
   "@/components/library-courses": "export const CoursesSection = () => null",
   "@/components/library-session": "export const SessionCard = () => null, DonePanel = SessionCard, StreakCelebration = SessionCard, useMilestone = () => ({})",
   "@/components/item-editor": "export const NewItemDialog = () => null",
@@ -58,8 +63,27 @@ const hooks = registerHooks({
   resolve(id, context, next) {
     if (stubs[id]) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(stubs[id])}` };
     if (id.endsWith(".css")) return { shortCircuit: true, url: "data:text/javascript," };
+    if (/\.(webp|png|jpe?g|svg|mp3|wav|ogg)(\?.*)?$/.test(id)) return { shortCircuit: true, url: "data:text/javascript,export default ''" };
     if (id === "./decks-window") id = "@/pages/decks-window";
-    if (id.startsWith("@/")) return { shortCircuit: true, url: new URL(`../web/src/${id.slice(2)}.${id.startsWith("@/lib/") ? "ts" : "tsx"}`, import.meta.url).href };
+    if (id.startsWith("./") && context.parentURL?.includes("/web/src/lib/")) {
+      const bare = id.slice(2).replace(/\.ts$/, "");
+      const alias = `@/lib/${bare}`;
+      if (stubs[alias]) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(stubs[alias])}` };
+      return { shortCircuit: true, url: new URL(`../web/src/lib/${bare}.ts`, import.meta.url).href };
+    }
+    if (id.startsWith("@/")) {
+      const base = new URL(`../web/src/${id.slice(2)}`, import.meta.url);
+      const tsUrl = new URL(`${base.href}.ts`);
+      const tsxUrl = new URL(`${base.href}.tsx`);
+      const target = id.startsWith("@/lib/")
+        ? tsUrl
+        : existsSync(tsxUrl)
+          ? tsxUrl
+          : existsSync(tsUrl)
+            ? tsUrl
+            : tsxUrl;
+      return { shortCircuit: true, url: target.href };
+    }
     return next(id, context);
   },
   load(url, context, next) {

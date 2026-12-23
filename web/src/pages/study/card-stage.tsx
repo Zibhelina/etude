@@ -1,5 +1,5 @@
 import type { StudyBatch } from "@/lib/study-batch";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { Loader2, MessageSquareText, RotateCcw } from "lucide-react";
 import type { CardFrameHandle, CardPrompt, CardResult } from "@/components/card-frame";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
@@ -72,8 +72,8 @@ export function useStageLayout({ rootRef, slotRef, frame, cardEls, showRatings, 
         const iframe = handle?.frameElement();
         const slot = slotRef.current;
         if (!cardEl || !iframe || !slot) return;
-        const lift = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--keyboard-lift")) || 0;
-        const fieldTop = window.innerHeight - lift - slot.offsetHeight;
+        const keyboardTop = parseFloat(document.documentElement.style.getPropertyValue("--keyboard-top")) || window.innerHeight;
+        const fieldTop = Math.min(window.innerHeight, keyboardTop) - slot.offsetHeight;
         const top = iframe.getBoundingClientRect().top;
         const under = cardEl.getBoundingClientRect().bottom - iframe.getBoundingClientRect().bottom;
         handle?.stage(Math.floor(fieldTop - top - under));
@@ -96,7 +96,7 @@ export function useStageLayout({ rootRef, slotRef, frame, cardEls, showRatings, 
 
 export function CardFeedback({
   card, result, paper, verdictShown, exiting, feedback, fun, followUp, hasAsk,
-  feedbackReady, attemptId, batch, askFeedback, anotherVariant,
+  feedbackReady, attemptId, batch, askFeedback, anotherVariant, canvas = false, reference,
 }: {
   card: StudyCard;
   result: CardResult;
@@ -112,16 +112,27 @@ export function CardFeedback({
   batch?: StudyBatch;
   askFeedback(id: number): void;
   anotherVariant(): void;
+  /** A long answer on a phone: the verdict sits under what was written, with who gave it across from it. */
+  canvas?: boolean;
+  /** The written-out answer to compare with, kept above whatever is asked about it next. */
+  reference?: ReactNode;
 }) {
   const { t } = useI18n();
   const { fbRef, padRef, chat } = followUp;
+  const gradedBy = verdictShown && result.grade.grader.kind === "ai" && result.grade.grader.model ? t("study.result.gradedBy", { model: result.grade.grader.model.split("/").pop() ?? "" }) : null;
   return (
-    <section className={cn("flex flex-col gap-4", exiting && "st-fade-out")}>
+    <section className={cn("flex flex-col gap-4", canvas && "st-canvas-verdict", exiting && "st-fade-out")}>
+      {canvas && verdictShown && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Verdict verdict={verdictShown} score={result.grade.score} />
+          {gradedBy && <span className="ml-auto min-w-0 truncate text-[12.5px] text-muted-foreground">{gradedBy}</span>}
+        </div>
+      )}
       {paper && verdictShown && <div><Verdict verdict={verdictShown} score={result.grade.score} /></div>}
-      {(result.grade.adaptive?.reason || (verdictShown && result.grade.grader.kind === "ai" && result.grade.grader.model)) && (
+      {(result.grade.adaptive?.reason || (gradedBy && !canvas)) && (
         <div className="st-rise flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           {result.grade.adaptive?.reason && <span>{t("study.result.pickedForYou", { reason: result.grade.adaptive.reason })}</span>}
-          {verdictShown && result.grade.grader.kind === "ai" && result.grade.grader.model && <span className="truncate">{t("study.result.gradedBy", { model: result.grade.grader.model.split("/").pop() ?? "" })}</span>}
+          {gradedBy && !canvas && <span className="truncate">{gradedBy}</span>}
         </div>
       )}
       {result.grade.selfReview && result.grade.grader.error && (
@@ -140,6 +151,7 @@ export function CardFeedback({
         ) : (
           <div className="text-sm text-danger">{t("study.feedback.failed", { error: feedback.error })}</div>
         ))}
+      {reference}
       {hasAsk && <Thread msgs={chat} fun={fun} />}
       {(feedbackReady && !result.grade.selfReview && !feedback && attemptId && card.showVerdict !== false) || (card.generated && !batch) || card.source ? (
         <div className="st-rise flex flex-wrap items-center gap-2">

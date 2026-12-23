@@ -1,12 +1,26 @@
 import { etudeFetch } from "./transport";
 
-/** What the app needs from the sync status: events and media files that came from other devices. */
-export type SyncSeen = { received?: number; lastSync?: string | null; media?: { active: boolean; received: number; error?: string | null } };
+/** Collection and media status used by the shell. */
+export type SyncSeen = {
+  received?: number;
+  lastSync?: string | null;
+  configured?: boolean;
+  signedIn?: boolean;
+  kind?: string | null;
+  unlocked?: boolean;
+  busy?: boolean;
+  error?: string | null;
+  media?: { active: boolean; received: number; error?: string | null };
+};
 
 /** Fired on window when media files from another device were written, so images and sounds that were missing ask again. */
 export const MEDIA_EVENT = "etude:media";
 /** Fired on window with each sync status the app gets (an automatic sync, Settings → Sync), so it can watch the media that follows. */
 export const STATUS_EVENT = "etude:sync-status";
+/** Fresh status reads include media completion and errors after an automatic sync. */
+export const STATUS_REFRESH_EVENT = "etude:sync-status-refresh";
+/** Fired on window when Sync received remote events, so live views (Ask chats, sidebars, profiles) can refresh. */
+export const SYNC_RECEIVED_EVENT = "etude:sync-received";
 const SYNC_STATUS_CACHE_MS = 2_000;
 
 export const shareStatus = (st: SyncSeen) => {
@@ -67,7 +81,10 @@ export async function syncStatus(fresh = false): Promise<SyncSeen | null> {
     try {
       const r = await etudeFetch("/api/sync/status");
       const val = r.ok ? ((await r.json()) as SyncSeen) : null;
-      if (val && gen === syncStatusGen) syncStatusCache = { at: Date.now(), value: val };
+      if (val && gen === syncStatusGen) {
+        syncStatusCache = { at: Date.now(), value: val };
+        if (fresh && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(STATUS_REFRESH_EVENT, { detail: val }));
+      }
       return val;
     } catch {
       return null;

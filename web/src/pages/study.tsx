@@ -14,11 +14,12 @@ import { useAgentReadiness } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { navigate, useLocation } from "@/lib/router";
+import { isPhone } from "@/lib/device";
 import { usePhone } from "@/lib/phone";
 import { useFunMode } from "@/lib/fun";
 import { SketchBar, SketchLayer, sketchTransform, useSketch } from "@/components/sketch-pad";
 import { emitPluginReview } from "@/lib/plugins";
-import { AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, useStudyTypeLabel, Composer, crumbPath, shownVerdict, Eyebrow, PinnedPrompt, RatingHelp, Ratings, reducedMotion, Slot, StickyPrompt, Suggestion, useSwapIn, Verdict, type FlipSide } from "@/components/study-shell";
+import { AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, CanvasReference, CanvasReview, OpenCanvasAnswer, OpenCanvasBar, studyScroller, turnOver, useGlide, useStudyTypeLabel, Composer, crumbPath, shownVerdict, Eyebrow, PinnedPrompt, RatingHelp, Ratings, reducedMotion, Slot, StickyPrompt, Suggestion, useSwapIn, Verdict, type FlipSide } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
 import { openFeedback } from "@/components/feedback-dialog";
 import { warmupLimit, type Phase } from "./study/session";
@@ -26,8 +27,10 @@ import { useStudyActivity, useStudySession } from "./study/use-study-session";
 import { useStudyChat } from "./study/use-study-chat";
 import { CardFeedback, useStageLayout } from "./study/card-stage";
 import { StudyHeader, PhoneActions } from "./study/study-header";
-import { BatchEnd, Done, PlacementDone } from "./study/session-end";
+import { CardInfoSheet, RatingGuideSheet, StudyOptionsSheet, type StudySheet } from "./study/phone-sheets";
+import { BatchEnd, Done, PlacementDone, StudyFailed } from "./study/session-end";
 import "./study-batch.css";
+import "./phone-decks-rework.css";
 
 const FOCUS_KEY = "etude.study.focus";
 // A card type made to fill the screen (`fitScreen`, a game) opens in focus mode, unless the learner left it there.
@@ -103,12 +106,21 @@ export function StudyPage(props: StudyProps) {
 function BatchSession({ deck, token, title }: { deck?: string; token: string; title: string }) {
   const { t } = useI18n();
   const [batch] = useState(() => readBatch(token, deck));
-  if (!batch || batch.deck !== deck) return (
-    <main className="st-batch-end min-h-dvh">
-      <h2 role="alert">{t("reviewGuide.expired")}</h2>
-      <button className="st-pri" onClick={() => navigate(batchDeckUrl(deck ?? ""), { replace: true })}>{deck ? t("reviewGuide.openDeck") : t("study.backToLibrary")}</button>
-    </main>
-  );
+  if (!batch || batch.deck !== deck) {
+    const leave = <button className="st-pri" onClick={() => navigate(batchDeckUrl(deck ?? ""), { replace: true })}>{deck ? t("reviewGuide.openDeck") : t("study.backToLibrary")}</button>;
+    if (isPhone()) return (
+      <main className="st-end-phone st-failed-phone min-h-dvh">
+        <h2 role="alert">{t("reviewGuide.expired")}</h2>
+        <div className="st-end-actions">{leave}</div>
+      </main>
+    );
+    return (
+      <main className="st-batch-end min-h-dvh">
+        <h2 role="alert">{t("reviewGuide.expired")}</h2>
+        {leave}
+      </main>
+    );
+  }
   return <StudySession scope={{ deck, allowedCardIds: batch.cardIds }} title={title} batch={batch} />;
 }
 
@@ -137,7 +149,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const fun = useFunMode();
   const [tools, setTools] = useState(false);
   const [plus, setPlus] = useState(false);
-  const phoneMenuOpen = phone && (plus || tools);
+  const [sheet, setSheet] = useState<StudySheet | null>(null);
+  const phoneMenuOpen = phone && (plus || tools || sheet !== null);
   const plusPresence = usePresence(plus, EXIT_MS.pop);
   const assistant = useAgentReadiness();
   const [feedbackReady, setFeedbackReady] = useState(false);
@@ -187,6 +200,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // Tracks distinct review cards started in a warm-up session so the session completes cleanly at `scope.limit`.
   const warmupReviewedIds = useRef<Set<number>>(new Set());
   const busy = useRef(false);
+  const loadReqId = useRef(0);
   const activity = useStudyActivity(scope, shownAt, batch);
   const sk = useSketch(card ? `${card.cardId}:${card.seed}` : null);
   const currentKeyRef = useRef<string | null>(null);
@@ -219,14 +233,30 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // shows only its picture, filling the room down to the field above the keyboard.
   const [dock, setDock] = useState<DockField | null>(null);
   const [dockText, setDockText] = useState("");
+  const [openCanvasPreview, setOpenCanvasPreview] = useState(false);
   const [typing, setTyping] = useState(false);
   const [cardPrompt, setCardPrompt] = useState<CardPrompt | null>(null);
   const [stuck, setStuck] = useState(false);
-  const dockInput = useRef<HTMLInputElement>(null);
+  const dockInput = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  // A long written answer on a phone is written on the screen itself, under the question, and the card shows only
+  // that question. Code keeps the card's own editor, and so does a "free" type someone has made their own.
+  const [ownFree, setOwnFree] = useState(false);
+  const free = phone && card?.type === "free";
+  useEffect(() => {
+    if (!free) return;
+    let live = true;
+    api.types().then((types) => { if (live) setOwnFree(types.some((type) => type.id === "free" && type.edited)); }).catch(() => {});
+    return () => { live = false; };
+  }, [free]);
+  const canvasOf = (c: StudyCard) => phone && c.type === "free" && c.grader !== "self" && c.view.input !== "code" && !ownFree;
+  const canvas = !!card && canvasOf(card);
   const onDock = useCallback((f: DockField | null) => {
     // The same field again (its question changed): what's being typed stays as it is.
     setDock((was) => {
-      if (!f || f.id !== was?.id) setDockText(f?.value ?? "");
+      if (!f || f.id !== was?.id) {
+        setDockText(f?.value ?? "");
+        setOpenCanvasPreview(false);
+      }
       return f;
     });
   }, []);
@@ -259,6 +289,9 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     frontAudioSrcsRef.current = [];
   };
 
+  // Invalidate any in-flight card load/prefetch when switching study scope or leaving the page.
+  useEffect(() => () => { loadReqId.current++; }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
+
   const applyNextResult = useCallback((r: { card: StudyCard | null; counts: Counts | null }) => {
     setFailure(null);
     const guide = guideReviews();
@@ -284,15 +317,15 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     return api.next(effectiveScope, exclude);
   }, [batch, scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
 
-  const loadFailed = useCallback((e: unknown, cardId?: number) => {
+  const loadFailed = useCallback((cardId?: number) => {
     resetCard();
     setCard(null);
     setCounts(null);
     setPhase("loading");
     setFailure({ cardId });
-    if (!batch) toast.error((e as Error).message);
-  }, [batch]);
+  }, []);
   const load = useCallback(async (exclude?: number, cardId?: number) => {
+    const req = ++loadReqId.current;
     setFailure(null);
     setPhase("loading");
     resetCard();
@@ -301,9 +334,9 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     const gen = cardGenRef.current;
     try {
       const next = await fetchNext(exclude ?? (batch ? batch.history.at(-1)?.cardId : undefined), cardId);
-      if (gen === cardGenRef.current) applyNextResult(next);
-    } catch (e) {
-      if (gen === cardGenRef.current) loadFailed(e, cardId);
+      if (gen === cardGenRef.current && loadReqId.current === req) applyNextResult(next);
+    } catch {
+      if (gen === cardGenRef.current && loadReqId.current === req) loadFailed(cardId);
     }
   }, [batch, fetchNext, applyNextResult, loadFailed]);
 
@@ -387,7 +420,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       }
     } catch (e) {
       if (cardGen !== cardGenRef.current) return;
-      if (e instanceof ApiError && e.status === 409) return loadFailed(e, card.cardId);
+      if (e instanceof ApiError && e.status === 409) return loadFailed(card.cardId);
       // The frame sends an answer only once. Retry the same payload if the request failed.
       setPendingSubmission({ answer });
       toast.error((e as Error).message);
@@ -426,9 +459,14 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // A frame still loading cannot receive collect(), even for self-graded cards.
   const waitingForFrame = currentKey !== mountedKey;
   // A new card, or another try at this one, has no field down there until its frame hands one over.
+  // The long answer stays for another try: that's the one to edit.
+  const answering = card ? `${card.cardId}:${card.seed}` : null;
+  const answered = useRef(answering);
   useEffect(() => {
     setDock(null);
-    setDockText("");
+    if (!canvas || answered.current !== answering) setDockText("");
+    answered.current = answering;
+    setOpenCanvasPreview(false);
     setTyping(false);
     frontAudioSrcsRef.current = [];
   }, [currentKey]);
@@ -455,6 +493,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // `anyway`: Check in the field the app shows for the card (on a phone) submits even an empty answer.
   const reveal = useCallback((anyway?: boolean) => {
     if (!card || phase !== "answer" || flipping || busy.current) return;
+    // Written on the screen, not in the card. Nothing written is an answer too: "I don't know".
+    if (canvas) return void onSubmit(dockText);
     if (pendingSubmission) return void onSubmit(pendingSubmission.answer);
     // Cards say when an answer is complete enough to submit (e.g. not an empty box).
     if (waitingForFrame || (!ready && card.grader !== "self" && anyway !== true)) return;
@@ -470,7 +510,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       }, 1200);
     }
     frame.current?.collect(anyway === true);
-  }, [card, phase, ready, twoFaced, currentKey, flipping, pendingSubmission, onSubmit, waitingForFrame]);
+  }, [card, phase, ready, twoFaced, currentKey, flipping, pendingSubmission, onSubmit, waitingForFrame, canvas, dockText]);
 
   const recordReview = useCallback((c: StudyCard, receipt: { reviewId: number; due: string }, rated: boolean) => {
     const review = { cardId: c.cardId, reviewId: receipt.reviewId };
@@ -492,14 +532,17 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     const el = currentKey ? cardEls.current.get(currentKey) : null;
     const motion = !!el && !!currentKey && !reducedMotion() && !bare;
     const dur = Date.now() - shownAt.current;
+    const req = ++loadReqId.current;
     try {
       if (batch && !await batchEligible(batch, card.cardId)) {
+        if (loadReqId.current !== req) return;
         await load();
         return;
       }
       // Never detach the live answer frame until persistence succeeds. A retry after
       // this point loads the next queue only; it must not submit the rating twice.
       const rateRes = await api.rate(card.cardId, rating, { attemptId: attemptId ?? undefined, durationMs: dur, practice });
+      if (loadReqId.current !== req) return;
       recordReview(card, rateRes, !!rating && !practice);
       activity?.answered(card, rating, dur, {
         used_hint: !!retry,
@@ -519,15 +562,18 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       const next = fetchNext(card.cardId).then((value) => ({ value }), (error) => ({ error }));
       if (motion) {
         await sleep(RATE_BEAT_MS);
+        if (loadReqId.current !== req) return;
         setLeaving({ key: currentKey, card, rect: fixedRect(el), paper, done: false });
       }
       setExiting(true);
       const [res] = await Promise.all([next, motion ? sleep(NEXT_AFTER_MS) : null]);
-      if ("error" in res) return loadFailed(res.error);
+      if (loadReqId.current !== req) return;
+      if ("error" in res) return loadFailed();
       resetCard();
       setReady(true);
       applyNextResult(res.value);
     } catch (e) {
+      if (loadReqId.current !== req) return;
       toast.error((e as Error).message);
       setLeaving(null);
       setExiting(false);
@@ -552,6 +598,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const undo = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
+    const req = ++loadReqId.current;
     if (studyPrefsRef.current.audioInterruptOnAnswer) {
       frame.current?.stopAudio();
       backFrame.current?.stopAudio();
@@ -564,6 +611,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       // known intervening review from another pane or an earlier session.
       if (previous && last !== previous.reviewId) return toast(t("reviewGuide.undoChanged"));
       const r = await api.undo(previous?.reviewId);
+      if (loadReqId.current !== req) return;
       if (!r) return toast(t("study.toast.nothingToUndo"));
       if (batch && previous) {
         if (previous.cardId !== r.cardId) return toast(t("reviewGuide.undoChanged"));
@@ -584,6 +632,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       toast(t("study.toast.undidRating"));
       await load(undefined, r.cardId);
     } catch (e) {
+      if (loadReqId.current !== req) return;
       toast.error((e as Error).message);
     } finally {
       busy.current = false;
@@ -594,6 +643,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const again = useCallback(async () => {
     if (cardGen !== cardGenRef.current || !card || phase !== "result" || busy.current) return;
     busy.current = true;
+    const req = ++loadReqId.current;
     if (studyPrefsRef.current.audioInterruptOnAnswer) {
       frame.current?.stopAudio();
       backFrame.current?.stopAudio();
@@ -603,6 +653,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       recordReview(card, receipt, false);
       await load(undefined, card.cardId);
     } catch (e) {
+      if (loadReqId.current !== req) return;
       toast.error((e as Error).message);
     } finally {
       busy.current = false;
@@ -613,8 +664,10 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const anotherVariant = useCallback(async () => {
     if (!card || busy.current) return;
     busy.current = true;
+    const req = ++loadReqId.current;
     try {
       const c = await api.card(card.cardId);
+      if (loadReqId.current !== req) return;
       setCard(c);
       resetCard();
       setReady(true);
@@ -622,6 +675,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       setPhase("answer");
       shownAt.current = Date.now();
     } catch (e) {
+      if (loadReqId.current !== req) return;
       toast.error((e as Error).message);
     } finally {
       busy.current = false;
@@ -667,11 +721,27 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     }
   }, [card, phase, load, batch, t]);
 
+  // A flag is a tag on the note (the same one Browse filters by), so the card in hand keeps what was just set.
+  const [flagSet, setFlagSet] = useState<{ item: string; on: boolean } | null>(null);
+  const flagged = !!card && (flagSet?.item === card.itemId ? flagSet.on : card.tags?.includes("flagged"));
+  const toggleFlag = async () => {
+    if (!card) return;
+    const item = card.itemId, on = !flagged;
+    setFlagSet({ item, on });
+    try {
+      await api.bulkItems("tag", [item], on ? { add: ["flagged"], remove: [] } : { add: [], remove: ["flagged"] });
+      toast(t(on ? "study.toast.flagged" : "study.toast.unflagged"));
+    } catch (e) {
+      setFlagSet({ item, on: !on });
+      toast.error((e as Error).message);
+    }
+  };
+
   // ---------------------------------------------------------------- keys
   const onKey = useCallback((key: string) => {
     if (cardGen !== cardGenRef.current) return;
     if (phoneMenuOpen) {
-      if (key === "Escape") { setPlus(false); setTools(false); }
+      if (key === "Escape") { setPlus(false); setTools(false); setSheet(null); }
       return;
     }
     if (chatting) {
@@ -753,7 +823,9 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // In focus mode the header and the card's badges go, and the bottom bar only shows when it has
   // something to press: not while grading, nor while a card that submits by itself keeps Check disabled.
   // A card whose field is down there keeps the bar: the field is in it.
-  const docked = phone && !!dock && !pendingSubmission && (phase === "answer" || phase === "grading");
+  const answerOpen = phase === "answer" || phase === "grading";
+  const openCanvas = canvas && answerOpen;
+  const docked = openCanvas || (phone && !!dock && !pendingSubmission && answerOpen);
   const idleBar = phase === "grading" || (phase === "answer" && !ready && !pendingSubmission && card?.grader !== "self" && !docked);
   // Self-submitting games use the whole stage even with the study header visible.
   const game = fitsScreen && phase === "answer";
@@ -762,17 +834,30 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   // A game on a phone gets the whole screen while it's played, with no button over it: it offers its own way
   // out (etude.leaveFocus()).
   const fullBleed = bare && phone && fitsScreen && !showBar;
-  // Typing in it, the header steps aside. A card with a picture has its question pinned at the top instead and
-  // shows only the picture, down to the field; a card without one shows whole, from its top.
-  const hideTop = docked && typing;
+  // Typing in a bottom-docked field hides the header (or pins a picture card's question). Open-canvas free
+  // answers live directly on the screen below the question, so the header stays.
+  const hideTop = docked && typing && !openCanvas;
   const pin = hideTop && dock?.picture && dock.question ? dock : null;
+  // Typing starts or stops: the header steps aside (or back) and the page goes to its top. The card glides
+  // there from where it was on screen, instead of jumping by the header's height and the scroll at once.
+  const typingFrom = useRef<number | null>(null);
   const stickyPrompt = !pin && !bare && !hideTop && phase !== "done" && !exiting && cardPrompt && (cardPrompt.kicker || cardPrompt.question) ? cardPrompt : null;
   const staged = !!pin;
   useStageLayout({ rootRef, slotRef, frame, cardEls, showRatings, stickyPrompt, setStuck, currentKey, staged });
   const onTyping = (on: boolean) => {
+    const el = currentKey ? cardEls.current.get(currentKey) : null;
+    typingFrom.current = el && !reducedMotion() && !openCanvas ? el.getBoundingClientRect().top : null;
     setTyping(on);
-    if (on) requestAnimationFrame(() => scrollPage(0));
   };
+  useLayoutEffect(() => {
+    const from = typingFrom.current;
+    typingFrom.current = null;
+    if (typing && hideTop) scrollPage(0);
+    const el = currentKey ? cardEls.current.get(currentKey) : null;
+    if (from === null || !el) return;
+    const dy = from - el.getBoundingClientRect().top;
+    if (Math.abs(dy) > 1) el.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }, [typing]);
   const checkDocked = () => {
     // The keyboard goes away so the result shows whole. Empty is an answer too: "I don't know".
     dockInput.current?.blur();
@@ -791,7 +876,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       style={style}
       className={cn(!live && "st-leaving")}
       eyebrow={!fitStage && !(live && staged) && <Eyebrow items={cardEyebrow(c, { ahead: scope.ahead, practice, typeLabel: typeLabel(c.type) })} />}
-      aside={live && !isPaper && phase === "result" && verdictShown ? <Verdict verdict={verdictShown} score={result?.grade.score} late={lateVerdict} /> : undefined}
+      aside={live && !isPaper && !canvasOf(c) && phase === "result" && verdictShown ? <Verdict verdict={verdictShown} score={result?.grade.score} late={lateVerdict} /> : undefined}
       flip={flip?.key === key ? flip.side : "front"}
       back={isPaper && (twoFaced || flip?.key === key) ? (
         <CardFrame
@@ -851,7 +936,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         } : undefined}
         onMorph={live ? setLateVerdict : undefined}
         onReady={live ? setReady : undefined}
-        dock={live && phone && !c.fitScreen && c.grader !== "self"}
+        dock={live && phone && !c.fitScreen && c.grader !== "self" && !canvasOf(c)}
+        questionOnly={canvasOf(c)}
         onDock={live ? onDock : undefined}
         onPrompt={live ? setCardPrompt : undefined}
         onKey={live ? onKey : undefined}
@@ -875,16 +961,17 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   if (leaving) stageCards.push(renderCard(leaving.card, leaving.key, false, leaving.paper, { left: leaving.rect.left, top: leaving.rect.top, width: leaving.rect.width }));
   if (card && currentKey && currentKey !== leaving?.key && phase !== "done") stageCards.push(renderCard(card, currentKey, true, paper));
 
+  const phoneHorizonDone = phone && !batch && !scope.placement && phase === "done";
   const actions = { batch, typeLabel, setTools, undo, setAside, enterFocus, reportCard };
   return (
     <div
       ref={rootRef}
-      className={cn("flex min-h-dvh w-full flex-col", showRatings ? "st-guide-host" : showBar && !(phase === "loading" && !card) && !(batch && phase === "done") ? "pb-[calc(9.5rem+env(safe-area-inset-bottom))]" : "pb-6", (bare || hideTop) && "pt-[env(safe-area-inset-top)]", bare && phone && !showBar && "pb-0", pin && "min-h-0 pb-0 pt-[calc(env(safe-area-inset-top)+64px)]", sk.on && "overflow-x-clip")}
+      className={cn("flex min-h-dvh w-full flex-col", showRatings ? "st-guide-host" : phoneHorizonDone ? "pb-0" : showBar && !(phase === "loading" && !card) && !(batch && phase === "done") ? "pb-[calc(9.5rem+env(safe-area-inset-bottom))]" : "pb-6", (bare || hideTop) && "pt-[env(safe-area-inset-top)]", bare && phone && !showBar && "pb-0", pin && "min-h-0 pb-0 pt-[calc(env(safe-area-inset-top)+64px)]", sk.on && "overflow-x-clip")}
     >
       {pin && <PinnedPrompt kicker={pin.kicker} kickerColor={pin.kickerColor} question={pin.question} onHide={() => dockInput.current?.blur()} />}
       {!bare && !hideTop && (
         <StudyHeader {...actions} card={card} title={title} phase={phase} deckPath={deckPath} exit={exit}
-          studyPrefs={studyPrefs} shownAt={shownAt} timerResetKey={card ? `${card.cardId}:${card.seed}:${cardGen}:${retry?.count ?? 0}` : ""} counts={counts} phone={phone} />
+          studyPrefs={studyPrefs} shownAt={shownAt} timerResetKey={card ? `${card.cardId}:${card.seed}:${cardGen}:${retry?.count ?? 0}` : ""} counts={counts} phone={phone} transparent={phoneHorizonDone} failed={failed} />
       )}
       {stickyPrompt && (
         <StickyPrompt
@@ -896,7 +983,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         />
       )}
 
-      {batch && (failed || phase === "done") && (
+      {failed && phone && <StudyFailed onRetry={() => { if (!busy.current) void load(batch?.history.at(-1)?.cardId, batch ? undefined : failure.cardId); }} onExit={exit} batch={!!batch} />}
+      {batch && (failed ? !phone : phase === "done") && (
         <BatchEnd batch={batch} counts={counts} failed={failed} onExit={exit} onUndo={undo} onLoad={() => {
           if (busy.current) return;
           if (!failed) {
@@ -906,20 +994,25 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
           void load(batch.history.at(-1)?.cardId);
         }} />
       )}
-      {!batch && failure && <div className="st-batch-end"><button className="st-pri" onClick={() => load(undefined, failure.cardId)}>{t("reviewGuide.retry")}</button></div>}
+      {!batch && !phone && failure && (
+        <div className="st-batch-end">
+          <p role="alert">{t("reviewGuide.failed")}</p>
+          <button className="st-pri st-retry" onClick={() => load(undefined, failure.cardId)}>{t("reviewGuide.retry")}</button>
+        </div>
+      )}
       {!batch && phase === "done" && (scope.placement ? <PlacementDone deck={scope.deck ?? ""} /> : <Done counts={counts} scope={scope} />)}
 
       {(stageCards.length > 0 || (card && phase !== "done")) && (
-        <main ref={mainRef} inert={!!pendingSubmission} style={phone ? sketchTransform(sk.view, mainRef.current) : undefined} className={cn("st-stage", bare && "st-bare", game && "st-game")}>
+        <main ref={mainRef} inert={!!pendingSubmission && !openCanvas} style={phone ? sketchTransform(sk.view, mainRef.current) : undefined} className={cn("st-stage", bare && "st-bare", game && "st-game")}>
           <div className={cn("st-col", bare && !game && "w-full max-w-3xl")}>
             {guide && card?.grader === "self" && phase === "answer" && <p className="st-guide-recall" role="status">{t("reviewGuide.recall")}</p>}
             {retry && phase === "answer" && <AnswerRetry hint={retry.hint} />}
             {phase === "result" && result?.grade.selfReview && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold" role="status">{t("wave1.compare")}</h2>
+                <h2 className={phone ? "text-[17px] font-[620] tracking-[-0.02em]" : "text-lg font-semibold"} role="status">{t("wave1.compare")}</h2>
                 <button
                   type="button"
-                  className="text-xs font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
+                  className={cn("font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground", phone ? "min-h-8 text-[12.5px]" : "text-xs")}
                   onClick={() => navigate("/settings#ai")}
                 >
                   {t("wave1.setupAi")}
@@ -928,10 +1021,30 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
             )}
             {stageCards}
 
+            {openCanvas && currentKey !== leaving?.key && (
+              <OpenCanvasAnswer
+                value={dockText}
+                onChange={setDockText}
+                onCheck={checkDocked}
+                onTyping={onTyping}
+                checking={phase === "grading"}
+                previewOpen={openCanvasPreview}
+                setPreviewOpen={setOpenCanvasPreview}
+                inputRef={dockInput}
+              />
+            )}
+
+            {canvas && phase === "result" && result && currentKey !== leaving?.key && (
+              <>
+                <CanvasReview answer={typeof result.answer === "string" ? result.answer : dockText} />
+                {result.grade.selfReview && <CanvasReference reference={String(result.key.reference ?? "")} explanation={String(result.key.explanation ?? "")} open />}
+              </>
+            )}
             {card && phase === "result" && result && currentKey !== leaving?.key && (
-              <CardFeedback card={card} result={result} paper={paper} verdictShown={verdictShown} exiting={exiting}
+              <CardFeedback canvas={canvas} card={card} result={result} paper={paper} verdictShown={verdictShown} exiting={exiting}
                 feedback={feedback} fun={fun} followUp={followUp} hasAsk={hasAsk} feedbackReady={feedbackReady}
-                attemptId={attemptId} batch={batch} askFeedback={askFeedback} anotherVariant={anotherVariant} />
+                attemptId={attemptId} batch={batch} askFeedback={askFeedback} anotherVariant={anotherVariant}
+                reference={canvas && !result.grade.selfReview && <CanvasReference reference={String(result.key.reference ?? "")} explanation={String(result.key.explanation ?? "")} open={!verdictShown} />} />
             )}
           </div>
         </main>
@@ -943,7 +1056,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
           aria-label={t("study.action.leaveFocus")}
           title={t("study.action.leaveFocusTitle", { key: "Esc" })}
           className={cn(
-            "et-glass-pill fixed right-[max(1rem,env(safe-area-inset-right))] z-30 flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
+            "st-leave-focus et-glass-pill fixed right-[max(1rem,env(safe-area-inset-right))] z-30 flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
             showRatings ? "st-guide-leave" : showBar ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(7.5rem+env(safe-area-inset-bottom))]" : phone ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
           )}
         >
@@ -951,7 +1064,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         </button>
       )}
       {card && showBar && (phase === "answer" || phase === "grading" || phase === "result" || (phase === "loading" && exiting)) && (
-        <Slot ref={(el) => { slotRef.current = el; (slotSwap as React.MutableRefObject<HTMLDivElement | null>).current = el; }} className={cn(exiting && "leaving")}>
+        <Slot ref={(el) => { slotRef.current = el; (slotSwap as React.MutableRefObject<HTMLDivElement | null>).current = el; }} className={cn(exiting && "leaving", openCanvas && !(phone && sk.on) && "st-slot-canvas")}>
           {hasAsk && !followUp.sawChat && !chatting && <AskTab fun={fun} onClick={followUp.openChat} />}
           {phone && sk.on ? (
             <div className="st-row"><SketchBar sk={sk} /></div>
@@ -959,34 +1072,45 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
             <Composer fun={fun} chips={followUp.chips} busy={followUp.asking} onSend={followUp.askSend} onAttach={followUp.askAttach}
               attached={followUp.attached?.name} onBack={backToRating} inputRef={followUp.askInput} />
           ) : phase !== "result" ? (
+            openCanvas ? (
+              <OpenCanvasBar
+                value={dockText}
+                onChange={setDockText}
+                onCheck={checkDocked}
+                checking={phase === "grading"}
+                inputRef={dockInput}
+              />
+            ) : (
             <div className="st-row">
               {phone && !hideTop && (
                 <div className="relative shrink-0">
                   {plusPresence.mounted && (
                     <div
-                      className="et-pop et-glass-popover absolute bottom-[calc(100%+0.6rem)] left-0 z-20 w-60 rounded-[22px] p-1.5"
+                      role="menu"
+                      aria-label={t("study.action.more")}
+                      className="et-pop st-plus-pop absolute bottom-[calc(100%+0.6rem)] left-0 z-20 w-[228px] rounded-[var(--et-r-md)] p-1.5"
                       style={{ "--et-pop-y": "6px", "--et-exit-y": "6px" } as CSSProperties}
                       {...plusPresence.props}
                     >
                       {[
-                        { id: "scratchpad", label: t("study.action.scratchpad"), icon: Pencil, hl: true, onClick: () => { setPlus(false); sk.setOn(true); } },
+                        { id: "scratchpad", label: t("study.action.scratchpad"), icon: Pencil, onClick: () => { setPlus(false); sk.setOn(true); } },
                         ...(!batch || batch.history.length ? [{ id: "prev", label: t("study.action.previousCard"), icon: ArrowLeftToLine, onClick: () => { setPlus(false); undo(); } }] : []),
                         { id: "suspend", label: t("study.action.suspend"), icon: Pause, onClick: () => { setPlus(false); setAside("suspend", false); } },
                         { id: "more", label: t("study.action.moreActions"), icon: MoreHorizontal, onClick: () => { setPlus(false); setTools(true); } },
                       ].map((a) => (
-                        <button key={a.id} onClick={a.onClick} className={cn("flex h-[2.9rem] w-full items-center gap-3 rounded-full px-4 text-[15px] active:bg-accent", a.hl ? "bg-highlight/10 text-highlight" : "text-foreground/85")}>
-                          <a.icon className="size-5" />{a.label}
+                        <button key={a.id} type="button" role="menuitem" onClick={a.onClick} className="flex min-h-11 w-full items-center gap-3 rounded-[var(--et-r-control)] px-3.5 text-left text-[14.5px] font-[520] text-foreground active:bg-accent">
+                          <a.icon className="size-[18px] shrink-0 text-muted-foreground" strokeWidth={1.85} />{a.label}
                         </button>
                       ))}
                     </div>
                   )}
-                  <button onClick={() => setPlus((v) => !v)} disabled={phase === "grading"} aria-label={plus ? t("study.action.close") : t("study.action.more")} aria-expanded={plus} className="st-round disabled:opacity-40">
+                  <button onClick={() => setPlus((v) => !v)} disabled={phase === "grading"} aria-label={plus ? t("study.action.close") : t("study.action.more")} aria-haspopup="menu" aria-expanded={plus} className="st-round disabled:opacity-40">
                     {plus ? <XIcon className="size-5" /> : <Plus className="size-5" />}
                   </button>
                 </div>
               )}
               {pendingSubmission && phase === "answer" ? (
-                <button className="st-pri" id="study-main" onClick={() => reveal()}>{t("compose.retry")}</button>
+                <button className="st-pri st-retry" id="study-main" onClick={() => reveal()}>{t("compose.retry")}</button>
               ) : docked && dock ? (
                 <AnswerField
                   field={dock}
@@ -999,6 +1123,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
                   onTyping={onTyping}
                   checking={phase === "grading"}
                   pinned={pin?.question}
+                  mathKeys={card.type === "math"}
                   inputRef={dockInput}
                 />
               ) : (
@@ -1007,6 +1132,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
                 </button>
               )}
             </div>
+            )
           ) : !card.scheduler.ratings ? (
             <div className="st-row">
               {!batch && <button className="st-sec" onClick={again}>
@@ -1019,13 +1145,15 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
             </div>
           ) : (
             <>
-              <div className="st-guide-line">
-                {result?.grade.selfReview ? <div className="st-sugg">{t("wave1.closeness")}</div>
-                  : guide ? <div className="st-sugg" role="status">{t("reviewGuide.prompt")}</div>
-                  : <Suggestion suggested={suggested} showSpaceHint={studyPrefs.spaceAnswersCard} />}
-                {!guide && <RatingHelp />}
-              </div>
-              <Ratings card={card} guide={guide} selected={guide || result?.grade.selfReview ? null : (suggested ?? 3) as Rating} practice={practice} showIntervals={studyPrefs.showButtonIntervals} onRate={rate} />
+              {(!phone || guide || suggested != null || result?.grade.selfReview) && (
+                <div className="st-guide-line">
+                  {result?.grade.selfReview ? <div className="st-sugg">{t("wave1.closeness")}</div>
+                    : guide ? <div className="st-sugg" role="status">{t("reviewGuide.prompt")}</div>
+                    : <Suggestion suggested={suggested} showSpaceHint={studyPrefs.spaceAnswersCard} />}
+                  {(!guide || phone) && <RatingHelp />}
+                </div>
+              )}
+              <Ratings card={card} guide={guide} selected={guide || result?.grade.selfReview ? null : (phone ? suggested : (suggested ?? 3)) as Rating | null} practice={practice} showIntervals={studyPrefs.showButtonIntervals} onRate={rate} />
             </>
           )}
           {phase === "result" && !card.scheduler.ratings && !chatting && <div className="st-sugg st-kbd">{t("study.drill.savedNote")}</div>}
@@ -1042,10 +1170,34 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
         />
       )}
       {phone && card && (
-        <PhoneActions {...actions} card={card} tools={tools} />
+        <>
+          <PhoneActions {...actions} card={card} tools={tools} flagged={flagged} toggleFlag={() => void toggleFlag()} open={setSheet} scratchpad={canvas && phase === "answer" ? () => sk.setOn(true) : undefined} />
+          <CardInfoSheet open={sheet === "info"} onClose={() => setSheet(null)} card={card} typeName={typeLabel(card.type)} />
+          <RatingGuideSheet open={sheet === "ratings"} onClose={() => setSheet(null)} />
+          <StudyOptionsSheet open={sheet === "options"} onClose={() => setSheet(null)} prefs={studyPrefs} onAll={() => navigate("/settings#study")} />
+        </>
       )}
       {phase === "loading" && !card && !failed && (
-        <EtudeLoadingScreen size={96} className={cn("flex-1", !bare && !hideTop && "pb-[54px]")} />
+        phone ? (
+          <>
+            <div className="m-reveal mx-auto flex w-full max-w-md flex-1 flex-col gap-3.5 px-6 pt-8" role="status" aria-label={t("study.loading")}>
+              <div className="m-shimmer h-3 w-[136px] rounded-[6px]" />
+              <div className="m-shimmer h-6 w-[88%] rounded-[8px]" />
+              <div className="m-shimmer h-6 w-[64%] rounded-[8px]" />
+              <div className="m-shimmer mx-auto mt-5 h-7 w-[44%] rounded-[8px]" />
+              <div className="m-shimmer mt-5 h-3.5 w-full rounded-[7px]" />
+              <div className="m-shimmer h-3.5 w-[78%] rounded-[7px]" />
+            </div>
+            <footer className="st-slot" aria-hidden="true">
+              <div className="st-row">
+                <div className="m-shimmer size-[50px] shrink-0 rounded-full" />
+                <div className="m-shimmer h-[50px] min-w-0 flex-1 rounded-full" />
+              </div>
+            </footer>
+          </>
+        ) : (
+          <EtudeLoadingScreen size={96} className={cn("flex-1", !bare && !hideTop && "pb-[54px]")} />
+        )
       )}
     </div>
   );

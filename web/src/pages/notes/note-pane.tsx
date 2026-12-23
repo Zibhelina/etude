@@ -1,12 +1,21 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { RotateCw } from "lucide-react";
+import { ChevronRight, Database, FileText, ImagePlus, Mic, RotateCw, SquareKanban } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
+import { ActionSheet } from "@/components/phone-shell";
+import { PhoneFolder } from "@/components/phone-notebook";
+import type { CreateKind } from "@/components/phone-notebook-sheets";
+import { requestLecture } from "@/components/lecture-host";
+import { BANNER_PRESETS } from "@/lib/banner";
+import { haptic } from "@/lib/haptics";
 import { DatabaseWorkbenchActive } from "@/editor/database";
 import { DATABASE_CHANGED, DATABASE_INVALIDATED } from "@/editor/database-events";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { fmtFixedPercent, t as tr, useI18n } from "@/lib/i18n";
-import { api, isFsId, type Note, type NoteLook, type NoteSummary } from "@/lib/api";
+import { api, isFsId, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
+import "@/components/phone-notebook-ask-rework.css";
+import "@/components/phone-notebook-parity.css";
+import { openPhoneAskPopup, setPhoneNavDir } from "@/lib/phone-nav";
 import { navigate } from "@/lib/router";
 import { diskPath, fsParent, LocalMediaView, LocalOtherView } from "@/components/local-files";
 import { cn } from "@/lib/utils";
@@ -20,6 +29,7 @@ import type { FolderHistory } from "./folder-explorer-model";
 import { buildCrumbs, display, tabDisplay, isFile, isFolder, isKanban, isWeb, type Tree } from "./helpers";
 import { CanvasView, FileView, FolderView, DatabaseNoteView, KanbanNoteView, NotebookBack, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, PageView, PdfNoteView, ScreenPane, WebNoteView, type FileLink } from "./views";
 import { invalidateCachedNotes } from "./note-cache";
+import { PhoneBackCtx } from "./phone-note-menu";
 import { usePaneDocument, type PaneDocuments } from "./use-pane-document";
 
 const DATABASE_INVALIDATED_LISTENER = Symbol.for("etude.noteCache.databaseInvalidated");
@@ -33,6 +43,47 @@ if (typeof window !== "undefined") {
   };
   host[DATABASE_INVALIDATED_LISTENER] = onInvalidated;
   window.addEventListener(DATABASE_INVALIDATED, onInvalidated);
+}
+
+/** True when a ProseMirror document contains no user-authored text or non-empty blocks. */
+function isNoteDocEmpty(doc: NoteDoc | null | undefined): boolean {
+  if (!doc) return true;
+  if (typeof doc.text === "string" && doc.text.trim().length > 0) return false;
+  if (doc.type && doc.type !== "doc" && doc.type !== "paragraph") return false;
+  if (!Array.isArray(doc.content) || doc.content.length === 0) return true;
+  return doc.content.every((child) => isNoteDocEmpty(child));
+}
+
+const heading = (text: string): NoteDoc => ({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] });
+const blankLine: NoteDoc = { type: "paragraph" };
+const todo = (): NoteDoc => ({ type: "taskItem", attrs: { checked: false }, content: [blankLine] });
+
+const PHONE_TEMPLATES = ["lecture", "reading", "problem"] as const;
+type PhoneTemplate = (typeof PHONE_TEMPLATES)[number];
+
+/** Headings to write under, in the language of the app, with nothing written for you. */
+function phoneTemplate(id: PhoneTemplate): NoteDoc {
+  const h = (part: string) => heading(tr(`notes.phone.template.${id}.${part}`));
+  return { type: "doc", content:
+    id === "lecture" ? [h("concepts"), blankLine, h("questions"), { type: "taskList", content: [todo()] }]
+      : id === "reading" ? [h("thesis"), blankLine, h("arguments"), { type: "bulletList", content: [{ type: "listItem", content: [blankLine] }] }]
+        : [h("statement"), blankLine, h("steps"), blankLine, h("check"), blankLine] };
+}
+
+function StarterPill({ icon, label, primary, onClick }: { icon: React.ReactNode; label: string; primary?: boolean; onClick(): void }) {
+  return (
+    <button type="button" className={cn("pn-starter-pill", primary && "is-primary")} onClick={() => (haptic("light"), onClick())}>
+      {icon}<span>{label}</span>
+    </button>
+  );
+}
+
+function StarterOruMark() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M0 11.6 3.7 8.4 5.3 9.1 8.3 14.5 14.4 3 14.94 11.3 8.5 14.5 6.05 19.1 3.8 10.7Z M6.45 21 9.15 15.7 14.7 21Z M10 15 24 8.3 15.95 18.8 22 14.1 16 21Z" />
+    </svg>
+  );
 }
 
 export interface PaneNavigation {
@@ -61,6 +112,11 @@ export interface WorkspaceActions {
   newFile(): void;
   setPinned(ids: string[], on: boolean): Promise<void>;
   createFromStart(pane: string, title: string, newTab: boolean): Promise<void>;
+  /** Phones: Create. `from` is the untouched page it was picked on, which goes to the Archive. */
+  createOnPhone(kind: CreateKind, parentId: string | null, from?: string): Promise<void>;
+  /** Phones: the sheet of a row that was held. */
+  holdOnPhone(n: NoteSummary): void;
+  openOnPhone(id: string): void;
 }
 
 export interface PaneCtx {
@@ -107,6 +163,9 @@ export function startActions(ctx: PaneCtx, pane: string): StartActions {
     web: canWebTabs() ? () => ctx.navigation.pick(pane, webTabs.create(WEB_HOME), "replace") : undefined,
   };
 }
+
+/** The folder the open page was picked in, on a phone. */
+let openedFrom: { note: string; folder: string } | null = null;
 
 /** One open page and its own top bar, editor and saving. With one pane it scrolls with the window, as before. */
 export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActive, multi, zoom, drawer, strip, plus }: {
@@ -221,10 +280,11 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
 
   // A rename or metadata change in the sidebar shows here too (canvases, files, and pages follow row metadata when not locally dirty).
   const row = noteId ? ctx.byId.get(noteId) : undefined;
-  const shown = loaded
-    ? row && (row.title !== loaded.title || row.icon !== loaded.icon || row.look !== loaded.look || row.local !== loaded.local)
+  const baseShown = loaded
+    ? row && (row.title !== loaded.title || row.icon !== loaded.icon || row.look !== loaded.look || row.local !== loaded.local || row.parentId !== loaded.parentId)
       ? {
           ...loaded,
+          parentId: row.parentId,
           ...(!saver.hasKey(loaded.id, "title") ? { title: row.title } : {}),
           ...(!saver.hasKey(loaded.id, "icon") ? { icon: row.icon } : {}),
           ...(!saver.hasKey(loaded.id, "look") ? { look: row.look } : {}),
@@ -232,6 +292,83 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
         }
       : loaded
     : null;
+  const [hasTypedBody, setHasTypedBody] = useState(false);
+  const [localLookOverride, setLocalLookOverride] = useState<{ id: string; look: NoteLook } | null>(null);
+  const [templateSheetOpen, setTemplateSheetOpen] = useState(false);
+  const [heroScrolled, setHeroScrolled] = useState(false);
+  const shownId = baseShown?.id ?? null;
+  useEffect(() => {
+    setHasTypedBody(false);
+    setLocalLookOverride(null);
+    setTemplateSheetOpen(false);
+    setHeroScrolled(false);
+  }, [shownId]);
+  const shown = useMemo(
+    () => (baseShown && localLookOverride && localLookOverride.id === baseShown.id ? { ...baseShown, look: localLookOverride.look } : baseShown),
+    [baseShown, localLookOverride],
+  );
+  const hasPhoneCover = phone && !!shown && (!shown.kind || shown.kind === "page") && !!shown.look?.cover;
+  useEffect(() => {
+    if (!hasPhoneCover) {
+      setHeroScrolled(false);
+      return;
+    }
+    const paneEl = paneRef.current;
+    const syncScroll = () => {
+      const top = Math.max(window.scrollY || 0, paneEl?.scrollTop || 0);
+      setHeroScrolled(top > 172);
+    };
+    syncScroll();
+    window.addEventListener("scroll", syncScroll, { passive: true });
+    paneEl?.addEventListener("scroll", syncScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", syncScroll);
+      paneEl?.removeEventListener("scroll", syncScroll);
+    };
+  }, [hasPhoneCover, shownId]);
+  const showPhoneStarters =
+    phone &&
+    !!shown &&
+    (!shown.kind || shown.kind === "page") &&
+    !shown.share?.readonly &&
+    !hasTypedBody &&
+    !shown.text?.trim() &&
+    isNoteDocEmpty(shown.doc);
+  const applyPhoneStarterCover = useCallback(() => {
+    if (!shown || BANNER_PRESETS.length === 0) return;
+    haptic("light");
+    const curPresetId = shown.look?.cover?.kind === "preset" ? shown.look.cover.id : null;
+    const curIdx = curPresetId ? BANNER_PRESETS.findIndex((p) => p.id === curPresetId) : -1;
+    let seed = 0;
+    for (let i = 0; i < shown.id.length; i++) seed = (seed * 31 + shown.id.charCodeAt(i)) | 0;
+    const nextPreset = BANNER_PRESETS[curIdx >= 0 ? (curIdx + 1) % BANNER_PRESETS.length : Math.abs(seed) % BANNER_PRESETS.length];
+    const currentRow = ctx.documents.lookup(shown.id);
+    const nextLook: NoteLook = { ...shown.look, cover: { kind: "preset", id: nextPreset.id } };
+    if (currentRow?.look?.showIcon) nextLook.showIcon = true;
+    else delete nextLook.showIcon;
+    setLocalLookOverride({ id: shown.id, look: nextLook });
+    ctx.documents.patchRow(shown.id, { look: nextLook });
+    queueSave(shown.id, { look: nextLook });
+  }, [shown, ctx.documents, queueSave]);
+  const applyPhoneStarterTemplate = useCallback(
+    (id: PhoneTemplate) => {
+      if (!shown) return;
+      const doc = phoneTemplate(id);
+      const name = tr(`notes.phone.template.${id}`);
+      haptic("medium");
+      setHasTypedBody(true);
+      edRef.current?.replace(doc);
+      const shouldSetTitle = !shown.title.trim() && !shown.local;
+      if (shouldSetTitle) {
+        ctx.documents.patchRow(shown.id, { title: name });
+        queueSave(shown.id, { title: name, doc });
+      } else {
+        queueSave(shown.id, { doc });
+      }
+      requestAnimationFrame(() => edRef.current?.focusEnd());
+    },
+    [shown, edRef, ctx.documents, queueSave],
+  );
   const screenRoute = isScreenTab(noteId) ? (screenRoutes[noteId] ?? "/") : null;
   const scrollKey = noteId ? tabScrollKey(noteId, screenRoute) : null;
   const scrollReady = !noteId ? false : isNoteTab ? Boolean(shown) : isStartTab(noteId) ? Boolean(list) : true;
@@ -311,7 +448,10 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
       cancel();
     };
   }, [pane, phone, workbenchActive, scrollKey, scrollReady, multi]);
-  const back = phone ? () => navigate("/notes") : undefined;
+  // Opened from a folder, a page goes back to it.
+  const from = phone && noteId && openedFrom?.note === noteId ? ctx.byId.get(openedFrom.folder) : undefined;
+  const fromId = from?.id;
+  const back = phone ? () => { setPhoneNavDir("pop"); navigate(fromId ? `/notes?id=${encodeURIComponent(fromId)}` : "/notes"); } : undefined;
   // The top bar of a file from disk that isn't text: its tabs (or its name), nothing to save.
   const localTop = (n: Note) => (
     <div className="note-topbar">
@@ -354,6 +494,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
   return (
     <DatabaseWorkbenchActive.Provider value={workbenchActive}>
     <PaneIdCtx.Provider value={pane}>
+    <PhoneBackCtx.Provider value={from ? display(from) : null}>
     <NoteDrawerCtx.Provider value={drawer}>
     <NoteTabsCtx.Provider value={strip}>
       <NotePlusCtx.Provider value={plus}>
@@ -363,8 +504,14 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
           data-pane-note={noteId ?? ""}
           data-pane-kind={shown?.kind ?? ""}
           data-zoom={zoom !== 1 && !selfZoom ? "" : undefined}
+          data-hero-scrolled={hasPhoneCover && heroScrolled ? "true" : undefined}
           style={zoom !== 1 && !selfZoom ? ({ "--pane-zoom": zoom } as React.CSSProperties) : undefined}
-          className={cn("notes-main note-pane", focused && "is-focus")}
+          className={cn(
+            "notes-main note-pane",
+            focused && "is-focus",
+            hasPhoneCover && "has-page-cover",
+            hasPhoneCover && heroScrolled && "hero-scrolled",
+          )}
           onPointerDownCapture={() => ctx.navigation.focus(pane)}
           onFocusCapture={() => ctx.navigation.focus(pane)}
         >
@@ -488,6 +635,26 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
               }}
               onScene={(scene) => queueSave(shown.id, { scene })}
             />
+          ) : shown && isFolder(shown) && phone ? (
+            <PhoneFolder
+              key={shown.id}
+              folder={row ?? shown}
+              kids={tree.get(shown.id) ?? []}
+              list={list}
+              tree={tree}
+              readonly={!!shown.share?.readonly || !!shown.local?.root?.missing}
+              onOpen={(oid) => {
+                openedFrom = { note: oid, folder: shown.id };
+                ctx.actions.openOnPhone(oid);
+              }}
+              onBack={(parent) => {
+                setPhoneNavDir("pop");
+                navigate(parent ? `/notes?id=${encodeURIComponent(parent)}` : "/notes");
+              }}
+              onCreate={(kind) => void ctx.actions.createOnPhone(kind, shown.id)}
+              onHold={ctx.actions.holdOnPhone}
+              onPin={(n, on) => void ctx.actions.setPinned([n.id], on)}
+            />
           ) : shown && isFolder(shown) ? (
             <FolderView
               folder={shown}
@@ -509,69 +676,122 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
               onBack={back}
             />
           ) : shown ? (
-            <PageView
-              flushLecture={async () => {
-                const saved = await saver.flush();
-                if (!saved.ok || saver.has(shown.id)) throw new Error(tr("notes.lecture.pending"));
-              }}
-              key={shown.id}
-              editorRef={edRef}
-              note={shown}
-              tree={tree}
-              all={list ?? []}
-              saveState={saver.state}
-              onPick={onPick}
-              onTitle={(title) => {
-                if (isFsId(shown.id)) return ctx.actions.renameNote(shown.id, title);
-                scheduleTitlePatch(shown.id, { title });
-                queueSave(shown.id, { title });
-              }}
-              onPageTitle={(pageTitle) => {
-                const row = ctx.documents.lookup(shown.id);
-                if (row?.local) {
-                  const trimmed = pageTitle.trim();
-                  const local = { ...row.local };
-                  if (trimmed) local.pageTitle = trimmed;
-                  else delete local.pageTitle;
-                  scheduleTitlePatch(shown.id, { local });
-                }
-                queueSave(shown.id, { pageTitle });
-              }}
-              onDoc={(doc) => queueSave(shown.id, { doc })}
-              onIcon={(icon) => {
-                ctx.documents.patchRow(shown.id, { icon });
-                queueSave(shown.id, { icon });
-              }}
-              onLook={(look) => {
-                // The page keeps its own copy of the look; the list icon may have changed in the sidebar since, so that part comes from the row.
-                const row = ctx.documents.lookup(shown.id);
-                const next: NoteLook = { ...look };
-                if (row?.look?.showIcon) next.showIcon = true;
-                else delete next.showIcon;
-                ctx.documents.patchRow(shown.id, { look: next });
-                queueSave(shown.id, { look: next });
-              }}
-              links={links}
-              onBack={back}
-            />
-          ) : isNoteTab ? (
-            <article className="note-page" data-note-loading={loadError ? undefined : ""} data-note-load-error={loadError ? "" : undefined}>
-              {fallbackTop}
-              {loadError ? (
-                <div className="notes-empty">
-                  <p className="max-w-sm text-[14px] text-muted-foreground">{loadError}</p>
-                  <button
-                    type="button"
-                    onClick={() => setRetryNonce((n) => n + 1)}
-                    className="lib-raised mt-1 inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[13.5px] font-[600]"
-                  >
-                    <RotateCw className="size-3.5" /> {tr("market.action.tryAgain")}
-                  </button>
+            <>
+              <PageView
+                flushLecture={async () => {
+                  const saved = await saver.flush();
+                  if (!saved.ok || saver.has(shown.id)) throw new Error(tr("notes.lecture.pending"));
+                }}
+                key={shown.id}
+                editorRef={edRef}
+                note={shown}
+                tree={tree}
+                all={list ?? []}
+                saveState={saver.state}
+                onPick={onPick}
+                onTitle={(title) => {
+                  if (isFsId(shown.id)) return ctx.actions.renameNote(shown.id, title);
+                  scheduleTitlePatch(shown.id, { title });
+                  queueSave(shown.id, { title });
+                }}
+                onPageTitle={(pageTitle) => {
+                  const row = ctx.documents.lookup(shown.id);
+                  if (row?.local) {
+                    const trimmed = pageTitle.trim();
+                    const local = { ...row.local };
+                    if (trimmed) local.pageTitle = trimmed;
+                    else delete local.pageTitle;
+                    scheduleTitlePatch(shown.id, { local });
+                  }
+                  queueSave(shown.id, { pageTitle });
+                }}
+                onDoc={(doc) => {
+                  if (phone && !hasTypedBody) {
+                    const nextDoc = typeof doc === "function" ? doc() : doc;
+                    if (!isNoteDocEmpty(nextDoc)) setHasTypedBody(true);
+                  }
+                  queueSave(shown.id, { doc });
+                }}
+                onIcon={(icon) => {
+                  ctx.documents.patchRow(shown.id, { icon });
+                  queueSave(shown.id, { icon });
+                }}
+                onLook={(look) => {
+                  // The page keeps its own copy of the look; the list icon may have changed in the sidebar since, so that part comes from the row.
+                  const row = ctx.documents.lookup(shown.id);
+                  const next: NoteLook = { ...look };
+                  if (row?.look?.showIcon) next.showIcon = true;
+                  else delete next.showIcon;
+                  setLocalLookOverride({ id: shown.id, look: next });
+                  ctx.documents.patchRow(shown.id, { look: next });
+                  queueSave(shown.id, { look: next });
+                }}
+                links={links}
+                onBack={back}
+              />
+              {showPhoneStarters && (
+                // Keeps the title focused while a pill is pressed: without the keyboard bar the pills would move from under the finger.
+                <div className="pn-starter-dock" data-phone-page-starters onMouseDown={(e) => e.preventDefault()}>
+                  <div className="pn-starter-inner">
+                    <div className="pn-starter-lbl">{tr("notes.phone.startWith")}</div>
+                    <div className="pn-starter-rail">
+                      <StarterPill primary icon={<Mic />} label={tr("notes.phone.recordLecture")} onClick={() => requestLecture(shown.id)} />
+                      <StarterPill
+                        icon={<StarterOruMark />}
+                        label={tr("shell.dock.askAria")}
+                        onClick={() => {
+                          const title = shown.title.trim();
+                          openPhoneAskPopup(title ? tr("notes.phone.outlinePrompt", { title }) : "");
+                        }}
+                      />
+                      <StarterPill icon={<Database />} label={tr("settings.data.database")} onClick={() => void ctx.actions.createOnPhone("database", shown.parentId, shown.id)} />
+                      <StarterPill icon={<SquareKanban />} label={tr("notes.start.board")} onClick={() => void ctx.actions.createOnPhone("kanban", shown.parentId, shown.id)} />
+                      <StarterPill icon={<ImagePlus />} label={tr("notes.view.addCover")} onClick={applyPhoneStarterCover} />
+                      <StarterPill icon={<FileText />} label={tr("notes.phone.templates")} onClick={() => setTemplateSheetOpen(true)} />
+                    </div>
+                  </div>
                 </div>
-              ) : loadingSlow ? (
-                <EtudeLoadingScreen size={88} label={tr("decks.common.loading")} className="min-h-[calc(100dvh-96px)] p-6 pb-12" />
-              ) : null}
-            </article>
+              )}
+              {phone && (
+                <ActionSheet
+                  open={templateSheetOpen}
+                  onClose={() => setTemplateSheetOpen(false)}
+                  title={tr("notes.phone.templates")}
+                  groups={[
+                    PHONE_TEMPLATES.map((id) => ({ label: tr(`notes.phone.template.${id}`), icon: FileText, onClick: () => applyPhoneStarterTemplate(id) })),
+                  ]}
+                />
+              )}
+            </>
+          ) : isNoteTab ? (
+            phone && !loadError ? (
+              <article className="note-page" data-note-loading="" role="status" aria-label={tr("decks.common.loading")}>
+                {fallbackTop}
+                <div className="note-sheet pn-page-loading">
+                  <span className="m-shimmer" style={{ width: "72%", height: 28 }} />
+                  <span className="m-shimmer" style={{ width: 96, height: 10 }} />
+                  {[100, 94, 78, 0, 97, 86, 52].map((w, i) => (w ? <span key={i} className="m-shimmer" style={{ width: `${w}%`, height: 12 }} /> : <i key={i} />))}
+                </div>
+              </article>
+            ) : (
+              <article className="note-page" data-note-loading={loadError ? undefined : ""} data-note-load-error={loadError ? "" : undefined}>
+                {fallbackTop}
+                {loadError ? (
+                  <div className="notes-empty">
+                    <p className="max-w-sm text-[14px] text-muted-foreground">{loadError}</p>
+                    <button
+                      type="button"
+                      onClick={() => setRetryNonce((n) => n + 1)}
+                      className="pn-retry lib-raised mt-1 inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[13.5px] font-[600]"
+                    >
+                      <RotateCw className="size-3.5" /> {tr("market.action.tryAgain")}
+                    </button>
+                  </div>
+                ) : loadingSlow ? (
+                  <EtudeLoadingScreen size={88} label={tr("decks.common.loading")} className="min-h-[calc(100dvh-96px)] p-6 pb-12" />
+                ) : null}
+              </article>
+            )
           ) : (
             <article className="note-page">{fallbackTop}</article>
           )}
@@ -579,6 +799,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
       </NotePlusCtx.Provider>
     </NoteTabsCtx.Provider>
     </NoteDrawerCtx.Provider>
+    </PhoneBackCtx.Provider>
     </PaneIdCtx.Provider>
     </DatabaseWorkbenchActive.Provider>
   );

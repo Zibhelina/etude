@@ -3,12 +3,20 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronsRight, Code2, Database, FileCode2, FilePlus2, FolderInput, FolderPlus, PenTool, Plus, SquareKanban } from "lucide-react";
 import { t as tr, useI18n } from "@/lib/i18n";
-import { api, type Note } from "@/lib/api";
+import { api, isFsId, type Note, type NoteSummary } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { usePhone } from "@/lib/phone";
+import { setPhoneNavDir, takePhoneNavDir } from "@/lib/phone-nav";
+import { PhoneNotebook } from "@/components/phone-notebook";
+import { NameSheet, type CreateKind } from "@/components/phone-notebook-sheets";
+import "@/components/phone-notebook-ask-rework.css";
+import "@/components/phone-notebook-parity.css";
+import { requestLecture } from "@/components/lecture-host";
 import { clearLatestBoard } from "@/editor/kanban-board";
 import { NotionImportDialog } from "@/components/notion-import-dialog";
-import { CreateDatabaseDialog } from "@/editor/database/setup";
+import { CreateDatabaseDialog, starterDocument } from "@/editor/database/setup";
+import { dt } from "@/editor/database/shared";
+import { STARTERS, type DatabaseStarter } from "../../../src/core/database.ts";
 import { uploadPdf } from "@/editor/note-embed";
 import { FolderSyncDialog, OpenFolderDialog } from "@/components/local-files";
 import { isTextFile } from "../../../src/core/text-files.ts";
@@ -44,6 +52,7 @@ import { useTabDrag } from "./notes/use-tab-drag";
 import { useTabMenus } from "./notes/use-tab-menus";
 import { useWorkspaceZoom } from "./notes/use-workspace-zoom";
 import { useNotebookView } from "./notes/use-notebook-view";
+import { PhoneMenuCtx, PhoneNoteMenu, type PhoneMenuActions } from "./notes/phone-note-menu";
 
 export { titleHint } from "./notes/views";
 
@@ -231,11 +240,75 @@ export function NotesPage({
   const {
     add, addFolder, addTutorial, rename, setKind, setPinned, createFromStart, sel, stableMenuItems,
     place, selected, trashAsk, setTrashAsk, trashNow, deleteAsk, setDeleteAsk, deleteNow, syncAsk, setSyncAsk,
-    tutorialAsk, setTutorialAsk, newDatabaseIn, setNewDatabaseIn, newFileIn, setNewFileIn,
+    tutorialAsk, setTutorialAsk, newDatabaseIn, setNewDatabaseIn, newFileIn, setNewFileIn, phoneActions,
   } = useNoteActions(workspace, notebook, navigation, {
     primed, patchCache, evictNote, bumpNote, pickPdf, canShare: share.available, setSharing,
   });
   const dnd = useNoteTreeDrag({ list, tree, open, setOpen, place, selected, outside });
+
+  // Phones: what Create, Record lecture and the "…" sheets do.
+  const [naming, setNaming] = useState<{ kind: "folder" | "database" | "kanban"; parentId: string | null; from?: string; open: boolean } | null>(null);
+  const [starter, setStarter] = useState<DatabaseStarter>("blank");
+  const [held, setHeld] = useState<{ note: NoteSummary; open: boolean } | null>(null);
+  const createOnPhone = useCallback(async (kind: CreateKind, parentId: string | null, from?: string) => {
+    if (kind === "folder" || kind === "database" || kind === "kanban") {
+      setStarter("blank");
+      return setNaming({ kind, parentId, from, open: true });
+    }
+    if (kind === "pdf") return pickPdf(parentId);
+    if (kind === "import") return fileInput.current?.click();
+    setPhoneNavDir("push");
+    if (kind !== "lecture") return add(parentId, kind);
+    try {
+      const n = await api.createNote({ title: "", parentId, kind: "page" });
+      if (parentId) setOpen(parentId, true);
+      await reload();
+      primed.set(n.id, n);
+      requestLecture(n.id);
+      navigate(`/notes?id=${encodeURIComponent(n.id)}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }, [add, pickPdf, primed, reload, setOpen]);
+  const makeNamed = async (title: string): Promise<boolean> => {
+    if (!naming) return false;
+    const { kind, parentId, from } = naming;
+    try {
+      const n = await api.createNote({ kind, title, parentId, ...(kind === "database" ? { database: starterDocument(starter), unique: true } : {}) });
+      if (parentId) setOpen(parentId, true);
+      // The untouched Untitled page this was started from has nothing in it. It goes to the Archive.
+      const blank = from ? listRef.current?.find((x) => x.id === from) : undefined;
+      const left = !!blank && !blank.local && !blank.title.trim() && blank.empty && (await notebookWrites.ready([blank.id]).catch(() => false));
+      if (left) await api.setNoteArchived(blank.id, true).catch(() => {});
+      await reload();
+      if (kind === "folder") return true;
+      primed.set(n.id, n);
+      setPhoneNavDir("push");
+      navigate(`/notes?id=${encodeURIComponent(n.id)}`, { replace: left });
+      return true;
+    } catch (e) {
+      toast.error((e as Error).message);
+      return false;
+    }
+  };
+  const openOnPhone = useCallback((oid: string) => {
+    if (isFsId(oid) && isFolder(listRef.current?.find((n) => n.id === oid) ?? { kind: "page" })) setOpen(oid, true);
+    setPhoneNavDir("push");
+    navigate(`/notes?id=${encodeURIComponent(oid)}`);
+  }, [listRef, setOpen]);
+  const holdOnPhone = useCallback((note: NoteSummary) => setHeld({ note, open: true }), []);
+  const setKindRef = useRef(setKind);
+  setKindRef.current = setKind;
+  const setPinnedRef = useRef(setPinned);
+  setPinnedRef.current = setPinned;
+  const phoneMenu = useMemo<PhoneMenuActions>(() => ({
+    ...phoneActions,
+    list: startList ?? [],
+    canShare: share.available,
+    share: setSharing,
+    setPinned: (ids, on) => setPinnedRef.current(ids, on),
+    makePage: (n) => void setKindRef.current(n, "page"),
+  }), [phoneActions, startList, share.available]);
 
   const beforeImport = async () => {
     const results = await notebookWrites.flushAll();
@@ -399,8 +472,11 @@ export function NotesPage({
       newFile: newFileAction,
       setPinned,
       createFromStart,
+      createOnPhone,
+      holdOnPhone,
+      openOnPhone,
     }),
-    [renameNote, add, addFolder, setKind, setOpen, reload, importVault, importNotion, openFolder, setTutorialAsk, importMd, pickPdf, newFileAction, setPinned, createFromStart],
+    [createOnPhone, holdOnPhone, openOnPhone, renameNote, add, addFolder, setKind, setOpen, reload, importVault, importNotion, openFolder, setTutorialAsk, importMd, pickPdf, newFileAction, setPinned, createFromStart],
   );
   const ctx: PaneCtx = useMemo(
     () => ({ phone, list, startList, byId, tree, documents: ctxDocuments, navigation: ctxNavigation, actions: ctxActions }),
@@ -415,8 +491,15 @@ export function NotesPage({
   const geo = useMemo(() => (multi ? rects(layout.root) : null), [multi, layout.root]);
   const webTabIds = useMemo(() => allPanes.flatMap((p) => p.tabs).filter(isWebTab), [allPanes]);
   const sharingNote = sharing ? byId.get(sharing) : undefined;
+  const phoneViewKey = showPage ? `page:${id ?? ""}` : "list";
+  const phoneNavRef = useRef<{ key: string; dir: "push" | "pop" | null }>({ key: phoneViewKey, dir: null });
+  if (phone && phoneNavRef.current.key !== phoneViewKey) {
+    phoneNavRef.current = { key: phoneViewKey, dir: takePhoneNavDir() };
+  }
+  const phoneNavDir = phone ? phoneNavRef.current.dir : null;
   return (
     <ShareCtx.Provider value={shareCtx}>
+    <PhoneMenuCtx.Provider value={phone ? phoneMenu : null}>
     {active && <DraftRecovery />}
     <div className="notes-shell">
       {!phone && <NotebookStatusSync layout={layout} />}
@@ -537,7 +620,29 @@ export function NotesPage({
             navigate(`/notes?id=${encodeURIComponent(root)}`);
           }} />
       )}
-      {newDatabaseIn !== undefined && <CreateDatabaseDialog parentId={newDatabaseIn} onClose={() => setNewDatabaseIn(undefined)}
+      {phone && (
+        <NameSheet
+          open={!!naming?.open}
+          title={tr(naming?.kind === "database" ? "notes.menu.newDatabase" : naming?.kind === "kanban" ? "notes.editor.kanban.tabNew" : "notes.menu.newFolder")}
+          placeholder={tr(naming?.kind === "database" ? "notes.untitled.database" : naming?.kind === "kanban" ? "notes.untitled.kanban" : "notes.untitled.folder")}
+          action={tr("notes.newFile.create")}
+          onClose={() => setNaming((n) => n && { ...n, open: false })}
+          onSubmit={makeNamed}
+        >
+          {naming?.kind === "database" && (
+            <div className="pn-form-field" role="group" aria-label={tr("decks.starter.title")}>
+              <span className="pn-form-label">{tr("decks.starter.title")}</span>
+              <div className="pn-form-chips">
+                {STARTERS.map((s) => <button key={s} type="button" aria-pressed={starter === s} onClick={() => setStarter(s)}>{dt(`starter.${s}`)}</button>)}
+              </div>
+            </div>
+          )}
+        </NameSheet>
+      )}
+      {phone && held && (
+        <PhoneNoteMenu key={held.note.id} note={held.note} open={held.open} onClose={() => setHeld((h) => h && { ...h, open: false })} onOpen={held.note.id === id ? undefined : () => openOnPhone(held.note.id)} />
+      )}
+      {newDatabaseIn !== undefined && !phone && <CreateDatabaseDialog parentId={newDatabaseIn} onClose={() => setNewDatabaseIn(undefined)}
         onMade={async (n) => {
           setNewDatabaseIn(undefined);
           if (n.parentId) setOpen(n.parentId, true);
@@ -557,8 +662,23 @@ export function NotesPage({
       {sidebarTree}
       {dnd.overlay}
       {showTree && list && !startList && <RetryNotebook reload={reload} />}
-      {showTree && startList?.length === 0 && <FirstNote bar={invites} actions={startActions(ctx, "phone")} />}
-      {showTree && !!startList?.length && (
+      {!phone && showTree && startList?.length === 0 && <FirstNote bar={invites} actions={startActions(ctx, "phone")} />}
+      {showTree && phone && (!list || !!startList) && (
+        <div key="phone-notebook-list" className={phoneNavDir === "pop" ? "m-nav-pop w-full" : "w-full"}>
+          <PhoneNotebook
+            list={startList}
+            top={top}
+            tree={tree}
+            notice={invites}
+            onOpen={openOnPhone}
+            onCreate={(kind) => void createOnPhone(kind, null)}
+            onHold={holdOnPhone}
+            onPin={(n, on) => void setPinned([n.id], on)}
+            onExamples={() => setTutorialAsk(true)}
+          />
+        </div>
+      )}
+      {showTree && !phone && !!startList?.length && (
         <aside className="notes-tree" aria-label={tr("notes.pagesAria")}>
           <div className="notes-tree-head">
             <span className="flex items-center gap-2 font-[650]">
@@ -627,7 +747,16 @@ export function NotesPage({
         </aside>
       )}
       {showPage && (
-        <div ref={area} className={cn("notes-split", multi && "is-multi")} data-panes={shownPanes.length}>
+        <div
+          key={phone ? (id ?? "phone-empty") : "desktop-split"}
+          ref={area}
+          className={cn(
+            "notes-split",
+            multi && "is-multi",
+            phone && (phoneNavDir === "pop" ? "m-nav-pop" : phoneNavDir === "push" ? "m-nav-push" : ""),
+          )}
+          data-panes={shownPanes.length}
+        >
           {shownPanes.map((p) => {
             const g = geo?.panes.find((r) => r.id === p.id);
             // Progressive tab bar: single unpinned, ungrouped tab hides Chrome tab pills and renders a clean minimal topbar.
@@ -738,6 +867,7 @@ export function NotesPage({
           document.body,
         )}
     </div>
+    </PhoneMenuCtx.Provider>
     </ShareCtx.Provider>
   );
 }

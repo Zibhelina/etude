@@ -1,7 +1,9 @@
 // Stats charts (Etude 3): plain bars, the recall gauge with its target notch, stacked share bars and the heatmap.
 // Ink bars are the quiet ones; the bar that matters (today, your usual hours) is the highlight colour.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { haptic } from "@/lib/haptics";
 import { cssZoom } from "@/lib/pane-zoom";
+import { usePhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtFixedPercent, fmtHour, fmtNumber, t, useI18n } from "@/lib/i18n";
 
@@ -85,6 +87,7 @@ function topRoundedBar(x: number, y: number, w: number, h: number, r: number): s
 }
 
 export function Bars({ values, labels, height, hot, strong, showValues, tip: tipOf, capFirst, mark, label, startLabels }: BarsProps) {
+  const isPhone = usePhone();
   const [ref, w] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip>(null);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -96,6 +99,166 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
     setHovered(null);
     setTip(null);
   }, [n]);
+
+  if (isPhone) {
+    const compact = n <= 10;
+    const pb = 24;
+    const pt = mark ? 28 : 24;
+    const gap = Math.min(n > 20 ? 3 : n > 12 ? 4.5 : 10, W / Math.max(n, 1) * 0.4);
+    const bw = Math.max(0, (W - gap * (n - 1)) / Math.max(n, 1));
+    const topR = 0;
+    const hasAny = values.some((v) => v > 0);
+    if (capFirst && !values.slice(1).some((v) => v > 0)) capFirst = false;
+    const rest = Math.max(1, ...values.slice(capFirst ? 1 : 0));
+    const mx = capFirst ? Math.max(rest * 1.15, Math.min(values[0], rest * 1.45)) : Math.max(1, ...values);
+    const cut = capFirst && values[0] > mx;
+    const avail = height - pb - pt;
+    const baseY = height - pb;
+    const activeLines = selected !== null && selected < n ? tipOf(selected) : null;
+    const scaleMax = cut ? rest : mx;
+    const fmtScale = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));
+    let labelEnd = -1;
+
+    return (
+      <div ref={ref} className="stats-chart relative w-full select-none">
+        {activeLines && (
+          <button
+            type="button"
+            onClick={() => setSelected(null)}
+            className="mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-foreground/[0.08] bg-foreground/[0.05] px-3 py-1.5 text-left text-[12.5px] transition-opacity active:opacity-80"
+          >
+            <span className="font-semibold text-foreground">{activeLines[0]}</span>
+            <span className="truncate text-muted-foreground tabular">{activeLines.slice(1).join(" · ")}</span>
+          </button>
+        )}
+        {w > 0 && (
+          <svg width={W} height={height} className="block overflow-visible" role="img" aria-label={label}>
+            {/* Clean Apple-Health-style horizontal guides & anchored baseline */}
+            {[0, 0.5, 1].map((f) => {
+              const gy = Math.round(baseY - avail * f) + 0.5;
+              return (
+                <line
+                  key={f}
+                  x1={0}
+                  x2={W}
+                  y1={gy}
+                  y2={gy}
+                  stroke="var(--foreground)"
+                  strokeOpacity={f === 0 ? 0.14 : 0.07}
+                  strokeDasharray={f === 0 ? undefined : "2 4"}
+                />
+              );
+            })}
+            {hasAny && scaleMax >= 2 && (
+              <>
+                <text x={W} y={pt - 5} textAnchor="end" fontSize={10} fill="var(--muted-foreground)" opacity={0.65}>
+                  {fmtScale(scaleMax)}
+                </text>
+                <text x={W} y={Math.round(baseY - avail * 0.5) - 4} textAnchor="end" fontSize={10} fill="var(--muted-foreground)" opacity={0.5}>
+                  {fmtScale(scaleMax / 2)}
+                </text>
+              </>
+            )}
+
+            {values.map((v, i) => {
+              const x = i * (bw + gap);
+              const isHot = hot?.(i) ?? false;
+              const isSel = selected === i;
+              const dimmed = selected !== null && !isSel;
+              const bh = v > 0 ? Math.max(4, (avail * Math.min(v, mx)) / mx) : 0;
+              const y = baseY - bh;
+              const half = (labels[i]?.length ?? 0) * 3.6;
+              const textX = Math.min(W - half, Math.max(half, startLabels ? x + half : x + bw / 2));
+              const fits = labels[i] && textX - half >= labelEnd;
+              if (fits) labelEnd = textX + half + 4;
+              const fill = isHot
+                ? "var(--highlight)"
+                : isSel
+                  ? "var(--foreground)"
+                  : "color-mix(in oklab, var(--foreground) 34%, transparent)";
+
+              return (
+                <g
+                  key={i}
+                  className="cursor-pointer"
+                  style={{ opacity: dimmed ? 0.36 : 1, transition: "opacity 160ms ease" }}
+                  onClick={() => {
+                    haptic("selection");
+                    setSelected((cur) => (cur === i ? null : i));
+                  }}
+                >
+                  <rect x={x - gap / 2} y={0} width={bw + gap} height={height} fill="transparent" />
+                  {v > 0 ? (
+                    <g className="stats-grow" style={{ transformOrigin: `0 ${baseY}px`, animationDelay: `${Math.min(i, 24) * 16}ms` }}>
+                      <path d={topRoundedBar(x, y, bw, bh, topR)} fill={fill} />
+                      {cut && i === 0 && <path d={`M${x} ${y + 20}L${x + bw} ${y + 12}`} stroke="var(--background)" strokeWidth={3} />}
+                    </g>
+                  ) : (
+                    <rect
+                      x={x}
+                      y={baseY - 2}
+                      width={bw}
+                      height={2}
+                      rx={1}
+                      fill="var(--foreground)"
+                      fillOpacity={isSel ? 0.35 : 0.12}
+                    />
+                  )}
+                  {(showValues?.(i) || isSel || (i === 0 && cut)) && v > 0 && (
+                    <text
+                      x={Math.max(String(v).length * 3.5, Math.min(W - String(v).length * 3.5, x + bw / 2))}
+                      y={y - 6}
+                      textAnchor="middle"
+                      fontSize={11}
+                      fontWeight={isHot || isSel ? 700 : 600}
+                      fill={isHot ? "var(--highlight)" : isSel ? "var(--foreground)" : "var(--muted-foreground)"}
+                    >
+                      {v}
+                    </text>
+                  )}
+                  {fits && (
+                    <text
+                      x={textX}
+                      y={height - 5}
+                      textAnchor="middle"
+                      fontSize={11}
+                      fontWeight={strong?.(i) || isSel ? 600 : 500}
+                      fill={strong?.(i) || isSel ? "var(--foreground)" : "var(--muted-foreground)"}
+                    >
+                      {labels[i]}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
+            {mark && mark.at >= 0 && mark.at <= n && (
+              <g pointerEvents="none">
+                <line
+                  x1={mark.at * (bw + gap) - gap / 2}
+                  x2={mark.at * (bw + gap) - gap / 2}
+                  y1={8}
+                  y2={baseY}
+                  stroke="var(--foreground)"
+                  strokeOpacity={0.55}
+                  strokeDasharray="3 3"
+                />
+                <text
+                  x={mark.at * (bw + gap) + (mark.at > n * 0.75 ? -8 : 4)}
+                  y={14}
+                  textAnchor={mark.at > n * 0.75 ? "end" : "start"}
+                  className="lab"
+                >
+                  {mark.label}
+                </text>
+              </g>
+            )}
+          </svg>
+        )}
+        {!w && <div style={{ height }} />}
+      </div>
+    );
+  }
 
   const compact = n <= 10;
   const pb = 24;
@@ -416,7 +579,7 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
       if (e?.runs) parts.push(t("stats.count.runs", { count: e.runs, n: fmtNumber(e.runs) }));
       const lines = [fmtDay(k), v ? `${parts.join(" · ")}${e!.ms ? ` · ${fmtDuration(e!.ms)}` : ""}` : t("stats.heatmap.noStudy")];
       cells.push(
-        <rect key={k} x={x} y={y} width={C} height={C} rx={C / 4} fill={HEAT[level(v)]} stroke={k === today ? "var(--foreground)" : undefined} strokeWidth={k === today ? 1.6 : 0} onPointerEnter={() => setTip({ x: x + C / 2, y, lines })}>
+        <rect key={k} className={`stats-heat-cell stats-heat-${level(v)}`} x={x} y={y} width={C} height={C} rx={C / 4} fill={HEAT[level(v)]} stroke={k === today ? "var(--foreground)" : undefined} strokeWidth={k === today ? 1.6 : 0} onPointerEnter={() => setTip({ x: x + C / 2, y, lines })} onClick={() => setTip({ x: x + C / 2, y, lines })}>
           <title>{lines.join(": ")}</title>
         </rect>,
       );
@@ -441,7 +604,7 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
       <div className="mt-2 flex items-center justify-end gap-1 text-[11.5px] text-muted-foreground max-md:text-[12.5px]">
         {t("stats.heatmap.less")}
         {HEAT.map((c, i) => (
-          <i key={i} className="inline-block size-[11px] rounded-[3px] max-md:size-[13px]" style={{ background: c }} />
+          <i key={i} className={`stats-heat-key stats-heat-${i} inline-block size-[11px] rounded-[3px] max-md:size-[13px]`} style={{ background: c }} />
         ))}
         {t("stats.heatmap.more")}
       </div>

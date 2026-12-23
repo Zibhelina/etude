@@ -17,6 +17,7 @@ interface WorkerMethods {
   _boot(): { ms: number };
   _evals(): { entry: number; core: number };
   _flush(): void;
+  _release(): boolean;
   _setEnv(name: string, value: string | null): { name: string; set: boolean };
   _media(file: string): boolean;
   _sql(query: string, ...params: SqlValue[]): Record<string, SqlValue>[];

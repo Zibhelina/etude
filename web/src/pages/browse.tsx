@@ -3,7 +3,7 @@
 import { Action, SearchField, PageTitle } from "@/components/ui/workspace";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenRefresh } from "@/lib/screen-refresh";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, Flag, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -16,8 +16,13 @@ import { DeckIcon } from "@/components/deck-icon";
 import { useLocation, useReplaceRoute } from "@/lib/router";
 import { useLongPress, usePhone } from "@/lib/phone";
 import { useNarrow } from "@/lib/device";
+import { haptic } from "@/lib/haptics";
 import { HomeMark } from "@/components/home-primitives";
 import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
+import { PhoneCardInspector, phoneStatusLabel } from "@/components/phone-cards";
+import { PhoneDecksTabs } from "@/components/phone-decks";
+import { PhoneListSkeleton, PhoneLoadError, PhonePickSheet } from "@/components/phone-decks-sheets";
+import { PhoneIconButton, PhoneTitle } from "@/components/phone-shell";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
@@ -25,6 +30,7 @@ import { fmtDateTime, fmtFixedPercent, fmtNumber, useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { startDragResize } from "@/lib/drag-resize";
 import "./collection-empty.css";
+import "./phone-decks-rework.css";
 
 const PAGE = 200;
 const REFRESH_BATCH = 1000;
@@ -45,6 +51,13 @@ const CHIPS = [
   ["today", "editor.filter.missedToday", "rated:1:1"],
   ["suspended", "editor.filter.suspended", "is:suspended"],
 ] as const;
+
+const FLAGGED = ["flagged", "editor.filter.flagged", "tag:flagged"] as const;
+const FILTERS = [...CHIPS, FLAGGED];
+const chip = (key: string) => FILTERS.find(([k]) => k === key)!;
+// The phone rail leads with the everyday filters and ends with the rarer ones.
+const RAIL_LEAD = ["due", "new", "flagged", "suspended"].map(chip);
+const RAIL_TAIL = ["learning", "missed", "today"].map(chip);
 
 /** Table columns: [key, i18n key, engine sort order, numbers (right-aligned)]. */
 const COLS = [
@@ -118,9 +131,9 @@ function Box({ on, onClick, label }: { on: boolean; onClick(e: React.MouseEvent)
   );
 }
 
-const TableRow = memo(function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty, order, onOpen, onToggle }: {
+const TableRow = memo(function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty, order, phone, onOpen, onToggle }: {
   r: ItemRowData; typeName: string; icon: string | null; words: string[]; active: boolean; checked: boolean;
-  selecting: boolean; dirty: boolean; order: string; onOpen(id: string): void; onToggle(id: string): void;
+  selecting: boolean; dirty: boolean; order: string; phone?: boolean; onOpen(id: string): void; onToggle(id: string): void;
 }) {
   const { t } = useI18n();
   const parts = r.deck.split("::");
@@ -128,6 +141,7 @@ const TableRow = memo(function TableRow({ r, typeName, icon, words, active, chec
   const prompt = r.title || r.itemId;
   const extra = order === "interval" ? (r.interval ? daysWords(r.interval) : "–")
     : order === "lapses" ? fmtNumber(r.lapses) : null;
+  const flagged = r.tags.includes("flagged");
   return (
     <tr data-item-row data-id={r.itemId} data-checked={checked || undefined} aria-current={active || undefined}
       aria-selected={selecting ? checked : active} className={cn("browse-tr", r.suspended && "is-suspended")}
@@ -140,23 +154,43 @@ const TableRow = memo(function TableRow({ r, typeName, icon, words, active, chec
         <Box on={checked} label={`${t("editor.common.select")} · ${prompt}`} onClick={(e) => { e.stopPropagation(); onToggle(r.itemId); }} />
       </td>
       <td {...handlers}>
-        <button type="button" className="browse-entry" title={r.tags.length ? `${prompt}\n${r.tags.join(", ")}` : prompt}>
-          <span className="browse-title">
-            {dirty && <i className="mr-1.5 inline-block size-2 rounded-full bg-hard" title={t("editor.common.unsavedChanges")} />}
-            <Highlight text={prompt} words={words} />
-          </span>
-          <span className="browse-meta">
-            <span className="browse-inline"><State r={r} /></span>
-            {icon && <DeckIcon icon={icon} size={15} className="shrink-0" />}
-            <span className="truncate" title={parts.join(" › ")}>{parts.at(-1)}</span>
-            <span className="browse-type truncate" title={typeName}>{typeName}</span>
-            {r.faces > 1 && <span className="shrink-0">{t("editor.common.cardCount", { count: r.faces, n: fmtNumber(r.faces) })}</span>}
-            {r.tags.length > 0 && <span className="browse-tags truncate">{r.tags.join(", ")}</span>}
-            <span className="browse-inline browse-stat ml-auto">
-              {extra ?? (order === "updated" ? relative(r.updated) : r.lapses >= 2 && order !== "recall" ? t("editor.browse.missedTimes", { n: fmtNumber(r.lapses) }) : <Recall row={r} />)}
+        {phone ? (
+          <button type="button" className="browse-entry pdr-browse-entry" title={r.tags.length ? `${prompt}\n${r.tags.join(", ")}` : prompt}>
+            <span className="pdr-browse-main">
+              <span className="browse-title">
+                {dirty && <i className="mr-1.5 inline-block size-2 rounded-full bg-hard" title={t("editor.common.unsavedChanges")} />}
+                <Highlight text={prompt} words={words} />
+              </span>
+              <span className="browse-meta pdr-browse-meta">
+                <span className="truncate" title={parts.join(" › ")}>{parts.at(-1)}</span>
+                <span className="browse-type truncate" title={typeName}>{typeName}</span>
+                {r.faces > 1 && <span className="shrink-0">· {t("editor.common.cardCount", { count: r.faces, n: fmtNumber(r.faces) })}</span>}
+              </span>
             </span>
-          </span>
-        </button>
+            <span className="pdr-browse-status">
+              {flagged && <Flag className="size-3 shrink-0" />}
+              <span>{phoneStatusLabel(r, t)}</span>
+            </span>
+          </button>
+        ) : (
+          <button type="button" className="browse-entry" title={r.tags.length ? `${prompt}\n${r.tags.join(", ")}` : prompt}>
+            <span className="browse-title">
+              {dirty && <i className="mr-1.5 inline-block size-2 rounded-full bg-hard" title={t("editor.common.unsavedChanges")} />}
+              <Highlight text={prompt} words={words} />
+            </span>
+            <span className="browse-meta">
+              <span className="browse-inline"><State r={r} /></span>
+              {icon && <DeckIcon icon={icon} size={15} className="shrink-0" />}
+              <span className="truncate" title={parts.join(" › ")}>{parts.at(-1)}</span>
+              <span className="browse-type truncate" title={typeName}>{typeName}</span>
+              {r.faces > 1 && <span className="shrink-0">{t("editor.common.cardCount", { count: r.faces, n: fmtNumber(r.faces) })}</span>}
+              {r.tags.length > 0 && <span className="browse-tags truncate">{r.tags.join(", ")}</span>}
+              <span className="browse-inline browse-stat ml-auto">
+                {extra ?? (order === "updated" ? relative(r.updated) : r.lapses >= 2 && order !== "recall" ? t("editor.browse.missedTimes", { n: fmtNumber(r.lapses) }) : <Recall row={r} />)}
+              </span>
+            </span>
+          </button>
+        )}
       </td>
       <td className="browse-next-col"><State r={r} /></td>
       {extra != null && <td className="browse-extra-col">{extra}</td>}
@@ -195,6 +229,8 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const [chips, setChips] = useState<Set<string>>(new Set());
   const [deckF, setDeckF] = useState("");
   const [typeF, setTypeF] = useState("");
+  const [tagF, setTagF] = useState("");
+  const [picker, setPicker] = useState<null | "deck" | "tag" | "type" | "sort">(null);
   const [order, setOrder] = useState("relevance");
   const [reverse, setReverse] = useState(false);
   const [rows, setRows] = useState<SearchRow[]>([]);
@@ -216,6 +252,8 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const [moveOpen, setMoveOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
   const [confirm, setConfirm] = useState<null | "delete" | "reset">(null);
+  const [phoneNavDir, setPhoneNavDir] = useState<"push" | "pop" | null>(null);
+  const [phoneEditing, setPhoneEditing] = useState(false);
   const shownConfirm = useRetainedValue(confirm ? { kind: confirm, count: checked.size } : null);
   const desktopDrawerOpen = !phone && Boolean(selected);
   const drawerPresence = usePresence(desktopDrawerOpen, EXIT_MS.drawer);
@@ -292,11 +330,11 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   };
 
   const fullQuery = useMemo(() => {
-    const extra = [...CHIPS.filter(([k]) => chips.has(k)).map(([, , q]) => q), deckF && `deck:${quote(deckF)}`, typeF && `type:${quote(typeF)}`].filter(Boolean);
+    const extra = [...FILTERS.filter(([k]) => chips.has(k)).map(([, , q]) => q), deckF && `deck:${quote(deckF)}`, typeF && `type:${quote(typeF)}`, tagF && `tag:${quote(tagF)}`].filter(Boolean);
     if (!extra.length) return query;
     return [query.trim() ? `(${query.trim()})` : "", ...extra].filter(Boolean).join(" ");
-  }, [query, chips, deckF, typeF]);
-  const filtered = chips.size > 0 || !!deckF || !!typeF;
+  }, [query, chips, deckF, typeF, tagF]);
+  const filtered = chips.size > 0 || !!deckF || !!typeF || !!tagF;
 
   const [loadingMore, setLoadingMore] = useState(false);
   type SearchRequest = { target: number; mode: "reset" | "refresh" | "more" };
@@ -425,6 +463,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         setChips(new Set());
         setDeckF("");
         setTypeF("");
+        setTagF("");
         setChecked(new Set());
         setSelecting(false);
       }
@@ -502,7 +541,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   useScreenLines("browse", [`Browse${query ? ` searching "${query}"` : ""}${selected ? `, item ${selected} open in the editor` : ""}`]);
 
   const open = useCallback((id: string) => {
-    if (id !== selected) requestExit(() => { setCursor(id); setSelected(id); });
+    if (id !== selected) requestExit(() => { setCursor(id); setSelected(id); setPhoneEditing(false); });
   }, [selected, requestExit]);
   const toggle = useCallback((id: string) => {
     setSelecting(true);
@@ -667,8 +706,8 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const empty = zero && !fullQuery.trim() && !onlyArchived;
   const showTools = !empty && (resultQuery !== null || !!fullQuery || !!error);
   const clear = () => {
-    setQuery(""); setChips(new Set()); setDeckF(""); setTypeF("");
-    searchRef.current?.focus();
+    setQuery(""); setChips(new Set()); setDeckF(""); setTypeF(""); setTagF("");
+    if (!phone) searchRef.current?.focus();
   };
   const sortBy = (o: string) => {
     if (order === o) setReverse((v) => !v);
@@ -780,7 +819,80 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     </div>
   );
 
-  const header = (
+  const railChip = ([key, label]: (typeof FILTERS)[number]) => (
+    <button key={key} type="button" className="pdr-chip" aria-pressed={chips.has(key)} onClick={() => { haptic("selection"); toggleChip(key); }}>{t(label)}</button>
+  );
+  const railPick = (kind: "deck" | "tag" | "type", value: string, label: string) => (
+    <button type="button" className="pdr-chip" aria-haspopup="dialog" aria-pressed={!!value} onClick={() => { haptic("light"); setPicker(kind); }}>
+      <span className="truncate">{value ? label : t(kind === "tag" ? "editor.common.tag" : `editor.common.${kind}`)}</span><ChevronDown size={13} aria-hidden />
+    </button>
+  );
+  const phoneFilters = (
+    <div className="pdr-browse-tools">
+      {search}
+      <div className="pdr-rail" role="group" aria-label={t("notes.database.filter")}>
+        {RAIL_LEAD.map(railChip)}
+        {railPick("deck", deckF, deckF.split("::").pop() ?? "")}
+        {tags.length > 0 && railPick("tag", tagF, `#${tagF}`)}
+        {railPick("type", typeF, typeName.get(typeF) ?? typeF)}
+        <button type="button" className="pdr-chip" aria-haspopup="dialog" aria-label={`${t("editor.browse.sortBy")} · ${orderLabel}`} aria-pressed={order !== "relevance" || reverse} onClick={() => { haptic("light"); setPicker("sort"); }}>
+          <span className="truncate">{order === "relevance" && !reverse ? t("editor.browse.sortBy") : orderLabel}</span>
+          {order === "relevance" && !reverse ? <ArrowUpDown size={13} aria-hidden /> : <Direction size={13} aria-hidden />}
+        </button>
+        {RAIL_TAIL.map(railChip)}
+        {filtered && <button type="button" className="pdr-chip is-plain" onClick={() => { haptic("light"); clear(); }}>{t("editor.browse.clearFilters")}</button>}
+      </div>
+    </div>
+  );
+  const anyDeck = { value: "", label: t("editor.browse.allDecks") };
+  const pickers = phone && (
+    <>
+      <PhonePickSheet open={picker === "deck"} onClose={() => setPicker(null)} title={t("editor.common.deck")} value={deckF} onPick={setDeckF} searchLabel={t("home.header.search")}
+        options={[anyDeck, ...decks.filter((d) => !d.archived).map((d) => ({ value: d.name, label: d.name.split("::").pop() ?? d.name, depth: d.depth }))]} />
+      <PhonePickSheet open={picker === "tag"} onClose={() => setPicker(null)} title={t("editor.common.tag")} value={tagF} onPick={setTagF} searchLabel={t("home.header.search")}
+        options={[{ value: "", label: t("editor.browse.anyTag") }, ...tags.map((tag) => ({ value: tag, label: tag }))]} />
+      <PhonePickSheet open={picker === "type"} onClose={() => setPicker(null)} title={t("editor.common.type")} value={typeF} onPick={setTypeF} searchLabel={t("editor.types.searchPlaceholder")}
+        options={[{ value: "", label: t("editor.browse.anyType") }, ...types.map((item) => ({ value: item.id, label: builtinTypeName(item, t) }))]} />
+      <PhonePickSheet open={picker === "sort"} onClose={() => setPicker(null)} title={t("editor.browse.sortBy")} value={order} onPick={sortBy}
+        options={orders.map(({ value, label }) => ({ value, label: label ?? value }))} />
+    </>
+  );
+
+  const header = phone ? (
+    <>
+      <PhoneTitle
+        title={t("editor.browse.title")}
+        className="lib-phone-title px-0 pb-2"
+        actions={showTools ? (
+          <>
+            {(items.length > 0 || selecting) && (
+              <button
+                type="button"
+                className="min-h-[44px] px-2 text-[14.5px] font-medium text-muted-foreground active:text-foreground"
+                aria-label={selecting ? t("editor.common.done") : t("editor.common.select")}
+                data-active={selecting || undefined}
+                onClick={() => {
+                  haptic("selection");
+                  if (selecting) endSelect();
+                  else setSelecting(true);
+                }}
+              >
+                {selecting ? t("editor.common.done") : t("editor.common.select")}
+              </button>
+            )}
+            <PhoneIconButton label={t("editor.browse.newCard")} onClick={() => setCreating(true)}>
+              <Plus strokeWidth={1.9} />
+            </PhoneIconButton>
+          </>
+        ) : undefined}
+      />
+      {loaded && !empty && !error && (
+        <span data-browse-count aria-live="polite" className="sr-only">
+          {library != null && total !== library ? t("editor.browse.countOfTotal", { count: fmtNumber(total), total: fmtNumber(library) }) : t("editor.common.cardCount", { count: total, n: fmtNumber(total) })}
+        </span>
+      )}
+    </>
+  ) : (
     <header className="browse-head-bar">
       <div className="browse-heading">
         <PageTitle>{t("editor.browse.title")}</PageTitle>
@@ -885,13 +997,27 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       id={id}
       gutter={!phone}
       closeX={!phone}
-      onBack={() => interactive && requestExit(() => setSelected(null))}
+      onBack={() => interactive && requestExit(() => {
+        if (phone && phoneEditing) {
+          setPhoneEditing(false);
+        } else {
+          setPhoneNavDir("pop");
+          setSelected(null);
+        }
+      })}
       decks={deckNames}
+      deckNodes={decks}
       tags={tags}
       onDirtyChange={(d) => interactive && setDirtyId(d ? id : null)}
-      onSaved={() => interactive && changed()}
+      onSaved={() => {
+        if (!interactive) return;
+        changed();
+        if (phone && phoneEditing) setPhoneEditing(false);
+      }}
       onDeleted={() => {
         if (!interactive) return;
+        setPhoneNavDir("pop");
+        setPhoneEditing(false);
         setSelected(null);
         changed();
       }}
@@ -921,16 +1047,23 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const fullInspector = phone ? !!selected : !split && drawerPresence.mounted;
   return (
     <div ref={rootRef} className={cn(H, "browse-root relative flex min-w-0 overflow-hidden")}>
-      <section className="ui-page browse-page" inert={fullInspector} data-selecting={selecting || undefined} style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
-        <FlashcardsSubpageNav current="browse" />
+      <section className={cn("ui-page browse-page", phone && phoneNavDir === "pop" && "m-nav-pop")} inert={fullInspector} data-selecting={selecting || undefined} style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
+        {!phone && <FlashcardsSubpageNav current="browse" />}
         {header}
+        {phone && <PhoneDecksTabs active="browse" />}
         <div className="deck-entry-browse-receipt">
           <NewItemDialog open={creating} onOpenChange={setCreating} decks={deckNames} types={types} defaultDeck={defaultDeck} onCreated={changed} />
         </div>
-        {showTools && filters}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {(showTools || (phone && resultQuery === null)) && (phone ? phoneFilters : filters)}
+        {error && !(phone && !items.length) && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div ref={listRef} className="browse-tw">
-          {empty ? (
+          {phone && error && !items.length ? (
+            <PhoneLoadError title={t("editor.browse.loadErrorTitle")} message={error} onRetry={() => { setError(null); void run(fullQuery); }}>
+              {(filtered || query) && <button type="button" className="pdr-btn" onClick={clear}>{t("editor.browse.clearFilters")}</button>}
+            </PhoneLoadError>
+          ) : phone && resultQuery === null ? (
+            <PhoneListSkeleton rows={7} label={t("decks.common.loading")} />
+          ) : empty ? (
             <div className="browse-blank">
               <Blank />
               <h2>{t("editor.browse.emptyTitle")}</h2>
@@ -962,7 +1095,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
                 {visibleItems.map((r) => (
                   <TableRow key={r.itemId} r={r} typeName={typeName.get(r.type) ?? r.type} icon={iconOf(r.deck)}
                     words={words} active={(selected ?? cursor) === r.itemId} checked={checked.has(r.itemId)} selecting={selecting}
-                    dirty={dirtyId === r.itemId && selected === r.itemId} order={order} onOpen={open} onToggle={toggle} />
+                    dirty={dirtyId === r.itemId && selected === r.itemId} order={order} phone={phone} onOpen={open} onToggle={toggle} />
                 ))}
                 {bottomSpacerH > 0 && <tr aria-hidden><td style={{ height: bottomSpacerH }} /></tr>}
               </tbody>
@@ -972,7 +1105,30 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         </div>
         {bulkBar}
       </section>
-      {phone && selected && <section className="browse-full" id="browse-inspector">{renderEditor(selected, true)}</section>}
+      {phone && selected && (
+        phoneEditing ? (
+          <section className="browse-full m-nav-push" id="browse-inspector">{renderEditor(selected, true)}</section>
+        ) : (
+          <PhoneCardInspector
+            id={selected}
+            backLabel={t("editor.browse.title")}
+            items={items}
+            decks={decks}
+            revision={revision}
+            onClose={() => {
+              setPhoneNavDir("pop");
+              setPhoneEditing(false);
+              setSelected(null);
+            }}
+            onEdit={() => setPhoneEditing(true)}
+            onStep={(nextId) => {
+              setCursor(nextId);
+              setSelected(nextId);
+            }}
+            onChanged={changed}
+          />
+        )
+      )}
       {drawerPresence.mounted && shownDrawerId && (
         <aside ref={drawerRef} {...drawerPresence.props} className={cn("browse-drawer", !split && "browse-full")}
           style={{ width: split ? drawerW : "100%" }} aria-label={t("editor.browse.cardPanelAria")}>
@@ -993,6 +1149,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           </div>
         </aside>
       )}
+      {pickers}
       {dialogs}
     </div>
   );

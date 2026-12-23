@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#070707" />
+    <meta name="theme-color" content="#141414" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="color-scheme" content="dark" />
     <title>Etude</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -13,7 +14,7 @@
     <!-- External so the app can run under script-src 'self' (see src/server/app.ts APP_CSP). -->
     <script src="/theme-boot.js"></script>
     <style>
-      html, body { margin: 0; background: var(--background, #070707); }
+      html, body { margin: 0; background: var(--background, #141414); }
       html:not(.dark), html:not(.dark) body { background: var(--background, #ffffff); }
       .et-boot {
         position: fixed;
@@ -21,7 +22,7 @@
         margin: 0;
         display: grid;
         place-items: center;
-        background: var(--background, #070707);
+        background: var(--background, #141414);
       }
       html:not(.dark) .et-boot { background: var(--background, #ffffff); }
       .et-boot-mark {

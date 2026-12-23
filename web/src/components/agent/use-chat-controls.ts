@@ -235,12 +235,14 @@ export function useChatControls({ conv, convRef, setConv, convs, setConvs, openi
       const c = await agentApi.setControl(curConv.id, id, value, confirmed);
       if (seq === controlsSeq.current) {
         setOffered(c);
-        setPicks((p) => {
-          if (p[id] !== value) return p;
-          const next = { ...p };
-          delete next[id];
-          return next;
-        });
+        if (id === "model" || id === "harness") setPicks({});
+        else
+          setPicks((p) => {
+            if (p[id] !== value) return p;
+            const next = { ...p };
+            delete next[id];
+            return next;
+          });
       }
     } catch (e) {
       if (!mounted.current || seq !== controlsSeq.current) return;
@@ -316,9 +318,28 @@ export function useChatControls({ conv, convRef, setConv, convs, setConvs, openi
     setOffered(next);
     setPicks({});
   };
+  const refreshRemote = useCallback(() => {
+    if (!connectedRef.current) return;
+    agentApi
+      .models()
+      .then((m) => mounted.current && setModels(m))
+      .catch(() => mounted.current && setModels({ configured: false, default: null, groups: [] }));
+    permissionStore.refresh();
+    const seq = ++controlsSeq.current;
+    const cid = convRef.current?.id ?? null;
+    const harness = !cid ? picksRef.current.harness : undefined;
+    agentApi
+      .controls(cid, profileRef.current, true, harness)
+      .then((c) => {
+        if (!mounted.current || seq !== controlsSeq.current) return;
+        setOffered(c);
+        setUsage(c.usage ?? null);
+      })
+      .catch(() => {});
+  }, []);
   return {
     connected, connectedRef, model, setModel, setNextProfile, picks, picksRef, setPicks, setOffered, setUsage,
-    controlsSeq, skipControlsFor, pendingCwdRef, resetFolder, cwdWrites, reconcileFolder, receiveControls,
+    controlsSeq, skipControlsFor, pendingCwdRef, resetFolder, cwdWrites, reconcileFolder, receiveControls, refreshRemote,
     view: {
       readiness, models, model: shownModel, profile, profiles, showModel, unavailable, notConfigured,
       pickModel, cwd, pickCwd, recentFolders, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls,

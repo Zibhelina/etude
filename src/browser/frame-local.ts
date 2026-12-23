@@ -2,6 +2,7 @@
 // into one self-contained document: a sandboxed srcdoc frame has nowhere to load them from.
 import runtime from "./gen/frame-runtime.js?raw";
 import css from "./gen/frame.css?raw";
+import katexFontsCss from "./gen/katex-fonts.css?raw";
 import shim from "./frame-shim.js?raw";
 
 /**
@@ -11,16 +12,22 @@ import shim from "./frame-shim.js?raw";
  */
 export const FRAME_NONCE = 'nonce="%ETUDE_NONCE%"';
 
+/** KaTeX's base64 woff2 `@font-face` rules, served on demand to card frames that render math. */
+export const KATEX_FONTS_CSS = katexFontsCss;
+
 const script = (js: string) => `<script ${FRAME_NONCE}>${js.replace(/<\/script/gi, "<\\/script")}</script>`;
 
-export function localFrame(html: string): string {
+export function localFrame(html: string, opts?: { inlineKatexFonts?: boolean }): string {
   const base = /<base href="([^"]*)">/.exec(html)?.[1] ?? "";
+  const styles = opts?.inlineKatexFonts
+    ? `<style>${css}</style>\n<style id="etude-katex-fonts">${katexFontsCss}</style>`
+    : `<style>${css}</style>`;
   // Function replacements throughout: the minified runtime contains "$'" and "$&", which a
   // string replacement would expand.
   let out = html.replace(/<link rel="stylesheet" href="[^"]*runtime\/[^"]*">\n?/g, () => "");
   // Preserve the server's cascade. Runtime defaults come before the live theme
   // and the card type's own styles, including on a later host theme change.
-  out = out.replace(/<style id="etude-theme">|<\/head>/, (tag) => `<style>${css}</style>\n${tag}`);
+  out = out.replace(/<style id="etude-theme">|<\/head>/, (tag) => `${styles}\n${tag}`);
   out = out.replace(`import { boot } from "${base}runtime/runtime.js";`, () => "const { boot } = globalThis.EtudeRuntime;");
   out = out.replace(`import { bootHome } from "${base}runtime/runtime.js";`, () => "const { bootHome } = globalThis.EtudeRuntime;");
   out = out.replace('<script type="module">', () => `${script(shim)}\n${script(runtime)}\n<script type="module" ${FRAME_NONCE}>`);

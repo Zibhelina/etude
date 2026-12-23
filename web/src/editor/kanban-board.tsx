@@ -1090,7 +1090,7 @@ function CardSheet({
           {todos.all > 0 && (
             <div className="kb-progress" aria-label={t("notes.editor.kanban.todosProgressAria", { count: todos.all, done: fmtNumber(todos.done), total: fmtNumber(todos.all) })}>
               <span className={cn("kb-progress-n", todos.done === todos.all && "is-ok")}>{todos.done}/{todos.all}</span>
-              <span className="kb-progress-bar"><i style={{ width: `${(todos.done / todos.all) * 100}%` }} /></span>
+              <span className="kb-progress-bar"><i style={{ transform: `scaleX(${todos.all ? Math.max(0, Math.min(1, todos.done / todos.all)) : 0})` }} /></span>
             </div>
           )}
           <div className="kb-sheet-page note-body">

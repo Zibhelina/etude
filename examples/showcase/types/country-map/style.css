@@ -20,36 +20,36 @@
 @keyframes cm-fade { 0% { opacity: 0; transform: translateY(4px); } 100% { opacity: 1; transform: none; } }
 
 /* The sheet */
-.cm-stage { position: relative; border-radius: 18px; overflow: hidden; background: var(--cm-sea); box-shadow: inset 0 0 0 1px var(--cm-seaedge), inset 0 0 80px var(--cm-seavig); }
-.cm-svg { display: block; width: 100%; height: 420px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.cm-stage { position: relative; border-radius: 18px; overflow: hidden; background: var(--cm-sea); box-shadow: inset 0 0 0 1px var(--cm-seaedge); contain: layout paint; }
+.cm-stage::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--cm-seaedge), inset 0 0 80px var(--cm-seavig); transform: translateZ(0); }
+.cm-svg { display: block; width: 100%; height: 420px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform: translateZ(0); }
 .cm-svg.panning { cursor: grabbing; }
 .cm-svg.done { cursor: default; }
 .cm-svg:focus { outline: none; }
-.cm-grat { fill: none; stroke: var(--cm-grat); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.cm-eq { fill: none; stroke: var(--cm-grat); stroke-width: 1.6px; stroke-dasharray: 6 6; vector-effect: non-scaling-stroke; }
-#cm-lsh feDropShadow { flood-color: var(--cm-lsh); flood-opacity: 1; }
+.cm-grat { fill: none; stroke: var(--cm-grat); }
+.cm-eq { fill: none; stroke: var(--cm-grat); }
 
-.cm-land path { fill: var(--cm-land); stroke: var(--cm-border); stroke-width: 0.8px; vector-effect: non-scaling-stroke; stroke-linejoin: round; transition: fill 0.12s; }
+.cm-land path { fill: var(--cm-land); stroke: var(--cm-border); stroke-linejoin: round; transition: fill 0.12s; }
 .cm-land path.other { fill: var(--cm-other); }
 :is([data-face="locate"], [data-face="capital-of"]) .cm-svg:not(.done) .cm-land path:not(.other):not(.picked):hover { fill: var(--cm-landh); }
-.cm-land path.target, .cm-land path.picked { fill: var(--cm-pick); stroke: var(--cm-edge); stroke-width: 1.6px; }
-.cm-land path.right, .cm-land path.answer { fill: var(--cm-right); stroke: var(--cm-edge); stroke-width: 1.6px; }
-.cm-land path.wrong { fill: var(--cm-wrong); stroke: var(--cm-edge); stroke-width: 1.6px; }
+.cm-land path.target, .cm-land path.picked { fill: var(--cm-pick); stroke: var(--cm-edge); }
+.cm-land path.right, .cm-land path.answer { fill: var(--cm-right); stroke: var(--cm-edge); }
+.cm-land path.wrong { fill: var(--cm-wrong); stroke: var(--cm-edge); }
 
-.cm-dots .dot { fill: color-mix(in srgb, var(--foreground) 32%, transparent); stroke: var(--cm-edge); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.cm-dots .dot { fill: color-mix(in srgb, var(--foreground) 32%, transparent); stroke: var(--cm-edge); }
 .cm-dots .dot.hot { fill: var(--cm-pick); }
 .cm-dots .dot.right, .cm-dots .dot.answer { fill: var(--cm-right); }
 .cm-dots .dot.wrong { fill: var(--cm-wrong); }
-.cm-marks .ring { fill: none; stroke: var(--cm-pick); stroke-width: 1.6px; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3; }
-[data-mode="result"] .cm-marks .ring { stroke: var(--cm-right); stroke-dasharray: none; stroke-width: 2px; }
+.cm-marks .ring { fill: none; stroke: var(--cm-pick); }
+[data-mode="result"] .cm-marks .ring { stroke: var(--cm-right); }
 [data-mode="result"] .cm-marks .ring.wrong { stroke: var(--cm-wrong); }
-.cm-marks .lbl { font-family: var(--font-sans); font-weight: 600; fill: var(--foreground); paint-order: stroke; stroke: color-mix(in srgb, var(--cm-land) 92%, transparent); stroke-width: 4px; vector-effect: non-scaling-stroke; stroke-linejoin: round; pointer-events: none; }
+.cm-marks .lbl { font-family: var(--font-sans); font-weight: 600; fill: var(--foreground); paint-order: stroke; stroke: color-mix(in srgb, var(--cm-land) 92%, transparent); stroke-linejoin: round; pointer-events: none; }
 .cm-marks .lbl.wrong { font-weight: 500; }
-.cm-marks .cap { fill: var(--foreground); stroke: var(--cm-land); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.cm-marks .cap { fill: var(--foreground); stroke: var(--cm-land); pointer-events: none; }
 .cm-marks .cap-label { font-weight: 500; }
 
 /* One zoom pill in the corner. */
-.cm-zoom { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--cm-surface); box-shadow: 0 2px 8px var(--cm-shadow); }
+.cm-zoom { position: absolute; right: 14px; top: 14px; z-index: 1; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--cm-surface); box-shadow: 0 2px 8px var(--cm-shadow); }
 .cm-zoom button { all: unset; cursor: pointer; width: 40px; height: 38px; color: var(--foreground); display: grid; place-items: center; font: 400 19px/1 var(--font-sans); }
 .cm-zoom button:hover { background: var(--cm-hover); }
 .cm-zoom button + button { box-shadow: 0 -1px 0 var(--cm-line); }

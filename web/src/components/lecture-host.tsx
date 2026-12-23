@@ -13,6 +13,24 @@ export function setLectureDock(next: ComponentType | null) {
   listeners.forEach(listener => listener());
 }
 
+// "Record lecture" can be pressed before the page and its lazy recorder have loaded. The page's recorder takes the
+// request once it is there.
+let wanted: string | null = null;
+const requests = new Set<() => void>();
+export function requestLecture(noteId: string) {
+  wanted = noteId;
+  requests.forEach(listener => listener());
+}
+export function takeLectureRequest(noteId: string) {
+  if (wanted !== noteId) return false;
+  wanted = null;
+  return true;
+}
+export function onLectureRequest(listener: () => void) {
+  requests.add(listener);
+  return () => { requests.delete(listener); };
+}
+
 export function LectureHost() {
   const Dock = useSyncExternalStore(subscribe, () => dock);
   return Dock ? <Dock /> : null;

@@ -3,10 +3,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { toast } from "sonner";
 import { formatQuotedMessage } from "@/lib/selection-text";
 import { agentApi, agentKeptSession, btwQuestion, type Attachment, type Conversation, type Message, type UserContent } from "@/lib/agent";
+import { setActivePhoneConvId, setLocalRunningConv } from "@/lib/phone-nav";
+import { REMOTE_AGENT_EVENT, remoteAgentNow } from "@/lib/remote-agent";
 import { appPath } from "@/lib/router";
+import { SYNC_RECEIVED_EVENT } from "@/lib/sync";
 import { holdReload } from "@/lib/live-reload";
 import { refreshTheme } from "@/lib/theme";
-import { usePhone } from "@/lib/device";
+import { isPhone, usePhone } from "@/lib/device";
 import { currentView } from "@/lib/screen";
 import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-consent";
 import { useChatControls } from "./use-chat-controls";
@@ -94,7 +97,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   const settings = useChatControls({ conv, convRef, setConv, convs, setConvs, opening, lastWith, mounted, openSeq, liveRef });
   const { connected, connectedRef, model, setModel, setNextProfile, picks, picksRef, setPicks, setOffered,
-    controlsSeq, skipControlsFor, pendingCwdRef, resetFolder, cwdWrites, reconcileFolder, view: { profile, readiness, notConfigured, unavailable } } = settings;
+    controlsSeq, skipControlsFor, pendingCwdRef, resetFolder, cwdWrites, reconcileFolder, refreshRemote, view: { profile, readiness, notConfigured, unavailable } } = settings;
   const stream = useTurnStream({
     controls: settings, convId: conv?.id ?? null, setConv, setConvs, liveRef, setLive, mounted, activeRef, stick, phone, onClose, onChanged, loadList,
   });
@@ -115,6 +118,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     setConv(full);
     resetFolder();
     kept.current.set(c.id);
+    setActivePhoneConvId(c.id);
     loadList();
     return c.id;
   };
@@ -134,6 +138,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     pendingSend.current = null;
   };
 
+  const [convLoading, setConvLoading] = useState<boolean>(() => !(peekAsked() && takeAsk) && !!kept.current.get());
+
   const openConv = useCallback(async (id: string | null) => {
     if (id && id === convRef.current?.id && !openingRef.current) return;
     const seq = ++openSeq.current;
@@ -144,12 +150,17 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (!id) {
       // A new chat stays with whoever you were talking to.
       if (convRef.current) setNextProfile(convRef.current.profile);
+      setConvLoading(false);
       setConv(null);
       setModel(null);
       setBgState({ convId: "", tasks: [] });
       kept.current.set(null);
+      setActivePhoneConvId(null);
       return;
     }
+    const switching = convRef.current?.id !== id;
+    if (switching) setConvLoading(true);
+    setActivePhoneConvId(id);
     try {
       const pendingFolder = cwdWrites.current.get(id);
       const c = await agentApi.get(id, true);
@@ -159,6 +170,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       setModel(c.model);
       setBgState({ convId: c.id, tasks: c.tasks ?? [] });
       kept.current.set(id);
+      setActivePhoneConvId(c.id);
+      setLocalRunningConv(c.id, !!c.running);
       stick.current = true;
       if (c.running) setResume({ conv: c.id, turn: c.running });
     } catch {
@@ -167,8 +180,10 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       setConv(null);
       setBgState({ convId: "", tasks: [] });
       kept.current.set(null);
+      setActivePhoneConvId(null);
     } finally {
       if (seq === openSeq.current) {
+        setConvLoading(false);
         openingRef.current = false;
         setOpening(false);
       }
@@ -179,6 +194,73 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     loadList();
     openConv((peekAsked() || peekAskedPrefill()) && takeAsk ? null : kept.current.get());
   }, []);
+
+  // When Sync pulls remote events, refresh the conversation list and quietly sync the open chat if idle.
+  useEffect(() => {
+    const onSync = () => {
+      void loadList();
+      const cur = convRef.current;
+      if (!cur || liveRef.current || sending.current) return;
+      const id = cur.id;
+      void agentApi.get(id).then(
+        (next) => {
+          if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
+          const prev = convRef.current;
+          const changed =
+            !prev ||
+            prev.title !== next.title ||
+            prev.updated !== next.updated ||
+            !!prev.pinned !== !!next.pinned ||
+            prev.profile !== next.profile ||
+            prev.messages.length !== next.messages.length ||
+            prev.messages.some((m, i) => {
+              const n = next.messages[i];
+              return !n || m.id !== n.id || m.undone !== n.undone || m.created !== n.created;
+            });
+          if (changed) setConv(next);
+        },
+        (err) => {
+          if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
+          if (err && typeof err === "object" && "status" in err && (err as { status?: number }).status === 404) {
+            setConv(null);
+            setBgState({ convId: "", tasks: [] });
+            kept.current.set(null);
+            setActivePhoneConvId(null);
+          }
+        },
+      );
+    };
+    window.addEventListener(SYNC_RECEIVED_EVENT, onSync);
+    return () => window.removeEventListener(SYNC_RECEIVED_EVENT, onSync);
+  }, [loadList]);
+
+  // When a remote agent host connects, disconnects or reconnects, refresh conversations, models and controls.
+  useEffect(() => {
+    const onRemote = () => {
+      if (remoteAgentNow().status === "checking") return;
+      void loadList();
+      refreshRemote();
+      const cur = convRef.current;
+      if (cur && !liveRef.current && !sending.current) {
+        const id = cur.id;
+        void agentApi.get(id).then(
+          (next) => {
+            if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
+            setConv(next);
+          },
+          () => {
+            if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
+            setConv(null);
+            setBgState({ convId: "", tasks: [] });
+            kept.current.set(null);
+            setActivePhoneConvId(null);
+          },
+        );
+      }
+    };
+    window.addEventListener(REMOTE_AGENT_EVENT, onRemote);
+    return () => window.removeEventListener(REMOTE_AGENT_EVENT, onRemote);
+  }, [loadList, refreshRemote]);
   useLayoutEffect(() => {
     if (active && stick.current) scrollToBottom();
   }, [active, conv?.id, conv?.messages, live, atts.length, scrollToBottom]);
@@ -229,6 +311,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (!convRef.current) controlsSeq.current++;
     leaveReply(null);
     openingRef.current = false;
+    setConvLoading(false);
     setOpening(false);
     setPicks({});
     setNextProfile(id);
@@ -236,6 +319,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     setModel(null);
     setBgState((prev) => (prev.convId === "" && prev.tasks.length === 0 ? prev : { convId: "", tasks: [] }));
     kept.current.set(null);
+    setActivePhoneConvId(null);
+    if (!isPhone()) requestAnimationFrame(() => input.current?.focus());
   }, []);
   // Flush effort/control picks queued while a reply was streaming once the turn finishes.
   useEffect(() => {
@@ -285,7 +370,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         void openConv(null);
         setText(pendingAsk);
         autoSend.current = true;
-        requestAnimationFrame(() => input.current?.focus());
+        if (!phone) requestAnimationFrame(() => input.current?.focus());
         return;
       }
       const req = takeAskedPrefill();
@@ -293,7 +378,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         autoSend.current = false;
         void openConv(req.convId ?? null);
         if (req.text) setText(req.text);
-        requestAnimationFrame(() => input.current?.focus());
+        if (!phone) requestAnimationFrame(() => input.current?.focus());
       }
     };
     take();
@@ -561,7 +646,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // A side chat (/btw): where it was asked.
   const sideOf = (conv?.messages[0]?.content as UserContent | undefined)?.btw ?? (live?.user?.content as UserContent | undefined)?.btw ?? null;
   return {
-    ...settings.view, ...draftState.view, sideQuestion, sideOf, phone, convs, conv, pickProfile, live, busy, bgTasks,
+    ...settings.view, ...draftState.view, sideQuestion, sideOf, phone, convs, conv, convLoading, pickProfile, live, busy, bgTasks,
     scroller, logRef, stick, lastScrollTop, scrollToBottom, openConv, send, stop, steer, canSteer, answer, answerQuestion, undo, edit,
     rename, removeConv, touchConv, messages, empty, canSend, suggest, prefill, loadList, consentDialog: connected ? consent.dialog : null,
   };

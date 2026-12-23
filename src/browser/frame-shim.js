@@ -51,6 +51,26 @@
         kit = null;
         throw e;
       }));
+  // KaTeX's base64 woff2 fonts (~340 KB) are kept out of every frame's HTML and loaded on demand
+  // the first time a card renders math (runtime/runtime.js).
+  let katexFonts = null;
+  globalThis.__etudeEnsureKatexFonts = () => {
+    if (document.getElementById("etude-katex-fonts")) return Promise.resolve();
+    return (katexFonts ??= get(BASE + "runtime/katex-fonts.css")
+      .then((m) => {
+        if (m.status !== 200) throw new Error("KaTeX fonts aren't available (" + m.status + ")");
+        if (!document.getElementById("etude-katex-fonts")) {
+          const style = document.createElement("style");
+          style.id = "etude-katex-fonts";
+          style.textContent = new TextDecoder().decode(m.body);
+          (document.head || document.documentElement).appendChild(style);
+        }
+      })
+      .catch((e) => {
+        katexFonts = null;
+        throw e;
+      }));
+  };
   const realFetch = globalThis.fetch.bind(globalThis);
   globalThis.fetch = async (input, init) => {
     const h = ours(typeof input === "string" || input instanceof URL ? String(input) : input.url);

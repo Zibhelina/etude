@@ -1,7 +1,8 @@
-/* Calendar dialogs and popovers live in a portal, outside the calendar shell. */
+/* Calendar dialogs, popovers, and the phone calendar sheet live in a portal, outside the calendar shell. */
 .cal-shell,
 .cal-dialog,
-.cal-popover-card {
+.cal-popover-card,
+.cal-phone-sheet {
   --cal-hairline: color-mix(in oklab, var(--foreground) 5%, transparent);
   --cal-hover: color-mix(in oklab, var(--foreground) 4.5%, transparent);
   --cal-active: color-mix(in oklab, var(--foreground) 8%, transparent);
@@ -29,7 +30,10 @@
 }
 
 [data-device="phone"] .cal-shell {
-  height: calc(100dvh - var(--tabbar-h, 70px) - 8px);
+  height: 100dvh;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
   --cal-hour-h: 84px;
   --cal-gutter-w: 54px;
 }
@@ -40,7 +44,8 @@
 
 .cal-shell :where(button, [role="button"]):focus-visible,
 .cal-dialog button:focus-visible,
-.cal-popover-card button:focus-visible {
+.cal-popover-card button:focus-visible,
+.cal-phone-sheet button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
@@ -107,6 +112,7 @@
 
 .cal-shell .cal-icon-btn,
 .cal-popover-card .cal-icon-btn,
+.cal-phone-sheet .cal-icon-btn,
 .cal-nav-btn {
   border-radius: 999px;
 }
@@ -506,11 +512,11 @@
   background: var(--cal-hover);
 }
 
-.cal-shell .cal-mini-head {
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-head {
   padding: 0 0 8px 2px;
 }
 
-.cal-shell .cal-mini-day {
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-day {
   isolation: isolate;
   height: var(--mini-day, 28px);
   background: transparent;
@@ -535,7 +541,7 @@
 }
 
 /* Keep the target the full width of a day, even in a wide month. */
-.cal-shell .cal-mini-day::before {
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-day::before {
   content: "";
   position: absolute;
   width: min(100%, var(--mini-day, 28px));
@@ -545,24 +551,24 @@
   transition: background-color 120ms ease;
 }
 
-.cal-shell .cal-mini-day:hover::before {
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-day:hover::before {
   background: var(--cal-hover);
 }
 
-.cal-shell .cal-mini-day[data-selected="true"]::before {
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-day[data-selected="true"]::before {
   background: var(--cal-active);
 }
 
-.cal-shell .cal-mini-day[data-today="true"]::before {
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-day[data-today="true"]::before {
   background: var(--primary);
 }
 
-.cal-shell .cal-mini-day[data-selected="true"],
-.cal-shell .cal-mini-day[data-today="true"] {
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-day[data-selected="true"],
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-day[data-today="true"] {
   font-weight: 600;
 }
 
-.cal-shell .cal-mini-day[data-today="true"] {
+:is(.cal-shell, .cal-phone-sheet) .cal-mini-day[data-today="true"] {
   color: var(--primary-foreground);
 }
 
@@ -573,7 +579,7 @@
   pointer-events: none;
 }
 
-.cal-shell :is(.cal-mini-dot, .cal-year-heat) {
+:is(.cal-shell, .cal-phone-sheet) :is(.cal-mini-dot, .cal-year-heat) {
   top: calc(50% + 6.5px);
   bottom: auto;
 }
@@ -2090,31 +2096,8 @@ html.dark .cal-native-input {
   }
 }
 
-[data-device="phone"] .cal-date-fields {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px;
-}
-
-[data-device="phone"] .cal-date-fields > span {
-  grid-column: 1 / -1;
-}
-
-[data-device="phone"] .cal-date-fields input[type="date"]:last-child {
-  grid-column: 1 / -1;
-}
-
 [data-device="phone"] .cal-native-input {
   padding-inline: 6px;
-}
-
-[data-device="phone"] .cal-date-fields input[type="time"] {
-  width: 130px;
-}
-
-@media (max-width: 350px) {
-  [data-device="phone"] .cal-date-fields {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2128,5 +2111,2063 @@ html.dark .cal-native-input {
   .cal-search-results,
   .cal-rail-backdrop {
     animation: none !important;
+  }
+}
+
+/* Date and time controls need room for the platform's native picker chrome. */
+[data-device="phone"] .cal-toolbar-left .cal-heading {
+  min-width: 0;
+}
+
+[data-device="phone"] .cal-dialog {
+  max-height: min(90dvh, calc(100dvh - 24px));
+  overflow-y: auto;
+}
+
+/* ---------------------------------------------------------------- Phone Calendar Header, Bottom Sheet & Views */
+
+.cal-phone-toolbar {
+  position: relative;
+  z-index: 20;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 14px 10px;
+  border-bottom: 1px solid var(--cal-hairline);
+  background: var(--background);
+}
+
+.cal-phone-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+}
+
+.cal-phone-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cal-phone-heading-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cal-phone-heading-btn:active {
+  background: var(--cal-hover);
+}
+
+.cal-phone-heading {
+  font-size: clamp(16px, 4.5vw, 18.5px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.cal-phone-heading-chev {
+  color: var(--muted-foreground);
+  transition: transform 180ms ease, color 180ms ease;
+}
+
+.cal-phone-heading-chev[data-open="true"] {
+  transform: rotate(180deg);
+  color: var(--cal-ink);
+}
+
+.cal-phone-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cal-phone-btn[data-active="true"] {
+  color: var(--cal-ink);
+  border-color: color-mix(in oklab, var(--primary) 42%, var(--m-glass-border));
+  background: color-mix(in oklab, var(--primary) 14%, var(--m-glass-bg));
+}
+
+.cal-phone-filter-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.cal-phone-new-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--cal-mono-sub, var(--phone-sub, var(--muted-foreground)));
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 140ms ease-out, background-color 150ms ease, color 150ms ease;
+}
+
+.cal-phone-new-btn:active {
+  transform: scale(0.94);
+  background: var(--cal-mono-wash, var(--phone-wash));
+  color: var(--cal-mono-ink, var(--foreground));
+}
+
+.cal-phone-controls-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cal-phone-seg.m-seg-pill {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  padding: 3px;
+}
+
+.cal-phone-seg .cal-phone-seg-thumb.m-seg-thumb {
+  width: calc((100% - 6px) / 5);
+}
+
+.cal-phone-seg .cal-phone-seg-btn.m-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 36px;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 12.5px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-phone-step-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+:where([data-device="phone"]) .cal-phone-today-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 66px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--et-r-control);
+  border: 1px solid var(--cal-hairline);
+  background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.cal-phone-today-btn[data-off-today="true"] {
+  color: var(--cal-ink);
+  border-color: color-mix(in oklab, var(--primary) 28%, transparent);
+  background: color-mix(in oklab, var(--primary) 13%, transparent);
+}
+
+.cal-phone-step-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-phone-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 38px;
+  border-radius: 9999px;
+  border: 1px solid var(--cal-hairline);
+  background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.cal-phone-step-btn:active,
+.cal-phone-today-btn:active {
+  background: var(--cal-active);
+}
+
+@media (max-width: 375px) {
+  .cal-phone-toolbar {
+    padding-inline: 12px;
+  }
+
+  .cal-phone-nav-right {
+    gap: 5px;
+  }
+}
+
+/* Portaled phone bottom sheet for Calendars / Mini-Month / Overlays / Import-Export */
+.cal-phone-sheet {
+  --mini-day: 40px;
+}
+
+/* Phone Agenda, Month, and Day/3d view ergonomics */
+[data-device="phone"] .cal-agenda-scroll {
+  padding: 12px 16px 36px;
+}
+
+[data-device="phone"] .cal-agenda-tools {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+[data-device="phone"] .cal-agenda-filters {
+  margin-left: 0;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 2px;
+}
+
+[data-device="phone"] .cal-agenda-filters::-webkit-scrollbar {
+  display: none;
+}
+
+[data-device="phone"] .cal-agenda-filters .cal-view-tab {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
+  font-size: 13.5px;
+  font-weight: 540;
+}
+
+[data-device="phone"] .cal-agenda-filters .cal-view-tab::after {
+  display: none;
+}
+
+[data-device="phone"] .cal-agenda-filters .cal-view-tab[data-active="true"] {
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  color: var(--cal-ink);
+  font-weight: 600;
+}
+
+[data-device="phone"] .cal-agenda-actions {
+  width: 100%;
+  justify-content: space-between;
+}
+
+[data-device="phone"] .cal-agenda-actions button:not([role="switch"]) {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+
+[data-device="phone"] .cal-agenda-row {
+  min-height: 60px;
+  padding: 12px 4px;
+  gap: 10px;
+}
+
+[data-device="phone"] .cal-agenda-date {
+  width: 68px;
+  font-size: 12px;
+}
+
+[data-device="phone"] .cal-month-day-panel-head {
+  padding: 10px 14px;
+}
+
+[data-device="phone"] .cal-month-day-row {
+  min-height: 56px;
+  padding: 10px 14px;
+}
+
+[data-device="phone"] .cal-day-col-head {
+  padding: 8px 4px 6px;
+  gap: 3px;
+}
+
+/* ---------------------------------------------------------------- Phone Pure-Monochrome Agenda (Q1 Dial + T2 Hourly Grid + M3 Month + Hairline All-day) */
+
+html[data-device="phone"] :is(.cal-shell, .cal-phone-sheet, .cal-dialog) {
+  --cal-mono-ink: var(--foreground);
+  --cal-mono-on: var(--background);
+  --cal-mono-sub: var(--phone-sub);
+  --cal-mono-muted: var(--phone-muted);
+  --cal-mono-rule: var(--phone-rule);
+  --cal-mono-border: var(--phone-border);
+  --cal-mono-check-border: color-mix(in srgb, var(--foreground) 28%, transparent);
+  --cal-mono-wash: var(--phone-wash);
+  --cal-q1-slot: var(--phone-surface);
+  --cal-q1-slot-next: var(--accent);
+  --cal-q1-slot-stroke: var(--phone-border);
+  --cal-q1-slot-next-stroke: color-mix(in srgb, var(--foreground) 42%, transparent);
+  --cal-ink: var(--foreground);
+  --cal-now-color: var(--foreground);
+}
+
+[data-device="phone"] .cal-phone-toolbar {
+  padding: 4px 18px 8px;
+  gap: 6px;
+  border-bottom: 0;
+  background: var(--background);
+}
+
+/* 12-stop optical fade below the header, shown once the day scrolls under it */
+[data-device="phone"] .cal-phone-toolbar::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 32px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    color-mix(in srgb, var(--background) 97%, transparent) 10%,
+    color-mix(in srgb, var(--background) 90%, transparent) 21%,
+    color-mix(in srgb, var(--background) 79%, transparent) 32%,
+    color-mix(in srgb, var(--background) 65%, transparent) 43%,
+    color-mix(in srgb, var(--background) 49%, transparent) 54%,
+    color-mix(in srgb, var(--background) 34%, transparent) 65%,
+    color-mix(in srgb, var(--background) 20%, transparent) 76%,
+    color-mix(in srgb, var(--background) 9%, transparent) 87%,
+    color-mix(in srgb, var(--background) 3%, transparent) 94%,
+    color-mix(in srgb, var(--background) 1%, transparent) 97%,
+    transparent 100%
+  );
+}
+
+[data-device="phone"] .cal-phone-toolbar[data-scrolled]::after {
+  opacity: 1;
+}
+
+[data-device="phone"] .cal-phone-nav-row {
+  min-height: 44px;
+}
+
+[data-device="phone"] .cal-phone-nav-left {
+  margin-left: -10px;
+}
+
+[data-device="phone"] .cal-phone-nav-right {
+  gap: 0;
+  margin-right: 0;
+}
+
+[data-device="phone"] .cal-phone-btn {
+  position: relative;
+}
+
+[data-device="phone"] .cal-phone-btn[data-active="true"] {
+  color: var(--cal-mono-ink);
+  border-color: var(--cal-mono-border);
+  background: var(--cal-mono-wash);
+}
+
+[data-device="phone"] .cal-phone-filter-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--cal-mono-ink);
+}
+
+[data-device="phone"] .cal-phone-new-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--cal-mono-sub, var(--phone-sub, var(--muted-foreground)));
+  box-shadow: none;
+}
+
+/* Masthead: Month Year ▾ left + inline step arrows when expanded + auto-hidden Today + View switcher right */
+[data-device="phone"] .cal-p-mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 40px;
+}
+
+[data-device="phone"] .cal-p-mast-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+[data-device="phone"] .cal-p-mast-title {
+  margin: 0;
+  min-width: 0;
+  font-size: clamp(19px, 5.4vw, 24px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+
+[data-device="phone"] .cal-p-month-inline-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  flex: none;
+}
+
+[data-device="phone"] .cal-p-month-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 2px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--cal-mono-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-month-chev {
+  color: var(--cal-mono-muted);
+  transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-device="phone"] .cal-p-month-toggle[aria-expanded="true"] .cal-p-month-chev {
+  transform: rotate(180deg);
+}
+
+[data-device="phone"] .cal-p-today-btn {
+  flex: none;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--et-r-control);
+  background: transparent;
+  color: var(--cal-mono-ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-today-btn:active {
+  background: var(--cal-mono-wash);
+}
+
+/* View switcher dropdown */
+[data-device="phone"] .cal-p-view-picker {
+  position: relative;
+  z-index: 30;
+  flex: none;
+  margin-right: -6px;
+}
+
+[data-device="phone"] .cal-p-view-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: var(--et-r-control);
+  background: transparent;
+  color: var(--cal-mono-sub);
+  font-size: 13px;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-view-trigger:active,
+[data-device="phone"] .cal-p-view-trigger[aria-expanded="true"] {
+  background: var(--cal-mono-wash);
+  color: var(--cal-mono-ink);
+}
+
+[data-device="phone"] .cal-p-view-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(244px, calc(100vw - 32px));
+  padding: 5px;
+  border-radius: var(--et-r-md);
+  border: 1px solid var(--cal-mono-border);
+  background: var(--popover);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  z-index: 40;
+}
+
+[data-device="phone"] .cal-p-view-option {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20px 1fr 16px;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--et-r-sm);
+  background: transparent;
+  color: var(--cal-mono-ink);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-view-option:active,
+[data-device="phone"] .cal-p-view-option[aria-checked="true"] {
+  background: var(--cal-mono-wash);
+}
+
+[data-device="phone"] .cal-p-view-option small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--cal-mono-muted);
+}
+
+/* M3 Apple Pure Collapsible Dynamic Month Grid */
+[data-device="phone"] .cal-p-cal-wrap {
+  position: relative;
+  --cal-p-row-h: 48px;
+}
+
+[data-device="phone"] .cal-p-cal-wrap.is-expanded {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--cal-mono-rule);
+}
+
+[data-device="phone"] .cal-p-month-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cal-mono-sub);
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-month-step:active {
+  background: var(--cal-mono-wash);
+  color: var(--cal-mono-ink);
+}
+
+[data-device="phone"] .cal-p-weekdays,
+[data-device="phone"] .cal-p-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+[data-device="phone"] .cal-p-weekdays,
+[data-device="phone"] .cal-p-calendar {
+  margin-inline: -6px;
+}
+
+[data-device="phone"] .cal-p-weekdays {
+  color: var(--cal-mono-muted);
+  font-size: 11.5px;
+  font-weight: 550;
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+[data-device="phone"] .cal-p-calendar {
+  height: var(--cal-p-row-h);
+  touch-action: pan-y;
+  overflow: hidden;
+  transition: height 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-device="phone"] .cal-p-cal-wrap.is-expanded .cal-p-calendar {
+  height: calc(var(--cal-p-rows, 5) * var(--cal-p-row-h));
+}
+
+[data-device="phone"] .cal-p-date-grid {
+  grid-auto-rows: var(--cal-p-row-h);
+  transform: translateY(calc(-1 * var(--cal-p-week, 0) * var(--cal-p-row-h)));
+  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-device="phone"] .cal-p-cal-wrap.is-expanded .cal-p-date-grid {
+  transform: translateY(0);
+}
+
+[data-device="phone"] .cal-p-date-cell {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--cal-mono-ink);
+  font-size: 15px;
+  font-weight: 510;
+  cursor: pointer;
+  transition: opacity 180ms ease;
+}
+
+[data-device="phone"] .cal-p-cal-wrap:not(.is-expanded) .cal-p-date-cell:not(.is-current-week) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-device="phone"] .cal-p-cal-wrap.is-expanded .cal-p-date-cell.is-outside {
+  opacity: 0.42;
+}
+
+[data-device="phone"] .cal-p-date-cell b {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  font-weight: inherit;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+[data-device="phone"] .cal-p-date-cell[aria-current="date"] b {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--cal-mono-border);
+}
+
+[data-device="phone"] .cal-p-date-cell[aria-pressed="true"] b {
+  background: var(--cal-mono-ink);
+  color: var(--cal-mono-on);
+  font-weight: 660;
+  box-shadow: none;
+}
+
+[data-device="phone"] .cal-p-indicators {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 6px;
+}
+
+[data-device="phone"] .cal-p-dot {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cal-mono-ink);
+  opacity: 0.45;
+}
+
+[data-device="phone"] .cal-p-date-cell[aria-pressed="true"] .cal-p-dot {
+  opacity: 0.85;
+}
+
+/* Main phone scrollable body */
+[data-device="phone"] .cal-p-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 2px 18px 48px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent calc(100% - 4px));
+  mask-image: linear-gradient(#000 calc(100% - 30px), transparent calc(100% - 4px));
+}
+
+[data-device="phone"] .cal-p-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+[data-device="phone"] .cal-p-empty {
+  text-align: center;
+  padding: 28px 8px;
+  font-size: 13.5px;
+  color: var(--cal-mono-muted);
+}
+
+/* Q1 · Proportional Flush Monochrome Day Dial — 0.0px dead-centered */
+[data-device="phone"] .cal-p-dial {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  display: grid;
+  place-items: center;
+  margin: 2px auto 14px;
+  color: var(--cal-mono-ink);
+}
+
+[data-device="phone"] .cal-p-dial-face {
+  display: block;
+  width: 274px;
+  height: 274px;
+  overflow: visible;
+  /* Only slices take touches: dragging along the ring scrubs, dragging from the middle still scrolls */
+  pointer-events: none;
+  touch-action: none;
+}
+
+[data-device="phone"] .cal-p-dial-slice {
+  cursor: pointer;
+  outline: none;
+  pointer-events: all;
+  transition: opacity 180ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-device="phone"] .cal-p-dial-slice:focus-visible {
+  stroke: var(--cal-mono-ink);
+  stroke-width: 2;
+}
+
+[data-device="phone"] .cal-p-dial.has-selection .cal-p-dial-slice:not([aria-pressed="true"]) {
+  opacity: 0.55;
+}
+
+[data-device="phone"] .cal-p-dial-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 24px;
+  pointer-events: none;
+}
+
+[data-device="phone"] .cal-p-dial-center button {
+  pointer-events: auto;
+}
+
+[data-device="phone"] .cal-p-dial-kicker {
+  font-size: 10.5px;
+  font-weight: 680;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--cal-mono-ink);
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+
+[data-device="phone"] .cal-p-dial-kicker.is-muted {
+  color: var(--cal-mono-muted);
+}
+
+[data-device="phone"] .cal-p-dial-center strong {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+  color: var(--cal-mono-ink);
+  white-space: nowrap;
+}
+
+[data-device="phone"] .cal-p-dial-sub {
+  font-size: 12px;
+  color: var(--cal-mono-sub);
+  font-weight: 500;
+  margin-top: 4px;
+  white-space: nowrap;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-device="phone"] .cal-p-dial-reset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-dial-reset time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cal-mono-muted);
+  letter-spacing: 0.04em;
+}
+
+[data-device="phone"] .cal-p-dial-reset b {
+  font-size: 17px;
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+  color: var(--cal-mono-ink);
+  max-width: 140px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+[data-device="phone"] .cal-p-dial-reset span {
+  font-size: 12px;
+  color: var(--cal-mono-sub);
+  max-width: 140px;
+}
+
+[data-device="phone"] .cal-p-dial-details {
+  margin-top: 4px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cal-mono-ink);
+  opacity: 0.84;
+  cursor: pointer;
+}
+
+/* Hairline All-day & Goals vertical rows (zero horizontal oval pills, zero double bottom hairline above 08:00) */
+[data-device="phone"] .cal-ad-section {
+  margin: 4px 0 14px;
+}
+
+[data-device="phone"] .cal-ad-section.is-compact {
+  margin: 2px 0 8px;
+}
+
+[data-device="phone"] .cal-ad-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cal-mono-sub);
+  letter-spacing: -0.01em;
+  padding: 2px 0 6px;
+}
+
+[data-device="phone"] .cal-ad-list {
+  border-top: 1px solid var(--cal-mono-rule);
+}
+
+[data-device="phone"] .cal-ad-section.is-compact .cal-ad-list {
+  border-top: 0;
+}
+
+/* Inset row highlight: 12px corners reaching 10px past the text on both sides */
+[data-device="phone"] .cal-ad-row {
+  position: relative;
+  width: calc(100% + 20px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline: -10px;
+  padding: 9px 12px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--et-r-md);
+  background: transparent;
+  text-align: left;
+  color: var(--cal-mono-ink);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+[data-device="phone"] .cal-ad-row + .cal-ad-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 10px auto;
+  height: 1px;
+  background: var(--cal-mono-rule);
+}
+
+[data-device="phone"] .cal-ad-row:active {
+  background: var(--cal-mono-wash);
+}
+
+[data-device="phone"] .cal-ad-bar {
+  width: 2.5px;
+  height: 16px;
+  border-radius: 99px;
+  flex: none;
+  background: var(--cal-mono-ink);
+  opacity: 0.42;
+}
+
+[data-device="phone"] .cal-ad-row.is-emphasis .cal-ad-bar {
+  opacity: 0.78;
+}
+
+[data-device="phone"] .cal-ad-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--cal-mono-ink);
+  text-decoration: none;
+}
+
+[data-device="phone"] .cal-ad-row.is-done .cal-ad-title {
+  color: var(--cal-mono-muted);
+  text-decoration: none;
+}
+
+[data-device="phone"] .cal-ad-meta {
+  font-size: 12.5px;
+  color: var(--cal-mono-muted);
+  white-space: nowrap;
+}
+
+[data-device="phone"] .cal-ad-chev {
+  color: var(--cal-mono-muted);
+  opacity: 0.55;
+  flex: none;
+}
+
+/* Schedule & Compact List pure monochrome rows (ZERO strikethrough on completed tasks) */
+[data-device="phone"] .cal-p-rows h3 {
+  font-size: 13px;
+  font-weight: 610;
+  color: var(--cal-mono-sub);
+  letter-spacing: -0.01em;
+  padding: 6px 0 6px;
+}
+
+[data-device="phone"] .cal-p-entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-inline: 0 -10px;
+}
+
+[data-device="phone"] .cal-p-entry::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -10px;
+  border-radius: var(--et-r-md);
+  pointer-events: none;
+  background: var(--cal-mono-wash);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+[data-device="phone"] .cal-p-entry:is(.is-selected, :has(.cal-p-event-hit:active))::before {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  [data-device="phone"] .cal-ad-row:hover {
+    background: var(--cal-mono-wash);
+  }
+
+  [data-device="phone"] .cal-p-entry:hover::before {
+    opacity: 1;
+  }
+}
+
+[data-device="phone"] .cal-p-entry + .cal-p-entry::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 10px;
+  top: 0;
+  height: 1px;
+  background: var(--cal-mono-rule);
+}
+
+[data-device="phone"] .cal-p-event-hit {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  color: var(--cal-mono-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-rows.is-compact .cal-p-event-hit {
+  grid-template-columns: 42px 8px minmax(0, 1fr);
+  min-height: 52px;
+  padding: 7px 0;
+}
+
+[data-device="phone"] .cal-p-rail {
+  font-size: 13px;
+  font-weight: 510;
+  color: var(--cal-mono-sub);
+  text-align: left;
+}
+
+[data-device="phone"] .cal-p-marker {
+  width: 3px;
+  height: 26px;
+  justify-self: center;
+  border-radius: 99px;
+  background: var(--cal-mono-ink);
+  opacity: 0.42;
+}
+
+[data-device="phone"] .cal-p-marker.is-moment {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+[data-device="phone"] .cal-p-entry.is-selected .cal-p-marker,
+[data-device="phone"] .cal-p-entry.is-done .cal-p-marker {
+  opacity: 0.9;
+}
+
+[data-device="phone"] .cal-p-event-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+[data-device="phone"] .cal-p-event-copy strong {
+  font-size: 14.5px;
+  font-weight: 590;
+  line-height: 19px;
+  color: var(--cal-mono-ink);
+  text-decoration: none;
+}
+
+[data-device="phone"] .cal-p-entry.is-done .cal-p-event-copy strong {
+  color: var(--cal-mono-muted);
+  text-decoration: none;
+}
+
+[data-device="phone"] .cal-p-event-copy small {
+  font-size: 12px;
+  font-weight: 460;
+  color: var(--cal-mono-muted);
+}
+
+[data-device="phone"] .cal-p-check {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The fill sits on ::before so the spring-pop can scale it on its own */
+[data-device="phone"] .cal-p-box {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--cal-mono-check-border);
+  color: var(--cal-mono-on);
+}
+
+[data-device="phone"] .cal-p-box[data-small] {
+  width: 20px;
+  height: 20px;
+}
+
+[data-device="phone"] .cal-p-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--cal-mono-ink);
+  opacity: 0;
+}
+
+[data-device="phone"] .cal-p-box svg {
+  opacity: 0;
+}
+
+[data-device="phone"] [aria-checked="true"] > .cal-p-box::before,
+[data-device="phone"] [aria-checked="true"] > .cal-p-box svg {
+  opacity: 1;
+}
+
+.cal-fx-ring {
+  border: 2px solid var(--foreground);
+  border-radius: 50%;
+}
+
+.cal-fx-spark {
+  border-radius: 50%;
+  background: var(--foreground);
+}
+
+/* T2 · Spatial Hourly Time Grid (100% opaque tonal cards, inset vertical bar, 0.0px aligned checks) */
+[data-device="phone"] .cal-t2-wrap {
+  padding: 12px 0 24px;
+}
+
+[data-device="phone"] .cal-t2-grid {
+  position: relative;
+  width: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-device="phone"] .cal-t2-open {
+  position: absolute;
+  left: 48px;
+  right: 0;
+  transform: translateY(-50%);
+  text-align: center;
+  font-size: 13px;
+  color: var(--cal-mono-muted);
+  pointer-events: none;
+}
+
+[data-device="phone"] .cal-t2-hour {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+[data-device="phone"] .cal-t2-hour time {
+  width: 38px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--cal-mono-muted);
+  opacity: 0.72;
+  text-align: right;
+}
+
+[data-device="phone"] .cal-t2-hour i {
+  flex: 1;
+  height: 1px;
+  background: var(--cal-mono-rule);
+  opacity: 0.75;
+}
+
+/* Opaque-masked moment rows: same right padding 8px as .cal-t2-ev so every check circle aligns to 0.0px vertically */
+[data-device="phone"] .cal-t2-moment {
+  position: absolute;
+  left: 48px;
+  right: 0;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  background: var(--background);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 3;
+}
+
+[data-device="phone"] .cal-t2-mhit {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--cal-mono-ink);
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-t2-moment.is-done .cal-t2-mhit {
+  color: var(--cal-mono-sub);
+  text-decoration: none;
+}
+
+[data-device="phone"] .cal-t2-mhit small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--cal-mono-muted);
+}
+
+[data-device="phone"] .cal-t2-mdot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--cal-mono-sub);
+}
+
+[data-device="phone"] .cal-t2-moment.is-done .cal-t2-mdot {
+  background: var(--cal-mono-ink);
+}
+
+/* 100% opaque tonal event blocks so hour hairlines NEVER bleed through cards */
+[data-device="phone"] .cal-t2-ev {
+  position: absolute;
+  left: 48px;
+  right: 0;
+  border-radius: var(--et-r-md);
+  padding: 6px 8px 6px 18px;
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  z-index: 2;
+  overflow: hidden;
+  transition: background-color 160ms ease;
+}
+
+/* Blocks under 40 minutes keep one line so back-to-back events never overlap */
+[data-device="phone"] .cal-t2-ev.is-compact {
+  padding-block: 0;
+  border-radius: var(--et-r-sm);
+}
+
+[data-device="phone"] .cal-t2-ev.is-compact .cal-t2-bar {
+  top: 6px;
+  bottom: 6px;
+}
+
+[data-device="phone"] .cal-t2-ev.is-compact .cal-t2-ev-copy {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 7px;
+}
+
+[data-device="phone"] .cal-t2-ev.is-compact .cal-t2-ev-copy b {
+  font-size: 12.5px;
+}
+
+[data-device="phone"] .cal-t2-ev.is-compact .cal-t2-ev-copy small {
+  flex: none;
+  font-size: 11px;
+}
+
+[data-device="phone"] .cal-t2-ev.is-done {
+  background: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
+}
+
+[data-device="phone"] .cal-t2-ev.is-active {
+  background: color-mix(in srgb, var(--foreground) 11%, var(--background));
+}
+
+/* Inset rounded vertical accent bar — floats cleanly inside card padding, never clipped by border-radius */
+[data-device="phone"] .cal-t2-bar {
+  position: absolute;
+  left: 7px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--cal-mono-ink);
+  opacity: 0.42;
+}
+
+[data-device="phone"] .cal-t2-ev.is-active .cal-t2-bar {
+  opacity: 1;
+}
+
+[data-device="phone"] .cal-t2-ev.is-done .cal-t2-bar {
+  opacity: 0.75;
+}
+
+[data-device="phone"] .cal-t2-ehit {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-t2-ev-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+[data-device="phone"] .cal-t2-ev-copy b {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--cal-mono-ink);
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+[data-device="phone"] .cal-t2-ev.is-done .cal-t2-ev-copy b {
+  color: var(--cal-mono-sub);
+  text-decoration: none;
+}
+
+[data-device="phone"] .cal-t2-ev-copy small {
+  font-size: 11.5px;
+  color: var(--cal-mono-muted);
+  line-height: 1.2;
+}
+
+[data-device="phone"] .cal-t2-check {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Razor-thin live current-time hairline */
+[data-device="phone"] .cal-t2-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 4;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+[data-device="phone"] .cal-t2-now time {
+  width: 38px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cal-mono-ink);
+}
+
+[data-device="phone"] .cal-t2-now i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cal-mono-ink);
+  flex: none;
+}
+
+[data-device="phone"] .cal-t2-now span {
+  flex: 1;
+  height: 1.5px;
+  background: var(--cal-mono-ink);
+}
+
+/* Quiet open-window study prompt */
+[data-device="phone"] .cal-t2-free-hint {
+  position: absolute;
+  left: 48px;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--cal-mono-muted);
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
+[data-device="phone"] .cal-t2-free-cta {
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cal-mono-ink);
+  min-height: 44px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- Phone sheets */
+
+[data-device="phone"] .cal-p-day {
+  animation: cal-p-day-in 200ms ease-out;
+}
+
+@keyframes cal-p-day-in {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
+[data-device="phone"] .cal-p-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top) - 24px));
+  overflow: hidden;
+  border-top: 1px solid var(--cal-mono-border);
+  border-radius: var(--et-r-sheet) var(--et-r-sheet) 0 0;
+  background: var(--background);
+  color: var(--foreground);
+  outline: none;
+}
+
+[data-device="phone"] .cal-p-sheet[data-tall] {
+  height: min(88dvh, calc(100dvh - env(safe-area-inset-top) - 24px));
+}
+
+[data-device="phone"] .cal-p-sheet-grab {
+  display: flex;
+  justify-content: center;
+  flex: none;
+  padding: 9px 0 4px;
+  touch-action: none;
+  cursor: grab;
+}
+
+[data-device="phone"] .cal-p-sheet-grab::after {
+  content: "";
+  width: 36px;
+  height: 4px;
+  border-radius: var(--et-r-pill);
+  background: color-mix(in srgb, var(--foreground) 26%, transparent);
+}
+
+[data-device="phone"] .cal-p-sheet-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 48px;
+  padding: 0 14px 4px;
+  touch-action: none;
+}
+
+[data-device="phone"] .cal-p-sheet-bar > span {
+  display: flex;
+  min-width: 0;
+}
+
+[data-device="phone"] .cal-p-sheet-bar > span:last-child {
+  justify-content: flex-end;
+}
+
+[data-device="phone"] .cal-p-sheet-bar h2 {
+  max-width: 54vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+[data-device="phone"] .cal-p-text-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--et-r-control);
+  background: transparent;
+  color: var(--cal-mono-sub);
+  font-size: 15.5px;
+  font-weight: 520;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-text-btn.is-strong {
+  color: var(--cal-mono-ink);
+  font-weight: 640;
+}
+
+[data-device="phone"] .cal-p-text-btn:active {
+  background: var(--cal-mono-wash);
+}
+
+[data-device="phone"] .cal-p-text-btn:disabled {
+  opacity: 0.45;
+}
+
+[data-device="phone"] .cal-p-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 4px 20px calc(20px + env(safe-area-inset-bottom));
+}
+
+[data-device="phone"] .cal-p-sheet-body::-webkit-scrollbar {
+  display: none;
+}
+
+[data-device="phone"] .cal-p-caption {
+  margin: 20px 0 2px;
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--cal-mono-muted);
+}
+
+/* Label / value rows on the open sheet */
+[data-device="phone"] .cal-p-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 50px;
+  padding: 11px 0;
+  border: 0;
+  background: transparent;
+  color: var(--cal-mono-ink);
+  text-align: left;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 520;
+  letter-spacing: -0.012em;
+}
+
+[data-device="phone"] .cal-p-row + .cal-p-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--cal-mono-rule);
+}
+
+[data-device="phone"] .cal-p-row > svg {
+  flex: none;
+  color: var(--cal-mono-muted);
+}
+
+[data-device="phone"] :is(button, a).cal-p-row {
+  width: calc(100% + 20px);
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: var(--et-r-md);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+[data-device="phone"] :is(button, a).cal-p-row::before {
+  inset-inline: 10px !important;
+}
+
+[data-device="phone"] :is(button, a).cal-p-row:active {
+  background: var(--cal-mono-wash);
+}
+
+[data-device="phone"] .cal-p-row > span:first-child:not(:only-child) {
+  flex: none;
+}
+
+[data-device="phone"] .cal-p-row-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  color: var(--cal-mono-sub);
+  font-weight: 460;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-device="phone"] .cal-p-row-value b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: inherit;
+}
+
+[data-device="phone"] .cal-p-row-value svg {
+  flex: none;
+  color: var(--cal-mono-muted);
+}
+
+[data-device="phone"] .cal-p-row[aria-checked="true"] > span:first-child {
+  color: var(--cal-mono-sub);
+}
+
+[data-device="phone"] .cal-p-row.is-switch {
+  gap: 2px;
+  padding: 0;
+}
+
+[data-device="phone"] .cal-p-row.is-switch > label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 50px;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-row.is-switch > label > span:first-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+[data-device="phone"] .cal-p-row.is-switch small {
+  font-size: 12.5px;
+  font-weight: 450;
+  color: var(--cal-mono-muted);
+}
+
+[data-device="phone"] .cal-p-row.is-switch small[data-alert] {
+  color: var(--cal-mono-ink);
+  font-weight: 560;
+}
+
+/* The options button leads the row so every switch lines up at the right edge */
+[data-device="phone"] .cal-p-more {
+  order: -1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  flex: none;
+  margin-left: -12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cal-mono-muted);
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-more:active {
+  background: var(--cal-mono-wash);
+}
+
+[data-device="phone"] .cal-p-links {
+  margin-top: 14px;
+  padding-top: 6px;
+  border-top: 1px solid var(--cal-mono-rule);
+}
+
+[data-device="phone"] .cal-p-detail-title {
+  margin: 4px 0 4px;
+  font-size: 24px;
+  font-weight: 660;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+[data-device="phone"] .cal-p-detail-label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--cal-mono-muted);
+}
+
+[data-device="phone"] .cal-p-detail-notes {
+  padding: 13px 0 4px;
+  border-top: 1px solid var(--cal-mono-rule);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--cal-mono-sub);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-device="phone"] .cal-p-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+[data-device="phone"] .cal-p-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--et-r-control);
+  background: var(--cal-mono-wash);
+  color: var(--cal-mono-ink);
+  font-size: 15px;
+  font-weight: 580;
+  letter-spacing: -0.012em;
+  cursor: pointer;
+  transition: transform 140ms ease-out, background-color 140ms ease;
+}
+
+[data-device="phone"] .cal-p-btn:active {
+  transform: scale(0.98);
+  background: var(--phone-wash-strong);
+}
+
+[data-device="phone"] .cal-p-btn.is-danger {
+  color: var(--danger);
+}
+
+[data-device="phone"] .cal-p-btn.is-inline {
+  width: auto;
+}
+
+[data-device="phone"] .cal-p-confirm {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+[data-device="phone"] .cal-p-confirm > p {
+  margin-bottom: 6px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--cal-mono-sub);
+}
+
+[data-device="phone"] .cal-p-error {
+  color: var(--danger);
+}
+
+[data-device="phone"] .cal-p-search {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 6px 0 15px;
+  border: 1px solid var(--cal-mono-rule);
+  border-radius: var(--et-r-pill);
+  background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  color: var(--cal-mono-muted);
+  font-size: 15px;
+}
+
+[data-device="phone"] .cal-p-search.is-button {
+  position: relative;
+  cursor: pointer;
+}
+
+[data-device="phone"] .cal-p-search svg {
+  flex: none;
+}
+
+[data-device="phone"] .cal-p-search input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cal-mono-ink);
+  font-size: 16px;
+  outline: none;
+}
+
+[data-device="phone"] .cal-p-search input::placeholder {
+  color: var(--cal-mono-muted);
+  opacity: 1;
+}
+
+[data-device="phone"] .cal-p-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+[data-device="phone"] .cal-p-search input + button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cal-mono-muted);
+}
+
+[data-device="phone"] .cal-p-search-list {
+  padding-top: 8px;
+}
+
+[data-device="phone"] .cal-p-search-list .cal-p-event-copy {
+  flex: 1;
+}
+
+[data-device="phone"] .cal-p-state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px 32px 96px;
+  text-align: center;
+}
+
+[data-device="phone"] .cal-p-state strong {
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+[data-device="phone"] .cal-p-state p {
+  margin-bottom: 10px;
+  font-size: 13.5px;
+  color: var(--cal-mono-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Loading sweep under the real week strip */
+[data-device="phone"] .cal-p-sweep {
+  animation: cal-p-sweep-in 240ms ease-out 140ms backwards;
+}
+
+@keyframes cal-p-sweep-in {
+  from { opacity: 0; }
+}
+
+[data-device="phone"] .cal-p-sweep-dial {
+  display: grid;
+  place-items: center;
+  height: 276px;
+  margin: 2px auto 14px;
+}
+
+[data-device="phone"] .cal-p-sweep-dial i {
+  width: 228px;
+  height: 228px;
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(circle, transparent 93.5px, #000 94px);
+  mask: radial-gradient(circle, transparent 93.5px, #000 94px);
+}
+
+[data-device="phone"] .cal-p-sweep-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+}
+
+[data-device="phone"] .cal-p-sweep-row > span {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+}
+
+[data-device="phone"] .cal-p-sweep-row i {
+  display: block;
+  height: 10px;
+  border-radius: var(--et-r-pill);
+}
+
+[data-device="phone"] .cal-p-sweep-row .cal-p-sweep-time {
+  width: 34px;
+}
+
+[data-device="phone"] .cal-p-sweep-row .cal-p-sweep-check {
+  width: 22px;
+  height: 22px;
+}
+
+[data-device="phone"] .cal-p-sweep-row .cal-p-sweep-block {
+  flex: 1;
+  margin-block: 5px;
+  border-radius: var(--et-r-md);
+}
+
+/* The dialogs dock to the bottom edge as sheets */
+html[data-device="phone"] .cal-dialog.cal-dialog-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  inset-inline: 0;
+  bottom: 0;
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-top: 1px solid var(--cal-mono-border);
+  border-radius: var(--et-r-sheet) var(--et-r-sheet) 0 0;
+  background: var(--background);
+  box-shadow: 0 -10px 36px rgb(0 0 0 / 0.32);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* A form sheet keeps one height, so focusing or leaving a field never moves the bar under a finger */
+html[data-device="phone"] .cal-dialog.cal-dialog-sheet[data-tall] {
+  height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+}
+
+html[data-device="phone"][data-keyboard="open"]:not([data-keyboard-lift]) .cal-dialog.cal-dialog-sheet {
+  top: auto;
+  bottom: 0;
+}
+
+html[data-device="phone"][data-keyboard-lift] .cal-dialog.cal-dialog-sheet {
+  top: auto;
+  bottom: var(--keyboard-lift, 0px);
+  max-height: calc(100dvh - var(--keyboard-lift, 0px) - env(safe-area-inset-top) - 12px);
+  transform: none;
+  transition: bottom 220ms var(--m-spring);
+}
+
+html[data-device="phone"][data-keyboard-lift] .cal-p-sheet[data-tall] .cal-p-sheet-body {
+  padding-bottom: calc(20px + var(--keyboard-lift, 0px));
+}
+
+[data-device="phone"] .cal-dialog-sheet [data-slot="dialog-description"] {
+  margin-bottom: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--cal-mono-sub);
+}
+
+[data-device="phone"] .cal-dialog-sheet form :is([data-slot="label"], .cal-date-fields > span) {
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--cal-mono-sub);
+}
+
+[data-device="phone"] .cal-dialog-sheet form :is(input:not([type="checkbox"]), [data-slot="textarea"], [data-slot="select-trigger"]) {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--cal-mono-rule);
+  border-radius: var(--et-r-control);
+  background: var(--cal-mono-wash);
+  color: var(--cal-mono-ink);
+  font-size: 16px;
+  box-shadow: none;
+}
+
+[data-device="phone"] .cal-dialog-sheet form [data-slot="select-trigger"]:is(.w-28, .w-36) {
+  width: auto;
+  min-width: 132px;
+}
+
+[data-device="phone"] .cal-dialog-sheet form input.w-16 {
+  width: 76px;
+}
+
+[data-device="phone"] .cal-dialog-sheet form input.cal-native-input:not(.w-16, .w-full) {
+  width: auto;
+}
+
+[data-device="phone"] .cal-dialog-sheet form :is(input, [data-slot="textarea"], [data-slot="select-trigger"]):focus-visible {
+  border-color: color-mix(in srgb, var(--foreground) 34%, transparent);
+  box-shadow: none;
+  outline: none;
+}
+
+[data-device="phone"] .cal-dialog-sheet .cal-date-fields {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+[data-device="phone"] .cal-dialog-sheet .cal-date-fields input {
+  position: relative;
+  padding-inline: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-device="phone"] .cal-dialog-sheet .cal-date-fields input[type="time"] {
+  width: 108px;
+}
+
+@media (max-width: 360px) {
+  [data-device="phone"] .cal-dialog-sheet .cal-date-fields {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+
+  [data-device="phone"] .cal-dialog-sheet .cal-date-fields input {
+    padding-inline: 8px;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+
+  [data-device="phone"] .cal-dialog-sheet .cal-date-fields input[type="time"] {
+    width: 88px;
+  }
+}
+
+/* The whole field opens the native picker */
+[data-device="phone"] .cal-dialog-sheet input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+[data-device="phone"] .cal-dialog-sheet .cal-chip-btn[data-active="true"] {
+  background: var(--cal-mono-ink);
+  color: var(--cal-mono-on);
+}
+
+[data-device="phone"] .cal-dialog-sheet form :is(.text-primary, .hover\:text-primary:hover) {
+  color: var(--cal-mono-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-device="phone"] :is(.cal-p-day, .cal-p-sweep) {
+    animation: none;
   }
 }

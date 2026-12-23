@@ -3,8 +3,8 @@
 // and inline 3-option recurring scope chooser on save or delete.
 import { Action, ChoiceContent, ChoiceTrigger, Field } from "@/components/ui/workspace";
 import { useEffect, useMemo, useState } from "react";
-import { Bell, Check, Copy, Sparkles, Trash2, X } from "lucide-react";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Bell, Check, ChevronDown, Copy, Sparkles, Trash2, X } from "lucide-react";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -16,6 +16,11 @@ import type {
   CalendarInfo,
   CalendarOccurrence,
 } from "@/lib/api";
+import { isPhone } from "@/lib/device";
+import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { CalDialog, DeleteEventDialog, ScopeDialog } from "./calendar-dialogs";
+import { reminderText } from "./phone-ui";
 import {
   CALENDAR_SWATCHES,
   REMINDER_PRESETS,
@@ -24,7 +29,6 @@ import {
   combineLocalDateTime,
   dayKey,
   draftToRRule,
-  formatReminderLabel,
   fromDayKey,
   localTimeInput,
   localTimezoneName,
@@ -72,6 +76,8 @@ export function EventDialog({
   onDelete,
   onDuplicate,
 }: EventDialogProps) {
+  const { t } = useI18n();
+  const phone = isPhone();
   const open = seed !== null;
   const tag = safeTag(locale);
   const localCalendars = useMemo(() => calendars.filter((c) => c.source === "local"), [calendars]);
@@ -100,6 +106,7 @@ export function EventDialog({
   const [error, setError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<"save" | "delete" | null>(null);
   const [quickDismissed, setQuickDismissed] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     if (!seed) return;
@@ -134,6 +141,7 @@ export function EventDialog({
       setStatus(ev.status === "tentative" ? "tentative" : "confirmed");
       setLinkedNoteId(ev.linkedNoteId);
       setLinkedDeck(ev.linkedDeck);
+      setMoreOpen(Boolean(ev.location || ev.url || ev.description || ev.linkedNoteId || ev.linkedDeck || ev.status === "tentative"));
     } else {
       const isAll = Boolean(seed.allDay);
       const today = dayKey(new Date());
@@ -169,6 +177,7 @@ export function EventDialog({
       setStatus("confirmed");
       setLinkedNoteId(null);
       setLinkedDeck(null);
+      setMoreOpen(false);
     }
   }, [seed]);
 
@@ -202,11 +211,11 @@ export function EventDialog({
   const buildPayload = (): CalendarEventInput | null => {
     const trimmed = title.trim();
     if (!trimmed) {
-      setError("Give this event a title.");
+      setError(t("calendar.error.title"));
       return null;
     }
     if (!startDate) {
-      setError("Pick a start date.");
+      setError(t("calendar.error.start"));
       return null;
     }
     let startAt: string;
@@ -221,7 +230,7 @@ export function EventDialog({
       startAt = combineLocalDateTime(startDate, startTime || "09:00", original?.startAt);
       endAt = combineLocalDateTime(endDate || startDate, endTime || startTime || "10:00", original?.endAt);
       if (Date.parse(endAt) < Date.parse(startAt)) {
-        setError("End time must be on or after start time.");
+        setError(t("calendar.error.end"));
         return null;
       }
     }
@@ -249,6 +258,7 @@ export function EventDialog({
   const isRecurringEdit = seed?.mode === "edit" && Boolean(seed.event?.isRecurring);
 
   const commitSave = async (scope: CalendarEditScope) => {
+    if (busy) return;
     const payload = buildPayload();
     if (!payload) return;
     setBusy(true);
@@ -264,7 +274,7 @@ export function EventDialog({
   };
 
   const commitDelete = async (scope: CalendarEditScope) => {
-    if (!seed?.event || !onDelete) return;
+    if (busy || !seed?.event || !onDelete) return;
     setError(null);
     setBusy(true);
     try {
@@ -305,24 +315,44 @@ export function EventDialog({
 
   const availableReminders = REMINDER_PRESETS.filter((p) => !reminders.includes(p.mins));
   const selectedCal = calendars.find((c) => c.id === calendarId);
+  // 2026-01-04 is a Sunday, the first weekday token.
+  const weekdayName = (code: string, width: "long" | "narrow") =>
+    new Intl.DateTimeFormat(tag, { weekday: width }).format(new Date(2026, 0, 4 + WEEKDAY_TOKENS.findIndex((w) => w.code === code)));
+  const statusField = (
+    <div className="flex flex-col gap-1.5">
+      <Label className="text-xs text-muted-foreground">{t("calendar.event.status")}</Label>
+      <Select value={status} onValueChange={(v) => setStatus(v as CalendarEventStatus)}>
+        <ChoiceTrigger>
+          <SelectValue />
+        </ChoiceTrigger>
+        <ChoiceContent>
+          <SelectItem value="confirmed" className="text-xs">{t("calendar.event.confirmed")}</SelectItem>
+          <SelectItem value="tentative" className="text-xs">{t("calendar.event.tentative")}</SelectItem>
+        </ChoiceContent>
+      </Select>
+    </div>
+  );
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent showCloseButton={!busy} className="cal-dialog max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
-        <DialogHeader>
-          <DialogTitle className="text-base font-semibold">
-            {seed?.mode === "edit" ? "Edit event" : "New event"}
-          </DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
+    <CalDialog
+      open={open}
+      busy={busy}
+      title={seed?.mode === "edit" ? t("calendar.event.edit") : t("calendar.newEvent")}
+      className="max-h-[90dvh] overflow-y-auto max-w-[520px]"
+      formId="cal-event-form"
+      tall
+      submitLabel={busy ? t("notes.editor.common.saving") : t("editor.common.save")}
+      onClose={onClose}
+    >
+        <form id="cal-event-form" onSubmit={handleSubmit} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
           {/* Title + smart natural-language quick-add suggestion */}
           <div className="flex flex-col gap-1.5">
             <Field
-              autoFocus
+              autoFocus={!phone || seed?.mode === "create"}
+              aria-label={t("calendar.event.title")}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={seed?.mode === "create" ? 'Event title (e.g. "Study group Thu 2pm-3:30pm")' : "Event title"}
+              placeholder={seed?.mode === "create" && !phone ? t("calendar.event.titleHint") : t("calendar.event.title")}
             />
             {quickSuggestion && (
               <div className="flex items-center justify-between gap-2 px-1 py-1 text-xs">
@@ -337,7 +367,7 @@ export function EventDialog({
                     {" · "}
                     <span className="cal-tabular text-muted-foreground">
                       {new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric" }).format(fromDayKey(quickSuggestion.dateKey))}
-                      {quickSuggestion.allDay ? " · All day" : ` · ${quickSuggestion.startTime}–${quickSuggestion.endTime}`}
+                      {quickSuggestion.allDay ? ` · ${t("calendar.allDay")}` : ` · ${quickSuggestion.startTime}–${quickSuggestion.endTime}`}
                     </span>
                   </span>
                 </button>
@@ -346,13 +376,13 @@ export function EventDialog({
                   className="text-[11px] font-medium text-primary hover:underline"
                   onClick={applyQuickAdd}
                 >
-                  Apply
+                  {t("editor.common.apply")}
                 </button>
                 <button
                   type="button"
                   className="text-muted-foreground hover:text-foreground"
                   onClick={() => setQuickDismissed(true)}
-                  aria-label="Dismiss suggestion"
+                  aria-label={t("editor.common.dismiss")}
                 >
                   <X className="size-3" />
                 </button>
@@ -364,7 +394,7 @@ export function EventDialog({
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="cal-ev-allday" className="text-xs font-medium text-muted-foreground">
-                All day
+                {t("calendar.allDay")}
               </Label>
               <Switch
                 id="cal-ev-allday"
@@ -377,11 +407,11 @@ export function EventDialog({
             </div>
 
             <div className="cal-date-fields">
-              <span className="text-xs text-muted-foreground">Starts</span>
+              <span className="text-xs text-muted-foreground">{t("calendar.event.starts")}</span>
               <input
                 type="date"
                 className="cal-native-input w-full"
-                aria-label="Start date"
+                aria-label={t("calendar.event.startDate")}
                 value={startDate}
                 onChange={(e) => {
                   const next = e.target.value;
@@ -394,7 +424,7 @@ export function EventDialog({
                 <input
                   type="time"
                   className="cal-native-input w-[112px]"
-                  aria-label="Start time"
+                  aria-label={t("calendar.event.startTime")}
                   value={startTime}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -411,11 +441,11 @@ export function EventDialog({
             </div>
 
             <div className="cal-date-fields">
-              <span className="text-xs text-muted-foreground">Ends</span>
+              <span className="text-xs text-muted-foreground">{t("calendar.event.ends")}</span>
               <input
                 type="date"
                 className="cal-native-input w-full"
-                aria-label="End date"
+                aria-label={t("calendar.event.endDate")}
                 value={endDate}
                 min={startDate}
                 onChange={(e) => setEndDate(e.target.value)}
@@ -425,7 +455,7 @@ export function EventDialog({
                 <input
                   type="time"
                   className="cal-native-input w-[112px]"
-                  aria-label="End time"
+                  aria-label={t("calendar.event.endTime")}
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
                 />
@@ -436,16 +466,16 @@ export function EventDialog({
           {/* Calendar & Status */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <Label className="text-xs text-muted-foreground">Calendar</Label>
+              <Label className="text-xs text-muted-foreground">{t("calendar.event.calendar")}</Label>
               <Select value={calendarId} onValueChange={setCalendarId}>
                 <ChoiceTrigger>
-                  <SelectValue placeholder="Choose calendar" />
+                  <SelectValue placeholder={t("calendar.event.calendar")} />
                 </ChoiceTrigger>
                 <ChoiceContent>
                   {calendars.map((c) => (
                     <SelectItem key={c.id} value={c.id} className="text-xs">
                       <span className="flex items-center gap-2">
-                        <span className="size-2.5 rounded-full" style={{ background: c.color }} />
+                        {!phone && <span className="size-2.5 rounded-full" style={{ background: c.color }} />}
                         <span>{c.name}</span>
                       </span>
                     </SelectItem>
@@ -454,23 +484,12 @@ export function EventDialog({
               </Select>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-xs text-muted-foreground">Status</Label>
-              <Select value={status} onValueChange={(v) => setStatus(v as CalendarEventStatus)}>
-                <ChoiceTrigger>
-                  <SelectValue />
-                </ChoiceTrigger>
-                <ChoiceContent>
-                  <SelectItem value="confirmed" className="text-xs">Confirmed</SelectItem>
-                  <SelectItem value="tentative" className="text-xs">Tentative</SelectItem>
-                </ChoiceContent>
-              </Select>
-            </div>
+            {!phone && statusField}
           </div>
 
           {/* Optional color override swatches */}
-          <div className="flex items-center justify-between gap-2">
-            <Label className="text-xs text-muted-foreground">Color</Label>
+          {!phone && <div className="flex items-center justify-between gap-2">
+            <Label className="text-xs text-muted-foreground">{t("calendar.form.color")}</Label>
             <div className="cal-swatches">
               <button
                 type="button"
@@ -478,9 +497,9 @@ export function EventDialog({
                 data-active={color === null}
                 aria-pressed={color === null}
                 onClick={() => setColor(null)}
-                title={`Use calendar color (${selectedCal?.name ?? "default"})`}
+                title={selectedCal?.name}
               >
-                Default
+                {t("calendar.form.colorDefault")}
               </button>
               {CALENDAR_SWATCHES.map((s) => (
                 <button
@@ -497,13 +516,13 @@ export function EventDialog({
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Repeat preset + custom builder */}
           {!seed?.event?.isOverride && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">Repeat</Label>
+                <Label className="text-xs text-muted-foreground">{t("calendar.event.repeat")}</Label>
                 <Select
                   value={repeat.preset}
                   onValueChange={(v) =>
@@ -518,13 +537,13 @@ export function EventDialog({
                     <SelectValue />
                   </ChoiceTrigger>
                   <ChoiceContent>
-                    <SelectItem value="none" className="text-xs">Does not repeat</SelectItem>
-                    <SelectItem value="daily" className="text-xs">Daily</SelectItem>
-                    <SelectItem value="weekdays" className="text-xs">Every weekday (Mon–Fri)</SelectItem>
-                    <SelectItem value="weekly" className="text-xs">Weekly</SelectItem>
-                    <SelectItem value="monthly" className="text-xs">Monthly</SelectItem>
-                    <SelectItem value="yearly" className="text-xs">Yearly</SelectItem>
-                    <SelectItem value="custom" className="text-xs">Custom…</SelectItem>
+                    <SelectItem value="none" className="text-xs">{t("calendar.repeat.none")}</SelectItem>
+                    <SelectItem value="daily" className="text-xs">{t("calendar.repeat.daily")}</SelectItem>
+                    <SelectItem value="weekdays" className="text-xs">{t("calendar.repeat.weekdays")}</SelectItem>
+                    <SelectItem value="weekly" className="text-xs">{t("calendar.repeat.weekly")}</SelectItem>
+                    <SelectItem value="monthly" className="text-xs">{t("calendar.repeat.monthly")}</SelectItem>
+                    <SelectItem value="yearly" className="text-xs">{t("calendar.repeat.yearly")}</SelectItem>
+                    <SelectItem value="custom" className="text-xs">{t("calendar.repeat.custom")}</SelectItem>
                   </ChoiceContent>
                 </Select>
               </div>
@@ -532,7 +551,7 @@ export function EventDialog({
               {repeat.preset === "custom" && (
                 <div className="flex flex-col gap-2.5 text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Every</span>
+                    <span className="text-muted-foreground">{t("calendar.repeat.every")}</span>
                     <input
                       type="number"
                       min={1}
@@ -549,10 +568,10 @@ export function EventDialog({
                         <SelectValue />
                       </ChoiceTrigger>
                       <ChoiceContent>
-                        <SelectItem value="DAILY" className="text-xs">{repeat.interval === 1 ? "day" : "days"}</SelectItem>
-                        <SelectItem value="WEEKLY" className="text-xs">{repeat.interval === 1 ? "week" : "weeks"}</SelectItem>
-                        <SelectItem value="MONTHLY" className="text-xs">{repeat.interval === 1 ? "month" : "months"}</SelectItem>
-                        <SelectItem value="YEARLY" className="text-xs">{repeat.interval === 1 ? "year" : "years"}</SelectItem>
+                        <SelectItem value="DAILY" className="text-xs">{t("calendar.repeat.unit.day", { n: repeat.interval })}</SelectItem>
+                        <SelectItem value="WEEKLY" className="text-xs">{t("calendar.repeat.unit.week", { n: repeat.interval })}</SelectItem>
+                        <SelectItem value="MONTHLY" className="text-xs">{t("calendar.repeat.unit.month", { n: repeat.interval })}</SelectItem>
+                        <SelectItem value="YEARLY" className="text-xs">{t("calendar.repeat.unit.year", { n: repeat.interval })}</SelectItem>
                       </ChoiceContent>
                     </Select>
                   </div>
@@ -573,11 +592,11 @@ export function EventDialog({
                                 return { ...p, rawFallback: null, byDay: next.length ? next : [w.code] };
                               })
                             }
-                            title={w.label}
-                            aria-label={w.label}
+                            title={weekdayName(w.code, "long")}
+                            aria-label={weekdayName(w.code, "long")}
                             aria-pressed={on}
                           >
-                            {w.short}
+                            {weekdayName(w.code, "narrow")}
                           </button>
                         );
                       })}
@@ -585,7 +604,7 @@ export function EventDialog({
                   )}
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-muted-foreground">Ends</span>
+                    <span className="text-muted-foreground">{t("calendar.event.ends")}</span>
                     <Select
                       value={repeat.endKind}
                       onValueChange={(v) => setRepeat((p) => ({ ...p, rawFallback: null, endKind: v as RepeatEndKind }))}
@@ -594,9 +613,9 @@ export function EventDialog({
                         <SelectValue />
                       </ChoiceTrigger>
                       <ChoiceContent>
-                        <SelectItem value="never" className="text-xs">Never</SelectItem>
-                        <SelectItem value="until" className="text-xs">On date</SelectItem>
-                        <SelectItem value="count" className="text-xs">After</SelectItem>
+                        <SelectItem value="never" className="text-xs">{t("calendar.repeat.never")}</SelectItem>
+                        <SelectItem value="until" className="text-xs">{t("calendar.repeat.until")}</SelectItem>
+                        <SelectItem value="count" className="text-xs">{t("calendar.repeat.count")}</SelectItem>
                       </ChoiceContent>
                     </Select>
                     {repeat.endKind === "until" && (
@@ -618,7 +637,7 @@ export function EventDialog({
                           value={repeat.count}
                           onChange={(e) => setRepeat((p) => ({ ...p, rawFallback: null, count: Math.max(1, Number(e.target.value) || 1) }))}
                         />
-                        <span className="text-muted-foreground">times</span>
+                        <span className="text-muted-foreground">{t("calendar.repeat.times", { n: repeat.count })}</span>
                       </span>
                     )}
                   </div>
@@ -627,18 +646,34 @@ export function EventDialog({
             </div>
           )}
 
+          {phone && (
+            <button
+              type="button"
+              className="cal-p-row is-more"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              <span>{t("calendar.event.more")}</span>
+              <ChevronDown className={cn("size-4 transition-transform", moreOpen && "rotate-180")} aria-hidden="true" />
+            </button>
+          )}
+          {(!phone || moreOpen) && <>
+          {phone && statusField}
+
           {/* Location & URL */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <Field
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="Location"
+              aria-label={t("calendar.event.location")}
+              placeholder={t("calendar.event.location")}
             />
             <Field
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="URL (https://…)"
+              aria-label={t("calendar.event.link")}
+              placeholder={`${t("calendar.event.link")} (https://…)`}
             />
           </div>
 
@@ -647,7 +682,7 @@ export function EventDialog({
             <div className="flex items-center justify-between">
               <Label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Bell className="size-3" />
-                Reminders
+                {t("calendar.event.reminders")}
               </Label>
               {availableReminders.length > 0 && (
                 <Select
@@ -660,12 +695,12 @@ export function EventDialog({
                   }}
                 >
                   <ChoiceTrigger className="w-36">
-                    <SelectValue placeholder="+ Add reminder" />
+                    <SelectValue placeholder={`+ ${t("calendar.reminder.add")}`} />
                   </ChoiceTrigger>
                   <ChoiceContent>
                     {availableReminders.map((p) => (
                       <SelectItem key={p.mins} value={String(p.mins)} className="text-xs">
-                        {p.label}
+                        {reminderText(p.mins, t)}
                       </SelectItem>
                     ))}
                   </ChoiceContent>
@@ -679,12 +714,12 @@ export function EventDialog({
                     key={m}
                     className="inline-flex items-center gap-1 rounded-full bg-foreground/5 px-2.5 py-1 text-[11px] text-foreground"
                   >
-                    {formatReminderLabel(m)}
+                    {reminderText(m, t)}
                     <button
                       type="button"
                       className="text-muted-foreground hover:text-foreground"
                       onClick={() => setReminders((prev) => prev.filter((x) => x !== m))}
-                      aria-label={`Remove ${formatReminderLabel(m)} reminder`}
+                      aria-label={t("calendar.reminder.remove", { time: reminderText(m, t) })}
                     >
                       <X className="size-3" />
                     </button>
@@ -697,16 +732,16 @@ export function EventDialog({
           {/* Optional links to Etude Note & Deck */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">Linked deck</Label>
+              <Label className="text-xs text-muted-foreground">{t("calendar.event.linkedDeck")}</Label>
               <Select
                 value={linkedDeck ?? NONE_SENTINEL}
                 onValueChange={(v) => setLinkedDeck(v === NONE_SENTINEL ? null : v)}
               >
                 <ChoiceTrigger>
-                  <SelectValue placeholder="None" />
+                  <SelectValue placeholder={t("decks.common.none")} />
                 </ChoiceTrigger>
                 <ChoiceContent>
-                  <SelectItem value={NONE_SENTINEL} className="text-xs text-muted-foreground">None</SelectItem>
+                  <SelectItem value={NONE_SENTINEL} className="text-xs text-muted-foreground">{t("decks.common.none")}</SelectItem>
                   {decks.map((d) => (
                     <SelectItem key={d} value={d} className="text-xs">{d}</SelectItem>
                   ))}
@@ -714,18 +749,18 @@ export function EventDialog({
               </Select>
             </div>
             <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">Linked note</Label>
+              <Label className="text-xs text-muted-foreground">{t("calendar.event.linkedNote")}</Label>
               <Select
                 value={linkedNoteId ?? NONE_SENTINEL}
                 onValueChange={(v) => setLinkedNoteId(v === NONE_SENTINEL ? null : v)}
               >
                 <ChoiceTrigger>
-                  <SelectValue placeholder="None" />
+                  <SelectValue placeholder={t("decks.common.none")} />
                 </ChoiceTrigger>
                 <ChoiceContent>
-                  <SelectItem value={NONE_SENTINEL} className="text-xs text-muted-foreground">None</SelectItem>
+                  <SelectItem value={NONE_SENTINEL} className="text-xs text-muted-foreground">{t("decks.common.none")}</SelectItem>
                   {notes.map((n) => (
-                    <SelectItem key={n.id} value={n.id} className="text-xs">{n.title || "Untitled"}</SelectItem>
+                    <SelectItem key={n.id} value={n.id} className="text-xs">{n.title || t("notes.editor.common.untitled")}</SelectItem>
                   ))}
                 </ChoiceContent>
               </Select>
@@ -736,25 +771,27 @@ export function EventDialog({
           <Textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Notes or agenda…"
+            aria-label={t("calendar.event.notes")}
+            placeholder={t("calendar.event.notes")}
             rows={3}
             className="resize-y text-xs leading-relaxed"
           />
+          </>}
 
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           {/* Inline 3-option scope prompt for recurring saves/deletes */}
-          {pendingAction && (
+          {pendingAction && !phone && (
             <div className="pt-1">
               <p className="mb-2 text-xs font-semibold text-foreground">
-                {pendingAction === "save" ? "Apply changes to…" : "Delete…"}
+                {pendingAction === "save" ? t("calendar.scope.save") : t("editor.common.deleteEllipsis")}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
-                    ["this", "This event"],
-                    ["following", "This and following"],
-                    ["all", "All events"],
+                    ["this", t("calendar.scope.this")],
+                    ["following", t("calendar.scope.following")],
+                    ["all", t("calendar.scope.all")],
                   ] as const
                 ).map(([scope, label]) => (
                   <Action
@@ -773,7 +810,7 @@ export function EventDialog({
                   disabled={busy}
                   onClick={() => setPendingAction(null)}
                 >
-                  Back
+                  {t("settings.common.back")}
                 </Action>
               </div>
             </div>
@@ -788,12 +825,12 @@ export function EventDialog({
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                   disabled={busy}
                   onClick={() => {
-                    if (isRecurringEdit) setPendingAction("delete");
+                    if (isRecurringEdit || phone) setPendingAction("delete");
                     else void commitDelete("all");
                   }}
                 >
                   <Trash2 className="size-3.5" />
-                  Delete
+                  {t("editor.common.delete")}
                 </Action>
               )}
               {seed?.mode === "edit" && onDuplicate && (
@@ -804,21 +841,39 @@ export function EventDialog({
                   onClick={() => void handleDuplicate()}
                 >
                   <Copy className="size-3.5" />
-                  Duplicate
+                  {t("editor.common.duplicate")}
                 </Action>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            {!phone && <div className="flex items-center gap-2">
               <Action type="button" variant="ghost" onClick={onClose} disabled={busy}>
-                Cancel
+                {t("editor.common.cancel")}
               </Action>
               <Action type="submit" disabled={busy}>
-                {busy ? "Saving…" : "Save"}
+                {busy ? t("notes.editor.common.saving") : t("editor.common.save")}
               </Action>
-            </div>
+            </div>}
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+
+        {phone && (
+          <>
+            <ScopeDialog
+              open={pendingAction !== null && isRecurringEdit}
+              title={pendingAction === "delete" ? t("calendar.event.delete") : t("calendar.scope.save")}
+              description={title.trim()}
+              danger={pendingAction === "delete"}
+              onCancel={() => setPendingAction(null)}
+              onChoose={(scope) => void (pendingAction === "save" ? commitSave(scope) : commitDelete(scope))}
+            />
+            <DeleteEventDialog
+              open={pendingAction === "delete" && !isRecurringEdit}
+              title={title.trim()}
+              onCancel={() => setPendingAction(null)}
+              onConfirm={() => void commitDelete("all")}
+            />
+          </>
+        )}
+    </CalDialog>
   );
 }

@@ -353,7 +353,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
   const advancedScheduling = (
     <div className="mt-3 flex flex-col gap-6">
       {/* Preset */}
-      <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-4 sm:p-5">
+      <div className="rounded-[22px] phone:rounded-[var(--et-r-lg)] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Label htmlFor="preset-select" className="text-sm font-medium">{t("decks.options.presetLabel")}</Label>
@@ -396,7 +396,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
       </div>
 
       {resched && (
-        <div className="flex flex-col gap-3 rounded-[20px] border border-highlight/30 bg-highlight/5 p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 rounded-[20px] phone:rounded-[var(--et-r-lg)] border border-highlight/30 bg-highlight/5 p-4 sm:flex-row sm:items-center">
           <RefreshCw className="hidden size-4 shrink-0 text-highlight sm:block" />
           <div className="min-w-0 flex-1 text-sm">
             <div className="font-medium">{t("decks.options.rescheduleTitle")}</div>
@@ -708,7 +708,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
 
       {changed.length > 0 && (
         <div className="sticky bottom-4 z-10 phone:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
-          <div className="et-glass-popover flex flex-col gap-3 rounded-[20px] p-3.5 sm:flex-row sm:items-center sm:pl-4">
+          <div className="et-glass-popover flex flex-col gap-3 rounded-[20px] phone:rounded-[var(--et-r-lg)] p-3.5 sm:flex-row sm:items-center sm:pl-4">
             <div className="min-w-0 flex-1 text-sm">
               <span className="font-medium">{t("decks.options.unsavedChanges", { count: changed.length, n: fn(changed.length) })}</span>
               <span className="text-muted-foreground"> · {changed.map((k) => labelOf(k)).join(", ")}</span>
@@ -862,7 +862,7 @@ function Group({ title, description, children }: { title: string; description?: 
         <h3 className="text-sm font-medium">{title}</h3>
         {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
       </div>
-      <div className="divide-y divide-[var(--et-hairline)] overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">{children}</div>
+      <div className="divide-y divide-[var(--et-hairline)] overflow-hidden rounded-[22px] phone:rounded-[var(--et-r-lg)] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">{children}</div>
     </section>
   );
 }
@@ -1251,7 +1251,7 @@ function WeightsGroup({
         <span className="ml-auto text-xs text-muted-foreground">{value ? t("decks.options.weightsCustom") : t("decks.options.weightsDefaults")}</span>
       </button>
       <SmoothFold open={open} unmountWhenClosed>
-        <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-4 py-4 sm:px-5">
+        <div className="rounded-[22px] phone:rounded-[var(--et-r-lg)] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-4 py-4 sm:px-5">
           <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="text-sm font-medium">{labelOf("weights")}</span>
             {dirty ? <EditedTag /> : <SourceTag source={source} />}
@@ -1332,7 +1332,7 @@ function OptimizeReport({ result, onUse }: { result: OptimizeResult; onUse(): vo
   const { t, fmtNumber: fn, fmtPercent: fp } = useI18n();
   const pct = (x: number) => fp(x, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
-    <div className="mt-3 rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5 py-3 text-[13px] leading-relaxed">
+    <div className="mt-3 rounded-[14px] phone:rounded-[var(--et-r-md)] border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5 py-3 text-[13px] leading-relaxed">
       <p>
         {t("decks.options.optimizeSummary", {
           reviews: t("decks.import.reviewsCount", { count: result.reviews, n: fn(result.reviews) }),

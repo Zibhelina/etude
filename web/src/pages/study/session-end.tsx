@@ -4,18 +4,22 @@ import { batchDeckUrl, reviewed, type StudyBatch } from "@/lib/study-batch";
 import { DISCORD_INVITE, GoldenTicket, hasSeenGoldenTicket, markGoldenTicketSeen } from "@/components/golden-ticket";
 import { openOutside } from "@/lib/account";
 import { canShowPurchases } from "@/lib/platform";
-import { useEffect, useState } from "react";
+import { isPhone } from "@/lib/device";
+import homeHorizonArt from "@/assets/home-horizon.webp";
+import { useCallback, useEffect, useState } from "react";
 import { FastForward, Undo2 } from "lucide-react";
 import { api, relative, type Counts, type LearnerSummary, type Scope } from "@/lib/api";
 import { studyRemainingCounts } from "@/lib/study-counts";
 import { navigate } from "@/lib/router";
-import { splitSlot } from "@/components/study-shell";
+import { cn } from "@/lib/utils";
+import { OruMark, splitSlot } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
 
 export function BatchEnd({ batch, counts, failed, onExit, onUndo, onLoad }: {
   batch: StudyBatch; counts: Counts | null; failed: boolean; onExit(): void; onUndo(): void; onLoad(): void;
 }) {
   const { t, fmtNumber, fmtDateTime } = useI18n();
+  const phone = isPhone();
   const n = reviewed(batch).size;
   const single = batch.cardIds.length === 1;
   const due = single && n ? batch.history.at(-1)?.due : null;
@@ -28,11 +32,16 @@ export function BatchEnd({ batch, counts, failed, onExit, onUndo, onLoad }: {
   useEffect(() => {
     if (showTicket) markGoldenTicketSeen();
   }, [showTicket]);
+  const title = !n ? t("reviewGuide.saved", { count: batch.cardIds.length })
+    : single ? t("reviewGuide.reviewed", { deck: batch.deck })
+    : t("reviewGuide.studied", { count: n, n: fmtNumber(n), deck: batch.deck });
+  // On a phone the title wraps, and a line can't open on the dot: what follows it is a line of its own.
+  const cut = phone ? title.indexOf(" · ") : -1;
   return (
-    <main className="st-batch-end">
-      <h2 role="status">{!n ? t("reviewGuide.saved", { count: batch.cardIds.length })
-        : single ? t("reviewGuide.reviewed", { deck: batch.deck })
-        : t("reviewGuide.studied", { count: n, n: fmtNumber(n), deck: batch.deck })}</h2>
+    <main className={cn("st-batch-end", phone && "st-batch-phone", showTicket && "has-ticket")}>
+      {phone && <OruMark className="st-end-mark size-[30px]" />}
+      <h2 role="status">{cut < 0 ? title : title.slice(0, cut)}</h2>
+      {cut >= 0 && <p>{title.slice(cut + 3)}</p>}
       {failed ? <p role="alert">{t("reviewGuide.failed")}</p> : !n ? <>
         <p>{t("reviewGuide.ready", { saved: fmtNumber(batch.cardIds.length), ready: fmtNumber(0) })}</p>
         <p>{t("reviewGuide.none")}</p>
@@ -56,10 +65,51 @@ export function BatchEnd({ batch, counts, failed, onExit, onUndo, onLoad }: {
 export function PlacementDone({ deck }: { deck: string }) {
   const { t } = useI18n();
   const [summary, setSummary] = useState<LearnerSummary | null>(null);
-  useEffect(() => {
-    api.skills(deck).then(setSummary, () => setSummary(null));
+  // Asked and answered, whatever came back: until then there's no telling whether there was anything to place.
+  const [asked, setAsked] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
+    let live = true;
+    setAsked(false);
+    setFailed(false);
+    api.skills(deck).then(
+      (got) => { if (live) { setSummary(got); setAsked(true); } },
+      () => { if (live) { setFailed(true); setAsked(true); } },
+    );
+    return () => { live = false; };
   }, [deck]);
+  useEffect(() => load(), [load]);
   const skills = summary?.adaptive ? summary.skills.filter((s) => s.placement) : [];
+  const toDeck = () => navigate(`/deck?${new URLSearchParams({ name: deck })}`);
+  const toStudy = () => navigate(`/study?${new URLSearchParams({ deck })}`);
+  if (isPhone()) {
+    return (
+      <main className="st-end-phone st-rise">
+        <OruMark className="st-end-mark size-7" />
+        <h2 role="status">{t("study.placement.doneTitle")}</h2>
+        <p>{!asked ? t("study.placement.reading") : failed ? t("study.placement.failed") : skills.length ? t("study.placement.quickChecksHint") : t("study.placement.nothingToPlace")}</p>
+        {!asked ? (
+          <div className="st-end-rows" aria-hidden="true">
+            {[72, 84, 60].map((w) => <div key={w}><span className="m-shimmer h-3.5 rounded-[7px]" style={{ width: `${w / 2}%` }} /><span className="m-shimmer h-3.5 w-14 rounded-[7px]" /></div>)}
+          </div>
+        ) : skills.length > 0 && (
+          <dl className="st-end-rows">
+            {skills.map((s) => (
+              <div key={s.skill}>
+                <dt>{conceptName(s.skill)}</dt>
+                <dd>{s.placement!.frontier.split("::").pop()}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <div className="st-end-actions">
+          <button className="st-pri" onClick={toStudy}>{t("study.placement.startStudying")}</button>
+          {failed && <button className="st-sec" onClick={load}>{t("compose.retry")}</button>}
+          <button className="st-sec" onClick={toDeck}>{t("study.placement.backToDeck")}</button>
+        </div>
+      </main>
+    );
+  }
   return (
     <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
       <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.6rem]">{t("study.placement.doneTitle")}</h2>
@@ -74,15 +124,32 @@ export function PlacementDone({ deck }: { deck: string }) {
             </li>
           ))}
         </ul>
-      ) : (
+      ) : asked && !failed ? (
         <p className="max-w-sm text-muted-foreground">{t("study.placement.nothingToPlace")}</p>
-      )}
+      ) : null}
       <p className="max-w-sm text-sm text-muted-foreground">{t("study.placement.quickChecksHint")}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
-        <button className="st-sec" onClick={() => navigate(`/deck?${new URLSearchParams({ name: deck })}`)}>{t("study.placement.backToDeck")}</button>
-        <button className="st-pri" onClick={() => navigate(`/study?${new URLSearchParams({ deck })}`)}>{t("study.placement.startStudying")}</button>
+        <button className="st-sec" onClick={toDeck}>{t("study.placement.backToDeck")}</button>
+        <button className="st-pri" onClick={toStudy}>{t("study.placement.startStudying")}</button>
       </div>
     </div>
+  );
+}
+
+/** The next card didn't load, on a phone. The whole screen says so, once: no toast goes with it. */
+export function StudyFailed({ batch, onRetry, onExit }: { batch: boolean; onRetry(): void; onExit(): void }) {
+  const { t } = useI18n();
+  return (
+    <main className="st-end-phone st-failed-phone">
+      <div role="alert">
+        <h2>{t("study.error.title")}</h2>
+        <p>{t("study.error.body")}</p>
+      </div>
+      <div className="st-end-actions">
+        <button className="st-pri st-retry" onClick={onRetry}>{t("compose.retry")}</button>
+        {batch && <button className="st-sec" onClick={onExit}>{t("reviewGuide.openDeck")}</button>}
+      </div>
+    </main>
   );
 }
 
@@ -107,6 +174,41 @@ export function Done({ counts, scope }: { counts: Counts | null; scope: Scope })
         concepts: fmtList(unlockConcepts.map((_, i) => `\u0001${i}\u0001`)),
       })
     : "";
+  if (isPhone()) {
+    return (
+      <div className="st-done-phone">
+        <div className="st-done-horizon-backdrop" aria-hidden="true">
+          <img src={homeHorizonArt} alt="" />
+        </div>
+        <div className="st-done-phone-body st-rise">
+          <OruMark className="st-done-oru-mark size-[30px]" />
+          <h2 className="st-done-phone-title">{scope.ahead ? t("study.done.aheadTitle") : t("study.done.title")}</h2>
+          <p className="st-done-phone-sub">
+            {counts?.doneToday ? `${t("study.done.reviewsToday", { count: counts.doneToday, n: fmtNumber(counts.doneToday) })} ` : ""}
+            {scope.ahead ? t("study.done.noCardsInDeck") : counts?.nextDue ? t("study.done.nextCardBack", { when: relative(counts.nextDue) }) : t("study.done.nothingScheduled")}
+          </p>
+          {!!counts?.locked && (
+            <p className="st-done-phone-locked">
+              {unlockText.split(/(\u0001\d+\u0001)/g).map((part, idx) => {
+                const m = /^\u0001(\d+)\u0001$/.exec(part);
+                if (!m) return part;
+                const c = unlockConcepts[Number(m[1])];
+                return <span key={c ?? idx} className="whitespace-nowrap font-medium text-foreground">{conceptName(c)}</span>;
+              })}
+            </p>
+          )}
+          <div className="st-done-phone-actions">
+            <button className="st-pri" onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
+            {!scope.ahead && counts?.nextDue && (
+              <button className="st-sec" onClick={() => navigate(aheadUrl())} title={t("study.done.practiceAheadTitle")}>
+                <FastForward className="size-4" />{t("study.done.practiceAhead")}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
       <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">{scope.ahead ? t("study.done.aheadTitle") : t("study.done.title")}</h2>

@@ -406,7 +406,7 @@ test("the collection worker independently detects headless traffic and purges th
   const bundle = await rolldown({
     input: fileURLToPath(new URL("../src/browser/worker-core.ts", import.meta.url)),
     transform: { define: { "import.meta.env.DEV": "false" } },
-    external: (id) => !["engine.ts", "app.ts", "worker-core.ts", "protocol.ts", "telemetry.ts", "traffic-core.ts", "traffic.ts", "privacy-effects.ts"].some((name) => id.endsWith(name)),
+    external: (id) => !["engine.ts", "app.ts", "worker-core.ts", "protocol.ts", "retryable-boot.ts", "telemetry.ts", "traffic-core.ts", "traffic.ts", "privacy-effects.ts"].some((name) => id.endsWith(name)),
     plugins: [{
       name: "observe-worker-telemetry",
       resolveId(id) {

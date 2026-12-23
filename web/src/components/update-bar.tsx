@@ -10,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api, relative, type UpdateStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
-import { desktopApp, type DesktopUpdateState } from "@/lib/platform";
+import { desktopApp, isNativeApp, type DesktopUpdateState } from "@/lib/platform";
 import { fmtNumber, t, useI18n } from "@/lib/i18n";
 
 type Phase = "idle" | "checking" | "updating" | "restarting";
@@ -73,6 +73,7 @@ const set = (patch: Partial<typeof state>) => {
 let started = false;
 
 async function check(force = false) {
+  if (isNativeApp()) return;
   set({ phase: "checking" });
   try {
     set({ st: await fetchStatus(force) });
@@ -133,7 +134,7 @@ export function useUpdater() {
   useEffect(() => {
     // The server throttles automatic checks, so this doesn't hammer GitHub. With no server (browser
     // build, phone apps) the host updates the app: the web page on deploy, the stores on release.
-    if (!started && !serverless()) {
+    if (!started && !serverless() && !isNativeApp()) {
       started = true;
       check();
       // The desktop app downloads in the background and pushes state changes directly.
@@ -144,7 +145,7 @@ export function useUpdater() {
     }
   }, []);
   const busy = s.phase === "updating" || s.phase === "restarting";
-  return { ...s, busy, behind: s.st ? behindOf(s.st) : 0, check, update };
+  return { ...s, busy, behind: !isNativeApp() && s.st ? behindOf(s.st) : 0, check, update };
 }
 
 function openDownloadOutside(e: React.MouseEvent, url: string) {
@@ -304,7 +305,7 @@ export function UpdateSettingsRow() {
   const { t, fmtNumber } = useI18n();
   const { st, phase, busy, behind } = useUpdater();
   const [open, setOpen] = useState(false);
-  if (serverless()) return null;
+  if (serverless() || isNativeApp()) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" data-update-settings>
       <span className="flex min-w-0 items-center gap-1.5">

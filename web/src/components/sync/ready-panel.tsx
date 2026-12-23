@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Loader2, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
+import { ChevronRight, Loader2, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { fmtDateTime, fmtFixedPercent, fmtNumber, localizedStoreSafeMessage, useI18n } from "@/lib/i18n";
@@ -7,22 +7,261 @@ import { Block } from "@/components/settings-ui";
 import { relative } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { bytes } from "@/lib/account";
+import { haptic } from "@/lib/haptics";
 import { isNativeApp } from "@/lib/platform";
 import { DEFAULT_SERVER, type SyncStatus, type SyncProgress } from "./flow.ts";
 import { Notice, StepTitle, SyncRow, TextInput } from "./controls.tsx";
 import type { SyncState } from "./use-sync-state.ts";
 
 export function ReadyPanel({
-  status, plan, acct, error, setError, busy, password, setPassword, confirm, setConfirm, confirmOff,
+  status, plan, phone = false, phonePlan, phonePlanChooser, acct, error, setError, busy, password, setPassword, confirm, setConfirm, confirmOff,
   setConfirmOff, protecting, setProtecting, changingPassword, setChangingPassword, currentPassword,
   setCurrentPassword, withRecovery, setWithRecovery, confirmUnprotect, setConfirmUnprotect, protect,
   changePassword, unprotect, syncNow, signOut, endToEnd, syncing, problem, stateLabel, billingOn, planActive,
   cloud,
-}: SyncState["ready"] & { status: SyncStatus; plan: ReactNode }) {
+}: SyncState["ready"] & { status: SyncStatus; plan: ReactNode; phone?: boolean; phonePlan?: ReactNode; phonePlanChooser?: ReactNode }) {
   const { t } = useI18n();
   return (
     <>
-      <Block>
+      {phone ? (
+        <div className="flex flex-col divide-y divide-[var(--phone-rule,var(--et-hairline))]">
+          {/* Top sync status + primary Sync now action */}
+          <div className="flex flex-col gap-3.5 px-4 py-4">
+            <div className="flex items-center justify-between gap-3" data-sync-state={syncing ? "syncing" : problem ? "problem" : "ok"}>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className={cn("size-2.5 shrink-0 rounded-full", syncing ? "animate-pulse bg-highlight" : problem || (cloud && billingOn && acct && !planActive) ? "bg-destructive" : "bg-success")} />
+                <span className="truncate text-[16px] font-[480] text-foreground">
+                  {cloud && billingOn && acct && !planActive ? t("sync.ready.offForAccount") : stateLabel}
+                </span>
+              </div>
+              <span className="shrink-0 text-[14px] text-muted-foreground tabular">
+                {status.lastSync ? relative(status.lastSync) : t("sync.ready.never")}
+              </span>
+            </div>
+
+            {problem && !protecting && !changingPassword && <Notice>{problem}</Notice>}
+            {syncing && status.progress && <ProgressRow p={status.progress} />}
+            {!syncing && status.media?.active && (
+              <div className="flex flex-col gap-1.5" data-sync-media="active">
+                <span className="text-[13.5px] text-muted-foreground">{t("sync.ready.mediaActive")}</span>
+                {status.media.progress && <ProgressRow p={status.media.progress} label={t("sync.progress.mediaLabel")} media />}
+              </div>
+            )}
+            {!syncing && !status.media?.active && status.media?.error && (
+              <p className="text-[13.5px] text-muted-foreground" data-sync-media="error">
+                {t("sync.ready.mediaError", { error: localizedStoreSafeMessage(status.media.error) })}
+              </p>
+            )}
+
+            <Button
+              type="button"
+              size="sm"
+              className="h-11 w-full gap-2 rounded-[var(--et-r-control)] text-[15px] font-semibold"
+              disabled={!!busy || status.busy || (cloud && billingOn && !!acct && !planActive)}
+              onClick={() => {
+                haptic("light");
+                void syncNow();
+              }}
+            >
+              {syncing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {t("sync.ready.syncNow")}
+            </Button>
+          </div>
+
+          {/* Full-width Storage, AI credits & Plan rows matching iOS 26 Usage & Limits */}
+          {phonePlan}
+
+          {/* Account email row (single line, clean truncate) */}
+          {status.email && (
+            <div className="flex items-center justify-between gap-4 px-4 py-4">
+              <span className="shrink-0 text-[16px] font-[450] text-foreground">{t("sync.ready.account")}</span>
+              <span className="min-w-0 truncate text-right text-[14.5px] text-muted-foreground">{status.email}</span>
+            </div>
+          )}
+
+          {/* Encryption row */}
+          {status.mode && (
+            <div className="flex flex-col gap-2 px-4 py-4" data-sync-mode={status.mode}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[16px] font-[450] text-foreground">
+                    {endToEnd ? t("sync.ready.encryptionEndToEnd") : t("sync.ready.encryptionServerKey")}
+                  </div>
+                  <div className="mt-0.5 text-[13.5px] leading-snug text-muted-foreground">
+                    {endToEnd ? t("sync.ready.encryptionEndToEndHint") : t("sync.ready.encryptionServerKeyHint")}
+                  </div>
+                </div>
+                {endToEnd && !protecting && !changingPassword && (
+                  <button
+                    type="button"
+                    disabled={!!busy || status.busy}
+                    onClick={() => {
+                      haptic("light");
+                      setChangingPassword(true);
+                      setError(null);
+                    }}
+                    data-change-sync-password
+                    className="inline-flex shrink-0 items-center gap-1 text-[14.5px] font-medium text-primary active:opacity-70 disabled:opacity-50"
+                  >
+                    {t("sync.action.change")}
+                    <ChevronRight className="size-4 text-muted-foreground/50" />
+                  </button>
+                )}
+                {cloud && !protecting && !endToEnd && (
+                  <button
+                    type="button"
+                    disabled={!!busy || status.busy}
+                    onClick={() => {
+                      haptic("light");
+                      setProtecting(true);
+                      setError(null);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 text-[14.5px] font-medium text-primary active:opacity-70 disabled:opacity-50"
+                  >
+                    {t("sync.password.addButton")}
+                    <ChevronRight className="size-4 text-muted-foreground/50" />
+                  </button>
+                )}
+              </div>
+              {cloud && !protecting && endToEnd && status.passwordOptional && (
+                <button
+                  type="button"
+                  disabled={!!busy || status.busy}
+                  onClick={() => setConfirmUnprotect(true)}
+                  className="self-start text-[13px] text-muted-foreground active:text-foreground disabled:opacity-50"
+                >
+                  {t("sync.ready.removePassword")}
+                </button>
+              )}
+            </div>
+          )}
+
+          {(status.kind === "folder" || (status.server && status.server !== DEFAULT_SERVER)) && (
+            <div className="flex items-center justify-between gap-4 px-4 py-4">
+              <span className="shrink-0 text-[16px] font-[450] text-foreground">{status.kind === "folder" ? t("sync.ready.folder") : t("sync.field.server")}</span>
+              <span className="min-w-0 truncate font-mono text-[13px] text-muted-foreground">
+                {status.kind === "folder" ? status.folder ?? t("sync.ready.notSet") : status.server}
+              </span>
+            </div>
+          )}
+
+          {phonePlanChooser}
+
+          {changingPassword && (
+            <form
+              className="flex flex-col gap-4 px-4 py-4"
+              data-sync-step="password"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void changePassword();
+              }}
+            >
+              <StepTitle title={t("sync.ready.changePassword")} lead={t("sync.password.changeLead")} />
+              <div className="flex flex-col gap-1.5">
+                <TextInput
+                  label={withRecovery ? t("sync.field.recoveryKey") : t("sync.password.currentLabel")}
+                  type={withRecovery ? "text" : "password"}
+                  mono={withRecovery}
+                  value={currentPassword}
+                  onChange={setCurrentPassword}
+                  autoComplete={withRecovery ? "off" : "current-password"}
+                  placeholder={withRecovery ? t("sync.field.recoveryKeyPlaceholder") : undefined}
+                />
+                <button
+                  type="button"
+                  className="self-start text-[13px] text-primary"
+                  onClick={() => {
+                    setWithRecovery(!withRecovery);
+                    setCurrentPassword("");
+                    setError(null);
+                  }}
+                >
+                  {withRecovery ? t("sync.password.useCurrentInstead") : t("sync.unlock.forgotUseRecovery")}
+                </button>
+              </div>
+              <TextInput label={t("sync.password.newLabel")} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t("sync.password.minLengthHint")} />
+              <TextInput label={t("sync.password.confirmNewLabel")} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+              {error && <Notice>{localizedStoreSafeMessage(error)}</Notice>}
+              <div className="flex items-center gap-2">
+                <Button type="submit" size="sm" className="h-11 flex-1 rounded-[var(--et-r-control)] gap-1.5" disabled={!!busy}>
+                  {busy === "password" && <Loader2 className="size-4 animate-spin" />}
+                  {t("sync.password.changeButton")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-11 rounded-[var(--et-r-control)] px-4"
+                  disabled={!!busy}
+                  onClick={() => {
+                    setChangingPassword(false);
+                    setCurrentPassword("");
+                    setPassword("");
+                    setConfirm("");
+                    setWithRecovery(false);
+                    setError(null);
+                  }}
+                >
+                  {t("sync.action.cancel")}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {protecting && (
+            <form
+              className="flex flex-col gap-4 px-4 py-4"
+              data-sync-step="protect"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void protect();
+              }}
+            >
+              <StepTitle title={t("sync.ready.addPassword")} lead={t("sync.password.addLead")} />
+              <TextInput label={t("sync.field.syncPassword")} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t("sync.password.minLengthHint")} />
+              <TextInput label={t("sync.field.confirmPassword")} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+              {error && <Notice>{localizedStoreSafeMessage(error)}</Notice>}
+              <div className="flex items-center gap-2">
+                <Button type="submit" size="sm" className="h-11 flex-1 rounded-[var(--et-r-control)] gap-1.5" disabled={!!busy}>
+                  {busy === "protect" && <Loader2 className="size-4 animate-spin" />}
+                  {t("sync.password.addButton")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-11 rounded-[var(--et-r-control)] px-4"
+                  disabled={!!busy}
+                  onClick={() => {
+                    setProtecting(false);
+                    setPassword("");
+                    setConfirm("");
+                    setError(null);
+                  }}
+                >
+                  {t("sync.action.cancel")}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {/* Clean destructive Sign out row like iOS 26 Data controls */}
+          <button
+            type="button"
+            disabled={!!busy || status.busy}
+            onClick={() => {
+              haptic("light");
+              setConfirmOff(true);
+            }}
+            className="flex min-h-[54px] w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-[450] text-destructive transition-colors active:bg-foreground/[0.06] disabled:opacity-45"
+          >
+            <LogOut className="size-[18px]" strokeWidth={1.9} />
+            {t("sync.action.signOut")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <Block>
         <SyncRow
           title={
             <div className="flex items-center gap-2.5" data-sync-state={syncing ? "syncing" : problem ? "problem" : "ok"}>
@@ -294,6 +533,8 @@ export function ReadyPanel({
           }
         />
       </Block>
+        </>
+      )}
 
       <AlertDialog open={confirmUnprotect} onOpenChange={setConfirmUnprotect}>
         <AlertDialogContent>
@@ -361,7 +602,7 @@ function ProgressRow({ p, label, media = false }: { p: SyncProgress; label?: str
   const rate = transfer && p.rate > 0 ? t(p.step === "upload" ? "sync.progress.rateUpload" : "sync.progress.rateDownload", { speed: bytes(p.rate) }) : "";
   return (
     <div className="flex flex-col gap-1.5" data-sync-progress={p.step}>
-      <div className="h-1.5 w-full max-w-72 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={label ?? t("sync.progress.defaultLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}>
+      <div className="h-1.5 w-full max-w-72 phone:max-w-none overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={label ?? t("sync.progress.defaultLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}>
         <div className={cn("h-full rounded-full bg-highlight transition-[width] duration-700", pct === null && "w-1/3 animate-pulse")} style={pct === null ? undefined : { width: `${Math.max(pct, 1.5)}%` }} />
       </div>
       {/* Two lines that never wrap, the second kept even when empty, so the box keeps its height as the numbers change. */}

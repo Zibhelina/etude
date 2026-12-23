@@ -78,7 +78,8 @@ test("everywhere but the iPhone app, grading sends as before, with or without an
   }
   // The iPhone app's worker turns it on from the page's first message.
   const worker = readFileSync(new URL("../src/browser/worker-core.ts", import.meta.url), "utf8");
-  assert.match(worker, /const ios = ev\.data\.hello\.platform === "ios";\n\s*hostReady = ready\.then\(\(\) => void \(etude\.requireAiConsent = ios\)\);/);
+  assert.match(worker, /requireAiConsent = ev\.data\.hello\.platform === "ios";\n\s*if \(etude\) etude\.requireAiConsent = requireAiConsent;/);
+  assert.match(worker, /opened\.requireAiConsent = requireAiConsent;/);
   assert.match(readFileSync(new URL("../src/browser/app-main.ts", import.meta.url), "utf8"), /const platform = native && \(capPlatform === "ios" \|\| capPlatform === "android"\) \? capPlatform : "web";/);
 });
 

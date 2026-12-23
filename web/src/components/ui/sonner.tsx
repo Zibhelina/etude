@@ -1,8 +1,7 @@
 import {
-  CircleCheckIcon,
+  CheckIcon,
   InfoIcon,
   Loader2Icon,
-  OctagonXIcon,
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react"
@@ -14,28 +13,27 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       closeButton
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
-        close: <XIcon className="size-3.5" strokeWidth={2} />,
+        success: <CheckIcon className="size-4 text-[var(--review)]" strokeWidth={2.1} />,
+        info: <InfoIcon className="size-4 text-muted-foreground" strokeWidth={1.85} />,
+        warning: <TriangleAlertIcon className="size-4 text-[var(--learn)]" strokeWidth={1.85} />,
+        error: <span aria-hidden className="inline-block size-2 rounded-full bg-[var(--danger)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--danger)_18%,transparent)]" />,
+        loading: <Loader2Icon className="size-4 animate-spin text-muted-foreground" />,
+        close: <XIcon className="size-3.5" strokeWidth={1.9} />,
       }}
       toastOptions={{
         classNames: {
-          toast: "backdrop-blur-[18px] [box-shadow:var(--et-glass-shadow)]",
           title: "!text-foreground font-medium",
           description: "!text-muted-foreground",
-          actionButton: "!h-7 !rounded-full !border !border-[var(--et-glass-border)] !bg-foreground/10 !px-3 !text-[12px] !font-medium !text-foreground hover:!bg-foreground/15 !whitespace-nowrap !shrink-0",
-          cancelButton: "!rounded-full !bg-muted !text-foreground",
+          actionButton: "!h-auto !rounded-md !border-0 !bg-transparent !px-1.5 !py-1 !text-[13px] !font-semibold !text-foreground hover:!bg-transparent hover:!opacity-75 !whitespace-nowrap !shrink-0",
+          cancelButton: "!rounded-lg !bg-muted !text-foreground",
         },
       }}
       style={
         {
-          "--normal-bg": "var(--et-glass-bg-strong)",
+          "--normal-bg": "var(--popover)",
           "--normal-text": "var(--foreground)",
-          "--normal-border": "var(--et-glass-border)",
-          "--border-radius": "20px",
+          "--normal-border": "var(--border)",
+          "--border-radius": "12px",
         } as React.CSSProperties
       }
       {...props}

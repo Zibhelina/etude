@@ -7,10 +7,12 @@ import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { cardStrings, I18N_EVENT, t, useI18n } from "@/lib/i18n";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { safeDecodeURIComponent } from "@/lib/http";
-import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
+import { MEDIA_EVENT, MEDIA_STATE_EVENT, SYNC_RECEIVED_EVENT, mediaPending } from "@/lib/sync";
 import { useFieldOnScreen } from "@/lib/field-on-screen";
 import { connectMidi, subscribeMidi } from "@/lib/midi";
+import { usePhone } from "@/lib/phone";
 import { trackEvent } from "@/lib/telemetry";
+import { phoneCardCss } from "@/components/card-frame-phone-css";
 
 // Where the serverless builds keep the editor kit, from this bundle file (assets/…). A variable, so
 // the bundler leaves it alone: the kit is built after the app.
@@ -120,6 +122,8 @@ interface Props {
   onReady?(ready: boolean): void;
   /** Ask a card waiting for an answer for its one text field, to show at the bottom of the screen instead. */
   dock?: boolean;
+  /** On a phone, the card shows only its question: the app takes the answer and shows it with the reference. */
+  questionOnly?: boolean;
   /** The card's field the app now shows, or null when the card shows its own again. */
   onDock?(field: DockField | null): void;
   /** The card's top prompt and its bottom edge inside the frame, for sticky scroll. */
@@ -146,6 +150,166 @@ function prefsFor(type: string | null): Promise<Record<string, unknown>> {
   return prefCache.get(type)!;
 }
 
+// Local (serverless) frame HTML cache, keyed by versioned `/frame/<type>?v=<updated>` URL.
+// Keeping a synchronous mirror alongside the promise cache lets consecutive cards of the same type
+// render their `srcDoc` on the very first paint without flashing an empty iframe or hitting the worker.
+const LOCAL_HTML_CACHE_MAX = 32;
+const localHtmlCache = new Map<string, Promise<string>>();
+const localHtmlSync = new Map<string, string>();
+const isVersionedFrameSrc = (src: string) => /(?:[?&])v=[^&]+/.test(src);
+
+/** Clears main-thread local frame and type-asset caches (e.g. after sync blob arrival or restore). */
+export function clearFrameCaches() {
+  localHtmlCache.clear();
+  localHtmlSync.clear();
+  typeAssetCache.clear();
+  typeAssetInflight.clear();
+  typeAssetCacheBytes = 0;
+}
+
+function getSyncLocalHtml(src: string): string | undefined {
+  const hit = localHtmlSync.get(src);
+  if (hit === undefined) return undefined;
+  localHtmlSync.delete(src);
+  localHtmlSync.set(src, hit);
+  const p = localHtmlCache.get(src);
+  if (p) {
+    localHtmlCache.delete(src);
+    localHtmlCache.set(src, p);
+  }
+  return hit;
+}
+
+function setSyncLocalHtml(src: string, html: string) {
+  localHtmlSync.delete(src);
+  localHtmlSync.set(src, html);
+  while (localHtmlSync.size > LOCAL_HTML_CACHE_MAX) {
+    const oldest = localHtmlSync.keys().next().value!;
+    localHtmlSync.delete(oldest);
+    localHtmlCache.delete(oldest);
+  }
+}
+
+function fetchLocalHtml(src: string): Promise<string> {
+  const existing = localHtmlCache.get(src);
+  if (existing) {
+    localHtmlCache.delete(src);
+    localHtmlCache.set(src, existing);
+    return existing;
+  }
+  const versioned = isVersionedFrameSrc(src);
+  const p = etudeFetch(src)
+    .then(async (r) => {
+      const html = await r.text();
+      const cacheControl = r.headers.get("cache-control") ?? "";
+      if (r.ok && versioned && !cacheControl.includes("no-cache") && !mediaPending()) {
+        setSyncLocalHtml(src, html);
+      } else {
+        if (localHtmlCache.get(src) === p) localHtmlCache.delete(src);
+        localHtmlSync.delete(src);
+      }
+      return html;
+    })
+    .catch((e) => {
+      if (localHtmlCache.get(src) === p) localHtmlCache.delete(src);
+      localHtmlSync.delete(src);
+      throw e;
+    });
+  localHtmlCache.set(src, p);
+  while (localHtmlCache.size > LOCAL_HTML_CACHE_MAX) {
+    const oldest = localHtmlCache.keys().next().value!;
+    if (oldest === src) break;
+    localHtmlCache.delete(oldest);
+    localHtmlSync.delete(oldest);
+  }
+  return p;
+}
+
+// Local (serverless) `/type-assets/...` cache on the main thread, bounded by byte budget so large
+// immutable assets (3D meshes, map data, audio banks) aren't re-read from SQLite on every card.
+const TYPE_ASSET_CACHE_MAX_BYTES = 32 * 1024 * 1024;
+interface CachedTypeAsset {
+  bytes: Uint8Array;
+  contentType: string;
+}
+const typeAssetCache = new Map<string, CachedTypeAsset>();
+const typeAssetInflight = new Map<string, Promise<{ status: number; contentType: string; bytes: Uint8Array }>>();
+let typeAssetCacheBytes = 0;
+
+function getTypeAsset(path: string): CachedTypeAsset | undefined {
+  const hit = typeAssetCache.get(path);
+  if (!hit) return undefined;
+  typeAssetCache.delete(path);
+  typeAssetCache.set(path, hit);
+  return hit;
+}
+
+function setTypeAsset(path: string, entry: CachedTypeAsset) {
+  const prev = typeAssetCache.get(path);
+  if (prev) {
+    typeAssetCacheBytes -= prev.bytes.byteLength;
+    typeAssetCache.delete(path);
+  }
+  if (entry.bytes.byteLength > TYPE_ASSET_CACHE_MAX_BYTES) return;
+  while (typeAssetCacheBytes + entry.bytes.byteLength > TYPE_ASSET_CACHE_MAX_BYTES && typeAssetCache.size > 0) {
+    const oldestKey = typeAssetCache.keys().next().value!;
+    const oldest = typeAssetCache.get(oldestKey)!;
+    typeAssetCache.delete(oldestKey);
+    typeAssetCacheBytes -= oldest.bytes.byteLength;
+  }
+  typeAssetCache.set(path, entry);
+  typeAssetCacheBytes += entry.bytes.byteLength;
+}
+
+function deleteTypeAsset(path: string) {
+  const prev = typeAssetCache.get(path);
+  if (!prev) return;
+  typeAssetCache.delete(path);
+  typeAssetCacheBytes -= prev.bytes.byteLength;
+}
+
+function fetchTypeAsset(path: string): Promise<{ status: number; contentType: string; bytes: Uint8Array }> {
+  const cached = getTypeAsset(path);
+  if (cached) return Promise.resolve({ status: 200, contentType: cached.contentType, bytes: cached.bytes });
+  const inflight = typeAssetInflight.get(path);
+  if (inflight) return inflight;
+  const p = etudeFetch(path)
+    .then(async (r) => {
+      const contentType = r.headers.get("content-type") ?? "";
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      const cacheControl = r.headers.get("cache-control") ?? "";
+      const hashed = /(?:[?&])h=[^&]+/.test(path);
+      if (r.status === 200 && hashed && !cacheControl.includes("no-cache")) {
+        setTypeAsset(path, { bytes, contentType });
+      } else {
+        deleteTypeAsset(path);
+      }
+      return { status: r.status, contentType, bytes };
+    })
+    .finally(() => {
+      if (typeAssetInflight.get(path) === p) typeAssetInflight.delete(path);
+    });
+  typeAssetInflight.set(path, p);
+  return p;
+}
+
+// On-demand KaTeX font stylesheet for serverless cards that actually render math (~340 KB, fetched once).
+let katexFontsCache: Promise<Uint8Array> | null = null;
+function fetchKatexFonts(): Promise<Uint8Array> {
+  if (!katexFontsCache) {
+    katexFontsCache = etudeFetch("/runtime/katex-fonts.css")
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`KaTeX fonts aren't available (${r.status})`);
+        return new Uint8Array(await r.arrayBuffer());
+      })
+      .catch((e) => {
+        katexFontsCache = null;
+        throw e;
+      });
+  }
+  return katexFontsCache;
+}
+
 // The serverless builds' page runs only scripts carrying its nonce (src/browser/csp-boot.js), and a
 // srcdoc frame inherits that policy: the frame's scripts get the nonce where the worker left this
 // placeholder (src/browser/frame-local.ts, FRAME_NONCE).
@@ -158,10 +322,10 @@ const THEME_VARS = [
   "--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground", "--muted",
   "--muted-foreground", "--secondary", "--secondary-foreground", "--border", "--input", "--primary", "--primary-foreground",
   "--accent", "--accent-foreground", "--ring", "--destructive", "--success", "--warning", "--danger", "--highlight",
-  "--again", "--hard", "--good", "--easy", "--new", "--learn", "--review", "--radius", "--font-sans", "--font-mono",
+  "--again", "--hard", "--good", "--easy", "--new", "--learn", "--review", "--oru", "--radius", "--font-sans", "--font-mono",
 ];
 
-function theme() {
+function theme(phone = false, type: string | null = null, questionOnly = false) {
   const cs = getComputedStyle(document.documentElement);
   const vars: Record<string, string> = {};
   for (const v of THEME_VARS) {
@@ -172,7 +336,12 @@ function theme() {
   // Inside a card, --highlight is the card accent (pink in Snow and Night), not the app's green.
   const cardHl = cs.getPropertyValue("--card-highlight").trim();
   if (cardHl) vars["--highlight"] = cardHl;
-  return { scheme: pageScheme(), vars };
+  const scheme = pageScheme();
+  if (!phone) return { scheme, vars };
+  // The matte tile of the phone screens around the card: a white card has no edge on Snow's white page.
+  const tile = scheme === "dark" ? vars["--card"] : vars["--muted"];
+  if (tile) vars["--et-surface"] = tile;
+  return { scheme, vars, extraCss: phoneCardCss(type, questionOnly) };
 }
 
 // What a card sent as its field, kept to plain strings, numbers and booleans: the card's code is anyone's.
@@ -234,6 +403,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
 
 const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(props, ref) {
   const { t: translate } = useI18n();
+  const phone = Boolean(usePhone());
   const iframe = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(props.initialHeight ?? props.minHeight ?? 120);
   const snaps = useRef(new Map<number, (leaves: unknown[] | null) => void>());
@@ -293,19 +463,28 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
   // HTML from the core and show it as srcdoc. The frame then asks for media over postMessage. (A
   // sandboxed frame loaded by URL wouldn't work offline: the service worker doesn't serve it.)
   const local = isLocal() && !props.html && !!props.src;
-  const [localHtml, setLocalHtml] = useState<string | null>(null);
+  const reloadKey = local && props.src && !isVersionedFrameSrc(props.src) ? props.frameKey : "";
+  const syncLocalHtml = local && props.src ? getSyncLocalHtml(props.src) : undefined;
+  const [fetchedLocal, setFetchedLocal] = useState<{ src: string; reloadKey: string; html: string } | null>(null);
+  const localHtml =
+    syncLocalHtml ??
+    (local && props.src && fetchedLocal?.src === props.src && fetchedLocal.reloadKey === reloadKey ? fetchedLocal.html : null);
   useEffect(() => {
-    if (!local) return;
+    if (!local || !props.src) return;
+    const src = props.src;
+    if (getSyncLocalHtml(src) !== undefined) return;
     let live = true;
-    setLocalHtml(null);
-    etudeFetch(props.src!)
-      .then((r) => r.text())
-      .then((html) => live && setLocalHtml(html))
-      .catch((e) => { if (live) latest.current.onError?.(String(e?.message ?? e)); });
+    fetchLocalHtml(src)
+      .then((html) => {
+        if (live) setFetchedLocal({ src, reloadKey, html });
+      })
+      .catch((e) => {
+        if (live) latest.current.onError?.(String(e?.message ?? e));
+      });
     return () => {
       live = false;
     };
-  }, [local, props.src, props.frameKey]);
+  }, [local, props.src, reloadKey]);
 
   // With a server, unsaved HTML (type editor, Market previews) is posted once and loaded by URL:
   // a srcdoc frame inherits the app page's Content-Security-Policy, which blocks a card's inline code.
@@ -363,7 +542,7 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
               if (e.source !== iframe.current?.contentWindow) return;
               const p = latest.current;
               const i18n = cardStrings();
-              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight(), canFullscreen: !!p.allowFullScreen && document.fullscreenEnabled }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false && canAutoFocusCardFrame(), dock: p.dock === true });
+              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(phone, typeOfSrc(p.src), p.questionOnly), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight(), canFullscreen: !!p.allowFullScreen && document.fullscreenEnabled }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false && canAutoFocusCardFrame(), dock: p.dock === true });
             });
           break;
         case "record": {
@@ -497,6 +676,16 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
               .catch((e) => post({ type: "bytes", req, error: String(e?.message ?? e) }));
             break;
           }
+          // KaTeX's embedded woff2 fonts, served lazily from a session cache when a card renders math.
+          if (isLocal() && path === "/runtime/katex-fonts.css") {
+            fetchKatexFonts()
+              .then((bytes) => {
+                const body = bytes.slice().buffer as ArrayBuffer;
+                post({ type: "bytes", req, status: 200, contentType: "text/css; charset=utf-8", body }, [body]);
+              })
+              .catch((e) => post({ type: "bytes", req, error: String(e?.message ?? e) }));
+            break;
+          }
           if (!isLocal() || !/^\/(media|type-assets)\//.test(path)) {
             post({ type: "bytes", req, error: "not allowed" });
             break;
@@ -506,6 +695,16 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
           const own = typeOfSrc(p.src);
           if (assetType && own && safeDecodeURIComponent(assetType) !== own) {
             post({ type: "bytes", req, error: "not allowed" });
+            break;
+          }
+          if (path.startsWith("/type-assets/")) {
+            fetchTypeAsset(path)
+              .then(({ status, contentType, bytes }) => {
+                // Slice a fresh ArrayBuffer because transfer detaches the buffer we pass to postMessage.
+                const body = bytes.slice().buffer as ArrayBuffer;
+                post({ type: "bytes", req, status, contentType, body }, [body]);
+              })
+              .catch((e) => post({ type: "bytes", req, error: String(e?.message ?? e) }));
             break;
           }
           etudeFetch(path)
@@ -524,19 +723,27 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
       midiUnsub = null;
       window.removeEventListener("message", onMessage);
     };
-  }, [props.frameKey, post, onField]);
+  }, [props.frameKey, post, onField, phone]);
 
   const source = served ? undefined : props.html ?? (local ? localHtml : undefined);
   const nonce = (globalThis as { __etudeFrameNonce?: string }).__etudeFrameNonce ?? "";
-  const srcDoc = useMemo(() => source?.replaceAll(NONCE_PLACEHOLDER, `nonce="${nonce}"`), [source, nonce]);
+  const srcDoc = useMemo(() => {
+    const stamped = source?.replaceAll(NONCE_PLACEHOLDER, `nonce="${nonce}"`);
+    if (!stamped || !phone) return stamped;
+    const styleTag = `<style id="etude-phone-typo">${phoneCardCss(typeOfSrc(props.src), props.questionOnly)}</style>`;
+    return stamped.includes("</head>")
+      ? stamped.replace("</head>", () => `${styleTag}</head>`)
+      : `${styleTag}${stamped}`;
+  }, [source, nonce, phone, props.src, props.questionOnly]);
 
   // A theme change (or a live preview in Settings) restyles cards already on screen.
   const scheme = useScheme();
+  const questionOnly = props.questionOnly === true;
   useEffect(() => {
-    const onTheme = () => post({ type: "theme", theme: theme() });
+    const onTheme = () => post({ type: "theme", theme: theme(phone, typeOfSrc(latest.current.src), questionOnly) });
     window.addEventListener(THEME_EVENT, onTheme);
     return () => window.removeEventListener(THEME_EVENT, onTheme);
-  }, [post]);
+  }, [post, phone, questionOnly]);
   useEffect(() => {
     const onLocale = () => {
       const i18n = cardStrings();
@@ -548,13 +755,22 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
   // Media files from another device arrived: the card asks again for the images and sounds it lacked. While
   // files are on their way, a missing image shows that instead of a broken one.
   useEffect(() => {
-    const onMedia = () => post({ type: "media" });
+    const onMedia = () => {
+      clearFrameCaches();
+      post({ type: "media" });
+    };
     const onState = () => post({ type: "media-state", pending: mediaPending() });
+    const onSync = () => {
+      localHtmlCache.clear();
+      localHtmlSync.clear();
+    };
     window.addEventListener(MEDIA_EVENT, onMedia);
     window.addEventListener(MEDIA_STATE_EVENT, onState);
+    window.addEventListener(SYNC_RECEIVED_EVENT, onSync);
     return () => {
       window.removeEventListener(MEDIA_EVENT, onMedia);
       window.removeEventListener(MEDIA_STATE_EVENT, onState);
+      window.removeEventListener(SYNC_RECEIVED_EVENT, onSync);
     };
   }, [post]);
 

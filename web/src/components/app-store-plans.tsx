@@ -20,7 +20,7 @@ export const TERMS_URL = "https://etude.study/terms";
 export const PRIVACY_URL = "https://etude.study/privacy";
 
 /** Primary pill button for Sync plans and credit packs. */
-export const BRAND_BUTTON = "rounded-full bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.98]";
+export const BRAND_BUTTON = "rounded-full bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[.98]";
 
 /** One Sync tier as the plans page shows it; prices come from the store. */
 export interface PlanTier { id: SyncTier; name: string; quotaLabel: string; monthlyCredits: number }

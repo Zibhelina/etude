@@ -614,6 +614,21 @@ export function useNoteActions(
   const menuItemsRef = useRef(menuItems);
   menuItemsRef.current = menuItems;
   const stableMenuItems = useCallback((n: NoteSummary) => menuItemsRef.current(n), []);
+  // The phone's sheets call the latest of these from callbacks that outlive a render.
+  const phoneRef = useRef({ archive, askDelete, place, rename });
+  phoneRef.current = { archive, askDelete, place, rename };
+  const phoneActions = useMemo(() => ({
+    archive: (n: NoteSummary) => void phoneRef.current.archive(n).catch((e) => toast.error((e as Error).message)),
+    askDelete: (nid: string) => phoneRef.current.askDelete([nid]),
+    move: async (nid: string, parentId: string | null) => {
+      try {
+        await phoneRef.current.place([{ id: nid, parentId }]);
+      } catch (e) {
+        toast.error((e as Error).message);
+      }
+    },
+    rename: async (nid: string, title: string) => phoneRef.current.rename.done(nid, title),
+  }), []);
   // A page made from the start page opens in its tab; Ctrl/⌘ makes a new tab.
   const createFromStart = async (pane: string, title: string, nt: boolean) => {
     try {
@@ -631,5 +646,6 @@ export function useNoteActions(
     add, addFolder, addTutorial, rename, setKind, setPinned, createFromStart, sel, stableMenuItems,
     place, selected: () => pickedRef.current(), trashAsk, setTrashAsk, trashNow, deleteAsk, setDeleteAsk,
     deleteNow, syncAsk, setSyncAsk, tutorialAsk, setTutorialAsk, newDatabaseIn, setNewDatabaseIn, newFileIn, setNewFileIn,
+    phoneActions,
   };
 }

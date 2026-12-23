@@ -1,6 +1,7 @@
 // Route chunks and hover/focus preloaders share the same import. Home and Library stay eager.
 import { createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 
+import { isPhone } from "./device";
 import { recoverStalePage } from "./live-reload";
 import { t } from "./i18n";
 
@@ -74,6 +75,7 @@ const loadEmbedStudy = memoLoad(() => import("@/pages/embed"));
 const loadMorePage = memoLoad(() => import("@/pages/more"));
 const loadPluginScreenPage = memoLoad(() => import("@/pages/plugin-screen"));
 const loadNoteGraph = memoLoad(() => import("@/components/note-graph"));
+const loadPhoneAsk = memoLoad(() => import("@/components/phone-ask"));
 const loadAgentPanel = memoLoad(() => import("@/components/agent-panel"));
 const loadMinimiChat = memoLoad(() => import("@/components/minimi-chat"));
 
@@ -94,12 +96,28 @@ export const LazyEmbedStudy = lazyNamed(loadEmbedStudy, "EmbedStudy");
 export const LazyMorePage = lazyNamed(loadMorePage, "MorePage");
 export const LazyPluginScreenPage = lazyNamed(loadPluginScreenPage, "PluginScreenPage");
 export const LazyNoteGraphHost = lazyNamed(loadNoteGraph, "NoteGraphHost");
+export const LazyPhoneAskPage = lazyNamed(loadPhoneAsk, "PhoneAskPage");
 export const LazyAgentPanel = lazyNamed(loadAgentPanel, "AgentPanel");
 export const LazyDockHost = lazyNamed(loadAgentPanel, "DockHost");
 export const LazyMinimiChat = lazyNamed(loadMinimiChat, "MinimiChat");
 
+// Phone shell: kept out of the desktop/web boot graph, but warmed on phones before the first
+// render so Home, Decks, and the drawer commit as soon as the collection is ready.
+const loadPhoneHome = memoLoad(() => import("@/components/phone-home"));
+const loadPhoneDrawer = memoLoad(() => import("@/components/phone-drawer"));
+const loadPhoneDecks = memoLoad(() => import("@/components/phone-decks"));
+export const LazyPhoneHome = lazyNamed(loadPhoneHome, "PhoneHome");
+export const LazyPhoneDrawerHost = lazyNamed(loadPhoneDrawer, "PhoneDrawerHost");
+export const LazyPhoneDecks = lazyNamed(loadPhoneDecks, "PhoneDecks");
+
 function warm(load: () => Promise<unknown>): void {
   void load().catch(() => {});
+}
+
+if (isPhone()) {
+  warm(loadPhoneHome);
+  warm(loadPhoneDrawer);
+  warm(loadPhoneDecks);
 }
 
 export function preloadAgentPanel(): void {
@@ -117,6 +135,10 @@ export function preloadNoteGraph(): void {
 
 export function preloadRoute(path: string): void {
   const clean = path.split(/[?#]/, 1)[0] || "/";
+  if (clean === "/ask") {
+    warm(loadPhoneAsk);
+    return;
+  }
   if (clean === "/notes") {
     warm(loadNotesPage);
     return;

@@ -1,0 +1,260 @@
+// Phone navigation state: the More hub catalog, last Notebook route memory, and cross-surface
+// events (opening the full-screen blur drawer or jumping directly into a specific Ask conversation).
+export const PHONE_DRAWER_EVENT = "etude:phone-drawer";
+export const PHONE_ASK_EVENT = "etude:phone-ask";
+export const PHONE_ASK_POPUP_EVENT = "etude:phone-ask-popup";
+export const PHONE_CHAT_STATE_EVENT = "etude:phone-chat-state";
+export const LAST_NOTES_KEY = "etude.phone.lastNotes";
+
+export interface PhoneAskPopupDetail {
+  open: boolean;
+  prefill?: string;
+}
+
+export function openPhoneAskPopup(prefill?: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent<PhoneAskPopupDetail>(PHONE_ASK_POPUP_EVENT, { detail: { open: true, prefill } }));
+}
+
+export type HubId =
+  | "study"
+  | "browse"
+  | "stats"
+  | "agenda"
+  | "types"
+  | "market"
+  | "settings"
+  | "archive";
+
+export interface HubItem {
+  id: HubId;
+  /** i18n keys: the destination name and its one-line description. */
+  labelKey: string;
+  subKey: string;
+  to: string;
+  match: (path: string) => boolean;
+  /** Keywords matched by the More hub quick search. */
+  keywords: string;
+}
+
+export const HUB_ITEMS: HubItem[] = [
+  {
+    id: "study",
+    labelKey: "decks.common.practice",
+    subKey: "shell.more.practiceSub",
+    to: "/study",
+    match: (p) => p === "/study" || p === "/watch",
+    keywords: "study review cards practice session",
+  },
+  {
+    id: "browse",
+    labelKey: "shell.nav.browse",
+    subKey: "shell.more.browseSub",
+    to: "/browse",
+    match: (p) => p === "/browse",
+    keywords: "browse cards search filter edit",
+  },
+  {
+    id: "stats",
+    labelKey: "shell.nav.stats",
+    subKey: "shell.more.statsSub",
+    to: "/stats",
+    match: (p) => p === "/stats",
+    keywords: "stats statistics progress heatmap streak retention",
+  },
+  {
+    id: "agenda",
+    labelKey: "shell.nav.agenda",
+    subKey: "shell.more.agendaSub",
+    to: "/agenda",
+    match: (p) => p === "/agenda",
+    keywords: "agenda schedule calendar exams deadlines due",
+  },
+  {
+    id: "types",
+    labelKey: "shell.nav.cardTypes",
+    subKey: "shell.more.typesSub",
+    to: "/types",
+    match: (p) => p.startsWith("/types"),
+    keywords: "types templates code html custom cards",
+  },
+  {
+    id: "market",
+    labelKey: "shell.nav.market",
+    subKey: "shell.more.marketSub",
+    to: "/market",
+    match: (p) => p === "/market",
+    keywords: "market store decks themes plugins community",
+  },
+  {
+    id: "settings",
+    labelKey: "shell.nav.settings",
+    subKey: "shell.more.settingsSub",
+    to: "/settings",
+    match: (p) => p === "/settings",
+    keywords: "settings customize appearance theme accent ai sync account",
+  },
+  {
+    id: "archive",
+    labelKey: "shell.nav.archive",
+    subKey: "shell.more.archiveSub",
+    to: "/archive",
+    match: (p) => p === "/archive",
+    keywords: "archive archived hidden decks",
+  },
+];
+
+export type PhoneDrawerMode = "search" | "history";
+export type PhoneDrawerDetail = boolean | { open: boolean; mode?: PhoneDrawerMode };
+
+/** Root hub routes that host the Split Floating Liquid Glass Dock (no hamburger chrome). */
+export const PHONE_DOCK_HUBS = ["/start", "/", "/notes", "/more"] as const;
+
+export function isPhoneDockVisible(path: string, params?: URLSearchParams): boolean {
+  if (path === "/start" || path === "/" || path === "/more") return true;
+  if (path === "/notes") return !(params && params.get("id"));
+  return false;
+}
+
+/** Top-level phone screens (legacy helper kept for callers). */
+const TOP_PATHS = new Set(["/start", "/", "/notes", "/ask", "/more", "/stats", "/browse", "/agenda", "/calendar", "/market", "/types", "/settings", "/archive"]);
+
+export function isPhoneTopPath(path: string): boolean {
+  return TOP_PATHS.has(path) || path === "/types";
+}
+
+export function openPhoneDrawer(mode?: PhoneDrawerMode) {
+  window.dispatchEvent(new CustomEvent<PhoneDrawerDetail>(PHONE_DRAWER_EVENT, { detail: mode ? { open: true, mode } : { open: true } }));
+}
+
+export function closePhoneDrawer() {
+  window.dispatchEvent(new CustomEvent<PhoneDrawerDetail>(PHONE_DRAWER_EVENT, { detail: false }));
+}
+
+/** Tracks which root hub pushed `/ask` so `/ask`'s Back chevron returns cleanly (default `/start`). */
+let phoneAskCaller = "/start";
+
+export function recordPhoneAskCaller(path: string) {
+  if (path === "/start" || path === "/" || path === "/notes" || path === "/more") {
+    phoneAskCaller = path;
+  }
+}
+
+export function getPhoneAskCaller(): string {
+  return phoneAskCaller;
+}
+
+/** Pending conversation id requested before /ask mounted. */
+let pendingPhoneConv: { conv: string | null; fresh?: boolean } | null = null;
+
+export function takePendingPhoneChat(): { conv: string | null; fresh?: boolean } | null {
+  const v = pendingPhoneConv;
+  pendingPhoneConv = null;
+  return v;
+}
+
+export function openPhoneChat(conv: string | null, opts?: { fresh?: boolean }) {
+  pendingPhoneConv = { conv, fresh: opts?.fresh };
+  setActivePhoneConvId(conv);
+  window.dispatchEvent(new CustomEvent(PHONE_ASK_EVENT, { detail: { conv, fresh: opts?.fresh } }));
+}
+
+export function peekPendingPhoneChat(): { conv: string | null; fresh?: boolean } | null {
+  return pendingPhoneConv;
+}
+
+/** Live active & locally running conversation tracking for the phone drawer (instant highlight + spinners). */
+let activePhoneConvId: string | null | undefined = undefined;
+const localRunningConvs = new Set<string>();
+
+export function getActivePhoneConvId(): string | null {
+  if (activePhoneConvId !== undefined) return activePhoneConvId;
+  try {
+    return localStorage.getItem("etude.agent.conversation");
+  } catch {
+    return null;
+  }
+}
+
+export function setActivePhoneConvId(id: string | null) {
+  if (activePhoneConvId === id) return;
+  activePhoneConvId = id;
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(PHONE_CHAT_STATE_EVENT));
+}
+
+export function setLocalRunningConv(id: string | null, running: boolean) {
+  if (!id) return;
+  const had = localRunningConvs.has(id);
+  if (running === had) return;
+  if (running) localRunningConvs.add(id);
+  else localRunningConvs.delete(id);
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(PHONE_CHAT_STATE_EVENT));
+}
+
+export function getLocalRunningConvs(): string[] {
+  return [...localRunningConvs];
+}
+
+/** Records a tapped tile/row's viewport center so the next phone screen zooms smoothly out of it. */
+let pendingOrigin: { x: number; y: number; at: number } | null = null;
+
+export function setPhoneTransitionOrigin(el: HTMLElement | null) {
+  if (!el || typeof window === "undefined") return;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const x = Math.round(((r.left + r.width / 2) / Math.max(1, window.innerWidth)) * 100);
+  const y = Math.round(((r.top + r.height / 2) / Math.max(1, window.innerHeight)) * 100);
+  pendingOrigin = { x: Math.min(90, Math.max(10, x)), y: Math.min(90, Math.max(10, y)), at: performance.now() };
+}
+
+export function takePhoneTransitionOrigin(): { x: number; y: number } | null {
+  const o = pendingOrigin;
+  pendingOrigin = null;
+  if (!o || performance.now() - o.at > 600) return null;
+  return { x: o.x, y: o.y };
+}
+
+/** Directional iOS push / pop hint consumed by the next phone screen or subview transition. */
+export type PhoneNavDir = "push" | "pop";
+let pendingNavDir: { dir: PhoneNavDir; at: number } | null = null;
+
+export function setPhoneNavDir(dir: PhoneNavDir) {
+  pendingNavDir = { dir, at: performance.now() };
+}
+
+export function takePhoneNavDir(): PhoneNavDir | null {
+  const d = pendingNavDir;
+  pendingNavDir = null;
+  if (!d || performance.now() - d.at > 700) return null;
+  return d.dir;
+}
+
+/** Tracks which hub pushed a sub-screen so its top-left glass button renders a 1-tap Back chevron. */
+const SUB_SCREEN_PATHS = new Set(["/study", "/watch", "/browse", "/stats", "/agenda", "/calendar", "/types", "/market", "/settings", "/archive"]);
+let phoneReturnTarget: string | null = null;
+
+export function markOpenedFromMore() {
+  phoneReturnTarget = "/more";
+}
+
+export function markOpenedFromHub(hub: string) {
+  phoneReturnTarget = hub;
+}
+
+export function clearOpenedFromMore() {
+  phoneReturnTarget = null;
+}
+
+export function clearPhoneReturnTarget() {
+  phoneReturnTarget = null;
+}
+
+export function getPhoneReturnTarget(path: string): string | null {
+  if (!phoneReturnTarget) return null;
+  if (SUB_SCREEN_PATHS.has(path) || path.startsWith("/types/")) return phoneReturnTarget;
+  return null;
+}
+
+export function isOpenedFromMore(path: string): boolean {
+  return getPhoneReturnTarget(path) === "/more";
+}

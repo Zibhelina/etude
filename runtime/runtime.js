@@ -23,7 +23,12 @@ const send = (type, data = {}) => parent.postMessage({ etude: 1, type, ...data }
 
 const MATH = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<![\\$\w])\$(?!\s)(?:\\.|[^$\n\\])+?(?<!\s)\$(?!\d))/g;
 
+function ensureKatexFonts() {
+  globalThis.__etudeEnsureKatexFonts?.().catch(() => {});
+}
+
 function renderMath(src, display) {
+  ensureKatexFonts();
   try {
     const html = katex.renderToString(src, { displayMode: display, throwOnError: false, strict: "ignore", output: "html" });
     // Keep the TeX source for dock/sticky prompts while stripping cloze blank markers so cloze/card.js won't corrupt the attribute.
@@ -200,6 +205,7 @@ function createApi(init, assets = { type: "", files: {} }) {
     },
     /** A markdown editor with live preview (math, code, formatting) in `el`, like Obsidian's. */
     async markdownEditor(el, opts = {}) {
+      ensureKatexFonts();
       return (await kit()).createMarkdownEditor(el, { katex, ...opts });
     },
     /** Plays a sound (a URL, e.g. from `etude.asset()`), stopping the one played before: `{ stop(), finished }`. */
@@ -486,7 +492,8 @@ function applyTheme(theme) {
   const css = Object.entries(theme.vars ?? {})
     .map(([k, v]) => `${k}: ${v};`)
     .join(" ");
-  document.getElementById("etude-theme").textContent = `:root { ${css} color-scheme: ${theme.scheme ?? "dark"}; }`;
+  const extra = typeof theme.extraCss === "string" && theme.extraCss ? `\n${theme.extraCss}` : "";
+  document.getElementById("etude-theme").textContent = `:root { ${css} color-scheme: ${theme.scheme ?? "dark"}; }${extra}`;
 }
 
 // --etude-screen-height: the screen height the card can fill, or unset when the page scrolls.

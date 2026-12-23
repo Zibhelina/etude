@@ -11,18 +11,22 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Mark } from "@/components/phone-shell";
 import { api, type DeckNode, type InstalledCourseInfo, type LibraryStats, type Stats } from "@/lib/api";
+import { SYNC_RECEIVED_EVENT } from "@/lib/sync";
+import { haptic } from "@/lib/haptics";
 import { pickImportFiles } from "@/components/anki-import-button";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { studyRemainingCounts } from "@/lib/study-counts";
 
 /** The decks, courses and today's numbers, reloaded when the window comes back into focus (deduplicated). */
-export function useLibrary() {
+export function useLibrary({ inlineError = false }: { inlineError?: boolean } = {}) {
   const [decks, setDecks] = useState<DeckNode[] | null>(null);
   const [courses, setCourses] = useState<InstalledCourseInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | Stats | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const inflightRef = useRef<Promise<unknown> | null>(null);
   const lastFetchedAtRef = useRef(0);
+  const loadedRef = useRef(false);
 
   const fetchLibrary = useCallback(() => {
     if (inflightRef.current) return inflightRef.current;
@@ -37,14 +41,20 @@ export function useLibrary() {
     ])
       .then(() => {
         lastFetchedAtRef.current = Date.now();
+        loadedRef.current = true;
+        setError(null);
       })
-      .catch((e) => toast.error((e as Error).message))
+      .catch((e) => {
+        setError((e as Error).message);
+        // The phone shows a first load that failed in the page itself.
+        if (!inlineError || loadedRef.current) toast.error((e as Error).message);
+      })
       .finally(() => {
         if (inflightRef.current === p) inflightRef.current = null;
       });
     inflightRef.current = p;
     return p;
-  }, []);
+  }, [inlineError]);
 
   useEffect(() => {
     void fetchLibrary();
@@ -52,12 +62,17 @@ export function useLibrary() {
       if (Date.now() - lastFetchedAtRef.current < 5_000) return;
       void fetchLibrary();
     };
+    const onSync = () => void fetchLibrary();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    window.addEventListener(SYNC_RECEIVED_EVENT, onSync);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener(SYNC_RECEIVED_EVENT, onSync);
+    };
   }, [fetchLibrary]);
   // Every mutation (including moves and imports) needs a read started after it finished.
   const reload = useCallback(() => inflightRef.current ? inflightRef.current.then(fetchLibrary) : fetchLibrary(), [fetchLibrary]);
-  return { decks, courses, stats, reload, afterSave: reload };
+  return { decks, courses, stats, error, reload, afterSave: reload };
 }
 
 /** The date over the title, like "Thursday, Nov 5". */
@@ -149,7 +164,17 @@ export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; o
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const create = async () => {
+
+  useEffect(() => {
+    if (!open) {
+      setName("");
+      setError("");
+      setBusy(false);
+    }
+  }, [open]);
+
+  const create = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (busy || !name.trim()) return;
     const parts = name.split("::").map((part) => part.trim());
     if (parts.some((part) => !part)) return setError(tr("deckEntry.invalidName"));
@@ -161,17 +186,20 @@ export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; o
       if (archivedPath(path, existing)) return setError(tr("deckEntry.archived"));
       if (existing.some((d) => samePath(d.name, path))) return setError(tr("deckEntry.exists"));
       const created = await api.createDeck(path, true);
+      haptic("success");
       onOpenChange(false);
       setName("");
       setError("");
       onDone();
       navigate(`/deck?name=${encodeURIComponent(created.name)}`);
     } catch (e) {
+      haptic("error");
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+
   return (
     <Dialog open={open} onOpenChange={(next) => {
       if (busy) return;
@@ -179,16 +207,27 @@ export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; o
       onOpenChange(next);
     }}>
       <DialogContent aria-describedby={undefined}>
-        <DialogHeader><DialogTitle>{tr("decks.common.newDeck")}</DialogTitle></DialogHeader>
-        <label className="grid gap-2 text-sm font-medium">
-          {tr("decks.newDialog.namePlaceholder")}
-          <Field autoFocus value={name} disabled={busy} aria-invalid={!!error} onChange={(e) => { setName(e.target.value); setError(""); }}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.repeat) void create(); }} />
-        </label>
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <DialogFooter>
-          <Action onClick={create} disabled={busy || !name.trim()}>{tr("decks.common.create")}</Action>
-        </DialogFooter>
+        <form onSubmit={create} className="grid gap-4">
+          <DialogHeader><DialogTitle>{tr("decks.common.newDeck")}</DialogTitle></DialogHeader>
+          <label className="grid gap-2 text-sm font-medium">
+            {tr("decks.newDialog.namePlaceholder")}
+            <Field
+              autoFocus
+              value={name}
+              disabled={busy}
+              aria-invalid={!!error}
+              enterKeyHint="done"
+              onChange={(e) => { setName(e.target.value); setError(""); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.repeat) { e.preventDefault(); void create(); } }}
+            />
+          </label>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <DialogFooter>
+            <Action type="submit" disabled={busy || !name.trim()}>
+              {busy ? tr("decks.common.loading") : tr("decks.common.create")}
+            </Action>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

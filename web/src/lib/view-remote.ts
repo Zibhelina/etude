@@ -129,7 +129,7 @@ async function run(c: ViewCommand & { seq: number }) {
   scheduleReport(100);
 }
 
-/** Starts listening, once, for the life of the app. */
+/** Starts listening, once, for the life of the app. Skipped in serverless/mobile mode where there is no CLI `etude view`. */
 export function startViewRemote() {
   if (started || typeof window === "undefined" || isLocal()) return;
   started = true;

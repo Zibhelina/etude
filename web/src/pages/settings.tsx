@@ -2,13 +2,14 @@ import { Action, ChoiceContent, ChoiceTrigger, SearchField, PageTitle } from "@/
 import { currentLocale, fmtHour, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Shield } from "lucide-react";
+import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, SearchX, Shield, Volume2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Select, SelectItem, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { StepsInput } from "@/components/deck-steps-input";
 import "./settings.css";
 import { ProfileHeader } from "@/components/profile-header";
+import { MyAvatar } from "@/components/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, peekSettings } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
@@ -30,14 +31,18 @@ import { ActivitySection, HiddenAuthorsSection, PrivacySection } from "@/compone
 import { PluginsSection } from "@/components/settings-plugins";
 import { canShowPurchases, desktopApp, isNativeApp } from "@/lib/platform";
 import { isPhone, usePhone } from "@/lib/device";
-import { useLocation, ReplaceRouteContext } from "@/lib/router";
+import { navigate, useLocation, ReplaceRouteContext } from "@/lib/router";
 import { account, openMail, peekAccountStatus, type AccountStatus } from "@/lib/account";
 import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
 import { openFeedback } from "@/components/feedback-dialog";
-import { currentTheme, THEME_EVENT } from "@/lib/theme";
+import { currentTheme, THEME_EVENT, useAccent } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
-import { BigSwitch, Block, Card, Disclosure, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
+import { phoneThemeLabel } from "@/components/settings-theme-preview";
+import { BigSwitch, Block, Card, Disclosure, Group, NumberField, PhoneRow, REVEAL_EVENT, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
 import { draftOf, matchPreset, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
+import { PhoneAskButton, PhoneMenuButton } from "@/components/phone-shell";
+import { playSound, setSounds, useSounds } from "@/lib/sounds";
+import { haptic } from "@/lib/haptics";
 
 // Desktop shows every section on one scrolling page with a table of contents; iPad (or a narrow window) shows
 // a section list beside one section; a phone shows the list, and a tap opens the section on its own page.
@@ -65,7 +70,7 @@ const groupIndex = (id: GroupId) => GROUPS.findIndex((g) => g.id === id);
 const DEFERRED_HEIGHT: Partial<Record<GroupId, string>> = { appearance: "160rem", ai: "90rem", keys: "155rem" };
 
 /** Deep links to controls inside a section. */
-const ANCHOR_GROUP: Record<string, GroupId> = { profile: "account", sync: "account", navigation: "appearance", "ai-agents": "ai", cleanup: "data", desktop: "about" };
+const ANCHOR_GROUP: Record<string, GroupId> = { profile: "account", sync: "account", account: "account", navigation: "appearance", "ai-agents": "ai", "ai-remote-host": "ai", cleanup: "data", desktop: "about" };
 
 /** What search knows: [section, row title as shown, extra words]. A row inside a fold names the fold. */
 const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
@@ -105,6 +110,7 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "ai", label: "API keys", words: "key token openrouter openai" },
   { g: "ai", label: "ChatGPT plan", words: "chatgpt plus pro sign in" },
   { g: "ai", label: "Feedback", words: "feedback automatically language explanation" },
+  { g: "ai", label: "Remote agent host", words: "remote agent host server tailscale connect token external harness ask" },
   { g: "ai", label: "Agents", words: "ask etude agents profiles tutor personality avatar body picture brain model reasoning effort default switch hermes gemini claude code codex acp external command" },
   { g: "ai", label: "Providers", words: "ask agents chatgpt openrouter key custom endpoint sign in" },
   { g: "ai", label: "Test", words: "test try check grading works" },
@@ -114,6 +120,7 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "appearance", label: "Customize navigation", words: "compact menu sidebar workspace layout home more" },
   { g: "appearance", label: "Theme", words: "theme dark light mode system night snow paper midnight colour color" },
   { g: "appearance", label: "Accent color", words: "accent color colour highlight primary button tint brand" },
+  { g: "appearance", label: "Deck header style", words: "deck header artwork cover poster full bleed aura phone" },
   { g: "appearance", label: "Sounds", words: "sound audio pop chime todo to-do tick check mute quiet" },
   { g: "appearance", label: "Reduce motion", words: "reduce motion animations transitions flips accessibility system" },
   { g: "appearance", label: "Language", words: "language idioma locale translation english portuguese spanish french german japanese korean chinese auto" },
@@ -187,6 +194,7 @@ const SEARCH_LABEL_KEYS: Record<string, string> = {
   "Vision model": "settings.search.0a15fd3848",
   "Theme": "settings.search.efb52e7172",
   "Accent color": "settings.search.baeefbad50",
+  "Deck header style": "settings.phone.deckHeader.title",
   "Sounds": "settings.search.6f305c4b18",
   "Reduce motion": "settings.appearance.reduceMotion.title",
   "Language": "settings.search.a4fe65264e",
@@ -215,18 +223,22 @@ const SEARCH_LABEL_KEYS: Record<string, string> = {
 };
 const searchLabel = (label: string) => SEARCH_LABEL_KEYS[label] ? tr(SEARCH_LABEL_KEYS[label]) : label;
 
-function searchHits(q: string) {
+/** What a phone doesn't have: the desktop keyboard shortcuts and sidebar, interface zoom and the plugin host. */
+const PHONE_HIDDEN_GROUPS = new Set<GroupId>(["keys", "plugins"]);
+const PHONE_HIDDEN_ROWS = new Set(["Vim keys", "Notes files", "Anywhere", "Customize navigation", "Zoom"]);
+
+function searchHits(q: string, limit = 8) {
   const w = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   if (!w.length) return [];
   return INDEX.filter((e) => desktopApp() || !["The etude command", "Use with an AI agent", "Logs"].includes(e.label))
-    .filter((e) => !isPhone() || !["Vim keys", "Notes files", "Anywhere", "Customize navigation"].includes(e.label))
+    .filter((e) => (isPhone() ? !PHONE_HIDDEN_GROUPS.has(e.g) && !PHONE_HIDDEN_ROWS.has(e.label) : e.label !== "Deck header style"))
     .filter((e) => !isNativeApp() || e.g !== "plugins")
     .filter((e) => canShowPurchases() || e.label !== "Selling decks")
     .filter((e) => {
       const t = `${e.label} ${searchLabel(e.label)} ${e.words} ${ALL_GROUPS.find((group) => group.id === e.g)?.label ?? ""} ${groupLabel(e.g)}`.toLowerCase();
       return w.every((v) => t.includes(v));
     })
-    .slice(0, 8);
+    .slice(0, limit);
 }
 type Hit = (typeof INDEX)[number];
 
@@ -289,7 +301,7 @@ function findRow(page: HTMLElement | null, g: GroupId, label: string): Element |
   if (!root) return null;
   if (g === "appearance" && label === searchLabel("Customize navigation")) return root.querySelector("#navigation") ?? root;
   const want = label.toLowerCase();
-  const titles = [...root.querySelectorAll("[data-settings-title], [data-settings-section]")];
+  const titles = [...root.querySelectorAll(`[data-settings-title], [data-settings-section]${isPhone() ? ", h3" : ""}`)];
   return (
     titles.find((t) => (t.getAttribute("aria-label") ?? t.textContent ?? "").trim().toLowerCase() === want) ??
     titles.find((t) => (t.getAttribute("aria-label") ?? t.textContent ?? "").trim().toLowerCase().startsWith(want)) ??
@@ -318,9 +330,10 @@ export function SettingsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [acct, setAcct] = useState<AccountStatus | null>(() => peekAccountStatus());
   const [theme, setTheme] = useState(() => currentTheme());
-  const themeName = themeLabel(theme, tr);
+
   const rootRef = useRef<HTMLDivElement>(null);
   const mode = useMode(rootRef);
+  const themeName = mode === "phone" ? phoneThemeLabel(theme, tr) : themeLabel(theme, tr);
   const { hash, params } = useLocation();
   const replaceInPane = useContext(ReplaceRouteContext);
   const initial = safeDecodeURIComponent(hash.slice(1));
@@ -330,6 +343,7 @@ export function SettingsPage() {
   const directAccount = initialGroup === "account" && (replaceInPane ? localJump.current !== "account" : history.state?.settings !== "account");
   // The section shown in split and phone mode (null on a phone: the list), and the one under the TOC on desktop.
   const [active, setActive] = useState<GroupId | null>(initialGroup);
+  const [phoneNavDir, setPhoneNavDir] = useState<"push" | "pop" | null>(null);
   const [spy, setSpy] = useState<GroupId>(initialGroup ?? "study");
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -438,6 +452,7 @@ export function SettingsPage() {
       const id = safeDecodeURIComponent(location.hash.slice(1));
       const g = isGroup(id) ? id : Object.hasOwn(ANCHOR_GROUP, id) ? ANCHOR_GROUP[id] : null;
       localJump.current = null;
+      if (mode === "phone") setPhoneNavDir(g ? "push" : "pop");
       setActive((cur) => (mode === "phone" ? g : g ?? cur));
     };
     window.addEventListener("popstate", h);
@@ -451,6 +466,7 @@ export function SettingsPage() {
     pushed.current = true;
   };
   const backToList = () => {
+    setPhoneNavDir("pop");
     if (replaceInPane) {
       replaceInPane(`/settings${params.size ? `?${params}` : ""}`);
       setActive(null);
@@ -507,6 +523,7 @@ export function SettingsPage() {
       rootRef.current?.querySelector(`[data-group="${g}"]`)?.scrollIntoView({ block: "start" });
       return;
     }
+    if (mode === "phone") setPhoneNavDir("push");
     setActive(g);
     setSpy(g);
     window.scrollTo(0, 0);
@@ -534,6 +551,7 @@ export function SettingsPage() {
       requestAnimationFrame(() => land(findRow(rootRef.current, h.g, searchLabel(h.label)), false));
       return;
     }
+    if (mode === "phone" && active !== h.g) setPhoneNavDir("push");
     pending.current = h;
     setActive(h.g);
     setSpy(h.g);
@@ -545,7 +563,13 @@ export function SettingsPage() {
     pending.current = null;
     if (h.fold) window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: h.fold }));
     const t = window.setTimeout(() => land(findRow(rootRef.current, h.g, searchLabel(h.label)), false), 60);
-    return () => window.clearTimeout(t);
+    // A fold is still opening then, and the page too short to reach a row near its end: settle once it's open.
+    const settle = h.fold && mode === "phone" ? window.setTimeout(() => land(findRow(rootRef.current, h.g, searchLabel(h.label)), false), 420) : undefined;
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(settle);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
   // Desktop: highlight the section at the top of the window in the table of contents.
@@ -607,6 +631,23 @@ export function SettingsPage() {
   const shown = dirty ? errors : {};
 
   if (!saved || !draft) {
+    if (mode === "phone") {
+      return (
+        <div ref={rootRef} data-settings-mode="phone">
+          <PhoneSettingsBar title={active ? groupLabel(active) : null} onBack={active ? backToList : undefined} folded={!!active} />
+          {loadError ? (
+            <PhoneSettingsState
+              icon={<WifiOff />}
+              title={tr("settings.phone.loadErrorTitle")}
+              text={tr("settings.page.loadError", { error: loadError })}
+              action={<Action variant="outline" onClick={load}>{tr("settings.page.try_again_d8b839")}</Action>}
+            />
+          ) : (
+            <PhoneSettingsSkeleton section={!!active} />
+          )}
+        </div>
+      );
+    }
     return (
       <div ref={rootRef} className="mx-auto w-full max-w-[1140px] px-5 pb-10 ui-page sm:px-8 lg:px-12">
         <PageTitle className="mb-6">{tr("settings.page.settings_74a883")}</PageTitle>
@@ -617,7 +658,7 @@ export function SettingsPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <Skeleton className="h-6 w-80 max-w-full rounded-full" />
+            <Skeleton className="h-6 w-80 max-w-full rounded-[6px]" />
             <Skeleton className="h-80 w-full rounded-[24px]" />
             <Skeleton className="h-40 w-full rounded-[24px]" />
           </div>
@@ -633,13 +674,15 @@ export function SettingsPage() {
   const day = draft.dayStartHour;
   const dayOk = typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 23;
 
+  const openSignIn = () => goHit({ g: "account", label: "Sign in or create an account", words: "", fold: "signin" });
+
   const intro: Record<GroupId, React.ReactNode> = {
     account: null,
     study: dayOk ? rich(tr(day > 0 && day < 7 ? "settings.page.introStudyEarly" : "settings.page.introStudy", { hour: hour12(day) })) : tr("settings.page.introStudyDefault"),
     ai: gradingOff ? rich(tr("settings.page.introAiOff")) : preset ? rich(tr("settings.page.introAiPreset", { provider: tr(`settings.page.provider.${preset}`) })) : tr("settings.page.introAiCustom"),
-    appearance: rich(tr("settings.page.introAppearance", { theme: themeName })),
+    appearance: mode === "phone" ? null : rich(tr("settings.page.introAppearance", { theme: themeName })),
     plugins: tr("settings.page.introPlugins"),
-    data: tr(serverless() ? "settings.page.introDataBrowser" : "settings.page.introDataLocal"),
+    data: serverless() ? (mode === "phone" ? null : tr("settings.page.introDataBrowser")) : tr(mode === "phone" ? "settings.phone.dataIntro" : "settings.page.introDataLocal"),
     privacy: tr("settings.page.introPrivacy"),
     keys: tr("settings.page.introKeyboard"),
     about: rich(tr("settings.page.introAbout", { version: saved.version ?? "" })),
@@ -663,6 +706,11 @@ export function SettingsPage() {
       case "account":
         return (
           <SettingsPageContext.Provider value="account-sync">
+            {mode === "phone" && (
+              <div className="phone-settings-profile">
+                <ProfileHeader acct={acct} inner="max-w-xl px-5" onSignIn={openSignIn} />
+              </div>
+            )}
             <SyncSection direct={directAccount} />
           </SettingsPageContext.Provider>
         );
@@ -1015,6 +1063,44 @@ export function SettingsPage() {
       case "keys":
         return <ShortcutsSection />;
       case "about":
+        if (mode === "phone") {
+          return (
+            <>
+              <Group note={rich(tr("settings.page.contactDescription", { email: CONTACT_EMAIL }), { email: (v) => <span className="text-foreground/90">{v}</span> })}>
+                <Block>
+                  <div className="flex items-center gap-3.5">
+                    <Logo className="size-10 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <span data-settings-title className="sr-only">{tr("settings.page.etude_6ae937")}</span>
+                      <Wordmark className="text-[1.35rem] leading-none" />
+                      <div className="mt-1 text-[13px] text-muted-foreground">
+                        {rich(tr("settings.page.aboutVersion", { version: saved.version ?? tr("settings.page.unknown") }), { version: (v) => <span className="tabular text-foreground/90">{v}</span> })}
+                      </div>
+                    </div>
+                  </div>
+                  <UpdateSettingsRow />
+                </Block>
+                <PhoneRow icon={<Mail />} title={tr("settings.page.contactUs")} data={{ "data-contact": "" }} onClick={() => openMail(contactMail())} />
+              </Group>
+              <Group title={tr("feedback.settingsTitle")} note={tr("feedback.settingsDescription")}>
+                <PhoneRow icon={<Bug />} title={tr("feedback.reportBug")} onClick={() => openFeedback({ kind: "bug", screen: "settings" })} />
+                <PhoneRow icon={<Lightbulb />} title={tr("feedback.suggestIdea")} onClick={() => openFeedback({ kind: "idea", screen: "settings" })} />
+              </Group>
+              <Group title={tr("settings.phone.group.resources")}>
+                {/* The website sells Sync and paid decks, so the store apps don't link to it. */}
+                {ABOUT_LINKS.filter((l) => canShowPurchases() || l.label !== "Website").map((l) => (
+                  <PhoneRow
+                    key={l.href}
+                    icon={<l.icon />}
+                    title={l.label === "Website" ? tr("settings.page.website") : l.label === "Docs" ? tr("settings.page.docs") : l.label}
+                    href={l.href}
+                    external
+                  />
+                ))}
+              </Group>
+            </>
+          );
+        }
         return (
           <>
             <Group>
@@ -1046,7 +1132,7 @@ export function SettingsPage() {
                 <p className="text-[13px] text-muted-foreground">
                   {rich(tr("settings.page.contactDescription", { email: CONTACT_EMAIL }), { email: (v) => <span className="text-foreground/90">{v}</span> })}
                 </p>
-                {!serverless() && (
+                {!serverless() && !isNativeApp() && (
                   <p className="text-[13px] text-muted-foreground">
                     {rich(tr("settings.page.updateCommand"), { code: (v) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11.5px] text-foreground/85">{v}</code> })}
                   </p>
@@ -1082,22 +1168,32 @@ export function SettingsPage() {
     const height = defer && groupIndex(g) > through ? DEFERRED_HEIGHT[g] : undefined;
     return (
       <section key={g} data-group={g} data-deferred={height ? "" : undefined} aria-labelledby={`settings-h-${g}`} className="scroll-mt-6">
-        <H id={`settings-h-${g}`} className={headingLevel === "h2" ? "score-serif score-display text-foreground text-[1.625rem] leading-[1.15] max-lg:text-[1.5rem]" : undefined}>
+        <H
+          id={`settings-h-${g}`}
+          data-settings-heading
+          className={
+            mode === "phone"
+              ? "px-2 text-[31px] leading-[1.08] font-bold tracking-[-0.03em] text-foreground"
+              : headingLevel === "h2"
+                ? "score-serif score-display text-foreground text-[1.625rem] leading-[1.15] max-lg:text-[1.5rem]"
+                : undefined
+          }
+        >
           {groupLabel(g)}
         </H>
         {intro[g] && (
-          <p data-settings-intro className="mt-2 mb-6 max-w-[600px] text-[15px] leading-normal text-pretty text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
+          <p data-settings-intro className={cn("mt-2 mb-6 max-w-[600px] leading-normal text-pretty text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground", mode === "phone" ? "px-2 text-[15px]" : "text-[15px]")}>
             {intro[g]}
           </p>
         )}
         <SettingsPageContext.Provider value={g}>
-          <div className="flex flex-col gap-7" style={height ? { height } : undefined}>{body(g, !!height)}</div>
+          <div className={cn("flex flex-col", mode === "phone" ? "gap-6" : "gap-7")} style={height ? { height } : undefined}>{body(g, !!height)}</div>
         </SettingsPageContext.Provider>
       </section>
     );
   };
 
-  const hits = searchHits(q);
+  const hits = searchHits(q, mode === "phone" ? 40 : 8);
   const searchBox = (placeholder: string, containerClassName?: string, size?: "roomy") => (
     <SearchField
       size={size}
@@ -1146,7 +1242,7 @@ export function SettingsPage() {
   const saveBar = (
     <div
       className={cn(
-        "et-glass-popover sticky bottom-4 phone:bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 mt-10 flex items-center gap-2 rounded-full px-5 py-2.5 transition-opacity",
+        "et-glass-popover sticky bottom-4 phone:bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 mt-10 flex items-center gap-2 rounded-[var(--et-r-md)] px-5 py-2.5 transition-opacity",
         dirty ? "opacity-100" : "pointer-events-none opacity-0",
       )}
       aria-hidden={!dirty}
@@ -1162,45 +1258,26 @@ export function SettingsPage() {
     </div>
   );
 
-  const openSignIn = () => goHit({ g: "account", label: "Sign in or create an account", words: "", fold: "signin" });
-
   if (mode === "phone") {
     return (
-      <div ref={rootRef} data-settings-mode="phone">
-        {!active && <ProfileHeader acct={acct} inner="max-w-xl px-5" onSignIn={openSignIn} />}
-        <div className={cn("mx-auto w-full max-w-xl px-5 pb-6", active ? "ui-page" : "ui-page-after-cover")}>
-        {active ? (
-          <>
-            <button
-              type="button"
-              onClick={backToList}
-              className="-ml-1.5 mb-3 inline-flex h-10 items-center gap-0.5 pr-2 text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ChevronLeft className="size-5" />
-              {tr("settings.page.settings_74a883")}
-            </button>
-            {sectionView(active, "h1")}
-          </>
-        ) : (
-          <>
-            <PageTitle className="mb-4">{tr("settings.page.settings_74a883")}</PageTitle>
-            {searchBox(tr("settings.page.search_settings_255b07"), "mb-3")}
-            {q ? (
-              <div className="et-glass-popover rounded-[20px] p-1.5">{results}</div>
-            ) : (
-              <nav aria-label={tr("settings.page.sections_9bae91")} className="flex flex-col gap-[18px]">
-                <PhoneList>
-                  {GROUPS.map((g) => (
-                    <PhoneRow key={g.id} onClick={() => open(g.id)} Icon={g.icon} title={groupLabel(g.id)} sub={summary[g.id]} />
-                  ))}
-                </PhoneList>
-              </nav>
-            )}
-          </>
-        )}
-        {saveBar}
-        </div>
-      </div>
+      <PhoneSettingsView
+        rootRef={rootRef}
+        active={active}
+        navDir={phoneNavDir}
+        acct={acct}
+        signedIn={signedIn}
+        email={email}
+        summary={summary}
+        studyTrailing={dayOk ? hour12(day) : tr("settings.page.dayStartSummary")}
+        q={q}
+        hits={hits}
+        goHit={goHit}
+        search={searchBox(tr("settings.page.search_settings_255b07"), "phone-settings-search")}
+        backToList={backToList}
+        open={open}
+        sectionView={sectionView}
+        saveBar={saveBar}
+      />
     );
   }
 
@@ -1282,27 +1359,358 @@ export function SettingsPage() {
   );
 }
 
-function PhoneList({ children }: { children: React.ReactNode }) {
-  return <Card>{children}</Card>;
+function PhoneSettingsView({
+  rootRef,
+  active,
+  navDir,
+  acct,
+  signedIn,
+  email,
+  summary,
+  studyTrailing,
+  q,
+  hits,
+  goHit,
+  search,
+  backToList,
+  open,
+  sectionView,
+  saveBar,
+}: {
+  rootRef: React.RefObject<HTMLDivElement | null>;
+  active: GroupId | null;
+  navDir: "push" | "pop" | null;
+  acct: AccountStatus | null;
+  signedIn: boolean;
+  email: string | null | undefined;
+  summary: Record<GroupId, string>;
+  studyTrailing: string;
+  q: string;
+  hits: Hit[];
+  goHit(h: Hit): void;
+  search: React.ReactNode;
+  backToList(): void;
+  open(g: GroupId): void;
+  sectionView(g: GroupId, headingLevel?: "h1" | "h2"): React.ReactNode;
+  saveBar: React.ReactNode;
+}) {
+  const { t, locale, localeName } = useI18n();
+  const soundsOn = useSounds();
+  const monochrome = useAccent() === null;
+  const [folded, setFolded] = useState(false);
+
+  useEffect(() => {
+    if (active) return;
+    const update = () => {
+      const collapse = Math.min(1, Math.max(0, window.scrollY / 56));
+      rootRef.current?.style.setProperty("--phone-collapse", String(collapse));
+      setFolded(collapse >= 0.85);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [active, rootRef]);
+
+  const phoneGroups = useMemo(
+    () => new Set(GROUPS.filter((g) => !isPhone() || !PHONE_HIDDEN_GROUPS.has(g.id)).map((g) => g.id)),
+    [],
+  );
+
+  const toggleSounds = async (v: boolean) => {
+    try {
+      await setSounds(v);
+      if (v) playSound("tick");
+    } catch (e) {
+      setSounds(!v, { save: false });
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
+    }
+  };
+
+  const syncActive = signedIn && Boolean(acct?.me?.sync.active);
+  const bodyAnim = navDir === "push" ? "m-nav-push" : navDir === "pop" ? "m-nav-pop" : "";
+
+  return (
+    <div ref={rootRef} data-settings-mode="phone">
+      <PhoneSettingsBar title={active ? groupLabel(active) : null} onBack={active ? backToList : undefined} folded={!!active || folded} />
+
+      <div key={active ?? "__list"} className={bodyAnim}>
+        <div className={cn("mx-auto w-full max-w-xl px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))]", active ? "pt-[calc(5.125rem+env(safe-area-inset-top))]" : "pt-[calc(55px+env(safe-area-inset-top))]")}>
+          {active ? (
+            sectionView(active, "h1")
+          ) : (
+            <>
+              <div className="phone-collapse-title">
+                <h1 className="text-[34px] leading-[1.06] font-[640] tracking-[-0.035em] text-foreground">
+                  {tr("settings.page.settings_74a883")}
+                </h1>
+              </div>
+
+              {search}
+              {q.trim() ? (
+                <PhoneSearchResults q={q} hits={hits} goHit={goHit} />
+              ) : (
+                <>
+                  {/* Grouped inset surface card for the 52px-avatar Account row (matches 07-market-settings studio) */}
+                  <button
+                    type="button"
+                    data-phone-settings-account
+                    onClick={() => {
+                      haptic("light");
+                      open("account");
+                    }}
+                    className="phone-settings-account"
+                  >
+                    <MyAvatar
+                      size={52}
+                      initial={signedIn ? (acct?.me?.displayName || email || "").slice(0, 1).toUpperCase() : undefined}
+                      className="shrink-0 bg-[var(--phone-wash-strong)]"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate text-[18px] leading-tight font-[620] tracking-[-0.02em] text-foreground">
+                        {signedIn ? acct?.me?.displayName || tr("settings.page.account") : tr("settings.page.account")}
+                      </strong>
+                      <span className="mt-0.5 flex items-center gap-1.5 truncate text-[14px] text-[var(--phone-sub,var(--muted-foreground))]">
+                        {syncActive && (
+                          <span className="size-[7px] shrink-0 rounded-full bg-[var(--review,#5cc49a)]" aria-hidden="true" />
+                        )}
+                        <span className="truncate">
+                          {signedIn
+                            ? syncActive
+                              ? tr("settings.page.emailSyncOn", { email: email ?? "" })
+                              : email ?? ""
+                            : tr("settings.page.notSignedIn")}
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronRight className="size-[17px] shrink-0 text-[var(--phone-muted,var(--muted-foreground))]" aria-hidden="true" />
+                  </button>
+
+                  <nav aria-label={tr("settings.page.sections_9bae91")} className="flex flex-col">
+                    <PhoneSettingsSection title={t("settings.phone.group.workspace")}>
+                      {phoneGroups.has("study") && (
+                        <PhoneRow
+                          onClick={() => open("study")}
+                          icon={<Clock />}
+                          title={groupLabel("study")}
+                          value={studyTrailing}
+                        />
+                      )}
+                      {phoneGroups.has("appearance") && (
+                        <PhoneRow
+                          onClick={() => open("appearance")}
+                          icon={<Palette />}
+                          title={groupLabel("appearance")}
+                          value={
+                        monochrome ? (
+                          <span className="phone-settings-row-fit">
+                            <span>{summary.appearance}</span>
+                            <span>&nbsp;· {t("settings.phone.accent.monochrome")}</span>
+                          </span>
+                        ) : (
+                          summary.appearance
+                        )
+                      }
+                        />
+                      )}
+                      {phoneGroups.has("ai") && (
+                        <PhoneRow
+                          onClick={() => open("ai")}
+                          icon={<Logo className="text-current" />}
+                          title={groupLabel("ai")}
+                          value={summary.ai}
+                        />
+                      )}
+                    </PhoneSettingsSection>
+
+                    <PhoneSettingsSection title={t("settings.phone.group.syncData")}>
+                      <PhoneRow
+                        onClick={() => open("account")}
+                        icon={<Cloud />}
+                        title={t("settings.phone.cloudSync")}
+                        value={syncActive ? t("settings.appearance.reduceMotion.on") : t("settings.common.off")}
+                      />
+                      {phoneGroups.has("data") && (
+                        <PhoneRow
+                          onClick={() => open("data")}
+                          icon={<Database />}
+                          title={groupLabel("data")}
+                        />
+                      )}
+                    </PhoneSettingsSection>
+
+                    <PhoneSettingsSection title={t("settings.phone.group.preferences")}>
+                      <div className="phone-settings-row" data-icon="">
+                        <span className="phone-settings-row-icon"><Volume2 /></span>
+                        <label htmlFor="phone-settings-sounds" className="phone-settings-row-copy">
+                          <span className="phone-settings-row-title">{t("settings.appearance.sounds.title")}</span>
+                        </label>
+                        <BigSwitch
+                          id="phone-settings-sounds"
+                          checked={soundsOn}
+                          onCheckedChange={(v) => void toggleSounds(v)}
+                          aria-label={t("settings.appearance.sounds.title")}
+                        />
+                      </div>
+                      {phoneGroups.has("appearance") && (
+                        <PhoneRow
+                          onClick={() => open("appearance")}
+                          icon={<Globe />}
+                          title={t("settings.language.title")}
+                          value={localeName(locale)}
+                        />
+                      )}
+                    </PhoneSettingsSection>
+
+                    <PhoneSettingsSection title={t("settings.phone.group.app")}>
+                      {phoneGroups.has("privacy") && (
+                        <PhoneRow
+                          onClick={() => open("privacy")}
+                          icon={<Shield />}
+                          title={groupLabel("privacy")}
+                        />
+                      )}
+                      {phoneGroups.has("about") && (
+                        <PhoneRow
+                          onClick={() => open("about")}
+                          icon={<Info />}
+                          title={groupLabel("about")}
+                          value={summary.about}
+                        />
+                      )}
+                    </PhoneSettingsSection>
+                  </nav>
+                </>
+              )}
+            </>
+          )}
+          {saveBar}
+        </div>
+      </div>
+    </div>
+  );
 }
 
-function PhoneRow({ title, sub, Icon, icon, onClick }: { title: string; sub: string; Icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>; icon?: React.ReactNode; onClick(): void }) {
+function PhoneSettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="settings-block relative flex min-h-[66px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-accent"
+    <div className="phone-settings-group">
+      <h2>{title}</h2>
+      <Card>{children}</Card>
+    </div>
+  );
+}
+
+/** The top bar every phone Settings screen shares: menu (or ‹ Settings) on the left, the centred title, Ask on the right. */
+function PhoneSettingsBar({ title, onBack, folded }: { title: string | null; onBack?: () => void; folded: boolean }) {
+  return (
+    <div
+      data-collapse-driven={onBack ? undefined : "true"}
+      data-folded={folded ? "true" : "false"}
+      className="phone-settings-bar fixed inset-x-0 top-0 z-20 flex h-[calc(3.75rem+env(safe-area-inset-top))] items-end"
     >
-      {icon ?? (Icon && (
-        <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
-          <Icon className="size-[19px]" strokeWidth={1.85} />
+      <div className="relative z-10 flex h-[3.75rem] w-full items-center justify-between gap-2 px-4">
+        <div className="shrink-0">
+          {onBack ? (
+            <button
+              type="button"
+              data-phone-back=""
+              aria-label={tr("settings.phone.back")}
+              onClick={() => {
+                haptic("light");
+                onBack();
+              }}
+              className="-ml-2 inline-flex min-h-[44px] items-center gap-0.5 rounded-[12px] pr-2.5 pl-0.5 text-[16px] font-[520] text-[var(--phone-sub,var(--muted-foreground))] transition-colors active:bg-[var(--phone-wash)] active:text-foreground"
+            >
+              <ChevronLeft className="size-[21px] shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>{tr("settings.page.settings_74a883")}</span>
+            </button>
+          ) : (
+            <PhoneMenuButton className="-ml-2" />
+          )}
+        </div>
+        <span
+          key={title ?? "__root"}
+          aria-hidden={!folded}
+          className={cn(
+            "pointer-events-none absolute inset-y-0 left-1/2 max-w-[46%] -translate-x-1/2 truncate text-[17px] leading-[3.75rem] font-[620] tracking-[-0.018em] text-foreground",
+            !onBack && "phone-collapse-nav-title",
+          )}
+        >
+          {title ?? tr("settings.page.settings_74a883")}
         </span>
+        <PhoneAskButton />
+      </div>
+    </div>
+  );
+}
+
+/** Live results for the phone search: matching rows, grouped under the section they live in. */
+function PhoneSearchResults({ q, hits, goHit }: { q: string; hits: Hit[]; goHit(h: Hit): void }) {
+  if (!hits.length) {
+    return (
+      <div data-settings-results>
+        <PhoneSettingsState icon={<SearchX />} title={tr("settings.phone.search.emptyTitle")} text={tr("settings.page.noSearchResults", { query: q.trim() })} inline />
+      </div>
+    );
+  }
+  return (
+    <nav aria-label={tr("settings.page.search_results_e978b0")} data-settings-results className="flex flex-col">
+      {GROUPS.filter((g) => hits.some((h) => h.g === g.id)).map((g) => (
+        <PhoneSettingsSection key={g.id} title={groupLabel(g.id)}>
+          {hits.filter((h) => h.g === g.id).map((h) => (
+            <PhoneRow key={h.label} icon={g.id === "ai" ? <Logo className="text-current" /> : <g.icon />} title={<Marked text={searchLabel(h.label)} q={q} />} onClick={() => goHit(h)} />
+          ))}
+        </PhoneSettingsSection>
       ))}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15.5px] font-medium text-foreground">{title}</span>
-        <span className="mt-px block truncate text-[13px] text-muted-foreground">{sub}</span>
-      </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
-    </button>
+    </nav>
+  );
+}
+
+/** One centred message on the open canvas: nothing found, or Settings couldn't load. */
+function PhoneSettingsState({ icon, title, text, action, inline }: { icon: React.ReactNode; title: string; text: string; action?: React.ReactNode; inline?: boolean }) {
+  return (
+    <div className="phone-settings-state" data-inline={inline ? "" : undefined} role="status">
+      <span className="phone-settings-state-icon" aria-hidden="true">{icon}</span>
+      <h2>{title}</h2>
+      <p>{text}</p>
+      {action}
+    </div>
+  );
+}
+
+/** The shape of the page while settings load: the root list, or a section's cards. */
+function PhoneSettingsSkeleton({ section }: { section: boolean }) {
+  const rows = (n: number) => (
+    <div className="phone-settings-skeleton-card">
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i}>
+          <span className="m-shimmer size-5 shrink-0 rounded-[6px]" />
+          <span className="m-shimmer h-3.5 rounded-[5px]" style={{ width: `${34 + ((i * 17) % 28)}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div
+      role="status"
+      aria-label={tr("settings.phone.loading")}
+      className={cn("m-reveal mx-auto flex w-full max-w-xl flex-col gap-6 px-5 pb-12", section ? "pt-[calc(5.125rem+env(safe-area-inset-top))]" : "pt-[calc(55px+env(safe-area-inset-top))]")}
+    >
+      {!section && (
+        <div className="flex flex-col gap-4">
+          <span className="m-shimmer h-9 w-36 rounded-[8px]" />
+          <span className="m-shimmer h-[42px] w-full rounded-full" />
+          <div className="phone-settings-account" aria-hidden="true">
+            <span className="m-shimmer size-[52px] shrink-0 rounded-full" />
+            <span className="flex flex-1 flex-col gap-2">
+              <span className="m-shimmer h-4 w-32 rounded-[5px]" />
+              <span className="m-shimmer h-3 w-44 rounded-[5px]" />
+            </span>
+          </div>
+        </div>
+      )}
+      {rows(3)}
+      {rows(2)}
+      {section && rows(3)}
+    </div>
   );
 }

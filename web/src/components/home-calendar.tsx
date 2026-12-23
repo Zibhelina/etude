@@ -27,15 +27,25 @@ function DayRow({ title, detail, color, onOpen }: {
   );
 }
 
-export function HomeCalendar({ summary }: { summary: HomeSummary }) {
+export function HomeCalendar({ summary, studyTitle, duration, onStudy, compact = false, onOpenCalendar }: {
+  summary: HomeSummary;
+  studyTitle?: string;
+  duration?: string;
+  onStudy?(): void;
+  compact?: boolean;
+  onOpenCalendar?(day: string): void;
+}) {
   const { t, locale, fmtDate, fmtTime, fmtNumber } = useI18n();
   const today = dayKey(new Date());
   const [selection, setSelection] = useState<string | null>(null);
   const selected = selection ?? today;
   const date = fromDayKey(selected);
   const { start, end, startDay, endDay } = viewQueryWindow(date, "month");
+  const [expanded, setExpanded] = useState(false);
+  const showMonth = !compact || expanded;
   const [month, setMonth] = useState<(HomeMonth & { start: string }) | null>(null);
   useEffect(() => {
+    if (!showMonth) return;
     let live = true;
     void Promise.allSettled([
       Promise.all([api.calendars(), api.calendarEvents({ start, end, forecast: false })]),
@@ -50,7 +60,7 @@ export function HomeCalendar({ summary }: { summary: HomeSummary }) {
       });
     });
     return () => { live = false; };
-  }, [start, end, summary]);
+  }, [start, end, summary, showMonth]);
 
   const loaded = month?.start === start ? month : null;
   const days = useMemo(() => homeCalendarDays({ startDay, endDay }, loaded ?? {}, summary.upcoming),
@@ -63,24 +73,32 @@ export function HomeCalendar({ summary }: { summary: HomeSummary }) {
   const isToday = selected === today;
   const next = nextScheduledDay(days, selected);
   const select = (d: Date) => setSelection(dayKey(d) === today ? null : dayKey(d));
-  const openAgenda = () => navigate("/agenda");
+  const openAgenda = () => onOpenCalendar ? onOpenCalendar(selected) : navigate("/agenda");
+  const upcoming = compact && !expanded ? summary.upcoming.filter((item) => item.date > today).slice(0, 3) : [];
 
   return (
     <section className="home-calendar" aria-label={t("shell.nav.agenda")}>
-      <MiniMonth year={date.getFullYear()} month={date.getMonth()} locale={locale}
+      <MiniMonth expanded={compact ? expanded : undefined} year={date.getFullYear()} month={date.getMonth()} locale={locale}
         todayKey={today} selectedKey={selected} dotColors={dots} showNav
-        onToday={() => setSelection(null)} onTitleClick={openAgenda}
+        onToday={() => setSelection(null)} onTitleClick={compact ? () => {
+          if (expanded) setSelection(null);
+          setExpanded(!expanded);
+        } : openAgenda}
         onPrevMonth={() => select(stepAnchor(date, "month", -1))}
         onNextMonth={() => select(stepAnchor(date, "month", 1))}
         onSelectDay={select} />
       <div className="home-day-panel">
         <div className="home-label">
-          <h2>{isToday ? t("home.upcoming.today") : fmtDate(date, { weekday: "short", month: "short", day: "numeric" })}</h2>
+          <h2>{upcoming.length ? t("home.upcoming.title") : isToday ? t("home.upcoming.today") : fmtDate(date, { weekday: "short", month: "short", day: "numeric" })}</h2>
           <button type="button" className="home-link" onClick={openAgenda}>
             {t("shell.nav.agenda")}<ChevronRight size={14} aria-hidden="true" />
           </button>
         </div>
         <div className="home-day-list" aria-live="polite">
+          {isToday && studyTitle && onStudy && (
+            <DayRow title={studyTitle} detail={[t(compact ? "home.upcoming.today" : "home.calendar.dueCards"), duration].filter(Boolean).join(" · ")}
+              color="var(--primary)" onOpen={onStudy} />
+          )}
           {rows.map((item) => {
             const time = item.kind !== "task" && item.at
               ? fmtTime(item.at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : null;
@@ -98,12 +116,20 @@ export function HomeCalendar({ summary }: { summary: HomeSummary }) {
                 }} />
             );
           })}
-          {!rows.length && (
+          {upcoming.map((item) => (
+            <DayRow key={item.id} title={item.title} color={appointmentColor(item)} onOpen={() => onOpenCalendar?.(item.date)}
+              detail={[fmtDate(fromDayKey(item.date), { weekday: "short", month: "short", day: "numeric" }),
+                item.kind === "exam" ? t("decks.agenda.kindExam") : item.kind === "event" ? item.calendarName : item.boardTitle].join(" · ")} />
+          ))}
+          {!rows.length && !upcoming.length && !(isToday && studyTitle && onStudy) && (
             <div className="home-day-empty">
-              <p>{!loaded ? t("decks.common.loading") : !loaded.agenda || !loaded.calendar
+              <p>{!showMonth ? t("home.calendar.empty") : !loaded ? t("decks.common.loading") : !loaded.agenda || !loaded.calendar
                 ? t("home.calendar.unavailable") : t("home.calendar.empty")}</p>
               {loaded && (next || !isToday) && (
-                <button type="button" className="home-link" onClick={() => setSelection(next === today ? null : next ?? null)}>
+                <button type="button" className="home-link" onClick={() => {
+                  if (compact) setExpanded(true);
+                  setSelection(next === today ? null : next ?? null);
+                }}>
                   {next ? t("home.calendar.next", { date: fmtDate(fromDayKey(next), { month: "short", day: "numeric" }) })
                     : t("home.calendar.back")}<ArrowRight size={14} aria-hidden="true" />
                 </button>

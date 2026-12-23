@@ -218,7 +218,7 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
     return () => window.removeEventListener("keydown", onKey);
   }, [open, selecting, deleting]);
 
-  if (hideIfEmpty && !expanded && !loadError && !count) return null;
+  if ((hideIfEmpty || phone) && !expanded && !loadError && !count) return null;
   return (
     <div ref={rootRef} className={cn("archive-root", className, selecting && "pb-28")}>
       <div className="flex items-center gap-1 border-t border-[var(--et-hairline)] pt-2">

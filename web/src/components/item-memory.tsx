@@ -211,6 +211,42 @@ export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: I
   );
 }
 
+/** The scheduler's numbers for one card as hairline rows (the phone card inspector). */
+export function PhoneMemoryFacts({ item }: { item: ItemDetail }) {
+  const { t } = useI18n();
+  const [picked, setFace] = useState(0);
+  const face = Math.min(picked, item.cards.length - 1);
+  const c: Card | undefined = item.cards[face];
+  if (!c) return null;
+  const S = Number(c.stability) || 0;
+  const gap = c.last_review ? (new Date(c.due).getTime() - new Date(c.last_review).getTime()) / DAY : 0;
+  const interval = c.suspended ? t("editor.state.suspended")
+    : c.state === 0 ? t("editor.state.new")
+    : gap > 0 ? daysWords(gap)
+    : t("editor.state.learning");
+  const facts: [string, string][] = [
+    [t("editor.memory.interval"), interval],
+    [t("editor.memory.stability"), S > 0 ? daysWords(S) : "–"],
+    [t("editor.memory.difficulty"), c.state === 0 ? "–" : `${fmtNumber(Number(c.difficulty), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 10`],
+    [t("editor.memory.factReviews"), `${fmtNumber(c.reps)} · ${t("editor.memory.lapses", { count: c.lapses, n: fmtNumber(c.lapses) })}`],
+  ];
+  return (
+    <>
+      <div className="pdr-fc-section-lbl">{t("editor.memory.scheduling")}</div>
+      {item.cards.length > 1 && (
+        <div className="pdr-rail is-flush" role="group" aria-label={t("editor.browse.col.card")}>
+          {item.cards.map((x, i) => (
+            <button key={x.id} type="button" className="pdr-chip" aria-pressed={i === face} onClick={() => setFace(i)}>{x.face}</button>
+          ))}
+        </div>
+      )}
+      <div className="pdr-fc-meta-list">
+        {facts.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}
+      </div>
+    </>
+  );
+}
+
 function Facts({ c, S }: { c: Card; S?: number }) {
   const { t, fmtNumber } = useI18n();
   const facts: [React.ReactNode, string, string?][] = [];

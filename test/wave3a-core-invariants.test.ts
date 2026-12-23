@@ -119,7 +119,7 @@ test("canvas writes require own file metadata while legacy drawings stay readabl
 test("concurrent frame requests share a failed import and recover with a fresh module", async () => {
   const bundle = await rolldown({
     input: fileURLToPath(new URL("../src/browser/worker-core.ts", import.meta.url)),
-    external: (id) => !id.endsWith("worker-core.ts"),
+    external: (id) => !id.endsWith("worker-core.ts") && !id.endsWith("retryable-boot.ts"),
     transform: { define: { "import.meta.env.DEV": "true" } },
   });
   try {

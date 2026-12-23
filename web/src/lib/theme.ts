@@ -57,6 +57,13 @@ function setMeta(name: string, content: string) {
   m.content = content;
 }
 
+function resolvedBgHex(x: Theme): string {
+  const root = document.documentElement;
+  const liveVar = typeof getComputedStyle === "function" ? getComputedStyle(root).getPropertyValue("--background").trim() : "";
+  const raw = liveVar || x.vars["--background"] || "";
+  return (toHex(raw) ?? (x.scheme === "light" ? "#ffffff" : "#141414")).slice(0, 7);
+}
+
 /** Puts a theme on the page. `persist: false` is for live previews that may be thrown away; `pure` shows the
  * theme with its own accent instead of the user's (the theme editor and Market try-on, where its own is the point). A
  * theme that follows the device (System) paints its light or dark half and repaints when the device switches. */
@@ -75,23 +82,33 @@ export function applyTheme(t: Theme, opts: { persist?: boolean; pure?: boolean }
   const root = document.documentElement;
   root.classList.toggle("dark", shown.scheme === "dark");
   root.dataset.theme = shown.id;
-  const bgOf = (x: Theme) => (toHex(x.vars["--background"] ?? "") ?? (x.scheme === "light" ? "#fafafa" : "#0f0f0f")).slice(0, 7);
+  const bgOf = (x: Theme) => (toHex(x.vars["--background"] ?? "") ?? (x.scheme === "light" ? "#ffffff" : "#141414")).slice(0, 7);
+  const liveBg = resolvedBgHex(shown);
   setMeta("color-scheme", shown.scheme);
-  setMeta("theme-color", bgOf(shown));
+  setMeta("theme-color", liveBg);
   current = t;
   if (opts.persist !== false) {
     try {
       // theme-boot.js paints this before the first frame; a System theme keeps both halves so it can pick.
-      const half = (x: Theme) => ({ id: x.id, scheme: x.scheme, css: themeCss(x), bg: bgOf(x) });
+      const half = (x: Theme, activeBg?: string) => ({ id: x.id, scheme: x.scheme, css: themeCss(x), bg: activeBg ?? bgOf(x) });
       const cache = t.pair
-        ? { ...half(shown), pair: { light: half(paint(resolveTheme(t, false))), dark: half(paint(resolveTheme(t, true))) } }
-        : half(paint(t));
+        ? { ...half(shown, liveBg), pair: { light: half(paint(resolveTheme(t, false))), dark: half(paint(resolveTheme(t, true))) } }
+        : half(paint(t), liveBg);
       localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
     } catch {
       // Private mode or full storage: the theme still applies, it just won't skip the flash next time.
     }
   }
   window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: shown }));
+}
+
+// Re-sync theme-color if data-device changes after initial theme paint.
+if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+  new MutationObserver(() => {
+    if (isEmbed()) return;
+    const shown = resolveTheme(current, prefersDark());
+    setMeta("theme-color", resolvedBgHex(shown));
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-device"] });
 }
 
 // The device switched between light and dark: a System theme follows it.

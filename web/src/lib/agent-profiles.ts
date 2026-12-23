@@ -6,6 +6,7 @@ import { api, ApiError } from "./api";
 import { agentApi } from "./agent";
 import type { LocalAgentDiscovery } from "../../../src/core/acp-agents.ts";
 import { jsonFetch, safeJsonParse } from "./http";
+import { isRemoteAgentConnected, noteRemoteAgentCount, REMOTE_AGENT_EVENT, remoteAgentNow } from "./remote-agent";
 import { t } from "./i18n";
 import { HARNESS_PRESETS, MINIMI_PROFILE, MINIMI_PROFILE_ID, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
 
@@ -53,12 +54,19 @@ async function call(method: string, path: string, body?: unknown): Promise<Profi
     throw new ApiError(message, res.status, typeof rawCode === "string" ? rawCode : undefined);
   }
   if (!data || !Array.isArray(data.profiles)) throw new ApiError(t("agent.error.invalidProfilesResponse"), res.status);
+  if (isRemoteAgentConnected()) noteRemoteAgentCount(data.profiles.length);
   set({ default: data.default, profiles: data.profiles });
   return data;
 }
 
 export const profilesApi = {
   load: () => call("GET", "/api/agent/profiles"),
+  apply: (data: { default: string; profiles: unknown[] }) => {
+    if (Array.isArray(data.profiles) && data.profiles.length) {
+      if (isRemoteAgentConnected()) noteRemoteAgentCount(data.profiles.length);
+      set({ default: data.default, profiles: data.profiles as ProfileView[] });
+    }
+  },
   add: (p: Partial<AgentProfile> & { makeDefault?: boolean }) => call("POST", "/api/agent/profiles", p),
   duplicate: (id: string, name?: string) => call("POST", "/api/agent/profiles", { duplicate: id, ...(name ? { name } : {}) }),
   edit: (id: string, patch: Partial<Omit<AgentProfile, "id">>) => call("PATCH", `/api/agent/profiles/${encodeURIComponent(id)}`, patch),
@@ -99,15 +107,23 @@ const refreshOnFocus = () => {
     });
 };
 
+const refreshOnRemoteAgent = () => {
+  if (remoteAgentNow().status === "checking") return;
+  refreshOnFocus();
+};
+
 export function useAgentProfiles(): ProfilesState {
   const [s, setS] = useState(state);
   useEffect(() => {
     const h = () => setS(state);
     window.addEventListener(EVENT, h);
     setS((cur) => (cur === state ? cur : state));
-    // Once per page load, and once per window focus across all mounted subscribers.
+    // Once per page load, once per window focus, and whenever the remote agent host connects/disconnects.
     loading ??= profilesApi.load().catch(() => {});
-    if (focusSubscribers === 0) stopFocusWake = onWindowWake(refreshOnFocus, { cooldownMs: 1500 });
+    if (focusSubscribers === 0) {
+      stopFocusWake = onWindowWake(refreshOnFocus, { cooldownMs: 1500 });
+      window.addEventListener(REMOTE_AGENT_EVENT, refreshOnRemoteAgent);
+    }
     focusSubscribers++;
     return () => {
       window.removeEventListener(EVENT, h);
@@ -115,6 +131,7 @@ export function useAgentProfiles(): ProfilesState {
       if (focusSubscribers === 0) {
         stopFocusWake?.();
         stopFocusWake = null;
+        window.removeEventListener(REMOTE_AGENT_EVENT, refreshOnRemoteAgent);
       }
     };
   }, []);

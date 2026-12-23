@@ -2,6 +2,7 @@
 // the full agent-panel.tsx + CodeMirror + KaTeX bundle until the user opens Ask.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import "@/components/phone-ask-context";
 import { Logo } from "@/components/logo";
 import { PointMenu } from "@/components/point-menu";
 import { Slider } from "@/components/ui/slider";
@@ -31,7 +32,8 @@ import {
   useAgentLauncherSize,
 } from "@/lib/agent-launcher-size";
 import { prefersReducedMotion, type PresenceProps } from "@/lib/motion-presence";
-import { appPath } from "@/lib/router";
+import { isPhone } from "@/lib/device";
+import { appPath, navigate } from "@/lib/router";
 import { track, trackEvent } from "@/lib/telemetry";
 import { cn } from "@/lib/utils";
 import { isEtudexPath } from "@/lib/workbench-nav";
@@ -159,6 +161,10 @@ export function useAgentPanel(
     };
     window.addEventListener("keydown", h);
     const ask = (e: Event) => {
+      if (isPhone()) {
+        navigate("/ask");
+        return;
+      }
       const detailPath = (e as CustomEvent<{ path?: string }>).detail?.path;
       setOpen(true, detailPath);
     };

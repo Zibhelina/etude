@@ -1,0 +1,512 @@
+/* Phone Ask / Etudex. Loaded after phone-notebook-ask-rework.css; every rule is scoped to phones. */
+
+/* ---------------------------------------------------------------- top bar */
+html[data-device="phone"] .m-ask-chat .m-top-scrim::before {
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    var(--background) 46%,
+    color-mix(in srgb, var(--background) 97%, transparent) 53%,
+    color-mix(in srgb, var(--background) 91%, transparent) 59%,
+    color-mix(in srgb, var(--background) 81%, transparent) 65%,
+    color-mix(in srgb, var(--background) 68%, transparent) 71%,
+    color-mix(in srgb, var(--background) 53%, transparent) 77%,
+    color-mix(in srgb, var(--background) 38%, transparent) 82%,
+    color-mix(in srgb, var(--background) 24%, transparent) 87%,
+    color-mix(in srgb, var(--background) 12%, transparent) 92%,
+    color-mix(in srgb, var(--background) 4%, transparent) 96%,
+    transparent 100%
+  );
+}
+html[data-device="phone"] .m-ask-bar {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+html[data-device="phone"] .m-ask-bar-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  margin-left: -8px;
+}
+html[data-device="phone"] .m-ask-bar-side.is-end {
+  justify-self: end;
+  margin: 0 -8px 0 0;
+}
+html[data-device="phone"] .m-ask-bar .m-glass-btn {
+  width: 36px;
+  height: 36px;
+  line-height: 0;
+}
+/* The 36px box keeps a 44px touch target. */
+html[data-device="phone"] .m-ask-bar .m-glass-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
+html[data-device="phone"] .m-ask-bar .m-glass-btn svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+
+/* ---------------------------------------------------------------- composer */
+html[data-device="phone"] .m-ask-chat .m-composer {
+  background: var(--card);
+  border-color: var(--border);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-device="phone"] .m-ask-chat .m-ask-send:disabled {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--muted-foreground);
+}
+html[data-device="phone"] .m-ask-chat .m-composer.is-voice {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+html[data-device="phone"] .m-ask-chat .m-composer.is-voice .m-composer-row {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-device="phone"] .m-ask-origin {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  height: 34px;
+  margin: 0 0 8px 2px;
+  padding: 0 4px 0 11px;
+  border-radius: 9999px;
+  background: var(--phone-wash);
+  color: var(--phone-sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-device="phone"] .m-ask-origin b {
+  margin-left: 6px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+html[data-device="phone"] .m-ask-origin > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+}
+html[data-device="phone"] .m-ask-origin > button::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+html[data-device="phone"] .m-ask-origin > button:active {
+  background: var(--phone-wash-strong);
+}
+
+/* ---------------------------------------------------------------- voice deck */
+html[data-device="phone"] .m-voice-deck {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: var(--muted);
+}
+html.dark[data-device="phone"] .m-voice-deck {
+  background: var(--card);
+}
+html[data-device="phone"] .m-fs-dock .m-voice-deck {
+  padding: 6px 8px;
+  background: transparent;
+}
+html[data-device="phone"] .m-voice-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+html[data-device="phone"] :is(.m-voice-clock, .m-voice-status) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+html[data-device="phone"] .m-voice-status {
+  gap: 6px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+html[data-device="phone"] .m-voice-clock > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--again);
+  animation: m-voice-pulse 1.6s ease-in-out infinite;
+}
+@keyframes m-voice-pulse {
+  50% { opacity: 0.35; }
+}
+html[data-device="phone"] .m-voice-wave {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2.5px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+html[data-device="phone"] .m-voice-wave > i {
+  flex: none;
+  width: 2px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 35%, transparent);
+  transition: height 75ms linear;
+}
+html[data-device="phone"] .m-voice-wave > i.is-loud {
+  background: color-mix(in oklab, var(--foreground) 90%, transparent);
+}
+html[data-device="phone"] .m-voice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+html[data-device="phone"] .m-voice-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+  transition: transform 150ms ease;
+}
+html[data-device="phone"] .m-voice-orb::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+html[data-device="phone"] .m-voice-orb.is-send {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+html[data-device="phone"] .m-voice-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 9%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  transition: transform 150ms ease;
+}
+html[data-device="phone"] :is(.m-voice-orb, .m-voice-text):active { transform: scale(0.94); }
+html[data-device="phone"] :is(.m-voice-orb, .m-voice-text):disabled { opacity: 0.5; }
+
+/* ---------------------------------------------------------------- thread */
+html[data-device="phone"] .m-code {
+  margin: 0.9em 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--phone-wash);
+}
+html[data-device="phone"] .m-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 4px 0 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+html[data-device="phone"] .m-code-head button {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-weight: 560;
+  color: var(--phone-sub);
+}
+html[data-device="phone"] .m-code-head button:active { color: var(--foreground); }
+html[data-device="phone"] .m-code > pre {
+  margin: 0;
+  padding: 2px 13px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+}
+html[data-device="phone"] .m-code > pre::before,
+html[data-device="phone"] .m-code > pre::after { content: none; }
+html[data-device="phone"] .m-ask-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 6px 0 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background: var(--phone-wash);
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--phone-sub);
+}
+html[data-device="phone"] .m-ask-banner > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--phone-wash-strong);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* ---------------------------------------------------------------- can't answer yet */
+html[data-device="phone"] .m-ask-blocked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: auto;
+  padding: 0 20px 32px;
+  text-align: center;
+  color: var(--phone-sub);
+}
+html[data-device="phone"] .m-ask-blocked h1 {
+  margin-top: 16px;
+  font-size: 20px;
+  font-weight: 580;
+  line-height: 1.3;
+  letter-spacing: -0.028em;
+  color: var(--foreground);
+}
+html[data-device="phone"] .m-ask-blocked p {
+  max-width: 18.5rem;
+  text-wrap: balance;
+  margin-top: 8px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+html[data-device="phone"] .m-ask-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--phone-wash-strong);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+html[data-device="phone"] .m-ask-btn.is-primary {
+  margin-top: 20px;
+  background: var(--foreground);
+  color: var(--background);
+}
+html[data-device="phone"] .m-ask-btn:active { transform: scale(0.97); }
+
+/* ---------------------------------------------------------------- sheets */
+html[data-device="phone"] .m-ask-sheet {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 82%;
+  overflow: hidden;
+  border-radius: 24px 24px 0 0;
+}
+html[data-device="phone"] .m-ask-sheet.is-tall {
+  height: calc(100% - max(54px, env(safe-area-inset-top)));
+  max-height: none;
+}
+html[data-device="phone"] .m-ask-sheet-back {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -12px;
+}
+html[data-device="phone"] .m-ask-sheet-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 0 20px max(1.5rem, env(safe-area-inset-bottom));
+}
+html[data-device="phone"] .m-ask-sheet-group {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  color: var(--muted-foreground);
+}
+html[data-device="phone"] .m-ask-sheet-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 72px 16px;
+  text-align: center;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+html[data-device="phone"] .m-ask-sheet-empty h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+html[data-device="phone"] .m-ask-sheet-empty .m-ask-btn { margin-top: 8px; }
+
+html[data-device="phone"] .m-ask-chat-row {
+  position: relative;
+  margin-inline: -10px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+html[data-device="phone"] .m-ask-chat-front {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 58px;
+  padding-inline: 10px 0;
+  border-radius: 12px;
+  background: var(--background);
+  touch-action: pan-y;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-device="phone"] .m-ask-chat-front:is(.is-on, :active) {
+  background: color-mix(in oklab, var(--foreground) 6%, var(--background));
+}
+html[data-device="phone"] .m-ask-chat-main {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 4px 9px 0;
+  text-align: left;
+}
+html[data-device="phone"] .m-ask-chat-main > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-device="phone"] .m-ask-chat-main strong {
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+html[data-device="phone"] .m-ask-chat-main small {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+html[data-device="phone"] .m-ask-chat-more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--muted-foreground);
+}
+html[data-device="phone"] .m-ask-chat-under {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  width: 128px;
+  visibility: hidden;
+}
+html[data-device="phone"] .m-ask-chat-row:is([data-swiped], :active) .m-ask-chat-under { visibility: visible; }
+html[data-device="phone"] .m-ask-chat-under button {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--foreground) 10%, var(--background));
+}
+html[data-device="phone"] .m-ask-chat-under button[data-tone="danger"] {
+  color: var(--destructive);
+  background: color-mix(in oklab, var(--destructive) 18%, var(--background));
+}
+html[data-device="phone"] .m-ask-chat-rename {
+  width: 100%;
+  height: 46px;
+  margin-block: 6px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  background: var(--phone-wash-strong);
+  font-size: 16px;
+  color: var(--foreground);
+  outline: none;
+}
+
+/* Agent & controls: borderless search and chips, soft-rect effort, inset row highlight */
+html[data-device="phone"] .m-ac-search,
+html[data-device="phone"] .m-ac-search:focus-within {
+  border: 0;
+  border-radius: 9999px;
+  background: var(--phone-wash);
+}
+html[data-device="phone"] .m-ac-search:focus-within { background: var(--phone-wash-strong); }
+html[data-device="phone"] .m-ac-prov-chip {
+  position: relative;
+  min-height: 32px;
+  border-color: transparent;
+}
+html[data-device="phone"] .m-ac-prov-chip::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+html[data-device="phone"] .m-ac-effort-btn { border-radius: 10px; }
+html[data-device="phone"] :is(.m-ac-group, .m-ask-sheet) .m-ac-row {
+  width: calc(100% + 20px);
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: 12px;
+}
+html[data-device="phone"] .m-ac-model-item {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: 12px;
+}
+html[data-device="phone"] :is(.m-ac-row, .m-ac-model-item) { border-color: transparent; }
+html[data-device="phone"] .m-ac-model-item:has(.m-ac-model-btn:active) {
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-device="phone"] .m-voice-clock > i { animation: none; }
+  html[data-device="phone"] .m-ask-chat-front { transition: none; }
+}
+html[data-reduce-motion="on"][data-device="phone"] .m-voice-clock > i { animation: none; }
+html[data-device="phone"] .m-ac-search input {
+  padding-right: 2px;
+  text-overflow: ellipsis;
+}
+html[data-device="phone"] .m-ac-search input::-webkit-search-cancel-button { display: none; }
+html[data-device="phone"] .m-fs-dock.is-voice { border-radius: 22px; }

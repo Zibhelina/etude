@@ -298,7 +298,8 @@ export function usePaneDocument(ctx: PaneDocuments, pane: string, noteId: string
       }
       setLoadingSlow(false);
       if (!cached) {
-        const msg = lastErr instanceof Error && lastErr.message ? lastErr.message : tr("market.error.requestFailed");
+        // A dropped connection throws a TypeError with the browser's own wording.
+        const msg = lastErr instanceof TypeError ? tr("error.network") : lastErr instanceof Error && lastErr.message ? lastErr.message : tr("market.error.requestFailed");
         setLoadError(msg);
       }
     };

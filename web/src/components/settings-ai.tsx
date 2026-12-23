@@ -13,11 +13,12 @@ import { api } from "@/lib/api";
 import { account, chatModelsOf, openOutsideAsync, walletWarning80, type AccountStatus, type CreditPackId } from "@/lib/account";
 import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
+import { usePhone } from "@/lib/phone";
 import { canBuyInApp, inAppCreditPackIds, STOREKIT_EVENT } from "@/lib/storekit";
 import { AppStoreCreditPacks } from "@/components/app-store-plans";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
 import { cn } from "@/lib/utils";
-import { BigSwitch, Block, Disclosure, Field, Group, NumberField, Section, TextField, rich, translateSettingsError } from "@/components/settings-ui";
+import { BigSwitch, Block, choiceChip, Disclosure, Field, Group, NumberField, Section, TextField, rich, translateSettingsError } from "@/components/settings-ui";
 import { ChatGptBlock } from "@/components/settings-chatgpt";
 import { AiConsentBlocks, useAiConsent } from "@/components/ai-consent";
 import {
@@ -430,12 +431,7 @@ function DirectModelBlock({
                 key={m.id}
                 type="button"
                 onClick={() => onChange(m.id)}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                  active
-                    ? "border-foreground/50 bg-foreground/10 text-foreground"
-                    : "border-border/80 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
-                )}
+                className={choiceChip(active)}
               >
                 {m.name}
               </button>
@@ -507,12 +503,7 @@ function LocalGradingBlock({
                 key={p.id}
                 type="button"
                 onClick={() => onChange({ url: p.chatUrl })}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                  active
-                    ? "border-foreground/50 bg-foreground/10 text-foreground"
-                    : "border-border/80 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
-                )}
+                className={choiceChip(active)}
               >
                 {p.label}
               </button>
@@ -530,12 +521,7 @@ function LocalGradingBlock({
                     key={`${server.chatUrl}:${m}`}
                     type="button"
                     onClick={() => onChange({ url: server.chatUrl, model: m })}
-                    className={cn(
-                      "rounded-full border px-2.5 py-1 font-mono text-xs transition-colors",
-                      active
-                        ? "border-foreground/50 bg-foreground/10 text-foreground"
-                        : "border-border/80 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
-                    )}
+                    className={cn(choiceChip(active), "font-mono font-normal")}
                   >
                     {m}
                   </button>
@@ -684,6 +670,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
 
 function KeysBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
   const { t } = useI18n();
+  const phone = usePhone();
   const vars = keyVars(ai);
   if (serverless()) return <LocalKeysBlock ai={ai} vars={vars.length ? vars : [{ name: "OPENROUTER_API_KEY", usedBy: ["feedback"] }]} saved={saved} />;
   if (!vars.length)
@@ -697,10 +684,14 @@ function KeysBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
       ai={ai}
       vars={vars}
       saved={saved}
-      description={rich(t("settings.ai.keys.descriptionLocal"), {
-        c1: (c) => <code className="font-mono text-foreground/90">{c}</code>,
-        c2: (c) => <code className="font-mono text-foreground/90">{c}</code>,
-      })}
+      description={
+        phone
+          ? t("settings.phone.keysDescription")
+          : rich(t("settings.ai.keys.descriptionLocal"), {
+              c1: (c) => <code className="font-mono text-foreground/90">{c}</code>,
+              c2: (c) => <code className="font-mono text-foreground/90">{c}</code>,
+            })
+      }
     />
   );
 }
@@ -748,19 +739,19 @@ function LocalKeysBlock({ ai, vars, saved, description }: { ai: AiSettings; vars
         {vars.map((v) => (
           <li key={v.name} className="flex flex-col gap-2" data-local-key={v.name}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              {status[v.name] ? <CircleCheck className="size-4 shrink-0 text-success" /> : <CircleAlert className="size-4 shrink-0 text-warning" />}
+              {status[v.name] ? <CircleCheck className="size-4 shrink-0 text-success phone:text-foreground" /> : <CircleAlert className="size-4 shrink-0 text-warning" />}
               <span className="font-mono text-[13px]">{v.name}</span>
-              <span className={cn("text-xs", status[v.name] ? "text-success" : "text-warning")}>{status[v.name] ? t("settings.ai.keys.statusSet") : t("settings.ai.keys.statusMissing")}</span>
+              <span className={cn("text-xs", status[v.name] ? "text-success phone:text-muted-foreground" : "text-warning")}>{status[v.name] ? t("settings.ai.keys.statusSet") : t("settings.ai.keys.statusMissing")}</span>
               <span className="text-xs text-muted-foreground">· {v.usedBy.map((u) => (USED_BY_KEYS[u] ? t(USED_BY_KEYS[u]) : u)).join(", ")}</span>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 phone:flex-wrap">
               <Input
                 type="password"
                 aria-label={t("settings.ai.keys.inputAria", { name: v.name })}
                 autoComplete="off"
                 spellCheck={false}
                 placeholder={status[v.name] ? t("settings.ai.keys.placeholderReplace") : t("settings.ai.keys.placeholderPaste")}
-                className="phone:h-10 font-mono text-[13px] h-9"
+                className="phone:h-10 phone:basis-full font-mono text-[13px] h-9"
                 value={values[v.name] ?? ""}
                 onChange={(e) => setValues((x) => ({ ...x, [v.name]: e.target.value }))}
               />

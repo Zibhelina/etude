@@ -7,7 +7,7 @@
 // browser (localStorage `etude.device`); `?device=auto` forgets it. CSS reads `html[data-device]`
 // through the `phone:` and `desktop:` variants in index.css.
 import { useEffect, useState } from "react";
-import { desktopApp, isNativeApp } from "@/lib/platform";
+import { desktopApp, isIOSApp, isNativeApp } from "@/lib/platform";
 
 export type Device = "phone" | "desktop";
 
@@ -75,7 +75,15 @@ export const isPhone = () => device === "phone";
 
 /** Puts the device on <html> so CSS can follow it. Called before the first render. */
 export function applyDevice() {
-  if (typeof document !== "undefined") document.documentElement.dataset.device = device;
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.dataset.device = device;
+  if (device === "desktop" && isIOSApp()) {
+    const updateWindow = () => root.toggleAttribute("data-ipad-window",
+      window.innerWidth < screen.width || window.innerHeight < screen.height);
+    updateWindow();
+    window.addEventListener("resize", updateWindow);
+  }
 }
 
 /** The device for this session; constant, so it never swaps layouts while you use the app. */

@@ -37,7 +37,6 @@ interface EventPopoverProps {
   onDelete: (ev: CalendarOccurrence, scope: CalendarEditScope) => void;
   onOpenNote: (noteId: string) => void;
   onOpenDeck: (deck: string) => void;
-  isPhone: boolean;
 }
 
 function computePopoverPos(anchor: DOMRect, w: number, h: number) {
@@ -89,7 +88,6 @@ export function EventPopover({
   onDelete,
   onOpenNote,
   onOpenDeck,
-  isPhone,
 }: EventPopoverProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const open = Boolean(event && anchorRect);
@@ -148,7 +146,7 @@ export function EventPopover({
         {...presence.props}
       >
         {/* Top actions */}
-        <div className="mb-2 flex items-start justify-between gap-3 phone:flex-col-reverse phone:gap-1">
+        <div className="mb-2 flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2.5 pt-0.5">
             <span
               className="mt-1.5 size-2.5 shrink-0 rounded-full"
@@ -165,7 +163,7 @@ export function EventPopover({
               )}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-0.5 phone:self-end">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
               className="cal-icon-btn"
@@ -296,7 +294,7 @@ export function EventPopover({
             </div>
           )}
 
-          {(shownEvent.linkedDeck || (shownEvent.linkedNoteId && !isPhone)) && (
+          {(shownEvent.linkedDeck || shownEvent.linkedNoteId) && (
             <div className="mt-1 flex flex-wrap gap-1.5 pl-5">
               {shownEvent.linkedDeck && (
                 <button
@@ -308,7 +306,7 @@ export function EventPopover({
                   <span className="max-w-[180px] truncate">{shownEvent.linkedDeck}</span>
                 </button>
               )}
-              {shownEvent.linkedNoteId && !isPhone && (
+              {shownEvent.linkedNoteId && (
                 <button
                   type="button"
                   className="cal-chip-btn inline-flex items-center gap-1.5"

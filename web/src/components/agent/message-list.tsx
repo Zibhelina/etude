@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { SmoothFold as UiSmoothFold } from "@/components/ui/smooth-fold";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useI18n } from "@/lib/i18n";
+import { localizedStoreSafeMessage, useI18n } from "@/lib/i18n";
 import { agentProfileNote } from "@/lib/agent-profile-note";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { citations, RichBlock, RichContext, RichMarkdown, SourceList, richSegments } from "@/components/agent-rich";
@@ -33,7 +33,6 @@ import { useMinimiFace } from "@/lib/minimi-face";
 import { agentApi, type AssistantContent, type BackgroundTask, type Item, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { navigate } from "@/lib/router";
 import { EtudeImg } from "@/lib/local-url";
-import { THEME_EVENT } from "@/lib/theme";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
@@ -56,50 +55,12 @@ import { foldWorkBlocks, type DisplaySegment } from "./work-fold";
 import { AttachmentChip } from "./attachment-chip";
 import { QuestionCard, type AnswerQuestion } from "./question-card";
 import { Chevron, PlanCard, RowShell, ToolGroup } from "./tool-rows";
+import { useReadableOn } from "@/lib/readable-on";
 
 export { AttachmentChip };
 export { DiffView, PlanBar, PlanCard, ToolGroup, ToolRow } from "./tool-rows";
 
-const readableCache = new Map<string, string>();
-
-/** Black or white, whichever reads better on a theme colour (light pinks on dark themes need black). */
-export function useReadableOn(cssVar: string) {
-  const [rev, setRev] = useState(0);
-  const theme = typeof document !== "undefined" ? document.documentElement.dataset.theme ?? "" : "";
-  const cacheKey = `${theme}|${rev}|${cssVar}`;
-  const [color, setColor] = useState<string | undefined>(() => readableCache.get(cacheKey));
-  useEffect(() => {
-    const onTheme = () => {
-      readableCache.clear();
-      setRev((n) => n + 1);
-    };
-    window.addEventListener(THEME_EVENT, onTheme);
-    return () => window.removeEventListener(THEME_EVENT, onTheme);
-  }, []);
-  useLayoutEffect(() => {
-    const cached = readableCache.get(cacheKey);
-    if (cached) {
-      setColor(cached);
-      return;
-    }
-    const probe = document.createElement("div");
-    probe.style.cssText = `position:absolute;visibility:hidden;background:var(${cssVar})`;
-    document.body.appendChild(probe);
-    const ctx = document.createElement("canvas").getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = getComputedStyle(probe).backgroundColor;
-      ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-      const lin = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-      const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-      const resolved = 1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? "#fff" : "oklch(0.16 0 0)";
-      readableCache.set(cacheKey, resolved);
-      setColor(resolved);
-    }
-    probe.remove();
-  }, [cacheKey, cssVar]);
-  return color;
-}
+export { useReadableOn };
 
 /** The agent profile the open chat is with. */
 export const ProfileContext = createContext<ProfileView | null>(null);
@@ -848,7 +809,7 @@ function ReplyActionsRow({
   );
 }
 
-function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: string; last?: boolean; onUndo?(m: Message): void }) {
+function AssistantMessageView({ m, conv, last, onUndo, hideReplyActions = false }: { m: Message; conv: string; last?: boolean; onUndo?(m: Message): void; hideReplyActions?: boolean }) {
   const { t } = useI18n();
   const bubble = useContext(BubbleContext);
   const c = m.content as AssistantContent;
@@ -863,7 +824,7 @@ function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: str
     <RichContext.Provider value={mine}>
     <div className={cn("group/reply flex flex-col", bubble ? "gap-2.5" : "gap-1.5")} data-agent-reply>
       <Said
-        below={showActions && (
+        below={!hideReplyActions && showActions && (
           <ReplyActionsRow m={m} c={c} plain={plain} bubble={bubble} last={last} undo={undo} undoLabel={undoLabel} onUndo={onUndo} />
         )}
       >
@@ -873,7 +834,7 @@ function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: str
           (isChatGptReauthError(c.error) ? (
             <ChatGptReauthNotice message={c.error} bubble={bubble} />
           ) : (
-            <div className={cn("rounded-[14px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{c.error}</div>
+            <div className={cn("rounded-[14px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{localizedStoreSafeMessage(c.error)}</div>
           ))}
         {c.stopped && <div className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.stopped")}</div>}
         {c.cut && <div data-agent-cut className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.cut")}</div>}
@@ -883,9 +844,9 @@ function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: str
   );
 }
 
-export const MessageView = memo(function MessageView({ m, conv, last, launch, onUndo, onEdit }: { m: Message; conv: string; last?: boolean; launch?: boolean; groups?: ModelGroup[]; onUndo?(m: Message): void; onEdit?(m: Message, text: string): boolean }) {
+export const MessageView = memo(function MessageView({ m, conv, last, launch, onUndo, onEdit, hideReplyActions = false }: { m: Message; conv: string; last?: boolean; launch?: boolean; groups?: ModelGroup[]; onUndo?(m: Message): void; onEdit?(m: Message, text: string): boolean; hideReplyActions?: boolean }) {
   if (m.role === "user") return <UserMessageView m={m} conv={conv} launch={launch} onEdit={onEdit} />;
-  return <AssistantMessageView m={m} conv={conv} last={last} onUndo={onUndo} />;
+  return <AssistantMessageView m={m} conv={conv} last={last} onUndo={onUndo} hideReplyActions={hideReplyActions} />;
 });
 
 type AnswerTool = (item: ToolItem, allow: boolean, optionId?: string) => Promise<boolean>;
@@ -904,7 +865,7 @@ export const LiveView = memo(function LiveView({ live, onAnswer, onAnswerQuestio
         (isChatGptReauthError(live.error) ? (
           <ChatGptReauthNotice message={live.error} bubble={bubble} />
         ) : (
-          <div className={cn("rounded-[14px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{live.error}</div>
+          <div className={cn("rounded-[14px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{localizedStoreSafeMessage(live.error)}</div>
         ))}
       {live.lost && <div data-agent-lost className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.lost")}</div>}
       {!live.lost && !waiting && !running && !lastIsText && (

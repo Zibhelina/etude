@@ -159,7 +159,11 @@ test("phone sheet wraps keyboard focus, skips disabled actions and restores the 
   const render = mount(t);
   const groups = [[{ label: "a" }, { label: "b", disabled: true }, { label: "c" }]];
   await render(ActionSheet, { open: true, groups });
-  const first = find("button"), last = find("button:last-child");
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+  assert.ok(dialog, '[role="dialog"]');
+  const buttons = dialog.querySelectorAll<HTMLElement>("button:enabled");
+  const first = buttons[0], last = buttons[buttons.length - 1];
+  assert.ok(first && last && first !== last, "sheet action buttons");
   assert.equal(document.activeElement, first);
   await press("Tab", first, { shiftKey: true });
   assert.equal(document.activeElement, last);
@@ -312,7 +316,11 @@ test("large and constant practice metrics draw a finite, bounded axis", async (t
 });
 
 test("drawer size leaves room for the page and follows CSS zoom", async () => {
-  const { drawerLimit, layoutWidth } = await load("components/sidebar.tsx", {}, "drawerLimit, layoutWidth");
+  const { drawerLimit, layoutWidth, canDockDrawer } = await load("components/sidebar.tsx", {}, "drawerLimit, layoutWidth, canDockDrawer");
+  assert.equal(canDockDrawer(375, 52), false);
+  assert.equal(canDockDrawer(512, 52), false);
+  assert.equal(canDockDrawer(572, 52), true);
+  assert.equal(canDockDrawer(820, 232), true);
   assert.equal(drawerLimit(820, 232, true), 288);
   assert.equal(drawerLimit(1280, 232, true), 540);
   document.documentElement.style.zoom = "1.25";

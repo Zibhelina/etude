@@ -6,7 +6,7 @@
 // Hermes and other agents become the card's own entry in this device's `ai.agents` (the server does it, see
 // Etude.setAgentBrain): the user never manages that list, and the command never syncs.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Film, ImageMinus, Loader2, LogOut, Plus, RefreshCw, Star, Trash2, Upload, X } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Film, ImageMinus, Loader2, LogOut, Plus, RefreshCw, RotateCw, Server, Star, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,13 +17,13 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Switch } from "@/components/ui/switch";
 import { SmoothFold } from "@/components/ui/smooth-fold";
 import { Block, Card, Field, GroupLabel, REVEAL_EVENT, rich } from "@/components/settings-ui";
-import { t as translate, useI18n } from "@/lib/i18n";
+import { fmtNumber, t as translate, useI18n } from "@/lib/i18n";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { ModelPicker } from "@/components/agent/message-list";
 import { PhotoPanel, readPhoto, savePhoto, type PhotoDraft } from "@/components/avatar";
 import { useChatGptSignIn } from "@/components/settings-chatgpt";
 import { useAiConsent } from "@/components/ai-consent";
-import { DIRECT_PROVIDERS, isLocalUrl, isOpenAiChat, LOCAL_SERVER_PRESETS, normalizeChatCompletionsUrl, type SettingsResponse } from "@/components/settings-model";
+import { aiProviderId, DIRECT_PROVIDERS, isLocalUrl, isOpenAiChat, LOCAL_SERVER_PRESETS, normalizeChatCompletionsUrl, type SettingsResponse } from "@/components/settings-model";
 import { AI_KEYS_EVENT } from "@/lib/ai-settings-events";
 import { agentApi, type ModelGroup, type ModelProvider } from "@/lib/agent";
 import { api } from "@/lib/api";
@@ -31,6 +31,16 @@ import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { EtudeImg } from "@/lib/local-url";
 import { HARNESS_PRESETS, mediaUrl, MINIMI_PROFILE_ID, profilesApi, useAgentProfiles, type BrainPick, type ExternalVia, type HarnessPresetId, type ProfileView } from "@/lib/agent-profiles";
+import {
+  clearRemoteAgent,
+  normalizeRemoteAgentUrl,
+  probeRemoteAgent,
+  REMOTE_AGENT_EVENT,
+  remoteAgentNow,
+  saveRemoteAgent,
+  useRemoteAgent,
+} from "@/lib/remote-agent";
+import { usePhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import minimiLook from "@/assets/minimi/look.webp";
 import { holidayArt } from "@/lib/holiday";
@@ -53,7 +63,7 @@ type Models = {
   default: string | null;
   groups: ModelGroup[];
 };
-type Hermes = LocalAgentDiscovery;
+type Hermes = Partial<LocalAgentDiscovery> & Pick<LocalAgentDiscovery, "available" | "installed" | "profiles">;
 type BrainGroupSeg = "chatgpt" | "api" | "local";
 type Seg = "harness" | BrainGroupSeg;
 
@@ -147,10 +157,10 @@ function pickOf(p: ProfileView): BrainPick {
   };
 }
 
-function segOf(pick: BrainPick, models: Models | null): Seg {
+function segOf(pick: BrainPick, models: Models | null, hideLocal = isNativeApp()): Seg {
   if (pick.kind === "hermes" || pick.kind === "agent") return "harness";
   const g = brainGroupOf(pick.model) ?? brainGroupOf(models?.default) ?? (groupsForSeg("api", models).length ? "api" : "chatgpt");
-  return isNativeApp() && g === "local" ? "api" : g;
+  return hideLocal && g === "local" ? "api" : g;
 }
 
 function brainWords(pick: BrainPick, models: Models | null): string {
@@ -161,30 +171,287 @@ function brainWords(pick: BrainPick, models: Models | null): string {
   return ref ? ref.replace(/^[a-z]+:/, "") : translate("settings.agents.brain.defaultModel");
 }
 
+/** Connects a serverless mobile/web app's Ask panel to a user's remote Etude server while keeping decks, notes and Sync local. */
+function RemoteAgentHostSection({ onChanged }: { onChanged(): void }) {
+  const { t } = useI18n();
+  const remote = useRemoteAgent();
+  const consent = useAiConsent();
+  const [urlInput, setUrlInput] = useState(() => remote.url ?? "");
+  const [tokenInput, setTokenInput] = useState(() => remote.token);
+  const [busy, setBusy] = useState<"connect" | "retry" | null>(null);
+  const [inlineError, setInlineError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (remote.url !== null) setUrlInput(remote.url);
+    else setUrlInput("");
+    setTokenInput(remote.token);
+  }, [remote.url, remote.token]);
+
+  const doConnect = async (normalized: string) => {
+    setInlineError(null);
+    setBusy("connect");
+    try {
+      const res = await probeRemoteAgent(normalized, tokenInput);
+      if (!res.ok || !res.url) {
+        const msg = res.error ?? t("settings.agents.remote.connectFailedDesc");
+        setInlineError(msg);
+        toast.error(t("settings.agents.remote.connectFailedTitle"), { description: msg });
+        return;
+      }
+      saveRemoteAgent(res.url, tokenInput, { connected: true, agentsCount: res.agentsCount });
+      if (res.profilesData) profilesApi.apply(res.profilesData);
+      await profilesApi.load().catch(() => {});
+      onChanged();
+      toast.success(
+        typeof res.agentsCount === "number"
+          ? t("settings.agents.remote.connectedCount", { count: res.agentsCount, n: fmtNumber(res.agentsCount) })
+          : t("settings.agents.remote.connectedToast"),
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const connect = () => {
+    const normalized = normalizeRemoteAgentUrl(urlInput);
+    if (!normalized) {
+      const msg = t("settings.agents.remote.invalidUrlDesc");
+      setInlineError(msg);
+      toast.error(t("settings.agents.remote.invalidUrlTitle"), { description: msg });
+      return;
+    }
+    const provider = aiProviderId({ kind: "openai-chat", url: normalized });
+    consent.confirm([provider], () => void doConnect(normalized));
+  };
+
+  const doRetry = async () => {
+    setInlineError(null);
+    setBusy("retry");
+    try {
+      const res = await probeRemoteAgent();
+      if (!res.ok) {
+        const msg = res.error ?? t("settings.agents.remote.stillOfflineDesc");
+        setInlineError(msg);
+        toast.error(t("settings.agents.remote.stillOfflineTitle"), { description: msg });
+        return;
+      }
+      if (res.profilesData) profilesApi.apply(res.profilesData);
+      await profilesApi.load().catch(() => {});
+      onChanged();
+      toast.success(
+        typeof res.agentsCount === "number"
+          ? t("settings.agents.remote.connectedCount", { count: res.agentsCount, n: fmtNumber(res.agentsCount) })
+          : t("settings.agents.remote.reconnectedToast"),
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const retry = () => {
+    const provider = remote.url ? aiProviderId({ kind: "openai-chat", url: remote.url }) : null;
+    consent.confirm([provider], () => void doRetry());
+  };
+
+  const disconnect = () => {
+    setInlineError(null);
+    clearRemoteAgent();
+    void profilesApi.load().catch(() => {});
+    onChanged();
+    toast.success(t("settings.agents.remote.disconnectedToast"));
+  };
+
+  const shownError = inlineError ?? (remote.status === "offline" ? remote.error ?? t("settings.agents.remote.unreachable") : null);
+  const statusBadge =
+    remote.status === "connected" ? (
+      <span
+        data-remote-agent-status="connected"
+        className="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-medium text-success"
+      >
+        <CircleCheck className="size-3.5 shrink-0" />
+        <span>
+          {typeof remote.agentsCount === "number"
+            ? t("settings.agents.remote.connectedCount", { count: remote.agentsCount, n: fmtNumber(remote.agentsCount) })
+            : t("settings.agents.providers.connected")}
+        </span>
+      </span>
+    ) : remote.status === "checking" || busy ? (
+      <span
+        data-remote-agent-status="checking"
+        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-muted-foreground"
+      >
+        <Loader2 className="size-3.5 shrink-0 animate-spin" />
+        <span>{t("settings.agents.remote.checking")}</span>
+      </span>
+    ) : remote.status === "offline" ? (
+      <span
+        data-remote-agent-status="offline"
+        className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-600 dark:text-amber-400"
+      >
+        <CircleAlert className="size-3.5 shrink-0" />
+        <span>{t("settings.agents.remote.offline")}</span>
+      </span>
+    ) : null;
+
+  return (
+    <div id="ai-remote-host" className="scroll-mt-24" data-remote-agent-section data-settings-title aria-label={t("settings.agents.remote.title")}>
+      <GroupLabel>{t("settings.agents.remote.title")}</GroupLabel>
+      <Card>
+        <Block
+          title={
+            <span className="inline-flex items-center gap-2">
+              <Server className="size-4 shrink-0 text-muted-foreground" />
+              <span>{t("settings.agents.remote.title")}</span>
+            </span>
+          }
+          description={t("settings.agents.remote.description")}
+          aside={statusBadge}
+          stackAside
+        >
+          <div className="flex flex-col gap-3">
+            <Field label={t("settings.agents.remote.urlLabel")} htmlFor="remote-agent-url">
+              <Input
+                id="remote-agent-url"
+                type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://my-host.tailnet.ts.net:4610"
+                value={urlInput}
+                onChange={(e) => {
+                  setUrlInput(e.target.value);
+                  if (inlineError) setInlineError(null);
+                }}
+                onKeyDown={(e) => e.key === "Enter" && !busy && connect()}
+                className="phone:h-10 h-9 font-mono text-[13px]"
+                data-remote-agent-url
+              />
+            </Field>
+            <Field
+              label={t("settings.agents.remote.tokenLabel")}
+              htmlFor="remote-agent-token"
+              hint={t("settings.agents.remote.tokenHint")}
+            >
+              <Input
+                id="remote-agent-token"
+                type="password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={t("settings.agents.remote.tokenPlaceholder")}
+                value={tokenInput}
+                onChange={(e) => {
+                  setTokenInput(e.target.value);
+                  if (inlineError) setInlineError(null);
+                }}
+                onKeyDown={(e) => e.key === "Enter" && !busy && connect()}
+                className="phone:h-10 h-9 font-mono text-[13px]"
+                data-remote-agent-token
+              />
+            </Field>
+
+            {shownError && (
+              <div
+                role="alert"
+                data-remote-agent-error
+                className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
+              >
+                <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                <span>{shownError}</span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <Button
+                size="sm"
+                className="phone:h-10 h-9 gap-1.5"
+                disabled={busy !== null || !urlInput.trim()}
+                onClick={connect}
+                data-remote-agent-connect
+              >
+                {busy === "connect" && <Loader2 className="size-3.5 animate-spin" />}
+                {t("settings.agents.remote.connect")}
+              </Button>
+              {remote.url && remote.status === "offline" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="phone:h-10 h-9 gap-1.5"
+                  disabled={busy !== null}
+                  onClick={retry}
+                  data-remote-agent-retry
+                >
+                  <RotateCw className={cn("size-3.5", busy === "retry" && "animate-spin")} />
+                  {t("settings.agents.remote.retry")}
+                </Button>
+              )}
+              {remote.url && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="phone:h-10 h-9"
+                  disabled={busy !== null}
+                  onClick={disconnect}
+                  data-remote-agent-disconnect
+                >
+                  {t("settings.agents.remote.disconnect")}
+                </Button>
+              )}
+            </div>
+          </div>
+          {consent.dialog}
+        </Block>
+      </Card>
+    </div>
+  );
+}
+
 /** The Ask part of Settings → AI: the agents, then the providers their models run on. */
 export function AskSettings({ saved, hermes }: { saved: SettingsResponse; hermes: Hermes | null }) {
   const { t } = useI18n();
   const { profiles, default: def } = useAgentProfiles();
+  const remote = useRemoteAgent();
+  const remoteConnected = remote.status === "connected";
   const [models, setModels] = useState<Models | null>(null);
+  const [remoteHermes, setRemoteHermes] = useState<Hermes | null>(null);
   const [adding, setAdding] = useState(false);
+  const effectiveHermes = remoteHermes ?? hermes;
   const loadModels = (force = false) => agentApi.models(force).then(setModels, () => setModels({ configured: false, default: null, groups: [] }));
+  const reloadAsk = () => {
+    void loadModels(true);
+    if (remoteAgentNow().status === "connected") void profilesApi.hermes().then(setRemoteHermes);
+    else setRemoteHermes(null);
+  };
   useEffect(() => {
     if (saved.ai.assistantEnabled === false) return;
     void loadModels();
+    if (remoteAgentNow().status === "connected") void profilesApi.hermes().then(setRemoteHermes);
+    const onRemote = () => {
+      if (remoteAgentNow().status === "checking") return;
+      reloadAsk();
+    };
     const onKeys = () => void loadModels(true);
+    window.addEventListener(REMOTE_AGENT_EVENT, onRemote);
     window.addEventListener(AI_KEYS_EVENT, onKeys);
-    return () => window.removeEventListener(AI_KEYS_EVENT, onKeys);
+    return () => {
+      window.removeEventListener(REMOTE_AGENT_EVENT, onRemote);
+      window.removeEventListener(AI_KEYS_EVENT, onKeys);
+    };
   }, [saved.ai.assistantEnabled]);
   return (
     <>
+      {serverless() && <RemoteAgentHostSection onChanged={reloadAsk} />}
       <div id="ai-agents" className="scroll-mt-24" data-agents-section data-settings-title aria-label={t("settings.agents.title")}>
         <GroupLabel>{t("settings.agents.title")}</GroupLabel>
         <div className="flex flex-col gap-4">
           {profiles.map((p) => (
-            <AgentCard key={p.id} p={p} isDefault={p.id === def} models={models} hermes={hermes} />
+            <AgentCard key={p.id} p={p} isDefault={p.id === def} models={models} hermes={effectiveHermes} remoteConnected={remoteConnected} />
           ))}
           {adding ? (
-            <NewAgentCard models={models} hermes={hermes} onDone={() => setAdding(false)} />
+            <NewAgentCard models={models} hermes={effectiveHermes} remoteConnected={remoteConnected} onDone={() => setAdding(false)} />
           ) : (
             <div>
               <Button size="sm" variant="outline" className="phone:h-10 h-9 gap-1.5 rounded-lg" onClick={() => setAdding(true)} data-agent-new>
@@ -216,7 +483,7 @@ async function run(fn: () => Promise<unknown>, done?: string) {
 }
 
 /** One agent's space: header (picture, name, default, menu), brain, personality, look. */
-function AgentCard({ p, isDefault, models, hermes }: { p: ProfileView; isDefault: boolean; models: Models | null; hermes: Hermes | null }) {
+function AgentCard({ p, isDefault, models, hermes, remoteConnected }: { p: ProfileView; isDefault: boolean; models: Models | null; hermes: Hermes | null; remoteConnected: boolean }) {
   const { t } = useI18n();
   const minimi = p.id === MINIMI_PROFILE_ID;
   const pick = useMemo(() => pickOf(p), [p]);
@@ -225,15 +492,15 @@ function AgentCard({ p, isDefault, models, hermes }: { p: ProfileView; isDefault
   // What the brain control shows, which can be ahead of what's saved (a provider or agent still to pick).
   const [shown, setShown] = useState<Seg | null>(null);
   const setBrain = (next: BrainPick) => run(() => profilesApi.setBrain(p.id, next), `${p.name} · ${brainWords(next, models)}`);
-  const setupHere = !external || p.available || serverless() ? undefined : () => void setBrain(pick);
+  const setupHere = !external || p.available || (serverless() && !remoteConnected) ? undefined : () => void setBrain(pick);
 
   return (
     <div data-agent-card={p.id} className="@container/agent">
       <Card className="flex flex-col">
         <CardHeader p={p} isDefault={isDefault} minimi={minimi} />
         <div className="flex flex-col gap-5 border-t border-border/70 px-4 py-4 sm:px-5">
-          <BrainEditor profile={p} name={p.name} pick={pick} onPick={setBrain} onSeg={setShown} models={models} hermes={hermes} unavailable={external && !p.available ? { setupHere } : undefined} />
-          <PersonalityField p={p} seg={shown ?? segOf(pick, models)} pick={pick} />
+          <BrainEditor profile={p} name={p.name} pick={pick} onPick={setBrain} onSeg={setShown} models={models} hermes={hermes} remoteConnected={remoteConnected} unavailable={external && !p.available ? { setupHere } : undefined} />
+          <PersonalityField p={p} seg={shown ?? segOf(pick, models, isNativeApp() && !remoteConnected)} pick={pick} />
           <TutorField p={p} />
         </div>
         <div className="border-t border-border/70">
@@ -347,6 +614,7 @@ function BrainEditor({
   onSeg,
   models,
   hermes,
+  remoteConnected = false,
   unavailable,
 }: {
   profile?: ProfileView;
@@ -356,20 +624,21 @@ function BrainEditor({
   onSeg?(s: Seg): void;
   models: Models | null;
   hermes: Hermes | null;
+  remoteConnected?: boolean;
   unavailable?: { setupHere?: () => void };
 }) {
   const { t } = useI18n();
-  const native = isNativeApp();
-  const segs = useMemo(() => (native ? SEGS.filter((s) => s.id !== "harness" && s.id !== "local") : SEGS), [native]);
-  const [seg, setSeg] = useState<Seg>(() => segOf(pick, models));
+  const hideDesktopBrains = isNativeApp() && !remoteConnected;
+  const segs = useMemo(() => (hideDesktopBrains ? SEGS.filter((s) => s.id !== "harness" && s.id !== "local") : SEGS), [hideDesktopBrains]);
+  const [seg, setSeg] = useState<Seg>(() => segOf(pick, models, hideDesktopBrains));
   // What each choice was last, so going Harness → OpenRouter → Harness comes back to the same setup.
   const last = useRef<Partial<Record<Seg, BrainPick>>>({});
   const key = JSON.stringify(pick);
   useEffect(() => {
-    const s = segOf(pick, models);
+    const s = segOf(pick, models, hideDesktopBrains);
     last.current[s] = pick;
     setSeg(s);
-  }, [key, !!models]);
+  }, [key, !!models, hideDesktopBrains]);
   useEffect(() => onSeg?.(seg), [seg]);
   const effort: BrainEffort = (pick.kind === "model" ? pick.effort : undefined) ?? "low";
 
@@ -423,19 +692,19 @@ function BrainEditor({
         </div>
       </div>
       <div className="flex flex-col gap-2 @[38rem]/agent:pl-[108px]">
-        {seg === "harness" && (unavailable || native) ? (
+        {seg === "harness" && (unavailable || hideDesktopBrains) ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground" data-agent-elsewhere>
             <span>{t("settings.agents.brain.runsElsewhere")}</span>
-            {!native && unavailable?.setupHere && (
+            {!hideDesktopBrains && unavailable?.setupHere && (
               <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={unavailable.setupHere}>
                 {t("settings.agents.brain.setupHere")}
               </Button>
             )}
           </div>
         ) : seg === "harness" ? (
-          <HarnessBrain profile={profile} name={name} pick={pick.kind === "model" ? null : pick} hermes={hermes} onPick={onPick} />
+          <HarnessBrain profile={profile} name={name} pick={pick.kind === "model" ? null : pick} hermes={hermes} remoteConnected={remoteConnected} onPick={onPick} />
         ) : (
-          <ModelBrain seg={native && seg === "local" ? "api" : seg} pick={pick.kind === "model" && brainGroupOf(pick.model ?? models?.default) === seg ? pick : null} models={models} effort={effort} onPick={onPick} />
+          <ModelBrain seg={hideDesktopBrains && seg === "local" ? "api" : seg} pick={pick.kind === "model" && brainGroupOf(pick.model ?? models?.default) === seg ? pick : null} models={models} effort={effort} onPick={onPick} />
         )}
       </div>
     </div>
@@ -452,17 +721,19 @@ function HarnessBrain({
   name,
   pick,
   hermes,
+  remoteConnected = false,
   onPick,
 }: {
   profile?: ProfileView;
   name: string;
   pick: Exclude<BrainPick, { kind: "model" }> | null;
   hermes: Hermes | null;
+  remoteConnected?: boolean;
   onPick(p: BrainPick): void;
 }) {
   const { t } = useI18n();
   const savedBrain = profile?.brain.kind === "external" ? profile.brain : null;
-  const canMulti = !serverless() && !!savedBrain;
+  const canMulti = (!serverless() || remoteConnected) && !!savedBrain;
   const primaryVia: ExternalVia | null =
     savedBrain ? (profile!.setup?.via ?? savedBrain.via ?? null) : pick?.kind === "hermes" ? "hermes" : pick?.kind === "agent" ? pick.preset : null;
 
@@ -846,7 +1117,7 @@ function TutorField({ p }: { p: ProfileView }) {
 }
 
 /** A new agent, before it exists: name, brain, personality; Create makes it. */
-function NewAgentCard({ models, hermes, onDone }: { models: Models | null; hermes: Hermes | null; onDone(): void }) {
+function NewAgentCard({ models, hermes, remoteConnected, onDone }: { models: Models | null; hermes: Hermes | null; remoteConnected: boolean; onDone(): void }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
   const [personality, setPersonality] = useState("");
@@ -861,12 +1132,13 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
   const initial = (): BrainPick => {
     const gpt = firstModel("chatgpt");
     if (gpt) return { kind: "model", model: gpt, effort: "low" };
-    if (!isNativeApp() && hermes?.installed)
+    const hideDesktopBrains = isNativeApp() && !remoteConnected;
+    if (!hideDesktopBrains && hermes?.installed)
       return {
         kind: "hermes",
         profile: hermes.profiles.includes("default") ? "default" : hermes.profiles[0] ?? "default",
       };
-    for (const seg of isNativeApp() ? (["api"] as const) : (["api", "local"] as const)) {
+    for (const seg of hideDesktopBrains ? (["api"] as const) : (["api", "local"] as const)) {
       const m = firstModel(seg);
       if (m) return { kind: "model", model: m, effort: "low" };
     }
@@ -938,6 +1210,7 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
             }}
             models={models}
             hermes={hermes}
+            remoteConnected={remoteConnected}
           />
           <Field
             label={pick.kind === "model" ? t("settings.agents.personality.label") : name.trim() ? t("settings.agents.personality.notesFor", { name: name.trim() }) : t("settings.agents.personality.notesLabel")}
@@ -999,6 +1272,7 @@ const CLIP_HINT_KEY: Record<ClipName, string> = {
 
 /** Picture, body and animation, each saved as soon as it's picked. */
 function LookEditor({ p }: { p: ProfileView }) {
+  const phone = usePhone();
   const { t } = useI18n();
   const minimi = p.id === MINIMI_PROFILE_ID;
   const [draft, setDraft] = useState<PhotoDraft | null>(null);
@@ -1108,6 +1382,7 @@ function LookEditor({ p }: { p: ProfileView }) {
             </div>
             <input ref={avatarInput} type="file" accept="image/*" hidden aria-label={t("settings.agents.look.pictureFileAria")} onChange={(e) => (void pickAvatar(e.target.files?.[0]), (e.target.value = ""))} />
           </Field>
+          {!phone && (
           <Field label={t("settings.agents.look.bodyLabel")} hint={p.body ? t("settings.agents.look.bodyHintSet") : t("settings.agents.look.bodyHintNone")}>
             <div className="flex items-end gap-3">
               <div className="agent-body-well grid h-[124px] w-[84px] place-items-end overflow-hidden rounded-xl" data-agent-body-preview>
@@ -1130,6 +1405,7 @@ function LookEditor({ p }: { p: ProfileView }) {
             </div>
             <input ref={bodyInput} type="file" accept="image/png,image/webp" hidden aria-label={t("settings.agents.look.bodyFileAria")} onChange={(e) => (void pickBody(e.target.files?.[0]), (e.target.value = ""))} />
           </Field>
+          )}
           <Field label={t("settings.agents.look.bannerLabel")} hint={p.banner ? t("settings.agents.look.bannerHintSet") : t("settings.agents.look.bannerHintNone")}>
             <div className="flex items-end gap-3">
               <div className="agent-body-well grid h-[84px] w-[200px] place-items-center overflow-hidden rounded-xl" data-agent-banner-preview>

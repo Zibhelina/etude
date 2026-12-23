@@ -48,7 +48,7 @@ function rich(template: string, node: React.ReactNode) {
 /** The pill button with the pressed edge, used for the main actions here. */
 export function PrimaryButton({ className, children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button {...p} className={cn("lib-primary inline-flex h-12 items-center justify-center gap-2.5 rounded-full px-6 text-[15.5px] font-semibold transition-[transform,filter] select-none disabled:opacity-50", className)}>
+    <button {...p} className={cn("lib-primary inline-flex h-12 items-center justify-center gap-2.5 rounded-[var(--et-r-md)] px-6 text-[15.5px] font-semibold transition-[transform,filter] select-none disabled:opacity-50", className)}>
       {children}
     </button>
   );
@@ -59,7 +59,7 @@ export function SessionCard({ decks, stats, phone }: { decks: DeckNode[]; stats:
   return phone ? <SessionRingsCard decks={decks} stats={stats} /> : <SessionSummary decks={decks} stats={stats} />;
 }
 
-/** Phone: what you've done today first (count, share and a bar), then what's left as three rings with its mix, and Continue. */
+/** Phone: open editorial canvas session summary (exact match to approved Decks studio). */
 function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: SessionStats }) {
   const { t: i18n, fmtNumber: fn, fmtPercent } = useI18n();
   const names = new Set(decks.map((d) => d.name));
@@ -74,44 +74,64 @@ function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: SessionS
   const total = done + due;
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <section aria-label={i18n("decks.session.todayAria")} className="lib-panel relative rounded-[24px] p-6 sm:p-8">
-      <HolidayTrim />
-      <div className="mx-auto w-full max-w-[24rem]">
-        <div className="score-kicker font-semibold">{i18n("decks.session.todayTitle")}</div>
-        <div className="mt-3 flex items-baseline justify-between gap-3">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span className="lib-title text-[2.9rem] leading-[0.9] font-semibold tabular">{fn(done)}</span>
-            <span className="truncate text-[16px] text-muted-foreground">{i18n("decks.session.ofTotalDone", { n: fn(total) })}</span>
+    <section
+      aria-label={i18n("decks.session.todayAria")}
+      className="relative pt-3 pb-2"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-[32px] leading-[1.05] font-semibold tracking-[-0.04em] text-foreground tabular">
+              {rich(i18n("decks.session.leftCount", { n: "\0" }), <span className="tabular">{fn(due)}</span>)}
+            </span>
+            <span className="text-[13.5px] font-medium text-muted-foreground">
+              {minutes(due * perCard(stats))}
+            </span>
           </div>
-          <span className="shrink-0 text-[14px] text-muted-foreground tabular">{fmtPercent(total ? done / total : 0, { maximumFractionDigits: 0 })}</span>
-        </div>
-        <div className="mt-3.5 h-2 overflow-hidden rounded-full bg-foreground/15" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={i18n("decks.session.doneTodayAria")}>
-          <span className="lib-bar-fill block h-full rounded-full bg-primary" style={{ width: `${done > 0 ? Math.max(pct, 1.5) : 0}%` }} />
-        </div>
-        <div className="mt-5 flex items-center gap-4">
-          <SessionRings n={t.n} l={t.l} r={t.r} className="size-[4.75rem]" />
-          <div className="min-w-0 flex-1">
-            <div className="text-[16px] font-semibold">
-              {rich(i18n("decks.session.leftCount", { n: "\0" }), <span className="tabular">{fn(due)}</span>)}{" "}
-              <span className="font-medium text-muted-foreground">· {minutes(due * perCard(stats))}</span>
-            </div>
-            <div className="mt-1.5 grid w-max grid-cols-[auto_auto_auto] items-center gap-x-1.5 gap-y-[3px] text-[13.5px] font-semibold tabular">
-              {([["new", t.n, "text-new", "decks.common.stateNewLower"], ["learn", t.l, "text-learn", "decks.common.stateLearningLower"], ["due", t.r, "text-review", "decks.common.stateDueLower"]] as const).filter(([, v]) => v > 0).map(([k, v, c, key]) => (
-                <span key={k} className={cn("contents", c)}><Mark kind={k} /><span className="text-right">{fn(v)}</span><span className="font-medium text-muted-foreground">{i18n(key, { count: v })}</span></span>
-              ))}
-            </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-medium tabular">
+            {([["new", t.n, "text-new", "decks.common.stateNewLower"], ["learn", t.l, "text-learn", "decks.common.stateLearningLower"], ["due", t.r, "text-review", "decks.common.stateDueLower"]] as const).map(([k, v, c, key]) => (
+              <span key={k} className={cn("inline-flex items-center gap-1.5", c)}>
+                <Mark kind={k} />
+                <span className="font-semibold text-foreground">{fn(v)}</span>
+                <span className="text-muted-foreground">{i18n(key, { count: v })}</span>
+              </span>
+            ))}
           </div>
         </div>
-        <PrimaryButton className="mt-5 w-full" onClick={() => navigate("/study")} aria-label={done > 0 ? i18n("decks.session.continueAria") : i18n("decks.session.startAria")}>
-          <Play className="size-4 fill-current" />{done > 0 ? i18n("decks.session.continue") : i18n("decks.session.start")}
-        </PrimaryButton>
+        <button
+          type="button"
+          onClick={() => navigate("/study")}
+          aria-label={done > 0 ? i18n("decks.session.continueAria") : i18n("decks.session.startAria")}
+          className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-[var(--et-r-md)] bg-primary px-5 text-[14.5px] font-semibold text-primary-foreground transition-transform active:scale-[0.97]"
+        >
+          <Play className="size-3.5 fill-current" />
+          <span>{done > 0 ? i18n("decks.session.continue") : i18n("decks.session.start")}</span>
+        </button>
+      </div>
+
+      <div
+        className="mt-4 h-[3px] overflow-hidden rounded-full bg-foreground/12"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+        aria-label={i18n("decks.session.doneTodayAria")}
+      >
+        <span
+          className="lib-bar-fill block h-full rounded-full bg-primary"
+          style={{ transform: `scaleX(${done > 0 ? Math.max(pct, 1.5) / 100 : 0})` }}
+        />
+      </div>
+      <div className="mt-2 flex items-center justify-between text-[12px] font-medium text-muted-foreground tabular">
+        <span>{`${fn(done)} ${i18n("decks.session.ofTotalDone", { n: fn(total) })}`}</span>
+        <span>{fmtPercent(total ? done / total : 0, { maximumFractionDigits: 0 })}</span>
       </div>
     </section>
   );
 }
 
 /** Today's work as three rings, the Library's deck-ring language at full size: each ring is that kind's share of what's left. */
-function SessionRings({ n, l, r, className, stroke = 3.4 }: { n: number; l: number; r: number; className?: string; stroke?: number }) {
+export function SessionRings({ n, l, r, className, stroke = 3.4 }: { n: number; l: number; r: number; className?: string; stroke?: number }) {
   const total = Math.max(1, n + l + r);
   const rings = [
     { v: n, color: "var(--new)", rad: 21 },
@@ -337,7 +357,7 @@ export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: S
             <Sprout className="size-4" />{t("decks.session.learnNewCards")}
           </PrimaryButton>
         )}
-        <button onClick={() => navigate("/study?ahead=1")} className={cn("lib-dotted inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold", phone && "w-full")}>
+        <button onClick={() => navigate("/study?ahead=1")} className={cn("lib-dotted inline-flex h-11 items-center justify-center gap-2 rounded-[var(--et-r-md)] px-5 text-[15px] font-semibold", phone && "w-full")}>
           <FastForward className="size-4" />{t("decks.common.practiceAhead")}
         </button>
         {tomorrow != null && (

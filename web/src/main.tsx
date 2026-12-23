@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import "./components/ui/workspace.css";
+import "./phone-cleanup.css";
 import "./agent-type.css";
 import "./lib/plugin-ui.css";
 import { LectureHost } from "@/components/lecture-host";

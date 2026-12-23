@@ -35,7 +35,7 @@ export function useStudyChat({ card, result, feedback, hasAsk, phone, cardGenRef
   const conv = useRef<{ id: string; model: string | null; primed: boolean } | null>(null);
   const fbRef = useRef<HTMLDivElement>(null);
   const padRef = useRef<HTMLDivElement>(null);
-  const askInput = useRef<HTMLInputElement>(null);
+  const askInput = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const quiet = useRef(0);
   const scroller = () => studyScroller(rootRef.current);
   const scrollPage = (top: number, behavior?: ScrollBehavior) => (scroller() ?? window).scrollTo({ top, behavior });

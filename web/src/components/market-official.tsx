@@ -22,7 +22,7 @@ export function OfficialSeal({ size = 18, className }: { size?: number; classNam
     <svg className={`mk-seal${className ? ` ${className}` : ""}`} width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={t("market.official.ariaLabel")} data-official>
       <title>{t("market.official.title")}</title>
       <polygon points={pts.join(" ")} fill="var(--mk-seal, #22c55e)" stroke="var(--mk-seal, #22c55e)" strokeWidth="1" strokeLinejoin="round" />
-      <path d="M8.3 12.3l2.4 2.4 5-5.3" fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8.3 12.3l2.4 2.4 5-5.3" fill="none" stroke="var(--mk-seal-check, #fff)" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

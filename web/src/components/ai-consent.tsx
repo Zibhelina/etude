@@ -13,9 +13,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api, type AiConsentStatus } from "@/lib/api";
 import { isIOSApp } from "@/lib/platform";
 import { launchAsks, putOffList } from "@/lib/consent-launch";
-import { aiProviderName } from "@/components/settings-model";
+import { aiProviderId, aiProviderName } from "@/components/settings-model";
 import { Block } from "@/components/settings-ui";
+import { profilesApi } from "@/lib/agent-profiles";
 import { useRetainedValue } from "@/lib/motion-presence";
+import { clearRemoteAgent, remoteAgentNow, useRemoteAgent } from "@/lib/remote-agent";
 
 /** Whether the person is asked before anything goes to an AI provider: only in the iPhone app. */
 export const asksAiConsent = () => isIOSApp();
@@ -205,6 +207,7 @@ function ConsentList({ savedAi }: { savedAi: unknown }) {
   const { t } = useI18n();
   const [st, setSt] = useState<AiConsentStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const remote = useRemoteAgent();
   const key = JSON.stringify(savedAi);
   const load = useCallback(() => api.aiConsent().then(setSt, () => setSt(null)), []);
   useEffect(() => {
@@ -217,6 +220,14 @@ function ConsentList({ savedAi }: { savedAi: unknown }) {
     setBusy(id);
     try {
       setSt(agree ? await api.agreeToAi(id) : await api.withdrawAiConsent(id));
+      if (!agree) {
+        const remoteUrl = remoteAgentNow()?.url;
+        const remoteId = remoteUrl ? aiProviderId({ kind: "openai-chat", url: remoteUrl }) : null;
+        if (remoteId && remoteId === id) {
+          clearRemoteAgent();
+          void profilesApi.load().catch(() => {});
+        }
+      }
       window.dispatchEvent(new Event(CHANGED));
     } catch (e) {
       toast.error(t("settings.ai.consent.saveFailed"), { description: (e as Error).message });
@@ -229,7 +240,14 @@ function ConsentList({ savedAi }: { savedAi: unknown }) {
   const extra = Object.entries(st?.agreed ?? {})
     .filter(([id, when]) => !!id.trim() && !!when && !seen.has(id))
     .map(([id, agreed]) => ({ id, name: aiProviderName(id), for: [] as ("grading" | "assistant")[], ready: false, agreed }));
-  const rows = [...listed, ...extra];
+  for (const p of extra) seen.add(p.id);
+  const remoteUrl = remote.url ?? remoteAgentNow()?.url;
+  const remoteId = remoteUrl ? aiProviderId({ kind: "openai-chat", url: remoteUrl }) : null;
+  const remoteRow =
+    remoteId && !seen.has(remoteId)
+      ? [{ id: remoteId, name: aiProviderName(remoteId), for: ["assistant"] as ("grading" | "assistant")[], ready: true, agreed: st?.agreed?.[remoteId] ?? null }]
+      : [];
+  const rows = [...listed, ...extra, ...remoteRow];
   return (
     <>
       {rows.map((p) => (

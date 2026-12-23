@@ -16,6 +16,7 @@ import { builtinTypeDesc, builtinTypeName, cardTypeGroups, checkingLabel, downlo
 import { api, type TypeSummary } from "@/lib/api";
 
 import { navigate, useLocation } from "@/lib/router";
+import { setPhoneNavDir } from "@/lib/phone-nav";
 import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
 import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
@@ -270,9 +271,9 @@ function TypeLibrary() {
       </header>
 
       {/* search, filters and grouping */}
-      <div className="types-tools">
+      <div className="types-tools phone:mt-1">
         <SearchField
-          containerClassName={cn("types-search overflow-hidden", searching || query ? "w-full sm:w-auto" : "w-11 sm:w-auto")}
+          containerClassName={cn("types-search overflow-hidden", searching || query ? "w-full sm:w-auto" : "w-11 sm:w-auto", "phone:w-full phone:border-0 phone:bg-[var(--m-glass-bg)] phone:shadow-[inset_0_0_0_1px_var(--m-glass-border)]")}
           ref={search}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -286,7 +287,7 @@ function TypeLibrary() {
           }}
           placeholder={tr("editor.types.searchPlaceholder")}
           aria-label={tr("editor.types.searchPlaceholder")}
-          className="max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
+          className="phone:text-[16px] phone:placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
           aria-keyshortcuts="/"
           clear={query ? { label: tr("editor.common.clearSearch"), run: () => setQuery("") } : undefined}
         />
@@ -497,7 +498,10 @@ function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag
   const count = tr("editor.common.itemCount", { count: t.items, n: fmtNumber(t.items) });
   const method = isDrill(t) ? `${how} · ${tr("editor.types.drill")}` : how;
   const hint = [name, !isStockType(t) && typeOrigin(t, tr), desc, method, count].filter(Boolean).join("\n");
-  const go = () => navigate(`/types/${encodeURIComponent(t.id)}`);
+  const go = () => {
+    setPhoneNavDir("push");
+    navigate(`/types/${encodeURIComponent(t.id)}`);
+  };
   return (
     <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden max-sm:w-[13rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
       <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} title={hint} aria-description={`${count} · ${method}`} aria-label={tr("editor.types.openTileAria", { name })}>

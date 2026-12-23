@@ -1,0 +1,350 @@
+/* Narrow phone layouts: keep long translated labels and editor content inside their surface. */
+[data-device="phone"] [data-phone-more] .m-hub-tile {
+  overflow-wrap: anywhere;
+}
+
+[data-device="phone"] .note-editor,
+[data-device="phone"] .note-prose,
+[data-device="phone"] .note-prose .tableWrapper {
+  min-width: 0;
+  max-width: 100%;
+}
+
+[data-device="phone"] .note-prose {
+  overflow-wrap: anywhere;
+}
+
+[data-device="phone"] .note-prose pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+[data-device="phone"] .ob-ticket-details {
+  min-width: 0;
+  max-width: 100%;
+}
+
+[data-device="phone"] .ob-ticket-open {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+/* Settings' explicit motion preference must also leave skeletons static. */
+html[data-reduce-motion="on"][data-device="phone"] :is(.m-shimmer, [data-slot="skeleton"])::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-device="phone"] :is(.m-shimmer, [data-slot="skeleton"])::after {
+    display: none;
+  }
+}
+
+[data-device="phone"] .m-ask-chat [data-agent-reply] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-device="phone"] .ob-ticket-edition::before,
+[data-device="phone"] .ob-ticket-edition::after {
+  flex: 0 1 38px;
+  min-width: 8px;
+}
+
+/* The iPad uses the desktop rail inside a full-screen WebView. */
+[data-device="desktop"] [data-shell-sidebar] {
+  padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Floating iPad windows draw their controls over the first rail button. */
+[data-ipad-window] [data-shell-sidebar] {
+  padding-top: calc(0.5rem + max(76px, env(safe-area-inset-top, 0px)));
+}
+
+[data-device="desktop"] .notes-shell .note-topbar:not(.note-pane-box.has-top *) {
+  box-sizing: content-box;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+[data-device="desktop"] [data-sidebar-dock] .drawer-head {
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.sb-dock-slot[data-overlay-notes] {
+  margin-inline-end: calc(-1 * var(--drawer-w));
+  z-index: 20;
+}
+
+/* The theme supplies the ink, accent and surfaces. Phone cards use a tinted tile on light backgrounds. */
+html:root[data-device="phone"] {
+  --phone-bg: var(--background);
+  --phone-surface: var(--card);
+  --phone-drawer-bg: var(--sidebar);
+  --phone-ink: var(--foreground);
+  --phone-sub: color-mix(in srgb, var(--foreground) 68%, var(--background));
+  --phone-muted: var(--muted-foreground);
+  --phone-accent: var(--primary);
+  --phone-on-accent: var(--primary-foreground);
+  --phone-border: var(--border);
+  --phone-rule: var(--sidebar-border);
+  --phone-wash: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --phone-wash-strong: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --et-tile-bg: var(--phone-surface);
+  --et-tile-elevated: var(--popover);
+  --et-tile-border: var(--phone-border);
+  --et-hairline: var(--phone-rule);
+  --et-input-bg: var(--phone-wash);
+  --m-tile-bg: var(--et-tile-bg);
+  --m-tile-border: var(--et-tile-border);
+  --m-glass-bg: color-mix(in srgb, var(--phone-surface) 84%, transparent);
+  --m-glass-bg-strong: color-mix(in srgb, var(--background) 94%, transparent);
+  --m-glass-border: var(--phone-border);
+  --m-glass-shine: rgba(255, 255, 255, 0.92);
+  --m-user-bg: var(--secondary);
+  --m-user-border: var(--phone-rule);
+  --m-user-ink: var(--foreground);
+}
+
+html:root[data-device="phone"][data-theme="snow"] {
+  --phone-surface: var(--sidebar);
+  --phone-sub: #4a4a4a;
+}
+html:root.dark[data-device="phone"] {
+  --phone-sub: #c2c2c2;
+  --phone-wash: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --phone-wash-strong: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --m-glass-shine: rgba(255, 255, 255, 0.14);
+}
+html:root[data-device="phone"][data-theme="paper"] {
+  --phone-surface: var(--secondary);
+  --phone-sub: #545049;
+  --m-glass-shine: rgba(255, 255, 255, 0.72);
+}
+html:root[data-device="phone"][data-theme="contrast"] {
+  --phone-sub: #bdbdbd;
+  --m-glass-bg-strong: color-mix(in srgb, var(--card) 94%, transparent);
+}
+
+html[data-device="phone"] .home-root {
+  --home-fill: var(--primary);
+  --home-ink: var(--primary-foreground);
+  --home-front: var(--primary);
+  --home-front-ink: var(--primary-foreground);
+}
+
+html[data-device="phone"] [data-slot="switch"][data-state="checked"],
+html[data-device="phone"] button.phone-switch[aria-checked="true"] {
+  background: var(--primary);
+}
+html[data-device="phone"] [data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"],
+html[data-device="phone"] button.phone-switch[aria-checked="true"] i {
+  background: var(--primary-foreground);
+}
+
+html[data-device="phone"] :is(.et-tour-btn-primary, .ob-ticket-open, .cc-primary, .m-primary-cta),
+[data-device="phone"] :is(.score-sheet, .m-phone-dialog) [data-slot="button"][data-variant="default"] {
+  border-radius: var(--et-r-md);
+}
+
+[data-device="phone"] .home-p-recovery .home-p-cta,
+[data-device="phone"] .st-pri.st-retry {
+  border-radius: var(--et-r-control);
+}
+
+html[data-device="phone"] .score-fold[data-collapse-driven="true"]::before {
+  opacity: var(--phone-collapse, 0);
+  transition: none;
+}
+html[data-device="phone"] .phone-collapse-nav-title {
+  opacity: var(--phone-collapse, 0);
+}
+html[data-device="phone"] .phone-collapse-title {
+  opacity: calc(1 - var(--phone-collapse, 0));
+  transform-origin: left bottom;
+  transform: scale(calc(1 - var(--phone-collapse, 0) * 0.12));
+  will-change: transform, opacity;
+}
+
+/* Silky 12-stop optical progressive scroll header fade on phone top nav bars:
+   solid var(--background) 0%..65% behind status bar & nav icons, smooth band-free fade 65%..100%,
+   zero backdrop-filter ridge and zero bottom hairline. */
+html[data-device="phone"] .score-fold::before,
+html[data-device="phone"] .m-market-bar::before {
+  inset: 0 0 -44px 0;
+  border-bottom: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    var(--background) 62%,
+    color-mix(in srgb, var(--background) 97%, transparent) 66%,
+    color-mix(in srgb, var(--background) 90%, transparent) 70%,
+    color-mix(in srgb, var(--background) 79%, transparent) 75%,
+    color-mix(in srgb, var(--background) 65%, transparent) 79%,
+    color-mix(in srgb, var(--background) 49%, transparent) 84%,
+    color-mix(in srgb, var(--background) 34%, transparent) 88%,
+    color-mix(in srgb, var(--background) 20%, transparent) 92%,
+    color-mix(in srgb, var(--background) 9%, transparent) 96%,
+    color-mix(in srgb, var(--background) 3%, transparent) 98.5%,
+    transparent 100%
+  );
+}
+html[data-device="phone"] .m-top-scrim::before {
+  inset: 0 0 -20px 0;
+  border-bottom: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    var(--background) 62%,
+    color-mix(in srgb, var(--background) 84%, transparent) 74%,
+    color-mix(in srgb, var(--background) 46%, transparent) 86%,
+    color-mix(in srgb, var(--background) 14%, transparent) 95%,
+    transparent 100%
+  );
+}
+
+/* Support full-bleed hero top bars: transparent at rest with protective top scrim & white icons,
+   activating silky solid-to-transparent fade + theme foreground ink once .hero-scrolled or folded. */
+html[data-device="phone"] :is(.score-fold[data-hero="true"], .phone-hero-bar) {
+  isolation: isolate;
+}
+html[data-device="phone"] :is(.score-fold[data-hero="true"], .phone-hero-bar)::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0 0 -32px 0;
+  z-index: -2;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(12, 12, 14, 0.44) 0%,
+    rgba(12, 12, 14, 0.22) 56%,
+    rgba(12, 12, 14, 0.06) 82%,
+    transparent 100%
+  );
+  opacity: 1;
+  transition: opacity 220ms ease;
+}
+html[data-device="phone"] :is(.score-fold[data-hero="true"], .phone-hero-bar):not(.hero-scrolled):not([data-folded="true"]) {
+  color: #ffffff;
+}
+/* Whisper-quiet frameless top-bar chrome across every phone screen (ZERO circular glass bubbles/borders). */
+html[data-device="phone"] .m-glass-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--et-r-control);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--phone-sub, var(--muted-foreground));
+  transition: transform 140ms ease-out, color 150ms ease, opacity 160ms ease;
+}
+html[data-device="phone"] .m-glass-btn:enabled:hover,
+html[data-device="phone"] .m-glass-btn:focus-visible {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--foreground);
+}
+html[data-device="phone"] .m-glass-btn:enabled:active {
+  transform: scale(0.95);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--foreground);
+}
+
+html[data-device="phone"] .m-glass-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+html[data-device="phone"] .m-glass-btn:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+html[data-device="phone"] :is(.score-fold[data-hero="true"], .phone-hero-bar):not(.hero-scrolled):not([data-folded="true"]) .m-glass-btn {
+  background: transparent;
+  border: 0;
+  color: #ffffff;
+  box-shadow: none;
+}
+html[data-device="phone"] :is(.score-fold[data-hero="true"], .phone-hero-bar):not(.hero-scrolled):not([data-folded="true"]) .m-glass-btn svg {
+  filter: drop-shadow(0 1px 6px rgba(10, 16, 24, 0.42));
+}
+html[data-device="phone"] :is(.score-fold[data-hero="true"], .phone-hero-bar):is(.hero-scrolled, [data-folded="true"])::before {
+  opacity: 1;
+}
+html[data-device="phone"] :is(.score-fold[data-hero="true"], .phone-hero-bar):is(.hero-scrolled, [data-folded="true"])::after {
+  opacity: 0;
+}
+
+/* Phone search fields */
+html[data-device="phone"] :is([data-ui="search"], .browse-search, .pn-search, .kb-filter, .mk-search, .drawer-search) {
+  border-radius: var(--et-r-pill, 9999px);
+  padding-inline: 16px 12px;
+}
+
+/* Clean stacked left-aligned form fields on phone modals and bottom sheets. */
+html[data-device="phone"] :is(.m-phone-dialog, .score-sheet, [data-slot="dialog-content"]) {
+  background: var(--background);
+  border-color: var(--border);
+  text-align: left;
+}
+html[data-device="phone"] :is(.m-phone-dialog, .score-sheet, [data-slot="dialog-content"]) :is(.phone-field-stack, [data-field-stack]) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  text-align: left;
+}
+html[data-device="phone"] :is(.m-phone-dialog, .score-sheet, [data-slot="dialog-content"]) :is(.phone-field-stack, [data-field-stack]) > label {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--phone-sub, var(--muted-foreground));
+  text-align: left;
+}
+html[data-device="phone"] :is(.m-phone-dialog, .score-sheet, [data-slot="dialog-content"]) form label:has(> input:not([type="checkbox"], [type="radio"]), > textarea, > select) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+}
+html[data-device="phone"] :where(.m-phone-dialog:not(.pdr-cc-phone), .score-sheet, [data-slot="dialog-content"]:not(.pdr-cc-phone)) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="search"]), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: var(--et-r-control);
+  background: var(--phone-wash);
+  border: 1px solid var(--phone-rule);
+  padding-inline: 14px;
+  text-align: left;
+  color: var(--foreground);
+}
+html[data-device="phone"] :where(.m-phone-dialog:not(.pdr-cc-phone), .score-sheet, [data-slot="dialog-content"]:not(.pdr-cc-phone)) textarea {
+  padding-block: 11px;
+}
+
+/* Prevent horizontal rail bleed past the phone viewport/page margin. */
+html[data-device="phone"] .m-stage,
+html[data-device="phone"] .home-phone-root {
+  overflow-x: clip;
+}
+html[data-device="phone"] :is(.home-p-shelf, .ns-shelf) {
+  max-width: 100%;
+  box-sizing: border-box;
+  scroll-padding-inline: 20px;
+}

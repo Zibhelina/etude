@@ -1,0 +1,15 @@
+/* Voice settings on a phone: a bottom sheet with quiet tabs, finger-sized rows, and fields iOS doesn't zoom into. */
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) { align-items: flex-end; padding: 0; }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) .et-modal-box { max-width: none; max-height: min(82dvh, calc(100dvh - 54px - env(safe-area-inset-top))); border-width: 1px 0 0; border-radius: 24px 24px 0 0; background: var(--background); }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) .et-modal-box > :last-child { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) .et-modal-box > :last-child > button { flex: 1; justify-content: center; height: 48px; border-radius: 10px; font-size: 15px; }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) .et-modal-box > :last-child > button:first-child { background: var(--accent); color: var(--foreground); }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) .et-modal-box > :first-child > button { width: 44px; height: 44px; margin-right: -10px; }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) input { font-size: 16px; }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) .h-9:not(input) { min-height: 44px; }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) input.h-9 { height: 44px; }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) .size-9 { width: 44px; height: 44px; }
+html[data-device="phone"] :is([data-voice-dialog], [data-tts-dialog]) button.w-full { min-height: 52px; border-radius: 12px; }
+html[data-device="phone"] [data-voice-tabs] { display: flex; gap: 6px; padding: 0; border-radius: 0; background: none; }
+html[data-device="phone"] [data-voice-tabs] button { height: 44px; padding: 0 13px; border-radius: 9999px; font-size: 13.5px; background: none; box-shadow: none; }
+html[data-device="phone"] [data-voice-tabs] button[aria-pressed="true"] { background: var(--accent); }

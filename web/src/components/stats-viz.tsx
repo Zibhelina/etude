@@ -4,6 +4,7 @@ import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { ChartTip, useWidth } from "@/components/stats-charts";
 import { fmtDate, fmtFixed, fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
+import { usePhone } from "@/lib/phone";
 
 const spanWord = (days: number) => {
   if (days < 1) return t("stats.span.today");
@@ -35,6 +36,7 @@ export { spanWord };
 /** Mean predicted recall of the studied cards if nothing were reviewed from now on, for the next two months. */
 export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { curve: { days: number; recall: number }[]; target: number; height?: number; maxT?: number }) {
   const { t } = useI18n();
+  const phone = usePhone();
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const fillId = useId();
@@ -108,7 +110,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
             <g>
               <line x1={X(cross)} x2={X(cross)} y1={Y(target)} y2={h - pb} stroke="var(--foreground)" strokeDasharray="3 3" opacity={0.5} />
               <circle cx={X(cross)} cy={Y(target)} r={4} fill="var(--stats-stage)" stroke="var(--primary)" strokeWidth={2} />
-              <text x={X(cross) + (cross > maxT / 2 ? -8 : 8)} textAnchor={cross > maxT / 2 ? "end" : "start"} y={Y(target) + 19} className="lab">{spanWord(cross)}</text>
+              {!phone && <text x={X(cross) + (cross > maxT / 2 ? -8 : 8)} textAnchor={cross > maxT / 2 ? "end" : "start"} y={Y(target) + 19} className="lab">{spanWord(cross)}</text>}
             </g>
           )}
           {p30 && <circle cx={X(30)} cy={Y(p30.recall)} r={4.5} fill="var(--stats-stage)" stroke="var(--primary)" strokeWidth={2} />}
@@ -143,14 +145,16 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
 /** Small vertical histogram: a number above each bar and a label under it. */
 export function Histogram({ bars, height = 130, label, onPick }: { bars: { key: string; value: number; color: string; label?: string; tip: string }[]; height?: number; label: string; onPick?(i: number): void }) {
   const [hover, setHover] = useState<number | null>(null);
+  const phone = usePhone();
+  const activeHover = hover != null && hover < bars.length ? hover : null;
   const max = Math.max(1, ...bars.map((b) => b.value));
   return (
     <div className="w-full">
-      <div className="flex items-end gap-2.5 pt-5" style={{ height: height + 20 }} role="img" aria-label={`${label}: ${bars.map((b) => b.tip).join(", ")}`} onMouseLeave={() => setHover(null)}>
+      <div className="flex items-end gap-2.5 pt-5" style={{ height: height + 20 }} role={phone || onPick ? "group" : "img"} aria-label={`${label}: ${bars.map((b) => b.tip).join(", ")}`} onMouseLeave={() => { if (!phone) setHover(null); }}>
         {bars.map((b, i) => (
-          <button key={b.key} type="button" tabIndex={onPick ? 0 : -1} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => onPick?.(i)} className={cn("relative flex h-full flex-1 items-end rounded-md outline-none", onPick ? "cursor-pointer" : "cursor-default")} aria-label={b.tip}>
+          <button key={b.key} type="button" tabIndex={onPick || phone ? 0 : -1} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => { if (onPick) onPick(i); else if (phone) setHover((cur) => (cur === i ? null : i)); }} className={cn("relative flex h-full min-w-0 flex-1 items-end rounded-md outline-none", onPick || phone ? "cursor-pointer" : "cursor-default")} aria-label={b.tip}>
             {b.value > 0 && <span className="tabular absolute inset-x-0 text-center text-[11px] text-muted-foreground" style={{ bottom: `calc(${Math.max(3, (b.value / max) * 100)}% + 4px)` }}>{b.value}</span>}
-            <span className="stats-grow block w-full rounded-[5px]" style={{ transformOrigin: "bottom", height: `${Math.max(b.value ? 3 : 1.5, (b.value / max) * 100)}%`, background: b.value ? b.color : "var(--stats-track)", opacity: hover == null || hover === i ? 1 : 0.55, animationDelay: `${i * 35}ms` }} />
+            <span className="stats-grow block w-full rounded-[5px]" style={{ transformOrigin: "bottom", height: `${Math.max(b.value ? 3 : 1.5, (b.value / max) * 100)}%`, background: b.value ? b.color : "var(--stats-track)", opacity: activeHover == null || activeHover === i ? 1 : 0.55, animationDelay: `${i * 35}ms` }} />
           </button>
         ))}
       </div>
@@ -159,7 +163,7 @@ export function Histogram({ bars, height = 130, label, onPick }: { bars: { key: 
           <span key={b.key} className="min-w-0 flex-1 break-words text-center leading-tight">{b.label ?? ""}</span>
         ))}
       </div>
-      <div className="mt-1 min-h-4 text-xs text-muted-foreground">{hover != null ? bars[hover].tip : "\u00a0"}</div>
+      <div className="mt-1 min-h-4 text-xs text-muted-foreground">{activeHover != null ? (bars[activeHover]?.tip ?? "\u00a0") : "\u00a0"}</div>
     </div>
   );
 }
@@ -215,7 +219,7 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
           ))}
           {n > 1 && <path d={avg.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")} fill="none" stroke="var(--primary)" strokeWidth={2.2} strokeLinejoin="round" />}
           <circle cx={X(bi)} cy={Y(p[bi])} r={6} fill="var(--highlight)" />
-          <text x={X(bi)} y={Y(p[bi]) - 10} textAnchor={bi === n - 1 && n > 1 ? "end" : "middle"} className="lab">{t("stats.progress.best")}</text>
+          <text x={X(bi)} y={Math.max(12, Y(p[bi]) - 10)} textAnchor={bi === n - 1 && n > 1 ? "end" : bi === 0 && n > 1 ? "start" : "middle"} className="lab">{t("stats.progress.best")}</text>
           <text x={pl} y={height - 5}>{n > 1 ? t("stats.progress.firstRun") : day(points[0].at)}</text>
           {n > 1 && <text x={W - pr} y={height - 5} textAnchor="end">{t("stats.progress.lastRun")}</text>}
         </svg>

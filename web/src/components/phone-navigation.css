@@ -11,19 +11,26 @@ body:has(:is(input:not([readonly], [type=checkbox], [type=radio], [type=range], 
 }
 .phone-nav::before {
   content: ""; position: fixed; inset: auto 0 0; height: calc(114px + env(safe-area-inset-bottom));
-  background: linear-gradient(to top, var(--background) 48%, color-mix(in oklab, var(--background) 96%, transparent) 72%, transparent);
+  background: linear-gradient(
+    to top,
+    var(--background) 0%,
+    var(--background) 52%,
+    color-mix(in srgb, var(--background) 84%, transparent) 68%,
+    color-mix(in srgb, var(--background) 42%, transparent) 84%,
+    transparent 100%
+  );
 }
 /* These frames stop above the dock. Fading their fixed footers hides controls. */
 [data-shell-root]:has([data-plugin-screen], [data-course-page]) .phone-nav::before { content: none; }
-.phone-nav-pill {
+:where([data-device="phone"]) .phone-nav-pill {
   position: relative; margin-inline: auto; max-width: 440px; height: 58px; padding: 4px;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 9999px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: var(--et-r-lg);
   background: color-mix(in oklab, var(--card) 89%, transparent); border: 1px solid var(--et-glass-border);
   backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%);
   box-shadow: var(--et-glass-shadow-lg); pointer-events: auto;
 }
-.phone-nav-slider {
-  position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 4); border-radius: 9999px;
+:where([data-device="phone"]) .phone-nav-slider {
+  position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 4); border-radius: var(--et-r-md);
   background: color-mix(in oklab, var(--foreground) 9%, transparent); pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -38,3 +45,721 @@ body:has(:is(input:not([readonly], [type=checkbox], [type=radio], [type=range], 
 .phone-nav button:focus-visible { outline: 2px solid var(--ring); }
 .phone-nav button > span:last-of-type { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-nav button i { position: absolute; right: calc(50% - 18px); top: 5px; width: 9px; height: 9px; border-radius: 50%; }
+
+/* Silky 12-stop optical progressive header fade utility for phone top chrome & full-bleed hero bars. */
+[data-device="phone"] .phone-nav-fade {
+  position: relative;
+  isolation: isolate;
+}
+[data-device="phone"] .phone-nav-fade::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -48px 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  border-bottom: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    var(--background) 65%,
+    color-mix(in srgb, var(--background) 97%, transparent) 69%,
+    color-mix(in srgb, var(--background) 90%, transparent) 73%,
+    color-mix(in srgb, var(--background) 79%, transparent) 77%,
+    color-mix(in srgb, var(--background) 65%, transparent) 81%,
+    color-mix(in srgb, var(--background) 49%, transparent) 85%,
+    color-mix(in srgb, var(--background) 34%, transparent) 89%,
+    color-mix(in srgb, var(--background) 20%, transparent) 92.5%,
+    color-mix(in srgb, var(--background) 9%, transparent) 96%,
+    color-mix(in srgb, var(--background) 3%, transparent) 98.5%,
+    transparent 100%
+  );
+}
+[data-device="phone"] .phone-nav-fade:is(.hero-scrolled, [data-folded="true"])::before {
+  opacity: 1;
+}
+
+/* Sidebar Drawer (Locked A · Concave Hug): seamless same var(--background) as page,
+   zero vertical border line, subtle tight edge shadow, 36px concave top/bottom fillets hugging the peeking page,
+   and 1:1 horizontal push of .m-stage behind the sidebar on both tap and thumb drag. */
+html[data-device="phone"] {
+  --m-drawer-w: min(302px, 80vw);
+  overflow-x: clip;
+}
+html[data-device="phone"] .m-stage {
+  transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+html[data-device="phone"][data-phone-drawer="open"] .m-stage {
+  transform: translate3d(var(--m-drawer-w), 0, 0);
+  will-change: transform;
+}
+html[data-device="phone"][data-phone-drawer="dragging"] .m-stage {
+  transition: none;
+  will-change: transform;
+}
+[data-device="phone"] .m-drawer {
+  opacity: 1;
+  background-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition:
+    background-color 280ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear 280ms;
+}
+[data-device="phone"] .m-drawer.is-open {
+  opacity: 1;
+  visibility: visible;
+  background-color: rgba(0, 0, 0, 0.22);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition:
+    background-color 280ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear 0s;
+}
+html[data-device="phone"]:not(.dark) .m-drawer.is-open:not([data-phone-drawer-mode="search"]) {
+  background-color: rgba(0, 0, 0, 0.055);
+}
+html[data-phone-drawer="dragging"][data-device="phone"] .m-drawer {
+  opacity: 1;
+  visibility: visible;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: visibility 0s linear 0s;
+}
+[data-device="phone"] .m-drawer[data-phone-drawer-mode="search"] {
+  background: var(--background);
+  opacity: 0;
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 220ms;
+}
+[data-device="phone"] .m-drawer[data-phone-drawer-mode="search"].is-open {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+[data-device="phone"] .m-drawer-panel {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: var(--m-drawer-w, min(302px, 80vw));
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--background);
+  border-right: 0;
+  box-shadow: none;
+  padding: calc(10px + env(safe-area-inset-top)) 16px max(26px, env(safe-area-inset-bottom));
+  opacity: 1;
+  transform: translate3d(-100%, 0, 0);
+  transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1), filter 280ms ease;
+  overflow: visible;
+}
+[data-device="phone"] .m-drawer.is-open .m-drawer-panel {
+  transform: translate3d(0, 0, 0);
+  filter: drop-shadow(6px 0 16px rgba(0, 0, 0, 0.24));
+}
+html[data-phone-drawer="dragging"][data-device="phone"] .m-drawer .m-drawer-panel {
+  filter: drop-shadow(6px 0 16px rgba(0, 0, 0, 0.24));
+}
+html[data-device="phone"]:not(.dark) .m-drawer.is-open .m-drawer-panel,
+html[data-phone-drawer="dragging"][data-device="phone"]:not(.dark) .m-drawer .m-drawer-panel {
+  filter: drop-shadow(5px 0 14px rgba(0, 0, 0, 0.065));
+}
+[data-device="phone"] .m-drawer-item,
+[data-device="phone"] .m-drawer.is-open .m-drawer-item {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0ms;
+}
+[data-device="phone"] .m-drawer-panel::before,
+[data-device="phone"] .m-drawer-panel::after {
+  content: "";
+  position: absolute;
+  left: calc(100% - 1px);
+  width: 37px;
+  height: 36px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+[data-device="phone"] .m-drawer.is-open .m-drawer-panel::before,
+[data-device="phone"] .m-drawer.is-open .m-drawer-panel::after,
+html[data-phone-drawer="dragging"][data-device="phone"] .m-drawer .m-drawer-panel::before,
+html[data-phone-drawer="dragging"][data-device="phone"] .m-drawer .m-drawer-panel::after {
+  opacity: 1;
+}
+/* Global Ask Etude popup sheet styles (so Decks, Notebook, Agenda, Market, Settings match Home even before Home loads). */
+[data-device="phone"] .home-ask-sheet {
+  height: calc(100dvh - max(54px, env(safe-area-inset-top)));
+}
+[data-device="phone"] .score-sheet:has(> .home-cust-bar) {
+  background: var(--background);
+  box-shadow: 0 -14px 40px rgb(0 0 0 / 36%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-device="phone"] .home-ask-sheet input {
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+[data-device="phone"] .home-cust-bar {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+:where([data-device="phone"]) .home-cust-btn {
+  border-radius: var(--et-r-md);
+  min-height: 40px;
+  min-width: 44px;
+  font-size: 15.5px;
+  padding-inline: 4px;
+  font-weight: 600;
+  color: var(--foreground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+[data-device="phone"] .home-p-send:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+[data-device="phone"] .m-drawer-panel::before {
+  top: 0;
+  background: radial-gradient(circle 36px at 37px 36px, transparent 35.4px, var(--background) 36px);
+}
+[data-device="phone"] .m-drawer-panel::after {
+  bottom: 0;
+  background: radial-gradient(circle 36px at 37px 0px, transparent 35.4px, var(--background) 36px);
+}
+[data-device="phone"] .m-drawer[data-phone-drawer-mode="search"] .m-drawer-panel::before,
+[data-device="phone"] .m-drawer[data-phone-drawer-mode="search"] .m-drawer-panel::after {
+  display: none;
+}
+[data-device="phone"] .m-drawer-search-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 16px;
+  margin-bottom: 10px;
+  border-radius: var(--et-r-pill);
+  background: var(--phone-wash);
+  border: 0;
+  color: var(--phone-muted, var(--muted-foreground));
+  font-size: 14px;
+  font-weight: 460;
+  text-align: left;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, transform 140ms ease-out;
+}
+[data-device="phone"] .m-drawer-search-pill:active {
+  background: var(--phone-wash-strong);
+  transform: scale(0.985);
+}
+[data-device="phone"] .m-drawer-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+[data-device="phone"] .m-drawer-scroll::-webkit-scrollbar {
+  display: none;
+}
+[data-device="phone"] .m-drawer-nav-group {
+  display: grid;
+  gap: 2px;
+}
+[data-device="phone"] .m-drawer-navrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--et-r-control);
+  font-size: 15.5px;
+  font-weight: 510;
+  letter-spacing: -0.014em;
+  color: var(--foreground);
+  text-align: left;
+  transition: background-color 150ms ease, transform 140ms ease-out;
+}
+[data-device="phone"] .m-drawer-navrow:active {
+  background: var(--phone-wash);
+  transform: scale(0.985);
+}
+[data-device="phone"] .m-drawer-navrow svg {
+  color: var(--phone-sub, var(--muted-foreground));
+  flex-shrink: 0;
+}
+[data-device="phone"] .m-drawer-navrow.is-on {
+  background: var(--phone-wash-strong);
+  font-weight: 620;
+}
+[data-device="phone"] .m-drawer-navrow.is-on svg {
+  color: var(--foreground);
+}
+[data-device="phone"] .m-drawer-navrow.is-subtle {
+  min-height: 40px;
+  height: 40px;
+  font-size: 14.5px;
+  font-weight: 490;
+  color: var(--phone-sub, var(--muted-foreground));
+}
+[data-device="phone"] .m-drawer-navrow.is-subtle.is-on {
+  color: var(--foreground);
+  font-weight: 600;
+}
+[data-device="phone"] .m-drawer-pinrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--et-r-control);
+  font-size: 14.5px;
+  font-weight: 480;
+  color: var(--phone-sub, var(--muted-foreground));
+  text-align: left;
+  transition: background-color 150ms ease, color 150ms ease, transform 140ms ease-out;
+}
+[data-device="phone"] .m-drawer-pinrow:active {
+  background: var(--phone-wash);
+  color: var(--foreground);
+  transform: scale(0.985);
+}
+[data-device="phone"] .m-drawer-pinrow svg {
+  color: var(--phone-muted, var(--muted-foreground));
+}
+[data-device="phone"] .m-drawer-badge {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--phone-muted, var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+[data-device="phone"] .m-drawer-navrow.is-on .m-drawer-badge {
+  color: var(--foreground);
+}
+.m-drawer-sep {
+  height: 1px;
+  background: var(--phone-rule, var(--et-hairline));
+  margin: 8px 4px;
+}
+.m-drawer-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--phone-muted, var(--muted-foreground));
+  min-height: 24px;
+  padding: 0 12px 2px;
+}
+.m-drawer-quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+}
+.m-drawer-quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 58px;
+  height: 58px;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--et-r-md);
+  background: var(--phone-wash, color-mix(in oklab, var(--foreground) 6%, transparent));
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  transition: transform 140ms ease-out, background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.m-drawer-quick-tile svg {
+  width: 18px;
+  height: 18px;
+  color: var(--phone-sub, var(--muted-foreground));
+}
+.m-drawer-quick-tile:enabled:active {
+  background: var(--phone-wash-strong, color-mix(in oklab, var(--foreground) 11%, transparent));
+  transform: scale(0.96);
+}
+.m-drawer-quick-tile:disabled:not([aria-busy="true"]) {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-device="phone"] .m-drawer-quick-tile .animate-spin {
+    animation: none;
+  }
+  [data-device="phone"] .m-drawer,
+  [data-device="phone"] .m-drawer-panel,
+  [data-device="phone"] .m-drawer-panel button {
+    transition: none;
+  }
+}
+@media (hover: hover) {
+  [data-device="phone"] :is(.m-drawer-search-pill, .m-drawer-quick-tile):enabled:hover {
+    background: var(--phone-wash-strong);
+  }
+  [data-device="phone"] :is(.m-drawer-navrow:not(.is-on), .m-drawer-pinrow, .m-drawer-item):hover {
+    background: var(--phone-wash);
+    color: var(--foreground);
+  }
+}
+[data-device="phone"] .m-drawer-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--phone-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+[data-device="phone"] .m-drawer-sync-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: var(--et-r-control);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  transition: transform 140ms ease-out;
+}
+[data-device="phone"] .m-drawer-sync-pill:active {
+  transform: scale(0.97);
+}
+[data-device="phone"] .m-drawer-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--review);
+  flex: none;
+}
+[data-device="phone"] .m-drawer-sync-dot.is-muted {
+  background: var(--phone-muted, var(--muted-foreground));
+  opacity: 0.72;
+}
+[data-device="phone"] .m-drawer-sync-dot.is-error {
+  background: var(--danger);
+}
+[data-device="phone"] .m-drawer-sync-dot.is-syncing {
+  background: var(--foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-device="phone"]:not([data-reduce-motion="on"]) .m-drawer.is-open .m-drawer-sync-dot.is-syncing {
+    animation: drawer-sync-pulse 1.5s ease-in-out infinite;
+  }
+}
+@keyframes drawer-sync-pulse {
+  50% { opacity: 0.4; }
+}
+[data-device="phone"] .m-drawer-sync-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.22;
+}
+[data-device="phone"] .m-drawer-sync-text strong {
+  font-size: 13.5px;
+  font-weight: 580;
+  color: var(--foreground);
+}
+[data-device="phone"] .m-drawer-sync-text small {
+  font-size: 11.5px;
+  font-weight: 460;
+  color: var(--phone-muted, var(--muted-foreground));
+}
+[data-device="phone"] .m-drawer-foot-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--et-r-control);
+  color: var(--phone-sub, var(--muted-foreground));
+  flex: none;
+  position: relative;
+  transition: background-color 150ms ease, color 150ms ease, transform 140ms ease-out;
+}
+[data-device="phone"] .m-drawer-foot-icon:active {
+  color: var(--foreground);
+  transform: scale(0.95);
+}
+
+/* Search: filter pills, grouped results, bottom field. */
+.m-search-tab {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--et-r-pill);
+  color: var(--phone-muted, var(--muted-foreground));
+  font-size: 14.5px;
+  font-weight: 540;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease-out;
+}
+.m-search-tab[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  color: var(--foreground);
+}
+.m-search-tab:active {
+  transform: scale(0.97);
+}
+.m-search-results h3 {
+  margin: 15px 0 6px;
+  font-size: 13px;
+  font-weight: 640;
+  letter-spacing: -0.035em;
+  color: var(--phone-muted, var(--muted-foreground));
+}
+.m-search-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: calc(100% + 20px);
+  min-height: 56px;
+  margin-inline: -10px;
+  padding: 7px 10px;
+  border-radius: var(--et-r-md);
+  text-align: start;
+  transition: background-color 140ms ease, transform 120ms ease-out;
+}
+.m-search-row:is(button):active {
+  background: var(--phone-wash-strong);
+  transform: scale(0.985);
+}
+.m-search-row-ic {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--et-r-md);
+  background: var(--phone-wash);
+}
+.m-search-row-ic svg {
+  width: 20px;
+  height: 20px;
+}
+.m-search-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.m-search-row-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-search-row-text strong {
+  font-size: 15px;
+  font-weight: 540;
+}
+.m-search-row-text small {
+  font-size: 13px;
+  color: var(--phone-muted, var(--muted-foreground));
+}
+.m-search-row mark {
+  background: var(--phone-wash-strong);
+  color: inherit;
+  font-weight: 730;
+}
+.m-search-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  min-height: 180px;
+  font-size: 16px;
+  text-align: center;
+  color: var(--phone-muted, var(--muted-foreground));
+}
+
+/* More: grouped inset rows on one matte plane per group. */
+.m-more-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 0 20px;
+}
+.m-more-heading {
+  margin: 0 0 8px;
+  padding-inline: 14px;
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--phone-muted, var(--muted-foreground));
+}
+.m-more-card {
+  overflow: hidden;
+  border-radius: var(--et-r-lg);
+  background: var(--muted);
+}
+html.dark[data-device="phone"] .m-more-card {
+  background: var(--card);
+}
+.m-more-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  text-align: start;
+  color: var(--foreground);
+  transition: background-color 140ms ease;
+}
+.m-more-row + .m-more-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 14px auto 48px;
+  height: 1px;
+  background: var(--phone-rule, var(--border));
+}
+.m-more-row > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.m-more-row > .m-more-row-go {
+  width: 15px;
+  height: 15px;
+  color: var(--phone-muted, var(--muted-foreground));
+}
+.m-more-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.m-more-row-text strong {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 540;
+  letter-spacing: -0.015em;
+}
+.m-more-row-text small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  color: var(--phone-muted, var(--muted-foreground));
+}
+.m-more-row:active {
+  background: var(--phone-wash-strong);
+}
+@media (hover: hover) {
+  .m-search-row:is(button):hover,
+  .m-more-row:hover {
+    background: var(--phone-wash);
+  }
+}
+.m-more-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  border-radius: var(--et-r-lg);
+}
+
+/* Shared-item notifications use the same grounded pill as phone toasts. */
+[data-device="phone"] [data-notification-toast] {
+  inset-inline: 0;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  margin-inline: auto;
+  padding: 4px 9px 4px 6px;
+  border-radius: var(--et-r-pill);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+[data-device="phone"] [data-notification-toast]:has([data-toast-body]) {
+  border-radius: 26px;
+}
+[data-device="phone"] [data-notification-toast] [data-toast-title] {
+  font-size: 13px;
+}
+[data-device="phone"] [data-notification-toast] button:last-child {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+}
+[data-device="phone"] [data-notification-toast] button:last-child::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+/* Toasts hug their message and stay centred. */
+html[data-device="phone"] [data-sonner-toast][data-styled="true"] {
+  font-family: var(--font-sans);
+  inset-inline: 0;
+  width: max-content;
+  margin-inline: auto;
+  gap: 9px !important;
+}
+html[data-device="phone"] [data-sonner-toast][data-styled="true"] [data-icon] {
+  margin: 0;
+}
+html[data-device="phone"] [data-sonner-toast][data-styled="true"] [data-button] {
+  margin-inline-start: 0;
+}
+
+/* Keep quiet actions ink-only, including keyboard and touch feedback. */
+html[data-device="phone"] :is(
+  .home-ask-sheet button:not([type="submit"]), .home-cust-btn, .home-p-mod-link,
+  .home-p-view-trigger, .home-s1-study-all, .m-drawer-foot-icon, .m-drawer-sync-pill,
+  [data-ask-starters] button, .m-ask-nav-agent, .m-ask-model-pill,
+  .m-composer-tray button:not(.bg-primary), .cal-phone-new-btn
+):is(:hover, :active, :focus:not(:focus-visible)) {
+  color: var(--foreground);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-device="phone"] :is(
+  .m-drawer button, .home-ask-sheet button, .home-cust-btn, .home-p-mod-link,
+  .home-p-view-trigger, .home-s1-study-all, [data-ask-starters] button,
+  .m-ask-nav-agent, .m-ask-model-pill, .m-composer-tray button, .cal-phone-new-btn
+):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+html[data-device="phone"] .m-market-phone > .m-top-scrim::before,
+html[data-device="phone"] .phone-settings-bar[data-collapse-driven]::before {
+  opacity: var(--phone-collapse, 0);
+  transition: none;
+}

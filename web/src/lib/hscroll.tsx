@@ -83,7 +83,7 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
   const measureLayout = useCallback(() => {
     const r = ref.current;
     if (!r) return;
-    // Arrows sit on the middle of the cards' picture (the first child's [data-hs-anchor], or the card), not the row.
+    // Batch all DOM layout reads before style writes (and scan children once instead of twice).
     const wrap = r.parentElement;
     const anchor = (r.querySelector("[data-hs-anchor]") ?? r.firstElementChild) as HTMLElement | null;
     if (wrap && anchor) {

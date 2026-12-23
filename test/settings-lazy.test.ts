@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { after, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
@@ -44,10 +44,10 @@ const stubs: Record<string, string> = {
   "@/lib/i18n": `export const currentLocale = () => 'en', fmtHour = String, fmtPercent = String, fmtFixed = String, fmtNumber = String, fmtUsd = String, fmtFixedPercent = String, localeInfo = () => null, PSEUDO_LOCALE = 'en-XA',
     t = k => ['settings.shortcuts.vim.title', 'settings.search.a69e25b2f0'].includes(k) ? 'Teclas Vim' : k,
     useI18n = () => ({ t, locale: 'en', pref: 'auto', localeName: String, availableLocales: [] })`,
-  "@/lib/router": "export const ReplaceRouteContext = fixture.context, useLocation = () => ({ hash: location.hash, params: new URLSearchParams() }), appPath = () => '/settings'",
+  "@/lib/router": "export const ReplaceRouteContext = fixture.context, useLocation = () => ({ hash: location.hash, params: new URLSearchParams() }), appPath = () => '/settings', navigate = () => {}",
   "@/lib/account": "export const account = {status: async () => null}, peekAccountStatus = () => null, openMail = null, openOutsideAsync = null, walletWarning80 = Boolean, chatModelsOf = null",
   "@/lib/platform": "export const isNativeApp = () => false, desktopApp = () => null, canShowPurchases = () => true",
-  "@/lib/device": "export const isPhone = () => fixture.phone, usePhone = isPhone, dialogClasses = () => ''",
+  "@/lib/device": "export const isPhone = () => fixture.phone, usePhone = isPhone, useNarrow = isPhone, dialogClasses = () => ''",
   "@/lib/phone": "export const usePhone = () => fixture.phone",
   "@/lib/vim": "export const useVimMode = () => false, setVimMode = null",
   "@/lib/native": "export const serverless = () => false, chatGptSignInHere = () => true, saveApiKey = null",
@@ -59,15 +59,17 @@ const stubs: Record<string, string> = {
   "@/lib/fun": "export const useFunMode = null, setFunMode = null",
   "@/lib/minimi-face": "export const useMinimiFace = null",
   "@/lib/minimi-hidden": "export const setMinimiHidden = null, useMinimiHidden = null",
-  "@/lib/local-url": "export const saveBlobFile = null",
+  "@/lib/local-url": "export const saveBlobFile = null, useEtudeSrc = s => s",
   "@/lib/sounds": "export const useSounds = () => true, playSound = null, setSounds = null",
+  "@/lib/deck-skins": "export const getPhoneDeckHeaderStyle = () => 'full-bleed', setPhoneDeckHeaderStyle = () => {}",
+  "@/lib/agent-events": "export const prefillAskEtude = () => {}",
   "@/lib/spell-client": "export const preloadSpellLanguages = () => {}, retrySpellLanguage = null, useSpellManifest = () => ({}), useSpellStatuses = () => ({})",
   "@/components/settings-account": "export const ACCOUNT_EVENT = 'account'",
   "@/components/local-agents": "export const useLocalAgents = () => ({}), LocalAgents = () => null",
   "@/components/ai-consent": "export const useAiConsent = () => ({}), AiConsentBlocks = () => null",
 };
 for (const [name, members] of Object.entries({
-  "deck-steps-input": "StepsInput", "profile-header": "ProfileHeader", "update-bar": "UpdateSettingsRow", logo: "Logo Wordmark",
+  "deck-steps-input": "StepsInput", "profile-header": "ProfileHeader", avatar: "MyAvatar", "update-bar": "UpdateSettingsRow", logo: "Logo Wordmark",
   "settings-data": "DataSection", "settings-cleanup": "CleanupSection", "settings-sync": "SyncSection", "settings-desktop": "DesktopSection",
   "settings-privacy": "PrivacySection ActivitySection HiddenAuthorsSection", "settings-plugins": "PluginsSection", "feedback-dialog": "openFeedback",
   "code-editor": "CodeEditor", "card-frame": "CardFrame", holiday: "HolidayBlock", "minimi-faces": "useMinimiFaces",
@@ -78,7 +80,17 @@ Object.assign(fixture, { context: createContext(null) });
 const { createRoot } = await import("react-dom/client");
 const hooks = registerHooks({
   resolve(id, context, next) {
+    if (id.endsWith(".css")) return { shortCircuit: true, url: "data:text/javascript," };
+    if (/\.(webp|png|jpe?g|svg|mp3|wav|ogg)(\?.*)?$/.test(id)) return { shortCircuit: true, url: "data:text/javascript,export default ''" };
     if (stubs[id]) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(stubs[id])}` };
+    if (id.startsWith("./") && context.parentURL?.includes("/web/src/components/")) {
+      const bare = id.slice(2).replace(/\.tsx?$/, "");
+      const alias = `@/components/${bare}`;
+      if (stubs[alias]) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(stubs[alias])}` };
+      const tsx = new URL(`../web/src/components/${bare}.tsx`, import.meta.url);
+      const ts = new URL(`../web/src/components/${bare}.ts`, import.meta.url);
+      return { shortCircuit: true, url: (existsSync(tsx) ? tsx : ts).href };
+    }
     if (id.startsWith("@/")) return { shortCircuit: true, url: new URL(`../web/src/${id.slice(2)}.${id.includes("components/") && !["@/components/settings-model", "@/components/settings-changes"].includes(id) ? "tsx" : "ts"}`, import.meta.url).href };
     return next(id, context);
   },

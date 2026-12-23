@@ -11,12 +11,14 @@ import { Buffer } from "buffer";
 import { readBackup, safeBackupMediaPath } from "./backup-zip.ts";
 import { isAutomatedBrowser } from "../core/traffic-core.ts";
 import { keyNameProblem } from "../core/env-names.ts";
+import { createRetryableBoot } from "./retryable-boot.ts";
 import type { Etude } from "../core/engine.ts";
 import { isBrowserEngineMethod, type BrowserRequest, type BrowserResult, type HttpRequest, type NativeOps, type WorkerRequest, type WorkerResponse } from "./protocol.ts";
 
 const DATA = "/etude/data";
-let etude: Etude;
+let etude: Etude | null = null;
 let app: { fetch(req: Request): Response | Promise<Response> } | null = null;
+let restored = false;
 
 // Bytes lose their Buffer prototype crossing postMessage; the core reads them with Buffer methods.
 const revive = (v: unknown) => (v instanceof Uint8Array && !Buffer.isBuffer(v) ? Buffer.from(v.buffer, v.byteOffset, v.byteLength) : v);
@@ -59,9 +61,9 @@ const SQLITE_MAGIC = "SQLite format 3\u0000";
 function backup(): Uint8Array {
   const zip: Zippable = {
     "etude-backup.json": new TextEncoder().encode(JSON.stringify({ etudeBackup: 1, created: new Date().toISOString() }) + "\n"),
-    "etude.db": etude.db.sql.serialize!(),
+    "etude.db": etude!.db.sql.serialize!(),
   };
-  for (const [rel, data] of filesUnder(etude.mediaDir)) zip[`media/${rel}`] = [data, { level: 0 }];
+  for (const [rel, data] of filesUnder(etude!.mediaDir)) zip[`media/${rel}`] = [data, { level: 0 }];
   return zipSync(zip, { level: 6 });
 }
 
@@ -87,9 +89,13 @@ async function restore(bytes: Uint8Array): Promise<{ media: number }> {
     probe.close();
   }
   const dbPath = `${DATA}/etude.db`;
-  const mediaDir = etude.mediaDir;
-  etude.close();
+  const mediaDir = etude!.mediaDir;
+  etude!.close();
+  etude = null;
   app = null;
+  restored = true;
+  localFrameCache.clear();
+  bootRunner.reset();
   await importOpfsImage(dbPath, clean);
   rmSync(mediaDir, { recursive: true, force: true });
   mkdirSync(mediaDir);
@@ -107,6 +113,10 @@ async function restore(bytes: Uint8Array): Promise<{ media: number }> {
   return { media };
 }
 
+let requireAiConsent = false;
+let pendingHello: { platform?: string; automated?: boolean } | null = null;
+let telemetryDone = false;
+
 async function boot() {
   const t0 = performance.now();
   // Media, answers, agent files: mirrored to OPFS. The media folder opens without waiting for each file's
@@ -114,15 +124,22 @@ async function boot() {
   await mountOpfs(DATA, { later: (p) => p.startsWith(`${DATA}/media/`) });
   loadEnv();
   const { Etude } = await import("../core/engine.ts");
-  etude = await Etude.open(`${DATA}/etude.db`, { home: `${DATA}/home` });
+  const opened = await Etude.open(`${DATA}/etude.db`, { home: `${DATA}/home` });
+  opened.requireAiConsent = requireAiConsent;
   const { createApp } = await import("../server/app.ts");
+  etude = opened;
   app = createApp(etude);
   return { ms: Math.round(performance.now() - t0) };
 }
 
+/** Boots the collection once, clearing the cached promise on failure so the next request can retry cleanly. */
+const bootRunner = createRetryableBoot(boot);
+const ensureReady = () => bootRunner.ensure();
+
 const counts = (scope.__etudeEvals ??= { entry: 0, core: 0 });
 counts.core++;
-const ready = boot();
+// Start cold boot eagerly in parallel with the UI bundle loading; transient failures clear the cache for retry.
+void ensureReady().catch(() => {});
 
 // ------------------------------------------------- native host (phone apps)
 // The main thread answers these with the EtudeAuth plugin (native-chatgpt.ts).
@@ -132,8 +149,6 @@ const nat = {
   // The page's first message says whether it brought a native host; every later message waits for it.
   ready: Promise.resolve(),
 };
-/** Settings the page's first message gives the engine (which platform it runs on); every later message waits for them. */
-let hostReady: Promise<void> = Promise.resolve();
 function nativeCall<K extends keyof NativeOps>(op: K, ...params: Parameters<NativeOps[K]>) {
   type Result = Awaited<ReturnType<NativeOps[K]>>;
   const n = ++nat.nid;
@@ -200,11 +215,60 @@ export function createFrameLoader(retry: () => Promise<FrameModule> = () => impo
 }
 const loadFrames = createFrameLoader();
 
+// Versioned `/frame/:type?v=...` documents transformed by localFrame(), cached in a small LRU so
+// even a main-thread cache miss avoids re-running SQLite + localFrame() regexes + UTF-8 re-encoding.
+const LOCAL_FRAME_CACHE_MAX = 16;
+const localFrameCache = new Map<string, { status: number; headers: Record<string, string>; bytes: Uint8Array }>();
+let katexFontsBytes: Uint8Array | null = null;
+
+function getLocalFrameCache(key: string) {
+  const hit = localFrameCache.get(key);
+  if (!hit) return undefined;
+  localFrameCache.delete(key);
+  localFrameCache.set(key, hit);
+  return hit;
+}
+
+function setLocalFrameCache(key: string, entry: { status: number; headers: Record<string, string>; bytes: Uint8Array }) {
+  localFrameCache.delete(key);
+  localFrameCache.set(key, entry);
+  while (localFrameCache.size > LOCAL_FRAME_CACHE_MAX) {
+    localFrameCache.delete(localFrameCache.keys().next().value!);
+  }
+}
+
 async function http(id: number, r: HttpRequest, signal: AbortSignal) {
   // Media files get their size and time after opening. A change waits for all of them, so it never runs twice. A
   // read goes now: a media file it serves is readied first, and one that met a file not ready yet is asked again.
   const read = r.method === "GET" || r.method === "HEAD";
-  const path = new URL(r.url).pathname;
+  const reqUrl = new URL(r.url);
+  const path = reqUrl.pathname;
+  if (r.method === "GET" && path === "/runtime/katex-fonts.css") {
+    katexFontsBytes ??= new TextEncoder().encode((await loadFrames()).KATEX_FONTS_CSS);
+    const body = katexFontsBytes.slice().buffer as ArrayBuffer;
+    post(
+      {
+        id,
+        ok: true,
+        value: {
+          status: 200,
+          headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=31536000, immutable" },
+          body,
+        },
+      },
+      [body],
+    );
+    return;
+  }
+  const cacheableFrame = r.method === "GET" && path.startsWith("/frame/") && !!reqUrl.searchParams.get("v");
+  if (cacheableFrame) {
+    const cached = getLocalFrameCache(r.url);
+    if (cached) {
+      const body = cached.bytes.slice().buffer as ArrayBuffer;
+      post({ id, ok: true, value: { status: cached.status, headers: { ...cached.headers }, body } }, [body]);
+      return;
+    }
+  }
   if (!read) await allReady();
   else if (path.startsWith("/media/")) await readyFiles([`${DATA}/media/${decodeURIComponent(path.slice("/media/".length))}`]);
   if (signal.aborted) return;
@@ -254,8 +318,17 @@ async function http(id: number, r: HttpRequest, signal: AbortSignal) {
   let body = await res.arrayBuffer();
   if (signal.aborted) return;
   // Card, deck-home, plugin and course frames: make them self-contained (see frame-local.ts).
-  if (res.ok && r.method === "GET" && (path.startsWith("/frame/") || path.startsWith("/frame-home/"))) {
-    body = new TextEncoder().encode((await loadFrames()).localFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
+  if (res.ok && r.method === "GET" && path.startsWith("/frame/")) {
+    const bytes = new TextEncoder().encode((await loadFrames()).localFrame(new TextDecoder().decode(body)));
+    delete headers["content-length"];
+    if (cacheableFrame && (headers["cache-control"] ?? "").includes("immutable")) {
+      setLocalFrameCache(r.url, { status: res.status, headers: { ...headers }, bytes });
+      body = bytes.slice().buffer as ArrayBuffer;
+    } else {
+      body = bytes.buffer as ArrayBuffer;
+    }
+  } else if (res.ok && r.method === "GET" && path.startsWith("/frame-home/")) {
+    body = new TextEncoder().encode((await loadFrames()).localFrame(new TextDecoder().decode(body), { inlineKatexFonts: true })).buffer as ArrayBuffer;
     delete headers["content-length"];
   } else if (res.ok && r.method === "GET" && path.startsWith("/frame-plugin/")) {
     body = new TextEncoder().encode((await loadFrames()).localPluginFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
@@ -297,9 +370,10 @@ async function dispatch(request: BrowserRequest, info: BrowserResult<"_boot">) {
   switch (method) {
     case "_boot": return info;
     case "_flush": return flush();
+    case "_release": return true;
     case "_setEnv": return setEnv(...args);
-    case "_media": return existsSync(`${etude.mediaDir}/${args[0]}`);
-    case "_sql": return etude.db.all(...args);
+    case "_media": return existsSync(`${etude!.mediaDir}/${args[0]}`);
+    case "_sql": return etude!.db.all(...args);
     case "_backup":
       await allReady();
       return backup();
@@ -309,8 +383,8 @@ async function dispatch(request: BrowserRequest, info: BrowserResult<"_boot">) {
       if (!isBrowserEngineMethod(method)) throw new Error(`no such method: ${method}`);
       await allReady();
       // The discriminated request pairs the method and its tuple. Buffers need their prototype back.
-      const invoke = etude[method] as (...values: unknown[]) => BrowserResult<typeof method> | Promise<BrowserResult<typeof method>>;
-      return invoke.apply(etude, args.map(revive));
+      const invoke = etude![method] as (...values: unknown[]) => BrowserResult<typeof method> | Promise<BrowserResult<typeof method>>;
+      return invoke.apply(etude!, args.map(revive));
     }
   }
 }
@@ -328,16 +402,17 @@ function handle(ev: MessageEvent<WorkerRequest>) {
     return;
   }
   if ("hello" in ev.data) {
+    pendingHello = ev.data.hello;
+    // The iPhone app sends cards to an AI provider only once the person agreed to it (App Review 5.1.2(i)).
+    requireAiConsent = ev.data.hello.platform === "ios";
+    if (etude) etude.requireAiConsent = requireAiConsent;
     if (ev.data.hello.native) nat.ready = installNativeHost().catch((e) => console.warn("native host:", e));
     // Before any request is answered, so the app's first look at /api/telemetry sees it running.
     telemetryStarted = startWorkerTelemetry(ev.data.hello);
-    // The iPhone app sends cards to an AI provider only once the person agreed to it (App Review 5.1.2(i)).
-    const ios = ev.data.hello.platform === "ios";
-    hostReady = ready.then(() => void (etude.requireAiConsent = ios));
     return;
   }
   const task = respond(ev.data);
-  if ("method" in ev.data && ev.data.method === "_flush") return;
+  if ("method" in ev.data && (ev.data.method === "_flush" || ev.data.method === "_release")) return;
   work.add(task);
   void task.finally(() => work.delete(task));
 }
@@ -352,11 +427,33 @@ async function respond(request: Extract<WorkerRequest, { id: number }>) {
       if (!Array.isArray(request.args)) throw new TypeError("Expected a worker argument tuple");
       if (request.args.length || Reflect.ownKeys(request.args).length > 1) checkWireValue(request.args);
       if (method === "_evals") return post({ id, ok: true, value: { ...counts } });
+      // Release open DB & OPFS SyncAccessHandle locks before worker shutdown (pagehide / tab handoff).
+      if (method === "_release") {
+        try {
+          if (etude) {
+            etude.close();
+            etude = null;
+            app = null;
+          }
+          localFrameCache.clear();
+          bootRunner.reset();
+          telemetryDone = false;
+          await flush().catch(() => {});
+          const { releaseOpfsPool } = await import("../core/sql-wasm.ts");
+          await releaseOpfsPool();
+        } catch {
+          // Best-effort release during teardown.
+        }
+        post({ id, ok: true, value: true });
+        return;
+      }
     }
-    const info = await ready;
+    if (restored && method !== "_flush") throw new Error("Collection restored. Reload to reopen it.");
+    const info = await ensureReady();
+    if (etude) etude.requireAiConsent = requireAiConsent;
     await nat.ready;
+    if (pendingHello && !telemetryDone) telemetryStarted = startWorkerTelemetry(pendingHello);
     await telemetryStarted;
-    await hostReady;
     if (!app && method !== "_flush") throw new Error("Collection restored. Reload to reopen it.");
     if ("http" in request) {
       if (ac && !ac.signal.aborted) await http(id, request.http, ac.signal);
@@ -379,21 +476,24 @@ async function respond(request: Extract<WorkerRequest, { id: number }>) {
 // The page says where it runs; a dev build or an automated browser sends nothing.
 let telemetryStarted: Promise<void> = Promise.resolve();
 async function startWorkerTelemetry(hello: { platform?: string; automated?: boolean }) {
-  if (import.meta.env.DEV) return;
+  if (import.meta.env.DEV || telemetryDone) return;
   try {
-    await ready;
+    await ensureReady();
+    if (!etude || telemetryDone) return;
     const { startTelemetry, osFromUserAgent } = await import("../core/telemetry.ts");
     const platform = hello.platform === "ios" || hello.platform === "android" ? hello.platform : "web";
     startTelemetry(etude, { platform, os: osFromUserAgent(navigator.userAgent), automated: !!hello.automated || isAutomatedBrowser(navigator) });
+    telemetryDone = true;
   } catch (e) {
     console.warn("telemetry:", e);
   }
 }
 const reportWorker = (kind: string, err: unknown) => {
-  if (!app) return;
+  if (!app || !etude) return;
+  const current = etude;
   void import("../core/telemetry.ts").then(({ telemetryFor }) => {
     const e = err as { name?: string; message?: string; stack?: string } | undefined;
-    telemetryFor(etude).report({ kind, message: e?.message ? `${e.name ?? "Error"}: ${e.message}` : String(err), stack: e?.stack ?? "" });
+    telemetryFor(current).report({ kind, message: e?.message ? `${e.name ?? "Error"}: ${e.message}` : String(err), stack: e?.stack ?? "" });
   });
 };
 self.addEventListener("error", (ev) => reportWorker("worker.error", (ev as ErrorEvent).error ?? (ev as ErrorEvent).message));

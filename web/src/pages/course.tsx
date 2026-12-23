@@ -3,7 +3,7 @@
 // course progress back to the collection's SQLite database.
 import { Action } from "@/components/ui/workspace";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type InstalledCourseInfo } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -11,6 +11,10 @@ import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT } from "@/lib/theme";
 import { guardLocalSave } from "@/lib/local-save";
 import { etudeFetch, isLocal } from "@/lib/transport";
+import { usePhone } from "@/lib/phone";
+import { haptic } from "@/lib/haptics";
+import { setPhoneNavDir } from "@/lib/phone-nav";
+import { ActionSheet, PhoneGlassButton } from "@/components/phone-shell";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -92,11 +96,14 @@ function releaseProgress(id: string, draft: ProgressDraft) {
 }
 
 export function CoursePage({ id }: { id: string }) {
+  const phone = usePhone();
   const { t } = useI18n();
   const [course, setCourse] = useState<InstalledCourseInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState(0);
   const [removing, setRemoving] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const local = isLocal();
   const [localHtml, setLocalHtml] = useState<string | null>(null);
@@ -105,6 +112,10 @@ export function CoursePage({ id }: { id: string }) {
   courseRef.current = course;
   const saveTimer = useRef<number | null>(null);
   const reader = useRef<CourseReader | null>(null);
+
+  useEffect(() => {
+    setFrameReady(false);
+  }, [id, run]);
 
   useEffect(() => {
     if (!id) {
@@ -338,6 +349,31 @@ export function CoursePage({ id }: { id: string }) {
   };
 
   if (error) {
+    if (phone) {
+      return (
+        <div className="flex min-h-dvh flex-col bg-background px-5 pt-[calc(0.85rem+env(safe-area-inset-top))] pb-10">
+          <div className="mb-10 flex items-center">
+            <PhoneGlassButton label={t("decks.course.backToLibrary")} data-phone-back="" onClick={() => navigate("/")}>
+              <ChevronLeft className="size-[22px]" />
+            </PhoneGlassButton>
+          </div>
+          <div className="m-glass-card rounded-[24px] p-6 text-center">
+            <h1 className="text-[22px] font-bold tracking-[-0.02em] text-foreground">{t("decks.course.notAvailable")}</h1>
+            <p className="mt-2 text-[14.5px] text-muted-foreground">{error}</p>
+            <button
+              type="button"
+              onClick={() => {
+                haptic("light");
+                navigate("/");
+              }}
+              className="lib-primary mt-6 inline-flex h-12 w-full items-center justify-center rounded-full text-[15.5px] font-semibold"
+            >
+              {t("decks.course.backToLibrary")}
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="mx-auto flex max-w-lg flex-col items-start gap-4 px-6 py-16">
         <h1 className="lib-title text-2xl font-semibold">{t("decks.course.notAvailable")}</h1>
@@ -349,71 +385,207 @@ export function CoursePage({ id }: { id: string }) {
     );
   }
 
+  const totalLessons = course ? course.progress.totalCount || course.manifest.lessons?.length || 0 : 0;
+  const doneLessons = course?.progress.doneCount ?? 0;
+  const progressPct = totalLessons > 0 ? Math.min(100, Math.round((doneLessons / totalLessons) * 100)) : 0;
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-[calc(100dvh-var(--tabbar-h))]" data-course-page={id}>
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--et-hairline)] bg-[var(--et-glass-bg)] px-3 backdrop-blur-xl">
-        <button
-          type="button"
-          onClick={() => navigate("/?library=1")}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          <span>{t("decks.common.library")}</span>
-        </button>
-        <span className="text-border" aria-hidden>/</span>
-        <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="truncate text-[14px] font-semibold text-foreground">{course?.manifest.name ?? t("decks.common.loading")}</span>
-          {course?.manifest.subtitle && (
-            <span className="hidden truncate text-[12.5px] text-muted-foreground sm:inline">{course.manifest.subtitle}</span>
-          )}
-        </div>
-        {course && (
-          <span className="hidden shrink-0 text-[12.5px] text-muted-foreground tabular md:inline">
-            {courseProgressLabel(course)}
-          </span>
-        )}
-        {course && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                aria-label={t("decks.course.optionsAria")}
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-dvh" data-course-page={id}>
+      {phone ? (
+        <header className="relative z-10 shrink-0 bg-background/90 backdrop-blur-xl">
+          <div className="flex items-center gap-3 px-4 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5">
+            <PhoneGlassButton
+              label={t("decks.course.backToLibrary")}
+              data-phone-back=""
+              onClick={() => {
+                haptic("light");
+                setPhoneNavDir("pop");
+                navigate("/?library=1");
+              }}
+            >
+              <ChevronLeft className="size-[22px]" />
+            </PhoneGlassButton>
+
+            <div className="min-w-0 flex-1 text-center">
+              {course ? (
+                <>
+                  <div className="flex items-center justify-center gap-1.5">
+                    {course.manifest.icon && (
+                      <span className="text-[15px] leading-none" aria-hidden="true">
+                        {course.manifest.icon}
+                      </span>
+                    )}
+                    <span className="truncate text-[15.5px] font-semibold tracking-[-0.015em] text-foreground">
+                      {course.manifest.name}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate text-[11.5px] text-muted-foreground tabular">
+                    {course.progress.currentTitle || courseProgressLabel(course)}
+                  </div>
+                </>
+              ) : (
+                <div className="mx-auto flex flex-col items-center gap-1.5">
+                  <div className="m-shimmer h-4 w-32 rounded-full" />
+                  <div className="m-shimmer h-3 w-20 rounded-full" />
+                </div>
+              )}
+            </div>
+
+            {course ? (
+              <PhoneGlassButton
+                label={t("decks.course.optionsAria")}
+                onClick={() => {
+                  haptic("light");
+                  setMenuOpen(true);
+                }}
               >
-                <MoreHorizontal className="size-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem disabled={busy} onSelect={() => void resetProgressOrRemoveCourse("reset")}>
-                <RotateCcw className="size-4" /> {t("decks.courses.resetProgress")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void exportPkg()}>
-                <Download className="size-4" /> {t("decks.courses.exportJson")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => setRemoving(true)}>
-                <Trash2 className="size-4" /> {t("decks.course.removeCourse")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </header>
-      <div className="relative min-h-0 flex-1">
+                <MoreHorizontal className="size-[19px]" />
+              </PhoneGlassButton>
+            ) : (
+              <span className="size-11 shrink-0" aria-hidden="true" />
+            )}
+          </div>
+          {/* Razor-thin live progress indicator along header edge */}
+          <div className="h-[2px] w-full bg-border/35" aria-hidden="true">
+            <div
+              className="h-full bg-primary transition-[width] duration-300 ease-out"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </header>
+      ) : (
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--et-hairline)] bg-[var(--et-glass-bg)] px-3 backdrop-blur-xl">
+          <button
+            type="button"
+            onClick={() => navigate("/?library=1")}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" />
+            <span>{t("decks.common.library")}</span>
+          </button>
+          <span className="text-border" aria-hidden>/</span>
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            <span className="truncate text-[14px] font-semibold text-foreground">{course?.manifest.name ?? t("decks.common.loading")}</span>
+            {course?.manifest.subtitle && (
+              <span className="hidden truncate text-[12.5px] text-muted-foreground sm:inline">{course.manifest.subtitle}</span>
+            )}
+          </div>
+          {course && (
+            <span className="hidden shrink-0 text-[12.5px] text-muted-foreground tabular md:inline">
+              {courseProgressLabel(course)}
+            </span>
+          )}
+          {course && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  aria-label={t("decks.course.optionsAria")}
+                >
+                  <MoreHorizontal className="size-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem disabled={busy} onSelect={() => void resetProgressOrRemoveCourse("reset")}>
+                  <RotateCcw className="size-4" /> {t("decks.courses.resetProgress")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void exportPkg()}>
+                  <Download className="size-4" /> {t("decks.courses.exportJson")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => setRemoving(true)}>
+                  <Trash2 className="size-4" /> {t("decks.course.removeCourse")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </header>
+      )}
+      <div className="relative min-h-0 flex-1 phone:pb-[env(safe-area-inset-bottom)]">
         {course && (!local || localHtml !== null) ? (
-          <iframe
-            key={`${course.id}:${course.hash}:${run}`}
-            ref={frameRef}
-            src={local ? undefined : api.courseFrameUrl(course.id)}
-            srcDoc={local ? (localHtml ?? undefined) : undefined}
-            title={course.manifest.name}
-            sandbox="allow-scripts allow-pointer-lock"
-            onLoad={pushTheme}
-            className="block size-full border-0 bg-background"
-          />
+          <>
+            {phone && !frameReady && (
+              <div className="m-reveal pointer-events-none absolute inset-0 z-10 flex flex-col gap-5 bg-background px-5 pt-7" aria-hidden="true">
+                <div className="m-shimmer h-3 w-28 rounded-full" />
+                <div className="flex flex-col gap-2.5">
+                  <div className="m-shimmer h-8 w-[82%] rounded-xl" />
+                  <div className="m-shimmer h-8 w-[58%] rounded-xl" />
+                </div>
+                <div className="flex gap-2">
+                  <div className="m-shimmer h-7 w-20 rounded-full" />
+                  <div className="m-shimmer h-7 w-20 rounded-full" />
+                  <div className="m-shimmer h-7 w-24 rounded-full" />
+                </div>
+                <div className="flex flex-col gap-2.5 pt-2">
+                  <div className="m-shimmer h-4 w-full rounded-full" />
+                  <div className="m-shimmer h-4 w-[94%] rounded-full" />
+                  <div className="m-shimmer h-4 w-[86%] rounded-full" />
+                  <div className="m-shimmer h-4 w-[68%] rounded-full" />
+                </div>
+                <div className="m-shimmer mt-2 h-40 w-full rounded-[22px]" />
+              </div>
+            )}
+            <iframe
+              key={`${course.id}:${course.hash}:${run}`}
+              ref={frameRef}
+              src={local ? undefined : api.courseFrameUrl(course.id)}
+              srcDoc={local ? (localHtml ?? undefined) : undefined}
+              title={course.manifest.name}
+              sandbox="allow-scripts allow-pointer-lock"
+              onLoad={() => {
+                pushTheme();
+                setFrameReady(true);
+              }}
+              className={
+                phone
+                  ? `block size-full border-0 bg-background transition-opacity duration-300 ${frameReady ? "opacity-100" : "opacity-0"}`
+                  : "block size-full border-0 bg-background"
+              }
+            />
+          </>
+        ) : phone ? (
+          <div className="m-reveal flex size-full flex-col gap-5 bg-background px-5 pt-7" aria-label={t("decks.course.loading")}>
+            <div className="m-shimmer h-3 w-28 rounded-full" />
+            <div className="flex flex-col gap-2.5">
+              <div className="m-shimmer h-8 w-[82%] rounded-xl" />
+              <div className="m-shimmer h-8 w-[58%] rounded-xl" />
+            </div>
+            <div className="flex gap-2">
+              <div className="m-shimmer h-7 w-20 rounded-full" />
+              <div className="m-shimmer h-7 w-20 rounded-full" />
+              <div className="m-shimmer h-7 w-24 rounded-full" />
+            </div>
+            <div className="flex flex-col gap-2.5 pt-2">
+              <div className="m-shimmer h-4 w-full rounded-full" />
+              <div className="m-shimmer h-4 w-[94%] rounded-full" />
+              <div className="m-shimmer h-4 w-[86%] rounded-full" />
+              <div className="m-shimmer h-4 w-[68%] rounded-full" />
+            </div>
+            <div className="m-shimmer mt-2 h-40 w-full rounded-[22px]" />
+          </div>
         ) : (
           <EtudeLoadingScreen size={96} label={t("decks.course.loading")} className="size-full pb-10" />
         )}
       </div>
+
+      {phone && course && (
+        <ActionSheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          title={course.manifest.name}
+          description={courseProgressLabel(course)}
+          groups={[
+            [
+              { label: t("decks.courses.resetProgress"), icon: RotateCcw, disabled: busy, onClick: () => void resetProgressOrRemoveCourse("reset") },
+              { label: t("decks.courses.exportJson"), icon: Download, onClick: () => void exportPkg() },
+            ],
+            [
+              { label: t("decks.course.removeCourse"), icon: Trash2, tone: "danger", onClick: () => setRemoving(true) },
+            ],
+          ]}
+        />
+      )}
 
       <Dialog open={removing} onOpenChange={setRemoving}>
         <DialogContent className="sm:max-w-md">

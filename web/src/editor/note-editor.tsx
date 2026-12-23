@@ -2,11 +2,13 @@
 // [] to-do, > quote, ``` code, --- divider, **bold**, *italic*, `code`), the "/" menu, a bubble bar for a
 // selection and code blocks coloured by language. The document is ProseMirror JSON, which is what's stored.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { EditorContent, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type Editor, type NodeViewProps } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import CodeBlock from "@tiptap/extension-code-block";
 import TaskList from "@tiptap/extension-task-list";
+import { type TaskItemOptions } from "@tiptap/extension-task-item";
 import { NoteTaskItem } from "./note-task-item";
 import { TodoPop } from "./note-todo";
 import { ListTurn } from "./note-list-turn";
@@ -53,7 +55,11 @@ async function insertImages(editor: Editor, files: File[], pos?: number) {
   if (pos === undefined) editor.chain().focus().insertContent(nodes).run();
   else editor.chain().focus().insertContentAt(Math.min(pos, editor.state.doc.content.size), nodes).run();
 }
-import { Bold, Check, Code, Eye, Italic, Link2, Loader2, Pencil, Play, Square, Strikethrough, Underline, X } from "lucide-react";
+import { Bold, Check, ChevronDown, Code, Eye, Heading2, Italic, Link2, List, ListTodo, Loader2, Pencil, Play, Redo2, Square, Strikethrough, Underline, Undo2, X } from "lucide-react";
+import { isPhone } from "@/lib/device";
+import { usePhoneViewport } from "@/lib/phone";
+import { isNativeApp } from "@/lib/platform";
+import { haptic } from "@/lib/haptics";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import katex from "katex";
@@ -580,17 +586,160 @@ function focusEnd(editor: Editor) {
   editor.commands.scrollIntoView();
 }
 
+/** NoteTaskItem without TipTap's forced `.focus()` on checkbox click: ticking a to-do never summons the iOS keyboard
+ *  or jumps the viewport, and works seamlessly in Reading mode (while still blocked on view-only shared notes). */
+const EtudeTaskItem = NoteTaskItem.extend<TaskItemOptions & { canToggle: () => boolean }>({
+  addOptions() {
+    return {
+      ...this.parent?.(),
+      nested: false,
+      HTMLAttributes: {},
+      taskListTypeName: "taskList",
+      canToggle: () => true,
+    };
+  },
+  addNodeView() {
+    return ({ node, HTMLAttributes, getPos, editor }) => {
+      const listItem = document.createElement("li");
+      const checkboxWrapper = document.createElement("label");
+      const checkboxStyler = document.createElement("span");
+      const checkbox = document.createElement("input");
+      const content = document.createElement("div");
+
+      checkboxStyler.style.cssText =
+        "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;";
+      const isPartial = (attrs: Record<string, unknown> | undefined) => !attrs?.checked && !!attrs?.partial;
+      const updateA11y = (cur: typeof node) => {
+        const partial = isPartial(cur.attrs);
+        const label = `To-do item: ${cur.textContent || "empty"}`;
+        checkbox.setAttribute("aria-label", label);
+        checkbox.setAttribute("aria-checked", cur.attrs.checked ? "true" : partial ? "mixed" : "false");
+        checkboxStyler.textContent = label;
+      };
+      const syncState = (cur: typeof node) => {
+        const checked = !!cur.attrs.checked;
+        const partial = isPartial(cur.attrs);
+        listItem.dataset.checked = String(checked);
+        if (partial) listItem.dataset.partial = "true";
+        else delete listItem.dataset.partial;
+        checkbox.checked = checked;
+        checkbox.indeterminate = partial;
+        updateA11y(cur);
+      };
+
+      checkboxWrapper.contentEditable = "false";
+      checkbox.type = "checkbox";
+      checkbox.tabIndex = -1;
+      checkbox.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      checkboxWrapper.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      const togglePartial = () => {
+        if (!this.options.canToggle() || typeof getPos !== "function") return;
+        const position = getPos();
+        if (typeof position !== "number") return;
+        const currentNode = editor.state.doc.nodeAt(position);
+        if (!currentNode || currentNode.type.name !== this.name) return;
+        const tr = editor.state.tr.setNodeMarkup(position, undefined, {
+          ...currentNode.attrs,
+          checked: false,
+          partial: !isPartial(currentNode.attrs),
+        });
+        editor.view.dispatch(tr);
+      };
+      checkbox.addEventListener("click", (event) => {
+        if (!event.altKey) return;
+        event.preventDefault();
+        togglePartial();
+      });
+      checkbox.addEventListener("contextmenu", (event) => {
+        if (!this.options.canToggle()) return;
+        event.preventDefault();
+        togglePartial();
+      });
+      checkbox.addEventListener("change", (event) => {
+        const target = event.target as HTMLInputElement;
+        const checked = target.checked;
+        if (!this.options.canToggle()) {
+          syncState(current);
+          return;
+        }
+        if (typeof getPos === "function") {
+          const position = getPos();
+          if (typeof position === "number") {
+            const currentNode = editor.state.doc.nodeAt(position);
+            if (currentNode && currentNode.type.name === this.name) {
+              const tr = editor.state.tr.setNodeMarkup(position, undefined, {
+                ...currentNode.attrs,
+                checked,
+                partial: false,
+              });
+              editor.view.dispatch(tr);
+              return;
+            }
+          }
+        }
+        syncState(current);
+      });
+
+      Object.entries(this.options.HTMLAttributes).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) listItem.setAttribute(k, String(v));
+      });
+      checkboxWrapper.append(checkbox, checkboxStyler);
+      listItem.append(checkboxWrapper, content);
+      Object.entries(HTMLAttributes).forEach(([k, v]) => {
+        listItem.setAttribute(k, v);
+      });
+      let current = node;
+      syncState(current);
+
+      let prevAttrs = new Set(Object.keys(HTMLAttributes));
+      return {
+        dom: listItem,
+        contentDOM: content,
+        update: (updatedNode) => {
+          if (updatedNode.type !== this.type) return false;
+          current = updatedNode;
+          const nextAttrs = editor.extensionManager.attributes.reduce<Record<string, string>>((acc, attr) => {
+            if (attr.type === this.name && attr.attribute.renderHTML) {
+              const rendered = attr.attribute.renderHTML(updatedNode.attrs);
+              if (rendered) Object.assign(acc, rendered);
+            }
+            return acc;
+          }, {});
+          const staticAttrs = this.options.HTMLAttributes;
+          for (const k of prevAttrs) {
+            if (!(k in nextAttrs) && !(k in staticAttrs)) listItem.removeAttribute(k);
+          }
+          for (const [k, v] of Object.entries(nextAttrs)) {
+            if (v !== undefined && v !== null) listItem.setAttribute(k, String(v));
+          }
+          prevAttrs = new Set(Object.keys(nextAttrs));
+          syncState(current);
+          return true;
+        },
+      };
+    };
+  },
+});
+
 /** Marks a change that came from a save made somewhere else: it's shown, not saved again. */
 const EXTERNAL = "etude-external";
 
-export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp, onSubmit, placeholder, links, page, editable = true, shared = false, findDock }: {
+export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp, onSubmit, placeholder, links, page, editable = true, allowTodoToggle, shared = false, findDock }: {
   /** Where the find bar goes (the page's top right). Without it the editor has no find. */
   findDock?: React.RefObject<HTMLElement | null>;
   /** In a shared folder: others' cursors show here and this one's goes to them. */
   shared?: boolean;
   doc: NoteDoc;
-  /** False for a page shared with you as view only: it reads like the page, nothing types into it. */
+  /** False for reading mode or view-only shared pages: nothing types into it. */
   editable?: boolean;
+  /** Whether to-do checkboxes can still be toggled (true in Reading mode on your own notes; false on view-only shares). */
+  allowTodoToggle?: boolean;
   /** The page being edited, for making cards from it. */
   page?: { id: string; title: string };
   /** Where [[links]] find, make and open pages. */
@@ -619,6 +768,8 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
   linkRef.current = links;
   const up = useRef(onEscapeUp);
   up.current = onEscapeUp;
+  const allowTodoRef = useRef(allowTodoToggle ?? editable);
+  allowTodoRef.current = allowTodoToggle ?? editable;
   const submit = useRef(onSubmit);
   submit.current = onSubmit;
   const placeholderRef = useRef(placeholder);
@@ -635,7 +786,7 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
       }),
       CodeBlockWithLang,
       TaskList,
-      NoteTaskItem.configure({ nested: true }),
+      EtudeTaskItem.configure({ nested: true, canToggle: () => allowTodoRef.current }),
       TodoPop,
       ListTurn,
       DividerDashes,
@@ -917,6 +1068,7 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
       {editable && <TableControls editor={editor} />}
       <ColumnsBar editor={editor} />
       <BlockMenu editor={editor} />
+      {editable && isPhone() && <PhoneNoteKeyboardBar editor={editor} />}
       {findDock?.current && (
         <FindBar
           open={Boolean(find)}
@@ -943,5 +1095,176 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
         }}
       />
     </>
+  );
+}
+
+/** Phone only: floating glass formatting + keyboard-dismiss ("Done") bar pinned above the iOS keyboard while editing a note. */
+function PhoneNoteKeyboardBar({ editor }: { editor: Editor }) {
+  const [focusKind, setFocusKind] = useState<"none" | "title" | "body">("none");
+  const [, tick] = useState(0);
+  const nativeApp = isNativeApp();
+  const vp = usePhoneViewport(focusKind !== "none" && !nativeApp);
+
+  useEffect(() => {
+    const syncFocus = () => {
+      const a = document.activeElement as HTMLElement | null;
+      if (!a) return setFocusKind("none");
+      if (editor.view.dom.contains(a) || a === editor.view.dom) return setFocusKind("body");
+      if (a.classList.contains("note-title") && a.closest(".note-page")?.contains(editor.view.dom)) return setFocusKind("title");
+      setFocusKind("none");
+    };
+    const onBlur = () => requestAnimationFrame(syncFocus);
+    const onTx = () => tick((n) => n + 1);
+    document.addEventListener("focusin", syncFocus, true);
+    document.addEventListener("focusout", onBlur, true);
+    editor.on("selectionUpdate", onTx);
+    editor.on("transaction", onTx);
+    syncFocus();
+    return () => {
+      document.removeEventListener("focusin", syncFocus, true);
+      document.removeEventListener("focusout", onBlur, true);
+      editor.off("selectionUpdate", onTx);
+      editor.off("transaction", onTx);
+    };
+  }, [editor]);
+
+  if (focusKind === "none" || typeof document === "undefined") return null;
+
+  const dismiss = () => {
+    haptic("light");
+    editor.commands.blur();
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setFocusKind("none");
+  };
+
+  const keepFocus = (e: React.PointerEvent) => e.preventDefault();
+  const run = (fn: () => void) => {
+    haptic("light");
+    fn();
+  };
+
+  const bottomOffset = !nativeApp && vp.keyboardOpen ? Math.max(0, window.innerHeight - (vp.top + vp.height)) : 0;
+
+  return createPortal(
+    <div
+      data-note-kbd-bar
+      data-above-keyboard
+      style={bottomOffset > 0 ? { bottom: bottomOffset } : undefined}
+      className="m-note-kbd-bar fixed inset-x-0 bottom-0 z-50 px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] desktop:hidden"
+    >
+      <div className="m-glass-pill flex h-11 items-center gap-1 rounded-full px-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+          {focusKind === "body" ? (
+            <>
+              <button
+                type="button"
+                aria-label={tr("shell.context.bold")}
+                aria-pressed={editor.isActive("bold")}
+                onPointerDown={keepFocus}
+                onClick={() => run(() => editor.chain().focus().toggleBold().run())}
+                className={cn("m-kbd-tool", editor.isActive("bold") && "is-on")}
+              >
+                <Bold className="size-[17px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={tr("shell.context.italic")}
+                aria-pressed={editor.isActive("italic")}
+                onPointerDown={keepFocus}
+                onClick={() => run(() => editor.chain().focus().toggleItalic().run())}
+                className={cn("m-kbd-tool", editor.isActive("italic") && "is-on")}
+              >
+                <Italic className="size-[17px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={tr("notes.editor.block.heading", { level: 2 })}
+                aria-pressed={editor.isActive("heading")}
+                onPointerDown={keepFocus}
+                onClick={() => run(() => editor.chain().focus().toggleHeading({ level: 2 }).run())}
+                className={cn("m-kbd-tool", editor.isActive("heading") && "is-on")}
+              >
+                <Heading2 className="size-[17px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={tr("notes.editor.block.bulletList")}
+                aria-pressed={editor.isActive("bulletList")}
+                onPointerDown={keepFocus}
+                onClick={() => run(() => editor.chain().focus().toggleBulletList().run())}
+                className={cn("m-kbd-tool", editor.isActive("bulletList") && "is-on")}
+              >
+                <List className="size-[17px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={tr("notes.editor.block.todoList")}
+                aria-pressed={editor.isActive("taskList")}
+                onPointerDown={keepFocus}
+                onClick={() => run(() => editor.chain().focus().toggleTaskList().run())}
+                className={cn("m-kbd-tool", editor.isActive("taskList") && "is-on")}
+              >
+                <ListTodo className="size-[17px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={tr("notes.editor.block.code")}
+                aria-pressed={editor.isActive("code")}
+                onPointerDown={keepFocus}
+                onClick={() => run(() => editor.chain().focus().toggleCode().run())}
+                className={cn("m-kbd-tool", editor.isActive("code") && "is-on")}
+              >
+                <Code className="size-[17px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={tr("notes.editor.common.undo")}
+                disabled={!editor.can().undo()}
+                onPointerDown={keepFocus}
+                onClick={() => run(() => editor.chain().focus().undo().run())}
+                className="m-kbd-tool disabled:opacity-30"
+              >
+                <Undo2 className="size-[16px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={tr("editor.occlusion.redoAria")}
+                disabled={!editor.can().redo()}
+                onPointerDown={keepFocus}
+                onClick={() => run(() => editor.chain().focus().redo().run())}
+                className="m-kbd-tool disabled:opacity-30"
+              >
+                <Redo2 className="size-[16px]" />
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onPointerDown={keepFocus}
+              onClick={() => {
+                haptic("light");
+                editor.view.focus();
+                editor.commands.setTextSelection(1);
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13.5px] font-medium text-muted-foreground active:bg-foreground/10 active:text-foreground"
+            >
+              {tr("notes.phone.editBody")}
+            </button>
+          )}
+        </div>
+        <span className="h-5 w-px shrink-0 bg-border/80" aria-hidden />
+        <button
+          type="button"
+          aria-label={tr("study.hideKeyboard")}
+          onPointerDown={keepFocus}
+          onClick={dismiss}
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-foreground/12 px-3 text-[13.5px] font-semibold text-foreground transition-transform active:scale-95"
+        >
+          <span>{tr("notes.editor.common.done")}</span>
+          <ChevronDown className="size-4" strokeWidth={2.2} />
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }

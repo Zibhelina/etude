@@ -1,14 +1,101 @@
 // Compact supporting dialogs: create/edit calendar, subscribe to .ics/webcal URL,
 // recurring drag/resize scope prompt, and delete calendar confirmation.
 import { Action, Field } from "@/components/ui/workspace";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, Globe } from "lucide-react";
+import { useSheetDetent } from "@/components/phone-shell";
+import { isPhone } from "@/lib/device";
+import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { CalendarEditScope, CalendarInfo } from "@/lib/api";
 import { CALENDAR_SWATCHES } from "./calendar-utils";
 import { useRetainedValue } from "@/lib/motion-presence";
+
+/* ----------------------------------------------------- Shared shell */
+
+/** A centred dialog on the desktop; a docked sheet with a Cancel / title / action bar on the phone. */
+export function CalDialog({
+  open,
+  busy = false,
+  title,
+  icon,
+  description,
+  className,
+  formId,
+  submitLabel,
+  tall,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  busy?: boolean;
+  title: string;
+  icon?: ReactNode;
+  description?: ReactNode;
+  className?: string;
+  /** The form the phone bar submits. */
+  formId?: string;
+  submitLabel?: string;
+  /** Phone: fill the sheet height instead of hugging the content. */
+  tall?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const phone = isPhone();
+  const close = () => { if (!busy) onClose(); };
+  const sheet = useSheetDetent({ open: phone && open, onClose: close, expandable: false });
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && close()}>
+      {phone ? (
+        <DialogContent
+          ref={sheet.ref}
+          showCloseButton={false}
+          className="cal-dialog cal-dialog-sheet"
+          data-tall={tall || undefined}
+          aria-describedby={description ? undefined : ""}
+          {...sheet.handlers}
+        >
+          <div data-grab className="cal-p-sheet-grab" aria-hidden="true" />
+          {/* Keep the field focused while the bar is tapped, or the closing keyboard moves the button away first */}
+          <header data-grab className="cal-p-sheet-bar" onMouseDown={(e) => e.preventDefault()}>
+            <span>
+              <button type="button" className="cal-p-text-btn" disabled={busy} onClick={onClose}>
+                {t("editor.common.cancel")}
+              </button>
+            </span>
+            <DialogTitle>{title}</DialogTitle>
+            <span>
+              {formId && (
+                <button type="submit" form={formId} className="cal-p-text-btn is-strong" disabled={busy}>
+                  {submitLabel}
+                </button>
+              )}
+            </span>
+          </header>
+          <div className="cal-p-sheet-body">
+            {description && <DialogDescription>{description}</DialogDescription>}
+            {children}
+          </div>
+        </DialogContent>
+      ) : (
+        <DialogContent showCloseButton={!busy} className={cn("cal-dialog", className)}>
+          <DialogHeader>
+            <DialogTitle className={cn("text-base font-semibold", icon && "flex items-center gap-2")}>
+              {icon}
+              {title}
+            </DialogTitle>
+            {description && <DialogDescription className="text-xs">{description}</DialogDescription>}
+          </DialogHeader>
+          {children}
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}
 
 /* ----------------------------------------------------- Create / Edit Calendar */
 
@@ -20,6 +107,7 @@ interface CalendarFormDialogProps {
 }
 
 export function CalendarFormDialog({ open, editing, onClose, onSubmit }: CalendarFormDialogProps) {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [color, setColor] = useState<string>(CALENDAR_SWATCHES[0].hex);
   const [description, setDescription] = useState("");
@@ -49,7 +137,7 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
     if (busy) return;
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Calendar name is required.");
+      setError(t("calendar.error.name"));
       return;
     }
     setBusy(true);
@@ -70,27 +158,29 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent showCloseButton={!busy} className="cal-dialog sm:max-w-[400px]">
-        <DialogHeader>
-          <DialogTitle className="text-base font-semibold">
-            {editing ? "Edit calendar" : "New calendar"}
-          </DialogTitle>
-        </DialogHeader>
-        <form onSubmit={(e) => void handleSubmit(e)} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
+    <CalDialog
+      open={open}
+      busy={busy}
+      title={editing ? t("calendar.list.edit") : t("calendar.list.new")}
+      className="max-w-[400px]"
+      formId="cal-form"
+      submitLabel={editing ? t("editor.common.save") : t("editor.common.create")}
+      onClose={onClose}
+    >
+        <form id="cal-form" onSubmit={(e) => void handleSubmit(e)} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="cal-form-name" className="text-xs text-muted-foreground">Name</Label>
+            <Label htmlFor="cal-form-name" className="text-xs text-muted-foreground">{t("editor.common.name")}</Label>
             <Field
               id="cal-form-name"
-              autoFocus
+              autoFocus={!isPhone() || !editing}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Classes, Work, Study"
+              placeholder={t("calendar.form.namePlaceholder")}
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-xs text-muted-foreground">Color</Label>
+          {!isPhone() && <div className="flex flex-col gap-1.5">
+            <Label className="text-xs text-muted-foreground">{t("calendar.form.color")}</Label>
             <div className="cal-swatches">
               {CALENDAR_SWATCHES.map((s) => (
                 <button
@@ -107,22 +197,22 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="cal-form-desc" className="text-xs text-muted-foreground">Description (optional)</Label>
+            <Label htmlFor="cal-form-desc" className="text-xs text-muted-foreground">{t("calendar.form.description")}</Label>
             <Field
               id="cal-form-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short note about this calendar"
+              placeholder={t("calendar.form.descriptionPlaceholder")}
             />
           </div>
 
           {(!editing || (editing.source === "local" && !editing.isDefault)) && (
             <div className="flex items-center justify-between">
               <Label htmlFor="cal-form-default" className="text-xs text-muted-foreground">
-                Default for new events
+                {t("calendar.form.default")}
               </Label>
               <Switch id="cal-form-default" checked={isDefault} onCheckedChange={setIsDefault} />
             </div>
@@ -130,17 +220,16 @@ export function CalendarFormDialog({ open, editing, onClose, onSubmit }: Calenda
 
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
-          <DialogFooter>
+          {!isPhone() && <DialogFooter>
             <Action type="button" variant="ghost" onClick={onClose} disabled={busy}>
-              Cancel
+              {t("editor.common.cancel")}
             </Action>
             <Action type="submit" disabled={busy}>
-              {busy ? "Saving…" : editing ? "Save" : "Create"}
+              {busy ? t("notes.editor.common.saving") : editing ? t("editor.common.save") : t("editor.common.create")}
             </Action>
-          </DialogFooter>
+          </DialogFooter>}
         </form>
-      </DialogContent>
-    </Dialog>
+    </CalDialog>
   );
 }
 
@@ -153,6 +242,7 @@ interface SubscribeDialogProps {
 }
 
 export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogProps) {
+  const { t } = useI18n();
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
   const [color, setColor] = useState<string>(CALENDAR_SWATCHES[5].hex);
@@ -173,7 +263,7 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
     if (busy) return;
     const cleaned = url.trim();
     if (!cleaned) {
-      setError("Paste an .ics or webcal:// URL.");
+      setError(t("calendar.error.feedUrl"));
       return;
     }
     setBusy(true);
@@ -189,23 +279,26 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent showCloseButton={!busy} className="cal-dialog sm:max-w-[430px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-            <Globe className="size-4 text-muted-foreground" />
-            Subscribe to calendar
-          </DialogTitle>
-          <DialogDescription className="text-xs">
-            Add a read-only feed from Apple iCloud (<code>webcal://</code>), Google Calendar, Outlook, or Canvas.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={(e) => void handleSubmit(e)} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
+    <CalDialog
+      open={open}
+      busy={busy}
+      title={t("calendar.list.subscribe")}
+      icon={<Globe className="size-4 text-muted-foreground" />}
+      description={t("calendar.subscribe.body")}
+      className="max-w-[430px]"
+      formId="cal-sub-form"
+      submitLabel={t("editor.common.add")}
+      onClose={onClose}
+    >
+        <form id="cal-sub-form" onSubmit={(e) => void handleSubmit(e)} inert={busy} aria-busy={busy} className="flex flex-col gap-3.5 pt-1">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="cal-sub-url" className="text-xs text-muted-foreground">Feed URL</Label>
+            <Label htmlFor="cal-sub-url" className="text-xs text-muted-foreground">{t("calendar.subscribe.url")}</Label>
             <Field
               id="cal-sub-url"
               autoFocus
+              type="url"
+              autoCapitalize="none"
+              autoCorrect="off"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://… or webcal://…"
@@ -213,17 +306,17 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="cal-sub-name" className="text-xs text-muted-foreground">Name (optional)</Label>
+            <Label htmlFor="cal-sub-name" className="text-xs text-muted-foreground">{t("calendar.subscribe.name")}</Label>
             <Field
               id="cal-sub-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Defaults to feed title or host"
+              placeholder={t("calendar.subscribe.namePlaceholder")}
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-xs text-muted-foreground">Color</Label>
+          {!isPhone() && <div className="flex flex-col gap-1.5">
+            <Label className="text-xs text-muted-foreground">{t("calendar.form.color")}</Label>
             <div className="cal-swatches">
               {CALENDAR_SWATCHES.map((s) => (
                 <button
@@ -240,21 +333,20 @@ export function SubscribeDialog({ open, onClose, onSubscribe }: SubscribeDialogP
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
-          <DialogFooter>
+          {!isPhone() && <DialogFooter>
             <Action type="button" variant="ghost" onClick={onClose} disabled={busy}>
-              Cancel
+              {t("editor.common.cancel")}
             </Action>
             <Action type="submit" disabled={busy}>
-              {busy ? "Subscribing…" : "Subscribe & sync"}
+              {busy ? t("calendar.subscribe.busy") : t("calendar.subscribe.action")}
             </Action>
-          </DialogFooter>
+          </DialogFooter>}
         </form>
-      </DialogContent>
-    </Dialog>
+    </CalDialog>
   );
 }
 
@@ -264,36 +356,57 @@ interface ScopeDialogProps {
   open: boolean;
   title: string;
   description: string;
+  danger?: boolean;
   onCancel: () => void;
   onChoose: (scope: CalendarEditScope) => void;
 }
 
-export function ScopeDialog({ open, title, description, onCancel, onChoose }: ScopeDialogProps) {
+export function ScopeDialog({ open, title, description, danger, onCancel, onChoose }: ScopeDialogProps) {
+  const { t } = useI18n();
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onCancel()}>
-      <DialogContent className="cal-dialog sm:max-w-[360px]">
-        <DialogHeader>
-          <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
-          <DialogDescription className="text-xs">{description}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-1.5 pt-1">
-          <Action variant="ghost" className="justify-start" onClick={() => onChoose("this")}>
-            This event
-          </Action>
-          <Action variant="ghost" className="justify-start" onClick={() => onChoose("following")}>
-            This and following
-          </Action>
-          <Action variant="ghost" className="justify-start" onClick={() => onChoose("all")}>
-            All events
-          </Action>
-        </div>
+    <CalDialog open={open} title={title} description={description} className="max-w-[360px]" onClose={onCancel}>
+      <div className="cal-p-confirm flex flex-col gap-1.5 pt-1">
+        {(["this", "following", "all"] as const).map((scope) =>
+          isPhone() ? (
+            <button key={scope} type="button" className={cn("cal-p-btn", danger && "is-danger")} onClick={() => onChoose(scope)}>
+              {t(`calendar.scope.${scope}`)}
+            </button>
+          ) : (
+            <Action key={scope} variant="ghost" className="justify-start" onClick={() => onChoose(scope)}>
+              {t(`calendar.scope.${scope}`)}
+            </Action>
+          ),
+        )}
+      </div>
+      {!isPhone() && (
         <DialogFooter>
           <Action variant="ghost" onClick={onCancel}>
-            Cancel
+            {t("editor.common.cancel")}
           </Action>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+    </CalDialog>
+  );
+}
+
+/* ------------------------------------------------- Delete Event Confirm (phone) */
+
+export function DeleteEventDialog({ open, title, onCancel, onConfirm }: {
+  open: boolean;
+  title: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <CalDialog open={open} title={t("calendar.event.delete")} description={title} onClose={onCancel}>
+      <div className="cal-p-confirm">
+        <p>{t("calendar.event.deleteBody")}</p>
+        <button type="button" className="cal-p-btn is-danger" onClick={onConfirm}>
+          {t("editor.common.delete")}
+        </button>
+      </div>
+    </CalDialog>
   );
 }
 
@@ -306,45 +419,50 @@ interface DeleteCalendarDialogProps {
 }
 
 export function DeleteCalendarDialog({ calendar, onCancel, onConfirm }: DeleteCalendarDialogProps) {
+  const { t } = useI18n();
   const shownCal = useRetainedValue(calendar);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setError(null); }, [calendar]);
   const [busy, setBusy] = useState(false);
+  const confirm = async () => {
+    if (!calendar || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await onConfirm(calendar);
+      onCancel();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <Dialog open={Boolean(calendar)} onOpenChange={(v) => !v && !busy && onCancel()}>
-      <DialogContent showCloseButton={!busy} className="cal-dialog sm:max-w-[380px]">
-        <DialogHeader>
-          <DialogTitle className="text-base font-semibold">Delete “{shownCal?.name ?? ""}”?</DialogTitle>
-          <DialogDescription className="text-xs">
-            This removes the calendar and all of its events from your local collection.
-          </DialogDescription>
-        </DialogHeader>
-        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    <CalDialog
+      open={Boolean(calendar)}
+      busy={busy}
+      title={t("calendar.list.deleteTitle", { name: shownCal?.name ?? "" })}
+      description={t("calendar.list.deleteBody")}
+      className="max-w-[380px]"
+      onClose={onCancel}
+    >
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {isPhone() ? (
+        <div className="cal-p-confirm">
+          <button type="button" className="cal-p-btn is-danger" disabled={busy} onClick={() => void confirm()}>
+            {busy ? t("calendar.deleting") : t("editor.common.delete")}
+          </button>
+        </div>
+      ) : (
         <DialogFooter>
           <Action variant="ghost" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t("editor.common.cancel")}
           </Action>
-          <Action
-            variant="destructive"
-            disabled={busy}
-            onClick={async () => {
-              if (!calendar || busy) return;
-              setError(null);
-              setBusy(true);
-              try {
-                await onConfirm(calendar);
-                onCancel();
-              } catch (err) {
-                setError((err as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? "Deleting…" : "Delete"}
+          <Action variant="destructive" disabled={busy} onClick={() => void confirm()}>
+            {busy ? t("calendar.deleting") : t("editor.common.delete")}
           </Action>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+    </CalDialog>
   );
 }

@@ -1,0 +1,402 @@
+/* Phone Notebook: library, folder, page, sheets, board, database and PDF. Loaded after phone-notebook-ask-rework.css. */
+
+/* ---- library and folder */
+html[data-device="phone"] .pn-search { height: 42px; background: color-mix(in oklab, var(--foreground) 6%, transparent); border: 0; box-shadow: none; }
+html[data-device="phone"] .pn-search:focus-within { background: color-mix(in oklab, var(--foreground) 9%, transparent); }
+html[data-device="phone"] .pn-search input { font-size: 16px; }
+html[data-device="phone"] .pn-notice { padding: 14px 20px 0; }
+
+html[data-device="phone"] .pn-pin-card { position: relative; display: block; width: 212px; height: 212px; background: var(--muted); border: 0; }
+html[data-device="phone"].dark .pn-pin-card { background: var(--card); }
+html[data-device="phone"] .pn-pin-card:active { background: var(--muted); }
+html[data-device="phone"].dark .pn-pin-card:active { background: var(--card); }
+html[data-device="phone"] .pn-pin-open { display: flex; flex-direction: column; width: 100%; height: 100%; text-align: left; border-radius: inherit; }
+html[data-device="phone"] .pn-pin-cover {
+  height: 108px; border: 0; background: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 32%, rgb(0 0 0 / 0.78) 54%, rgb(0 0 0 / 0.36) 75%, rgb(0 0 0 / 0.08) 90%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 32%, rgb(0 0 0 / 0.78) 54%, rgb(0 0 0 / 0.36) 75%, rgb(0 0 0 / 0.08) 90%, transparent 100%);
+}
+html[data-device="phone"] .pn-pin-cover > :is(svg, img) { position: absolute; inset: 0; width: 100%; height: 100%; }
+html[data-device="phone"] .pn-pin-body { position: relative; gap: 5px; padding: 16px 15px 14px; }
+html[data-device="phone"] .is-cover .pn-pin-body { margin-top: -24px; padding-top: 0; }
+html[data-device="phone"] .pn-pin-kicker { padding-right: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 540; color: var(--muted-foreground); }
+html[data-device="phone"] .pn-pin-title { flex: none; font-weight: 620; }
+html[data-device="phone"] .pn-pin-excerpt {
+  display: block; flex: 1 1 0; min-height: 0; font-size: 12.5px; line-height: 1.48; overflow-wrap: anywhere;
+  -webkit-mask-image: linear-gradient(180deg, #000 66%, transparent 100%); mask-image: linear-gradient(180deg, #000 66%, transparent 100%);
+}
+html[data-device="phone"] .pn-pin-mark {
+  position: absolute; top: 9px; right: 9px; z-index: 2; display: grid; width: 26px; height: 26px; place-items: center;
+  border-radius: var(--et-r-pill); color: var(--muted-foreground);
+}
+html[data-device="phone"] .pn-pin-mark::after { content: ""; position: absolute; inset: -9px; }
+html[data-device="phone"] .is-cover .pn-pin-mark { background: rgb(16 16 18 / 0.36); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* Rows: the text lines up with the headings, and the pressed state reaches 10px past it. */
+html[data-device="phone"] .pn-list .pn-row { width: auto; margin-inline: -10px; padding: 10px; border-radius: var(--et-r-md); align-self: stretch; }
+html[data-device="phone"] .pn-list { display: flex; flex-direction: column; }
+html[data-device="phone"] .pn-list .pn-row + .pn-row::before { left: 10px; right: 10px; }
+html[data-device="phone"] .pn-list .pn-row:is(:active, :hover)::before,
+html[data-device="phone"] .pn-list .pn-row:is(:active, :hover) + .pn-row::before { opacity: 0; }
+@media (hover: hover) { html[data-device="phone"] .pn-list .pn-row:hover { background: color-mix(in oklab, var(--foreground) 4%, transparent); } }
+html[data-device="phone"] .pn-loading > div { display: flex; align-items: center; gap: 14px; min-height: 58px; }
+html[data-device="phone"] .pn-loading > div > span:last-child { display: grid; flex: 1; gap: 8px; }
+html[data-device="phone"] :is(.pn-loading, .pn-page-loading) .m-shimmer { display: block; border-radius: 5px; }
+
+html[data-device="phone"] .pn-state { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 4px 20px; font-size: 15px; color: var(--muted-foreground); }
+html[data-device="phone"] .pn-state strong { font-weight: 500; }
+html[data-device="phone"] .pn-state p { overflow-wrap: anywhere; }
+html[data-device="phone"] .pn-state > div { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-device="phone"] :is(.pn-state .pn-mono-cta, .pn-tonal, .pn-retry) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px;
+  border-radius: var(--et-r-control); font-size: 15px; font-weight: 600; letter-spacing: -0.018em;
+}
+html[data-device="phone"] :is(.pn-tonal, .pn-retry) { background: color-mix(in oklab, var(--foreground) 7%, transparent); color: var(--foreground); border: 0; box-shadow: none; }
+html[data-device="phone"] .pn-link { min-height: 44px; font-size: 14.5px; font-weight: 540; color: var(--foreground); }
+
+/* ---- sheets */
+html[data-device="phone"] .pn-form-sheet { display: flex; max-height: 88dvh; flex-direction: column; overflow: hidden; border-radius: var(--et-r-sheet); border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding: 0; }
+html[data-device="phone"] .pn-sheet-root { outline: none; }
+html[data-device="phone"] .pn-sheet-bar { display: grid; flex: none; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: center; gap: 8px; min-height: 42px; padding: 0 20px 6px; }
+html[data-device="phone"] .pn-sheet-bar h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 620; letter-spacing: -0.025em; }
+html[data-device="phone"] .pn-sheet-bar button { justify-self: end; min-height: 44px; padding: 0 4px; margin-right: -4px; font-size: 15px; font-weight: 600; }
+html[data-device="phone"] .pn-sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px calc(24px + env(safe-area-inset-bottom)); }
+html[data-device="phone"] .pn-form-label { display: block; font-size: 13px; font-weight: 560; letter-spacing: -0.01em; text-transform: none; color: var(--muted-foreground); }
+html[data-device="phone"] .pn-form-input { border: 0; border-radius: var(--et-r-control); background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+html[data-device="phone"] .pn-form-input:focus { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 42%, transparent); }
+html[data-device="phone"] .pn-form-cta { width: 100%; min-height: 48px; margin-top: 4px; border-radius: var(--et-r-control); }
+html[data-device="phone"] .pn-form-cta:disabled { opacity: 0.36; }
+html[data-device="phone"] .pn-form-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-device="phone"] .pn-form-chips button { min-height: 36px; padding: 0 13px; border-radius: var(--et-r-pill); background: color-mix(in oklab, var(--foreground) 7%, transparent); font-size: 13.5px; font-weight: 540; }
+html[data-device="phone"] .pn-form-chips button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+
+html[data-device="phone"] .pn-move button { display: flex; width: calc(100% + 20px); min-height: 52px; align-items: center; gap: 13px; margin-inline: -10px; padding: 8px 10px; border-radius: var(--et-r-md); text-align: left; font-size: 15.5px; font-weight: 540; }
+html[data-device="phone"] .pn-move button:active { background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+html[data-device="phone"] .pn-move button > span { display: grid; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+html[data-device="phone"] .pn-move small { font-size: 12.5px; font-weight: 450; color: var(--muted-foreground); }
+html[data-device="phone"] .pn-move svg { width: 20px; height: 20px; flex: none; }
+html[data-device="phone"] .pn-move p { padding: 12px 0; color: var(--muted-foreground); }
+
+html[data-device="phone"] .pn-style-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 20px; }
+html[data-device="phone"] .pn-style-row button { display: flex; min-height: 84px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: var(--et-r-md); background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: 12.5px; color: var(--muted-foreground); }
+html[data-device="phone"] .pn-style-row button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--foreground); color: var(--foreground); }
+html[data-device="phone"] .pn-style-row span { font-size: 22px; line-height: 1; color: var(--foreground); }
+html[data-device="phone"] .pn-style-row .is-small span { font-size: 17px; }
+html[data-device="phone"] .pn-style-row .is-large span { font-size: 27px; }
+html[data-device="phone"] .pn-sheet-body > :is(.w-\[19rem\], [class*="w-["]) { width: 100%; }
+
+/* ---- a page */
+html[data-device="phone"] .note-topbar .note-back { min-width: 0; flex-shrink: 1; height: 44px; margin-left: -6px; }
+html[data-device="phone"] .note-topbar :is(.note-mode-btn, .note-row-act.is-visible, .m-glass-btn, .lecture-split > button:first-of-type) { display: inline-grid; width: 44px; min-width: 44px; height: 44px; margin: 0; padding: 0; place-items: center; border-radius: var(--et-r-control); }
+html[data-device="phone"] .note-topbar :is(.note-mode-btn, .note-row-act.is-visible, .lecture-split > button:first-of-type) svg { width: 20px; height: 20px; }
+html[data-device="phone"] .note-topbar > span:last-child { gap: 0; margin-right: -10px; }
+html[data-device="phone"] .note-topbar .m-glass-btn { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: inherit; }
+html[data-device="phone"] .pn-crumb { display: flex; min-width: 0; align-items: center; margin-bottom: 2px; font-size: 13px; color: var(--muted-foreground); }
+html[data-device="phone"] .pn-crumb > span { display: flex; min-width: 0; align-items: center; }
+html[data-device="phone"] .pn-crumb > span:last-child { flex: none; }
+html[data-device="phone"] .pn-crumb button { min-height: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-device="phone"] .pn-crumb svg { width: 13px; height: 13px; flex: none; margin-inline: 3px; opacity: 0.6; }
+html[data-device="phone"] .pn-edited { margin-top: 7px; font-size: 13px; color: var(--muted-foreground); }
+html[data-device="phone"] .pn-page-loading { display: flex; flex-direction: column; gap: 13px; }
+html[data-device="phone"] .pn-page-loading i { height: 6px; }
+html[data-device="phone"] .pn-starter-pill { border: 0; background: var(--muted); }
+html[data-device="phone"] .pn-starter-pill.is-primary { background: var(--foreground); }
+html[data-device="phone"] .pn-starter-pill > svg { width: 14px; height: 14px; }
+html[data-device="phone"] .pn-starter-lbl { letter-spacing: -0.01em; }
+
+/* ---- rich blocks */
+html[data-device="phone"] .note-editor .note-callout { border: 1px solid var(--border); border-radius: var(--et-r-lg); }
+
+/* ---- board, database, PDF */
+html[data-device="phone"] .note-page:not(.note-canvas-page) > .note-sheet { padding-inline: 20px; }
+html[data-device="phone"] .note-head:has(.pn-edited) { margin-bottom: 18px; }
+html[data-device="phone"] .note-topbar .share-btn:not(.is-shared) { display: none; }
+html[data-device="phone"] .note-topbar .share-btn { width: 44px; height: 44px; }
+html[data-device="phone"] .note-topbar .note-save.saved { display: none; }
+html[data-device="phone"] .note-prose blockquote { margin: 1em 0; padding: 14px 16px; border-radius: var(--et-r-lg); }
+html[data-device="phone"] .note-callout-wrap .note-callout { margin: 0; }
+html[data-device="phone"] .kb-page .kb-page-head { gap: 14px; padding: 8px 20px 16px; }
+html[data-device="phone"] .kb-page .kb-page-title { font-size: 28px; font-weight: 640; letter-spacing: -0.035em; }
+html[data-device="phone"] .kb-page .kb-filter { padding: 0; gap: 8px; }
+html[data-device="phone"] .kb-page .kb-filter input { flex: 1 1 160px; height: 42px; padding: 0 16px; border-radius: var(--et-r-pill); background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: 16px; }
+html[data-device="phone"] .kb-page .kb-chip { height: 36px; padding-inline: 12px; }
+html[data-device="phone"] .kb-page .kb-board { padding-inline: 20px; scroll-padding-inline: 20px; }
+html[data-device="phone"] .kb-page .kb-col { border: 0; border-radius: var(--et-r-lg); }
+html[data-device="phone"] .kb-page .kb-key { display: none; }
+html[data-device="phone"] .kb-page .kb-filter { background: transparent; border: 0; }
+/* Nothing is docked under these on a phone, so they reach the bottom edge. */
+html[data-device="phone"] .notes-split:not(.is-multi) .note-pane:has(> .note-canvas-page:not(.is-hidden)),
+html[data-device="phone"] .note-pane > .note-canvas-page { height: 100dvh; }
+html[data-device="phone"] .kb-page input.kb-page-title { font-size: 28px !important; }
+html[data-device="phone"] .note-pdf-note .note-topbar { gap: 4px; }
+
+/* The lecture player: one filled play button, then quiet controls. */
+html[data-device="phone"] .note-embed.note-video-box:has(> .note-audio) { border: 0; border-radius: var(--et-r-lg); background: var(--muted); }
+html[data-device="phone"].dark .note-embed.note-video-box:has(> .note-audio) { background: var(--card); }
+html[data-device="phone"] .note-audio { gap: 8px; padding: 10px 6px 10px 12px; font-size: 13px; background: none; }
+html[data-device="phone"] .note-audio button { min-width: 36px; height: 44px; border-radius: var(--et-r-control); }
+html[data-device="phone"] .note-audio button:first-of-type { width: 44px; min-width: 44px; padding: 0; border-radius: var(--et-r-pill); background: var(--foreground); color: var(--background); }
+html[data-device="phone"] .note-audio button:first-of-type svg { width: 18px; height: 18px; }
+html[data-device="phone"] .note-audio input[type="range"] { height: 44px; }
+html[data-device="phone"] body:has(.lecture-dock) .pn-starter-dock { display: none; }
+
+/* ---- Notebook Cards / List toggle & Desktop-parity Folder / Page cards ---- */
+[data-device="phone"] .pn-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 20px 14px;
+}
+[data-device="phone"] .pn-sec-head .pn-sec-title {
+  margin: 0;
+  min-width: 0;
+}
+[data-device="phone"] .pn-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  flex: none;
+}
+[data-device="phone"] .pn-view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 30px;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease, color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-device="phone"] .pn-view-toggle button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+[data-device="phone"] .pn-gallery {
+  padding: 0 20px 8px;
+}
+[data-device="phone"] .pn-gallery-group + .pn-gallery-group {
+  margin-top: 22px;
+}
+[data-device="phone"] .pn-gallery-subhead {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted-foreground);
+}
+
+[data-device="phone"] .pn-folder-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+[data-device="phone"] .pn-folder-grid + .pn-folder-grid {
+  margin-top: 10px;
+}
+@media (min-width: 560px) {
+  [data-device="phone"] .pn-folder-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+[data-device="phone"] .pn-folder-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0 7px 7px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  min-width: 0;
+}
+[data-device="phone"] .pn-fc-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 8px;
+  text-align: left;
+  color: var(--foreground);
+  -webkit-tap-highlight-color: transparent;
+}
+[data-device="phone"] .pn-fc-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-fc-ic svg {
+  fill: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+[data-device="phone"] .pn-fc-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 610;
+  letter-spacing: -0.022em;
+}
+[data-device="phone"] .pn-fc-count {
+  flex: none;
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  line-height: 21px;
+  font-weight: 560;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+[data-device="phone"] .pn-fc-children {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--foreground) 4.2%, var(--background));
+}
+[data-device="phone"] .pn-fc-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  color: var(--foreground);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-device="phone"] .pn-fc-child:active {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+[data-device="phone"] .pn-fc-child svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-fc-status {
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  min-height: 32px;
+}
+[data-device="phone"] .pn-fc-more {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 560;
+  padding-left: 32px;
+  min-height: 32px;
+}
+
+[data-device="phone"] .pn-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+[data-device="phone"] .pn-card-grid + .pn-card-grid {
+  margin-top: 10px;
+}
+@media (min-width: 560px) {
+  [data-device="phone"] .pn-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+[data-device="phone"] .pn-page-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  min-width: 0;
+}
+[data-device="phone"] .pn-pc-open {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  color: var(--foreground);
+  -webkit-tap-highlight-color: transparent;
+}
+[data-device="phone"] .pn-pc-open:active {
+  opacity: 0.88;
+}
+[data-device="phone"] .pn-pc-stage {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--foreground) 2.5%, var(--card));
+  -webkit-mask-image: linear-gradient(var(--foreground) 76%, transparent);
+  mask-image: linear-gradient(var(--foreground) 76%, transparent);
+}
+[data-device="phone"] .pn-pc-foot {
+  padding: 9px 10px 10px;
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+[data-device="phone"] .pn-pc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 590;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+  min-width: 0;
+}
+[data-device="phone"] .pn-pc-title-row svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-pc-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-device="phone"] .pn-pc-meta-row > :first-child {
+  text-transform: uppercase;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+}
+[data-device="phone"] .pn-pc-pin {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--card) 82%, transparent);
+  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  color: var(--muted-foreground);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+[data-device="phone"] .pn-pc-pin.is-pinned {
+  color: var(--foreground);
+}

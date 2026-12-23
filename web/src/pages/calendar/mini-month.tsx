@@ -1,6 +1,6 @@
 // Compact interactive mini-month grid shared by the left sidebar rail and the Year view.
 import { useMemo, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { dayKey, monthGridDays, safeTag } from "./calendar-utils";
 
@@ -16,6 +16,7 @@ interface MiniMonthProps {
   dotColors?: Record<string, string[]>;
   heatMode?: boolean;
   showNav?: boolean;
+  expanded?: boolean; // If supplied, the title is a disclosure.
   onToday?: () => void;
   onPrevMonth?: () => void;
   onNextMonth?: () => void;
@@ -34,6 +35,7 @@ export function MiniMonth({
   dotColors,
   heatMode = false,
   showNav = false,
+  expanded,
   onToday,
   onPrevMonth,
   onNextMonth,
@@ -69,14 +71,17 @@ export function MiniMonth({
       <div className="cal-mini-head">
         <button
           type="button"
-          className="cal-mini-title"
+          className={expanded === undefined ? "cal-mini-title" : "cal-mini-title home-phone-month"}
+          aria-expanded={expanded}
           data-current={heatMode && currentMonth}
           onClick={onTitleClick}
           title={heatMode ? `Open ${title}` : undefined}
         >
+          {expanded !== undefined && <Calendar size={16} aria-hidden="true" />}
           {title}
+          {expanded !== undefined && <ChevronDown size={14} aria-hidden="true" />}
         </button>
-        {showNav && (
+        {showNav && expanded !== false && (
           <div className="flex items-center gap-0.5">
             {onToday && <button type="button" className="cal-mini-today" onClick={onToday}>{t("home.upcoming.today")}</button>}
             <button type="button" className="cal-icon-btn" onClick={onPrevMonth} aria-label={t("home.calendar.previousMonth")}>
@@ -89,7 +94,7 @@ export function MiniMonth({
         )}
       </div>
 
-      <div className="cal-mini-grid" ref={grid}>
+      {expanded !== false && <div className="cal-mini-grid" ref={grid}>
         {dowLabels.map((lbl, i) => (
           <div key={i} className="cal-mini-dow">
             {lbl}
@@ -150,7 +155,7 @@ export function MiniMonth({
             </button>
           );
         })}
-      </div>
+      </div>}
     </div>
   );
 }

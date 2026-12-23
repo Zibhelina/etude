@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { isLocal } from "@/lib/transport";
+import { REMOTE_AGENT_EVENT, remoteAgentNow } from "@/lib/remote-agent";
+import { SYNC_RECEIVED_EVENT } from "@/lib/sync";
 import { t as tr } from "@/lib/i18n";
 import { api, isFsId, type FolderStamps, type NoteSummary } from "@/lib/api";
 import { fsAncestors, fsParent } from "@/components/local-files";
@@ -55,8 +57,9 @@ export function useNotebookTree(workspace: WorkspaceLayout, hasTreeDemand: boole
   // folder is listed.
   const [marked, setMarked] = useState<NoteSummary[]>([]);
   const markedSeq = useRef(0);
+  const hasFolderHost = () => !isLocal() || !!remoteAgentNow().url;
   const reloadMarked = useCallback(async () => {
-    if (isLocal()) return;
+    if (!hasFolderHost()) return;
     const seq = ++markedSeq.current;
     const [pinned, recent] = await Promise.all([api.pinnedNotes(), api.recentNotes(36)]);
     if (seq !== markedSeq.current) return;
@@ -70,8 +73,11 @@ export function useNotebookTree(workspace: WorkspaceLayout, hasTreeDemand: boole
   const diskSeq = useRef(0);
   const diskReloadInFlight = useRef<Promise<void> | null>(null);
   const reloadDisk = useCallback(async (extra: string[] = []) => {
-    // The web edition and the phone apps have no disk to open.
-    if (isLocal()) return;
+    // Standalone web/mobile builds have no disk unless a remote host is connected.
+    if (!hasFolderHost()) {
+      setDisk({ roots: [], dirs: {} });
+      return;
+    }
     if (!extra.length && diskReloadInFlight.current) return diskReloadInFlight.current;
     const run = (async () => {
       const seq = ++diskSeq.current;
@@ -79,7 +85,7 @@ export function useNotebookTree(workspace: WorkspaceLayout, hasTreeDemand: boole
       const r = await api.folderEntries(want);
       if (seq !== diskSeq.current) return;
       diskStamps.current = r.stamps;
-      setDiskOk(r.available);
+      setDiskOk(isLocal() ? false : r.available);
       setDisk({ roots: r.roots, dirs: Object.fromEntries(Object.entries(r.dirs).filter((e): e is [string, NoteSummary[]] => !!e[1])) });
       void reloadMarked().catch(() => {});
     })();
@@ -123,8 +129,18 @@ export function useNotebookTree(workspace: WorkspaceLayout, hasTreeDemand: boole
       else dirtyWhileBackground.current = true;
     };
     window.addEventListener("etude:notes-changed", h);
-    return () => window.removeEventListener("etude:notes-changed", h);
-  }, [reload]);
+    window.addEventListener(SYNC_RECEIVED_EVENT, h);
+    const onRemoteHost = () => {
+      if (hasTreeDemandRef.current) void reloadDisk().catch(() => {});
+      else dirtyWhileBackground.current = true;
+    };
+    window.addEventListener(REMOTE_AGENT_EVENT, onRemoteHost);
+    return () => {
+      window.removeEventListener("etude:notes-changed", h);
+      window.removeEventListener(SYNC_RECEIVED_EVENT, h);
+      window.removeEventListener(REMOTE_AGENT_EVENT, onRemoteHost);
+    };
+  }, [reload, reloadDisk]);
 
   // Notes made, moved, renamed or deleted somewhere else (the CLI, an agent, another window) show up in the tree.
   // Gated on active Notebook demand (active route OR mounted Notes sidebar slot) so backgrounded Notebook does zero 3s polling.
@@ -224,7 +240,7 @@ export function useNotebookTree(workspace: WorkspaceLayout, hasTreeDemand: boole
   diskNeed.current = diskNeedNow;
   const diskNeedKey = diskNeedNow.join("\n");
   useEffect(() => {
-    if (isLocal() || !dbList) return;
+    if (!hasFolderHost() || !dbList) return;
     const missing = diskNeedNow.filter((d) => !(d in diskRef.current.dirs));
     if (!missing.length) return;
     let live = true;
@@ -234,7 +250,7 @@ export function useNotebookTree(workspace: WorkspaceLayout, hasTreeDemand: boole
         if (!live || seq !== diskSeq.current) return;
         const got = Object.fromEntries(Object.entries(r.dirs).filter((e): e is [string, NoteSummary[]] => !!e[1]));
         diskStamps.current = { ...r.stamps, dirs: { ...(diskStamps.current?.dirs ?? {}), ...r.stamps.dirs } };
-        setDiskOk(r.available);
+        setDiskOk(isLocal() ? false : r.available);
         setDisk((d) => ({ roots: r.roots, dirs: { ...d.dirs, ...got } }));
         // A folder that isn't there any more folds itself away.
         for (const [k, v] of Object.entries(r.dirs)) if (!v && openRef.current.has(k)) setOpen(k, false);

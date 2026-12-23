@@ -1,6 +1,6 @@
 // The card list rows, bulk actions and item editor shared by Browse and the deck page's Cards tab.
 import { useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronLeft, Copy, Dices, FolderInput, Loader2, MoreHorizontal, Pause, Play, RotateCcw, Tag, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronDown, ChevronLeft, Copy, Dices, FolderInput, History, Loader2, MoreHorizontal, Pause, Play, RotateCcw, Tag, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Markdown } from "@/components/markdown";
 import { TagInput } from "./tag-input";
 import { FieldEditor } from "@/components/field-editor";
 import { ItemAiEdit } from "@/components/item-ai-edit";
@@ -17,6 +18,11 @@ import { HistoryPanel, MemoryPanel } from "@/components/item-memory";
 import { builtinTypeName, renderRich } from "@/components/type-editor/starter";
 import { editable, itemEditBase, mergeItemEdit, type ItemEdit, type ItemEditBase } from "../../../src/core/item-edit.ts";
 import { api, humanInterval, relative, type CardType, type ItemDetail, type SearchRow } from "@/lib/api";
+import { editorialSkinUrl, resolveDeckCover, type DeckCoverCandidate } from "@/lib/deck-skins";
+import { useEtudeSrc } from "@/lib/local-url";
+import { ActionSheet } from "@/components/phone-shell";
+import { PhoneSheet } from "./phone-decks-sheets";
+import { haptic } from "@/lib/haptics";
 import { useFunMode } from "@/lib/fun";
 import { t, useI18n } from "@/lib/i18n";
 import { addNavigationGuard, LocationContext, navigate } from "@/lib/router";
@@ -24,6 +30,8 @@ import { useScreenRefresh } from "@/lib/screen-refresh";
 import { guardScreenTab, ScreenTabContext } from "@/lib/screen-tabs";
 import { cn } from "@/lib/utils";
 import { useLongPress, usePhone } from "@/lib/phone";
+import { insertCardFormat, PhoneFormatBar, phoneSides, PhoneTagPills, type CardFormatKind } from "./card-composer";
+import "@/pages/phone-decks-rework.css";
 
 export const STATE_CLS = ["text-new", "text-learn", "text-review", "text-learn"];
 
@@ -284,7 +292,7 @@ export function useItemEditor() {
  * `closeX` puts a close button after the actions (for a drawer beside a table) instead of a back arrow;
  * it also lets the inspector fill a wide drawer instead of stopping at 760px.
  */
-export function ItemEditor({ ref, id, decks, tags, onSaved, onDeleted, onDuplicate, onBack, closeAlways, closeX, gutter, onDirtyChange }: { ref?: Ref<EditorHandle>; id: string; decks: string[]; tags: string[]; onSaved(): void; onDeleted(): void; onDuplicate(id: string): void; onBack(): void; closeAlways?: boolean; closeX?: boolean; gutter?: boolean; onDirtyChange?(dirty: boolean): void }) {
+export function ItemEditor({ ref, id, decks, deckNodes, tags, onSaved, onDeleted, onDuplicate, onBack, closeAlways, closeX, gutter, onDirtyChange }: { ref?: Ref<EditorHandle>; id: string; decks: string[]; deckNodes?: readonly DeckCoverCandidate[]; tags: string[]; onSaved(): void; onDeleted(): void; onDuplicate(id: string): void; onBack(): void; closeAlways?: boolean; closeX?: boolean; gutter?: boolean; onDirtyChange?(dirty: boolean): void }) {
   const { t, fmtNumber } = useI18n();
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [type, setType] = useState<CardType | null>(null);
@@ -299,9 +307,16 @@ export function ItemEditor({ ref, id, decks, tags, onSaved, onDeleted, onDuplica
   const [mediaPending, setMediaPending] = useState(false);
   const [tab, setTab] = useState<Tab>("edit");
   const [flipped, setFlipped] = useState(false);
+  const [phonePreview, setPhonePreview] = useState(false);
+  const [phoneMore, setPhoneMore] = useState(false);
+  const [phoneHistory, setPhoneHistory] = useState(false);
+  const [phoneActiveField, setPhoneActiveField] = useState<"front" | "back">("front");
+  const phoneFrontRef = useRef<HTMLTextAreaElement>(null);
+  const phoneBackRef = useRef<HTMLTextAreaElement>(null);
   const [confirm, setConfirm] = useState<null | "delete" | "forget">(null);
   const phone = usePhone();
   const fun = useFunMode();
+  const phoneDeckCover = useEtudeSrc(resolveDeckCover(draft?.deck || item?.deck, deckNodes)) || editorialSkinUrl(draft?.deck || item?.deck || "deck");
 
   const load = useCallback(async (previous?: ItemDetail | null) => {
     const request = ++loadId.current;
@@ -497,6 +512,255 @@ export function ItemEditor({ ref, id, decks, tags, onSaved, onDeleted, onDuplica
   );
   const back = closeAlways || phone;
 
+  const dialogs = (
+    <>
+      <AlertDialog open={conflict} onOpenChange={setConflict}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("editor.common.couldNotSave")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("error.conflict")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("editor.typeEditor.keepEditing")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setDraft(null); void load(); }}>{t("editor.common.discard")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!pendingExit} onOpenChange={(open) => !open && setPendingExit(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("editor.common.unsavedChanges")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("editor.typeEditor.leaveTitle")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("editor.typeEditor.keepEditing")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => pendingExit?.()}>{t("editor.common.discard")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm === "delete" ? t("editor.item.deleteTitle") : t("editor.item.resetTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{confirm === "delete" ? t("editor.item.deleteDesc") : t("editor.item.resetDesc")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("editor.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant={confirm === "delete" ? "destructive" : "default"} onClick={() => (confirm === "delete" ? del() : forget())}>{confirm === "delete" ? t("editor.common.delete") : t("editor.common.startOver")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+
+  if (phone) {
+    const sides = phoneSides(type);
+    const frontKey = sides?.front ?? null;
+    const backKey = sides?.back ?? null;
+    const simpleTwoSide = !!sides;
+    const frontVal = frontKey ? String(draft.fields[frontKey] ?? "") : "";
+    const backVal = backKey ? String(draft.fields[backKey] ?? "") : "";
+    const deckCover = phoneDeckCover;
+    const selectedDeckLabel = draft.deck.split("::").pop() || draft.deck;
+
+    const setSideField = (key: string, val: string) => {
+      setDraft((cur) => (cur ? { ...cur, fields: { ...cur.fields, [key]: val } } : cur));
+    };
+
+    const handlePhoneFmt = (kind: CardFormatKind) => {
+      if (!simpleTwoSide || !frontKey) return;
+      haptic("light");
+      const targetKey = phoneActiveField === "back" && backKey ? backKey : frontKey;
+      const el = phoneActiveField === "back" && backKey ? phoneBackRef.current : phoneFrontRef.current;
+      const val = targetKey === backKey ? backVal : frontVal;
+      insertCardFormat(el, val, kind, (next) => setSideField(targetKey, next));
+    };
+
+    return (
+      <div ref={inspector} className="item-inspector pdr-ce-shell h-full w-full">
+        {loadError != null && <div role="alert" className="p-3 text-destructive">{loadError} <Button variant="outline" onClick={() => load(item)}>{t("compose.retry")}</Button></div>}
+        <header className="pdr-ce-bar">
+          <button
+            type="button"
+            className="pdr-ce-cancel"
+            data-phone-back=""
+            onClick={() => {
+              haptic("light");
+              onBack();
+            }}
+          >
+            {t("editor.common.cancel")}
+          </button>
+          <h2>{t("decks.detail.editCardTitle")}</h2>
+          <button
+            type="button"
+            className="pdr-ce-save-pill"
+            disabled={!dirty || saveBlocked}
+            onClick={() => {
+              haptic("medium");
+              void save();
+            }}
+          >
+            {saving && <Loader2 className="size-3.5 animate-spin" />}
+            <span>{t("editor.common.save")}</span>
+          </button>
+        </header>
+
+        <div className="pdr-ce-meta-bar">
+          <label className="pdr-ce-chip pdr-ce-chip-deck">
+            {deckCover && <img src={deckCover} alt="" draggable={false} />}
+            <span className="pdr-ce-chip-txt">{selectedDeckLabel}</span>
+            <ChevronDown className="size-[13px]" />
+            <select
+              className="pdr-ce-native-select"
+              aria-label={t("editor.common.deck")}
+              value={draft.deck}
+              onChange={(e) => setDraft({ ...draft, deck: e.target.value })}
+            >
+              {draft.deck && !decks.includes(draft.deck) && (
+                <option value={draft.deck}>{draft.deck.split("::").pop() || draft.deck}</option>
+              )}
+              {decks.map((d) => (
+                <option key={d} value={d}>{d.split("::").pop() || d}</option>
+              ))}
+            </select>
+          </label>
+
+          <span className="pdr-ce-chip pdr-ce-chip-type">
+            <span className="pdr-ce-chip-txt">{builtinTypeName(type, t)}</span>
+          </span>
+
+          <button
+            type="button"
+            className={cn("pdr-ce-mode-btn", phonePreview && "is-on")}
+            onClick={() => {
+              haptic("selection");
+              setPhonePreview((v) => !v);
+            }}
+          >
+            {t(phonePreview ? "editor.common.edit" : "editor.typeEditor.preview")}
+          </button>
+        </div>
+
+        <div className="pdr-ce-scroll">
+          {phonePreview ? (
+            simpleTwoSide ? (
+              <div className="pdr-fc-card">
+                <div className="pdr-fc-card-head">
+                  <span className="pdr-fc-deck-chip">
+                    {deckCover && <img src={deckCover} alt="" draggable={false} />}
+                    <span>{draft.deck.split("::").join(" › ")}</span>
+                  </span>
+                  <span className="pdr-fc-type-chip">{builtinTypeName(type, t)}</span>
+                </div>
+                <div className="pdr-fc-q">
+                  <Markdown className="prose-etude">{frontVal || item.id}</Markdown>
+                </div>
+                {backKey && (
+                  <>
+                    <div className="pdr-fc-div"><span>{t("cardFields.answer")}</span></div>
+                    <div className="pdr-fc-a">
+                      <Markdown className="prose-etude">{backVal}</Markdown>
+                    </div>
+                  </>
+                )}
+                {draft.tags.length > 0 && (
+                  <div className="pdr-fc-tags">
+                    {draft.tags.map((tag) => <span key={tag}>#{tag}</span>)}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <ItemPreview item={item} type={type} fields={draft.fields} dirty={dirty} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
+            )
+          ) : (
+            <>
+              {simpleTwoSide && frontKey ? (
+                <>
+                  <div className="pdr-ce-field-block">
+                    <label className="pdr-ce-lbl" htmlFor="pdr-ie-front">{t("notes.editor.card.fieldFront")}</label>
+                    <textarea
+                      ref={phoneFrontRef}
+                      id="pdr-ie-front"
+                      className="pdr-ce-area pdr-ce-area-q"
+                      rows={4}
+                      value={frontVal}
+                      placeholder={t("editor.phone.frontPlaceholder")}
+                      onFocus={() => setPhoneActiveField("front")}
+                      onChange={(e) => setSideField(frontKey, e.target.value)}
+                    />
+                  </div>
+                  {backKey && (
+                    <div className="pdr-ce-field-block">
+                      <label className="pdr-ce-lbl" htmlFor="pdr-ie-back">{t("notes.editor.card.fieldBack")}</label>
+                      <textarea
+                        ref={phoneBackRef}
+                        id="pdr-ie-back"
+                        className="pdr-ce-area pdr-ce-area-a"
+                        rows={6}
+                        value={backVal}
+                        placeholder={t("editor.phone.backPlaceholder")}
+                        onFocus={() => setPhoneActiveField("back")}
+                        onChange={(e) => setSideField(backKey, e.target.value)}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="browse-fields">
+                  <FieldEditor key={item.id} type={type} fields={type.fields} value={draft.fields} onChange={(fields) => setDraft((current) => current && { ...current, fields })} onMediaPendingChange={setMediaPending} />
+                </div>
+              )}
+
+              <PhoneTagPills
+                tags={draft.tags}
+                onChange={(nextTags) => setDraft({ ...draft, tags: nextTags })}
+              />
+              <div className="flex flex-col gap-1.5">
+                <label className="pdr-ce-lbl" htmlFor="pdr-ie-notes">{t("editor.item.notesLabel")}</label>
+                <input id="pdr-ie-notes" className="pdr-ce-input" value={draft.notes} placeholder={t("editor.item.notesPlaceholder")} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="pdr-ce-lbl" htmlFor="pdr-ie-source">{t("editor.item.sourceLabel")}</label>
+                <input id="pdr-ie-source" className="pdr-ce-input" value={draft.source} placeholder={t("editor.item.sourcePlaceholder")} onChange={(e) => setDraft({ ...draft, source: e.target.value })} />
+              </div>
+              <div className="pdr-ce-more">
+                <button type="button" onClick={() => { haptic("light"); setPhoneMore(true); }}>{t("editor.common.moreActions")}</button>
+                <ItemAiEdit key={item.id} id={item.id} fields={draft.fields} specs={type.fields} onApply={(fields) => setDraft((current) => current && { ...current, fields })} />
+              </div>
+            </>
+          )}
+        </div>
+
+        {!phonePreview && simpleTwoSide && (
+          <PhoneFormatBar onFormat={handlePhoneFmt} />
+        )}
+
+        <ActionSheet
+          open={phoneMore}
+          onClose={() => setPhoneMore(false)}
+          title={t("editor.common.moreActions")}
+          groups={[
+            [
+              { label: t("editor.item.practice"), icon: Play, onClick: practice },
+              { label: t("editor.item.tabHistory"), icon: History, onClick: () => setPhoneHistory(true) },
+              { label: t("editor.common.duplicate"), icon: Copy, disabled: mediaPending, onClick: duplicate },
+              { label: t("editor.item.copyId"), icon: Copy, onClick: copyId },
+            ],
+            [
+              { label: t("editor.common.startOver"), icon: RotateCcw, onClick: () => setConfirm("forget") },
+              { label: allSuspended ? t("editor.common.unsuspend") : t("editor.common.suspend"), icon: Pause, onClick: suspend },
+              { label: item.archived ? t("editor.common.unarchive") : t("editor.common.archive"), icon: item.archived ? ArchiveRestore : Archive, onClick: archive },
+            ],
+            [{ label: t("editor.common.deleteEllipsis"), icon: Trash2, tone: "danger", onClick: () => setConfirm("delete") }],
+          ]}
+        />
+        <PhoneSheet open={phoneHistory} onClose={() => setPhoneHistory(false)} title={t("editor.item.tabHistory")}><HistoryPanel item={item} /></PhoneSheet>
+        {dialogs}
+      </div>
+    );
+  }
+
   return (
     <div ref={inspector} className="item-inspector @container/insp min-h-full w-full">
     {loadError != null && <div role="alert" className="p-3 text-destructive">{loadError} <Button variant="outline" onClick={() => load(item)}>{t("compose.retry")}</Button></div>}
@@ -504,7 +768,7 @@ export function ItemEditor({ ref, id, decks, tags, onSaved, onDeleted, onDuplica
       {phone && !closeAlways ? (
         <>
           <div className="-mx-2 mb-1 flex h-12 items-center gap-1">
-            <button data-touch-target className="flex items-center gap-0.5 py-1.5 pr-2 pl-0.5 text-base font-semibold" onClick={onBack} aria-label={t("editor.item.backToListAria")}><ChevronLeft className="size-6" />{t("editor.browse.title")}</button>
+            <button data-touch-target data-phone-back="" className="flex items-center gap-0.5 py-1.5 pr-2 pl-0.5 text-base font-semibold" onClick={onBack} aria-label={t("editor.item.backToListAria")}><ChevronLeft className="size-6" />{t("editor.browse.title")}</button>
             <div className="flex-1" />
             {actions}
           </div>
@@ -586,42 +850,7 @@ export function ItemEditor({ ref, id, decks, tags, onSaved, onDeleted, onDuplica
         <Button className="h-10 gap-1.5 rounded-[11px] px-[18px] font-semibold" onClick={save} disabled={saveBlocked}>{saving && <Loader2 className="size-4 animate-spin" />}{t("editor.common.save")}</Button>
       </div>
 
-      <AlertDialog open={conflict} onOpenChange={setConflict}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("editor.common.couldNotSave")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("error.conflict")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("editor.typeEditor.keepEditing")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { setDraft(null); void load(); }}>{t("editor.common.discard")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={!!pendingExit} onOpenChange={(open) => !open && setPendingExit(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("editor.common.unsavedChanges")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("editor.typeEditor.leaveTitle")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("editor.typeEditor.keepEditing")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => pendingExit?.()}>{t("editor.common.discard")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirm === "delete" ? t("editor.item.deleteTitle") : t("editor.item.resetTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{confirm === "delete" ? t("editor.item.deleteDesc") : t("editor.item.resetDesc")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("editor.common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant={confirm === "delete" ? "destructive" : "default"} onClick={() => (confirm === "delete" ? del() : forget())}>{confirm === "delete" ? t("editor.common.delete") : t("editor.common.startOver")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {dialogs}
     </div>
     </div>
   );

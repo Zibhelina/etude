@@ -1,5 +1,7 @@
 // Moving decks around the tree: a picker dialog (works on phones, no dragging needed) and the
 // shared move call that offers an Undo.
+import { PhoneOptionList, PhoneSheet } from "@/components/phone-decks-sheets";
+import { usePhone } from "@/lib/phone";
 import { useEffect, useState } from "react";
 import { ArrowUpToLine, Check, FolderInput, Layers } from "lucide-react";
 import { toast } from "sonner";
@@ -65,6 +67,7 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
   onMoved(newName: string): void;
 }) {
   const { t: tr } = useI18n();
+  const phone = usePhone();
   const shown = useRetainedValue(deck);
   const [pick, setPick] = useState("");
   const [fresh, setFresh] = useState("");
@@ -107,6 +110,39 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
     return <>{parts[0]}<span className="text-foreground">{leafOf(pick)}</span>{parts[1] ?? ""}</>;
   };
 
+  const problem = taken && (
+    <p role="alert" className="text-[13px] text-destructive">
+      {pick ? tr("decks.move.clashInParent", { parent: leafOf(pick), name: leafOf(shown!) }) : tr("decks.move.clashAtTopLevel", { name: leafOf(shown!) })}
+    </p>
+  );
+  const submitLabel = freshName ? tr("decks.move.moveIntoNew", { name: freshName }) : dest ? tr("decks.move.moveInto", { name: leafOf(dest) }) : tr("decks.common.makeOwnDeck");
+
+  if (phone) return (
+    <PhoneSheet open={Boolean(deck)} onClose={() => onOpenChange(false)} busy={busy} title={shown ? tr("decks.move.title", { name: leafOf(shown) }) : ""}
+      action={<button type="button" disabled={busy} onClick={() => onOpenChange(false)}>{tr("decks.common.cancel")}</button>}>
+      <p className="pb-2 text-[13.5px] leading-normal text-[var(--phone-sub)]">{tr("decks.move.description")}</p>
+      <PhoneOptionList
+        label={tr("decks.common.decks")}
+        value={pick}
+        onPick={setPick}
+        options={[{ value: "", label: tr("decks.move.topLevelOption"), depth: 0 }, ...options.map((d) => ({ value: d.name, label: leafOf(d.name), depth: d.depth }))].map((o) => {
+          const blocked = Boolean(shown) && o.value !== current && clashes(decks, shown!, o.value);
+          return { ...o, muted: blocked, note: o.value === current ? tr("decks.move.hereNow") : blocked ? tr("decks.move.hasClash", { name: leafOf(shown!) }) : undefined };
+        })}
+      />
+      <label className="mt-3 flex flex-col gap-1.5 border-t border-[var(--phone-rule)] pt-4 text-[13px] text-[var(--phone-sub)]">
+        <span>{pick ? renderNewDeckInside() : tr("decks.move.newDeckTopLevel")}</span>
+        <Field value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) void go(); }} placeholder={tr("decks.move.newDeckNamePlaceholder")} enterKeyHint="done" />
+      </label>
+      {problem && <div className="pt-3">{problem}</div>}
+      <div className="pdr-sheet-foot">
+        <button type="button" className="pdr-btn is-primary is-wide" disabled={dest === current || taken || busy} onClick={() => void go()}>
+          <span className="truncate">{submitLabel}</span>
+        </button>
+      </div>
+    </PhoneSheet>
+  );
+
   return (
     <Dialog open={Boolean(deck)} onOpenChange={onOpenChange}>
       {shown && (
@@ -147,15 +183,11 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
             <span className="text-[13px] text-muted-foreground">{pick ? renderNewDeckInside() : tr("decks.move.newDeckTopLevel")}</span>
             <Field value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder={tr("decks.move.newDeckNamePlaceholder")} aria-label={tr("decks.move.newDeckNamePlaceholder")} />
           </div>
-          {taken && (
-            <p className="text-[13px] text-destructive">
-              {pick ? tr("decks.move.clashInParent", { parent: leafOf(pick), name: leafOf(shown) }) : tr("decks.move.clashAtTopLevel", { name: leafOf(shown) })}
-            </p>
-          )}
+          {problem}
           <DialogFooter>
             <Action onClick={go} disabled={dest === current || taken || busy}>
               <FolderInput className="size-4" />
-              {freshName ? tr("decks.move.moveIntoNew", { name: freshName }) : dest ? tr("decks.move.moveInto", { name: leafOf(dest) }) : tr("decks.common.makeOwnDeck")}
+              {submitLabel}
             </Action>
           </DialogFooter>
         </DialogContent>

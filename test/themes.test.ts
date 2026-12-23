@@ -34,10 +34,25 @@ test("the stylesheet defaults are Midnight with the default accent", () => {
   const start = css.indexOf(":root {");
   const root = css.slice(start, css.indexOf("}", start));
   const t = withAccent(BUILTIN_THEMES.find((x) => x.id === DEFAULT_THEME)!, DEFAULT_ACCENT);
-  const seen = [...root.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)];
-  assert.ok(seen.length > 30, "no variables found");
-  // The button edge isn't theme data: it's always a shade of --primary (see themeCss).
-  for (const m of seen) if (m[1] !== "--primary-edge") assert.equal(t.vars[m[1]], m[2].trim(), `${m[1]} differs from index.css`);
+  const defaults = Object.fromEntries([...root.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  for (const [key, value] of Object.entries(t.vars)) assert.equal(defaults[key], value, key);
+});
+
+test("the four ink presets use their foreground for unaccented controls and charts", () => {
+  for (const [id, background, ink, muted, buttonText] of [
+    ["midnight", "#141414", "#e4e4e4", "#b5b5b5", "#171717"],
+    ["snow", "#ffffff", "#171717", "#666666", "#ffffff"],
+    ["paper", "#f6f2e9", "#1f1e1c", "#6e695f", "#ffffff"],
+    ["contrast", "#000000", "#dadada", "#a8a8a8", "#171717"],
+  ]) {
+    const preset = BUILTIN_THEMES.find((theme) => theme.id === id)!;
+    assert.equal(preset.vars["--background"], background);
+    assert.equal(preset.vars["--muted-foreground"], muted);
+    for (const key of ["--foreground", "--highlight", "--primary", "--sidebar-primary", "--chart-1"]) {
+      assert.equal(preset.vars[key], ink, `${id} ${key}`);
+    }
+    assert.equal(withAccent(preset, null).vars["--primary-foreground"], buttonText);
+  }
 });
 
 test("the primary button's edge follows the button, even in a theme saved with a stale one", () => {
@@ -48,13 +63,13 @@ test("the primary button's edge follows the button, even in a theme saved with a
   assert.ok(!css.includes("#2a7d39"));
 });
 
-test("System follows the device: Snow in light, Night in dark; default is Midnight", () => {
+test("System follows the device: Snow in light, Midnight in dark; default is Midnight", () => {
   assert.equal(DEFAULT_THEME, "midnight");
-  assert.equal(DEFAULT_ACCENT, "#7db0b3");
+  assert.equal(DEFAULT_ACCENT, null);
   const system = BUILTIN_THEMES.find((t) => t.id === "system")!;
-  assert.deepEqual(system.pair, { light: "snow", dark: "night" });
+  assert.deepEqual(system.pair, { light: "snow", dark: "midnight" });
   assert.equal(resolveTheme(system, false).id, "snow");
-  assert.equal(resolveTheme(system, true).id, "night");
+  assert.equal(resolveTheme(system, true).id, "midnight");
   const midnight = BUILTIN_THEMES.find((t) => t.id === "midnight")!;
   assert.equal(resolveTheme(midnight, false), midnight);
 });
@@ -207,13 +222,16 @@ test("accent: paints over any theme, validated, synced key, previews can skip it
   const { ACCENTS, accentColor, accentText, withAccent } = await import("../src/core/themes.ts");
   const snow = BUILTIN_THEMES.find((t) => t.id === "snow")!;
   const night = BUILTIN_THEMES.find((t) => t.id === "night")!;
+  assert.deepEqual(ACCENTS.map((a) => a.id), ["teal", "green", "blue", "violet", "pink", "red", "orange", "amber", "graphite"]);
+  assert.equal(accentColor("teal", "light"), "#286d68");
+  assert.equal(accentColor("teal", "dark"), "#7db0b3");
   // No accent: the theme's own (--highlight) paints the buttons, so they match what Settings shows.
   assert.equal(withAccent(snow, null).vars["--primary"], snow.vars["--highlight"]);
   const graphite = BUILTIN_THEMES.find((t) => t.id === "graphite")!;
   const own = withAccent(graphite, null).vars;
   assert.equal(own["--primary"], graphite.vars["--highlight"]);
   assert.equal(own["--sidebar-primary"], graphite.vars["--highlight"]);
-  assert.equal(own["--primary-foreground"], "#1b1b1a");
+  assert.equal(own["--primary-foreground"], "#171717");
   assert.equal(withAccent(BUILTIN_THEMES.find((t) => t.id === "paper")!, null).vars["--primary-foreground"], "#ffffff");
   const named = { ...graphite, vars: { ...graphite.vars, "--highlight": "hotpink" } };
   assert.equal(withAccent(named, null), named);
@@ -224,9 +242,9 @@ test("accent: paints over any theme, validated, synced key, previews can skip it
   // Right and wrong keep their colors; cards keep their own target color.
   for (const k of ["--good", "--again", "--success", "--card-highlight"]) assert.equal(withAccent(snow, "pink").vars[k], snow.vars[k]);
   assert.equal(accentColor("nope", "light"), null);
-  assert.equal(accentText("#ffffff"), "#1b1b1a");
+  assert.equal(accentText("#ffffff"), "#171717");
   assert.equal(accentText("#2f6fd6"), "#ffffff");
-  assert.equal(accentText(accentColor("amber", "dark")!), "#1b1b1a");
+  assert.equal(accentText(accentColor("amber", "dark")!), "#171717");
 
   const e = await Etude.open(":memory:");
   {

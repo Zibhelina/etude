@@ -20,7 +20,7 @@ test("browser boot keeps storage recovery separate and the application graph sma
       name: "frame-strings",
       enforce: "pre",
       resolveId(id) {
-        if (id === "./gen/frame-runtime.js?raw" || id === "./gen/frame.css?raw") return "\0frame-asset";
+        if (id === "./gen/frame-runtime.js?raw" || id === "./gen/frame.css?raw" || id === "./gen/katex-fonts.css?raw") return "\0frame-asset";
       },
       load(id) {
         if (id === "\0frame-asset") return 'export default ""';
@@ -64,7 +64,9 @@ test("browser boot keeps storage recovery separate and the application graph sma
   const bytes = initial.reduce((sum, c) => sum + Buffer.byteLength(c.code), 0);
   t.diagnostic(`${initial.length} initial chunks, ${bytes} bytes, ${bootstrap.length} bootstrap chunks`);
   assert.ok(initial.length <= 15, String(initial.length));
-  assert.ok(bytes < 1_825_000, String(bytes));
+  // Mobile fork: upstream budget (1_825_000) plus the phone shell that must boot eagerly
+  // (etude-logo-fold loading screen, phone primitives/icons, monochrome home agenda, editorial skins). Chat/editor stay lazy.
+  assert.ok(bytes < 1_920_000, String(bytes));
   for (const id of modules(initial)) {
     assert.doesNotMatch(id, /\/(?:@excalidraw|pdfjs-dist|@?codemirror|@tiptap|manim-web|@?shiki)\/|\/manim-runtime\.js|\/(?:lecture|lecture-capture|note-audio)\.tsx?$/);
   }

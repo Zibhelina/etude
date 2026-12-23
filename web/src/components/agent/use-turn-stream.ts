@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { agentApi, type AgentEvent, type BackgroundTask, type Conversation, type Message, type QuestionResponse, type ToolItem } from "@/lib/agent";
+import { agentApi, type AgentEvent, type BackgroundTask, type Conversation, type Item, type Message, type QuestionResponse, type ToolItem } from "@/lib/agent";
+import { setLocalRunningConv } from "@/lib/phone-nav";
+import { isRemoteAgentConnected } from "@/lib/remote-agent";
 import { navigate } from "@/lib/router";
+import { autoSync } from "@/lib/sync";
+import { isLocal } from "@/lib/transport";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { refreshTheme } from "@/lib/theme";
 import { look } from "@/lib/screen";
@@ -9,6 +13,89 @@ import { t } from "@/lib/i18n";
 import { pageLabel, refreshPage, type Live } from "./helpers";
 import { finishTurn, reduceTurn } from "./turn-reducer";
 import type { useChatControls } from "./use-chat-controls";
+
+interface LiveSnapshot {
+  turnId: string;
+  conv: string;
+  items: Item[];
+  changed: boolean;
+  error: string | null;
+  at: number;
+}
+
+const LIVE_CACHE_KEY = "etude.agent.live.v1";
+const liveSnapshots = new Map<string, LiveSnapshot>();
+let livePersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function hydrateLiveSnapshots() {
+  if (liveSnapshots.size > 0 || typeof sessionStorage === "undefined") return;
+  try {
+    const raw = sessionStorage.getItem(LIVE_CACHE_KEY);
+    if (!raw) return;
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return;
+    const cutoff = Date.now() - 60 * 60_000;
+    for (const entry of arr) {
+      if (entry && typeof entry.turnId === "string" && typeof entry.conv === "string" && Array.isArray(entry.items) && (!entry.at || entry.at > cutoff)) {
+        liveSnapshots.set(entry.turnId, entry as LiveSnapshot);
+      }
+    }
+  } catch {}
+}
+
+function flushLiveSnapshotsToStorage() {
+  if (livePersistTimer) {
+    clearTimeout(livePersistTimer);
+    livePersistTimer = null;
+  }
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    const recent = [...liveSnapshots.values()]
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 3)
+      .map((s) => ({
+        ...s,
+        // Keep full thoughts & text, trim bulky tool outputs in sessionStorage so quota is never hit.
+        items: s.items.map((it) => (it.type === "tool" && it.output && it.output.length > 1200 ? { ...it, output: it.output.slice(0, 1200) + "…" } : it)),
+      }));
+    sessionStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(recent));
+  } catch {}
+}
+
+function readLiveSnapshot(turnId: string): LiveSnapshot | null {
+  hydrateLiveSnapshots();
+  const s = liveSnapshots.get(turnId);
+  if (!s) return null;
+  return { ...s, items: s.items.map((it) => ({ ...it })) };
+}
+
+function saveLiveSnapshot(state: Live, flushNow = false) {
+  if (!state.turnId || !state.conv) return;
+  hydrateLiveSnapshots();
+  liveSnapshots.set(state.turnId, {
+    turnId: state.turnId,
+    conv: state.conv,
+    items: state.items.map((it) => ({ ...it })),
+    changed: state.changed,
+    error: state.error,
+    at: Date.now(),
+  });
+  while (liveSnapshots.size > 6) {
+    const oldest = [...liveSnapshots.values()].sort((a, b) => a.at - b.at)[0];
+    if (!oldest) break;
+    liveSnapshots.delete(oldest.turnId);
+  }
+  if (flushNow) flushLiveSnapshotsToStorage();
+  else if (!livePersistTimer) {
+    livePersistTimer = setTimeout(flushLiveSnapshotsToStorage, 300);
+  }
+}
+
+function clearLiveSnapshot(turnId: string | null) {
+  if (!turnId) return;
+  liveSnapshots.delete(turnId);
+  flushLiveSnapshotsToStorage();
+}
 
 function retryDelay(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -61,14 +148,30 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
    * in its own chat when you go back (picked up like after a reload); this window lets go of it.
    */
   const leaveReply = () => {
-    if (sending.current) sending.current.detached = true;
+    const curLive = liveRef.current;
+    if (curLive?.turnId && curLive.conv) saveLiveSnapshot(curLive, true);
+    const s = sending.current;
+    if (s) {
+      saveLiveSnapshot(s, true);
+      s.detached = true;
+    }
     sending.current = null;
     sendCtl.current?.abort();
     sendCtl.current = null;
     setLive(null);
     setResume(null);
   };
-  useEffect(() => () => sendCtl.current?.abort(), []);
+  useEffect(() => {
+    const onHide = () => {
+      if (liveRef.current) saveLiveSnapshot(liveRef.current, true);
+    };
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      if (liveRef.current) saveLiveSnapshot(liveRef.current, true);
+      sendCtl.current?.abort();
+    };
+  }, []);
 
   // Watch live background tasks (ACP background tool calls, Hermes subagents & shell jobs, Claude Code background commands & monitors) for any open external chat.
   const isExternalChat = profile.brain.kind === "external";
@@ -100,17 +203,50 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
     return () => ctl.abort();
   }, [connected, convId, isExternalChat]);
 
-  // Following a turn that went on without this window: what it did so far, then the rest live, with stop and steer.
+  // Following a turn that went on without this window: seed immediately from any cached snapshot so
+  // switching chats or reloading never wipes initial reasoning traces, then reconcile cleanly with replay.
   useEffect(() => {
     if (!connected || !resume) return;
     const ctl = new AbortController();
-    const state: Live = { turnId: resume.turn, user: null, items: [], changed: false, error: null, conv: resume.conv };
-    setLive({ ...state });
+    const cached = readLiveSnapshot(resume.turn);
+    const state: Live = {
+      turnId: resume.turn,
+      user: null,
+      items: cached ? cached.items : [],
+      changed: cached?.changed ?? false,
+      error: cached?.error ?? null,
+      conv: resume.conv,
+    };
+    setLive({ ...state, items: [...state.items] });
+    setLocalRunningConv(resume.conv, true);
     stick.current = true;
-    const { onEvent: handle, cancelRefresh } = turnEvents(state, true);
+    const { onEvent: handle, cancelRefresh, syncToolIndex } = turnEvents(state, true);
     sendCtl.current = ctl;
     let ended = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    // Stage replay events separately so an in-flight replay never blanks cached traces or fires 400+ renders.
+    let replaying = true;
+    let replayState: Live = { ...state, items: [] };
+    let replayFlushTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearReplayTimer = () => {
+      if (replayFlushTimer) {
+        clearTimeout(replayFlushTimer);
+        replayFlushTimer = null;
+      }
+    };
+    const commitReplay = () => {
+      clearReplayTimer();
+      if (!replaying) return;
+      replaying = false;
+      if (replayState.items.length > 0 && (replayState.items.length >= state.items.length || state.items.length === 0)) {
+        state.items = replayState.items.slice();
+        syncToolIndex();
+      }
+      if (replayState.changed) state.changed = true;
+      if (replayState.error) state.error = replayState.error;
+      saveLiveSnapshot(state);
+      if (mounted.current && !state.detached) setLive({ ...state, items: [...state.items] });
+    };
     void (async () => {
       let found = false;
       try {
@@ -119,14 +255,31 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
           (e, replay) => {
             if (ctl.signal.aborted) return;
             if (e.type === "done") {
+              commitReplay();
               ended = true;
-              setResume((r) => r === resume ? null : r);
+              setResume((r) => (r === resume ? null : r));
+              handle(e, replay);
+              return;
             }
+            if (replay && replaying) {
+              const next = reduceTurn(replayState, e, true);
+              if (next !== replayState) {
+                replayState = next;
+                if (e.type === "changed" || e.type === "error") return;
+                clearReplayTimer();
+                replayFlushTimer = setTimeout(commitReplay, 45);
+                return;
+              }
+              handle(e, true);
+              return;
+            }
+            if (replaying) commitReplay();
             handle(e, replay);
           },
           ctl.signal,
         );
       } catch {} finally {
+        commitReplay();
         cancelRefresh();
       }
       if (ctl.signal.aborted || ended || !mounted.current) return;
@@ -134,17 +287,23 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
       const c = await savedAfterBreak(resume.conv, state, ctl.signal);
       if (ctl.signal.aborted || !mounted.current) return;
       if (c?.running) {
+        saveLiveSnapshot(state, true);
         const turn = c.running;
         retryTimer = setTimeout(() => !ctl.signal.aborted && mounted.current && setResume({ conv: resume.conv, turn }), found ? 300 : 1500);
         return;
       }
       ended = true;
-      setResume((r) => r === resume ? null : r);
+      clearLiveSnapshot(state.turnId);
+      setLocalRunningConv(resume.conv, false);
+      setResume((r) => (r === resume ? null : r));
       setLive((l) => (l?.turnId === state.turnId && !l.user ? null : l));
       if (c) setConv((cur) => (cur?.id === c.id ? c : cur));
       if (state.changed) refreshPage(onChanged, true);
+      if (isLocal() && isRemoteAgentConnected()) void autoSync();
     })();
     return () => {
+      clearReplayTimer();
+      if (!ended) saveLiveSnapshot(state, true);
       ctl.abort();
       if (sendCtl.current === ctl) sendCtl.current = null;
       if (retryTimer) clearTimeout(retryTimer);
@@ -162,10 +321,14 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
     let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
     // O(1) index of tool items by ID so rapid tool bursts never linearly scan `state.items`.
     const toolIndex = new Map<string, number>();
-    for (let i = 0; i < state.items.length; i++) {
-      const it = state.items[i];
-      if (it.type === "tool") toolIndex.set(it.id, i);
-    }
+    const syncToolIndex = () => {
+      toolIndex.clear();
+      for (let i = 0; i < state.items.length; i++) {
+        const it = state.items[i];
+        if (it.type === "tool") toolIndex.set(it.id, i);
+      }
+    };
+    syncToolIndex();
     const cancelBump = () => {
       if (rafId) {
         cancelAnimationFrame(rafId);
@@ -178,10 +341,12 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
     };
     const flushBump = () => {
       cancelBump();
+      saveLiveSnapshot(state);
       if (mounted.current && !state.detached) setLive({ ...state });
     };
     // Coalesce high-frequency streamed text/thought/tool deltas to one commit per display frame (or 150ms when backgrounded).
     const scheduleBump = () => {
+      saveLiveSnapshot(state);
       if (!mounted.current || state.detached || rafId || hiddenTimer) return;
       if (document.visibilityState === "visible" && activeRef.current) {
         rafId = requestAnimationFrame(() => {
@@ -211,6 +376,8 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
       const coalesce = e.type === "text" || e.type === "thought" || (tool && e.type !== "confirm" && e.item.status !== "waiting");
       switch (e.type) {
         case "start":
+          state.conv = e.conversation.id;
+          setLocalRunningConv(e.conversation.id, true);
           setConvs((cs) => [e.conversation, ...cs.filter((c) => c.id !== e.conversation.id)]);
           setConv((c) => (c && mine(c) ? { ...c, title: e.conversation.title, autoTitle: e.conversation.autoTitle } : c));
           break;
@@ -263,6 +430,9 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
           return;
         case "done":
           cancelRefresh();
+          clearLiveSnapshot(state.turnId);
+          setLocalRunningConv(state.conv ?? null, false);
+          if (isLocal() && isRemoteAgentConnected()) void autoSync();
           if (state.detached) {
             if (state.changed) refreshPage(onChanged, true);
             loadList();
@@ -280,7 +450,7 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
       if (coalesce) scheduleBump();
       else flushBump();
     };
-    return { onEvent, cancelRefresh };
+    return { onEvent, cancelRefresh, syncToolIndex };
   };
 
   const runTurn = async (id: string, body: Parameters<typeof agentApi.send>[1] & { replace?: number }) => {
@@ -288,6 +458,7 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
     stick.current = true;
     const state: Live = { turnId: null, user: null, items: [], changed: false, error: null, conv: id };
     setLive({ ...state });
+    setLocalRunningConv(id, true);
     sending.current = state;
     sendCtl.current?.abort();
     const ctl = new AbortController();
@@ -310,6 +481,7 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
       if (ctl.signal.aborted || !mounted.current) return;
       if (!state.turnId) {
         ended = true;
+        setLocalRunningConv(id, false);
         setLive(null);
         throw e;
       }
@@ -320,9 +492,16 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
       if (!ended && !state.detached && !ctl.signal.aborted && mounted.current) {
         const c = await savedAfterBreak(id, state, ctl.signal);
         if (mounted.current && !state.detached && !ctl.signal.aborted) {
-          setLive(null);
-          if (c) setConv(c);
-          if (c?.running) setResume({ conv: id, turn: c.running });
+          if (c?.running) {
+            saveLiveSnapshot(state, true);
+            setConv(c);
+            setResume({ conv: id, turn: c.running });
+          } else {
+            setLocalRunningConv(id, false);
+            clearLiveSnapshot(state.turnId);
+            setLive(null);
+            if (c) setConv(c);
+          }
         }
       }
       if (sendCtl.current === ctl) sendCtl.current = null;

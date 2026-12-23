@@ -10,43 +10,43 @@
 
 @property --sbA { syntax: "<number>"; inherits: true; initial-value: 0; }
 
-/* Default theme: Midnight + slate-blue accent (#7db0b3) until the saved theme loads. Other themes
+/* Default theme: Midnight with neutral ink until the saved theme loads. Other themes
    (src/core/themes.ts) override these from a <style id="etude-theme"> with html:root, which wins over :root. */
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.13 0 0);
-  --foreground: oklch(0.97 0 0);
-  --card: oklch(0.17 0 0);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.19 0 0);
-  --popover-foreground: oklch(0.97 0 0);
-  --primary: #7db0b3;
-  --primary-foreground: #1b1b1a;
+  --background: #141414;
+  --foreground: #e4e4e4;
+  --card: #1c1c1c;
+  --card-foreground: #e4e4e4;
+  --popover: #222222;
+  --popover-foreground: #e4e4e4;
+  --primary: #e4e4e4;
+  --primary-foreground: #171717;
   --primary-edge: color-mix(in oklab, var(--primary) 72%, black);
-  --secondary: oklch(0.23 0 0);
-  --secondary-foreground: oklch(0.97 0 0);
-  --muted: oklch(0.22 0 0);
-  --muted-foreground: oklch(0.68 0 0);
-  --accent: oklch(0.24 0 0);
-  --accent-foreground: oklch(0.97 0 0);
+  --secondary: #262626;
+  --secondary-foreground: #e4e4e4;
+  --muted: #262626;
+  --muted-foreground: #b5b5b5;
+  --accent: #2c2c2c;
+  --accent-foreground: #e4e4e4;
   --destructive: oklch(0.68 0.19 22);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.6 0 0);
-  --chart-1: #7db0b3;
+  --border: rgba(255, 255, 255, 0.11);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #666666;
+  --chart-1: #e4e4e4;
   --chart-2: oklch(0.72 0.12 250);
   --chart-3: oklch(0.8 0.14 85);
   --chart-4: oklch(0.75 0.15 150);
   --chart-5: oklch(0.6 0 0);
-  --sidebar: oklch(0.15 0 0);
-  --sidebar-foreground: oklch(0.97 0 0);
-  --sidebar-primary: #7db0b3;
-  --sidebar-primary-foreground: #1b1b1a;
-  --sidebar-accent: oklch(0.22 0 0);
-  --sidebar-accent-foreground: oklch(0.97 0 0);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.6 0 0);
-  --highlight: #7db0b3;
+  --sidebar: #181818;
+  --sidebar-foreground: #e4e4e4;
+  --sidebar-primary: #e4e4e4;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #e4e4e4;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #666666;
+  --highlight: #e4e4e4;
   --success: oklch(0.78 0.16 150);
   --warning: oklch(0.84 0.15 85);
   --danger: oklch(0.7 0.18 22);
@@ -57,7 +57,25 @@
   --new: oklch(0.74 0.12 240);
   --learn: oklch(0.72 0.17 30);
   --review: oklch(0.78 0.15 150);
+  --card-highlight: oklch(0.75 0.15 350);
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  --et-r-none: 0px;
+  --et-r-micro: 4px;
+  --et-r-xs: 6px;
+  --et-r-sm: 8px;
+  --et-r-control: 8px;
+  --et-r-md: 12px;
+  --et-r-lg: 16px;
+  --et-r-xl: 20px;
+  --et-r-sheet: 24px;
+  --et-r-pill: 9999px;
 }
+@media (pointer: coarse) {
+  :root { --et-r-control: 10px; }
+}
+:root[data-device="phone"] { --et-r-control: 10px; }
 
 /* Unified Matte + Calm Liquid Glass design tokens (shared language across desktop, tablet, and phone).
    Every token derives from the active Etude theme's CSS variables — zero hardcoded theme colors. */
@@ -770,9 +788,9 @@ button.et-card:active,
   [data-slot="button"] { transition: none !important; }
 }
 
-/* Layout, not theme: the height of the phone tab bar, home indicator included. Sticky bars sit on top of it; pages end above it. */
+/* Layout, not theme: bottom safe-area inset on phones (navigation lives in the full-screen blur drawer). */
 :root { --tabbar-h: 0px; }
-[data-device="phone"] { --tabbar-h: calc(4.625rem + env(safe-area-inset-bottom)); }
+[data-device="phone"] { --tabbar-h: env(safe-area-inset-bottom); }
 
 /* The wordmark "Etude": Inter Tight 700, subset to the logo's letters (OFL, assets/fonts/OFL-InterTight.txt). */
 @font-face {
@@ -851,7 +869,7 @@ button.et-card:active,
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html { color-scheme: light dark; }
+  html { color-scheme: light dark; background-color: var(--background); }
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv11", "ss01";
@@ -1300,7 +1318,7 @@ html[data-keyboard="open"] [data-shell-tabs] { display: none; }
   animation: et-scrim-out var(--et-dur-scrim-out) var(--et-exit-fade) forwards;
   pointer-events: none;
 }
-.score-sheet { animation: score-up 260ms cubic-bezier(0.2, 0.85, 0.25, 1) both; transition: transform 200ms cubic-bezier(0.2, 0.85, 0.25, 1); }
+.score-sheet:not(.m-glass-sheet-in) { animation: score-up 260ms cubic-bezier(0.2, 0.85, 0.25, 1) backwards; transition: transform 200ms cubic-bezier(0.2, 0.85, 0.25, 1); }
 .score-scrim[data-closing] .score-sheet,
 .score-scrim[data-state="closed"] .score-sheet,
 .score-sheet[data-closing],
@@ -1324,51 +1342,41 @@ html[data-keyboard="open"] [data-shell-tabs] { display: none; }
 .score-list > *:last-child::after { content: ""; position: absolute; bottom: 0; left: 1.25rem; right: 0; height: 1px; background: var(--border); pointer-events: none; }
 .score-list > *:active { background: color-mix(in oklab, var(--accent) 60%, transparent); }
 
-/* Toasts use the app font and Calm Liquid Glass chrome. */
+/* Toasts */
 [data-sonner-toaster] { font-family: var(--font-sans); }
 [data-sonner-toast] {
-  border-radius: 18px !important;
+  border-radius: var(--et-r-md) !important;
   padding: 12px 38px 12px 15px !important;
   gap: 10px !important;
-  background: var(--et-glass-bg-strong) !important;
-  border: 1px solid var(--et-glass-border) !important;
+  background: var(--popover) !important;
+  border: 1px solid var(--border) !important;
   box-shadow: var(--et-glass-shadow) !important;
-  backdrop-filter: blur(16px) saturate(155%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(155%) !important;
-}
-[data-sonner-toast][data-styled="true"] [data-button] {
-  height: 28px !important;
-  padding: 0 11px !important;
-  margin-left: 6px !important;
-  border-radius: 999px !important;
-  border: 1px solid var(--et-glass-border) !important;
-  background: color-mix(in oklab, var(--foreground) 9%, transparent) !important;
-  color: var(--foreground) !important;
-  font-size: 12px !important;
-  font-weight: 550 !important;
-  white-space: nowrap !important;
-  flex-shrink: 0 !important;
-  transition: background-color 140ms ease, border-color 140ms ease !important;
-}
-[data-sonner-toast][data-styled="true"] [data-button]:hover {
-  background: color-mix(in oklab, var(--foreground) 15%, transparent) !important;
 }
 [data-sonner-toast][data-styled="true"] [data-close-button] {
   position: absolute !important;
-  top: 8px !important;
-  right: 8px !important;
   left: auto !important;
-  transform: none !important;
-  width: 22px !important;
-  height: 22px !important;
-  border: 0 !important;
+  top: 50% !important;
+  right: 8px !important;
+  transform: translateY(-50%) !important;
+  width: 26px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 0 !important;
   border-radius: 999px !important;
+  border: 0 !important;
   background: transparent !important;
   color: var(--muted-foreground) !important;
-  transition: background-color 140ms ease, color 140ms ease !important;
+  box-shadow: none !important;
 }
 [data-sonner-toast][data-styled="true"] [data-close-button]:hover {
-  background: color-mix(in oklab, var(--foreground) 10%, transparent) !important;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent) !important;
+  color: var(--foreground) !important;
+}
+[data-sonner-toast][data-styled="true"] [data-close-button]:active {
+  background: color-mix(in oklab, var(--foreground) 14%, transparent) !important;
   color: var(--foreground) !important;
 }
 
@@ -3225,20 +3233,18 @@ html:not(.dark) .achat-cm-stage .achat-spell-mark.is-hover {
 .st-sheet { display: none; }
 .st-paper { position: relative; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); border-radius: 24px; padding: 34px 48px 40px; box-shadow: none; min-height: 250px; display: flex; flex-direction: column; gap: 22px; }
 .st-frame { position: relative; }
-.st-frame iframe { transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* Watch: the answer-mode frame stays on top while its answered copy loads under it, then hands over. */
 .st-handoff { position: absolute; left: 0; right: 0; top: 0; z-index: 1; pointer-events: none; }
 .st-handoff-under { opacity: 0.01; }
-/* A self-graded card is two-faced: one continuous 720 ms turn to the back, the height easing with it. Once
+/* A self-graded card is two-faced: one continuous 720 ms GPU-composited 3D turn to the back. Once
    it has turned (.settled) the back takes the front's place in the flow, so it can keep growing. */
-.st-flip { position: relative; transform-style: preserve-3d; transition: transform 0.72s cubic-bezier(0.3, 0.7, 0.2, 1), height 0.72s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.st-flip { position: relative; transform-style: preserve-3d; transition: transform 0.72s cubic-bezier(0.3, 0.7, 0.2, 1); }
 .st-flip.flipped { transform: rotateY(180deg); }
 .st-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 /* Until the turn the back lies face up under the front at 1% opacity: turned away, or at opacity 0, its frame
    counts as hidden and Chrome holds back its layout, so the size report the turn waits for came 300 ms late. */
 .st-flip > .st-backface { position: absolute; left: 0; right: 0; top: 0; opacity: 0.01; transform: translateZ(-2px); pointer-events: none; }
 .st-flip.flipped > .st-backface { opacity: 1; transform: rotateY(180deg); pointer-events: auto; }
-.st-flip:not(.settled) > .st-backface iframe { transition: none; }
 .st-flip.settled { transform: none; transition: none; }
 .st-flip.settled > .st-face:first-child { position: absolute; left: 0; right: 0; top: 0; visibility: hidden; }
 .st-flip.settled > .st-backface { position: relative; transform: none; opacity: 1; }
@@ -3305,20 +3311,20 @@ html:not(.dark) .achat-cm-stage .achat-spell-mark.is-hover {
 .st-slot.leaving > * { opacity: 0; transition: opacity 0.12s; pointer-events: none; animation: none !important; }
 .st-slot.swapin > :not(.st-docktab) { animation: st-slotin 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .st-row { display: flex; align-items: center; justify-content: center; gap: 12px; width: min(760px, 100%); }
-.st-pri, .st-sec { display: inline-flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; font-weight: 600; font-size: 15.5px; height: 48px; padding: 0 28px; border-radius: 9999px; border: 1px solid transparent; transition: transform 320ms var(--et-liquid-snappy), background-color 160ms, border-color 160ms, filter 160ms; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.st-pri, .st-sec { display: inline-flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; font-weight: 600; font-size: 15.5px; height: 48px; padding: 0 28px; border-radius: var(--et-r-md); border: 1px solid transparent; transition: transform 320ms var(--et-liquid-snappy), background-color 160ms, border-color 160ms, filter 160ms; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .st-pri { background: var(--primary); color: var(--primary-foreground); box-shadow: none; }
 .st-sec { background: var(--et-tile-bg); color: var(--foreground); border-color: var(--et-tile-border); box-shadow: none; }
 .st-pri:hover { filter: brightness(1.06); }
 .st-sec:hover { background: color-mix(in oklab, var(--foreground) 7%, var(--et-tile-bg)); border-color: color-mix(in oklab, var(--foreground) 16%, transparent); }
 .st-pri:active, .st-sec:active { transform: scale(0.96); box-shadow: none; }
 .st-pri:disabled, .st-sec:disabled { cursor: default; filter: none; transform: none; opacity: 0.45; box-shadow: none; }
-.st-round { width: 48px; height: 48px; border-radius: 9999px; display: grid; place-items: center; flex: none; background: var(--et-glass-bg); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); color: var(--foreground); transition: transform 320ms var(--et-liquid-snappy), background-color 160ms, border-color 160ms; }
+.st-round { width: 48px; height: 48px; border-radius: var(--et-r-md); display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--et-glass-bg); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); color: var(--foreground); transition: transform 320ms var(--et-liquid-snappy), background-color 160ms, border-color 160ms; }
 .st-round:hover { background: color-mix(in oklab, var(--foreground) 9%, var(--et-glass-bg)); }
 .st-round:active { transform: scale(0.93); }
 .st-sugg { font-size: 13.5px; color: var(--muted-foreground); text-align: center; min-height: 26px; display: flex; align-items: center; justify-content: center; }
 .st-sugg b { color: var(--foreground); font-weight: 600; }
 .st-rt { display: flex; gap: 10px; width: min(760px, 100%); }
-.st-rb { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 6px 11px; border-radius: 18px; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); box-shadow: none; transition: transform 320ms var(--et-liquid-snappy), background-color 160ms, border-color 160ms; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.st-rb { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 6px 11px; border-radius: var(--et-r-md); background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); box-shadow: none; transition: transform 320ms var(--et-liquid-snappy), background-color 160ms, border-color 160ms; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .st-rb:hover { background: color-mix(in oklab, var(--c) 8%, var(--et-tile-bg)); border-color: color-mix(in oklab, var(--c) 35%, transparent); }
 .st-rb:active { transform: scale(0.95); box-shadow: none; }
 .st-rb .nm { font-weight: 640; font-size: 15px; color: var(--c); }
@@ -3361,13 +3367,28 @@ html:not(.dark) .achat-cm-stage .achat-spell-mark.is-hover {
 .st-answer button:disabled { opacity: 0.75; cursor: default; }
 /* While typing in it, the strip sits right on the keyboard: no room kept for the home bar under it, and no
    fade over the card's picture just above. */
-html[data-keyboard="open"] .st-slot:has(.st-answer) { min-height: 0; padding-bottom: 10px; }
+html[data-keyboard="open"] .st-slot:is(.st-slot-canvas, :has(.st-answer)) { min-height: 0; padding-bottom: 10px; }
 .st-slot:has(.st-answer:focus-within)::before { display: none; }
 /* The iPhone shrinks the page only once its keyboard is up: until then the bottom strip rides up with the
    keyboard (native-shell.ts sets these), with the keyboard's own timing. Gone at once when the page shrinks. */
-html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboard-lift))); transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1); }
+html[data-keyboard-lift] .st-slot:not(.st-slot-canvas):not(:has(.st-answer)) { transform: translateY(calc(-1 * var(--keyboard-lift))); transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1); }
+/* A bottom anchor plus a lift counts the keyboard twice for the frame between WKWebView
+   shrinking and JS receiving resize. Keep the answer aligned to the same screen coordinate. */
+html[data-keyboard-lift] .st-slot:is(.st-slot-canvas, :has(.st-answer)) {
+  top: var(--keyboard-top);
+  bottom: auto;
+  transform: translateY(-100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-keyboard-lift] .st-slot:is(.st-slot-canvas, :has(.st-answer)) { animation: st-keyboard-rise 0.25s cubic-bezier(0.38, 0.7, 0.125, 1); }
+}
+@keyframes st-keyboard-rise { from { top: 100%; } }
 /* While typing a card's answer, its question pinned in place of the header (PinnedPrompt in study-shell.tsx). */
 .st-pin { position: fixed; top: 0; inset-inline: 0; z-index: 20; height: calc(64px + env(safe-area-inset-top)); box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: env(safe-area-inset-top) 8px 0 22px; background: var(--background); border-bottom: 1px solid var(--border); }
+/* The pinned question comes down with the card gliding up under it (study.tsx, onTyping), not all at once. */
+.st-pin { animation: st-pin-in 260ms cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes st-pin-in { from { opacity: 0; transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .st-pin { animation: none; } }
 .st-pin-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .st-pin-kicker { font: 700 11px/1.2 var(--font-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-pin-q { font: 17px/1.25 var(--font-sans); color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3434,18 +3455,18 @@ html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboa
 .dark .lib-panel { box-shadow: none; }
 .lib-rule { background: var(--et-hairline); }
 .lib-track { display: block; background: color-mix(in oklab, var(--foreground) 10%, transparent); }
-.lib-primary { border-radius: 9999px; background: var(--primary); color: var(--primary-foreground); box-shadow: none; transition: transform 320ms var(--et-liquid-snappy), filter 160ms; }
+.lib-primary { border-radius: var(--et-r-md); background: var(--primary); color: var(--primary-foreground); box-shadow: none; transition: transform 320ms var(--et-liquid-snappy), filter 160ms; }
 .lib-primary:hover:not(:disabled) { filter: brightness(1.06); }
 .lib-primary:active:not(:disabled) { transform: scale(0.96); box-shadow: none; }
 .lib-primary:focus-visible, .lib-dotted:focus-visible, .lib-quiet:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .lib-dotted { border-radius: 20px; color: var(--foreground); border: 1.5px dashed color-mix(in oklab, var(--foreground) 18%, transparent); transition: background-color 140ms, border-color 140ms; }
 .lib-dotted:hover { background: color-mix(in oklab, var(--foreground) 5%, transparent); border-color: color-mix(in oklab, var(--foreground) 28%, transparent); }
-.lib-quiet { border-radius: 9999px; background: var(--et-tile-bg); color: var(--foreground); border: 1px solid var(--et-tile-border); box-shadow: none; transition: background-color 140ms, transform 240ms var(--et-spring); }
+.lib-quiet { border-radius: var(--et-r-control); background: var(--et-tile-bg); color: var(--foreground); border: 1px solid var(--et-tile-border); box-shadow: none; transition: background-color 140ms, transform 240ms var(--et-spring); }
 .lib-quiet:hover { background: color-mix(in oklab, var(--foreground) 7%, var(--et-tile-bg)); }
 .lib-quiet:active { transform: scale(0.96); }
 .lib-quiet svg { color: var(--muted-foreground); }
 /* Secondary page action: clean flat matte pill button. */
-.lib-raised { border-radius: 9999px; background: var(--et-tile-bg); color: var(--foreground); border: 1px solid var(--et-tile-border); box-shadow: none; transition: transform 280ms var(--et-liquid-snappy), background-color 150ms, border-color 150ms; }
+.lib-raised { border-radius: var(--et-r-control); background: var(--et-tile-bg); color: var(--foreground); border: 1px solid var(--et-tile-border); box-shadow: none; transition: transform 280ms var(--et-liquid-snappy), background-color 150ms, border-color 150ms; }
 .lib-raised:hover { background: color-mix(in oklab, var(--foreground) 7%, var(--et-tile-bg)); border-color: color-mix(in oklab, var(--foreground) 16%, transparent); }
 .lib-raised:active { transform: scale(0.96); box-shadow: none; }
 .lib-raised svg { color: var(--muted-foreground); }
@@ -3845,7 +3866,7 @@ body.browse-resizing iframe { pointer-events: none; }
 .stats-tabs button:hover, .stats-tabs button[aria-selected=true] { color: var(--foreground); }
 .stats-tabs button[aria-selected=true] { border-color: var(--primary); }
 .stats-chip, .stats-cta {
-  border-radius: 999px; padding: 6px 14px; min-height: 34px;
+  border-radius: var(--et-r-sm); padding: 6px 14px; min-height: 34px;
   font-size: 13px; font-weight: 520; line-height: 1.35; letter-spacing: -.012em;
   transition: background-color .18s, color .18s, border-color .18s;
 }
@@ -3854,7 +3875,7 @@ body.browse-resizing iframe { pointer-events: none; }
 .stats-chip:is([aria-checked=true], [aria-pressed=true]) { border-color: var(--foreground); color: var(--background); background: var(--foreground); }
 .stats-cta {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 46px; padding: 10px 24px; font-size: 15px; font-weight: 550;
+  min-height: 46px; padding: 10px 24px; border-radius: var(--et-r-md); font-size: 15px; font-weight: 550;
   background: var(--foreground); color: var(--background);
 }
 /* Custom themes may pair a light primary with white text. */
@@ -4140,7 +4161,7 @@ body.browse-resizing iframe { pointer-events: none; }
   opacity: 0;
   transition: opacity 120ms var(--et-exit-fade);
 }
-.mf-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.38); opacity: 0; pointer-events: auto; transition: opacity 0.22s, backdrop-filter 0.22s; }
+.mf-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.38); opacity: 0; pointer-events: auto; transition: opacity 0.22s ease; }
 .mf-scrim.on { opacity: 1; }
 .mf-me { position: absolute; border-radius: 9999px; object-fit: cover; pointer-events: none; box-shadow: 0 0 0 1px var(--border); }
 .mf-face { position: absolute; width: 44px; height: 44px; border-radius: 9999px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); transition: transform 0.34s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.2s; outline-offset: 3px; }
@@ -4168,7 +4189,7 @@ body.browse-resizing iframe { pointer-events: none; }
 }
 
 /* Phone session card: today's progress bar grows in. */
-.lib-bar-fill { transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); animation: lib-bar-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: left; }
+.lib-bar-fill { width: 100%; transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); animation: lib-bar-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: left; }
 @keyframes lib-bar-in { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .lib-bar-fill { transition: none; animation: none; } }
 /* ---------------------------------------------------------------- Notes (beta) */
@@ -5388,8 +5409,8 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-pdf-thumb-n { font-size: 12px; color: var(--muted-foreground); }
 .note-pdf-thumb.is-on .note-pdf-thumb-n { color: var(--foreground); font-weight: 600; }
 @media (max-width: 767px) {
-  .note-pdf-side { position: absolute; inset: 0 auto 0 0; z-index: 3; background: var(--background); box-shadow: 1px 0 0 var(--et-hairline), 4px 0 12px -2px rgb(0 0 0 / 0.16), 10px 0 20px -8px rgb(0 0 0 / 0.14); }
-  .note-pdf-doc.has-panel .note-pdf-side { width: min(272px, 82vw); }
+  .note-pdf-side { position: absolute; inset: 0 auto 0 0; z-index: 3; width: min(272px, 82vw); background: var(--background); box-shadow: 1px 0 0 var(--et-hairline), 4px 0 12px -2px rgb(0 0 0 / 0.16), 10px 0 20px -8px rgb(0 0 0 / 0.14); transform: translate3d(-100%, 0, 0); pointer-events: none; transition: transform .32s cubic-bezier(.32,.72,0,1), opacity .2s; }
+  .note-pdf-doc.has-panel .note-pdf-side { width: min(272px, 82vw); transform: translate3d(0, 0, 0); pointer-events: auto; }
   .note-pdf-side > * { width: min(272px, 82vw); }
   .note-pdf-toc, .note-pdf-thumbs { padding-bottom: calc(var(--tabbar-h, 0px) + 96px); }
   .note-pdf-doc::after { content: ""; position: absolute; inset: 0; z-index: 2; background: rgb(0 0 0 / .45); opacity: 0; pointer-events: none; transition: opacity .25s; }
@@ -5845,7 +5866,7 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .kb-progress-n { font-size: 12px; font-weight: 600; color: var(--muted-foreground); font-variant-numeric: tabular-nums; min-width: 32px; }
 .kb-progress-n.is-ok { color: var(--highlight); }
 .kb-progress-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--kb-col); overflow: hidden; }
-.kb-progress-bar i { display: block; height: 100%; border-radius: 99px; background: var(--highlight); transition: width 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.kb-progress-bar i { display: block; width: 100%; height: 100%; border-radius: 99px; background: var(--highlight); transform-origin: left; transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .kb-sheet-page { min-height: 120px; margin-top: 4px; }
 .kb-sheet-page .ProseMirror { min-height: 110px; padding-bottom: 24px; }
 .kb-sheet-foot { flex: none; display: flex; align-items: center; gap: 6px; padding: 9px 14px 12px 18px; border-top: 1px solid var(--border); }
@@ -5974,6 +5995,1929 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .note-pane[data-zoom] > :is(.screen-study, .screen-fill) { height: calc((100dvh - 48px) / var(--pane-zoom)); }
 .notes-split.is-multi .note-pane[data-zoom] > :is(.screen-study, .screen-fill) { height: calc(100% - 48px / var(--pane-zoom)); }
 .note-pane > .screen-body:not(.screen-study):not(.screen-fill) { min-height: calc(100dvh - 48px); }
+
+/* ---------------------------------------------------------------- Mobile overhaul: Matte + Liquid Glass
+   Scoped strictly to [data-device="phone"] so desktop and tablet layouts stay completely untouched.
+   Every surface derives from the active Etude theme's live tokens (--background, --card, --foreground,
+   --primary, --highlight, --border) — never hardcoding palette colors.
+   Flat matte cards with crisp 1px borders; frosted glass reserved strictly for floating chrome & overlays;
+   accent color used strategically on primary actions and active states (no gratuitous gradients or glows). */
+html[data-device="phone"] {
+  --m-glass-bg: color-mix(in oklab, var(--card) 82%, transparent);
+  --m-glass-bg-strong: color-mix(in oklab, var(--card) 94%, transparent);
+  --m-glass-border: color-mix(in oklab, var(--foreground) 11%, transparent);
+  --m-glass-shine: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --m-glass-shadow:
+    0 2px 10px rgb(0 0 0 / 0.08),
+    inset 0 0.5px 0 var(--m-glass-shine);
+  --m-tile-bg: var(--card);
+  --m-tile-border: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --m-user-bg: var(--secondary);
+  --m-user-border: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --m-user-ink: var(--foreground);
+  --m-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --m-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* True damped spring physics (SwiftUI-calibrated CSS linear()) for iOS 26 Liquid Glass motion */
+  --m-liquid-jelly: linear(0, 0.0872, 0.2869, 0.5225, 0.7419, 0.9163, 1.0353, 1.1017, 1.1255, 1.1197, 1.097, 1.0676, 1.0389, 1.0153, 0.9985, 0.9886, 0.9845, 0.9844, 0.9869, 0.9905, 0.9942, 0.9974, 1);
+  --m-liquid-spring: linear(0, 0.0609, 0.2008, 0.3706, 0.5385, 0.6867, 0.807, 0.8978, 0.9615, 1.0024, 1.0257, 1.0363, 1.0383, 1.0352, 1.0295, 1.0229, 1.0166, 1.0111, 1.0067, 1.0034, 1);
+  --m-liquid-snappy: linear(0, 0.0874, 0.2795, 0.4977, 0.6955, 0.8509, 0.9587, 1.0236, 1.055, 1.0633, 1.0577, 1.0456, 1.0318, 1.0192, 1.0094, 1.0026, 0.9985, 0.9965, 1);
+}
+html.dark[data-device="phone"] {
+  --m-glass-bg: color-mix(in oklab, var(--card) 76%, transparent);
+  --m-glass-bg-strong: color-mix(in oklab, var(--card) 90%, var(--background));
+  --m-glass-border: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --m-glass-shine: color-mix(in oklab, var(--foreground) 13%, transparent);
+  --m-glass-shadow:
+    0 4px 16px rgb(0 0 0 / 0.34),
+    inset 0 0.5px 0 var(--m-glass-shine);
+  --m-tile-bg: var(--card);
+  --m-tile-border: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --m-user-bg: color-mix(in oklab, var(--card) 78%, var(--foreground) 7%);
+  --m-user-border: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --m-user-ink: var(--foreground);
+}
+
+/* Hide superfluous scrollbars on phone touch surfaces (scrolling remains 100% native & smooth). */
+html[data-device="phone"],
+html[data-device="phone"] * {
+  scrollbar-width: none;
+}
+html[data-device="phone"]::-webkit-scrollbar,
+html[data-device="phone"] *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Lock background stage touch/selection while drawer is open — NEVER apply filter or transform to .m-stage,
+   because creating/tearing down a containing block breaks position:fixed children and causes iOS WebKit post-close jitter. */
+html[data-phone-drawer="open"] .m-stage,
+html[data-phone-drawer="dragging"] .m-stage {
+  pointer-events: none;
+  user-select: none;
+}
+html[data-device="phone"][data-keyboard="open"] {
+  --tabbar-h: 0px;
+}
+
+/* Liquid Glass fluid spring entrances (backwards-only so finished screens never keep a filter/transform containing block) */
+@keyframes m-screen-enter {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.986); }
+  to { opacity: 1; transform: none; }
+}
+.m-screen-in {
+  animation: m-screen-enter 380ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-tab-enter {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.m-tab-in {
+  animation: m-tab-enter 340ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-screen-zoom-enter {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+.m-screen-zoom {
+  animation: m-screen-zoom-enter 420ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-nav-push-in {
+  from { opacity: 0; transform: translate3d(26px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+.m-nav-push {
+  animation: m-nav-push-in 320ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-nav-pop-in {
+  from { opacity: 0; transform: translate3d(-22px, 0, 0) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.m-nav-pop {
+  animation: m-nav-pop-in 300ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-glass-menu-pop {
+  from { opacity: 0; transform: scale(0.84) translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+.m-glass-menu-in {
+  animation: m-glass-menu-pop 420ms var(--m-liquid-jelly) backwards;
+}
+
+/* Cross-blur enter/exit for ControlsOverlay — blur activates only while open (zero idle GPU cost when closed) */
+.m-controls-overlay {
+  opacity: 0;
+  visibility: hidden;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 240ms;
+}
+.m-controls-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+.m-controls-sheet {
+  opacity: 0;
+  transform: translate3d(0, 32px, 0) scale(0.97);
+  transition:
+    opacity 240ms ease,
+    transform 460ms var(--m-liquid-spring);
+}
+.m-controls-sheet.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes m-scrim-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.m-scrim-in {
+  animation: m-scrim-fade 240ms ease-out both;
+}
+
+@keyframes m-glass-sheet-rise {
+  from { opacity: 0; transform: translate3d(0, 44px, 0) scale(0.975); }
+  to { opacity: 1; transform: none; }
+}
+.m-glass-sheet-in {
+  animation: m-glass-sheet-rise 460ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-glass-pop {
+  from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.m-glass-pop-in {
+  animation: m-glass-pop 420ms var(--m-liquid-jelly) both;
+}
+
+@keyframes m-tile-rise {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+.m-tile-in {
+  animation: m-tile-rise 420ms var(--m-liquid-spring) calc(var(--m-stagger, 0) * 26ms) both;
+}
+
+/* Floating frosted chrome button — iOS 26 Liquid Glass: swells & illuminates from within on touch, jelly-settles on release */
+:where([data-device="phone"]) .m-glass-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--et-r-control);
+  background: var(--m-glass-bg);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  color: var(--foreground);
+  transform-origin: center;
+  transition:
+    transform 500ms var(--m-liquid-jelly),
+    background-color 240ms ease,
+    border-color 240ms ease,
+    box-shadow 300ms ease,
+    opacity 180ms ease;
+}
+.m-glass-btn:active {
+  transform: scale(1.1);
+  background: color-mix(in oklab, var(--foreground) 12%, var(--m-glass-bg));
+  border-color: color-mix(in oklab, var(--foreground) 24%, transparent);
+  box-shadow:
+    0 6px 22px rgb(0 0 0 / 0.28),
+    inset 0 0 14px color-mix(in oklab, var(--foreground) 14%, transparent),
+    inset 0 0.75px 0 color-mix(in oklab, var(--foreground) 26%, transparent);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 110ms ease,
+    border-color 110ms ease,
+    box-shadow 140ms ease;
+}
+.m-glass-btn:disabled { opacity: 0.4; pointer-events: none; }
+
+/* Frosted pill surface (search pill, segmented control, drawer right capsule, keyboard bar) */
+.m-glass-pill {
+  background: var(--m-glass-bg);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  transition:
+    transform 420ms var(--m-liquid-snappy),
+    border-color 200ms ease,
+    box-shadow 260ms ease;
+}
+.m-glass-pill:focus-within {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+
+/* Primary CTA — elastic spring rebound */
+.m-glass-cta {
+  transition: transform 420ms var(--m-liquid-snappy), opacity 180ms ease, filter 180ms ease;
+}
+.m-glass-cta:active {
+  transform: scale(0.955);
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Flat matte grouped card across Flashcards, Notebook, Settings, Agenda, Stats */
+:where([data-device="phone"]) .m-glass-card {
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+}
+
+/* Compact safe-area feathered frosted scrim on Ask */
+.m-top-scrim {
+  background: transparent;
+  isolation: isolate;
+}
+.m-top-scrim::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -10px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0,
+    var(--background) max(12px, calc(env(safe-area-inset-top) + 4px)),
+    color-mix(in oklab, var(--background) 72%, transparent) calc(100% - 26px),
+    color-mix(in oklab, var(--background) 24%, transparent) calc(100% - 10px),
+    transparent 100%
+  );
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%);
+}
+
+/* Full-screen frosted navigation drawer — blur only while open/dragging (0 idle cost when closed), single blur pass */
+.m-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in oklab, var(--background) 84%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 280ms;
+  overflow: hidden;
+}
+.m-drawer.is-open,
+html[data-phone-drawer="dragging"] .m-drawer {
+  visibility: visible;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+/* Avoid redundant nested backdrop-filter pass on pills inside the already-frosted drawer */
+.m-drawer .m-glass-pill,
+.m-drawer .m-glass-btn {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: color-mix(in oklab, var(--card) 82%, transparent);
+}
+.m-drawer.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.m-drawer:not(.is-open),
+.m-drawer:not(.is-open) * {
+  pointer-events: none !important;
+}
+.m-drawer-item {
+  opacity: 0;
+  transform: translate3d(-12px, 0, 0) scale(0.975);
+  transition:
+    opacity 260ms ease,
+    transform 440ms var(--m-liquid-spring),
+    background-color 180ms ease;
+}
+.m-drawer.is-open .m-drawer-item {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--m-stagger, 0) * 20ms);
+}
+.m-drawer.is-open .m-drawer-item:active {
+  transform: scale(0.97);
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), background-color 110ms ease;
+  transition-delay: 0ms;
+}
+.m-drawer-nav.is-on {
+  background: color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+.m-drawer-foot-fade {
+  background: linear-gradient(to bottom, transparent 0%, color-mix(in oklab, var(--background) 92%, transparent) 44%, var(--background) 100%);
+}
+
+/* More hub 2-column flat matte squircle tiles — elastic Liquid Glass touch rebound */
+:where([data-device="phone"]) .m-hub-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 122px;
+  padding: 18px;
+  border-radius: var(--et-r-md);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  text-align: left;
+  transition:
+    transform 460ms var(--m-liquid-jelly),
+    border-color 220ms ease,
+    box-shadow 260ms ease;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.m-hub-tile:active {
+  transform: scale(0.945);
+  border-color: color-mix(in oklab, var(--foreground) 18%, transparent);
+  box-shadow: inset 0 0 18px color-mix(in oklab, var(--foreground) 5%, transparent);
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 100ms ease,
+    box-shadow 120ms ease;
+}
+
+/* Ask mobile morphing composer — full stadium pill at rest (28px) smoothly blooming with liquid spring physics */
+:where([data-device="phone"]) .m-composer {
+  position: relative;
+  background: var(--m-glass-bg-strong);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(15px) saturate(145%);
+  -webkit-backdrop-filter: blur(15px) saturate(145%);
+  transform: translateZ(0);
+  border-radius: var(--et-r-lg);
+  padding: 7px 10px;
+  transition:
+    border-radius 460ms var(--m-liquid-spring),
+    border-color 240ms ease,
+    box-shadow 300ms ease,
+    transform 420ms var(--m-liquid-spring);
+}
+:where([data-device="phone"]) .m-composer.is-collapsed {
+  border-radius: var(--et-r-lg);
+  padding: 7px 10px;
+}
+:where([data-device="phone"]) .m-composer.is-expanded {
+  border-radius: var(--et-r-lg);
+  padding: 12px 14px 10px;
+  border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+.m-composer-input {
+  transition: none;
+}
+.m-composer .achat-cm-stage,
+.m-composer .achat-cm-host {
+  min-width: 0;
+  width: 100%;
+  border-radius: 0;
+}
+.m-composer.is-collapsed .achat-cm-host .cm-scroller {
+  overflow: hidden !important;
+}
+.m-composer .achat-cm-stage.has-expand .cm-content {
+  padding-right: 36px;
+}
+.m-composer-expand-btn {
+  top: 9px;
+  right: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+.m-composer-expand-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+/* Liquid Glass fullscreen composer chrome on Etude Mobile */
+.m-fs-overlay {
+  z-index: 45;
+}
+.m-fs-collapse {
+  position: absolute;
+  z-index: 6;
+  top: calc(0.85rem + env(safe-area-inset-top));
+  right: 1rem;
+  width: 42px;
+  height: 42px;
+}
+.m-fs-meta {
+  padding: calc(0.85rem + env(safe-area-inset-top)) 20px 4px;
+}
+.m-fs-overlay.has-meta .achat-fs-editor .cm-content {
+  padding-top: 14px !important;
+}
+.m-fs-dock {
+  right: 1rem;
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  padding: 5px 5px 5px 7px;
+  gap: 4px;
+  background: var(--m-glass-bg-strong);
+  border-color: var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+}
+.m-fs-dock.is-voice {
+  left: 1rem;
+  right: 1rem;
+  min-width: 0;
+  padding: 6px;
+}
+.m-fs-overlay[data-kb-open="true"] .m-fs-dock {
+  bottom: 10px;
+}
+html[data-keyboard-lift] [data-phone-fullscreen] .m-fs-dock {
+  transform: translateY(calc(-1 * var(--keyboard-lift)));
+  transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1);
+}
+html[data-keyboard-lift] [data-phone-fullscreen] .achat-fs-body {
+  padding-bottom: var(--keyboard-lift);
+}
+.m-composer-tray {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 460ms var(--m-liquid-spring),
+    opacity 260ms ease;
+}
+.m-composer-tray > .m-composer-tray-inner {
+  overflow: hidden;
+  min-height: 0;
+  transform: translate3d(0, -10px, 0) scale(0.96);
+  transform-origin: center top;
+  transition: transform 460ms var(--m-liquid-spring);
+}
+.m-composer-tray.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+.m-composer-tray.is-open > .m-composer-tray-inner {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+/* Native iOS keyboard lockstep ride-up at t=0ms via native-shell.ts (--keyboard-lift):
+   both composer AND background/greeting/messages move together on the exact iOS keyboard curve */
+html[data-keyboard="open"] [data-phone-ask] [data-agent-composer-wrap],
+html[data-keyboard="open"] [data-drawer-search-bar],
+html[data-keyboard="open"] [data-note-kbd-bar] {
+  padding-bottom: 8px;
+}
+html[data-keyboard-lift] [data-phone-ask] [data-agent-composer-wrap],
+html[data-keyboard-lift] [data-phone-ask][data-empty="false"] [data-agent-scroll],
+html[data-keyboard-lift] [data-drawer-search-bar],
+html[data-keyboard-lift] [data-more-search-bar],
+html[data-keyboard-lift] [data-note-kbd-bar] {
+  transform: translateY(calc(-1 * var(--keyboard-lift)));
+  transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1);
+}
+html[data-keyboard-lift] [data-phone-ask][data-empty="true"] [data-agent-scroll] {
+  transform: translateY(calc(-0.5 * var(--keyboard-lift)));
+  transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1);
+}
+
+/* Ask mobile user bubble & assistant stream */
+[data-device="phone"] .m-ask-chat .mchat-you,
+[data-device="phone"] .m-ask-chat [data-agent-steer] {
+  background: var(--m-user-bg) !important;
+  border: 0;
+  color: var(--m-user-ink) !important;
+  border-radius: var(--et-r-lg);
+  padding: 10px 16px;
+  font-size: 16px;
+  line-height: 1.42;
+  box-shadow: none;
+}
+[data-device="phone"] .m-ask-chat .agent-prose {
+  font-size: 16px;
+  line-height: 1.56;
+  color: var(--foreground);
+}
+[data-device="phone"] .m-ask-chat .agent-prose p + p { margin-top: 0.9em; }
+
+/* Frosted Liquid Glass segmented pill with animated sliding thumb */
+:where([data-device="phone"]) .m-seg-pill {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--et-r-md);
+  background: var(--m-glass-bg);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(15px) saturate(165%);
+  -webkit-backdrop-filter: blur(15px) saturate(165%);
+}
+:where([data-device="phone"]) .m-seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  border-radius: var(--et-r-control);
+  background: color-mix(in oklab, var(--foreground) 20%, transparent);
+  box-shadow: inset 0 0.5px 0 color-mix(in oklab, var(--foreground) 24%, transparent), 0 2px 8px rgb(0 0 0 / 0.16);
+  transition: transform 480ms var(--m-liquid-jelly), width 420ms var(--m-liquid-spring);
+  pointer-events: none;
+}
+:where([data-device="phone"]) .m-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 18px;
+  border-radius: var(--et-r-control);
+  font-size: 14.5px;
+  font-weight: 550;
+  text-align: center;
+  color: color-mix(in oklab, var(--foreground) 68%, transparent);
+  transition: background-color 220ms ease, color 220ms ease, transform 420ms var(--m-liquid-snappy);
+}
+.m-seg-btn:active {
+  transform: scale(0.94);
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.m-seg-btn.is-on {
+  background: color-mix(in oklab, var(--foreground) 20%, transparent);
+  color: var(--foreground);
+}
+.m-seg-btn.is-text-on {
+  color: var(--foreground);
+}
+
+/* Tactile effort / model slider overlay */
+.m-effort-backdrop {
+  background: var(--m-glass-bg-strong);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 -10px 36px rgb(0 0 0 / 0.36);
+}
+:where([data-device="phone"]) .m-effort-shell {
+  height: 62px;
+  padding: 6px;
+  border-radius: var(--et-r-md);
+  background: var(--m-glass-bg-strong);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+}
+.m-effort-fill {
+  height: 100%;
+  background: var(--primary);
+  transform-origin: left center;
+  transition: transform 380ms var(--m-liquid-jelly);
+}
+.m-effort-thumb-track {
+  transition: transform 380ms var(--m-liquid-jelly);
+}
+.m-effort-fill.is-dragging,
+.m-effort-thumb-track.is-dragging { transition: none; }
+
+/* Global fluid Liquid Glass tactile spring physics for buttons & interactive pills across all phone screens
+   (transform is GPU-composited; box-shadow stays off the transition list to avoid repaints) */
+[data-device="phone"] button:not(.m-glass-btn):not(.m-hub-tile):not(.m-seg-btn):not([data-no-liquid]),
+[data-device="phone"] .lib-play,
+[data-device="phone"] .lib-primary,
+[data-device="phone"] .m-kbd-tool {
+  transition-property: transform, background-color, border-color, color, opacity;
+  transition-duration: 420ms, 200ms, 200ms, 180ms, 180ms;
+  transition-timing-function: var(--m-liquid-snappy), ease, ease, ease, ease;
+}
+[data-device="phone"] button:not(.m-glass-btn):not(.m-hub-tile):not(.m-seg-btn):not([data-no-liquid]):active:not(:disabled),
+[data-device="phone"] .lib-play:active,
+[data-device="phone"] .lib-primary:active,
+[data-device="phone"] .m-kbd-tool:active {
+  transition-duration: 110ms, 100ms, 100ms, 100ms, 100ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease, ease, ease, ease;
+}
+[data-device="phone"] .lib-play:active {
+  transform: scale(1.08);
+}
+[data-device="phone"] .lib-primary:active {
+  transform: scale(0.96);
+}
+
+/* Liquid Glass Phone Notebook home & back button */
+[data-device="phone"] .pn {
+  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+}
+[data-device="phone"] .pn-search {
+  position: relative;
+  display: flex;
+  height: 48px;
+  align-items: center;
+  border-radius: var(--et-r-pill);
+}
+[data-device="phone"] .pn-search-ic {
+  position: absolute;
+  left: 16px;
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+[data-device="phone"] .pn-search input {
+  width: 100%;
+  height: 100%;
+  padding: 0 42px 0 44px;
+  background: transparent;
+  font-size: 16px;
+  color: var(--foreground);
+  outline: none;
+}
+[data-device="phone"] .pn-search input::placeholder {
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-search-x {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-sec {
+  margin-top: 1.4rem;
+}
+[data-device="phone"] .pn-lbl {
+  margin: 0 1.25rem 0.45rem;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-card {
+  margin: 0 1rem;
+  overflow: hidden;
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+}
+[data-device="phone"] .pn-row {
+  position: relative;
+  display: flex;
+  min-height: 60px;
+  width: 100%;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 16px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease;
+}
+[data-device="phone"] .pn-row + .pn-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: 65px;
+  height: 1px;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+[data-device="phone"] .pn-row:active {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+[data-device="phone"] .pn-ic {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+[data-device="phone"] .pn-ic.is-folder {
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  color: var(--primary);
+}
+[data-device="phone"] .pn-txt {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+[data-device="phone"] .pn-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 560;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+[data-device="phone"] .pn-s {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-when {
+  flex: none;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-chev {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+[data-device="phone"] .pn-none {
+  margin: 1rem 1.25rem;
+  font-size: 15px;
+  color: var(--muted-foreground);
+}
+/* Unified mobile Notebook page, folder & keyboard bar styling */
+[data-device="phone"] .note-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  height: calc(58px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 14px 0;
+  gap: 10px;
+  border-bottom: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  isolation: isolate;
+}
+[data-device="phone"] .note-topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -40px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0,
+    var(--background) calc(100% - 36px),
+    color-mix(in oklab, var(--background) 86%, transparent) calc(100% - 22px),
+    color-mix(in oklab, var(--background) 38%, transparent) calc(100% - 10px),
+    transparent 100%
+  );
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-cover {
+  height: calc(192px + env(safe-area-inset-top));
+  margin-top: calc(-58px - env(safe-area-inset-top));
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"])::before {
+  inset: 0 0 -18px 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.30) 0%,
+    rgb(0 0 0 / 0.12) 55%,
+    transparent 100%
+  );
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar .note-save {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: transparent;
+  border: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-size: 12px;
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar > * {
+  opacity: 1;
+  background: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  height: auto;
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar > .note-back,
+[data-device="phone"] .note-back {
+  height: 40px;
+  padding: 0 8px 0 0;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--foreground);
+  font-size: 15.5px;
+  font-weight: 560;
+}
+/* Whisper-quiet frameless white chrome floating directly over a Notebook cover banner */
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-back,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-mode-btn,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-row-act.is-visible,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .share-btn,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-share-btn,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-save {
+  background: transparent;
+  background-image: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: rgb(255 255 255 / 0.96);
+  text-shadow: 0 1px 6px rgb(10 16 24 / 0.42);
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) :is(.note-back, .note-mode-btn, .note-row-act.is-visible, .share-btn, .note-share-btn):active {
+  transform: scale(0.95);
+  background: rgb(255 255 255 / 0.14);
+}
+[data-device="phone"] .note-back:active { transform: scale(0.95); }
+[data-device="phone"] .note-topbar .note-row-act.is-visible {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--phone-sub, var(--muted-foreground));
+}
+[data-device="phone"] .note-topbar .note-row-act.is-visible:active {
+  transform: scale(0.94);
+  background: var(--phone-wash);
+  color: var(--foreground);
+}
+[data-device="phone"] .note-topbar .note-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--phone-sub, var(--muted-foreground));
+  font-size: 14.5px;
+  font-weight: 560;
+  transition: transform 140ms ease-out, background-color 150ms ease, color 150ms ease;
+}
+[data-device="phone"] .note-topbar .note-mode-btn.is-editing {
+  background: transparent;
+  border: 0;
+  color: var(--foreground);
+  font-weight: 620;
+}
+[data-device="phone"] .note-topbar .note-mode-btn:active {
+  transform: scale(0.95);
+  background: var(--phone-wash);
+}
+[data-device="phone"] .note-topbar .note-share-btn,
+[data-device="phone"] .note-topbar .share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--phone-sub, var(--muted-foreground));
+  font-size: 14px;
+  font-weight: 540;
+}
+[data-device="phone"] .note-sheet {
+  padding-bottom: 42vh;
+}
+[data-device="phone"] .note-addons {
+  gap: 6px;
+  margin-left: 0;
+  margin-bottom: 10px;
+}
+[data-device="phone"] .note-addon {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--et-r-control);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  font-size: 13px;
+  font-weight: 550;
+}
+[data-device="phone"] .note-folder {
+  padding-top: 20px;
+}
+[data-device="phone"] .note-folder-list {
+  border: 1px solid var(--m-tile-border);
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  overflow: hidden;
+}
+[data-device="phone"] .note-folder-item {
+  min-height: 54px;
+  padding: 0 16px;
+  border-bottom-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+  font-size: 15.5px;
+  font-weight: 520;
+}
+[data-device="phone"] .note-folder-item:last-child { border-bottom: 0; }
+[data-device="phone"] .note-subpages,
+[data-device="phone"] .note-backlinks {
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  padding: 12px 14px;
+}
+.m-note-kbd-bar .m-glass-pill {
+  background: var(--m-glass-bg-strong);
+}
+.m-kbd-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+.m-kbd-tool:active { transform: scale(0.9); }
+.m-kbd-tool.is-on {
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+  color: var(--foreground);
+}
+
+/* Unified mobile Study / Flashcard review screen: borderless matte chrome, 12-stop fade & soft-rect tiles */
+[data-device="phone"] .st-top-phone {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  justify-content: space-between;
+  height: calc(58px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 14px 0;
+  gap: 8px;
+  border-bottom: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  isolation: isolate;
+}
+[data-device="phone"] .st-top-phone::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -44px 0;
+  z-index: -1;
+  pointer-events: none;
+  border-bottom: 0;
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    var(--background) 62%,
+    color-mix(in srgb, var(--background) 97%, transparent) 66%,
+    color-mix(in srgb, var(--background) 90%, transparent) 70%,
+    color-mix(in srgb, var(--background) 79%, transparent) 75%,
+    color-mix(in srgb, var(--background) 65%, transparent) 79%,
+    color-mix(in srgb, var(--background) 49%, transparent) 84%,
+    color-mix(in srgb, var(--background) 34%, transparent) 88%,
+    color-mix(in srgb, var(--background) 20%, transparent) 92%,
+    color-mix(in srgb, var(--background) 9%, transparent) 96%,
+    color-mix(in srgb, var(--background) 3%, transparent) 98.5%,
+    transparent 100%
+  );
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+[data-device="phone"] .st-top-phone.is-transparent::before {
+  opacity: 0;
+}
+[data-device="phone"] .st-top-phone .st-ib {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--et-r-control);
+  color: var(--phone-sub, var(--muted-foreground));
+}
+[data-device="phone"] .st-top-phone .st-ib:active {
+  transform: scale(0.94);
+  background: var(--phone-wash);
+  color: var(--foreground);
+}
+[data-device="phone"] .st-phone-prog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--phone-rule, var(--et-hairline));
+  overflow: hidden;
+  pointer-events: none;
+}
+[data-device="phone"] .st-phone-prog i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary);
+  transform-origin: left;
+  transition: transform 320ms var(--m-spring);
+}
+[data-device="phone"] .st-paper {
+  border-radius: var(--et-r-xl);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  box-shadow: none;
+}
+[data-device="phone"] .st-slot {
+  background: var(--background);
+  padding: 10px 18px max(20px, calc(env(safe-area-inset-bottom) + 10px));
+}
+[data-device="phone"] .st-slot::before {
+  height: 20px;
+}
+[data-device="phone"] .st-slot.st-slot-canvas {
+  min-height: 0;
+  background: transparent;
+  padding: 8px 18px max(14px, calc(env(safe-area-inset-bottom) + 8px));
+}
+[data-device="phone"] .st-slot.st-slot-canvas::before {
+  display: none;
+}
+[data-device="phone"] .st-row > .st-pri {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  border-radius: 9999px;
+}
+[data-device="phone"] .st-row > .st-sec {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  padding: 0 18px;
+  border-radius: 9999px;
+}
+[data-device="phone"] .st-pri,
+[data-device="phone"] .st-sec {
+  height: 50px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: none;
+  transition: transform 440ms var(--m-liquid-snappy), opacity 180ms ease;
+}
+[data-device="phone"] .st-pri {
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 0;
+}
+[data-device="phone"] .st-sec {
+  border-radius: 9999px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 0;
+}
+html[data-device="phone"]:not(.dark) .st-sec {
+  background: var(--muted);
+}
+[data-device="phone"] .st-pri:active,
+[data-device="phone"] .st-sec:active {
+  transform: scale(0.955);
+  box-shadow: none;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-device="phone"] .st-pri:disabled,
+[data-device="phone"] .st-sec:disabled {
+  box-shadow: none;
+  opacity: 0.45;
+}
+[data-device="phone"] .st-round {
+  width: 50px;
+  height: 50px;
+  border-radius: 9999px;
+  background: var(--card);
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: transform 500ms var(--m-liquid-jelly), background-color 180ms ease;
+}
+html[data-device="phone"]:not(.dark) .st-round {
+  background: var(--muted);
+}
+[data-device="phone"] .st-round:active {
+  transform: scale(0.95);
+  background: color-mix(in oklab, var(--foreground) 10%, var(--card));
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 110ms ease;
+}
+html[data-device="phone"]:not(.dark) .st-round:active {
+  background: color-mix(in oklab, var(--foreground) 8%, var(--muted));
+}
+[data-device="phone"] .st-plus-pop {
+  background: var(--popover);
+  border: 1px solid var(--et-hairline);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: var(--et-r-md);
+}
+[data-device="phone"] .st-leave-focus {
+  border: 0;
+  background: var(--popover);
+  color: var(--foreground);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18), 0 1px 3px rgb(0 0 0 / 0.1);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-device="phone"] .st-rt {
+  gap: 8px;
+}
+[data-device="phone"] .st-rb {
+  border-radius: var(--et-r-md);
+  padding: 12px 4px 11px;
+  gap: 3px;
+  background: var(--card);
+  border: 0;
+  box-shadow: none;
+  transition: transform 460ms var(--m-liquid-jelly), background-color 200ms ease, box-shadow 200ms ease;
+}
+html[data-device="phone"]:not(.dark) .st-rb {
+  background: var(--muted);
+}
+[data-device="phone"] .st-rb:hover { transform: none; }
+[data-device="phone"] .st-rb:active {
+  transform: scale(0.935);
+  box-shadow: none;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-device="phone"] .st-rb.sel {
+  border: 0;
+  background: color-mix(in oklab, var(--c) 9%, var(--card));
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--c) 45%, transparent);
+}
+html[data-device="phone"]:not(.dark) .st-rb.sel {
+  background: color-mix(in oklab, var(--c) 9%, var(--muted));
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--c) 45%, transparent);
+}
+[data-device="phone"] .st-answer {
+  height: 50px;
+  border-radius: var(--et-r-md);
+  padding: 0 5px 0 18px;
+  background: var(--card);
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-device="phone"]:not(.dark) .st-answer {
+  background: var(--muted);
+}
+[data-device="phone"] .st-answer:focus-within {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 20%, transparent);
+}
+[data-device="phone"] .st-answer button {
+  height: 40px;
+  border-radius: var(--et-r-control);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-device="phone"] .st-docktab {
+  border-radius: var(--et-r-pill);
+  background: var(--popover);
+  border: 0;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-device="phone"]:not(.dark) .st-docktab {
+  background: var(--muted);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+}
+[data-device="phone"] .st-chip {
+  border: 0;
+  border-radius: var(--et-r-pill);
+  background: var(--card);
+  color: var(--foreground);
+  padding: 7px 14px;
+}
+html[data-device="phone"]:not(.dark) .st-chip {
+  background: var(--muted);
+}
+[data-device="phone"] .st-composer .m-glass-pill {
+  background: var(--card);
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-device="phone"]:not(.dark) .st-composer .m-glass-pill {
+  background: var(--muted);
+}
+[data-device="phone"] .st-composer .m-composer,
+[data-device="phone"] .st-composer .m-composer.is-collapsed {
+  background: var(--card);
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: 24px;
+  padding: 6px 8px;
+}
+html[data-device="phone"]:not(.dark) .st-composer .m-composer,
+html[data-device="phone"]:not(.dark) .st-composer .m-composer.is-collapsed {
+  background: var(--muted);
+}
+[data-device="phone"] .st-composer .m-composer:focus-within {
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 20%, transparent);
+}
+[data-device="phone"] .st-verdict {
+  padding: 5px 12px;
+  font-size: 13.5px;
+  border-radius: var(--et-r-pill);
+}
+[data-device="phone"] .st-pin {
+  background: var(--background);
+  border-bottom: 1px solid var(--et-hairline);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-device="phone"] .st-pin-hide {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: var(--card);
+}
+html[data-device="phone"]:not(.dark) .st-pin-hide {
+  background: var(--muted);
+}
+[data-device="phone"] .st-sticky-wrap {
+  top: calc(58px + env(safe-area-inset-top));
+}
+[data-device="phone"] .st-sticky {
+  background: var(--background);
+  border-bottom: 1px solid var(--et-hairline);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Phone cards, controls and dialogs */
+[data-device="phone"] .m-phone-dialog {
+  background: var(--m-glass-bg-strong);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: 0 20px 54px rgb(0 0 0 / 0.45), inset 0 0.5px 0 var(--m-glass-shine);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  animation: m-glass-sheet-rise 300ms var(--m-spring) backwards;
+}
+html[data-device="phone"][data-keyboard-lift] .m-phone-dialog {
+  transform: translate3d(0, calc(-1 * var(--keyboard-lift, 0px)), 0);
+  transition: transform 220ms var(--m-spring);
+}
+html[data-device="phone"][data-keyboard="open"] .m-phone-dialog {
+  top: max(1rem, env(safe-area-inset-top));
+  bottom: auto;
+  transform: none;
+}
+
+[data-device="phone"] .lib-panel,
+[data-device="phone"] .stats-card,
+[data-device="phone"] .browse-paper,
+[data-device="phone"] .mk-panel,
+[data-device="phone"] section > div.rounded-xl.border {
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  box-shadow: none;
+}
+[data-device="phone"] .lib-primary {
+  border-radius: var(--et-r-md);
+  box-shadow: none;
+  transition: transform 200ms var(--m-bounce), opacity 140ms ease;
+}
+[data-device="phone"] .lib-primary:active:not(:disabled) {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+[data-device="phone"] .lib-raised,
+[data-device="phone"] .lib-quiet,
+[data-device="phone"] .types-raised {
+  border-radius: var(--et-r-control);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  box-shadow: none;
+}
+[data-device="phone"] .lib-raised:active,
+[data-device="phone"] .types-raised:active {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+[data-device="phone"] .mk-tabs {
+  gap: 6px;
+  box-shadow: none;
+  padding: 3px;
+  border-radius: var(--et-r-md);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  margin-bottom: 16px;
+}
+[data-device="phone"] .mk-tabs button {
+  padding: 8px 12px;
+  border-radius: var(--et-r-control);
+  font-size: 14px;
+}
+[data-device="phone"] .mk-tabs button[aria-current="page"] {
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+[data-device="phone"] .mk-tabs button[aria-current="page"]::after {
+  display: none;
+}
+[data-device="phone"] .mk-search input {
+  background: var(--m-glass-bg);
+  box-shadow: inset 0 0 0 1px var(--m-glass-border);
+  font-size: 16px;
+}
+[data-device="phone"] .mk-chips button {
+  background: var(--m-tile-bg);
+  box-shadow: inset 0 0 0 1px var(--m-tile-border);
+}
+[data-device="phone"] .mk-chips button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: none;
+}
+[data-device="phone"] .mk-cover {
+  border-radius: var(--et-r-lg);
+  border: 1px solid var(--m-tile-border);
+  box-shadow: none;
+}
+[data-device="phone"] .mk-big,
+[data-device="phone"] .mk-hero-ghost,
+[data-device="phone"] .mk-votes {
+  border-radius: var(--et-r-control);
+}
+[data-device="phone"] .mk-serif {
+  font-family: var(--font-sans);
+  font-weight: 620;
+  letter-spacing: -0.028em;
+}
+[data-device="phone"] .browse-chip {
+  background: var(--m-tile-bg);
+  box-shadow: inset 0 0 0 1px var(--m-tile-border);
+}
+[data-device="phone"] .archive-tile {
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  box-shadow: none;
+}
+[data-device="phone"] [data-slot="button"] {
+  box-shadow: none;
+  transition: transform 180ms var(--m-bounce), background-color 140ms ease, opacity 140ms ease;
+}
+[data-device="phone"] [data-slot="button"]:active:not(:disabled) {
+  transform: scale(0.95);
+}
+[data-device="phone"] [data-slot="input"] {
+  min-height: 44px;
+  border-radius: var(--et-r-control);
+  font-size: 16px;
+  background: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  border-color: var(--m-glass-border);
+}
+[data-device="phone"] [data-slot="toggle-group"] {
+  border-radius: var(--et-r-control);
+  padding: 3px;
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+}
+[data-device="phone"] [data-slot="toggle-group-item"] {
+  border: 0 !important;
+  border-radius: var(--et-r-sm) !important;
+  height: 34px;
+  padding-inline: 14px;
+}
+[data-device="phone"] [data-slot="toggle-group-item"][data-state="on"] {
+  background: color-mix(in oklab, var(--foreground) 16%, transparent);
+  color: var(--foreground);
+}
+[data-device="phone"] .browse-search,
+[data-device="phone"] [data-settings-mode="phone"] input[type="search"] {
+  border-radius: var(--et-r-control);
+  background: var(--m-glass-bg);
+  box-shadow: inset 0 0 0 1px var(--m-glass-border);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+}
+[data-device="phone"] .score-sheet {
+  border-radius: var(--et-r-sheet) var(--et-r-sheet) 0 0;
+  background: var(--background);
+  border-color: var(--et-hairline);
+  box-shadow: 0 -10px 36px rgb(0 0 0 / 0.32);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-device="phone"] .score-fold {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+  isolation: isolate;
+}
+[data-device="phone"] .score-fold::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -42px 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0,
+    var(--background) calc(100% - 38px),
+    color-mix(in oklab, var(--background) 86%, transparent) calc(100% - 24px),
+    color-mix(in oklab, var(--background) 38%, transparent) calc(100% - 10px),
+    transparent 100%
+  );
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 32px), transparent 100%);
+}
+[data-device="phone"] .score-fold[data-folded="true"]::before {
+  opacity: 1;
+}
+[data-device="phone"] .score-fold::after {
+  display: none;
+}
+/* Unified modern Inter display titles across all phone screens */
+[data-device="phone"] .score-serif,
+[data-device="phone"] .lib-title,
+[data-device="phone"] .lib-phone-title h1,
+[data-device="phone"] .browse-serif,
+[data-device="phone"] .stats-serif {
+  font-family: var(--font-sans);
+  font-weight: 620;
+  letter-spacing: -0.028em;
+  -webkit-text-stroke: 0;
+}
+
+/* Mobile Market App Store Detail top chrome: translucent over hero banner, smooth feathered dark scrim once folded */
+[data-device="phone"] .m-market-bar {
+  isolation: isolate;
+}
+[data-device="phone"] .m-market-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -40px 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--background) 94%, transparent) 0%,
+    color-mix(in oklab, var(--background) 84%, transparent) calc(100% - 48px),
+    color-mix(in oklab, var(--background) 42%, transparent) calc(100% - 22px),
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+  transition: opacity 260ms var(--m-liquid-snappy);
+}
+[data-device="phone"] .m-market-bar.is-folded::before {
+  opacity: 1;
+}
+[data-device="phone"] .m-market-detail .mk-gal {
+  margin: 0 -1rem;
+}
+[data-device="phone"] .m-market-detail .mk-gal-row {
+  padding: 2px 1rem 6px;
+  scroll-padding-inline: 1rem;
+  gap: 12px;
+}
+[data-device="phone"] .m-market-detail .mk-gal-card {
+  border-radius: var(--et-r-xl);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+}
+[data-device="phone"] .m-market-detail .mk-votes {
+  height: 36px;
+  border-radius: 999px;
+}
+[data-device="phone"] .m-market-detail .mk-votes button {
+  padding: 0 13px;
+  font-size: 13.5px;
+}
+[data-device="phone"] .m-market-detail .mk-comments {
+  margin-top: 14px;
+}
+[data-device="phone"] .m-market-detail .mk-comments h3 {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Open-canvas Settings visual system on phones: frameless top chrome, silky optical fade, crisp hairline rows */
+[data-settings-mode="phone"] .phone-settings-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -24px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    var(--background) 0%,
+    var(--background) 58%,
+    color-mix(in srgb, var(--background) 92%, transparent) 66%,
+    color-mix(in srgb, var(--background) 74%, transparent) 74%,
+    color-mix(in srgb, var(--background) 48%, transparent) 83%,
+    color-mix(in srgb, var(--background) 20%, transparent) 92%,
+    transparent 100%
+  );
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  transition: opacity 220ms ease;
+}
+[data-settings-mode="phone"] [data-profile-header] [data-banner-pill] {
+  background: rgb(16 18 24 / 0.44);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: none;
+  color: rgb(255 255 255 / 0.95);
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  opacity: 1;
+  translate: none;
+}
+[data-settings-mode="phone"] [data-profile-header] [data-profile-camera] {
+  opacity: 1;
+  scale: 1;
+}
+[data-settings-mode="phone"] [data-settings-heading] {
+  display: none;
+}
+[data-settings-mode="phone"] [data-settings-intro] {
+  margin-top: 0;
+  margin-bottom: 18px;
+  padding-inline: 2px !important;
+  max-width: none;
+  font-size: 14px;
+  line-height: 1.48;
+  text-wrap: wrap !important;
+}
+[data-device="phone"] [data-settings-mode="phone"] .phone-settings-search input {
+  height: 42px;
+  border-radius: var(--et-r-pill) !important;
+  background: var(--phone-wash);
+  border: 1px solid var(--phone-rule);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  padding-left: 42px;
+  font-size: 16px;
+}
+[data-settings-mode="phone"] .phone-settings-card,
+[data-settings-mode="phone"] .settings-card,
+[data-settings-mode="phone"] [data-ui="panel"].settings-card {
+  border-radius: var(--et-r-lg, 16px);
+  background: var(--card);
+  border: 0;
+  box-shadow: none;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  overflow: hidden;
+}
+[data-settings-mode="phone"] .phone-settings-row + .phone-settings-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--phone-rule, var(--et-hairline));
+}
+[data-settings-mode="phone"] .settings-block {
+  padding: 15px 16px;
+  border-radius: 0;
+}
+[data-settings-mode="phone"] .settings-block[role="radiogroup"] {
+  padding: 0;
+}
+[data-settings-mode="phone"] .settings-block[role="radiogroup"] > [role="radio"] {
+  padding: 14px 16px;
+  gap: 14px;
+}
+[data-settings-mode="phone"] .settings-block[role="radiogroup"] > [role="radio"]::before {
+  left: 16px;
+  right: 0;
+  background: var(--phone-rule, var(--et-hairline));
+}
+[data-settings-mode="phone"] .settings-block[role="radiogroup"] > [role="radio"] > span:first-child {
+  width: 21px;
+  height: 21px;
+  margin-top: 2px;
+}
+[data-settings-mode="phone"] .settings-block[role="radiogroup"] > [role="radio"][aria-checked="true"] > span:first-child {
+  --tw-ring-color: var(--primary);
+}
+[data-settings-mode="phone"] .settings-block[role="radiogroup"] > [role="radio"][aria-checked="true"] > span:first-child > span {
+  width: 10px;
+  height: 10px;
+  background: var(--primary);
+}
+[data-settings-mode="phone"] .settings-block[role="radiogroup"] > [role="radio"] > span:last-child > span:first-child {
+  font-size: 16px;
+  font-weight: 480;
+}
+[data-settings-mode="phone"] .settings-block[role="radiogroup"] > [role="radio"] > span:last-child > span:last-child {
+  font-size: 13.5px;
+  line-height: 1.46;
+  margin-top: 3px;
+}
+[data-settings-mode="phone"] .settings-block + .settings-block::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--phone-rule, var(--et-hairline));
+}
+[data-settings-mode="phone"] h3 {
+  padding-left: 14px !important;
+  padding-right: 14px !important;
+  margin-bottom: 9px;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: color-mix(in oklab, var(--foreground) 64%, transparent);
+}
+[data-settings-mode="phone"] [data-settings-note],
+[data-settings-mode="phone"] .settings-card + div {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  text-wrap: wrap !important;
+}
+[data-settings-mode="phone"] [data-settings-title] {
+  font-size: 16px;
+  font-weight: 480;
+  letter-spacing: -0.01em;
+}
+[data-settings-mode="phone"] [data-settings-title] + div,
+[data-settings-mode="phone"] .settings-block p {
+  font-size: 13.5px;
+  line-height: 1.46;
+  margin-top: 3px;
+  text-wrap: wrap !important;
+}
+/* Native iOS 26 pill switches across every Settings subpage */
+[data-settings-mode="phone"] button[role="switch"] {
+  width: 50px !important;
+  height: 30px !important;
+  min-width: 50px;
+  border-radius: 9999px !important;
+  border: 0 !important;
+  padding: 2px;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+[data-settings-mode="phone"] button[role="switch"][data-state="unchecked"] {
+  background: color-mix(in oklab, var(--foreground) 18%, transparent) !important;
+}
+[data-settings-mode="phone"] button[role="switch"][data-state="checked"] {
+  background: var(--primary) !important;
+}
+[data-settings-mode="phone"] button[role="switch"] > span {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 9999px !important;
+  background: #ffffff;
+  translate: none !important;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.28) !important;
+  transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), background-color 180ms ease !important;
+}
+[data-settings-mode="phone"] button[role="switch"][data-state="checked"] > span {
+  transform: translateX(20px) !important;
+  background: var(--primary-foreground) !important;
+}
+[data-settings-mode="phone"] button[role="switch"][data-state="unchecked"] > span {
+  background: #ffffff !important;
+  transform: translateX(0) !important;
+}
+/* Settings segmented controls */
+[data-device="phone"] [data-settings-mode="phone"] [data-slot="toggle-group"] {
+  border-radius: var(--et-r-control);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  padding: 3px;
+  gap: 2px;
+}
+[data-device="phone"] [data-settings-mode="phone"] [data-slot="toggle-group-item"] {
+  border-radius: var(--et-r-sm) !important;
+  border: 0 !important;
+  height: 32px;
+  padding-inline: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+[data-settings-mode="phone"] [data-slot="toggle-group-item"][data-state="on"] {
+  background: color-mix(in oklab, var(--foreground) 16%, transparent) !important;
+  color: var(--foreground) !important;
+  font-weight: 600;
+}
+[data-device="phone"] [data-settings-mode="phone"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="search"]),
+[data-device="phone"] [data-settings-mode="phone"] textarea {
+  border-radius: var(--et-r-control);
+  font-size: 16px;
+}
+
+/* Premium diagonal specular shimmer (pure GPU translate3d) & smooth springy element reveal for ALL mobile loading states */
+@keyframes m-shimmer-sweep {
+  0% { transform: translate3d(-100%, 0, 0); }
+  100% { transform: translate3d(100%, 0, 0); }
+}
+@keyframes m-reveal-in {
+  0% { opacity: 0; transform: translate3d(0, 7px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.m-shimmer,
+[data-device="phone"] [data-slot="skeleton"] {
+  position: relative;
+  overflow: hidden;
+  background-color: color-mix(in oklab, var(--foreground) 7%, var(--background)) !important;
+  background-image: none !important;
+  animation: none !important;
+}
+[data-theme="contrast"] .m-shimmer,
+[data-theme="contrast"] [data-device="phone"] [data-slot="skeleton"],
+[data-theme="contrast"][data-device="phone"] [data-slot="skeleton"] {
+  background-color: color-mix(in oklab, var(--foreground) 12%, var(--background)) !important;
+}
+.m-shimmer::after,
+[data-device="phone"] [data-slot="skeleton"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 24%,
+    color-mix(in oklab, var(--foreground) 10%, transparent) 50%,
+    transparent 76%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: m-shimmer-sweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+[data-theme="contrast"] .m-shimmer::after,
+[data-theme="contrast"] [data-device="phone"] [data-slot="skeleton"]::after,
+[data-theme="contrast"][data-device="phone"] [data-slot="skeleton"]::after {
+  background: linear-gradient(
+    105deg,
+    transparent 24%,
+    color-mix(in oklab, var(--foreground) 18%, transparent) 50%,
+    transparent 76%
+  );
+}
+.m-shimmer::after {
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    color-mix(in srgb, var(--foreground) 6%, transparent) 50%,
+    transparent 80%
+  );
+  animation-duration: 2.1s;
+}
+.m-reveal,
+[data-device="phone"] [data-loaded-fade],
+[data-device="phone"] [data-rows-fade] {
+  animation: m-reveal-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+[data-device="phone"] [data-sonner-toast] {
+  min-height: 44px !important;
+  padding: 9px 40px 9px 16px !important;
+  gap: 10px !important;
+  border-radius: var(--et-r-pill) !important;
+  background: var(--popover) !important;
+  border: 1px solid var(--phone-border, var(--border)) !important;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.34), inset 0 0.5px 0 var(--phone-shine, rgb(255 255 255 / 0.08)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  font-size: 13.5px !important;
+  font-weight: 520 !important;
+  letter-spacing: -0.012em !important;
+  max-width: min(92vw, 356px) !important;
+}
+[data-device="phone"] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  right: 9px !important;
+}
+html[data-device="phone"]:not(.dark) [data-sonner-toast] {
+  box-shadow: 0 10px 26px rgb(15 18 20 / 0.12), 0 1px 3px rgb(15 18 20 / 0.06) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-device="phone"] .m-stage,
+  .m-drawer,
+  .m-drawer-item,
+  .m-glass-btn,
+  .m-hub-tile,
+  .m-composer,
+  .m-composer-tray,
+  .m-composer-tray > .m-composer-tray-inner,
+  .m-effort-fill,
+  .m-effort-thumb-track,
+  .m-seg-thumb,
+  .m-screen-in,
+  .m-screen-zoom,
+  .m-nav-push,
+  .m-nav-pop,
+  .m-tab-in,
+  .m-scrim-in,
+  .m-glass-sheet-in,
+  .m-glass-pop-in,
+  .m-tile-in,
+  .m-shimmer,
+  .m-shimmer::after,
+  .m-reveal,
+  [data-device="phone"] [data-slot="skeleton"],
+  [data-device="phone"] [data-slot="skeleton"]::after,
+  [data-device="phone"] [data-loaded-fade],
+  [data-device="phone"] [data-rows-fade],
+  .m-phone-dialog {
+    transition: none !important;
+    animation: none !important;
+    filter: none !important;
+  }
+}
+
 
 /* Home follows the available Notebook pane, including splits and the Ask panel. */
 .home-root {
@@ -6692,6 +8636,20 @@ html[data-reduce-motion="on"] .home-root .home-face::after { transition: none; t
   object-fit: contain;
   filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.22));
 }
+.home-cover-item .home-cover.is-market-art {
+  overflow: hidden;
+  background: #0c0d0f;
+  border: 1px solid var(--et-hairline);
+}
+.home-cover-item .home-cover.is-market-art img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: 66% center;
+  filter: none;
+  display: block;
+}
 .home-cover-item:hover .home-cover {
   transform: translateY(-2px);
 }
@@ -6722,6 +8680,1457 @@ html[data-reduce-motion="on"] .home-root .home-face::after { transition: none; t
 }
 @media (max-width: 520px) {
   .home-shelf-3 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ─────────── iOS 26 Split Floating Liquid Glass Dock & Mobile Home v2 ─────────── */
+html[data-device="phone"] {
+  --m-dock-active-bg: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --m-dock-active-ink: color-mix(in oklab, var(--primary) 52%, var(--foreground));
+}
+html.dark[data-device="phone"] {
+  --m-dock-active-bg: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --m-dock-active-ink: var(--primary);
+}
+
+.m-dock-scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(env(safe-area-inset-bottom) + 114px);
+  background: linear-gradient(
+    to top,
+    var(--background) 0%,
+    var(--background) 48%,
+    color-mix(in oklab, var(--background) 96%, transparent) 72%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 20;
+}
+
+.m-dock-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 30;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.m-dock-glass {
+  pointer-events: auto;
+  background: color-mix(in oklab, var(--card) 89%, transparent);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.06),
+    0 12px 28px -6px rgb(0 0 0 / 0.14),
+    inset 0 1px 0 rgb(255 255 255 / 0.88),
+    inset 0 -0.5px 0 rgb(0 0 0 / 0.05);
+}
+html.dark .m-dock-glass {
+  background: color-mix(in oklab, var(--card) 86%, var(--background) 10%);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  box-shadow:
+    0 2px 8px rgb(0 0 0 / 0.36),
+    0 14px 32px -6px rgb(0 0 0 / 0.58),
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -0.5px 0 rgb(0 0 0 / 0.35);
+}
+
+:where([data-device="phone"]) .m-dock-pill {
+  flex: 1;
+  min-width: 0;
+  height: 58px;
+  border-radius: var(--et-r-lg);
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative;
+}
+
+:where([data-device="phone"]) .m-dock-slider {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 4);
+  border-radius: var(--et-r-md);
+  background: var(--m-dock-active-bg);
+  transition: transform 340ms var(--et-liquid-spring);
+  pointer-events: none;
+  will-change: transform;
+}
+
+:where([data-device="phone"]) .m-dock-tab {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--muted-foreground);
+  min-width: 0;
+  padding: 0 2px;
+  border-radius: var(--et-r-md);
+  transition: color 180ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.m-dock-tab.is-active,
+.m-dock-tab[aria-current="page"] {
+  color: var(--m-dock-active-ink);
+}
+.m-dock-tab:focus-visible,
+.m-ask-orb:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.m-dock-lbl {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.m-ask-orb {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--m-dock-active-ink);
+  transition: transform 110ms var(--et-liquid-quick);
+  -webkit-tap-highlight-color: transparent;
+}
+.m-ask-orb:active {
+  transform: scale(0.92);
+}
+
+.m-ask-lbl {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .m-dock-wrap {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .m-dock-pill {
+    height: 56px;
+  }
+  .m-dock-tab {
+    gap: 2.5px;
+  }
+  .m-ask-orb {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (min-width: 420px) {
+  .m-dock-wrap {
+    padding: 0 16px;
+    gap: 12px;
+  }
+  .m-dock-pill {
+    padding: 4px 5px;
+  }
+  .m-dock-slider {
+    left: 5px;
+    width: calc((100% - 10px) / 4);
+  }
+  .m-dock-lbl {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .m-dock-glass,
+  .m-glass-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--popover) !important;
+    border-color: color-mix(in oklab, var(--foreground) 18%, transparent) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-dock-slider,
+  .m-ask-orb,
+  .m-dock-tab {
+    transition: none !important;
+  }
+}
+
+
+/* PhoneHome v2 isolated tokens & rules (scoped strictly under .home-phone-root so desktop Home stays independent). */
+.home-phone-root {
+  --home-sheet-bg: #ffffff;
+  --home-sheet-fg: var(--foreground);
+  --home-sheet-muted: color-mix(in oklab, var(--foreground) 64%, var(--background));
+  --home-sheet-line: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --home-sheet-shadow: 0 1px 2px rgb(40 30 20 / 0.08), 0 14px 30px -16px rgb(40 30 20 / 0.28);
+  --home-dot-grid: color-mix(in oklab, var(--foreground) 17%, transparent);
+  --home-sketch: color-mix(in oklab, var(--foreground) 58%, transparent);
+  --home-cover-mix: 19%;
+  --home-ribbon-bg: var(--card);
+  --home-ribbon-shadow: 0 1px 2px rgb(40 30 20 / 0.05);
+  --home-track: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --home-kbd-bg: color-mix(in oklab, var(--foreground) 5.5%, transparent);
+}
+html.dark .home-phone-root {
+  --home-sheet-bg: color-mix(in oklab, var(--card) 92%, var(--foreground) 4%);
+  --home-sheet-fg: var(--foreground);
+  --home-sheet-muted: color-mix(in oklab, var(--foreground) 65%, var(--background));
+  --home-sheet-line: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --home-sheet-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 16px 32px -18px rgb(0 0 0 / 0.9);
+  --home-dot-grid: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --home-sketch: color-mix(in oklab, var(--foreground) 62%, transparent);
+  --home-cover-mix: 15%;
+  --home-ribbon-bg: var(--card);
+  --home-ribbon-shadow: none;
+  --home-track: color-mix(in oklab, var(--foreground) 11%, transparent);
+  --home-kbd-bg: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+.home-phone-root .home-label {
+  min-height: auto;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-label h2 {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  color: inherit;
+}
+
+.home-phone-root .home-kicker {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  line-height: 1.3;
+}
+.home-phone-root .home-h1 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  margin-top: 2px;
+}
+.home-phone-root .home-sub {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+.home-phone-root .home-search-btn {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.home-phone-root .home-search-btn:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.home-phone-root .home-ghost-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.home-phone-root .home-ghost-ic:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.home-phone-root .home-kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--home-kbd-bg);
+  color: var(--muted-foreground);
+  border: 1px solid var(--et-hairline);
+}
+.home-phone-root .home-label {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  margin-bottom: 14px;
+}
+.home-phone-root .home-label h2 {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  margin: 0;
+  line-height: inherit;
+}
+.home-phone-root .home-lnk {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  transition: color 140ms ease;
+}
+.home-phone-root .home-lnk:hover {
+  color: var(--foreground);
+}
+
+.home-phone-root .home-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+  column-gap: clamp(32px, 5cqi, 80px);
+  row-gap: 44px;
+  align-items: start;
+}
+.home-phone-root .home-gap-hero { margin-top: 44px; }
+.home-phone-root .home-gap-sec { margin-top: 52px; }
+.home-phone-root .home-gap-mid { margin-top: 36px; }
+
+.home-phone-root .home-num-line {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-top: 10px;
+}
+.home-phone-root .home-big-num {
+  font-size: 84px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 0.92;
+}
+.home-phone-root .home-num-unit {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--foreground);
+  letter-spacing: -0.01em;
+}
+.home-phone-root .home-num-unit span {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.home-phone-root .home-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  margin-top: 20px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-breakdown b {
+  color: var(--foreground);
+  font-weight: 600;
+  margin: 0 4px 0 7px;
+  font-variant-numeric: tabular-nums;
+}
+.home-phone-root .home-bk {
+  display: inline-flex;
+  align-items: center;
+}
+.home-phone-root .home-rule-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+.home-phone-root .home-rule {
+  height: 2px;
+  background: var(--home-track);
+  position: relative;
+}
+.home-phone-root .home-rule i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--primary);
+}
+.home-phone-root .home-rule-cap {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.home-phone-root .home-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 28px;
+}
+.home-phone-root .home-acts-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 16px 0 0 -10px;
+}
+.home-phone-root .home-acts-col .home-tact {
+  height: 40px;
+}
+.home-phone-root .home-acts-row2 {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0 -10px;
+}
+.home-phone-root .home-cta {
+  height: 46px;
+  padding: 0 18px 0 20px;
+  border-radius: var(--et-r-md);
+  margin-right: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 14.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  transition: transform 110ms var(--et-liquid-quick), filter 140ms ease;
+}
+.home-phone-root .home-cta:hover { filter: brightness(1.06); }
+.home-phone-root .home-cta:active { transform: scale(0.98); }
+.home-phone-root .home-cta:disabled { opacity: 0.6; pointer-events: none; }
+.home-phone-root .home-cta .home-kbd {
+  background: rgb(0 0 0 / 0.14);
+  color: inherit;
+  border-color: rgb(0 0 0 / 0.16);
+}
+.home-phone-root html:not(.dark) .home-cta .home-kbd {
+  background: rgb(0 0 0 / 0.16);
+  border-color: rgb(255 255 255 / 0.22);
+}
+.home-phone-root .home-tact {
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.home-phone-root .home-tact:hover,
+.home-phone-root .home-tact:active,
+.home-phone-root .home-tact:focus-visible {
+  color: var(--foreground);
+  background: transparent;
+  border-color: transparent;
+  outline: none;
+}
+.home-phone-root .home-hero-h {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.032em;
+  line-height: 1.12;
+}
+.home-phone-root .home-hero-h .home-soft {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.home-phone-root .home-hero-body {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  margin-top: 14px;
+  max-width: 34em;
+}
+.home-phone-root .home-emblem {
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--foreground) 18%, transparent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Open hairline deck list */
+.home-phone-root .home-olist { list-style: none; }
+.home-phone-root .home-orow {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  width: 100%;
+  text-align: left;
+  border-radius: 0;
+}
+.home-phone-root .home-olist > li + li .home-orow {
+  border-top: 1px solid var(--et-hairline);
+}
+.home-phone-root .home-orow-t {
+  font-size: 14.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-phone-root .home-orow-n {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-orow:hover .home-orow-t {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+.home-phone-root .home-ofoot {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 14px;
+  line-height: 1.5;
+}
+
+/* Notebook pair: physical paper sheet + edgeless dot-grid canvas sketch */
+.home-phone-root .home-nb-pair {
+  display: flex;
+  align-items: flex-start;
+  gap: 36px;
+}
+.home-phone-root .home-obj {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
+  max-width: 100%;
+}
+.home-phone-root .home-obj-t {
+  font-size: 14px;
+  font-weight: 500;
+  margin-top: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-phone-root .home-obj-s {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-phone-root .home-obj:hover .home-obj-t {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+.home-phone-root .home-sheet {
+  position: relative;
+  display: block;
+  border-radius: 4px;
+  background: var(--home-sheet-bg);
+  color: var(--home-sheet-fg);
+  box-shadow: var(--home-sheet-shadow);
+  overflow: hidden;
+  padding: 16px 16px 0;
+  transition: transform 200ms var(--et-liquid-spring);
+}
+.home-phone-root .home-sheet::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 42px;
+  background: linear-gradient(to top, var(--home-sheet-bg), transparent);
+}
+.home-phone-root .home-sheet-pdf::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  background: linear-gradient(225deg, var(--background) 50%, color-mix(in oklab, var(--foreground) 12%, var(--home-sheet-bg)) 50%);
+}
+.home-phone-root .home-sheet-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--home-sheet-muted);
+  border: 1px solid var(--home-sheet-line);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.home-phone-root .home-obj:hover .home-sheet {
+  transform: translateY(-2px) rotate(-0.4deg);
+}
+.home-phone-root .home-sheet-h {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.home-phone-root .home-sheet-p {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--home-sheet-muted);
+  margin-top: 7px;
+}
+.home-phone-root .home-sheet-m {
+  display: block;
+  font-family: "Times New Roman", "Latin Modern Roman", Georgia, serif;
+  font-style: italic;
+  font-size: 14px;
+  text-align: center;
+  margin: 10px 0 6px;
+  color: var(--home-sheet-fg);
+}
+.home-phone-root .home-sheet-lines {
+  display: block;
+}
+.home-phone-root .home-sheet-lines i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--home-sheet-line);
+  margin-top: 7px;
+}
+.home-phone-root .home-sketch {
+  position: relative;
+  border-radius: 6px;
+  background-image: radial-gradient(var(--home-dot-grid) 1px, transparent 1.2px);
+  background-size: 12px 12px;
+  background-position: 6px 6px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 52%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 52%, transparent 100%);
+  display: grid;
+  place-items: center;
+  color: var(--home-sketch);
+  transition: transform 200ms var(--et-liquid-spring);
+}
+.home-phone-root .home-obj:hover .home-sketch {
+  transform: translateY(-2px);
+}
+
+/* Upcoming calendar timeline */
+.home-phone-root .home-tl { list-style: none; }
+.home-phone-root .home-tl-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 0;
+  min-height: 62px;
+  width: 100%;
+  text-align: left;
+}
+.home-phone-root .home-tl > li + li .home-tl-row {
+  border-top: 1px solid var(--et-hairline);
+}
+.home-phone-root .home-tl-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+}
+.home-phone-root .home-tl-wd {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-tl-day {
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin-top: 3px;
+}
+.home-phone-root .home-tl-t {
+  font-size: 14.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.home-phone-root .home-tl-t span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-phone-root .home-tl-s {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.home-phone-root .home-tl-a {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+  white-space: nowrap;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+.home-phone-root .home-tl-src {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.home-phone-root .home-warn-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--warning);
+  flex-shrink: 0;
+}
+
+/* Ask whisper quote */
+.home-phone-root .home-whisper {
+  display: block;
+  text-align: left;
+  width: 100%;
+}
+.home-phone-root .home-whisper-k {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-whisper-q {
+  display: block;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.5;
+  color: color-mix(in oklab, var(--foreground) 84%, var(--background));
+  margin-top: 10px;
+  letter-spacing: -0.005em;
+  transition: color 140ms ease;
+}
+.home-phone-root .home-whisper-m {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 8px;
+}
+.home-phone-root .home-whisper:hover .home-whisper-q {
+  color: var(--foreground);
+}
+
+/* Settings-style open hairline pathway / pillar rows */
+.home-phone-root .home-paths {
+  list-style: none;
+  border-top: 1px solid var(--et-hairline);
+  border-bottom: 1px solid var(--et-hairline);
+}
+.home-phone-root .home-path {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 10px 2px;
+  width: 100%;
+  text-align: left;
+}
+.home-phone-root .home-paths > li + li .home-path {
+  border-top: 1px solid var(--et-hairline);
+}
+.home-phone-root .home-path-ic {
+  color: var(--muted-foreground);
+  display: grid;
+  place-items: center;
+  transition: color 140ms ease;
+}
+.home-phone-root .home-path-t {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.home-phone-root .home-path-d {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.home-phone-root .home-path-ch {
+  color: var(--muted-foreground);
+  transition: transform 160ms var(--et-liquid-quick), color 140ms ease;
+}
+.home-phone-root .home-path:hover .home-path-ch {
+  transform: translateX(3px);
+  color: var(--foreground);
+}
+.home-phone-root .home-path:hover .home-path-ic {
+  color: var(--foreground);
+}
+
+/* Day-0 Showcase ribbon (the ONE tactile filled surface on Day 0) */
+.home-phone-root .home-ribbon {
+  display: flex;
+  align-items: stretch;
+  background: var(--home-ribbon-bg);
+  border-radius: 20px;
+  box-shadow: var(--home-ribbon-shadow);
+  padding: 6px;
+}
+.home-phone-root .home-rb-cell {
+  flex: 1;
+  min-width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 4px 13px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.home-phone-root .home-rb-cell:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.home-phone-root .home-rb-more b {
+  display: block;
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--foreground);
+  letter-spacing: -0.02em;
+  margin-bottom: 2px;
+}
+
+/* Free Market borderless cover shelf */
+.home-phone-root .home-shelf {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+}
+.home-phone-root .home-shelf-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.home-phone-root .home-cover-item {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
+}
+.home-phone-root .home-cover-item .home-cover {
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--tint) var(--home-cover-mix), var(--background));
+  display: grid;
+  place-items: center;
+  transition: transform 200ms var(--et-liquid-spring);
+}
+.home-phone-root .home-cover-item .home-cover img {
+  width: 42%;
+  height: auto;
+  max-height: 72%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.22));
+}
+.home-phone-root .home-cover-item .home-cover.is-market-art {
+  overflow: hidden;
+  background: #0c0d0f;
+  border: 1px solid var(--et-hairline);
+}
+.home-cover-item .home-cover.is-market-art img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: 66% center;
+  filter: none;
+  display: block;
+}
+.home-cover-item:hover .home-cover {
+  transform: translateY(-2px);
+}
+.home-phone-root .home-cover-t {
+  font-size: 14px;
+  font-weight: 500;
+  margin-top: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-phone-root .home-cover-s {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-phone-root .home-cover-s b {
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.home-phone-root .home-quiet-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-quiet-footer button {
+  color: var(--muted-foreground);
+  font-weight: 500;
+  min-height: 32px;
+  transition: color 140ms ease;
+}
+.home-phone-root .home-quiet-footer button:hover {
+  color: var(--foreground);
+}
+.home-phone-root .home-quiet-footer .home-sep {
+  opacity: 0.6;
+}
+
+@container pane (max-width: 860px) {
+
+  .home-phone-root .home-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-phone-root .home-scroll {
+    padding: 32px 28px 64px;
+  }
+  .home-phone-root .home-shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .home-phone-root .home-ribbon {
+    flex-wrap: wrap;
+  }
+
+}
+@container pane (max-width: 520px) {
+
+  .home-phone-root .home-scroll {
+    padding: 24px 16px 56px;
+  }
+  .home-phone-root .home-nb-pair {
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+  .home-phone-root .home-shelf-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+@media (prefers-reduced-motion: reduce) {
+
+  .home-phone-root * { transition: none !important; }
+  .home-phone-root .home-fan .home-face { transform: none !important; }
+
+}
+
+/* ─────────── iOS 26 Split Floating Liquid Glass Dock & Mobile Home v2 ─────────── */
+.home-phone-root html[data-device="phone"] {
+  --m-dock-active-bg: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --m-dock-active-ink: color-mix(in oklab, var(--primary) 52%, var(--foreground));
+}
+html.dark[data-device="phone"] {
+  --m-dock-active-bg: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --m-dock-active-ink: var(--primary);
+}
+
+.home-phone-root .m-dock-scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(env(safe-area-inset-bottom) + 114px);
+  background: linear-gradient(
+    to top,
+    var(--background) 0%,
+    var(--background) 48%,
+    color-mix(in oklab, var(--background) 96%, transparent) 72%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 20;
+}
+
+.home-phone-root .m-dock-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 30;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.home-phone-root .m-dock-glass {
+  pointer-events: auto;
+  background: color-mix(in oklab, var(--card) 89%, transparent);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.06),
+    0 12px 28px -6px rgb(0 0 0 / 0.14),
+    inset 0 1px 0 rgb(255 255 255 / 0.88),
+    inset 0 -0.5px 0 rgb(0 0 0 / 0.05);
+}
+html.dark .home-phone-root .m-dock-glass {
+  background: color-mix(in oklab, var(--card) 86%, var(--background) 10%);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  box-shadow:
+    0 2px 8px rgb(0 0 0 / 0.36),
+    0 14px 32px -6px rgb(0 0 0 / 0.58),
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -0.5px 0 rgb(0 0 0 / 0.35);
+}
+
+.home-phone-root .m-dock-pill {
+  flex: 1;
+  min-width: 0;
+  height: 58px;
+  border-radius: var(--et-r-lg);
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative;
+}
+
+.home-phone-root .m-dock-slider {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 4);
+  border-radius: var(--et-r-md);
+  background: var(--m-dock-active-bg);
+  transition: transform 340ms var(--et-liquid-spring);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.home-phone-root .m-dock-tab {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--muted-foreground);
+  min-width: 0;
+  padding: 0 2px;
+  border-radius: var(--et-r-md);
+  transition: color 180ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.home-phone-root .m-dock-tab.is-active, .home-phone-root .m-dock-tab[aria-current="page"] {
+  color: var(--m-dock-active-ink);
+}
+.home-phone-root .m-dock-tab:focus-visible, .home-phone-root .m-ask-orb:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.home-phone-root .m-dock-lbl {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.home-phone-root .m-ask-orb {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--m-dock-active-ink);
+  transition: transform 110ms var(--et-liquid-quick);
+  -webkit-tap-highlight-color: transparent;
+}
+.home-phone-root .m-ask-orb:active {
+  transform: scale(0.92);
+}
+
+.home-phone-root .m-ask-lbl {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+
+  .home-phone-root .m-dock-wrap {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .home-phone-root .m-dock-pill {
+    height: 56px;
+  }
+  .home-phone-root .m-dock-tab {
+    gap: 2.5px;
+  }
+  .home-phone-root .m-ask-orb {
+    width: 56px;
+    height: 56px;
+  }
+
+}
+
+@media (min-width: 420px) {
+
+  .home-phone-root .m-dock-wrap {
+    padding: 0 16px;
+    gap: 12px;
+  }
+  .home-phone-root .m-dock-pill {
+    padding: 4px 5px;
+  }
+  .home-phone-root .m-dock-slider {
+    left: 5px;
+    width: calc((100% - 10px) / 4);
+  }
+  .home-phone-root .m-dock-lbl {
+    font-size: 11px;
+  }
+
+}
+
+@media (prefers-reduced-transparency: reduce) {
+
+  .home-phone-root .m-dock-glass, .home-phone-root .m-glass-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--popover) !important;
+    border-color: color-mix(in oklab, var(--foreground) 18%, transparent) !important;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .home-phone-root .m-dock-slider, .home-phone-root .m-ask-orb, .home-phone-root .m-dock-tab {
+    transition: none !important;
+  }
+
+}
+
+
+
+/* ─────────── Mobile Home v2 Open Canvas ─────────── */
+.home-phone-root {
+  container-type: normal;
+}
+.home-p-pad {
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.home-p-h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin-top: 3px;
+}
+.home-p-blank-head {
+  margin-top: 8px;
+}
+.home-p-blank-h {
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-p-hero {
+  margin-top: 28px;
+}
+.home-p-big {
+  font-size: 62px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 0.92;
+}
+.home-p-hero .home-num-unit {
+  font-size: 18px;
+}
+.home-p-hero .home-breakdown {
+  font-size: 13.5px;
+  gap: 6px 14px;
+  margin-top: 14px;
+}
+.home-p-hero .home-breakdown b {
+  margin: 0 3px 0 6px;
+}
+.home-p-hero .home-rule-line {
+  margin-top: 14px;
+  gap: 12px;
+}
+:where([data-device="phone"]) .home-p-cta {
+  margin-top: 22px;
+  width: 100%;
+  height: 50px;
+  border-radius: var(--et-r-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 15.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  transition: transform 110ms var(--et-liquid-quick), filter 140ms ease;
+}
+.home-p-cta:active {
+  transform: scale(0.985);
+}
+.home-p-cta:disabled {
+  opacity: 0.6;
+}
+.home-p-acts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 4px;
+}
+.home-p-acts .home-tact {
+  justify-content: center;
+  min-height: 44px;
+  font-size: 14px;
+  color: color-mix(in oklab, var(--foreground) 84%, transparent);
+  padding: 0 4px;
+}
+.home-p-acts .home-tact svg {
+  color: var(--muted-foreground);
+}
+.home-p-acts-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.home-p-acts-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 12px 0 0 -10px;
+}
+.home-p-acts-col .home-tact {
+  min-height: 44px;
+  font-size: 14.5px;
+  color: color-mix(in oklab, var(--foreground) 86%, transparent);
+}
+.home-p-sec {
+  margin-top: 34px;
+}
+.home-p-label {
+  padding-left: 20px;
+  padding-right: 20px;
+  margin-bottom: 12px;
+}
+.home-p-label .home-lnk {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: flex-end;
+  margin: -14px 0;
+}
+.home-p-olist {
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.home-p-olist .home-orow {
+  min-height: 48px;
+}
+.home-p-olist .home-ofoot {
+  margin-top: 10px;
+}
+.home-p-nb {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding: 0 20px;
+}
+.home-p-nb .home-sheet {
+  padding: 12px 12px 0;
+}
+.home-p-nb .home-obj-t {
+  margin-top: 10px;
+  white-space: normal;
+  line-height: 1.28;
+}
+.home-p-whisper {
+  padding: 0 20px;
+  margin-top: 48px;
+}
+.home-p-whisper .home-whisper-q {
+  font-size: 15.5px;
+}
+.home-p-tl {
+  padding: 0 20px;
+}
+.home-p-tl .home-tl-row {
+  grid-template-columns: 42px minmax(0, 1fr) 16px;
+  gap: 14px;
+  min-height: 64px;
+}
+.home-p-paths {
+  padding: 0 20px;
+}
+.home-p-paths .home-path {
+  min-height: 52px;
+}
+.home-p-paths .home-path:has(.home-path-d) {
+  min-height: 70px;
+}
+.home-p-shelf {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  padding: 0 20px 4px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  scroll-padding: 0 20px;
+}
+.home-p-shelf::-webkit-scrollbar {
+  display: none;
+}
+.home-p-shelf .home-cover-item {
+  width: 152px;
+  flex-shrink: 0;
+  scroll-snap-align: start;
+}
+.home-p-shelf .home-cover-t {
+  white-space: normal;
+  line-height: 1.3;
+}
+.home-p-hero-h {
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.home-p-hero-b {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  margin-top: 10px;
+}
+.home-p-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  width: 100%;
+}
+.home-p-footer {
+  padding: 36px 20px 0;
+}
+.home-p-footer button {
+  min-height: 44px;
+}
+
+@media (max-width: 380px) {
+  .home-p-h1 {
+    font-size: 25px;
+  }
+  .home-p-hero {
+    margin-top: 22px;
+  }
+  .home-p-big {
+    font-size: 56px;
+  }
+  .home-p-cta {
+    margin-top: 18px;
+    height: 48px;
+  }
+  .home-p-sec {
+    margin-top: 28px;
+  }
+  .home-p-whisper {
+    margin-top: 52px;
+  }
+  .home-p-hero-h {
+    font-size: 23px;
+  }
+  .home-p-shelf .home-cover-item {
+    width: 146px;
+  }
 }
 
 /* Explicit Reduce motion preference (Settings → Appearance → Reduce motion: On) and OS reduced-motion. */

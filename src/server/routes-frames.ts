@@ -58,7 +58,12 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
   app.get("/frame/:type", (c) => {
     const def = etude.type(c.req.param("type"));
     const base = publicBase(c, opts.allowHosts);
-    return c.body(cardFrame(def, base, frameAssets(def.id)), 200, FRAME_HEADERS);
+    // `?v=` carries def.updated (which moves on template or asset edits); versioned URLs are immutable.
+    const versioned = !!def.updated && c.req.query("v") === def.updated;
+    return c.body(cardFrame(def, base, frameAssets(def.id)), 200, {
+      ...FRAME_HEADERS,
+      "Cache-Control": versioned ? "private, max-age=31536000, immutable" : "no-cache",
+    });
   });
   app.get("/frame-home/:name", (c) => {
     let deckName: string;
@@ -184,7 +189,7 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
   app.get("/runtime/:file", (c) => {
     const f = c.req.param("file");
     if (!/^[\w.-]+$/.test(f)) return c.text("not found", 404);
-    return sendFile(c, join(ROOT, "runtime", f), { cors: true });
+    return sendFile(c, join(ROOT, "runtime", f), { cors: true, etag: true });
   });
   // A type's asset files. `?h=` is the content hash `etude.asset()` puts in the URL: when it matches,
   // the file can be cached for good, and a changed asset gets a new URL.

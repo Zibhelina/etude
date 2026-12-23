@@ -1,19 +1,28 @@
 // Inside the Android and iOS apps (Capacitor): the system back button, the status bar, the
 // keyboard and deep links. In a plain browser none of this runs.
 import { App } from "@capacitor/app";
-import { Keyboard } from "@capacitor/keyboard";
+import { Keyboard, KeyboardStyle } from "@capacitor/keyboard";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { registerPlugin } from "@capacitor/core";
-import { fieldInView } from "./field-in-view.ts";
+import { fieldInView, updateKeyboardLift } from "./field-in-view.ts";
 
 const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } }).Capacitor;
 export const native = !!cap?.isNativePlatform?.();
 
-// The store plugin for Etude Sync, handed to web/src/lib/storekit.ts: StoreKit 2 on iOS
-// (ios/App/App/EtudeStorePlugin.swift), Play Billing on Android (EtudeStorePlugin.kt), same name and
-// shape. Set when this module loads, before the web app starts.
-if (native && ["ios", "android"].includes(cap?.getPlatform?.() ?? "")) (globalThis as { __etudeStoreKit?: unknown }).__etudeStoreKit = registerPlugin("EtudeStore");
+type NativeHapticsPlugin = {
+  trigger?(opts: { kind: string }): Promise<void>;
+  setBackgroundColor?(opts: { color: string }): Promise<void>;
+};
+
+let hapticsPlugin: NativeHapticsPlugin | null = null;
+// The store & haptics plugins for the native shell: StoreKit 2 (EtudeStore) and Taptic Engine
+// haptics + native chrome backing (EtudeHaptics). Set when this module loads, before the web app starts.
+if (native && ["ios", "android"].includes(cap?.getPlatform?.() ?? "")) {
+  (globalThis as { __etudeStoreKit?: unknown }).__etudeStoreKit = registerPlugin("EtudeStore");
+  hapticsPlugin = registerPlugin<NativeHapticsPlugin>("EtudeHaptics");
+  (globalThis as { __etudeHaptics?: unknown }).__etudeHaptics = hapticsPlugin;
+}
 
 /** etude://study?deck=X and https://etude.study/app/study?deck=X both open /study?deck=X. */
 export function routeOf(url: string): string | null {
@@ -44,10 +53,17 @@ function go(path: string) {
   dispatchEvent(new PopStateEvent("popstate"));
 }
 
-/** The theme the page picked (its --background), for the status bar icons. */
+/** Sync status bar icons, keyboard appearance, and native iOS window/WKWebView backing to the active Etude theme. */
 function syncStatusBar() {
   const dark = document.documentElement.classList.contains("dark");
   StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {});
+  if (cap?.getPlatform?.() === "ios") {
+    Keyboard.setStyle({ style: dark ? KeyboardStyle.Dark : KeyboardStyle.Light }).catch(() => {});
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content?.trim();
+    const fallback = dark ? "#121213" : "#ffffff";
+    const color = meta && /^#[0-9a-f]{6}$/i.test(meta) ? meta : fallback;
+    hapticsPlugin?.setBackgroundColor?.({ color })?.catch(() => {});
+  }
 }
 
 export async function startNativeShell() {
@@ -55,7 +71,8 @@ export async function startNativeShell() {
   document.documentElement.dataset.native = cap?.getPlatform?.() ?? "app";
   StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
   syncStatusBar();
-  new MutationObserver(syncStatusBar).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(syncStatusBar).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "data-device"] });
+  window.addEventListener("etude:theme", syncStatusBar);
 
   // Android back: close an open dialog or sheet first (they listen for Escape), then go back in
   // the app's history, and leave the app from the first screen.
@@ -111,22 +128,7 @@ export async function startNativeShell() {
   const ios = cap?.getPlatform?.() === "ios";
   let keyboard = 0;
   let full = window.innerHeight;
-  let lifted = -1;
-  const lift = () => {
-    const by = open && ios ? Math.max(0, Math.round(keyboard - (full - window.innerHeight))) : 0;
-    if (by === lifted) return;
-    lifted = by;
-    if (by > 0) {
-      root.style.setProperty("--keyboard-lift", `${by}px`);
-      root.dataset.keyboardLift = "";
-    } else {
-      // At once, with no animation back: the page has just shrunk by as much.
-      root.style.removeProperty("--keyboard-lift");
-      delete root.dataset.keyboardLift;
-    }
-    // KEYBOARD_LIFT_EVENT in web/src/lib/device.ts.
-    window.dispatchEvent(new CustomEvent("etude:keyboard-lift", { detail: by }));
-  };
+  const lift = () => updateKeyboardLift(window, open && ios && keyboard > 0 ? full - keyboard : null);
   window.addEventListener("resize", () => {
     if (!open) full = window.innerHeight;
     lift();
@@ -151,8 +153,8 @@ export async function startNativeShell() {
   }).catch(() => {});
   (window.visualViewport ?? window).addEventListener("resize", soon);
   document.addEventListener("input", soon, true);
-  // iOS only: the bar with Done above the keyboard. Android has no such call (it logs an error).
-  if (cap?.getPlatform?.() === "ios") Keyboard.setAccessoryBarVisible({ isVisible: true }).catch(() => {});
+  // iOS only: hide the default [^ v ✓] form accessory bar above the keyboard so the composer sits flush.
+  if (cap?.getPlatform?.() === "ios") Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
 
   SplashScreen.hide().catch(() => {});
 }

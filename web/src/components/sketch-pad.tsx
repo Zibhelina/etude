@@ -1,19 +1,40 @@
 // Phone scratchpad: ink drawn over the card, with pinch zoom. Strokes live in "unzoomed viewport" coordinates,
 // so the same ink follows the card when it is zoomed and stays put after the zoom resets.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eraser, Pencil, Undo2, X } from "lucide-react";
+import { Eraser, Pencil, Trash2, Undo2, X } from "lucide-react";
 import { fmtFixed, useI18n } from "@/lib/i18n";
+import { THEME_EVENT } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 type Pt = { x: number; y: number };
-type Stroke = { pts: Pt[]; w: number };
+/** The ink by name, not value: a drawing keeps to the theme when it changes. */
+const INKS = [
+  { id: "oru", token: "--oru", label: "study.sketch.ink.oru" },
+  { id: "text", token: "--foreground", label: "study.sketch.ink.text" },
+  { id: "red", token: "--again", label: "study.sketch.ink.red" },
+  { id: "blue", token: "--easy", label: "study.sketch.ink.blue" },
+] as const;
+type Ink = (typeof INKS)[number]["id"];
+const WIDTHS = [
+  { w: 2, label: "card.draw.thin" },
+  { w: 3, label: "card.draw.medium" },
+  { w: 6, label: "card.draw.thick" },
+] as const;
+type Stroke = { pts: Pt[]; w: number; ink: Ink };
 export type View = { s: number; x: number; y: number };
 const ID: View = { s: 1, x: 0, y: 0 };
-const INK = "#ff9dc6";
+
+function sketchInk(ink: Ink): string {
+  const css = getComputedStyle(document.documentElement);
+  const token = INKS.find((i) => i.id === ink)!.token;
+  return css.getPropertyValue(token).trim() || css.getPropertyValue("--foreground").trim();
+}
 
 export function useSketch(resetKey: unknown) {
   const [on, setOn] = useState(false);
   const [tool, setTool] = useState<"pen" | "eraser">("pen");
+  const [ink, setInk] = useState<Ink>("oru");
+  const [width, setWidth] = useState<number>(3);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [past, setPast] = useState<Stroke[][]>([]);
   const [view, setView] = useState<View>(ID);
@@ -21,7 +42,8 @@ export function useSketch(resetKey: unknown) {
   const commit = useCallback((next: Stroke[]) => { setPast((p) => [...p.slice(-50), strokes]); setStrokes(next); }, [strokes]);
   const undo = useCallback(() => setPast((p) => { if (!p.length) return p; setStrokes(p[p.length - 1]); return p.slice(0, -1); }), []);
   const exit = useCallback(() => { setOn(false); setView(ID); }, []);
-  return { on, setOn, tool, setTool, strokes, setStrokes, commit, undo, canUndo: past.length > 0, view, setView, exit };
+  const clear = useCallback(() => { if (strokes.length) commit([]); }, [strokes, commit]);
+  return { on, setOn, tool, setTool, ink, setInk, width, setWidth, clear, strokes, setStrokes, commit, undo, canUndo: past.length > 0, view, setView, exit };
 }
 export type Sketch = ReturnType<typeof useSketch>;
 
@@ -51,16 +73,18 @@ export function SketchLayer({ sk }: { sk: Sketch }) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
     const { s, x, y } = sk.view;
     g.setTransform(dpr * s, 0, 0, dpr * s, dpr * x, dpr * y);
-    g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK;
+    g.lineCap = "round"; g.lineJoin = "round";
+    const inks = new Map<Ink, string>();
     for (const st of live.current ? [...sk.strokes, live.current] : sk.strokes) {
-      g.lineWidth = st.w; g.beginPath();
+      if (!inks.has(st.ink)) inks.set(st.ink, sketchInk(st.ink));
+      g.strokeStyle = inks.get(st.ink)!; g.lineWidth = st.w; g.beginPath();
       st.pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
       if (st.pts.length === 1) g.lineTo(st.pts[0].x + 0.01, st.pts[0].y);
       g.stroke();
     }
   }, [sk.strokes, sk.view]);
   useEffect(() => { draw(); }, [draw]);
-  useEffect(() => { const r = () => draw(); window.addEventListener("resize", r); return () => window.removeEventListener("resize", r); }, [draw]);
+  useEffect(() => { const r = () => draw(); window.addEventListener("resize", r); window.addEventListener(THEME_EVENT, r); return () => { window.removeEventListener("resize", r); window.removeEventListener(THEME_EVENT, r); }; }, [draw]);
   // No page scroll while drawing; the card would slide under the ink.
   useEffect(() => {
     if (!sk.on) return;
@@ -88,7 +112,7 @@ export function SketchLayer({ sk }: { sk: Sketch }) {
     if (ptrs.current.size > 2) return;
     const p = toContent({ x: e.clientX, y: e.clientY });
     if (sk.tool === "eraser") eraseAt(p);
-    else { live.current = { pts: [p], w: 3 / Math.max(1, sk.view.s * 0.8) }; draw(); }
+    else { live.current = { pts: [p], w: sk.width / Math.max(1, sk.view.s * 0.8), ink: sk.ink }; draw(); }
   };
   const move = (e: React.PointerEvent) => {
     if (!ptrs.current.has(e.pointerId)) return;
@@ -131,7 +155,7 @@ export function SketchLayer({ sk }: { sk: Sketch }) {
         onPointerCancel={sk.on ? up : undefined}
       />
       {sk.on && (
-        <div className={cn("pointer-events-none fixed right-5 z-[16] rounded-full border border-highlight bg-card/90 px-3 py-1 text-xs font-semibold text-highlight transition-opacity duration-300", badge && sk.view.s > 1 ? "opacity-100" : "opacity-0")} style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>
+        <div className={cn("pointer-events-none fixed right-5 z-[16] rounded-full border-0 bg-popover px-3 py-1 text-xs font-semibold text-foreground shadow-sm transition-opacity duration-300", badge && sk.view.s > 1 ? "opacity-100" : "opacity-0")} style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>
           {fmtFixed(sk.view.s, 1)}×
         </div>
       )}
@@ -139,17 +163,58 @@ export function SketchLayer({ sk }: { sk: Sketch }) {
   );
 }
 
-/** Footer while sketching: × on the left, the tools pill where Check was. */
+/** Footer while sketching: × on the left, the tools where Check was. The pen, pressed again, opens its inks and widths. */
 export function SketchBar({ sk }: { sk: Sketch }) {
   const { t } = useI18n();
-  const tb = (active: boolean) => cn("flex h-[2.6rem] items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition-all", active ? "bg-highlight px-4 text-black" : "min-w-[2.6rem] flex-1 text-muted-foreground active:bg-accent");
+  const [open, setOpen] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!bar.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); } };
+    // Drawing on closes it too, and the first stroke isn't lost to it.
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", esc, true);
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", esc, true);
+    };
+  }, [open]);
+  const pen = sk.tool === "pen";
   return (
     <>
-      <button onClick={sk.exit} aria-label={t("editor.sketch.exitAria")} className="flex size-[3.25rem] shrink-0 items-center justify-center rounded-full border bg-card text-foreground active:bg-accent"><X className="size-5" /></button>
-      <div className="flex h-[3.25rem] flex-1 items-center justify-between rounded-full border bg-card px-1">
-        <button className={tb(sk.tool === "pen")} onClick={() => sk.setTool("pen")} aria-label={t("editor.sketch.pen")}><Pencil className="size-5" />{sk.tool === "pen" && t("editor.sketch.pen")}</button>
-        <button className={tb(sk.tool === "eraser")} onClick={() => sk.setTool("eraser")} aria-label={t("editor.sketch.eraser")}><Eraser className="size-5" />{sk.tool === "eraser" && t("editor.sketch.eraser")}</button>
-        <button className={tb(false)} onClick={sk.undo} disabled={!sk.canUndo} aria-label={t("editor.sketch.undoAria")}><Undo2 className={cn("size-5", !sk.canUndo && "opacity-40")} /></button>
+      <button type="button" onClick={sk.exit} aria-label={t("editor.sketch.exitAria")} className="st-round shrink-0"><X className="size-5" /></button>
+      <div ref={bar} className="st-sketch-bar" role="toolbar" aria-label={t("study.action.scratchpad")}>
+        {open && (
+          <div className="st-sketch-pop" role="group" aria-label={t("study.sketch.penOptions")}>
+            <div role="radiogroup" aria-label={t("card.draw.color")}>
+              {INKS.map((i) => (
+                <button key={i.id} type="button" role="radio" aria-checked={sk.ink === i.id} aria-label={t(i.label)} onClick={() => sk.setInk(i.id)}>
+                  <i style={{ background: `var(${i.token}, var(--foreground))` }} />
+                </button>
+              ))}
+            </div>
+            <span aria-hidden="true" />
+            <div role="radiogroup" aria-label={t("study.sketch.width")}>
+              {WIDTHS.map((w) => (
+                <button key={w.w} type="button" role="radio" aria-checked={sk.width === w.w} aria-label={t(w.label)} onClick={() => sk.setWidth(w.w)}>
+                  <b style={{ height: w.w }} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <button type="button" className="st-sketch-tool" aria-pressed={pen} aria-expanded={pen ? open : undefined} aria-label={t("editor.sketch.pen")} onClick={() => { if (pen) setOpen(!open); else sk.setTool("pen"); }}>
+          <Pencil className="size-[18px]" strokeWidth={1.9} />
+          {pen && <span>{t("editor.sketch.pen")}</span>}
+          {pen && <i style={{ background: `var(${INKS.find((i) => i.id === sk.ink)!.token}, var(--foreground))` }} aria-hidden="true" />}
+        </button>
+        <button type="button" className="st-sketch-tool" aria-pressed={!pen} aria-label={t("editor.sketch.eraser")} onClick={() => { setOpen(false); sk.setTool("eraser"); }}>
+          <Eraser className="size-[18px]" strokeWidth={1.9} />
+          {!pen && <span>{t("editor.sketch.eraser")}</span>}
+        </button>
+        <button type="button" className="st-sketch-tool" onClick={sk.undo} disabled={!sk.canUndo} aria-label={t("editor.sketch.undoAria")}><Undo2 className="size-[18px]" strokeWidth={1.9} /></button>
+        <button type="button" className="st-sketch-tool" onClick={sk.clear} disabled={!sk.strokes.length} aria-label={t("card.draw.clear")}><Trash2 className="size-[18px]" strokeWidth={1.9} /></button>
       </div>
     </>
   );

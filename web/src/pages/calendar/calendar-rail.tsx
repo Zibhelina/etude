@@ -33,9 +33,9 @@ import {
   type OverlayPrefs,
 } from "./calendar-utils";
 
-interface CalendarRailProps {
-  open: boolean;
-  isOverlay?: boolean;
+export interface CalendarRailBodyProps {
+  open?: boolean;
+  closeOnSelectDay?: boolean;
   onCloseMobile: () => void;
   locale: string;
   todayKey: string;
@@ -63,9 +63,14 @@ interface CalendarRailProps {
   onToggleWeekends: () => void;
 }
 
-export const CalendarRail = memo(function CalendarRail({
-  open,
-  isOverlay = false,
+interface CalendarRailProps extends Omit<CalendarRailBodyProps, "closeOnSelectDay"> {
+  open: boolean;
+  isOverlay?: boolean;
+}
+
+export const CalendarRailBody = memo(function CalendarRailBody({
+  open = true,
+  closeOnSelectDay = false,
   onCloseMobile,
   locale,
   todayKey,
@@ -91,11 +96,10 @@ export const CalendarRail = memo(function CalendarRail({
   showImport,
   onToggleOverlay,
   onToggleWeekends,
-}: CalendarRailProps) {
+}: CalendarRailBodyProps) {
   const { t } = useI18n();
   const [miniYear, setMiniYear] = useState(anchor.getFullYear());
   const [miniMonth, setMiniMonth] = useState(anchor.getMonth());
-  const backdropPresence = usePresence(open, EXIT_MS.modal);
 
   useEffect(() => {
     setMiniYear(anchor.getFullYear());
@@ -141,220 +145,234 @@ export const CalendarRail = memo(function CalendarRail({
 
   return (
     <>
+      <MiniMonth
+        year={miniYear}
+        month={miniMonth}
+        locale={locale}
+        todayKey={todayKey}
+        selectedKey={selectedKey}
+        highlightedDays={highlightedDays}
+        density={density}
+        showNav
+        onPrevMonth={() => stepMini(-1)}
+        onNextMonth={() => stepMini(1)}
+        onTitleClick={() => onSelectDay(new Date(miniYear, miniMonth, 1))}
+        onSelectDay={(d) => {
+          onSelectDay(d);
+          if (closeOnSelectDay) onCloseMobile();
+        }}
+      />
+
+      {/* My calendars */}
+      <div className="cal-rail-section">
+        <div className="cal-rail-head">
+          <span>My calendars</span>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="cal-icon-btn" aria-label="Add calendar" title="Add calendar or subscribe">
+                <Plus className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onSelect={onCreateCalendar}>
+                <Plus className="mr-2 size-3.5" />
+                New calendar
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onSubscribeCalendar}>
+                <Globe className="mr-2 size-3.5" />
+                Subscribe via URL
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onImportFile}>
+                <Upload className="mr-2 size-3.5" />
+                {t("calendar.importIcs")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {calendars.map((cal) => {
+          const syncing = syncingIds.has(cal.id);
+          const canDelete = cal.source === "ics" || localCount > 1;
+          return (
+            <div key={cal.id} className="cal-rail-row group">
+              <button
+                type="button"
+                className="cal-rail-toggle"
+                onClick={() => onToggleCalendar(cal)}
+                aria-pressed={cal.visible}
+                title={
+                  cal.source === "ics"
+                    ? `${cal.name} · ${cal.syncError ? `Sync error: ${cal.syncError}` : formatSyncStamp(cal.lastSyncedAt, locale)}`
+                    : cal.description || cal.name
+                }
+              >
+                <span
+                  className="cal-check-dot"
+                  data-checked={cal.visible}
+                  style={{ "--swatch": cal.color } as React.CSSProperties}
+                >
+                  {cal.visible && <Check className="size-2.5 stroke-[3] text-white" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate font-[450]">{cal.name}</span>
+                    {cal.source === "ics" && (
+                      <Globe className="size-3 shrink-0 text-muted-foreground" aria-label="Subscribed feed" />
+                    )}
+                    {cal.syncError && (
+                      <AlertCircle className="size-3 shrink-0 text-[var(--danger)]" aria-label="Sync error" />
+                    )}
+                  </span>
+                  {cal.source === "ics" && (
+                    <span className="block truncate text-[10.5px] text-muted-foreground">
+                      {syncing ? "Syncing…" : cal.syncError ? "Sync failed" : formatSyncStamp(cal.lastSyncedAt, locale)}
+                    </span>
+                  )}
+                </span>
+              </button>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="cal-rail-more" aria-label={`Options for ${cal.name}`}>
+                    <MoreHorizontal className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem onSelect={() => onEditCalendar(cal)}>
+                    <Pencil className="mr-2 size-3.5" />
+                    Edit calendar
+                  </DropdownMenuItem>
+                  {cal.source === "ics" && (
+                    <DropdownMenuItem onSelect={() => onSyncCalendar(cal)} disabled={syncing}>
+                      <RefreshCw className={`mr-2 size-3.5 ${syncing ? "animate-spin" : ""}`} />
+                      Sync now
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onSelect={() => onExportCalendar(cal)}>
+                    <Download className="mr-2 size-3.5" />
+                    Export .ics
+                  </DropdownMenuItem>
+                  {canDelete && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onSelect={() => onDeleteCalendar(cal)}
+                      >
+                        <Trash2 className="mr-2 size-3.5" />
+                        Delete
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Etude built-in overlays */}
+      <div className="cal-rail-section">
+        <div className="cal-rail-head">
+          <span>Etude overlays</span>
+        </div>
+        {(
+          [
+            ["exams", "Exams", EXAM_COLOR, "Deck deadline dates"],
+            ["tasks", "Board tasks", TASK_COLOR, "Open Kanban due dates"],
+            ["due", "Due cards", "var(--primary)", "Daily FSRS review counts"],
+          ] as const
+        ).map(([key, label, color, hint]) => {
+          const on = overlays[key];
+          return (
+            <div key={key} className="cal-rail-row">
+              <button
+                type="button"
+                className="cal-rail-toggle"
+                onClick={() => onToggleOverlay(key)}
+                aria-pressed={on}
+                title={hint}
+              >
+                <span
+                  className="cal-check-dot"
+                  data-checked={on}
+                  style={{ "--swatch": color } as React.CSSProperties}
+                >
+                  {on && <Check className={`size-2.5 stroke-[3] ${key === "due" ? "text-primary-foreground" : "text-white"}`} />}
+                </span>
+                <span className="truncate font-[450]">{label}</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Display preference: Weekends toggle (desktop 7-day Week view only) */}
+      <div className="cal-rail-section">
+        <div className="cal-rail-head">
+          <span>Display</span>
+        </div>
+        <div className="cal-rail-row">
+          <button
+            type="button"
+            className="cal-rail-toggle"
+            onClick={onToggleWeekends}
+            aria-pressed={showWeekends}
+            title="Show or hide Saturday and Sunday in Week view"
+          >
+            <span
+              className="cal-check-dot"
+              data-checked={showWeekends}
+              style={{ "--swatch": "var(--muted-foreground)" } as React.CSSProperties}
+            >
+              {showWeekends && <Check className="size-2.5 stroke-[3] text-[var(--background)]" />}
+            </span>
+            <span className="truncate font-[450]">Show weekends</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Footer actions */}
+      <div className="cal-rail-footer">
+        {showImport && (
+          <button type="button" className="cal-rail-action" onClick={onImportFile}>
+            <Upload className="size-3.5" />
+            {t("calendar.importIcs")}
+          </button>
+        )}
+        <button
+          type="button"
+          className="cal-rail-action"
+          onClick={() => onExportCalendar(undefined)}
+        >
+          <Download className="size-3.5" />
+          Export all .ics
+        </button>
+      </div>
+    </>
+  );
+});
+
+export const CalendarRail = memo(function CalendarRail({
+  open,
+  isOverlay = false,
+  ...bodyProps
+}: CalendarRailProps) {
+  const backdropPresence = usePresence(open, EXIT_MS.modal);
+
+  return (
+    <>
       {backdropPresence.mounted && (
         <div
           className="cal-rail-backdrop"
-          onClick={onCloseMobile}
+          onClick={bodyProps.onCloseMobile}
           {...backdropPresence.props}
           aria-hidden="true"
         />
       )}
       <aside className="cal-rail" data-open={open} inert={!open} aria-label="Calendars sidebar">
-        <MiniMonth
-          year={miniYear}
-          month={miniMonth}
-          locale={locale}
-          todayKey={todayKey}
-          selectedKey={selectedKey}
-          highlightedDays={highlightedDays}
-          density={density}
-          showNav
-          onPrevMonth={() => stepMini(-1)}
-          onNextMonth={() => stepMini(1)}
-          onTitleClick={() => onSelectDay(new Date(miniYear, miniMonth, 1))}
-          onSelectDay={(d) => {
-            onSelectDay(d);
-            if (isOverlay) onCloseMobile();
-          }}
-        />
-
-        {/* My calendars */}
-        <div className="cal-rail-section">
-          <div className="cal-rail-head">
-            <span>My calendars</span>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" className="cal-icon-btn" aria-label="Add calendar" title="Add calendar or subscribe">
-                  <Plus className="size-3.5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onSelect={onCreateCalendar}>
-                  <Plus className="mr-2 size-3.5" />
-                  New calendar
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onSubscribeCalendar}>
-                  <Globe className="mr-2 size-3.5" />
-                  Subscribe via URL
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={onImportFile}>
-                  <Upload className="mr-2 size-3.5" />
-                  {t("calendar.importIcs")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          {calendars.map((cal) => {
-            const syncing = syncingIds.has(cal.id);
-            const canDelete = cal.source === "ics" || localCount > 1;
-            return (
-              <div key={cal.id} className="cal-rail-row group">
-                <button
-                  type="button"
-                  className="cal-rail-toggle"
-                  onClick={() => onToggleCalendar(cal)}
-                  aria-pressed={cal.visible}
-                  title={
-                    cal.source === "ics"
-                      ? `${cal.name} · ${cal.syncError ? `Sync error: ${cal.syncError}` : formatSyncStamp(cal.lastSyncedAt, locale)}`
-                      : cal.description || cal.name
-                  }
-                >
-                  <span
-                    className="cal-check-dot"
-                    data-checked={cal.visible}
-                    style={{ "--swatch": cal.color } as React.CSSProperties}
-                  >
-                    {cal.visible && <Check className="size-2.5 stroke-[3] text-white" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate font-[450]">{cal.name}</span>
-                      {cal.source === "ics" && (
-                        <Globe className="size-3 shrink-0 text-muted-foreground" aria-label="Subscribed feed" />
-                      )}
-                      {cal.syncError && (
-                        <AlertCircle className="size-3 shrink-0 text-[var(--danger)]" aria-label="Sync error" />
-                      )}
-                    </span>
-                    {cal.source === "ics" && (
-                      <span className="block truncate text-[10.5px] text-muted-foreground">
-                        {syncing ? "Syncing…" : cal.syncError ? "Sync failed" : formatSyncStamp(cal.lastSyncedAt, locale)}
-                      </span>
-                    )}
-                  </span>
-                </button>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button type="button" className="cal-rail-more" aria-label={`Options for ${cal.name}`}>
-                      <MoreHorizontal className="size-3.5" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuItem onSelect={() => onEditCalendar(cal)}>
-                      <Pencil className="mr-2 size-3.5" />
-                      Edit calendar
-                    </DropdownMenuItem>
-                    {cal.source === "ics" && (
-                      <DropdownMenuItem onSelect={() => onSyncCalendar(cal)} disabled={syncing}>
-                        <RefreshCw className={`mr-2 size-3.5 ${syncing ? "animate-spin" : ""}`} />
-                        Sync now
-                      </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem onSelect={() => onExportCalendar(cal)}>
-                      <Download className="mr-2 size-3.5" />
-                      Export .ics
-                    </DropdownMenuItem>
-                    {canDelete && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onSelect={() => onDeleteCalendar(cal)}
-                        >
-                          <Trash2 className="mr-2 size-3.5" />
-                          Delete
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Etude built-in overlays */}
-        <div className="cal-rail-section">
-          <div className="cal-rail-head">
-            <span>Etude overlays</span>
-          </div>
-          {(
-            [
-              ["exams", "Exams", EXAM_COLOR, "Deck deadline dates"],
-              ["tasks", "Board tasks", TASK_COLOR, "Open Kanban due dates"],
-              ["due", "Due cards", "var(--primary)", "Daily FSRS review counts"],
-            ] as const
-          ).map(([key, label, color, hint]) => {
-            const on = overlays[key];
-            return (
-              <div key={key} className="cal-rail-row">
-                <button
-                  type="button"
-                  className="cal-rail-toggle"
-                  onClick={() => onToggleOverlay(key)}
-                  aria-pressed={on}
-                  title={hint}
-                >
-                  <span
-                    className="cal-check-dot"
-                    data-checked={on}
-                    style={{ "--swatch": color } as React.CSSProperties}
-                  >
-                    {on && <Check className={`size-2.5 stroke-[3] ${key === "due" ? "text-primary-foreground" : "text-white"}`} />}
-                  </span>
-                  <span className="truncate font-[450]">{label}</span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Display preference: Weekends toggle (PMC13010615 / Notion Calendar pattern) */}
-        <div className="cal-rail-section">
-          <div className="cal-rail-head">
-            <span>Display</span>
-          </div>
-          <div className="cal-rail-row">
-            <button
-              type="button"
-              className="cal-rail-toggle"
-              onClick={onToggleWeekends}
-              aria-pressed={showWeekends}
-              title="Show or hide Saturday and Sunday in Week view"
-            >
-              <span
-                className="cal-check-dot"
-                data-checked={showWeekends}
-                style={{ "--swatch": "var(--muted-foreground)" } as React.CSSProperties}
-              >
-                {showWeekends && <Check className="size-2.5 stroke-[3] text-[var(--background)]" />}
-              </span>
-              <span className="truncate font-[450]">Show weekends</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Footer actions */}
-        <div className="cal-rail-footer">
-          {showImport && (
-            <button type="button" className="cal-rail-action" onClick={onImportFile}>
-              <Upload className="size-3.5" />
-              {t("calendar.importIcs")}
-            </button>
-          )}
-          <button
-            type="button"
-            className="cal-rail-action"
-            onClick={() => onExportCalendar(undefined)}
-          >
-            <Download className="size-3.5" />
-            Export all .ics
-          </button>
-        </div>
+        <CalendarRailBody {...bodyProps} open={open} closeOnSelectDay={isOverlay} />
       </aside>
     </>
   );

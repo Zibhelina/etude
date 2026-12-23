@@ -5,9 +5,43 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CardFrame, type CardResult } from "@/components/card-frame";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type TranslateFn } from "@/lib/i18n";
 import type { Theme } from "@/lib/theme";
+import { themeLabel } from "@/lib/theme-label";
 import { cn } from "@/lib/utils";
+import { builtinTheme } from "../../../src/core/themes.ts";
+
+/** The five themes a phone offers, in order: how each is named and described there. */
+export const PHONE_THEMES = [
+  { id: "midnight", name: "settings.phone.theme.obsidian", hint: "settings.phone.theme.obsidianHint" },
+  { id: "snow", name: "settings.phone.theme.snow", hint: "settings.phone.theme.snowHint" },
+  { id: "paper", name: "settings.phone.theme.paper", hint: "settings.phone.theme.paperHint" },
+  { id: "contrast", name: "settings.phone.theme.oled", hint: "settings.phone.theme.oledHint" },
+  { id: "system", name: "settings.phone.theme.system", hint: "settings.phone.theme.systemHint" },
+] as const;
+
+/** A theme's name on phones. Custom and renamed themes keep their own. */
+export function phoneThemeLabel(theme: Pick<Theme, "id" | "name"> & { builtin?: boolean }, t: TranslateFn): string {
+  const spec = PHONE_THEMES.find((item) => item.id === theme.id);
+  const shipped = theme.builtin !== false && builtinTheme(theme.id)?.name === theme.name;
+  return spec && shipped ? t(spec.name) : themeLabel(theme, t);
+}
+
+/** A theme in one small tile: its canvas and a line of its ink. System shows both halves. */
+export function PhoneThemeSample({ theme }: { theme: Theme }) {
+  const pair = theme.pair && { light: builtinTheme(theme.pair.light), dark: builtinTheme(theme.pair.dark) };
+  const canvas = theme.vars["--background"];
+  return (
+    <span
+      aria-hidden="true"
+      className="phone-theme-sample"
+      style={{
+        background: pair ? `linear-gradient(135deg, ${pair.light?.vars["--background"]} 50%, ${pair.dark?.vars["--background"]} 50%)` : canvas,
+        color: pair ? "var(--muted-foreground)" : theme.vars["--foreground"],
+      }}
+    />
+  );
+}
 
 /** Inline styles that make every theme token resolve to this theme's values inside the element. */
 export function themeStyle(t: Theme): React.CSSProperties {

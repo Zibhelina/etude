@@ -271,24 +271,26 @@ function HomeFace({ skin, number, children }: { skin?: string | null; number: st
   );
 }
 
-export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect }: {
+export function HomeHand({ decks, deckCount = decks.length, title, tomorrow = false, reviews, touchSelect = false, onSelect }: {
   decks: HomeDeckRow[];
-  deckCount: number;
-  tomorrow: boolean;
+  deckCount?: number;
+  tomorrow?: boolean;
   title: string;
   reviews: boolean;
+  touchSelect?: boolean;
   onSelect(deck: HomeDeckRow): void;
 }) {
   const { t, fmtNumber } = useI18n();
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
+  const [selected, setSelected] = useState<string>();
   const cards = decks.slice(0, 4);
   const extra = deckCount - cards.length;
   const tomorrowCaption = tomorrow
     ? [title, cards.map((deck) => deck.name).join(" · "),
       extra > 0 && `+${t("editor.common.deckCount", { count: extra, n: fmtNumber(extra) })}`].filter(Boolean).join(" · ")
     : "";
-  const active = cards.find((deck) => deck.id === (hovered ?? focused));
+  const active = cards.find((deck) => deck.id === (touchSelect ? selected : hovered ?? focused));
   const count = (deck: HomeDeckRow) => t(reviews ? "editor.common.reviewCount" : "home.upcoming.cardsTotal",
     { count: deck.due, n: fmtNumber(deck.due) });
   const usedMotifs = new Set<DeckMotif>();
@@ -314,7 +316,11 @@ export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect 
                 }
               }}
               onBlur={() => setFocused(undefined)}
-              onClick={() => onSelect(deck)}>
+              aria-pressed={touchSelect ? deck === active : undefined}
+              onClick={() => {
+                if (touchSelect && deck !== active) setSelected(deck.id);
+                else onSelect(deck);
+              }}>
               <HomeFace skin={deck.skin} number={number}>
                 <svg className="home-engraving" viewBox="-64 -86 128 172" preserveAspectRatio="none"
                   fill="none" stroke="currentColor" strokeWidth=".85" strokeLinejoin="round">
@@ -329,7 +335,11 @@ export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect 
         })}
       </div>
       <div className="home-readout" aria-live="polite" aria-atomic="true">
-        {active ? (
+        {active && touchSelect ? (
+          <button type="button" className="home-phone-card-link" onClick={() => onSelect(active)}>
+            <span className="truncate">{active.leaf} · {count(active)}</span><ChevronRight size={14} />
+          </button>
+        ) : active ? (
           <span key={active.id} className="home-caption">
             <span className="truncate">{active.name}</span> · {count(active)}
           </span>

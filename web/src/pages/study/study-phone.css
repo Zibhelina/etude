@@ -1,0 +1,146 @@
+/* Study and Watch on a phone, over the shared `st-*` rules in index.css and phone-decks-rework.css. Imported by
+   study-shell.tsx, so both screens have it. Every rule starts at html[data-device="phone"]: desktop never matches. */
+
+/* --oru: the crane's teal, the scratchpad's first ink and the caret of a math answer. */
+html[data-device="phone"] { --st-tile: var(--card); --oru: #7db0b3; }
+html[data-device="phone"]:not(.dark) { --st-tile: var(--muted); --oru: #286d68; }
+
+/* Over the card */
+html[data-device="phone"] .st-eyebrow > :first-child b { color: var(--new); }
+
+/* + menu */
+html[data-device="phone"] .st-plus-pop button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+/* The card's field, shown in the bottom bar: a pill with Check in it, like the bar's own button. */
+html[data-device="phone"] .st-answer:not(.is-multiline) { border-radius: 9999px; }
+html[data-device="phone"] .st-answer:not(.is-multiline) button { min-width: 84px; border-radius: 9999px; font-size: 14.5px; font-weight: 620; }
+
+/* Keys a phone's keyboard hides, over a worked math answer's field */
+html[data-device="phone"] .st-math-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+html[data-device="phone"] .st-math-keys button { display: inline-flex; align-items: center; justify-content: center; height: 44px; min-width: 0; padding: 0; border-radius: var(--et-r-control); background: var(--st-tile); color: var(--foreground); font-size: 14.5px; line-height: 1; transition: background-color 120ms ease, transform 120ms ease; }
+html[data-device="phone"] .st-math-keys button:active { background: var(--accent); transform: scale(0.95); }
+html[data-device="phone"] .st-math-keys button:disabled { opacity: 0.45; }
+html[data-device="phone"] .st-math-key, html[data-device="phone"] .st-math-key p { display: flex; align-items: center; justify-content: center; margin: 0; line-height: 1; pointer-events: none; }
+html[data-device="phone"] .st-math-key .katex { font-size: 1em; line-height: 1; }
+html[data-device="phone"] .st-row:has(.st-math-keys) { flex-wrap: wrap; }
+
+/* The long answer, written on the screen */
+html[data-device="phone"] .st-canvas-answer { margin-top: 0; }
+html[data-device="phone"] .st-canvas-label { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; text-transform: none; color: var(--phone-sub, var(--muted-foreground)); }
+html[data-device="phone"] .st-canvas-textarea, html[data-device="phone"] .st-canvas-preview { font-size: 16.5px; font-weight: 430; }
+html[data-device="phone"] .st-canvas-textarea::placeholder, html[data-device="phone"] .st-canvas-empty { opacity: 1; }
+html[data-device="phone"] .st-canvas-toggle { padding: 0 11px; background: var(--st-tile); font-weight: 560; }
+html[data-device="phone"] .st-canvas-toggle.is-on { background: var(--accent); }
+html[data-device="phone"] .st-canvas-bar { gap: 6px; }
+html[data-device="phone"] .st-canvas-tools { flex: 1; gap: 0; }
+html[data-device="phone"] .st-canvas-check { padding: 0 17px; font-size: 14.5px; font-weight: 620; }
+html[data-device="phone"] .st-canvas-tool { flex: none; width: 35px; min-width: 35px; color: var(--phone-sub, var(--muted-foreground)); }
+/* The word goes to a second line, out of sight, when there's no room for it: a long language or a narrow phone. */
+html[data-device="phone"] .st-canvas-dictate { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 6px; min-width: 36px; height: 36px; padding: 0 8px; overflow: hidden; border-radius: 9999px; color: var(--phone-sub, var(--muted-foreground)); font-size: 13px; font-weight: 550; }
+html[data-device="phone"] .st-canvas-dictate > svg { flex: none; height: 36px; }
+html[data-device="phone"] .st-canvas-dictate > span { line-height: 36px; white-space: nowrap; }
+html[data-device="phone"] .st-canvas-dictate:active { background: var(--st-tile); color: var(--foreground); }
+html[data-device="phone"] .st-canvas-dictate:disabled { opacity: 0.4; }
+html[data-device="phone"] .st-canvas-answer.is-checked { gap: 6px; }
+html[data-device="phone"] .st-canvas-answer.is-checked .prose-etude { font-size: 16px; line-height: 1.56; }
+html[data-device="phone"] .st-canvas-verdict { padding-top: 16px; border-top: 1px solid var(--et-hairline); gap: 12px; }
+html[data-device="phone"] .st-canvas-verdict:empty { display: none; }
+html[data-device="phone"] .st-canvas-ref { padding-top: 16px; border-top: 1px solid var(--et-hairline); }
+html[data-device="phone"] .st-canvas-ref h3 { margin: 0 0 8px; font-size: 11.5px; font-weight: 640; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted-foreground); }
+html[data-device="phone"] .st-canvas-ref-body { display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.56; }
+html[data-device="phone"] .st-canvas-why { color: var(--phone-sub, var(--muted-foreground)); font-size: 15px; }
+html[data-device="phone"] .st-canvas-ref.is-folded { padding-top: 0; border-top: 0; }
+html[data-device="phone"] .st-canvas-ref > button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13.5px; font-weight: 580; color: var(--foreground); }
+html[data-device="phone"] .st-canvas-ref > button svg { color: var(--muted-foreground); transition: transform 200ms var(--et-spring); }
+html[data-device="phone"] .st-canvas-ref > button[aria-expanded="true"] svg { transform: rotate(180deg); }
+html[data-device="phone"] .st-canvas-ref.is-folded .st-canvas-ref-body { padding-top: 6px; }
+
+/* Try once more */
+html[data-device="phone"] .st-retry-note { padding: 13px 15px; background: var(--st-tile); }
+html[data-device="phone"] .st-retry-title { font-size: 11.5px; color: var(--hard); }
+html[data-device="phone"] .st-retry-hint { font-size: 14.5px; line-height: 1.48; }
+html[data-device="phone"] .st-retry-meta { font-size: 13px; }
+
+/* Ask about it */
+html[data-device="phone"] .st-docktab { min-height: 34px; gap: 7px; padding: 0 13px 0 10px; background: var(--st-tile); box-shadow: none; font-size: 13px; font-weight: 600; }
+html[data-device="phone"] .st-docktab:has(img) { padding-left: 5px; }
+html[data-device="phone"] .st-docktab .st-docktab-oru { color: var(--foreground); animation: none; }
+
+/* What the four ratings do */
+html[data-device="phone"] .st-guide-glossary { width: calc(100vw - 36px); padding: 16px 18px; border: 1px solid var(--et-hairline); border-radius: var(--et-r-lg); background: var(--popover); box-shadow: 0 14px 36px rgb(0 0 0 / 0.34); font-size: 13.5px; line-height: 1.4; }
+html[data-device="phone"] .st-guide-glossary > p { font-size: 14.5px; font-weight: 620; }
+html[data-device="phone"] .st-guide-glossary dl { margin-top: 10px; }
+html[data-device="phone"] .st-guide-glossary dt { font-weight: 620; }
+
+/* Scratchpad */
+html[data-device="phone"] .st-sketch-bar { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; height: 50px; padding: 4px; border-radius: 9999px; background: var(--st-tile); }
+html[data-device="phone"] .st-sketch-tool { position: relative; flex: 1; min-width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 10px; border-radius: 9999px; color: var(--phone-sub, var(--muted-foreground)); font-size: 13.5px; font-weight: 600; transition: background-color 140ms ease; }
+html[data-device="phone"] .st-sketch-tool:active { background: var(--accent); }
+html[data-device="phone"] .st-sketch-tool[aria-pressed="true"] { flex: 2 1 auto; background: var(--primary); color: var(--primary-foreground); }
+html[data-device="phone"] .st-sketch-tool > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-device="phone"] .st-sketch-tool > i { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary-foreground) 30%, transparent); }
+html[data-device="phone"] .st-sketch-tool:disabled { opacity: 0.4; }
+@media (max-width: 350px) { html[data-device="phone"] .st-sketch-tool > span { display: none; } }
+html[data-device="phone"] .st-sketch-pop { position: absolute; right: 0; bottom: calc(100% + 10px); left: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px; border: 1px solid var(--et-hairline); border-radius: var(--et-r-md); background: var(--popover); box-shadow: 0 12px 32px rgb(0 0 0 / 0.28); animation: st-slotin 0.2s ease both; }
+html[data-device="phone"] .st-sketch-pop > div { display: flex; flex: 4; }
+html[data-device="phone"] .st-sketch-pop > div:last-child { flex: 3; }
+html[data-device="phone"] .st-sketch-pop > span { width: 1px; height: 22px; background: var(--et-hairline); }
+html[data-device="phone"] .st-sketch-pop button { flex: 1; min-width: 0; height: 44px; display: grid; place-items: center; border-radius: var(--et-r-control); }
+html[data-device="phone"] .st-sketch-pop button i { width: 20px; height: 20px; border-radius: 50%; }
+html[data-device="phone"] .st-sketch-pop button[aria-checked="true"] i { box-shadow: 0 0 0 2.5px var(--popover), 0 0 0 4.5px var(--foreground); }
+html[data-device="phone"] .st-sketch-pop button b { width: 20px; border-radius: 9999px; background: var(--muted-foreground); }
+html[data-device="phone"] .st-sketch-pop button[aria-checked="true"] b { background: var(--foreground); }
+html[data-device="phone"] .st-sketch-pop [role="radiogroup"]:last-child button[aria-checked="true"] { background: var(--accent); }
+
+/* Session over, placement over, nothing loaded */
+html[data-device="phone"] .st-end-phone { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 20px calc(58px + env(safe-area-inset-bottom)); text-align: center; overflow-wrap: anywhere; }
+html[data-device="phone"] .st-end-mark { flex: none; color: var(--foreground); opacity: 0.8; margin-bottom: 10px; }
+html[data-device="phone"] .st-end-phone h2 { font-size: 27px; font-weight: 640; letter-spacing: -0.038em; line-height: 1.12; text-wrap: balance; }
+html[data-device="phone"] .st-end-phone p { max-width: 300px; margin-top: 6px; font-size: 14px; line-height: 1.45; color: var(--phone-sub, var(--muted-foreground)); text-wrap: balance; }
+html[data-device="phone"] .st-end-rows { width: 100%; max-width: 300px; margin: 18px 0 6px; border-block: 1px solid var(--et-hairline); }
+html[data-device="phone"] .st-end-rows > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 43px; padding: 11px 4px; font-size: 14px; text-align: left; }
+html[data-device="phone"] .st-end-rows > div + div { border-top: 1px solid var(--et-hairline); }
+html[data-device="phone"] .st-end-rows dt { min-width: 0; font-weight: 580; }
+html[data-device="phone"] .st-end-rows dd { flex: none; max-width: 50%; font-size: 13px; color: var(--phone-sub, var(--muted-foreground)); text-align: right; }
+html[data-device="phone"] .st-end-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 284px; margin-top: 18px; }
+html[data-device="phone"] :is(.st-end-actions, .st-done-phone-actions, .st-batch-phone .st-batch-actions) :is(.st-pri, .st-sec) { flex: none; width: 100%; max-width: none; height: auto; min-height: 50px; padding: 10px 18px; border-radius: var(--et-r-control); white-space: normal; }
+html[data-device="phone"] .st-failed-phone h2 { font-size: 24px; }
+html[data-device="phone"] .st-failed-phone p { max-width: 250px; margin-inline: auto; }
+html[data-device="phone"] .st-failed-phone .st-end-actions { max-width: 200px; }
+
+html[data-device="phone"] .st-done-oru-mark { margin-bottom: 0; opacity: 0.8; }
+html[data-device="phone"] .st-done-phone-title { font-size: 27px; font-weight: 640; letter-spacing: -0.038em; line-height: 1.12; }
+html[data-device="phone"] .st-done-phone-sub { max-width: 300px; font-size: 14px; line-height: 1.45; }
+html[data-device="phone"] .st-done-phone-actions { max-width: 284px; margin-top: 12px; }
+
+html[data-device="phone"] .st-batch-phone { gap: 0; padding: 16px 20px calc(48px + env(safe-area-inset-bottom)); }
+html[data-device="phone"] .st-batch-phone.has-ticket { justify-content: flex-start; }
+html[data-device="phone"] .st-batch-phone > h2 { font-size: 27px; font-weight: 640; letter-spacing: -0.038em; line-height: 1.12; }
+html[data-device="phone"] .st-batch-phone > p { max-width: 300px; margin-top: 6px; font-size: 14px; line-height: 1.45; }
+html[data-device="phone"] .st-batch-phone .st-batch-actions { flex-direction: column; flex-wrap: nowrap; width: 100%; max-width: 284px; margin-top: 18px; }
+html[data-device="phone"] .st-batch-phone .st-batch-undo { margin-top: 6px; font-size: 13.5px; }
+
+/* The sheets behind More actions */
+html[data-device="phone"] .st-sheet-done { flex: none; min-height: 44px; margin: -9px -8px 0 0; padding: 0 10px; border-radius: var(--et-r-control); font-size: 15px; font-weight: 600; color: var(--foreground); }
+html[data-device="phone"] .st-sheet-done:active { background: var(--accent); }
+html[data-device="phone"] .st-info-hero { display: flex; padding: 0 8px 14px; }
+html[data-device="phone"] .st-info-hero b { display: block; font-size: 34px; font-weight: 640; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+html[data-device="phone"] .st-info-hero span { display: block; margin-top: 6px; font-size: 13.5px; color: var(--muted-foreground); }
+html[data-device="phone"] .st-info-group { overflow: hidden; margin: 0; padding: 0; list-style: none; border-radius: var(--et-r-lg); background: var(--st-tile); }
+html[data-device="phone"] .st-info-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 46px; padding: 10px 16px; font-size: 14.5px; }
+html[data-device="phone"] .st-info-group > * + *::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 1px; background: var(--et-hairline); }
+html[data-device="phone"] .st-info-row dt { flex: none; max-width: 55%; color: var(--phone-sub, var(--muted-foreground)); }
+html[data-device="phone"] .st-info-row dd { min-width: 0; margin: 0; font-weight: 560; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+html[data-device="phone"] .st-info-row time { font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+html[data-device="phone"] .st-info-label { margin: 18px 8px 8px; font-size: 13px; font-weight: 600; color: var(--phone-sub, var(--muted-foreground)); }
+html[data-device="phone"] .st-info-failed { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 20px 30px; text-align: center; font-size: 14.5px; color: var(--phone-sub, var(--muted-foreground)); }
+html[data-device="phone"] .st-info-failed button { min-height: 44px; padding: 0 22px; border-radius: var(--et-r-control); background: var(--st-tile); color: var(--foreground); font-size: 15px; font-weight: 600; }
+html[data-device="phone"] .st-option { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 54px; padding: 11px 16px; }
+html[data-device="phone"] .st-option b { display: block; font-size: 15px; font-weight: 560; }
+html[data-device="phone"] .st-option small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--muted-foreground); }
+html[data-device="phone"] .st-sheet-link { width: 100%; min-height: 48px; margin-top: 6px; border-radius: var(--et-r-control); font-size: 14.5px; font-weight: 560; color: var(--phone-sub, var(--muted-foreground)); }
+html[data-device="phone"] .st-sheet-link:active { background: var(--st-tile); }
+html[data-device="phone"] .st-rating-row { position: relative; display: flex; gap: 13px; padding: 13px 16px; }
+html[data-device="phone"] .st-rating-row > i { flex: none; width: 16px; height: 2.5px; margin-top: 9px; border-radius: 9999px; }
+html[data-device="phone"] .st-rating-row dt { font-size: 15px; font-weight: 620; }
+html[data-device="phone"] .st-rating-row dd { margin: 2px 0 0; font-size: 13.5px; line-height: 1.42; color: var(--phone-sub, var(--muted-foreground)); }

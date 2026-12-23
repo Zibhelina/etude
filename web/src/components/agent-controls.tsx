@@ -2,6 +2,7 @@
 // ring that shows how full the context window is and opens the chat's details, and the row a reply's thinking
 // folds into. Nothing here is on screen until asked for, except the pills and the ring.
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, RotateCw, Settings2, Shield, ShieldOff, ShieldQuestion, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -10,6 +11,9 @@ import { currentLocale, fmtDate, fmtFixedPercent, fmtNumber, fmtTime, t, useI18n
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, type LocalFolder } from "@/lib/api";
 import { agentApi, permissionStore, type ChatControl, type ContextUse, type LocalProgress, type Permission } from "@/lib/agent";
+import { isPhone } from "@/lib/device";
+import { haptic } from "@/lib/haptics";
+import { useSheetDetent } from "@/components/phone-shell";
 import { cn } from "@/lib/utils";
 
 /** The pills in the message box share one shape. */
@@ -237,9 +241,103 @@ const PERMISSIONS: { value: Permission; nameKey: string; saysKey: string; hintKe
 export const PermissionPicker = memo(function PermissionPicker({ external }: { /** The name of the external agent the chat is with, which decides for itself what needs a yes. */ external?: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const permSheet = useSheetDetent({ open, onClose: () => setOpen(false) });
   const value = useSyncExternalStore(permissionStore.subscribe, permissionStore.get);
   const current = PERMISSIONS.find((p) => p.value === value) ?? PERMISSIONS[1];
   const hint = t(current.hintKey);
+
+  if (isPhone()) {
+    return (
+      <>
+        <button
+          type="button"
+          aria-label={hint}
+          data-agent-permission-pick={value}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            haptic("light");
+            (document.activeElement as HTMLElement | null)?.blur?.();
+            permissionStore.refresh();
+            setOpen(true);
+          }}
+          className={cn(
+            "achat-ring outline-ring focus-visible:outline-2 active:scale-90 transition-transform",
+            value === "allow" ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          <current.Icon className="size-[17px]" strokeWidth={2} />
+        </button>
+        {open && typeof document !== "undefined" && createPortal(
+          <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("agent.permission.groupAria")}>
+            <div className="m-scrim-in score-scrim absolute inset-0" onClick={() => setOpen(false)} />
+            <div
+              ref={permSheet.ref}
+              style={permSheet.style}
+              {...permSheet.handlers}
+              data-agent-permission-list
+              className="m-glass-sheet-in score-sheet absolute inset-x-0 bottom-0 flex max-h-[82dvh] flex-col overflow-hidden rounded-t-[var(--et-r-sheet)] border-t px-4 pb-[calc(1.15rem+env(safe-area-inset-bottom))]"
+            >
+              <div data-grab className="flex shrink-0 cursor-grab touch-none justify-center pt-3 pb-3 active:cursor-grabbing">
+                <span className="h-1 w-10 rounded-full bg-foreground/22" />
+              </div>
+              <div data-grab className="shrink-0 touch-none px-2 pb-3.5">
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground">{t("agent.permission.groupAria")}</h2>
+                {external && (
+                  <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground">
+                    {t("agent.permission.externalNote", { name: external })}
+                  </p>
+                )}
+              </div>
+              <div role="radiogroup" aria-label={t("agent.permission.groupAria")} className="overflow-hidden rounded-[var(--et-r-lg)] border border-[var(--m-tile-border)] bg-[var(--m-tile-bg)]">
+                {PERMISSIONS.map((p, i) => {
+                  const on = p.value === value;
+                  return (
+                    <button
+                      key={p.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      data-permission={p.value}
+                      onClick={() => {
+                        haptic("selection");
+                        setOpen(false);
+                        if (!on) permissionStore.set(p.value).catch((e) => toast.error(t("agent.permission.changeFailed"), { description: (e as Error).message }));
+                      }}
+                      className={cn(
+                        "flex min-h-[62px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-foreground/10",
+                        i > 0 && "border-t border-border/60",
+                        on && "bg-primary/[0.08]",
+                      )}
+                    >
+                      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", on ? "bg-primary/15 text-primary" : "bg-foreground/[0.06] text-muted-foreground")}>
+                        <p.Icon className="size-[18px]" strokeWidth={2} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block text-[15.5px] font-medium", on ? "font-semibold text-primary" : "text-foreground")}>{t(p.nameKey)}</span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{t(p.saysKey)}</span>
+                      </span>
+                      {on && <Check className="size-4 shrink-0 text-primary" strokeWidth={2.4} />}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  haptic("light");
+                  setOpen(false);
+                }}
+                className="m-glass-pill mt-3 flex h-11 w-full items-center justify-center rounded-full text-[15px] font-semibold text-foreground transition-transform active:scale-[0.97]"
+              >
+                {t("decks.common.done")}
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
+      </>
+    );
+  }
   return (
     <Popover open={open} onOpenChange={(o) => (setOpen(o), o && permissionStore.refresh())}>
       <Tooltip>
@@ -567,14 +665,15 @@ export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPi
 }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
+  const ctxSheet = useSheetDetent({ open, onClose: () => setOpen(false) });
   const [naming, setNaming] = useState<string | null>(null);
   const frac = usage?.size ? Math.min(1, usage.used / usage.size) : null;
   const pct = frac == null ? null : Math.round(frac * 100);
-  // Green while there's room, amber when it's filling, red near the end.
-  const tone = frac == null ? "var(--muted-foreground)" : frac >= 0.9 ? "var(--danger, #d44c47)" : frac >= 0.7 ? "var(--nc-orange)" : "var(--highlight)";
+  const phone = isPhone();
+  // Primary/accent while there's room, amber when it's filling, red near the end.
+  const tone = frac == null ? "var(--muted-foreground)" : frac >= 0.9 ? "var(--danger, #d44c47)" : frac >= 0.7 ? "var(--nc-orange)" : phone ? "var(--primary)" : "var(--highlight)";
   const R = 8;
   const C = 2 * Math.PI * R;
-
   const lp = localProgress ?? null;
   const lpPct = lp?.progress != null ? Math.round(lp.progress * 100) : null;
   const lpTone = lp ? (lp.phase === "loading" || lp.phase === "queued" ? "var(--nc-orange)" : "var(--highlight)") : tone;
@@ -608,6 +707,213 @@ export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPi
   const ringIndeterminate = !!lp && ringFrac == null;
   const lpDoneTokens = lp?.processedTokens != null ? lp.processedTokens + (lp.cachedTokens ?? 0) : null;
 
+  if (phone) {
+    const sheetTitle = `${t("agent.context.heading")} · ${t("agent.session.heading")}`;
+    return (
+      <>
+        <button
+          type="button"
+          aria-label={hint}
+          data-agent-ring
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            haptic("light");
+            (document.activeElement as HTMLElement | null)?.blur?.();
+            setNaming(null);
+            setOpen(true);
+          }}
+          className="achat-ring outline-ring focus-visible:outline-2 active:scale-90 transition-transform"
+        >
+          <svg viewBox="0 0 22 22" className="size-[22px] -rotate-90">
+            <circle cx="11" cy="11" r={R} fill="none" strokeWidth="2.6" className="stroke-[color-mix(in_oklab,var(--muted-foreground)_28%,transparent)]" />
+            {frac != null && <circle cx="11" cy="11" r={R} fill="none" strokeWidth="2.6" strokeLinecap="round" stroke={tone} strokeDasharray={`${Math.max(0.02, frac) * C} ${C}`} />}
+          </svg>
+        </button>
+        {open && typeof document !== "undefined" && createPortal(
+          <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={sheetTitle}>
+            <div className="m-scrim-in score-scrim absolute inset-0" onClick={() => setOpen(false)} />
+            <div
+              ref={ctxSheet.ref}
+              style={ctxSheet.style}
+              {...ctxSheet.handlers}
+              data-agent-session
+              className="m-glass-sheet-in score-sheet absolute inset-x-0 bottom-0 flex max-h-[76%] flex-col overflow-hidden rounded-t-[var(--et-r-sheet)] border-t"
+            >
+              <div data-grab className="shrink-0 cursor-grab touch-none px-5 pt-3 pb-3 active:cursor-grabbing">
+                <div className="mb-3 flex justify-center">
+                  <span className="h-1 w-10 rounded-full bg-foreground/22" />
+                </div>
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground">{sheetTitle}</h2>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-2">
+                {/* Context window card */}
+                <div className="rounded-[var(--et-r-lg)] border border-[var(--m-tile-border)] bg-[var(--m-tile-bg)] p-4">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-[13px] font-medium text-muted-foreground">{t("agent.context.heading")}</span>
+                    {usage && (
+                      <span className="text-[15px] font-semibold tabular-nums text-foreground">
+                        {pct != null ? fmtFixedPercent(pct / 100, 0) : t("agent.context.tokensCount", { count: usage.used, tokens: tokens(usage.used) })}
+                      </span>
+                    )}
+                  </div>
+                  {usage ? (
+                    <>
+                      <p className="mt-1 text-[13.5px] text-muted-foreground tabular-nums">
+                        {usage.size
+                          ? t("agent.context.usedOfTotal", { used: tokens(usage.used), total: tokens(usage.size) })
+                          : t("agent.context.tokensHint", { count: usage.used, tokens: tokens(usage.used) })}
+                      </p>
+                      {frac != null && (
+                        <div className="mt-3 h-2 overflow-hidden rounded-full bg-foreground/[0.09]">
+                          <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${Math.max(2, frac * 100)}%`, background: tone }} />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-1.5 text-[14px] text-muted-foreground">{t("agent.context.afterFirstReply")}</p>
+                  )}
+                </div>
+
+                {/* Session details card */}
+                <div className="rounded-[var(--et-r-lg)] border border-[var(--m-tile-border)] bg-[var(--m-tile-bg)] px-4 py-3.5">
+                  <div className="mb-2 text-[13px] font-medium text-muted-foreground">{t("agent.session.heading")}</div>
+                  {facts.started ? (
+                    <div className="space-y-1.5 text-[14.5px]">
+                      <Row k={t("agent.session.started")}>{since(facts.started)}</Row>
+                      <Row k={t("agent.session.workingTime")}>{facts.workedMs ? span(facts.workedMs) : "–"}</Row>
+                      <Row k={t("agent.session.repliesTools")}>{fmtNumber(facts.turns)} · {fmtNumber(facts.tools)}</Row>
+                      {facts.served && <Row k={t("agent.session.answeredBy")}>{facts.served}</Row>}
+                    </div>
+                  ) : (
+                    <p className="text-[14px] text-muted-foreground">{t("agent.session.nothingSent")}</p>
+                  )}
+                </div>
+
+                {extra.map((c) => (
+                  <div key={c.id} className="rounded-[var(--et-r-lg)] border border-[var(--m-tile-border)] bg-[var(--m-tile-bg)] p-4">
+                    <div className="mb-2.5 text-[13px] font-medium text-muted-foreground">{c.name}</div>
+                    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={c.name}>
+                      {c.options.map((o) => {
+                        const on = o.value === c.currentValue;
+                        return (
+                          <button
+                            key={o.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            disabled={busy}
+                            onClick={() => {
+                              if (!on) {
+                                haptic("selection");
+                                onPick(c.id, o.value);
+                              }
+                            }}
+                            className={cn(
+                              "h-9 rounded-full border px-3.5 text-[14px] font-medium transition-transform active:scale-95",
+                              on ? "border-transparent bg-primary font-semibold text-primary-foreground" : "border-border bg-foreground/[0.04] text-muted-foreground",
+                            )}
+                          >
+                            {o.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+
+                {/* Actions card */}
+                <div className="overflow-hidden rounded-[var(--et-r-lg)] border border-[var(--m-tile-border)] bg-[var(--m-tile-bg)]">
+                  {naming != null ? (
+                    <div className="flex items-center gap-2 p-3">
+                      <input
+                        autoFocus
+                        value={naming}
+                        aria-label={t("agent.chatNameAria")}
+                        onChange={(e) => setNaming(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") (onRename?.(naming), setNaming(null));
+                          if (e.key === "Escape") (e.stopPropagation(), setNaming(null));
+                        }}
+                        className="h-10 min-w-0 flex-1 rounded-full border border-border bg-background/80 px-4 text-[16px] text-foreground outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptic("success");
+                          onRename?.(naming);
+                          setNaming(null);
+                        }}
+                        className="h-10 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground active:scale-95"
+                      >
+                        {t("settings.common.save")}
+                      </button>
+                    </div>
+                  ) : (
+                    onRename && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          haptic("light");
+                          setNaming(facts.title);
+                        }}
+                        className="flex min-h-[52px] w-full items-center gap-3.5 px-4 text-left text-[15.5px] font-medium text-foreground active:bg-foreground/10 disabled:opacity-40"
+                      >
+                        <Pencil className="size-[18px] text-muted-foreground" /> {t("agent.session.renameChat")}
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic("light");
+                      setOpen(false);
+                      onSettings();
+                    }}
+                    className={cn(
+                      "flex min-h-[52px] w-full items-center gap-3.5 px-4 text-left text-[15.5px] font-medium text-foreground active:bg-foreground/10",
+                      (onRename || naming != null) && "border-t border-border/60",
+                    )}
+                  >
+                    <Settings2 className="size-[18px] text-muted-foreground" /> {t("agent.session.aiSettings")}
+                  </button>
+                  {onDelete && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        haptic("warning");
+                        setOpen(false);
+                        onDelete();
+                      }}
+                      className="flex min-h-[52px] w-full items-center gap-3.5 border-t border-border/60 px-4 text-left text-[15.5px] font-medium text-destructive active:bg-foreground/10 disabled:opacity-40"
+                    >
+                      <Trash2 className="size-[18px]" /> {t("agent.session.deleteChat")}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="shrink-0 px-4 pt-2.5 pb-[max(1.1rem,env(safe-area-inset-bottom))]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic("light");
+                    setOpen(false);
+                  }}
+                  className="m-glass-pill flex h-11 w-full items-center justify-center rounded-full text-[15px] font-semibold text-foreground transition-transform active:scale-[0.97]"
+                >
+                  {t("decks.common.done")}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+      </>
+    );
+  }
   return (
     <Popover open={open} onOpenChange={(o) => (setOpen(o), setNaming(null))}>
       <Tooltip>
@@ -787,11 +1093,45 @@ export function SmoothFold({ open, children }: { open: boolean; children: () => 
   );
 }
 
+const OPEN_THOUGHTS_KEY = "etude.agent.openThoughts";
+const openThoughtKeys: Set<string> = (() => {
+  const s = new Set<string>();
+  try {
+    const raw = sessionStorage.getItem(OPEN_THOUGHTS_KEY);
+    if (raw) for (const k of JSON.parse(raw)) if (typeof k === "string") s.add(k);
+  } catch {}
+  return s;
+})();
+
+function rememberThoughtOpen(key: string, open: boolean) {
+  if (open) {
+    openThoughtKeys.delete(key);
+    openThoughtKeys.add(key);
+    while (openThoughtKeys.size > 120) {
+      const oldest = openThoughtKeys.values().next().value;
+      if (oldest === undefined) break;
+      openThoughtKeys.delete(oldest);
+    }
+  } else {
+    openThoughtKeys.delete(key);
+  }
+  try {
+    sessionStorage.setItem(OPEN_THOUGHTS_KEY, JSON.stringify([...openThoughtKeys]));
+  } catch {}
+}
+
 /** What the model thought before a step: one quiet word until asked for, then its text under it. */
-export const ThoughtRow = memo(function ThoughtRow({ text, ms, live, pending }: { text: string; ms: number; live: boolean; pending?: React.ReactNode }) {
+export const ThoughtRow = memo(function ThoughtRow({ text, ms, live, persistKey, pending }: { text: string; ms: number; live: boolean; persistKey?: string; pending?: React.ReactNode }) {
   const { t, fmtNumber } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => (persistKey ? openThoughtKeys.has(persistKey) : false));
   const secs = Math.max(1, Math.round(ms / 1000));
+  const toggle = () => {
+    setOpen((o) => {
+      const next = !o;
+      if (persistKey) rememberThoughtOpen(persistKey, next);
+      return next;
+    });
+  };
   const thoughtTitle = live
     ? undefined
     : secs < 60
@@ -799,7 +1139,7 @@ export const ThoughtRow = memo(function ThoughtRow({ text, ms, live, pending }: 
       : t("agent.thought.forMinutesSeconds", { minutes: fmtNumber(Math.floor(secs / 60)), seconds: fmtNumber(secs % 60) });
   return (
     <div data-agent-thought className="achat-thought-row">
-      <button type="button" aria-expanded={open} title={thoughtTitle} onClick={() => setOpen((o) => !o)} className={cn("achat-thought-toggle outline-ring focus-visible:outline-2", live && "animate-pulse")}>
+      <button type="button" aria-expanded={open} title={thoughtTitle} onClick={toggle} className={cn("achat-thought-toggle outline-ring focus-visible:outline-2", live && "animate-pulse")}>
         {live ? t("agent.thought.thinking") : t("agent.thought.thought")}
         <ChevronRight className={cn("size-3 transition-transform duration-200 ease-[var(--et-liquid-spring)]", open && "rotate-90")} />
       </button>

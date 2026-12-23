@@ -247,7 +247,7 @@ async function bundle(path: string, external: (id: string) => boolean) {
 }
 
 test("direct worker messages reject augmented tuples and nested arrays before invoking the engine", async () => {
-  const code = await bundle("../src/browser/worker-core.ts", id => !/(worker-core|protocol|client)\.ts$/.test(id));
+  const code = await bundle("../src/browser/worker-core.ts", id => !/(worker-core|protocol|client|retryable-boot)\.ts$/.test(id));
   let invoked = 0;
   const collection = { next: () => ++invoked };
   const load = (id: string) => {

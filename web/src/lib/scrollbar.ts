@@ -1,5 +1,6 @@
 // Etude scrollbar: hidden at rest, fades in smoothly only on genuine user scroll/drag
 // (never on programmatic auto-scroll while an agent is thinking/streaming, scroll-anchoring, or pane zoom).
+// Skips phone / coarse-pointer devices.
 const reduced = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 
 const SCROLL_KEYS = new Set([
@@ -94,6 +95,9 @@ function isOnScrollbarTrack(el: HTMLElement, e: PointerEvent): boolean {
 }
 
 export function startScrollbars() {
+  if (typeof document === "undefined") return;
+  if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) return;
+
   let lastUserInputAt = -Infinity;
   let touchActive = false;
   let lastTouchEndAt = -Infinity;
@@ -198,6 +202,7 @@ export function startScrollbars() {
   document.addEventListener(
     "scroll",
     (e) => {
+      if (document.documentElement.dataset.device === "phone") return;
       const el = (e.target instanceof HTMLElement ? e.target : document.documentElement) as HTMLElement;
       const now = performance.now();
       const supAt = suppressedAt.get(el);

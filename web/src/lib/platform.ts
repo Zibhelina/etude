@@ -49,7 +49,7 @@ export function storeSafeMessage(message: string, code?: string | null, native =
   // App Store and Google Play purchase errors are written for the app already.
   if (code && (code.startsWith("apple_") || code.startsWith("google_"))) return message;
   if (code && STORE_SAFE[code]) return say(STORE_SAFE[code]);
-  if (!/subscri|\bbuy\b|purchas|checkout|billing|pric(e|ing)|US\$/i.test(message)) return message;
+  if (!/subscri|\bbuy\b|purchas|checkout|billing|pric(e|ing)|US\$|top[ -]?up|(?:add|get|recharge)\s+(?:more\s+)?(?:credits|funds)/i.test(message)) return message;
   if (/paused/i.test(message)) return say({ text: "Sync is paused on this account. Your local data is untouched.", key: "error.storeSyncPaused" });
   if (/sync/i.test(message)) return say(STORE_SAFE.sync_required);
   return say({ text: "This isn't available on this account.", key: "error.storeUnavailable" });

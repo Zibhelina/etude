@@ -38,6 +38,8 @@ interface Chat {
   addFiles(files: File[]): Promise<void>;
   setAtts(next: React.SetStateAction<Chat["atts"]>): void;
   conv: { id: string; acpSession?: string } | null;
+  convLoading: boolean;
+  profile: { id: string };
   cwd: string | null;
   recentFolders: string[];
   pickCwd(path: string | null): Promise<void>;
@@ -48,7 +50,8 @@ interface Chat {
   send(): Promise<void>;
 }
 
-async function mount(t: TestContext) {
+async function mount(t: TestContext, phone = false) {
+  let activePhoneConvId: string | null = null;
   window.localStorage.clear();
   const side = Promise.withResolvers<object>();
   const upload = Promise.withResolvers<object>();
@@ -90,7 +93,10 @@ async function mount(t: TestContext) {
       },
       watchTasks: (_: string, __: unknown, signal: AbortSignal) => new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve())),
     },
-    usePhone: noop, useAgentProfiles: noop, useAiConsent: () => ({}),
+    usePhone: () => phone, isPhone: () => phone, useAgentProfiles: noop, useAiConsent: () => ({}),
+    setActivePhoneConvId: (id: string | null) => { activePhoneConvId = id; }, setLocalRunningConv: noop,
+    REMOTE_AGENT_EVENT: "etude:remote-agent", remoteAgentNow: () => ({ status: "idle" }), isRemoteAgentConnected: () => false,
+    SYNC_RECEIVED_EVENT: "etude:sync-received", autoSync: async () => null, isLocal: () => false,
     profileFrom: (_: unknown, id: string) => ({ id: id ?? "p", available: true, brain: { kind: "external" } }),
     useAgentReadiness: () => ({ status: "ready" }), permissionStore: { subscribe: noop, get: () => "" },
     holdReload: noop, btwQuestion: (s: string) => s.startsWith("/btw ") ? s.slice(5) : null,
@@ -126,7 +132,7 @@ async function mount(t: TestContext) {
       await sending;
     });
   };
-  return { get chat() { return chat; }, ask, events, folders, commit, persisted, delayRead, upload, unmount };
+  return { get chat() { return chat; }, get activePhoneConvId() { return activePhoneConvId; }, ask, events, folders, commit, persisted, delayRead, upload, unmount };
 }
 
 for (const scenario of ["switch", "typing", "erase", "profile", "unmount", "reopen", "unchanged"] as const) {
@@ -208,6 +214,34 @@ for (const existing of [false, true]) {
     assert.deepEqual(ui.chat.recentFolders, ["new"]);
   });
 }
+
+test("switching profiles cancels phone chat loading without disturbing the next open", async (t) => {
+  const ui = await mount(t, true);
+  const releaseA = ui.delayRead();
+  let first!: Promise<void>;
+  await act(async () => { first = ui.chat.openConv("a"); });
+  assert.equal(ui.chat.convLoading, true);
+  assert.equal(ui.activePhoneConvId, "a");
+
+  await act(() => ui.chat.pickProfile("q"));
+  assert.equal(ui.chat.convLoading, false);
+  assert.equal(ui.activePhoneConvId, null);
+  assert.equal(ui.chat.profile.id, "q");
+
+  const releaseB = ui.delayRead();
+  let second!: Promise<void>;
+  await act(async () => { second = ui.chat.openConv("b"); });
+  await act(async () => { releaseA(); await first; });
+  assert.equal(ui.chat.convLoading, true);
+  assert.equal(ui.activePhoneConvId, "b");
+  assert.equal(ui.chat.profile.id, "q");
+  assert.equal(ui.chat.conv?.id, undefined);
+
+  await act(async () => { releaseB(); await second; });
+  assert.equal(ui.chat.convLoading, false);
+  assert.equal(ui.activePhoneConvId, "b");
+  assert.equal(ui.chat.conv?.id, "b");
+});
 
 test("a profile switch invalidates pending folder validation", async (t) => {
   const ui = await mount(t);

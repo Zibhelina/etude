@@ -558,6 +558,7 @@ function SellingLink() {
     <Block
       title={t("sync.account.selling.title")}
       description={isNativeApp() ? t("sync.account.selling.nativeDescription") : t("sync.account.selling.description")}
+      stackAside="phone"
       aside={isNativeApp() ? undefined : <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => navigate("/market?tab=selling")}>{t("sync.account.selling.openButton")}</Button>}
     />
   );
@@ -821,6 +822,7 @@ function TwoStep({ email, guarded }: { email: string; guarded: Guarded }) {
     <Block
       title={<span className="flex items-center gap-2">{t("sync.account.twoStep.title")}{tf?.enabled && <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-medium text-success"><ShieldCheck className="size-3" /> {t("sync.account.twoStep.onBadge")}</span>}</span>}
       description={description}
+      stackAside="phone"
       aside={tf && !setup && !codes ? (
         tf.enabled ? undefined : <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" data-two-factor-on onClick={() => void start()}><ShieldCheck className="size-4" /> {t("sync.account.twoStep.turnOn")}</Button>
       ) : undefined}

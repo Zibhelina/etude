@@ -205,8 +205,8 @@ function Fan({ st, pos, hot, closing, onPick, onClose }: { st: NonNullable<State
       inert={closing || undefined}
       className="minimi-faces"
     >
-      {/* backdrop-filter set inline: the CSS minifier keeps only the -webkit- copy, which Chrome ignores. */}
-      {open && <div className={cn("mf-scrim", out && !closing && "on")} onClick={closing ? undefined : onClose} aria-hidden style={out && !closing ? { backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" } : undefined} />}
+      {/* backdrop-filter set inline and kept static so only opacity transitions (avoiding per-frame blur repaints). */}
+      {open && <div className={cn("mf-scrim", out && !closing && "on")} onClick={closing ? undefined : onClose} aria-hidden style={{ backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" }} />}
       {/* The hold ring: only while pressing, gone once the fan is out (so no stray dot is left on him). */}
       {st.phase === "press" && !still && (
         <svg className="mf-hold" style={{ left: a.x - a.r - 5, top: a.y - a.r - 5, width: a.r * 2 + 10, height: a.r * 2 + 10 }} viewBox="0 0 100 100" aria-hidden>

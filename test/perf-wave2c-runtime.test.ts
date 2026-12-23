@@ -336,7 +336,7 @@ test("CardFrame stamps a 750 KB document once per mounted HTML and nonce pair", 
   t.after(() => { delete page.__etudeFrameNonce; });
   const html = '<script nonce="%ETUDE_NONCE%"></script>' + " ".repeat(750000);
   const { CardFrame } = await load("components/card-frame", {
-    isLocal: () => true, etudeFetch: async () => ({ text: async () => html }),
+    isLocal: () => true, etudeFetch: async () => ({ ok: true, headers: new Headers(), text: async () => html }),
   });
   const replace = t.mock.method(String.prototype, "replaceAll");
   const stamps = () => replace.mock.calls.filter(call => call.arguments[0] === 'nonce="%ETUDE_NONCE%"').length;

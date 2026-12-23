@@ -303,7 +303,7 @@ async function workerRuntime(collection: object, app: object = {}) {
         if (id === "\0../server/app.ts") return "export const createApp = () => globalThis.app";
       },
     }],
-    external: (id) => !id.startsWith("\0") && !id.endsWith("worker-core.ts") && !id.endsWith("protocol.ts") && !["../core/engine.ts", "../server/app.ts"].includes(id),
+    external: (id) => !id.startsWith("\0") && !id.endsWith("worker-core.ts") && !id.endsWith("protocol.ts") && !id.endsWith("retryable-boot.ts") && !["../core/engine.ts", "../server/app.ts"].includes(id),
   });
   const { output } = await workerBundle.generate({ format: "cjs", codeSplitting: false });
   await workerBundle.close();

@@ -97,6 +97,7 @@ export function PrivacySection() {
         <Block
           title={t("settings.privacy.resetIdTitle")}
           description={t("settings.privacy.resetIdDescription")}
+          stackAside="phone"
           aside={
             <Button size="sm" variant="outline" className="phone:h-10 h-8" disabled={resetting || pending.length > 0} onClick={() => void resetId()} data-telemetry-reset-id>
               <RotateCcw className="size-4" />
@@ -176,7 +177,7 @@ export function ActivitySection() {
           description={s.rows ? t("settings.privacy.activity.keepSince", { date: fmtDate(s.since!, { month: "short", day: "numeric", year: "numeric" }) }) : t("settings.privacy.activity.keepDropped")}
           stackAside
           aside={
-            <span className="inline-flex flex-wrap items-center gap-0.5 rounded-[10px] border border-border bg-background/60 p-[3px]" role="radiogroup" aria-label={t("settings.privacy.activity.keepAria")}>
+            <span className="inline-flex flex-wrap items-center gap-0.5 rounded-[10px] border border-border bg-background/60 p-[3px] phone:gap-1.5 phone:border-0 phone:bg-transparent phone:p-0" role="radiogroup" aria-label={t("settings.privacy.activity.keepAria")}>
               {KEEP.map((k) => {
                 const active = s.keepDays === k.days;
                 return (
@@ -189,8 +190,8 @@ export function ActivitySection() {
                     data-activity-keep={k.days}
                     onClick={() => void save({ keepDays: k.days })}
                     className={cn(
-                      "h-8 phone:h-9 rounded-[8px] px-2.5 phone:px-3 text-[12.5px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
-                      active ? "bg-primary font-semibold text-primary-foreground" : "font-medium text-muted-foreground hover:text-foreground",
+                      "h-8 phone:h-9 rounded-[8px] px-2.5 phone:rounded-[var(--et-r-control)] phone:px-3.5 text-[12.5px] phone:text-[13px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
+                      active ? "bg-primary font-semibold text-primary-foreground" : "font-medium text-muted-foreground hover:text-foreground phone:bg-[var(--phone-wash)]",
                     )}
                   >
                     {t(k.labelKey)}
@@ -205,6 +206,7 @@ export function ActivitySection() {
         <Block
           title={t("settings.privacy.activity.deleteTitle")}
           description={t("settings.privacy.activity.deleteDescription")}
+          stackAside="phone"
           aside={<Button size="sm" variant="outline" className="phone:h-10 h-8" disabled={busy} onClick={() => void clear()} data-activity-delete><Trash2 className="size-4" />{t("settings.common.delete")}</Button>}
         />
       )}

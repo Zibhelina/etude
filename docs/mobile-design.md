@@ -1,27 +1,25 @@
-# Etude on a phone: "Score"
+# Etude on a phone: OLED Liquid Glass
 
-Etude chooses the phone layout by device at startup. A narrow desktop window keeps the desktop sidebar. Use `?device=phone` to preview the phone layout in a browser and `?device=auto` to restore detection.
+Phones get their own layout (`usePhone()` in `web/src/lib/phone.ts`, decided once by device via `web/src/lib/device.ts`, never by desktop window width). Desktop and tablet layouts remain completely untouched.
 
 ## Rules
 
-- **Type.** Page titles are Computer Modern (`score-serif score-display`, ~36 px, regular weight with a hairline stroke so it holds on dark themes). Small labels are tracked caps (`score-kicker`). Everything else stays Inter.
-- **Counts by shape.** New is an open ring, learning a half ring, due a filled dot (`Mark`, `Tally` in `components/phone-shell.tsx`). Zeros drop out of rows. Colour still follows the theme (`--new`, `--learn`, `--review`), so every theme works, but the shapes read without it.
-- **One level at a time.** Decks shows the top level; a deck's page shows its subdecks. No indented trees on a phone.
-- **Tap to open, hold for the rest.** Deck rows open on tap; press and hold (450 ms, `useLongPress`) opens an action sheet with Practice, Practice ahead, Rename, Move to…, Move up/down, Out one level, Make it a deck of its own. In Browse, holding a row starts selection; then taps select, and the bulk bar appears. No grips, ⋯ or checkboxes sit on rows by default.
-- **Thumb zone.** Primary actions are 52 px pills at the bottom: Practice everything, Check, the four ratings, Go again / Next. Undo sits beside Check. Bury, suspend and edit move from the study header into a sheet behind ⋯.
-- **Sheets, not menus.** `ActionSheet` is one rounded surface from the bottom: grab handle, serif title, a line of context, grouped rows. Swipe down or tap outside to close.
-- **Navigation.** Every phone shows Home, Decks, Notes and More in the bottom bar. Browse, Stats and Card types live under Decks, while More opens Agenda, Market, the assistant and Settings. Desktop sidebar preferences only affect desktop navigation.
-- **Titles fold.** `PhoneTitle` puts the big title in the page; when it scrolls away a slim bar fades in with the same title (and the back chevron on deck pages).
-- **Toasts** sit at the bottom above the tab bar or the study controls.
+- **Theme-faithful Liquid Glass.** Every surface derives from the active Etude theme's live tokens (`--background`, `--card`, `--foreground`, `--primary`, `--highlight`, `--border`) via `color-mix`, never hardcoding palette colors. Elevated tiles, floating circular glass buttons (`backdrop-filter: blur(22–28px)`), tab pills, and user chat bubbles adapt automatically to Night, Dusk, Snow, custom accents, and Market themes.
+- **Full-screen Ask.** Ask (`/ask`, `phone-ask.tsx`) opens with a centered time-of-day greeting (or the active agent's banner) and a morphing floating glass composer: a clean collapsed pill at rest that expands when focused, typing, attaching, or streaming to expose attachments, the Model/Effort trigger, **Permissions shield** (`PermissionPicker`), **Context window ring** (`ContextRing` with Session facts & extra controls), Mic, and **Send / Stop / Steer**. Tapping the Model/Effort trigger or top-right waveform opens a frosted overlay with real Harness/Agent segmented switching, a tactile detent slider for `thought_level`, agent profile chips, and a filterable model list. Active chats show theme-tinted user bubbles, borderless assistant responses with Copy / Read aloud / Undo / More actions, and a pull-up-at-bottom radial progress ring that snaps into a solid accent `New chat` disc.
+- **Sheets, not menus.** `ActionSheet` is a frosted liquid-glass bottom sheet with a grab handle and grouped tactile rows.
+- **Navigation.** Top-level screens use the floating glass menu button (`PhoneMenuButton`) and full-screen swipe-right drawer (`PhoneDrawerHost`). Browse, Stats and Card types live under Decks via `FlashcardsSubpageStrip` and `FlashcardsSubpageNav`, while More opens the tool hub and Settings. Desktop sidebar preferences only affect desktop navigation.
 
 ## Pieces
 
 | File | What |
 |---|---|
-| `web/src/lib/phone.ts` | `usePhone()` (from `lib/device.ts`), `useLongPress()` |
-| `web/src/components/phone-shell.tsx` | `PhoneTabBar`, `PhoneTitle`, `PhoneIconButton`, `ActionSheet`, `Tally`, `Mark` |
-| `web/src/components/phone-decks.tsx` | Phone Decks: Today card, `DeckList` (also used for subdecks), rows |
-| `web/src/pages/more.tsx` | The More tab |
-| `web/src/index.css` | `score-*` utilities and classes |
-
-Pages that keep their desktop structure on a phone (Stats, Settings, Market, Card types, deck Options/Manage) only take the serif title (`PHONE_H1`) and the safe-area padding.
+| `web/src/lib/phone.ts` | `usePhone()`, `useLongPress()` |
+| `web/src/lib/phone-nav.ts` | Pinnable tab bar store, More hub catalog, drawer/chat events |
+| `web/src/components/phone-icons.tsx` | Monochrome navigation glyphs and multi-tone More hub tile icons |
+| `web/src/components/phone-shell.tsx` | `PhoneGlassButton`, `PhoneMenuButton`, `PhoneTitle`, `ActionSheet`, `Tally`, `Mark` |
+| `web/src/components/flashcards-subpages.tsx` | `FlashcardsSubpageStrip`, `FlashcardsSubpageNav` (Decks subpages: Browse, Stats, Card types) |
+| `web/src/components/phone-drawer.tsx` | Full-screen blur-transition drawer (`PhoneDrawerHost`) |
+| `web/src/components/phone-ask.tsx` | Full-screen mobile Ask experience, morphing composer, effort slider overlay, pull-up new chat |
+| `web/src/components/phone-decks.tsx` | Phone Library: Today session card, one-level `DeckList`, long-press action sheets |
+| `web/src/pages/more.tsx` | 2-column pinnable More hub with floating glass search |
+| `web/src/index.css` | Scoped `[data-device="phone"]` OLED Liquid Glass rules |

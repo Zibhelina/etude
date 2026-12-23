@@ -1,5 +1,5 @@
 import { Action, PageTitle } from "@/components/ui/workspace";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { relative, type DeckNode } from "@/lib/api";
@@ -12,12 +12,12 @@ import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { Page } from "@/components/page";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
 import { usePhone } from "@/lib/phone";
-import { PhoneDecks } from "@/components/phone-decks";
+import { LazyPhoneDecks as PhoneDecks } from "@/lib/lazy-pages";
 import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
 import { ArchivePage } from "@/pages/archive";
-import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
+import { FINDER_KEY, openDeckFinder } from "@/lib/shell-events";
 import { DeckCounts, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { useI18n } from "@/lib/i18n";
 import { useDeckWindow, WindowedDeck } from "./decks-window";
@@ -46,7 +46,7 @@ function ancestorsOf(name: string) {
 
 export function DecksPage({ archived = false }: { archived?: boolean }) {
   const phone = usePhone();
-  return phone ? <PhoneDecks archiveOpen={archived} /> : <DesktopDecks archiveOpen={archived} />;
+  return phone ? <Suspense fallback={null}><PhoneDecks archiveOpen={archived} /></Suspense> : <DesktopDecks archiveOpen={archived} />;
 }
 
 function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {

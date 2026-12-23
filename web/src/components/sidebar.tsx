@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { useMoreTools } from "@/components/more-tools";
 import { MoreIcon } from "@/components/nav-icons";
 import { moreActive, shellDestination, shellSection } from "@/lib/shell-navigation";
+import { isIOSApp } from "@/lib/platform";
 import { useSyncProblem } from "@/lib/use-sync-problem";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -181,13 +182,18 @@ const DRAWER_WIDTH_KEY = "etude.drawer.width";
 const DRAWER_DEFAULT = 292;
 const DRAWER_MIN = 220;
 const DRAWER_MAX = 540;
+const PAGE_MIN = 300;
 
 function layoutWidth() {
   return Math.floor(window.innerWidth / (Number.parseFloat(document.documentElement.style.zoom) || 1));
 }
 
+function canDockDrawer(viewport: number, sidebar: number) {
+  return viewport - sidebar >= DRAWER_MIN + PAGE_MIN;
+}
+
 function drawerLimit(viewport: number, sidebar: number, docked: boolean) {
-  const room = viewport - sidebar - (docked ? 300 : 16);
+  const room = viewport - sidebar - (docked ? PAGE_MIN : 16);
   return Math.max(DRAWER_MIN, Math.min(DRAWER_MAX, room));
 }
 
@@ -291,7 +297,8 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       window.removeEventListener("etude:zoom", resize);
     };
   }, []);
-  const maxDrawerWidth = drawerLimit(viewport, shown, !!visibleDocked);
+  const overlayNotes = visibleDocked === "notes" && !canDockDrawer(viewport, shown) && isIOSApp();
+  const maxDrawerWidth = drawerLimit(viewport, shown, !!visibleDocked && !overlayNotes);
   const drawerWidth = Math.min(preferredDrawerWidth, maxDrawerWidth);
   const drawerWidthRef = useRef<number>(drawerWidth);
   drawerWidthRef.current = drawerWidth;
@@ -633,8 +640,14 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
   }, []);
 
   useLayoutEffect(() => {
-    updateShellOffset(shown, visibleDocked ? drawerWidth : 0);
-  }, [shown, visibleDocked, drawerWidth, updateShellOffset]);
+    updateShellOffset(shown, visibleDocked && !overlayNotes ? drawerWidth : 0);
+  }, [shown, visibleDocked, overlayNotes, drawerWidth, updateShellOffset]);
+
+  useEffect(() => {
+    if (!overlayNotes) return;
+    window.addEventListener(NOTE_PICK_EVENT, closeDock);
+    return () => window.removeEventListener(NOTE_PICK_EVENT, closeDock);
+  }, [overlayNotes, closeDock]);
 
   // Ctrl+Shift+S from a docked chat or topbar drawer toggle toggles the corresponding docked drawer.
   useEffect(() => {
@@ -676,6 +689,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
 
   const runNoteDrawerAction = (a: NotesAction, isDocked = false) => {
     if (!isDocked && a !== "new-folder" && a !== "fold-all") closePeek();
+    if (overlayNotes && a !== "new-folder" && a !== "fold-all") closeDock();
     if (!runNotesAction(a)) {
       setNotesPagesOpen(true);
       navigate("/notes", { top: true });
@@ -1192,6 +1206,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       <div
         ref={dockSlotRef}
         data-sidebar-dock={visibleDocked}
+        data-overlay-notes={overlayNotes || undefined}
         style={{ ["--drawer-w" as string]: `${drawerWidth}px` }}
         className="sb-dock-slot is-open hidden desktop:flex"
       >
@@ -1203,7 +1218,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
           draggingRef={isDrawerDraggingRef}
           width={drawerWidth}
           maxWidth={maxDrawerWidth}
-          onLiveWidth={(w) => updateShellOffset(shownRef.current, w)}
+          onLiveWidth={(w) => updateShellOffset(shownRef.current, overlayNotes ? 0 : w)}
           onCommit={commitDrawerWidth}
           onReset={resetDrawerWidth}
         />

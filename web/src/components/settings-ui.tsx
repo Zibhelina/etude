@@ -1,11 +1,12 @@
 // Small layout pieces shared by the settings sections.
 import { Fragment, createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
-import { Check, ChevronRight, Copy } from "lucide-react";
+import { Check, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field as Input, Panel } from "@/components/ui/workspace";
 import { SmoothFold } from "@/components/ui/smooth-fold";
 import { Switch } from "@/components/ui/switch";
 import { useI18n, type TranslateFn } from "@/lib/i18n";
+import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
 /** Renders simple inline tags like `<b>...</b>` or `<code>...</code>` from a translated string without HTML injection. */
@@ -71,7 +72,7 @@ export function Card({ children, className }: { children: React.ReactNode; class
 
 /** A small line under a card, for context that doesn't need a row of its own. */
 export function Note({ children }: { children: React.ReactNode }) {
-  return <div className="mt-2.5 px-1 text-[13px] leading-relaxed text-pretty text-muted-foreground">{children}</div>;
+  return <div data-settings-note className="mt-2.5 px-1 text-[13px] leading-relaxed text-pretty text-muted-foreground">{children}</div>;
 }
 
 export function Section({ id, title, description, children, className, bare }: { id?: string; title: string; description?: React.ReactNode; children: React.ReactNode; className?: string; bare?: boolean }) {
@@ -130,14 +131,15 @@ export function Block({ title, description, aside, stackAside, children, classNa
   title?: React.ReactNode;
   description?: React.ReactNode;
   aside?: React.ReactNode;
-  stackAside?: boolean;
+  /** true: on any narrow window. "phone": only on phones. */
+  stackAside?: boolean | "phone";
   children?: React.ReactNode;
   className?: string;
 }) {
   return (
     <div data-settings-row className={cn("settings-block relative flex flex-col gap-4 px-5 py-4 first:rounded-t-[24px] last:rounded-b-[24px] sm:px-6", className)}>
-      {(title || aside) && (
-        <div className={cn("flex gap-x-4 gap-y-3", stackAside ? "flex-col sm:flex-row sm:items-center" : "items-center")}>
+      {(title || aside || description) && (
+        <div className={cn("flex gap-x-4 gap-y-3", stackAside === "phone" ? "items-center phone:flex-col phone:items-stretch" : stackAside ? "flex-col sm:flex-row sm:items-center" : "items-center")}>
           <div className="min-w-0 flex-1">
             {title && <div data-settings-title className="text-[14.5px] font-semibold text-foreground">{title}</div>}
             {description && <div className="mt-[3px] text-[13px] leading-[1.45] text-pretty text-muted-foreground">{description}</div>}
@@ -149,6 +151,75 @@ export function Block({ title, description, aside, stackAside, children, classNa
     </div>
   );
 }
+
+/** A phone row that opens or does something: icon and label on the left, a value and a chevron on the right. Rows and
+ *  Blocks can sit in one Card; the hairline starts at the label. Pass `href` for a link, `expanded` for a fold. */
+export function PhoneRow({ title, hint, value, icon, onClick, href, download, external, expanded, busy, disabled, tone, chevron = true, label, data }: {
+  title: ReactNode;
+  hint?: ReactNode;
+  value?: ReactNode;
+  icon?: ReactNode;
+  onClick?(e: React.MouseEvent<HTMLElement>): void;
+  href?: string;
+  download?: string;
+  external?: boolean;
+  expanded?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+  tone?: "destructive";
+  chevron?: boolean;
+  label?: string;
+  data?: Record<`data-${string}`, string>;
+}) {
+  const inner = (
+    <>
+      {icon && <span className="phone-settings-row-icon">{icon}</span>}
+      <span className="phone-settings-row-copy">
+        <span data-settings-title className="phone-settings-row-title">{title}</span>
+        {hint && <span className="phone-settings-row-hint">{hint}</span>}
+      </span>
+      {value && <span className="phone-settings-row-value">{value}</span>}
+      {busy ? (
+        <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+      ) : chevron ? (
+        <ChevronRight className="phone-settings-row-chevron" aria-hidden="true" />
+      ) : null}
+    </>
+  );
+  const shared = {
+    ...data,
+    "data-settings-row": "",
+    "data-icon": icon ? "" : undefined,
+    "data-tone": tone,
+    "aria-label": label,
+    className: "phone-settings-row",
+    onClick: (e: React.MouseEvent<HTMLElement>) => {
+      haptic("light");
+      onClick?.(e);
+    },
+  };
+  if (href) {
+    return (
+      <a {...shared} href={href} download={download} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+        {inner}
+      </a>
+    );
+  }
+  return (
+    <button type="button" {...shared} aria-expanded={expanded} disabled={disabled || busy}>
+      {inner}
+    </button>
+  );
+}
+
+/** A quick choice (a model, a server): bordered on desktop, a borderless matte pill on phones. */
+export const choiceChip = (active: boolean) =>
+  cn(
+    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors phone:min-h-9 phone:border-transparent phone:px-3.5 phone:text-[13px]",
+    active
+      ? "border-foreground/50 bg-foreground/10 text-foreground phone:bg-primary phone:text-primary-foreground"
+      : "border-border/80 text-muted-foreground hover:border-foreground/30 hover:text-foreground phone:bg-[var(--phone-wash)]",
+  );
 
 export function Field({ label, hint, error, children, className, htmlFor, hideLabel }: { label: string; hint?: React.ReactNode; error?: string; children: React.ReactNode; className?: string; htmlFor?: string; hideLabel?: boolean }) {
   return (
@@ -251,7 +322,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <button
         onClick={copy}
-        className="group flex min-h-10 w-full items-center gap-3 rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5 py-2.5 text-left font-mono text-[13px] text-foreground/85 transition-colors hover:bg-[var(--et-tile-elevated)]"
+        className="group flex min-h-10 w-full items-center gap-3 rounded-[14px] phone:rounded-[var(--et-r-control)] phone:border-transparent border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5 py-2.5 text-left font-mono text-[13px] text-foreground/85 transition-colors hover:bg-[var(--et-tile-elevated)]"
         title={t("settings.common.copy")}
       >
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

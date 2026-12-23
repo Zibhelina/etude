@@ -130,10 +130,27 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
   };
 
   const unavailable = () => error ?? new BrowserCollectionLifecycleError(state, "Collection is changing tabs");
+  const isNativeMobile = opts.platform === "ios" || opts.platform === "android";
+  let releasedForPagehide = false;
+  const spawnWorker = () => {
+    const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    w.onmessage = onmessage;
+    w.onerror = (ev) => crash(`Etude worker error: ${ev.message || ev.error?.message || "core worker crashed"}`);
+    w.onmessageerror = () => crash("Etude worker message could not be deserialized");
+    worker = w;
+    post({ hello: { native: !!opts.native, platform: opts.platform ?? "web", automated: isAutomatedBrowser(navigator) } });
+    state = "active";
+    for (const entry of pending.values()) entry.start?.();
+    return w;
+  };
   const request = <T>(
     start: (id: number) => void, decode: (value: unknown, id: number) => T, signal?: AbortSignal, handoff = false,
   ): Promise<T> => new Promise((resolve, reject) => {
     if (!handoff && state !== "acquiring" && !active()) return reject(unavailable());
+    if (!worker && releasedForPagehide && state === "active") {
+      releasedForPagehide = false;
+      spawnWorker();
+    }
     const id = ++n;
     const entry: Pending = {
       resolve(value) {
@@ -234,20 +251,41 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
     }
     stop(new BrowserCollectionLifecycleError("released", "Collection moved to another tab"));
   };
-  const lock = takeCollection(() => {
-    if (!preparingHandoff && (active() || (state === "failed" && worker))) {
-      void handoff().catch((e) => console.warn(e));
-    }
-  });
+  // Capacitor mobile apps run a single WebView — skip cross-tab navigator.locks / BroadcastChannel arbitration.
+  const lock = isNativeMobile
+    ? { ready: Promise.resolve(), release() {} }
+    : takeCollection(() => {
+        if (!preparingHandoff && (active() || (state === "failed" && worker))) {
+          void handoff().catch((e) => console.warn(e));
+        }
+      });
   void lock.ready.then(() => {
-    worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = onmessage;
-    worker.onerror = (ev) => crash(`Etude worker error: ${ev.message || ev.error?.message || "core worker crashed"}`);
-    worker.onmessageerror = () => crash("Etude worker message could not be deserialized");
-    post({ hello: { native: !!opts.native, platform: opts.platform ?? "web", automated: isAutomatedBrowser(navigator) } });
-    state = "active";
-    for (const entry of pending.values()) entry.start?.();
+    spawnWorker();
   }).catch(crash);
+
+  // WebKit (iOS WKWebView / Safari) can leave OPFS SyncAccessHandle locks stranded across reload or BFCache
+  // if a worker stays alive past pagehide. Terminate the worker on pagehide so WebKit releases SAHs at once,
+  // and respawn cleanly if the page returns from BFCache via pageshow.
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", () => {
+      const w = worker;
+      if (!w) return;
+      releasedForPagehide = true;
+      worker = null;
+      try {
+        w.postMessage({ id: ++n, method: "_release", args: [] });
+      } catch {}
+      w.onmessage = w.onerror = w.onmessageerror = null;
+      w.terminate();
+      rejectAll(new Error("page hidden"));
+    });
+    window.addEventListener("pageshow", (ev) => {
+      if (ev.persisted && releasedForPagehide && !worker && state === "active") {
+        releasedForPagehide = false;
+        spawnWorker();
+      }
+    });
+  }
 
   return {
     get worker() { return worker; },

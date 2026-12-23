@@ -20,7 +20,10 @@ import { IN_CARD_FLATTEN_CSS, widgetLookCss } from "./widget-ui-kit";
 export { richSegments };
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
-import { currentLocale, fmtFixedPercent, fmtNumber as formatNumber, useI18n } from "@/lib/i18n";
+import { toast } from "sonner";
+import { currentLocale, fmtFixedPercent, fmtNumber as formatNumber, t as translate, useI18n } from "@/lib/i18n";
+import { isPhone } from "@/lib/device";
+import { haptic } from "@/lib/haptics";
 
 /** Where the reply is: its chat (for files it names) and how a widget talks back. */
 export interface RichHost {
@@ -1607,8 +1610,50 @@ export const RichMarkdown = memo(function RichMarkdown({ text, className, live =
       </>
     );
   }
-  return <Markdown className={className} decorate={markCitations} onClick={onClick}>{body}</Markdown>;
+  return <Markdown className={className} decorate={decorateReply} onClick={onClick}>{body}</Markdown>;
 });
+
+function decorateReply(el: HTMLElement) {
+  markCitations(el);
+  if (isPhone()) addCodeCopy(el);
+}
+
+/** A phone can't select across a code block well: each one gets a head with its language and a copy button. */
+function addCodeCopy(root: HTMLElement) {
+  for (const code of root.querySelectorAll<HTMLElement>("pre > code")) {
+    const pre = code.parentElement!;
+    if (pre.parentElement?.classList.contains("m-code")) continue;
+    // Highlighting rewrites the block afterwards; copy what the reply said.
+    const text = (code.textContent ?? "").replace(/\n$/, "");
+    if (!text) continue;
+    const box = document.createElement("div");
+    box.className = "m-code";
+    const head = document.createElement("div");
+    head.className = "m-code-head";
+    const lang = document.createElement("span");
+    lang.textContent = /language-([\w#+.-]+)/.exec(code.className)?.[1] ?? "";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = translate("agent.phone.code.copy");
+    let timer = 0;
+    button.addEventListener("click", () => {
+      void navigator.clipboard.writeText(text).then(
+        () => {
+          haptic("success");
+          button.textContent = translate("agent.message.copied");
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            button.textContent = translate("agent.phone.code.copy");
+          }, 1600);
+        },
+        () => toast.error(translate("agent.phone.code.copyFailed")),
+      );
+    });
+    head.append(lang, button);
+    pre.replaceWith(box);
+    box.append(head, pre);
+  }
+}
 
 /** A link whose text is just a number, [1](url "title"), is a citation: a small numbered chip. */
 function markCitations(el: HTMLElement) {

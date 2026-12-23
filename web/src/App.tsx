@@ -1,5 +1,5 @@
 import { shortcutBlocked, sidebarShortcut } from "@/lib/shortcut-blocked";
-import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
+import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, SYNC_RECEIVED_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
 import { onWindowWake } from "@/lib/focus-wake";
 import { Activity, Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
@@ -8,7 +8,6 @@ import { tabShortcut } from "@/lib/tab-keys";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { navigate, navScroll, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { InboxTrigger } from "@/components/notification-center";
 import { NotificationToast } from "@/components/notification-toast";
 import { SidebarEdge, Sidebar } from "@/components/sidebar";
 import { StartPage } from "@/pages/start";
@@ -18,17 +17,19 @@ import { parsePluginScreenRoute } from "@/lib/plugin-screen-route";
 import { AGENT_SHORTCUT, WITH_KEY, announceDataChange, type AgentPanelSide } from "@/lib/agent-events";
 import { agentPanelPageKey } from "@/lib/agent-panel-state";
 import { AgentLauncher, useAgentLauncher, useAgentPanel } from "@/components/agent-launcher";
-import { MinimiCorner, placeMinimiAt } from "@/components/minimi";
 import { AppContextMenu } from "@/components/app-context-menu";
+import { MinimiCorner, placeMinimiAt } from "@/components/minimi";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { loadFunMode, useFunMode } from "@/lib/fun";
-import { profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
+import { profileFrom, profilesApi, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
+import { refreshTheme } from "@/lib/theme";
 import { loadHoliday } from "@/lib/holiday";
 import { HolidaySnow } from "@/components/holiday";
 import { loadMinimiFace } from "@/lib/minimi-face";
 import { useUpdateDot } from "@/components/update-bar";
-import { PhoneTabBar } from "@/components/phone-shell";
-import { usePhone } from "@/lib/phone";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
+import { LAST_NOTES_KEY, takePhoneNavDir, takePhoneTransitionOrigin, type PhoneNavDir } from "@/lib/phone-nav";
+import { usePhone, usePhoneKeyboardEffect } from "@/lib/phone";
 import { isLocal } from "@/lib/transport";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
 import { isWinterGreetingLandingRoute, shouldShowWinterGreeting, WINTER_GREETING_OPEN_EVENT } from "@/lib/winter";
@@ -61,6 +62,7 @@ import { screenFromPath, trackScreen } from "@/lib/telemetry";
 import {
   LazyAgendaPage,
   LazyAgentPanel,
+  LazyPhoneAskPage,
   LazyBrowsePage,
   LazyCoursePage,
   LazyDeckHomePage,
@@ -73,6 +75,7 @@ import {
   LazyMorePage,
   LazyNoteGraphHost,
   LazyNotesPage,
+  LazyPhoneDrawerHost as PhoneDrawerHost,
   LazyPluginScreenPage,
   LazySettingsPage,
   LazyStatsPage as StatsPage,
@@ -80,6 +83,8 @@ import {
   LazyTypesPage,
   LazyWatchPage,
 } from "@/lib/lazy-pages";
+
+const PAGE_FALLBACK = <EtudeLoadingScreen size={72} className="min-h-dvh bg-background" />;
 
 /** Startup migration is independent of what Home displays and whether this device has AI consent. */
 function useCollectionLaunch(skip: boolean, phone: boolean) {
@@ -111,7 +116,7 @@ function useCollectionLaunch(skip: boolean, phone: boolean) {
 }
 
 /** Pages that can refresh when sync brings in changes. */
-const RELOAD_ON_SYNC = new Set(["/start", "/", "/deck", "/browse", "/home", "/stats", "/agenda", "/calendar", "/more"]);
+const RELOAD_ON_SYNC = new Set(["/start", "/", "/decks", "/deck", "/browse", "/home", "/stats", "/agenda", "/calendar", "/more"]);
 
 const NARROW = "(max-width: 1279px)";
 /** A desktop window this narrow shows the icon rail, whatever the sidebar was left as (it's still a desktop). Just under the iPad mini's 744, so tablets keep the sidebar they had. */
@@ -126,8 +131,21 @@ const isFillRoom = (s: string) => s === "/browse" || s === "/agenda" || s === "/
  * resetting scroll to top on screen change. On desktop, study/fill App Rooms fit 100dvh cleanly while normal
  * rooms scroll with the window.
  */
-const ScreenSwap = memo(function ScreenSwap({ path, page, dataKey = 0, roomMode = "scroll" }: { path: string; page: React.ReactNode; dataKey?: number; roomMode?: "scroll" | "study" | "fill" }) {
-  const screen = tabOf(path);
+const ScreenSwap = memo(function ScreenSwap({
+  path,
+  page,
+  phone = false,
+  dataKey = 0,
+  roomMode = "scroll",
+}: {
+  path: string;
+  page: React.ReactNode;
+  phone?: boolean;
+  dataKey?: number;
+  roomMode?: "scroll" | "study" | "fill";
+}) {
+  // On phones, /types and /types/:id are distinct pushed screens so Card Type detail animates cleanly.
+  const screen = phone ? path : tabOf(path);
   const screenRef = useRef(screen);
   screenRef.current = screen;
   useEffect(() => {
@@ -139,10 +157,54 @@ const ScreenSwap = memo(function ScreenSwap({ path, page, dataKey = 0, roomMode 
       navScroll.top = () => {};
     };
   }, []);
+  const navRef = useRef<{ key: string; prev: string; origin: { x: number; y: number } | null; dir: PhoneNavDir | null }>({ key: "", prev: "", origin: null, dir: null });
+  if (phone && navRef.current.key !== screen) {
+    navRef.current = { key: screen, prev: navRef.current.key, origin: takePhoneTransitionOrigin(), dir: takePhoneNavDir() };
+  }
+  const tileOrigin = phone ? navRef.current.origin : null;
+  const navDir = phone ? navRef.current.dir : null;
+  const flashcardsSiblingSwitch =
+    phone &&
+    !tileOrigin &&
+    !navDir &&
+    (navRef.current.prev === "/" || navRef.current.prev === "/decks" || navRef.current.prev === "/browse" || navRef.current.prev === "/stats") &&
+    (screen === "/" || screen === "/decks" || screen === "/browse" || screen === "/stats");
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
+  // For a moment after a screen opens on phone, rows that arrive with its data fade in; later ones don't.
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    if (!phone) return;
+    if (flashcardsSiblingSwitch) {
+      setFresh(false);
+      return;
+    }
+    setFresh(true);
+    const t = setTimeout(() => setFresh(false), 2400);
+    return () => clearTimeout(t);
+  }, [phone, screen, flashcardsSiblingSwitch]);
   const content = <Fragment key={screenKey(screen, dataKey)}>{page}</Fragment>;
+  if (phone) {
+    const phoneCls = flashcardsSiblingSwitch
+      ? ""
+      : tileOrigin
+        ? "m-screen-zoom"
+        : navDir === "push"
+          ? "m-nav-push"
+          : navDir === "pop"
+            ? "m-nav-pop"
+            : "m-screen-in";
+    return (
+      <div
+        key={screen}
+        style={tileOrigin ? { transformOrigin: `${tileOrigin.x}% ${tileOrigin.y}%` } : undefined}
+        className={cn(phoneCls, fresh && "is-fresh")}
+      >
+        {content}
+      </div>
+    );
+  }
   if (roomMode === "study") {
     return (
       <div key={screen} className="page-in et-screen-in screen-study is-room" data-app-room={screen}>
@@ -314,12 +376,16 @@ const RouteHost = memo(function RouteHost({
   dataKey,
   phone,
   roomMode,
+  onProfile,
+  onChanged,
 }: {
   path: string;
   search: string;
   dataKey: number;
   phone: boolean;
   roomMode: "scroll" | "study" | "fill";
+  onProfile(id: string | null): void;
+  onChanged(final: boolean): void;
 }) {
   const { t } = useI18n();
   const page = useMemo(() => {
@@ -357,13 +423,14 @@ const RouteHost = memo(function RouteHost({
       return ps ? <LazyPluginScreenPage key={`${ps.pluginId}:${ps.screenId}`} pluginId={ps.pluginId} screenId={ps.screenId} /> : <DecksPage key={path} archived={false} />;
     }
     if (path === "/notes") return phone ? <LazyNotesPage id={params.get("id")} /> : null;
+    if (phone && path === "/ask") return <LazyPhoneAskPage onProfile={onProfile} onChanged={onChanged} />;
     if (path === "/more") return <LazyMorePage />;
     return <DecksPage key={path} archived={params.get("archive") === "1"} />;
-  }, [path, search, phone, t]);
+  }, [path, search, phone, onProfile, onChanged, t]);
 
   return (
-    <Suspense fallback={null}>
-      <ScreenSwap path={path} page={page} dataKey={dataKey} roomMode={roomMode} />
+    <Suspense fallback={phone ? PAGE_FALLBACK : null}>
+      <ScreenSwap path={path} page={page} phone={phone} dataKey={dataKey} roomMode={roomMode} />
     </Suspense>
   );
 });
@@ -513,6 +580,9 @@ export function App() {
   const pluginUi = usePluginUiState();
   const fun = useFunMode();
   const phone = usePhone();
+  // Capacitor reports the actual keyboard state. Android can keep the input
+  // focused after Back hides the keyboard, so focus alone would reopen the flag.
+  usePhoneKeyboardEffect(phone && !isNativeApp());
   const { ready: collectionReady, isFreshInstall } = useCollectionLaunch(path === "/embed", phone);
   if (path !== "/embed" && !syncHomeMigrationChecked) {
     syncHomeMigrationChecked = true;
@@ -602,17 +672,17 @@ export function App() {
   useEffect(() => void loadFunMode(), []);
   useEffect(() => void loadHoliday(), []);
   useEffect(() => void loadMinimiFace(), []);
-  // On phone layout, /agents and /etudex map cleanly to /ask so the Etudex preset never dead-ends.
+  // Phones remember the last open Notebook route and map /agents & /etudex to /ask; desktop redirects /ask to its side panel.
   useEffect(() => {
-    if (phone && isEtudexPath(path)) navigate("/ask", { replace: true });
-  }, [phone, path]);
-  // On phone layout, /ask opens the Ask sheet and normalizes the underlying route to "/".
-  useEffect(() => {
-    if (phone && path === "/ask") {
-      agent.setOpen(true, "/");
-      navigate("/", { replace: true });
+    if (phone && path === "/notes") {
+      try {
+        sessionStorage.setItem(LAST_NOTES_KEY, `/notes${params.size ? `?${params}` : ""}`);
+      } catch {
+        /* ignore */
+      }
     }
-  }, [phone, path, agent.setOpen]);
+    if (phone && isEtudexPath(path)) navigate("/ask", { replace: true });
+  }, [phone, path, params]);
   useEffect(() => {
     trackScreen(screenFromPath(path));
   }, [path]);
@@ -683,37 +753,56 @@ export function App() {
   // Media files follow the collection in the background. While they come in, the status is read every few
   // seconds, also during a study session, and open cards and pages hear when files arrive.
   const mediaReceived = useRef<number | null>(null);
+  const wasMediaActive = useRef(false);
   const [mediaActive, setMediaActive] = useState(false);
-  const noteMedia = useCallback((st: SyncSeen | null) => {
-    const m = st?.media;
+  const noteSync = useCallback((st: SyncSeen | null, seed = false) => {
+    if (!st) return;
+    if (typeof st.received === "number") {
+      const before = received.current;
+      if (before === null || st.received > before) received.current = st.received;
+      const gotRemote = !seed && ((before !== null && st.received > before) || (before === null && st.received > 0));
+      if (gotRemote) {
+        void profilesApi.load().catch(() => {});
+        void loadAvatar();
+        void loadFunMode();
+        void loadHoliday();
+        void loadMinimiFace();
+        void refreshTheme();
+        window.dispatchEvent(new Event(SYNC_RECEIVED_EVENT));
+        // Changes came in: reload the page's data where nothing is being edited.
+        if (RELOAD_ON_SYNC.has(pathRef.current)) setDataKey((k) => k + 1);
+      }
+    }
+    const m = st.media;
     if (!m) return;
-    if (mediaReceived.current !== null && m.received > mediaReceived.current) window.dispatchEvent(new Event(MEDIA_EVENT));
-    mediaReceived.current = m.received;
+    const prevMedia = mediaReceived.current;
+    const prevActive = wasMediaActive.current;
+    const gotMedia = !seed && ((prevMedia !== null && m.received > prevMedia) || (prevMedia === null && m.received > 0));
+    const finishedMedia = prevActive && !m.active;
+    if (prevMedia === null || m.received > prevMedia) mediaReceived.current = m.received;
+    wasMediaActive.current = m.active;
+    if (gotMedia || finishedMedia) window.dispatchEvent(new Event(MEDIA_EVENT));
     setMediaActive(m.active);
     setMediaPending(m.active || !!m.error);
   }, []);
   useEffect(() => {
     if (!mediaActive) return;
-    const t = setInterval(() => void syncStatus(true).then(noteMedia), 2000);
+    const t = setInterval(() => void syncStatus(true).then((st) => noteSync(st)), 2000);
     return () => clearInterval(t);
-  }, [mediaActive, noteMedia]);
+  }, [mediaActive, noteSync]);
   useEffect(() => {
-    const h = (e: Event) => noteMedia((e as CustomEvent<SyncSeen>).detail);
+    const h = (e: Event) => noteSync((e as CustomEvent<SyncSeen>).detail);
     window.addEventListener(STATUS_EVENT, h);
-    // Once on opening too: the app may open on a study session, which doesn't sync, while media still comes in.
-    void syncStatus().then(noteMedia);
+    // Once on opening too: seed baseline counters and watch any media already in flight.
+    void syncStatus().then((st) => noteSync(st, true));
     return () => window.removeEventListener(STATUS_EVENT, h);
-  }, [noteMedia]);
+  }, [noteSync]);
   useEffect(() => {
     if (studying) return;
     let stop = false;
     const run = async (o?: { pendingOnly?: boolean }) => {
       const st = await autoSync(o);
-      if (stop || typeof st?.received !== "number") return;
-      const before = received.current;
-      received.current = st.received;
-      // Deck and Browse refresh their open editors in place.
-      if (before !== null && st.received > before && RELOAD_ON_SYNC.has(pathRef.current)) setDataKey((k) => k + 1);
+      if (!stop) noteSync(st);
     };
     void run();
     const pull = setInterval(() => void run(), 30_000);
@@ -728,7 +817,7 @@ export function App() {
       offWake();
       window.removeEventListener("online", wake);
     };
-  }, [studying]);
+  }, [studying, noteSync]);
   const updateDot = useUpdateDot();
   // Bumped after the assistant changed something, so the page remounts and reloads its data.
   const [dataKey, setDataKey] = useState(0);
@@ -833,11 +922,14 @@ export function App() {
           dataKey={0}
           phone={phone}
           roomMode="scroll"
+          onProfile={setChatWith}
+          onChanged={handleDataChanged}
         />
       ) : (
+        <>
         <div
           data-shell-root
-          className="flex min-h-dvh"
+          className={cn("flex min-h-dvh", phone && "m-stage")}
           data-agent-open={showAgentPanel}
           data-agent-side={panelSide}
           style={{
@@ -851,16 +943,16 @@ export function App() {
             data-shell-workspace
             className={cn("flex min-w-0 flex-1", dockedDesktopPanel && panelSide === "left" && "flex-row-reverse")}
           >
-            {/* Room under the last row for the corner Minimi or ε, and on a phone for the tab island and its fade. */}
+            {/* Room under the last row for the corner Minimi or ε, and on a phone for the home indicator. */}
             <ScreenDataKey.Provider value={dataKey}>
             <main
               inert={(phone && showAgentPanel) || undefined}
               className={cn(
                 "min-w-0 flex-1",
                 phone
-                  ? path === "/course" || path.startsWith("/plugin/") || path === "/agenda" || path === "/calendar"
+                  ? path === "/course" || path.startsWith("/plugin/") || path === "/ask" || path === "/more" || path === "/notes" || path === "/agenda" || path === "/calendar"
                     ? "pb-0 phone:overflow-x-clip"
-                    : "pb-32 phone:overflow-x-clip phone:pb-[calc(var(--tabbar-h)+2.5rem)]"
+                    : "pb-32 phone:overflow-x-clip phone:pb-[calc(env(safe-area-inset-bottom)+1.5rem)]"
                   : onWorkbench || desktopRoomMode !== "scroll"
                     ? "pb-0"
                     : "pb-32",
@@ -874,6 +966,8 @@ export function App() {
                   dataKey={dataKey}
                   phone={phone}
                   roomMode={phone ? "scroll" : desktopRoomMode}
+                  onProfile={setChatWith}
+                  onChanged={handleDataChanged}
                 />
               )}
               {!phone && (
@@ -885,7 +979,7 @@ export function App() {
               {!phone && <EtudexWorkbenchHost active={onEtudex} />}
             </main>
             </ScreenDataKey.Provider>
-            {!onEtudex && panelMounted && (
+            {!phone && !onEtudex && panelMounted && (
               <Suspense fallback={null}>
                 <LazyAgentPanel
                   closing={panelClosing}
@@ -918,7 +1012,7 @@ export function App() {
               )}
             </>
           )}
-          {canLaunch && !onEtudex && launcherPresence.mounted && (
+          {!phone && canLaunch && !onEtudex && launcherPresence.mounted && (
             <AgentLauncher
               profile={lead}
               closing={launcherPresence.closing}
@@ -927,17 +1021,11 @@ export function App() {
               onOpen={handleAgentOpen}
             />
           )}
-          {phone && (
-            <div className="contents [&_.phone-nav]:ml-14">
-              <PhoneTabBar path={path} updateDot={updateDot} />
-              <div data-shell-tabs className="fixed bottom-[calc(max(12px,env(safe-area-inset-bottom))+5px)] left-[max(14px,env(safe-area-inset-left))] z-[31]">
-                <InboxTrigger phone />
-              </div>
-            </div>
-          )}
         </div>
+        {phone && <PhoneDrawerHost path={path} updateDot={updateDot} lead={lead} fun={fun} />}
+        </>
       )}
-      {path !== "/embed" && <LazyDockHostGate workbenchActive={onWorkbench} onChanged={handleDataChanged} />}
+      {path !== "/embed" && !phone && <LazyDockHostGate workbenchActive={onWorkbench} onChanged={handleDataChanged} />}
       {path !== "/embed" && <AvatarDialogHost />}
       {path !== "/embed" && <FeedbackHost />}
       {/* The iPhone app: AI set up before it asked for an OK gets asked once, once the collection is ready. */}
@@ -959,13 +1047,18 @@ export function App() {
         />
       )}
       {/* Without a local terminal, Browse and Deck keep Ctrl/⌘K for their own search. */}
-      <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck"} />
+      {!phone && <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck"} />}
       {path !== "/embed" && !phone && <LazyNoteGraphGate />}
       {path !== "/embed" && <CalendarReminders />}
       {path !== "/embed" && !isNativeApp() && <PluginHost />}
       <HolidaySnow hidden={studying} />
       {collectionReady && path !== "/embed" && <NotificationToast />}
-      <Toaster position={phone ? "bottom-center" : "top-center"} mobileOffset={phone ? { bottom: studying ? 104 : 92, left: 12, right: 12 } : undefined} />
+      <Toaster
+        position="top-center"
+        duration={phone ? 2200 : undefined}
+        swipeDirections={phone ? ["top", "left", "right"] : undefined}
+        mobileOffset={phone ? { top: "calc(env(safe-area-inset-top) + 10px)", left: 16, right: 16 } : undefined}
+      />
     </TooltipProvider>
     </TerminalHost>
   );

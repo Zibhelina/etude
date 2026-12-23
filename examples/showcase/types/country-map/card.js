@@ -11,6 +11,8 @@ const hint = etude.$(".cm-hint");
 const gLand = etude.$(".cm-land");
 const gDots = etude.$(".cm-dots");
 const gMarks = etude.$(".cm-marks");
+const gratEl = etude.$(".cm-grat");
+const eqEl = etude.$(".cm-eq");
 const locate = view.face === "locate";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(pointer: coarse)").matches;
@@ -25,6 +27,8 @@ const svgEl = (tag, attrs = {}) => {
 const paths = [];
 const centers = [];
 const boxes = [];
+const landFrag = document.createDocumentFragment();
+const dotsFrag = document.createDocumentFragment();
 MAP.f.forEach((f, i) => {
   const [region, tiny, cx, cy] = f;
   centers[i] = [cx, cy];
@@ -48,20 +52,22 @@ MAP.f.forEach((f, i) => {
   boxes[i] = x0 === Infinity ? [cx, cy, cx, cy] : [x0, y0, x1, y1];
   const p = svgEl("path", { d, class: region ? "c" : "c other" });
   p.dataset.i = i;
-  gLand.append(p);
+  landFrag.append(p);
   paths[i] = p;
   if (tiny && region) {
     const dot = svgEl("circle", { cx, cy, r: 1, class: "dot" });
     dot.dataset.i = i;
-    gDots.append(dot);
+    dotsFrag.append(dot);
   }
 });
+gLand.append(landFrag);
+gDots.append(dotsFrag);
 // A faint graticule: every 15° of longitude and latitude, the equator dashed.
 {
   let g = "";
   for (let x = -10000; x <= 10000; x += 10000 / 12) g += `M${Math.round(x)} -4600V4600`;
   for (let y = -4167; y <= 4200; y += 833.4) if (Math.abs(y) > 10) g += `M-10000 ${Math.round(y)}H10000`;
-  etude.$(".cm-grat").setAttribute("d", g);
+  gratEl.setAttribute("d", g);
 }
 
 // ---------- camera: a centre in map units and a scale in map units per screen pixel ----------
@@ -70,7 +76,15 @@ MAP.f.forEach((f, i) => {
 const WB = MAP.regions.World;
 let cam = { x: 0, y: 0, s: 1 };
 let vb = [0, 0, 1, 1];
-const size = () => [svg.clientWidth || 600, svg.clientHeight || 360];
+let cachedW = 0, cachedH = 0;
+const refreshSize = () => {
+  cachedW = svg.clientWidth || 600;
+  cachedH = svg.clientHeight || 360;
+};
+const size = () => {
+  if (!cachedW || !cachedH) refreshSize();
+  return [cachedW, cachedH];
+};
 const camOf = ([x, y, w, h], pad = 0.06) => {
   const [cw, ch] = size();
   return { x: x + w / 2, y: y + h / 2, s: Math.max((w * (1 + 2 * pad)) / cw, (h * (1 + 2 * pad)) / ch) };
@@ -105,14 +119,44 @@ const clamp = () => {
   cam.x = Math.min(WB[0] + WB[2], Math.max(WB[0], cam.x));
   cam.y = Math.min(WB[1] + WB[3], Math.max(WB[1], cam.y));
 };
-function apply() {
+let lastU = -1;
+let applyRaf = 0;
+function syncVb() {
   const [cw, ch] = size();
   vb = [cam.x - (cw * cam.s) / 2, cam.y - (ch * cam.s) / 2, cw * cam.s, ch * cam.s];
-  svg.setAttribute("viewBox", vb.map((v) => v.toFixed(1)).join(" "));
+}
+function scheduleApply() {
+  if (applyRaf) return;
+  applyRaf = requestAnimationFrame(() => {
+    applyRaf = 0;
+    apply();
+  });
+}
+function apply(forceScale = false) {
+  syncVb();
+  svg.setAttribute("viewBox", `${vb[0].toFixed(1)} ${vb[1].toFixed(1)} ${vb[2].toFixed(1)} ${vb[3].toFixed(1)}`);
   const u = cam.s;
-  for (const c of gDots.children) c.setAttribute("r", (c.classList.contains("hot") ? 7 : 4.5) * u);
-  for (const c of gMarks.querySelectorAll("circle.ring")) c.setAttribute("r", 15 * u);
-  for (const c of gMarks.querySelectorAll("circle.cap")) c.setAttribute("r", 4 * u);
+  if (!forceScale && lastU > 0 && Math.abs(u - lastU) / lastU < 1e-4) return;
+  lastU = u;
+  gLand.style.strokeWidth = `${(0.8 * u).toFixed(2)}px`;
+  gratEl.style.strokeWidth = `${(1 * u).toFixed(2)}px`;
+  eqEl.style.strokeWidth = `${(1.6 * u).toFixed(2)}px`;
+  eqEl.style.strokeDasharray = `${(6 * u).toFixed(1)} ${(6 * u).toFixed(1)}`;
+  gDots.style.strokeWidth = `${(1 * u).toFixed(2)}px`;
+  for (const p of gLand.querySelectorAll("path.target, path.picked, path.right, path.answer, path.wrong")) {
+    p.style.strokeWidth = `${(1.6 * u).toFixed(2)}px`;
+  }
+  for (const c of gDots.children) c.setAttribute("r", ((c.classList.contains("hot") ? 7 : 4.5) * u).toFixed(2));
+  const isRes = etude.mode === "result";
+  for (const c of gMarks.querySelectorAll("circle.ring")) {
+    c.setAttribute("r", (15 * u).toFixed(2));
+    c.style.strokeWidth = `${((isRes ? 2 : 1.6) * u).toFixed(2)}px`;
+    c.style.strokeDasharray = isRes ? "none" : `${(3 * u).toFixed(1)} ${(3 * u).toFixed(1)}`;
+  }
+  for (const c of gMarks.querySelectorAll("circle.cap")) {
+    c.setAttribute("r", (4 * u).toFixed(2));
+    c.style.strokeWidth = `${(1.5 * u).toFixed(2)}px`;
+  }
   const fixed = [];
   const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   for (const label of gMarks.querySelectorAll("text.cap-label")) {
@@ -124,7 +168,8 @@ function apply() {
       const candidate = base + dy * u;
       if (!fixed.some((b) => overlap([x, candidate - 13 * u, x + width, candidate + 4 * u], b))) { y = candidate; break; }
     }
-    label.setAttribute("font-size", 12 * u);
+    label.setAttribute("font-size", (12 * u).toFixed(2));
+    label.style.strokeWidth = `${(4 * u).toFixed(2)}px`;
     label.setAttribute("x", x);
     label.setAttribute("y", y);
     fixed.push([x, y - 13 * u, x + width, y + 4 * u]);
@@ -138,7 +183,8 @@ function apply() {
       const candidate = base + dy * u;
       if (!fixed.some((b) => overlap([x - half, candidate - 14 * u, x + half, candidate + 5 * u], b))) { y = candidate; break; }
     }
-    label.setAttribute("font-size", 13 * u);
+    label.setAttribute("font-size", (13 * u).toFixed(2));
+    label.style.strokeWidth = `${(4 * u).toFixed(2)}px`;
     label.setAttribute("x", x);
     label.setAttribute("y", y);
     fixed.push([x - half, y - 14 * u, x + half, y + 5 * u]);
@@ -164,15 +210,14 @@ function sheetHeight() {
   return Math.round(Math.max(Math.min(w * 0.62, 380), Math.min(want, w * 1.1, 480)));
 }
 let sized = 0, answerH = 0;
-function sizeStage(animate) {
+function sizeStage() {
   // After checking, the facts can push the header down; the sheet keeps its size and the card grows instead.
   const h = Math.max(sheetHeight(), etude.mode === "answer" ? 0 : answerH);
   if (etude.mode === "answer") answerH = h;
   if (Math.abs(h - sized) < 1) return;
-  const from = sized;
   sized = h;
   svg.style.height = h + "px";
-  if (animate && from && !reduced) stage.animate([{ height: from + "px" }, { height: h + "px" }], { duration: 460, easing: "cubic-bezier(.2,.8,.2,1)" });
+  refreshSize();
 }
 
 // ---------- zoom and pan ----------
@@ -208,7 +253,14 @@ svg.addEventListener("wheel", (e) => {
   if (!(e.ctrlKey || e.metaKey)) return;
   e.preventDefault();
   const [, , sx, sy] = toMap(e);
-  zoomAt(Math.exp(-e.deltaY * 0.01), sx, sy);
+  stopFly();
+  const px = vb[0] + sx * vb[2], py = vb[1] + sy * vb[3];
+  const { min, max } = limits();
+  const s = Math.min(max, Math.max(min, cam.s / Math.exp(-e.deltaY * 0.01))), f = s / cam.s;
+  cam = { x: px + (cam.x - px) * f, y: py + (cam.y - py) * f, s };
+  clamp();
+  syncVb();
+  scheduleApply();
 }, { passive: false });
 etude.$(".cm-in").addEventListener("click", () => zoomSmooth(1.6));
 etude.$(".cm-out").addEventListener("click", () => zoomSmooth(1 / 1.6));
@@ -236,7 +288,7 @@ svg.addEventListener("pointermove", (e) => {
   if (!pointers.has(e.pointerId) || !gesture) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   const r = svg.getBoundingClientRect();
-  const k = (svg.clientWidth || r.width) / (r.width || 1); // the frame may be scaled on a phone preview
+  const k = (cachedW || r.width) / (r.width || 1); // the frame may be scaled on a phone preview
   if (pointers.size === 2 && gesture.dist) {
     const [a, b] = [...pointers.values()];
     const z = Math.hypot(a.x - b.x, a.y - b.y) / gesture.dist;
@@ -246,7 +298,8 @@ svg.addEventListener("pointermove", (e) => {
     const s = Math.min(max, Math.max(min, gesture.cam.s / z)), f = s / gesture.cam.s;
     cam = { x: px + (gesture.cam.x - px) * f, y: py + (gesture.cam.y - py) * f, s };
     clamp();
-    apply();
+    syncVb();
+    scheduleApply();
     return;
   }
   const dx = e.clientX - gesture.start.x, dy = e.clientY - gesture.start.y;
@@ -255,7 +308,8 @@ svg.addEventListener("pointermove", (e) => {
   svg.classList.add("panning");
   cam = { ...cam, x: gesture.cam.x - dx * k * cam.s, y: gesture.cam.y - dy * k * cam.s };
   clamp();
-  apply();
+  syncVb();
+  scheduleApply();
 });
 const release = (e) => {
   if (!pointers.has(e.pointerId)) return;
@@ -318,6 +372,7 @@ const answerHint = () => {
 function setPick(i) {
   if (pick != null) {
     paths[pick].classList.remove("picked");
+    paths[pick].style.strokeWidth = "";
     gDots.querySelector(`[data-i="${pick}"]`)?.classList.remove("hot");
   }
   pick = i;
@@ -328,7 +383,7 @@ function setPick(i) {
   }
   hint.textContent = answerHint();
   etude.setReady(pick != null);
-  apply();
+  apply(true);
 }
 function tap(e) {
   if (!locate || etude.mode !== "answer") return;
@@ -371,18 +426,19 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-sizeStage(false);
+sizeStage();
 cam = homeCam();
-apply();
-let lastW = svg.clientWidth;
+apply(true);
+let lastW = cachedW;
 // The camera stays put through any resize; only a width change while still at home refits the home view.
 new ResizeObserver(() => {
-  sizeStage(false);
-  if (Math.abs(svg.clientWidth - lastW) > 1 && !flight && etude.mode === "answer" && !moved()) cam = homeCam();
-  lastW = svg.clientWidth;
+  sizeStage();
+  refreshSize();
+  if (Math.abs(cachedW - lastW) > 1 && !flight && etude.mode === "answer" && !moved()) cam = homeCam();
+  lastW = cachedW;
   apply();
 }).observe(stage);
-new ResizeObserver(() => sizeStage(etude.mode !== "answer")).observe(head);
+new ResizeObserver(() => sizeStage()).observe(head);
 const startHome = { ...cam };
 const moved = () => Math.abs(cam.x - startHome.x) > 1 || Math.abs(cam.y - startHome.y) > 1 || Math.abs(cam.s / startHome.s - 1) > 0.001;
 
@@ -451,11 +507,12 @@ etude.onResult(({ grade, key }) => {
   for (const i of ids) { const b = boxOf(i); x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
   if ((view.face === "capital" || view.face === "capital-of") && key.capitalPoints?.length)
     for (const p of key.capitalPoints) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-  apply();
+  apply(true);
   // Let the header settle (the facts may wrap onto a new line on a phone) before measuring the flight.
   requestAnimationFrame(() => {
-    sizeStage(true);
-    const [cw, ch] = [svg.clientWidth || 600, sized || svg.clientHeight || 360];
+    sizeStage();
+    refreshSize();
+    const [cw, ch] = [cachedW || 600, sized || cachedH || 360];
     const home = homeCam();
     const minS = Math.max((home.s * cw) / 5, 900) / cw;
     const to = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.max(((x1 - x0) * 1.5) / cw, ((y1 - y0) * 1.45) / ch, minS) };

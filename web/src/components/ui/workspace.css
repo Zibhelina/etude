@@ -6,9 +6,9 @@
   --ui-filter: 34px;
   --ui-clear: 24px;
   --ui-text: 13.5px;
-  --ui-action-radius: 8px;
-  --ui-field-radius: 10px;
-  --ui-surface-radius: 12px;
+  --ui-action-radius: var(--et-r-control);
+  --ui-field-radius: var(--et-r-control);
+  --ui-surface-radius: var(--et-r-md);
   --ui-hover: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 @media (pointer:coarse) {
@@ -49,7 +49,7 @@
 [data-ui=field][aria-invalid=true] { border-color:var(--destructive); }
 [data-ui=search] { cursor:text; display:flex; align-items:center; gap:9px; height:var(--ui-filter); padding-inline:11px 8px; color:var(--muted-foreground); }
 [data-ui=search][data-size=roomy] { height:44px; padding-inline:14px 10px; gap:10px; font-size:max(15px, var(--ui-text)); }
-[data-ui=search][data-prominent] { height:44px; border-radius:9999px; padding-inline:18px 14px; gap:10px; font-size:max(14.5px, var(--ui-text)); background:var(--et-tile-bg); }
+[data-ui=search][data-prominent] { height:44px; border-radius:10px; padding-inline:14px 10px; gap:10px; font-size:max(14.5px, var(--ui-text)); background:var(--et-tile-bg); }
 [data-ui=search][data-prominent] button { border-radius:9999px; margin-inline-end:-4px; }
 [data-ui=search] > svg { flex:none; }
 [data-ui=search] > input {
@@ -61,7 +61,7 @@
 [data-ui=search] button { border:0; padding:0; background:transparent; display:grid; place-items:center; flex:none; height:var(--ui-clear); width:var(--ui-clear); border-radius:var(--ui-action-radius); margin-inline-end:-6px; }
 [data-ui=search] button:hover { background:var(--ui-hover); color:var(--foreground); }
 [data-ui=views] { padding:0; background:none; border:none; gap:3px; height:auto; max-width:100%; }
-[data-ui=views] :is([role=tab],[role=radio]) { font-weight:500; background:transparent; height:var(--ui-filter); padding:0 12px; gap:7px; font-size:14px; border-radius:9999px; border:0; }
+[data-ui=views] :is([role=tab],[role=radio]) { font-weight:500; background:transparent; height:var(--ui-filter); padding:0 12px; gap:7px; font-size:14px; border-radius:var(--ui-action-radius); border:0; }
 [data-ui=views] :is([role=tab],[role=radio]):hover { background:var(--ui-hover); }
 [data-ui=views][role=radiogroup] { display:flex; align-items:center; min-width:0; color:var(--muted-foreground); }
 [data-ui=views] [role=radio] { flex:auto; min-width:44px; min-height:var(--ui-filter); height:auto; padding:4px 10px; line-height:1.25; overflow-wrap:anywhere; }

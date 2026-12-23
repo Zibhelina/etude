@@ -2,8 +2,13 @@
 // (with cover art/drag/picker and backlinks), canvas, kanban, PDF, code/Markdown file,
 // web file, new-file dialog, and embedded screen/chat pane hosts.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { Archive, ArrowUpRight, Check, ChevronRight, Code2, Download, FileCode2, HardDrive, ImagePlus, MoreHorizontal, RotateCw, Search, Smile } from "lucide-react";
+import { Archive, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, Code2, Download, FileCode2, HardDrive, ImagePlus, MoreHorizontal, Pencil, RotateCw, Search, Smile } from "lucide-react";
+import { isPhone } from "@/lib/device";
+import { usePhoneViewport } from "@/lib/phone";
+import { isNativeApp } from "@/lib/platform";
+import { haptic } from "@/lib/haptics";
 import katex from "katex";
 import type { NoteLinkOptions } from "@/editor/note-link";
 import { etudeFetch, withApiToken } from "@/lib/transport";
@@ -43,6 +48,10 @@ import { LazyLectureButton } from "@/lib/lazy-pages";
 import { suppressScrollbar } from "@/lib/scrollbar";
 import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
 import { FolderExplorer, type FolderExplorerProps } from "./folder-explorer";
+import { PhoneBackCtx, PhoneMoreButton } from "./phone-note-menu";
+import { PhoneAskButton } from "@/components/phone-shell";
+import { NotebookSheet } from "@/components/phone-notebook-sheets";
+import { useEdited } from "@/components/phone-notebook";
 import { buildCrumbs, display, fallbackIcon, isFile, isMarkdownFile, saveSource, saveWrap, sourceOf, wrapOf, type Tree } from "./helpers";
 
 /** The open-page tabs, when two or more are open. They sit in the page's top bar, where the path would be. */
@@ -54,10 +63,11 @@ export const NoteDrawerCtx = createContext<React.ReactNode>(null);
 
 export function NotebookBack({ onBack }: { onBack?: () => void }) {
   const { t } = useI18n();
+  const from = useContext(PhoneBackCtx);
   if (!onBack) return null;
   return (
-    <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
-      <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
+    <button type="button" className="note-back" onClick={onBack} aria-label={from ? t("shell.phone.backToAria", { label: from }) : t("notes.view.backToNotebookAria")}>
+      <ChevronRight className="size-4 rotate-180" /> <span className="truncate">{from ?? t("notes.notebook")}</span>
     </button>
   );
 }
@@ -209,8 +219,8 @@ export function FolderView(props: Omit<FolderExplorerProps, "all" | "tree" | "br
 // ---------------------------------------------------------------- the page & its look
 
 const WIDTHS: [NonNullable<NoteLook["width"]>, string][] = [["normal", "notes.view.widthNormal"], ["wide", "notes.view.widthWide"], ["full", "notes.view.widthFull"]];
-const PAGE_FONTS: [NonNullable<NoteLook["font"]>, string][] = [["sans", "notes.view.fontSans"], ["serif", "notes.view.fontSerif"], ["mono", "notes.view.fontMono"]];
-const PAGE_SIZES: [NonNullable<NoteLook["size"]>, string][] = [["small", "notes.view.sizeSmall"], ["normal", "notes.view.sizeNormal"], ["large", "notes.view.sizeLarge"]];
+export const PAGE_FONTS: [NonNullable<NoteLook["font"]>, string][] = [["sans", "notes.view.fontSans"], ["serif", "notes.view.fontSerif"], ["mono", "notes.view.fontMono"]];
+export const PAGE_SIZES: [NonNullable<NoteLook["size"]>, string][] = [["small", "notes.view.sizeSmall"], ["normal", "notes.view.sizeNormal"], ["large", "notes.view.sizeLarge"]];
 
 export function CoverArt({ cover }: { cover: NonNullable<NoteLook["cover"]> }) {
   const src = useEtudeSrc(cover.kind === "image" ? `/media/${cover.media}` : null);
@@ -333,17 +343,33 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   // A page kept as a file shows the title it was given, never its file's name; that name is only suggested.
   const onDisk = !!note.local;
   const [titleText, setTitleText] = useState(onDisk ? (note.local?.pageTitle ?? "") : note.title);
+  const phone = isPhone();
+  const edited = useEdited();
+  // Phones open existing pages with content in Reading mode; empty-body pages open ready to type.
+  const [reading, setReading] = useState(() => phone && !!note.text?.trim());
   // Its title changed somewhere else (sidebar rename, another device, an agent): follow it, unless it's being typed here.
   useEffect(() => {
     if (document.activeElement === title.current) return;
     setTitleText(onDisk ? (note.local?.pageTitle ?? "") : note.title);
   }, [onDisk, note.title, note.local?.pageTitle]);
-  // A new, empty page starts in its title.
+  // A blank-body page starts in editing mode (focusing title when untitled too); pages with content open in Reading mode on phone.
   useEffect(() => {
-    if ((onDisk ? !titleText : !note.title) && !note.text && !note.share?.readonly) title.current?.focus();
+    const bodyEmpty = !note.text?.trim();
+    const titleEmpty = onDisk ? !titleText : !note.title;
+    setReading(phone && !bodyEmpty);
+    if (titleEmpty && bodyEmpty && !note.share?.readonly) title.current?.focus();
   }, [note.id]);
   const ro = useReadOnly(note);
-  const hint = onDisk && !ro ? titleHint(titleText, note.title) : "";
+  const locked = ro || reading;
+  const toggleReading = () => {
+    haptic("selection");
+    setReading((prev) => {
+      const next = !prev;
+      if (next) (document.activeElement as HTMLElement | null)?.blur?.();
+      return next;
+    });
+  };
+  const hint = onDisk && !locked ? titleHint(titleText, note.title) : "";
   useLayoutEffect(() => {
     const el = title.current;
     if (!el) return;
@@ -396,25 +422,69 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   const plus = useContext(NotePlusCtx);
   const drawer = useContext(NoteDrawerCtx);
   const shareNow = useContext(ShareCtx)?.shareOf(note.id) ?? note.share;
+  const coverRef = useRef<HTMLDivElement>(null);
+  const [coverScrolled, setCoverScrolled] = useState(false);
+  useEffect(() => {
+    if (!phone || !look.cover) {
+      setCoverScrolled(false);
+      return;
+    }
+    const el = coverRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => setCoverScrolled(!entry.isIntersecting),
+      { rootMargin: "-58px 0px 0px 0px", threshold: 0 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [phone, look.cover]);
   const showPath = !!strip && crumbs.length > 0;
   const lookClass = cn("note-sheet", look.width && look.width !== "normal" && `is-${look.width}`, look.font && `font-${look.font}`, look.size && `size-${look.size}`, look.cover && "has-cover", icon && "has-icon", showPath && !look.cover && "has-path");
   return (
     <article className={cn("note-page", strip && "has-tabs")}>
-      <div className="note-topbar">
+      <div className="note-topbar" data-cover-scrolled={coverScrolled ? "true" : undefined}>
         <NotebookBack onBack={onBack} />
         {drawer}
         {strip ?? (crumbs.length > 0 ? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: titleText })} onPick={onPick} /> : null)}
         {plus}
-        <span className="flex shrink-0 items-center gap-2">
+        <span className={cn("flex shrink-0 items-center", phone ? "gap-0.5" : "gap-2")}>
           <EditedBy note={note} />
-          {!ro && <span className={cn("note-save", saveState)} aria-live="polite">{saveState === "saving" ? t("notes.save.saving") : saveState === "error" ? t("notes.save.error") : t("notes.save.saved")}</span>}
-          <ShareBits note={note} />
+          {!ro && !(phone && saveState === "saved") && (
+            <span className={cn("note-save", saveState)} aria-live="polite">
+              {saveState === "saving" ? t("notes.save.saving") : saveState === "error" ? t("notes.save.error") : t("notes.save.saved")}
+            </span>
+          )}
+          {(!phone || shareNow) && <ShareBits note={note} />}
+          {!ro && phone && (
+            <button
+              type="button"
+              onClick={toggleReading}
+              data-note-mode={reading ? "reading" : "editing"}
+              aria-label={t(reading ? "editor.common.edit" : "notes.phone.read")}
+              className={cn("note-mode-btn", !reading && "is-editing")}
+            >
+              {reading ? <Pencil className="size-[19px]" /> : <BookOpen className="size-[19px]" />}
+            </button>
+          )}
           {!ro && <LazyLectureButton id={note.id} title={titleText} shared={!!shareNow} editor={ed} flush={flushLecture} />}
-          <DropdownMenu>
+          {phone && <PhoneAskButton />}
+          {phone ? (
+            <PhoneMoreButton
+              label={t("notes.view.pageOptionsAria")}
+              note={note}
+              canRename={onDisk}
+              page={{ look, icon, setLook: setL, setIcon: pickIcon, uploadCover: (f) => void upload(f) }}
+              onFind={() => ed.current?.find(locked ? "find" : "replace")}
+              exports={[
+                { label: t("notes.view.exportMarkdown"), onClick: () => void exportNote(note, "md") },
+                { label: t("notes.view.exportHtml"), onClick: () => void exportNote(note, "html") },
+              ]}
+            />
+          ) : <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label={t("notes.view.pageOptionsAria")} className="note-row-act is-visible"><MoreHorizontal className="size-4" /></button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56" onCloseAutoFocus={(e) => findNext.current && (e.preventDefault(), (findNext.current = false), ed.current?.find(ro ? "find" : "replace"))}>
+            <DropdownMenuContent align="end" className="w-56" onCloseAutoFocus={(e) => findNext.current && (e.preventDefault(), (findNext.current = false), ed.current?.find(locked ? "find" : "replace"))}>
               {!ro && <>
               <DropdownMenuLabel className="note-menu-label">{t("notes.view.font")}</DropdownMenuLabel>
               <div className="note-menu-fonts">
@@ -446,19 +516,19 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
               <DropdownMenuItem onSelect={() => void exportNote(note, "md")}><Download className="size-4" /> {t("notes.view.exportMarkdown")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void exportNote(note, "html")}><Download className="size-4" /> {t("notes.view.exportHtml")}</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </span>
       </div>
       <div ref={findDock} className="note-find-dock" />
       {look.cover && (
-        <div className={cn("note-cover group/cover", look.cover.kind === "image" && "is-image")} onPointerDown={ro ? undefined : dragCover}>
+        <div ref={coverRef} className={cn("note-cover group/cover", look.cover.kind === "image" && "is-image")} onPointerDown={ro ? undefined : dragCover}>
           <CoverArt cover={look.cover} />
           {showPath && (
             <div className="note-cover-path">
               <NoteBreadcrumbs crumbs={crumbs} onPick={onPick} className="note-path on-cover" onPointerDown={(e) => e.stopPropagation()} />
             </div>
           )}
-          {!ro && <div className="note-cover-acts">
+          {!ro && !phone && <div className="note-cover-acts">
             <Popover open={coverOpen} onOpenChange={setCoverOpen}>
               <PopoverTrigger asChild>
                 <button type="button" className="note-cover-btn" onPointerDown={(e) => e.stopPropagation()}>{t("notes.view.changeCover")}</button>
@@ -474,7 +544,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
       <div
         className={lookClass}
         onMouseDown={(e) => {
-          if (e.target !== e.currentTarget || ro) return;
+          if (e.target !== e.currentTarget || locked) return;
           e.preventDefault();
           ed.current?.focusEnd();
         }}
@@ -485,7 +555,13 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
         )}
         {/* The page's head: Add icon / Add cover (on hover), optional icon, and title. */}
         <div className="note-head">
-        {!ro && <div className="note-addons">
+        {phone && (
+          <nav className="pn-crumb" aria-label={t("notes.view.pathAria")}>
+            {(crumbs.length ? crumbs.slice(-2) : [null]).map((c) => <span key={c?.id ?? ""}><button type="button" onClick={() => (c ? onPick(c.id) : onBack?.())}>{c ? display(c) : t("notes.notebook")}</button><ChevronRight aria-hidden /></span>)}
+            <span>{t("notes.kind.page")}</span>
+          </nav>
+        )}
+        {!locked && !phone && <div className="note-addons">
           {!icon && (
             <Popover open={iconOpen} onOpenChange={setIconOpen}>
               <PopoverTrigger asChild>
@@ -507,8 +583,8 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
             </Popover>
           )}
         </div>}
-        {icon && ro && <span className="note-page-icon"><NoteIcon icon={icon} size={72} /></span>}
-        {icon && !ro && (
+        {icon && locked && <span className="note-page-icon"><NoteIcon icon={icon} size={72} /></span>}
+        {icon && !locked && (
           <Popover open={iconOpen} onOpenChange={setIconOpen}>
             <PopoverTrigger asChild>
               <button type="button" className="note-page-icon" aria-label={t("notes.view.changeIconAria")}><NoteIcon icon={icon} size={72} /></button>
@@ -527,7 +603,8 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
         )}
         <textarea
           ref={title}
-          readOnly={ro}
+          readOnly={locked}
+          tabIndex={locked ? -1 : 0}
           rows={1}
           value={titleText}
           placeholder={onDisk ? undefined : t("notes.untitled.page")}
@@ -535,7 +612,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
           spellCheck={false}
           autoCorrect="off"
           autoCapitalize="off"
-          className="note-title"
+          className={cn("note-title", reading && "pointer-events-none select-text")}
           onChange={(e) => {
             const v = e.target.value.replace(/\n/g, "");
             setTitleText(v);
@@ -560,8 +637,9 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
           }}
         />
         </div>
+        {phone && <p className="pn-edited">{edited(note.updated)}</p>}
         </div>
-        <NoteEditor key={note.id} doc={note.doc} onChangeLazy={onDoc} editorRef={ed} onEscapeUp={onEscapeUp} links={links} page={editorPage} editable={!ro} shared={!!shareNow} findDock={findDock} />
+        <NoteEditor key={note.id} doc={note.doc} onChangeLazy={onDoc} editorRef={ed} onEscapeUp={onEscapeUp} links={links} page={editorPage} editable={!locked} allowTodoToggle={!ro} shared={!!shareNow} findDock={findDock} />
         <Backlinks id={note.id} title={titleText || note.title} onPick={onPick} />
         {kids.length > 0 && (
           <div className="note-subpages">
@@ -639,13 +717,13 @@ export function Backlinks({ id, title, onPick }: { id: string; title: string; on
 
 /** A canvas note: its title in the top bar and the board filling the rest of the screen. */
 export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
-  onBack?: () => void;
   note: Note;
   all: NoteSummary[];
   onTitle(t: string): void;
   onScene(s: CanvasScene): void;
   saveState: SaveState;
   onPick(id: string): void;
+  onBack?: () => void;
 }) {
   const { t } = useI18n();
   const noteTitle = note.title;
@@ -669,7 +747,13 @@ export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
           <EditedBy note={note} />
           {!ro && <span className={cn("note-save", saveState)} aria-live="polite">{saveState === "saving" ? t("notes.save.saving") : saveState === "error" ? t("notes.save.error") : t("notes.save.saved")}</span>}
           <ShareBits note={note} />
-          <DropdownMenu>
+          {isPhone() ? (
+            <PhoneMoreButton label={t("notes.view.canvasOptionsAria")} note={note} exports={[
+              { label: t("notes.view.exportPng"), onClick: () => xapi.current && void exportBoard(xapi.current, "png", noteTitle, dark) },
+              { label: t("notes.view.exportSvg"), onClick: () => xapi.current && void exportBoard(xapi.current, "svg", noteTitle, dark) },
+              { label: t("notes.view.exportExcalidraw"), onClick: () => void exportNote(note, "md") },
+            ]} />
+          ) : <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label={t("notes.view.canvasOptionsAria")} className="note-row-act is-visible"><MoreHorizontal className="size-4" /></button>
             </DropdownMenuTrigger>
@@ -678,7 +762,7 @@ export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
               <DropdownMenuItem onSelect={() => xapi.current && void exportBoard(xapi.current, "svg", noteTitle, dark)}><Download className="size-4" /> {t("notes.view.exportSvg")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void exportNote(note, "md")}><Download className="size-4" /> {t("notes.view.exportExcalidraw")}</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </span>
       </div>
       <CanvasBoard key={`${note.id}:${ro}`} scene={note.scene!} onChange={onScene}
@@ -704,15 +788,14 @@ export function DatabaseNoteView({ note, all, links, onPick, onBack, onSaved }: 
   return (
     <article className="note-page note-canvas-page db-page">
       <div className="note-topbar">
-        {onBack && <button type="button" className="note-back" onClick={onBack} aria-label={t("notes.view.backToNotebookAria")}>
-          <ChevronRight className="size-4 rotate-180" /> {t("notes.notebook")}
-        </button>}
+        <NotebookBack onBack={onBack} />
         {drawer}
         {strip ?? <NoteBreadcrumbs crumbs={buildCrumbs(all, note.parentId)} current={display(note)} onPick={onPick} />}
         {plus}
         <span className="flex-1" />
         <EditedBy note={note} />
         <ShareBits note={note} />
+        {isPhone() && <PhoneMoreButton label={t("notes.view.pageOptionsAria")} note={note} canRename={false} />}
       </div>
       <DatabaseEditor source={note} all={all} links={links} onSaved={onSaved} renderEditor={(p) => <NoteEditor {...p} />} />
     </article>
@@ -740,6 +823,8 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
   const onDisk = !!note.local;
   const [titleText, setTitleText] = useState(onDisk ? (note.local?.pageTitle ?? "") : note.title);
   const [filter, setFilter] = useState<KanbanFilter>({ q: "", labels: new Set(), due: false });
+  const phone = isPhone();
+  const [archivedOpen, setArchivedOpen] = useState(false);
   const me = useRef(Math.random().toString(36).slice(2));
   const titleRef = useRef<HTMLInputElement>(null);
   const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
@@ -791,7 +876,7 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
           <EditedBy note={note} />
           {!ro && <span className={cn("note-save", saveState)} aria-live="polite">{saveState === "saving" ? t("notes.save.saving") : saveState === "error" ? t("notes.save.error") : t("notes.save.saved")}</span>}
           <ShareBits note={note} />
-          {!ro && <Popover>
+          {!ro && !phone && <Popover>
             <PopoverTrigger asChild>
               <button type="button" className="note-row-act is-visible" aria-label={t("notes.view.archivedCards")} title={t("notes.view.archivedCards")}>
                 <Archive className="size-4" />
@@ -802,16 +887,25 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
               <ArchivedList board={board} onChange={change} />
             </ToolPopover>
           </Popover>}
-          <DropdownMenu>
+          {phone ? (
+            <PhoneMoreButton label={t("notes.view.boardOptionsAria")} note={note} canRename={false}
+              exports={[{ label: t("notes.view.exportKanban"), onClick: () => void exportNote(note, "md") }]}
+              extra={ro ? [] : [{ label: t("notes.view.archivedCards"), icon: Archive, onClick: () => setArchivedOpen(true) }]} />
+          ) : <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label={t("notes.view.boardOptionsAria")} className="note-row-act is-visible"><MoreHorizontal className="size-4" /></button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
               <DropdownMenuItem onSelect={() => void exportNote(note, "md")}><Download className="size-4" /> {t("notes.view.exportKanban")}</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </span>
       </div>
+      {phone && (
+        <NotebookSheet open={archivedOpen} onClose={() => setArchivedOpen(false)} title={t("notes.view.archivedCards")} done={t("decks.common.done")}>
+          <div className="kb-pop"><ArchivedList board={board} onChange={change} /></div>
+        </NotebookSheet>
+      )}
       <div className="kb-page-head">
         <span className="kb-page-title-box">
         {onDisk && !ro && titleHint(titleText, note.title) && (
@@ -885,7 +979,10 @@ export function PdfNoteView({ note, all, onPick, onBack }: { note: Note; all: No
         <span className="flex shrink-0 items-center gap-1">
           <span ref={setCtl} className="flex items-center" />
           <ShareBits note={note} />
-          <DropdownMenu>
+          {isPhone() ? (
+            <PhoneMoreButton label={t("notes.view.pdfOptionsAria")} note={note} exports={[{ label: t("notes.view.downloadPdf"), onClick: () => void exportNote(note, "md") }]}
+              extra={url ? [{ label: t("notes.view.openInBrowserViewer"), icon: ArrowUpRight, onClick: () => void window.open(url, "_blank", "noopener") }] : []} />
+          ) : <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label={t("notes.view.pdfOptionsAria")} className="note-row-act is-visible"><MoreHorizontal className="size-4" /></button>
             </DropdownMenuTrigger>
@@ -893,7 +990,7 @@ export function PdfNoteView({ note, all, onPick, onBack }: { note: Note; all: No
               <DropdownMenuItem onSelect={() => void exportNote(note, "md")}><Download className="size-4" /> {t("notes.view.downloadPdf")}</DropdownMenuItem>
               {url && <DropdownMenuItem onSelect={() => window.open(url, "_blank", "noopener")}><ArrowUpRight className="size-4" /> {t("notes.view.openInBrowserViewer")}</DropdownMenuItem>}
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </span>
       </div>
       {note.file || note.src ? <PdfDocument url={url ?? null} name={display(note)} className="note-canvas-full" controls={ctl} stateKey={note.id} /> : <div className="px-6 py-5 text-[14px] text-[var(--danger)]">{t("notes.view.pdfMissing")}</div>}
@@ -1119,6 +1216,7 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
         </span>
       </div>
       <div ref={host} className={cn("note-file-editor", live && "note-md-editor", vim && "is-vim")} />
+      {!ro && isPhone() && <PhoneFileKeyboardBar hostRef={host} />}
       <div className="note-file-status" aria-label={t("notes.view.fileStatusAria")}>
         {vim && mode && <span className={cn("note-vim-mode", `is-${mode.split(" ")[0]}`)} aria-live="polite">{mode.toUpperCase()}</span>}
         <span>{language}</span>
@@ -1133,6 +1231,54 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
         {path && <button type="button" className="min-w-0 truncate text-left hover:text-foreground max-sm:hidden" title={t("notes.local.copyPath")} onClick={() => copyPath(path)}>{path}</button>}
       </div>
     </article>
+  );
+}
+
+/** Phone only: compact floating Done pill above the iOS keyboard while editing a file or Markdown note. */
+function PhoneFileKeyboardBar({ hostRef }: { hostRef: React.RefObject<HTMLDivElement | null> }) {
+  const { t } = useI18n();
+  const [focused, setFocused] = useState(false);
+  const nativeApp = isNativeApp();
+  const vp = usePhoneViewport(focused && !nativeApp);
+  useEffect(() => {
+    const sync = () => {
+      const a = document.activeElement as HTMLElement | null;
+      setFocused(!!(a && hostRef.current?.contains(a)));
+    };
+    const onBlur = () => requestAnimationFrame(sync);
+    document.addEventListener("focusin", sync, true);
+    document.addEventListener("focusout", onBlur, true);
+    sync();
+    return () => {
+      document.removeEventListener("focusin", sync, true);
+      document.removeEventListener("focusout", onBlur, true);
+    };
+  }, [hostRef]);
+  if (!focused || typeof document === "undefined") return null;
+  const bottomOffset = !nativeApp && vp.keyboardOpen ? Math.max(0, window.innerHeight - (vp.top + vp.height)) : 0;
+  return createPortal(
+    <div
+      data-note-kbd-bar
+      data-above-keyboard
+      style={bottomOffset > 0 ? { bottom: bottomOffset } : undefined}
+      className="m-note-kbd-bar pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-end px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] desktop:hidden"
+    >
+      <button
+        type="button"
+        aria-label={t("study.hideKeyboard")}
+        onPointerDown={(e) => e.preventDefault()}
+        onClick={() => {
+          haptic("light");
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          setFocused(false);
+        }}
+        className="m-glass-pill pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold text-foreground transition-transform active:scale-95"
+      >
+        <span>{t("notes.editor.common.done")}</span>
+        <ChevronDown className="size-4" strokeWidth={2.2} />
+      </button>
+    </div>,
+    document.body,
   );
 }
 

@@ -10,6 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { inSeason, setHoliday, useHoliday, type HolidayDecor, type HolidayMode, type HolidayPrefs } from "@/lib/holiday";
 import { t as translate, useI18n } from "@/lib/i18n";
 import { faceSrc } from "@/lib/minimi-face";
+import { usePhone } from "@/lib/phone";
 
 /** Sits inside a `relative` card: a garland along its top and a holly sprig on its corner. */
 export function HolidayTrim() {
@@ -54,6 +55,7 @@ const save = async (patch: Partial<HolidayPrefs>, before: HolidayPrefs) => {
 
 /** Settings → Appearance → Holidays. */
 export function HolidayBlock() {
+  const phone = usePhone();
   const { t } = useI18n();
   const h = useHoliday();
   const before: HolidayPrefs = { holiday: h.holiday, holidayDecor: h.holidayDecor, holidaySnow: h.holidaySnow };
@@ -67,11 +69,11 @@ export function HolidayBlock() {
     <>
       <Block
         title={t("settings.appearance.holiday.title")}
-        description={t("settings.appearance.holiday.description", { when })}
+        description={phone ? <>Seasonal decorations and snowfall. {when}</> : t("settings.appearance.holiday.description", { when })}
         stackAside
         aside={
           <div className="flex items-center gap-3">
-            {h.active && <img src={faceSrc("deadpan")} alt="" className="size-9 rounded-full bg-muted object-cover" draggable={false} />}
+            {!phone && h.active && <img src={faceSrc("deadpan")} alt="" className="size-9 rounded-full bg-muted object-cover" draggable={false} />}
             <ToggleGroup type="single" variant="outline" value={h.holiday} onValueChange={(v) => v && save({ holiday: v as HolidayMode }, before)} aria-label={t("settings.appearance.holiday.title")}>
               <ToggleGroupItem value="auto" className={item}>{t("settings.common.auto")}</ToggleGroupItem>
               <ToggleGroupItem value="on" className={item}>{t("settings.common.on")}</ToggleGroupItem>

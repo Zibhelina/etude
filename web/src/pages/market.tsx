@@ -4,7 +4,7 @@
 // request with the user's GitHub CLI.
 import { Action, ChoiceContent, ChoiceTrigger, Field, SearchField, PageTitle } from "@/components/ui/workspace";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownUp, Blocks, Check, ChevronLeft, ChevronRight, CloudDownload, Download, ExternalLink, Eye, GitPullRequest, GraduationCap, Hourglass, Layers, Loader2, Palette, Puzzle, RefreshCw, Upload, X } from "lucide-react";
+import { ArrowDownUp, Blocks, Check, ChevronLeft, ChevronRight, CloudDownload, Download, ExternalLink, Eye, GitPullRequest, GraduationCap, Hourglass, Layers, Loader2, Palette, Puzzle, RefreshCw, Upload, X, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,8 +32,11 @@ import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
 import { LibraryView, PaidDetail, prefetchPaidGallery, SellingView, usePaidIndex } from "@/components/market-paid";
 import { money, type PaidEntry } from "@/lib/account";
-import { canShowPurchases, isNativeApp } from "@/lib/platform";
+import { canShowPurchases, isIOSApp, isNativeApp } from "@/lib/platform";
 import { SoonDetail } from "@/components/market-soon";
+import { PhoneGlassButton, PhoneMenuButton } from "@/components/phone-shell";
+import { PhoneDetailSkeleton, PhoneFreeEntryDetail, PhoneMarketBrowse, PhoneMarketState, PhonePaidEntryDetail, PhoneSoonEntryDetail } from "@/components/phone-market";
+import { usePhone } from "@/lib/device";
 import { track, trackEvent } from "@/lib/telemetry";
 import { notifyPluginsChanged } from "@/lib/plugins";
 import { isOfficial, OfficialSeal } from "@/components/market-official";
@@ -152,6 +155,7 @@ export function MarketPage() {
     track("market.open");
     trackEvent("market.open", { screen: "market" });
   }, []);
+  const phone = usePhone();
   const { params } = useLocation();
   const filter = (params.get("kind") as Filter) || "all";
   const freeOnly = params.get("filter") === "free";
@@ -254,9 +258,16 @@ export function MarketPage() {
   const soon = useMemo<Soon[]>(() => (canShowPurchases() && !freeOnly ? (data?.comingSoon ?? []).map((e): Soon => ({ paid: false, soon: true, key: `soon/${e.id}`, e: { ...e, author: "Etude", installed: null } })) : []), [data, freeOnly]);
   const openSoon = useMemo(() => (want?.startsWith("soon/") ? soon.find((x) => x.e.id === want.slice(5))?.e ?? null : null), [soon, want]);
   // Keys are the ?entry= value: kind/id, paid/<listing> or soon/<id>.
+  const [phoneNavDir, setPhoneNavDir] = useState<"push" | "pop" | null>(null);
   const list = listUrl(filter, sort);
-  const open = useCallback((it: AnyItem) => navigate(`${list}${list.includes("?") ? "&" : "?"}entry=${it.key}`), [list]);
-  const leaveDetail = () => navigate(list);
+  const open = useCallback((it: AnyItem) => {
+    if (phone) setPhoneNavDir("push");
+    navigate(`${list}${list.includes("?") ? "&" : "?"}entry=${it.key}`);
+  }, [list, phone]);
+  const leaveDetail = () => {
+    if (phone) setPhoneNavDir("pop");
+    navigate(list);
+  };
 
   // ---- authors you hid: left out of every list here (Discover, shelves, search); Yours and a direct link still reach them.
   const hiddenAuthors = data?.hiddenAuthors ?? [];
@@ -438,7 +449,106 @@ export function MarketPage() {
 
   const repo = data?.repo ?? "";
   let body: React.ReactNode;
-  if (detail && openFree) {
+  if (phone) {
+    let phoneContent: React.ReactNode;
+    let phoneViewKey = "browse";
+    if (detail && openFree) {
+      const by = official(openFree.author) ? null : openFree.author;
+      phoneViewKey = `free:${openFree.kind}/${openFree.id}`;
+      phoneContent = (
+        <PhoneFreeEntryDetail
+          key={`${openFree.kind}/${openFree.id}`}
+          entry={openFree}
+          all={data?.entries ?? []}
+          repo={repo}
+          inUse={openFree.kind === "theme" && openFree.installedIds[0] === data?.selectedTheme}
+          trying={trying?.id === openFree.id && openFree.kind === "theme"}
+          signedIn={paid.signedIn}
+          notice={noticeFor(by)}
+          authorToHide={by}
+          authorHidden={!!by && isHidden(by)}
+          onHideAuthor={() => by && void hideAuthor(by)}
+          onShowAuthor={() => by && void showAuthor(by)}
+          onTry={() => tryOn(openFree)}
+          onKeep={() => void keep()}
+          onBack={leaveDetail}
+          onOpen={(e) => open({ paid: false, key: `${e.kind}/${e.id}`, e })}
+          onInstalled={() => (void load(true), void reloadStats())}
+          typePreview={openFree.kind === "type" ? <PhoneTypePreviewLoader entry={openFree} /> : undefined}
+        />
+      );
+    } else if (detail && openSoon) {
+      phoneViewKey = `soon:${openSoon.id}`;
+      phoneContent = <PhoneSoonEntryDetail key={openSoon.id} entry={openSoon} onBack={leaveDetail} />;
+    } else if (detail && openPaid) {
+      const by = openPaid.soldBy === "etude" || official(openPaid.author) ? null : openPaid.author;
+      phoneViewKey = `paid:${openPaid.listing}`;
+      phoneContent = (
+        <PhonePaidEntryDetail
+          key={openPaid.listing}
+          entry={openPaid}
+          signedIn={paid.signedIn}
+          notice={noticeFor(by)}
+          authorToHide={by}
+          authorHidden={!!by && isHidden(by)}
+          onHideAuthor={() => by && void hideAuthor(by)}
+          onShowAuthor={() => by && void showAuthor(by)}
+          onBack={leaveDetail}
+          onChanged={() => (void paid.reload(), void reloadStats())}
+        />
+      );
+    } else {
+      phoneContent = (
+        <PhoneMarketBrowse
+          data={data}
+          error={error}
+          refreshing={refreshing}
+          tab={tab}
+          filter={filter}
+          freeOnly={freeOnly}
+          onClearFreeOnly={() => navigate(listUrl(filter, sort, false), { replace: true })}
+          query={query}
+          setQuery={setQuery}
+          setTab={setTab}
+          setFilter={setFilter}
+          items={sorted(items)}
+          decks={ordered(items.filter((it) => !it.paid && it.e.kind === "deck"), DEFAULT_MARKET_SORT)}
+          sort={sort}
+          setSort={setSort}
+          soon={soon}
+          featured={featured}
+          shown={shown}
+          counts={counts}
+          yoursCount={yoursCount}
+          hiddenAuthorsCount={hiddenAuthors.length}
+          paidAvailable={paid.available}
+          paidSignedIn={paid.signedIn}
+          onRefresh={() => void load(true)}
+          onOpen={open}
+          onTry={tryOn}
+          onChanged={() => (void load(true), void reloadStats())}
+          YoursComponent={
+            <Yours
+              data={data}
+              showBought={paid.available || paid.signedIn || isIOSApp()}
+              onOpen={(e) => open({ paid: false, key: `${e.kind}/${e.id}`, e })}
+              onChanged={() => void load(true)}
+              onThemes={() => {
+                setTab("browse");
+                setFilter("theme");
+              }}
+            />
+          }
+          SellingComponent={<SellingView />}
+        />
+      );
+    }
+    body = (
+      <div key={phoneViewKey} className={phoneNavDir === "push" ? "m-nav-push" : phoneNavDir === "pop" ? "m-nav-pop" : ""}>
+        {phoneContent}
+      </div>
+    );
+  } else if (detail && openFree) {
     const by = official(openFree.author) ? null : openFree.author;
     body = (
       <EntryDetail
@@ -467,12 +577,19 @@ export function MarketPage() {
   } else {
     body = (
       <>
+        <div className="mb-4 hidden items-center justify-between gap-2 phone:flex">
+          <PhoneMenuButton />
+          <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-foreground">Market</h1>
+          <PhoneGlassButton label="Refresh" onClick={() => load(true)} disabled={refreshing}>
+            <RefreshCw className={cn("size-[18px]", refreshing && "animate-spin")} />
+          </PhoneGlassButton>
+        </div>
         {tab !== "browse" && (
-          <button type="button" className="mk-ghost-btn mk-back-top" onClick={() => setTab("browse")}>
+          <button type="button" className="mk-ghost-btn mk-back-top phone:hidden" onClick={() => setTab("browse")}>
             <ChevronLeft className="size-4" />Market
           </button>
         )}
-        <header className="mk-head-bar">
+        <header className="mk-head-bar phone:hidden">
           <PageTitle>{tab === "browse" ? "Market" : tabLabel[tab]}</PageTitle>
           <div className="mk-head-actions" data-market-tabs>
             {tab === "browse" && (
@@ -505,7 +622,7 @@ export function MarketPage() {
 
         {tab === "library" && (
           <div key="mk-tab-library" className="mk-tab-in">
-            <Yours data={data} showBought={paid.available || paid.signedIn} onOpen={(e) => open({ paid: false, key: `${e.kind}/${e.id}`, e })} onChanged={() => void load(true)} onThemes={() => (setTab("browse"), setFilter("theme"))} />
+            <Yours data={data} showBought={paid.available || paid.signedIn || isIOSApp()} onOpen={(e) => open({ paid: false, key: `${e.kind}/${e.id}`, e })} onChanged={() => void load(true)} onThemes={() => (setTab("browse"), setFilter("theme"))} />
           </div>
         )}
         {tab === "selling" && (
@@ -619,7 +736,7 @@ export function MarketPage() {
                 <AppStoreShelf title={t("market.filter.decks")} items={shelves.decks} busyKey={busyKey} onAll={() => setFilter("deck")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} data-decks-grid />
                 <AppStoreShelf title={t("market.filter.courses")} items={shelves.courses} busyKey={busyKey} onAll={() => setFilter("course")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
                 <SpotlightShelf
-                  title={canShowPurchases() ? t("market.shelf.paidDecksTitle") : t("market.shelf.yourDecksTitle")}
+                  title={canShowPurchases() || shelves.paid.some((it) => it.paid && !it.e.owned) ? t("market.shelf.paidDecksTitle") : t("market.shelf.yourDecksTitle")}
                   items={shelves.paid}
                   busyKey={busyKey}
                   onOpen={open}
@@ -642,6 +759,25 @@ export function MarketPage() {
           </div>
         )}
       </>
+    );
+  }
+
+  if (phone) {
+    return (
+      <div className="mk-page mx-auto w-full px-4">
+        {tryBar}
+        {want && !detail && data && (!want.startsWith("paid/") || paid.loaded) ? (
+          <div className="m-market-phone pt-[calc(4rem+env(safe-area-inset-top))]">
+            <PhoneMarketState icon={<SearchX />} title={t("market.notFound.title")} text={t("market.notFound.body")}>
+              <button type="button" className="pmk-sample-button pmk-pill-primary" onClick={() => navigate("/market")}>{t("market.notFound.back")}</button>
+            </PhoneMarketState>
+          </div>
+        ) : want && !detail && !error ? (
+          <PhoneDetailSkeleton label={t("market.publish.loading")} />
+        ) : (
+          body
+        )}
+      </div>
     );
   }
 
@@ -1253,7 +1389,7 @@ function Yours({ data, showBought, onOpen, onChanged, onThemes }: { data: { sele
   };
   const goTo = (e: MarketEntry) => {
     const s = s_(e);
-    if (e.kind === "deck") navigate(`/deck?name=${encodeURIComponent(s.decks[0])}`);
+    if (e.kind === "deck") navigate(`/deck?name=${encodeURIComponent(e.installedIds[0] ?? s.decks[0])}`);
     else if (e.kind === "course") navigate(`/course?id=${encodeURIComponent(e.installedIds[0] ?? e.id)}`);
     else if (e.kind === "plugin") navigate("/settings#plugins");
     else navigate(`/types/${encodeURIComponent(s.types[0].id)}`);
@@ -1526,6 +1662,22 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
       </div>
     </DetailLayout>
   );
+}
+
+/** Loads a card type's full file on demand for the phone detail page's interactive demo. */
+function PhoneTypePreviewLoader({ entry }: { entry: MarketEntry }) {
+  const [file, setFile] = useState<MarketFile | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .marketEntry(entry.kind, entry.id)
+      .then((f) => live && setFile(f))
+      .catch((e) => toast.error(t("market.detail.loadTypeFailed"), { description: (e as Error).message }));
+    return () => {
+      live = false;
+    };
+  }, [entry.kind, entry.id]);
+  return <TypePreview file={file} />;
 }
 
 /** The type's first example card, running for real: try it before installing. */

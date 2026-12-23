@@ -5,8 +5,8 @@
 #card > .prose.cloze.mid:first-child { font-size: 1.5rem; line-height: 1.6; }
 #card > .prose.cloze.long:first-child { font-size: 1.19rem; line-height: 1.7; }
 .blank { display: inline; white-space: nowrap; }
-.blank .e-input { width: auto; min-width: 2.5em; display: inline-block; font: 400 0.82em/1.35 var(--font-sans); color: var(--foreground); background: var(--accent); border: 0; border-bottom: 2px solid var(--muted-foreground); border-radius: 6px 6px 2px 2px; padding: 1px 6px; margin: 0 2px; text-align: center; vertical-align: 2px; box-shadow: none; }
-.blank .e-input:focus { border-bottom-color: var(--foreground); background: var(--card, var(--background)); box-shadow: none; }
+.blank .e-input { width: auto; min-width: 2.5em; display: inline-block; font: 400 0.82em/1.35 var(--font-sans); color: var(--foreground); background: var(--accent); border: 0; border-radius: 8px; padding: 2px 8px; margin: 0 2px; text-align: center; vertical-align: 2px; box-shadow: none; transition: background-color 0.14s, box-shadow 0.14s; }
+.blank .e-input:focus { background: var(--card, var(--background)); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 32%, transparent); outline: none; }
 .blank .e-input::placeholder { color: var(--muted-foreground); opacity: 0.7; font-size: 0.8em; }
 .katex .blank .e-input { font-size: 0.78em; vertical-align: baseline; padding: 0 5px; }
 .katex .czr { font-size: 0.9em; }

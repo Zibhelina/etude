@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import { Logo } from "@/components/logo";
+import societyTicketFoil from "@/assets/society-ticket-foil.webp";
 import { useI18n } from "@/lib/i18n";
 import "./golden-ticket.css";
 
@@ -40,8 +40,8 @@ function trackFoil(surface: HTMLDivElement | null) {
     }
     el.style.setProperty("--gx", `${50 + x * 50}%`);
     el.style.setProperty("--gy", `${50 + y * 50}%`);
-    el.style.setProperty("--rx", `${y * -7}deg`);
-    el.style.setProperty("--ry", `${x * 9}deg`);
+    el.style.setProperty("--rx", `${y * -6}deg`);
+    el.style.setProperty("--ry", `${x * 8}deg`);
   }
 
   function aim(nextX: number, nextY: number) {
@@ -83,41 +83,23 @@ function trackFoil(surface: HTMLDivElement | null) {
   };
 }
 
-const waves = Array.from({ length: 20 }, (_, i) => {
-  const start = 26 + i * 4, rise = -10 + i * 8, fall = 156 - i * 4, end = 64 + i * 3;
-  return <path key={i} d={`M0 ${start} C92 ${rise} 139 ${fall} 262 ${end} M560 ${start} C468 ${rise} 421 ${fall} 298 ${end}`} />;
-});
-
-function Engraving() {
+function GoldOruCrane() {
   return (
-    <div className="ob-ticket-engraving" aria-hidden="true">
-      <svg className="ob-ticket-waves" viewBox="0 0 560 140" preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth=".65">
-        <g transform="translate(0 118) scale(1 -.86)" opacity=".34">{waves}</g>
-        {waves}
-      </svg>
-      <svg className="ob-ticket-seal" viewBox="-56 -56 112 112" fill="none" stroke="currentColor">
-        <circle r="52" strokeWidth=".65" />
-        <circle r="36" strokeWidth=".7" />
-        <g strokeWidth=".55" opacity=".76">
-          {Array.from({ length: 24 }, (_, i) => (
-            <ellipse key={i} rx="38" ry="49" transform={`rotate(${i * 7.5})`} />
-          ))}
-        </g>
-      </svg>
-      <Logo className="ob-ticket-crane" />
-    </div>
+    <svg className="ob-ticket-crane" viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <linearGradient id="ob-ticket-foil-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fff4ce" />
+          <stop offset="38%" stopColor="#e8c376" />
+          <stop offset="68%" stopColor="#f8e5b4" />
+          <stop offset="100%" stopColor="#b8883b" />
+        </linearGradient>
+      </defs>
+      <path
+        fill="url(#ob-ticket-foil-grad)"
+        d="M0 11.6 3.7 8.4 5.3 9.1 8.3 14.5 14.4 3 14.94 11.3 8.5 14.5 6.05 19.1 3.8 10.7Z M6.45 21 9.15 15.7 14.7 21Z M10 15 24 8.3 15.95 18.8 22 14.1 16 21Z"
+      />
+    </svg>
   );
-}
-
-const corner = (
-  <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth=".85">
-    <path d="M21 0A21 21 0 0 1 0 21 M25 0A25 25 0 0 1 0 25" />
-    <path d="M9 5L13 9L9 13L5 9Z" fill="currentColor" />
-  </svg>
-);
-
-function Corners() {
-  return <span className="ob-ticket-corners" aria-hidden="true">{corner}{corner}</span>;
 }
 
 function DiscordMark() {
@@ -130,29 +112,49 @@ function DiscordMark() {
 
 export function GoldenTicket({ onOpen }: { onOpen(): void }) {
   const { t } = useI18n();
-  // On narrow screens the middle dot becomes a line break.
   const [invite, ...perks] = t("settings.onboarding.community.discordHint").split(" · ");
 
   return (
     <div className="ob-ticket-surface" ref={trackFoil}>
       <div className="ob-ticket-card">
-        <div className="ob-ticket-face">
-          <Corners />
-          <Engraving />
-          <p className="ob-ticket-edition">{t("settings.onboarding.community.eyebrow")}</p>
-          <h2 className="ob-ticket-title">{t("settings.onboarding.community.title")}</h2>
-          <p className="ob-ticket-lead">{t("settings.onboarding.community.lead")}</p>
+        <div className="ob-ticket-face-wrap">
+          <img className="ob-ticket-bg" src={societyTicketFoil} alt="" decoding="async" />
+          <div className="ob-ticket-scrim" aria-hidden="true" />
+          <div className="ob-ticket-face">
+            <GoldOruCrane />
+            <p className="ob-ticket-edition">
+              <i aria-hidden="true" />
+              {t("settings.onboarding.community.eyebrow")}
+              <i aria-hidden="true" />
+            </p>
+            <h2 className="ob-ticket-title">{t("settings.onboarding.community.title")}</h2>
+            <p className="ob-ticket-lead">{t("settings.onboarding.community.lead")}</p>
+          </div>
+        </div>
+        <div className="ob-ticket-perf" aria-hidden="true">
+          <span className="ob-ticket-notch is-l" />
+          <span className="ob-ticket-notch is-r" />
         </div>
         <button type="button" className="ob-ticket-stub" onClick={onOpen}>
-          <Corners />
           <span className="ob-ticket-details">
-            <span className="ob-ticket-community"><DiscordMark />{t("settings.onboarding.community.discordTitle")}</span>
+            <span className="ob-ticket-community">
+              <DiscordMark />
+              {t("settings.onboarding.community.discordTitle")}
+            </span>
             <span className="ob-ticket-hint">
               {invite}
-              {perks.length > 0 && <span className="ob-ticket-perks"><span> · </span>{perks.join(" · ")}</span>}
+              {perks.length > 0 && (
+                <span className="ob-ticket-perks">
+                  <span> · </span>
+                  {perks.join(" · ")}
+                </span>
+              )}
             </span>
           </span>
-          <span className="ob-ticket-open">{t("settings.onboarding.community.open")} <ArrowUpRight size={16} aria-hidden="true" /></span>
+          <span className="ob-ticket-open">
+            {t("settings.onboarding.community.open")}{" "}
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </span>
         </button>
         <div className="ob-ticket-light" aria-hidden="true" />
       </div>

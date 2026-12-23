@@ -1,0 +1,350 @@
+/* Stats adjustments for the phone shell; wider layouts retain their own styling. */
+html[data-device="phone"] .phone-stats {
+  padding-top: 0;
+  padding-inline: 20px;
+  padding-bottom: calc(2.5rem + env(safe-area-inset-bottom));
+}
+
+/* Defensively prevent any italic serif font leakage on phone stats */
+[data-device="phone"] .stats-readout em {
+  font-family: var(--font-sans);
+  font-style: normal;
+}
+
+.phone-stats .stats-tabs {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.phone-stats .stats-tabs::-webkit-scrollbar { display: none; }
+.phone-stats .stats-tabs button {
+  flex: none;
+  min-width: 0;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+/* Frameless phone controls bar: All decks ▾ left + flat 7D [30D] 1Y All pills right */
+.pdr-stats-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  min-height: 36px;
+}
+.pdr-stats-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14.5px;
+  font-weight: 560;
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pdr-stats-scope svg {
+  color: var(--muted-foreground);
+  flex: none;
+}
+.pdr-stats-scope:active {
+  opacity: 0.65;
+}
+.pdr-stats-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.pdr-stats-range button {
+  min-height: 30px;
+  min-width: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--et-r-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 530;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.pdr-stats-range button[aria-pressed="true"] {
+  background: var(--phone-wash-strong, color-mix(in oklab, var(--foreground) 11%, transparent));
+  color: var(--foreground);
+  font-weight: 640;
+}
+
+/* Module 1: 3-column KPI band (Streak | Retention | Reviewed) */
+[data-device="phone"] .pdr-stats-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 14px 0;
+  border-block: 1px solid var(--phone-rule, var(--et-hairline));
+  text-align: center;
+}
+[data-device="phone"] .pdr-stats-figures > div + div {
+  border-left: 1px solid var(--phone-rule, var(--et-hairline));
+}
+[data-device="phone"] .pdr-stats-figures strong {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 26px;
+  font-weight: 615;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+[data-device="phone"] .pdr-stats-figures span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 480;
+  color: var(--muted-foreground);
+}
+
+/* Shared studio chart section header */
+[data-device="phone"] .pdr-stats-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 20px 0 10px;
+}
+[data-device="phone"] .pdr-stats-sec-head h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 630;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+[data-device="phone"] .pdr-stats-sec-head span {
+  font-size: 11.5px;
+  font-weight: 480;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Module 2: 16x7 monochrome Activity heatmap, empty plus five steps */
+[data-device="phone"] .pdr-heat-months {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 480;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pdr-heat {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+[data-device="phone"] .pdr-heat i {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--phone-wash, color-mix(in oklab, var(--foreground) 6%, transparent));
+}
+[data-device="phone"] .pdr-heat i[data-l="1"] {
+  background: color-mix(in oklab, var(--foreground) 17%, transparent);
+}
+[data-device="phone"] .pdr-heat i[data-l="2"] {
+  background: color-mix(in oklab, var(--foreground) 34%, transparent);
+}
+[data-device="phone"] .pdr-heat i[data-l="3"] {
+  background: color-mix(in oklab, var(--foreground) 54%, transparent);
+}
+[data-device="phone"] .pdr-heat i[data-l="4"] {
+  background: color-mix(in oklab, var(--foreground) 76%, transparent);
+}
+[data-device="phone"] .pdr-heat i[data-l="5"] {
+  background: color-mix(in oklab, var(--foreground) 100%, transparent);
+}
+
+/* Module 3: Crisp rectangular daily review bars (zero rounded caps) */
+[data-device="phone"] .pdr-daily-bars-wrap {
+  margin-top: 0;
+}
+[data-device="phone"] .pdr-daily-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 92px;
+  position: relative;
+  border-bottom: 1px solid var(--phone-rule, var(--et-hairline));
+}
+[data-device="phone"] .pdr-daily-bars[data-density="dense"] {
+  gap: 3px;
+}
+[data-device="phone"] .pdr-daily-bars[data-density="wide"] {
+  gap: 8px;
+}
+[data-device="phone"] .pdr-daily-bars::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--avg, 0%);
+  border-top: 1px dashed var(--muted-foreground);
+  opacity: 0.55;
+  pointer-events: none;
+}
+[data-device="phone"] .pdr-daily-bar {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--foreground) 32%, var(--background));
+}
+[data-device="phone"] .pdr-daily-bar.is-latest {
+  background: var(--foreground);
+}
+[data-device="phone"] .pdr-daily-bar.is-empty {
+  height: 2px !important;
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+[data-device="phone"] .pdr-daily-ticks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 480;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Module 4: Card maturity segmented bar + 2x2 legend */
+[data-device="phone"] .pdr-maturity-bar {
+  display: flex;
+  height: 7px;
+  gap: 2px;
+  border-radius: var(--et-r-pill);
+  overflow: hidden;
+  background: var(--phone-wash, color-mix(in oklab, var(--foreground) 6%, transparent));
+}
+[data-device="phone"] .pdr-maturity-bar i {
+  display: block;
+  min-width: 2px;
+}
+[data-device="phone"] .pdr-maturity-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 28px;
+  margin-top: 11px;
+  font-size: 13px;
+  color: var(--phone-sub, var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+[data-device="phone"] .pdr-maturity-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+[data-device="phone"] .pdr-maturity-legend-item i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+[data-device="phone"] .pdr-maturity-legend-item span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-device="phone"] .pdr-maturity-legend-item b {
+  font-weight: 560;
+  color: var(--foreground);
+}
+
+/* Optional collapsible deeper insights tucked quietly below Card maturity */
+[data-device="phone"] .pdr-stats-more {
+  margin-top: 24px;
+  border-top: 1px solid var(--phone-rule, var(--et-hairline));
+}
+[data-device="phone"] .pdr-stats-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--muted-foreground);
+  -webkit-tap-highlight-color: transparent;
+}
+[data-device="phone"] .pdr-stats-more > summary::-webkit-details-marker {
+  display: none;
+}
+[data-device="phone"] .pdr-stats-more > summary svg {
+  transition: transform 180ms ease;
+}
+[data-device="phone"] .pdr-stats-more[open] > summary svg {
+  transform: rotate(180deg);
+}
+[data-device="phone"] .pdr-stats-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-top: 12px;
+}
+
+.phone-stats .stats-today-action {
+  align-items: flex-start;
+  flex-direction: column;
+}
+.phone-stats .stats-today-action > span { flex: none; }
+.phone-stats .stats-cta {
+  background: var(--foreground);
+  color: var(--background);
+}
+.phone-stats .stats-chip {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--et-r-control);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.phone-stats .stats-chip:is([aria-checked=true], [aria-pressed=true]) {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--foreground) 11%, transparent);
+  border-color: transparent;
+  font-weight: 620;
+}
+.phone-stats .stats-weak-row > button { min-height: 44px; }
+.phone-stats .stats-weak-row > button:first-child :is(b, small) { white-space: normal; overflow-wrap: anywhere; }
+.phone-stats .stats-chart { min-width: 0; max-width: 100%; }
+.phone-stats .stats-chart svg { max-width: 100%; }
+.phone-stats .stats-heat-cell.stats-heat-0 { fill: color-mix(in oklab, var(--foreground) 12%, var(--background)); }
+.phone-stats .stats-heat-key.stats-heat-0 { background: color-mix(in oklab, var(--foreground) 12%, var(--background)) !important; }
+.phone-stats [data-activity-top] button { min-height: 44px; }
+.phone-stats .stats-memory, .phone-stats .stats-pair { min-width: 0; }
+.phone-stats .stats-stage { min-width: 0; }

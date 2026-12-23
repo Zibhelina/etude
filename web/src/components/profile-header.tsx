@@ -433,13 +433,13 @@ export function BannerDialog({ open, onOpenChange, avatar, saved, letter }: { op
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent data-banner-dialog className="flex max-h-[86dvh] sm:max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-[600px] sm:rounded-[24px] sm:p-0 sm:data-[state=closed]:slide-out-to-bottom-3 sm:data-[state=open]:slide-in-from-bottom-3">
-        <div aria-hidden className="mx-auto mt-2 h-[5px] w-[38px] shrink-0 rounded-full bg-border desktop:hidden" />
-        <div className="shrink-0 px-5 pt-[3px] pb-3 pr-12 sm:px-[22px] sm:pt-[14px] sm:pr-14">
+      <DialogContent data-banner-dialog className="flex max-h-[86dvh] sm:max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] phone:inset-x-0 phone:bottom-0 phone:max-h-[90dvh] phone:rounded-t-[var(--et-r-sheet)] phone:rounded-b-none phone:border-x-0 phone:border-b-0 phone:pb-0 sm:max-w-[600px] sm:rounded-[24px] sm:p-0 sm:data-[state=closed]:slide-out-to-bottom-3 sm:data-[state=open]:slide-in-from-bottom-3">
+        <div aria-hidden className="mx-auto mt-2.5 h-[5px] w-[40px] shrink-0 rounded-full bg-foreground/20 desktop:hidden" />
+        <div className="shrink-0 px-5 pt-2 pb-3 pr-12 phone:px-6 phone:pt-3 phone:pb-3.5 sm:px-[22px] sm:pt-[14px] sm:pr-14">
           <DialogTitle className="score-serif text-[22px] leading-tight font-semibold">{t("settings.profile.bannerDialog.title")}</DialogTitle>
           <DialogDescription className="sr-only">{t("settings.profile.bannerDialog.description")}</DialogDescription>
         </div>
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-1 sm:px-[22px]">
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-2 phone:px-6 sm:px-[22px]">
           <div
             data-banner-preview
             className={cn("relative mt-1 mb-[30px] h-[110px] touch-none rounded-[14px]", isImage && "cursor-ns-resize")}
@@ -513,9 +513,9 @@ export function BannerDialog({ open, onOpenChange, avatar, saved, letter }: { op
             )}
           </div>
         </div>
-        <div className="flex shrink-0 items-center justify-end gap-2 px-5 pt-4 pb-4 sm:px-[22px] sm:pb-[22px]">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{t("settings.common.cancel")}</Button>
-          <Button onClick={() => void save()} disabled={busy || unchanged} data-banner-save>{busy ? t("settings.common.saving") : t("settings.common.save")}</Button>
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-border/60 px-5 pt-4 pb-4 phone:px-6 phone:pb-[calc(1.1rem+env(safe-area-inset-bottom))] sm:border-t-0 sm:px-[22px] sm:pb-[22px]">
+          <Button variant="outline" className="phone:h-10 phone:px-5" onClick={() => onOpenChange(false)} disabled={busy}>{t("settings.common.cancel")}</Button>
+          <Button className="phone:h-10 phone:px-5" onClick={() => void save()} disabled={busy || unchanged} data-banner-save>{busy ? t("settings.common.saving") : t("settings.common.save")}</Button>
         </div>
       </DialogContent>
     </Dialog>

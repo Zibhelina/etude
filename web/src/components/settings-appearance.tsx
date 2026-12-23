@@ -18,11 +18,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CodeEditor } from "@/components/code-editor";
 import { AccentWheel } from "@/components/accent-wheel";
-import { BigSwitch, Block, Section, rich } from "@/components/settings-ui";
+import { BigSwitch, Block, Group, Section, rich } from "@/components/settings-ui";
 import { HolidayBlock } from "@/components/holiday";
 import { useMinimiFaces } from "@/components/minimi-faces";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { setFunMode, useFunMode } from "@/lib/fun";
+import { usePhone } from "@/lib/phone";
+import { haptic } from "@/lib/haptics";
+import { getPhoneDeckHeaderStyle, setPhoneDeckHeaderStyle, type PhoneDeckHeaderStyle } from "@/lib/deck-skins";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
 import { setReduceMotion, useReduceMotion, type ReduceMotionPref } from "@/lib/reduce-motion";
 import { openWinterGreeting, useComposerSnow } from "@/lib/winter";
@@ -70,7 +73,7 @@ import {
 } from "@/lib/spell-prefs";
 import type { PlannedLocale } from "../../../src/i18n/locales.ts";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
-import { ThemeMiniature, ThemeSample, ThemeSwatches } from "@/components/settings-theme-preview";
+import { PHONE_THEMES, PhoneThemeSample, ThemeMiniature, ThemeSample, ThemeSwatches, phoneThemeLabel } from "@/components/settings-theme-preview";
 import { api } from "@/lib/api";
 import { ACCENTS, accentColor, applyTheme, currentTheme, resolveTheme, setAccent, setPreviewing, toHex, useAccent, useScheme, type Theme } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
@@ -78,7 +81,6 @@ import { MINIMI_MAX } from "../../../src/core/minimi.ts";
 import { profilesApi } from "@/lib/agent-profiles";
 import { BUILTIN_THEMES, MAX_THEME_CSS, accentText, THEME_GROUPS, exportTheme, freeThemeId, normalizeTheme, parseThemeFile, sanitizeCss } from "../../../src/core/themes.ts";
 import { cn } from "@/lib/utils";
-import { usePhone } from "@/lib/phone";
 import { saveBlobFile } from "@/lib/local-url";
 import { useRetainedValue } from "@/lib/motion-presence";
 import { SmoothFold } from "@/components/ui/smooth-fold";
@@ -192,7 +194,12 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
   const load = useCallback(async () => {
     try {
       const r = await api.themes();
-      setThemes(r.themes.map((item) => ({ ...stripMeta(item), builtin: item.builtin })));
+      setThemes(
+        r.themes.map((item) => {
+          const local = item.builtin ? BUILTIN_THEMES.find((b) => b.id === item.id) : null;
+          return { ...stripMeta(local ?? item), builtin: item.builtin };
+        }),
+      );
       setSelected(r.selected);
       setLoadError(null);
       return r;
@@ -211,7 +218,7 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
   const custom = themes?.filter((item) => !item.builtin) ?? [];
   const takenIds = custom.map((item) => item.id);
 
-  const use = async (theme: ListedTheme) => {
+  const pick = async (theme: ListedTheme) => {
     if (theme.id === selected) return;
     const before = themes?.find((x) => x.id === selected);
     applyTheme(theme);
@@ -311,6 +318,84 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
     setSelected(theme.id);
   };
 
+  const confirmDelete = (
+    <AlertDialog open={Boolean(deleting)} onOpenChange={(o) => !o && setDeleting(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("settings.appearance.deleteDialog.title", { name: shownDeleting?.name ?? "" })}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {shownDeleting?.id === selected
+              ? t("settings.appearance.deleteDialog.inUseDescription")
+              : t("settings.appearance.deleteDialog.description")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("settings.common.cancel")}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={() => deleting && remove(deleting)}>{t("settings.common.delete")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
+  if (phone) {
+    const current = themes?.find((item) => item.id === selected);
+    const shipped = PHONE_THEMES.flatMap((spec) => themes?.find((item) => item.id === spec.id && item.builtin) ?? []);
+    // A theme picked on another device may not be one of the five; it stays listed while it's in use.
+    if (current?.builtin && !shipped.includes(current)) shipped.push(current);
+    const pickTheme = (item: ListedTheme) => {
+      haptic("selection");
+      void pick(item);
+    };
+    return (
+      <Section id="appearance" title={t("settings.appearance.title")} bare>
+        <div className="flex flex-col gap-6">
+          <Group title={t("settings.appearance.theme.title")}>
+            {loadError ? (
+              <Block>
+                <p className="text-sm text-destructive">{t("settings.appearance.loadError", { error: loadError })}</p>
+                <Button variant="outline" size="sm" className="h-10 self-start" onClick={load}>{t("settings.common.tryAgain")}</Button>
+              </Block>
+            ) : (
+              <div role="radiogroup" aria-label={t("settings.appearance.theme.title")} aria-busy={!themes} data-phone-theme-picker>
+                {themes
+                  ? shipped.map((item) => <PhoneThemeRow key={item.id} theme={item} active={item.id === selected} onUse={() => pickTheme(item)} />)
+                  : PHONE_THEMES.map((spec) => (
+                      <div key={spec.id} className="phone-settings-row" data-icon="" data-theme-row="">
+                        <span className="m-shimmer h-9 w-11 shrink-0 rounded-[8px]" />
+                        <span className="flex flex-1 flex-col gap-2">
+                          <span className="m-shimmer h-3.5 w-24 rounded-[5px]" />
+                          <span className="m-shimmer h-3 w-40 rounded-[5px]" />
+                        </span>
+                      </div>
+                    ))}
+              </div>
+            )}
+          </Group>
+          {custom.length > 0 && (
+            <Group title={t("settings.appearance.customThemes.title")}>
+              <div role="radiogroup" aria-label={t("settings.appearance.customThemes.title")}>
+                {custom.map((item) => (
+                  <PhoneThemeRow key={item.id} theme={item} active={item.id === selected} onUse={() => pickTheme(item)} onDelete={() => setDeleting(item)} />
+                ))}
+              </div>
+            </Group>
+          )}
+          {themes && <Group><AccentBlock theme={current ?? themes[0]} /></Group>}
+          <Group><PhoneDeckHeaderBlock /></Group>
+          <Group>
+            <SoundsBlock />
+            <ReduceMotionBlock />
+          </Group>
+          <Group>
+            <LanguageBlock />
+            <TypingSuggestionsBlock />
+          </Group>
+        </div>
+        {confirmDelete}
+      </Section>
+    );
+  }
+
   return (
     <Section
       id="appearance"
@@ -351,6 +436,7 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
           <WorkspaceSidebarBlock />
         </>
       )}
+
       {!editing && <SoundsBlock />}
       {!editing && <ReduceMotionBlock />}
       {!editing && <WinterComposerSnowBlock />}
@@ -371,7 +457,7 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
           >
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {themes.filter((item) => item.builtin).map((item) => (
-                <ThemeTile key={item.id} theme={item} selected={item.id === selected} onUse={() => use(item)} onCustomize={() => startEdit(item, true)} onDuplicate={() => duplicate(item)} onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))} />
+                <ThemeTile key={item.id} theme={item} selected={item.id === selected} onUse={() => pick(item)} onCustomize={() => startEdit(item, true)} onDuplicate={() => duplicate(item)} onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))} />
               ))}
             </div>
           </Block>
@@ -404,7 +490,7 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
                     key={item.id}
                     theme={item}
                     selected={item.id === selected}
-                    onUse={() => use(item)}
+                    onUse={() => pick(item)}
                     onCustomize={() => startEdit(item, false)}
                     onDuplicate={() => duplicate(item)}
                     onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))}
@@ -420,23 +506,36 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
 
       <RenameDialog theme={renaming} onClose={() => setRenaming(null)} onRename={rename} />
 
-      <AlertDialog open={Boolean(deleting)} onOpenChange={(o) => !o && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("settings.appearance.deleteDialog.title", { name: shownDeleting?.name ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {shownDeleting?.id === selected
-                ? t("settings.appearance.deleteDialog.inUseDescription")
-                : t("settings.appearance.deleteDialog.description")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("settings.common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => deleting && remove(deleting)}>{t("settings.common.delete")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirmDelete}
     </Section>
+  );
+}
+
+/** One theme in the phone list: sample, name, what it is, and a check on the one in use. */
+function PhoneThemeRow({ theme, active, onUse, onDelete }: { theme: ListedTheme; active: boolean; onUse(): void; onDelete?(): void }) {
+  const { t } = useI18n();
+  const spec = theme.builtin ? PHONE_THEMES.find((item) => item.id === theme.id) : undefined;
+  return (
+    <div className="phone-settings-row" data-icon="" data-theme-row="">
+      <button type="button" role="radio" aria-checked={active} onClick={onUse} className="flex min-w-0 flex-1 items-center gap-3.5 text-left outline-none">
+        <PhoneThemeSample theme={theme} />
+        <span className="phone-settings-row-copy">
+          <span className="phone-settings-row-title">{phoneThemeLabel(theme, t)}</span>
+          <span className="phone-settings-row-hint">{spec ? t(spec.hint) : t(theme.scheme === "dark" ? "settings.phone.theme.dark" : "settings.phone.theme.light")}</span>
+        </span>
+        <Check className={cn("size-[18px] shrink-0 text-foreground transition-opacity", !active && "opacity-0")} strokeWidth={2.2} aria-hidden="true" />
+      </button>
+      {onDelete && (
+        <button
+          type="button"
+          aria-label={t("settings.common.delete")}
+          onClick={onDelete}
+          className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors active:bg-[var(--phone-wash)] active:text-destructive"
+        >
+          <Trash2 className="size-4" strokeWidth={1.85} aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -498,6 +597,7 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
 /** Accent color: one tap repaints buttons, the selected tab, links and charts over any theme. Synced. */
 function AccentBlock({ theme }: { theme: Theme }) {
   const { t } = useI18n();
+  const phone = usePhone();
   const name = themeLabel(theme, t);
   const accent = useAccent();
   const scheme = useScheme();
@@ -519,6 +619,28 @@ function AccentBlock({ theme }: { theme: Theme }) {
     } else save();
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const wheel = <AccentWheel value={custom} fallback={accentColor(accent && !custom ? accent : "blue", scheme)!} onChange={(h) => pick(h, { debounce: true })} onCommit={(h) => pick(h)} />;
+  if (phone) {
+    // The shipped themes are neutral ink on neutral paper, so their own accent reads as Monochrome.
+    const monochrome = t("settings.phone.accent.monochrome");
+    const labelOf = (id: string, fallback: string) => (id === "teal" ? t("settings.phone.accent.oruTeal") : ACCENT_LABEL_KEYS[id] ? t(ACCENT_LABEL_KEYS[id]) : fallback);
+    const preset = ACCENTS.find((a) => a.id === accent);
+    return (
+      <Block
+        title={t("settings.appearance.accent.title")}
+        aside={<span className="text-[14px] text-[var(--phone-muted)]" data-accent-name>{preset ? labelOf(preset.id, preset.name) : custom ? t("settings.phone.accent.custom") : monochrome}</span>}
+      >
+        <div role="radiogroup" aria-label={t("settings.appearance.accent.title")} className="phone-accent-grid">
+          <Swatch label={monochrome} color={own} selected={accent === null} onSelect={() => pick(null)} />
+          {ACCENTS.map((a) => (
+            <Swatch key={a.id} label={labelOf(a.id, a.name)} color={accentColor(a.id, scheme)!} selected={accent === a.id} onSelect={() => pick(a.id)} />
+          ))}
+          {wheel}
+        </div>
+        <p className="text-muted-foreground">{t("settings.appearance.accent.description")}</p>
+      </Block>
+    );
+  }
   return (
     <Block
       title={t("settings.appearance.accent.title")}
@@ -537,7 +659,7 @@ function AccentBlock({ theme }: { theme: Theme }) {
           onClick={() => pick(null)}
           title={t("settings.appearance.accent.themeOwnTitle", { name })}
           className={cn(
-            "flex h-9 items-center gap-2 rounded-full pr-3.5 pl-1.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "flex h-9 items-center gap-2 rounded-[var(--et-r-control)] pr-3.5 pl-1.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
             accent === null ? "text-foreground ring-2 ring-foreground ring-offset-2 ring-offset-card" : "text-foreground ring-1 ring-foreground/15 hover:bg-accent",
           )}
         >
@@ -547,7 +669,7 @@ function AccentBlock({ theme }: { theme: Theme }) {
         {ACCENTS.map((a) => (
           <Swatch key={a.id} label={ACCENT_LABEL_KEYS[a.id] ? t(ACCENT_LABEL_KEYS[a.id]) : a.name} color={accentColor(a.id, scheme)!} selected={accent === a.id} onSelect={() => pick(a.id)} />
         ))}
-        <AccentWheel value={custom} fallback={accentColor(accent && !custom ? accent : "blue", scheme)!} onChange={(h) => pick(h, { debounce: true })} onCommit={(h) => pick(h)} />
+        {wheel}
       </div>
     </Block>
   );
@@ -575,11 +697,13 @@ function Swatch({ label, color, selected, onSelect }: { label: string; color: st
 
 /** Fun mode: Minimi in the corner instead of the plain ε. Saved with the collection. */
 function FunBlock() {
+  const phone = usePhone();
   const { t } = useI18n();
   const on = useFunMode();
   const face = useMinimiFace();
   const faces = useMinimiFaces();
   const hidden = useMinimiHidden();
+  if (phone) return null;
   const flip = async (v: boolean) => {
     try {
       await setFunMode(v);
@@ -620,6 +744,57 @@ const SIDEBAR_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?:
   "/agenda": AgendaIcon,
   "/market": MarketIcon,
 };
+
+const PHONE_DECK_HEADER_CHOICES: { id: PhoneDeckHeaderStyle; label: string }[] = [
+  { id: "full-bleed", label: "settings.phone.deckHeader.poster" },
+  { id: "aura-stack", label: "settings.phone.deckHeader.aura" },
+];
+
+/** Phone-only Deck Detail header style selector: Full bleed poster top vs Adaptive top aura + card stack. */
+function PhoneDeckHeaderBlock() {
+  const { t } = useI18n();
+  const [style, setStyle] = useState<PhoneDeckHeaderStyle>(() => getPhoneDeckHeaderStyle());
+
+  useEffect(() => {
+    const sync = () => setStyle(getPhoneDeckHeaderStyle());
+    window.addEventListener("etude:phone-deck-header-style", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("etude:phone-deck-header-style", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const choose = (next: PhoneDeckHeaderStyle) => {
+    if (next === style) return;
+    haptic("selection");
+    setPhoneDeckHeaderStyle(next);
+    setStyle(next);
+  };
+
+  return (
+    <Block title={t("settings.phone.deckHeader.title")} description={t("settings.phone.deckHeader.description")}>
+      <div role="radiogroup" aria-label={t("settings.phone.deckHeader.title")} data-phone-deck-header-style className="grid grid-cols-2 gap-3">
+        {PHONE_DECK_HEADER_CHOICES.map((opt) => (
+          <button key={opt.id} type="button" role="radio" aria-checked={style === opt.id} data-deck-header={opt.id} onClick={() => choose(opt.id)} className="phone-deck-header-choice">
+            {/* A tiny deck screen: artwork, then the title, the button and two rows. */}
+            <span className="phone-deck-header-art" aria-hidden="true">
+              <i data-part="art" />
+              <i data-part="title" />
+              <i data-part="cta" />
+              <i data-part="row" />
+              <i data-part="row" />
+            </span>
+            <span className="phone-deck-header-label">
+              {t(opt.label)}
+              <Check className={cn("size-4 shrink-0 transition-opacity", style !== opt.id && "opacity-0")} strokeWidth={2.4} aria-hidden="true" />
+            </span>
+          </button>
+        ))}
+      </div>
+    </Block>
+  );
+}
 
 function NavigationBlock() {
   const { t } = useI18n();
@@ -813,6 +988,7 @@ function SoundsBlock() {
 /** Reduce motion: follow OS ("system"), force reduced ("on"), or keep full motion ("off"). Saved with the collection. */
 function ReduceMotionBlock() {
   const { t } = useI18n();
+  const phone = usePhone();
   const pref = useReduceMotion();
   const pick = async (next: ReduceMotionPref) => {
     if (next === pref) return;
@@ -833,12 +1009,16 @@ function ReduceMotionBlock() {
     <Block
       title={t("settings.appearance.reduceMotion.title")}
       description={t("settings.appearance.reduceMotion.description")}
-      stackAside
+      stackAside={phone}
       aside={
         <div
           role="radiogroup"
           aria-label={t("settings.appearance.reduceMotion.title")}
-          className="inline-flex items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5"
+          className={
+            phone
+              ? "inline-flex items-center gap-1.5"
+              : "inline-flex items-center rounded-[var(--et-r-control)] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5"
+          }
         >
           {opts.map((o) => {
             const active = pref === o.id;
@@ -849,10 +1029,19 @@ function ReduceMotionBlock() {
                 role="radio"
                 aria-checked={active}
                 onClick={() => void pick(o.id)}
-                className={cn(
-                  "h-8 rounded-full px-3 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                  active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
+                className={
+                  phone
+                    ? cn(
+                        "h-9 rounded-[var(--et-r-control)] border-0 px-3.5 text-[13px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                        active
+                          ? "bg-primary font-semibold text-primary-foreground"
+                          : "bg-[var(--phone-wash,var(--secondary))] font-medium text-muted-foreground hover:text-foreground",
+                      )
+                    : cn(
+                        "h-8 rounded-[var(--et-r-xs)] px-3 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                        active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                      )
+                }
               >
                 {o.label}
               </button>
@@ -872,9 +1061,10 @@ function LanguageBlock() {
     <Block
       title={t("settings.language.title")}
       description={t("settings.language.description")}
+      stackAside
       aside={
         <Select value={pref} onValueChange={(v) => setLocalePref(v as LocalePreference)}>
-          <SelectTrigger aria-label={t("settings.language.ariaLabel")} className="w-[220px] max-w-full">
+          <SelectTrigger aria-label={t("settings.language.ariaLabel")} className="w-full sm:w-[220px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
@@ -1310,41 +1500,46 @@ function TypingSuggestionsBlock() {
 
 /** Global zoom level: scales the whole app on this device (native WebContents zoom in desktop, CSS zoom in browsers). */
 function ZoomBlock() {
+  const phone = usePhone();
   const { t } = useI18n();
   const [zoom, setZoom] = useAppZoom();
   const pct = Math.round(zoom * 100);
   return (
     <Block
       title={t("settings.appearance.zoom.title")}
-      description={t("settings.appearance.zoom.description")}
-      stackAside
+      description={
+        phone
+          ? "Scales the interface on this device."
+          : t("settings.appearance.zoom.description")
+      }
+      stackAside={!phone}
       aside={
         <div className="flex items-center gap-1.5">
           {pct !== 100 && (
-            <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs text-muted-foreground" onClick={() => setZoom(1)}>
+            <Button variant="ghost" size="sm" className={cn("h-8 gap-1 px-2 text-xs text-muted-foreground", phone && "rounded-full")} onClick={() => setZoom(1)}>
               <RotateCcw className="size-3.5" />{t("settings.common.reset")}
             </Button>
           )}
-          <div className="flex items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5">
+          <div className={cn("flex items-center rounded-full border p-0.5", phone ? "border-border/60 bg-foreground/[0.06] px-1" : "border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)]")}>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="size-7"
+              className={cn(phone ? "size-8 rounded-full" : "size-7")}
               aria-label={t("settings.appearance.zoom.outAria")}
               disabled={zoom <= APP_ZOOM_MIN + 0.005}
               onClick={() => setZoom(stepAppZoom(zoom, -1))}
             >
               <Minus className="size-3.5" />
             </Button>
-            <span data-app-zoom-value className="min-w-[3.25rem] text-center text-xs font-medium tabular-nums">
+            <span data-app-zoom-value className="min-w-[3.25rem] text-center text-xs font-semibold tabular-nums">
               {fmtFixedPercent(pct / 100, 0)}
             </span>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="size-7"
+              className={cn(phone ? "size-8 rounded-full" : "size-7")}
               aria-label={t("settings.appearance.zoom.inAria")}
               disabled={zoom >= APP_ZOOM_MAX - 0.005}
               onClick={() => setZoom(stepAppZoom(zoom, 1))}
@@ -1364,7 +1559,7 @@ function ZoomBlock() {
           value={[pct]}
           onValueChange={([v]) => typeof v === "number" && setZoom(v / 100)}
         />
-        <div className="flex flex-wrap gap-1.5">
+        <div className={cn(phone ? "grid grid-cols-6 gap-1.5" : "flex flex-wrap gap-1.5")}>
           {APP_ZOOM_PRESETS.map((p) => {
             const label = fmtFixedPercent(p, 0);
             const active = Math.abs(zoom - p) < 0.005;
@@ -1375,10 +1570,15 @@ function ZoomBlock() {
                 aria-pressed={active}
                 onClick={() => setZoom(p)}
                 className={cn(
-                  "h-7 rounded-full border px-3 text-xs font-medium tabular-nums transition-colors",
+                  "tabular-nums font-medium transition-colors rounded-full",
+                  phone ? "h-8 text-[11.5px]" : "h-7 border px-3 text-xs",
                   active
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground hover:bg-[var(--et-tile-elevated)]",
+                    ? phone
+                      ? "bg-primary text-primary-foreground font-semibold"
+                      : "border-primary bg-primary text-primary-foreground"
+                    : phone
+                      ? "bg-foreground/[0.06] text-foreground/85 active:bg-foreground/12"
+                      : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground hover:bg-[var(--et-tile-elevated)]",
                 )}
               >
                 {label}

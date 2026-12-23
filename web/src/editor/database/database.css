@@ -2139,7 +2139,9 @@ html:not(.dark) .db-tile {
 [data-device=phone] .db-inline .db-layout { padding-bottom: 24px; }
 [data-device=phone] .db-ui .db-tabs-compact > button { min-height: var(--touch); max-width: 100%; }
 [data-device=phone] .db-ui :is(input:not([type=checkbox]), select, textarea) { font-size: max(16px, 1em); }
-[data-device=phone] .db-ui :is(input.db-name, input.db-page-title) { font-size: 22px !important; }
+[data-device=phone] .db-ui input.db-page-title { font-size: 22px !important; }
+[data-device=phone] .db-ui input.db-name { font-size: 28px !important; font-weight: 640; letter-spacing: -0.035em; }
+[data-device=phone] .db-ui .db-feed-compose input.db-name { font-size: 16px !important; font-weight: 480; letter-spacing: -0.012em; }
 [data-device=phone] .db-ui.db-inline .db-heading input.db-name { font-size: 20px !important; }
 [data-device=phone] .db-ui .db-value a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; }
 [data-device=phone] .db-ui .db-btn-cell { min-height: 44px; padding: 6px 14px; font-size: 14px; }
@@ -2190,14 +2192,20 @@ html:not(.dark) .db-tile {
 [data-device=phone] .db-span { height: 44px; }
 [data-device=phone] .db-prop { grid-template-columns: 38% 1fr; gap: 6px; }
 [data-device=phone] .db-dialog[data-slot=dialog-content] { width: 100%; padding: 20px 16px calc(22px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; }
-[data-device=phone] .db-grid { padding-left: 110px; }
-[data-device=phone] .db-inline .db-grid { padding-left: 110px; }
+/* The first column and its count must fit beside the touch controls before scrolling. */
+[data-device=phone] .db-grid {
+  --db-gutter: 40px;
+  --db-title-default: clamp(96px, 100cqw - var(--db-gutter) - 2 * var(--margin), 302px);
+  padding-left: var(--db-gutter);
+}
+[data-device=phone] .db-inline .db-grid { --db-gutter: 40px; }
+[data-device=phone] .db-foot > .db-sticky button { justify-content: flex-start; }
 [data-device=phone] .db-ui .db-head > .db-line { gap: 0; }
-[data-device=phone] .db-ui .db-gutter button { min-width: 44px; min-height: 44px; }
+/* Rows are added from the New button and the last line, and a row can't be dragged by touch. */
+[data-device=phone] .db-ui .db-gutter :is(button, span) { display: none; }
 [data-device=phone] .db-ui .db-tabs button { min-height: 44px; }
-[data-device=phone] .db-ui .db-gridline .db-gutter { width: 110px; left: -110px; gap: 0; padding-right: 0; align-items: stretch; }
-[data-device=phone] .db-gutter span { display: grid; place-items: center; min-width: 22px; }
-[data-device=phone] .db-gutter input { appearance: none; display: grid; place-items: center; align-self: center; width: 44px; height: 44px; }
+[data-device=phone] .db-ui .db-gridline .db-gutter { width: 40px; left: -40px; gap: 0; padding: 0; justify-content: flex-start; align-items: stretch; }
+[data-device=phone] .db-gutter input { appearance: none; display: grid; place-items: center; align-self: center; width: 44px; height: 44px; margin: 0; flex: none; }
 [data-device=phone] .db-gutter input::before { content: ""; width: 16px; height: 16px; border: 1px solid var(--muted-foreground); border-radius: 4px; }
 [data-device=phone] .db-gutter input:checked::before { content: "✓"; color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); text-align: center; line-height: 14px; font-size: 12px; }
 [data-device=phone] .db-ui .db-data > .db-sticky button { min-height: 44px; min-width: 44px; }
@@ -2208,6 +2216,18 @@ html:not(.dark) .db-tile {
 [data-device=phone] .db-bulk { bottom: calc(env(safe-area-inset-bottom) + 108px); }
 [data-device=phone] .db-tick-row .db-rail::after { content: ""; width: 12px; position: absolute; inset: 0 -12px 0 auto; background: linear-gradient(to right, var(--background), transparent); pointer-events: none; }
 [data-device=phone] .db-form-card, [data-device=phone] .db-form-header, [data-device=phone] .db-feed-card { padding: 14px; }
+[data-device=phone] .db-ui .db-split { overflow: hidden; border-radius: var(--et-r-control); }
+[data-device=phone] .db-ui .db-tools > button { border-radius: var(--et-r-pill); }
+[data-device=phone] .db-ui .db-pill { border-radius: var(--et-r-pill); }
+@media (max-width: 350px) { [data-device=phone] .db-ui .db-tools > button { min-width: 36px; padding-inline: 0; } }
+[data-device=phone] :is(.db-feed-card, .db-feed-compose) { border: 0; border-radius: var(--et-r-lg); background: var(--muted); }
+[data-device=phone].dark :is(.db-feed-card, .db-feed-compose) { background: var(--card); }
+[data-device=phone] .db-feed-card:hover { transform: none; }
+/* The whole card opens the entry. */
+[data-device=phone] .db-feed-card-head .db-feed-icon-btn:first-of-type { display: none; }
+[data-device=phone] .db-ui .db-feed-post-btn { border-radius: var(--et-r-control); }
+[data-device=phone] :is(.db-header, .db-filters, .db-work) { --margin: 20px; }
+[data-device=phone] .db-inline :is(.db-header, .db-filters, .db-work) { --margin: 0px; }
 
 /* Drag Ghost & Reduced Motion */
 .db-drag {

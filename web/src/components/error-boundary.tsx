@@ -16,16 +16,17 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   }
   render() {
     if (!this.state.failed) return this.props.children;
+    const action = "min-h-11 rounded-full px-5 text-sm font-medium transition hover:opacity-90 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
     return (
-      <div role="alert" className="flex min-h-dvh items-center justify-center bg-background p-6 text-foreground">
-        <div className="max-w-sm text-center">
+      <div role="alert" className="flex min-h-dvh items-center justify-center bg-background px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground">
+        <div className="max-w-sm py-6 text-center">
           <h1 className="text-lg font-semibold tracking-tight">{t("shell.errorBoundary.title")}</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t("shell.errorBoundary.body")}</p>
-          <div className="mt-5 flex justify-center gap-2">
-            <button type="button" className="h-9 rounded-md border px-4 text-sm hover:bg-accent" onClick={() => location.assign(`${BASE}/?library=1`)}>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <button type="button" className={`${action} border hover:bg-accent`} onClick={() => location.assign(`${BASE}/?library=1`)}>
               {t("shell.errorBoundary.backToDecks")}
             </button>
-            <button type="button" className="h-9 rounded-md bg-primary px-4 text-sm text-primary-foreground" onClick={() => location.reload()}>
+            <button type="button" className={`${action} bg-foreground text-background`} onClick={() => location.reload()}>
               {t("shell.errorBoundary.reload")}
             </button>
           </div>

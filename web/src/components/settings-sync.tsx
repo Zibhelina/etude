@@ -2,14 +2,16 @@
 // optional where the server can keep the vault key), then shows what Sync is doing: last sync, plan, storage,
 // encryption, and Sync now / Manage / Sign out.
 import { useEffect, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, ExternalLink, Loader2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Cloud, ExternalLink, HardDrive, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtDate, fmtNumber, fmtUsd, t as translate, useI18n } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Block, Section } from "@/components/settings-ui";
+import { Block, Group, PhoneRow, Section } from "@/components/settings-ui";
 import { isLocal } from "@/lib/transport";
+import { usePhone } from "@/lib/phone";
+import { haptic } from "@/lib/haptics";
 import { decorateCloudUrl } from "@/lib/traffic";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/lib/router";
@@ -50,6 +52,7 @@ function subscribeAccount(h: () => void) {
 }
 
 export function SyncSection({ direct = false }: { direct?: boolean }) {
+  const phone = usePhone();
   const { t } = useI18n();
   const state = useSyncState(direct, subscribeAccount);
   const {
@@ -139,22 +142,37 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
       {status && flow === "recovery" && recoveryKey && <RecoveryFlow {...state.recovery} status={status} />}
 
       {status && flow === "ready" && (
-        <ReadyPanel {...state.ready} status={status} plan={<>
-          {cloud && acct?.signedIn && acct.me && (
-            <PlanBlock
-              st={acct}
-              showChooser={billingOn && !planActive}
-              onActive={afterPlan}
-              onChanged={loadAccount}
-            />
-          )}
+        <ReadyPanel
+          {...state.ready}
+          status={status}
+          phone={phone}
+          phonePlan={cloud && acct?.signedIn && acct.me ? <PhonePlanRows st={acct} onChanged={loadAccount} /> : undefined}
+          phonePlanChooser={
+            cloud && billingOn && acct && !planActive ? (
+              <div className="px-4 py-4">
+                <PlanChooser st={acct} onActive={afterPlan} onRefresh={loadAccount} />
+              </div>
+            ) : undefined
+          }
+          plan={
+            <>
+              {cloud && acct?.signedIn && acct.me && (
+                <PlanBlock
+                  st={acct}
+                  showChooser={billingOn && !planActive}
+                  onActive={afterPlan}
+                  onChanged={loadAccount}
+                />
+              )}
 
-          {cloud && billingOn && acct && !planActive && !(acct.signedIn && acct.me) && (
-            <Block>
-              <PlanChooser st={acct} onActive={afterPlan} onRefresh={loadAccount} />
-            </Block>
-          )}
-        </>} />
+              {cloud && billingOn && acct && !planActive && !(acct.signedIn && acct.me) && (
+                <Block>
+                  <PlanChooser st={acct} onActive={afterPlan} onRefresh={loadAccount} />
+                </Block>
+              )}
+            </>
+          }
+        />
       )}
     </Section>
   );
@@ -164,27 +182,37 @@ export function SyncSection({ direct = false }: { direct?: boolean }) {
   const local = status && !status.configured && !acctSignedIn;
   const needsSignIn = viaAccountSignin && status?.configured;
   const accountPanel = <AccountSection key="account" />;
+  const toggleOther = () => {
+    setOtherEmail(!otherEmail);
+    setAdvanced(true);
+    setError(null);
+  };
   return (
     <div className="flex scroll-mt-24 flex-col gap-4" id="sync">
-      {direct && !recoveryKey && (
+      {direct && !recoveryKey && !phone && (
         <div>
           <button type="button" className="settings-back-home" onClick={() => navigate("/start")}>
             <ChevronLeft className="size-4" /> {t("settings.page.backHome")}
           </button>
         </div>
       )}
-      {local ? (
+      {local && phone ? (
+        <>
+          <Group note={t(isLocal() && !isNativeApp() ? "settings.page.savedBrowser" : "settings.page.savedDevice")}>
+            <PhoneRow icon={<Cloud />} title={t("settings.page.syncAcross")} expanded={showAccount} onClick={() => setShowAccount(!showAccount)} />
+            <PhoneRow icon={<HardDrive />} title={t("settings.page.otherSync")} expanded={otherEmail} disabled={!!busy} onClick={toggleOther} />
+          </Group>
+          {showAccount && accountPanel}
+          {otherEmail && syncPanel}
+        </>
+      ) : local ? (
         <div>
           <p className="settings-sync-local">{t(isLocal() && !isNativeApp() ? "settings.page.savedBrowser" : "settings.page.savedDevice")}</p>
           <button type="button" data-settings-title className="settings-sync-toggle" aria-expanded={showAccount} onClick={() => setShowAccount(!showAccount)}>
             <ChevronRight className="size-4 shrink-0" /> {t("settings.page.syncAcross")}
           </button>
           {showAccount && <div className="pb-4">{accountPanel}</div>}
-          <button type="button" data-settings-title className="settings-sync-toggle" aria-expanded={otherEmail} disabled={!!busy} onClick={() => {
-            setOtherEmail(!otherEmail);
-            setAdvanced(true);
-            setError(null);
-          }}>
+          <button type="button" data-settings-title className="settings-sync-toggle" aria-expanded={otherEmail} disabled={!!busy} onClick={toggleOther}>
             <ChevronRight className="size-4 shrink-0" /> {t("settings.page.otherSync")}
           </button>
           {otherEmail && syncPanel}
@@ -252,6 +280,213 @@ function tiersFrom(st: AccountStatus, t: (key: string, params?: Record<string, s
     monthlyCents: p.webPrice.monthly,
     yearlyCents: p.webPrice.yearly,
   }));
+}
+
+/** Phone-native full-width Usage & Limits + Plan rows matching iOS 26 Settings. */
+function PhonePlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
+  const { t } = useI18n();
+  const [buyingPack, setBuyingPack] = useState<CreditPackId | null>(null);
+  const [openingPortal, setOpeningPortal] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const b = st.billing;
+  const active = !!st.me?.sync.active;
+  const reason = st.me?.sync.reason ?? "none";
+  const planId = st.vault?.plan ?? st.billing?.plan ?? st.me?.sync.plan ?? (active ? "basic" : "free");
+  const tierName = TIER_LABEL_KEYS[planId] ? t(TIER_LABEL_KEYS[planId]) : planId;
+  const quota = st.vault?.quotaBytes ?? st.billing?.quotaBytes ?? st.me?.sync.quotaBytes ?? st.offering?.quotaBytes ?? 2 * 1024 ** 3;
+  const used = st.vault ? st.vault.usedBytes : null;
+  const pct = used == null ? 0 : Math.min(100, (used / quota) * 100);
+  const warning80 = !!st.vault?.warning80 || (used != null && quota > 0 && used / quota >= 0.8);
+  const wallet = st.ai?.wallet ?? st.me?.ai ?? null;
+  const purchases = canShowPurchases();
+  const canPortal = !!st.offering?.billing && purchases && hasWebPortal(b);
+  const canChoose = !canPortal && purchases && active && !!st.offering?.billing && !storeManageNote(b);
+  const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
+  const storePacks = inAppCreditPackIds(st.offering);
+  const when = b?.expires
+    ? reason === "active"
+      ? t("sync.plan.renewsOn", { date: date(b.expires) })
+      : reason === "canceled_until_end"
+        ? t("sync.plan.endsOn", { date: date(b.expires) })
+        : reason === "grace"
+          ? t("sync.plan.syncingUntil", { date: date(b.graceUntil) })
+          : reason === "expired" || reason === "revoked"
+            ? date(b.expires)
+            : ""
+    : "";
+  const webPacks = st.offering?.catalog?.creditPacks ?? [
+    { id: "pack_10k" as const, name: "10,000 credits", credits: 10_000, webPrice: 500, storePrice: 699 },
+    { id: "pack_50k" as const, name: "50,000 credits", credits: 50_000, webPrice: 2000, storePrice: 2499 },
+  ];
+
+  const openPortal = async () => {
+    setOpeningPortal(true);
+    try {
+      await openOutsideAsync(async () => decorateCloudUrl((await account.portal()).url));
+      const onReturn = () => {
+        window.removeEventListener("focus", onReturn);
+        void onChanged();
+      };
+      window.addEventListener("focus", onReturn);
+    } catch (e) {
+      toast.error(t("sync.error.openBillingPortal"), { description: errorMessage(e) });
+    } finally {
+      setOpeningPortal(false);
+    }
+  };
+
+  const buyWebPack = async (pack: CreditPackId) => {
+    setBuyingPack(pack);
+    try {
+      await openOutsideAsync(async () => decorateCloudUrl((await account.creditsCheckout(pack)).url));
+    } catch (e) {
+      toast.error(t("sync.error.openCreditCheckout"), { description: errorMessage(e) });
+    } finally {
+      setBuyingPack(null);
+    }
+  };
+
+  const reasonText = !purchases && NATIVE_REASON_KEYS[reason] ? t(NATIVE_REASON_KEYS[reason]) : REASON_KEYS[reason] ? t(REASON_KEYS[reason]) : reason;
+  const planSummary = `${active && reason !== "billing_off" ? `${tierName} · ` : ""}${reasonText}`;
+
+  return (
+    <>
+      {/* Storage full-width meter */}
+      <div className="flex flex-col gap-2.5 px-4 py-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-[16px] font-[450] text-foreground">{t("sync.ready.storage")}</span>
+          <span className="text-[14px] text-muted-foreground tabular">
+            {used == null ? "—" : t("sync.storage.usedOfQuota", { used: bytes(used), quota: bytes(quota) })}
+          </span>
+        </div>
+        {used != null ? (
+          <>
+            <div className="h-[6px] w-full overflow-hidden rounded-full bg-foreground/12" role="meter" aria-valuemin={0} aria-valuemax={quota} aria-valuenow={used} aria-label={t("sync.storage.meterAria")}>
+              <div className={cn("h-full rounded-full transition-[width] duration-300", warning80 ? "bg-warning" : "bg-primary")} style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }} />
+            </div>
+            {warning80 && (
+              <span className="text-[12.5px] text-warning">
+                {pct >= 100 ? t("sync.storage.fullWarning") : t("sync.storage.nearFullWarning")}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="text-[13px] text-muted-foreground">{localizedStorageNote(st, active, t)}</span>
+        )}
+      </div>
+
+      {/* AI credits full-width meter + side-by-side pack buttons */}
+      {wallet && (
+        <div className="flex flex-col gap-2.5 px-4 py-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[16px] font-[450] text-foreground">{t("sync.ready.aiCredits")}</span>
+            <span className="text-[14.5px] font-medium text-foreground tabular">
+              {t("sync.credits.left", { n: fmtNumber(wallet.totalRemaining ?? 0) })}
+            </span>
+          </div>
+          {walletQuota(wallet) > 0 && (
+            <div className="h-[6px] w-full overflow-hidden rounded-full bg-foreground/12" role="meter" aria-label={t("sync.credits.meterAria")} aria-valuemin={0} aria-valuemax={walletQuota(wallet)} aria-valuenow={wallet.monthlyRemaining ?? 0}>
+              <div className={cn("h-full rounded-full transition-[width] duration-300", walletWarning80(wallet) ? "bg-warning" : "bg-primary")} style={{ width: `${Math.min(100, ((wallet.monthlyRemaining ?? 0) / walletQuota(wallet)) * 100)}%` }} />
+            </div>
+          )}
+          <div className="text-[13px] text-muted-foreground tabular">
+            {(wallet.purchasedBalance ?? 0) > 0
+              ? t("sync.credits.breakdownWithPrepaid", {
+                  remaining: fmtNumber(wallet.monthlyRemaining ?? 0),
+                  total: fmtNumber(walletQuota(wallet)),
+                  prepaid: fmtNumber(wallet.purchasedBalance ?? 0),
+                })
+              : t("sync.credits.breakdown", {
+                  remaining: fmtNumber(wallet.monthlyRemaining ?? 0),
+                  total: fmtNumber(walletQuota(wallet)),
+                })}
+          </div>
+          {walletWarning80(wallet) && (
+            <span className="text-[12.5px] text-warning">{t("sync.credits.nearFullWarning")}</span>
+          )}
+          {purchases && (
+            <div className="mt-1 grid grid-cols-2 gap-2.5">
+              {webPacks.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={buyingPack !== null}
+                  onClick={() => {
+                    haptic("light");
+                    void buyWebPack(p.id);
+                  }}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[var(--et-r-control)] bg-[var(--phone-wash)] px-3 text-[13.5px] font-medium text-foreground tabular transition-transform active:scale-[0.97] disabled:opacity-50"
+                >
+                  {buyingPack === p.id ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                  {t("sync.credits.packButton", { credits: fmtNumber(p.credits), price: fmtUsd(p.webPrice / 100, 0) })}
+                </button>
+              ))}
+            </div>
+          )}
+          {!purchases && canBuyInApp() && storePacks.length > 0 && (
+            <AppStoreCreditPacks packs={storePacks} onBought={() => void window.dispatchEvent(new Event(ACCOUNT_EVENT))} />
+          )}
+        </div>
+      )}
+
+      {/* Plan row */}
+      <div className="px-4 py-4" data-plan-state={reason}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-[16px] font-[450] text-foreground">{t("sync.ready.plan")}</div>
+            {(when || (purchases && active && storeManageNote(b))) && (
+              <div className="mt-0.5 text-[13px] text-muted-foreground">
+                {when}
+                {when && purchases && active && storeManageNote(b) ? " · " : ""}
+                {purchases && active && storeManageNote(b) ? localizedStoreSource(b, t) : ""}
+              </div>
+            )}
+          </div>
+          {canPortal || canChoose ? (
+            <button
+              type="button"
+              disabled={openingPortal}
+              onClick={() => {
+                haptic("light");
+                if (canPortal) void openPortal();
+                else setChoosing(true);
+              }}
+              data-change-plan={!canPortal ? "" : undefined}
+              className="inline-flex shrink-0 items-center gap-1 text-[14.5px] text-muted-foreground active:text-foreground disabled:opacity-50"
+            >
+              <span>{openingPortal ? t("sync.plan.opening") : planSummary}</span>
+              <ChevronRight className="size-4 text-muted-foreground/50" />
+            </button>
+          ) : (
+            <span className="shrink-0 text-[14.5px] text-muted-foreground">{planSummary}</span>
+          )}
+        </div>
+        {appStore && active && b?.source === storeSource() && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <ChangeStorePlan st={st} onChanged={onChanged} />
+          </div>
+        )}
+        {canChoose && (
+          <Dialog open={choosing} onOpenChange={setChoosing}>
+            <DialogContent className="sm:max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>{t("sync.plan.changePlan")}</DialogTitle>
+                <DialogDescription>{t("sync.plan.changeUnbilledDescription")}</DialogDescription>
+              </DialogHeader>
+              <PlanChooser
+                st={st}
+                onActive={() => {
+                  setChoosing(false);
+                  void onChanged();
+                }}
+                onRefresh={onChanged}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+    </>
+  );
 }
 
 /** Plan, storage and AI credits, as a grouped block of the Sync card. */
@@ -666,7 +901,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
   const priceLabel = (cents: number) => fmtUsd(cents / 100, cents % 100 === 0 ? 0 : 2);
   return (
     <div className="flex flex-col gap-4">
-      <div className="inline-flex self-start rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5 text-xs" role="radiogroup" aria-label={t("sync.plan.billingIntervalAria")}>
+      <div className="inline-flex self-start rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5 text-xs phone:gap-1.5 phone:border-0 phone:bg-transparent phone:p-0" role="radiogroup" aria-label={t("sync.plan.billingIntervalAria")}>
         {(["yearly", "monthly"] as const).map((interval) => (
           <button
             key={interval}
@@ -676,8 +911,8 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
             data-plan-option={interval}
             onClick={() => setPlan(interval)}
             className={cn(
-              "rounded-full px-3.5 py-1.5 font-medium transition-colors",
-              plan === interval ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              "rounded-full px-3.5 py-1.5 font-medium transition-colors phone:min-h-10 phone:rounded-[var(--et-r-control)] phone:text-[13px]",
+              plan === interval ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground phone:bg-[var(--phone-wash)]",
             )}
           >
             {interval === "yearly" ? t("sync.plan.yearlySave") : t("sync.plans.period.monthly")}
@@ -697,7 +932,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
               data-tier-option={item.id}
               onClick={() => setTier(item.id)}
               className={cn(
-                "flex flex-col items-start gap-1 rounded-[20px] border bg-[var(--et-tile-bg)] px-4 py-3.5 text-left transition-colors",
+                "flex flex-col items-start gap-1 rounded-[20px] phone:rounded-[12px] border bg-[var(--et-tile-bg)] px-4 py-3.5 text-left transition-colors",
                 tier === item.id ? "border-primary bg-primary/8 ring-1 ring-primary" : "border-[var(--et-tile-border)] hover:border-foreground/22",
               )}
             >

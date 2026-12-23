@@ -25,6 +25,7 @@ import {
 } from "@/lib/voice-dictation";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
+import "./voice-dictation-dialog.css";
 
 type SttTab = "local" | "direct" | "openrouter";
 
@@ -254,7 +255,7 @@ export function VoiceDictationDialog({
 
         {/* Segmented provider tabs */}
         <div className="px-5 pb-3">
-          <div className={cn("grid gap-1 rounded-[12px] bg-foreground/[0.05] p-1", allowLocal ? "grid-cols-3" : "grid-cols-2")}>
+          <div data-voice-tabs className={cn("grid gap-1 rounded-[12px] bg-foreground/[0.05] p-1", allowLocal ? "grid-cols-3" : "grid-cols-2")}>
             {(
               [
                 ...(allowLocal ? [{ id: "local" as const, label: "Local", Icon: Cpu }] : []),
@@ -267,6 +268,7 @@ export function VoiceDictationDialog({
                 <button
                   key={id}
                   type="button"
+                  aria-pressed={on}
                   onClick={() => switchTab(id)}
                   className={cn(
                     "inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] text-[12.5px] font-medium transition-colors",

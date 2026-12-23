@@ -102,7 +102,7 @@ function Tick({ size = 24 }: { size?: number }) {
 export function CharacterGrid({ pick, onPick, cols }: { pick: AvatarPick; onPick(id: string): void; cols: number }) {
   const { t } = useI18n();
   return (
-    <div role="radiogroup" aria-label={t("settings.profile.avatar.tabCharacters")} className="grid gap-6 p-2.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={t("settings.profile.avatar.tabCharacters")} className="grid gap-6 p-2.5 phone:gap-4 phone:p-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {CHARACTERS.map((c) => {
         const on = pick?.kind === "char" && pick.id === c.id;
         return (
@@ -445,10 +445,10 @@ export function AvatarDialog({ open, onOpenChange, initial }: { open: boolean; o
   const startEdit = () => (setEditing(true), requestAnimationFrame(() => nameInput.current?.select()));
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent data-avatar-dialog className="flex h-[min(88dvh,44rem)] max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] sm:h-[min(37rem,calc(100dvh-3rem))] sm:max-h-none sm:max-w-[600px] sm:rounded-[22px] sm:p-0">
-        <div aria-hidden className="mx-auto mt-2 h-[5px] w-[38px] rounded-full bg-border desktop:hidden" />
-        <div className="flex items-center gap-[18px] px-5 pt-3.5 pb-3 pr-12 sm:px-6 sm:pt-[22px] sm:pb-4 sm:pr-14">
-          <span className="flex" data-avatar-preview>
+      <DialogContent data-avatar-dialog className="flex h-[min(88dvh,44rem)] max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] phone:inset-x-0 phone:bottom-0 phone:h-[min(86dvh,44rem)] phone:max-h-[90dvh] phone:rounded-t-[var(--et-r-sheet)] phone:rounded-b-none phone:border-x-0 phone:border-b-0 phone:pb-0 sm:h-[min(37rem,calc(100dvh-3rem))] sm:max-h-none sm:max-w-[600px] sm:rounded-[22px] sm:p-0">
+        <div aria-hidden className="mx-auto mt-2.5 h-[5px] w-[40px] shrink-0 rounded-full bg-foreground/20 desktop:hidden" />
+        <div className="flex items-center gap-[18px] px-5 pt-4 pb-4 pr-12 phone:gap-4 phone:px-6 phone:pt-4 phone:pb-4 phone:pr-14 sm:px-6 sm:pt-[22px] sm:pb-4 sm:pr-14">
+          <span className="flex shrink-0" data-avatar-preview>
             <AvatarPic value={pick} size={big} initial={letter} draft={draft} />
           </span>
           <div className="min-w-0 flex-1">
@@ -474,14 +474,14 @@ export function AvatarDialog({ open, onOpenChange, initial }: { open: boolean; o
                 <Pencil className="size-4 shrink-0 text-muted-foreground opacity-80 transition-opacity group-hover:opacity-100" />
               </button>
             )}
-            <DialogDescription className="mt-1 text-[13.5px]">{t("settings.profile.avatar.dialogDescription")}</DialogDescription>
+            <DialogDescription className="mt-1 text-[13.5px] leading-snug">{t("settings.profile.avatar.dialogDescription")}</DialogDescription>
           </div>
         </div>
-        <div className="px-5 pb-3.5 sm:px-6">
-          <div ref={tabs.list} role="tablist" aria-label={t("settings.profile.avatar.kindAria")} className="relative flex gap-0.5 rounded-xl bg-muted p-[3px]">
-            {tabs.pill && <span aria-hidden className="icon-tab-pill absolute top-[3px] bottom-[3px] left-0 rounded-[9px] bg-background shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--border)] dark:bg-input dark:shadow-none" style={{ width: tabs.pill.w, transform: `translateX(${tabs.pill.x}px)` }} />}
+        <div className="px-5 pb-4 phone:px-6 sm:px-6">
+          <div ref={tabs.list} role="tablist" aria-label={t("settings.profile.avatar.kindAria")} className="relative flex gap-0.5 rounded-xl bg-muted p-[3px] phone:rounded-[var(--et-r-md)] phone:p-1">
+            {tabs.pill && <span aria-hidden className="icon-tab-pill absolute top-[3px] bottom-[3px] left-0 rounded-[9px] bg-background shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--border)] phone:top-1 phone:bottom-1 phone:rounded-[var(--et-r-control)] dark:bg-input dark:shadow-none" style={{ width: tabs.pill.w, transform: `translateX(${tabs.pill.x}px)` }} />}
             {TABS.map(([k, labelKey]) => (
-              <button key={k} ref={tabs.ref(k)} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => go(k)} className={cn("relative h-[34px] flex-1 rounded-[9px] px-2 text-[13.5px] font-medium whitespace-nowrap transition-colors duration-200", tab === k ? "text-foreground" : "text-muted-foreground hover:text-foreground", !tabs.pill && tab === k && "bg-background")}>
+              <button key={k} ref={tabs.ref(k)} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => go(k)} className={cn("relative h-[34px] flex-1 rounded-[9px] px-2 text-[13.5px] font-medium whitespace-nowrap transition-colors duration-200 phone:h-[36px] phone:rounded-[var(--et-r-control)] phone:text-[14px]", tab === k ? "text-foreground" : "text-muted-foreground hover:text-foreground", !tabs.pill && tab === k && "bg-background")}>
                 {t(labelKey)}
               </button>
             ))}
@@ -489,18 +489,18 @@ export function AvatarDialog({ open, onOpenChange, initial }: { open: boolean; o
         </div>
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           <div className="icon-body overflow-hidden" style={body.h != null ? { height: body.h } : undefined}>
-            <div ref={body.measure} key={tab} className="icon-tab-in px-5 pt-1 pb-[18px] sm:px-6" style={{ ["--dx" as string]: `${dir * 28}px` }}>
+            <div ref={body.measure} key={tab} className="icon-tab-in px-5 pt-1 pb-5 phone:px-6 sm:px-6" style={{ ["--dx" as string]: `${dir * 28}px` }}>
               {tab === "chars" && <CharacterGrid pick={pick} cols={phone ? 4 : 6} onPick={(id) => choose({ kind: "char", id })} />}
               {tab === "emoji" && <EmojiPanel emoji={emoji.e} bg={emoji.bg} picked={pick?.kind === "emoji"} onChange={(e, bg) => (setEmoji({ e, bg }), choose({ kind: "emoji", e, bg }))} />}
               {tab === "photo" && <PhotoPanel draft={draft} onDraft={setDraft} saved={saved} onRemove={() => choose(null)} />}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 border-t px-5 py-3.5 sm:px-6">
-          <Button variant="ghost" className="-ml-3" data-avatar-initial onClick={() => choose(null)} disabled={busy}>{t("settings.profile.avatar.useInitial")}</Button>
+        <div className="flex items-center gap-2.5 border-t border-border/60 px-5 py-3.5 phone:px-6 phone:pt-4 phone:pb-[calc(1.1rem+env(safe-area-inset-bottom))] sm:px-6">
+          <Button variant="ghost" className="-ml-3 phone:h-10 phone:px-3.5" data-avatar-initial onClick={() => choose(null)} disabled={busy}>{t("settings.profile.avatar.useInitial")}</Button>
           <span className="flex-1" />
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{t("settings.common.cancel")}</Button>
-          <Button onClick={save} disabled={busy || unchanged} data-avatar-save>{busy ? t("settings.common.saving") : t("settings.common.save")}</Button>
+          <Button variant="outline" className="phone:h-10 phone:px-5" onClick={() => onOpenChange(false)} disabled={busy}>{t("settings.common.cancel")}</Button>
+          <Button className="phone:h-10 phone:px-5" onClick={save} disabled={busy || unchanged} data-avatar-save>{busy ? t("settings.common.saving") : t("settings.common.save")}</Button>
         </div>
       </DialogContent>
     </Dialog>

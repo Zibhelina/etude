@@ -78,10 +78,10 @@ const BRAND_KEYS_ANY_LOCALE = new Set([
 
 const COGNATES_BY_LOCALE: Record<string, Set<string>> = {
   es: new Set(["home.blank.tilePiano", "home.returning.warmupMinutes", "home.notebook.pdfPage"]),
-  fr: new Set(["home.blank.tilePiano", "home.blank.tileCode", "home.actions.note", "home.notebook.title", "home.returning.warmupMinutes", "home.notebook.pdfPage"]),
-  de: new Set(["home.blank.tileCode", "home.upcoming.boardMeta"]),
+  fr: new Set(["home.blank.tilePiano", "home.blank.tileCode", "home.actions.note", "home.notebook.title", "home.returning.warmupMinutes", "home.notebook.pdfPage", "home.phone.noteKicker", "home.phone.view.minimal"]),
+  de: new Set(["home.blank.tileCode", "home.upcoming.boardMeta", "home.phone.view.ring"]),
   it: new Set(["home.blank.tilePiano", "home.returning.warmupMinutes", "home.notebook.pdfPage"]),
-  nl: new Set(["home.blank.tilePiano", "home.blank.tileCode", "home.returning.warmupMinutes", "home.notebook.pdfPage", "home.notebook.canvasItems", "settings.ai.direct.modelTitle"]),
+  nl: new Set(["home.blank.tilePiano", "home.blank.tileCode", "home.returning.warmupMinutes", "home.notebook.pdfPage", "home.notebook.canvasItems", "settings.ai.direct.modelTitle", "home.phone.view.ring", "home.phone.view.week"]),
   pl: new Set(["home.returning.warmupMinutes", "settings.ai.direct.modelTitle"]),
   tr: new Set(["settings.ai.direct.modelTitle"]),
   id: new Set(["home.blank.tilePiano", "settings.ai.direct.modelTitle"]),

@@ -65,7 +65,7 @@ export function startShortcut(e: KeyboardEvent): "page" | "canvas" | "file" | nu
 
 const fallbackIcon = (n: { kind?: string }) => (n.kind === "canvas" ? "🎨" : n.kind === "pdf" ? "📕" : "📄");
 
-function ago(iso: string | null | undefined): string {
+export function ago(iso: string | null | undefined): string {
   if (!iso) return "";
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return "";
@@ -82,7 +82,7 @@ function ago(iso: string | null | undefined): string {
 
 export type PreviewNote = Pick<NoteSummary, "id" | "kind" | "icon" | "title" | "updated" | "opened" | "pinned"> & { children?: number };
 
-function KindIcon({ n, size = 18 }: { n: PreviewNote; size?: number }) {
+export function KindIcon({ n, size = 18 }: { n: PreviewNote; size?: number }) {
   if (!n.icon && (!n.kind || n.kind === "page" || n.kind === "pdf")) return <FileText size={size - 2} strokeWidth={1.65} />;
   if (n.kind === "folder" && !n.icon) return <Folder style={{ width: size - 2, height: size - 2 }} />;
   if (n.kind === "file" && !n.icon) return <FileCode2 style={{ width: size - 2, height: size - 2 }} />;
@@ -297,7 +297,7 @@ function PdfPeek({ id }: { id: string }) {
 }
 
 /** The top of the note, small and read-only: icon, title, then its first blocks (or a file's first lines). */
-function Peek({ n, p }: { n: PreviewNote; p: NotePreview | undefined }) {
+export function Peek({ n, p }: { n: PreviewNote; p: NotePreview | undefined }) {
   const { t, fmtNumber } = useI18n();
   // A page often starts with its title again. Keep that space for the first paragraph.
   const first = p?.blocks[0];

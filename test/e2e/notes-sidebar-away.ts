@@ -53,7 +53,7 @@ try {
   await page.getByText("Skip", { exact: true }).click({ timeout: 2500 }).catch(() => {});
   await page.locator("[data-pane] .note-title").first().waitFor();
   // Unfold the folder so its page shows.
-  await row("f").click();
+  await row("f").locator(".note-row-chev").click();
   await row("a").waitFor({ timeout: 3000 });
   await shot("1-notebook");
 

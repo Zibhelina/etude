@@ -177,24 +177,7 @@ export const stampsDiffer = (a: FolderStamps | null, b: FolderStamps) =>
   (a.order ?? "") !== (b.order ?? "") ||
   Object.keys(b.dirs).some((k) => a.dirs[k] !== b.dirs[k]);
 
-/**
- * Walk ancestor breadcrumbs from `parentId` up to the root, returning root-first order.
- * Guards against corrupted parent cycles with a `visited` set.
- */
-export function buildCrumbs(
-  all: readonly NoteSummary[] | ReadonlyMap<string, NoteSummary>,
-  parentId: string | null | undefined,
-): NoteSummary[] {
-  if (!parentId) return [];
-  const by = all instanceof Map ? all : new Map((all as readonly NoteSummary[]).map((n) => [n.id, n]));
-  const out: NoteSummary[] = [];
-  const visited = new Set<string>();
-  for (let p = by.get(parentId); p && !visited.has(p.id); p = p.parentId ? by.get(p.parentId) : undefined) {
-    visited.add(p.id);
-    out.unshift(p);
-  }
-  return out;
-}
+export { buildCrumbs } from "./folder-explorer-model";
 
 /** Read the persisted set of expanded sidebar folders without throwing on malformed storage. */
 export function loadOpenSet(): Set<string> {

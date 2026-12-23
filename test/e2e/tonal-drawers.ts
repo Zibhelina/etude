@@ -67,7 +67,7 @@ try {
   assert.equal(await tree.getByText("Pendulum period").count(), 0);
   await page.locator(".drawer-section-toggle").filter({ hasText: "Recent" }).click();
   assert.equal(await page.locator(`.note-row[data-note-row="${nested.id}"]`).count(), 0);
-  await tree.getByText("Experiments").click();
+  await tree.locator(`[data-note-row="${folder.id}"] .note-row-chev`).click();
   await tree.getByText("Pendulum period").waitFor();
   assert.equal(await page.locator(`.note-row[data-note-row="${nested.id}"]`).count(), 1);
   // Active row keeps its primary tint on hover.

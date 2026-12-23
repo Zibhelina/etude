@@ -143,7 +143,7 @@ try {
   await openDrawer();
   await row("").waitFor({ timeout: 8000 });
   assert.equal((await row("").locator("[data-note-title]").innerText()).trim(), "Vault");
-  await row("").click();
+  await row("").locator(".note-row-chev").click();
   await row("Welcome.md").waitFor({ timeout: 4000 });
   const names = await page.locator(`[data-notes-slot] [data-note-row^="${fid()}/"] [data-note-title]`).allInnerTexts();
   assert.deepEqual(names.map((n: string) => n.trim()), ["Assets", "Journal", "data.bin", "main.py", "Welcome"], "folders first, then files by name; Markdown without its extension");
@@ -242,7 +242,7 @@ try {
   await page.locator("[data-pane] .note-file-editor:not(.note-md-editor) .cm-content").waitFor({ timeout: 4000 });
   await row("data.bin").click();
   await page.locator(".local-other-name", { hasText: "data.bin" }).waitFor({ timeout: 4000 });
-  await row("Assets").click();
+  await row("Assets").locator(".note-row-chev").click();
   await row("Assets/strip.png").click();
   await page.locator(".local-media img").waitFor({ timeout: 4000 });
   await shot("5-picture");
@@ -358,7 +358,7 @@ try {
   // Two panes side by side: the one that's zoomed still ends where the other does.
   // (Journal is unfolded already; a click would fold it.)
   await openDrawer();
-  if (!(await row("Journal/Monday.md").count())) await row("Journal").click();
+  if (!(await row("Journal/Monday.md").count())) await row("Journal").locator(".note-row-chev").click();
   await row("Journal/Monday.md").waitFor({ timeout: 4000 });
   await row("Journal/Monday.md").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open to the right" }).click();

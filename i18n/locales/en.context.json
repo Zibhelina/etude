@@ -26356,6 +26356,148 @@
     "description": "Notes page or file view: notes.folder.descCollectionEmpty.",
     "kind": "label"
   },
+  "notes.folder.cards": {
+    "description": "Show folder contents as preview cards.",
+    "kind": "tab"
+  },
+  "notes.folder.list": {
+    "description": "Show folder contents as rows with expandable subfolders.",
+    "kind": "tab"
+  },
+  "notes.folder.columns": {
+    "description": "Browse folders in side-by-side columns.",
+    "kind": "tab"
+  },
+  "notes.folder.viewAria": {
+    "description": "Group of buttons for choosing how to display a folder.",
+    "kind": "aria"
+  },
+  "notes.folder.filterPlaceholder": {
+    "description": "Filter the contents of the current folder by name.",
+    "kind": "placeholder"
+  },
+  "notes.folder.clearFilter": {
+    "description": "Clear the name filter in the current folder.",
+    "kind": "button"
+  },
+  "notes.folder.sort": {
+    "description": "Compact caption for the folder sort menu.",
+    "kind": "label"
+  },
+  "notes.folder.sortAria": {
+    "description": "Choose how to sort the contents of a folder.",
+    "kind": "aria"
+  },
+  "notes.folder.sortNotebook": {
+    "description": "Use the order of items in the Notebook sidebar.",
+    "kind": "menu"
+  },
+  "notes.folder.sortName": {
+    "description": "Sort folder contents by name.",
+    "kind": "menu"
+  },
+  "notes.folder.sortModified": {
+    "description": "Sort folder contents by most recent modification.",
+    "kind": "menu"
+  },
+  "notes.folder.sortKind": {
+    "description": "Group folder contents by type.",
+    "kind": "menu"
+  },
+  "notes.folder.quickPeek": {
+    "description": "Title of the preview panel in the folder explorer.",
+    "kind": "heading"
+  },
+  "notes.folder.togglePeek": {
+    "description": "Show or hide the folder preview panel.",
+    "kind": "aria"
+  },
+  "notes.folder.selectHint": {
+    "description": "Hint when the preview panel has no selected item.",
+    "kind": "sentence"
+  },
+  "notes.folder.loadError": {
+    "description": "A preview of the selected item was unavailable.",
+    "kind": "status"
+  },
+  "notes.folder.location": {
+    "description": "Parent folder shown in the preview details.",
+    "kind": "label"
+  },
+  "notes.folder.updated": {
+    "description": "Last update time shown in the preview details.",
+    "kind": "label"
+  },
+  "notes.folder.openPage": {
+    "description": "Open the selected page or file in the current pane.",
+    "kind": "button"
+  },
+  "notes.folder.openFolder": {
+    "description": "Navigate to the selected folder.",
+    "kind": "button"
+  },
+  "notes.folder.openNewTab": {
+    "description": "Open the selected item in a new tab.",
+    "kind": "button"
+  },
+  "notes.folder.foldersSection": {
+    "description": "Section of the card view containing subfolders.",
+    "kind": "heading"
+  },
+  "notes.folder.filesSection": {
+    "description": "Section of the card view containing pages and files.",
+    "kind": "heading"
+  },
+  "notes.folder.moreItems": {
+    "description": "Number of additional items beyond the ones shown in a folder card.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of additional items"
+    }
+  },
+  "notes.folder.items": {
+    "description": "Number of items directly inside a folder.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of items"
+    }
+  },
+  "notes.folder.colName": {
+    "description": "Name column in the folder list.",
+    "kind": "label"
+  },
+  "notes.folder.colKind": {
+    "description": "Item type column in the folder list.",
+    "kind": "label"
+  },
+  "notes.folder.colInfo": {
+    "description": "Item details column in the folder list.",
+    "kind": "label"
+  },
+  "notes.folder.colModified": {
+    "description": "Last modification column in the folder list.",
+    "kind": "label"
+  },
+  "notes.folder.empty": {
+    "description": "The opened folder contains no items.",
+    "kind": "status"
+  },
+  "notes.folder.emptyFilter": {
+    "description": "No items in this folder match the current filter.",
+    "kind": "status"
+  },
+  "notes.folder.backAria": {
+    "description": "Go back in this pane’s folder history.",
+    "kind": "aria"
+  },
+  "notes.folder.forwardAria": {
+    "description": "Go forward in this pane’s folder history.",
+    "kind": "aria"
+  },
+  "notes.folder.newItem": {
+    "description": "Open the menu to create an item in this folder.",
+    "kind": "button"
+  },
   "notes.view.widthNormal": {
     "description": "Notes page or file view: notes.view.widthNormal.",
     "kind": "label"

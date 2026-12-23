@@ -3,7 +3,7 @@
 // web file, new-file dialog, and embedded screen/chat pane hosts.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Archive, ArrowUpRight, Check, ChevronRight, Code2, Download, FileCode2, FilePlus2, Folder, FolderOpen, FolderPlus, HardDrive, ImagePlus, MoreHorizontal, RotateCw, Search, Smile } from "lucide-react";
+import { Archive, ArrowUpRight, Check, ChevronRight, Code2, Download, FileCode2, HardDrive, ImagePlus, MoreHorizontal, RotateCw, Search, Smile } from "lucide-react";
 import katex from "katex";
 import type { NoteLinkOptions } from "@/editor/note-link";
 import { etudeFetch, withApiToken } from "@/lib/transport";
@@ -42,7 +42,8 @@ import { PaneIdCtx } from "@/lib/pane-zoom";
 import { LazyLectureButton } from "@/lib/lazy-pages";
 import { suppressScrollbar } from "@/lib/scrollbar";
 import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
-import { buildCrumbs, display, fallbackIcon, isFile, isFolder, isMarkdownFile, isWeb, saveSource, saveWrap, sourceOf, wrapOf, type Tree } from "./helpers";
+import { FolderExplorer, type FolderExplorerProps } from "./folder-explorer";
+import { buildCrumbs, display, fallbackIcon, isFile, isMarkdownFile, saveSource, saveWrap, sourceOf, wrapOf, type Tree } from "./helpers";
 
 /** The open-page tabs, when two or more are open. They sit in the page's top bar, where the path would be. */
 export const NoteTabsCtx = createContext<React.ReactNode>(null);
@@ -182,32 +183,13 @@ export function NoteBreadcrumbs({
 
 // ---------------------------------------------------------------- a folder
 
-/** A folder opened by link or on a phone: what's inside it, since it has no page of its own. */
-export function FolderView({ folder, kids, onPick, onAdd, onAddMarkdown, onAddFolder, onMakePage, onOpenFolder, onBack, path }: {
-  folder: Note;
-  kids: NoteSummary[];
-  onPick(id: string): void;
-  onAdd(): void;
-  onAddFolder(): void;
-  /** In a folder on this computer: a .md file beside the pages. */
-  onAddMarkdown?: () => void;
-  /** Not for a folder on this computer: that one is a folder on disk and stays one. */
-  onMakePage?: () => void;
-  /** Where a folder on this computer is on disk. */
-  path?: string | null;
-  onOpenFolder(id: string): void;
-  onBack?: () => void;
-}) {
-  const { t, fmtNumber } = useI18n();
-  const ro = useReadOnly(folder);
-  const folderDesc = kids.length
-    ? t(folder.local ? "notes.folder.descLocal" : "notes.folder.descCollection", { count: kids.length, n: fmtNumber(kids.length) })
-    : t(folder.local ? "notes.folder.descLocalEmpty" : "notes.folder.descCollectionEmpty");
+export function FolderView(props: Omit<FolderExplorerProps, "all" | "tree" | "breadcrumbs"> & Partial<Pick<FolderExplorerProps, "all" | "tree">>) {
+  const { folder, kids, onBack, all = [folder, ...kids], tree = new Map([[folder.id, kids]]) } = props;
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   const drawer = useContext(NoteDrawerCtx);
   return (
-    <article className="note-page">
+    <article className="note-page note-canvas-page">
       <div className="note-topbar">
         <NotebookBack onBack={onBack} />
         {drawer}
@@ -218,29 +200,8 @@ export function FolderView({ folder, kids, onPick, onAdd, onAddMarkdown, onAddFo
           <ShareBits note={folder} />
         </span>
       </div>
-      <div className="note-sheet note-folder">
-        <div className="note-folder-head">
-          <span className="note-folder-icon" aria-hidden>{folder.icon ? <NoteIcon icon={folder.icon} size={40} /> : <FolderOpen className="size-9" />}</span>
-          <h1 className="note-folder-title">{display(folder)}</h1>
-          <p className="text-[13.5px] text-muted-foreground">{folderDesc}</p>
-          {path && <button type="button" className="local-other-path" title={t("notes.local.copyPath")} onClick={() => copyPath(path)}>{path}</button>}
-        </div>
-        <div className="note-folder-list">
-          {kids.map((k) => (
-            <button key={k.id} type="button" className="note-folder-item" onClick={() => (isFolder(k) ? (onOpenFolder(k.id), onPick(k.id)) : onPick(k.id))}>
-              <span className="note-row-icon" aria-hidden>{isFolder(k) && !k.icon ? <Folder className="size-4" /> : isFile(k) && !k.icon ? <FileCode2 className="size-4" /> : isWeb(k) && !k.icon ? <Code2 className="size-4" /> : <NoteIcon icon={k.icon} size={18} />}</span>
-              <span className="min-w-0 flex-1 truncate">{display(k)}</span>
-              <ChevronRight className="size-4 text-muted-foreground" />
-            </button>
-          ))}
-        </div>
-        {!ro && <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={onAdd} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]"><FilePlus2 className="size-4" /> {t("notes.menu.newPage")}</button>
-          {onAddMarkdown && <button type="button" onClick={onAddMarkdown} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]"><FileCode2 className="size-4" /> {t("notes.menu.newMarkdownFile")}</button>}
-          <button type="button" onClick={onAddFolder} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]"><FolderPlus className="size-4" /> {t("notes.menu.newFolder")}</button>
-          {onMakePage && <button type="button" onClick={onMakePage} className="inline-flex h-10 items-center gap-2 rounded-[10px] px-3 text-[13.5px] text-muted-foreground hover:bg-accent hover:text-foreground">{t("notes.menu.turnIntoPage")}</button>}
-        </div>}
-      </div>
+      <FolderExplorer key={folder.id} {...props} all={all} tree={tree}
+        breadcrumbs={<NoteBreadcrumbs crumbs={buildCrumbs(all, folder.parentId)} current={display(folder)} onPick={props.onPick} />} />
     </article>
   );
 }

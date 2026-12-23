@@ -16,6 +16,7 @@ import { isScreenTab, openScreen, useScreenRoutes } from "@/lib/screen-tabs";
 import { WEB_HOME, WebPage, canWebTabs, isWebTab, webTabs, webTitle } from "@/lib/web-tabs";
 import { PaneIdCtx, type ZoomBy } from "@/lib/pane-zoom";
 import { capturePaneScroll, primaryScroller, startScrollRestore, tabScroll, tabScrollKey } from "@/lib/tab-scroll";
+import type { FolderHistory } from "./folder-explorer-model";
 import { buildCrumbs, display, tabDisplay, isFile, isFolder, isKanban, isWeb, type Tree } from "./helpers";
 import { CanvasView, FileView, FolderView, DatabaseNoteView, KanbanNoteView, NotebookBack, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, PageView, PdfNoteView, ScreenPane, WebNoteView, type FileLink } from "./views";
 import { invalidateCachedNotes } from "./note-cache";
@@ -127,6 +128,8 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
   const workbenchActiveRef = useRef(workbenchActive);
   workbenchActiveRef.current = workbenchActive;
   const screenRoutes = useScreenRoutes();
+  // The folder view can unmount while its next document is loading.
+  const folderHistory = useRef<FolderHistory>({ ids: [], index: -1 });
   const paneRef = useRef<HTMLElement>(null);
   const { loaded, saver, edRef, rev, isNoteTab, queueSave, scheduleTitlePatch,
     loadError, loadingSlow, setRetryNonce } = usePaneDocument(ctx.documents, pane, noteId, workbenchActive);
@@ -489,7 +492,14 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
             <FolderView
               folder={shown}
               kids={tree.get(shown.id) ?? []}
-              onPick={onPick}
+              all={list ?? []}
+              tree={tree}
+              history={folderHistory}
+              onPick={(targetId, tab) => ctx.navigation.pick(pane, targetId, tab ?? "replace")}
+              onPin={(targetId, on) => ctx.actions.setPinned([targetId], on)}
+              onAddCanvas={() => void ctx.actions.add(shown.id, "canvas")}
+              onAddDatabase={() => void ctx.actions.add(shown.id, "database")}
+              onAddKanban={() => void ctx.actions.add(shown.id, "kanban")}
               onAdd={() => void ctx.actions.add(shown.id)}
               onAddMarkdown={shown.local ? () => void ctx.actions.add(shown.id, "file", "Untitled.md", true) : undefined}
               onAddFolder={() => void ctx.actions.addFolder(shown.id)}

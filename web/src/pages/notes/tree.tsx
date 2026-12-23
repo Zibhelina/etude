@@ -150,19 +150,17 @@ export const TreeRow = memo(function TreeRow({
           title={n.local?.root ? (n.local.root.missing ? t("notes.tree.folderMissingTooltip", { path: n.local.root.path }) : n.local.root.path) : undefined}
           onPointerDown={(e) => !isEditing && !ro && !n.local?.root && onDragStart(n, e)}
           style={{ paddingLeft: inSidebar ? `min(${6 + depth * 16}px, 40%)` : 6 + depth * 12 }}
-          // A folder has no page of its own: clicking it opens or closes it.
           // Ctrl/⌘+click or a middle click opens the page in a new tab.
           // Shift+click picks a run of pages, from the last one picked (or the open page) to this one.
           onClick={(e) => {
             if (isEditing) return;
             if (e.shiftKey) return void (e.preventDefault(), onShiftSelect(n.id));
             if (hasSelection) onClearSelect();
-            if (folder) onToggleOpen(n.id, !expanded);
-            else onPick(n.id, e.ctrlKey || e.metaKey ? "background" : undefined);
+            onPick(n.id, e.ctrlKey || e.metaKey ? "background" : undefined);
           }}
           onContextMenu={() => !isPicked && hasSelection && onClearSelect()}
-          onMouseDown={(e) => e.button === 1 && !folder && e.preventDefault()}
-          onAuxClick={(e) => e.button === 1 && !folder && !isEditing && onPick(n.id, "background")}
+          onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+          onAuxClick={(e) => e.button === 1 && !isEditing && onPick(n.id, "background")}
         >
           {inSidebar && depth > 0 && <span aria-hidden className="note-guides" style={{ width: `min(${depth * 16}px, 40% - 6px)` }} />}
           <button
@@ -413,7 +411,7 @@ export function VirtualTreeList({
         }
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (isFolder(row.note)) onToggleOpen(row.note.id, !row.expanded);
+        if (e.key === " " && isFolder(row.note)) onToggleOpen(row.note.id, !row.expanded);
         else onPick(row.note.id);
       }
     },

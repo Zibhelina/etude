@@ -24,7 +24,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         classNames: {
           title: "!text-foreground font-medium",
           description: "!text-muted-foreground",
-          actionButton: "!h-auto !rounded-md !border-0 !bg-transparent !px-1.5 !py-1 !text-[13px] !font-semibold !text-foreground hover:!bg-transparent hover:!opacity-75 !whitespace-nowrap !shrink-0",
+          actionButton: "!h-7 !rounded-md !border-0 !bg-transparent !px-1.5 !text-[12.5px] !font-semibold !text-foreground hover:!bg-transparent hover:!opacity-75 !whitespace-nowrap !shrink-0",
           cancelButton: "!rounded-lg !bg-muted !text-foreground",
         },
       }}

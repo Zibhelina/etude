@@ -1,12 +1,17 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
-  AlertCircle, ArrowUpRight, AudioLines, Binary, ChevronRight, FileText, FlaskConical,
+  ArrowUpRight, AudioLines, Binary, ChevronRight, FileText, FlaskConical,
   Database, Folder, Globe2, MessageSquare, PenTool, Pin, SquareKanban,
 } from "lucide-react";
+import marketCountriesCover from "@/assets/market-covers/countries-of-the-world.webp";
+import marketFlippyCover from "@/assets/market-covers/flippy-bit.webp";
+import marketMorseCover from "@/assets/market-covers/morse-code-letters.webp";
+import marketPeriodicCover from "@/assets/market-covers/periodic-table.webp";
 import { artUrl, parseDeckIcon } from "@/lib/deck-icons";
 import { useI18n } from "@/lib/i18n";
 import { WinterSkinFx } from "./winter-skin-fx";
 import { getAnimatedSkinFx, skinUrl } from "@/lib/deck-skins";
+import { readLayout } from "@/lib/desktop-home-layout";
 import { useEtudeSrc } from "@/lib/local-url";
 import type { HomeDeckRow, HomeRecentItem, HomeSummary, HomeUpcomingItem } from "@/lib/home";
 import type { HomeNote } from "@/lib/home-notes";
@@ -73,6 +78,28 @@ export function HomeBreakdown({ review, learning, news }: { review: number; lear
           {label}
         </span>
       ))}
+    </div>
+  );
+}
+
+/** Desktop tallies in study order. Zero stays visible so the row never changes shape. */
+export function HomeTally({ news, learning, review }: { news: number; learning: number; review: number }) {
+  const { t, fmtNumber } = useI18n();
+  return (
+    <div className="dh-tally">
+      {([["new", news], ["learn", learning], ["review", review]] as const).map(([kind, count], i) => (
+        <span key={kind}><HomeMark kind={kind} />{fmtNumber(count)} {t(`editor.stateLower.${i}`)}</span>
+      ))}
+    </div>
+  );
+}
+
+/** Desktop hairline meter: reviews done today out of everything due today. */
+export function HomeMeter({ done, due, label }: { done: number; due: number; label: string }) {
+  const total = done + due;
+  return (
+    <div className="dh-meter" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuenow={done} aria-valuemax={total}>
+      <i style={{ width: `${total > 0 ? Math.min(100, (100 * done) / total) : 0}%` }} />
     </div>
   );
 }
@@ -563,11 +590,11 @@ export function HomePathList({ rows }: { rows: HomePathRow[] }) {
   );
 }
 
-const MARKET_ART_META: Record<"countries" | "periodic" | "morse" | "flippy", { art: string; tint: string; titleKey: string; hookKey: string }> = {
-  countries: { art: "flags", tint: "#3f74d8", titleKey: "home.market.deck.countries.title", hookKey: "home.market.deck.countries.hook" },
-  periodic: { art: "elements", tint: "#8b5cf6", titleKey: "home.market.deck.periodic.title", hookKey: "home.market.deck.periodic.hook" },
-  morse: { art: "morse", tint: "#d98a3a", titleKey: "home.market.deck.morse.title", hookKey: "home.market.deck.morse.hook" },
-  flippy: { art: "code", tint: "#c0569a", titleKey: "home.market.deck.flippy.title", hookKey: "home.market.deck.flippy.hook" },
+const MARKET_ART_META: Record<"countries" | "periodic" | "morse" | "flippy", { art: string; cover: string; tint: string; titleKey: string; hookKey: string }> = {
+  countries: { art: "flags", cover: marketCountriesCover, tint: "#3f74d8", titleKey: "home.market.deck.countries.title", hookKey: "home.market.deck.countries.hook" },
+  periodic: { art: "elements", cover: marketPeriodicCover, tint: "#8b5cf6", titleKey: "home.market.deck.periodic.title", hookKey: "home.market.deck.periodic.hook" },
+  morse: { art: "morse", cover: marketMorseCover, tint: "#d98a3a", titleKey: "home.market.deck.morse.title", hookKey: "home.market.deck.morse.hook" },
+  flippy: { art: "code", cover: marketFlippyCover, tint: "#c0569a", titleKey: "home.market.deck.flippy.title", hookKey: "home.market.deck.flippy.hook" },
 };
 
 /** Borderless cover shelf for the 4 verified 100% free Market decks (static bundled art, zero iframes). */
@@ -589,7 +616,8 @@ export function HomeCoverShelf({
         const meta = MARKET_ART_META[deck.artKey];
         const title = t(meta.titleKey);
         const Icon = { countries: Globe2, periodic: FlaskConical, morse: AudioLines, flippy: Binary }[deck.artKey];
-        const src = deck.coverUrl || artUrl(meta.art);
+        const src = deck.coverUrl || meta.cover || artUrl(meta.art);
+        const isRealCover = Boolean(deck.coverUrl || meta.cover);
         const statusLabel = t(deck.installed && deck.deckName ? "home.market.open" : "home.entry.inspect");
         return (
           <button
@@ -612,7 +640,11 @@ export function HomeCoverShelf({
               </>
             ) : (
               <>
-                <span className="home-cover" style={{ "--tint": meta.tint } as React.CSSProperties}>
+                <span
+                  className="home-cover"
+                  data-real-cover={isRealCover ? "true" : undefined}
+                  style={{ "--tint": meta.tint } as React.CSSProperties}
+                >
                   {src && <img src={src} alt="" draggable={false} />}
                 </span>
                 <span className="home-cover-t">{title}</span>
@@ -628,7 +660,59 @@ export function HomeCoverShelf({
   );
 }
 
-export function HomeLoadingSkeleton() {
+function SkeletonRow({ art = false }: { art?: boolean }) {
+  return (
+    <div className="dh-sk-row">
+      {art && <i className="et-shimmer dh-sk-thumb" />}
+      <span><i className="et-shimmer" /><i className="et-shimmer" /></span>
+    </div>
+  );
+}
+
+/** Loading plates in the shape of the saved Flashcards view, so content lands where its plate was. */
+function DesktopHomeSkeleton() {
+  const [view] = useState(() => readLayout().views.deck);
+  return (
+    <div className="home-root" aria-busy="true">
+      <div className="dh-column dh-loading" aria-hidden="true">
+        <div className="dh-lines"><i className="et-shimmer" /><i className="et-shimmer" /><i className="et-shimmer" /></div>
+        <div className="dh-grid" data-editing="false">
+          <div className="dh-section" data-span="2">
+            <i className="et-shimmer dh-sk-title" />
+            {view === "covers" ? <>
+              <div className="dh-covers">{[0, 1, 2, 3].map(i => (
+                <div className="et-sk-plate dh-sk-cover" key={i}>
+                  <i className="et-shimmer" /><i className="et-shimmer" /><i className="et-shimmer" />
+                </div>
+              ))}</div>
+              <i className="et-shimmer dh-sk-pill" />
+            </> : view === "list" ? <>
+              <div className="dh-deck-list">{[0, 1, 2, 3].map(i => <div className="et-sk-plate dh-sk-card" key={i}><SkeletonRow art /></div>)}</div>
+              <i className="et-shimmer dh-sk-pill" />
+            </> : (
+              <div className="dh-summary">
+                <div className="et-sk-plate dh-sk-hero">
+                  <div><i className="et-shimmer dh-sk-count" /><i className="et-shimmer dh-sk-pill" /></div>
+                  <i className="et-shimmer" /><i className="et-shimmer" />
+                </div>
+                <div className="et-sk-plate dh-sk-card">{[0, 1, 2].map(i => <SkeletonRow art key={i} />)}</div>
+              </div>
+            )}
+          </div>
+          {[0, 1].map(i => (
+            <div className="dh-section" data-span="1" key={i}>
+              <i className="et-shimmer dh-sk-title" />
+              <div className="et-sk-plate dh-sk-card">{[0, 1, 2].map(j => <SkeletonRow key={j} />)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function HomeLoadingSkeleton({ phone = false }: { phone?: boolean }) {
+  if (!phone) return <DesktopHomeSkeleton />;
   return (
     <div className="home-root" aria-busy="true">
       <div className="home-col">
@@ -651,7 +735,8 @@ export function HomeLoadingSkeleton() {
   );
 }
 
-export function HomeErrorBlock({ onRetry, onOpenLibrary, onOpenNotebook }: {
+export function HomeErrorBlock({ phone, onRetry, onOpenLibrary, onOpenNotebook }: {
+  phone?: boolean;
   onRetry(): void;
   onOpenLibrary(): void;
   onOpenNotebook(): void;
@@ -659,14 +744,22 @@ export function HomeErrorBlock({ onRetry, onOpenLibrary, onOpenNotebook }: {
   const { t } = useI18n();
   return (
     <div className="home-root">
-      <div className="home-col" role="alert">
-        <AlertCircle className="mb-4 text-destructive" aria-hidden="true" />
+      <div className={phone ? "home-col" : "dh-column dh-error"} role="alert">
+        <div className="dh-error-emblem" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12.5 29.5h15.2a6.3 6.3 0 0 0 1.3-12.46A9.2 9.2 0 0 0 17.4 10.6" />
+            <path d="M11.7 13.7a9.1 9.1 0 0 0-.6 3.55A6.15 6.15 0 0 0 12.5 29.5" />
+            <path d="m7.5 7.5 25 25" />
+          </svg>
+        </div>
         <h1>{t("home.error.title")}</h1>
         <p className="home-copy">{t("home.error.body")}</p>
-        <div className="home-actions">
+        <div className="dh-error-actions">
           <button type="button" className="home-cta" onClick={onRetry}>{t("home.error.tryAgain")}</button>
-          <button type="button" className="home-tool" onClick={onOpenLibrary}>{t("home.error.openLibrary")}</button>
-          <button type="button" className="home-tool" onClick={onOpenNotebook}>{t("home.error.openNotebook")}</button>
+          <div className="dh-error-links">
+            <button type="button" className="dh-link" onClick={onOpenLibrary}>{t("home.error.openLibrary")}</button>
+            <button type="button" className="dh-link" onClick={onOpenNotebook}>{t("home.error.openNotebook")}</button>
+          </div>
         </div>
       </div>
     </div>

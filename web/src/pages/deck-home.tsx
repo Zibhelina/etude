@@ -17,6 +17,8 @@ import { fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/telemetry";
 import { studyRemainingCounts } from "@/lib/study-counts";
+import { usePhone } from "@/lib/phone";
+import "./decks-ui.css";
 
 const enc = encodeURIComponent;
 const NONCE_PLACEHOLDER = 'nonce="%ETUDE_NONCE%"';
@@ -218,6 +220,8 @@ function DeckHomeFrame({
 
 export function DeckHomePage({ name }: { name: string }) {
   const { t: tr, fmtNumber: fn } = useI18n();
+  const phone = usePhone();
+  const canvas = phone ? undefined : "dk-page dk-canvas is-narrow";
   const [data, setData] = useState<DeckHomeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -262,7 +266,7 @@ export function DeckHomePage({ name }: { name: string }) {
 
   if (error) {
     return (
-      <Page>
+      <Page className={canvas}>
         <EmptyState title={tr("decks.home.openErrorTitle")} action={<Button variant="outline" size="sm" onClick={() => navigate("/?library=1")}>{tr("decks.detail.backToDecks")}</Button>}>
           {error}
         </EmptyState>
@@ -271,10 +275,12 @@ export function DeckHomePage({ name }: { name: string }) {
   }
   if (!data) {
     return (
-      <Page>
-        <div className="h-4 w-40 animate-pulse rounded bg-muted" />
-        <div className="mt-4 h-8 w-64 animate-pulse rounded bg-muted" />
-        <div className="mt-6 h-48 animate-pulse rounded-xl bg-muted/60" />
+      <Page className={canvas}>
+        <div role="status" aria-busy="true" aria-label={tr("decks.common.loading")}>
+          <div className="et-shimmer h-3.5 w-24 rounded-md" />
+          <div className="et-shimmer mt-4 h-8 w-64 rounded-lg" />
+          <div className="mt-8 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="et-sk-plate grid gap-2.5 p-4"><span className="et-shimmer h-3.5 w-2/3 rounded-md" /><span className="et-shimmer h-3 w-1/3 rounded-md" /></div>)}</div>
+        </div>
       </Page>
     );
   }
@@ -310,13 +316,13 @@ export function DeckHomePage({ name }: { name: string }) {
   };
 
   return (
-    <Page>
+    <Page className={canvas}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Breadcrumb items={crumbs} />
           <div className="mt-1.5 flex items-center gap-2.5">
             {data.deck.icon && <DeckIcon icon={data.deck.icon} size={28} />}
-            <h1 className="text-[24px] font-semibold tracking-tight">{data.deck.title}</h1>
+            <h1 className={phone ? "text-[24px] font-semibold tracking-tight" : "text-[34px] leading-[1.12] font-[650] tracking-[-0.034em]"}>{data.deck.title}</h1>
           </div>
           {data.deck.description && <p className="mt-1 text-[14px] text-muted-foreground">{data.deck.description}</p>}
         </div>
@@ -350,7 +356,7 @@ export function DeckHomePage({ name }: { name: string }) {
           <div className="space-y-6" data-deck-home="catalog">
             {data.subdecks.length > 0 && (
               <section>
-                <h2 className="mb-2.5 text-[12px] font-semibold tracking-wide uppercase text-muted-foreground">{tr("decks.home.sections")}</h2>
+                <h2 className={phone ? "mb-2.5 text-[12px] font-semibold tracking-wide uppercase text-muted-foreground" : "dk-section-title"}>{tr("decks.home.sections")}</h2>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {data.subdecks.map((sub) => {
                     const due = studyRemainingCounts(sub).total;
@@ -384,11 +390,12 @@ export function DeckHomePage({ name }: { name: string }) {
                     placeholder={tr("decks.home.filterPlaceholder")} aria-label={tr("decks.home.filterPlaceholder")}
                     clear={query ? { label: tr("decks.detail.clearSearch"), run: () => setQuery("") } : undefined} />
                   {tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className={phone ? "flex flex-wrap gap-1.5" : "dk-chips"}>
                       <button
                         type="button"
                         onClick={() => setTag(null)}
-                        className={cn("rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors", tag === null ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-accent")}
+                        aria-pressed={tag === null}
+                        className={phone ? cn("rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors", tag === null ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-accent") : "dk-chip"}
                       >
                         {tr("decks.common.all")}
                       </button>
@@ -397,7 +404,8 @@ export function DeckHomePage({ name }: { name: string }) {
                           key={t}
                           type="button"
                           onClick={() => setTag(tag === t ? null : t)}
-                          className={cn("rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors", tag === t ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-accent")}
+                          aria-pressed={tag === t}
+                          className={phone ? cn("rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors", tag === t ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-accent") : "dk-chip"}
                         >
                           {t}
                         </button>

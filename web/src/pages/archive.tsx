@@ -55,11 +55,14 @@ const SORTS: [Sort, string][] = [
   ["weak", "decks.archive.sortWeak"],
 ];
 
-export function ArchivePage({ initiallyOpen = false, decks, onChanged, className, hideIfEmpty }: {
+export function ArchivePage({ initiallyOpen = false, decks, onChanged, className, hideIfEmpty, query = "" }: {
   initiallyOpen?: boolean; decks?: DeckNode[]; onChanged?: () => void; className?: string; hideIfEmpty?: boolean;
+  /** Lowercase search text from the page above: opens the section and keeps only the matching decks. */
+  query?: string;
 }) {
   const id = useId();
   const [expanded, setExpanded] = useState(initiallyOpen);
+  const shown = expanded || !!query;
   const { t } = useI18n();
   const phone = usePhone();
   const [list, setList] = useState<ArchivedDeck[] | null>(null);
@@ -108,13 +111,13 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
     }
   };
   useEffect(() => {
-    mode.current = expanded;
-    if (!expanded) setList(null);
+    mode.current = shown;
+    if (!shown) setList(null);
     reload();
     const onFocus = () => reload();
     window.addEventListener("focus", onFocus);
     return () => { mode.current = null; loadVersion.current++; window.removeEventListener("focus", onFocus); };
-  }, [decks, expanded]);
+  }, [decks, shown]);
   useEffect(() => {
     if (initiallyOpen) setExpanded(true);
   }, [initiallyOpen]);
@@ -134,8 +137,8 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
       size: (a, b) => b.cards - a.cards,
       weak: (a, b) => (a.recall ?? 2) - (b.recall ?? 2),
     };
-    return [...(list ?? [])].sort(f[sort]);
-  }, [list, sort]);
+    return (list ?? []).filter((d) => !query || d.name.toLowerCase().includes(query)).sort(f[sort]);
+  }, [list, sort, query]);
 
   /** Fades the rows out, then does the change, then offers Undo. */
   const restore = async (ds: ArchivedDeck[]) => {
@@ -218,22 +221,28 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
     return () => window.removeEventListener("keydown", onKey);
   }, [open, selecting, deleting]);
 
-  if ((hideIfEmpty || phone) && !expanded && !loadError && !count) return null;
+  if ((hideIfEmpty || phone) && !expanded && !loadError && (query ? !sorted.length : !count)) return null;
+  const toggle = () => { setExpanded(!expanded); setSelecting(false); setSel(new Set()); setOpen(null); };
   return (
     <div ref={rootRef} className={cn("archive-root", className, selecting && "pb-28")}>
-      <div className="flex items-center gap-1 border-t border-[var(--et-hairline)] pt-2">
-        <div className="min-w-0 flex-1">
+      <div className={phone ? "flex items-center gap-1 border-t border-[var(--et-hairline)] pt-2" : "dk-archived-head"}>
+        {!phone ? (
+          <ListRow data-archive-link aria-controls={id} aria-expanded={shown} onClick={toggle}
+            icon={<span className="dk-chevron" aria-hidden><ChevronRight size={15} /></span>}>
+            {t("decks.detail.archivedBadge")}{count != null && ` (${n(query && list ? sorted.length : count)})`}
+          </ListRow>
+        ) : <div className="min-w-0 flex-1">
           <ListRow data-archive-link aria-controls={id} aria-expanded={expanded}
             icon={<Archive size={16} />} className="text-muted-foreground hover:text-foreground"
             meta={<span className="flex items-center gap-2">
               {count != null && (count ? t("decks.common.decksCount", { count, n: n(count) }) : t("decks.archiveLink.empty"))}
               <ChevronRight size={15} className={cn("motion-safe:transition-transform", expanded && "rotate-90")} />
             </span>}
-            onClick={() => { setExpanded(!expanded); setSelecting(false); setSel(new Set()); setOpen(null); }}>
+            onClick={toggle}>
             {t("decks.common.archive")}
           </ListRow>
-        </div>
-        {expanded && !!list?.length && (
+        </div>}
+        {shown && !!list?.length && (
           <div className="archive-tools flex items-center gap-1">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -254,13 +263,21 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
           </div>
         )}
       </div>
-      <div id={id} hidden={!expanded}>
-      {expanded && <>
+      <div id={id} hidden={!shown}>
+      {shown && <>
       {loadError != null ? (
         <div role="alert" className="flex items-center gap-3 py-4 text-sm text-destructive">
           {loadError} <Action variant="outline" onClick={reload}>{t("compose.retry")}</Action>
         </div>
-      ) : !list && <div className="et-shimmer h-9 rounded-lg" />}
+      ) : !list && (phone ? <div className="et-shimmer h-9 rounded-lg" /> : (
+        <div aria-hidden>{Array.from({ length: Math.min(count || 1, 4) }, (_, i) => (
+          <div key={i} className="dk-sk-row">
+            <span className="et-shimmer dk-bone" style={{ width: 32, height: 32, borderRadius: 8 }} />
+            <span className="et-shimmer dk-bone" style={{ width: 140 - i * 14 }} />
+            <span className="et-shimmer dk-bone is-pill ml-auto" style={{ width: 92, height: 30 }} />
+          </div>
+        ))}</div>
+      ))}
       {list && list.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t("decks.archive.emptyTitle")}</p>}
 
       {sorted.length > 0 && (
@@ -273,6 +290,8 @@ export function ArchivePage({ initiallyOpen = false, decks, onChanged, className
               selecting={selecting}
               checked={sel.has(d.name)}
               leaving={leaving.has(d.name)}
+              phone={phone}
+              busy={busy}
               onOpen={() => (selecting ? toggleSel(d.name) : setOpen(open === d.name ? null : d.name))}
               onRestore={() => restore([d])}
               onDelete={() => setDeleting([d])}
@@ -374,8 +393,8 @@ function DetailHeader({ d, sheet, onClose }: { d: ArchivedDeck; sheet?: boolean;
     </header>
   );
 }
-function ArchiveRow({ d, open, selecting, checked, leaving, onOpen, onRestore, onDelete }: {
-  d: ArchivedDeck; open: boolean; selecting: boolean; checked: boolean; leaving: boolean;
+function ArchiveRow({ d, open, selecting, checked, leaving, phone, busy, onOpen, onRestore, onDelete }: {
+  d: ArchivedDeck; open: boolean; selecting: boolean; checked: boolean; leaving: boolean; phone: boolean; busy: boolean;
   onOpen(): void; onRestore(): void; onDelete(): void;
 }) {
   const { t } = useI18n();
@@ -386,9 +405,14 @@ function ArchiveRow({ d, open, selecting, checked, leaving, onOpen, onRestore, o
         aria-pressed={selecting ? checked : undefined}
         aria-expanded={selecting ? undefined : open}
         aria-label={selecting ? t("decks.archive.selectDeckAria", { name: d.name }) : undefined}
-        icon={selecting ? <span className={cn("archive-check", checked && "is-checked")} aria-hidden>{checked && <Check size={14} />}</span> : <Artwork d={d} size={20} />}
+        icon={selecting ? <span className={cn("archive-check", checked && "is-checked")} aria-hidden>{checked && <Check size={14} />}</span> : <Artwork d={d} size={phone ? 20 : 32} />}
         meta={cardsTxt(d.cards)}
-        action={!selecting && <RowMenu d={d} onRestore={onRestore} onDelete={onDelete} />}>
+        action={!selecting && (phone ? <RowMenu d={d} onRestore={onRestore} onDelete={onDelete} /> : (
+          <div className="dk-archived-actions">
+            <button type="button" className="dk-btn is-small" disabled={busy} onClick={onRestore} aria-label={`${t("editor.common.unarchive")} · ${leafOf(d.name)}`}>{t("editor.common.unarchive")}</button>
+            <RowMenu d={d} onRestore={onRestore} onDelete={onDelete} />
+          </div>
+        ))}>
         {leafOf(d.name)}
         {parent && <span className="ms-2 text-xs font-normal text-muted-foreground">{leafOf(parent)}</span>}
       </ListRow>

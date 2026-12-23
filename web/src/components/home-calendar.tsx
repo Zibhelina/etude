@@ -27,25 +27,11 @@ function DayRow({ title, detail, color, onOpen }: {
   );
 }
 
-export function HomeCalendar({ summary, studyTitle, duration, onStudy, compact = false, onOpenCalendar }: {
-  summary: HomeSummary;
-  studyTitle?: string;
-  duration?: string;
-  onStudy?(): void;
-  compact?: boolean;
-  onOpenCalendar?(day: string): void;
-}) {
-  const { t, locale, fmtDate, fmtTime, fmtNumber } = useI18n();
-  const today = dayKey(new Date());
-  const [selection, setSelection] = useState<string | null>(null);
-  const selected = selection ?? today;
-  const date = fromDayKey(selected);
+export function useHomeMonth(date: Date, summary: HomeSummary, enabled = true) {
   const { start, end, startDay, endDay } = viewQueryWindow(date, "month");
-  const [expanded, setExpanded] = useState(false);
-  const showMonth = !compact || expanded;
   const [month, setMonth] = useState<(HomeMonth & { start: string }) | null>(null);
   useEffect(() => {
-    if (!showMonth) return;
+    if (!enabled) return;
     let live = true;
     void Promise.allSettled([
       Promise.all([api.calendars(), api.calendarEvents({ start, end, forecast: false })]),
@@ -60,11 +46,30 @@ export function HomeCalendar({ summary, studyTitle, duration, onStudy, compact =
       });
     });
     return () => { live = false; };
-  }, [start, end, summary, showMonth]);
+  }, [start, end, summary, enabled]);
 
   const loaded = month?.start === start ? month : null;
   const days = useMemo(() => homeCalendarDays({ startDay, endDay }, loaded ?? {}, summary.upcoming),
     [startDay, endDay, loaded, summary.upcoming]);
+  return { loaded, days, startDay, endDay };
+}
+
+export function HomeCalendar({ summary, studyTitle, duration, onStudy, compact = false, onOpenCalendar }: {
+  summary: HomeSummary;
+  studyTitle?: string;
+  duration?: string;
+  onStudy?(): void;
+  compact?: boolean;
+  onOpenCalendar?(day: string): void;
+}) {
+  const { t, locale, fmtDate, fmtTime, fmtNumber } = useI18n();
+  const today = dayKey(new Date());
+  const [selection, setSelection] = useState<string | null>(null);
+  const selected = selection ?? today;
+  const date = fromDayKey(selected);
+  const [expanded, setExpanded] = useState(false);
+  const showMonth = !compact || expanded;
+  const { loaded, days } = useHomeMonth(date, summary, showMonth);
   const dots: Record<string, string[]> = {};
   for (const [key, rows] of days) {
     dots[key] = [...new Set(rows.map(appointmentColor))].slice(0, 3);

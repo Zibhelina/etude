@@ -4,11 +4,11 @@
 // The iPhone app shows no comments (neither the list nor the count): App Review guideline 1.2 asks apps with posts
 // from other people for a content filter, prompt action on reports and accepted terms, which comments don't have yet.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Flag, Loader2, MessageCircle, MoreHorizontal, Pencil, ThumbsDown, ThumbsUp, Trash2, UserX } from "lucide-react";
+import { Flag, Loader2, MoreHorizontal, Pencil, ThumbsDown, ThumbsUp, Trash2, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { fmtDateTime, fmtFixedPercent, t, useI18n } from "@/lib/i18n";
+import { fmtDateTime, fmtFixed, fmtFixedPercent, t, useI18n } from "@/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ago, compact, social, type EntryCounts, type EntryStats, type MarketComment } from "@/lib/market-social";
@@ -18,6 +18,7 @@ import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { isIOSApp } from "@/lib/platform";
 import { useRetainedValue } from "@/lib/motion-presence";
+import { copy } from "@/components/market-detail";
 
 /** Whether comments show here: everywhere but the iPhone app (see the top of this file). */
 export const showComments = () => !isIOSApp();
@@ -71,27 +72,14 @@ export function Votes({ k, stats, setStats, signedIn }: { k: string; stats: Entr
   return (
     <div className="mk-votes" role="group" aria-label={t("market.social.voteGroup")} data-votes>
       <button type="button" aria-pressed={s.myVote === 1} disabled={busy} onClick={() => void vote(1)} aria-label={t("market.social.likeAria", { n: fmtNumber(s.likes) })} data-like>
-        <ThumbsUp className="size-[17px]" strokeWidth={2.1} />
+        <ThumbsUp className="size-4" strokeWidth={2.1} />
         <span>{compact(s.likes)}</span>
       </button>
-      <i aria-hidden="true" />
       <button type="button" aria-pressed={s.myVote === -1} disabled={busy} onClick={() => void vote(-1)} aria-label={t("market.social.dislikeAria", { n: fmtNumber(s.dislikes) })} data-dislike>
-        <ThumbsDown className="size-[17px]" strokeWidth={2.1} />
+        <ThumbsDown className="size-4" strokeWidth={2.1} />
         <span>{compact(s.dislikes)}</span>
       </button>
     </div>
-  );
-}
-
-/** The small counts under a tile: likes and downloads, only when there are any. */
-export function TileCounts({ c }: { c?: EntryCounts }) {
-  useI18n(); // Rerender the compact numbers if the device language changes.
-  if (!c || (!c.likes && !c.downloads)) return null;
-  return (
-    <span className="mk-counts" data-tile-counts>
-      {c.likes > 0 && <span><ThumbsUp className="size-3" strokeWidth={2.4} />{compact(c.likes)}</span>}
-      {c.downloads > 0 && <span><Download className="size-3" strokeWidth={2.4} />{compact(c.downloads)}</span>}
-    </span>
   );
 }
 
@@ -100,35 +88,80 @@ export function socialCells(s: EntryStats | null) {
   const share = approval(s);
   const votes = (s?.likes ?? 0) + (s?.dislikes ?? 0);
   const cells = [
-    { key: "likes", label: votes ? t("market.social.votes", { count: votes, n: compact(votes) }) : t("market.social.noVotesYet"), value: share ? <><ThumbsUp className="size-4" strokeWidth={2.3} />{share}</> : "–" },
+    { key: "likes", label: votes ? t("market.social.votes", { count: votes, n: compact(votes) }) : t("market.social.noVotesYet"), value: share ? <><ThumbsUp className="size-3.5" strokeWidth={2.3} />{share}</> : "–" },
     { key: "downloads", label: t("market.social.downloads"), value: s ? compact(s.downloads) : "–" },
     { key: "comments", label: t("market.social.comments"), value: s ? <a href="#market-comments" className="hover:underline" onClick={(e) => (e.preventDefault(), document.getElementById("market-comments")?.scrollIntoView({ behavior: "smooth", block: "start" }))}>{compact(s.comments)}</a> : "–" },
   ];
   return showComments() ? cells : cells.filter((c) => c.key !== "comments");
 }
 
-// ------------------------------------------------------------------ comments
+// ------------------------------------------------------------------ ratings & reviews
 
-type CommentsProps = { k: string; signedIn: boolean; onCount?(d: number): void };
+type ReviewsProps = { k: string; stats: EntryStats | null; setStats(s: EntryStats): void; signedIn: boolean };
 
-export function Comments(props: CommentsProps) {
-  return showComments() ? <CommentList {...props} /> : null;
+/** Votes summed up as a score, then the comments. The iPhone app gets the score alone. */
+export function Reviews(props: ReviewsProps) {
+  useI18n();
+  if (showComments()) return <CommentList {...props} />;
+  return (
+    <section className="mk-section" data-ratings>
+      <div className="mk-sec-head"><h2>{copy("market.reviews.ratings", "market.social.voteGroup")}</h2></div>
+      <Score stats={props.stats} />
+    </section>
+  );
 }
 
-function CommentList({ k, signedIn, onCount }: CommentsProps) {
+/** Entries are voted up or down, not starred: the score is the share of likes on a scale of 5, over the real counts. */
+function Score({ stats }: { stats: EntryStats | null }) {
+  const { t, fmtNumber } = useI18n();
+  const s = stats ?? EMPTY;
+  const votes = s.likes + s.dislikes;
+  const share = approval(s);
+  const rows = [
+    { key: "likes", icon: ThumbsUp, n: s.likes, label: t("market.social.likeAria", { n: fmtNumber(s.likes) }) },
+    { key: "dislikes", icon: ThumbsDown, n: s.dislikes, label: t("market.social.dislikeAria", { n: fmtNumber(s.dislikes) }) },
+  ];
+  return (
+    <div className="mk-score-row" data-score>
+      <div className="mk-score-big">
+        <strong>{votes ? fmtFixed((5 * s.likes) / votes, 1) : "–"}</strong>
+        <small>{copy("market.reviews.outOf5")}</small>
+      </div>
+      <div className="mk-bars">
+        {rows.map(({ key, icon: Icon, n, label }) => (
+          <div key={key} className="mk-bar-row" role="img" aria-label={label}>
+            <Icon className="size-3.5" strokeWidth={2.2} />
+            <span className="mk-bar-track"><i style={{ width: `${votes ? (100 * n) / votes : 0}%` }} /></span>
+            <span>{compact(n)}</span>
+          </div>
+        ))}
+        <div className="mk-bar-total">{share ? `${share} · ${t("market.social.votes", { count: votes, n: compact(votes) })}` : t("market.social.noVotesYet")}</div>
+      </div>
+    </div>
+  );
+}
+
+function CommentList({ k, stats, setStats, signedIn }: ReviewsProps) {
   const { t, fmtNumber } = useI18n();
   const [list, setList] = useState<MarketComment[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [reporting, setReporting] = useState<MarketComment | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
   // The name beside your comments: asked for once, right before your first post, if the account has none.
   const named = useRef<boolean | null>(null);
   const [askName, setAskName] = useState(false);
   const [name, setName] = useState("");
+
+  const latest = useRef(stats);
+  latest.current = stats;
+  const onCount = (d: number) => {
+    const now = latest.current;
+    if (now) setStats({ ...now, comments: Math.max(0, now.comments + d) });
+  };
 
   const load = useCallback(async (before?: string) => {
     try {
@@ -160,7 +193,8 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
       const c = await social.comment(k, body);
       setList((l) => [c, ...(l ?? [])]);
       setText("");
-      onCount?.(1);
+      setWriting(false);
+      onCount(1);
     } catch (e) {
       toast.error(t("market.social.postFailed"), { description: msg(e) });
     } finally {
@@ -171,7 +205,7 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
     try {
       await social.remove(c.id);
       setList((l) => l?.filter((x) => x.id !== c.id) ?? null);
-      onCount?.(-1);
+      onCount(-1);
     } catch (e) {
       toast.error(t("market.social.deleteFailed"), { description: msg(e) });
     }
@@ -187,75 +221,77 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
           onClick: () => void social.unblock(c.authorId).then(() => load()).catch((e) => toast.error(t("market.social.undoFailed"), { description: msg(e) })),
         },
       });
-      if (gone) onCount?.(-gone);
+      if (gone) onCount(-gone);
     } catch (e) {
       toast.error(t("market.social.blockFailed"), { description: msg(e) });
     }
   };
 
   return (
-    <section id="market-comments" className="mk-sec mk-comments" data-comments>
-      <h3 className="mk-serif">{t("market.social.comments")}{list && list.length > 0 && <span>{list.length}{next ? "+" : ""}</span>}</h3>
-      {signedIn ? (
-        <div className="mk-compose">
+    <section id="market-comments" className="mk-section" data-comments>
+      <div className="mk-sec-head">
+        <h2>{copy("market.reviews.title", "market.social.comments")}</h2>
+        <button type="button" className="mk-pill is-sm is-tonal" aria-expanded={writing} onClick={() => (setWriting(!writing), setAskName(false))} data-write-review>
+          {writing ? t("market.action.cancel") : copy("market.reviews.write", "market.social.writeCommentAria")}
+        </button>
+      </div>
+      <Score stats={stats} />
+      {writing && (signedIn ? (
+        <div className="mk-compose mk-review-form">
           <Textarea
-            ref={box}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && void send()}
+            onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && !sending && void send()}
             placeholder={t("market.social.commentPlaceholder")}
-            rows={text ? 3 : 1}
+            rows={3}
             maxLength={2000}
+            autoFocus
             aria-label={t("market.social.writeCommentAria")}
           />
           {askName && (
-            <div className="mk-name" data-name-step>
+            <div className="mk-compose-field" data-name-step>
               <label htmlFor="mk-name">{t("market.social.displayNameLabel")}</label>
-              <Input id="mk-name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void send()} maxLength={80} autoFocus placeholder={t("market.social.displayNamePlaceholder")} />
+              <Input id="mk-name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !sending && void send()} maxLength={80} autoFocus placeholder={t("market.social.displayNamePlaceholder")} />
               <span>{t("market.social.displayNameHint")}</span>
             </div>
           )}
-          {text.trim() && (
-            <div className="mk-compose-bar">
-              <span>{text.length > 1800 ? t("market.social.charsLeft", { count: 2000 - text.length, n: fmtNumber(2000 - text.length) }) : t("market.social.shortcutToPost")}</span>
-              <Button variant="ghost" size="sm" onClick={() => (setText(""), setAskName(false))}>{t("market.action.cancel")}</Button>
-              <Button size="sm" disabled={sending || (askName && !name.trim())} onClick={() => void send()} data-post>{sending && <Loader2 className="size-3.5 animate-spin" />}{askName ? t("market.social.saveNameAndPost") : t("market.social.post")}</Button>
-            </div>
-          )}
+          <div className="mk-compose-bar">
+            <Votes k={k} stats={stats} setStats={setStats} signedIn={signedIn} />
+            <span>{text.length > 1800 ? t("market.social.charsLeft", { count: 2000 - text.length, n: fmtNumber(2000 - text.length) }) : t("market.social.shortcutToPost")}</span>
+            <button type="button" className="mk-pill is-primary" disabled={sending || !text.trim() || (askName && !name.trim())} onClick={() => void send()} data-post>{sending && <Loader2 className="size-3.5 animate-spin" />}{askName ? t("market.social.saveNameAndPost") : t("market.social.post")}</button>
+          </div>
         </div>
       ) : (
-        <button type="button" className="mk-compose signed-out" onClick={signIn}>
-          <MessageCircle className="size-4" />{t("market.social.signInToComment")}
-        </button>
-      )}
+        <div className="mk-review-form mk-compose-bar" data-review-signed-out>
+          <span>{t("market.social.signInToComment")}</span>
+          <button type="button" className="mk-pill is-primary" onClick={signIn}>{t("market.action.signIn")}</button>
+        </div>
+      ))}
       {!list ? (
-        <div className="mk-c-empty"><Loader2 className="size-4 animate-spin" /></div>
+        <div className="mk-trio" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="et-shimmer h-28 rounded-[18px]" />)}</div>
       ) : error && !list.length ? (
-        <div className="mk-c-empty">{t("market.social.commentsLoadFailed")} <button type="button" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={() => void load()}>{t("market.action.tryAgain")}</button></div>
+        <div className="mk-c-empty">{t("market.social.commentsLoadFailed")} <button type="button" className="mk-link" onClick={() => void load()}>{t("market.action.tryAgain")}</button></div>
       ) : !list.length ? (
         <div className="mk-c-empty">{signedIn ? t("market.social.noCommentsSignedIn") : t("market.social.noComments")}</div>
       ) : (
-        <ul className="mk-c-list">
+        <ul className="mk-trio">
           {list.map((c) => (
-            <li key={c.id} data-comment={c.id}>
-              <span className="mk-c-avatar" aria-hidden="true">{(c.author || "?").slice(0, 1).toUpperCase()}</span>
-              <div className="mk-c-main">
-                <div className="mk-c-head">
-                  <b>{c.author}{c.mine && <em> · {t("market.social.you")}</em>}</b>
-                  <time dateTime={c.created} title={fmtDateTime(c.created)}>{ago(c.created)}{c.edited && ` · ${t("market.social.edited")}`}</time>
-                  <CommentMenu c={c} signedIn={signedIn} onEdit={() => setEditing(c.id)} onDelete={() => void remove(c)} onReport={() => (signedIn ? setReporting(c) : signIn())} onBlock={() => (signedIn ? void block(c) : signIn())} />
-                </div>
-                {editing === c.id ? (
-                  <EditBox c={c} onDone={(n) => (setEditing(null), n && setList((l) => l?.map((x) => (x.id === n.id ? n : x)) ?? null))} />
-                ) : (
-                  <p>{c.body}</p>
-                )}
+            <li key={c.id} className="mk-card mk-rev" data-comment={c.id}>
+              <div className="mk-rev-top">
+                <strong>{c.author}{c.mine && <em> · {t("market.social.you")}</em>}</strong>
+                <CommentMenu c={c} signedIn={signedIn} onEdit={() => setEditing(c.id)} onDelete={() => void remove(c)} onReport={() => (signedIn ? setReporting(c) : signIn())} onBlock={() => (signedIn ? void block(c) : signIn())} />
               </div>
+              <time dateTime={c.created} title={fmtDateTime(c.created)}>{ago(c.created)}{c.edited && ` · ${t("market.social.edited")}`}</time>
+              {editing === c.id ? (
+                <EditBox c={c} onDone={(n) => (setEditing(null), n && setList((l) => l?.map((x) => (x.id === n.id ? n : x)) ?? null))} />
+              ) : (
+                <p>{c.body}</p>
+              )}
             </li>
           ))}
         </ul>
       )}
-      {next && <Button variant="outline" size="sm" className="mt-3 text-foreground" onClick={() => void load(next)}>{t("market.social.showOlder")}</Button>}
+      {next && <button type="button" className="mk-pill is-sm mt-4" onClick={() => void load(next)}>{t("market.social.showOlder")}</button>}
       <ReportDialog
         c={reporting}
         onClose={() => setReporting(null)}
@@ -273,7 +309,7 @@ function CommentMenu({ c, signedIn, onEdit, onDelete, onReport, onBlock }: { c: 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="mk-c-more" aria-label={t("market.social.commentOptions")}><MoreHorizontal className="size-4" /></button>
+        <button type="button" className="mk-orb" aria-label={t("market.social.commentOptions")}><MoreHorizontal className="size-4" /></button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {c.mine ? (
@@ -307,11 +343,10 @@ function EditBox({ c, onDone }: { c: MarketComment; onDone(n: MarketComment | nu
     }
   };
   return (
-    <div className="mk-compose mt-1">
+    <div className="mk-compose">
       <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} autoFocus aria-label={t("market.social.editCommentAria")} />
       <div className="mk-compose-bar">
-        <span />
-        <Button variant="ghost" size="sm" onClick={() => onDone(null)}>{t("market.action.cancel")}</Button>
+        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onDone(null)}>{t("market.action.cancel")}</Button>
         <Button size="sm" disabled={busy || !text.trim() || text.trim() === c.body} onClick={() => void save()}>{t("market.action.save")}</Button>
       </div>
     </div>
@@ -349,7 +384,7 @@ function ReportDialog({ c, onClose, onReported }: { c: MarketComment | null; onC
   };
   return (
     <Dialog open={Boolean(c)} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="mk-dialog sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("market.social.reportTitle")}</DialogTitle>
           <DialogDescription>{t("market.social.reportDesc", { author: shown?.author ?? "" })}</DialogDescription>

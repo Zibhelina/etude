@@ -8,12 +8,12 @@ import type { Counts, StudyCard } from "@/lib/api";
 import { studyRemainingCounts } from "@/lib/study-counts";
 import { navigate } from "@/lib/router";
 import { clearOpenedFromMore, isOpenedFromMore, setPhoneNavDir } from "@/lib/phone-nav";
-import { cn } from "@/lib/utils";
 import { ActionSheet, Tally } from "@/components/phone-shell";
-import { IconButton, modKey, StudyTop, Track } from "@/components/study-shell";
+import { IconButton, modKey, StudyTop } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
 import type { StudySheet } from "./phone-sheets";
 import { formatTimer, type Phase } from "./session";
+import { SessionTop } from "./session-top";
 import type { SettingsDraft } from "@/components/settings-model";
 
 interface StudyActions {
@@ -80,13 +80,83 @@ export function StudyHeader({
   const total = remaining.total;
   const done = batch ? reviewed(batch).size : (counts?.doneToday ?? 0);
   const canAct = !!card && (phase === "answer" || phase === "result");
-  const tallyTip = counts && (
-    <span className="flex items-center gap-2.5 tabular">
-      <Tooltip><TooltipTrigger asChild><span className="text-new">{fmtNumber(remaining.new)}</span></TooltipTrigger><TooltipContent>{t("study.counts.new")}</TooltipContent></Tooltip>
-      <Tooltip><TooltipTrigger asChild><span className="text-learn">{fmtNumber(remaining.learning)}</span></TooltipTrigger><TooltipContent>{t("study.counts.learning")}</TooltipContent></Tooltip>
-      <Tooltip><TooltipTrigger asChild><span className="text-review">{fmtNumber(remaining.review)}</span></TooltipTrigger><TooltipContent>{t("study.counts.review")}</TooltipContent></Tooltip>
-    </span>
+  const timer = studyPrefs.showCardTimer && card && phase !== "done" && phase !== "loading" && (
+    <CardElapsedTimer
+      shownAt={shownAt}
+      active={phase === "answer"}
+      resetKey={timerResetKey}
+      maxSeconds={card.maxAnswerSeconds}
+      ariaLabel={t("study.timer.aria")}
+    />
   );
+  const undoButton = (
+    <IconButton label={t("study.action.undoRating")} title={t("study.action.undoRatingTitle", { shortcut: `${modKey()} Z` })} disabled={phase === "loading" || phase === "grading" || (!!batch && !batch.history.length)} onClick={undo}>
+      <Undo2 className="size-5" strokeWidth={1.8} />
+    </IconButton>
+  );
+
+  if (!phone) {
+    const firstPass = !!batch && !batch.continuing;
+    const reviewedLabel = t("reviewGuide.progress", { done: fmtNumber(done), total: fmtNumber(done + total) });
+    const marks = [
+      ["new", remaining.new, t("study.counts.new")],
+      ["learn", remaining.learning, t("study.counts.learning")],
+      ["review", remaining.review, t("study.counts.review")],
+    ] as const;
+    const showCount = !!counts && total > 0 && phase !== "done" && studyPrefs.showRemainingCount;
+    return (
+      <SessionTop
+        title={title}
+        crumb={deckPath}
+        back={batch ? t("reviewGuide.openDeck") : undefined}
+        backLabel={batch ? t("reviewGuide.openDeck") : t("study.backAria", { title })}
+        onBack={exit}
+        progress={phase === "done" || (batch && !firstPass) ? null : done + total ? done / (done + total) : 0}
+        progressLabel={reviewedLabel}
+        meta={(showCount || timer) && <>
+          {showCount && (firstPass
+            ? <span className="tabular" aria-label={reviewedLabel}>{fmtNumber(done)} / {fmtNumber(done + total)}</span>
+            : <span className="sx-tally tabular">
+                {marks.map(([kind, n, label]) => (
+                  <Tooltip key={kind}><TooltipTrigger asChild><span><i className={kind} aria-hidden />{fmtNumber(n)}<span className="sr-only"> {label}</span></span></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>
+                ))}
+              </span>)}
+          {timer}
+        </>}
+      >
+        {/* The card's own eyebrow shows its type; here it is only announced. */}
+        {card && phase !== "done" && <span className="st-tag sr-only">{typeLabel(card.type)}</span>}
+        {!(batch && !card) && <>
+          {card && (
+            <IconButton label={t("study.action.editCard")} disabled={!canAct} onClick={() => navigate(`/browse?item=${encodeURIComponent(card.itemId)}`)}>
+              <Pencil className="size-4" strokeWidth={1.8} />
+            </IconButton>
+          )}
+          {reportCard && (
+            <IconButton label={t("feedback.reportCard")} disabled={!canAct} onClick={reportCard}>
+              <Flag className="size-4" strokeWidth={1.8} />
+            </IconButton>
+          )}
+          {undoButton}
+          {phase !== "done" && <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="st-ib" aria-label={t("study.action.more")} title={t("study.action.more")} disabled={!canAct}>
+                <MoreHorizontal className="size-5" strokeWidth={1.8} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem onClick={() => setAside("bury", false)}><EyeOff />{t("study.action.buryCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">-</kbd></DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAside("bury", true)}><EyeOff />{t("study.action.buryNote")}<kbd className="ml-auto pl-4 text-xs opacity-60">=</kbd></DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAside("suspend", false)}><Pause />{t("study.action.suspendCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">@</kbd></DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAside("suspend", true)}><Pause />{t("study.action.suspendNote")}<kbd className="ml-auto pl-4 text-xs opacity-60">!</kbd></DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={enterFocus}><Maximize2 />{t("study.action.focusCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">{t("study.action.escLeaves", { key: "Esc" })}</kbd></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>}
+        </>}
+      </SessionTop>
+    );
+  }
 
   return (
     <StudyTop
@@ -95,12 +165,12 @@ export function StudyHeader({
       backLabel={batch ? t("reviewGuide.openDeck") : undefined}
       transparent={transparent}
       onBack={() => {
-        if (phone) setPhoneNavDir("pop");
+        setPhoneNavDir("pop");
         if (batch) {
           exit();
           return;
         }
-        if (phone && isOpenedFromMore("/study")) {
+        if (isOpenedFromMore("/study")) {
           clearOpenedFromMore();
           navigate("/more");
         } else {
@@ -134,67 +204,19 @@ export function StudyHeader({
       }
       progress={counts ? (done + total ? done / (done + total) : 0) : undefined}
     >
-      {!phone && card && phase !== "done" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
-      {!phone && studyPrefs.showCardTimer && card && phase !== "done" && phase !== "loading" && (
-        <CardElapsedTimer
-          shownAt={shownAt}
-          active={phase === "answer"}
-          resetKey={timerResetKey}
-          maxSeconds={card.maxAnswerSeconds}
-          ariaLabel={t("study.timer.aria")}
-        />
-      )}
-      {!phone && counts && batch && phase !== "done" && studyPrefs.showRemainingCount && (
-        <div className="st-prog">
-          {batch.continuing ? <Tally n={remaining.new} l={remaining.learning} r={remaining.review} /> : <>
-            <span aria-label={t("reviewGuide.progress", { done: fmtNumber(done), total: fmtNumber(done + total) })}>{fmtNumber(done)} / {fmtNumber(done + total)}</span>
-            <Track value={done / Math.max(1, done + total)} />
-          </>}
+      {!(batch && !card) && !failed && (
+        <div className="flex items-center gap-0">
+          <IconButton label={t("study.action.undoRating")} title={t("study.action.undoRatingTitle", { shortcut: `${modKey()} Z` })} disabled={phase === "loading" || phase === "grading" || (!!batch && !batch.history.length)} onClick={undo}>
+            <Undo2 className="size-[18px]" strokeWidth={1.8} />
+          </IconButton>
+          {/* With no card on the screen there's nothing for it to act on. */}
+          {phase !== "done" && (
+            <IconButton label={t("study.action.cardActions")} disabled={!canAct} onClick={() => setTools(true)}>
+              <MoreHorizontal className="size-[19px]" strokeWidth={1.8} />
+            </IconButton>
+          )}
         </div>
       )}
-      {!phone && counts && !batch && (
-        <div className="st-prog">
-          {studyPrefs.showRemainingCount && total > 0 && tallyTip}
-          <Track value={done + total ? done / (done + total) : 0} />
-        </div>
-      )}
-      {!(batch && !card) && !(phone && failed) && <div className={cn("flex items-center", phone ? "gap-0" : "gap-0.5")}>
-        <IconButton label={t("study.action.undoRating")} title={t("study.action.undoRatingTitle", { shortcut: `${modKey()} Z` })} disabled={phase === "loading" || phase === "grading" || (!!batch && !batch.history.length)} onClick={undo}>
-          <Undo2 className={phone ? "size-[18px]" : "size-5"} strokeWidth={1.8} />
-        </IconButton>
-        {card && !phone && (
-          <IconButton label={t("study.action.editCard")} className="phone:hidden" disabled={!canAct} onClick={() => navigate(`/browse?item=${encodeURIComponent(card.itemId)}`)}>
-            <Pencil className="size-5" strokeWidth={1.8} />
-          </IconButton>
-        )}
-        {reportCard && !phone && (
-          <IconButton label={t("feedback.reportCard")} disabled={!canAct} onClick={reportCard}>
-            <Flag className="size-[18px]" strokeWidth={1.8} />
-          </IconButton>
-        )}
-        {/* With no card on the screen there's nothing for it to act on. */}
-        {phone ? (phase !== "done" &&
-          <IconButton label={t("study.action.cardActions")} disabled={!canAct} onClick={() => setTools(true)}>
-            <MoreHorizontal className="size-[19px]" strokeWidth={1.8} />
-          </IconButton>
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="st-ib" aria-label={t("study.action.more")} title={t("study.action.more")} disabled={!canAct}>
-                <MoreHorizontal className="size-5" strokeWidth={1.8} />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuItem onClick={() => setAside("bury", false)}><EyeOff />{t("study.action.buryCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">-</kbd></DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setAside("bury", true)}><EyeOff />{t("study.action.buryNote")}<kbd className="ml-auto pl-4 text-xs opacity-60">=</kbd></DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setAside("suspend", false)}><Pause />{t("study.action.suspendCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">@</kbd></DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setAside("suspend", true)}><Pause />{t("study.action.suspendNote")}<kbd className="ml-auto pl-4 text-xs opacity-60">!</kbd></DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={enterFocus}><Maximize2 />{t("study.action.focusCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">{t("study.action.escLeaves", { key: "Esc" })}</kbd></DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>}
     </StudyTop>
   );
 }

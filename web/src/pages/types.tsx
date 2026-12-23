@@ -1,6 +1,6 @@
 import { Action, SearchField, PageTitle, ViewOptions } from "@/components/ui/workspace";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Calculator, CodeXml, Copy, Download, FolderInput, FolderOpen, FolderPlus, GalleryVerticalEnd, ListChecks, ListOrdered, MoreHorizontal, PenLine, PenTool, Plus, Sigma, SquareDashed, SquareDashedMousePointer, TextCursorInput, Upload } from "lucide-react";
+import { ArrowLeftRight, Braces, Calculator, CodeXml, Copy, Download, FolderInput, FolderOpen, FolderPlus, GalleryVerticalEnd, ListChecks, ListOrdered, MoreHorizontal, PenLine, PenTool, Plus, Sigma, SquareDashed, SquareDashedMousePointer, TextCursorInput, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/logo";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -19,15 +19,18 @@ import { navigate, useLocation } from "@/lib/router";
 import { setPhoneNavDir } from "@/lib/phone-nav";
 import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
-import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav, FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { fmtNumber, useI18n } from "@/lib/i18n";
 import { useRetainedValue } from "@/lib/motion-presence";
+import { usePhone } from "@/lib/phone";
+import "./decks-ui.css";
 
 /** `/types` is the gallery, `/types/<id>` a type's page, `/types/<id>?edit=1` its editor. */
 export function TypesPage({ id }: { id: string | null }) {
   const { params } = useLocation();
+  const phone = usePhone();
   if (!id) return <TypeLibrary />;
-  return <TypeRoute key={id} id={id} edit={!!params.get("edit")} />;
+  return <div className={phone ? "contents" : "dk-page"}><TypeRoute key={id} id={id} edit={!!params.get("edit")} /></div>;
 }
 
 function TypeRoute({ id, edit }: { id: string; edit: boolean }) {
@@ -59,6 +62,7 @@ const isDrill = (t: TypeSummary) => t.scheduler === "drill";
 
 function TypeLibrary() {
   const { t: tr, locale } = useI18n();
+  const phone = usePhone();
   const { params } = useLocation();
   const [types, setTypes] = useState<TypeSummary[] | null>(null);
   const [stored, setStored] = useState<string[]>([]);
@@ -240,6 +244,7 @@ function TypeLibrary() {
 
   const tileProps = (t: TypeSummary) => ({
     t,
+    phone,
     drag: grouping === "folder" && !q ? drag({ type: t.id }) : undefined,
     onMove: () => setMoving({ kind: "type", id: t.id, name: builtinTypeName(t, tr), folder: t.folder }),
     onDuplicate: () => setCreating({ source: t.id, folder: t.folder || undefined }),
@@ -256,65 +261,96 @@ function TypeLibrary() {
   const yoursEmpty = chip === "yours" && !yours.length && !q;
   const newType = (start?: Start) => setCreating({ start });
 
+  const searchField = (
+    <SearchField
+      containerClassName={cn("types-search overflow-hidden", searching || query ? "w-full sm:w-auto" : "w-11 sm:w-auto", "phone:w-full phone:border-0 phone:bg-[var(--m-glass-bg)] phone:shadow-[inset_0_0_0_1px_var(--m-glass-border)]")}
+      ref={search}
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+      onFocus={() => setSearching(true)}
+      onBlur={() => !query && setSearching(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setQuery("");
+          e.currentTarget.blur();
+        }
+      }}
+      placeholder={tr("editor.types.searchPlaceholder")}
+      aria-label={tr("editor.types.searchPlaceholder")}
+      className="phone:text-[16px] phone:placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
+      aria-keyshortcuts="/"
+      clear={query ? { label: tr("editor.common.clearSearch"), run: () => setQuery("") } : undefined}
+    />
+  );
+  const scopes = (
+    <div className={phone ? "types-scope" : "dk-chips"} role="group" aria-label={tr("editor.types.showFilterAria")}>
+      {([["all", tr("editor.types.filterAll"), all.length], ["built", tr("editor.types.builtIn"), builtCount], ["yours", tr("editor.types.yours"), yours.length]] as const).map(([k, label, n]) => (
+        <button key={k} className={phone ? undefined : "dk-chip"} onClick={() => setChip(k)} aria-pressed={chip === k}>
+          {label} <span>{fmtNumber(n)}</span>
+        </button>
+      ))}
+    </div>
+  );
+  const groupingControl = !yoursEmpty && (
+    <div className="types-grouping">
+      {phone && <span className="max-sm:hidden">{tr("editor.types.groupBy")}</span>}
+      <ViewOptions label={tr("editor.types.groupBy")} value={grouping} onChange={setGrouping}
+        options={[["format", tr("cardGrouping.format")], ["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]]} />
+      {grouping === "folder" && (
+        <Action variant="ghost" icon className="shrink-0" onClick={() => setFolderDialog({ mode: "create", parent: "" })} aria-label={tr("editor.folders.newFolderTitle")} title={tr("editor.folders.newFolderTitle")}><FolderPlus className="size-[1.1rem]" /></Action>
+      )}
+    </div>
+  );
+
   return (
-    <div ref={rootRef} className="ui-page types-page mx-auto w-full max-w-[69rem] px-4 pb-14 sm:px-8">
-      <FlashcardsSubpageNav current="types" />
-      <header className="catalog-heading">
-        <div>
-          <PageTitle>{tr("editor.types.title")}</PageTitle>
-          <p className="max-sm:hidden">{tr("editor.types.subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <Action variant="outline" onClick={() => setImporting(true)}><Upload className="size-4" />{tr("editor.common.import")}</Action>
-          <Action className="max-sm:flex-1" onClick={() => newType()}><Plus className="size-4" strokeWidth={2.4} />{tr("editor.types.newType")}</Action>
-        </div>
-      </header>
-
-      {/* search, filters and grouping */}
-      <div className="types-tools phone:mt-1">
-        <SearchField
-          containerClassName={cn("types-search overflow-hidden", searching || query ? "w-full sm:w-auto" : "w-11 sm:w-auto", "phone:w-full phone:border-0 phone:bg-[var(--m-glass-bg)] phone:shadow-[inset_0_0_0_1px_var(--m-glass-border)]")}
-          ref={search}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setSearching(true)}
-          onBlur={() => !query && setSearching(false)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setQuery("");
-              e.currentTarget.blur();
-            }
-          }}
-          placeholder={tr("editor.types.searchPlaceholder")}
-          aria-label={tr("editor.types.searchPlaceholder")}
-          className="phone:text-[16px] phone:placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
-          aria-keyshortcuts="/"
-          clear={query ? { label: tr("editor.common.clearSearch"), run: () => setQuery("") } : undefined}
-        />
-        <div className="types-scope" role="group" aria-label={tr("editor.types.showFilterAria")}>
-          {([["all", tr("editor.types.filterAll"), all.length], ["built", tr("editor.types.builtIn"), builtCount], ["yours", tr("editor.types.yours"), yours.length]] as const).map(([k, label, n]) => (
-            <button key={k} onClick={() => setChip(k)} aria-pressed={chip === k}>
-              {label} <span>{fmtNumber(n)}</span>
-            </button>
-          ))}
-        </div>
-        {!yoursEmpty && (
-          <div className="types-grouping">
-            <span className="max-sm:hidden">{tr("editor.types.groupBy")}</span>
-            <ViewOptions label={tr("editor.types.groupBy")} value={grouping} onChange={setGrouping}
-              options={[["format", tr("cardGrouping.format")], ["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]]} />
-            {grouping === "folder" && (
-              <Action variant="ghost" icon className="shrink-0" onClick={() => setFolderDialog({ mode: "create", parent: "" })} aria-label={tr("editor.folders.newFolderTitle")} title={tr("editor.folders.newFolderTitle")}><FolderPlus className="size-[1.1rem]" /></Action>
-            )}
+    <div ref={rootRef} className={cn("types-page mx-auto w-full", phone ? "ui-page max-w-[69rem] px-4 pb-14 sm:px-8" : "dk-page dk-canvas")}>
+      {phone ? (
+        <>
+          <FlashcardsSubpageNav current="types" />
+          <header className="catalog-heading">
+            <div>
+              <PageTitle>{tr("editor.types.title")}</PageTitle>
+              <p className="max-sm:hidden">{tr("editor.types.subtitle")}</p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <Action variant="outline" onClick={() => setImporting(true)}><Upload className="size-4" />{tr("editor.common.import")}</Action>
+              <Action className="max-sm:flex-1" onClick={() => newType()}><Plus className="size-4" strokeWidth={2.4} />{tr("editor.types.newType")}</Action>
+            </div>
+          </header>
+          <div className="types-tools phone:mt-1">{searchField}{scopes}{groupingControl}</div>
+        </>
+      ) : (
+        <header className="dk-head">
+          <div className="dk-head-row">
+            <PageTitle>{tr("editor.types.title")}</PageTitle>
+            <div className="dk-actions">
+              {searchField}
+              <button type="button" className="dk-btn" onClick={() => setImporting(true)}><Upload size={15} />{tr("editor.common.import")}</button>
+              <button type="button" className="dk-btn is-primary" onClick={() => newType()}><Plus size={15} />{tr("editor.types.newType")}</button>
+            </div>
           </div>
-        )}
-      </div>
+          <div className="dk-head-row">
+            <FlashcardsDesktopNav current="types" />
+            <div className="dk-controls">{scopes}{groupingControl}</div>
+          </div>
+        </header>
+      )}
 
-      {!types && (
+      {!types && (phone ? (
         <div className="mt-10 grid gap-4 types-grid">
           {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-48 rounded-[var(--ui-surface-radius)]" />)}
         </div>
-      )}
+      ) : (
+        <div className="grid types-grid" role="status" aria-busy="true" aria-label={tr("decks.common.loading")}>
+          {[58, 44, 66, 50, 62, 48, 54, 60].map((w, i) => (
+            <div key={i} className="et-sk-plate grid gap-3 p-3.5">
+              <span className="et-shimmer dk-bone" style={{ width: 18, height: 18 }} />
+              <span className="et-shimmer rounded-xl" style={{ height: 116 }} />
+              <span className="grid gap-1.5"><span className="et-shimmer dk-bone" style={{ width: `${w}%`, height: 14 }} /><span className="et-shimmer dk-bone" style={{ width: "36%", height: 11 }} /></span>
+            </div>
+          ))}
+        </div>
+      ))}
 
       {types && yoursEmpty && <YoursEmpty onStart={newType} />}
 
@@ -489,8 +525,9 @@ const formatIcons: Record<string, typeof GalleryVerticalEnd> = {
   match: ArrowLeftRight, order: ListOrdered, numeric: Calculator, math: Sigma, free: PenLine, draw: PenTool, code: CodeXml,
 };
 
-function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag?: DragProps; onMove(): void; onDuplicate(): void; onExport(): void }) {
+function Tile({ t, phone, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; phone: boolean; drag?: DragProps; onMove(): void; onDuplicate(): void; onExport(): void }) {
   const { t: tr } = useI18n();
+  const Format = formatIcons[t.id] ?? Braces;
   const Icon = isStockType(t) && !t.items ? formatIcons[t.id] : null;
   const how = checkingLabel(t, tr);
   const name = builtinTypeName(t, tr);
@@ -505,6 +542,7 @@ function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag
   return (
     <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden max-sm:w-[13rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
       <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} title={hint} aria-description={`${count} · ${method}`} aria-label={tr("editor.types.openTileAria", { name })}>
+        {!phone && <span className="dk-tile-top"><Format size={18} aria-hidden /><span>{count}</span></span>}
         {Icon ? (
           <div className="types-thumb types-well grid place-items-center" aria-hidden>
             <span className="types-specimen"><Icon size={24} strokeWidth={1.5} /></span>
@@ -512,7 +550,7 @@ function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag
         ) : <TypeThumb t={t} base={420} className="types-thumb" />}
         <div className="types-tile-body">
           <span className="types-name">{name}</span>
-          <span className="types-meta">{count}</span>
+          <span className="types-meta">{phone ? count : method}</span>
         </div>
       </button>
       <DropdownMenu>

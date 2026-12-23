@@ -64,7 +64,7 @@ test("browser boot keeps storage recovery separate and the application graph sma
   const bytes = initial.reduce((sum, c) => sum + Buffer.byteLength(c.code), 0);
   t.diagnostic(`${initial.length} initial chunks, ${bytes} bytes, ${bootstrap.length} bootstrap chunks`);
   assert.ok(initial.length <= 15, String(initial.length));
-  // Mobile fork: upstream budget (1_825_000) plus the phone shell that must boot eagerly
+  // Mobile + desktop shell budget: upstream baseline (1_825_000) plus the eager phone/desktop shell
   // (etude-logo-fold loading screen, phone primitives/icons, monochrome home agenda, editorial skins). Chat/editor stay lazy.
   assert.ok(bytes < 1_920_000, String(bytes));
   for (const id of modules(initial)) {

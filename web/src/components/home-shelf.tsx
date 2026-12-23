@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type NoteSummary } from "@/lib/api";
 import type { HomeRecentItem } from "@/lib/home";
@@ -36,19 +36,23 @@ function NoteGroup({ notes, pinned, busy, open, pin }: {
   </ListGroup>;
 }
 
-export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(id: string): void }) {
+export function useHomeShelf(items: HomeRecentItem[], onOpen: (id: string) => void) {
   const { t } = useI18n();
   const notebook = useContext(HomeNotebookContext);
   const inNotebook = !!notebook;
   const [standalone, setStandalone] = useState<NoteSummary[] | null>(null);
+  const revision = useRef(0);
+  const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState<Set<string>>(new Set());
 
   // Standalone Home (phone) doesn't mount the Notebook workspace.
   useEffect(() => {
     if (inNotebook) return;
+    const read = revision.current;
     let live = true;
     void Promise.allSettled([api.pinnedNotes(), api.recentNotes(12)]).then(([pins, recent]) => {
-      if (!live) return;
+      if (!live || read !== revision.current) return;
+      setUnavailable(pins.status === "rejected" || recent.status === "rejected");
       const notes = new Map<string, NoteSummary>();
       if (recent.status === "fulfilled") for (const n of recent.value) notes.set(n.id, n);
       if (pins.status === "fulfilled") for (const n of pins.value) notes.set(n.id, n);
@@ -67,7 +71,6 @@ export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(i
     recent.sort((a, b) => (b.opened ?? b.updated).localeCompare(a.opened ?? a.updated));
     return { pins, recent };
   }, [list, items]);
-  if (!pins.length && !recent.length) return null;
 
   async function pin(id: string, on: boolean) {
     if (busy.has(id)) return;
@@ -75,6 +78,7 @@ export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(i
     try {
       if (notebook) return await notebook.onPin(id, on);
       const note = await api.pinNote(id, on);
+      revision.current++;
       setStandalone((prev) => [...(prev ?? []).filter((n) => n.id !== id), note]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("editor.common.couldNotSave"));
@@ -92,6 +96,13 @@ export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(i
     if (tab === "new") navigate(`/notes?id=${encodeURIComponent(id)}&tab=new`);
     else onOpen(id);
   });
+  return { pins, recent, busy, open, pin, list, inNotebook, unavailable: !notebook && unavailable };
+}
+
+export function HomeShelf({ items, onOpen }: { items: HomeRecentItem[]; onOpen(id: string): void }) {
+  const { t } = useI18n();
+  const { pins, recent, busy, open, pin } = useHomeShelf(items, onOpen);
+  if (!pins.length && !recent.length) return null;
   return (
     <HomeSection title={t("shell.nav.notebook")} link={t("settings.onboarding.openNotebook")} onOpen={() => navigate("/notes")}>
       <div className="home-note-groups">

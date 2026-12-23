@@ -55,6 +55,9 @@ function lazyNamed<T extends ComponentType<any>, K extends string, M extends Rec
 
 const loadHomeShelf = memoLoad(() => import("@/components/home-shelf"));
 export const LazyHomeShelf = lazyNamed(loadHomeShelf, "HomeShelf");
+const loadDesktopNotes = memoLoad(() => import("@/components/desktop-notes"));
+export const LazyDesktopNotes = lazyNamed(loadDesktopNotes, "DesktopNotes");
+export const LazyDesktopActivity = lazyNamed(loadDesktopNotes, "DesktopActivity");
 
 export const LazyLectureButton = lazyNamed(memoLoad(() => import("@/components/lecture")), "LectureButton");
 

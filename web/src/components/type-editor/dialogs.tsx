@@ -219,7 +219,7 @@ export function NewTypeDialog({
               data-start={o.k}
               onClick={() => choose(o.k)}
               className={cn(
-                "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-colors hover:bg-accent/50 max-sm:grid max-sm:grid-cols-[2.5rem_1fr] max-sm:gap-x-3",
+                "te-choice flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-colors hover:bg-accent/50 max-sm:grid max-sm:grid-cols-[2.5rem_1fr] max-sm:gap-x-3",
                 mode === o.k ? "border-foreground shadow-[inset_0_0_0_1px_var(--foreground)]" : "border-border",
               )}
             >
@@ -247,7 +247,7 @@ export function NewTypeDialog({
           <div className="flex flex-col gap-3">
             <div className="grid max-h-[15.5rem] auto-rows-max grid-cols-2 gap-2 overflow-y-auto p-0.5 sm:grid-cols-3" role="listbox" aria-label={t("editor.typeDialog.builtinTypesAria")}>
               {shipped.map((item) => (
-                <button key={item.id} role="option" aria-selected={source === item.id} data-pick={item.id} onClick={() => pickSource(item.id)} className={cn("overflow-hidden rounded-xl border text-left transition-colors hover:bg-accent/40", source === item.id ? "border-foreground shadow-[inset_0_0_0_1px_var(--foreground)]" : "border-border")}>
+                <button key={item.id} role="option" aria-selected={source === item.id} data-pick={item.id} onClick={() => pickSource(item.id)} className={cn("te-choice overflow-hidden rounded-xl border text-left transition-colors hover:bg-accent/40", source === item.id ? "border-foreground shadow-[inset_0_0_0_1px_var(--foreground)]" : "border-border")}>
                   <TypeThumb t={item} className="h-[4.75rem]" base={620} />
                   <span className={cn("block truncate px-3 py-2 text-[13.5px] font-medium", source === item.id && "text-highlight")}>{builtinTypeName(item, t)}</span>
                 </button>
@@ -380,13 +380,13 @@ export function ImportTypesDialog({ open, onOpenChange, types, onDone }: { open:
             const f = e.dataTransfer.files?.[0];
             if (f) read(f);
           }}
-          className={cn("flex min-h-28 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-sm text-muted-foreground transition-colors hover:border-ring hover:text-foreground", drag && "border-highlight text-foreground")}
+          className={cn("te-group flex min-h-28 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-sm text-muted-foreground transition-colors hover:border-ring hover:text-foreground", drag && "border-highlight text-foreground")}
         >
           {file ? <FileJson className="size-5" /> : <Upload className="size-5" />}
           {file ? <span className="font-mono text-xs">{file}</span> : <span>{t("editor.typeImport.chooseOrDrop")}</span>}
         </button>
         {candidates.length > 0 && (
-          <div className="flex flex-col divide-y rounded-lg border">
+          <div className="te-group flex flex-col divide-y rounded-lg border">
             {candidates.map((c, i) => (
               <label key={c.def.id + i} className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2">
                 <input

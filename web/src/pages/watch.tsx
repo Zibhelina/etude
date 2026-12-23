@@ -15,6 +15,12 @@ import { useFunMode } from "@/lib/fun";
 import { track } from "@/lib/telemetry";
 import { useStudyTypeLabel, CardStage, cardEyebrow, crumbPath, Eyebrow, Feedback, fixedRect, flyOff, IconButton, reducedMotion, shownVerdict, Slot, splitSlot, studyScroller, StudyTop, Track, turnOver, useGlide, useSwapIn, Verdict, type FlipSide } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
+import { usePhone } from "@/lib/phone";
+import { Logo } from "@/components/logo";
+import { SessionTop } from "./study/session-top";
+import { CardSkeleton } from "./study/session-skeleton";
+import { Horizon } from "./study/session-end";
+import "./study-desktop.css";
 
 type Phase = "loading" | "answer" | "grading" | "result" | "done" | "empty" | "failed";
 
@@ -52,6 +58,7 @@ const frameKeyOf = (s: Shown) => `${s.card.cardId}:${s.card.seed}:${s.n}`;
 
 export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
   const { t, fmtNumber } = useI18n();
+  const phone = usePhone();
   const typeLabel = useStudyTypeLabel();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("watch.open"), []);
@@ -336,37 +343,55 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
     );
   };
 
+  const turns = (
+    <>
+      <IconButton label={t("study.action.previousCard")} title={t("study.watch.previousCardTitle", { key: "←" })} onClick={prev} disabled={moving || index === 0}><ChevronLeft className="size-5" strokeWidth={1.8} /></IconButton>
+      <IconButton label={t("study.watch.nextCard")} title={t("study.watch.nextCardTitle", { key: "→" })} onClick={next} disabled={moving}><ChevronRight className="size-5" strokeWidth={1.8} /></IconButton>
+    </>
+  );
+
   return (
-    <div ref={rootRef} className={cn("flex min-h-dvh w-full flex-col", !(phase === "loading" && !card) && "pb-[calc(9.5rem+env(safe-area-inset-bottom))]")}>
-      <StudyTop title={title} crumb={crumbPath(entry?.deck, scope.deck)} onBack={() => navigate("/?library=1")}>
-        {card && phase !== "done" && phase !== "empty" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
-        {total > 0 && phase !== "done" && (
-          <div className="st-prog">
-            <span>{fmtNumber(index + 1)} / {fmtNumber(total)}</span>
-            <Track value={(index + (phase === "result" ? 1 : 0.5)) / total} />
-          </div>
-        )}
-        {total > 0 && phase !== "done" && (
-          <div className="flex items-center gap-0.5">
-            <IconButton label={t("study.action.previousCard")} title={t("study.watch.previousCardTitle", { key: "←" })} onClick={prev} disabled={moving || index === 0}><ChevronLeft className="size-5" strokeWidth={1.8} /></IconButton>
-            <IconButton label={t("study.watch.nextCard")} title={t("study.watch.nextCardTitle", { key: "→" })} onClick={next} disabled={moving}><ChevronRight className="size-5" strokeWidth={1.8} /></IconButton>
-          </div>
-        )}
-      </StudyTop>
+    <div ref={rootRef} className={cn("sx flex min-h-dvh w-full flex-col", !(phase === "loading" && !card) && "pb-[calc(9.5rem+env(safe-area-inset-bottom))]")}>
+      {phone ? (
+        <StudyTop title={title} crumb={crumbPath(entry?.deck, scope.deck)} onBack={() => navigate("/?library=1")}>
+          {card && phase !== "done" && phase !== "empty" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
+          {total > 0 && phase !== "done" && (
+            <div className="st-prog">
+              <span>{fmtNumber(index + 1)} / {fmtNumber(total)}</span>
+              <Track value={(index + (phase === "result" ? 1 : 0.5)) / total} />
+            </div>
+          )}
+          {total > 0 && phase !== "done" && (
+            <div className="flex items-center gap-0.5">{turns}</div>
+          )}
+        </StudyTop>
+      ) : (
+        <SessionTop
+          title={title}
+          crumb={crumbPath(entry?.deck, scope.deck)}
+          backLabel={t("study.backAria", { title })}
+          onBack={() => navigate("/?library=1")}
+          progress={phase === "done" || phase === "empty" ? null : total ? (index + (phase === "result" ? 1 : 0.5)) / total : 0}
+          meta={total > 0 && phase !== "done" && <span className="tabular">{fmtNumber(index + 1)} / {fmtNumber(total)}</span>}
+        >
+          {total > 0 && phase !== "done" && turns}
+        </SessionTop>
+      )}
 
       {phase === "empty" && (
-        <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+        <div className="sx-end st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
           <h2 className="st-serif text-4xl font-semibold tracking-tight">{t("study.watch.emptyTitle")}</h2>
           <p className="max-w-sm text-muted-foreground">{t("study.watch.emptyDescription")}</p>
-          <button className="st-sec mt-4" onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
+          <button className={phone ? "st-sec mt-4" : "st-pri"} onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
         </div>
       )}
 
       {phase === "done" && (
-        <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+        <div className="sx-end st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+          {!phone && <><Horizon /><Logo className="sx-mark" /></>}
           <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">{t("study.watch.doneTitle")}</h2>
           <p className="max-w-sm text-muted-foreground">{t("study.watch.doneDescription", { count: total, n: fmtNumber(total) })}</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <div className="sx-end-actions mt-5 flex flex-wrap justify-center gap-3">
             <button className="st-sec !max-w-full !flex-none" onClick={() => load(0)}><RotateCcw className="size-4" />{t("study.watch.watchAgain")}</button>
             <button className="st-pri" onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
           </div>
@@ -423,8 +448,9 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
           <div className="st-sugg st-kbd"><span>{splitSlot(t("study.watch.navHint", { keys: "\0" }), <><kbd>←</kbd> <kbd>→</kbd></>)}</span></div>
         </Slot>
       )}
-      {phase === "loading" && !card && (
-        <EtudeLoadingScreen size={96} className="flex-1 pb-[54px]" />
+      {phase === "loading" && !card && (phone
+        ? <EtudeLoadingScreen size={96} className="flex-1 pb-[54px]" />
+        : <CardSkeleton buttons={2} />
       )}
       {phase === "failed" && (
         <div className="flex flex-1 items-center justify-center">

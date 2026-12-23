@@ -3,23 +3,25 @@
 // course progress back to the collection's SQLite database.
 import { Action } from "@/components/ui/workspace";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type InstalledCourseInfo } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT } from "@/lib/theme";
 import { guardLocalSave } from "@/lib/local-save";
 import { etudeFetch, isLocal } from "@/lib/transport";
-import { usePhone } from "@/lib/phone";
 import { haptic } from "@/lib/haptics";
 import { setPhoneNavDir } from "@/lib/phone-nav";
 import { ActionSheet, PhoneGlassButton } from "@/components/phone-shell";
-import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { download } from "@/components/type-editor/starter";
 import { courseProgressLabel } from "@/components/library-courses";
+import { SessionTop } from "./study/session-top";
+import { CourseSkeleton } from "./study/session-skeleton";
+import "./study-desktop.css";
 
 const COURSE_THEME_VARS = [
   "--background",
@@ -96,8 +98,8 @@ function releaseProgress(id: string, draft: ProgressDraft) {
 }
 
 export function CoursePage({ id }: { id: string }) {
-  const phone = usePhone();
   const { t } = useI18n();
+  const phone = usePhone();
   const [course, setCourse] = useState<InstalledCourseInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState(0);
@@ -348,39 +350,42 @@ export function CoursePage({ id }: { id: string }) {
     }
   };
 
-  if (error) {
-    if (phone) {
-      return (
-        <div className="flex min-h-dvh flex-col bg-background px-5 pt-[calc(0.85rem+env(safe-area-inset-top))] pb-10">
-          <div className="mb-10 flex items-center">
-            <PhoneGlassButton label={t("decks.course.backToLibrary")} data-phone-back="" onClick={() => navigate("/")}>
-              <ChevronLeft className="size-[22px]" />
-            </PhoneGlassButton>
-          </div>
-          <div className="m-glass-card rounded-[24px] p-6 text-center">
-            <h1 className="text-[22px] font-bold tracking-[-0.02em] text-foreground">{t("decks.course.notAvailable")}</h1>
-            <p className="mt-2 text-[14.5px] text-muted-foreground">{error}</p>
-            <button
-              type="button"
-              onClick={() => {
-                haptic("light");
-                navigate("/");
-              }}
-              className="lib-primary mt-6 inline-flex h-12 w-full items-center justify-center rounded-full text-[15.5px] font-semibold"
-            >
-              {t("decks.course.backToLibrary")}
-            </button>
+  if (error && !phone) {
+    return (
+      <div className="sx flex h-full min-h-0 flex-col bg-background">
+        <SessionTop title="" backLabel={t("decks.course.backToLibrary")} onBack={() => navigate("/?library=1")} />
+        <div className="sx-end flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+          <h2>{t("decks.course.notAvailable")}</h2>
+          <p role="alert">{error}</p>
+          <div className="sx-end-actions">
+            <button type="button" className="st-pri" onClick={() => navigate("/?library=1")}>{t("decks.course.backToLibrary")}</button>
           </div>
         </div>
-      );
-    }
+      </div>
+    );
+  }
+  if (error) {
     return (
-      <div className="mx-auto flex max-w-lg flex-col items-start gap-4 px-6 py-16">
-        <h1 className="lib-title text-2xl font-semibold">{t("decks.course.notAvailable")}</h1>
-        <p className="text-sm text-muted-foreground">{error}</p>
-        <Action variant="outline" onClick={() => navigate("/?library=1")}>
-          <ArrowLeft className="mr-1.5 size-4" /> {t("decks.course.backToLibrary")}
-        </Action>
+      <div className="flex min-h-dvh flex-col bg-background px-5 pt-[calc(0.85rem+env(safe-area-inset-top))] pb-10">
+        <div className="mb-10 flex items-center">
+          <PhoneGlassButton label={t("decks.course.backToLibrary")} data-phone-back="" onClick={() => navigate("/")}>
+            <ChevronLeft className="size-[22px]" />
+          </PhoneGlassButton>
+        </div>
+        <div className="m-glass-card rounded-[24px] p-6 text-center">
+          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-foreground">{t("decks.course.notAvailable")}</h1>
+          <p className="mt-2 text-[14.5px] text-muted-foreground">{error}</p>
+          <button
+            type="button"
+            onClick={() => {
+              haptic("light");
+              navigate("/");
+            }}
+            className="lib-primary mt-6 inline-flex h-12 w-full items-center justify-center rounded-full text-[15.5px] font-semibold"
+          >
+            {t("decks.course.backToLibrary")}
+          </button>
+        </div>
       </div>
     );
   }
@@ -388,9 +393,34 @@ export function CoursePage({ id }: { id: string }) {
   const totalLessons = course ? course.progress.totalCount || course.manifest.lessons?.length || 0 : 0;
   const doneLessons = course?.progress.doneCount ?? 0;
   const progressPct = totalLessons > 0 ? Math.min(100, Math.round((doneLessons / totalLessons) * 100)) : 0;
+  const menu = course && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="st-ib"
+          aria-label={t("decks.course.optionsAria")}
+        >
+          <MoreHorizontal className="size-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem disabled={busy} onSelect={() => void resetProgressOrRemoveCourse("reset")}>
+          <RotateCcw className="size-4" /> {t("decks.courses.resetProgress")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void exportPkg()}>
+          <Download className="size-4" /> {t("decks.courses.exportJson")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => setRemoving(true)}>
+          <Trash2 className="size-4" /> {t("decks.course.removeCourse")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-dvh" data-course-page={id}>
+    <div className="sx flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-dvh" data-course-page={id}>
       {phone ? (
         <header className="relative z-10 shrink-0 bg-background/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 px-4 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5">
@@ -454,53 +484,15 @@ export function CoursePage({ id }: { id: string }) {
           </div>
         </header>
       ) : (
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--et-hairline)] bg-[var(--et-glass-bg)] px-3 backdrop-blur-xl">
-          <button
-            type="button"
-            onClick={() => navigate("/?library=1")}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-            <span>{t("decks.common.library")}</span>
-          </button>
-          <span className="text-border" aria-hidden>/</span>
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="truncate text-[14px] font-semibold text-foreground">{course?.manifest.name ?? t("decks.common.loading")}</span>
-            {course?.manifest.subtitle && (
-              <span className="hidden truncate text-[12.5px] text-muted-foreground sm:inline">{course.manifest.subtitle}</span>
-            )}
-          </div>
-          {course && (
-            <span className="hidden shrink-0 text-[12.5px] text-muted-foreground tabular md:inline">
-              {courseProgressLabel(course)}
-            </span>
-          )}
-          {course && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  aria-label={t("decks.course.optionsAria")}
-                >
-                  <MoreHorizontal className="size-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem disabled={busy} onSelect={() => void resetProgressOrRemoveCourse("reset")}>
-                  <RotateCcw className="size-4" /> {t("decks.courses.resetProgress")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void exportPkg()}>
-                  <Download className="size-4" /> {t("decks.courses.exportJson")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => setRemoving(true)}>
-                  <Trash2 className="size-4" /> {t("decks.course.removeCourse")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </header>
+        <SessionTop
+          title={course?.manifest.name ?? t("decks.common.loading")}
+          backLabel={t("decks.course.backToLibrary")}
+          onBack={() => navigate("/?library=1")}
+          progress={!course || totalLessons > 0 ? doneLessons / Math.max(1, totalLessons) : null}
+          meta={course && <span className="tabular">{courseProgressLabel(course)}</span>}
+        >
+          {menu}
+        </SessionTop>
       )}
       <div className="relative min-h-0 flex-1 phone:pb-[env(safe-area-inset-bottom)]">
         {course && (!local || localHtml !== null) ? (
@@ -565,7 +557,7 @@ export function CoursePage({ id }: { id: string }) {
             <div className="m-shimmer mt-2 h-40 w-full rounded-[22px]" />
           </div>
         ) : (
-          <EtudeLoadingScreen size={96} label={t("decks.course.loading")} className="size-full pb-10" />
+          <CourseSkeleton label={t("decks.course.loading")} />
         )}
       </div>
 

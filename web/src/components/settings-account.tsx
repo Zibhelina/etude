@@ -10,7 +10,7 @@ import { fmtDate, fmtNumber, t as translate, translateApiError, useI18n } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Block, Field, Section } from "@/components/settings-ui";
+import { Block, Field, RowsSkeleton, Section } from "@/components/settings-ui";
 import { download } from "@/components/type-editor/starter";
 import { decorateCloudUrl } from "@/lib/traffic";
 import { saveBlobFile } from "@/lib/local-url";
@@ -101,16 +101,12 @@ export function AccountSection() {
   const signedIn = !!st?.signedIn && !!st.me;
   return (
     <Section
+      bare={!st && !loadError}
       id="account"
       title={t("sync.account.title")}
       description={signedIn ? t("sync.account.description") : undefined}
     >
-      {!st && !loadError && (
-        <Block>
-          <Skeleton className="h-4 w-48" />
-          <Skeleton className="h-10 w-full sm:max-w-md" />
-        </Block>
-      )}
+      {!st && !loadError && <RowsSkeleton />}
       {loadError && !st && (
         <Block>
           <Notice>{t("sync.account.error.readFailed", { error: loadError })}</Notice>
@@ -489,7 +485,7 @@ function Passkeys({ rpId, guarded }: { rpId?: string; guarded: Guarded }) {
       {list === null ? <Skeleton className="h-8 w-full" /> : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("sync.account.passkeys.empty")}</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="settings-list">
           {list.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm">
               <KeyRound className="size-4 shrink-0 text-muted-foreground" />
@@ -520,7 +516,7 @@ function Devices({ guarded, onSelfRevoked }: { guarded: Guarded; onSelfRevoked()
   return (
     <Block title={t("sync.account.devices.title")} description={t("sync.account.devices.description")}>
       {list === null ? <Skeleton className="h-8 w-full" /> : (
-        <ul className="divide-y rounded-lg border" data-devices>
+        <ul className="settings-list" data-devices>
           {list.map((d) => {
             const Icon = /iphone|android|phone/i.test(d.name) ? Smartphone : Laptop;
             return (

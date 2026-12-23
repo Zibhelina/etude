@@ -454,7 +454,7 @@ export function AskSettings({ saved, hermes }: { saved: SettingsResponse; hermes
             <NewAgentCard models={models} hermes={effectiveHermes} remoteConnected={remoteConnected} onDone={() => setAdding(false)} />
           ) : (
             <div>
-              <Button size="sm" variant="outline" className="phone:h-10 h-9 gap-1.5 rounded-lg" onClick={() => setAdding(true)} data-agent-new>
+              <Button size="sm" variant="outline" className="phone:h-10 h-9 gap-1.5 rounded-full" onClick={() => setAdding(true)} data-agent-new>
                 <Plus className="size-3.5" />
                 {t("settings.agents.newButton")}
               </Button>
@@ -498,17 +498,17 @@ function AgentCard({ p, isDefault, models, hermes, remoteConnected }: { p: Profi
     <div data-agent-card={p.id} className="@container/agent">
       <Card className="flex flex-col">
         <CardHeader p={p} isDefault={isDefault} minimi={minimi} />
-        <div className="flex flex-col gap-5 border-t border-border/70 px-4 py-4 sm:px-5">
+        <div className="flex flex-col gap-5 border-t border-[var(--et-hairline)] px-4 py-4 sm:px-5">
           <BrainEditor profile={p} name={p.name} pick={pick} onPick={setBrain} onSeg={setShown} models={models} hermes={hermes} remoteConnected={remoteConnected} unavailable={external && !p.available ? { setupHere } : undefined} />
           <PersonalityField p={p} seg={shown ?? segOf(pick, models, isNativeApp() && !remoteConnected)} pick={pick} />
           <TutorField p={p} />
         </div>
-        <div className="border-t border-border/70">
+        <div className="border-t border-[var(--et-hairline)]">
           <button
             type="button"
             aria-expanded={lookOpen}
             onClick={() => setLookOpen((o) => !o)}
-            className="flex w-full items-center gap-2 rounded-b-[14px] px-4 py-3 text-left text-[13.5px] outline-ring transition-colors hover:bg-accent/40 focus-visible:outline-2 sm:px-5"
+            className="flex w-full items-center gap-2 rounded-b-[16px] px-4 py-3 text-left text-[13.5px] outline-ring transition-colors hover:bg-accent/40 focus-visible:outline-2 sm:px-5"
             data-agent-look-toggle
           >
             <span className="font-medium text-foreground">{t("settings.agents.look.toggleTitle")}</span>
@@ -696,7 +696,7 @@ function BrainEditor({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground" data-agent-elsewhere>
             <span>{t("settings.agents.brain.runsElsewhere")}</span>
             {!hideDesktopBrains && unavailable?.setupHere && (
-              <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={unavailable.setupHere}>
+              <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={unavailable.setupHere}>
                 {t("settings.agents.brain.setupHere")}
               </Button>
             )}
@@ -823,7 +823,7 @@ function HarnessBrain({
 
   return (
     <div className="flex flex-col gap-2.5" data-agent-harnesses>
-      <div className="divide-y divide-border/60 rounded-lg border border-border/70 bg-background/40">
+      <div className="divide-y divide-[var(--et-hairline)] rounded-[12px] bg-foreground/[0.04]">
         {HARNESS_LIST.map((h) => {
           const id = h.id as HarnessPresetId;
           const on = isEnabled(id, h.label);
@@ -1020,7 +1020,7 @@ function ModelBrain({
           onPick={(ref) => onPick({ kind: "model", model: ref, effort })}
           placeholder={t("settings.agents.brain.pickModel")}
           side="bottom"
-          className="phone:h-10 h-9 w-full max-w-none justify-between rounded-md border border-input px-3 text-[13.5px]"
+          className="phone:h-10 h-9 w-full max-w-none justify-between rounded-full border border-input px-3.5 text-[13.5px]"
         />
         {firstError && <p className="text-xs text-destructive">{firstError}</p>}
       </Field>
@@ -1200,7 +1200,7 @@ function NewAgentCard({ models, hermes, remoteConnected, onDone }: { models: Mod
             data-agent-new-name
           />
         </div>
-        <div className="flex flex-col gap-5 border-t border-border/70 px-4 py-4 sm:px-5">
+        <div className="flex flex-col gap-5 border-t border-[var(--et-hairline)] px-4 py-4 sm:px-5">
           <BrainEditor
             name={name}
             pick={pick}
@@ -1243,7 +1243,7 @@ function NewAgentCard({ models, hermes, remoteConnected, onDone }: { models: Mod
             />
           </div>
         </div>
-        <div className="flex justify-end gap-2 border-t border-border/70 px-4 py-3 sm:px-5">
+        <div className="flex justify-end gap-2 border-t border-[var(--et-hairline)] px-4 py-3 sm:px-5">
           <Button variant="ghost" disabled={busy} onClick={onDone}>
             {t("settings.common.cancel")}
           </Button>
@@ -1366,7 +1366,7 @@ function LookEditor({ p }: { p: ProfileView }) {
             <div className="flex items-center gap-3">
               <AgentAvatar profile={p} size={64} />
               <div className="flex flex-col items-start gap-1">
-                <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg" disabled={busy} onClick={() => avatarInput.current?.click()} data-agent-avatar-upload>
+                <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full" disabled={busy} onClick={() => avatarInput.current?.click()} data-agent-avatar-upload>
                   <Upload className="size-3.5" />
                   {t("settings.agents.look.upload")}
                 </Button>
@@ -1391,7 +1391,7 @@ function LookEditor({ p }: { p: ProfileView }) {
                 ) : null}
               </div>
               <div className="flex flex-col items-start gap-1">
-                <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg" disabled={busy} onClick={() => bodyInput.current?.click()} data-agent-body-upload>
+                <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full" disabled={busy} onClick={() => bodyInput.current?.click()} data-agent-body-upload>
                   <Upload className="size-3.5" />
                   PNG
                 </Button>
@@ -1412,7 +1412,7 @@ function LookEditor({ p }: { p: ProfileView }) {
                 {p.banner ? <EtudeImg src={mediaUrl(p.banner)} alt="" className="size-full object-cover" /> : null}
               </div>
               <div className="flex flex-col items-start gap-1">
-                <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg" disabled={busy} onClick={() => bannerInput.current?.click()} data-agent-banner-upload>
+                <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full" disabled={busy} onClick={() => bannerInput.current?.click()} data-agent-banner-upload>
                   <Upload className="size-3.5" />
                   {t("settings.agents.look.upload")}
                 </Button>
@@ -1570,7 +1570,7 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
             ))}
           </ul>
           <div className="flex gap-1">
-            <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg" disabled={busy || !!uploading} onClick={() => all.current?.click()} data-agent-clips-all>
+            <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full" disabled={busy || !!uploading} onClick={() => all.current?.click()} data-agent-clips-all>
               {uploading === "all" ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
               {t("settings.agents.look.chooseAll")}
             </Button>
@@ -1759,7 +1759,7 @@ function ApiProvidersBlock({ saved, onChanged }: { saved: SettingsResponse; onCh
             })
       }
     >
-      <div className="divide-y divide-border/60 rounded-lg border border-border/70 bg-background/40">
+      <div className="divide-y divide-[var(--et-hairline)] rounded-[12px] bg-foreground/[0.04]">
         {API_PROVIDER_ROWS.map((row) => {
           const isSet = !!status[row.env];
           const expanded = openId === row.id;

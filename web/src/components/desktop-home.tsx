@@ -27,6 +27,8 @@ import { onWindowWake } from "@/lib/focus-wake";
 import { STATUS_EVENT, type SyncSeen } from "@/lib/sync";
 import { DATA_EVENT } from "@/lib/agent";
 import "./home-entry.css";
+import "./desktop-home.css";
+import { DesktopCanvas } from "./desktop-canvas";
 import { toast } from "sonner";
 import { api, type DeckNode, type ItemReceipt } from "@/lib/api";
 import {
@@ -86,34 +88,14 @@ function isTypingTarget(t: EventTarget | null): boolean {
     !!el &&
     (el.isContentEditable ||
       /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) ||
-      !!el.closest?.("[contenteditable=true], .cm-editor, iframe, .excalidraw"))
+      !!el.closest?.("[role=textbox], [contenteditable=true], .cm-editor, iframe, .excalidraw"))
   );
-}
-
-/** Observes whether the desktop sidebar is collapsed to rail or hidden, so Home never shows a duplicate Search box. */
-function useSidebarCollapsed(): boolean {
-  const read = () => {
-    const el = document.querySelector<HTMLElement>("[data-shell-sidebar]");
-    if (!el) return false;
-    return el.hasAttribute("data-collapsed") || el.hasAttribute("data-none");
-  };
-  const [collapsed, setCollapsed] = useState<boolean>(() => (typeof document === "undefined" ? false : read()));
-  useEffect(() => {
-    const el = document.querySelector<HTMLElement>("[data-shell-sidebar]");
-    if (!el) return;
-    setCollapsed(read());
-    const obs = new MutationObserver(() => setCollapsed(read()));
-    obs.observe(el, { attributes: true, attributeFilter: ["data-collapsed", "data-none"] });
-    return () => obs.disconnect();
-  }, []);
-  return collapsed;
 }
 
 export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEntry?(entry: boolean): void }) {
   const { t, fmtDate, fmtNumber } = useI18n();
   const native = isNativeApp();
   const phone = usePhone();
-  const sidebarCollapsed = useSidebarCollapsed();
 
   const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -348,7 +330,9 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
       const k = e.key.toLowerCase();
       if (k === "r") {
         e.preventDefault();
-        triggerPrimaryAction();
+        const study = home.querySelector<HTMLButtonElement>("[data-study-primary]");
+        if (study) study.click();
+        else triggerPrimaryAction();
       } else if (k === "n") {
         e.preventDefault();
         void createQuickNote();
@@ -361,10 +345,10 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [native, active, summary, triggerPrimaryAction, createQuickNote, openQuickCard]);
 
-  if (loading && !summary) return <HomeLoadingSkeleton />;
+  if (loading && !summary) return <HomeLoadingSkeleton phone={phone} />;
   if (error && !summary) {
     return (
-      <HomeErrorBlock
+      <HomeErrorBlock phone={phone}
         onRetry={() => {
           setLoading(true);
           void load();
@@ -442,7 +426,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
     : lead === "archive" ? t("home.entry.archive")
     : lead === "course" ? t("home.entry.course")
     : lead === "watch" ? t("decks.common.watch")
-    : returning ? t("home.returning.cta")
+    : returning ? (phone ? t("home.returning.cta") : t("home.desktop.warmUp") + " · " + fmtNumber(15))
     : quiet ? t(studyDeck ? "notes.editor.cards.openDeck" : "decks.common.decks")
     : caughtUp ? t("home.caughtUp.practiceAhead") : t(today.done ? "home.hero.continueCta" : "home.hero.startCta");
   const deckCount = returning ? today.warmupDeckCount : decks.length + (studying ? today.extraDueDecksCount : 0);
@@ -464,7 +448,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
 
   const market = (
     <HomeSection title={t("home.market.title")} link={t("home.market.seeAll")} onOpen={openMarket}>
-      <HomeCoverShelf compact decks={summary.discovery.freeMarketDecks}
+      <HomeCoverShelf decks={summary.discovery.freeMarketDecks}
         onSelect={(deck) => navigate(deck.installed && deck.deckName ? `/deck?name=${enc(deck.deckName)}`
           : `/market?kind=deck&filter=free&entry=deck/${enc(deck.slug)}`)} />
     </HomeSection>
@@ -513,8 +497,77 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
       </div>
     </div>
   );
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Action variant="ghost" icon className="home-tool" aria-label={t("home.header.optionsAria")}>
+          <MoreHorizontal size={19} />
+        </Action>
+      </DropdownMenuTrigger>
+      <CompactMenu align="end">
+        {destinations.map(({ icon, label, name, href }) => (
+          <CommandItem key={href} icon={icon} detail={name} onSelect={() => navigate(href)} title={name}>{label}</CommandItem>
+        ))}
+        {destinations.length > 0 && <DropdownMenuSeparator />}
+        {showSuggestionsToggle && (
+          <CommandItem icon={<Lightbulb />} onSelect={toggleDiscovery}>
+            {discoveryExpanded ? t("home.footer.hideSuggestions") : t("home.footer.showSuggestions")}
+          </CommandItem>
+        )}
+        <CommandItem icon={<Store />} onSelect={openMarket}>{t("home.footer.exploreFreeMarket")}</CommandItem>
+        <DropdownMenuSeparator />
+        <CommandItem icon={<Settings2 />} onSelect={() => navigate("/settings#appearance")}>
+          {t("home.menu.defaultStartScreen")}
+        </CommandItem>
+      </CompactMenu>
+    </DropdownMenu>
+  );
+  const launch = returning ? (
+    <div className="home-split">
+      {primaryAction}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="home-disclose" aria-label={t("home.returning.options")}>
+            <ChevronDown size={17} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => navigate("/study")}>
+            <Play size={15} />{t("home.returning.reviewAll")}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setSpreadOpen(true)}>
+            <SlidersHorizontal size={16} />{t("home.returning.spreadAction")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void openTriage()}>
+            <ListFilter size={16} />{t("home.returning.triageAction")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  ) : primaryAction;
+  const suggestions = showSuggestionsToggle && discoveryExpanded && (
+    <div className="home-grid">
+      {market}
+      {showPillars && (
+        <HomeSection title={t("home.discovery.alsoInEtude")} link={t("home.discovery.hide")} onOpen={toggleDiscovery}>
+          <HomePathList rows={pillarRows} />
+        </HomeSection>
+      )}
+    </div>
+  );
+  const notices = <>
+    {refreshError}
+    {dialog}
+    {receipt.length > 0 && today.done <= receiptDoneBaseline.current && (
+      <BatchReceipt saved={receipt} onAddMore={openQuickCard} onReviewed={() => setReceipt([])} />
+    )}
+  </>;
   return (
     <div ref={root} className="home-root" data-home-state={st} data-home-lead={lead}>
+      {!phone ? <DesktopCanvas summary={summary} decks={decks} primary={launch} menu={menu}
+        notices={notices} suggestions={suggestions} onPrimary={triggerPrimaryAction} onDeck={openDeck}
+        onNote={openNote} onCreate={createQuickNote} onAdd={() => openQuickCard()} /> :
       <div className="home-col">
         <header className="home-head">
           <div className="home-day">
@@ -524,7 +577,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
             </button>
           </div>
           <div className="home-tools">
-            {(sidebarCollapsed || phone) && !native && (
+            {!native && (
               <Action variant="ghost" className="home-tool home-search" onClick={() => openDeckFinder()}
                 aria-label={t("home.header.search")} title={t("home.header.search")}>
                 <Search size={17} /><span>{t("home.header.search")}</span>
@@ -534,37 +587,11 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
               aria-label={t("home.notesOnly.newNote")} title={t("home.notesOnly.newNote")} aria-keyshortcuts={native ? undefined : "N"}>
               <FilePlus2 size={17} /><span>{t("home.actions.note")}</span>
             </Action>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Action variant="ghost" icon className="home-tool" aria-label={t("home.header.optionsAria")}>
-                  <MoreHorizontal size={19} />
-                </Action>
-              </DropdownMenuTrigger>
-              <CompactMenu align="end">
-                {destinations.map(({ icon, label, name, href }) => (
-                  <CommandItem key={href} icon={icon} detail={name} onSelect={() => navigate(href)} title={name}>{label}</CommandItem>
-                ))}
-                {destinations.length > 0 && <DropdownMenuSeparator />}
-                {showSuggestionsToggle && (
-                  <CommandItem icon={<Lightbulb />} onSelect={toggleDiscovery}>
-                    {discoveryExpanded ? t("home.footer.hideSuggestions") : t("home.footer.showSuggestions")}
-                  </CommandItem>
-                )}
-                <CommandItem icon={<Store />} onSelect={openMarket}>{t("home.footer.exploreFreeMarket")}</CommandItem>
-                <DropdownMenuSeparator />
-                <CommandItem icon={<Settings2 />} onSelect={() => navigate("/settings#appearance")}>
-                  {t("home.menu.defaultStartScreen")}
-                </CommandItem>
-              </CompactMenu>
-            </DropdownMenu>
+            {menu}
           </div>
         </header>
 
-        {refreshError}
-        {dialog}
-        {receipt.length > 0 && today.done <= receiptDoneBaseline.current && (
-          <BatchReceipt saved={receipt} onAddMore={openQuickCard} onReviewed={() => setReceipt([])} />
-        )}
+        {notices}
         <div className="home-desk">
           <div className="home-focus" data-studying={studying}>
             {lead === "study" && decks.length > 0 && (
@@ -619,26 +646,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
               <button type="button" className="home-tool home-deck-name" onClick={() => navigate(`/deck?name=${enc(studyDeck)}`)}>{studyDeck}</button>
             )}
             <div className="home-launch">
-              {returning ? (
-                <div className="home-split">
-                  {primaryAction}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className="home-disclose" aria-label={t("home.returning.options")}>
-                        <ChevronDown size={17} />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => setSpreadOpen(true)}>
-                        <SlidersHorizontal size={16} />{t("home.returning.spreadAction")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => void openTriage()}>
-                        <ListFilter size={16} />{t("home.returning.triageAction")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              ) : primaryAction}
+              {launch}
               {showProgress && <HomeProgress done={today.done} due={progressDue} />}
               <button type="button" className="home-tool home-add" onClick={() => openQuickCard()} aria-keyshortcuts={native ? undefined : "C"}>
                 <Plus size={16} />{t(lead === "study" ? "decks.detail.addCards" : "wave1.makeCard")}
@@ -663,18 +671,9 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
           <HomeCalendar summary={summary} />
         </div>
 
-        {showSuggestionsToggle && discoveryExpanded && (
-          <div className="home-grid">
-            {showPillars && (
-              <HomeSection title={t("home.discovery.alsoInEtude")} link={t("home.discovery.hide")} onOpen={toggleDiscovery}>
-                <HomePathList rows={pillarRows} />
-              </HomeSection>
-            )}
-            {market}
-          </div>
-        )}
+        {suggestions}
         {shelf}
-      </div>
+      </div>}
 
       {/* Spread Backlog Confirmation Dialog */}
       <Dialog open={spreadOpen} onOpenChange={setSpreadOpen}>

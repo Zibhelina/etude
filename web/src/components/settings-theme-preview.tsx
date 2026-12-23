@@ -74,6 +74,23 @@ export function ThemeMiniature({ theme, className }: { theme: Theme; className?:
   );
 }
 
+/** The gallery's small plate: rail, heading and one card. Two themes (System) share it side by side. */
+export function ThemePlate({ themes }: { themes: Theme[] }) {
+  return (
+    <div className="settings-plate" aria-hidden="true">
+      {themes.map((theme) => (
+        <div key={theme.scheme} style={themeStyle(theme)}>
+          <div className="settings-plate-rail"><i /><i /><i /></div>
+          <div className="settings-plate-body">
+            <i />
+            <div className="settings-plate-card"><i /><i /><i /></div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The theme's accent and status colors, each ringed so it reads on any surface. */
 export function ThemeSwatches({ theme, className }: { theme: Theme; className?: string }) {
   const keys = ["--highlight", "--again", "--hard", "--good", "--easy"];

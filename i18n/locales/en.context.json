@@ -27323,7 +27323,7 @@
     "kind": "label"
   },
   "settings.data.backup.description": {
-    "description": "Backup summary for Etude on the web and in the mobile app. State what is included, that API keys are excluded and where it can be restored.",
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
     "kind": "label"
   },
   "settings.data.backup.download": {
@@ -27346,7 +27346,7 @@
     "kind": "label"
   },
   "settings.data.backup.restoreDescription": {
-    "description": "Irreversible restore on the web and in the mobile app. Only the local collection is replaced. Mention saving a backup first and setting up Sync again.",
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
     "kind": "label"
   },
   "settings.data.backup.restoreTitle": {
@@ -27369,7 +27369,7 @@
     "kind": "label"
   },
   "settings.data.descriptionServerless": {
-    "description": "Web and mobile storage warning. Clearing local Etude data deletes the collection.",
+    "description": "Settings interface: settings.data.descriptionServerless.",
     "kind": "label"
   },
   "settings.data.export.button": {
@@ -28673,7 +28673,7 @@
     }
   },
   "settings.page.introDataBrowser": {
-    "description": "Short introduction to Data settings, shared by the web and mobile apps.",
+    "description": "Introductory paragraph for the Data settings section.",
     "kind": "sentence"
   },
   "settings.page.introDataLocal": {
@@ -37056,5 +37056,109 @@
   "winter.greeting.unwrap": {
     "description": "Open the sealed gift pack and reveal the covers.",
     "kind": "button"
+  },
+  "home.returning.reviewAll": {
+    "description": "Action in the returning warm-up dropdown menu to review all due cards across decks without the 15-card warm-up limit.",
+    "kind": "button"
+  },
+  "home.calendar.freeWindow": {
+    "description": "Desktop Home · Time available for study before the next appointment",
+    "kind": "label",
+    "vars": {
+      "duration": "Localized duration of the free interval"
+    }
+  },
+  "home.calendar.nothing": {
+    "description": "Desktop Home · No appointments or tasks for the selected date",
+    "kind": "label"
+  },
+  "home.calendar.jump": {
+    "description": "Desktop Home · Jump to the next day with an appointment or task",
+    "kind": "button"
+  },
+  "home.desktop.deckFirst": {
+    "description": "Desktop Home · Layout preset with flashcards at the top",
+    "kind": "button"
+  },
+  "home.desktop.notesFirst": {
+    "description": "Desktop Home · Layout preset with the notebook at the top",
+    "kind": "button"
+  },
+  "home.desktop.agendaFirst": {
+    "description": "Desktop Home · Layout preset with the calendar at the top",
+    "kind": "button"
+  },
+  "home.desktop.addSection": {
+    "description": "Desktop Home · Show the menu for choosing visible sections",
+    "kind": "button"
+  },
+  "home.desktop.clear": {
+    "description": "Desktop Home · Empty state when the user has hidden every section",
+    "kind": "heading"
+  },
+  "home.desktop.customize": {
+    "description": "Desktop Home · Open the layout editor from the empty state",
+    "kind": "button"
+  },
+  "home.desktop.full": {
+    "description": "Desktop Home · Make the section span both columns",
+    "kind": "button"
+  },
+  "home.desktop.half": {
+    "description": "Desktop Home · Make the section span one column",
+    "kind": "button"
+  },
+  "home.desktop.activity": {
+    "description": "Desktop Home · Study history heatmap section",
+    "kind": "heading"
+  },
+  "home.desktop.covers": {
+    "description": "Desktop Home · Display flashcard decks as artwork covers",
+    "kind": "menu"
+  },
+  "home.desktop.summary": {
+    "description": "Desktop Home · Display aggregate study counts",
+    "kind": "menu"
+  },
+  "home.desktop.both": {
+    "description": "Desktop Home · Show pinned notes above a list of recent files",
+    "kind": "menu"
+  },
+  "home.desktop.ring": {
+    "description": "Desktop Home · Show the circular daily schedule and progress",
+    "kind": "menu"
+  },
+  "home.desktop.schedule": {
+    "description": "Desktop Home · Show only the list of scheduled items",
+    "kind": "menu"
+  },
+  "home.desktop.studyAll": {
+    "description": "Desktop Home · Start studying all due cards across decks",
+    "kind": "button"
+  },
+  "home.desktop.warmUp": {
+    "description": "Desktop Home · Start a short study session after a break",
+    "kind": "button"
+  },
+  "home.desktop.noNotes": {
+    "description": "Desktop Home · Empty state for the notebook section",
+    "kind": "heading"
+  },
+  "home.desktop.blocks": {
+    "description": "Desktop Home · Completion of scheduled blocks today",
+    "kind": "status",
+    "vars": {
+      "count": "Total blocks for plural selection",
+      "done": "Formatted count of completed blocks",
+      "total": "Formatted count of all blocks"
+    }
+  },
+  "home.desktop.orStudyAll": {
+    "description": "Desktop Home · Alternative to studying the selected deck",
+    "kind": "button",
+    "vars": {
+      "count": "Due card count for plural selection",
+      "n": "Formatted count of all cards due"
+    }
   }
 }

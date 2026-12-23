@@ -9060,5 +9060,34 @@
   "winter.greeting.success": "Dein Stapel trägt jetzt den Winterlook!",
   "winter.greeting.title": "Frohe Weihnachten",
   "winter.greeting.unlockedBadge": "8 animierte Cover freigeschaltet",
-  "winter.greeting.unwrap": "Auspacken"
+  "winter.greeting.unwrap": "Auspacken",
+  "home.returning.reviewAll": "Alle wiederholen",
+  "home.calendar.freeWindow": "{duration} frei",
+  "home.calendar.nothing": "Keine Termine",
+  "home.calendar.jump": "Nächster Tag mit Terminen",
+  "home.desktop.deckFirst": "Lernkarten zuerst",
+  "home.desktop.notesFirst": "Notizen zuerst",
+  "home.desktop.agendaFirst": "Kalender zuerst",
+  "home.desktop.addSection": "Abschnitt hinzufügen",
+  "home.desktop.clear": "Deine Startseite ist leer",
+  "home.desktop.customize": "Startseite anpassen",
+  "home.desktop.full": "Voll",
+  "home.desktop.half": "Halb",
+  "home.desktop.activity": "Lernaktivität",
+  "home.desktop.covers": "Cover",
+  "home.desktop.summary": "Übersicht",
+  "home.desktop.both": "Angeheftet + Dateien",
+  "home.desktop.ring": "Tagesuhr",
+  "home.desktop.schedule": "Zeitplan",
+  "home.desktop.studyAll": "Alle lernen",
+  "home.desktop.warmUp": "Aufwärmen",
+  "home.desktop.noNotes": "Noch keine Notizen",
+  "home.desktop.blocks": {
+    "one": "{done} von {total} Block erledigt",
+    "other": "{done} von {total} Blöcken erledigt"
+  },
+  "home.desktop.orStudyAll": {
+    "one": "oder {n} fällige Karte lernen",
+    "other": "oder alle {n} fälligen Karten lernen"
+  }
 }

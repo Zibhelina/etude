@@ -35,6 +35,7 @@ for (const width of [1280, 820, 390]) {
   const page = await browser.newPage({ locale: "en-US", viewport: { width, height: 850 }, hasTouch: touch, isMobile: width === 390 });
   const errors: string[] = [];
   page.on("pageerror", (err: Error) => errors.push(err.message));
+  await page.addInitScript(() => { if (window === window.top) localStorage.setItem("etude.winter.greetingSeen2026", "1"); });
   page.setDefaultTimeout(6000);
   await page.route("**/api/update**", (route: { fulfill(options: { status: number }): Promise<void> }) => route.fulfill({ status: 204 }));
   const checkWidth = async () => {
@@ -138,6 +139,8 @@ for (const width of [1280, 820, 390]) {
     }
     if (width > 390) {
       await page.goto(`${base}/start`);
+      await page.locator('[data-section="agenda"] .dh-vpick').click();
+      await page.getByRole("menuitemcheckbox", { name: "Month" }).click();
       const selected = page.locator('.home-calendar [data-selected="true"]');
       await selected.waitFor();
       const [side, height, hitWidth] = await selected.evaluate((el: HTMLElement) => {

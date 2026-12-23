@@ -1,8 +1,8 @@
-import { Action, PageTitle } from "@/components/ui/workspace";
+import { PageTitle, SearchField } from "@/components/ui/workspace";
 import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, Eye } from "lucide-react";
+import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronRight, Eye, FastForward, FolderInput, GripVertical, LayoutGrid, List, Pencil, Play, Plus, SlidersHorizontal, Smile, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { relative, type DeckNode } from "@/lib/api";
+import { relative, type DeckNode, type LibraryStats, type Stats } from "@/lib/api";
 import { safeJsonParse } from "@/lib/http";
 import { CoursesSection } from "@/components/library-courses";
 import { navigate } from "@/lib/router";
@@ -14,15 +14,16 @@ import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from 
 import { usePhone } from "@/lib/phone";
 import { LazyPhoneDecks as PhoneDecks } from "@/lib/lazy-pages";
 import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
-import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
-import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
+import { ChangeIconDialog, DeckIcon } from "@/components/deck-icon";
+import { StreakCelebration, useMilestone } from "@/components/library-session";
 import { ArchivePage } from "@/pages/archive";
-import { FINDER_KEY, openDeckFinder } from "@/lib/shell-events";
-import { DeckCounts, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
+import { DeckArt, DeckTally, EmptyDecks, NewDeckDialog, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { useI18n } from "@/lib/i18n";
 import { useDeckWindow, WindowedDeck } from "./decks-window";
-import { FlashcardsSubpageStrip } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav } from "@/components/flashcards-subpages";
 import { studyRemainingCounts } from "@/lib/study-counts";
+import { useDeckCoverShape } from "@/lib/deck-cover-shape";
+import "./decks-ui.css";
 
 export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 
@@ -31,7 +32,29 @@ type Drop = { kind: "line" | "into"; parent: string; index: number | undefined; 
 
 const enc = encodeURIComponent;
 const work = (d: DeckNode) => studyRemainingCounts(d).total;
-const ROW_INDENT = 20;
+const ROW_INDENT = 26;
+const VIEW_KEY = "etude.decksView";
+
+type View = "covers" | "list";
+type Filter = "all" | "due" | "mastered";
+
+/** Every card has been met and nothing is waiting. */
+const mastered = (d: DeckNode) => d.mode !== "watch" && d.cards > 0 && !d.unseen && !work(d);
+
+function studyPath(d: DeckNode) {
+  if (d.mode === "watch") return `/watch?deck=${enc(d.name)}`;
+  if (d.home && d.home !== "queue") return `/home?deck=${enc(d.name)}`;
+  return `/study?deck=${enc(d.name)}${work(d) ? "" : "&ahead=1"}`;
+}
+
+/** Minutes for `cards`, from recent days of mostly rated answers; 12 s a card before there's enough history. */
+function minutesFor(cards: number, stats: LibraryStats | Stats | null) {
+  const days = (stats?.days ?? []).filter((x) => x.reviews > 0 && x.runs <= x.reviews * 0.1);
+  const n = days.reduce((a, x) => a + x.reviews + x.runs, 0);
+  const ms = days.reduce((a, x) => a + x.ms, 0);
+  const seconds = n >= 15 && ms > 0 ? Math.min(45, Math.max(4, ms / n / 1000)) : 12;
+  return Math.max(1, Math.round((cards * seconds) / 60));
+}
 
 function rich(template: string, node: React.ReactNode) {
   const i = template.indexOf("\0");
@@ -51,6 +74,7 @@ export function DecksPage({ archived = false }: { archived?: boolean }) {
 
 function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   const { t, fmtNumber } = useI18n();
+  const [coverShape, setCoverShape] = useDeckCoverShape();
   const { decks, courses, stats, reload, afterSave } = useLibrary();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
@@ -65,6 +89,14 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   const deckActions = useDeckActions(reload);
   const pickImport = useImportPicker(reload);
   const { composer, start } = useDeckComposer(afterSave);
+  const [view, setViewState] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === "covers" ? "covers" : "list"));
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const setView = (v: View) => {
+    setViewState(v);
+    localStorage.setItem(VIEW_KEY, v);
+  };
 
   const toggle = (name: string) => {
     const next = new Set(collapsed);
@@ -79,28 +111,41 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
     return decks.map((d) => ({ ...d, displayDepth: ancestorsOf(d.name).filter((n) => names.has(n)).length }));
   }, [decks]);
 
-  const visible = useMemo(() => {
+  // Filters judge the top-level deck and keep its tree whole; a search keeps each match and the decks above it.
+  const kept = useMemo(() => {
+    if (filter === "all" && !q) return withDepth;
     const names = new Set(withDepth.map((d) => d.name));
+    const roots = new Set(withDepth.filter((d) => d.displayDepth === 0 && (filter === "all" || (filter === "due" ? d.mode !== "watch" && work(d) > 0 : mastered(d)))).map((d) => d.name));
+    const inRoots = withDepth.filter((d) => roots.has(ancestorsOf(d.name).find((n) => names.has(n)) ?? d.name));
+    if (!q) return inRoots;
+    const hits = new Set(inRoots.filter((d) => leafOf(d.name).toLowerCase().includes(q)).flatMap((d) => [...ancestorsOf(d.name), d.name]));
+    return inRoots.filter((d) => hits.has(d.name));
+  }, [withDepth, filter, q]);
+
+  const visible = useMemo(() => {
+    const names = new Set(kept.map((d) => d.name));
     const kids = new Map<string, number>();
-    for (const d of withDepth) {
+    for (const d of kept) {
       const parent = ancestorsOf(d.name).findLast((n) => names.has(n));
       if (parent) kids.set(parent, (kids.get(parent) ?? 0) + 1);
     }
-    return withDepth
-      .filter((d) => !ancestorsOf(d.name).some((n) => names.has(n) && collapsed.has(n)))
+    return kept
+      .filter((d) => q || !ancestorsOf(d.name).some((n) => names.has(n) && collapsed.has(n)))
       .map((d) => ({ ...d, kids: kids.get(d.name) ?? 0, hasChildren: (kids.get(d.name) ?? 0) > 0 }));
-  }, [withDepth, collapsed]);
+  }, [kept, collapsed, q]);
 
   // Reserve only the space needed for each mark and its widest visible count.
   const countTracks = useMemo(() => (["new", "learning", "review"] as const).map((key) => {
     const max = visible.reduce((n, d) => d.mode === "watch" ? n : Math.max(n, studyRemainingCounts(d)[key]), 0);
-    return `calc(0.75rem + ${fmtNumber(max).length}ch)`;
+    return `max(46px, calc(24px + ${fmtNumber(max).length}ch))`;
   }).join(" "), [visible, fmtNumber]);
 
   const top = withDepth.filter((d) => d.displayDepth === 0);
+  const shownTop = kept.filter((d) => d.displayDepth === 0);
   const due = top.filter((d) => d.mode !== "watch").reduce((a, d) => a + work(d), 0);
   const totalCards = top.reduce((a, d) => a + d.cards, 0);
   const allDone = !!decks && decks.length > 0 && due === 0 && totalCards > 0;
+  const shownCards = shownTop.reduce((a, d) => a + d.cards, 0);
   const milestone = useMilestone(stats, allDone);
 
   // ------------------------------------------------------------ moving
@@ -373,9 +418,6 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   // Pointer and rect positions come zoomed; the drop line and the dragged label are placed in unzoomed CSS px.
   const zoomOf = () => (listRef.current ? cssZoom(listRef.current) : 1);
 
-  // Top-level decks have a badge (their icon, or the count rings) unless set to None, so subdecks indent past it.
-  const anyIcon = top.some((d) => d.icon !== "none");
-  const indentStep = anyIcon ? ROW_INDENT : 18;
   // No deck has subdecks: no chevron column, so names start at the page margin.
   const anyKids = visible.some((d) => d.hasChildren);
 
@@ -391,82 +433,109 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
     ...(d.depth > 0 && !clashes(all, d.name, "") ? [{ icon: <ArrowUpToLine />, label: t("decks.common.makeOwnDeck"), onSelect: () => place(d.name, "", childrenOf(all, "").indexOf(d.name.split("::")[0]) + 1) }] : []),
   ];
 
+  const contextMenu = (name: string) => {
+    const deck = kept.find((d) => d.name === name);
+    return deck && { name, onArchive: () => deckActions.archive(name, true), onDelete: () => deckActions.requestDelete(name), extra: menuFor(deck) };
+  };
+  const hasDecks = !!decks?.length;
+
   return (
-    <Page className="ui-page flex max-w-[52rem] @container flex-col min-h-[calc(100dvh-3rem)]">
-      <LibraryHeader onImport={reload} onNew={() => setCreating(true)} hasDecks={!!decks?.length} />
-      <FlashcardsSubpageStrip />
+    <Page className="dk-page dk-canvas is-library flex min-h-[calc(100dvh-3rem)] flex-col">
+      <header className="dk-head">
+        <div className="dk-head-row">
+          <PageTitle>{t("decks.common.decks")}</PageTitle>
+          {!decks && <div className="dk-actions" aria-hidden>{[220, 94, 117].map((w) => <span key={w} className="et-shimmer dk-bone is-pill" style={{ width: w, height: 36 }} />)}</div>}
+          {hasDecks && (
+            <div className="dk-actions">
+              <SearchField
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); setQuery(""); } }}
+                placeholder={findLabel(t)}
+                aria-label={findLabel(t)}
+                clear={query ? { label: t("decks.detail.clearSearch"), run: () => setQuery("") } : undefined}
+              />
+              <button type="button" className="dk-btn" onClick={pickImport}><Upload size={15} />{t("decks.common.import")}</button>
+              <button type="button" className="dk-btn is-primary" onClick={() => setCreating(true)}><Plus size={15} />{t("decks.common.newDeck")}</button>
+            </div>
+          )}
+        </div>
+        <div className="dk-head-row">
+          <FlashcardsDesktopNav current="decks" />
+          {!decks && <div className="dk-controls" aria-hidden>{[170, 158].map((w) => <span key={w} className="et-shimmer dk-bone is-pill" style={{ width: w, height: 32 }} />)}</div>}
+          {hasDecks && (
+            <div className="dk-controls">
+              <div className="dk-chips" role="group" aria-label={t("notes.database.filter")}>
+                {([["all", "decks.common.all"], ["due", "decks.common.stateDue"], ["mastered", "stats.concepts.state.mastered"]] as const).map(([id, key]) => (
+                  <button key={id} type="button" className="dk-chip" aria-pressed={filter === id} onClick={() => setFilter(id)}>{t(key)}</button>
+                ))}
+              </div>
+              {view === "covers" && (
+                <div className="dk-seg" role="group" aria-label="Cover shape">
+                  <button type="button" aria-pressed={coverShape === "square"} onClick={() => setCoverShape("square")}>Square</button>
+                  <button type="button" aria-pressed={coverShape === "card"} onClick={() => setCoverShape("card")}>Card</button>
+                </div>
+              )}
+              <div className="dk-seg" role="group" aria-label={t("editor.common.view")}>
+                <button type="button" aria-pressed={view === "covers"} onClick={() => setView("covers")}><LayoutGrid size={14} />{t("home.desktop.covers")}</button>
+                <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={14} />{t("notes.folder.list")}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </header>
       {composer}
       {decks?.length === 0 && <EmptyDecks onMake={() => start()} onNew={() => setCreating(true)} onImport={pickImport} />}
-      {!decks && <div className="et-shimmer h-36 rounded-xl" />}
-
-      {decks && decks.length > 0 && (
-        <div className="@container" data-loaded-fade>
-          {allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={top} stats={stats} /> : null}
-        </div>
+      {!decks && <DecksSkeleton view={view} label={t("decks.common.loading")} />}
+      {hasDecks && !shownTop.length && (
+        <p className="dk-none" role="status">{q ? t("decks.finder.noMatch", { query: query.trim() }) : filter === "due" ? t("decks.common.nothingDue") : t("decks.detail.noMatchesTitle")}</p>
       )}
 
-      {visible.length > 0 && (
-        <section className="mt-10" aria-label={t("decks.common.decks")} data-loaded-fade>
-          <div className="mb-2 flex items-baseline justify-between">
-            <span className="score-kicker font-semibold">{t("decks.common.decks")}</span>
-            <span className="text-[13px] text-muted-foreground tabular">
+      {view === "covers" && shownTop.length > 0 && (
+        <DeckContextMenu disabled={deckActions.busy} menuFor={contextMenu}>
+          <section className="dk-covers" data-shape={coverShape} aria-label={t("decks.common.decks")} data-loaded-fade>
+            {shownTop.map((d) => <DeckCover key={d.id} d={d} subdecks={childrenOf(all, d.name).length} stats={stats} />)}
+          </section>
+        </DeckContextMenu>
+      )}
+
+      {view === "list" && visible.length > 0 && (
+        <section aria-label={t("decks.common.decks")} data-loaded-fade>
+          <div className="dk-list-head">
+            <h2>{t("decks.common.decks")}</h2>
+            <span>
               {t("decks.list.summary", {
-                decks: t("decks.common.decksCount", { count: top.length, n: fmtNumber(top.length) }),
-                cards: t("decks.common.cardsCount", { count: totalCards, n: fmtNumber(totalCards) }),
+                decks: t("decks.common.decksCount", { count: shownTop.length, n: fmtNumber(shownTop.length) }),
+                cards: t("decks.common.cardsCount", { count: shownCards, n: fmtNumber(shownCards) }),
               })}
             </span>
           </div>
-          <DeckContextMenu disabled={deckActions.busy} menuFor={(name) => {
-            const deck = visible.find((d) => d.name === name);
-            return deck && { name, onArchive: () => deckActions.archive(name, true), onDelete: () => deckActions.requestDelete(name), extra: menuFor(deck) };
-          }}>
-          <div ref={listRef} className="relative">
+          <DeckContextMenu disabled={deckActions.busy} menuFor={contextMenu}>
+          <div ref={listRef} className="dk-tree" data-gutter={anyKids || undefined}>
             {visible.map((d, idx) => {
               const name = leafOf(d.name);
               const w = work(d);
-              const soon = d.displayDepth === 0 && d.deadline && new Date(d.deadline) > new Date();
               const watch = d.mode === "watch";
               const sub = d.displayDepth > 0;
-              const prev = idx > 0 ? visible[idx - 1] : null;
-              const topGap = !sub && idx > 0;
-              const groupBreak = sub && prev && prev.displayDepth > d.displayDepth;
-              const lifted = dragged(d.name);
+              const soon = !sub && d.deadline && new Date(d.deadline) > new Date();
               const target = drag?.drop?.kind === "into" && drag.drop.parent === d.name && !isNoop(drag.name, drag.drop);
               const targetBlocked = target && blocked(drag!.name, drag!.drop!);
-              const open = d.hasChildren && !collapsed.has(d.name);
-              const study = () => navigate(watch ? `/watch?deck=${enc(d.name)}` : d.home && d.home !== "queue" ? `/home?deck=${enc(d.name)}` : `/study?deck=${enc(d.name)}${w ? "" : "&ahead=1"}`);
+              const open = d.hasChildren && (!!q || !collapsed.has(d.name));
               const note = d.kids
                 ? t("decks.common.subdecksCount", { count: d.kids, n: fmtNumber(d.kids) })
-                : sub && !watch
-                  ? t("decks.common.cardsCount", { count: d.cards, n: fmtNumber(d.cards) })
-                  : undefined;
-              const hasBadge = !sub && d.icon !== "none";
+                : watch ? undefined : t("decks.common.cardsCount", { count: d.cards, n: fmtNumber(d.cards) });
               return (
                 <WindowedDeck key={d.id} index={idx} name={d.name} rows={rows} observe={observe}>{(near, ref) => (
                   <div
                     ref={ref}
                     data-deck={d.name}
-                    className={cn(
-                      "lib-row group relative -mx-3 flex cursor-pointer items-center gap-2.5 rounded-[14px] pr-3 select-none",
-                      hasBadge ? "min-h-[3.5rem] py-1.5" : sub ? "min-h-[2.5rem] py-1" : "min-h-[2.85rem] py-1.5",
-                      topGap && "mt-1.5",
-                      groupBreak && "mt-1",
-                      !drag && "transition-colors duration-150",
-                      lifted && "opacity-35",
-                      target && !targetBlocked && "bg-primary/10 ring-[1.5px] ring-primary ring-inset",
-                      targetBlocked && "bg-destructive/10 ring-1 ring-destructive/50 ring-inset",
-                    )}
-                    style={{ paddingLeft: 12 + d.displayDepth * indentStep }}
+                    className={cn("lib-row dk-row group", sub && "is-child", dragged(d.name) && "is-lifted", target && (targetBlocked ? "is-blocked" : "is-target"))}
+                    style={{ "--depth": d.displayDepth } as CSSProperties}
                     onClick={(e) => { if (!(e.target as HTMLElement).closest("button,[role=menuitem]")) navigate(`/deck?name=${enc(d.name)}`); }}
                   >
                     <button
                       data-grip
-                      className={cn(
-                        "lib-grip absolute top-1/2 flex h-9 w-[22px] -translate-y-1/2 touch-none items-center justify-center rounded-md hover:!text-foreground",
-                        drag?.name === d.name ? "cursor-grabbing text-foreground" : "cursor-grab text-muted-foreground/40",
-                        (visible.length < 2 || (drag && drag.name !== d.name)) && "invisible",
-                      )}
-                      style={{ left: d.displayDepth * indentStep - 20 }}
+                      className={cn("lib-grip dk-grip", drag?.name === d.name && "cursor-grabbing text-foreground", (visible.length < 2 || (drag && drag.name !== d.name)) && "invisible")}
                       onPointerDown={(e) => startDrag(d.name, e)}
                       onKeyDown={(e) => keyMove(d.name, e)}
                       aria-label={t("decks.list.gripAria", { name })}
@@ -474,48 +543,30 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
                     >
                       {near && <GripVertical className="size-4" />}
                     </button>
-                    {anyKids && (
-                      <button
-                        className={cn("-mr-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors group-hover:text-foreground/80 hover:bg-foreground/[0.08] hover:!text-foreground", !d.hasChildren && "invisible")}
-                        onClick={() => toggle(d.name)}
-                        aria-label={open ? t("decks.list.collapseAria", { name }) : t("decks.list.expandAria", { name })}
-                        aria-expanded={open}
-                      >
-                        {near && d.hasChildren && <ChevronRight className={cn("size-4 transition-transform duration-200", open && "rotate-90")} />}
+                    {anyKids && (d.hasChildren ? (
+                      <button className="dk-chevron" disabled={!!q} onClick={() => toggle(d.name)} aria-label={open ? t("decks.list.collapseAria", { name }) : t("decks.list.expandAria", { name })} aria-expanded={open}>
+                        {near && <ChevronRight size={15} />}
                       </button>
-                    )}
-                    {hasBadge && (near ? <DeckBadge icon={d.icon} d={d} size={40} /> : <span className="lib-art size-[40px] shrink-0" />)}
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    ) : <span className="dk-chevron" aria-hidden />)}
+                    {near
+                      ? <DeckThumb d={d} />
+                      : (d.icon && d.icon !== "none") && <span className="dk-thumb" />}
+                    <div className="dk-name">
+                      <button data-deck-name onClick={() => navigate(`/deck?name=${enc(d.name)}`)}>{sub ? name : d.name}</button>
+                      {near && note && <small className="max-sm:hidden">{note}</small>}
+                      {soon && <span className="dk-soon"><CalendarClock size={13} />{relative(d.deadline!)}</span>}
+                    </div>
+                    {near && <DeckTally d={d} tracks={countTracks} />}
+                    {d.cards > 0 ? (
                       <button
-                        data-deck-name
-                        className={cn(
-                          "min-w-0 truncate text-left transition-colors group-hover:text-foreground",
-                          !sub
-                            ? "text-[15.5px] font-semibold text-foreground"
-                            : d.hasChildren
-                              ? "text-[14px] font-medium text-foreground/95"
-                              : "text-[13.5px] font-normal text-foreground/85",
-                        )}
-                        onClick={() => navigate(`/deck?name=${enc(d.name)}`)}
+                        className={cn("lib-play dk-orb", !w && !watch && "dim")}
+                        onClick={() => navigate(studyPath(d))}
+                        title={!watch && !w ? t("decks.list.practiceAheadTitle") : undefined}
+                        aria-label={watch ? t("decks.list.watchDeckAria", { name }) : w ? t("decks.list.practiceDeckAria", { name }) : t("decks.list.practiceAheadDeckAria", { name })}
                       >
-                        {d.displayDepth === 0 ? d.name : name}
+                        {near && (watch ? <Eye size={14} /> : w ? <Play size={13} className="translate-x-px fill-current" /> : <FastForward size={14} />)}
                       </button>
-                      {soon && <span className="inline-flex shrink-0 items-center gap-1 text-xs text-highlight"><CalendarClock className="size-3.5" />{relative(d.deadline!)}</span>}
-                    </div>
-                    <div className="ml-auto flex shrink-0 items-center gap-3.5">
-                      {note && <span className="hidden text-[12px] whitespace-nowrap text-muted-foreground/75 tabular sm:inline">{note}</span>}
-                      {near && <DeckCounts d={d} tracks={countTracks} className="shrink-0 justify-end" />}
-                      {d.cards > 0 ? (
-                        <button
-                          className={cn("lib-play flex size-[34px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90", !w && !watch && "dim")}
-                          onClick={study}
-                          title={!watch && !w ? t("decks.list.practiceAheadTitle") : undefined}
-                          aria-label={watch ? t("decks.list.watchDeckAria", { name }) : w ? t("decks.list.practiceDeckAria", { name }) : t("decks.list.practiceAheadDeckAria", { name })}
-                        >
-                          {near && (watch ? <Eye className="size-3.5" /> : w ? <Play className="size-3 translate-x-px fill-current" /> : <FastForward className="size-3.5" />)}
-                        </button>
-                      ) : <ChevronRight aria-hidden className="mx-[9px] size-4 text-muted-foreground" />}
-                    </div>
+                    ) : <span className="w-[34px] shrink-0" aria-hidden />}
                   </div>
                 )}</WindowedDeck>
               );
@@ -523,18 +574,17 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
             {drag?.drop && !isNoop(drag.name, drag.drop) && drag.drop.kind === "line" && (
               <div
                 aria-hidden
-                className={cn("pointer-events-none absolute right-3 z-20 h-0.5 -translate-y-1/2 rounded-full", blocked(drag.name, drag.drop) ? "bg-destructive" : "bg-primary")}
-                style={{ top: (drag.drop.y - listTop()) / zoomOf(), left: drag.drop.depth * indentStep + (anyKids ? 24 : 0) }}
-              >
-                <span className={cn("absolute -top-[3px] -left-1.5 size-2 rounded-full border-2 bg-background", blocked(drag.name, drag.drop) ? "border-destructive" : "border-primary")} />
-              </div>
+                className={cn("dk-drop", blocked(drag.name, drag.drop) && "is-blocked")}
+                style={{ top: (drag.drop.y - listTop()) / zoomOf(), left: drag.drop.depth * ROW_INDENT + (anyKids ? 34 : 0) }}
+              />
             )}
           </div>
           </DeckContextMenu>
         </section>
       )}
       <CoursesSection courses={courses} onChanged={reload} />
-      {decks && <ArchivePage initiallyOpen={archiveOpen} decks={decks} onChanged={reload} hideIfEmpty={!decks.length && !courses.length} className="mt-auto pt-8" />}
+      {/* Archived decks are neither due nor mastered, so they answer only to All. */}
+      {decks && filter === "all" && <ArchivePage initiallyOpen={archiveOpen} decks={decks} onChanged={reload} hideIfEmpty query={q} />}
       {deckActions.deleteDialog}
       {drag && (
         <div
@@ -575,21 +625,83 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   );
 }
 
-function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(): void; hasDecks: boolean }) {
-  const { t } = useI18n();
-  const pick = useImportPicker(onImport);
+/** "Find a deck" without the finder's keyboard shortcut in brackets. */
+function findLabel(t: ReturnType<typeof useI18n>["t"]) {
+  return t("decks.list.findDeckTitle", { shortcut: "\0" }).replace(/\s*[(（]\0[)）]/, "");
+}
+
+/** List view stays coverless for clean scanning; only an explicit custom deck icon is shown. */
+function DeckThumb({ d }: { d: DeckNode & { displayDepth: number } }) {
+  if (!d.icon || d.icon === "none") return null;
+  return <span className="dk-thumb"><DeckIcon icon={d.icon} size={28} /></span>;
+}
+
+function DeckCover({ d, subdecks, stats }: { d: DeckNode; subdecks: number; stats: LibraryStats | Stats | null }) {
+  const { t, fmtNumber: fn } = useI18n();
+  const w = work(d);
+  const watch = d.mode === "watch";
+  const soon = d.deadline && new Date(d.deadline) > new Date();
+  const line = d.description?.split("\n").find((x) => x.trim())?.replace(/[*_`#>$]/g, "").trim() || (subdecks ? t("decks.common.subdecksCount", { count: subdecks, n: fn(subdecks) }) : "");
+  const action = watch ? t("decks.common.watch") : w ? t("home.returning.studyDeck") : t("decks.common.practiceAhead");
   return (
-    <header className="mb-2.5 flex flex-wrap items-center justify-between gap-3">
-      <PageTitle>{t("decks.common.decks")}</PageTitle>
-      {hasDecks && (
-        <div className="flex items-center gap-1">
-          <Action variant="ghost" icon onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
-            <Search className="size-4" />
-          </Action>
-          <Action onClick={pick} variant="ghost" title={t("decks.common.import")}><Upload className="size-4" /><span className="sr-only @md:not-sr-only">{t("decks.common.import")}</span></Action>
-          <Action onClick={onNew} variant="outline" className="ml-1" title={t("decks.common.newDeck")}><Plus className="size-4" /><span className="sr-only @xs:not-sr-only">{t("decks.common.newDeck")}</span></Action>
+    <article className="dk-cover" data-deck={d.name}>
+      <div className="dk-aura" aria-hidden><DeckArt skin={d.config?.skin} name={d.name} /></div>
+      <div className="dk-cover-card">
+        <button type="button" className="dk-cover-open" onClick={() => navigate(`/deck?name=${enc(d.name)}`)}>
+          <DeckArt skin={d.config?.skin} name={d.name} />
+          <span className="dk-scrim" aria-hidden />
+          <span className="dk-cover-top">
+            <span className="dk-glass">{t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) })}</span>
+            {soon && <span className="dk-glass"><CalendarClock size={12} />{relative(d.deadline!)}</span>}
+          </span>
+          <span className="dk-cover-foot">
+            <span><b>{d.name}</b>{line && <span>{line}</span>}</span>
+            <span className="dk-cover-meta">
+              <DeckTally d={d} />
+              {w > 0 && !watch ? <span>{t("decks.session.aboutMinutes", { n: fn(minutesFor(w, stats)) })}</span>
+                : mastered(d) && <span><Check size={13} />{t("stats.concepts.state.mastered")}</span>}
+            </span>
+          </span>
+        </button>
+        {d.cards > 0 && (
+          <button type="button" className="dk-cover-study" onClick={() => navigate(studyPath(d))} aria-label={`${action} · ${d.name}`}>
+            {watch ? <Eye size={12} /> : w ? <Play size={12} className="fill-current" /> : <FastForward size={12} />}{action}
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** The chosen view's own silhouette, so nothing moves when the decks arrive. */
+function DecksSkeleton({ view, label }: { view: View; label: string }) {
+  if (view === "covers") {
+    return (
+      <div className="dk-covers" role="status" aria-busy="true" aria-label={label}>
+        {[[54, 78], [62, 68], [46, 72], [52, 64], [48, 70], [60, 74]].map(([title, line], i) => (
+          <div key={i} className="et-sk-plate dk-sk-cover">
+            <span className="et-shimmer dk-bone is-pill" style={{ width: 68, height: 22 }} />
+            <div>
+              <span className="et-shimmer dk-bone" style={{ width: `${title}%`, height: 17 }} />
+              <span className="et-shimmer dk-bone" style={{ width: `${line}%`, height: 12 }} />
+              <span className="et-shimmer dk-bone is-pill" style={{ width: 94, height: 12 }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-busy="true" aria-label={label}>
+      <div className="dk-list-head"><span className="et-shimmer dk-bone" style={{ width: 52, height: 11 }} /><span className="et-shimmer dk-bone" style={{ width: 118, height: 12 }} /></div>
+      {[[0, 150], [1, 118], [1, 164], [0, 132], [0, 176], [0, 108], [0, 144]].map(([depth, width], i) => (
+        <div key={i} className="dk-sk-row" style={{ "--depth": depth } as CSSProperties}>
+          <span className="et-shimmer dk-bone" style={{ width: 32, height: 32, borderRadius: 8 }} />
+          <span className="et-shimmer dk-bone" style={{ width }} />
+          <span className="et-shimmer dk-bone is-pill ml-auto" style={{ width: 118, height: 12 }} />
+          <span className="et-shimmer dk-bone is-orb" />
         </div>
-      )}
-    </header>
+      ))}
+    </div>
   );
 }

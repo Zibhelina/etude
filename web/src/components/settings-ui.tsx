@@ -61,8 +61,14 @@ export const SettingsPageContext = createContext<string | null>(null);
 /** Opens a Disclosure by id, e.g. when search lands on a field inside it. */
 export const REVEAL_EVENT = "etude:settings-reveal";
 
-export function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-2.5 px-0.5 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{children}</h3>;
+/** `landmark` lets search land on the label when no row below repeats it. */
+export function GroupLabel({ children, aside, landmark }: { children: React.ReactNode; aside?: React.ReactNode; landmark?: boolean }) {
+  return (
+    <div className="settings-label mb-2 flex min-h-4 items-center justify-between gap-3 px-1">
+      <h3 data-settings-title={landmark ? "" : undefined} className="text-[11px] font-semibold uppercase tracking-[0.065em] text-muted-foreground">{children}</h3>
+      {aside}
+    </div>
+  );
 }
 
 /** The rounded panel rows sit in. */
@@ -88,12 +94,29 @@ export function Section({ id, title, description, children, className, bare }: {
 }
 
 /** A labelled card inside a section that has several. */
-export function Group({ title, children, note }: { title?: string; children: React.ReactNode; note?: React.ReactNode }) {
+export function Group({ title, children, note, aside, landmark }: { title?: string; children: React.ReactNode; note?: React.ReactNode; aside?: React.ReactNode; landmark?: boolean }) {
   return (
     <div>
-      {title && <GroupLabel>{title}</GroupLabel>}
+      {title && <GroupLabel aside={aside} landmark={landmark}>{title}</GroupLabel>}
       <Card>{children}</Card>
       {note && <Note>{note}</Note>}
+    </div>
+  );
+}
+
+/** Rows still loading, shaped like the card that replaces them. */
+export function RowsSkeleton({ rows = 3, className }: { rows?: number; className?: string }) {
+  return (
+    <div aria-hidden="true" data-settings-skeleton className={cn("et-sk-plate overflow-hidden", className)}>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex min-h-14 items-center justify-between gap-5 border-t border-[var(--et-hairline)] px-[18px] py-[15px] first:border-t-0">
+          <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
+            <span className="et-shimmer block h-[13px] rounded-full" style={{ width: `${[34, 27, 38][i % 3]}%` }} />
+            <span className="et-shimmer block h-[10px] rounded-full" style={{ width: `${[62, 54, 68][i % 3]}%` }} />
+          </div>
+          <span className={cn("et-shimmer block shrink-0 rounded-full", i % 3 ? "h-6 w-[42px]" : "h-8 w-[104px]")} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -137,12 +160,12 @@ export function Block({ title, description, aside, stackAside, children, classNa
   className?: string;
 }) {
   return (
-    <div data-settings-row className={cn("settings-block relative flex flex-col gap-4 px-5 py-4 first:rounded-t-[24px] last:rounded-b-[24px] sm:px-6", className)}>
-      {(title || aside || description) && (
+    <div data-settings-row className={cn("settings-block relative flex flex-col gap-4 px-[18px] py-3 first:rounded-t-[16px] last:rounded-b-[16px]", className)}>
+      {(title || description || aside) && (
         <div className={cn("flex gap-x-4 gap-y-3", stackAside === "phone" ? "items-center phone:flex-col phone:items-stretch" : stackAside ? "flex-col sm:flex-row sm:items-center" : "items-center")}>
           <div className="min-w-0 flex-1">
-            {title && <div data-settings-title className="text-[14.5px] font-semibold text-foreground">{title}</div>}
-            {description && <div className="mt-[3px] text-[13px] leading-[1.45] text-pretty text-muted-foreground">{description}</div>}
+            {title && <div data-settings-title className="text-[14px] leading-[1.35] font-[540] text-foreground">{title}</div>}
+            {description && <div className="mt-0.5 text-[12.5px] leading-[1.4] text-pretty text-muted-foreground">{description}</div>}
           </div>
           {aside && <div className="shrink-0">{aside}</div>}
         </div>
@@ -322,7 +345,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <button
         onClick={copy}
-        className="group flex min-h-10 w-full items-center gap-3 rounded-[14px] phone:rounded-[var(--et-r-control)] phone:border-transparent border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5 py-2.5 text-left font-mono text-[13px] text-foreground/85 transition-colors hover:bg-[var(--et-tile-elevated)]"
+        className="group flex min-h-10 w-full items-center gap-3 rounded-[12px] phone:rounded-[var(--et-r-control)] bg-[var(--et-input-bg)] px-3.5 py-2.5 text-left font-mono text-[13px] text-foreground/85 transition-colors hover:bg-[var(--et-tile-elevated)]"
         title={t("settings.common.copy")}
       >
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -341,7 +364,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
 }
 
 export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 text-xs text-foreground/90">{children}</kbd>;
+  return <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-[6px] border border-[var(--border)] bg-background px-[7px] font-sans text-[11.5px] leading-none font-[570] text-foreground shadow-[0_1px_0_var(--border)]">{children}</kbd>;
 }
 
 /** The shared switch with a hit area big enough for a finger. */

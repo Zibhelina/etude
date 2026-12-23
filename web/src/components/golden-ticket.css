@@ -1,15 +1,18 @@
+/* The Etude Society pass (Citizen Gold Filigree). It is black cotton stock with gold foil in every theme,
+   so its inks are fixed rather than taken from theme tokens. */
 @keyframes ob-ticket-arrive {
-  from { opacity: 0; transform: translateY(18px) rotateX(-8deg) scale(.975); }
+  from { opacity: 0; transform: translateY(16px) rotateX(-7deg) scale(.975); }
 }
 @keyframes ob-ticket-glint { to { transform: translateX(100%); } }
 @keyframes ob-ticket-shimmer {
   0% { opacity: .55; }
   25%, 100% { opacity: .55; transform: translateX(100%); }
 }
-
 .ob-ticket-surface {
   --gx: 50%;
   --gy: 50%;
+  /* What shows through the punched notches. */
+  --ticket-behind: var(--background);
   --sheen: linear-gradient(118deg, transparent 36%, rgba(255, 236, 184, 0.06) 46%, rgba(255, 244, 208, 0.16) 50%, rgba(218, 176, 94, 0.05) 54%, transparent 64%);
   width: 100%;
   max-width: 440px;
@@ -19,7 +22,6 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-
 .ob-ticket-card {
   position: relative;
   border-radius: 14px;
@@ -27,16 +29,11 @@
   background: #0d0d0f;
   color: #f6ecd4;
   isolation: isolate;
-  box-shadow:
-    0 20px 44px -12px rgba(0, 0, 0, 0.66),
-    0 0 0 1px rgba(214, 178, 108, 0.28);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.66), 0 0 0 1px rgba(214, 178, 108, 0.28);
 }
-:root:not(.dark) .ob-ticket-card {
-  box-shadow:
-    0 18px 40px -14px rgba(15, 14, 12, 0.34),
-    0 0 0 1px rgba(182, 146, 78, 0.34);
+html:not(.dark) .ob-ticket-card {
+  box-shadow: 0 18px 40px -14px rgba(15, 14, 12, 0.34), 0 0 0 1px rgba(182, 146, 78, 0.34);
 }
-
 .ob-ticket-face-wrap {
   position: relative;
   width: 100%;
@@ -46,7 +43,6 @@
   justify-content: center;
   overflow: hidden;
 }
-
 .ob-ticket-bg {
   position: absolute;
   inset: 0;
@@ -58,31 +54,23 @@
   pointer-events: none;
   user-select: none;
 }
-
 .ob-ticket-scrim {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 56% 52% at 50% 50%,
-    rgba(10, 10, 12, 0.54) 0%,
-    rgba(10, 10, 12, 0.14) 68%,
-    transparent 100%
-  );
+  background: radial-gradient(ellipse 56% 52% at 50% 50%, rgba(10, 10, 12, 0.54) 0%, rgba(10, 10, 12, 0.14) 68%, transparent 100%);
 }
-
 .ob-ticket-face {
   position: relative;
   z-index: 2;
   padding: 12px 18px;
-  max-width: 72%;
+  max-width: 74%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
 }
-
 .ob-ticket-crane {
   width: clamp(19px, 6cqi, 26px);
   height: clamp(19px, 6cqi, 26px);
@@ -90,37 +78,33 @@
   flex-shrink: 0;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
 }
-
-.ob-ticket-edition {
+.ob-ticket-face .ob-ticket-edition {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
   margin: 0;
-  font-size: clamp(7.5px, 2.2cqi, 9.5px);
+  font-size: clamp(7.5px, 2cqi, 9px);
   line-height: 1.3;
-  letter-spacing: .18em;
+  letter-spacing: .13em;
   text-transform: uppercase;
   color: #d9bc7e;
   font-weight: 660;
   opacity: .92;
 }
-.ob-ticket-edition i {
+.ob-ticket-face .ob-ticket-edition i {
   width: clamp(10px, 3.2cqi, 16px);
   height: 1px;
   background: linear-gradient(90deg, transparent, #c9a256);
   display: block;
   flex: none;
 }
-.ob-ticket-edition i:last-child {
-  background: linear-gradient(90deg, #c9a256, transparent);
-}
-
-.ob-ticket-title {
-  margin: 4px 0 0;
+.ob-ticket-face .ob-ticket-edition i:last-child { background: linear-gradient(90deg, #c9a256, transparent); }
+.ob-ticket-face .ob-ticket-title {
+  margin: 5px 0 0;
   text-wrap: balance;
-  font: 600 clamp(15px, 4.6cqi, 22px)/1.12 Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  font: 600 clamp(17px, 5cqi, 24px)/1.12 Georgia, "Iowan Old Style", "Palatino Linotype", serif;
   letter-spacing: -.015em;
   background: linear-gradient(125deg, #fff5d6 0%, #e7c47a 36%, #faebc0 58%, #c39648 100%);
   -webkit-background-clip: text;
@@ -128,16 +112,14 @@
   color: transparent;
   filter: drop-shadow(0 1.5px 4px rgba(0, 0, 0, 0.65));
 }
-
-.ob-ticket-lead {
-  margin: clamp(4px, 1.4cqi, 7px) 0 0;
-  max-width: clamp(175px, 58cqi, 265px);
-  color: rgba(232, 222, 202, 0.80);
-  font-size: clamp(9.5px, 2.7cqi, 11.8px);
-  line-height: 1.38;
+.ob-ticket-face .ob-ticket-lead {
+  margin: clamp(5px, 1.5cqi, 8px) 0 0;
+  max-width: clamp(180px, 62cqi, 272px);
+  color: rgba(232, 222, 202, 0.82);
+  font-size: clamp(10px, 2.6cqi, 12px);
+  line-height: 1.4;
   text-wrap: balance;
 }
-
 .ob-ticket-perf {
   position: relative;
   z-index: 3;
@@ -145,21 +127,19 @@
   margin: 0 12px;
   background: repeating-linear-gradient(90deg, rgba(214, 178, 108, 0.36) 0 4px, transparent 4px 8px);
 }
-
 .ob-ticket-notch {
   position: absolute;
   top: 50%;
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--background);
+  background: var(--ticket-behind);
   transform: translateY(-50%);
   z-index: 4;
   box-shadow: inset 0 0 0 1px rgba(214, 178, 108, 0.24);
 }
 .ob-ticket-notch.is-l { left: -19px; }
 .ob-ticket-notch.is-r { right: -19px; }
-
 .ob-ticket-stub {
   position: relative;
   z-index: 2;
@@ -170,6 +150,7 @@
   gap: 10px;
   padding: 13px 16px 15px;
   border: 0;
+  border-radius: 0;
   cursor: pointer;
   text-align: left;
   color: #f6ecd4;
@@ -177,33 +158,16 @@
     url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' width='120' height='120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E"),
     linear-gradient(120deg, #131315 0%, #0c0c0e 56%, #151310 100%);
 }
-.ob-ticket-details {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.ob-ticket-community {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13.5px;
-  font-weight: 610;
-  line-height: 1.3;
+.ob-ticket-stub:hover {
+  background:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' width='120' height='120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E"),
+    linear-gradient(120deg, #171719 0%, #101012 56%, #1a1712 100%);
   color: #f6ecd4;
 }
-.ob-ticket-discord {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: #e2be74;
-}
-.ob-ticket-hint {
-  display: block;
-  font-size: 11.2px;
-  line-height: 1.4;
-  color: rgba(218, 208, 188, 0.64);
-}
+.ob-ticket-details { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ob-ticket-community { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 610; line-height: 1.3; color: #f6ecd4; }
+.ob-ticket-discord { width: 16px; height: 16px; flex: none; color: #e2be74; }
+.ob-ticket-hint { display: block; font-size: 11.2px; line-height: 1.4; color: rgba(218, 208, 188, 0.64); }
 .ob-ticket-open {
   display: inline-flex;
   align-items: center;
@@ -220,27 +184,19 @@
   font-weight: 660;
   line-height: 1;
 }
+.ob-ticket-stub:hover .ob-ticket-open { filter: brightness(1.07); }
 .ob-ticket-stub:focus-visible { outline: none; }
 .ob-ticket-stub:focus-visible .ob-ticket-open { outline: 2px solid #f6ecd4; outline-offset: 3px; }
-.ob-ticket-stub:hover .ob-ticket-open { filter: brightness(1.07); }
-
-.ob-ticket-light {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-  mix-blend-mode: screen;
-}
+.ob-ticket-light { position: absolute; inset: 0; z-index: 4; overflow: hidden; border-radius: inherit; pointer-events: none; mix-blend-mode: screen; }
+.et-glass-dialog .ob-ticket-surface { --ticket-behind: var(--et-glass-bg-strong); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ob-ticket-card {
+  html:not([data-reduce-motion="on"]) .ob-ticket-card {
     transition: translate .45s cubic-bezier(.2, .8, .2, 1);
     transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
     animation: ob-ticket-arrive 900ms cubic-bezier(.16, .85, .24, 1) backwards;
   }
-  .ob-ticket-light::after {
+  html:not([data-reduce-motion="on"]) .ob-ticket-light::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -249,10 +205,9 @@
     animation: ob-ticket-glint 1.85s .38s ease-in-out;
   }
   .ob-ticket-open { transition: transform .22s ease, filter .22s ease; }
-  .ob-ticket-stub:where(:hover) .ob-ticket-open { transform: translateY(-1px); }
+  .ob-ticket-stub:hover .ob-ticket-open { transform: translateY(-1px); }
   .ob-ticket-stub:where(:active) .ob-ticket-open { transform: translateY(1px); }
 }
-
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .ob-ticket-light::before {
     content: "";
@@ -264,19 +219,17 @@
     opacity: 0;
     transition: opacity .45s;
   }
-  .ob-ticket-surface:where(:hover) .ob-ticket-card { translate: 0 -2px; }
+  html:not([data-reduce-motion="on"]) .ob-ticket-surface:hover .ob-ticket-card { translate: 0 -2px; }
   .ob-ticket-surface:hover .ob-ticket-light::before { opacity: 1; }
 }
-
 @media (hover: none) and (prefers-reduced-motion: no-preference), (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  .ob-ticket-light::after {
+  html:not([data-reduce-motion="on"]) .ob-ticket-light::after {
     animation: ob-ticket-glint 1.85s .38s ease-in-out, ob-ticket-shimmer 10s 6s infinite;
   }
 }
-
 html[data-reduce-motion="on"] .ob-ticket-light { display: none; }
 
 /* Phones: the same words on a smaller ticket. The face grows with them instead of running into the frame. */
 html[data-device="phone"] .ob-ticket-face-wrap { aspect-ratio: auto; min-height: 80cqi; padding-block: 17cqi; }
 html[data-device="phone"] .ob-ticket-face { max-width: 56%; padding: 0; }
-html[data-device="phone"] .ob-ticket-lead { max-width: 100%; font-size: clamp(10px, 2.95cqi, 11.5px); }
+html[data-device="phone"] .ob-ticket-face .ob-ticket-lead { max-width: 100%; font-size: clamp(10px, 2.95cqi, 11.5px); }

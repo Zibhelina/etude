@@ -4,7 +4,7 @@ import { AlertTriangle, Download, ExternalLink, Loader2, Puzzle, RotateCcw, Shie
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Group, rich } from "@/components/settings-ui";
+import { Group, RowsSkeleton, rich } from "@/components/settings-ui";
 import { api, type BundledPluginInfo, type InstalledPluginInfo } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
@@ -142,7 +142,7 @@ export function PluginsSection() {
     <>
       {(uiPlugins.length > 0 || uiState.safeMode) && (
         <Group title="Interface customization">
-          <div className="flex flex-col gap-3 p-4">
+          <div className="flex flex-col gap-3 px-[18px] py-4">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-[14px] font-medium text-foreground">
@@ -163,7 +163,7 @@ export function PluginsSection() {
             </div>
 
             {uiPlugins.length > 0 && (
-              <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-muted/30">
+              <div className="flex flex-col divide-y divide-[var(--et-hairline)] rounded-[12px] bg-foreground/[0.04]">
                 {uiPlugins.map((p) => {
                   const sum = summaryById.get(p.id);
                   const screens = p.granted.includes("ui.screen") ? (p.manifest.screens ?? []) : [];
@@ -177,7 +177,7 @@ export function PluginsSection() {
                         <span className="font-medium text-foreground">{p.manifest.name}</span>
                         {badges.length > 0 ? (
                           badges.map((b) => (
-                            <span key={b} className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                            <span key={b} className="rounded-full bg-foreground/[0.06] px-2 py-0.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
                               {b}
                             </span>
                           ))
@@ -186,7 +186,7 @@ export function PluginsSection() {
                         )}
                         {sum && sum.warningCount > 0 && (
                           <span
-                            className="rounded border border-amber-600/30 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-amber-800 tabular-nums dark:border-amber-400/30 dark:text-amber-300"
+                            className="rounded-full border border-amber-600/30 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-amber-800 tabular-nums dark:border-amber-400/30 dark:text-amber-300"
                             title={sum.warnings.join("\n")}
                           >
                             {sum.warningCount} blocked
@@ -232,7 +232,7 @@ export function PluginsSection() {
               );
             })}
 
-            <div className="flex items-center justify-end border-t border-border pt-2.5">
+            <div className="flex items-center justify-end border-t border-[var(--et-hairline)] pt-2.5">
               <Button
                 size="sm"
                 variant="outline"
@@ -249,11 +249,9 @@ export function PluginsSection() {
       )}
 
       <Group title={t("settings.plugins.installedTitle")}>
-        <div className="p-4">
+        <div className={loading ? undefined : "px-[18px] py-4"}>
           {loading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> {t("settings.plugins.loading")}
-            </div>
+            <div role="status" aria-label={t("settings.plugins.loading")}><RowsSkeleton rows={2} className="border-0" /></div>
           ) : plugins.length === 0 ? (
             <div className="flex items-center gap-3 py-2 text-sm text-muted-foreground">
               <Puzzle className="size-4 shrink-0" />
@@ -264,17 +262,17 @@ export function PluginsSection() {
               </span>
             </div>
           ) : (
-            <div className="flex flex-col divide-y divide-border">
+            <div className="flex flex-col divide-y divide-[var(--et-hairline)]">
               {plugins.map((p) => (
                 <div key={p.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-[15px] font-medium text-foreground">{p.manifest.name}</span>
-                        <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">v{p.manifest.version}</span>
+                        <span className="text-[14px] font-[540] text-foreground">{p.manifest.name}</span>
+                        <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 font-mono text-[11px] text-muted-foreground">v{p.manifest.version}</span>
                         <span className="text-xs text-muted-foreground">{t("settings.plugins.byAuthor", { author: p.manifest.author })}</span>
                       </div>
-                      {p.manifest.description && <p className="mt-0.5 text-[13.5px] text-muted-foreground">{bundledPluginDescription(p.manifest, p.source === "bundled", t)}</p>}
+                      {p.manifest.description && <p className="mt-0.5 text-[12.5px] leading-[1.4] text-muted-foreground">{bundledPluginDescription(p.manifest, p.source === "bundled", t)}</p>}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <Switch
@@ -296,7 +294,7 @@ export function PluginsSection() {
                     </div>
                   </div>
                   {!p.enabled && p.pendingPermissions.length > 0 && (
-                    <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
+                    <div className="flex items-center justify-between gap-3 rounded-[12px] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
                       <span className="flex items-center gap-2">
                         <AlertTriangle className="size-3.5 shrink-0 text-amber-500" />
                         {t("settings.plugins.pausedPermissions", { permissions: p.pendingPermissions.join(", ") })}
@@ -311,7 +309,7 @@ export function PluginsSection() {
                       className={cn(
                         phone
                           ? "mt-1 border-t border-border/50 pt-3 flex flex-col gap-2.5"
-                          : "flex flex-col gap-1.5 rounded-lg bg-muted/40 px-3 py-2.5",
+                          : "flex flex-col gap-1.5 rounded-[12px] bg-foreground/[0.04] px-3 py-2.5",
                       )}
                     >
                       <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t("settings.plugins.permissionsTitle")}</div>
@@ -345,16 +343,16 @@ export function PluginsSection() {
 
       {availableBundled.length > 0 && (
         <Group title={t("settings.plugins.starterTitle")}>
-          <div className="flex flex-col divide-y divide-border p-4">
+          <div className="flex flex-col divide-y divide-[var(--et-hairline)] px-[18px] py-4">
             {availableBundled.map((b) => (
               <div key={b.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-[15px] font-medium text-foreground">{b.manifest.name}</span>
-                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("settings.plugins.free")}</span>
+                      <span className="text-[14px] font-[540] text-foreground">{b.manifest.name}</span>
+                      <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] text-muted-foreground">{t("settings.plugins.free")}</span>
                     </div>
-                    <p className="mt-0.5 text-[13.5px] text-muted-foreground">{bundledPluginDescription(b.manifest, true, t)}</p>
+                    <p className="mt-0.5 text-[12.5px] leading-[1.4] text-muted-foreground">{bundledPluginDescription(b.manifest, true, t)}</p>
                   </div>
                   <Button size="sm" className="shrink-0 gap-1.5" disabled={busy === b.id} onClick={() => void installBundled(b)}>
                     {busy === b.id ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}

@@ -2,7 +2,7 @@
 // kept separate to avoid a circular dependency between those modules.
 import { Action, Field } from "@/components/ui/workspace";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { FolderPlus, Plus, Upload } from "lucide-react";
+import { FolderPlus, Layers, Plus, Upload } from "lucide-react";
 import { navigate } from "@/lib/router";
 import { archivedPath, samePath } from "@/lib/composer";
 import "./deck-entry.css";
@@ -17,6 +17,7 @@ import { pickImportFiles } from "@/components/anki-import-button";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { studyRemainingCounts } from "@/lib/study-counts";
+import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
 
 /** The decks, courses and today's numbers, reloaded when the window comes back into focus (deduplicated). */
 export function useLibrary({ inlineError = false }: { inlineError?: boolean } = {}) {
@@ -121,6 +122,40 @@ export function DeckCounts({ d, note, className, tracks }: { d: DeckNode; note?:
   );
 }
 
+/** Desktop rows, covers and the deck page: all three marks stay in place, with zeroes dimmed. `labels` spells them out. */
+export function DeckTally({ d, tracks, labels }: { d: DeckNode; tracks?: string; labels?: boolean }) {
+  const { t: tr, fmtNumber: fn } = useI18n();
+  const rem = studyRemainingCounts(d);
+  if (d.mode === "watch" || !rem.total) {
+    return (
+      <span className="dk-tally">
+        <small>{d.mode === "watch" ? tr("decks.counts.tourCards", { count: d.cards, n: fn(d.cards) }) : tr(d.cards ? "decks.common.nothingDue" : "decks.common.empty")}</small>
+      </span>
+    );
+  }
+  return (
+    <span className="dk-tally" data-counts style={tracks ? { gridTemplateColumns: tracks } : undefined}>
+      {([["new", rem.new, "decks.common.countNew"], ["learn", rem.learning, "decks.common.countLearning"], ["due", rem.review, "decks.common.countDue"]] as const).map(([kind, v, key]) => {
+        const label = tr(key, { n: fn(v) });
+        return <span key={kind} data-kind={kind} data-zero={v ? undefined : ""} title={label} aria-label={label}><Mark kind={kind} />{labels ? label : fn(v)}</span>;
+      })}
+    </span>
+  );
+}
+
+// Uploaded covers go through the media bridge (the web edition has no server); bundled art doesn't need it.
+const MediaImg = lazy(() => import("@/lib/local-url").then((m) => ({ default: m.EtudeImg })));
+
+/** A deck's cover image: its own skin, or the editorial artwork its name always maps to. */
+export function DeckArt({ skin, name }: { skin?: string | null; name: string }) {
+  const [failed, setFailed] = useState<string>();
+  const own = skinUrl(skin);
+  const src = own && own !== failed ? own : skinUrl(defaultEditorialSkin(name));
+  if (!src) return null;
+  const props = { src, alt: "", draggable: false, onError: () => setFailed(src) };
+  return src.startsWith("/media/") ? <Suspense fallback={null}><MediaImg {...props} /></Suspense> : <img loading="lazy" decoding="async" {...props} />;
+}
+
 const LazyNewItemDialog = lazy(() => import("@/components/item-editor").then((m) => ({ default: m.NewItemDialog })));
 
 /** Keep a single draft and its receipt alive while the page changes underneath it. */
@@ -149,6 +184,7 @@ export function EmptyDecks({ onMake, onNew, onImport }: { onMake(): void; onNew(
   const { t } = useI18n();
   return (
     <section className="deck-entry phone:mx-5">
+      <span className="deck-entry-emblem" aria-hidden><Layers size={22} /></span>
       <h2>{t("deckEntry.start")}</h2>
       <div className="deck-entry-actions">
         <Button onClick={onMake}><Plus />{t("deckEntry.make")}</Button>

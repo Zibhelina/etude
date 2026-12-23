@@ -13,6 +13,7 @@
   letter-spacing: -.03em;
   text-wrap: balance;
 }
+.deck-entry-emblem { display: none; } /* Shown on the desktop Decks page (decks-ui.css). */
 .deck-entry-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .deck-entry-actions > button {
   max-width: 100%;

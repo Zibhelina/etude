@@ -3,17 +3,16 @@
 // Store rule: the iOS and Android apps never sell. They show no prices, no buy buttons and no links
 // to buy; only the Library of decks the account already owns.
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Check, Download, ExternalLink, Layers, Loader2, RefreshCw, ShoppingBag, Upload } from "lucide-react";
+import { Check, Download, ExternalLink, Layers, Loader2, ShoppingBag, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CoverGallery, MediaGallery, mediaForDevice, prefetchMediaUrls } from "@/components/market-gallery";
-import { AGE_CELL, DetailLayout, niceDate, paragraphs, withSlot, type InfoCell } from "@/components/market-detail";
-import { Comments, socialCells, TileCounts, useEntryStats, Votes } from "@/components/market-social";
-import type { EntryCounts } from "@/lib/market-social";
+import { GalleryLoading, MediaGallery, mediaForDevice, prefetchMediaUrls } from "@/components/market-gallery";
+import { About, AGE_CELL, ALL_PLATFORMS, copy, DetailLayout, specRows, withSlot, type InfoCell } from "@/components/market-detail";
+import { Reviews, socialCells, useEntryStats, Votes } from "@/components/market-social";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { appleDecks, buyDeck, restore, STOREKIT_EVENT, type AppleDeck } from "@/lib/storekit";
 import { account, bytes, IMMEDIATE_ACCESS_TEXT, money, openOutside, openOutsideAsync, type Creator, type LibraryItem, type Listing, type PaidEntry, type RevokedItem, type Sales } from "@/lib/account";
@@ -33,15 +32,18 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : t("market.error.re
 const needsTwoFactor = (e: unknown) => (e as { code?: unknown } | null)?.code === "two_factor_required";
 const openAccountSettings = () => navigate("/settings#account");
 
+/** Tones for a tinted note (.mk-callout). */
+const WARN = { "--mk-tone": "var(--warning)" } as React.CSSProperties;
+const BAD = { "--mk-tone": "var(--destructive)" } as React.CSSProperties;
+
 /** The Selling tab before a Stripe account is set up: what selling means, in three steps, then the setup itself. */
 function SellPitch({ again, country, setCountry, busy, disabled, onStart }: { again?: boolean; country?: string; setCountry?(c: string): void; busy: boolean; disabled?: boolean; onStart?(): void }) {
   const { t } = useI18n();
   return (
-    <section className="mk-panel mk-sell" data-creator-setup={onStart ? (again ? "again" : "new") : undefined}>
+    <section className="mk-sell" data-creator-setup={onStart ? (again ? "again" : "new") : undefined}>
       <div className="min-w-0">
-        <div className="mk-eyebrow">{t("market.tab.selling")}</div>
-        <h2 className="mk-serif">{again ? t("market.selling.setupAgainTitle") : t("market.selling.pitchTitle")}</h2>
-        {again && <p className="mb-4 max-w-prose rounded-[14px] border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-sm text-foreground/90" data-setup-again>{t("market.selling.setupAgainNotice")}</p>}
+        <h2>{again ? t("market.selling.setupAgainTitle") : t("market.selling.pitchTitle")}</h2>
+        {again && <p className="mk-callout mb-4 max-w-prose" style={WARN} data-setup-again>{t("market.selling.setupAgainNotice")}</p>}
         <p className="mk-sell-lead">{t("market.selling.pitchLead")}</p>
         <ol className="mk-steps">
           <li><b>{t("market.selling.step1Title")}</b><span>{t("market.selling.step1Body")}</span></li>
@@ -58,7 +60,7 @@ function SellPitch({ again, country, setCountry, busy, disabled, onStart }: { ag
                   <SelectContent>{COUNTRIES.map((code) => <SelectItem key={code} value={code}>{t(`market.country.${code}`)}</SelectItem>)}</SelectContent>
                 </Select>
               </label>
-              <Button className="h-10 gap-1.5" disabled={disabled} data-start-selling onClick={onStart}>
+              <Button className="mk-big" disabled={disabled} data-start-selling onClick={onStart}>
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} {t("market.selling.setupWithStripe")}
               </Button>
             </div>
@@ -66,7 +68,7 @@ function SellPitch({ again, country, setCountry, busy, disabled, onStart }: { ag
           </>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <Button className="h-10" onClick={() => navigate("/settings#account")}>{t("market.selling.signInToStart")}</Button>
+            <Button className="mk-big" onClick={() => navigate("/settings#account")}>{t("market.selling.signInToStart")}</Button>
             <span className="text-xs text-muted-foreground">{t("market.selling.tiedToAccount")}</span>
           </div>
         )}
@@ -83,37 +85,11 @@ export function PaidCover({ entry }: { entry: PaidEntry }) {
   return (
     <div className="flex size-full min-w-0 flex-col justify-center gap-2 overflow-hidden bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_14%,var(--et-tile-bg))_0%,var(--et-tile-bg)_52%,var(--et-tile-elevated)_100%)] p-4">
       {(entry.preview.length ? entry.preview : [{ fields: { front: entry.name } }]).slice(0, 2).map((p: any, i: number) => (
-        <div key={i} className="mk-serif truncate rounded-[12px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-3.5 py-2.5 text-[14.5px] text-foreground" style={{ marginLeft: i * 10, opacity: 1 - i * 0.28 }}>
+        <div key={i} className="truncate rounded-[12px] bg-background font-semibold px-3.5 py-2.5 text-[14.5px] text-foreground" style={{ marginLeft: i * 10, opacity: 1 - i * 0.28 }}>
           {String(Object.values(p.fields ?? {})[0] ?? entry.name).replace(/<[^>]+>/g, "")}
         </div>
       ))}
     </div>
-  );
-}
-
-/** Owned, or the price where purchases may be shown; nothing in the store apps. */
-export function PriceMark({ entry }: { entry: PaidEntry }) {
-  const { t } = useI18n();
-  if (entry.owned) return <span className="mk-state"><BadgeCheck className="size-3.5" />{t("market.state.owned")}</span>;
-  if (!canShowPurchases()) return null;
-  return <span className="mk-price paid" data-price>{money(entry.price, entry.currency)}</span>;
-}
-
-export function PaidTile({ entry, counts, onOpen }: { entry: PaidEntry; counts?: EntryCounts; onOpen(): void }) {
-  const { t } = useI18n();
-  const items = entry.summary?.items ?? 0;
-  return (
-    <button type="button" onClick={onOpen} data-paid={entry.id} className="mk-tile">
-      <div className="mk-cover" data-hs-anchor><PaidCover entry={entry} /></div>
-      <div className="mk-tile-body">
-        <div className="mk-tile-title">
-          <b>{entry.name}{isOfficial(entry.author, entry.soldBy) && <OfficialSeal className="mk-seal-title" />}</b>
-          {entry.installed === "installed" ? <span className="mk-state"><Check className="size-3.5" strokeWidth={3} />{t("market.state.installed")}</span> : entry.installed === "update" ? <span className="mk-state update">{t("market.state.update")}</span> : <PriceMark entry={entry} />}
-        </div>
-        <p>{firstSentence(entry.description) || t("market.kind.deck")}</p>
-        <div className="mk-tile-meta"><span>{t("market.count.cards", { count: items, n: fmtNumber(items) })}</span>{!isOfficial(entry.author, entry.soldBy) && <><span aria-hidden="true">·</span><span>{entry.author}</span></>}<TileCounts c={counts} /></div>
-      </div>
-    </button>
   );
 }
 
@@ -275,10 +251,8 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
     AGE_CELL,
     { label: t("market.detail.cardsLabel", { count: n }), value: fmtNumber(n) },
     { label: t("market.detail.updates"), value: t("market.detail.included") },
-    { label: t("market.detail.size"), value: bytes(entry.bytes) },
-    ...(entry.updated ? [{ label: t("market.detail.updated"), value: niceDate(entry.updated) }] : []),
-    { label: t("market.detail.version"), value: `v${entry.version}` },
   ];
+  const official = isOfficial(entry.author, entry.soldBy);
   const action = entry.owned ? (
     <>
       <Button className="mk-big gap-1.5" disabled={!!busy || entry.installed === "installed"} onClick={() => void install()}>
@@ -320,52 +294,48 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
       onBack={onBack}
       menu={menu}
       notice={notice}
-      icon={
-        <div className="mk-squircle rounded-[22px]" style={{ width: 104, height: 104 }}>
-          {entry.cover ? (
-            <img src={entry.cover} alt="" className="size-full object-cover object-[76%_50%]" />
-          ) : (
-            <div className="grid size-full place-items-center bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_20%,var(--card))_0%,var(--card)_58%,var(--card)_100%)] text-primary">
-              <ShoppingBag className="size-10" />
-            </div>
-          )}
-        </div>
-      }
+      backdrop={entry.cover ? <img src={entry.cover} alt="" /> : null}
+      icon={<span className="mk-ico">{entry.cover ? <img src={entry.cover} alt="" /> : <Layers />}</span>}
       head={
         <>
-          <div className="mk-eyebrow">{canShowPurchases() ? t("market.paid.eyebrow") : t("market.kind.deck")}</div>
-          <h1 className="mk-serif">{entry.name}{isOfficial(entry.author, entry.soldBy) && <OfficialSeal size={28} className="mk-seal-title" />}</h1>
-          <div className="mk-by">{withSlot(t("market.detail.by", { author: "\0" }), isOfficial(entry.author, entry.soldBy) ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><OfficialSeal size={18} />Etude</span> : entry.author)}{entry.owned && <span className="mk-pill"><BadgeCheck className="size-3" />{t("market.state.owned")}</span>}{entry.installed === "update" && <span className="mk-pill update">{t("market.state.update")}</span>}</div>
+          <h1>{entry.name}{official && <OfficialSeal size={18} />}</h1>
+          <div className="mk-byline">
+            <span>{withSlot(t("market.detail.by", { author: "\0" }), <b>{official ? "Etude" : entry.author}</b>)}</span>
+            <span>{t("market.kind.deck")}</span>
+            {entry.owned && <b>{t("market.state.owned")}</b>}
+            {entry.installed === "update" && <b>{t("market.state.update")}</b>}
+          </div>
+          {entry.description && <p className="mk-tagline">{firstSentence(entry.description)}</p>}
         </>
       }
-      gallery={shots === null ? <CoverGallery cover={<PaidCover entry={entry} />} loadingSlots={1} /> : shots.length ? <MediaGallery name={entry.name} media={shots} url={(i) => api.paidMediaUrl(entry.id, i)} cover={<PaidCover entry={entry} />} /> : <CoverGallery cover={<PaidCover entry={entry} />} />}
       actions={
         <>
-          {canShowPurchases() && !entry.owned && (
-            <div className="mk-pricebig"><b className="mk-serif">{money(entry.price, entry.currency)}</b><span>{t("market.paid.priceNote")}</span></div>
-          )}
-          {action && <div className="mk-actions">{action}</div>}
           <Votes k={sKey} stats={stats} setStats={setStats} signedIn={signedIn} />
-          {canShowPurchases() && !entry.owned && <p className="mk-fine">{entry.soldBy === "etude" ? t("market.paid.fineEtude") : t("market.paid.fineCreator", { countries: countryList(regions ?? [], "or", locale) })}</p>}
+          {action && (
+            <div className="mk-hero-cta">
+              <div className="mk-actions">{action}</div>
+              {canShowPurchases() && !entry.owned && <small data-price>{money(entry.price, entry.currency)} {t("market.paid.priceNote")}</small>}
+            </div>
+          )}
         </>
       }
+      note={canShowPurchases() && !entry.owned ? (entry.soldBy === "etude" ? t("market.paid.fineEtude") : t("market.paid.fineCreator", { countries: countryList(regions ?? [], "or", locale) })) : null}
       info={info}
+      gallery={shots === null ? <GalleryLoading /> : <MediaGallery name={entry.name} media={shots} url={(i) => api.paidMediaUrl(entry.id, i)} cover={<PaidCover entry={entry} />} />}
+      specs={specRows({ creator: official ? "Etude" : entry.author, version: entry.version, updated: entry.updated, category: t("market.kind.deck"), size: bytes(entry.bytes), platforms: ALL_PLATFORMS, license: copy("market.detail.licensePaid") })}
+      footer={entry.tags.length > 0 && <span>{entry.tags.slice(0, 6).map((tag) => `#${tag}`).join(" ")}</span>}
     >
-      <section id="paid-about" className="mk-sec">
-        <h3 className="mk-serif">{t("market.detail.aboutDeck")}</h3>
-        {paragraphs(entry.description || t("market.detail.noDescription")).map((p, i) => <p key={i}>{p}</p>)}
-      </section>
-      {parts.length > 1 && <section className="mk-sec"><h3 className="mk-serif">{t("market.detail.whatsInside")}</h3><div className="mk-parts">{parts.map((p, i) => <span key={i}>{p}</span>)}</div></section>}
+      <About title={t("market.detail.aboutDeck")} text={entry.description || t("market.detail.noDescription")} parts={parts} />
       {entry.preview.length > 0 && (
-        <section className="mk-sec">
-          <h3 className="mk-serif">{t("market.paid.sampleCards")}</h3>
-          <ul className="mk-samples">
+        <section className="mk-section">
+          <h2>{t("market.paid.sampleCards")}</h2>
+          <ul className="mk-trio">
             {entry.preview.map((p: any, i: number) => (
-              <li key={i}>
-                {Object.entries(p.fields ?? {}).slice(0, 2).map(([k, v], fi) => (
-                  <div key={k} className={cn(fi > 0 && "mt-2 border-t border-[var(--et-hairline)] pt-2")}>
-                    <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{k}</div>
-                    <div className="mt-0.5 truncate text-[14px] text-foreground">{String(v).replace(/<[^>]+>/g, "")}</div>
+              <li key={i} className="mk-card mk-sample">
+                {Object.entries(p.fields ?? {}).slice(0, 2).map(([k, v]) => (
+                  <div key={k}>
+                    <div className="mk-kicker">{k}</div>
+                    <p>{String(v).replace(/<[^>]+>/g, "")}</p>
                   </div>
                 ))}
               </li>
@@ -373,8 +343,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
           </ul>
         </section>
       )}
-      <Comments k={sKey} signedIn={signedIn} onCount={(d) => stats && setStats({ ...stats, comments: Math.max(0, stats.comments + d) })} />
-      {entry.tags.length > 0 && <div className="mk-source"><span>{entry.tags.slice(0, 6).map((tag) => `#${tag}`).join(" ")}</span></div>}
+      <Reviews k={sKey} stats={stats} setStats={setStats} signedIn={signedIn} />
     </DetailLayout>
   );
 }
@@ -490,53 +459,53 @@ export function LibraryView() {
     }
   };
   const head = (
-    <div className="mk-lhead">
-      <span>{t("market.library.boughtHeading")}{lib && lib.length > 0 && <i>{lib.length}</i>}</span>
+    <div className="mk-shelf-head">
+      <h2>{t("market.library.boughtHeading")}{lib && lib.length > 0 && <i>{fmtNumber(lib.length)}</i>}</h2>
       {isIOSApp() ? (
-        <Button variant="ghost" size="sm" className="gap-1.5 text-foreground" disabled={busy === "restore"} onClick={() => void restorePurchases()} data-restore-purchases>
+        <button type="button" className="mk-pill is-quiet is-sm" disabled={busy === "restore"} onClick={() => void restorePurchases()} data-restore-purchases>
           {busy === "restore" && <Loader2 className="size-3.5 animate-spin" />}
           {t("sync.plans.restorePurchases")}
-        </Button>
+        </button>
       ) : (
-        <small>{t("market.library.boughtSub")}</small>
+        <span className="mk-shelf-sub">{t("market.library.boughtSub")}</span>
       )}
     </div>
   );
   let body: React.ReactNode;
   if (signedIn === false)
     body = (
-      <div className="mk-li">
-        <div className="mk-li-thumb"><ShoppingBag className="size-5" /></div>
-        <div className="mk-li-text"><b>{t("market.library.signInTitle")}</b><small>{t("market.library.signInDesc")}</small></div>
-        <button type="button" className="mk-get" onClick={() => navigate("/settings#account")}>{t("market.action.signIn")}</button>
+      <div className="mk-row is-static">
+        <span className="mk-ico"><ShoppingBag /></span>
+        <div className="mk-row-body"><h3>{t("market.library.signInTitle")}</h3><p>{t("market.library.signInDesc")}</p></div>
+        <button type="button" className="mk-pill is-sm is-primary" onClick={() => navigate("/settings#account")}>{t("market.action.signIn")}</button>
       </div>
     );
-  else if (error) body = <div className="px-3 py-3 text-sm text-destructive">{error}</div>;
-  else if (!lib) body = <div className="et-shimmer m-1 h-16 rounded-[14px]" />;
+  else if (error) body = <div className="mk-callout" style={BAD} role="alert">{error}</div>;
+  else if (!lib) body = <RowBones n={1} />;
   else if (!lib.length && !revoked.length)
     body = (
-      <div className="px-3 py-3 text-sm text-muted-foreground" data-library-empty>
+      <div className="mk-list-note" data-library-empty>
         {canShowPurchases() ? t("market.library.emptyWeb") : t("market.library.emptyNative")}
       </div>
     );
   else
     body = [...lib.map((l) => (
-      <div key={l.listing} className="mk-li" data-library-item={l.slug}>
-        <div className="mk-li-thumb">{l.cover ? <img src={l.cover} alt="" /> : <Layers className="size-5" />}</div>
-        <div className="mk-li-text">
-          <b>{l.name}</b>
-          <small>
+      <div key={l.listing} className="mk-row is-static" data-library-item={l.slug}>
+        <span className="mk-ico">{l.cover ? <img src={l.cover} alt="" /> : <Layers />}</span>
+        <div className="mk-row-body">
+          <h3><span className="truncate">{l.name}</span></h3>
+          <p>
             v{l.version}
             {l.installed === "update" && <em> · {t("market.library.updateFromVersion", { version: l.installedVersion })}</em>}
             {l.installed === "update" && l.changelog && <span> · {l.changelog}</span>}
             {l.bytes ? ` · ${bytes(l.bytes)}` : ""}
-          </small>
+          </p>
         </div>
-        <div className="mk-li-acts">
-          {l.installed && <button type="button" className="mk-get ghost" onClick={() => navigate("/?library=1")}>{t("market.action.open")}</button>}
+        <div className="mk-row-acts">
+          {l.installed && <button type="button" className="mk-pill is-sm is-tonal" onClick={() => navigate("/?library=1")}>{t("market.action.open")}</button>}
           {l.installed !== "installed" && (
-            <button type="button" className="mk-get" disabled={busy === l.listing} onClick={() => void install(l)} data-install={l.slug}>
-              {busy === l.listing ? <Loader2 className="size-4 animate-spin" /> : l.installed === "update" ? <RefreshCw className="size-3.5" /> : <Download className="size-3.5" />}
+            <button type="button" className="mk-pill is-sm is-primary" disabled={busy === l.listing} onClick={() => void install(l)} data-install={l.slug}>
+              {busy === l.listing && <Loader2 className="size-3.5 animate-spin" />}
               {l.installed === "update" ? t("market.action.update") : t("market.action.install")}
             </button>
           )}
@@ -544,26 +513,37 @@ export function LibraryView() {
       </div>
     )), ...revoked.map((r) => (
       // Refunded or disputed: no longer on the account, and its cards are out of the collection.
-      <div key={`revoked-${r.listing}`} className="mk-li opacity-70" data-library-revoked={r.slug}>
-        <div className="mk-li-thumb">{r.cover ? <img src={r.cover} alt="" /> : <Layers className="size-5" />}</div>
-        <div className="mk-li-text">
-          <b>{r.name}</b>
-          <small>{r.reason === "disputed" ? t("market.library.disputed") : t("market.library.refunded")}</small>
+      <div key={`revoked-${r.listing}`} className="mk-row is-static opacity-70" data-library-revoked={r.slug}>
+        <span className="mk-ico">{r.cover ? <img src={r.cover} alt="" /> : <Layers />}</span>
+        <div className="mk-row-body">
+          <h3><span className="truncate">{r.name}</span></h3>
+          <p>{r.reason === "disputed" ? t("market.library.disputed") : t("market.library.refunded")}</p>
         </div>
       </div>
     ))];
   return (
-    <section className="mk-lsec" data-library>
+    <section className="mk-shelf is-first" data-library>
       {head}
-      <div className="mk-panel mk-list">{body}</div>
+      <div className="mk-list">{body}</div>
       <DeliveryConfirmDialog open={Boolean(confirming)} name={confirming?.name ?? null} onClose={() => setConfirming(null)} onConfirm={() => confirming && void install(confirming, true)} />
     </section>
   );
 }
 
+/** Skeleton rows: an icon, two lines and a pill, like every Market row. */
+export function RowBones({ n }: { n: number }) {
+  return Array.from({ length: n }, (_, i) => (
+    <div key={i} className="mk-row is-static" aria-hidden="true">
+      <i className="mk-sk is-ico et-shimmer size-14" />
+      <div className="mk-sk-lines"><i className="mk-sk et-shimmer h-[13px]" style={{ width: `${62 + (i % 3) * 9}%` }} /><i className="mk-sk et-shimmer h-[11px]" style={{ width: `${84 - (i % 2) * 12}%` }} /></div>
+      <i className="mk-sk et-shimmer h-[30px] w-[58px]" />
+    </div>
+  ));
+}
+
 // ── Selling ─────────────────────────────────────────────────────
 const STATUS: Record<Listing["status"], { key: string; cls: string }> = {
-  draft: { key: "market.selling.status.draft", cls: "bg-muted text-muted-foreground" },
+  draft: { key: "market.selling.status.draft", cls: "bg-foreground/8 text-muted-foreground" },
   review: { key: "market.selling.status.review", cls: "bg-warning/15 text-warning" },
   live: { key: "market.selling.status.live", cls: "bg-success/12 text-success" },
   rejected: { key: "market.selling.status.rejected", cls: "bg-destructive/12 text-destructive" },
@@ -608,8 +588,8 @@ export function SellingView() {
       setBusy(null);
     }
   };
-  if (error) return <div className="rounded-[22px] border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">{error}</div>;
-  if (!state) return <div className="et-shimmer h-56 rounded-[24px]" />;
+  if (error) return <div className="mk-callout" style={BAD} role="alert">{error}</div>;
+  if (!state) return <SellingLoading />;
   const start = () => void act("start", async () => {
     await account.becomeCreator(country);
     await openOutsideAsync(async () => (await account.onboarding()).url);
@@ -617,31 +597,31 @@ export function SellingView() {
   if (!state.signedIn) return <SellPitch busy={false} />;
   const c = state.creator;
   return (
-    <div className="flex flex-col gap-6" data-selling>
+    <div className="mk-selling" data-selling>
       {!c || c.setupRequired ? <SellPitch again={!!c} country={country} setCountry={setCountry} busy={busy === "start"} disabled={!!busy} onStart={start} /> : null}
       {c && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3" data-sales>
+          <div className="mk-stats" data-sales>
             <Stat label={t("market.selling.statStripeAccount")} value={c.setupRequired ? t("market.selling.stripeStatus.setupAgain") : c.chargesEnabled ? t("market.selling.stripeStatus.ready") : c.detailsSubmitted ? t("market.selling.stripeStatus.underReview") : t("market.selling.stripeStatus.incomplete")} tone={c.chargesEnabled && !c.setupRequired ? "ok" : "warn"} />
             <Stat label={t("market.selling.statSales")} value={fmtNumber(state.sales?.totals.count ?? 0)} />
             <Stat label={t("market.selling.statEarnings")} value={money(state.sales?.totals.earnings ?? 0)} sub={state.sales?.totals.gross ? t("market.selling.earningsGrossSub", { gross: money(state.sales.totals.gross) }) : t("market.selling.earningsEmptySub")} />
           </div>
           <div className="flex flex-wrap gap-2">
-            {!c.setupRequired && !c.chargesEnabled && <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void act("onb", async () => void (await openOutsideAsync(async () => (await account.onboarding()).url)))}><ExternalLink className="size-4" />{t("market.selling.finishStripeSetup")}</Button>}
-            {!c.setupRequired && c.detailsSubmitted && <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void act("dash", async () => void (await openOutsideAsync(async () => (await account.dashboard()).url)))} data-stripe-dashboard><ExternalLink className="size-4" />{t("market.selling.openStripeDashboard")}</Button>}
-            {!c.setupRequired && <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => setCreating(true)} data-new-listing><Upload className="size-4" />{t("market.selling.listDeck")}</Button>}
+            {!c.setupRequired && !c.chargesEnabled && <Button variant="outline" size="sm" onClick={() => void act("onb", async () => void (await openOutsideAsync(async () => (await account.onboarding()).url)))}><ExternalLink className="size-4" />{t("market.selling.finishStripeSetup")}</Button>}
+            {!c.setupRequired && c.detailsSubmitted && <Button variant="outline" size="sm" onClick={() => void act("dash", async () => void (await openOutsideAsync(async () => (await account.dashboard()).url)))} data-stripe-dashboard><ExternalLink className="size-4" />{t("market.selling.openStripeDashboard")}</Button>}
+            {!c.setupRequired && <Button size="sm" onClick={() => setCreating(true)} data-new-listing><Upload className="size-4" />{t("market.selling.listDeck")}</Button>}
           </div>
-          {!c.setupRequired && c.detailsSubmitted && <p className="-mt-3 text-xs text-muted-foreground">{t("market.selling.stripeDashboardNote")}</p>}
+          {!c.setupRequired && c.detailsSubmitted && <p className="-mt-5 text-xs text-muted-foreground">{t("market.selling.stripeDashboardNote")}</p>}
           {state.listings.length === 0 ? (
-            <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-5 py-8 text-center text-sm text-muted-foreground">{t("market.selling.noListings")}</div>
+            <div className="mk-card py-10 text-center text-sm text-muted-foreground">{t("market.selling.noListings")}</div>
           ) : (
             <ul className="flex flex-col gap-3" data-listings>
               {state.listings.map((l) => (
-                <li key={l.id} className="flex flex-col gap-3 rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-3.5 sm:flex-row sm:items-center" data-listing={l.slug}>
-                  <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">{l.cover && <img src={l.cover} alt="" className="size-full object-cover" />}</div>
+                <li key={l.id} className="mk-card flex flex-col gap-4 sm:flex-row sm:items-center" data-listing={l.slug}>
+                  <span className="mk-ico">{l.cover ? <img src={l.cover} alt="" /> : <Layers />}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium">{l.name}</span>
+                      <span className="truncate text-[14.5px] font-semibold tracking-[-0.018em]">{l.name}</span>
                       <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS[l.status].cls)} data-status={l.status}>{t(STATUS[l.status].key)}</span>
                     </div>
                     <div className="text-xs text-muted-foreground">
@@ -653,19 +633,19 @@ export function SellingView() {
                     {l.revision && <ChangesNote l={l} busy={!!busy} onEdit={() => setEditing(l)} onWithdraw={() => void act("withdraw" + l.id, () => account.withdrawChanges(l.id), t("market.selling.changesWithdrawn"))} />}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {(l.status === "draft" || l.status === "rejected" || l.status === "hidden") && <Button size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void act("submit" + l.id, () => account.submit(l.id), t("market.selling.sentForReview"))} data-submit={l.slug}>{t("market.selling.submitForReview")}</Button>}
-                    {(l.status === "live" || l.status === "review") && <Button variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => setVersioning(l)} data-new-version={l.slug}>{t("market.selling.uploadNewVersion")}</Button>}
-                    <Button variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => setEditing(l)} data-edit-listing={l.slug}>{t("market.selling.editPage")}</Button>
-                    {l.status !== "hidden" && <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" disabled={!!busy} onClick={() => void act("hide" + l.id, () => account.hide(l.id), t("market.selling.takenOffSale"))}>{t("market.selling.hide")}</Button>}
+                    {(l.status === "draft" || l.status === "rejected" || l.status === "hidden") && <Button size="sm" disabled={!!busy} onClick={() => void act("submit" + l.id, () => account.submit(l.id), t("market.selling.sentForReview"))} data-submit={l.slug}>{t("market.selling.submitForReview")}</Button>}
+                    {(l.status === "live" || l.status === "review") && <Button variant="outline" size="sm" disabled={!!busy} onClick={() => setVersioning(l)} data-new-version={l.slug}>{t("market.selling.uploadNewVersion")}</Button>}
+                    <Button variant="outline" size="sm" disabled={!!busy} onClick={() => setEditing(l)} data-edit-listing={l.slug}>{t("market.selling.editPage")}</Button>
+                    {l.status !== "hidden" && <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => void act("hide" + l.id, () => account.hide(l.id), t("market.selling.takenOffSale"))}>{t("market.selling.hide")}</Button>}
                   </div>
                 </li>
               ))}
             </ul>
           )}
           {state.sales && state.sales.sales.length > 0 && (
-            <div className="overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">
+            <div className="mk-card overflow-x-auto !p-2">
               <table className="w-full text-sm">
-                <thead className="bg-[var(--et-tile-elevated)] text-xs text-muted-foreground"><tr><th className="px-4 py-2.5 text-left font-medium">{t("market.selling.colDate")}</th><th className="px-4 py-2.5 text-left font-medium">{t("market.kind.deck")}</th><th className="px-4 py-2.5 text-right font-medium">{t("market.selling.colPrice")}</th><th className="px-4 py-2.5 text-right font-medium" title={t("market.selling.yoursColTitle")}>{t("market.selling.colYours")}</th></tr></thead>
+                <thead className="text-xs text-muted-foreground"><tr><th className="px-4 py-2.5 text-left font-medium">{t("market.selling.colDate")}</th><th className="px-4 py-2.5 text-left font-medium">{t("market.kind.deck")}</th><th className="px-4 py-2.5 text-right font-medium">{t("market.selling.colPrice")}</th><th className="px-4 py-2.5 text-right font-medium" title={t("market.selling.yoursColTitle")}>{t("market.selling.colYours")}</th></tr></thead>
                 <tbody>
                   {state.sales.sales.map((s) => (
                     <tr key={s.order} className="border-t border-[var(--et-hairline)]">
@@ -739,26 +719,26 @@ function ChangesNote({ l, busy, onEdit, onWithdraw }: { l: Listing; busy: boolea
   const detail = r.changed.includes("price") ? ` (${money(l.price, l.currency)} → ${money(r.price, l.currency)})` : "";
   if (r.status === "pending")
     return (
-      <div className="mt-2 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs sm:flex-row sm:items-center" data-changes-pending>
+      <div className="mk-callout mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center" style={WARN} data-changes-pending>
         {r.changed.includes("cover") && <PrivateCover url={r.cover} className="h-10 w-16 shrink-0" />}
         <div className="min-w-0 flex-1">
           <div className="font-medium text-warning">{t("market.selling.changesPendingTitle")}</div>
           <div className="text-foreground/80">{t("market.selling.changesPendingBody", { fields: `${what}${detail}` })}</div>
         </div>
         <div className="flex shrink-0 gap-1.5">
-          <Button variant="outline" size="sm" className="h-7 phone:h-9" disabled={busy} onClick={onEdit}>{t("market.action.edit")}</Button>
-          <Button variant="ghost" size="sm" className="h-7 phone:h-9 text-muted-foreground" disabled={busy} onClick={onWithdraw}>{t("market.selling.withdraw")}</Button>
+          <Button variant="outline" size="sm" disabled={busy} onClick={onEdit}>{t("market.action.edit")}</Button>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={onWithdraw}>{t("market.selling.withdraw")}</Button>
         </div>
       </div>
     );
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs sm:flex-row sm:items-center" data-changes-rejected>
+    <div className="mk-callout mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center" style={BAD} data-changes-rejected>
       <div className="min-w-0 flex-1">
         <div className="font-medium text-destructive">{t("market.selling.changesRejectedTitle", { fields: what })}</div>
         <div className="text-foreground/80">{t("market.selling.reviewerNote", { notes: r.reviewNotes })}</div>
         <div className="text-muted-foreground">{t("market.selling.buyersSeeApproved")}</div>
       </div>
-      <Button variant="outline" size="sm" className="h-7 phone:h-9 shrink-0" disabled={busy} onClick={onEdit}>{t("market.selling.editAgain")}</Button>
+      <Button variant="outline" size="sm" className="shrink-0" disabled={busy} onClick={onEdit}>{t("market.selling.editAgain")}</Button>
     </div>
   );
 }
@@ -834,7 +814,7 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing | nu
   return (
     <Dialog open={Boolean(listing)} onOpenChange={(o) => !o && onClose()}>
       {shown && (
-        <DialogContent className="sm:max-w-lg" data-edit-dialog>
+        <DialogContent className="mk-dialog sm:max-w-lg" data-edit-dialog>
           <DialogHeader>
             <DialogTitle>{t("market.selling.editTitle", { name: shown.name })}</DialogTitle>
             <DialogDescription>
@@ -844,8 +824,8 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing | nu
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
-            {shown.revision?.status === "pending" && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground/80">{t("market.selling.editingPendingBanner", { price: money(shown.price, shown.currency) })}</div>}
-            {shown.revision?.status === "rejected" && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-foreground/80">{t("market.selling.reviewerNote", { notes: shown.revision.reviewNotes })}</div>}
+            {shown.revision?.status === "pending" && <div className="mk-callout" style={WARN}>{t("market.selling.editingPendingBanner", { price: money(shown.price, shown.currency) })}</div>}
+            {shown.revision?.status === "rejected" && <div className="mk-callout" style={BAD}>{t("market.selling.reviewerNote", { notes: shown.revision.reviewNotes })}</div>}
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.name")}<Input className="h-10" value={name} onChange={(e) => setName(e.target.value)} data-edit-name /></label>
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.description")}<Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} data-edit-description /></label>
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.tags")}<Input className="h-10" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("market.selling.tagsPlaceholder")} /></label>
@@ -857,10 +837,10 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing | nu
               <div className="pb-2.5 text-xs text-muted-foreground">{Number.isFinite(cents) && cents >= 500 ? t("market.selling.youKeep", { amount: money(cents - Math.round(cents * 0.2)) }) : t("market.selling.minPrice")}</div>
             </div>
             <div className="flex items-center gap-3">
-              <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={pick}>{t("market.selling.newCover")}</Button>
+              <Button type="button" variant="outline" size="sm" onClick={pick}>{t("market.selling.newCover")}</Button>
               <span className="truncate text-xs text-muted-foreground">{cover ? cover.name : t("market.selling.coverHint")}</span>
             </div>
-            {error && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</div>}
+            {error && <div className="mk-callout text-destructive" style={BAD} role="alert">{error}</div>}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
@@ -874,10 +854,22 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing | nu
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "ok" | "warn" }) {
   return (
-    <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-5">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 text-lg font-semibold tabular-nums", tone === "ok" && "text-success", tone === "warn" && "text-warning")}>{value}</div>
-      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
+    <div>
+      <div className="mk-kicker">{label}</div>
+      <strong className={cn(tone === "ok" && "text-success", tone === "warn" && "text-warning")}>{value}</strong>
+      {sub && <small>{sub}</small>}
+    </div>
+  );
+}
+
+function SellingLoading() {
+  return (
+    <div className="mk-selling" aria-busy="true">
+      <div className="mk-stats">
+        {[0, 1, 2].map((i) => <div key={i} className="space-y-2.5"><i className="mk-sk et-shimmer h-3 w-20" /><i className="mk-sk et-shimmer h-6 w-28" /></div>)}
+      </div>
+      <div className="flex gap-2"><i className="mk-sk et-shimmer h-[30px] w-36" /><i className="mk-sk et-shimmer h-[30px] w-28" /></div>
+      <div className="et-sk-plate h-24 !rounded-[18px] !border-0" />
     </div>
   );
 }
@@ -935,7 +927,7 @@ function NewListingDialog({ open, onClose, onCreated }: { open: boolean; onClose
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="mk-dialog sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("market.selling.listDeck")}</DialogTitle>
           <DialogDescription>{t("market.selling.newListingDesc")}</DialogDescription>
@@ -958,10 +950,10 @@ function NewListingDialog({ open, onClose, onCreated }: { open: boolean; onClose
             <div className="pb-2.5 text-xs text-muted-foreground">{ok ? t("market.selling.youKeep", { amount: money(cents - Math.round(cents * 0.2)) }) : t("market.selling.minPrice")}</div>
           </div>
           <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={pick}>{cover ? t("market.selling.changeCover") : t("market.selling.addCover")}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={pick}>{cover ? t("market.selling.changeCover") : t("market.selling.addCover")}</Button>
             <span className="truncate text-xs text-muted-foreground">{cover ? cover.name : t("market.selling.coverHint")}</span>
           </div>
-          {error && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</div>}
+          {error && <div className="mk-callout text-destructive" style={BAD} role="alert">{error}</div>}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
@@ -1002,7 +994,7 @@ function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing | nul
   }, [decks, deck, listing]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="mk-dialog sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("market.selling.newVersionTitle", { name: shown?.name ?? "" })}</DialogTitle>
           <DialogDescription>{t("market.selling.newVersionDesc")}</DialogDescription>
@@ -1016,7 +1008,7 @@ function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing | nul
             </Select>
           </label>
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.selling.whatChangedLabel")}<Textarea rows={3} value={changelog} onChange={(e) => setChangelog(e.target.value)} placeholder={t("market.selling.whatChangedPlaceholder")} data-changelog /></label>
-          {error && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</div>}
+          {error && <div className="mk-callout text-destructive" style={BAD} role="alert">{error}</div>}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
@@ -1053,19 +1045,19 @@ function ReviewQueue({ server }: { server: string }) {
   const open = (path: string) => openOutside(`${server.replace(/\/$/, "")}/account/admin/review${path}`);
   const what = (l: any) => [l.review?.submission ? (l.review.submission.firstReview ? t("market.review.newDeck") : t("market.review.resubmitted")) : null, ...(l.review?.versions ?? []).map((v: any) => t("market.review.packVersion", { version: v.version })), l.review?.revision ? t("market.review.pageFields", { fields: l.review.revision.changed.map(fieldLabel).join(", ") }) : null].filter(Boolean).join(" · ");
   return (
-    <section className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-5" data-review>
+    <section className="mk-card" data-review>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold">{t("market.review.title")} <span className="text-sm font-normal text-muted-foreground">{queue?.length ?? 0}</span></h3>
-        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => open("")}><ExternalLink className="size-4" />{t("market.review.openScreen")}</Button>
+        <Button variant="outline" size="sm" onClick={() => open("")}><ExternalLink className="size-4" />{t("market.review.openScreen")}</Button>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{t("market.review.description")}</p>
       {!queue ? <div className="et-shimmer mt-3 h-16 rounded-[14px]" /> : queue.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">{t("market.review.empty")}</p> : (
         <ul className="mt-3 flex flex-col gap-2">
           {queue.map((l) => (
-            <li key={l.id} className="flex flex-wrap items-center gap-2 rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-3 text-sm" data-review-item={l.slug}>
+            <li key={l.id} className="flex flex-wrap items-center gap-2 rounded-[14px] bg-background p-3 text-sm" data-review-item={l.slug}>
               <span className="font-medium">{l.name}</span>
               <span className="min-w-0 flex-1 text-xs text-muted-foreground">{what(l)}</span>
-              <Button size="sm" className="h-7 phone:h-9" onClick={() => open(`/${encodeURIComponent(l.id)}`)}>{t("market.review.action")}</Button>
+              <Button size="sm" onClick={() => open(`/${encodeURIComponent(l.id)}`)}>{t("market.review.action")}</Button>
             </li>
           ))}
         </ul>
@@ -1090,7 +1082,7 @@ function BuyerRegionDialog({ open, name, countries, onClose, onContinue }: { ope
   const label = (c: string) => countryName(c, locale).replace(/^the /, "");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md" data-region-dialog>
+      <DialogContent className="mk-dialog sm:max-w-md" data-region-dialog>
         <DialogHeader>
           <DialogTitle>{t("market.paid.regionTitle", { name })}</DialogTitle>
           <DialogDescription>{t("market.paid.regionDesc", { countries: countryList(shownCountries, "or", locale) })}</DialogDescription>
@@ -1106,7 +1098,7 @@ function BuyerRegionDialog({ open, name, countries, onClose, onContinue }: { ope
           </Select>
         </label>
         {outside && (
-          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-region-outside>
+          <p className="mk-callout" style={WARN} data-region-outside>
             {t("market.paid.regionOutside", { countries: countryList(shownCountries, "and", locale) })}
           </p>
         )}
@@ -1138,7 +1130,7 @@ function DeliveryConfirmDialog({ open, name, onClose, onConfirm }: { open: boole
   }, [open]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md" data-delivery-dialog>
+      <DialogContent className="mk-dialog sm:max-w-md" data-delivery-dialog>
         <DialogHeader>
           <DialogTitle>{t("market.delivery.title", { name: shownName })}</DialogTitle>
           <DialogDescription>{t("market.delivery.description")}</DialogDescription>

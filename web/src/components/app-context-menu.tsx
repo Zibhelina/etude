@@ -28,7 +28,8 @@ import {
   SquareArrowOutUpRight,
   TextSelect,
 } from "lucide-react";
-import { RadialMenu, type RadialIconComponent, type RadialMenuItem } from "@/components/radial-menu";
+import type { RadialIconComponent, RadialMenuItem } from "@/components/radial-menu";
+import { RectContextMenu } from "@/components/rect-context-menu";
 import { runNotesAction } from "@/lib/sidebar-slot";
 import { navigate } from "@/lib/router";
 import { canOpenWindows, openNewWindow } from "@/lib/window-store";
@@ -78,21 +79,6 @@ const IGNORED_CONTEXT_SELECTOR = [
   "[data-radial-menu]",
   "[data-radix-popper-content-wrapper]",
 ].join(", ");
-
-const LOCAL_CONTEXT_OWNER_SELECTOR = [
-  IGNORED_CONTEXT_SELECTOR,
-  '[data-slot="context-menu-trigger"]',
-  "[data-minimi]",
-  "[data-agent-launcher]",
-  "[data-agent-speak]",
-  "[data-tab-group]",
-  'button[aria-label="Voice dictation"]',
-  'li[data-type="taskItem"] input[type="checkbox"]',
-  ".cm-md-check",
-].join(", ");
-
-const HOLD_OPEN_MS = 140;
-const HOLD_DRAG_PX = 18;
 
 /** Another Etude window, on the same screen this one shows (the Notebook starts empty there, with a New tab). */
 const newWindowItem = (path: string): RadialMenuItem => ({
@@ -569,142 +555,8 @@ export function AppContextMenu({
 
   useEffect(() => {
     let sessionSeq = 1;
-    let pending: {
-      target: Element;
-      x: number;
-      y: number;
-      curX: number;
-      curY: number;
-      startedAt: number;
-      timer: number;
-    } | null = null;
-    let suppressNextContextMenu = false;
-    let suppressClearTimer: number | null = null;
-    let moveListening = false;
-    let upCancelListening = false;
-
-    const detachMove = () => {
-      if (!moveListening) return;
-      moveListening = false;
-      window.removeEventListener("pointermove", onPointerMove, true);
-    };
-
-    const detachUpCancel = () => {
-      if (!upCancelListening) return;
-      upCancelListening = false;
-      window.removeEventListener("pointerup", onPointerUpOrCancel, true);
-      window.removeEventListener("pointercancel", onPointerUpOrCancel, true);
-    };
-
-    const maybeDetachUpCancel = () => {
-      if (!pending && !suppressNextContextMenu) detachUpCancel();
-    };
-
-    const clearSuppress = () => {
-      suppressNextContextMenu = false;
-      if (suppressClearTimer !== null) {
-        window.clearTimeout(suppressClearTimer);
-        suppressClearTimer = null;
-      }
-      maybeDetachUpCancel();
-    };
-
-    const clearPending = () => {
-      detachMove();
-      if (pending) {
-        window.clearTimeout(pending.timer);
-        pending = null;
-      }
-      maybeDetachUpCancel();
-    };
-
-    const openFromHold = () => {
-      if (!pending) return;
-      const p = pending;
-      clearPending();
-      const built = buildRadialContext(p.target, p.x, p.y, liveRef.current);
-      if (!built) return;
-      clearSuppress();
-      suppressNextContextMenu = true;
-      if (!upCancelListening) {
-        upCancelListening = true;
-        window.addEventListener("pointerup", onPointerUpOrCancel, true);
-        window.addEventListener("pointercancel", onPointerUpOrCancel, true);
-      }
-      setMenu({
-        sessionId: sessionSeq++,
-        x: p.x,
-        y: p.y,
-        contextLabel: built.contextLabel,
-        items: built.items,
-        initialRightHeld: true,
-        openedAt: p.startedAt,
-        initialPointer: { x: p.curX, y: p.curY },
-      });
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 2) return;
-      clearPending();
-      clearSuppress();
-      if (e.shiftKey) {
-        setMenu(null);
-        return;
-      }
-      const el = e.target;
-      if (!(el instanceof Element)) return;
-      if (el.closest("[data-radial-menu]")) return;
-      if (el.closest(LOCAL_CONTEXT_OWNER_SELECTOR)) {
-        setMenu(null);
-        return;
-      }
-      pending = {
-        target: el,
-        x: e.clientX,
-        y: e.clientY,
-        curX: e.clientX,
-        curY: e.clientY,
-        startedAt: performance.now(),
-        timer: window.setTimeout(openFromHold, HOLD_OPEN_MS),
-      };
-      if (!moveListening) {
-        moveListening = true;
-        window.addEventListener("pointermove", onPointerMove, true);
-      }
-      if (!upCancelListening) {
-        upCancelListening = true;
-        window.addEventListener("pointerup", onPointerUpOrCancel, true);
-        window.addEventListener("pointercancel", onPointerUpOrCancel, true);
-      }
-    };
-
-    function onPointerMove(e: PointerEvent) {
-      if (!pending) return;
-      pending.curX = e.clientX;
-      pending.curY = e.clientY;
-      if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= HOLD_DRAG_PX) {
-        openFromHold();
-      }
-    }
-
-    function onPointerUpOrCancel(e: PointerEvent) {
-      if (e.type === "pointerup" && e.button !== 2) return;
-      clearPending();
-      if (suppressNextContextMenu && suppressClearTimer === null) {
-        suppressClearTimer = window.setTimeout(() => {
-          suppressClearTimer = null;
-          clearSuppress();
-        }, 250);
-      }
-    }
 
     const onContextMenu = (e: MouseEvent) => {
-      if (suppressNextContextMenu) {
-        e.preventDefault();
-        clearSuppress();
-        return;
-      }
-      clearPending();
       // Someone closer already handled it (a deck row, the Notebook's tree, Minimi), or Shift for the browser's own.
       if (e.defaultPrevented || e.shiftKey) {
         setMenu(null);
@@ -720,43 +572,31 @@ export function AppContextMenu({
         return;
       }
       e.preventDefault();
-      const rightHeldNow = (e.buttons & 2) !== 0;
       setMenu({
         sessionId: sessionSeq++,
         x: e.clientX,
         y: e.clientY,
         contextLabel: built.contextLabel,
         items: built.items,
-        initialRightHeld: rightHeldNow,
+        initialRightHeld: false,
         openedAt: performance.now(),
         initialPointer: null,
       });
     };
 
-    window.addEventListener("pointerdown", onPointerDown, true);
     // Bubble phase on the window: menus inside the app (Radix, Minimi) have had their turn and marked the event.
     window.addEventListener("contextmenu", onContextMenu);
     return () => {
-      clearPending();
-      clearSuppress();
-      detachMove();
-      detachUpCancel();
-      window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("contextmenu", onContextMenu);
     };
   }, []);
 
   return (
-    <RadialMenu
+    <RectContextMenu
       open={Boolean(menu)}
-      sessionId={menu?.sessionId ?? 0}
       x={menu?.x ?? 0}
       y={menu?.y ?? 0}
-      contextLabel={menu?.contextLabel ?? "Page"}
       items={menu?.items ?? []}
-      initialRightHeld={menu?.initialRightHeld ?? false}
-      openedAt={menu?.openedAt}
-      initialPointer={menu?.initialPointer ?? null}
       onClose={handleClose}
     />
   );

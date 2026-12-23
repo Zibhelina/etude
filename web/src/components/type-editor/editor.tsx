@@ -432,7 +432,7 @@ export function TypeEditor({ id }: { id: string }) {
       </div>
 
       {saved?.builtin && (
-        <p className="mx-4 mt-4 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground sm:mx-6 lg:mx-8">
+        <p className="te-group mx-4 mt-4 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground sm:mx-6 lg:mx-8">
           {t("editor.typeEditor.builtinBanner")}
         </p>
       )}
@@ -495,7 +495,7 @@ export function TypeEditor({ id }: { id: string }) {
               </Field>
               <FacesEditor faces={draft.faces} onChange={(faces) => set({ faces })} />
               {!!leftover?.cards && (
-                <div className="flex flex-col gap-3 rounded-lg border px-3.5 py-3 text-sm sm:flex-row sm:items-center">
+                <div className="te-group flex flex-col gap-3 rounded-lg border px-3.5 py-3 text-sm sm:flex-row sm:items-center">
                   <span className="min-w-0 flex-1 text-muted-foreground">
                     {leftover.reviews
                       ? t(leftover.faces.length === 1 ? "editor.typeEditor.leftoverOneFaceReviews" : "editor.typeEditor.leftoverManyFacesReviews", {
@@ -690,7 +690,7 @@ export function TypeEditor({ id }: { id: string }) {
               {warnings.length > 0 && <Problem tone="warn" title={t("editor.typeEditor.sampleMismatch")} lines={warnings} />}
             </div>
           )}
-          <div ref={previewPane}>
+          <div ref={previewPane} className="te-preview">
             {preview ? (
               <CardPreview
                 html={preview.html}
@@ -702,7 +702,7 @@ export function TypeEditor({ id }: { id: string }) {
                 onError={setCardError}
               />
             ) : (
-              <div className="flex h-40 items-center justify-center rounded-xl border text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
+              <div className="te-group flex h-40 items-center justify-center rounded-xl border text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
             )}
           </div>
         </aside>
@@ -878,7 +878,7 @@ function AssetList({ files }: { files: { name: string; size: number }[] }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="text-sm font-medium">{t("editor.typeEditor.assetsHeading")}</div>
-      <ul className="divide-y rounded-lg border text-sm">
+      <ul className="te-group divide-y rounded-lg border text-sm">
         {files.map((f) => (
           <li key={f.name} className="flex items-center justify-between gap-3 px-3 py-2">
             <code className="min-w-0 truncate font-mono text-[13px]">{f.name}</code>
@@ -995,7 +995,7 @@ function GraderPicker({ kind, onChange }: { kind: string; onChange(k: CardType["
           role="radio"
           aria-checked={kind === g}
           onClick={() => onChange(g)}
-          className={cn("flex min-h-16 flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-accent/40", kind === g && "border-foreground/70 bg-accent/50")}
+          className={cn("te-choice flex min-h-16 flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-accent/40", kind === g && "border-foreground/70 bg-accent/50")}
         >
           <span className="text-sm font-medium">{t(`editor.grader.${g}.title`)}</span>
           <span className="text-xs text-muted-foreground">{t(`editor.grader.${g}.text`)}</span>
@@ -1025,7 +1025,7 @@ function FacesEditor({ faces, onChange }: { faces?: string[]; onChange(f: string
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
         {effective.map((f) => (
-          <span key={f} className={cn("flex h-8 items-center gap-1 rounded-md border px-2.5 font-mono text-xs", !list.length && "border-dashed text-muted-foreground")}>
+          <span key={f} className={cn("te-face flex h-8 items-center gap-1 rounded-md border px-2.5 font-mono text-xs", !list.length && "border-dashed text-muted-foreground")}>
             {f}
             {list.length > 0 && (
               <button className="-mr-1 flex size-6 items-center justify-center text-muted-foreground hover:text-foreground" onClick={() => onChange(list.length > 1 ? list.filter((x) => x !== f) : undefined)} aria-label={t("editor.typeEditor.removeFaceAria", { face: f })}>

@@ -1,24 +1,27 @@
-// Browse (Etude 3): every card in a sortable table; the picked card opens in a drawer on the right.
+// Browse: every card in an open, sortable table; the picked card opens beside it behind a single hairline.
 // Phones show a list, then the card as its own page. An empty library is one page without the table.
 import { Action, SearchField, PageTitle } from "@/components/ui/workspace";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenRefresh } from "@/lib/screen-refresh";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, Flag, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, CalendarSync, ChevronLeft, ChevronRight, CirclePause, Flag, Minus, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { groupItems, ItemEditor, MoveDialog, NewItemDialog, ORDERS, TagDialog, useItemEditor, type ItemRowData } from "@/components/item-editor";
 import { daysWords } from "@/components/item-memory";
 import { builtinTypeName } from "@/components/type-editor/starter";
 import { useImportPicker } from "@/pages/decks";
-import { api, relative, type DeckNode, type SearchRow, type TypeSummary } from "@/lib/api";
+import { api, relative, type DeckNode, type ItemDetail, type SearchRow, type TypeSummary } from "@/lib/api";
 import { DeckIcon } from "@/components/deck-icon";
-import { useLocation, useReplaceRoute } from "@/lib/router";
+import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
+import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { hasPicture } from "@/lib/deck-icons";
+import { useEtudeSrc } from "@/lib/local-url";
 import { useLongPress, usePhone } from "@/lib/phone";
 import { useNarrow } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
 import { HomeMark } from "@/components/home-primitives";
-import { FlashcardsSubpageNav } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav, FlashcardsSubpageNav } from "@/components/flashcards-subpages";
 import { PhoneCardInspector, phoneStatusLabel } from "@/components/phone-cards";
 import { PhoneDecksTabs } from "@/components/phone-decks";
 import { PhoneListSkeleton, PhoneLoadError, PhonePickSheet } from "@/components/phone-decks-sheets";
@@ -31,10 +34,11 @@ import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { startDragResize } from "@/lib/drag-resize";
 import "./collection-empty.css";
 import "./phone-decks-rework.css";
+import "./browse-ui.css";
 
 const PAGE = 200;
 const REFRESH_BATCH = 1000;
-const DESKTOP_ROW = 68;
+const DESKTOP_ROW = 66;
 const PHONE_ROW = 94;
 const VIRTUALIZE_THRESHOLD = 100;
 const VIRTUAL_OVERSCAN = 12;
@@ -52,6 +56,10 @@ const CHIPS = [
   ["suspended", "editor.filter.suspended", "is:suspended"],
 ] as const;
 
+/** A flag is a plain tag, so it syncs, exports and searches like any other (tag:flagged). */
+const FLAG = "flagged";
+// These say where a card is in its life, so on desktop they widen each other; the rest narrow.
+const STAGES = new Set(["due", "new", "learning"]);
 const FLAGGED = ["flagged", "editor.filter.flagged", "tag:flagged"] as const;
 const FILTERS = [...CHIPS, FLAGGED];
 const chip = (key: string) => FILTERS.find(([k]) => k === key)!;
@@ -218,6 +226,162 @@ function Blank() {
   );
 }
 
+// ------------------------------------------------------------------ desktop parts
+
+type DeckMap = Map<string, DeckNode>;
+
+/** A deck's own cover or icon, its top deck's, or the editorial cover its name always gets. */
+function Cover({ deck, decks, size }: { deck: string; decks: DeckMap; size: number }) {
+  const own = decks.get(deck), top = decks.get(deck.split("::")[0]);
+  const icon = [own?.icon, top?.icon].find(hasPicture);
+  const src = useEtudeSrc(skinUrl(own?.config?.skin ?? top?.config?.skin) ?? (icon ? null : skinUrl(defaultEditorialSkin(deck.split("::")[0]))));
+  return (
+    <span className="bu-cover" style={{ width: size, height: size }} aria-hidden>
+      {src ? <img src={src} alt="" draggable={false} /> : icon ? <DeckIcon icon={icon} size={size} /> : null}
+    </span>
+  );
+}
+
+function DeckPath({ deck }: { deck: string }) {
+  const parts = deck.split("::");
+  return (
+    <span className="bu-path" title={parts.join(" › ")}>
+      {parts.length > 1 && <><span>{parts[0]}</span><ChevronRight size={12} aria-hidden /></>}
+      <b>{parts.at(-1)}</b>
+    </span>
+  );
+}
+
+function dueWords(r: SearchRow, t: ReturnType<typeof useI18n>["t"]) {
+  if (r.suspended) return t("editor.state.suspended");
+  if (r.state === 0) return t("editor.state.new");
+  const left = (new Date(r.due).getTime() - Date.now()) / DAY;
+  return left > 0 ? t("editor.time.inLower", { duration: daysWords(left) }) : left > -1 ? t("editor.filter.due") : t("editor.time.late", { duration: daysWords(Math.floor(-left)) });
+}
+
+const tone = (recall: number) => (recall >= 0.9 ? "good" : recall >= 0.8 ? "soft" : "low");
+
+const DeskRow = memo(function DeskRow({ r, typeName, decks, words, active, checked, dirty, order, flagLabels, onOpen, onToggle, onFlag }: {
+  r: ItemRowData; typeName: string; decks: DeckMap; words: string[]; active: boolean; checked: boolean; dirty: boolean; order: string;
+  flagLabels: readonly [string, string]; onOpen(id: string): void; onToggle(id: string): void; onFlag(id: string, on: boolean): void;
+}) {
+  const { t } = useI18n();
+  const prompt = r.title || r.itemId, tags = r.tags.filter((tag) => tag !== FLAG), flagged = tags.length !== r.tags.length;
+  const extra = order === "lapses" ? fmtNumber(r.lapses) : order === "updated" ? r.updated && relative(r.updated) : null;
+  return (
+    <tr data-item-row data-id={r.itemId} data-checked={checked || undefined} aria-current={active || undefined} aria-selected={checked}
+      className={cn("browse-tr", r.suspended && "is-suspended")}
+      onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? onToggle : onOpen)(r.itemId)}>
+      <td className="browse-box-col"><Box on={checked} label={`${t("editor.common.select")} · ${prompt}`} onClick={(e) => { e.stopPropagation(); onToggle(r.itemId); }} /></td>
+      <td>
+        <button type="button" className="browse-entry" title={prompt}>
+          <span className="browse-title">
+            {dirty && <i className="bu-dirty" title={t("editor.common.unsavedChanges")} />}
+            <Highlight text={prompt} words={words} />
+          </span>
+          <span className="bu-sub">
+            <Cover deck={r.deck} decks={decks} size={16} />
+            <DeckPath deck={r.deck} />
+            {r.faces > 1 && <span className="shrink-0">{t("editor.common.cardCount", { count: r.faces, n: fmtNumber(r.faces) })}</span>}
+            {tags.length > 0 && <span className="bu-tags" title={tags.map((tag) => `#${tag}`).join(" ")}>{tags.slice(0, 2).map((tag) => <span key={tag} className="bu-tag">#{tag}</span>)}</span>}
+          </span>
+        </button>
+      </td>
+      <td className="bu-type-col"><span title={typeName}>{typeName}</span></td>
+      <td className="bu-due-col">{dueWords(r, t)}</td>
+      <td className="bu-every-col">{r.state && r.interval ? daysWords(r.interval) : "—"}</td>
+      {extra != null && <td className="bu-extra-col" title={order === "updated" ? fmtDateTime(r.updated) : undefined}>{extra}</td>}
+      <td className="bu-recall-col">
+        {!r.state || r.retrievability == null ? <span className="bu-none">{r.state ? "—" : t("editor.state.new")}</span>
+          : <span className="bu-recall"><i data-tone={r.suspended ? undefined : tone(r.retrievability)} />{fmtFixedPercent(r.retrievability, 0)}</span>}
+      </td>
+      <td className="bu-flag-col">
+        <button type="button" className="bu-orb bu-flag" aria-pressed={flagged} aria-label={flagLabels[flagged ? 1 : 0]} title={flagLabels[flagged ? 1 : 0]}
+          onClick={(e) => { e.stopPropagation(); onFlag(r.itemId, !flagged); }}><Flag size={14} aria-hidden /></button>
+      </td>
+    </tr>
+  );
+});
+
+// FSRS-6: recall t days after a review for stability S. Decay is a trained weight per deck, 0.1542 by default.
+const recallAt = (days: number, S: number, decay: number) => (1 + ((0.9 ** (-1 / decay) - 1) * days) / S) ** -decay;
+
+/** The item doesn't carry its deck's decay, but today's recall pins it down. */
+function decayOf(S: number, elapsed: number, recall: number) {
+  if (elapsed < 0.05 || Math.abs(elapsed - S) / S < 0.02 || recall <= 0 || recall >= 1) return 0.1542;
+  let lo = 0.05, hi = 1.5;
+  const off = (d: number) => recallAt(elapsed, S, d) - recall;
+  if (off(lo) * off(hi) > 0) return 0.1542;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (off(lo) * off(mid) <= 0) hi = mid; else lo = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** The card's FSRS-6 memory: four figures between hairlines, then recall from the last review onwards. */
+function Telemetry({ item }: { item: ItemDetail }) {
+  const { t, locale } = useI18n();
+  const copy = (english: string, nearest: string) => (locale === "en" ? english : nearest);
+  const [face, setFace] = useState(0);
+  const card = item.cards[Math.min(face, item.cards.length - 1)];
+  if (!card) return null;
+  const S = card.stability, R = card.retrievability, studied = card.state !== 0 && card.reps > 0;
+  const model = studied && S > 0 && R != null && !!card.last_review;
+  const pct = (n: number) => fmtFixedPercent(n, 0);
+  const figures: [string, string][] = [
+    [model ? daysWords(S) : "—", copy("Stability", t("editor.browse.col.every"))],
+    [model ? card.difficulty.toFixed(1) : "—", copy("Difficulty", t("notes.database.initial.difficulty"))],
+    [model ? pct(R) : "—", copy("Retrievability", t("editor.browse.col.recall"))],
+    [`${fmtNumber(card.reps)} / ${fmtNumber(card.lapses)}`, copy("Reviews / Lapses", `${t("editor.memory.factReviews")} / ${t("editor.browse.col.missed")}`)],
+  ];
+  let spark = null, note = copy("The memory curve starts after the first review.", t("editor.memory.notStudiedYet"));
+  if (studied && !model) note = t("editor.memory.customSchedulerExplain");
+  if (model) {
+    const elapsed = Math.max(0, (Date.now() - new Date(card.last_review!).getTime()) / DAY), decay = decayOf(S, elapsed, R);
+    const span = Math.max(S * 2, elapsed * 1.3), floor = Math.min(0.8, recallAt(span, S, decay) - 0.02);
+    const y = (r: number) => ((1 - r) / (1 - floor)) * 48 + 4;
+    const line = Array.from({ length: 49 }, (_, i) => `${i ? "L" : "M"}${((400 * i) / 48).toFixed(1)} ${y(recallAt((span * i) / 48, S, decay)).toFixed(2)}`).join("");
+    const left = S - elapsed, wait = daysWords(Math.abs(left));
+    note = card.suspended ? t("editor.memory.suspendedLabel")
+      : left >= 0 ? copy(`Falls to 90% in ${wait}.`, `90% · ${t("editor.time.inLower", { duration: wait })}`) : copy(`Passed 90% ${wait} ago.`, `90% · ${t("editor.time.late", { duration: wait })}`);
+    spark = (
+      <div className="bu-spark" role="img" aria-label={`${t("editor.browse.col.recall")} ${pct(R)}. ${note}`}>
+        <svg viewBox="0 0 400 56" preserveAspectRatio="none" aria-hidden>
+          <path className="is-fill" d={`${line}L400 56L0 56Z`} /><path className="is-target" d={`M0 ${y(0.9).toFixed(2)}H400`} /><path className="is-line" d={line} />
+        </svg>
+        <i style={{ left: `${(elapsed / span) * 100}%`, top: `${(y(R) / 56) * 100}%` }} />
+      </div>
+    );
+  }
+  return (
+    <section className="bu-memory" aria-label={t("editor.item.tabMemory")}>
+      {item.cards.length > 1 && (
+        <div className="bu-faces" role="group" aria-label={t("editor.browse.col.card")}>
+          {item.cards.map((c, i) => <button key={c.id} type="button" aria-pressed={c === card} onClick={() => setFace(i)}>{c.face || fmtNumber(i + 1)}</button>)}
+        </div>
+      )}
+      <div className="bu-figures">{figures.map(([value, label]) => <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>
+      {spark}
+      <p className="bu-note">{model && <b>{copy(`${pct(R)} now.`, pct(R))} </b>}{note}</p>
+    </section>
+  );
+}
+
+function RowBones() {
+  return (
+    <div aria-busy className="bu-bones">
+      {Array.from({ length: 9 }, (_, i) => (
+        <div key={i}>
+          <span className="et-shimmer" style={{ width: 16, height: 16, borderRadius: 5 }} />
+          <span><span className="et-shimmer" style={{ width: `${[58, 42, 66, 50, 37][i % 5]}%`, height: 14 }} /><span className="et-shimmer" style={{ width: `${[26, 34, 22][i % 3]}%`, height: 11 }} /></span>
+          <span className="et-shimmer" style={{ width: 62, height: 12 }} /><span className="et-shimmer" style={{ width: 44, height: 12 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; openItem: string | null }) {
   const { t, locale } = useI18n();
   // Usage count (only when the person turned usage stats on).
@@ -251,14 +415,17 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const [library, setLibrary] = useState<number | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
-  const [confirm, setConfirm] = useState<null | "delete" | "reset">(null);
+  const [confirm, setConfirm] = useState<null | "delete" | "reset" | "reschedule">(null);
   const [phoneNavDir, setPhoneNavDir] = useState<"push" | "pop" | null>(null);
   const [phoneEditing, setPhoneEditing] = useState(false);
+  const [mode, setMode] = useState<"preview" | "edit">("preview");
+  const [detail, setDetail] = useState<ItemDetail | null>(null);
+  const copy = (english: string, nearest: string) => (locale === "en" ? english : nearest);
   const shownConfirm = useRetainedValue(confirm ? { kind: confirm, count: checked.size } : null);
   const desktopDrawerOpen = !phone && Boolean(selected);
   const drawerPresence = usePresence(desktopDrawerOpen, EXIT_MS.drawer);
   const shownDrawerId = useRetainedValue(desktopDrawerOpen ? selected : null, drawerPresence.mounted);
-  const bulkOpen = selecting && checked.size > 0;
+  const bulkOpen = (!phone || selecting) && checked.size > 0;
   const bulkPresence = usePresence(bulkOpen, EXIT_MS.bar);
   const shownBulkCount = useRetainedValue(bulkOpen ? checked.size : null, bulkPresence.mounted) ?? 0;
   const searchRef = useRef<HTMLInputElement>(null);
@@ -282,11 +449,11 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     ro.observe(root);
     return () => ro.disconnect();
   }, []);
-  const minW = 420;
-  const maxW = Math.max(minW, pageWidth - 320);
-  const split = pageWidth >= 740;
+  const minW = 372;
+  const maxW = Math.max(minW, pageWidth - 400);
+  const split = pageWidth >= 860;
   const clampDrawerW = (w: number) => Math.round(Math.min(maxW, Math.max(minW, w)));
-  const drawerW = split ? clampDrawerW(savedW ?? pageWidth * .55) : pageWidth;
+  const drawerW = split ? clampDrawerW(savedW ?? (pageWidth < 1140 ? minW : 432)) : pageWidth;
   const setDrawerW = (w: number | null) => {
     const clamped = w == null ? null : clampDrawerW(w);
     setSavedW(clamped);
@@ -330,10 +497,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   };
 
   const fullQuery = useMemo(() => {
-    const extra = [...FILTERS.filter(([k]) => chips.has(k)).map(([, , q]) => q), deckF && `deck:${quote(deckF)}`, typeF && `type:${quote(typeF)}`, tagF && `tag:${quote(tagF)}`].filter(Boolean);
+    const on = CHIPS.filter(([k]) => chips.has(k));
+    const stages = phone ? [] : on.filter(([k]) => STAGES.has(k)).map(([, , q]) => q);
+    const narrow = on.filter(([k]) => phone || !STAGES.has(k)).map(([, , q]) => q);
+    const extra = [stages.length > 1 ? `(${stages.join(" OR ")})` : stages[0], ...narrow, chips.has(FLAG) && `tag:${FLAG}`, deckF && `deck:${quote(deckF)}`, typeF && `type:${quote(typeF)}`, tagF && `tag:${quote(tagF)}`].filter(Boolean);
     if (!extra.length) return query;
     return [query.trim() ? `(${query.trim()})` : "", ...extra].filter(Boolean).join(" ");
-  }, [query, chips, deckF, typeF, tagF]);
+  }, [query, chips, deckF, typeF, tagF, phone]);
   const filtered = chips.size > 0 || !!deckF || !!typeF || !!tagF;
 
   const [loadingMore, setLoadingMore] = useState(false);
@@ -484,6 +654,18 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     api.types().then((types) => { if (live) setTypes(types); }).catch(() => {});
     return () => { live = false; };
   }, [revision]);
+  // The inspector's figures and flag. The editor loads its own copy, which drafts are merged into.
+  useEffect(() => {
+    if (phone || !shownDrawerId) return;
+    let live = true;
+    void (async () => {
+      try {
+        const item = await api.item(shownDrawerId);
+        if (live) setDetail(item);
+      } catch { /* The editor reports a card that can't be loaded. */ }
+    })();
+    return () => { live = false; };
+  }, [phone, shownDrawerId, revision]);
   // An unfiltered page already carries the library total. Refresh a filtered count after edits,
   // even if the previous count was still in flight.
   const needsCount = !!fullQuery.trim() && library == null;
@@ -558,13 +740,15 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     if (!items.length) return;
     let i = items.findIndex((r) => r.itemId === (selected ?? cursor));
     i = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + k));
+    // Stepping towards the end of what's loaded brings in the next page.
+    if (!phone && k > 0 && i >= items.length - 5) void loadMore();
     const id = items[i].itemId;
     if (id === selected) return;
     requestExit(() => selectRow(id, i));
   };
   const selectRow = (id: string, i: number) => {
     const focus = document.activeElement;
-    if (focus instanceof HTMLElement && focus.closest(".browse-page")) focus.blur();
+    if (focus instanceof HTMLElement && focus.closest(".browse-page") && !focus.closest("#browse-inspector")) focus.blur();
     setCursor(id);
     if (selected) setSelected(id);
     requestAnimationFrame(() => {
@@ -607,7 +791,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           searchRef.current?.blur();
           return;
         }
-        if (selecting) {
+        if (phone ? selecting : checked.size) {
           e.preventDefault();
           endSelect();
           return;
@@ -631,15 +815,15 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [items, selected, cursor, selecting, phone]);
+  }, [items, selected, cursor, selecting, checked, phone]);
 
   // ---------------------------------------------------------------- bulk actions, with Undo where it can be undone
   const ids = [...checked];
   const pickedRows = useMemo(() => rows.filter((r) => checked.has(r.itemId)), [rows, checked]);
-  const after = (msg: string, undo?: () => Promise<unknown>) => {
-    endSelect();
+  const after = (msg: string, undo?: () => Promise<unknown>, affected = ids) => {
+    if (affected === ids) endSelect();
     const refreshAffected = () => {
-      editorRef.current?.refresh(ids);
+      editorRef.current?.refresh(affected);
       changed();
     };
     refreshAffected();
@@ -687,6 +871,27 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     try {
       await api.bulkCards("reset", pickedRows.map((r) => r.cardId));
       after(t("editor.browse.resetToast", { count: ids.length, n: fmtNumber(ids.length) }));
+    } catch (e) { fail(e); }
+  };
+  const bulkReschedule = async () => {
+    try {
+      let n = 0;
+      for (let i = 0; i < ids.length; i += 100) n += (await api.reschedule({ query: ids.slice(i, i + 100).map((id) => `id:${quote(id)}`).join(" OR ") })).rescheduled;
+      after(t("decks.options.rescheduledToast", { count: n, n: fmtNumber(n) }));
+    } catch (e) { fail(e); }
+  };
+  const setFlag = async (id: string, on: boolean) => {
+    try {
+      await api.bulkItems("tag", [id], { add: on ? [FLAG] : [], remove: on ? [] : [FLAG] });
+      editorRef.current?.refresh([id]);
+      changed();
+    } catch (e) { fail(e); }
+  };
+  const setSuspended = async (item: ItemDetail, on: boolean) => {
+    const cards = item.cards.filter((c) => Boolean(c.suspended) !== on).map((c) => c.id);
+    try {
+      await api.bulkCards(on ? "suspend" : "unsuspend", cards);
+      after(t(on ? "editor.item.suspendedToast" : "editor.item.unsuspendedToast"), () => api.bulkCards(on ? "unsuspend" : "suspend", cards), [item.id]);
     } catch (e) { fail(e); }
   };
   const bulkDelete = async () => {
@@ -971,16 +1176,16 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {shownConfirm?.kind === "delete"
+              {shownConfirm?.kind === "reschedule" ? t("decks.options.rescheduleTitle") : shownConfirm?.kind === "delete"
                 ? t("editor.browse.deleteCardsTitle", { count: shownConfirm.count, n: fmtNumber(shownConfirm.count) })
                 : t("editor.browse.resetCardsTitle", { count: shownConfirm?.count ?? 0, n: fmtNumber(shownConfirm?.count ?? 0) })}
             </AlertDialogTitle>
-            <AlertDialogDescription>{shownConfirm?.kind === "delete" ? t("editor.bulk.deleteDesc") : t("editor.browse.resetCardsDesc")}</AlertDialogDescription>
+            <AlertDialogDescription>{shownConfirm?.kind === "reschedule" ? t("decks.options.rescheduleBody") : shownConfirm?.kind === "delete" ? t("editor.bulk.deleteDesc") : t("editor.browse.resetCardsDesc")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("editor.common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant={shownConfirm?.kind === "delete" ? "destructive" : "default"} onClick={() => confirm && (confirm === "delete" ? bulkDelete() : bulkReset())}>
-              {shownConfirm?.kind === "delete" ? t("editor.common.delete") : t("editor.common.startOver")}
+            <AlertDialogAction variant={shownConfirm?.kind === "delete" ? "destructive" : "default"} onClick={() => confirm && (confirm === "delete" ? bulkDelete() : confirm === "reschedule" ? bulkReschedule() : bulkReset())}>
+              {shownConfirm?.kind === "delete" ? t("editor.common.delete") : shownConfirm?.kind === "reschedule" ? t("decks.options.reschedule") : t("editor.common.startOver")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1044,7 +1249,213 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   // Manage → Browse supplies an exact deck search rather than the filter chip.
   const scope = /^deck:(?:"([^"]+)"|([^\s()"]+))$/i.exec(query.trim());
   const defaultDeck = deckF || (scope && deckNames.find((name) => name === (scope[1] ?? scope[2]))) || undefined;
+  const deckMap = useMemo(() => new Map(decks.map((d) => [d.name, d])), [decks]);
   const fullInspector = phone ? !!selected : !split && drawerPresence.mounted;
+  const flagLabels = useMemo(() => [locale === "en" ? "Flag" : FLAG, locale === "en" ? "Remove flag" : `${t("editor.common.remove")} · ${FLAG}`] as const, [locale, t]);
+  const flagRow = useRef(setFlag);
+  flagRow.current = setFlag;
+  const onFlag = useCallback((id: string, on: boolean) => void flagRow.current(id, on), []);
+  if (!phone) {
+    const chip = (key: string, label: string, term: string) => (
+      <button key={key} type="button" className="bu-chip" aria-pressed={chips.has(key)} title={term} onClick={() => toggleChip(key)}>{label}</button>
+    );
+    const cols = COLS.filter(([key, , sort]) => key !== "deck" && (key !== "missed" && key !== "edited" || order === sort));
+    const colLabel = (key: string, label: string) => key === "next" ? copy("Next due", t(label)) : key === "every" ? copy("Interval", t(label)) : t(label);
+    const picked = items.filter((r) => checked.has(r.itemId));
+    const allFlagged = picked.length > 0 && picked.every((r) => r.tags.includes(FLAG)), allSuspended = pickedRows.length > 0 && pickedRows.every((r) => r.suspended);
+    const row = items.find((r) => r.itemId === shownDrawerId), shown = detail?.id === shownDrawerId ? detail : null;
+    const at = items.findIndex((r) => r.itemId === shownDrawerId);
+    const deck = shown?.deck ?? row?.deck, itemTags = shown?.tags ?? row?.tags ?? [];
+    const flagged = itemTags.includes(FLAG), suspended = shown ? shown.cards.length > 0 && shown.cards.every((c) => c.suspended) : false;
+    return (
+      <div ref={rootRef} className="browse-root browse-page bu-page" data-selecting style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
+        <header className="bu-head" inert={fullInspector}>
+          <div className="bu-head-row">
+            <PageTitle>{t("editor.browse.title")}</PageTitle>
+            {showTools && (
+              <div className="bu-actions">
+                {search}
+                <button type="button" className="bu-btn is-primary" aria-keyshortcuts="N" onClick={() => setCreating(true)} title={t("editor.browse.newCardTitle")}><Plus size={15} aria-hidden />{t("editor.browse.newCard")}</button>
+              </div>
+            )}
+          </div>
+          <div className="bu-head-row">
+            <FlashcardsDesktopNav current="browse" />
+            {showTools && (
+              <div className="bu-controls">
+                <div className="bu-chips" role="group" aria-label={t("notes.database.filter")}>
+                  {deckF && <button type="button" className="bu-chip is-on" onClick={() => setDeckF("")} aria-label={t("editor.browse.clearDeckAria", { deck: deckF })}><span className="truncate">{deckF.split("::").pop()}</span><X size={12} aria-hidden /></button>}
+                  {typeF && <button type="button" className="bu-chip is-on" onClick={() => setTypeF("")} aria-label={`${typeName.get(typeF) ?? typeF} · ${t("editor.common.remove")}`}><span className="truncate">{typeName.get(typeF) ?? typeF}</span><X size={12} aria-hidden /></button>}
+                  {chips.has("today") && <button type="button" className="bu-chip is-on" onClick={() => toggleChip("today")}>{t("editor.filter.missedToday")}<X size={12} aria-hidden /></button>}
+                  {CHIPS.filter(([key]) => key !== "today" && key !== "suspended").map(([key, label, term]) => chip(key, t(label), term))}
+                  {chip(FLAG, copy("Flagged", FLAG), `tag:${FLAG}`)}
+                  {chip("suspended", t("editor.filter.suspended"), "is:suspended")}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button type="button" className="bu-chip is-icon" aria-label={`${t("notes.database.filter")} · ${t("editor.browse.sortBy")}`} title={`${t("notes.database.filter")} · ${t("editor.browse.sortBy")}`}><SlidersHorizontal size={14} aria-hidden /></button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="browse-menu">
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>{t("editor.browse.col.deck")}</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="browse-menu">
+                          <DropdownMenuItem onSelect={() => setDeckF("")}>{t("editor.browse.allDecks")}{!deckF && <Check className="ml-auto" />}</DropdownMenuItem>
+                          {decks.filter((d) => !d.archived).map((d) => (
+                            <DropdownMenuItem key={d.name} onSelect={() => setDeckF(d.name)} style={{ paddingLeft: 10 + Math.min(6, d.depth) * 14 }}>
+                              <span className="truncate" title={d.name}>{d.name.split("::").pop()}</span>{deckF === d.name && <Check className="ml-auto" />}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>{t("editor.browse.col.type")}</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="browse-menu">
+                          <DropdownMenuItem onSelect={() => setTypeF("")}>{t("editor.browse.anyType")}{!typeF && <Check className="ml-auto" />}</DropdownMenuItem>
+                          {types.map((item) => <DropdownMenuItem key={item.id} onSelect={() => setTypeF(item.id)}>{builtinTypeName(item, t)}{typeF === item.id && <Check className="ml-auto" />}</DropdownMenuItem>)}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>{t("editor.browse.sortBy")}</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="browse-menu">
+                          {orders.map(({ value, label }) => <DropdownMenuItem key={value} onSelect={() => sortBy(value)}>{label}{value === order && <Direction className="ml-auto" />}</DropdownMenuItem>)}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuCheckboxItem checked={chips.has("today")} onCheckedChange={() => toggleChip("today")}>{t("editor.filter.missedToday")}</DropdownMenuCheckboxItem>
+                      {filtered && <DropdownMenuItem onSelect={clear}>{t("editor.browse.clearSearchAndFilters")}</DropdownMenuItem>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                <small className="bu-count" data-browse-count aria-live="polite">{loaded && !error && t("editor.common.cardCount", { count: total, n: fmtNumber(total) })}</small>
+              </div>
+            )}
+          </div>
+        </header>
+        <div className="bu-split" data-split={split && drawerPresence.mounted || undefined}>
+          <section className="bu-list" inert={fullInspector}>
+            <div className="deck-entry-browse-receipt">
+              <NewItemDialog open={creating} onOpenChange={setCreating} decks={deckNames} types={types} defaultDeck={defaultDeck} onCreated={changed} />
+            </div>
+            {error && <p role="alert" className="bu-error">{error}</p>}
+            <div ref={listRef} className="browse-tw">
+              {empty ? (
+                <div className="browse-blank">
+                  <Blank />
+                  <h2>{t("editor.browse.emptyTitle")}</h2>
+                  <span>{t("editor.browse.emptyDesc")}</span>
+                  <div className="bu-actions">
+                    <button type="button" className="bu-btn is-primary" onClick={() => setCreating(true)}><Plus size={15} aria-hidden />{t("editor.browse.newCard")}</button>
+                    <button type="button" className="bu-btn" onClick={importFile}><Upload size={15} aria-hidden />{t("editor.common.import")}</button>
+                  </div>
+                </div>
+              ) : zero ? noMatch : !items.length ? !error && <RowBones /> : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th className="browse-box-col">
+                        <button type="button" className="browse-check" role="checkbox" aria-checked={allChecked ? true : checked.size ? "mixed" : false} aria-label={t("editor.browse.selectAll")}
+                          onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))}>
+                          <span>{allChecked ? <Check size={11} strokeWidth={3} /> : checked.size > 0 && <Minus size={11} strokeWidth={3} />}</span>
+                        </button>
+                      </th>
+                      {cols.map(([key, label, sort]) => (
+                        <th key={key} className={key === "card" ? undefined : `bu-${key === "next" ? "due" : key === "missed" || key === "edited" ? "extra" : key}-col`} aria-sort={order === sort ? (descending ? "descending" : "ascending") : undefined}>
+                          <button type="button" onClick={() => sortBy(sort)} title={t(`editor.browse.sortBy.${key}`)}>{colLabel(key, label)}{order === sort && <Direction size={11} aria-hidden />}</button>
+                        </th>
+                      )).sort((a, b) => Number(a.key === "recall") - Number(b.key === "recall"))}
+                      <th className="bu-flag-col" aria-label={flagLabels[0]} />
+                    </tr>
+                  </thead>
+                  <tbody data-rows-fade>
+                    {topSpacerH > 0 && <tr aria-hidden><td style={{ height: topSpacerH }} /></tr>}
+                    {visibleItems.map((r) => (
+                      <DeskRow key={r.itemId} r={r} typeName={typeName.get(r.type) ?? r.type} decks={deckMap} words={words} active={(selected ?? cursor) === r.itemId}
+                        checked={checked.has(r.itemId)} dirty={dirtyId === r.itemId && selected === r.itemId} order={order} flagLabels={flagLabels} onOpen={open} onToggle={toggle} onFlag={onFlag} />
+                    ))}
+                    {bottomSpacerH > 0 && <tr aria-hidden><td style={{ height: bottomSpacerH }} /></tr>}
+                  </tbody>
+                </table>
+              )}
+              {more}
+            </div>
+          </section>
+          {drawerPresence.mounted && shownDrawerId && (
+            <aside ref={drawerRef} {...drawerPresence.props} className={cn("browse-drawer", !split && "browse-full")} style={{ width: split ? drawerW : "100%" }} aria-label={t("editor.browse.cardPanelAria")}>
+              {split && desktopDrawerOpen && (
+                <div role="separator" aria-orientation="vertical" aria-label={t("editor.browse.resizeAria")}
+                  aria-valuemin={minW} aria-valuemax={maxW} aria-valuenow={drawerW} tabIndex={0}
+                  title={t("editor.browse.resizeTitle")} onPointerDown={startResize} onDoubleClick={() => setDrawerW(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                      e.preventDefault();
+                      setDrawerW(drawerW + (e.key === "ArrowLeft" ? 40 : -40));
+                    }
+                  }} className="browse-resize" />
+              )}
+              {/* The editor's own blocks and these are laid out as one column; browse-ui.css sets the order. */}
+              <div id="browse-inspector" key={shownDrawerId} data-ready={deck != null || undefined} data-mode={mode}>
+                {deck != null && (
+                  <>
+                    <div className="bu-crumb">
+                      <Cover deck={deck} decks={deckMap} size={24} /><DeckPath deck={deck} />
+                      <button type="button" className="bu-orb" onClick={() => requestExit(() => setSelected(null))} aria-label={t("editor.common.close")} title={t("editor.item.closeTitle")}><X size={15} aria-hidden /></button>
+                    </div>
+                    <div className="bu-bar">
+                      <div className="bu-seg" role="group" aria-label={t("editor.browse.cardPanelAria")}>
+                        <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>{t("editor.typeEditor.preview")}</button>
+                        <button type="button" aria-pressed={mode === "edit"} onClick={() => setMode("edit")}>{t("editor.common.edit")}</button>
+                      </div>
+                      {at >= 0 && (
+                        <div className="bu-pager">
+                          <button type="button" className="bu-orb" disabled={at === 0} onClick={() => step(-1)} aria-label={t("study.action.previousCard")}><ChevronLeft size={16} aria-hidden /></button>
+                          <span>{fmtNumber(at + 1)} / {fmtNumber(rows.length < total ? total : items.length)}</span>
+                          <button type="button" className="bu-orb" disabled={at === items.length - 1} onClick={() => step(1)} aria-label={t("study.watch.nextCard")}><ChevronRight size={16} aria-hidden /></button>
+                        </div>
+                      )}
+                    </div>
+                    {shown ? <Telemetry item={shown} /> : <div className="bu-memory is-loading" aria-hidden><span className="et-shimmer" /><span className="et-shimmer" /></div>}
+                    <div className="bu-kind">
+                      <span>{typeName.get(shown?.type ?? row?.type ?? "") ?? shown?.type ?? row?.type}</span>
+                      {itemTags.filter((tag) => tag !== FLAG).map((tag) => <button key={tag} type="button" className="bu-tag" onClick={() => requestExit(() => setQuery(`tag:${quote(tag)}`))}>#{tag}</button>)}
+                    </div>
+                    <div className="bu-foot">
+                      <button type="button" className="bu-btn" aria-pressed={flagged} data-flagged={flagged || undefined} onClick={() => void setFlag(shownDrawerId, !flagged)}><Flag size={14} aria-hidden />{copy(flagged ? "Flagged" : "Flag", FLAG)}</button>
+                      <button type="button" className="bu-btn" disabled={!shown} onClick={() => shown && void setSuspended(shown, !suspended)}>{suspended ? <Play size={12} aria-hidden /> : <CirclePause size={15} aria-hidden />}{t(suspended ? "editor.common.unsuspend" : "editor.common.suspend")}</button>
+                    </div>
+                  </>
+                )}
+                {renderEditor(shownDrawerId, !drawerPresence.closing)}
+              </div>
+            </aside>
+          )}
+        </div>
+        {bulkPresence.mounted && (
+          <div {...bulkPresence.props} className="browse-fi bu-bulk" role="toolbar" aria-label={t("editor.common.moreActions")}>
+            <b>{t("editor.bulk.selectedCount", { n: fmtNumber(shownBulkCount) })}</b>
+            <button type="button" onClick={() => setMoveOpen(true)}>{t("editor.common.move")}</button>
+            <button type="button" onClick={() => setTagOpen(true)}>{t("editor.common.tags")}</button>
+            <button type="button" onClick={() => void (allFlagged ? bulkTag([], [FLAG]) : bulkTag([FLAG], []))}>{flagLabels[allFlagged ? 1 : 0]}</button>
+            <button type="button" onClick={() => void bulkSuspend(!allSuspended)}>{t(allSuspended ? "editor.common.unsuspend" : "editor.common.suspend")}</button>
+            <button type="button" onClick={() => setConfirm("reschedule")}>{t("decks.options.reschedule")}</button>
+            <button type="button" className="is-danger" onClick={() => setConfirm("delete")}>{t("editor.common.delete")}</button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><button type="button" className="is-icon" aria-label={t("editor.common.moreActions")}><MoreHorizontal size={17} aria-hidden /></button></DropdownMenuTrigger>
+              <DropdownMenuContent className="browse-menu" align="end">
+                <DropdownMenuItem onSelect={() => bulkSuspend(true)}><Pause />{t("editor.common.suspend")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => bulkSuspend(false)}><Play />{t("editor.common.unsuspend")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setConfirm("reschedule")}><CalendarSync />{t("decks.options.reschedule")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => bulkArchive(true)}><Archive />{t("editor.common.archive")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => bulkArchive(false)}><ArchiveRestore />{t("editor.common.unarchive")}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setConfirm("reset")}><RotateCcw />{t("editor.common.startOver")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <button type="button" className="is-icon" onClick={endSelect} title={t("editor.browse.doneTitle")} aria-label={t("editor.bulk.clearSelection")}><X size={16} aria-hidden /></button>
+          </div>
+        )}
+        {dialogs}
+      </div>
+    );
+  }
   return (
     <div ref={rootRef} className={cn(H, "browse-root relative flex min-w-0 overflow-hidden")}>
       <section className={cn("ui-page browse-page", phone && phoneNavDir === "pop" && "m-nav-pop")} inert={fullInspector} data-selecting={selecting || undefined} style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
@@ -1128,26 +1539,6 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
             onChanged={changed}
           />
         )
-      )}
-      {drawerPresence.mounted && shownDrawerId && (
-        <aside ref={drawerRef} {...drawerPresence.props} className={cn("browse-drawer", !split && "browse-full")}
-          style={{ width: split ? drawerW : "100%" }} aria-label={t("editor.browse.cardPanelAria")}>
-          {split && desktopDrawerOpen && (
-            <div role="separator" aria-orientation="vertical" aria-label={t("editor.browse.resizeAria")}
-              aria-valuemin={minW} aria-valuemax={maxW} aria-valuenow={drawerW} tabIndex={0}
-              title={t("editor.browse.resizeTitle")} onPointerDown={startResize} onDoubleClick={() => setDrawerW(null)}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                  e.preventDefault();
-                  setDrawerW(drawerW + (e.key === "ArrowLeft" ? 40 : -40));
-                }
-              }} className="browse-resize" />
-          )}
-          <div id="browse-inspector" key={shownDrawerId}>
-            {renderEditor(shownDrawerId, !drawerPresence.closing)}
-            <div aria-hidden className="h-24" />
-          </div>
-        </aside>
       )}
       {pickers}
       {dialogs}

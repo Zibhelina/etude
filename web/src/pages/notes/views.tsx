@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Archive, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, Code2, Download, FileCode2, HardDrive, ImagePlus, MoreHorizontal, Pencil, RotateCw, Search, Smile } from "lucide-react";
 import { isPhone } from "@/lib/device";
-import { usePhoneViewport } from "@/lib/phone";
+import { usePhone, usePhoneViewport } from "@/lib/phone";
 import { isNativeApp } from "@/lib/platform";
 import { haptic } from "@/lib/haptics";
 import katex from "katex";
@@ -64,7 +64,21 @@ export const NoteDrawerCtx = createContext<React.ReactNode>(null);
 export function NotebookBack({ onBack }: { onBack?: () => void }) {
   const { t } = useI18n();
   const from = useContext(PhoneBackCtx);
+  const phone = usePhone();
   if (!onBack) return null;
+  if (!phone) {
+    return (
+      <button
+        type="button"
+        className="note-back flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
+        onClick={onBack}
+        title={t("desktop.menu.back")}
+        aria-label={t("notes.view.backToNotebookAria")}
+      >
+        <ChevronRight className="size-4 rotate-180" />
+      </button>
+    );
+  }
   return (
     <button type="button" className="note-back" onClick={onBack} aria-label={from ? t("shell.phone.backToAria", { label: from }) : t("notes.view.backToNotebookAria")}>
       <ChevronRight className="size-4 rotate-180" /> <span className="truncate">{from ?? t("notes.notebook")}</span>

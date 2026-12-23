@@ -1,0 +1,176 @@
+/* The desktop session screens: Study, Watch and the course reader. Everything is scoped to the desktop shell
+   and to a screen's own `.sx` root, so phones keep the layout in index.css. Imported by all three pages. */
+[data-device="desktop"] .sx {
+  --sx-ink: color-mix(in oklab, var(--foreground) 82%, var(--muted-foreground));
+  --sx-well: color-mix(in oklab, var(--foreground) 11%, var(--background));
+  --sx-pad: clamp(16px, 5vw, 48px);
+  --sx-dock-end: clamp(20px, 3.5dvh, 32px);
+  position: relative;
+}
+
+/* ---- Bar */
+[data-device="desktop"] .sx .sx-top {
+  container: sx-top / inline-size;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  gap: 8px;
+  height: 52px;
+  padding: 0 16px;
+  background: var(--background);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-device="desktop"] .sx .sx-top .st-back {
+  justify-self: start;
+  max-width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px 0 6px;
+  border-radius: 9999px;
+  color: var(--sx-ink);
+  font-size: 13px;
+  font-weight: 510;
+}
+[data-device="desktop"] .sx .sx-top .st-back:hover { color: var(--foreground); }
+.sx-where { display: flex; align-items: center; justify-content: center; gap: 16px; min-width: 0; }
+.sx-path { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted-foreground); font-size: 13.5px; white-space: nowrap; }
+.sx-path strong { overflow: hidden; text-overflow: ellipsis; color: var(--foreground); font-size: 14px; font-weight: 610; letter-spacing: -.014em; }
+.sx-scope { overflow: hidden; text-overflow: ellipsis; flex: 0 4 auto; min-width: 2em; }
+.sx-sep { width: 13px; height: 13px; flex: none; opacity: .55; }
+.sx-meta { display: flex; align-items: center; gap: 16px; flex: none; color: var(--sx-ink); font-size: 13px; font-weight: 540; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sx-meta > * + * { border-inline-start: 1px solid var(--et-hairline); padding-inline-start: 16px; }
+.sx-tally { display: flex; gap: 12px; }
+.sx-tally > span { display: inline-flex; align-items: center; gap: 5px; }
+.sx-tally i { width: 8px; height: 8px; border-radius: 50%; }
+.sx-tally .new { border: 1.5px solid var(--new); }
+.sx-tally .learn { border: 1px solid var(--learn); background: linear-gradient(90deg, var(--learn) 50%, transparent 50%); }
+.sx-tally .review { background: var(--review); }
+.sx-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+[data-device="desktop"] .sx .sx-tools .st-ib { width: 32px; height: 32px; color: var(--sx-ink); }
+[data-device="desktop"] .sx .sx-tools .st-ib:is(:hover, [aria-expanded="true"]) { color: var(--foreground); }
+[data-device="desktop"] .sx .sx-tools .st-ib svg { width: 17px; height: 17px; }
+.sx-progress { position: absolute; inset: auto 0 0; height: 2px; background: color-mix(in oklab, var(--foreground) 9%, transparent); }
+.sx-progress i { display: block; height: 100%; background: var(--muted-foreground); transition: width .35s var(--et-spring); }
+@container sx-top (max-width: 640px) {
+  .sx-scope, .sx-scope ~ :not(strong) { display: none; }
+  .sx-where { gap: 10px; }
+  .sx-meta > * + * { padding-inline-start: 10px; }
+  .sx-meta { gap: 10px; }
+  [data-device="desktop"] .sx .sx-top .st-back span { display: none; }
+}
+@container sx-top (max-width: 440px) {
+  .sx-meta > * + * { display: none; }
+}
+[data-device="desktop"] .sx .st-sticky-wrap { top: 52px; }
+
+/* ---- Card */
+[data-device="desktop"] .sx .st-stage:not(.st-bare, .st-game) { padding: 32px var(--sx-pad); }
+[data-device="desktop"] .sx .st-stage:not(.st-game) .st-col { max-width: 760px; }
+[data-device="desktop"] .sx .st-paper {
+  border: 0;
+  border-radius: 16px;
+  background: var(--et-matte);
+  padding: 28px clamp(20px, 4vw, 40px) 36px;
+}
+[data-device="desktop"] .sx .st-eyebrow { font-size: 12px; letter-spacing: .095em; }
+[data-device="desktop"] .sx .st-msg { background: var(--et-matte); }
+[data-device="desktop"] .sx .st-chip { border: 0; background: var(--et-matte); padding: 8px 14px; font-weight: 510; }
+[data-device="desktop"] .sx .st-chip:hover { background: var(--sx-well); }
+
+/* ---- Dock */
+[data-device="desktop"] .sx .st-slot { padding: 14px 16px var(--sx-dock-end); }
+[data-device="desktop"] .sx .st-row { width: min(460px, 100%); }
+[data-device="desktop"] .sx .st-pri,
+[data-device="desktop"] .sx .st-sec {
+  flex: 0 1 auto;
+  max-width: 100%;
+  border: 0;
+  padding: 0 28px;
+  font-size: 15px;
+  font-weight: 610;
+}
+[data-device="desktop"] .sx .st-pri { background: var(--foreground); color: var(--background); }
+[data-device="desktop"] .sx .st-pri:hover { filter: none; background: color-mix(in oklab, var(--foreground) 90%, var(--background)); }
+[data-device="desktop"] .sx .st-sec { background: var(--et-matte); color: var(--foreground); }
+[data-device="desktop"] .sx .st-sec:hover { background: var(--sx-well); }
+[data-device="desktop"] .sx .st-slot .st-pri { flex: 1 1 auto; max-width: 400px; }
+[data-device="desktop"] .sx :is(.st-pri, .st-sec, .st-rb, .st-ib, .st-back):focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; box-shadow: none; }
+[data-device="desktop"] .sx .st-pri kbd { font: 500 11.5px/1 var(--font-sans); opacity: .62; }
+
+[data-device="desktop"] .sx .st-rt { width: min(664px, 100%); gap: 12px; }
+[data-device="desktop"] .sx .st-rb {
+  justify-content: center;
+  gap: 2px;
+  min-height: 84px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--et-matte);
+}
+[data-device="desktop"] .sx .st-rb:hover { background: var(--sx-well); }
+[data-device="desktop"] .sx .st-rb.sel { background: var(--sx-well); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 55%, transparent); }
+[data-device="desktop"] .sx .st-rb .nm { color: var(--foreground); font-size: 16px; font-weight: 610; }
+[data-device="desktop"] .sx .st-rb small { order: -1; color: var(--sx-ink); font-size: 13px; }
+[data-device="desktop"] .sx .st-rb::after { content: ""; width: 16px; height: 2.5px; margin-top: 6px; border-radius: 2px; background: var(--c); }
+/* The key that presses it, kept out of the button's spoken name. */
+@media (min-width: 1101px) and (pointer: fine) {
+  [data-device="desktop"] .sx .st-rb::before {
+    content: attr(aria-keyshortcuts) / "";
+    position: absolute;
+    top: 9px;
+    inset-inline-start: 12px;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---- Endings */
+[data-device="desktop"] .sx .sx-end { position: relative; gap: 0; padding: 48px 20px; font-variant-numeric: tabular-nums; }
+[data-device="desktop"] .sx .sx-end > :not(.sx-horizon) { position: relative; }
+[data-device="desktop"] .sx :is(.sx-end, .st-batch-end) > h2 { max-width: 640px; font-size: clamp(24px, 3vw, 32px); font-weight: 610; letter-spacing: -.04em; line-height: 1.25; text-wrap: balance; }
+[data-device="desktop"] .sx :is(.sx-end, .st-batch-end) > :is(p, ul) { max-width: 440px; margin-top: 8px; color: var(--sx-ink); font-size: 15px; line-height: 1.5; }
+[data-device="desktop"] .sx.st-batch-end > h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 610; line-height: 1.25; }
+[data-device="desktop"] .sx .st-batch-end { gap: 0; }
+[data-device="desktop"] .sx .st-batch-end .ob-ticket-surface { margin-bottom: 30px; }
+.sx-mark { width: 28px; height: 28px; margin-bottom: 20px; fill: var(--foreground); }
+.sx-totals { display: flex; width: min(100%, 500px); margin: 32px 0 8px; }
+.sx-totals > div { flex: 1; min-width: 0; display: flex; flex-direction: column-reverse; gap: 4px; padding-inline: 8px; }
+.sx-totals > div + div { border-inline-start: 1px solid var(--et-hairline); }
+.sx-totals dt { color: var(--muted-foreground); font-size: 13px; }
+.sx-totals dt::first-letter { text-transform: uppercase; }
+.sx-totals dd { font-size: 24px; font-weight: 590; letter-spacing: -.035em; line-height: 1.4; font-variant-numeric: tabular-nums; }
+/* One pill leads; the way out is quiet text under it. */
+[data-device="desktop"] .sx :is(.sx-end-actions, .st-batch-actions) { display: flex; flex-flow: column nowrap; align-items: center; gap: 12px; width: 100%; max-width: none; margin-top: 32px; }
+[data-device="desktop"] .sx :is(.sx-end-actions, .st-batch-actions) .st-pri { order: -1; flex: none; min-width: min(100%, 194px); height: auto; min-height: 48px; padding-block: 10px; white-space: normal; }
+[data-device="desktop"] .sx .st-batch-actions .st-pri { min-width: min(100%, 288px); }
+[data-device="desktop"] .sx :is(.sx-end-actions, .st-batch-actions) .st-sec { flex: none; height: auto; min-height: 36px; padding: 6px 14px; background: transparent; color: var(--sx-ink); font-size: 13px; font-weight: 510; white-space: normal; }
+[data-device="desktop"] .sx :is(.sx-end-actions, .st-batch-actions) .st-sec:hover { background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--foreground); }
+[data-device="desktop"] .sx .st-batch-undo { min-height: 36px; margin-top: 4px; border-radius: 9999px; font-size: 13px; }
+
+.sx-horizon { position: absolute; inset: -52px 0 auto; height: min(420px, 52dvh); overflow: hidden; pointer-events: none; mask-image: linear-gradient(#000, #000 34%, #000e 52%, #0008 68%, #0002 85%, transparent); }
+.sx-horizon img { width: 100%; height: 100%; object-fit: cover; object-position: center 59%; opacity: .82; }
+.dark .sx-horizon img { opacity: .49; }
+.sx-horizon::after { content: ""; position: absolute; inset: 0; background: linear-gradient(color-mix(in srgb, var(--background) 56%, transparent), color-mix(in srgb, var(--background) 32%, transparent) 50%, var(--background)); }
+[data-device="desktop"] .sx:has(.sx-horizon) .sx-top { background: transparent; }
+
+/* ---- Veil */
+/* The room the dock takes under a real card, so the card lands exactly where its skeleton was. */
+.sx:has(> .sx-skeleton) { padding-bottom: 0; }
+.sx-skeleton { flex: 1; display: flex; flex-direction: column; padding-bottom: calc(9.5rem + env(safe-area-inset-bottom)); animation: sx-sk-in .2s .1s ease backwards; }
+@keyframes sx-sk-in { from { opacity: 0; } }
+.sx-skeleton .et-shimmer { display: block; flex: none; max-width: 100%; border-radius: 9999px; }
+.sx-sk-card { display: flex; flex-direction: column; gap: 26px; min-height: 250px; padding: 28px clamp(20px, 4vw, 40px) 24px; }
+.sx-sk-line, .sx-sk-foot { display: flex; align-items: center; gap: 10px; }
+.sx-sk-text { display: flex; flex-direction: column; gap: 12px; }
+.sx-sk-foot { justify-content: space-between; margin-top: auto; padding-top: 18px; border-top: 1px solid var(--et-hairline); }
+.sx-sk-dock { position: fixed; inset-inline: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; padding: 14px 16px var(--sx-dock-end); }
+.sx-sk-dock .st-row > :last-child { max-width: 400px; }
+.sx-sk-course { height: 100%; overflow: hidden; padding: 32px var(--sx-pad); }
+.sx-sk-course .sx-sk-card { width: min(760px, 100%); margin-inline: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .sx-skeleton { animation: none; }
+  .sx-progress i { transition: none; }
+}

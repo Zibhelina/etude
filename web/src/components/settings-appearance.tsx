@@ -10,7 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -18,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CodeEditor } from "@/components/code-editor";
 import { AccentWheel } from "@/components/accent-wheel";
-import { BigSwitch, Block, Group, Section, rich } from "@/components/settings-ui";
+import { BigSwitch, Block, Card, Group, GroupLabel, Section, rich } from "@/components/settings-ui";
 import { HolidayBlock } from "@/components/holiday";
 import { useMinimiFaces } from "@/components/minimi-faces";
 import { useMinimiFace } from "@/lib/minimi-face";
@@ -73,7 +72,7 @@ import {
 } from "@/lib/spell-prefs";
 import type { PlannedLocale } from "../../../src/i18n/locales.ts";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
-import { PHONE_THEMES, PhoneThemeSample, ThemeMiniature, ThemeSample, ThemeSwatches, phoneThemeLabel } from "@/components/settings-theme-preview";
+import { PHONE_THEMES, PhoneThemeSample, ThemePlate, ThemeSample, phoneThemeLabel } from "@/components/settings-theme-preview";
 import { api } from "@/lib/api";
 import { ACCENTS, accentColor, applyTheme, currentTheme, resolveTheme, setAccent, setPreviewing, toHex, useAccent, useScheme, type Theme } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
@@ -380,7 +379,7 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
               </div>
             </Group>
           )}
-          {themes && <Group><AccentBlock theme={current ?? themes[0]} /></Group>}
+          {themes && <AccentGroup theme={current ?? themes[0]} />}
           <Group><PhoneDeckHeaderBlock /></Group>
           <Group>
             <SoundsBlock />
@@ -396,113 +395,137 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
     );
   }
 
+  // The sidebar isn't on phones.
+  const navigation = !editing && !phone && (
+    <>
+      <NavigationBlock />
+      <WorkspaceSidebarBlock />
+    </>
+  );
   return (
     <Section
       id="appearance"
       title={t("settings.appearance.title")}
       description={t("settings.appearance.description")}
+      bare
     >
+      <div className="flex flex-col gap-6">
       {loadError && (
-        <Block>
+        <Card><Block>
           <p className="text-sm text-destructive">{t("settings.appearance.loadError", { error: loadError })}</p>
           <div>
             <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={load}>{t("settings.common.tryAgain")}</Button>
           </div>
-        </Block>
+        </Block></Card>
       )}
 
       {!themes && !loadError && (
-        <Block>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="aspect-[16/12] rounded-lg" />)}
+        <div>
+          <GroupLabel>{t("settings.appearance.theme.title")}</GroupLabel>
+          <div className="et-sk-plate settings-themes px-[18px] py-4" aria-hidden="true">
+            <div>
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                <div key={i} className="flex flex-col gap-2.5 p-2">
+                  <span className="et-shimmer block h-[74px] rounded-[8px]" />
+                  <span className="et-shimmer block h-3 w-3/5 rounded-full" />
+                </div>
+              ))}
+            </div>
           </div>
-        </Block>
+        </div>
       )}
 
       {themes && editing && (
-        <ThemeEditor
-          key={editing.editId ?? "new"}
-          editing={editing}
-          takenIds={takenIds}
-          restore={themes.find((item) => item.id === selected) ?? BUILTIN_THEMES[0]}
-          onCancel={() => setEditing(null)}
-          onSaved={onSaved}
-        />
+        <Card>
+          <ThemeEditor
+            key={editing.editId ?? "new"}
+            editing={editing}
+            takenIds={takenIds}
+            restore={themes.find((item) => item.id === selected) ?? BUILTIN_THEMES[0]}
+            onCancel={() => setEditing(null)}
+            onSaved={onSaved}
+          />
+        </Card>
       )}
-
-      {!editing && !phone && (
-        <>
-          <NavigationBlock />
-          <WorkspaceSidebarBlock />
-        </>
-      )}
-
-      {!editing && <SoundsBlock />}
-      {!editing && <ReduceMotionBlock />}
-      {!editing && <WinterComposerSnowBlock />}
-      {!editing && <LanguageBlock />}
-      {!editing && <TypingSuggestionsBlock />}
-      {!editing && <ZoomBlock />}
 
       {themes && !editing && (
         <>
-          <Block
+          <Group
             title={t("settings.appearance.theme.title")}
-            description={t("settings.appearance.theme.description")}
+            landmark
             aside={
-              <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => startEdit(themes.find((item) => item.id === selected) ?? themes[0], true)}>
+              <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => startEdit(themes.find((item) => item.id === selected) ?? themes[0], true)}>
                 <Plus className="size-4" />{t("settings.appearance.theme.newButton")}
               </Button>
             }
           >
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {themes.filter((item) => item.builtin).map((item) => (
-                <ThemeTile key={item.id} theme={item} selected={item.id === selected} onUse={() => pick(item)} onCustomize={() => startEdit(item, true)} onDuplicate={() => duplicate(item)} onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))} />
-              ))}
-            </div>
-          </Block>
-
-          <AccentBlock theme={themes.find((item) => item.id === selected) ?? themes[0]} />
-
-          <Block
-            title={t("settings.appearance.customThemes.title")}
-            description={t("settings.appearance.customThemes.description")}
-            aside={
-              <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={importFiles}>
-                <Upload className="size-4" />{t("settings.appearance.customThemes.import")}
-              </Button>
-            }
-          >
-            {custom.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => startEdit(themes.find((item) => item.id === selected) ?? themes[0], true)}
-                className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground transition-colors hover:border-ring hover:text-foreground"
-              >
-                <Paintbrush className="size-5" />
-                <span>{t("settings.appearance.customThemes.empty")}</span>
-                <span className="text-xs">{t("settings.appearance.customThemes.makeFrom", { name: themeLabel(themes.find((item) => item.id === selected) ?? BUILTIN_THEMES.find((item) => item.id === "midnight")!, t) })}</span>
-              </button>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {custom.map((item) => (
-                  <ThemeTile
-                    key={item.id}
-                    theme={item}
-                    selected={item.id === selected}
-                    onUse={() => pick(item)}
-                    onCustomize={() => startEdit(item, false)}
-                    onDuplicate={() => duplicate(item)}
-                    onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))}
-                    onRename={() => setRenaming(item)}
-                    onDelete={() => setDeleting(item)}
-                  />
-                ))}
+            <Block className="py-4">
+              <div className="settings-themes">
+                <div role="group" aria-label={t("settings.appearance.theme.title")}>
+                  {themes.filter((item) => item.builtin).map((item) => (
+                    <ThemeTile key={item.id} theme={item} selected={item.id === selected} onUse={() => pick(item)} onCustomize={() => startEdit(item, true)} onDuplicate={() => duplicate(item)} onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))} />
+                  ))}
+                </div>
               </div>
-            )}
-          </Block>
+            </Block>
+            <Block
+              title={t("settings.appearance.customThemes.title")}
+              description={t("settings.appearance.customThemes.description")}
+              aside={
+                <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={importFiles}>
+                  <Upload className="size-4" />{t("settings.appearance.customThemes.import")}
+                </Button>
+              }
+            >
+              {custom.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => startEdit(themes.find((item) => item.id === selected) ?? themes[0], true)}
+                  className="flex items-center gap-3 rounded-[12px] bg-foreground/[0.04] px-3.5 py-3 text-left text-[13px] text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground"
+                >
+                  <Paintbrush className="size-4 shrink-0" />
+                  <span>
+                    <span className="block">{t("settings.appearance.customThemes.empty")}</span>
+                    <span className="block text-xs">{t("settings.appearance.customThemes.makeFrom", { name: themeLabel(themes.find((item) => item.id === selected) ?? BUILTIN_THEMES.find((item) => item.id === "midnight")!, t) })}</span>
+                  </span>
+                </button>
+              ) : (
+                <div className="settings-themes">
+                  <div>
+                    {custom.map((item) => (
+                      <ThemeTile
+                        key={item.id}
+                        theme={item}
+                        selected={item.id === selected}
+                        onUse={() => pick(item)}
+                        onCustomize={() => startEdit(item, false)}
+                        onDuplicate={() => duplicate(item)}
+                        onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))}
+                        onRename={() => setRenaming(item)}
+                        onDelete={() => setDeleting(item)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Block>
+          </Group>
+          <AccentGroup theme={themes.find((item) => item.id === selected) ?? themes[0]} />
         </>
       )}
+
+      {!editing && (
+        <Card>
+          <LanguageBlock />
+          <ZoomBlock />
+          <ReduceMotionBlock />
+          <SoundsBlock />
+          <WinterComposerSnowBlock />
+          <TypingSuggestionsBlock />
+        </Card>
+      )}
+      {navigation && <Group title={t("settings.page.navigation")}>{navigation}</Group>}
+      </div>
 
       <RenameDialog theme={renaming} onClose={() => setRenaming(null)} onRename={rename} />
 
@@ -552,25 +575,17 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
   const { t } = useI18n();
   const name = themeLabel(theme, t);
   return (
-    <div className={cn("group relative rounded-[18px] border bg-[var(--et-tile-bg)] p-2 transition-colors", selected ? "border-primary ring-1 ring-primary" : "border-[var(--et-tile-border)] hover:border-foreground/22")}>
-      <button type="button" onClick={onUse} aria-pressed={selected} className="block w-full rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <ThemeMiniature theme={theme} />
-        <div className="flex min-h-11 flex-col justify-center gap-1.5 pt-2 pr-10 pb-1 pl-0.5">
-          <div className="truncate text-sm leading-tight font-medium">{name}</div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs leading-none text-muted-foreground">{theme.scheme === "light" ? t("settings.appearance.scheme.light") : t("settings.appearance.scheme.dark")}</span>
-            <ThemeSwatches theme={theme} className="hidden sm:flex" />
-          </div>
-        </div>
-      </button>
-      {selected && (
-        <span className="pointer-events-none absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-background" aria-hidden="true">
-          <Check className="size-3.5" strokeWidth={3} />
+    <div className="settings-theme" data-selected={selected}>
+      <button type="button" onClick={onUse} aria-pressed={selected}>
+        <ThemePlate themes={theme.pair ? [resolveTheme(theme, false), resolveTheme(theme, true)] : [theme]} />
+        <span className="settings-theme-name">
+          <span className="truncate">{name}</span>
+          {selected && <i aria-hidden="true"><Check className="size-[11px]" strokeWidth={3} /></i>}
         </span>
-      )}
+      </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="absolute right-1 bottom-1 size-10 text-muted-foreground hover:text-foreground" aria-label={t("settings.appearance.tile.optionsAria", { name })}>
+          <Button variant="ghost" size="icon" className="settings-theme-menu" aria-label={t("settings.appearance.tile.optionsAria", { name })}>
             <MoreHorizontal className="size-4" />
           </Button>
         </DropdownMenuTrigger>
@@ -595,7 +610,7 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
 }
 
 /** Accent color: one tap repaints buttons, the selected tab, links and charts over any theme. Synced. */
-function AccentBlock({ theme }: { theme: Theme }) {
+function AccentGroup({ theme }: { theme: Theme }) {
   const { t } = useI18n();
   const phone = usePhone();
   const name = themeLabel(theme, t);
@@ -603,6 +618,9 @@ function AccentBlock({ theme }: { theme: Theme }) {
   const scheme = useScheme();
   const own = resolveTheme(theme, scheme === "dark").vars["--highlight"];
   const custom = accent && !ACCENTS.some((a) => a.id === accent) ? accent : null;
+  const accentLabel = (a: { id: string; name: string }) => (ACCENT_LABEL_KEYS[a.id] ? t(ACCENT_LABEL_KEYS[a.id]) : a.name);
+  const preset = ACCENTS.find((a) => a.id === accent);
+  const caption = preset ? accentLabel(preset) : custom ?? t("settings.appearance.accent.themeOwn");
   const timer = useRef<number | undefined>(undefined);
   const pick = (v: string | null, opts: { debounce?: boolean } = {}) => {
     const before = accent;
@@ -624,58 +642,53 @@ function AccentBlock({ theme }: { theme: Theme }) {
     // The shipped themes are neutral ink on neutral paper, so their own accent reads as Monochrome.
     const monochrome = t("settings.phone.accent.monochrome");
     const labelOf = (id: string, fallback: string) => (id === "teal" ? t("settings.phone.accent.oruTeal") : ACCENT_LABEL_KEYS[id] ? t(ACCENT_LABEL_KEYS[id]) : fallback);
-    const preset = ACCENTS.find((a) => a.id === accent);
+    const phonePreset = ACCENTS.find((a) => a.id === accent);
     return (
-      <Block
-        title={t("settings.appearance.accent.title")}
-        aside={<span className="text-[14px] text-[var(--phone-muted)]" data-accent-name>{preset ? labelOf(preset.id, preset.name) : custom ? t("settings.phone.accent.custom") : monochrome}</span>}
-      >
-        <div role="radiogroup" aria-label={t("settings.appearance.accent.title")} className="phone-accent-grid">
-          <Swatch label={monochrome} color={own} selected={accent === null} onSelect={() => pick(null)} />
-          {ACCENTS.map((a) => (
-            <Swatch key={a.id} label={labelOf(a.id, a.name)} color={accentColor(a.id, scheme)!} selected={accent === a.id} onSelect={() => pick(a.id)} />
-          ))}
-          {wheel}
-        </div>
-        <p className="text-muted-foreground">{t("settings.appearance.accent.description")}</p>
-      </Block>
+      <Group>
+        <Block
+          title={t("settings.appearance.accent.title")}
+          aside={<span className="text-[14px] text-[var(--phone-muted)]" data-accent-name>{phonePreset ? labelOf(phonePreset.id, phonePreset.name) : custom ? t("settings.phone.accent.custom") : monochrome}</span>}
+        >
+          <div role="radiogroup" aria-label={t("settings.appearance.accent.title")} className="phone-accent-grid">
+            <PhoneSwatch label={monochrome} color={own} selected={accent === null} onSelect={() => pick(null)} />
+            {ACCENTS.map((a) => (
+              <PhoneSwatch key={a.id} label={labelOf(a.id, a.name)} color={accentColor(a.id, scheme)!} selected={accent === a.id} onSelect={() => pick(a.id)} />
+            ))}
+            {wheel}
+          </div>
+          <p className="text-muted-foreground">{t("settings.appearance.accent.description")}</p>
+        </Block>
+      </Group>
     );
   }
   return (
-    <Block
+    <Group
       title={t("settings.appearance.accent.title")}
-      description={t("settings.appearance.accent.description")}
-      aside={
-        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={accent === null} onClick={() => pick(null)} title={t("settings.appearance.accent.resetTitle", { name })}>
-          <RotateCcw className="size-4" />{t("settings.common.reset")}
+      landmark
+      note={t("settings.appearance.accent.description")}
+      aside={accent !== null && (
+        <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-7 px-2.5 text-xs text-muted-foreground" onClick={() => pick(null)} title={t("settings.appearance.accent.resetTitle", { name })}>
+          <RotateCcw className="size-3.5" />{t("settings.common.reset")}
         </Button>
-      }
+      )}
     >
-      <div role="radiogroup" aria-label={t("settings.appearance.accent.title")} className="flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={accent === null}
-          onClick={() => pick(null)}
-          title={t("settings.appearance.accent.themeOwnTitle", { name })}
-          className={cn(
-            "flex h-9 items-center gap-2 rounded-[var(--et-r-control)] pr-3.5 pl-1.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            accent === null ? "text-foreground ring-2 ring-foreground ring-offset-2 ring-offset-card" : "text-foreground ring-1 ring-foreground/15 hover:bg-accent",
-          )}
-        >
-          <span className="size-6 rounded-full ring-1 ring-black/10" style={{ background: own }} aria-hidden="true" />
-          {t("settings.appearance.accent.themeOwn")}
-        </button>
-        {ACCENTS.map((a) => (
-          <Swatch key={a.id} label={ACCENT_LABEL_KEYS[a.id] ? t(ACCENT_LABEL_KEYS[a.id]) : a.name} color={accentColor(a.id, scheme)!} selected={accent === a.id} onSelect={() => pick(a.id)} />
-        ))}
-        {wheel}
-      </div>
-    </Block>
+      <Block className="py-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div role="radiogroup" aria-label={t("settings.appearance.accent.title")} className="flex flex-wrap items-center gap-2.5">
+            <Swatch label={t("settings.appearance.accent.themeOwn")} hint={t("settings.appearance.accent.themeOwnTitle", { name })} color={`linear-gradient(135deg, ${own} 50%, var(--background) 50%)`} selected={accent === null} onSelect={() => pick(null)} />
+            {ACCENTS.map((a) => (
+              <Swatch key={a.id} label={accentLabel(a)} color={accentColor(a.id, scheme)!} selected={accent === a.id} onSelect={() => pick(a.id)} />
+            ))}
+            {wheel}
+          </div>
+          <strong className="text-[12.5px] font-[590] text-foreground">{caption}</strong>
+        </div>
+      </Block>
+    </Group>
   );
 }
 
-function Swatch({ label, color, selected, onSelect }: { label: string; color: string; selected: boolean; onSelect(): void }) {
+function PhoneSwatch({ label, color, selected, onSelect }: { label: string; color: string; selected: boolean; onSelect(): void }) {
   return (
     <button
       type="button"
@@ -693,6 +706,10 @@ function Swatch({ label, color, selected, onSelect }: { label: string; color: st
       {selected && <Check className="size-4" style={{ color: accentText(toHex(color)?.slice(0, 7) ?? "#000000") }} strokeWidth={3} />}
     </button>
   );
+}
+
+function Swatch({ label, hint, color, selected, onSelect }: { label: string; hint?: string; color: string; selected: boolean; onSelect(): void }) {
+  return <button type="button" role="radio" aria-checked={selected} aria-label={label} title={hint ?? label} onClick={onSelect} className="settings-swatch" style={{ background: color }} />;
 }
 
 /** Fun mode: Minimi in the corner instead of the plain ε. Saved with the collection. */
@@ -857,7 +874,7 @@ function WorkspaceSidebarBlock() {
     >
       <div className="flex flex-col gap-4" data-workspace-sidebar-settings>
         <div className="flex flex-col gap-2">
-          <div role="radiogroup" aria-label={t("settings.appearance.workspace.preset")} className="flex flex-wrap gap-1.5">
+          <div role="radiogroup" aria-label={t("settings.appearance.workspace.preset")} className="settings-seg self-start">
             {WORKSPACE_PRESETS.map((preset) => {
               const active = prefs.mode === preset.id;
               return (
@@ -867,12 +884,6 @@ function WorkspaceSidebarBlock() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => applyWorkspacePreset(preset.id)}
-                  className={cn(
-                    "h-8 rounded-full border px-3.5 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                    active
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground hover:bg-[var(--et-tile-elevated)]",
-                  )}
                 >
                   {t(`settings.appearance.workspace.${preset.id}.name`)}
                 </button>
@@ -895,9 +906,9 @@ function WorkspaceSidebarBlock() {
                 key={item.route}
                 title={locked ? t("settings.appearance.workspace.locked") : undefined}
                 className={cn(
-                  "flex items-center justify-between gap-2.5 rounded-[14px] border border-[var(--et-tile-border)] px-3 py-2.5 text-[13.5px] transition-colors select-none",
-                  visible ? "bg-[var(--et-tile-elevated)]/65 text-foreground" : "bg-[var(--et-tile-bg)] text-muted-foreground",
-                  locked ? "cursor-not-allowed" : "cursor-pointer hover:border-foreground/20",
+                  "flex items-center justify-between gap-2.5 rounded-[12px] px-3 py-2.5 text-[13.5px] transition-colors select-none",
+                  visible ? "bg-foreground/[0.05] text-foreground" : "bg-foreground/[0.02] text-muted-foreground",
+                  locked ? "cursor-not-allowed" : "cursor-pointer hover:bg-foreground/[0.08]",
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
@@ -915,7 +926,7 @@ function WorkspaceSidebarBlock() {
           })}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-[var(--et-tile-border)]/70 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-[var(--et-hairline)] pt-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="text-[13.5px] font-medium text-foreground">{t("settings.appearance.workspace.home")}</div>
             <div className="text-[12.5px] text-muted-foreground">{t("settings.appearance.workspace.homeHint")}</div>
@@ -1014,11 +1025,7 @@ function ReduceMotionBlock() {
         <div
           role="radiogroup"
           aria-label={t("settings.appearance.reduceMotion.title")}
-          className={
-            phone
-              ? "inline-flex items-center gap-1.5"
-              : "inline-flex items-center rounded-[var(--et-r-control)] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5"
-          }
+          className={phone ? "inline-flex items-center gap-1.5" : "settings-seg"}
         >
           {opts.map((o) => {
             const active = pref === o.id;
@@ -1037,10 +1044,7 @@ function ReduceMotionBlock() {
                           ? "bg-primary font-semibold text-primary-foreground"
                           : "bg-[var(--phone-wash,var(--secondary))] font-medium text-muted-foreground hover:text-foreground",
                       )
-                    : cn(
-                        "h-8 rounded-[var(--et-r-xs)] px-3 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                        active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                      )
+                    : undefined
                 }
               >
                 {o.label}
@@ -1220,7 +1224,7 @@ function TypingSuggestionsBlock() {
                     key={id}
                     data-spell-lang={id}
                     data-spell-status={state}
-                    className="inline-flex h-8 phone:h-9 items-center gap-1.5 rounded-[9px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-2.5 text-[13px] font-medium text-foreground"
+                    className="inline-flex h-8 phone:h-9 items-center gap-1.5 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-2.5 text-[13px] font-medium text-foreground"
                   >
                     {state === "loading" ? (
                       <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -1277,7 +1281,7 @@ function TypingSuggestionsBlock() {
                   <button
                     type="button"
                     data-spell-add-trigger
-                    className="inline-flex h-8 phone:h-9 items-center gap-1 rounded-[9px] border border-dashed border-[var(--et-tile-border)] px-2.5 text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:border-foreground/25 hover:bg-[var(--et-tile-elevated)]/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="inline-flex h-8 phone:h-9 items-center gap-1 rounded-full border border-dashed border-[var(--et-tile-border)] px-2.5 text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:border-foreground/25 hover:bg-[var(--et-tile-elevated)]/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
                     <Plus className="size-3.5" />
                     {t("settings.spelling.add")}
@@ -1452,14 +1456,14 @@ function TypingSuggestionsBlock() {
                     aria-label={t("settings.spelling.ignoredPlaceholder")}
                     spellCheck={false}
                     autoComplete="off"
-                    className="h-8 phone:h-9 max-w-[260px] rounded-[9px] text-[13px] shadow-none focus-visible:ring-1 focus-visible:ring-foreground/25"
+                    className="h-8 phone:h-9 max-w-[260px] rounded-full text-[13px] shadow-none focus-visible:ring-1 focus-visible:ring-foreground/25"
                   />
                   <Button
                     type="submit"
                     variant="outline"
                     size="sm"
                     disabled={!wordDraft.trim()}
-                    className="h-8 phone:h-9 rounded-[9px] px-3 text-[13px]"
+                    className="h-8 phone:h-9 rounded-full px-3 text-[13px]"
                   >
                     {t("settings.spelling.add")}
                   </Button>
@@ -1474,7 +1478,7 @@ function TypingSuggestionsBlock() {
                     {prefs.ignored.map((word) => (
                       <span
                         key={word}
-                        className="inline-flex h-7 items-center gap-1 rounded-[8px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-2 text-xs font-medium text-foreground"
+                        className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-2.5 text-xs font-medium text-foreground"
                       >
                         <span>{word}</span>
                         <button
@@ -1520,7 +1524,7 @@ function ZoomBlock() {
               <RotateCcw className="size-3.5" />{t("settings.common.reset")}
             </Button>
           )}
-          <div className={cn("flex items-center rounded-full border p-0.5", phone ? "border-border/60 bg-foreground/[0.06] px-1" : "border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)]")}>
+          <div className={phone ? "flex items-center rounded-full border border-border/60 bg-foreground/[0.06] p-0.5 px-1" : "flex items-center settings-seg"}>
             <Button
               type="button"
               variant="ghost"
@@ -1559,7 +1563,7 @@ function ZoomBlock() {
           value={[pct]}
           onValueChange={([v]) => typeof v === "number" && setZoom(v / 100)}
         />
-        <div className={cn(phone ? "grid grid-cols-6 gap-1.5" : "flex flex-wrap gap-1.5")}>
+        <div className={phone ? "grid grid-cols-6 gap-1.5" : "settings-seg self-start"}>
           {APP_ZOOM_PRESETS.map((p) => {
             const label = fmtFixedPercent(p, 0);
             const active = Math.abs(zoom - p) < 0.005;
@@ -1569,17 +1573,16 @@ function ZoomBlock() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setZoom(p)}
-                className={cn(
-                  "tabular-nums font-medium transition-colors rounded-full",
-                  phone ? "h-8 text-[11.5px]" : "h-7 border px-3 text-xs",
-                  active
-                    ? phone
-                      ? "bg-primary text-primary-foreground font-semibold"
-                      : "border-primary bg-primary text-primary-foreground"
-                    : phone
-                      ? "bg-foreground/[0.06] text-foreground/85 active:bg-foreground/12"
-                      : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground hover:bg-[var(--et-tile-elevated)]",
-                )}
+                className={
+                  phone
+                    ? cn(
+                        "h-8 rounded-full text-[11.5px] font-medium tabular-nums transition-colors",
+                        active
+                          ? "bg-primary font-semibold text-primary-foreground"
+                          : "bg-foreground/[0.06] text-foreground/85 active:bg-foreground/12",
+                      )
+                    : undefined
+                }
               >
                 {label}
               </button>
@@ -1840,7 +1843,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
               {THEME_GROUPS.map((g) => {
                 const isOpen = open.has(g.title);
                 return (
-                  <div key={g.title} className="rounded-lg border">
+                  <div key={g.title} className="rounded-[12px] bg-foreground/[0.04]">
                     <button
                       type="button"
                       className="flex min-h-11 w-full items-center gap-3 px-3.5 text-left text-sm font-medium"
@@ -1925,7 +1928,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
         </div>
       </Block>
 
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-b-xl border-t bg-background/95 px-4 py-3 backdrop-blur phone:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:px-5">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-b-[16px] border-t border-[var(--et-hairline)] bg-[var(--et-matte)] px-4 py-3 phone:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:px-5">
         <span className="min-w-0 flex-1 truncate text-sm">
           {!nameOk ? <span className="text-destructive">{t("settings.validation.nameRequired")}</span>
             : bad.length ? <span className="text-destructive">{bad.length === 1 ? t("settings.appearance.editor.fixOne", { label: bad[0] }) : t("settings.appearance.editor.fixMany", { count: bad.length, n: fmtNumber(bad.length) })}</span>

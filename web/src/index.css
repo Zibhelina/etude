@@ -10,6 +10,50 @@
 
 @property --sbA { syntax: "<number>"; inherits: true; initial-value: 0; }
 
+/* Prevent desktop horizontal layout jump when switching between outer-scroll rooms (Decks/Stats/Types) and fill rooms (Browse). */
+html:not([data-device="phone"]) { scrollbar-gutter: stable; }
+
+/* Unified desktop Flashcards subnav shared verbatim across Decks, Browse, Stats, and Card types (0px tab shift). */
+.fc-subnav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  min-height: 32px;
+}
+.fc-subnav button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  transition: color 140ms ease-out;
+}
+.fc-subnav button:hover,
+.fc-subnav button[aria-current="page"] {
+  color: var(--foreground);
+}
+.fc-subnav button[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--foreground);
+}
+.fc-subnav button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
 /* Default theme: Midnight with neutral ink until the saved theme loads. Other themes
    (src/core/themes.ts) override these from a <style id="etude-theme"> with html:root, which wins over :root. */
 :root {
@@ -100,6 +144,9 @@ html {
   --et-tile-elevated: color-mix(in oklab, var(--foreground) 3%, var(--card));
   --et-tile-border: color-mix(in oklab, var(--foreground) 9%, transparent);
   --et-hairline: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --et-matte: color-mix(in oklab, var(--foreground) 4.2%, var(--background));
+  --et-matte-hi: color-mix(in oklab, var(--foreground) 7%, var(--background));
+  --et-r-pill: 9999px;
   --home-cover-mix: 19%;
   --et-input-bg: color-mix(in oklab, var(--foreground) 4.5%, var(--background));
   --et-user-bg: var(--secondary);
@@ -151,6 +198,8 @@ html.dark {
   --et-tile-elevated: color-mix(in oklab, var(--foreground) 6.5%, var(--background));
   --et-tile-border: color-mix(in oklab, var(--foreground) 9%, transparent);
   --et-hairline: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --et-matte: var(--card);
+  --et-matte-hi: color-mix(in oklab, var(--foreground) 6%, var(--card));
   --et-input-bg: color-mix(in oklab, var(--foreground) 5.5%, var(--background));
   --et-user-bg: color-mix(in oklab, var(--card) 78%, var(--foreground) 8%);
   --et-user-ink: var(--foreground);
@@ -691,38 +740,54 @@ button.et-card:active,
   transition-timing-function: var(--et-liquid-quick);
 }
 
-@keyframes et-shimmer-sweep {
-  0% { transform: translate3d(-100%, 0, 0); }
-  100% { transform: translate3d(100%, 0, 0); }
+/* Etude Architectural Skeleton System (Veil) — one viewport-locked 11-stop raised-cosine
+   light field in oklab crosses every bone in lockstep so elements never race at different speeds. */
+html {
+  --sk-plate: color-mix(in oklab, var(--foreground) 2.6%, var(--background));
+  --sk-base: color-mix(in oklab, var(--foreground) 9.2%, var(--background));
+  --sk-mid: color-mix(in oklab, var(--foreground) 7.2%, var(--background));
+  --sk-peak: color-mix(in oklab, var(--foreground) 4.8%, var(--background));
+  --sk-plate-border: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --sk-span: max(1800px, 125vw);
 }
-.et-shimmer {
-  --et-shimmer-base: color-mix(in oklab, var(--foreground) 7%, var(--background));
+html.dark {
+  --sk-plate: color-mix(in oklab, var(--foreground) 3.2%, var(--background));
+  --sk-base: color-mix(in oklab, var(--foreground) 7.5%, var(--background));
+  --sk-mid: color-mix(in oklab, var(--foreground) 10.5%, var(--background));
+  --sk-peak: color-mix(in oklab, var(--foreground) 14.5%, var(--background));
+  --sk-plate-border: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+@keyframes sk-veil-glide {
+  from { background-position: 0 0; }
+  to { background-position: var(--sk-span) 0; }
+}
+.et-shimmer,
+.sk-bone {
+  --sk-bell:
+    var(--sk-base) 24%,
+    color-mix(in oklab, var(--sk-mid) 22%, var(--sk-base)) 29.2%,
+    color-mix(in oklab, var(--sk-mid) 81%, var(--sk-base)) 34.4%,
+    color-mix(in oklab, var(--sk-peak) 40%, var(--sk-mid)) 39.6%,
+    color-mix(in oklab, var(--sk-peak) 83%, var(--sk-mid)) 44.8%,
+    var(--sk-peak) 50%,
+    color-mix(in oklab, var(--sk-peak) 83%, var(--sk-mid)) 55.2%,
+    color-mix(in oklab, var(--sk-peak) 40%, var(--sk-mid)) 60.4%,
+    color-mix(in oklab, var(--sk-mid) 81%, var(--sk-base)) 65.6%,
+    color-mix(in oklab, var(--sk-mid) 22%, var(--sk-base)) 70.8%,
+    var(--sk-base) 76%;
   position: relative;
   overflow: hidden;
-  background-color: var(--et-shimmer-base);
+  background-color: var(--sk-base);
+  background-image: linear-gradient(112deg in oklab, var(--sk-bell));
+  background-size: var(--sk-span) 100%;
+  background-attachment: fixed;
+  animation: sk-veil-glide 3s linear infinite;
 }
-.et-shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  /* Opaque-to-opaque cosine bell curve: triggers Skia's native floating-point ordered dithering (zero 8-bit alpha bands). */
-  background: linear-gradient(
-    105deg,
-    var(--et-shimmer-base) 16%,
-    color-mix(in oklab, var(--foreground) 7.6%, var(--background)) 24%,
-    color-mix(in oklab, var(--foreground) 9.2%, var(--background)) 32%,
-    color-mix(in oklab, var(--foreground) 11.6%, var(--background)) 40%,
-    color-mix(in oklab, var(--foreground) 13.8%, var(--background)) 46%,
-    color-mix(in oklab, var(--foreground) 14.8%, var(--background)) 50%,
-    color-mix(in oklab, var(--foreground) 13.8%, var(--background)) 54%,
-    color-mix(in oklab, var(--foreground) 11.6%, var(--background)) 60%,
-    color-mix(in oklab, var(--foreground) 9.2%, var(--background)) 68%,
-    color-mix(in oklab, var(--foreground) 7.6%, var(--background)) 76%,
-    var(--et-shimmer-base) 84%
-  );
-  transform: translate3d(-100%, 0, 0);
-  animation: et-shimmer-sweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+.et-sk-plate,
+.sk-plate {
+  border-radius: 16px;
+  background: var(--sk-plate);
+  border: 1px solid var(--sk-plate-border);
 }
 /* Micro-dither dark blur overlays and blurred profile banners so 8-bit compositing never steps into visible bands. */
 .dark [data-slot="dialog-overlay"]::after,
@@ -739,7 +804,8 @@ button.et-card:active,
   pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .et-shimmer::after { animation: none; display: none; }
+  .et-shimmer,
+  .sk-bone { background-image: none; animation: none; }
   .et-tab-in,
   .et-screen-in,
   .et-pop,
@@ -1351,6 +1417,26 @@ html[data-keyboard="open"] [data-shell-tabs] { display: none; }
   background: var(--popover) !important;
   border: 1px solid var(--border) !important;
   box-shadow: var(--et-glass-shadow) !important;
+  backdrop-filter: blur(16px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(155%) !important;
+}
+[data-sonner-toast][data-styled="true"] [data-button] {
+  height: 28px !important;
+  padding: 0 6px !important;
+  margin-left: 6px !important;
+  border-radius: 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--foreground) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  transition: opacity 140ms ease !important;
+}
+[data-sonner-toast][data-styled="true"] [data-button]:hover {
+  background: transparent !important;
+  opacity: 0.72 !important;
 }
 [data-sonner-toast][data-styled="true"] [data-close-button] {
   position: absolute !important;

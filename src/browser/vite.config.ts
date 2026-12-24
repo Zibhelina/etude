@@ -8,7 +8,7 @@ import { excalidrawLocalFonts } from "../../web/vite-excalidraw.ts";
 import { enDatabaseLocaleSplit } from "../../web/vite-locale-split.ts";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -54,10 +54,7 @@ type BundleItem = {
   source?: string | Uint8Array;
 };
 
-/** Collects the install-critical boot/study/decks/worker/WASM assets to precache in sw.js.
- * Heavy optional assets (deck-skins, pdfjs + pdf.worker, excalidraw, note-editor, QuickJS WASM)
- * stay out of blocking install PRECACHE and are runtime-cached on first fetch via built() in sw.js.
- */
+/** Collects the core boot, study, and offline-first note/viewer assets to precache in sw.js. */
 export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: string): string[] {
   const prefix = base.replace(/\/+$/, "");
   const files = new Set<string>();
@@ -69,35 +66,36 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
     for (const imp of item.imports ?? []) addChunk(imp);
     for (const css of item.viteMetadata?.importedCss ?? []) files.add(css);
     for (const asset of item.viteMetadata?.importedAssets ?? []) {
-      if (/\.(css|wasm|mp3)$|\/Assistant-.*\.woff2$/i.test(asset)) {
-        files.add(asset);
-      }
+      if (/\.(css|wasm|mp3)$|\/(?:KaTeX_|Assistant-).*\.woff2$|\/pdf\.worker\..*\.mjs$/i.test(asset)) files.add(asset);
     }
   };
   for (const [name, item] of Object.entries(bundle)) {
-    // The first page load can finish before the worker takes control. Keep install-critical
-    // shell & study destinations available offline while deferring heavy optional editors/viewers
-    // (note-editor, excalidraw, pdfjs, codemirror languages) to runtime caching in sw.js.
+    // The first page load can finish before the worker takes control. Keep everyday
+    // destinations available offline even if their lazy imports escaped that first fetch.
     const source = item.facadeModuleId?.replaceAll("\\", "/") ?? "";
-    const core = /\/web\/src\/(?:main|lib\/storekit|components\/(?:deck-finder-panel|app-context-menu|chat-sidebar|onboarding-tour|feedback-form|ai-consent|golden-ticket|phone-decks-sheets|note-graph|minimi-chat|home-shelf|desktop-home|desktop-notes|card-composer|agent-panel|winter-greeting|item-editor|lecture|phone-home|phone-drawer|phone-decks|phone-ask|phone-ask-popup|phone-ask-starters)|pages\/(?:decks|notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|agent-graph|courses?|plugin-screen))\.(?:tsx?|ts)$/.test(source);
-    if (item.type === "chunk" && (item.isEntry || core)) addChunk(name);
+    const core = /\/web\/src\/(?:main|lib\/storekit|components\/(?:deck-finder-panel|app-context-menu|chat-sidebar|onboarding-tour|feedback-form|ai-consent|golden-ticket|phone-decks-sheets|note-graph|minimi-chat|home-shelf|desktop-home|desktop-notes|card-composer|agent-panel|winter-greeting|item-editor|lecture|phone-home|phone-drawer|phone-decks|phone-ask|phone-ask-popup|phone-ask-starters)|editor\/note-editor|pages\/(?:decks|notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|agent-graph|courses?|plugin-screen))\.(?:tsx?|ts)$/.test(source);
+    // A local note can be opened for the first time without a connection.
+    // Include the viewers and syntax parsers, but keep diagram tools and translations lazy.
+    const viewer = source.endsWith("/web/src/editor/canvas-excalidraw.tsx")
+      || /\/@excalidraw\/excalidraw\/dist\/prod\/(?:index\.(js|css)|locales\/en-\w+\.js)$/.test(source)
+      || /\/(?:browser-fs-access\/dist\/(?:directory-open|file-open|file-save)-|canvas-roundrect-polyfill\/)/.test(source)
+      || /\/pdfjs-dist\/build\/pdf(?:\.worker\.min)?\.mjs(?:\?url)?$/.test(source)
+      || source.includes("/@codemirror/lang-");
+    if (item.type === "chunk" && (item.isEntry || core || viewer)) addChunk(name);
   }
   const workerQueue: string[] = [];
   for (const [name, item] of Object.entries(bundle)) {
     if (item.type !== "asset") continue;
-    // Keep built-in deck icons, deck skins, and home horizon in precache so offline Covers view works;
-    // heavy optional viewers (pdfjs, excalidraw, codemirror languages) are runtime-cached on demand by sw.js built().
-    if (item.originalFileNames?.some((path) => /(?:^|\/)(?:assets\/(?:deck-(?:icons|skins)\/[^/]+|market-covers\/[^/]+|home-horizon)|examples\/courses\/[^/]+\/media\/cover)\.webp$/.test(path.replaceAll("\\", "/")))) files.add(name);
+    // A populated library can show any built-in covers, icons, market/course covers, and winter backdrops on its first visit.
+    if (item.originalFileNames?.some((path) => /(?:^|\/)(?:assets\/(?:(?:deck-(?:icons|skins)|market-covers|winter)\/[^/]+|home-horizon)|examples\/courses\/[^/]+\/media\/cover)\.webp$/.test(path.replaceAll("\\", "/")))) files.add(name);
     if (/(^|\/)sqlite3[^/]*\.wasm$/i.test(name)) files.add(name);
     if (/(^|\/)worker(?:-[^/]*)?\.js$/i.test(name)) workerQueue.push(name);
   }
   const seenAssets = new Set<string>();
-  const skipWorkerAsset = (file: string) => /(^|\/)(?:pdfjs[^/]*\.js|pdf\.worker\.min[^/]*\.m?js)$/i.test(file);
   while (workerQueue.length) {
     const cur = workerQueue.shift()!;
     if (seenAssets.has(cur)) continue;
     seenAssets.add(cur);
-    if (skipWorkerAsset(cur)) continue;
     const item = bundle[cur];
     if (!item) continue;
     if (item.type === "chunk") {
@@ -112,7 +110,6 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
       const ref = m[2];
       if (!ref.startsWith("./") && !ref.startsWith(prefix + "/")) continue;
       const target = ref.startsWith("./") ? dir + ref.slice(2) : ref.slice(prefix.length + 1);
-      if (skipWorkerAsset(target)) continue;
       if (bundle[target] && !seenAssets.has(target)) workerQueue.push(target);
     }
   }
@@ -122,6 +119,11 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
 export function renderServiceWorker(template: string, base: string, bundle: Record<string, BundleItem>): string {
   const prefix = base.replace(/\/+$/, "");
   const precache = collectPrecacheAssets(bundle, prefix);
+  // Canvas text uses local public files outside Vite's import graph.
+  const fonts = readdirSync(here("../../web/public/excalidraw/fonts"), { recursive: true, encoding: "utf8" });
+  for (const font of fonts.sort()) {
+    if (font.endsWith(".woff2")) precache.push(`${prefix}/excalidraw/fonts/${font.replaceAll("\\", "/")}`);
+  }
   // Precache kit/kit.js so offline code/free card frames never fail to load the editor kit.
   const kitUrl = `${prefix}/kit/kit.js`;
   if (!precache.includes(kitUrl)) precache.push(kitUrl);

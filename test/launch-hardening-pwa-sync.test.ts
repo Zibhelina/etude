@@ -72,23 +72,28 @@ describe("launch hardening: PWA, offline SW, OPFS, backup restore, sync & perf",
     assert.equal(ownPath(null), null);
   });
 
-  it("P1: SW precaches kit/kit.js (folding its bytes into buildId), tiers heavy assets out of PRECACHE, and runtime-caches /kit/, /etude-widgets/, and /assets/", async () => {
+  it("P1: SW precaches kit/kit.js (folding its bytes into buildId) plus offline-first Notebook viewers/fonts, and runtime-caches /kit/, /etude-widgets/, and /assets/", async () => {
     const bundle: Record<string, any> = {
       "index.html": { type: "asset", source: '<script type="module" src="/app/assets/index-aaa.js"></script>' },
       "assets/index-aaa.js": { type: "chunk", isEntry: true, facadeModuleId: "/repo/src/browser/index.html", imports: ["assets/shared-bbb.js"] },
       "assets/shared-bbb.js": { type: "chunk" },
       "assets/main-ccc.js": { type: "chunk", facadeModuleId: "/repo/web/src/main.tsx" },
-      "assets/note-editor-ddd.js": { type: "chunk", facadeModuleId: "/repo/web/src/editor/note-editor.tsx" },
+      "assets/note-editor-ddd.js": {
+        type: "chunk",
+        facadeModuleId: "/repo/web/src/editor/note-editor.tsx",
+        viteMetadata: { importedAssets: new Set(["assets/KaTeX_Main-Regular-xxx.woff2"]) },
+      },
       "assets/canvas-excalidraw-eee.js": { type: "chunk", facadeModuleId: "/repo/web/src/editor/canvas-excalidraw.tsx" },
       "assets/pdf-fff.js": { type: "chunk", facadeModuleId: "/repo/node_modules/pdfjs-dist/build/pdf.mjs" },
+      "assets/lang-py-ppp.js": { type: "chunk", facadeModuleId: "/repo/node_modules/@codemirror/lang-python/dist/index.js" },
+      "assets/optional-mermaid-zzz.js": { type: "chunk", facadeModuleId: "/repo/node_modules/mermaid/dist/mermaid.js" },
       "assets/deck-skin-ggg.webp": { type: "asset", originalFileNames: ["web/src/assets/deck-skins/night-sky.webp"], source: new Uint8Array([1]) },
       "assets/deck-icon-hhh.webp": { type: "asset", originalFileNames: ["web/src/assets/deck-icons/math.webp"], source: new Uint8Array([2]) },
       "assets/worker-iii.js": {
         type: "asset",
-        source: 'import("./worker-core-jjj.js");import("./pdfjs-kkk.js");new URL("./emscripten-module-lll.wasm", import.meta.url);',
+        source: 'import("./worker-core-jjj.js");new URL("./emscripten-module-lll.wasm", import.meta.url);',
       },
       "assets/worker-core-jjj.js": { type: "asset", source: 'new URL("./sqlite3-mmm.wasm", import.meta.url);' },
-      "assets/pdfjs-kkk.js": { type: "asset", source: "export default 1;" },
       "assets/emscripten-module-lll.wasm": { type: "asset", source: new Uint8Array([0, 97, 115, 109]) },
       "assets/sqlite3-mmm.wasm": { type: "asset", source: new Uint8Array([0, 97, 115, 109]) },
       "kit/kit.js": { type: "asset", source: "export const kitV = 1;" },
@@ -101,10 +106,12 @@ describe("launch hardening: PWA, offline SW, OPFS, backup restore, sync & perf",
     assert.ok(precache.includes("/app/assets/sqlite3-mmm.wasm"));
     assert.ok(precache.includes("/app/assets/deck-skin-ggg.webp"), "deck-skins remain precached for offline Covers view");
     assert.ok(precache.includes("/app/assets/emscripten-module-lll.wasm"), "QuickJS WASM remains precached for offline programmable card types");
-    assert.equal(precache.includes("/app/assets/note-editor-ddd.js"), false, "note-editor must stay out of blocking PRECACHE");
-    assert.equal(precache.includes("/app/assets/canvas-excalidraw-eee.js"), false, "excalidraw must stay out of blocking PRECACHE");
-    assert.equal(precache.includes("/app/assets/pdf-fff.js"), false, "pdfjs must stay out of blocking PRECACHE");
-    assert.equal(precache.includes("/app/assets/pdfjs-kkk.js"), false, "worker pdfjs must stay out of blocking PRECACHE");
+    assert.ok(precache.includes("/app/assets/note-editor-ddd.js"), "note-editor stays precached for first-time offline Notebook opens");
+    assert.ok(precache.includes("/app/assets/KaTeX_Main-Regular-xxx.woff2"), "KaTeX woff2 fonts stay precached for offline math");
+    assert.ok(precache.includes("/app/assets/canvas-excalidraw-eee.js"), "excalidraw stays precached for offline canvas opens");
+    assert.ok(precache.includes("/app/assets/pdf-fff.js"), "pdfjs stays precached for offline PDF opens");
+    assert.ok(precache.includes("/app/assets/lang-py-ppp.js"), "CodeMirror language parsers stay precached for offline code blocks");
+    assert.equal(precache.includes("/app/assets/optional-mermaid-zzz.js"), false, "optional diagram tools stay out of blocking PRECACHE");
 
     const template = readFileSync(new URL("../src/browser/sw.js", import.meta.url), "utf8");
     const sw1 = renderServiceWorker(template, "/app", bundle);
@@ -198,16 +205,17 @@ describe("launch hardening: PWA, offline SW, OPFS, backup restore, sync & perf",
       return respP!;
     };
 
-    // Runtime-cached optional assets (/assets/pdf-fff.js and /etude-widgets/manim-runtime.js) cache on first fetch.
-    const pdfOnline = await fetchFromSw("https://etude.study/app/assets/pdf-fff.js");
-    assert.equal(await pdfOnline.text(), "net:/app/assets/pdf-fff.js");
+    // Runtime-cached optional assets (/assets/optional-mermaid-zzz.js and /etude-widgets/manim-runtime.js) cache on first fetch.
+    const optionalOnline = await fetchFromSw("https://etude.study/app/assets/optional-mermaid-zzz.js");
+    assert.equal(await optionalOnline.text(), "net:/app/assets/optional-mermaid-zzz.js");
     const widgetOnline = await fetchFromSw("https://etude.study/app/etude-widgets/manim-runtime.js");
     assert.equal(await widgetOnline.text(), "net:/app/etude-widgets/manim-runtime.js");
 
-    // Go offline: kit/kit.js (precached) AND runtime-cached pdfjs + etude-widgets all serve from cache.
+    // Go offline: kit/kit.js + pdfjs (precached) AND runtime-cached optional assets + etude-widgets all serve from cache.
     online = false;
     assert.equal(await (await fetchFromSw("https://etude.study/app/kit/kit.js")).text(), "cached:/app/kit/kit.js");
-    assert.equal(await (await fetchFromSw("https://etude.study/app/assets/pdf-fff.js")).text(), "net:/app/assets/pdf-fff.js");
+    assert.equal(await (await fetchFromSw("https://etude.study/app/assets/pdf-fff.js")).text(), "cached:/app/assets/pdf-fff.js");
+    assert.equal(await (await fetchFromSw("https://etude.study/app/assets/optional-mermaid-zzz.js")).text(), "net:/app/assets/optional-mermaid-zzz.js");
     assert.equal(await (await fetchFromSw("https://etude.study/app/etude-widgets/manim-runtime.js")).text(), "net:/app/etude-widgets/manim-runtime.js");
   });
 

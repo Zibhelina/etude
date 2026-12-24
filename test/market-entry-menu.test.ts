@@ -35,7 +35,7 @@ test("every Market entry page has the menu and the 13+ mark; the Market says wha
   assert.equal(en["market.menu.report"], "Report…");
   assert.equal(en["market.menu.hideAuthor"], "Hide everything from {author}");
   // Free entries, paid decks and Coming soon pages all pass a menu and show the age.
-  for (const [file, name] of [["web/src/pages/market.tsx", "EntryDetail"], ["web/src/components/market-paid.tsx", "PaidDetail"], ["web/src/components/market-soon.tsx", "SoonDetail"]]) {
+  for (const [file, name] of [["web/src/pages/market/entry-detail.tsx", "EntryDetail"], ["web/src/components/market-paid.tsx", "PaidDetail"], ["web/src/components/market-soon.tsx", "SoonDetail"]]) {
     const src = read(file);
     assert.match(src, /menu=\{menu\}/, `${name} passes its menu`);
     assert.match(src, /AGE_CELL/, `${name} shows 13+`);
@@ -46,7 +46,7 @@ test("every Market entry page has the menu and the 13+ mark; the Market says wha
   assert.match(en["market.footer.ageRating"] ?? "", /Everything in the Market fits a 13\+ age rating/);
   // Hidden authors leave every list Discover builds (featured, shelves and search all come from `items`).
   assert.match(market, /\]\.filter\(\(it\) => !\(data\?\.hiddenAuthors \?\? \[\]\)\.some\(\(a\) => sameAuthor\(a, it\.e\.author\)\)\)/);
-  const settings = read("web/src/pages/settings.tsx");
+  const settings = read("web/src/pages/settings.tsx") + read("web/src/pages/settings/about-views.tsx") + read("web/src/pages/settings/search-index.tsx");
   assert.match(settings, /openMail\(contactMail\(\)\)/);
   assert.match(settings, /Contact us/);
   assert.match(settings, /<HiddenAuthorsSection \/>/);

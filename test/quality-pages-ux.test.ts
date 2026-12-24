@@ -80,7 +80,7 @@ test("removing the local AI address clears it and keeps agents added since the p
   const agent = { id: "helper", name: "Helper", command: "helper", args: [] };
   let server: any = { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai, localUrl: url, agents: [agent] } };
   const sent: unknown[] = [];
-  const { LocalProviderRow } = await load("components/settings-agents.tsx", {
+  const { LocalProviderRow } = await load("components/agents/providers.tsx", {
     api: { saveSettings: async (patch: unknown) => {
       const wire = JSON.parse(JSON.stringify(patch));
       sent.push(wire);
@@ -105,7 +105,7 @@ test("removing the local AI address clears it and keeps agents added since the p
 });
 
 test("an older failed save doesn't undo a newer choice, and a failed newest one returns to the last saved", async (t) => {
-  const { useRevertibleSave } = await load("components/settings-appearance.tsx", {});
+  const { useRevertibleSave } = await load("components/appearance/theme-model.ts", {});
   const shown: string[] = [];
   const view = await hook(t, () => useRevertibleSave("a", (v: string) => shown.push(v)));
   const first = Promise.withResolvers<void>(), second = Promise.withResolvers<void>();
@@ -260,7 +260,7 @@ test("the microphone closes when another chat opens during a recording", async (
 // ------------------------------------------------------------------ Deck and Stats
 
 test("deck text survives a tab switch, and typing during a save isn't thrown away", async (t) => {
-  const { TextSection } = await load("pages/deck.tsx", { usePhone: () => true }, "TextSection");
+  const { TextSection } = await load("pages/deck/text-section.tsx", { usePhone: () => true });
   const drafts = new Map<string, string>();
   const saved: { text: string; done: PromiseWithResolvers<void> }[] = [];
   const props = {
@@ -289,7 +289,7 @@ test("deck text survives a tab switch, and typing during a save isn't thrown awa
 });
 
 test("deck totals match a scan per deck and read each row once", async () => {
-  const { rollUp } = await load("pages/stats.tsx", {}, "rollUp");
+  const { rollUp } = await load("pages/stats/model.ts");
   let reads = 0;
   const row = (deck: string, n: number) => ({
     get deck() { reads++; return deck; },

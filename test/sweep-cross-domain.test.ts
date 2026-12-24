@@ -259,10 +259,10 @@ test("pack check accepts nested TeX blanks and rejects contradictory single-sele
 const read = (file: string) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 
 // Execute the UI callbacks with controlled browser state and transports.
-function section(file: string, start: string, end: string) {
+function section(file: string, start: string, end?: string) {
   const source = read("web/src/" + file);
   const a = source.indexOf(start);
-  const b = source.indexOf(end, a + start.length);
+  const b = end === undefined ? source.length : source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, file + ": " + start);
   return source.slice(a, b);
 }
@@ -328,14 +328,13 @@ test("free answers wait for the host to focus the frame, even on a direct Study 
 });
 
 test("Canvas, PDF, and Folder views render unified desktop topbar nav and omit phone note-back", () => {
-  const file = "pages/notes/views.tsx";
   const noop = () => null;
   const context = React.createContext(null);
   const { CanvasView, PdfNoteView, FolderView } = evaluate([
-    section(file, "function NotebookBack(", "// -----"),
-    section(file, "function FolderView(", "// -----"),
-    section(file, "function CanvasView(", "// -----"),
-    section(file, "function PdfNoteView(", "// -----"),
+    section("pages/notes/note-topbar.tsx", "function NotebookBack(", "export function NoteBreadcrumbs("),
+    section("pages/notes/folder-view.tsx", "function FolderView("),
+    section("pages/notes/canvas-view.tsx", "function CanvasView("),
+    section("pages/notes/pdf-view.tsx", "function PdfNoteView("),
   ].join("\n"), "({ CanvasView, PdfNoteView, FolderView })", {
     useRef: React.useRef, useMemo: React.useMemo, useContext: React.useContext, useState: React.useState,
     useI18n: () => ({ t: String }), useScheme: noop, useReadOnly: noop, useEtudeSrc: noop, buildCrumbs: noop, crumbsOf: () => [],
@@ -373,7 +372,7 @@ test("selecting and dismissing a Deck card updates the URL without resetting the
   window.scrollTo = () => { y = 0; };
   const router = section("lib/router.ts", "export function appPath(", "export function useReplaceRoute(").replace(/^export /gm, "");
   const replaceRoute = evaluate(router, "replaceWindowRoute", { BASE: "", window, location: window.location, history: window.history, createContext: React.createContext });
-  const open = () => evaluate(section("pages/deck.tsx", "const open = (id: string | null)", "useEffect("), "open", {
+  const open = () => evaluate(section("pages/deck/cards.tsx", "const open = (id: string | null)", "useEffect("), "open", {
     params: new URLSearchParams(window.location.search), setSelected: () => {}, replaceRoute,
   });
   open()("item.1");
@@ -439,7 +438,7 @@ test("preview requests preserve commas and URL punctuation in filenames and supp
   writeFileSync(join(dir, name), "File contents");
   const id = fsId(folder.id, name);
   const note = e.notes.create({ title: "Page" });
-  const previews = evaluate("const api = {" + section("lib/api.ts", "notePreviews:", "notesTutorial:") + "}", "api.notePreviews", {
+  const previews = evaluate("const api = {" + section("lib/api/notes.ts", "notePreviews:", "notesTutorial:") + "}", "api.notePreviews", {
     call: (_method: string, url: string) => app.request(url),
   });
   const rows = await (await previews([id, note.id])).json();

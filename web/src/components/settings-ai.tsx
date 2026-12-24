@@ -38,7 +38,6 @@ import {
   type AiSettings,
   type AnthropicProvider,
   type ChatGptProvider,
-  type ChatProvider,
   type DirectProviderSpec,
   type Errors,
   type EtudeCloudProvider,

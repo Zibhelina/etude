@@ -7,7 +7,7 @@ import { EtudeImg } from "@/lib/local-url";
 import { About, AGE_CELL, DetailLayout, specRows, withSlot, type InfoCell } from "@/components/market-detail";
 import { MediaGallery } from "@/components/market-gallery";
 import { OfficialSeal } from "@/components/market-official";
-import { t, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 
 export function SoonCover({ entry }: { entry: ComingSoonEntry }) {
   if (entry.cover) return <EtudeImg src={api.comingSoonUrl(entry.id, "cover")} alt="" loading="lazy" />;

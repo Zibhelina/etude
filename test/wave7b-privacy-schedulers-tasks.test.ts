@@ -112,7 +112,7 @@ async function ui(path: string, api = {}, expose = "") {
     cn: () => "", useRetainedValue: (v: unknown) => v, clearPending() {}, fieldDefaults: () => ({}),
     exportShape: (v: unknown) => v, builtinTypeName: () => "Basic",
     Tabs: children, TabsContent: (props: { value: string; children: ReactNode }) => props.value === "info" && props.children,
-    Select: children, SelectContent: children, SelectItem: children,
+    Section: children, Select: children, SelectContent: children, SelectItem: children,
   };
   const mod = {} as { Eyebrow: Component; cardEyebrow(card: object, opts: object): object[]; Schedulers: Component; DeckOptions: Component; TypeEditor: Component };
   new Function("exports", "require", code)(mod, (key: string) => {
@@ -133,7 +133,7 @@ for (const page of ["Study", "Watch"]) test(page + " renders the stored schedule
 
 test("Stats renders the legacy scheduler list", async t => {
   const e = await collection(t);
-  const { Schedulers } = await ui("pages/stats", {}, "\nexport { Schedulers };");
+  const { Schedulers } = await ui("pages/stats/learning");
   assert.match(renderToStaticMarkup(createElement(Schedulers, { list: e.stats({}).schedulers })), />legacy-scheduler</);
 });
 

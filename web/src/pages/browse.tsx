@@ -1,71 +1,39 @@
 // Browse: every card in an open, sortable table; the picked card opens beside it behind a single hairline.
 // Phones show a list, then the card as its own page. An empty library is one page without the table.
-import { Action, SearchField, PageTitle } from "@/components/ui/workspace";
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Action, SearchField } from "@/components/ui/workspace";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenRefresh } from "@/lib/screen-refresh";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, CalendarSync, ChevronLeft, ChevronRight, CirclePause, Flag, Minus, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
-import { toast } from "sonner";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, CalendarSync, ChevronLeft, ChevronRight, CirclePause, Flag, Minus, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { groupItems, ItemEditor, MoveDialog, NewItemDialog, ORDERS, TagDialog, useItemEditor, type ItemRowData } from "@/components/item-editor";
-import { daysWords } from "@/components/item-memory";
+import { groupItems, ItemEditor, MoveDialog, NewItemDialog, ORDERS, TagDialog, useItemEditor } from "@/components/item-editor";
 import { builtinTypeName } from "@/components/type-editor/starter";
 import { useImportPicker } from "@/pages/decks";
-import { api, relative, type DeckNode, type ItemDetail, type SearchRow, type TypeSummary } from "@/lib/api";
-import { DeckIcon } from "@/components/deck-icon";
+import { api, type DeckNode, type ItemDetail, type SearchRow, type TypeSummary } from "@/lib/api";
 import { useLocation, useReplaceRoute } from "@/lib/router";
-import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
-import { hasPicture } from "@/lib/deck-icons";
-import { useEtudeSrc } from "@/lib/local-url";
-import { useLongPress, usePhone } from "@/lib/phone";
+import { usePhone } from "@/lib/phone";
 import { useNarrow } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
-import { HomeMark } from "@/components/home-primitives";
-import { FlashcardsDesktopNav } from "@/components/flashcards-subpages";
-import { PhoneCardInspector, phoneStatusLabel } from "@/components/phone-cards";
+import { PhoneCardInspector } from "@/components/phone-cards";
 import { PhoneDecksTabs } from "@/components/phone-decks";
 import { PhoneListSkeleton, PhoneLoadError, PhonePickSheet } from "@/components/phone-decks-sheets";
 import { PhoneIconButton, PhoneTitle } from "@/components/phone-shell";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
-import { fmtDateTime, fmtFixedPercent, fmtNumber, useI18n } from "@/lib/i18n";
+import { fmtNumber, useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
-import { startDragResize } from "@/lib/drag-resize";
 import "./collection-empty.css";
 import "./phone-decks-rework.css";
 import "./browse-ui.css";
-
-const PAGE = 200;
-const REFRESH_BATCH = 1000;
-const DESKTOP_ROW = 66;
-const PHONE_ROW = 94;
-const VIRTUALIZE_THRESHOLD = 100;
-const VIRTUAL_OVERSCAN = 12;
-
-
-const DAY = 86_400_000;
-
-/** Plain-word filters; each adds one term of the search language. */
-const CHIPS = [
-  ["due", "editor.filter.due", "is:due"],
-  ["new", "editor.filter.new", "is:new"],
-  ["learning", "editor.filter.learning", "is:learning"],
-  ["missed", "editor.filter.oftenMissed", "prop:lapses>=2"],
-  ["today", "editor.filter.missedToday", "rated:1:1"],
-  ["suspended", "editor.filter.suspended", "is:suspended"],
-] as const;
-
-/** A flag is a plain tag, so it syncs, exports and searches like any other (tag:flagged). */
-const FLAG = "flagged";
-// These say where a card is in its life, so on desktop they widen each other; the rest narrow.
-const STAGES = new Set(["due", "new", "learning"]);
-const FLAGGED = ["flagged", "editor.filter.flagged", "tag:flagged"] as const;
-const FILTERS = [...CHIPS, FLAGGED];
-const chip = (key: string) => FILTERS.find(([k]) => k === key)!;
-// The phone rail leads with the everyday filters and ends with the rarer ones.
-const RAIL_LEAD = ["due", "new", "flagged", "suspended"].map(chip);
-const RAIL_TAIL = ["learning", "missed", "today"].map(chip);
+import { DESCENDING, FILTERS, FLAG, PAGE, RAIL_LEAD, RAIL_TAIL, quote, searchWords } from "./browse/query";
+import { BrowseRows, DESKTOP_ROW, PHONE_ROW, VIRTUALIZE_THRESHOLD } from "./browse/virtual-rows";
+import { Blank, Box, Cover, DeckPath, DeskRow, RowBones, TableRow } from "./browse/rows";
+import { Telemetry } from "./browse/memory-panel";
+import { useDrawerWidth } from "./browse/use-drawer-width";
+import { useBrowseSearch } from "./browse/use-browse-search";
+import { useBulkActions } from "./browse/use-bulk-actions";
+import { DesktopBrowseHeader } from "./browse/desktop-header";
 
 /** Table columns: [key, i18n key, engine sort order, numbers (right-aligned)]. */
 const COLS = [
@@ -78,351 +46,6 @@ const COLS = [
   ["missed", "editor.browse.col.missed", "lapses", true],
   ["edited", "editor.browse.col.edited", "updated", true],
 ] as const;
-// Deck and type share the prompt's byline. Their sort orders are also in the menu.
-const DESCENDING = new Set(["lapses", "difficulty", "updated"]);
-
-/** The table's rows. Long lists draw only what's in view, so scrolling re-renders the rows and not the page around them. */
-function BrowseRows({ scroller: scrollerRef, items, rowHeight, children }: { scroller: RefObject<HTMLElement | null>; items: ItemRowData[]; rowHeight: number; children(row: ItemRowData): ReactNode }) {
-  const virtualize = items.length > VIRTUALIZE_THRESHOLD;
-  const [virtScroll, setVirtScroll] = useState({ top: 0, height: 800 });
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!virtualize || !scroller) return;
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      const top = scroller.scrollTop;
-      const height = scroller.clientHeight || 800;
-      setVirtScroll((prev) =>
-        Math.abs(prev.top - top) < rowHeight / 2 && prev.height === height ? prev : { top, height },
-      );
-    };
-    const schedule = () => {
-      if (raf === 0) raf = requestAnimationFrame(sync);
-    };
-    sync();
-    scroller.addEventListener("scroll", schedule, { passive: true });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
-    ro?.observe(scroller);
-    return () => {
-      if (raf !== 0) cancelAnimationFrame(raf);
-      scroller.removeEventListener("scroll", schedule);
-      ro?.disconnect();
-    };
-  }, [scrollerRef, virtualize, rowHeight]);
-  const start = virtualize ? Math.max(0, Math.floor(virtScroll.top / rowHeight) - VIRTUAL_OVERSCAN) : 0;
-  const end = virtualize ? Math.min(items.length, Math.ceil((virtScroll.top + virtScroll.height) / rowHeight) + VIRTUAL_OVERSCAN) : items.length;
-  const above = start * rowHeight, below = Math.max(0, (items.length - end) * rowHeight);
-  // Spacers only set height. A colSpan would recreate columns hidden by container queries.
-  return (
-    <>
-      {above > 0 && <tr aria-hidden><td style={{ height: above }} /></tr>}
-      {(virtualize ? items.slice(start, end) : items).map(children)}
-      {below > 0 && <tr aria-hidden><td style={{ height: below }} /></tr>}
-    </>
-  );
-}
-
-const quote = (s: string) => (/[\s()"]/.test(s) ? `"${s.replace(/"/g, "")}"` : s);
-
-/** The words a search looks for in card text (not field:value terms), for highlighting. */
-function searchWords(q: string): string[] {
-  const out: string[] = [];
-  q.replace(/(-?\S+?:"[^"]*"|-?"[^"]*"|\S+)/g, (m) => (out.push(m), m));
-  return out
-    .filter((t) => !t.startsWith("-") && t !== "OR" && t !== "or" && !/^[a-z]+:/i.test(t))
-    .map((t) => t.replace(/^\(+|\)+$/g, "").replace(/^"|"$/g, "").replace(/\*/g, ""))
-    .filter((t) => t.length > 1);
-}
-
-function Highlight({ text, words }: { text: string; words: string[] }) {
-  if (!words.length) return <>{text}</>;
-  const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "ig");
-  return <>{text.split(re).map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : <Fragment key={i}>{p}</Fragment>))}</>;
-}
-
-function State({ r }: { r: SearchRow }) {
-  const { t } = useI18n();
-  const left = (new Date(r.due).getTime() - Date.now()) / DAY;
-  const kind = r.state === 0 ? "new" : r.state === 2 ? "review" : "learn";
-  const label = r.suspended ? t("editor.state.suspended")
-    : kind === "new" ? t("editor.state.new")
-    : kind === "learn" ? t("editor.state.learning")
-    : left > 0 ? t("editor.time.inLower", { duration: daysWords(left) })
-    : left > -1 ? t("editor.filter.due")
-    : t("editor.time.late", { duration: daysWords(Math.floor(-left)) });
-  return (
-    <span className="browse-state" title={label}>
-      {r.suspended ? <Pause size={11} /> : <HomeMark kind={kind} />}
-      <span className="truncate">{label}</span>
-    </span>
-  );
-}
-
-function Recall({ row }: { row: SearchRow }) {
-  const value = row.retrievability;
-  if (!row.state || value == null) return <span className="browse-none">–</span>;
-  return (
-    <span className="browse-recall">
-      <svg width="58" height="14" viewBox="0 0 58 14" aria-hidden="true">
-        <path d="M0 7H58" stroke="currentColor" strokeWidth="12" strokeDasharray="2 3" opacity=".24" />
-        <path d={`M0 7H${60 * value}`} stroke="var(--browse-tick)" strokeWidth="12" strokeDasharray="2 3" />
-      </svg>
-      {fmtFixedPercent(value, 0)}
-    </span>
-  );
-}
-
-function Box({ on, onClick, label }: { on: boolean; onClick(e: React.MouseEvent): void; label: string }) {
-  return (
-    <button className="browse-check" role="checkbox" aria-checked={on} aria-label={label} onClick={onClick}>
-      <span>{on && <Check size={11} strokeWidth={2.5} />}</span>
-    </button>
-  );
-}
-
-const TableRow = memo(function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty, order, phone, onOpen, onToggle }: {
-  r: ItemRowData; typeName: string; icon: string | null; words: string[]; active: boolean; checked: boolean;
-  selecting: boolean; dirty: boolean; order: string; phone?: boolean; onOpen(id: string): void; onToggle(id: string): void;
-}) {
-  const { t } = useI18n();
-  const parts = r.deck.split("::");
-  const { handlers, held } = useLongPress(() => onToggle(r.itemId));
-  const prompt = r.title || r.itemId;
-  const extra = order === "interval" ? (r.interval ? daysWords(r.interval) : "–")
-    : order === "lapses" ? fmtNumber(r.lapses) : null;
-  const flagged = r.tags.includes("flagged");
-  return (
-    <tr data-item-row data-id={r.itemId} data-checked={checked || undefined} aria-current={active || undefined}
-      aria-selected={selecting ? checked : active} className={cn("browse-tr", r.suspended && "is-suspended")}
-      onClick={(e) => {
-        if (held()) return;
-        if (selecting || e.metaKey || e.ctrlKey || e.shiftKey) onToggle(r.itemId);
-        else onOpen(r.itemId);
-      }}>
-      <td className="browse-box-col">
-        <Box on={checked} label={`${t("editor.common.select")} · ${prompt}`} onClick={(e) => { e.stopPropagation(); onToggle(r.itemId); }} />
-      </td>
-      <td {...handlers}>
-        {phone ? (
-          <button type="button" className="browse-entry pdr-browse-entry" title={r.tags.length ? `${prompt}\n${r.tags.join(", ")}` : prompt}>
-            <span className="pdr-browse-main">
-              <span className="browse-title">
-                {dirty && <i className="mr-1.5 inline-block size-2 rounded-full bg-hard" title={t("editor.common.unsavedChanges")} />}
-                <Highlight text={prompt} words={words} />
-              </span>
-              <span className="browse-meta pdr-browse-meta">
-                <span className="truncate" title={parts.join(" › ")}>{parts.at(-1)}</span>
-                <span className="browse-type truncate" title={typeName}>{typeName}</span>
-                {r.faces > 1 && <span className="shrink-0">· {t("editor.common.cardCount", { count: r.faces, n: fmtNumber(r.faces) })}</span>}
-              </span>
-            </span>
-            <span className="pdr-browse-status">
-              {flagged && <Flag className="size-3 shrink-0" />}
-              <span>{phoneStatusLabel(r, t)}</span>
-            </span>
-          </button>
-        ) : (
-          <button type="button" className="browse-entry" title={r.tags.length ? `${prompt}\n${r.tags.join(", ")}` : prompt}>
-            <span className="browse-title">
-              {dirty && <i className="mr-1.5 inline-block size-2 rounded-full bg-hard" title={t("editor.common.unsavedChanges")} />}
-              <Highlight text={prompt} words={words} />
-            </span>
-            <span className="browse-meta">
-              <span className="browse-inline"><State r={r} /></span>
-              {icon && <DeckIcon icon={icon} size={15} className="shrink-0" />}
-              <span className="truncate" title={parts.join(" › ")}>{parts.at(-1)}</span>
-              <span className="browse-type truncate" title={typeName}>{typeName}</span>
-              {r.faces > 1 && <span className="shrink-0">{t("editor.common.cardCount", { count: r.faces, n: fmtNumber(r.faces) })}</span>}
-              {r.tags.length > 0 && <span className="browse-tags truncate">{r.tags.join(", ")}</span>}
-              <span className="browse-inline browse-stat ml-auto">
-                {extra ?? (order === "updated" ? relative(r.updated) : r.lapses >= 2 && order !== "recall" ? t("editor.browse.missedTimes", { n: fmtNumber(r.lapses) }) : <Recall row={r} />)}
-              </span>
-            </span>
-          </button>
-        )}
-      </td>
-      <td className="browse-next-col"><State r={r} /></td>
-      {extra != null && <td className="browse-extra-col">{extra}</td>}
-      <td className="browse-recall-col"><Recall row={r} /></td>
-      <td className="browse-edited-col" title={fmtDateTime(r.updated)}>{r.updated && relative(r.updated)}</td>
-    </tr>
-  );
-});
-
-function Blank() {
-  return (
-    <div className="browse-stock" aria-hidden="true">
-      <i /><i />
-      <svg viewBox="0 0 126 164" fill="none" stroke="currentColor">
-        <rect x="7" y="7" width="112" height="150" rx="10" />
-        <rect x="11" y="11" width="104" height="142" rx="8" opacity=".45" />
-        <g transform="translate(63 82)">
-          {Array.from({ length: 24 }, (_, i) => <ellipse key={i} rx="15" ry="46" transform={`rotate(${i * 7.5})`} opacity=".42" />)}
-          <circle r="22" fill="var(--stock)" /><circle r="19" />
-          <path d="M-9 0H9M0-9V9" strokeWidth="2" />
-        </g>
-        <path d="M21 22H40M86 142H105M21 26H29M97 138H105" />
-      </svg>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ desktop parts
-
-type DeckMap = Map<string, DeckNode>;
-
-/** A deck's own cover or icon, its top deck's, or the editorial cover its name always gets. */
-function Cover({ deck, decks, size }: { deck: string; decks: DeckMap; size: number }) {
-  const own = decks.get(deck), top = decks.get(deck.split("::")[0]);
-  const icon = [own?.icon, top?.icon].find(hasPicture);
-  const src = useEtudeSrc(skinUrl(own?.config?.skin ?? top?.config?.skin) ?? (icon ? null : skinUrl(defaultEditorialSkin(deck.split("::")[0]))));
-  return (
-    <span className="bu-cover" style={{ width: size, height: size }} aria-hidden>
-      {src ? <img src={src} alt="" draggable={false} /> : icon ? <DeckIcon icon={icon} size={size} /> : null}
-    </span>
-  );
-}
-
-function DeckPath({ deck }: { deck: string }) {
-  const parts = deck.split("::");
-  return (
-    <span className="bu-path" title={parts.join(" › ")}>
-      {parts.length > 1 && <><span>{parts[0]}</span><ChevronRight size={12} aria-hidden /></>}
-      <b>{parts.at(-1)}</b>
-    </span>
-  );
-}
-
-function dueWords(r: SearchRow, t: ReturnType<typeof useI18n>["t"]) {
-  if (r.suspended) return t("editor.state.suspended");
-  if (r.state === 0) return t("editor.state.new");
-  const left = (new Date(r.due).getTime() - Date.now()) / DAY;
-  return left > 0 ? t("editor.time.inLower", { duration: daysWords(left) }) : left > -1 ? t("editor.filter.due") : t("editor.time.late", { duration: daysWords(Math.floor(-left)) });
-}
-
-const tone = (recall: number) => (recall >= 0.9 ? "good" : recall >= 0.8 ? "soft" : "low");
-
-const DeskRow = memo(function DeskRow({ r, typeName, decks, words, active, checked, dirty, order, flagLabels, onOpen, onToggle, onFlag }: {
-  r: ItemRowData; typeName: string; decks: DeckMap; words: string[]; active: boolean; checked: boolean; dirty: boolean; order: string;
-  flagLabels: readonly [string, string]; onOpen(id: string): void; onToggle(id: string): void; onFlag(id: string, on: boolean): void;
-}) {
-  const { t } = useI18n();
-  const prompt = r.title || r.itemId, tags = r.tags.filter((tag) => tag !== FLAG), flagged = tags.length !== r.tags.length;
-  const extra = order === "lapses" ? fmtNumber(r.lapses) : order === "updated" ? r.updated && relative(r.updated) : null;
-  return (
-    <tr data-item-row data-id={r.itemId} data-checked={checked || undefined} aria-current={active || undefined} aria-selected={checked}
-      className={cn("browse-tr", r.suspended && "is-suspended")}
-      onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? onToggle : onOpen)(r.itemId)}>
-      <td className="browse-box-col"><Box on={checked} label={`${t("editor.common.select")} · ${prompt}`} onClick={(e) => { e.stopPropagation(); onToggle(r.itemId); }} /></td>
-      <td>
-        <button type="button" className="browse-entry" title={prompt}>
-          <span className="browse-title">
-            {dirty && <i className="bu-dirty" title={t("editor.common.unsavedChanges")} />}
-            <Highlight text={prompt} words={words} />
-          </span>
-          <span className="bu-sub">
-            <Cover deck={r.deck} decks={decks} size={16} />
-            <DeckPath deck={r.deck} />
-            {r.faces > 1 && <span className="shrink-0">{t("editor.common.cardCount", { count: r.faces, n: fmtNumber(r.faces) })}</span>}
-            {tags.length > 0 && <span className="bu-tags" title={tags.map((tag) => `#${tag}`).join(" ")}>{tags.slice(0, 2).map((tag) => <span key={tag} className="bu-tag">#{tag}</span>)}</span>}
-          </span>
-        </button>
-      </td>
-      <td className="bu-type-col"><span title={typeName}>{typeName}</span></td>
-      <td className="bu-due-col">{dueWords(r, t)}</td>
-      <td className="bu-every-col">{r.state && r.interval ? daysWords(r.interval) : "—"}</td>
-      {extra != null && <td className="bu-extra-col" title={order === "updated" ? fmtDateTime(r.updated) : undefined}>{extra}</td>}
-      <td className="bu-recall-col">
-        {!r.state || r.retrievability == null ? <span className="bu-none">{r.state ? "—" : t("editor.state.new")}</span>
-          : <span className="bu-recall"><i data-tone={r.suspended ? undefined : tone(r.retrievability)} />{fmtFixedPercent(r.retrievability, 0)}</span>}
-      </td>
-      <td className="bu-flag-col">
-        <button type="button" className="bu-orb bu-flag" aria-pressed={flagged} aria-label={flagLabels[flagged ? 1 : 0]} title={flagLabels[flagged ? 1 : 0]}
-          onClick={(e) => { e.stopPropagation(); onFlag(r.itemId, !flagged); }}><Flag size={14} aria-hidden /></button>
-      </td>
-    </tr>
-  );
-});
-
-// FSRS-6: recall t days after a review for stability S. Decay is a trained weight per deck, 0.1542 by default.
-const recallAt = (days: number, S: number, decay: number) => (1 + ((0.9 ** (-1 / decay) - 1) * days) / S) ** -decay;
-
-/** The item doesn't carry its deck's decay, but today's recall pins it down. */
-function decayOf(S: number, elapsed: number, recall: number) {
-  if (elapsed < 0.05 || Math.abs(elapsed - S) / S < 0.02 || recall <= 0 || recall >= 1) return 0.1542;
-  let lo = 0.05, hi = 1.5;
-  const off = (d: number) => recallAt(elapsed, S, d) - recall;
-  if (off(lo) * off(hi) > 0) return 0.1542;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (off(lo) * off(mid) <= 0) hi = mid; else lo = mid;
-  }
-  return (lo + hi) / 2;
-}
-
-/** The card's FSRS-6 memory: four figures between hairlines, then recall from the last review onwards. */
-function Telemetry({ item }: { item: ItemDetail }) {
-  const { t, locale } = useI18n();
-  const copy = (english: string, nearest: string) => (locale === "en" ? english : nearest);
-  const [face, setFace] = useState(0);
-  const card = item.cards[Math.min(face, item.cards.length - 1)];
-  if (!card) return null;
-  const S = card.stability, R = card.retrievability, studied = card.state !== 0 && card.reps > 0;
-  const model = studied && S > 0 && R != null && !!card.last_review;
-  const pct = (n: number) => fmtFixedPercent(n, 0);
-  const figures: [string, string][] = [
-    [model ? daysWords(S) : "—", copy("Stability", t("editor.browse.col.every"))],
-    [model ? card.difficulty.toFixed(1) : "—", copy("Difficulty", t("notes.database.initial.difficulty"))],
-    [model ? pct(R) : "—", copy("Retrievability", t("editor.browse.col.recall"))],
-    [`${fmtNumber(card.reps)} / ${fmtNumber(card.lapses)}`, copy("Reviews / Lapses", `${t("editor.memory.factReviews")} / ${t("editor.browse.col.missed")}`)],
-  ];
-  let spark = null, note = copy("The memory curve starts after the first review.", t("editor.memory.notStudiedYet"));
-  if (studied && !model) note = t("editor.memory.customSchedulerExplain");
-  if (model) {
-    const elapsed = Math.max(0, (Date.now() - new Date(card.last_review!).getTime()) / DAY), decay = decayOf(S, elapsed, R);
-    const span = Math.max(S * 2, elapsed * 1.3), floor = Math.min(0.8, recallAt(span, S, decay) - 0.02);
-    const y = (r: number) => ((1 - r) / (1 - floor)) * 48 + 4;
-    const line = Array.from({ length: 49 }, (_, i) => `${i ? "L" : "M"}${((400 * i) / 48).toFixed(1)} ${y(recallAt((span * i) / 48, S, decay)).toFixed(2)}`).join("");
-    const left = S - elapsed, wait = daysWords(Math.abs(left));
-    note = card.suspended ? t("editor.memory.suspendedLabel")
-      : left >= 0 ? copy(`Falls to 90% in ${wait}.`, `90% · ${t("editor.time.inLower", { duration: wait })}`) : copy(`Passed 90% ${wait} ago.`, `90% · ${t("editor.time.late", { duration: wait })}`);
-    spark = (
-      <div className="bu-spark" role="img" aria-label={`${t("editor.browse.col.recall")} ${pct(R)}. ${note}`}>
-        <svg viewBox="0 0 400 56" preserveAspectRatio="none" aria-hidden>
-          <path className="is-fill" d={`${line}L400 56L0 56Z`} /><path className="is-target" d={`M0 ${y(0.9).toFixed(2)}H400`} /><path className="is-line" d={line} />
-        </svg>
-        <i style={{ left: `${(elapsed / span) * 100}%`, top: `${(y(R) / 56) * 100}%` }} />
-      </div>
-    );
-  }
-  return (
-    <section className="bu-memory" aria-label={t("editor.item.tabMemory")}>
-      {item.cards.length > 1 && (
-        <div className="bu-faces" role="group" aria-label={t("editor.browse.col.card")}>
-          {item.cards.map((c, i) => <button key={c.id} type="button" aria-pressed={c === card} onClick={() => setFace(i)}>{c.face || fmtNumber(i + 1)}</button>)}
-        </div>
-      )}
-      <div className="bu-figures">{figures.map(([value, label]) => <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>
-      {spark}
-      <p className="bu-note">{model && <b>{copy(`${pct(R)} now.`, pct(R))} </b>}{note}</p>
-    </section>
-  );
-}
-
-function RowBones() {
-  return (
-    <div aria-busy className="bu-bones">
-      {Array.from({ length: 9 }, (_, i) => (
-        <div key={i}>
-          <span className="et-shimmer" style={{ width: 16, height: 16, borderRadius: 5 }} />
-          <span><span className="et-shimmer" style={{ width: `${[58, 42, 66, 50, 37][i % 5]}%`, height: 14 }} /><span className="et-shimmer" style={{ width: `${[26, 34, 22][i % 3]}%`, height: 11 }} /></span>
-          <span className="et-shimmer" style={{ width: 62, height: 12 }} /><span className="et-shimmer" style={{ width: 44, height: 12 }} />
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; openItem: string | null }) {
   const { t, locale } = useI18n();
@@ -472,171 +95,9 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const shownBulkCount = useRetainedValue(bulkOpen ? checked.size : null, bulkPresence.mounted) ?? 0;
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  // The card drawer's width: dragged by its left edge via rAF DOM updates, remembered per device size, double-click resets.
-  const drawerRef = useRef<HTMLElement>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const [pageWidth, setPageWidth] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 0));
-  const widthKey = `etude.browse.drawer.${tablet ? "tablet" : "desktop"}`;
-  const readSavedW = (key: string) => {
-    try { return Number(localStorage.getItem(key)) || null; } catch { return null; }
-  };
-  const [savedW, setSavedW] = useState<number | null>(() => readSavedW(widthKey));
-  useEffect(() => setSavedW(readSavedW(widthKey)), [widthKey]);
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const sync = () => setPageWidth(root.clientWidth);
-    sync();
-    const ro = new ResizeObserver(sync);
-    ro.observe(root);
-    return () => ro.disconnect();
-  }, []);
-  const minW = 372;
-  const maxW = Math.max(minW, pageWidth - 400);
-  const split = pageWidth >= 860;
-  const clampDrawerW = (w: number) => Math.round(Math.min(maxW, Math.max(minW, w)));
-  const drawerW = split ? clampDrawerW(savedW ?? (pageWidth < 1140 ? minW : 432)) : pageWidth;
-  const setDrawerW = (w: number | null) => {
-    const clamped = w == null ? null : clampDrawerW(w);
-    setSavedW(clamped);
-    try { clamped == null ? localStorage.removeItem(widthKey) : localStorage.setItem(widthKey, String(clamped)); } catch {}
-  };
-  const resizeCleanup = useRef<(() => void) | null>(null);
-  useEffect(() => () => resizeCleanup.current?.(), []);
-  const startResize = (e: React.PointerEvent) => {
-    if (e.button > 0) return;
-    e.preventDefault();
-    resizeCleanup.current?.();
-    const drawer = drawerRef.current;
-    const startW = drawer?.offsetWidth || drawerW;
-    document.body.classList.add("browse-resizing");
-    const applyDom = (w: number) => {
-      if (drawer) drawer.style.width = `${w}px`;
-    };
-    resizeCleanup.current = startDragResize({
-      pointerId: e.pointerId,
-      startCoord: e.clientX,
-      startSize: startW,
-      direction: -1,
-      cursor: "col-resize",
-      clamp: clampDrawerW,
-      onFrame: applyDom,
-      onCommit: (w) => {
-        resizeCleanup.current = null;
-        document.body.classList.remove("browse-resizing");
-        setDrawerW(w);
-      },
-      onCancel: () => {
-        resizeCleanup.current = null;
-        document.body.classList.remove("browse-resizing");
-        if (drawer) drawer.style.width = `${drawerW}px`;
-      },
-      onCleanup: () => {
-        resizeCleanup.current = null;
-        document.body.classList.remove("browse-resizing");
-      },
-    });
-  };
+  const { resizeCleanup, rootRef, split, drawerRef, drawerW, minW, maxW, startResize, setDrawerW } = useDrawerWidth({ tablet });
 
-  const fullQuery = useMemo(() => {
-    const on = CHIPS.filter(([k]) => chips.has(k));
-    const stages = phone ? [] : on.filter(([k]) => STAGES.has(k)).map(([, , q]) => q);
-    const narrow = on.filter(([k]) => phone || !STAGES.has(k)).map(([, , q]) => q);
-    const extra = [stages.length > 1 ? `(${stages.join(" OR ")})` : stages[0], ...narrow, chips.has(FLAG) && `tag:${FLAG}`, deckF && `deck:${quote(deckF)}`, typeF && `type:${quote(typeF)}`, tagF && `tag:${quote(tagF)}`].filter(Boolean);
-    if (!extra.length) return query;
-    return [query.trim() ? `(${query.trim()})` : "", ...extra].filter(Boolean).join(" ");
-  }, [query, chips, deckF, typeF, tagF, phone]);
-  const filtered = chips.size > 0 || !!deckF || !!typeF || !!tagF;
-
-  const [loadingMore, setLoadingMore] = useState(false);
-  type SearchRequest = { target: number; mode: "reset" | "refresh" | "more" };
-  const pending = useRef<SearchRequest | null>(null);
-  const run = useCallback(async (q = fullQuery, targetCount?: number) => {
-    const request: SearchRequest = targetCount === undefined || pending.current?.mode === "reset"
-      ? { target: PAGE, mode: "reset" }
-      : { target: Math.max(targetCount, pending.current?.target ?? 0), mode: pending.current?.mode ?? "refresh" };
-    pending.current = request;
-    setLoadingMore(request.mode !== "refresh");
-    try {
-      const collected: SearchRow[] = [];
-      const seen = new Set<number>();
-      let offset = 0;
-      let totalCount = 0;
-      while (offset < request.target) {
-        const chunk = Math.min(REFRESH_BATCH, request.target - offset);
-        const r = await api.search(q, { limit: chunk, offset, order, reverse });
-        if (pending.current !== request) return;
-        totalCount = r.total;
-        for (const row of r.rows) {
-          if (!seen.has(row.cardId)) {
-            seen.add(row.cardId);
-            collected.push(row);
-          }
-        }
-        offset += r.rows.length;
-        if (r.rows.length < chunk || offset >= r.total) break;
-      }
-      // Blank Browse excludes individually archived items. Don't hide the way back to them.
-      const archived = !q.trim() && !totalCount && (await api.search("is:archived", { limit: 0 })).total > 0;
-      if (pending.current !== request) return;
-      setOnlyArchived(archived);
-      setResultQuery(q);
-      if (!q.trim()) setLibrary(totalCount);
-      // Never apply a bulk action to invisible items left over from a different result set.
-      const visible = new Set(collected.map((r) => r.itemId));
-      setChecked((current) => current.size ? new Set([...current].filter((id) => visible.has(id))) : current);
-      setCursor((current) => current && visible.has(current) ? current : null);
-      setRows(collected);
-      setTotal(totalCount);
-      setError(null);
-    } catch (e) {
-      if (pending.current !== request) return;
-      setError((e as Error).message);
-    } finally {
-      if (pending.current === request) {
-        pending.current = null;
-        setLoadingMore(false);
-      }
-    }
-  }, [fullQuery, order, reverse]);
-  const loadMore = useCallback(async () => {
-    if (loadingMore || rows.length >= total || (pending.current && pending.current.mode !== "refresh")) return;
-    const target = rows.length + PAGE;
-    setLoadingMore(true);
-    // Let a refresh read the next page at its own offset, keeping the entire window in order.
-    if (pending.current) {
-      pending.current.target = target;
-      pending.current.mode = "more";
-      return;
-    }
-    const request: SearchRequest = { target, mode: "more" };
-    pending.current = request;
-    try {
-      const r = await api.search(fullQuery, { limit: PAGE, offset: rows.length, order, reverse });
-      if (pending.current !== request) return;
-      setTotal(r.total);
-      setRows((prev) => {
-        const seen = new Set(prev.map((x) => x.cardId));
-        const next = [...prev];
-        for (const row of r.rows) {
-          if (!seen.has(row.cardId)) {
-            seen.add(row.cardId);
-            next.push(row);
-          }
-        }
-        return next;
-      });
-      setError(null);
-    } catch (e) {
-      if (pending.current !== request) return;
-      setError((e as Error).message);
-    } finally {
-      if (pending.current === request) {
-        pending.current = null;
-        setLoadingMore(false);
-      }
-    }
-  }, [loadingMore, rows.length, total, fullQuery, order, reverse]);
+  const { run, fullQuery, pending, setLoadingMore, loadMore, filtered, loadingMore } = useBrowseSearch({ phone, query, chips, deckF, typeF, tagF, order, reverse, rows, setRows, total, setTotal, setResultQuery, setOnlyArchived, setError, setCursor, setChecked, setLibrary });
   // A save or Undo can finish after the user has changed the search or sort.
   const refresh = useRef<() => void>(() => {});
   refresh.current = () => void run(fullQuery, Math.max(PAGE, rows.length));
@@ -833,94 +294,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     return () => window.removeEventListener("keydown", h);
   }, [items, selected, cursor, selecting, checked, phone]);
 
-  // ---------------------------------------------------------------- bulk actions, with Undo where it can be undone
-  const ids = [...checked];
-  const pickedRows = useMemo(() => rows.filter((r) => checked.has(r.itemId)), [rows, checked]);
-  const after = (msg: string, undo?: () => Promise<unknown>, affected = ids) => {
-    if (affected === ids) endSelect();
-    const refreshAffected = () => {
-      editorRef.current?.refresh(affected);
-      changed();
-    };
-    refreshAffected();
-    toast.success(msg, undo ? { action: { label: t("editor.common.undo"), onClick: async () => { try { await undo(); refreshAffected(); toast(t("editor.common.undone")); } catch (e) { fail(e); refreshAffected(); } } } } : undefined);
-  };
-  const fail = (e: unknown) => toast.error((e as Error).message);
-  // A bulk action can fail part-way: show what did change.
-  const failBulk = (e: unknown) => { fail(e); editorRef.current?.refresh(ids); changed(); };
-  const bulkMove = async (deck: string) => {
-    const was = new Map<string, string[]>();
-    for (const r of items) if (checked.has(r.itemId)) was.set(r.deck, [...(was.get(r.deck) ?? []), r.itemId]);
-    try {
-      await api.bulkItems("move", ids, { deck });
-      after(t("editor.browse.movedToast", { count: ids.length, n: fmtNumber(ids.length), deck: deck.split("::").pop() ?? deck }), async () => { for (const [d, list] of was) await api.bulkItems("move", list, { deck: d }); });
-    } catch (e) { failBulk(e); }
-  };
-  const bulkTag = async (add: string[], remove: string[]) => {
-    const had = (tag: string) => items.filter((r) => checked.has(r.itemId) && r.tags.includes(tag)).map((r) => r.itemId);
-    const undoRemove = add.map((tag) => {
-      const before = new Set(had(tag));
-      return [tag, ids.filter((id) => !before.has(id))] as const;
-    });
-    const undoAdd = remove.map((tag) => [tag, had(tag)] as const);
-    try {
-      await api.bulkItems("tag", ids, { add, remove });
-      after(t("editor.browse.taggedToast", { count: ids.length, n: fmtNumber(ids.length) }), async () => {
-        for (const [tag, list] of undoRemove) if (list.length) await api.bulkItems("tag", list, { add: [], remove: [tag] });
-        for (const [tag, list] of undoAdd) if (list.length) await api.bulkItems("tag", list, { add: [tag], remove: [] });
-      });
-    } catch (e) { failBulk(e); }
-  };
-  const bulkSuspend = async (on: boolean) => {
-    const cards = pickedRows.filter((r) => r.suspended !== on).map((r) => r.cardId);
-    try {
-      await api.bulkCards(on ? "suspend" : "unsuspend", cards);
-      after(t(on ? "editor.browse.suspendedToast" : "editor.browse.unsuspendedToast", { count: ids.length, n: fmtNumber(ids.length) }), () => api.bulkCards(on ? "unsuspend" : "suspend", cards));
-    } catch (e) { failBulk(e); }
-  };
-  const bulkArchive = async (on: boolean) => {
-    const list = items.filter((r) => checked.has(r.itemId) && r.archived !== on).map((r) => r.itemId);
-    try {
-      await api.bulkItems(on ? "archive" : "unarchive", list);
-      after(t(on ? "editor.browse.archivedToast" : "editor.browse.unarchivedToast", { count: ids.length, n: fmtNumber(ids.length) }), () => api.bulkItems(on ? "unarchive" : "archive", list));
-    } catch (e) { failBulk(e); }
-  };
-  const bulkReset = async () => {
-    try {
-      await api.bulkCards("reset", pickedRows.map((r) => r.cardId));
-      after(t("editor.browse.resetToast", { count: ids.length, n: fmtNumber(ids.length) }));
-    } catch (e) { failBulk(e); }
-  };
-  const bulkReschedule = async () => {
-    try {
-      let n = 0;
-      for (let i = 0; i < ids.length; i += 100) n += (await api.reschedule({ query: ids.slice(i, i + 100).map((id) => `id:${quote(id)}`).join(" OR ") })).rescheduled;
-      after(t("decks.options.rescheduledToast", { count: n, n: fmtNumber(n) }));
-    } catch (e) { failBulk(e); }
-  };
-  const setFlag = async (id: string, on: boolean) => {
-    try {
-      await api.bulkItems("tag", [id], { add: on ? [FLAG] : [], remove: on ? [] : [FLAG] });
-      editorRef.current?.refresh([id]);
-      changed();
-    } catch (e) { fail(e); }
-  };
-  const setSuspended = async (item: ItemDetail, on: boolean) => {
-    const cards = item.cards.filter((c) => Boolean(c.suspended) !== on).map((c) => c.id);
-    try {
-      await api.bulkCards(on ? "suspend" : "unsuspend", cards);
-      after(t(on ? "editor.item.suspendedToast" : "editor.item.unsuspendedToast"), () => api.bulkCards(on ? "unsuspend" : "suspend", cards), [item.id]);
-    } catch (e) { fail(e); }
-  };
-  const bulkDelete = async () => {
-    try {
-      await api.bulkItems("delete", ids);
-      if (selected && ids.includes(selected)) setSelected(null);
-      endSelect();
-      changed();
-      toast.success(t("editor.browse.deletedToast", { count: ids.length, n: fmtNumber(ids.length) }));
-    } catch (e) { failBulk(e); }
-  };
+  const { bulkSuspend, bulkArchive, bulkMove, bulkTag, bulkDelete, bulkReschedule, bulkReset, setFlag, pickedRows, setSuspended } = useBulkActions({ t, rows, selected, setSelected, editorRef, checked, changed, items, endSelect });
 
   // Only the current unfiltered response can prove the collection is empty. A previous
   // zero is not evidence while a different search is debouncing or after a failed request.
@@ -1175,67 +549,33 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     const flagged = itemTags.includes(FLAG), suspended = shown ? shown.cards.length > 0 && shown.cards.every((c) => c.suspended) : false;
     return (
       <div ref={rootRef} className="browse-root browse-page bu-page" data-selecting style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
-        <header className="bu-head" inert={fullInspector}>
-          <div className="bu-head-row">
-            <PageTitle>{t("editor.browse.title")}</PageTitle>
-            {showTools && (
-              <div className="bu-actions">
-                {search}
-                <button type="button" className="bu-btn is-primary" aria-keyshortcuts="N" onClick={() => setCreating(true)} title={t("editor.browse.newCardTitle")}><Plus size={15} aria-hidden />{t("editor.browse.newCard")}</button>
-              </div>
-            )}
-          </div>
-          <div className="bu-head-row">
-            <FlashcardsDesktopNav current="browse" />
-            {showTools && (
-              <div className="bu-controls">
-                <div className="bu-chips" role="group" aria-label={t("notes.database.filter")}>
-                  {deckF && <button type="button" className="bu-chip is-on" onClick={() => setDeckF("")} aria-label={t("editor.browse.clearDeckAria", { deck: deckF })}><span className="truncate">{deckF.split("::").pop()}</span><X size={12} aria-hidden /></button>}
-                  {typeF && <button type="button" className="bu-chip is-on" onClick={() => setTypeF("")} aria-label={`${typeName.get(typeF) ?? typeF} · ${t("editor.common.remove")}`}><span className="truncate">{typeName.get(typeF) ?? typeF}</span><X size={12} aria-hidden /></button>}
-                  {chips.has("today") && <button type="button" className="bu-chip is-on" onClick={() => toggleChip("today")}>{t("editor.filter.missedToday")}<X size={12} aria-hidden /></button>}
-                  {CHIPS.filter(([key]) => key !== "today" && key !== "suspended").map(([key, label, term]) => chip(key, t(label), term))}
-                  {chip(FLAG, copy("Flagged", FLAG), `tag:${FLAG}`)}
-                  {chip("suspended", t("editor.filter.suspended"), "is:suspended")}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className="bu-chip is-icon" aria-label={`${t("notes.database.filter")} · ${t("editor.browse.sortBy")}`} title={`${t("notes.database.filter")} · ${t("editor.browse.sortBy")}`}><SlidersHorizontal size={14} aria-hidden /></button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="browse-menu">
-                      <DropdownMenuSub>
-                        <DropdownMenuSubTrigger>{t("editor.browse.col.deck")}</DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent className="browse-menu">
-                          <DropdownMenuItem onSelect={() => setDeckF("")}>{t("editor.browse.allDecks")}{!deckF && <Check className="ml-auto" />}</DropdownMenuItem>
-                          {decks.filter((d) => !d.archived).map((d) => (
-                            <DropdownMenuItem key={d.name} onSelect={() => setDeckF(d.name)} style={{ paddingLeft: 10 + Math.min(6, d.depth) * 14 }}>
-                              <span className="truncate" title={d.name}>{d.name.split("::").pop()}</span>{deckF === d.name && <Check className="ml-auto" />}
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuSub>
-                      <DropdownMenuSub>
-                        <DropdownMenuSubTrigger>{t("editor.browse.col.type")}</DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent className="browse-menu">
-                          <DropdownMenuItem onSelect={() => setTypeF("")}>{t("editor.browse.anyType")}{!typeF && <Check className="ml-auto" />}</DropdownMenuItem>
-                          {types.map((item) => <DropdownMenuItem key={item.id} onSelect={() => setTypeF(item.id)}>{builtinTypeName(item, t)}{typeF === item.id && <Check className="ml-auto" />}</DropdownMenuItem>)}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuSub>
-                      <DropdownMenuSub>
-                        <DropdownMenuSubTrigger>{t("editor.browse.sortBy")}</DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent className="browse-menu">
-                          {orders.map(({ value, label }) => <DropdownMenuItem key={value} onSelect={() => sortBy(value)}>{label}{value === order && <Direction className="ml-auto" />}</DropdownMenuItem>)}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuSub>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuCheckboxItem checked={chips.has("today")} onCheckedChange={() => toggleChip("today")}>{t("editor.filter.missedToday")}</DropdownMenuCheckboxItem>
-                      {filtered && <DropdownMenuItem onSelect={clear}>{t("editor.browse.clearSearchAndFilters")}</DropdownMenuItem>}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-                <small className="bu-count" data-browse-count aria-live="polite">{loaded && !error && t("editor.common.cardCount", { count: total, n: fmtNumber(total) })}</small>
-              </div>
-            )}
-          </div>
-        </header>
+        <DesktopBrowseHeader
+          t={t}
+          chips={chips}
+          deckF={deckF}
+          setDeckF={setDeckF}
+          typeF={typeF}
+          setTypeF={setTypeF}
+          order={order}
+          total={total}
+          error={error}
+          setCreating={setCreating}
+          decks={decks}
+          types={types}
+          copy={copy}
+          filtered={filtered}
+          typeName={typeName}
+          loaded={loaded}
+          showTools={showTools}
+          clear={clear}
+          sortBy={sortBy}
+          Direction={Direction}
+          orders={orders}
+          search={search}
+          toggleChip={toggleChip}
+          fullInspector={fullInspector}
+          chip={chip}
+        />
         <div className="bu-split" data-split={split && drawerPresence.mounted || undefined}>
           <section className="bu-list" inert={fullInspector}>
             <div className="deck-entry-browse-receipt">

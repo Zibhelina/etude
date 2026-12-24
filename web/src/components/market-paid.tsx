@@ -16,7 +16,7 @@ import { Reviews, socialCells, useEntryStats, Votes } from "@/components/market-
 import { useBusyKeys } from "@/lib/use-busy-keys";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { appleDecks, buyDeck, restore, STOREKIT_EVENT, type AppleDeck } from "@/lib/storekit";
-import { account, bytes, IMMEDIATE_ACCESS_TEXT, money, openOutside, openOutsideAsync, type Creator, type LibraryItem, type Listing, type PaidEntry, type RevokedItem, type Sales } from "@/lib/account";
+import { account, bytes, IMMEDIATE_ACCESS_TEXT, money, openOutside, openOutsideAsync, type Creator, type LibraryItem, type Listing, type ListingRevision, type PaidEntry, type RevokedItem, type Sales } from "@/lib/account";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
 import { etudeFetch } from "@/lib/transport";
 import { api } from "@/lib/api";
@@ -85,7 +85,7 @@ export function PaidCover({ entry }: { entry: PaidEntry }) {
   if (entry.cover) return <TitledCover src={entry.cover} local={false} eyebrow={t("market.kind.deck")} name={entry.name} official={isOfficial(entry.author, entry.soldBy)} />;
   return (
     <div className="flex size-full min-w-0 flex-col justify-center gap-2 overflow-hidden bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_14%,var(--et-tile-bg))_0%,var(--et-tile-bg)_52%,var(--et-tile-elevated)_100%)] p-4">
-      {(entry.preview.length ? entry.preview : [{ fields: { front: entry.name } }]).slice(0, 2).map((p: any, i: number) => (
+      {(entry.preview.length ? entry.preview : [{ fields: { front: entry.name } }]).slice(0, 2).map((p, i) => (
         <div key={i} className="truncate rounded-[12px] bg-background font-semibold px-3.5 py-2.5 text-[14.5px] text-foreground" style={{ marginLeft: i * 10, opacity: 1 - i * 0.28 }}>
           {String(Object.values(p.fields ?? {})[0] ?? entry.name).replace(/<[^>]+>/g, "")}
         </div>
@@ -331,7 +331,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
         <section className="mk-section">
           <h2>{t("market.paid.sampleCards")}</h2>
           <ul className="mk-trio">
-            {entry.preview.map((p: any, i: number) => (
+            {entry.preview.map((p, i) => (
               <li key={i} className="mk-card mk-sample">
                 {Object.entries(p.fields ?? {}).slice(0, 2).map(([k, v]) => (
                   <div key={k}>
@@ -976,7 +976,7 @@ function useDeckNames(active: boolean) {
   const [decks, setDecks] = useState<string[]>([]);
   useEffect(() => {
     if (!active) return;
-    api.decks().then((tree) => setDecks(tree.map((d: any) => d.name).filter((n: string) => n && n !== "Default"))).catch(() => {});
+    api.decks().then((tree) => setDecks(tree.map((d) => d.name).filter((n) => n && n !== "Default"))).catch(() => {});
   }, [active]);
   return decks;
 }
@@ -1040,6 +1040,11 @@ function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing | nul
   );
 }
 
+/** A listing in the review queue, with the parts that are waiting. */
+interface QueuedListing extends Listing {
+  review?: { submission?: { firstReview: boolean } | null; versions?: { version: string }[]; revision?: Pick<ListingRevision, "changed"> | null };
+}
+
 /**
  * Admin review. The review itself happens on the server's review screen (/account/admin/review), which shows both
  * copies of each page, the automatic flags and the pack diff, and approves the exact hashes it showed. This lists what
@@ -1047,11 +1052,11 @@ function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing | nul
  */
 function ReviewQueue({ server }: { server: string }) {
   const { t } = useI18n();
-  const [queue, setQueue] = useState<any[] | null>(null);
+  const [queue, setQueue] = useState<QueuedListing[] | null>(null);
   const load = useCallback(() => account.review().then((r) => setQueue(r.queue)).catch(() => setQueue([])), []);
   useEffect(() => void load(), [load]);
   const open = (path: string) => openOutside(`${server.replace(/\/$/, "")}/account/admin/review${path}`);
-  const what = (l: any) => [l.review?.submission ? (l.review.submission.firstReview ? t("market.review.newDeck") : t("market.review.resubmitted")) : null, ...(l.review?.versions ?? []).map((v: any) => t("market.review.packVersion", { version: v.version })), l.review?.revision ? t("market.review.pageFields", { fields: l.review.revision.changed.map(fieldLabel).join(", ") }) : null].filter(Boolean).join(" · ");
+  const what = (l: QueuedListing) => [l.review?.submission ? (l.review.submission.firstReview ? t("market.review.newDeck") : t("market.review.resubmitted")) : null, ...(l.review?.versions ?? []).map((v) => t("market.review.packVersion", { version: v.version })), l.review?.revision ? t("market.review.pageFields", { fields: l.review.revision.changed.map(fieldLabel).join(", ") }) : null].filter(Boolean).join(" · ");
   return (
     <section className="mk-card" data-review>
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -259,6 +259,9 @@ function FieldRow({ spec, children }: { spec: FieldSpec; children: React.ReactNo
   );
 }
 
+type PairValue = [string, string];
+type PartValue = { label: string; answer: number; unit?: string; tolerance?: number };
+
 function FieldInput({ spec, value, onChange, language }: { spec: FieldSpec; value: unknown; onChange(v: unknown): void; language?: string }) {
   const { t } = useI18n();
   if (value != null && (spec.editor || spec.kind === "list") && (
@@ -268,8 +271,8 @@ function FieldInput({ spec, value, onChange, language }: { spec: FieldSpec; valu
     (spec.kind === "list" && !value.every((item) => typeof item === "string"))
   )) return <JsonInput value={value} onChange={onChange} />;
   if (spec.editor === "choices") return <ChoicesEditor value={(value as Choice[]) ?? []} onChange={onChange} />;
-  if (spec.editor === "pairs") return <PairsEditor value={(value as any[]) ?? []} onChange={onChange} />;
-  if (spec.editor === "parts") return <PartsEditor value={value as any[] | undefined} onChange={onChange} />;
+  if (spec.editor === "pairs") return <PairsEditor value={(value as PairValue[]) ?? []} onChange={onChange} />;
+  if (spec.editor === "parts") return <PartsEditor value={value as PartValue[] | undefined} onChange={onChange} />;
   switch (spec.kind) {
     case "markdown":
       return <LiveMarkdown value={String(value ?? "")} onChange={(v) => onChange(v)} placeholder={spec.default !== undefined ? String(spec.default) : t("editor.fields.markdownPlaceholder")} />;
@@ -433,7 +436,7 @@ function ChoicesEditor({ value, onChange }: { value: { text: string; correct?: b
   );
 }
 
-function PairsEditor({ value, onChange }: { value: [string, string][]; onChange(v: unknown): void }) {
+function PairsEditor({ value, onChange }: { value: PairValue[]; onChange(v: unknown): void }) {
   const { t } = useI18n();
   return (
     <Rows
@@ -451,7 +454,7 @@ function PairsEditor({ value, onChange }: { value: [string, string][]; onChange(
   );
 }
 
-function PartsEditor({ value, onChange }: { value: { label: string; answer: number; unit?: string; tolerance?: number }[] | undefined; onChange(v: unknown): void }) {
+function PartsEditor({ value, onChange }: { value: PartValue[] | undefined; onChange(v: unknown): void }) {
   const { t } = useI18n();
   if (!value?.length)
     return (

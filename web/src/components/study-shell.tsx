@@ -12,7 +12,7 @@ import { t, useI18n } from "@/lib/i18n";
 import { builtinTypeName } from "@/components/type-editor/starter";
 import { cn } from "@/lib/utils";
 import type { CardFrameHandle, CardResult, DockField } from "@/components/card-frame";
-import { faceSrc, minimiFaceId, useMinimiFace } from "@/lib/minimi-face";
+import { faceSrc, minimiFaceId } from "@/lib/minimi-face";
 import sitBlink from "@/assets/minimi/sit-up-blink.webp";
 import sitLeft from "@/assets/minimi/sit-up-L.webp";
 import sitLegL from "@/assets/minimi/sit-legL.webp";

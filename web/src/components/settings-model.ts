@@ -5,7 +5,6 @@ import type {
 export type * from "../../../src/core/settings-contract.ts";
 import {
   aiProviderId,
-  DIRECT_PROVIDERS,
   directProviderById,
   directProviderForUrl,
   isLocalUrl,

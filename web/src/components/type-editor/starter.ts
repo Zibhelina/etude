@@ -3,31 +3,14 @@ import { Fragment, createElement, type ReactNode } from "react";
 import type { CardType, TypeSummary } from "@/lib/api";
 import { t as defaultT, type TranslateParams } from "@/lib/i18n";
 import { saveBlobFile } from "@/lib/local-url";
+import { BUILTIN_TYPE_IDS, isStockType } from "@/lib/builtin-types";
+
+export { BUILTIN_TYPE_IDS, builtinTypeName, isStockType } from "@/lib/builtin-types";
 
 export const TYPE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const FIELD_NAME = /^[A-Za-z_]\w*$/;
 
-export const BUILTIN_TYPE_IDS = new Set([
-  "basic",
-  "cloze",
-  "code",
-  "draw",
-  "free",
-  "match",
-  "math",
-  "mcq",
-  "numeric",
-  "occlusion",
-  "order",
-  "typed",
-]);
-
 type TranslateLike = (key: string, params?: TranslateParams) => string;
-
-/** A replacement can keep a shipped ID but change everything, including the grader. */
-export function isStockType(type: { builtin?: boolean; edited?: boolean }) {
-  return type.builtin === true && !type.edited;
-}
 
 export function typeOrigin(type: TypeSummary, t: TranslateLike = defaultT) {
   if (type.edited) return t("editor.typeEditor.kind.editedBuiltin");
@@ -66,18 +49,6 @@ export function cardTypeGroups(types: TypeSummary[], t: TranslateLike = defaultT
     { key: "other", title: t("editor.types.builtIn"), types: [...stock.values()] },
     { key: "yours", title: t("editor.types.yours"), types: yours },
   ].filter((group) => group.types.length);
-}
-
-export function builtinTypeName(
-  type: { id: string; name: string; builtin?: boolean; edited?: boolean },
-  translate: TranslateLike = defaultT,
-): string {
-  if (BUILTIN_TYPE_IDS.has(type.id) && isStockType(type)) {
-    if (type.id === "cloze") return translate("cardGrouping.cloze");
-    if (type.id === "typed") return translate("cardGrouping.typed");
-    return translate(`editor.builtinType.${type.id}.name`);
-  }
-  return type.name;
 }
 
 export function cardTypeExample(type: { id: string; builtin?: boolean; edited?: boolean }, t: TranslateLike = defaultT) {
@@ -237,11 +208,13 @@ export function typesFromJson(data: unknown): CardType[] {
   if (data && typeof data === "object") {
     const o = data as Record<string, unknown>;
     if (Array.isArray(o.types)) return o.types.filter(isTypeLike);
-    if (isTypeLike(o)) return [o as unknown as CardType];
+    if (isTypeLike(o)) return [o];
   }
   return [];
 }
 
-function isTypeLike(x: unknown): boolean {
-  return !!x && typeof x === "object" && typeof (x as any).id === "string" && typeof (x as any).template === "object";
+function isTypeLike(x: unknown): x is CardType {
+  if (!x || typeof x !== "object") return false;
+  const type = x as Record<string, unknown>;
+  return typeof type.id === "string" && typeof type.template === "object";
 }

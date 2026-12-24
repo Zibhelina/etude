@@ -83,12 +83,12 @@ const hooks = registerHooks({
     if (id.endsWith(".css")) return { shortCircuit: true, url: "data:text/javascript," };
     if (/\.(webp|png|jpe?g|svg|mp3|wav|ogg)(\?.*)?$/.test(id)) return { shortCircuit: true, url: "data:text/javascript,export default ''" };
     if (stubs[id]) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(stubs[id])}` };
-    if (id.startsWith("./") && context.parentURL?.includes("/web/src/components/")) {
-      const bare = id.slice(2).replace(/\.tsx?$/, "");
-      const alias = `@/components/${bare}`;
+    if (/^\.\.?\//.test(id) && /\/web\/src\/(?:components|pages)\//.test(context.parentURL ?? "")) {
+      const bare = new URL(id.replace(/\.tsx?$/, ""), context.parentURL).href;
+      const alias = `@/${bare.split("/web/src/")[1]}`;
       if (stubs[alias]) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(stubs[alias])}` };
-      const tsx = new URL(`../web/src/components/${bare}.tsx`, import.meta.url);
-      const ts = new URL(`../web/src/components/${bare}.ts`, import.meta.url);
+      const tsx = new URL(`${bare}.tsx`);
+      const ts = new URL(`${bare}.ts`);
       return { shortCircuit: true, url: (existsSync(tsx) ? tsx : ts).href };
     }
     if (id.startsWith("@/")) return { shortCircuit: true, url: new URL(`../web/src/${id.slice(2)}.${id.includes("components/") && !["@/components/settings-model", "@/components/settings-changes"].includes(id) ? "tsx" : "ts"}`, import.meta.url).href };

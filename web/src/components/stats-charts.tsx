@@ -101,7 +101,6 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
   }, [n]);
 
   if (isPhone) {
-    const compact = n <= 10;
     const pb = 24;
     const pt = mark ? 28 : 24;
     const gap = Math.min(n > 20 ? 3 : n > 12 ? 4.5 : 10, W / Math.max(n, 1) * 0.4);

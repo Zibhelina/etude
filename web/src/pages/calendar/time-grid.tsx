@@ -19,7 +19,6 @@ import {
   formatHourLabel,
   formatMinutesTime,
   formatShortTime,
-  fromDayKey,
   isMultiDaySpan,
   isPastOccurrence,
   moveTimedEvent,

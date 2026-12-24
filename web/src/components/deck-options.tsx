@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { SmoothFold } from "@/components/ui/smooth-fold";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { fmtDateTime, fmtFixed, fmtList, fmtNumber, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
+import { fmtDateTime, fmtFixed, fmtList, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { useReportTypeLabel } from "@/lib/report-type-label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,6 +20,10 @@ import { cn } from "@/lib/utils";
 
 export type DeckFull = DeckDetail;
 type Key = keyof PresetConfig;
+
+function copyKey<K extends Key>(to: Partial<PresetConfig>, from: Partial<PresetConfig>, k: K) {
+  to[k] = from[k];
+}
 
 /** FSRS-6 published defaults, shown when a deck doesn't set its own weights. */
 const DEFAULT_WEIGHTS = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
@@ -194,7 +198,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
     const config: Partial<PresetConfig> = { ...deck.config };
     for (const k of changed) {
       if (same(draft[k], deck.inherited[k])) delete config[k];
-      else (config as any)[k] = draft[k];
+      else copyKey(config, draft, k);
     }
     setBusy(true);
     try {
@@ -215,7 +219,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
     for (const k of changed) {
       if (k === "todayLimits") continue;
       if (same(draft[k], deck.presetBase[k])) delete config[k];
-      else (config as any)[k] = draft[k];
+      else copyKey(config, draft, k);
     }
     setBusy(true);
     try {

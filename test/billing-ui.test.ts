@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { hasWebPortal, storageNote, storeManageNote } from "../web/src/lib/billing-ui.ts";
 
 const sync = readFileSync(new URL("../web/src/components/settings-sync.tsx", import.meta.url), "utf8");
@@ -57,18 +57,19 @@ test("Store plans: read the server's tier and credit-pack maps as it sends them"
 
 test("App Store review invariants: no external AI purchase steering, iOS restore & credits, clean native surfaces", () => {
   const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-  const agents = read("web/src/components/settings-agents.tsx");
+  const parts = (dir: string) => readdirSync(new URL(`../${dir}/`, import.meta.url)).map((f) => read(`${dir}/${f}`)).join("\n");
+  const agents = read("web/src/components/settings-agents.tsx") + parts("web/src/components/agents");
   const chatgpt = read("web/src/components/settings-chatgpt.tsx");
   const account = read("web/src/components/settings-account.tsx");
   const plans = read("web/src/components/app-store-plans.tsx");
   const paid = read("web/src/components/market-paid.tsx");
   const storekit = read("web/src/lib/storekit.ts");
   const notes = read("web/src/pages/notes.tsx") + read("web/src/pages/notes/note-pane.tsx");
-  const settings = read("web/src/pages/settings.tsx");
+  const settings = read("web/src/pages/settings.tsx") + parts("web/src/pages/settings");
   const ai = read("web/src/components/settings-ai.tsx");
   const voice = read("web/src/components/voice-dictation-dialog.tsx");
   const app = read("web/src/App.tsx");
-  const appearance = read("web/src/components/settings-appearance.tsx");
+  const appearance = read("web/src/components/settings-appearance.tsx") + parts("web/src/components/appearance");
   const shortcuts = read("web/src/components/settings-shortcuts.tsx");
 
   // 1. No external AI purchase steering or coupon/perk Discord links on store apps

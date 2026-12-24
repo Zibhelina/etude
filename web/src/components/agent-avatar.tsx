@@ -5,8 +5,6 @@ import { ChevronDown, Settings2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandGroup, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { Logo } from "@/components/logo";
-import { useMinimiFace } from "@/lib/minimi-face";
-import { useFunMode } from "@/lib/fun";
 import { EtudeImg } from "@/lib/local-url";
 import { navigate } from "@/lib/router";
 import { coinCycleProfiles, mediaUrl, MINIMI_PROFILE_ID, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";

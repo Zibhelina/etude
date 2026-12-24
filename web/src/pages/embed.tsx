@@ -39,8 +39,15 @@ const VERDICT: Record<string, { labelKey: string; cls: string }> = {
 const host = window.parent !== window ? window.parent : null;
 const toHost = (msg: Record<string, unknown>) => host?.postMessage({ lotus: 1, ...msg }, "*");
 
+/** What a host posts as its theme. Nothing checks it on arrival, so every field may be missing. */
+interface HostTheme {
+  mode?: string;
+  colors?: { text?: unknown; textMuted?: unknown; border?: unknown; surface?: unknown; surfaceRaised?: unknown };
+  typography?: { fontSans?: string };
+}
+
 /** Maps a host's palette onto Etude's tokens so the widget matches the app around it. */
-function applyHostTheme(theme: any) {
+function applyHostTheme(theme?: HostTheme) {
   // A frame whose color-scheme differs from its host's gets an opaque canvas, so follow the host.
   if (theme?.mode === "light" || theme?.mode === "dark") document.documentElement.style.colorScheme = theme.mode;
   const c = theme?.colors ?? {};

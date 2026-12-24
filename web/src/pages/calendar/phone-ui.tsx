@@ -1,5 +1,5 @@
 // Shared phone Agenda pieces: the monochrome check with its spring-pop, the bottom sheet, and the loading sweep.
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { useSheetDetent } from "@/components/phone-shell";
@@ -7,7 +7,6 @@ import { haptic } from "@/lib/haptics";
 import type { TranslateFn } from "@/lib/i18n";
 import { EXIT_MS, prefersReducedMotion, usePresence } from "@/lib/motion-presence";
 import { playSound, primeSounds } from "@/lib/sounds";
-import { cn } from "@/lib/utils";
 import { describeRRule, rruleToDraft } from "./calendar-utils";
 
 const SPRING = "cubic-bezier(.3,1.6,.5,1)";

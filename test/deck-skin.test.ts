@@ -12,7 +12,9 @@ import { createApp } from "../src/server/app.ts";
 import {
   DECK_SKINS,
   classifyImageAspectRatio,
+  defaultEditorialSkin,
   resolveSkinBundle,
+  supportsEtudimOverlay,
 } from "../web/src/lib/deck-skins.ts";
 
 test("a deck's cover survives options resets, stays out of scheduling and follows the root onto Home", async (t) => {
@@ -104,12 +106,39 @@ test("importPack and market check preserve deck config.skin for built-in studio 
   assert.equal(exported.decks[0]?.config?.skin, "skin:night-sky");
 });
 
-test("studio and editorial bundles ship valid banner and square WebP assets", () => {
-  for (const id of [...DECK_SKINS.studio, ...DECK_SKINS.editorial]) {
+test("manim, atelier, studio, and editorial bundles ship valid card, square, and banner WebP assets", () => {
+  for (const id of [...DECK_SKINS.manim, ...DECK_SKINS.atelier, ...DECK_SKINS.studio, ...DECK_SKINS.editorial]) {
     for (const suffix of ["", "--square", "--banner"] as const) {
       const file = readFileSync(new URL(`../web/src/assets/deck-skins/${id}${suffix}.webp`, import.meta.url));
       assert.equal(file.toString("ascii", 0, 4), "RIFF", `${id}${suffix}`);
       assert.equal(file.toString("ascii", 8, 12), "WEBP", `${id}${suffix}`);
+    }
+  }
+});
+
+test("manim and atelier libraries have localized names across all 18 locales and manim is the default fallback", () => {
+  assert.equal(DECK_SKINS.manim.length, 22);
+  assert.equal(DECK_SKINS.atelier.length, 19);
+  const fallback = defaultEditorialSkin("Calculus");
+  assert.ok(fallback.startsWith("skin:manim-"), `expected Manim default fallback, got ${fallback}`);
+  assert.equal(supportsEtudimOverlay(null), false);
+  assert.equal(supportsEtudimOverlay(fallback), false);
+  assert.equal(supportsEtudimOverlay("skin:atelier-armillary"), false);
+  assert.equal(supportsEtudimOverlay("skin:editorial-sea-bridge"), true);
+  assert.equal(supportsEtudimOverlay(`media:files/${"a".repeat(64)}.webp`), true);
+
+  const keys = [
+    "decks.skin.group.manim",
+    "decks.skin.group.atelier",
+    ...DECK_SKINS.manim.map((id) => `decks.skin.art.${id}`),
+    ...DECK_SKINS.atelier.map((id) => `decks.skin.art.${id}`),
+  ];
+  for (const locale of [...APPROVED_LOCALES, "en.context"]) {
+    const messages = JSON.parse(readFileSync(new URL(`../i18n/locales/${locale}.json`, import.meta.url), "utf8"));
+    for (const key of keys) {
+      const label = locale === "en.context" ? messages[key]?.description : messages[key];
+      assert.equal(typeof label, "string", `${locale} missing ${key}`);
+      assert.ok(label.trim().length > 0, `${locale} empty ${key}`);
     }
   }
 });

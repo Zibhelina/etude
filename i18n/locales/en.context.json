@@ -8103,6 +8103,82 @@
     "description": "Name of a built-in deck cover: Astral lighthouse",
     "kind": "label"
   },
+  "decks.skin.art.atelier-armillary": {
+    "description": "Deck cover artwork label in the skin picker (Brass Armillary)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-bust": {
+    "description": "Deck cover artwork label in the skin picker (Alabaster Bust)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-camellia": {
+    "description": "Deck cover artwork label in the skin picker (Dark Camellia)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-canal": {
+    "description": "Deck cover artwork label in the skin picker (Stone Bridge)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-circuit": {
+    "description": "Deck cover artwork label in the skin picker (Brass Circuit)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-globe": {
+    "description": "Deck cover artwork label in the skin picker (Antique Globe)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-gondola": {
+    "description": "Deck cover artwork label in the skin picker (Nocturne Canal)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-grand-piano": {
+    "description": "Deck cover artwork label in the skin picker (Concert Grand)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-gyroscope": {
+    "description": "Deck cover artwork label in the skin picker (Brass Gyroscope)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-inkstone": {
+    "description": "Deck cover artwork label in the skin picker (Sumi Inkstone)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-landscape": {
+    "description": "Deck cover artwork label in the skin picker (Bronze Manifold)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-lantern-alley": {
+    "description": "Deck cover artwork label in the skin picker (Lantern Alley)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-monolith": {
+    "description": "Deck cover artwork label in the skin picker (Glass Monolith)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-origami": {
+    "description": "Deck cover artwork label in the skin picker (Paper Crane)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-plumb": {
+    "description": "Deck cover artwork label in the skin picker (Sphere & Plumb)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-prism-cube": {
+    "description": "Deck cover artwork label in the skin picker (Glass Basis Cube)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-suspension": {
+    "description": "Deck cover artwork label in the skin picker (Harbor Bridge)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-switches": {
+    "description": "Deck cover artwork label in the skin picker (Toggle Array)",
+    "kind": "label"
+  },
+  "decks.skin.art.atelier-watchtower": {
+    "description": "Deck cover artwork label in the skin picker (Mountain Tower)",
+    "kind": "label"
+  },
   "decks.skin.art.botanical-atlas": {
     "description": "Deck cover artwork label in the skin picker (Botanical Atlas)",
     "kind": "label"
@@ -8251,6 +8327,94 @@
     "description": "Name of a built-in deck cover: Languages",
     "kind": "label"
   },
+  "decks.skin.art.manim-bezier": {
+    "description": "Deck cover artwork label in the skin picker (Bézier Construction)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-binary-tree": {
+    "description": "Deck cover artwork label in the skin picker (Binary Tree)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-circle-fifths": {
+    "description": "Deck cover artwork label in the skin picker (Circle of Fifths)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-euler-spiral": {
+    "description": "Deck cover artwork label in the skin picker (Complex Exponential)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-fourier-pulse": {
+    "description": "Deck cover artwork label in the skin picker (Fourier Pulse)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-geodesic": {
+    "description": "Deck cover artwork label in the skin picker (Spherical Geodesic)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-kepler": {
+    "description": "Deck cover artwork label in the skin picker (Celestial Orbits)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-knight-tour": {
+    "description": "Deck cover artwork label in the skin picker (Knight's Tour)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-linear-map": {
+    "description": "Deck cover artwork label in the skin picker (Linear Transform)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-lissajous": {
+    "description": "Deck cover artwork label in the skin picker (Lissajous Harmonics)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-markov-chain": {
+    "description": "Deck cover artwork label in the skin picker (Markov Chain)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-network-dag": {
+    "description": "Deck cover artwork label in the skin picker (Graph Flow)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-neural-net": {
+    "description": "Deck cover artwork label in the skin picker (Neural Network)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-overtones": {
+    "description": "Deck cover artwork label in the skin picker (Acoustic Overtones)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-phase-space": {
+    "description": "Deck cover artwork label in the skin picker (Phase Space)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-phyllotaxis": {
+    "description": "Deck cover artwork label in the skin picker (Golden Phyllotaxis)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-riemann": {
+    "description": "Deck cover artwork label in the skin picker (Riemann Integral)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-square-wave": {
+    "description": "Deck cover artwork label in the skin picker (Signal Harmonics)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-surface": {
+    "description": "Deck cover artwork label in the skin picker (Multivariable Surface)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-syntax-tree": {
+    "description": "Deck cover artwork label in the skin picker (Syntax Tree)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-torus-knot": {
+    "description": "Deck cover artwork label in the skin picker (Torus Knot)",
+    "kind": "label"
+  },
+  "decks.skin.art.manim-vector-field": {
+    "description": "Deck cover artwork label in the skin picker (Vector Field)",
+    "kind": "label"
+  },
   "decks.skin.art.mathematics": {
     "description": "Name of a built-in deck cover: Mathematics",
     "kind": "label"
@@ -8367,8 +8531,16 @@
     "description": "Deck cover picker or layout selector: Engraved",
     "kind": "label"
   },
+  "decks.skin.group.atelier": {
+    "description": "Tab name for the Atelier dark studio still-life covers in the Deck skin picker",
+    "kind": "label"
+  },
   "decks.skin.group.editorial": {
     "description": "Tab name for the Editorial minimalist art covers in the Deck skin picker",
+    "kind": "label"
+  },
+  "decks.skin.group.manim": {
+    "description": "Tab name for the Manim mathematical visualization covers in the Deck skin picker",
     "kind": "label"
   },
   "decks.skin.group.mythic": {

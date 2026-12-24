@@ -4,6 +4,51 @@ const files = import.meta.env
   : {};
 
 export const DECK_SKINS = {
+  manim: [
+    "manim-surface",
+    "manim-fourier-pulse",
+    "manim-phyllotaxis",
+    "manim-knight-tour",
+    "manim-square-wave",
+    "manim-network-dag",
+    "manim-euler-spiral",
+    "manim-riemann",
+    "manim-binary-tree",
+    "manim-geodesic",
+    "manim-syntax-tree",
+    "manim-markov-chain",
+    "manim-vector-field",
+    "manim-lissajous",
+    "manim-bezier",
+    "manim-linear-map",
+    "manim-neural-net",
+    "manim-kepler",
+    "manim-phase-space",
+    "manim-overtones",
+    "manim-circle-fifths",
+    "manim-torus-knot",
+  ] as const,
+  atelier: [
+    "atelier-armillary",
+    "atelier-bust",
+    "atelier-camellia",
+    "atelier-circuit",
+    "atelier-monolith",
+    "atelier-plumb",
+    "atelier-origami",
+    "atelier-switches",
+    "atelier-globe",
+    "atelier-watchtower",
+    "atelier-canal",
+    "atelier-suspension",
+    "atelier-gondola",
+    "atelier-inkstone",
+    "atelier-prism-cube",
+    "atelier-landscape",
+    "atelier-gyroscope",
+    "atelier-grand-piano",
+    "atelier-lantern-alley",
+  ] as const,
   editorial: [
     "editorial-sea-bridge",
     "editorial-dawn-ridge",
@@ -150,6 +195,8 @@ function catalogueId(value?: string | null) {
   return value.startsWith("skin:") ? value.slice(5) : value;
 }
 
+export type ManimSkinId = typeof DECK_SKINS.manim[number];
+export type AtelierSkinId = typeof DECK_SKINS.atelier[number];
 export type EditorialSkinId = typeof DECK_SKINS.editorial[number];
 export type RgbTriplet = readonly [number, number, number];
 
@@ -249,6 +296,11 @@ export const EDITORIAL_ART_PROFILES: Record<EditorialSkinId, EditorialArtProfile
   },
 };
 
+export function manimSkinId(value?: string | null): ManimSkinId | undefined {
+  const id = catalogueId(value);
+  return DECK_SKINS.manim.find((entry) => entry === id);
+}
+
 export function editorialSkinId(value?: string | null): EditorialSkinId | undefined {
   const id = catalogueId(value);
   return DECK_SKINS.editorial.find((entry) => entry === id);
@@ -259,10 +311,10 @@ export function getEditorialArtProfile(value?: string | null): EditorialArtProfi
   return id && EDITORIAL_ART_PROFILES[id];
 }
 
-/** Editorial landscape skins, default fallbacks, and user-uploaded covers pair with Etudim plates;
- *  ornate/animated catalog skins (winter, mythic, engraved, subjects, collectibles) remain clean. */
+/** Editorial landscape skins and user-uploaded covers pair with Etudim plates;
+ *  Manim mathematical art, Atelier/Studio plates, and ornate/animated catalog skins stay clean. */
 export function supportsEtudimOverlay(value?: string | null): boolean {
-  if (!value || typeof value !== "string") return true;
+  if (!value || typeof value !== "string") return false;
   if (editorialSkinId(value) !== undefined) return true;
   return value.startsWith("media:");
 }
@@ -449,9 +501,9 @@ export function resolveSkinBundle(
   };
 }
 
-/** Deterministic curated editorial skin fallback for decks or pinned cards without a custom cover. */
+/** Deterministic default Manim skin fallback for decks or pinned cards without a custom cover. */
 export function defaultEditorialSkin(seed: string): string {
-  const list = DECK_SKINS.editorial;
+  const list = DECK_SKINS.manim;
   let hash = 2166136261;
   for (let i = 0; i < seed.length; i++) {
     hash ^= seed.charCodeAt(i);
@@ -459,6 +511,8 @@ export function defaultEditorialSkin(seed: string): string {
   }
   return `skin:${list[Math.abs(hash) % list.length]}`;
 }
+
+export const defaultDeckSkin = defaultEditorialSkin;
 
 export function editorialSkinUrl(seed: string, slot: DeckSkinSlot = "card"): string | undefined {
   const ref = defaultEditorialSkin(seed);

@@ -57,7 +57,7 @@ export function SkinButton({ skin, onClick }: { skin?: string | null; onClick():
   );
 }
 
-const groups = ["editorial", "studio", "winter", "mythic", "engraved", "subjects", "collectibles"] as const;
+const groups = ["manim", "atelier", "studio", "editorial", "winter", "mythic", "engraved", "subjects", "collectibles"] as const;
 const formats = ".png,.jpg,.jpeg,.webp,.gif,.avif";
 const SLOT_ORDER: readonly DeckSkinSlot[] = ["banner", "card", "square"];
 const SLOT_LABELS: Record<DeckSkinSlot, string> = { banner: "Banner", card: "Card", square: "Square" };
@@ -96,7 +96,9 @@ export function SkinDialog(props: SkinDialogProps) {
 type SkinPickerProps = SkinDialogProps & { saving: boolean; setSaving(value: boolean): void };
 
 const groupLabel = (group: (typeof groups)[number]) =>
-  group === "studio" || group === "mythic" || group === "editorial" ? `decks.skin.group.${group}` : `decks.skin.${group}`;
+  group === "manim" || group === "atelier" || group === "studio" || group === "mythic" || group === "editorial"
+    ? `decks.skin.group.${group}`
+    : `decks.skin.${group}`;
 
 function initialDraft(skin?: string | null, skinBundle?: DeckSkinBundle | null, fallbackBuiltin?: string): SkinDraftPick {
   if (skinBundle && Object.keys(skinBundle).length > 0) {
@@ -358,7 +360,7 @@ function SkinGallery(props: SkinPickerProps) {
   const { t } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadTargetSlot = useRef<DeckSkinSlot | undefined>(undefined);
-  const fallback = `skin:${DECK_SKINS.studio[0]}`;
+  const fallback = `skin:${DECK_SKINS.manim[0]}`;
   const {
     pick,
     builtinId,

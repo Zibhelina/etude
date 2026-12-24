@@ -27,6 +27,7 @@
   min-height: 0;
   width: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--background);
   color: var(--ag-ink);
   font-family: var(--font-sans);
@@ -337,6 +338,7 @@ html:not(.dark) .ag-page {
   background-size: var(--ag-grid-step, 24px) var(--ag-grid-step, 24px);
   background-position: var(--ag-grid-x, 0px) var(--ag-grid-y, 0px);
   cursor: grab;
+  overscroll-behavior: none;
   touch-action: none;
   user-select: none;
 }
@@ -347,8 +349,16 @@ html:not(.dark) .ag-canvas-wrap {
     transparent 1px
   );
 }
-.ag-canvas-wrap[data-panning="true"] {
-  cursor: grabbing;
+.ag-canvas-wrap[data-space-pan="true"],
+.ag-canvas-wrap[data-space-pan="true"] .ag-node,
+.ag-canvas-wrap[data-space-pan="true"] .ag-hull-head,
+.ag-canvas-wrap[data-space-pan="true"] .ag-edge-badge,
+.ag-canvas-wrap[data-space-pan="true"] .ag-edge-hit {
+  cursor: grab;
+}
+.ag-canvas-wrap[data-panning="true"],
+.ag-canvas-wrap[data-panning="true"] * {
+  cursor: grabbing !important;
 }
 
 .ag-world {
@@ -407,6 +417,107 @@ html:not(.dark) .ag-canvas-wrap {
 .ag-hud-btn.is-icon {
   width: 24px;
   padding: 0;
+}
+.ag-hud-help-btn {
+  font-size: 12px;
+  font-weight: 600;
+}
+.ag-hud-help-btn[aria-pressed="true"] {
+  background: var(--ag-subtle-hi);
+  color: var(--ag-ink);
+}
+
+/* Navigation Shortcuts Cheatsheet Popover (solid matte surface matching .ag-comm-popover) */
+.ag-shortcuts-pop {
+  position: absolute;
+  right: 16px;
+  bottom: 58px;
+  z-index: 20;
+  width: 304px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 80px);
+  overflow-y: auto;
+  padding: 11px 13px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ag-border);
+  background: var(--card);
+  color: var(--ag-ink);
+  box-shadow: var(--et-glass-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  user-select: none;
+  animation: ag-pop-in 120ms ease-out both;
+}
+
+.ag-shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ag-shortcuts-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--ag-ink);
+}
+
+.ag-shortcuts-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ag-line);
+}
+
+.ag-shortcuts-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ag-muted);
+  margin-bottom: 1px;
+}
+
+.ag-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ag-ink);
+}
+
+.ag-shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.ag-shortcut-keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--ag-border);
+  background: var(--ag-subtle);
+  color: var(--ag-ink);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 540;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ag-shortcut-or {
+  font-size: 10.5px;
+  color: var(--ag-muted);
 }
 .ag-hud-readout {
   min-width: 38px;
@@ -574,6 +685,9 @@ html:not(.dark) .ag-canvas-wrap {
 .ag-hull[data-dim="true"] {
   opacity: 0.72;
 }
+.ag-hull[data-dragging="true"] {
+  border-color: var(--foreground);
+}
 
 .ag-hull-head {
   display: flex;
@@ -585,9 +699,12 @@ html:not(.dark) .ag-canvas-wrap {
   border-radius: var(--et-r-lg) var(--et-r-lg) 0 0;
   background: transparent;
   text-align: left;
-  cursor: pointer;
+  cursor: grab;
   color: var(--ag-ink);
   transition: background-color 140ms ease;
+}
+.ag-hull[data-dragging="true"] .ag-hull-head {
+  cursor: grabbing;
 }
 .ag-hull-head:hover {
   background: color-mix(in oklab, var(--foreground) 3%, transparent);
@@ -2271,6 +2388,11 @@ html:not(.dark) .ag-edge-path[data-kind="messaged"] {
     padding: 0 6.5px;
     gap: 4px;
     font-size: 11px;
+  }
+  .ag-hud-help-sep,
+  .ag-hud-help-btn,
+  .ag-shortcuts-pop {
+    display: none;
   }
 }
 

@@ -9,7 +9,6 @@ import {
   type CSSProperties,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   ArrowLeft,
@@ -47,6 +46,14 @@ import { Select, SelectItem, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { fmtTime } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
+import {
+  GRAPH_MAX_SCALE,
+  GRAPH_MIN_SCALE,
+  zoomCameraAt,
+  type CameraState,
+} from "@/lib/agent-graph-nav";
+import { ShortcutsPopover } from "./agent-graph/shortcuts-popover";
+import { useAgentGraphNav } from "./agent-graph/use-agent-graph-nav";
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { prefersReducedMotion } from "@/lib/motion-presence";
 import {
@@ -131,12 +138,7 @@ interface GraphLayout {
   bounds: Box;
 }
 
-interface Camera {
-  x: number;
-  y: number;
-  scale: number;
-  animate: boolean;
-}
+type Camera = CameraState;
 
 interface QuickToggleSpec {
   id: string;
@@ -153,8 +155,8 @@ interface EdgeRoute {
 }
 
 const UNGROUPED_CLUSTER_ID = "__ungrouped__";
-const MIN_SCALE = 0.35;
-const MAX_SCALE = 2.0;
+const MIN_SCALE = GRAPH_MIN_SCALE;
+const MAX_SCALE = GRAPH_MAX_SCALE;
 const COORD_W = 264;
 const WORKER_W = 292;
 const ROOM_W = 236;
@@ -802,10 +804,10 @@ function computeClusterLayout(
       rowH = 0;
     }
 
-    let minX = rowX;
-    let minY = rowY;
-    let maxX = rowX + loc.w;
-    let maxY = rowY + loc.h;
+    let minX = loc.localBoxes.size > 0 ? Infinity : rowX;
+    let minY = loc.localBoxes.size > 0 ? Infinity : rowY;
+    let maxX = loc.localBoxes.size > 0 ? -Infinity : rowX + loc.w;
+    let maxY = loc.localBoxes.size > 0 ? -Infinity : rowY + loc.h;
 
     for (const [id, lb] of loc.localBoxes) {
       const off = manualOffsets[id];
@@ -818,6 +820,7 @@ function computeClusterLayout(
       maxX = Math.max(maxX, bx + lb.w + HULL_PAD_X);
       maxY = Math.max(maxY, by + lb.h + HULL_PAD_BOTTOM);
     }
+    if (maxX - minX < 320) maxX = minX + 320;
 
     const agentNodes = loc.nodes.filter((n) => n.nodeType !== "room");
     const completed = agentNodes.filter((n) => n.runState === "finished").length;
@@ -2047,14 +2050,31 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
   const [camera, setCamera] = useState<Camera>({ x: 32, y: 32, scale: 1, animate: false });
   const [canvasSize, setCanvasSize] = useState<{ w: number; h: number }>({ w: 960, h: 640 });
   const [isPanning, setIsPanning] = useState(false);
+  const [spacePan, setSpacePan] = useState(false);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [draggingHullId, setDraggingHullId] = useState<string | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
-  const canvasRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
+  const setCanvasNode = useCallback((el: HTMLDivElement | null) => {
+    canvasRef.current = el;
+    setCanvasEl(el);
+  }, []);
   const hasAutoFitRef = useRef(false);
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
+  const spacePanRef = useRef(false);
+  spacePanRef.current = spacePan;
+  const lastFocusedClusterRef = useRef<number>(-1);
   const edgeLeaveTimerRef = useRef<number | null>(null);
+
+  const isMac = useMemo(
+    () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent),
+    [],
+  );
 
   const clearEdgeLeaveTimer = useCallback(() => {
     if (edgeLeaveTimerRef.current !== null) {
@@ -2290,7 +2310,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
 
   // Track canvas container dimensions for edge popover viewport clamping without reading refs during render.
   useEffect(() => {
-    const el = canvasRef.current;
+    const el = canvasEl;
     if (!el || viewMode !== "graph") return;
     const update = () => {
       setCanvasSize({ w: el.clientWidth || 960, h: el.clientHeight || 640 });
@@ -2300,30 +2320,13 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [viewMode, Boolean(snapshot)]);
+  }, [canvasEl, viewMode]);
 
-  useEffect(() => {
-    if (!selectedNodeId && !pinnedEdgeId && !focusedEdgeId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        if (pinnedEdgeId) {
-          setPinnedEdgeId(null);
-          return;
-        }
-        setSelectedNodeId(null);
-        setFocusedEdgeId(null);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selectedNodeId, pinnedEdgeId, focusedEdgeId]);
-
-  const fitBox = useCallback((box: Box, animate = true, minFitScale = MIN_SCALE) => {
+  const computeFitCamera = useCallback((box: Box, animate = true, minFitScale = MIN_SCALE): Camera | null => {
     const el = canvasRef.current;
-    if (!el) return;
+    if (!el) return null;
     const rect = el.getBoundingClientRect();
-    if (rect.width < 20 || rect.height < 20) return;
+    if (rect.width < 20 || rect.height < 20) return null;
     const isNarrow = rect.width < 520;
     const padX = rect.width >= 1024 ? 28 : 20;
     const padTop = rect.width >= 1024 ? 28 : 18;
@@ -2342,22 +2345,72 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
       rawScale < minFitScale
         ? Math.round(padTop - box.y * scale)
         : Math.round(padTop + availH / 2 - (box.y + box.h / 2) * scale);
-    setCamera({ x, y, scale, animate: animate && !prefersReducedMotion() });
+    return { x, y, scale, animate: animate && !prefersReducedMotion() };
   }, []);
 
+  const fitBox = useCallback(
+    (box: Box, animate = true, minFitScale = MIN_SCALE) => {
+      const next = computeFitCamera(box, animate, minFitScale);
+      if (next) setCamera(next);
+    },
+    [computeFitCamera],
+  );
+
   // Smart Fit: on phones (< 520px), focus the first active cluster at a readable scale (>= 0.65).
-  const fitSmart = useCallback(
-    (animate = true) => {
+  const computeSmartFitCamera = useCallback(
+    (animate = true): Camera | null => {
       const el = canvasRef.current;
       const isNarrowPhone = el ? el.getBoundingClientRect().width < 520 : false;
       if (isNarrowPhone && layout.hulls.length > 0) {
         const primaryHull = layout.hulls.find((h) => h.hasActive) ?? layout.hulls[0];
-        fitBox(primaryHull, animate, 0.65);
+        return computeFitCamera(primaryHull, animate, 0.65);
+      }
+      return computeFitCamera(fullFitBounds, animate);
+    },
+    [layout.hulls, fullFitBounds, computeFitCamera],
+  );
+
+  const fitSmart = useCallback(
+    (animate = true) => {
+      const next = computeSmartFitCamera(animate);
+      if (next) setCamera(next);
+    },
+    [computeSmartFitCamera],
+  );
+
+  const focusNode = useCallback(
+    (nodeId: string, animate = true) => {
+      const el = canvasRef.current;
+      const box = layout.boxes.get(nodeId);
+      if (!el || !box) {
+        fitSmart(animate);
         return;
       }
-      fitBox(fullFitBounds, animate);
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return;
+      const targetScale = clamp(Math.max(cameraRef.current.scale, 1.05), MIN_SCALE, MAX_SCALE);
+      const cx = box.x + box.w / 2;
+      const cy = box.y + box.h / 2;
+      setCamera({
+        x: Math.round(rect.width / 2 - cx * targetScale),
+        y: Math.round(rect.height / 2 - cy * targetScale),
+        scale: targetScale,
+        animate: animate && !prefersReducedMotion(),
+      });
     },
-    [layout.hulls, fullFitBounds, fitBox],
+    [layout.boxes, fitSmart],
+  );
+
+  const cycleCluster = useCallback(
+    (dir: -1 | 1) => {
+      if (layout.hulls.length === 0) return;
+      const total = layout.hulls.length;
+      const cur = lastFocusedClusterRef.current;
+      const nextIdx = cur < 0 || cur >= total ? (dir > 0 ? 0 : total - 1) : (cur + dir + total) % total;
+      lastFocusedClusterRef.current = nextIdx;
+      fitBox(layout.hulls[nextIdx], true);
+    },
+    [layout.hulls, fitBox],
   );
 
   // Refit cleanly inside the resized flex canvas when the desktop inspector opens or closes
@@ -2377,7 +2430,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
 
   // Auto-fit once when switching into Graph mode with nodes loaded.
   useEffect(() => {
-    if (viewMode !== "graph") {
+    if (viewMode !== "graph" || !canvasEl) {
       hasAutoFitRef.current = false;
       return;
     }
@@ -2387,193 +2440,10 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
       hasAutoFitRef.current = true;
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [viewMode, visibleNodes.length, fitSmart]);
-
-  useEffect(() => {
-    const el = canvasRef.current;
-    if (!el || viewMode !== "graph") return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const rect = el.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      const factor = Math.exp(-e.deltaY * 0.0018);
-      setCamera((prev) => {
-        const nextScale = clamp(prev.scale * factor, MIN_SCALE, MAX_SCALE);
-        const ratio = nextScale / prev.scale;
-        return {
-          x: px - (px - prev.x) * ratio,
-          y: py - (py - prev.y) * ratio,
-          scale: nextScale,
-          animate: false,
-        };
-      });
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [viewMode]);
-
-  const panStateRef = useRef<{
-    active: boolean;
-    moved: boolean;
-    pointers: Map<number, Point>;
-    startX: number;
-    startY: number;
-    camX: number;
-    camY: number;
-    pinchDist: number | null;
-    pinchScale: number;
-    pinchMid: Point | null;
-  }>({
-    active: false,
-    moved: false,
-    pointers: new Map(),
-    startX: 0,
-    startY: 0,
-    camX: 0,
-    camY: 0,
-    pinchDist: null,
-    pinchScale: 1,
-    pinchMid: null,
-  });
-
-  const handleCanvasPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    if (
-      (e.target as Element).closest(
-        ".ag-node, .ag-hull-head, .ag-zoom-hud, .ag-canvas-hud, .ag-edge-badge, .ag-edge-hit, .ag-comm-popover, button, input",
-      )
-    ) {
-      return;
-    }
-    const ps = panStateRef.current;
-    ps.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
-
-    if (ps.pointers.size === 1) {
-      ps.active = true;
-      ps.moved = false;
-      ps.startX = e.clientX;
-      ps.startY = e.clientY;
-      ps.camX = cameraRef.current.x;
-      ps.camY = cameraRef.current.y;
-      ps.pinchDist = null;
-      setIsPanning(true);
-    } else if (ps.pointers.size === 2) {
-      ps.moved = true;
-      const [p1, p2] = [...ps.pointers.values()];
-      ps.pinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      ps.pinchScale = cameraRef.current.scale;
-      ps.pinchMid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-      ps.camX = cameraRef.current.x;
-      ps.camY = cameraRef.current.y;
-    }
-  };
-
-  const handleCanvasPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const ps = panStateRef.current;
-    if (!ps.pointers.has(e.pointerId)) return;
-    ps.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (ps.pointers.size === 2 && ps.pinchDist && ps.pinchMid && canvasRef.current) {
-      const [p1, p2] = [...ps.pointers.values()];
-      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      const rect = canvasRef.current.getBoundingClientRect();
-      const midX = (p1.x + p2.x) / 2 - rect.left;
-      const midY = (p1.y + p2.y) / 2 - rect.top;
-      const startMidX = ps.pinchMid.x - rect.left;
-      const startMidY = ps.pinchMid.y - rect.top;
-      const nextScale = clamp(ps.pinchScale * (dist / Math.max(10, ps.pinchDist)), MIN_SCALE, MAX_SCALE);
-      const ratio = nextScale / ps.pinchScale;
-      setCamera({
-        x: midX - (startMidX - ps.camX) * ratio,
-        y: midY - (startMidY - ps.camY) * ratio,
-        scale: nextScale,
-        animate: false,
-      });
-      return;
-    }
-
-    if (ps.active && ps.pointers.size === 1) {
-      const dx = e.clientX - ps.startX;
-      const dy = e.clientY - ps.startY;
-      if (!ps.moved && Math.hypot(dx, dy) >= 4) ps.moved = true;
-      setCamera((prev) => ({ ...prev, x: ps.camX + dx, y: ps.camY + dy, animate: false }));
-    }
-  };
-
-  const handleCanvasPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const ps = panStateRef.current;
-    const wasTap = ps.active && !ps.moved;
-    ps.pointers.delete(e.pointerId);
-    if (ps.pointers.size === 0) {
-      ps.active = false;
-      ps.moved = false;
-      ps.pinchDist = null;
-      setIsPanning(false);
-      if (wasTap) {
-        setPinnedEdgeId(null);
-        setFocusedEdgeId(null);
-      }
-    }
-  };
-
-  const nodeDragRef = useRef<{
-    id: string;
-    pointerId: number;
-    startX: number;
-    startY: number;
-    baseOff: Point;
-    moved: boolean;
-  } | null>(null);
-
-  const handleNodePointerDown = (nodeId: string, e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    e.stopPropagation();
-    const baseOff = manualOffsets[nodeId] ?? { x: 0, y: 0 };
-    nodeDragRef.current = {
-      id: nodeId,
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      baseOff,
-      moved: false,
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const handleNodePointerMove = (nodeId: string, e: ReactPointerEvent<HTMLButtonElement>) => {
-    const drag = nodeDragRef.current;
-    if (!drag || drag.id !== nodeId || drag.pointerId !== e.pointerId) return;
-    const rawDx = e.clientX - drag.startX;
-    const rawDy = e.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(rawDx, rawDy) < 5) return;
-    if (!drag.moved) {
-      drag.moved = true;
-      setDraggingNodeId(nodeId);
-    }
-    const sc = cameraRef.current.scale;
-    setManualOffsets((prev) => ({
-      ...prev,
-      [nodeId]: { x: drag.baseOff.x + rawDx / sc, y: drag.baseOff.y + rawDy / sc },
-    }));
-  };
-
-  const handleNodePointerUp = (nodeId: string, e: ReactPointerEvent<HTMLButtonElement>) => {
-    const drag = nodeDragRef.current;
-    if (!drag || drag.id !== nodeId || drag.pointerId !== e.pointerId) return;
-    const wasMoved = drag.moved;
-    nodeDragRef.current = null;
-    setDraggingNodeId(null);
-    if (!wasMoved) {
-      setFocusedEdgeId(null);
-      setPinnedEdgeId(null);
-      setSelectedNodeId((prev) => (prev === nodeId ? null : nodeId));
-    }
-  };
+  }, [canvasEl, viewMode, visibleNodes.length, fitSmart]);
 
   const handleNodeKeyDown = (nodeId: string, e: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
+    if (e.key === "Enter") {
       e.preventDefault();
       setFocusedEdgeId(null);
       setPinnedEdgeId(null);
@@ -2587,16 +2457,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
     const rect = el.getBoundingClientRect();
     const cx = rect.width / 2;
     const cy = rect.height / 2;
-    setCamera((prev) => {
-      const nextScale = clamp(prev.scale * factor, MIN_SCALE, MAX_SCALE);
-      const ratio = nextScale / prev.scale;
-      return {
-        x: cx - (cx - prev.x) * ratio,
-        y: cy - (cy - prev.y) * ratio,
-        scale: nextScale,
-        animate: !prefersReducedMotion(),
-      };
-    });
+    setCamera((prev) => zoomCameraAt(prev, cx, cy, prev.scale * factor, !prefersReducedMotion()));
   }, []);
 
   const resetZoom100 = useCallback(() => {
@@ -2605,16 +2466,63 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
     const rect = el.getBoundingClientRect();
     const cx = rect.width / 2;
     const cy = rect.height / 2;
-    setCamera((prev) => {
-      const ratio = 1 / prev.scale;
-      return {
-        x: cx - (cx - prev.x) * ratio,
-        y: cy - (cy - prev.y) * ratio,
-        scale: 1,
-        animate: !prefersReducedMotion(),
-      };
-    });
+    setCamera((prev) => zoomCameraAt(prev, cx, cy, 1, !prefersReducedMotion()));
   }, []);
+
+  const nudgeSelectedNode = useCallback(
+    (dx: number, dy: number) => {
+      if (!selectedNodeId || !layout.boxes.has(selectedNodeId)) return;
+      setManualOffsets((prev) => {
+        const cur = prev[selectedNodeId] ?? { x: 0, y: 0 };
+        return { ...prev, [selectedNodeId]: { x: cur.x + dx, y: cur.y + dy } };
+      });
+    },
+    [selectedNodeId, layout.boxes],
+  );
+
+  const {
+    handleCanvasPointerDown,
+    handleCanvasPointerMove,
+    handleCanvasPointerUp,
+    handleCanvasDoubleClick,
+    handleHullPointerDown,
+    handleHullPointerMove,
+    handleHullPointerUp,
+    handleNodePointerDown,
+    handleNodePointerMove,
+    handleNodePointerUp,
+  } = useAgentGraphNav({
+    pageRef,
+    canvasRef,
+    canvasEl,
+    cameraRef,
+    setCamera,
+    spacePanRef,
+    setSpacePan,
+    setIsPanning,
+    setDraggingNodeId,
+    setDraggingHullId,
+    manualOffsets,
+    setManualOffsets,
+    viewMode,
+    selectedNodeId,
+    setSelectedNodeId,
+    pinnedEdgeId,
+    setPinnedEdgeId,
+    focusedEdgeId,
+    setFocusedEdgeId,
+    shortcutsOpen,
+    setShortcutsOpen,
+    lastFocusedClusterRef,
+    zoomBy,
+    resetZoom100,
+    computeSmartFitCamera,
+    fitSmart,
+    fitBox,
+    focusNode,
+    cycleCluster,
+    nudgeSelectedNode,
+  });
 
   const activePopoverEdgeId = hoveredEdgeId ?? pinnedEdgeId;
   const activePopoverEdge = useMemo(() => {
@@ -2705,7 +2613,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
   }, [layout.hulls, nodeMap]);
 
   return (
-    <div className="ag-page">
+    <div ref={pageRef} className="ag-page">
       {/* Top Editorial Command Bar — rock-solid 52px single row on desktop, 0px Graph/List jitter */}
       <header className="ag-bar">
         <div className="ag-bar-left">
@@ -2878,14 +2786,19 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
           </div>
         ) : viewMode === "graph" ? (
           <div
-            ref={canvasRef}
+            ref={setCanvasNode}
             className="ag-canvas-wrap"
             style={canvasStyle}
             data-panning={isPanning || undefined}
+            data-space-pan={spacePan || undefined}
             onPointerDown={handleCanvasPointerDown}
             onPointerMove={handleCanvasPointerMove}
             onPointerUp={handleCanvasPointerUp}
             onPointerCancel={handleCanvasPointerUp}
+            onDoubleClick={handleCanvasDoubleClick}
+            onAuxClick={(e) => {
+              if (e.button === 1) e.preventDefault();
+            }}
           >
             <div
               className="ag-world"
@@ -2893,7 +2806,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
               style={{ transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.scale})` }}
             >
               {/* Layer 0: Cluster Hulls */}
-              {layout.hulls.map((hull) => {
+              {layout.hulls.map((hull, hullIdx) => {
                 const hullDim =
                   (spotlight !== null && !hull.nodeIds.some((id) => spotlight.adjNodes.has(id))) ||
                   (linkMode === "comms" &&
@@ -2917,17 +2830,28 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                     key={hull.id}
                     className="ag-hull"
                     data-dim={hullDim || undefined}
+                    data-dragging={draggingHullId === hull.id || undefined}
                     style={{ left: hull.x, top: hull.y, width: hull.w, height: hull.h }}
                     aria-label={`Cluster ${hull.label}`}
                   >
                     <button
                       type="button"
                       className="ag-hull-head"
-                      onClick={() => fitBox(hull, true)}
+                      onPointerDown={(e) => handleHullPointerDown(hull, hullIdx, e)}
+                      onPointerMove={(e) => handleHullPointerMove(hull.id, e)}
+                      onPointerUp={(e) => handleHullPointerUp(hull.id, e)}
+                      onPointerCancel={(e) => handleHullPointerUp(hull.id, e)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          lastFocusedClusterRef.current = hullIdx;
+                          fitBox(hull, true);
+                        }
+                      }}
                       title={
                         hull.activeBreakdown
-                          ? `Focus ${hull.label} (${hull.activeBreakdown})`
-                          : `Focus ${hull.label}`
+                          ? `Click to focus ${hull.label} (${hull.activeBreakdown}) · Drag to move cluster`
+                          : `Click to focus ${hull.label} · Drag to move cluster`
                       }
                     >
                       <div className="ag-hull-row">
@@ -3075,8 +2999,12 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                           className="ag-edge-hit"
                           onPointerEnter={() => enterEdgeHover(edge.id)}
                           onPointerLeave={() => leaveEdgeHover(edge.id)}
-                          onPointerDown={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => {
+                            if (spacePanRef.current || (e.pointerType === "mouse" && e.button === 1)) return;
+                            e.stopPropagation();
+                          }}
                           onClick={(e) => {
+                            if (spacePanRef.current) return;
                             e.stopPropagation();
                             setFocusedEdgeId(null);
                             setPinnedEdgeId((prev) => (prev === edge.id ? null : edge.id));
@@ -3126,8 +3054,12 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                     onPointerLeave={() => leaveEdgeHover(edge.id)}
                     onFocus={() => enterEdgeHover(edge.id)}
                     onBlur={() => leaveEdgeHover(edge.id)}
-                    onPointerDown={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => {
+                      if (spacePanRef.current || (e.pointerType === "mouse" && e.button === 1)) return;
+                      e.stopPropagation();
+                    }}
                     onClick={(e) => {
+                      if (spacePanRef.current) return;
                       e.stopPropagation();
                       setFocusedEdgeId(null);
                       setPinnedEdgeId((prev) => (prev === edge.id ? null : edge.id));
@@ -3287,7 +3219,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
               return (
                 <div
                   className="ag-comm-popover"
-                  role={isPinned ? "dialog" : "tooltip"}
+                  role={isPinned ? "region" : "tooltip"}
                   aria-label={`${fromName} ${edge.bidirectional ? "and" : "to"} ${toName} communication details`}
                   data-placement={flipBelow ? "below" : "above"}
                   style={{ left: clampedX, top: clampedY }}
@@ -3425,6 +3357,9 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
               )}
             </div>
 
+            {/* Navigation Shortcuts Cheatsheet Popover (toggled via `?` key or HUD button) */}
+            {shortcutsOpen && <ShortcutsPopover isMac={isMac} onClose={() => setShortcutsOpen(false)} />}
+
             {/* Calm bottom-right floating Fit & Zoom HUD */}
             <div className="ag-zoom-hud" role="toolbar" aria-label="Canvas zoom controls">
               <button
@@ -3433,6 +3368,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                 onClick={() => fitSmart(true)}
                 disabled={visibleNodes.length === 0}
                 aria-label="Fit clusters to view"
+                title="Fit all clusters (F)"
               >
                 <Maximize2 size={13} strokeWidth={1.85} aria-hidden="true" />
                 <span className="ag-hud-fit-label">Fit</span>
@@ -3444,6 +3380,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                 onClick={() => zoomBy(0.84)}
                 disabled={camera.scale <= MIN_SCALE + 0.01}
                 aria-label="Zoom out"
+                title={`Zoom out (- / ${isMac ? "⌘" : "Ctrl"}-)`}
               >
                 <Minus size={13.5} strokeWidth={2} aria-hidden="true" />
               </button>
@@ -3452,6 +3389,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                 className="ag-hud-btn ag-hud-readout"
                 onClick={resetZoom100}
                 aria-label="Reset zoom to 100%"
+                title={`Reset zoom to 100% (0 / ${isMac ? "⌘" : "Ctrl"}0)`}
               >
                 {Math.round(camera.scale * 100)}%
               </button>
@@ -3461,8 +3399,21 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                 onClick={() => zoomBy(1.19)}
                 disabled={camera.scale >= MAX_SCALE - 0.01}
                 aria-label="Zoom in"
+                title={`Zoom in (+ / ${isMac ? "⌘" : "Ctrl"}+)`}
               >
                 <Plus size={13.5} strokeWidth={2} aria-hidden="true" />
+              </button>
+              <span className="ag-hud-sep ag-hud-help-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className="ag-hud-btn is-icon ag-hud-help-btn"
+                aria-label="Navigation shortcuts"
+                aria-expanded={shortcutsOpen}
+                aria-pressed={shortcutsOpen}
+                title="Navigation shortcuts (?)"
+                onClick={() => setShortcutsOpen((v) => !v)}
+              >
+                ?
               </button>
             </div>
           </div>

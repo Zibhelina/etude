@@ -220,14 +220,15 @@ export function App() {
   const panelPresence = usePresence(showAgentPanel, dockedDesktopPanel ? 0 : EXIT_MS.drawer);
   const panelMounted = dockedDesktopPanel ? showAgentPanel : panelPresence.mounted;
   const panelClosing = dockedDesktopPanel ? false : panelPresence.closing;
-  const launcherVisible = canLaunch && !agent.open && !onEtudex && !phone && !minimiOff && path !== "/course" && !seated;
+  const launcherVisible =
+    canLaunch && !agent.open && !onEtudex && !phone && !minimiOff && path !== "/course" && path !== "/agents/graph" && !seated;
   const launcherPresence = usePresence(launcherVisible, 160);
   const shellRendered = !pendingHome && !awaitingDesktopMigration && path !== "/embed" && !fullStudy;
   const shellHydratedRef = useRef(false);
   useEffect(() => {
     if (shellRendered) shellHydratedRef.current = true;
   }, [shellRendered]);
-  const miniPresence = usePresence(agent.mini && !onEtudex, 245);
+  const miniPresence = usePresence(agent.mini && !onEtudex && path !== "/agents/graph", 245);
   // Your picture: read once, and again when a sync brought changes (another device may have picked a new one).
   useEffect(() => void loadAvatar(), [dataKey]);
   const search = params.toString();
@@ -391,7 +392,7 @@ export function App() {
               </Suspense>
             )}
           </div>
-          {!onEtudex && !panelMounted && !phone && !minimiOff && path !== "/course" && seated && (
+          {!onEtudex && !panelMounted && !phone && !minimiOff && path !== "/course" && path !== "/agents/graph" && seated && (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={handleToggleMini} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
               {miniPresence.mounted && (
@@ -407,7 +408,7 @@ export function App() {
               )}
             </>
           )}
-          {!phone && canLaunch && !onEtudex && launcherPresence.mounted && (
+          {!phone && canLaunch && !onEtudex && path !== "/agents/graph" && launcherPresence.mounted && (
             <AgentLauncher
               profile={lead}
               closing={launcherPresence.closing}

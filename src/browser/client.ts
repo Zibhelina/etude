@@ -103,6 +103,7 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
       worker.terminate();
       worker = null;
     }
+    dropLeaving();
     rejectAll(reason);
     lock.release(state === "released");
   };
@@ -132,6 +133,26 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
   const unavailable = () => error ?? new BrowserCollectionLifecycleError(state, "Collection is changing tabs");
   const isNativeMobile = opts.platform === "ios" || opts.platform === "android";
   let releasedForPagehide = false;
+  /** The worker let go at pagehide, still saving and closing its files. No other starts until it's done. */
+  let leaving: Worker | null = null;
+  let leavingTimer: ReturnType<typeof setTimeout> | undefined;
+  const dropLeaving = () => {
+    clearTimeout(leavingTimer);
+    if (!leaving) return;
+    leaving.onmessage = leaving.onerror = leaving.onmessageerror = null;
+    leaving.terminate();
+    leaving = null;
+  };
+  const left = () => {
+    dropLeaving();
+    // Something was asked while it was closing.
+    if (releasedForPagehide && !worker && state === "active" && pending.size) respawn();
+  };
+  const respawn = () => {
+    if (leaving) return;
+    releasedForPagehide = false;
+    spawnWorker();
+  };
   const spawnWorker = () => {
     const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     w.onmessage = onmessage;
@@ -147,10 +168,7 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
     start: (id: number) => void, decode: (value: unknown, id: number) => T, signal?: AbortSignal, handoff = false,
   ): Promise<T> => new Promise((resolve, reject) => {
     if (!handoff && state !== "acquiring" && !active()) return reject(unavailable());
-    if (!worker && releasedForPagehide && state === "active") {
-      releasedForPagehide = false;
-      spawnWorker();
-    }
+    if (!worker && releasedForPagehide && state === "active") respawn();
     const id = ++n;
     const entry: Pending = {
       resolve(value) {
@@ -264,25 +282,40 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
   }).catch(crash);
 
   // WebKit (iOS WKWebView / Safari) can leave OPFS SyncAccessHandle locks stranded across reload or BFCache
-  // if a worker stays alive past pagehide. Terminate the worker on pagehide so WebKit releases SAHs at once,
-  // and respawn cleanly if the page returns from BFCache via pageshow.
+  // if a worker stays alive past pagehide. A page kept for later freezes with its worker, so that one is terminated
+  // at once (what it had was saved when the page was hidden) and pageshow starts another. A page that's going away
+  // lets its worker finish saving and close the files itself.
   if (typeof window !== "undefined") {
-    window.addEventListener("pagehide", () => {
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden" && worker && state === "active") post({ id: ++n, method: "_flush", args: [] });
+      });
+    }
+    window.addEventListener("pagehide", (ev) => {
       const w = worker;
       if (!w) return;
       releasedForPagehide = true;
       worker = null;
+      dropLeaving();
+      leaving = w;
+      const releaseId = ++n;
+      w.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
+        if ("id" in data && data.id === releaseId) left();
+      };
+      w.onerror = w.onmessageerror = left;
       try {
-        w.postMessage({ id: ++n, method: "_release", args: [] });
-      } catch {}
-      w.onmessage = w.onerror = w.onmessageerror = null;
-      w.terminate();
+        w.postMessage({ id: releaseId, method: "_release", args: [] });
+        leavingTimer = setTimeout(left, FLUSH_TIMEOUT_MS);
+      } catch {
+        dropLeaving();
+      }
+      if (ev.persisted) dropLeaving();
       rejectAll(new Error("page hidden"));
     });
     window.addEventListener("pageshow", (ev) => {
       if (ev.persisted && releasedForPagehide && !worker && state === "active") {
-        releasedForPagehide = false;
-        spawnWorker();
+        dropLeaving();
+        respawn();
       }
     });
   }

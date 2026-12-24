@@ -11,6 +11,9 @@ import { registerAgentHubRoutes } from "./routes-agent-hub.ts";
 import { body, readBody } from "./http.ts";
 import { fileReadableStream, sendFile, type AppOptions } from "./route-ctx.ts";
 
+/** What HEAD gets from an event stream. Hono runs the GET handler for it and drops the body, which would leave the stream running. */
+const SSE_HEAD_HEADERS = { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" };
+
 /** Per-range and whole-file caps for agent-shown files, matching `folders.ts`. */
 const SHOWN_RANGE_CHUNK = 8 * 1024 * 1024;
 const SHOWN_MAX_WHOLE = 256 * 1024 * 1024;
@@ -114,6 +117,7 @@ export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
   app.get("/api/agent/conversations/:id/tasks/events", (c) => {
     const id = c.req.param("id");
     agent.conversationMeta(id);
+    if (c.req.method === "HEAD") return c.body(null, 200, SSE_HEAD_HEADERS);
     return streamSSE(c, async (sse) => {
       const queue: unknown[] = [];
       let wake: (() => void) | null = null;
@@ -179,7 +183,12 @@ export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
   // else opened on its own from running as the app.
   app.get("/api/agent/conversations/:id/shown", (c) => {
     const m = agent.shownFile(c.req.param("id"), c.req.query("path") ?? "", Number(c.req.query("m")) || undefined);
-    const size = statSync(m.path).size;
+    let size: number;
+    try {
+      size = statSync(m.path).size;
+    } catch {
+      throw new AgentError("that file isn't there anymore", 404);
+    }
     const headers: Record<string, string> = { "Content-Type": m.mime, "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
     // Audio and video ask for ranges to seek.
     const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header("range") ?? "");
@@ -328,6 +337,10 @@ export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
   // A turn that's still going, from another connection (the window reloaded): what it did so far, then the rest live.
   app.get("/api/agent/turns/:turn/events", (c) => {
     const id = c.req.param("turn");
+    if (c.req.method === "HEAD") {
+      if (!agent.turnOpen(id)) throw new AgentError("that turn is over", 404);
+      return c.body(null, 200, SSE_HEAD_HEADERS);
+    }
     const queue: { e: AgentEvent; replay: boolean }[] = [];
     let wake: (() => void) | null = null;
     let ended = false;

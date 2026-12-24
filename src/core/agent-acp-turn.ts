@@ -389,19 +389,25 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
   };
   // Stop: tell the agent, then give it a little while to wind down before the reply is saved.
   let cancelled = false;
+  let promptRun: Promise<{ stopReason: string }> = Promise.resolve({ stopReason: "cancelled" });
   let woundTimer: ReturnType<typeof setTimeout> | null = null;
   const wound = new Promise<{ stopReason: string }>((resolve) => {
     turn.onStop = () => {
       cancelled = true;
       conn.cancel(sid);
       if (!woundTimer) {
-        woundTimer = setTimeout(() => resolve({ stopReason: "cancelled" }), 8000);
+        woundTimer = setTimeout(() => {
+          conn.abandonSession(sid, promptRun);
+          host.guideSent.delete(sid);
+          host.tutorSent.delete(sid);
+          resolve({ stopReason: "cancelled" });
+        }, 8000);
         woundTimer.unref?.();
       }
     };
   });
   host.assertEnabled();
-  const promptRun = conn.prompt(sid, prompt, { onUpdate, onPermission, onElicitation });
+  promptRun = conn.prompt(sid, prompt, { onUpdate, onPermission, onElicitation });
   let r: { stopReason: string };
   try {
     r = await Promise.race([promptRun, wound]);

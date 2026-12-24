@@ -113,7 +113,7 @@ function frameUrl(path: string): string {
 
 function applyNonce(html: string): string {
   const nonce = (window as unknown as { __etudeFrameNonce?: string }).__etudeFrameNonce ?? "";
-  return html.replaceAll("%ETUDE_NONCE%", nonce);
+  return html.replaceAll('nonce="%ETUDE_NONCE%"', () => `nonce="${nonce}"`);
 }
 
 /** Loads a plugin frame either by URL (desktop server) or fetched srcdoc with nonce (serverless web). */

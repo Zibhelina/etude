@@ -28,7 +28,7 @@ const ti = (text: string, checked = false) => ({ type: "taskItem", attrs: { chec
 const doc = {
   type: "doc",
   content: [
-    { type: "bulletList", content: [li("core"), li("University", { type: "taskList", content: [ti("CMPT 307 lecture", true)] }, { type: "bulletList", content: [li("CMPT 361", { type: "bulletList", content: [li("G7"), li("lecure"), li("")] })] }, { type: "taskList", content: [ti("CMPT 371")] })] },
+    { type: "bulletList", content: [li("core"), li("University", { type: "taskList", content: [ti("CS 201 lecture", true)] }, { type: "bulletList", content: [li("CS 204", { type: "bulletList", content: [li("G7"), li("lecure"), li("")] })] }, { type: "taskList", content: [ti("CS 210")] })] },
   ],
 };
 const db = join(scratch, "etude.db");
@@ -81,14 +81,14 @@ try {
   const lineOf = (text: string) => ed.locator("li p", { hasText: new RegExp(`^${text}$`) }).first();
   await shot("0-before");
 
-  // ---- "[" then "]" before G7: that item alone becomes a to-do, still under CMPT 361.
+  // ---- "[" then "]" before G7: that item alone becomes a to-do, still under CS 204.
   await lineOf("G7").click();
   await page.keyboard.press("Home");
   await page.keyboard.type("[");
   await page.keyboard.type("]");
   await sleep(150);
   let o = await outline();
-  assert.deepEqual(o, ["• core", "• University", "  [x] CMPT 307 lecture", "  • CMPT 361", "    [ ] G7", "    • lecure", "    • ", "  [ ] CMPT 371"], o.join("\n"));
+  assert.deepEqual(o, ["• core", "• University", "  [x] CS 201 lecture", "  • CS 204", "    [ ] G7", "    • lecure", "    • ", "  [ ] CS 210"], o.join("\n"));
   await page.keyboard.type("x");
   assert.equal(await ed.locator("li[data-checked] p", { hasText: /^xG7$/ }).count(), 1, "the cursor stayed at the start of the line");
   await page.keyboard.press("Backspace");
@@ -101,12 +101,12 @@ try {
   await page.keyboard.press("Enter");
   await sleep(150);
   o = await outline();
-  assert.deepEqual(o.slice(3, 7), ["  • CMPT 361", "    [ ] G7", "    • lecure", "    [ ] "], o.join("\n"));
+  assert.deepEqual(o.slice(3, 7), ["  • CS 204", "    [ ] G7", "    • lecure", "    [ ] "], o.join("\n"));
   await page.keyboard.type("read G8");
   await shot("2-slash");
 
-  // ---- the grip on CMPT 361, "Turn into" To-do: joins the to-dos around it, its sub-items come along.
-  const box = (await lineOf("CMPT 361").boundingBox())!;
+  // ---- the grip on CS 204, "Turn into" To-do: joins the to-dos around it, its sub-items come along.
+  const box = (await lineOf("CS 204").boundingBox())!;
   await page.mouse.move(box.x + 20, box.y + box.height / 2);
   await sleep(200);
   const grip = page.locator(".note-handle.is-on .note-handle-grip").first();
@@ -116,9 +116,9 @@ try {
   await page.locator(".note-bm-turn", { hasText: "To-do list" }).click();
   await sleep(150);
   o = await outline();
-  assert.deepEqual(o, ["• core", "• University", "  [x] CMPT 307 lecture", "  [ ] CMPT 361", "    [ ] G7", "    • lecure", "    [ ] read G8", "  [ ] CMPT 371"], o.join("\n"));
+  assert.deepEqual(o, ["• core", "• University", "  [x] CS 201 lecture", "  [ ] CS 204", "    [ ] G7", "    • lecure", "    [ ] read G8", "  [ ] CS 210"], o.join("\n"));
   const lists = await ed.locator(":scope > ul > li").nth(1).evaluate((li: HTMLElement) => Array.from(li.querySelectorAll(":scope > ul, :scope > div > ul")).length);
-  assert.equal(lists, 1, "CMPT 307, 361 and 371 are one to-do list now");
+  assert.equal(lists, 1, "CS 201, 204 and 210 are one to-do list now");
   await shot("4-turned");
 
   // ---- "- " at the start of the to-do G7 makes it a bullet again; one undo brings the to-do back.

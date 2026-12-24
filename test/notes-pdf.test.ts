@@ -10,7 +10,7 @@ test("notes: a PDF is a note of its own that keeps its file, downloads it, and i
   t.after(() => e.close());
   const m = e.storeMedia("Lecture 3.pdf", PDF);
   assert.equal(m.kind, "document");
-  const course = e.notes.create({ title: "CMPT 307" });
+  const course = e.notes.create({ title: "CS 201" });
   const n = e.notes.create({ title: "Lecture 3", parentId: course.id, kind: "pdf", file: m.url });
   assert.equal(n.kind, "pdf");
   assert.match(n.file!, /^files\/[0-9a-f]{64}\.pdf$/);

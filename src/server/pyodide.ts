@@ -46,7 +46,8 @@ export async function pyodideFile(name: string, home: string): Promise<string | 
   const cache = join(home, "pyodide", l.version);
   const path = join(cache, name);
   if (existsSync(path)) return path;
-  let p = pending.get(name);
+  const key = `${home}\0${name}`;
+  let p = pending.get(key);
   if (!p) {
     p = (async () => {
       const res = await fetch(`https://cdn.jsdelivr.net/pyodide/v${l.version}/full/${name}`, { signal: AbortSignal.timeout(120_000) });
@@ -64,8 +65,8 @@ export async function pyodideFile(name: string, home: string): Promise<string | 
       return path;
     })()
       .catch(() => null)
-      .finally(() => pending.delete(name));
-    pending.set(name, p);
+      .finally(() => pending.delete(key));
+    pending.set(key, p);
   }
   return p;
 }

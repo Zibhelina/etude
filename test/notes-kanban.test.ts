@@ -30,11 +30,11 @@ test("kanban: a board is a note of its own, its cards are pages, and pages show 
 
   // Cards: a page each, with labels, due days and to-dos.
   let board = b.board!;
-  ({ board } = addCard(board, "To do", { title: "Lab 2 · DNS", due: "2026-11-08", labels: ["CMPT 371:blue"], doc: { type: "doc", content: [...docFromText("- [x] traces\n- [ ] Q1–Q9").content!, { type: "paragraph", content: [{ type: "text", text: "See " }, { type: "noteLink", attrs: { id: null, title: "Lab notes" } }] }] } }));
+  ({ board } = addCard(board, "To do", { title: "Lab 2 · DNS", due: "2026-11-08", labels: ["CS 210:blue"], doc: { type: "doc", content: [...docFromText("- [x] traces\n- [ ] Q1–Q9").content!, { type: "paragraph", content: [{ type: "text", text: "See " }, { type: "noteLink", attrs: { id: null, title: "Lab notes" } }] }] } }));
   ({ board } = addCard(board, undefined, { title: "Read Russell" }));
   const saved = e.notes.update(b.id, { board });
   const lab = Object.values(saved.board!.cards).find((c) => c.title === "Lab 2 · DNS")!;
-  assert.equal(saved.board!.labels[0].name, "CMPT 371");
+  assert.equal(saved.board!.labels[0].name, "CS 210");
   assert.equal(saved.board!.labels[0].color, "blue");
   assert.deepEqual(lab.labels, [saved.board!.labels[0].id]);
   // Search finds what's on the cards.
@@ -84,7 +84,7 @@ test("kanban: a board is a note of its own, its cards are pages, and pages show 
   // Markdown the Obsidian Kanban plugin opens.
   const md = boardToMarkdown(e.notes.get(b.id).board!, (d) => docToMarkdown(d));
   assert.match(md, /^---\n\nkanban-plugin: board/);
-  assert.match(md, /## Done\n\n\*\*Complete\*\*\n- \[x\] Lab 2 · DNS #CMPT-371 @\{2026-11-08\}/);
+  assert.match(md, /## Done\n\n\*\*Complete\*\*\n- \[x\] Lab 2 · DNS #CS-210 @\{2026-11-08\}/);
   assert.match(md, /\t- \[x\] traces/);
 
   // Over HTTP: create, read, write with base, export.
@@ -108,11 +108,11 @@ test("kanban: the CLI makes boards and moves cards like the app does", async (t)
   const made = cli("note", "new", "Semana", "--kanban", "--columns", "Backlog,Doing,Done");
   assert.equal(made.kind, "kanban");
   cli("note", "kanban", "column", "Semana", "Done", "--done");
-  const a = cli("note", "kanban", "add", "Semana", "Lab 2", "--column", "Doing", "--due", "2026-11-08", "--label", "CMPT 371:blue", "--text", "- [x] traces\n- [ ] Q1");
+  const a = cli("note", "kanban", "add", "Semana", "Lab 2", "--column", "Doing", "--due", "2026-11-08", "--label", "CS 210:blue", "--text", "- [x] traces\n- [ ] Q1");
   assert.equal(a.column, "Doing");
   assert.equal(a.card.due, "2026-11-08");
   let brief = cli("note", "kanban", "Semana");
-  assert.deepEqual(brief.columns[1].cards[0], { id: a.card.id, title: "Lab 2", due: "2026-11-08", labels: ["CMPT 371"], todos: "1/2" });
+  assert.deepEqual(brief.columns[1].cards[0], { id: a.card.id, title: "Lab 2", due: "2026-11-08", labels: ["CS 210"], todos: "1/2" });
   brief = cli("note", "kanban", "move", "Semana", "Lab 2", "Done");
   assert.equal(brief.columns[2].cards[0].title, "Lab 2");
   assert.equal(brief.columns[2].done, true);

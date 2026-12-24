@@ -20,6 +20,14 @@ export interface StartOptions {
   remote?: string | null;
 }
 
+const PORTS: Record<string, string> = { "http:": "80", "ws:": "80", "https:": "443", "wss:": "443" };
+
+/** This computer under any of its names. URL() has already lowercased the host and written IPv4 out in full. */
+function loopback(host: string): boolean {
+  const h = host.replace(/\.$/, "");
+  return h === "localhost" || h.endsWith(".localhost") || /^127\.\d+\.\d+\.\d+$/.test(h) || h === "0.0.0.0" || h === "[::1]" || h === "[::]" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(h);
+}
+
 export class Engine {
   /** Called when an engine this app started stops on its own (75: it restarts after an update). */
   onExit: ((code: number) => void) | null = null;
@@ -29,6 +37,7 @@ export class Engine {
   version: string;
   private readonly child: UtilityProcess | null;
   private stopping = false;
+  private exited = false;
 
   private constructor(origin: string, token: string | null, collection: string, version: string, child: UtilityProcess | null) {
     this.origin = new URL(origin).origin;
@@ -36,6 +45,7 @@ export class Engine {
     this.collection = collection;
     this.version = version;
     this.child = child;
+    child?.once("exit", () => (this.exited = true));
   }
 
   /** False when the app uses an engine started elsewhere (a terminal, another computer), which it doesn't stop. */
@@ -56,13 +66,38 @@ export class Engine {
     return u.toString();
   }
 
-  contains(url: string): boolean {
+  /** True for the engine's own address: the only one whose pages the app trusts. */
+  owns(url: string): boolean {
     return url === this.origin || url.startsWith(this.origin + "/");
   }
 
-  stop() {
+  /** True when a request to the URL could reach the engine, under any name this computer has. For keeping others out, not for trust. */
+  contains(url: string): boolean {
+    let u: URL;
+    try {
+      u = new URL(url);
+    } catch {
+      return false;
+    }
+    if (!(u.protocol in PORTS)) return false;
+    const own = new URL(this.origin);
+    if ((u.port || PORTS[u.protocol]) !== (own.port || PORTS[own.protocol])) return false;
+    return u.hostname.replace(/\.$/, "") === own.hostname.replace(/\.$/, "") || (loopback(own.hostname) && loopback(u.hostname));
+  }
+
+  /** Stops the engine this app started. Settles once it has exited, or after `waitMs` if it takes longer. */
+  stop(waitMs = 1500): Promise<void> {
     this.stopping = true;
-    this.child?.kill();
+    const child = this.child;
+    if (!child || this.exited) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, waitMs);
+      child.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      child.kill();
+    });
   }
 
   static async start(o: StartOptions): Promise<Engine> {
@@ -149,7 +184,7 @@ export class Engine {
       }
       await sleep(100);
     }
-    engine.stop();
+    void engine.stop();
     throw new StartupError("engineTimeout", "the engine didn't answer within 30 seconds");
   }
 }

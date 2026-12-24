@@ -63,7 +63,7 @@ function collectThemeVars(): { vars: Record<string, string>; colorScheme: "dark"
 
 function applyCourseNonce(html: string): string {
   const nonce = (window as unknown as { __etudeFrameNonce?: string }).__etudeFrameNonce ?? "";
-  return html.replaceAll("%ETUDE_NONCE%", nonce);
+  return html.replaceAll('nonce="%ETUDE_NONCE%"', () => `nonce="${nonce}"`);
 }
 
 // A lesson can finish saving after the reader returns to the library or reopens the course.

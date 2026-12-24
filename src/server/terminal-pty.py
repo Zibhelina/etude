@@ -96,7 +96,7 @@ def session_members():
         try:
             if os.getsid(member) == pid:
                 members.add(member)
-        except ProcessLookupError:
+        except OSError:  # gone, or another user's
             continue
     return members
 
@@ -104,9 +104,10 @@ def session_members():
 def cleanup():
     os.close(master)
     deadline = time.monotonic() + 0.2
+    foreign = set()
     while True:
         reap()
-        jobs = children() if subreaper else session_members()
+        jobs = (children() if subreaper else session_members()) - foreign
         if shell_status is None:
             jobs.add(pid)
         if not jobs:
@@ -118,6 +119,9 @@ def cleanup():
                 os.kill(job, sig)
             except ProcessLookupError:
                 continue
+            except OSError:
+                # Another user's (sudo): it can't be stopped from here, so it isn't waited for.
+                foreign.add(job)
         # Recheck ownership after each exit. PID reuse is impossible for
         # our children until waitpid has collected their status.
         if subreaper:

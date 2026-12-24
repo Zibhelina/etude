@@ -5,7 +5,7 @@ import type { Rating } from "../core/model.ts";
 import { agentFor } from "../core/agent.ts";
 import { activityFor } from "../core/activity.ts";
 import { buildHomeSummary, collectionActivity, libraryDueBadge, recordHomeVisit, spreadBacklog, undoSpreadBacklog } from "../core/home.ts";
-import { body, optionalFlag, positiveId } from "./http.ts";
+import { body, integerField, optionalFlag, positiveId } from "./http.ts";
 import { scopeOf } from "./route-ctx.ts";
 
 /** POST is for bounded batches. A missing list must never silently select the whole collection. */
@@ -71,16 +71,15 @@ export function studyRoutes(app: Hono, etude: Etude) {
   });
   app.get("/api/study/counts", (c) => c.json(etude.counts(scopeOf(c))));
   app.get("/api/study/next", (c) => c.json(etude.next(scopeOf(c), { exclude: c.req.query("exclude") ? Number(c.req.query("exclude")) : undefined })));
-  app.get("/api/study/card/:cardId", (c) => c.json(etude.present(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));
+  app.get("/api/study/card/:cardId", (c) => c.json(etude.present(Number(c.req.param("cardId")), c.req.query("seed") ? integerField(c.req.query("seed"), "seed") : undefined)));
   app.post("/api/study/submit", async (c) => {
     const b = await body(c);
-    return c.json(await etude.submit(positiveId(b.cardId, "cardId"), Number(b.seed), b.answer ?? null, { noAi: !!b.noAi, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined, placement: typeof b.placement === "string" ? b.placement : !!b.placement }));
+    return c.json(await etude.submit(positiveId(b.cardId, "cardId"), integerField(b.seed, "seed"), b.answer ?? null, { noAi: !!b.noAi, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined, placement: typeof b.placement === "string" ? b.placement : !!b.placement }));
   });
   app.post("/api/study/record", async (c) => {
     const b = await body(c);
     const cardId = positiveId(b.cardId, "cardId");
-    const seed = Number(b.seed);
-    if (!Number.isInteger(seed)) throw new EtudeError("seed must be an integer");
+    const seed = integerField(b.seed, "seed");
     const durationMs = typeof b.durationMs === "number" && Number.isFinite(b.durationMs) ? Math.max(0, Math.round(b.durationMs)) : undefined;
     return c.json(await etude.recordRun(cardId, seed, b.answer ?? null, { durationMs, noAi: !!b.noAi, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined }));
   });
@@ -93,7 +92,7 @@ export function studyRoutes(app: Hono, etude: Etude) {
     return c.json(etude.rate(positiveId(b.cardId, "cardId"), Number(b.rating ?? 0) as Rating | 0, { attemptId: b.attemptId ? positiveId(b.attemptId, "attemptId") : undefined, durationMs: b.durationMs, practice: !!b.practice }));
   });
   app.post("/api/study/undo", async (c) => {
-    const b = c.req.raw.body ? await body(c) : {};
+    const b = await body(c);
     if (b.expectedReviewId !== undefined && (!Number.isSafeInteger(b.expectedReviewId) || b.expectedReviewId <= 0)) {
       throw new EtudeError("expectedReviewId must be a positive integer");
     }
@@ -102,10 +101,10 @@ export function studyRoutes(app: Hono, etude: Etude) {
 
   // ------------------------------------------- watch, reschedule, weights
   app.get("/api/watch/list", (c) => c.json({ cards: etude.watchList(scopeOf(c)) }));
-  app.get("/api/watch/card/:cardId", (c) => c.json(etude.watchCard(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));
+  app.get("/api/watch/card/:cardId", (c) => c.json(etude.watchCard(Number(c.req.param("cardId")), c.req.query("seed") ? integerField(c.req.query("seed"), "seed") : undefined)));
   app.post("/api/watch/grade", async (c) => {
     const b = await body(c);
-    return c.json(await etude.watchGrade(positiveId(b.cardId, "cardId"), Number(b.seed), b.answer, { ai: !!b.ai && !b.noAi }));
+    return c.json(await etude.watchGrade(positiveId(b.cardId, "cardId"), integerField(b.seed, "seed"), b.answer, { ai: !!b.ai && !b.noAi }));
   });
   app.post("/api/reschedule", async (c) => c.json(etude.reschedule(await body(c))));
   app.post("/api/optimize", async (c) => {

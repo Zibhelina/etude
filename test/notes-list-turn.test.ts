@@ -42,7 +42,7 @@ const lineAtCursor = (s: EditorState) => s.selection.$from.parent.textContent;
 // A bullet item with sub-bullets, between to-dos.
 const page = () => [
   ul(
-    li("University", tl(ti("CMPT 307 lecture", true)), ul(li("CMPT 361", ul(li("G7"), li("lecure"), li("")))), tl(ti("CMPT 371"))),
+    li("University", tl(ti("CS 201 lecture", true)), ul(li("CS 204", ul(li("G7"), li("lecure"), li("")))), tl(ti("CS 210"))),
   ),
 ];
 
@@ -51,16 +51,16 @@ test("a nested bullet becomes a to-do in place; the bullets around it stay", () 
   const tr = s.tr;
   assert.equal(turnItem(tr, "taskList"), "done");
   const out = shape(tr.doc);
-  assert.deepEqual(out[0].bulletList[0][2].bulletList[0], ["CMPT 361", { taskList: ["[ ] G7"] }, { bulletList: ["lecure", ""] }]);
+  assert.deepEqual(out[0].bulletList[0][2].bulletList[0], ["CS 204", { taskList: ["[ ] G7"] }, { bulletList: ["lecure", ""] }]);
   assert.equal(lineAtCursor(s.apply(tr)), "G7");
   assert.equal(tr.selection.$from.parentOffset, 1, "the cursor keeps its place in the text");
 });
 
 test("a bullet between to-do lists joins them into one list, keeping its sub-items", () => {
-  const s = stateAt(page(), "CMPT 361");
+  const s = stateAt(page(), "CS 204");
   const tr = s.tr;
   assert.equal(turnItem(tr, "taskList"), "done");
-  assert.deepEqual(shape(tr.doc)[0].bulletList[0], ["University", { taskList: ["[x] CMPT 307 lecture", ["[ ] CMPT 361", { bulletList: ["G7", "lecure", ""] }], "[ ] CMPT 371"] }]);
+  assert.deepEqual(shape(tr.doc)[0].bulletList[0], ["University", { taskList: ["[x] CS 201 lecture", ["[ ] CS 204", { bulletList: ["G7", "lecure", ""] }], "[ ] CS 210"] }]);
 });
 
 test("a to-do becomes a bullet, a numbered item, or text, and comes back ticked when asked", () => {
@@ -117,18 +117,18 @@ function backspaces(s: EditorState, n: number) {
 }
 
 test("backspace on an empty nested to-do: plain text where it was, then gone, the cursor at the end of the line above", () => {
-  const steps = backspaces(stateAt([ul(li("CMPT 361", tl(ti("G7"), ti("")), ul(li("lecure"))))], ""), 2);
-  assert.deepEqual(steps[0].page, [{ bulletList: [["CMPT 361", { taskList: ["[ ] G7"] }, "", { bulletList: ["lecure"] }]] }]);
-  assert.deepEqual(steps[1].page, [{ bulletList: [["CMPT 361", { taskList: ["[ ] G7"] }, { bulletList: ["lecure"] }]] }]);
+  const steps = backspaces(stateAt([ul(li("CS 204", tl(ti("G7"), ti("")), ul(li("lecure"))))], ""), 2);
+  assert.deepEqual(steps[0].page, [{ bulletList: [["CS 204", { taskList: ["[ ] G7"] }, "", { bulletList: ["lecure"] }]] }]);
+  assert.deepEqual(steps[1].page, [{ bulletList: [["CS 204", { taskList: ["[ ] G7"] }, { bulletList: ["lecure"] }]] }]);
   assert.equal(steps[1].at, "G7@2");
 });
 
 test("backspace at the start of a written item: text in place, then it joins the line above", () => {
-  const steps = backspaces(stateAt([ul(li("CMPT 361", ul(li("G7"), li("lecure"))))], "G7"), 2);
-  assert.deepEqual(steps[0].page, [{ bulletList: [["CMPT 361", "G7", { bulletList: ["lecure"] }]] }]);
+  const steps = backspaces(stateAt([ul(li("CS 204", ul(li("G7"), li("lecure"))))], "G7"), 2);
+  assert.deepEqual(steps[0].page, [{ bulletList: [["CS 204", "G7", { bulletList: ["lecure"] }]] }]);
   assert.equal(steps[0].at, "G7@0");
-  assert.deepEqual(steps[1].page, [{ bulletList: [["CMPT 361G7", { bulletList: ["lecure"] }]] }]);
-  assert.equal(steps[1].at, "CMPT 361G7@8");
+  assert.deepEqual(steps[1].page, [{ bulletList: [["CS 204G7", { bulletList: ["lecure"] }]] }]);
+  assert.equal(steps[1].at, "CS 204G7@6");
 });
 
 test("backspace on a line under a list joins its last line; elsewhere the editor does its usual thing", () => {

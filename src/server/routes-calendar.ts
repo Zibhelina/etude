@@ -4,7 +4,7 @@ import type { Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { resolveQueryRange, type EditScope } from "../core/calendar.ts";
 import { addDays } from "../core/calendar-time.ts";
-import { body } from "./http.ts";
+import { body, checkOptionalText } from "./http.ts";
 
 const MAX_IMPORT_CHARS = 10 * 1024 * 1024;
 
@@ -25,6 +25,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
 
   app.post("/api/calendars", async (c) => {
     const b = await body(c);
+    checkOptionalText({ name: b.name, color: b.color, description: b.description });
     const cal = etude.calendar.createCalendar({
       name: b.name,
       color: b.color,
@@ -40,6 +41,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
 
   app.patch("/api/calendars/:id", async (c) => {
     const b = await body(c);
+    checkOptionalText({ name: b.name, color: b.color, description: b.description });
     return c.json(
       etude.calendar.updateCalendar(c.req.param("id"), {
         name: b.name,
@@ -90,6 +92,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
 
   app.post("/api/calendar/events", async (c) => {
     const b = await body(c);
+    checkOptionalText({ title: b.title, description: b.description, location: b.location });
     return c.json(
       etude.calendar.createEvent({
         calendarId: b.calendarId,
@@ -119,6 +122,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
   app.patch("/api/calendar/events/:id", async (c) => {
     const b = await body(c);
     const scope = parseScope(b.scope ?? c.req.query("scope"));
+    checkOptionalText({ title: b.title, description: b.description, location: b.location, occurrenceKey: b.occurrenceKey });
     const occurrenceKey = (b.occurrenceKey ?? c.req.query("occurrenceKey") ?? undefined) as string | undefined;
     return c.json(
       etude.calendar.updateEvent(
@@ -150,6 +154,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
   app.delete("/api/calendar/events/:id", async (c) => {
     const b = await body(c);
     const scope = parseScope(b.scope ?? c.req.query("scope"));
+    checkOptionalText({ occurrenceKey: b.occurrenceKey });
     const occurrenceKey = (b.occurrenceKey ?? c.req.query("occurrenceKey") ?? undefined) as string | undefined;
     return c.json(etude.calendar.deleteEvent(c.req.param("id"), scope, occurrenceKey));
   });

@@ -56,7 +56,7 @@ else {
   // A renderer can still cancel beforeunload during Quit. Keep the engine available
   // for Save until every window has actually agreed to close.
   app.on("will-quit", (e) => {
-    if (quitting || !engine?.owned) return stopEngine();
+    if (quitting || !engine?.owned) return void stopEngine();
     quitting = true;
     e.preventDefault();
     const headers: Record<string, string> = { "content-type": "application/json" };
@@ -68,10 +68,9 @@ else {
       signal: AbortSignal.timeout(600),
     })
       .catch(() => {})
-      .finally(() => {
-        stopEngine();
-        app.quit();
-      });
+      // The engine closes its database before the app is gone.
+      .then(() => stopEngine())
+      .finally(() => app.quit());
   });
   app.setAboutPanelOptions({ applicationName: "Etude", applicationVersion: VERSION, website: "https://etude.study" });
   app.whenReady().then(async () => {
@@ -131,7 +130,7 @@ else {
 async function boot(path = "/", previous = engine) {
   if (booting || !windows.main) return;
   booting = true;
-  stopEngine();
+  void stopEngine();
   if (!windows.showingStarting) windows.showPage("starting.html");
   try {
     if (!app.isPackaged && !existsSync(join(ROOT, "web", "dist", "index.html")))
@@ -220,7 +219,7 @@ function watch(e: Engine) {
         schedule();
         return;
       }
-      stopEngine();
+      void stopEngine();
       if (e.remote) windows.showError(dt("desktop.page.remoteNotAnsweringTitle", { host: new URL(e.origin).hostname.split(".")[0] }), dt("desktop.page.remoteNotAnsweringDetail", { origin: e.origin }));
       else windows.showError(dt("desktop.page.terminalEngineStoppedTitle"), dt("desktop.page.terminalEngineStoppedDetail"));
     }, 5000);
@@ -228,11 +227,12 @@ function watch(e: Engine) {
   schedule();
 }
 
-function stopEngine() {
+function stopEngine(): Promise<void> {
   if (watching) clearTimeout(watching);
   watching = null;
-  if (engine?.owned) engine.stop();
+  const stopped = engine?.owned ? engine.stop() : Promise.resolve();
   engine = null;
+  return stopped;
 }
 
 /** Let updater exits skip the async flush once the windows have closed. */
@@ -276,7 +276,7 @@ function protectNavigation(w: BrowserWindow) {
   wc.setWindowOpenHandler(({ url }) => {
     if (isTrustedEnginePage(url)) void wc.loadURL(url);
     else if (windows.webLinks.get(wc.id) && /^https?:\/\//i.test(url) && isTrustedEnginePage(wc.getURL()) && !engine?.contains(url)) wc.send("etude:web-open", { url, guest: null });
-    else if (!engine?.contains(url)) openOutside(url);
+    else if (!engine?.owns(url)) openOutside(url);
     return { action: "deny" };
   });
   // The page says when it takes web links (a Notebook that can show them, Settings allowing); a new page hasn't yet.
@@ -285,13 +285,15 @@ function protectNavigation(w: BrowserWindow) {
   const keepInside = (e: { preventDefault(): void }, url: string) => {
     if (isOwnPage(url)) return;
     e.preventDefault();
-    if (!engine?.contains(url)) openOutside(url);
+    if (!engine?.owns(url)) openOutside(url);
   };
   wc.on("will-navigate", keepInside);
   wc.on("will-redirect", keepInside);
   // Card/plugin/course frames stay on Etude's origin (the main frame is handled above); direct video embed iframes
   // on the trusted main app page may load YouTube (privacy-enhanced) or Vimeo players.
   wc.on("will-frame-navigate", (e) => {
+    // The engine under another name isn't one of Etude's pages.
+    if (!e.isMainFrame && engine?.contains(e.url) && !engine.owns(e.url)) return e.preventDefault();
     if (e.isMainFrame || isOwnPage(e.url) || !!engine?.contains(e.url) || /^about:(blank|srcdoc)$/.test(e.url)) return;
     const fromTrustedParent = e.frame?.parent === wc.mainFrame && isTrustedEnginePage(wc.mainFrame.url);
     const fromUntrustedFrame =
@@ -313,17 +315,29 @@ const UNTRUSTED_ENGINE_PREFIXES = [
   "/type-assets",
   "/api/folders/raw",
   "/api/account/covers",
+  "/api/market/cover",
+  "/api/market/media",
+  "/api/market/coming-soon",
+  "/api/market/paid-media",
 ];
+/** A chat's files and the pages its agent made. */
+const UNTRUSTED_CHAT_FILE = /^\/api\/agent\/conversations\/[^/]+\/(shown|attachments)(\/|$)/;
 
 /** Untrusted sandboxed frames, media, and raw file routes on the engine origin: never allowed as a top-level app page, permission holder, or IPC sender. */
 function isUntrustedEnginePath(url: string): boolean {
   let path: string;
   try {
-    path = decodeURIComponent(new URL(url).pathname).replace(/\/+/g, "/").toLowerCase();
+    // An encoded ".." only shows once decoded, so it's resolved here.
+    const parts = [];
+    for (const part of decodeURIComponent(new URL(url).pathname).toLowerCase().split(/[\\/]+/)) {
+      if (part === "..") parts.pop();
+      else if (part && part !== ".") parts.push(part);
+    }
+    path = "/" + parts.join("/");
   } catch {
     return true;
   }
-  return UNTRUSTED_ENGINE_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
+  return UNTRUSTED_ENGINE_PREFIXES.some((p) => path === p || path.startsWith(p + "/")) || UNTRUSTED_CHAT_FILE.test(path);
 }
 
 const isAllowedVideoEmbed = (url: string): boolean => {
@@ -335,7 +349,7 @@ const isAllowedVideoEmbed = (url: string): boolean => {
   }
 };
 
-const isTrustedEnginePage = (url: string) => !!engine?.contains(url) && !isUntrustedEnginePath(url);
+const isTrustedEnginePage = (url: string) => !!engine?.owns(url) && !isUntrustedEnginePath(url);
 const isOwnPage = (url: string) => url.startsWith(PAGES) || isTrustedEnginePage(url);
 
 function openOutside(url: string) {

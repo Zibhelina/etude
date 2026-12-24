@@ -10,6 +10,9 @@ import { DEFAULT_MARKET, buildSubmission, fetchPaidMedia, fetchComingSoon, fetch
 import { body } from "./http.ts";
 import type { AppOptions } from "./route-ctx.ts";
 
+/** Catalog pictures and clips are data: opened on their own, they never run as a page of the app. */
+const MEDIA_HEADERS = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" };
+
 export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
   // ------------------------------------------------------------- update
   // Which web app this server is handing out right now: the entry script index.html loads (its name carries a hash of
@@ -65,7 +68,7 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     const versioned = url === DEFAULT_MARKET.url && revision && c.req.query("v") === revision;
     const { body, type } = await fetchCover(url, hit.cover, revision);
     const etag = `"${createHash("sha1").update(body).digest("hex")}"`;
-    const headers = { "Cache-Control": versioned ? "private, max-age=300" : "no-cache", Vary: "Authorization", ETag: etag, "X-Content-Type-Options": "nosniff" };
+    const headers = { "Cache-Control": versioned ? "private, max-age=300" : "no-cache", Vary: "Authorization", ETag: etag, ...MEDIA_HEADERS };
     if (c.req.header("if-none-match") === etag) return c.body(null, 304, headers);
     return c.body(new Uint8Array(body), 200, { ...headers, "Content-Type": type });
   });
@@ -77,7 +80,7 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     if (!path) return c.json({ error: "no media" }, 404);
     const { body, type } = await fetchMarketMedia(url, path);
     const etag = `"${createHash("sha1").update(body).digest("hex")}"`;
-    const headers = { "Cache-Control": "public, max-age=3600", ETag: etag, "X-Content-Type-Options": "nosniff" };
+    const headers = { "Cache-Control": "public, max-age=3600", ETag: etag, ...MEDIA_HEADERS };
     if (c.req.header("if-none-match") === etag) return c.body(null, 304, headers);
     return c.body(new Uint8Array(body), 200, { ...headers, "Content-Type": type });
   });
@@ -90,7 +93,7 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     const path = slot === "cover" ? hit?.cover : hit?.media[Number(slot)];
     if (!path) return c.json({ error: slot === "cover" ? "no cover" : "no media" }, 404);
     const { body, type } = await fetchComingSoonAsset(url, path);
-    return c.body(new Uint8Array(body), 200, { "Content-Type": type, "Cache-Control": "max-age=600", "X-Content-Type-Options": "nosniff" });
+    return c.body(new Uint8Array(body), 200, { "Content-Type": type, "Cache-Control": "max-age=600", ...MEDIA_HEADERS });
   });
   // A paid deck's gallery, from the public catalog's media/paid/<slug>/ (its pack stays on the sync server).
   app.get("/api/market/paid-media/:slug", async (c) => c.json({ media: await fetchPaidMedia(marketSettings(etude).url, c.req.param("slug")) }));
@@ -100,7 +103,7 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     if (!path) return c.json({ error: "no media" }, 404);
     const { body, type } = await fetchMarketMedia(url, path);
     const etag = `"${createHash("sha1").update(body).digest("hex")}"`;
-    const headers = { "Cache-Control": "public, max-age=3600", ETag: etag, "X-Content-Type-Options": "nosniff" };
+    const headers = { "Cache-Control": "public, max-age=3600", ETag: etag, ...MEDIA_HEADERS };
     if (c.req.header("if-none-match") === etag) return c.body(null, 304, headers);
     return c.body(new Uint8Array(body), 200, { ...headers, "Content-Type": type });
   });

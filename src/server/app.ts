@@ -49,11 +49,24 @@ export const APP_CSP = [
   "form-action 'self'",
 ].join("; ");
 
-/** Native Capacitor shell origins allowed to reach this server cross-origin for hybrid remote Ask. */
+/**
+ * Native Capacitor shell origins allowed to reach this server cross-origin when the phone app uses it as its remote
+ * host. `https://localhost` is Android's, but also any local HTTPS server's, so they only reach what the phone app
+ * asks a remote host for (`nativeAppRoute`).
+ */
 const NATIVE_APP_ORIGINS = new Set(["capacitor://localhost", "ionic://localhost", "https://localhost"]);
 
 export function isNativeAppOrigin(origin: string): boolean {
   return NATIVE_APP_ORIGINS.has(origin);
+}
+
+/** What the phone app asks a remote host for (web/src/lib/transport.ts): Ask, and the folders and files on that computer. */
+export function nativeAppRoute(method: string, path: string): boolean {
+  if (path.startsWith("/api/agent/")) return true;
+  if (path === "/api/folders" || path.startsWith("/api/folders/")) return true;
+  if (path === "/api/notes") return method === "POST";
+  if (["/api/notes/previews", "/api/notes/search", "/api/notes/pinned", "/api/notes/recent"].includes(path)) return method === "GET";
+  return /^\/api\/notes\/fs(?::|%3a)/i.test(path);
 }
 
 /** Hostnames always served: loopback, and Tailscale MagicDNS names, which only Tailscale can point anywhere. */
@@ -100,6 +113,41 @@ function gzipAsync(buf: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
       }
     });
   });
+}
+
+/** The whole body when it's at most `max` bytes; else a stream of the same bytes, without holding more than `max`. */
+export async function readUpTo(source: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array<ArrayBuffer> | ReadableStream<Uint8Array>> {
+  const reader = source.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    bytes += value.byteLength;
+    if (bytes > max) {
+      return new ReadableStream<Uint8Array>(
+        {
+          async pull(controller) {
+            const held = chunks.shift();
+            if (held) return controller.enqueue(held);
+            const next = await reader.read();
+            if (next.done) controller.close();
+            else controller.enqueue(next.value);
+          },
+          cancel: (reason) => reader.cancel(reason),
+        },
+        { highWaterMark: 0 },
+      );
+    }
+  }
+  const whole = new Uint8Array(bytes);
+  let at = 0;
+  for (const chunk of chunks) {
+    whole.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return whole;
 }
 
 export function createApp(etude: Etude, opts: AppOptions = {}) {
@@ -153,12 +201,24 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     return c.json({ error: `host "${raw}" refused: Etude only answers on localhost. Run it with --allow-host ${raw.replace(/:\d+$/, "")} (or --token) to serve this name.` }, 421);
   });
 
-  // Native Capacitor shells (iOS/Android) can route /api/agent/* here while staying local for everything else.
+  // Native Capacitor shells (iOS/Android) can route Ask and folder requests here while staying local for everything else.
   // Allow only exact native shell origins (never wildcard `*` or arbitrary websites).
   app.use("/api/*", async (c, next) => {
     const origin = c.req.header("origin")?.trim();
     if (!origin || !isNativeAppOrigin(origin)) return next();
-    if (c.req.method === "OPTIONS") {
+    const preflight = c.req.method === "OPTIONS";
+    const method = preflight ? (c.req.header("access-control-request-method") ?? "GET").toUpperCase() : c.req.method;
+    const allowed = nativeAppRoute(method, c.req.path) || (preflight && c.req.path === "/api/notes");
+    if (!allowed) {
+      await next();
+      // A newer phone app can tell that this host doesn't have a route; nothing else is readable.
+      if (c.res.status === 404) {
+        c.res.headers.set("Access-Control-Allow-Origin", origin);
+        c.res.headers.append("Vary", "Origin");
+      }
+      return;
+    }
+    if (preflight) {
       return new Response(null, {
         status: 204,
         headers: {
@@ -246,8 +306,9 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
         if (Number.isFinite(cl) && (cl < GZIP_MIN_BYTES || cl > GZIP_MAX_BYTES)) return;
       }
       const cacheControl = res.headers.get("cache-control") ?? "";
+      // A private response can depend on who asks and by which address (a card frame carries the server's own URL).
       const cacheKey =
-        c.req.method === "GET" && res.status === 200 && cacheControl.includes("immutable")
+        c.req.method === "GET" && res.status === 200 && cacheControl.includes("immutable") && !/\b(?:private|no-store)\b/i.test(cacheControl)
           ? `${c.req.path}${new URL(c.req.url).search}|${res.headers.get("etag") ?? ""}|${clHeader ?? ""}`
           : null;
       if (cacheKey) {
@@ -258,8 +319,8 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
           return;
         }
       }
-      const raw = new Uint8Array(await res.arrayBuffer());
-      if (raw.byteLength < GZIP_MIN_BYTES || raw.byteLength > GZIP_MAX_BYTES) {
+      const raw = await readUpTo(res.body, GZIP_MAX_BYTES);
+      if (raw instanceof ReadableStream || raw.byteLength < GZIP_MIN_BYTES) {
         c.res = undefined;
         c.res = new Response(raw, { status: res.status, statusText: res.statusText, headers: new Headers(res.headers) });
         return;
@@ -295,15 +356,17 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
           return c.json({ error: "expected ZIP bytes or a multipart file" }, 415);
         // A form can be posted by a browser without a CORS preflight.
         const site = c.req.header("sec-fetch-site");
-        if (essence === "multipart/form-data" && site && !["same-origin", "none"].includes(site) && !isNativeAppOrigin(c.req.header("origin") ?? ""))
+        if (essence === "multipart/form-data" && site && !["same-origin", "none"].includes(site))
           return c.json({ error: "cross-origin write refused" }, 403);
       } else if (essence !== "application/json" && !binary) return c.json({ error: "expected application/json" }, 415);
       const origin = c.req.header("origin")?.trim();
       if (origin?.toLowerCase() === "null") return c.json({ error: "cross-origin write refused" }, 403);
-      if (origin && !isNativeAppOrigin(origin) && !desktopTerminalOrigin(c.req.path, origin) && !desktopClusterGraphOrigin(c.req.path, origin, opts.token)) {
+      const native = !!origin && isNativeAppOrigin(origin);
+      if (origin && !(native && nativeAppRoute(c.req.method, c.req.path)) && !desktopTerminalOrigin(c.req.path, origin) && !desktopClusterGraphOrigin(c.req.path, origin, opts.token)) {
         const host = c.req.header("host");
         try {
           const o = new URL(origin);
+          if (native && o.host !== host) return c.json({ error: "cross-origin request refused" }, 403);
           if (o.host !== host && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(o.host)) return c.json({ error: "cross-origin request refused" }, 403);
         } catch {
           return c.json({ error: "bad origin" }, 403);

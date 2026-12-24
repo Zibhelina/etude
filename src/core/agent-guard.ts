@@ -138,6 +138,13 @@ export const CALENDAR_NET_USER_ONLY = new Set(["calendar subscribe", "calendar s
 /** Installing skills writes files into agent skill directories on this computer: user-only. */
 export const SKILL_USER_ONLY = new Set(["skill install"]);
 
+/** Feedback leaves this computer in the user's name, with any text it's given. */
+export const FEEDBACK_USER_ONLY = new Set(["feedback send"]);
+
+/** How this device's traffic is classified and its anonymous ID (`telemetry status` stays allowed). */
+export const TELEMETRY_READ_ONLY = new Set(["telemetry status"]);
+export const TELEMETRY_USER_ONLY = new Set(["telemetry internal", "telemetry reset-id"]);
+
 /** Commands that write files somewhere even without an output flag. */
 const DEFAULT_WRITERS: Record<string, (values: Record<string, any>) => boolean> = {
   "db backup": () => true,
@@ -158,6 +165,31 @@ const WRITE_FLAGS = new Set(["out", "output"]);
 const WRITE_ARGS = new Set(["dest"]);
 /** Commands whose `file` argument is an output. */
 const WRITE_FILE_ARG = new Set(["pack new"]);
+
+/** True when an invocation would write a file on this computer. The commands take `-` as a file name, not as stdout. */
+function writesDisk(name: string, values: Record<string, any>, named: Record<string, any>): boolean {
+  const given = (v: unknown) => (Array.isArray(v) ? v : [v]).some((x) => x !== undefined && x !== null && typeof x !== "boolean" && String(x) !== "");
+  if (Object.entries(values).some(([k, v]) => WRITE_FLAGS.has(k) && given(v))) return true;
+  // A `folder` command's own arguments name files inside an open folder; the command keeps them there.
+  const folder = name === "folder" || name.startsWith("folder ");
+  if (!folder && Object.entries(named).some(([k, v]) => (WRITE_ARGS.has(k) || (k === "file" && WRITE_FILE_ARG.has(name))) && given(v))) return true;
+  return DEFAULT_WRITERS[name]?.(values) ?? false;
+}
+
+/**
+ * The files on disk that `settings avatar set photo:<file>` or `settings banner set image:<file>` would import.
+ * The banner command drops one leading `media:` before it looks for the file, so the same is done here.
+ */
+function pictureReads(name: string, named: Record<string, any>): string[] {
+  if (typeof named.value !== "string") return [];
+  const raw = named.value.trim();
+  if (name === "settings avatar set" && raw.startsWith("photo:") && !/^photo:(media:)?files\//.test(raw)) return [raw.slice(6)];
+  if (name === "settings banner set" && raw.startsWith("image:")) {
+    const file = raw.slice(6).replace(/^media:/, "");
+    if (!/^files\//.test(file)) return [file];
+  }
+  return [];
+}
 const COVER_PRESETS = new Set(["sky", "teal", "plum", "mustard", "brick", "moss", "rose", "night", "dawn", "sea", "paper", "ink", "none", ""]);
 
 /** True when `v` is a safe collection `/media/<rel>` URL with no traversal segments. */
@@ -265,6 +297,8 @@ function sharedUserOnlyRefusal(name: string): string | null {
   if (SYNC_USER_ONLY.has(name) || (name.startsWith("sync ") && !SYNC_READ_OR_RUN.has(name))) return `the assistant can't change Sync settings or credentials (\`etude ${name}\`). ${user}`;
   if (CONSENT_USER_ONLY.has(name)) return `the assistant can't agree to or withdraw AI provider consent (\`etude ${name}\`): only the user can, in Settings → AI grading or with the etude CLI.`;
   if (CALENDAR_NET_USER_ONLY.has(name)) return `the assistant can't subscribe to or fetch external calendar URLs (\`etude ${name}\`). ${user}`;
+  if (FEEDBACK_USER_ONLY.has(name)) return `the assistant can't send feedback to the Etude team in your name (\`etude ${name}\`). ${user}`;
+  if (TELEMETRY_USER_ONLY.has(name) || (name.startsWith("telemetry ") && !TELEMETRY_READ_ONLY.has(name))) return `the assistant can't change telemetry on this device (\`etude ${name}\`): that's the user's choice, in Settings → Privacy or with the etude CLI.`;
   if (SKILL_USER_ONLY.has(name)) return `the assistant can't install skills on this computer (\`etude ${name}\`). ${user}`;
   if (name.startsWith("folder sync ") && name !== "folder sync list") return `the assistant can't choose which folders Sync carries to other devices (\`etude ${name}\`). ${user}`;
   if (name.startsWith("account ") && !AGENT_ACCOUNT_READS.has(name)) return `the assistant can't change the Etude account, buy, sell or sign in. ${user}`;
@@ -310,6 +344,8 @@ export function mcpRefusal(cmd: CommandDescriptor, values: Record<string, any> =
   if ((name === "etudim render" || name === "etudim validate") && named.source !== undefined && pathLike(String(named.source))) {
     return `the assistant can't read local files from disk over MCP (\`etude ${name}\`): pass inline JSON or \`-\` with stdin instead.`;
   }
+  if (writesDisk(name, values, named)) return `the assistant can't write files on disk over MCP (\`etude ${name}\`): leave out the output path to get the result as text, or ask the user to run it themselves.`;
+  if (pictureReads(name, named).length) return `the assistant can't read local pictures from disk over MCP (\`etude ${name}\`): use a preset or a picture already in the collection's media.`;
   if (typeof values.url === "string" && values.url && name.startsWith("market ")) return `the assistant can't point the Market at another catalog (--url).`;
   const market = marketInstallRefusal(name, values);
   if (market) return market;
@@ -351,13 +387,11 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
     }
   }
 
-  const writes: string[] = [];
   const reads: string[] = [];
   for (const [k, v] of Object.entries(values)) {
     if (v === undefined || v === null || typeof v === "boolean") continue;
     const list = (Array.isArray(v) ? v : [v]).map(String);
-    if (WRITE_FLAGS.has(k)) writes.push(...list);
-    else if (k === "set-file") {
+    if (k === "set-file") {
       // `--set-file field=path`: extract the path part after `=`.
       for (const pair of list) {
         const eq = pair.indexOf("=");
@@ -378,8 +412,7 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
     // A `folder` command's own arguments name files inside an open folder; the command keeps them there. A file it
     // is told to copy text from (--content-file) is still checked below.
     if (folder) continue;
-    if (WRITE_ARGS.has(k) || (k === "file" && WRITE_FILE_ARG.has(name))) writes.push(...list);
-    else if (READ_ARGS.has(k) && !(k === "path" && NON_DISK_PATH_ARG.has(name))) reads.push(...list);
+    if (READ_ARGS.has(k) && !(k === "file" && WRITE_FILE_ARG.has(name)) && !(k === "path" && NON_DISK_PATH_ARG.has(name))) reads.push(...list);
   }
   // `etudim render --out` is always refused for Ask Etude (even `--out -` or empty) so no disk write occurs.
   if (name === "etudim render" && Object.hasOwn(values, "out") && values.out !== undefined) {
@@ -389,23 +422,16 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
   if (name === "etudim render" && typeof values.script === "string" && scriptPathLike(values.script)) {
     reads.push(values.script);
   }
-  // `settings avatar set photo:<path>` and `settings banner set image:<path>` import local image files.
-  if (name === "settings avatar set" && typeof named.value === "string") {
-    const raw = named.value.trim();
-    if (raw.startsWith("photo:") && !/^photo:(media:)?files\//.test(raw)) reads.push(raw.slice(6));
-  }
-  if (name === "settings banner set" && typeof named.value === "string") {
-    const raw = named.value.trim();
-    if (raw.startsWith("image:") && !/^image:(media:)?files\//.test(raw)) reads.push(raw.slice(6));
-  }
+  if (writesDisk(name, values, named)) return `the assistant can't write files on this computer (\`etude ${name}\` with an output path). ${user}`;
 
-  if (writes.some((w) => w !== "-") || DEFAULT_WRITERS[name]?.(values)) return `the assistant can't write files on this computer (\`etude ${name}\` with an output path). ${user}`;
-
+  const notAttached = (file: string) => `the assistant can only read files the user attached to this chat; "${file}" isn't one. ${user}`;
+  // These always name a file, even one that doesn't look like a path.
+  for (const file of pictureReads(name, named)) if (!isInsideAttachmentDir(file, attachmentDir)) return notAttached(file);
   const root = real(attachmentDir);
   for (const r of reads) {
     if (!pathLike(r)) continue;
     const resolved = real(r);
-    if (!root || !resolved || !inside(resolved, root)) return `the assistant can only read files the user attached to this chat; "${r}" isn't one. ${user}`;
+    if (!root || !resolved || !inside(resolved, root)) return notAttached(r);
   }
   return null;
 }

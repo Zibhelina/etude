@@ -7,17 +7,17 @@ import { docFromText, docText } from "../src/core/notes.ts";
 test("notes: pages nest, move, archive with their children, and search title and text", async (t) => {
   const e = await Etude.open(":memory:");
   t.after(() => e.close());
-  const course = e.notes.create({ title: "CMPT 307", icon: "📘" });
+  const course = e.notes.create({ title: "CS 201", icon: "📘" });
   const w1 = e.notes.create({ title: "Week 1", parentId: course.id, doc: docFromText("# Greedy\n- exchange argument\n- [x] read 4.1") });
   const w2 = e.notes.create({ title: "Week 2", parentId: course.id });
-  assert.deepEqual(e.notes.list().map((n) => n.title), ["CMPT 307", "Week 1", "Week 2"]);
+  assert.deepEqual(e.notes.list().map((n) => n.title), ["CS 201", "Week 1", "Week 2"]);
   assert.equal(e.notes.get(course.id).children, 2);
   assert.equal(w1.text, "Greedy\nexchange argument\nread 4.1");
   assert.equal(e.notes.search("exchange")[0].id, w1.id);
   assert.equal(e.notes.search("week")[0].title.startsWith("Week"), true);
   assert.throws(() => e.notes.move(course.id, w1.id), /inside itself/);
   e.notes.move(w2.id, course.id, 0);
-  assert.deepEqual(e.notes.list().map((n) => n.title), ["CMPT 307", "Week 2", "Week 1"]);
+  assert.deepEqual(e.notes.list().map((n) => n.title), ["CS 201", "Week 2", "Week 1"]);
   e.notes.move(w1.id, null);
   assert.equal(e.notes.get(w1.id).parentId, null);
   assert.deepEqual(e.notes.setArchived(course.id, true).ids.sort(), [course.id, w2.id].sort());
@@ -54,8 +54,8 @@ test("notes: an Obsidian vault imports with its folders, [[links]], backlinks, a
   t.after(() => e.close());
   const r = e.notes.importMarkdown(
     [
-      { path: "Vault/CMPT 307.md", text: "---\ntags: x\n---\n# CMPT 307\nSee [[Greedy]] and [[Dynamic programming|DP]]. %%hidden%%" },
-      { path: "Vault/CMPT 307/Week 1/Greedy.md", text: "## Exchange\n- [x] **swap**\n  - nested\n\n![[d.png]]\n\nBack to [[CMPT 307]]." },
+      { path: "Vault/CS 201.md", text: "---\ntags: x\n---\n# CS 201\nSee [[Greedy]] and [[Dynamic programming|DP]]. %%hidden%%" },
+      { path: "Vault/CS 201/Week 1/Greedy.md", text: "## Exchange\n- [x] **swap**\n  - nested\n\n![[d.png]]\n\nBack to [[CS 201]]." },
       { path: "Vault/.obsidian/x.md", text: "skip me" },
     ],
     { media: { "d.png": "/media/files/" + "a".repeat(64) + ".png" } },
@@ -63,19 +63,19 @@ test("notes: an Obsidian vault imports with its folders, [[links]], backlinks, a
   assert.equal(r.pages, 2);
   assert.equal(r.links, 2);
   assert.equal(r.unresolved, 1);
-  assert.deepEqual(e.notes.list().map((n) => n.title), ["Vault", "CMPT 307", "Week 1", "Greedy"]);
-  // Folders without a note of their own come in as folders; CMPT 307 has CMPT 307.md beside it, so it's a page.
+  assert.deepEqual(e.notes.list().map((n) => n.title), ["Vault", "CS 201", "Week 1", "Greedy"]);
+  // Folders without a note of their own come in as folders; CS 201 has CS 201.md beside it, so it's a page.
   assert.deepEqual(e.notes.list().map((n) => n.kind), ["folder", "page", "folder", "page"]);
-  const course = e.notes.resolve("CMPT 307");
+  const course = e.notes.resolve("CS 201");
   assert.ok(!course.text.includes("hidden"));
   assert.equal(course.doc.content?.[0].type, "paragraph", "the heading repeating the title is dropped");
   const greedy = e.notes.resolve("Greedy");
   assert.ok(greedy.doc.content?.some((b) => b.type === "image"));
-  assert.deepEqual(e.notes.backlinks(greedy.id).map((b) => b.title), ["CMPT 307"]);
+  assert.deepEqual(e.notes.backlinks(greedy.id).map((b) => b.title), ["CS 201"]);
   assert.deepEqual(e.notes.backlinks(course.id).map((b) => b.title), ["Greedy"]);
   // A page later named like the unresolved link claims it.
   const dp = e.notes.create({ title: "Dynamic programming" });
-  assert.deepEqual(e.notes.backlinks(dp.id).map((b) => b.title), ["CMPT 307"]);
+  assert.deepEqual(e.notes.backlinks(dp.id).map((b) => b.title), ["CS 201"]);
   const md = docToMarkdown(e.notes.get(course.id).doc);
   assert.match(md, /\[\[Dynamic programming\|DP\]\]/);
   assert.equal(markdownToDoc("[x](other.md)").content?.[0].content?.[0].type, "noteLink");
@@ -154,7 +154,7 @@ test("notes: a folder holds pages with no body of its own; an empty page becomes
   t.after(() => e.close());
   const f = e.notes.create({ title: "Fall 2026", kind: "folder" });
   assert.equal(f.kind, "folder");
-  const p = e.notes.create({ title: "CMPT 307", parentId: f.id, doc: docFromText("greedy") });
+  const p = e.notes.create({ title: "CS 201", parentId: f.id, doc: docFromText("greedy") });
   assert.equal(p.kind, "page");
   assert.equal(e.notes.get(f.id).children, 1);
   assert.throws(() => e.notes.create({ title: "x", kind: "folder", doc: docFromText("a") }), /no body/);

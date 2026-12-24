@@ -29,8 +29,8 @@ test("share crypto: space keys and meta round-trip, and refuse the wrong key or 
   await assert.rejects(unwrapSpaceKey(wrapped, a.privateKey, "spc_1", 2, "dev_b"), /decryption failed/);
 
   const keys = await syncKeys(key);
-  const ct = await encryptMeta(keys, "spc_1", { name: "CMPT 307", root: "n1" });
-  assert.deepEqual(await decryptMeta(keys, "spc_1", ct), { name: "CMPT 307", root: "n1" });
+  const ct = await encryptMeta(keys, "spc_1", { name: "CS 201", root: "n1" });
+  assert.deepEqual(await decryptMeta(keys, "spc_1", ct), { name: "CS 201", root: "n1" });
   await assert.rejects(decryptMeta(keys, "spc_2", ct));
   await assert.rejects(decryptMeta(await syncKeys(newSpaceKey()), "spc_1", ct));
   const ev = await encryptEvent(keys, "t.n1.x", { v: 1, note: "n1" });
@@ -292,7 +292,7 @@ const text = (e: Etude, id: string) => e.notes.get(id).text;
 
 test("sharing between two collections: invite, accept, edits both ways, merges, deletes, media", async (t) => {
   const { server, A, B } = await pair(t);
-  const course = A.e.notes.create({ title: "CMPT 307", kind: "folder" });
+  const course = A.e.notes.create({ title: "CS 201", kind: "folder" });
   const w1 = A.e.notes.create({ title: "Week 1", parentId: course.id, doc: docFromText("intro\n\nmiddle\n\nend") });
   const bytes = new TextEncoder().encode("a picture");
   const pic = A.e.storeMedia("p.png", bytes).file;
@@ -316,7 +316,7 @@ test("sharing between two collections: invite, accept, edits both ways, merges, 
   await B.sh.ensureIdentity();
   await A.sh.refresh(); // Ann's device wraps the key for him
   await B.sh.refresh();
-  assert.equal(B.sh.status().invites[0].name, "CMPT 307");
+  assert.equal(B.sh.status().invites[0].name, "CS 201");
   const { rootId } = await B.sh.accept(space.id);
   assert.equal(rootId, course.id);
   assert.equal(text(B.e, w1.id), "intro\nmiddle\nend");

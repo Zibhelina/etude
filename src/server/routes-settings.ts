@@ -13,7 +13,7 @@ import { writeTrafficConfig } from "../core/traffic.ts";
 import { viewCommandsAfter, viewDir, viewQueueStamp, writeViewState, type ViewPane, type ViewShell } from "../core/view-remote.ts";
 import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type PluginPackage } from "../core/plugins.ts";
 import { coursesFor, packageFromHtml, type CoursePackage } from "../core/courses.ts";
-import { body, mimeEssence, readBody } from "./http.ts";
+import { body, MAX_IMPORT_JSON_BYTES, mimeEssence, readBody } from "./http.ts";
 import { forwardedHost, scopeOf, VERSION } from "./route-ctx.ts";
 import { getViewOwner, setViewOwner } from "./view-owner.ts";
 
@@ -22,6 +22,12 @@ const MAX_ANKI_UPLOAD = 2 * 1024 ** 3;
 
 export function settingsRoutes(app: Hono, etude: Etude) {
   // --------------------------------------------------------------- media
+  // The database doesn't change when only a file is added, so the clean-up report is dropped here.
+  let cleanupCache: { stamp: string; at: number; body: { leftover: ReturnType<Etude["leftoverReport"]>; media: { count: number; bytes: number; files: { path: string; bytes: number }[] } } } | null = null;
+  app.use("/api/media/*", async (c, next) => {
+    await next();
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") cleanupCache = null;
+  });
   app.post("/api/media", async (c) => {
     if (mimeEssence(c.req.header("content-type")) !== "application/octet-stream") return c.json({ error: "expected application/octet-stream" }, 415);
     const name = c.req.query("name") ?? "";
@@ -32,7 +38,6 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   app.post("/api/media/import", async (c) => c.json(etude.importMedia((await body(c)).path)));
 
   // ------------------------------------------------------------ clean up
-  let cleanupCache: { stamp: string; at: number; body: { leftover: ReturnType<Etude["leftoverReport"]>; media: { count: number; bytes: number; files: { path: string; bytes: number }[] } } } | null = null;
   app.get("/api/cleanup", (c) => {
     const stamp = etude.db.changeStamp();
     if (cleanupCache && cleanupCache.stamp === stamp && Date.now() - cleanupCache.at < 30_000) {
@@ -105,7 +110,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   });
 
   // ------------------------------------------------------- packs & anki
-  app.post("/api/import", async (c) => c.json(etude.importPack(await body(c), { dryRun: c.req.query("dryRun") === "1" })));
+  app.post("/api/import", async (c) => c.json(etude.importPack(await body(c, MAX_IMPORT_JSON_BYTES), { dryRun: c.req.query("dryRun") === "1" })));
   // The package arrives as the raw body; flags are query parameters.
   app.post("/api/anki/import", async (c) => {
     const data = await readBody(c.req.raw, MAX_ANKI_UPLOAD, "Anki packages must be 2 GiB or smaller");

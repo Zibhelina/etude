@@ -1,8 +1,8 @@
 // Sandboxed card/plugin/course frames, preview docs, runtime/vendor/type-asset/media serving, and SPA fallback.
 // Mounted LAST so the SPA catch-all `*` route never shadows any API or asset route.
 import type { Hono } from "hono";
-import { statSync, type Stats } from "node:fs";
-import { dirname, join, normalize, resolve, sep } from "node:path";
+import { realpathSync, statSync, type Stats } from "node:fs";
+import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { EtudeError } from "../core/engine.ts";
 import { mediaType } from "../core/media.ts";
@@ -13,7 +13,7 @@ import { runFrameHtml } from "../core/run-frame.ts";
 import { cardFrame, courseCsp, courseFrame, deckHomeFrame, frameDocCsp, pluginControllerFrame, pluginCsp, pluginViewFrame } from "./frame.ts";
 import { pyodideFile } from "./pyodide.ts";
 import { body } from "./http.ts";
-import { FRAME_HEADERS, publicBase, ROOT, sendFile, type RouteContext } from "./route-ctx.ts";
+import { FRAME_HEADERS, MIME, publicBase, ROOT, sendFile, type RouteContext } from "./route-ctx.ts";
 
 const require = createRequire(import.meta.url);
 
@@ -45,6 +45,21 @@ function statFile(full: string): Stats | null {
     return null;
   }
 }
+
+/** The real path of `full` when it's inside `root` with every symlink followed, else null. */
+function realInside(root: string, full: string): string | null {
+  try {
+    const base = realpathSync(root);
+    const real = realpathSync(full);
+    return real.startsWith(base.endsWith(sep) ? base : base + sep) ? real : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Unsaved previews kept in memory: how many, and how much text in all (two bytes a character). */
+const DOCS_MAX = 64;
+const DOCS_MAX_BYTES = 64 * 1024 * 1024;
 
 export function frameRoutes(app: Hono, ctx: RouteContext) {
   const { etude, opts, appCsp } = ctx;
@@ -113,16 +128,28 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
   // Unsaved previews (type editor, Market) as a served document: a srcdoc frame would inherit the
   // app page's Content-Security-Policy, which doesn't allow a card's inline scripts.
   const docs = new Map<string, string>();
+  let docsBytes = 0;
   app.post("/api/frame-doc", async (c) => {
     const b = await body(c);
     if (typeof b.html !== "string" || b.html.length > 8 * 1024 * 1024) throw new EtudeError("html must be text under 8 MiB");
     const id = globalThis.crypto.randomUUID();
     docs.set(id, b.html);
-    while (docs.size > 64) docs.delete(docs.keys().next().value!);
+    docsBytes += b.html.length * 2;
+    while (docs.size > 1 && (docs.size > DOCS_MAX || docsBytes > DOCS_MAX_BYTES)) {
+      const [oldest, html] = docs.entries().next().value!;
+      docs.delete(oldest);
+      docsBytes -= html.length * 2;
+    }
     return c.json({ url: `/frame-doc/${id}` });
   });
   app.get("/frame-doc/:id", (c) => {
-    const html = docs.get(c.req.param("id"));
+    const id = c.req.param("id");
+    const html = docs.get(id);
+    if (html !== undefined) {
+      // The ones in use are the last to go.
+      docs.delete(id);
+      docs.set(id, html);
+    }
     return html === undefined
       ? c.text("not found", 404)
       : c.body(html, 200, {
@@ -184,7 +211,9 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
   app.get("/runtime/kit/:file", (c) => {
     const f = c.req.param("file");
     if (!/^[\w.-]+\.js$/.test(f) || !opts.kitDir) return c.text("not found", 404);
-    return sendFile(c, join(opts.kitDir, f), { cors: true, cache: f === "kit.js" ? "no-cache" : "public, max-age=31536000, immutable" });
+    const file = realInside(opts.kitDir, join(opts.kitDir, f));
+    if (!file) return c.text("not found", 404);
+    return sendFile(c, file, { mime: MIME[".js"], cors: true, cache: f === "kit.js" ? "no-cache" : "public, max-age=31536000, immutable" });
   });
   app.get("/runtime/:file", (c) => {
     const f = c.req.param("file");
@@ -215,15 +244,16 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
     c.header("Content-Security-Policy", "default-src 'none'; sandbox");
     c.header("X-Content-Type-Options", "nosniff");
     // A file that isn't here may still be on its way from another device: never keep the miss.
-    const st = statFile(full);
-    if (!st) return c.text("not found", 404, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+    const file = realInside(etude.mediaDir, full);
+    const st = file ? statFile(file) : null;
+    if (!file || !st) return c.text("not found", 404, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
     // Card frames have an opaque origin, and @font-face needs CORS even for same-origin paths.
     let mime = mediaType(full)?.mime;
     if (!mime && /^files[/\\][a-f0-9]{64}\.[a-z0-9]{1,10}$/.test(rel)) {
       mime = "application/octet-stream";
       c.header("Content-Disposition", "attachment");
     }
-    return sendFile(c, full, { cors: true, mime, cache: rel.startsWith(`files${sep}`) ? "public, max-age=31536000, immutable" : undefined, stat: st });
+    return sendFile(c, file, { cors: true, mime: mime ?? MIME[extname(full)], cache: rel.startsWith(`files${sep}`) ? "public, max-age=31536000, immutable" : undefined, stat: st });
   });
 
   // ----------------------------------------------------------- web app
@@ -237,10 +267,12 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
       const rel = normalize(c.req.path).replace(/^[\\/]+/, "");
       const full = resolve(dist, rel);
       if (rel && full.startsWith(resolvedDistPrefix)) {
-        const st = statFile(full);
-        if (st) {
+        const file = realInside(dist, full);
+        const st = file ? statFile(file) : null;
+        if (file && st) {
           return withAppCsp(
-            sendFile(c, full, {
+            sendFile(c, file, {
+              mime: MIME[extname(full)],
               cors: /\.(woff2?|ttf|otf)$/i.test(full),
               cache: isImmutableAssetRel(rel) ? "public, max-age=31536000, immutable" : "no-cache",
               stat: st,

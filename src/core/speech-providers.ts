@@ -28,6 +28,7 @@ const runVoxtype = (filePath: string) =>
       child.kill("SIGKILL");
       reject(new Error("timed out after 45s"));
     }, 45_000);
+    timer.unref?.();
     child.stdout?.on("data", (d: Buffer) => {
       if (out.length < 4 * 1024 * 1024) out += d.toString("utf8");
     });
@@ -54,7 +55,7 @@ export const parseVoxtypeStdout = (stdout: string) => {
 export async function transcribeVoxtype({ data, format }: AudioClip, run = runVoxtype) {
   const tmp = join(tmpdir(), `etude-stt-${randomBytes(8).toString("hex")}.${format}`);
   try {
-    writeFileSync(tmp, Buffer.from(data, "base64"));
+    writeFileSync(tmp, Buffer.from(data, "base64"), { mode: 0o600, flag: "wx" });
     const stdout = await run(tmp);
     return parseVoxtypeStdout(stdout);
   } finally {
@@ -101,6 +102,17 @@ function readEnvelope(res: Response, provider: string, raw: string) {
   return { body, raw };
 }
 
+/** Asks a provider and reads its whole answer. No network, no DNS or no answer in time is a failure to report, not a bug. */
+async function ask<T>(provider: string, url: string, init: RequestInit, read: (res: Response) => Promise<T>): Promise<{ res: Response; data: T } | { failure: SpeechFailure; cause: unknown }> {
+  try {
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
+    return { res, data: await read(res) };
+  } catch (e) {
+    const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    return { failure: { status: 502, error: timedOut ? `${provider} didn't answer in time.` : `Couldn't reach ${provider}. Check your internet connection.` }, cause: e };
+  }
+}
+
 export async function transcribeMultipart({ data, format }: AudioClip, url: string, modelName: string, apiKey?: string): Promise<Transcript> {
   const bytes = Buffer.from(data, "base64");
   const form = new FormData();
@@ -108,8 +120,14 @@ export async function transcribeMultipart({ data, format }: AudioClip, url: stri
   if (modelName) form.append("model", modelName);
   const headers: Record<string, string> = {};
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-  const res = await fetch(url, { method: "POST", headers, body: form, signal: AbortSignal.timeout(60_000) });
-  const { body, raw, failure } = readEnvelope(res, "Transcription", await res.text());
+  const asked = await ask("the transcription service", url, { method: "POST", headers, body: form }, (r) => r.text());
+  if ("failure" in asked) {
+    // Without a key it's a server on this computer, and the caller says which one.
+    if (!apiKey) throw asked.cause;
+    return asked.failure;
+  }
+  const { res } = asked;
+  const { body, raw, failure } = readEnvelope(res, "Transcription", asked.data);
   if (failure) return failure;
   const mime = res.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   const plain = !mime || mime === "text/plain";
@@ -121,7 +139,7 @@ export async function transcribeMultipart({ data, format }: AudioClip, url: stri
 }
 
 export async function transcribeGemini({ data, format }: AudioClip, url: string, apiKey: string): Promise<Transcript> {
-  const res = await fetch(url, {
+  const asked = await ask("Gemini", url, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
@@ -134,9 +152,9 @@ export async function transcribeGemini({ data, format }: AudioClip, url: string,
         },
       ],
     }),
-    signal: AbortSignal.timeout(60_000),
-  });
-  const { body, failure } = readEnvelope(res, "Gemini", await res.text());
+  }, (r) => r.text());
+  if ("failure" in asked) return asked.failure;
+  const { body, failure } = readEnvelope(asked.res, "Gemini", asked.data);
   if (failure) return failure;
   const candidate: unknown = record(body) && Array.isArray(body.candidates) ? body.candidates[0] : undefined;
   const parts: unknown = record(candidate) && record(candidate.content) ? candidate.content.parts : undefined;
@@ -150,7 +168,7 @@ export async function transcribeGemini({ data, format }: AudioClip, url: string,
 }
 
 export async function transcribeOpenRouter({ data, format }: AudioClip, openRouterUrl: string, model: string, key: string): Promise<Transcript> {
-  const res = await fetch(openRouterUrl, {
+  const asked = await ask("OpenRouter", openRouterUrl, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
@@ -162,10 +180,9 @@ export async function transcribeOpenRouter({ data, format }: AudioClip, openRout
       model,
       input_audio: { data, format },
     }),
-    signal: AbortSignal.timeout(60_000),
-  });
-
-  const { body, failure } = readEnvelope(res, "OpenRouter", await res.text());
+  }, (r) => r.text());
+  if ("failure" in asked) return asked.failure;
+  const { body, failure } = readEnvelope(asked.res, "OpenRouter", asked.data);
   if (failure) return failure;
   // The audio endpoint returns text directly. Chat-compatible providers wrap it in a choice.
   const choice: unknown = record(body) && Array.isArray(body.choices) ? body.choices[0] : undefined;
@@ -182,7 +199,7 @@ export async function speakOpenRouter(url: string, key: string, model: string, i
   };
   if (voice) payload.voice = voice;
 
-  const res = await fetch(url, {
+  const asked = await ask("OpenRouter", url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
@@ -191,11 +208,10 @@ export async function speakOpenRouter(url: string, key: string, model: string, i
       "X-Title": "Etude",
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(60_000),
-  });
-
+  }, (r) => r.arrayBuffer());
+  if ("failure" in asked) return asked.failure;
+  const { res, data: audio } = asked;
   const contentType = res.headers.get("content-type") || "audio/mpeg";
-  const audio = await res.arrayBuffer();
   // Some gateways label JSON errors as binary. Avoid decoding the entire audio stream on success.
   const decoder = new TextDecoder();
   const prefix = decoder.decode(new Uint8Array(audio).subarray(0, 128)).trimStart();

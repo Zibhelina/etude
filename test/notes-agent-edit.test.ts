@@ -179,14 +179,14 @@ test("notes-edit: etude mcp answers over stdio and edits notes", async (t) => {
   assert.deepEqual(els.map((e: any) => [e.type, e.text ?? null]), [["rectangle", "Encode"], ["ellipse", "Retrieve"], ["arrow", null]]);
   // A kanban board, worked like in the app.
   assert.equal((await tool("notes_create", { title: "Semana", kind: "kanban", parent: "Main" })).isError, false);
-  const added = await tool("notes_kanban", { board: "Main/Semana", action: "add", card: "Lab 2", due: "2026-11-08", labels: ["CMPT 371:blue"], markdown: "- [ ] traces\n- [ ] Q1" });
+  const added = await tool("notes_kanban", { board: "Main/Semana", action: "add", card: "Lab 2", due: "2026-11-08", labels: ["CS 210:blue"], markdown: "- [ ] traces\n- [ ] Q1" });
   assert.equal(added.isError, false, added.content[0].text);
   assert.equal((await tool("notes_kanban", { board: "Main/Semana", action: "edit", card: "Lab 2", old: "- [ ] traces", new: "- [x] traces" })).isError, false);
   assert.equal((await tool("notes_kanban", { board: "Main/Semana", action: "edit", card: "Lab 2", append: "- [ ] write-up" })).isError, false);
   assert.equal((await tool("notes_kanban", { board: "Main/Semana", action: "move", card: "Lab 2", column: "Doing" })).isError, false);
   assert.equal((await tool("notes_kanban", { board: "Main/Semana", action: "column", column: "Review", color: "teal" })).isError, false);
   const card = JSON.parse((await tool("notes_kanban", { board: "Main/Semana", action: "card", card: "Lab 2" })).content[0].text);
-  assert.deepEqual([card.column, card.due, card.labels, card.markdown], ["Doing", "2026-11-08", ["CMPT 371"], "- [x] traces\n- [ ] Q1\n\n- [ ] write-up"]);
+  assert.deepEqual([card.column, card.due, card.labels, card.markdown], ["Doing", "2026-11-08", ["CS 210"], "- [x] traces\n- [ ] Q1\n\n- [ ] write-up"]);
   const board = JSON.parse((await tool("notes_kanban", { board: "Main/Semana" })).content[0].text);
   assert.deepEqual(board.columns.map((c: any) => [c.name, c.cards.map((k: any) => k.todos ?? k.title)]), [["To do", []], ["Doing", ["1/3"]], ["Done", []], ["Review", []]]);
   assert.equal((await tool("notes_kanban", { board: "Main/Semana", action: "archive", card: "Lab 2" })).isError, false);

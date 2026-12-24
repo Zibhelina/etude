@@ -80,7 +80,7 @@ async function main() {
   const B = await device("bob", "bob@example.com");
   step("two accounts signed in through the outbox");
 
-  const course = A.e.notes.create({ title: "CMPT 307", kind: "folder" });
+  const course = A.e.notes.create({ title: "CS 201", kind: "folder" });
   const page = A.e.notes.create({ title: "Week 1", parentId: course.id, doc: docFromText("intro\n\nmiddle\n\nend") });
   const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
   const pic = A.e.storeMedia("dot.png", png).file;
@@ -95,7 +95,7 @@ async function main() {
   assert.equal(annKey.publicKey, secretsOf(A.e).device.publicKey);
   assert.equal(JSON.stringify(annKey).includes(secretsOf(A.e).device.privateKey), false);
   assert.equal((await accountFor(B.e).request("GET", "/v1/identity").catch((e) => e)).code, "no_identity");
-  step(`Ann shares "CMPT 307" (${space.id})`);
+  step(`Ann shares "CS 201" (${space.id})`);
   const inv = await A.api("POST", `/api/share/${space.id}/invite`, { email: "bob@example.com", role: "edit" });
   assert.equal(inv.member.hasKey, false);
   // Bob's laptop had no keypair yet: its next pass makes one, Ann's next pass wraps the key for it.
@@ -103,7 +103,7 @@ async function main() {
   await A.api("POST", "/api/share/sync");
   const list = await B.api("POST", "/api/share/sync");
   assert.equal(list.invites.length, 1);
-  assert.equal(list.invites[0].name, "CMPT 307");
+  assert.equal(list.invites[0].name, "CS 201");
   step("Bob sees the invite with the folder's name (decrypted on his device)");
   const acc = await B.api("POST", `/api/share/${space.id}/accept`, {});
   assert.equal(acc.rootId, course.id);

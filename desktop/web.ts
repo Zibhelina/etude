@@ -68,8 +68,9 @@ export function protectWeb(inEngine: (url: string) => boolean) {
   const ses = session.fromPartition(WEB_PARTITION);
   ses.setPermissionRequestHandler((_wc, permission, done) => done(WEB_PERMISSIONS.has(permission)));
   ses.setPermissionCheckHandler((_wc, permission) => WEB_PERMISSIONS.has(permission));
-  // The address bar calls loadURL directly, outside the guest's will-navigate handler.
-  ses.webRequest.onBeforeRequest((d, done) => done({ cancel: d.resourceType === "mainFrame" && inEngine(d.url) }));
+  // Nothing in a web tab reaches the engine: not its address bar (loadURL skips will-navigate), nor a page's frames,
+  // images, fetches or sockets.
+  ses.webRequest.onBeforeRequest((d, done) => done({ cancel: inEngine(d.url) }));
   // Sites like Google pick dark or light from what they learned on an earlier visit (the color-scheme hint they ask
   // for, a cookie their page sets), so a site's very first page came out light in a dark Etude. The first time a
   // site asks for the hint, its page loads once more after it has settled.
@@ -82,16 +83,34 @@ export function protectWeb(inEngine: (url: string) => boolean) {
     const origin = new URL(d.url).origin;
     if (asked.has(origin)) return;
     asked.add(origin);
+    // Oldest out first, as in the file.
+    while (asked.size > ASKED_MAX) asked.delete(asked.values().next().value!);
     writeAsked([...asked]);
-    const wc = d.webContents;
     reloadSettled(d.webContents);
   });
 }
 
 /** Sites that pick their look on the server (they asked for the color-scheme hint). */
 let asked = new Set<string>();
+const ASKED_MAX = 500;
+/** The reload each page is waiting for, so asking twice still loads it once. */
+const settling = new WeakMap<WebContents, () => void>();
 /** Loads the page again once it has settled (its script has had time to note the scheme in a cookie). */
-const reloadSettled = (wc: WebContents) => wc.once("did-stop-loading", () => setTimeout(() => !wc.isDestroyed() && wc.reload(), 1500));
+function reloadSettled(wc: WebContents) {
+  settling.get(wc)?.();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const settled = () => {
+    timer = setTimeout(() => {
+      settling.delete(wc);
+      if (!wc.isDestroyed()) wc.reload();
+    }, 1500);
+  };
+  settling.set(wc, () => {
+    clearTimeout(timer);
+    if (!wc.isDestroyed()) wc.removeListener("did-stop-loading", settled);
+  });
+  wc.once("did-stop-loading", settled);
+}
 
 /** Etude's theme went dark or light: pages switch with it. CSS-only pages follow live; the ones that pick their look
  *  on the server (Google) load again, twice, since they answer the new scheme one visit late. */
@@ -115,14 +134,14 @@ const askedPath = () => join(app.getPath("userData"), "web-color-hint.json");
 function readAsked(): string[] {
   try {
     const j = JSON.parse(readFileSync(askedPath(), "utf8"));
-    return Array.isArray(j) ? j.filter((x) => typeof x === "string") : [];
+    return Array.isArray(j) ? j.filter((x) => typeof x === "string").slice(-ASKED_MAX) : [];
   } catch {
     return [];
   }
 }
 function writeAsked(list: string[]) {
   try {
-    writeFileSync(askedPath(), JSON.stringify(list.slice(-500)));
+    writeFileSync(askedPath(), JSON.stringify(list.slice(-ASKED_MAX)));
   } catch {}
 }
 

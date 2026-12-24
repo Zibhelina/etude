@@ -237,6 +237,15 @@ function setLocalFrameCache(key: string, entry: { status: number; headers: Recor
   }
 }
 
+/** Null for a malformed escape, which names no file. */
+function decoded(part: string): string | null {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return null;
+  }
+}
+
 async function http(id: number, r: HttpRequest, signal: AbortSignal) {
   // Media files get their size and time after opening. A change waits for all of them, so it never runs twice. A
   // read goes now: a media file it serves is readied first, and one that met a file not ready yet is asked again.
@@ -270,7 +279,10 @@ async function http(id: number, r: HttpRequest, signal: AbortSignal) {
     }
   }
   if (!read) await allReady();
-  else if (path.startsWith("/media/")) await readyFiles([`${DATA}/media/${decodeURIComponent(path.slice("/media/".length))}`]);
+  else if (path.startsWith("/media/")) {
+    const name = decoded(path.slice("/media/".length));
+    if (name !== null) await readyFiles([`${DATA}/media/${name}`]);
+  }
   if (signal.aborted) return;
   let res: Response;
   for (let attempt = 1; ; attempt++) {

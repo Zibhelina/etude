@@ -1228,6 +1228,11 @@ export class Agent {
       this.assertEnabled();
       sessionId = await conn.newSession(cwd, mcp);
     }
+    // The session this chat had is over, so nothing asks what it was told.
+    if (row.acp_session) {
+      this.tutorSent.delete(row.acp_session);
+      this.guideSent.delete(row.acp_session);
+    }
     this.store.setSession(convId, def.id, sessionId);
     return { conn, init, sessionId, fresh: true, customCwd };
   }

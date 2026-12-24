@@ -228,6 +228,9 @@ export function deleteAgentSession(def: AcpAgentDef, sessionId: string, timeoutM
   });
 }
 
+/** The longest line kept from an agent: above a 50 MB attachment sent back as base64. An agent that never ends its line is stopped. */
+const MAX_LINE_CHARS = 96 * 1024 * 1024;
+
 type Pending = { resolve(v: any): void; reject(e: Error): void; method: string; onSettle?(): void };
 
 export class AcpConnection {
@@ -265,6 +268,8 @@ export class AcpConnection {
   private infoListeners = new Set<(sessionId: string, info: AcpSessionInfo) => void>();
   private stderrTail = "";
   private exited: string | null = null;
+  /** Sessions whose stopped prompt never ended: whatever they still say belongs to that prompt. */
+  private stuck = new Set<string>();
   info: AcpInit | null = null;
   /** For tests and the panel's error text. */
   get pid() {
@@ -319,13 +324,23 @@ export class AcpConnection {
     });
     child.stdin!.on("error", () => {});
     const failed = new Promise<never>((_, reject) => {
-      child.once("error", (e: NodeJS.ErrnoException) => {
-        if (this.child === child) this.exited = e.message;
+      // A process can report more than one error, and one without a listener would end Etude.
+      child.on("error", (e: NodeJS.ErrnoException) => {
         const preset = ACP_PRESETS.find((p) => p.id === def.preset || (p.id !== "custom" && p.make().command === def.command));
         const hint = preset?.needs ? `. Install it with: ${preset.needs}` : "";
-        reject(new AcpError(e.code === "ENOENT" ? `couldn't start "${def.command}": it isn't installed or isn't on the PATH${hint}` : `couldn't start "${def.command}": ${e.message}`));
+        const why = e.code === "ENOENT" ? `couldn't start "${def.command}": it isn't installed or isn't on the PATH${hint}` : `couldn't start "${def.command}": ${e.message}`;
+        reject(new AcpError(why));
+        // With a pid it's running: a signal that couldn't be sent, say. Its exit is what ends it.
+        if (this.child !== child || child.pid !== undefined) return;
+        this.exited = e.message;
+        untrack(this);
+        this.abortInFlight();
+        this.clearAllTasks();
+        this.rejectPending(why);
       });
     });
+    // Nobody waits for it once the agent has started.
+    failed.catch(() => {});
     child.once("exit", (code, signal) => {
       if (this.child !== child) return;
       this.exited = `exit ${code ?? signal}`;
@@ -360,11 +375,14 @@ export class AcpConnection {
   }
 
   private onData(chunk: string) {
-    this.buf += chunk;
+    // What was kept has no line end, so only the new part is searched: a long message comes in thousands of parts.
+    const child = this.child;
+    let rest = chunk;
     let i: number;
-    while ((i = this.buf.indexOf("\n")) >= 0) {
-      const line = this.buf.slice(0, i).trim();
-      this.buf = this.buf.slice(i + 1);
+    while ((i = rest.indexOf("\n")) >= 0) {
+      const line = (this.buf + rest.slice(0, i)).trim();
+      this.buf = "";
+      rest = rest.slice(i + 1);
       if (!line) continue;
       let m: any;
       try {
@@ -373,6 +391,12 @@ export class AcpConnection {
         continue; // a stray log line on stdout
       }
       if (m && typeof m === "object" && !Array.isArray(m)) this.onMessage(m);
+      if (this.child !== child) return;
+    }
+    this.buf += rest;
+    if (this.buf.length > MAX_LINE_CHARS) {
+      this.rejectPending(`${this.def.name} sent a message that's too long, so it was stopped`);
+      this.close();
     }
   }
 
@@ -474,9 +498,12 @@ export class AcpConnection {
     this.write({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: `Etude doesn't offer ${m.method}` } });
   }
 
-  private write(m: unknown) {
-    if (!this.alive) return;
-    this.child!.stdin!.write(JSON.stringify(m) + "\n");
+  /** False when the agent can't take messages anymore. */
+  private write(m: unknown): boolean {
+    const stdin = this.alive ? this.child!.stdin : null;
+    if (!stdin?.writable || stdin.destroyed) return false;
+    stdin.write(JSON.stringify(m) + "\n");
+    return true;
   }
 
   request<T = any>(method: string, params: unknown, timeoutMs = 0, onSettle?: () => void): Promise<T> {
@@ -498,7 +525,12 @@ export class AcpConnection {
         }, timeoutMs);
         timer.unref?.();
       }
-      this.write({ jsonrpc: "2.0", id, method, params });
+      if (!this.write({ jsonrpc: "2.0", id, method, params })) {
+        const p = this.pending.get(id);
+        this.pending.delete(id);
+        onSettle?.();
+        p?.reject(new AcpError(`${this.def.name} isn't running`));
+      }
     });
   }
 
@@ -517,6 +549,7 @@ export class AcpConnection {
 
   /** Reopens an earlier session. The history the agent replays is dropped: the chat already shows it. */
   async loadSession(sessionId: string, cwd: string, mcpServers: AcpMcpServer[]): Promise<void> {
+    if (this.stuck.has(sessionId)) throw new AcpError(`${this.def.name} is still busy with a stopped reply in this session`);
     this.loading.add(sessionId);
     let sawReplay = false;
     this.loadDrain.set(sessionId, () => {
@@ -572,6 +605,17 @@ export class AcpConnection {
       if (t.background) out.push({ id: t.id, name: t.name, title: t.title, ...(t.kind ? { kind: t.kind } : {}), startedAt: t.startedAt });
     }
     return out;
+  }
+
+  /**
+   * Gives up on a session whose stopped prompt hasn't ended. Until it does the session can't be used again, so
+   * the late words of that reply never land in the next one; the chat goes on in a new session.
+   */
+  abandonSession(sessionId: string, prompt: Promise<unknown>) {
+    this.stuck.add(sessionId);
+    const over = () => void this.stuck.delete(sessionId);
+    prompt.then(over, over);
+    this.forgetSession(sessionId);
   }
 
   forgetSession(sessionId: string) {

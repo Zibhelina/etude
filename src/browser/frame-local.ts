@@ -17,7 +17,14 @@ export const KATEX_FONTS_CSS = katexFontsCss;
 
 const script = (js: string) => `<script ${FRAME_NONCE}>${js.replace(/<\/script/gi, "<\\/script")}</script>`;
 
-export function localFrame(html: string, opts?: { inlineKatexFonts?: boolean }): string {
+/** Someone else's HTML can't carry the placeholder: only scripts stamped here get the nonce. */
+const unmarked = (html: string) => html.replaceAll("%ETUDE_NONCE%", "");
+
+/** The end of the server's own <head>. A type's stylesheet can't contain "</style", so it can't fake this. */
+const HEAD_END = "</style>\n</head>";
+
+export function localFrame(source: string, opts?: { inlineKatexFonts?: boolean }): string {
+  const html = unmarked(source);
   const base = /<base href="([^"]*)">/.exec(html)?.[1] ?? "";
   const styles = opts?.inlineKatexFonts
     ? `<style>${css}</style>\n<style id="etude-katex-fonts">${katexFontsCss}</style>`
@@ -28,15 +35,20 @@ export function localFrame(html: string, opts?: { inlineKatexFonts?: boolean }):
   // Preserve the server's cascade. Runtime defaults come before the live theme
   // and the card type's own styles, including on a later host theme change.
   out = out.replace(/<style id="etude-theme">|<\/head>/, (tag) => `${styles}\n${tag}`);
+  // The type's stylesheet comes before the real script and may quote the same text in a comment.
+  const end = out.indexOf(HEAD_END);
+  const at = end < 0 ? 0 : end + HEAD_END.length;
+  const head = out.slice(0, at);
+  out = out.slice(at);
   out = out.replace(`import { boot } from "${base}runtime/runtime.js";`, () => "const { boot } = globalThis.EtudeRuntime;");
   out = out.replace(`import { bootHome } from "${base}runtime/runtime.js";`, () => "const { bootHome } = globalThis.EtudeRuntime;");
   out = out.replace('<script type="module">', () => `${script(shim)}\n${script(runtime)}\n<script type="module" ${FRAME_NONCE}>`);
-  return out;
+  return head + out;
 }
 
 /** Stamps the serverless page nonce onto `<script>` tags while skipping HTML comments and script bodies. */
 function stampScriptNonces(html: string): string {
-  return html.replace(
+  return unmarked(html).replace(
     /(<!--[\s\S]*?(?:-->|$))|<script(\s[^>]*)?>([\s\S]*?(?:<\/script\s*>|$))/gi,
     (whole, comment, attrs = "", rest = "") => {
       if (comment) return comment;

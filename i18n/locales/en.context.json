@@ -8479,6 +8479,94 @@
     "description": "Name of a built-in deck cover: Physics",
     "kind": "label"
   },
+  "decks.skin.art.signature-alpine-tower": {
+    "description": "Deck cover artwork label in the skin picker (Alpine Watchtower)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-bust": {
+    "description": "Deck cover artwork label in the skin picker (Ivory Bust)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-camellia": {
+    "description": "Deck cover artwork label in the skin picker (Petrol Camellia)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-canal-bridge": {
+    "description": "Deck cover artwork label in the skin picker (Old-Town Canal)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-circuit": {
+    "description": "Deck cover artwork label in the skin picker (Copper Circuit)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-citadel": {
+    "description": "Deck cover artwork label in the skin picker (Water Citadel)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-glass-cube": {
+    "description": "Deck cover artwork label in the skin picker (Mineral Cube)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-globe": {
+    "description": "Deck cover artwork label in the skin picker (Meridian Globe)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-gondola": {
+    "description": "Deck cover artwork label in the skin picker (Lagoon Gondola)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-harbor-bridge": {
+    "description": "Deck cover artwork label in the skin picker (Harbor Bridge)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-inkstone": {
+    "description": "Deck cover artwork label in the skin picker (Sumi Inkstone)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-keys": {
+    "description": "Deck cover artwork label in the skin picker (Twilight Keys)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-knight": {
+    "description": "Deck cover artwork label in the skin picker (Sunlit Knight)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-lantern": {
+    "description": "Deck cover artwork label in the skin picker (Kyoto Lantern)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-monolith": {
+    "description": "Deck cover artwork label in the skin picker (Stone Arch)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-observatory": {
+    "description": "Deck cover artwork label in the skin picker (Twilight Observatory)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-oru": {
+    "description": "Deck cover artwork label in the skin picker (Oru in Flight)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-piano": {
+    "description": "Deck cover artwork label in the skin picker (Peachwood Piano)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-prism": {
+    "description": "Deck cover artwork label in the skin picker (Optics Prism)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-starmap": {
+    "description": "Deck cover artwork label in the skin picker (Crescent Ridge)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-switches": {
+    "description": "Deck cover artwork label in the skin picker (Toggle Array)",
+    "kind": "label"
+  },
+  "decks.skin.art.signature-terraces": {
+    "description": "Deck cover artwork label in the skin picker (Contour Terraces)",
+    "kind": "label"
+  },
   "decks.skin.art.vector-core": {
     "description": "Name of a built-in deck cover: Vector core",
     "kind": "label"
@@ -8545,6 +8633,10 @@
   },
   "decks.skin.group.mythic": {
     "description": "Short tab name for the Mythic collection of animated deck covers.",
+    "kind": "label"
+  },
+  "decks.skin.group.signature": {
+    "description": "Tab name for the Etude Signature illustrated and Manim-blended covers in the Deck skin picker",
     "kind": "label"
   },
   "decks.skin.group.studio": {

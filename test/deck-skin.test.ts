@@ -106,8 +106,8 @@ test("importPack and market check preserve deck config.skin for built-in studio 
   assert.equal(exported.decks[0]?.config?.skin, "skin:night-sky");
 });
 
-test("manim, atelier, studio, and editorial bundles ship valid card, square, and banner WebP assets", () => {
-  for (const id of [...DECK_SKINS.manim, ...DECK_SKINS.atelier, ...DECK_SKINS.studio, ...DECK_SKINS.editorial]) {
+test("signature, manim, atelier, studio, and editorial bundles ship valid card, square, and banner WebP assets", () => {
+  for (const id of [...DECK_SKINS.signature, ...DECK_SKINS.manim, ...DECK_SKINS.atelier, ...DECK_SKINS.studio, ...DECK_SKINS.editorial]) {
     for (const suffix of ["", "--square", "--banner"] as const) {
       const file = readFileSync(new URL(`../web/src/assets/deck-skins/${id}${suffix}.webp`, import.meta.url));
       assert.equal(file.toString("ascii", 0, 4), "RIFF", `${id}${suffix}`);
@@ -116,20 +116,24 @@ test("manim, atelier, studio, and editorial bundles ship valid card, square, and
   }
 });
 
-test("manim and atelier libraries have localized names across all 18 locales and manim is the default fallback", () => {
+test("signature, manim, and atelier libraries have localized names across all 18 locales and signature is the default fallback", () => {
+  assert.equal(DECK_SKINS.signature.length, 22);
   assert.equal(DECK_SKINS.manim.length, 22);
   assert.equal(DECK_SKINS.atelier.length, 19);
   const fallback = defaultEditorialSkin("Calculus");
-  assert.ok(fallback.startsWith("skin:manim-"), `expected Manim default fallback, got ${fallback}`);
+  assert.ok(fallback.startsWith("skin:signature-"), `expected Etude Signature default fallback, got ${fallback}`);
   assert.equal(supportsEtudimOverlay(null), false);
   assert.equal(supportsEtudimOverlay(fallback), false);
+  assert.equal(supportsEtudimOverlay("skin:manim-surface"), false);
   assert.equal(supportsEtudimOverlay("skin:atelier-armillary"), false);
   assert.equal(supportsEtudimOverlay("skin:editorial-sea-bridge"), true);
   assert.equal(supportsEtudimOverlay(`media:files/${"a".repeat(64)}.webp`), true);
 
   const keys = [
+    "decks.skin.group.signature",
     "decks.skin.group.manim",
     "decks.skin.group.atelier",
+    ...DECK_SKINS.signature.map((id) => `decks.skin.art.${id}`),
     ...DECK_SKINS.manim.map((id) => `decks.skin.art.${id}`),
     ...DECK_SKINS.atelier.map((id) => `decks.skin.art.${id}`),
   ];

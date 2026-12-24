@@ -4,6 +4,30 @@ const files = import.meta.env
   : {};
 
 export const DECK_SKINS = {
+  signature: [
+    "signature-observatory",
+    "signature-bust",
+    "signature-camellia",
+    "signature-knight",
+    "signature-piano",
+    "signature-citadel",
+    "signature-lantern",
+    "signature-oru",
+    "signature-circuit",
+    "signature-monolith",
+    "signature-switches",
+    "signature-globe",
+    "signature-alpine-tower",
+    "signature-canal-bridge",
+    "signature-harbor-bridge",
+    "signature-gondola",
+    "signature-inkstone",
+    "signature-glass-cube",
+    "signature-terraces",
+    "signature-starmap",
+    "signature-prism",
+    "signature-keys",
+  ] as const,
   manim: [
     "manim-surface",
     "manim-fourier-pulse",
@@ -195,6 +219,7 @@ function catalogueId(value?: string | null) {
   return value.startsWith("skin:") ? value.slice(5) : value;
 }
 
+export type SignatureSkinId = typeof DECK_SKINS.signature[number];
 export type ManimSkinId = typeof DECK_SKINS.manim[number];
 export type AtelierSkinId = typeof DECK_SKINS.atelier[number];
 export type EditorialSkinId = typeof DECK_SKINS.editorial[number];
@@ -295,6 +320,11 @@ export const EDITORIAL_ART_PROFILES: Record<EditorialSkinId, EditorialArtProfile
     haloRgb: [20, 88, 108], haloAlpha: 0.14, scrimRgb: [14, 46, 60], topLuma: 0.46, botLuma: 0.78,
   },
 };
+
+export function signatureSkinId(value?: string | null): SignatureSkinId | undefined {
+  const id = catalogueId(value);
+  return DECK_SKINS.signature.find((entry) => entry === id);
+}
 
 export function manimSkinId(value?: string | null): ManimSkinId | undefined {
   const id = catalogueId(value);
@@ -501,9 +531,9 @@ export function resolveSkinBundle(
   };
 }
 
-/** Deterministic default Manim skin fallback for decks or pinned cards without a custom cover. */
+/** Deterministic default Etude Signature skin fallback for decks or pinned cards without a custom cover. */
 export function defaultEditorialSkin(seed: string): string {
-  const list = DECK_SKINS.manim;
+  const list = DECK_SKINS.signature;
   let hash = 2166136261;
   for (let i = 0; i < seed.length; i++) {
     hash ^= seed.charCodeAt(i);

@@ -1,0 +1,1999 @@
+{
+  "etude": "course/2",
+  "id": "high-school-chemistry",
+  "name": "High School Chemistry",
+  "subtitle": "Atoms, Bonds, Reactions, and the Architecture of Matter",
+  "description": "Build chemistry from first principles — from subatomic shells and periodic trends to ionic and covalent bonding, mole stoichiometry, and the logarithmic pH scale.",
+  "subject": "Chemistry",
+  "level": "High School · AP Prep",
+  "author": "Etude",
+  "version": "1.0.0",
+  "icon": "⚗",
+  "cover": "cover.webp",
+  "accent": "#8cb89f",
+  "language": "en",
+  "tags": [
+    "chemistry",
+    "science",
+    "stem",
+    "stoichiometry",
+    "acids-bases"
+  ],
+  "estimatedMinutes": 96,
+  "units": [
+    {
+      "id": "u1-atoms",
+      "number": 1,
+      "title": "Inside the Atom & the Periodic Table",
+      "summary": "Discover how protons determine element identity, why outermost valence shells drive chemical behavior, and how Coulomb's Law generates every major periodic trend.",
+      "lessons": [
+        {
+          "id": "l1-atomic-structure",
+          "title": "Protons, Neutrons, Electrons & Shells",
+          "subtitle": "How three subatomic particles build every element in the universe",
+          "kind": "explainer",
+          "minutes": 12,
+          "objectives": [
+            "Determine proton, neutron, and electron counts from atomic number $Z$, mass number $A$, and ionic charge",
+            "Distinguish isotopes of an element from ions",
+            "Fill Bohr electron shells (2–8–8) for light elements ($Z = 1\\text{–}20$) and identify valence electrons"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "ch-l1-md-1",
+              "content": "Every substance you have ever touched — air, diamond, seawater, DNA — is built from the same three subatomic ingredients:\n\n- **Protons ($p^+$):** charge $+1$, mass $\\approx 1\\text{ u}$, packed inside the tiny central **nucleus**.\n- **Neutrons ($n^0$):** charge $0$, mass $\\approx 1\\text{ u}$, sitting alongside protons in the nucleus to stabilize it.\n- **Electrons ($e^-$):** charge $-1$, roughly $1/1836$ the mass of a proton, occupying quantized **energy shells** far outside the nucleus.\n\nThe **atomic number $Z$** counts protons and *uniquely defines the element* — every atom with $6$ protons is carbon, always. The **mass number $A$** counts total nucleons ($A = Z + N$), so atoms of the same element with different neutron counts $N$ are **isotopes** (like $^{12}_{6}\\text{C}$ and $^{14}_{6}\\text{C}$). In a neutral atom, electrons equal protons; gaining or losing electrons forms a charged **ion**.",
+              "body": "Every substance you have ever touched — air, diamond, seawater, DNA — is built from the same three subatomic ingredients:\n\n- **Protons ($p^+$):** charge $+1$, mass $\\approx 1\\text{ u}$, packed inside the tiny central **nucleus**.\n- **Neutrons ($n^0$):** charge $0$, mass $\\approx 1\\text{ u}$, sitting alongside protons in the nucleus to stabilize it.\n- **Electrons ($e^-$):** charge $-1$, roughly $1/1836$ the mass of a proton, occupying quantized **energy shells** far outside the nucleus.\n\nThe **atomic number $Z$** counts protons and *uniquely defines the element* — every atom with $6$ protons is carbon, always. The **mass number $A$** counts total nucleons ($A = Z + N$), so atoms of the same element with different neutron counts $N$ are **isotopes** (like $^{12}_{6}\\text{C}$ and $^{14}_{6}\\text{C}$). In a neutral atom, electrons equal protons; gaining or losing electrons forms a charged **ion**."
+            },
+            {
+              "type": "video",
+              "id": "ch-l1-vid-1",
+              "title": "Bohr Atom & Electron Shells",
+              "subtitle": "Stepping across Period 2 from Carbon (2, 4) to Oxygen (2, 6) to a full Neon octet (2, 8)",
+              "media": "bohr-atom-shells.mp4",
+              "poster": "bohr-atom-shells.webp",
+              "durationSec": 22.0,
+              "chapters": [
+                {
+                  "time": 0,
+                  "label": "Carbon (Z = 6)",
+                  "title": "Carbon (Z = 6)",
+                  "caption": "Carbon fills n = 1 with 2 electrons and places 4 valence electrons in n = 2 (config 2, 4), leaving 4 open slots.",
+                  "summary": "Carbon fills n = 1 with 2 electrons and places 4 valence electrons in n = 2 (config 2, 4), leaving 4 open slots."
+                },
+                {
+                  "time": 6.6,
+                  "label": "Oxygen (Z = 8)",
+                  "title": "Oxygen (Z = 8)",
+                  "caption": "Adding 2 protons and 2 valence electrons yields Oxygen (2, 6), leaving 2 open valence slots.",
+                  "summary": "Adding 2 protons and 2 valence electrons yields Oxygen (2, 6), leaving 2 open valence slots."
+                },
+                {
+                  "time": 13.6,
+                  "label": "Neon Full Octet (Z = 10)",
+                  "title": "Neon Full Octet (Z = 10)",
+                  "caption": "Filling the final 2 slots completes Neon's 2, 8 full octet for noble-gas stability.",
+                  "summary": "Filling the final 2 slots completes Neon's 2, 8 full octet for noble-gas stability."
+                }
+              ],
+              "transcript": "Watch how electrons fill energy shells across Period 2. Start with Carbon, atomic number 6: two electrons fill the innermost shell, and the remaining four sit in the outer valence shell, giving carbon its signature ability to form four bonds. Add two protons and two electrons to reach Oxygen, atomic number 8: now six valence electrons orbit the outer ring, just two short of a full eight. Add two more protons and electrons to reach Neon, atomic number 10: the outer shell locks into a complete octet of eight electrons, making neon extraordinarily stable and unreactive.",
+              "durationSeconds": 22.0,
+              "src": "bohr-atom-shells.mp4"
+            },
+            {
+              "type": "widget",
+              "id": "ch-l1-wid-1",
+              "widgetType": "atom-builder",
+              "title": "Interactive Atom Builder",
+              "caption": "Add protons, neutrons, and electrons to construct isotopes and ions and watch the Bohr shells fill live.",
+              "config": {
+                "defaultProtons": 6,
+                "defaultNeutrons": 6,
+                "defaultElectrons": 6,
+                "maxZ": 20,
+                "shellCapacities": [
+                  2,
+                  8,
+                  8,
+                  2
+                ]
+              },
+              "widget": "atom-builder"
+            },
+            {
+              "type": "callout",
+              "id": "ch-l1-co-1",
+              "variant": "insight",
+              "title": "Protons Set Identity; Valence Electrons Set Personality",
+              "content": "Chemical reactions never alter the nucleus — only the outermost **valence electrons** interact. That is why lithium ($2, 1$), sodium ($2, 8, 1$), and potassium ($2, 8, 8, 1$) all react explosively with water despite having very different masses: every one of them has a single valence electron.",
+              "body": "Chemical reactions never alter the nucleus — only the outermost **valence electrons** interact. That is why lithium ($2, 1$), sodium ($2, 8, 1$), and potassium ($2, 8, 8, 1$) all react explosively with water despite having very different masses: every one of them has a single valence electron."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l1-ex-1",
+              "title": "What Makes Two Atoms Isotopes?",
+              "prompt": "Carbon-12 ($^{12}_{6}\\text{C}$) and Carbon-14 ($^{14}_{6}\\text{C}$) are isotopes of carbon. How do their subatomic compositions differ?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Both have $6$ protons, but $^{12}\\text{C}$ has $6$ neutrons while $^{14}\\text{C}$ has $8$ neutrons",
+                  "feedback": "Correct! Isotopes share the exact same atomic number $Z$ (protons) and differ only in neutron count $N = A - Z$."
+                },
+                {
+                  "id": "b",
+                  "label": "$^{14}\\text{C}$ has $2$ more protons than $^{12}\\text{C}$",
+                  "feedback": "Adding $2$ protons would turn carbon ($Z=6$) into oxygen ($Z=8$), a completely different element."
+                },
+                {
+                  "id": "c",
+                  "label": "$^{14}\\text{C}$ has $2$ extra valence electrons and a $2-$ charge",
+                  "feedback": "Changing electrons creates an ion, not an isotope, and electrons barely affect mass number $A$."
+                },
+                {
+                  "id": "d",
+                  "label": "$^{12}\\text{C}$ has $12$ neutrons and $^{14}\\text{C}$ has $14$ neutrons",
+                  "feedback": "The superscript $A$ is protons *plus* neutrons, not neutrons alone."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Recall $A = Z + N$, where $Z = 6$ for every carbon atom."
+              ],
+              "solution": "Both isotopes have $Z = 6$ protons. Subtracting $Z$ from mass number $A$ gives $12 - 6 = 6$ neutrons in $^{12}\\text{C}$ and $14 - 6 = 8$ neutrons in $^{14}\\text{C}$."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l1-ex-2",
+              "title": "Counting Valence Electrons",
+              "prompt": "How many **valence electrons** does a neutral oxygen atom ($Z = 8$) possess?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$2$",
+                  "feedback": "$2$ is the number of *inner-shell* ($n=1$) electrons — or the number of electrons oxygen needs to gain for an octet."
+                },
+                {
+                  "id": "b",
+                  "label": "$6$",
+                  "feedback": "Correct! Oxygen's $8$ electrons fill as $(2, 6)$, placing $6$ valence electrons in the outer $n = 2$ shell."
+                },
+                {
+                  "id": "c",
+                  "label": "$8$",
+                  "feedback": "$8$ is the *total* number of electrons; only electrons in the outermost occupied shell count as valence electrons."
+                },
+                {
+                  "id": "d",
+                  "label": "$16$",
+                  "feedback": "$16$ is the mass number of $^{16}\\text{O}$ (protons plus neutrons), not its valence electron count."
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "The first shell holds at most $2$ electrons; the remaining electrons go into the second shell."
+              ],
+              "solution": "A neutral oxygen atom ($Z = 8$) has $8$ electrons. Two fill the first shell, leaving $8 - 2 = 6$ valence electrons in the second shell."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l1-ex-3",
+              "title": "Neutrons in Sodium-23",
+              "prompt": "How many neutrons are in the nucleus of a sodium-23 atom ($^{23}_{11}\\text{Na}$)?",
+              "kind": "numeric",
+              "answer": 12,
+              "tolerance": 0.01,
+              "placeholder": "Enter a whole number",
+              "hints": [
+                "The subscript $11$ is the number of protons ($Z$).",
+                "Use $N = A - Z = 23 - 11$."
+              ],
+              "solution": "For $^{23}_{11}\\text{Na}$, mass number $A = 23$ and atomic number $Z = 11$, so the number of neutrons is $N = 23 - 11 = 12$."
+            }
+          ]
+        },
+        {
+          "id": "l2-periodic-trends",
+          "title": "Periodic Trends Explained",
+          "subtitle": "How electrostatic pull and electron shielding organize the entire periodic table",
+          "kind": "lab",
+          "minutes": 11,
+          "objectives": [
+            "Explain atomic radius trends across a period and down a group using $Z_{\\text{eff}}$ and principal shells",
+            "Predict relative first ionization energy and electronegativity from periodic position",
+            "Connect Coulomb's Law to why metals lose electrons while nonmetals attract them"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "ch-l2-md-1",
+              "content": "The periodic table is not a random wall chart to memorize — it is a map of one physical tug-of-war: **Coulomb's Law** pulling negatively charged valence electrons toward the positively charged nucleus.\n\nTwo simple effects control that pull:\n\n1. **Moving left $\\to$ right across a period:** electrons enter the *same* outer shell, so shielding by inner shells barely changes, while every step adds another proton to the nucleus. The **effective nuclear charge ($Z_{\\text{eff}}$)** rises, yanking the outer shell inward. Result: **atomic radius shrinks**, while **ionization energy** (cost to remove an electron) and **electronegativity** (pull on shared bonding electrons) both **increase**.\n2. **Moving top $\\to$ bottom down a group:** each row adds a whole new electron shell farther from the nucleus, plus extra inner shells that shield the nuclear pull. Result: **atomic radius grows**, while **ionization energy** and **electronegativity** both **decrease**.",
+              "body": "The periodic table is not a random wall chart to memorize — it is a map of one physical tug-of-war: **Coulomb's Law** pulling negatively charged valence electrons toward the positively charged nucleus.\n\nTwo simple effects control that pull:\n\n1. **Moving left $\\to$ right across a period:** electrons enter the *same* outer shell, so shielding by inner shells barely changes, while every step adds another proton to the nucleus. The **effective nuclear charge ($Z_{\\text{eff}}$)** rises, yanking the outer shell inward. Result: **atomic radius shrinks**, while **ionization energy** (cost to remove an electron) and **electronegativity** (pull on shared bonding electrons) both **increase**.\n2. **Moving top $\\to$ bottom down a group:** each row adds a whole new electron shell farther from the nucleus, plus extra inner shells that shield the nuclear pull. Result: **atomic radius grows**, while **ionization energy** and **electronegativity** both **decrease**."
+            },
+            {
+              "type": "widget",
+              "id": "ch-l2-wid-1",
+              "widgetType": "periodic-trends",
+              "title": "Periodic Trends Heatmap",
+              "caption": "Toggle between Atomic Radius, First Ionization Energy, and Pauling Electronegativity across the periodic table.",
+              "config": {
+                "defaultMetric": "radius",
+                "metrics": [
+                  "radius",
+                  "ionization",
+                  "electronegativity"
+                ],
+                "highlightElements": [
+                  "Li",
+                  "Na",
+                  "K",
+                  "C",
+                  "O",
+                  "F",
+                  "Ne"
+                ]
+              },
+              "widget": "periodic-trends"
+            },
+            {
+              "type": "callout",
+              "id": "ch-l2-co-1",
+              "variant": "insight",
+              "title": "One Mechanism Explains All Three Trends",
+              "content": "Because electrostatic attraction scales as $F \\propto \\frac{Z_{\\text{eff}}}{r^2}$, **smaller atoms with higher $Z_{\\text{eff}}$ hold electrons tightly**. That single rule explains why fluorine (top-right, excluding noble gases) is the most electronegative element ($EN = 3.98$), while francium and cesium (bottom-left) give up valence electrons effortlessly.",
+              "body": "Because electrostatic attraction scales as $F \\propto \\frac{Z_{\\text{eff}}}{r^2}$, **smaller atoms with higher $Z_{\\text{eff}}$ hold electrons tightly**. That single rule explains why fluorine (top-right, excluding noble gases) is the most electronegative element ($EN = 3.98$), while francium and cesium (bottom-left) give up valence electrons effortlessly."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l2-ex-1",
+              "title": "Why Atoms Shrink Across a Period",
+              "prompt": "Moving across Period 3 from sodium ($\\text{Na}$, $Z=11$) to chlorine ($\\text{Cl}$, $Z=17$), atomic radius *decreases* even though chlorine has more protons and electrons. Why?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Added electrons enter the same $n=3$ shell while increasing nuclear charge ($Z_{\\text{eff}}$) pulls that shell closer",
+                  "feedback": "Correct! Inner-shell shielding stays nearly constant across the period, so the stronger positive nucleus contracts the $n=3$ valence shell."
+                },
+                {
+                  "id": "b",
+                  "label": "Chlorine has fewer electron shells than sodium",
+                  "feedback": "Both sodium ($2, 8, 1$) and chlorine ($2, 8, 7$) occupy exactly three electron shells."
+                },
+                {
+                  "id": "c",
+                  "label": "Protons repel electrons, pushing chlorine's shell inward",
+                  "feedback": "Opposite charges attract! Protons attract electrons inward rather than repelling them."
+                },
+                {
+                  "id": "d",
+                  "label": "Chlorine's extra neutrons increase gravity inside the atom",
+                  "feedback": "Gravitational attraction between subatomic particles is negligible (~$10^{-39}$ times weaker than electrostatic force)."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Compare the number of occupied shells in Na vs Cl, then compare the number of protons pulling on that outermost shell."
+              ],
+              "solution": "Across Period 3, every element has $3$ occupied shells (same $10$ inner core electrons), while nuclear charge climbs from $+11$ to $+17$. The rising effective nuclear charge pulls the valence shell tighter, reducing atomic radius."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l2-ex-2",
+              "title": "Comparing First Ionization Energy",
+              "prompt": "Which of the following neutral atoms requires the **most** energy to remove its first valence electron (highest first ionization energy)?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Potassium ($\\text{K}$)",
+                  "feedback": "Potassium is down in Period 4, Group 1 — its lone $4s$ electron is far from the nucleus and easily removed."
+                },
+                {
+                  "id": "b",
+                  "label": "Sodium ($\\text{Na}$)",
+                  "feedback": "Sodium's valence electron sits in $n=3$ with low $Z_{\\text{eff}}$, giving a low ionization energy."
+                },
+                {
+                  "id": "c",
+                  "label": "Lithium ($\\text{Li}$)",
+                  "feedback": "Lithium is smaller than Na and K, but its single $n=2$ electron is still held far more loosely than fluorine's."
+                },
+                {
+                  "id": "d",
+                  "label": "Fluorine ($\\text{F}$)",
+                  "feedback": "Correct! Ionization energy increases up a group and left-to-right across a period, making fluorine ($1681\\text{ kJ/mol}$) by far the highest here."
+                }
+              ],
+              "correctOptionId": "d",
+              "hints": [
+                "Ionization energy increases moving right and up the periodic table."
+              ],
+              "solution": "Fluorine sits at the top-right of this set (Period 2, Group 17), combining a small radius with a high effective nuclear charge, so removing an electron from F requires the most energy."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l2-ex-3",
+              "title": "Why Noble Gases Sit Outside Electronegativity",
+              "prompt": "Why are lighter noble gases like helium ($\\text{He}$) and neon ($\\text{Ne}$) omitted from standard Pauling electronegativity rankings?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "They have zero protons in their nuclei",
+                  "feedback": "Helium has $2$ protons and neon has $10$ protons."
+                },
+                {
+                  "id": "b",
+                  "label": "Their valence shells are already completely full, so they rarely form chemical bonds to pull electrons in",
+                  "feedback": "Correct! Electronegativity measures an atom's pull on *shared bonding electrons*, and He/Ne have closed valence shells that almost never form covalent bonds."
+                },
+                {
+                  "id": "c",
+                  "label": "They are metals that only form ionic salts",
+                  "feedback": "Noble gases are nonmetallic monatomic gases, not metals."
+                },
+                {
+                  "id": "d",
+                  "label": "They lose electrons faster than alkali metals",
+                  "feedback": "In fact, noble gases have the *highest* ionization energies in their respective periods!"
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "What does electronegativity actually measure? An atom's pull on electrons *inside a chemical bond*."
+              ],
+              "solution": "Electronegativity describes how strongly an atom attracts shared electrons in a chemical bond. Because He (duet) and Ne (octet) already possess filled valence shells, they do not normally form chemical bonds."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2-bonding",
+      "number": 2,
+      "title": "Chemical Bonding & Molecular Shape",
+      "summary": "See chemical bonds as a tug-of-war measured by $\\Delta EN$, understand why symmetry decides molecular polarity, and build neutral ionic and covalent compounds.",
+      "deckId": "chem-atoms-bonding",
+      "lessons": [
+        {
+          "id": "l3-ionic-covalent",
+          "title": "Ionic vs. Covalent Bonding",
+          "subtitle": "From equal sharing to polar tug-of-war to full electron transfer",
+          "kind": "explainer",
+          "minutes": 13,
+          "objectives": [
+            "Classify bonds as nonpolar covalent, polar covalent, or ionic using Pauling electronegativity difference $\\Delta EN$",
+            "Contrast ionic crystal lattices (like $\\text{NaCl}$) with discrete polar covalent molecules (like $\\text{H}_2\\text{O}$)",
+            "Explain how molecular geometry can cancel polar bond dipoles (as in linear $\\text{CO}_2$)"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "ch-l3-md-1",
+              "content": "Atoms bond to reach lower-energy, filled valence shells — and **electronegativity difference** $\\Delta EN = |EN_A - EN_B|$ decides how the electrons end up distributed:\n\n- **Ionic bond ($\\Delta EN \\ge 1.7$, typically metal + nonmetal):** one atom pulls so much harder that it strips valence electrons away completely. Sodium ($EN = 0.93$) transfers its lone outer electron to chlorine ($EN = 3.16$, $\\Delta EN = 2.23$), creating $\\text{Na}^+$ and $\\text{Cl}^-$ ions locked into a repeating 3D crystal lattice.\n- **Polar covalent bond ($0.4 \\le \\Delta EN < 1.7$):** two nonmetals share electrons *unequally*. In water ($\\text{H}_2\\text{O}$), oxygen ($3.44$) pulls the shared pair closer than hydrogen ($2.20$, $\\Delta EN = 1.24$), creating partial charges $\\delta^-$ on O and $\\delta^+$ on H.\n- **Nonpolar covalent bond ($\\Delta EN < 0.4$):** electrons are shared nearly equally, as in $\\text{H}_2$ ($\\Delta EN = 0$) or $\\text{C–H}$ ($\\Delta EN = 0.35$).",
+              "body": "Atoms bond to reach lower-energy, filled valence shells — and **electronegativity difference** $\\Delta EN = |EN_A - EN_B|$ decides how the electrons end up distributed:\n\n- **Ionic bond ($\\Delta EN \\ge 1.7$, typically metal + nonmetal):** one atom pulls so much harder that it strips valence electrons away completely. Sodium ($EN = 0.93$) transfers its lone outer electron to chlorine ($EN = 3.16$, $\\Delta EN = 2.23$), creating $\\text{Na}^+$ and $\\text{Cl}^-$ ions locked into a repeating 3D crystal lattice.\n- **Polar covalent bond ($0.4 \\le \\Delta EN < 1.7$):** two nonmetals share electrons *unequally*. In water ($\\text{H}_2\\text{O}$), oxygen ($3.44$) pulls the shared pair closer than hydrogen ($2.20$, $\\Delta EN = 1.24$), creating partial charges $\\delta^-$ on O and $\\delta^+$ on H.\n- **Nonpolar covalent bond ($\\Delta EN < 0.4$):** electrons are shared nearly equally, as in $\\text{H}_2$ ($\\Delta EN = 0$) or $\\text{C–H}$ ($\\Delta EN = 0.35$)."
+            },
+            {
+              "type": "video",
+              "id": "ch-l3-vid-1",
+              "title": "Ionic vs. Polar Covalent Bonds",
+              "subtitle": "Side-by-side comparison of electron transfer in $\\text{NaCl}$ and unequal sharing in $\\text{H}_2\\text{O}$",
+              "media": "ionic-vs-covalent.mp4",
+              "poster": "ionic-vs-covalent.webp",
+              "durationSec": 24.0,
+              "chapters": [
+                {
+                  "time": 0,
+                  "label": "Valence Setup (Na & Cl)",
+                  "title": "Valence Setup (Na & Cl)",
+                  "caption": "Sodium holds 1 valence electron while Chlorine holds 7, leaving 1 open valence slot.",
+                  "summary": "Sodium holds 1 valence electron while Chlorine holds 7, leaving 1 open valence slot."
+                },
+                {
+                  "time": 4.0,
+                  "label": "Ionic Transfer (NaCl)",
+                  "title": "Ionic Transfer (NaCl)",
+                  "caption": "Sodium transfers its electron to Chlorine (ΔEN = 2.23), forming Na⁺ and Cl⁻ ions drawn together electrostatically.",
+                  "summary": "Sodium transfers its electron to Chlorine (ΔEN = 2.23), forming Na⁺ and Cl⁻ ions drawn together electrostatically."
+                },
+                {
+                  "time": 11.0,
+                  "label": "Covalent Setup (O & 2H)",
+                  "title": "Covalent Setup (O & 2H)",
+                  "caption": "Oxygen with 6 valence electrons approaches two Hydrogen atoms with 1 valence electron each.",
+                  "summary": "Oxygen with 6 valence electrons approaches two Hydrogen atoms with 1 valence electron each."
+                },
+                {
+                  "time": 15.0,
+                  "label": "Polar Sharing (H₂O)",
+                  "title": "Polar Sharing (H₂O)",
+                  "caption": "Shared pairs pull closer to Oxygen (ΔEN = 1.24), creating partial charges δ⁻ on O and δ⁺ on H.",
+                  "summary": "Shared pairs pull closer to Oxygen (ΔEN = 1.24), creating partial charges δ⁻ on O and δ⁺ on H."
+                }
+              ],
+              "transcript": "Compare two iconic compounds side by side. On the left, sodium meets chlorine. With an electronegativity difference of 2.23, chlorine doesn't share — it pulls sodium's lone valence electron completely across, leaving a positive sodium cation and a negative chloride anion held together by electrostatic attraction. On the right, oxygen bonds with two hydrogens. The electronegativity difference is 1.24: strong enough to tilt the shared electron cloud toward oxygen, giving oxygen a partial negative charge and each hydrogen a partial positive charge, yet still a shared covalent bond inside a bent water molecule.",
+              "durationSeconds": 24.0,
+              "src": "ionic-vs-covalent.mp4"
+            },
+            {
+              "type": "widget",
+              "id": "ch-l3-wid-1",
+              "widgetType": "bond-polarity",
+              "title": "Bond Polarity & $\\Delta EN$ Explorer",
+              "caption": "Pick any pair of elements to inspect the Pauling $\\Delta EN$, electron-cloud shift, and bond classification.",
+              "config": {
+                "defaultPair": [
+                  "H",
+                  "O"
+                ],
+                "pauling": {
+                  "H": 2.2,
+                  "C": 2.55,
+                  "N": 3.04,
+                  "O": 3.44,
+                  "F": 3.98,
+                  "Na": 0.93,
+                  "Mg": 1.31,
+                  "Cl": 3.16
+                },
+                "thresholds": {
+                  "polar": 0.4,
+                  "ionic": 1.7
+                }
+              },
+              "widget": "bond-polarity"
+            },
+            {
+              "type": "callout",
+              "id": "ch-l3-co-1",
+              "variant": "formula",
+              "title": "Bond Classification & Molecular Polarity",
+              "content": "$$\\Delta EN = |EN_A - EN_B|$$\n- $\\Delta EN < 0.4$: **Nonpolar covalent**\n- $0.4 \\le \\Delta EN < 1.7$: **Polar covalent** (partial charges $\\delta^+, \\delta^-$)\n- $\\Delta EN \\ge 1.7$: **Ionic** (full ions, crystal lattice)\n\n**Molecular shape matters:** a molecule with polar bonds is still **nonpolar overall** if symmetry makes the bond dipoles cancel (e.g., linear $\\text{O}=\\text{C}=\\text{O}$), whereas bent $\\text{H}_2\\text{O}$ ($104.5^\\circ$) has a strong net dipole.",
+              "body": "$$\\Delta EN = |EN_A - EN_B|$$\n- $\\Delta EN < 0.4$: **Nonpolar covalent**\n- $0.4 \\le \\Delta EN < 1.7$: **Polar covalent** (partial charges $\\delta^+, \\delta^-$)\n- $\\Delta EN \\ge 1.7$: **Ionic** (full ions, crystal lattice)\n\n**Molecular shape matters:** a molecule with polar bonds is still **nonpolar overall** if symmetry makes the bond dipoles cancel (e.g., linear $\\text{O}=\\text{C}=\\text{O}$), whereas bent $\\text{H}_2\\text{O}$ ($104.5^\\circ$) has a strong net dipole."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l3-ex-1",
+              "title": "Conductivity of Ionic Compounds",
+              "prompt": "Solid table salt ($\\text{NaCl}$) does **not** conduct electricity, yet saltwater and molten $\\text{NaCl}$ conduct electricity readily. Why?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "In the solid crystal, $\\text{Na}^+$ and $\\text{Cl}^-$ ions are locked in place; melting or dissolving frees them to move and carry charge",
+                  "feedback": "Correct! Electrical conduction requires *mobile* charge carriers. Ions exist in solid NaCl, but they cannot flow until freed from the rigid lattice."
+                },
+                {
+                  "id": "b",
+                  "label": "Solid $\\text{NaCl}$ is covalently bonded and only turns ionic when dissolved in water",
+                  "feedback": "Solid NaCl is already composed of $\\text{Na}^+$ and $\\text{Cl}^-$ ions — water separates existing ions rather than creating them."
+                },
+                {
+                  "id": "c",
+                  "label": "Water molecules donate free metallic electrons to solid salt",
+                  "feedback": "Pure water is a poor conductor and does not supply metallic electrons; mobile hydrated ions carry the current."
+                },
+                {
+                  "id": "d",
+                  "label": "Chloride ions lose their electric charge when frozen into a crystal",
+                  "feedback": "Ions keep their full $+1$ and $-1$ charges in the solid — it is their electrostatic attraction that holds the crystal together."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "What two things are required for electric current to flow? Charged particles *and* freedom to move."
+              ],
+              "solution": "An ionic solid contains charged ions ($\\text{Na}^+$ and $\\text{Cl}^-$), but they are immobilized in a crystal lattice. Dissolving in water or melting breaks the lattice so the ions can migrate toward electrodes."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l3-ex-2",
+              "title": "Polar Bonds Inside a Nonpolar Molecule",
+              "prompt": "Each $\\text{C}=\\text{O}$ bond in carbon dioxide ($\\text{CO}_2$) is polar ($\\Delta EN = 0.89$). Why is the $\\text{CO}_2$ molecule **nonpolar** overall?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Double bonds can never be polar",
+                  "feedback": "Bond order does not eliminate electronegativity difference; $\\text{C}=\\text{O}$ is genuinely polar."
+                },
+                {
+                  "id": "b",
+                  "label": "$\\text{CO}_2$ has a linear $180^\\circ$ geometry ($\\text{O}=\\text{C}=\\text{O}$), so the two equal bond dipoles point in opposite directions and cancel",
+                  "feedback": "Correct! Like two identical teams pulling a rope in exact opposite directions, the equal and opposite dipole vectors sum to zero."
+                },
+                {
+                  "id": "c",
+                  "label": "Carbon and oxygen have identical electronegativities",
+                  "feedback": "$EN(\\text{O}) = 3.44$ is substantially larger than $EN(\\text{C}) = 2.55$."
+                },
+                {
+                  "id": "d",
+                  "label": "$\\text{CO}_2$ is an ionic compound at room temperature",
+                  "feedback": "$\\text{CO}_2$ is a covalent molecular gas, not an ionic solid."
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "Think of bond dipoles as vectors (arrows). What happens when two equal arrows point $180^\\circ$ apart?"
+              ],
+              "solution": "Because $\\text{CO}_2$ is linear ($180^\\circ$) with identical $\\text{C}=\\text{O}$ bonds on opposite sides of carbon, the two bond dipole vectors are equal in magnitude and opposite in direction, yielding a net molecular dipole of zero."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l3-ex-3",
+              "title": "Calculate Pauling $\\Delta EN$",
+              "prompt": "Using Pauling electronegativities $EN(\\text{H}) = 2.20$ and $EN(\\text{O}) = 3.44$, calculate the electronegativity difference $\\Delta EN$ for an $\\text{O–H}$ bond in water.",
+              "kind": "numeric",
+              "answer": 1.24,
+              "tolerance": 0.01,
+              "placeholder": "e.g. 1.24",
+              "hints": [
+                "Compute $\\Delta EN = |EN(\\text{O}) - EN(\\text{H})| = 3.44 - 2.20$."
+              ],
+              "solution": "$$\\Delta EN = |3.44 - 2.20| = 1.24,$$ placing $\\text{O–H}$ firmly in the polar covalent regime ($0.4 \\le 1.24 < 1.7$)."
+            }
+          ]
+        },
+        {
+          "id": "l4-compound-forge",
+          "title": "Naming & Building Compounds",
+          "subtitle": "Zero-sum ionic charge balance, polyatomic ions, and systematic naming",
+          "kind": "game",
+          "minutes": 12,
+          "objectives": [
+            "Write neutral ionic formulas from monatomic and polyatomic ion charges using crisscross and reduction",
+            "Name transition-metal ionic compounds using Roman numerals to specify cation oxidation state",
+            "Distinguish ionic nomenclature from covalent Greek-prefix nomenclature"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "ch-l4-md-1",
+              "content": "Every stable ionic compound obeys one ironclad rule: **total positive charge + total negative charge = 0**.\n\nTo write a formula cleanly, take the numerical magnitudes of the cation and anion charges, **crisscross** them into subscripts, and **reduce to lowest whole-number ratio**. Whenever you need more than one unit of a **polyatomic ion** (a tightly bound covalent cluster carrying an overall charge, like nitrate $\\text{NO}_3^-$, sulfate $\\text{SO}_4^{2-}$, carbonate $\\text{CO}_3^{2-}$, hydroxide $\\text{OH}^-$, or ammonium $\\text{NH}_4^+$), wrap it in parentheses before adding the subscript.\n\nFor naming:\n- **Ionic compounds** never use Greek prefixes (`di-`, `tri-`). Instead, transition metals that form multiple cations (like $\\text{Fe}^{2+}$ and $\\text{Fe}^{3+}$) use **Roman numerals** in parentheses to state the metal's charge.\n- **Binary covalent compounds** (two nonmetals, like $\\text{CO}_2$ = *carbon dioxide*, $\\text{N}_2\\text{O}_4$ = *dinitrogen tetroxide*) *do* use Greek prefixes because nonmetals can combine in multiple ratios.",
+              "body": "Every stable ionic compound obeys one ironclad rule: **total positive charge + total negative charge = 0**.\n\nTo write a formula cleanly, take the numerical magnitudes of the cation and anion charges, **crisscross** them into subscripts, and **reduce to lowest whole-number ratio**. Whenever you need more than one unit of a **polyatomic ion** (a tightly bound covalent cluster carrying an overall charge, like nitrate $\\text{NO}_3^-$, sulfate $\\text{SO}_4^{2-}$, carbonate $\\text{CO}_3^{2-}$, hydroxide $\\text{OH}^-$, or ammonium $\\text{NH}_4^+$), wrap it in parentheses before adding the subscript.\n\nFor naming:\n- **Ionic compounds** never use Greek prefixes (`di-`, `tri-`). Instead, transition metals that form multiple cations (like $\\text{Fe}^{2+}$ and $\\text{Fe}^{3+}$) use **Roman numerals** in parentheses to state the metal's charge.\n- **Binary covalent compounds** (two nonmetals, like $\\text{CO}_2$ = *carbon dioxide*, $\\text{N}_2\\text{O}_4$ = *dinitrogen tetroxide*) *do* use Greek prefixes because nonmetals can combine in multiple ratios."
+            },
+            {
+              "type": "callout",
+              "id": "ch-l4-co-1",
+              "variant": "example",
+              "title": "Crisscross & Reduce: $\\text{Al}_2\\text{O}_3$ vs. $\\text{MgO}$",
+              "content": "- **Aluminum oxide** ($\\text{Al}^{3+}$ and $\\text{O}^{2-}$): crisscross gives $\\text{Al}_2\\text{O}_3$. Check charge: $2(+3) + 3(-2) = 0$. Already in lowest terms!\n- **Magnesium oxide** ($\\text{Mg}^{2+}$ and $\\text{O}^{2-}$): crisscross gives $\\text{Mg}_2\\text{O}_2$, which **reduces** by dividing by $2$ to $\\text{MgO}$. Check charge: $(+2) + (-2) = 0$.",
+              "body": "- **Aluminum oxide** ($\\text{Al}^{3+}$ and $\\text{O}^{2-}$): crisscross gives $\\text{Al}_2\\text{O}_3$. Check charge: $2(+3) + 3(-2) = 0$. Already in lowest terms!\n- **Magnesium oxide** ($\\text{Mg}^{2+}$ and $\\text{O}^{2-}$): crisscross gives $\\text{Mg}_2\\text{O}_2$, which **reduces** by dividing by $2$ to $\\text{MgO}$. Check charge: $(+2) + (-2) = 0$."
+            },
+            {
+              "type": "game",
+              "id": "ch-l4-game-1",
+              "gameType": "compound-forge",
+              "title": "Compound Forge",
+              "subtitle": "Combine cations and anions in the right stoichiometry to forge neutral ionic crystals.",
+              "config": {
+                "rounds": 6,
+                "targets": [
+                  {
+                    "name": "Sodium chloride",
+                    "cation": "Na+",
+                    "anion": "Cl-",
+                    "formula": "NaCl",
+                    "ratio": [
+                      1,
+                      1
+                    ]
+                  },
+                  {
+                    "name": "Magnesium chloride",
+                    "cation": "Mg2+",
+                    "anion": "Cl-",
+                    "formula": "MgCl2",
+                    "ratio": [
+                      1,
+                      2
+                    ]
+                  },
+                  {
+                    "name": "Aluminum oxide",
+                    "cation": "Al3+",
+                    "anion": "O2-",
+                    "formula": "Al2O3",
+                    "ratio": [
+                      2,
+                      3
+                    ]
+                  },
+                  {
+                    "name": "Calcium nitrate",
+                    "cation": "Ca2+",
+                    "anion": "NO3-",
+                    "formula": "Ca(NO3)2",
+                    "ratio": [
+                      1,
+                      2
+                    ]
+                  },
+                  {
+                    "name": "Ammonium sulfate",
+                    "cation": "NH4+",
+                    "anion": "SO42-",
+                    "formula": "(NH4)2SO4",
+                    "ratio": [
+                      2,
+                      1
+                    ]
+                  },
+                  {
+                    "name": "Iron(III) oxide",
+                    "cation": "Fe3+",
+                    "anion": "O2-",
+                    "formula": "Fe2O3",
+                    "ratio": [
+                      2,
+                      3
+                    ]
+                  }
+                ]
+              },
+              "game": "compound-forge"
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l4-ex-1",
+              "title": "Polyatomic Charge Balance",
+              "prompt": "What is the correct chemical formula for **calcium nitrate**, formed from $\\text{Ca}^{2+}$ and $\\text{NO}_3^-$?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$\\text{CaNO}_3$",
+                  "feedback": "Total charge would be $(+2) + (-1) = +1 \\neq 0$."
+                },
+                {
+                  "id": "b",
+                  "label": "$\\text{Ca(NO}_3)_2$",
+                  "feedback": "Correct! Two nitrate ions ($2 \\times (-1) = -2$) balance one $\\text{Ca}^{2+}$ ion, and parentheses keep the $\\text{NO}_3$ unit intact."
+                },
+                {
+                  "id": "c",
+                  "label": "$\\text{Ca}_2\\text{NO}_3$",
+                  "feedback": "That gives $2(+2) + (-1) = +3$; the subscripts were swapped."
+                },
+                {
+                  "id": "d",
+                  "label": "$\\text{CaNO}_6$",
+                  "feedback": "Never distribute the subscript into the polyatomic formula — that would imply one nitrogen and six oxygens instead of two nitrate ions."
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "How many $-1$ nitrate ions cancel one $+2$ calcium ion?",
+                "Wrap a polyatomic ion in parentheses whenever its multiplier is $2$ or greater."
+              ],
+              "solution": "One $\\text{Ca}^{2+}$ ($+2$) requires two $\\text{NO}_3^-$ ($2 \\times -1 = -2$) for electrical neutrality, written $\\text{Ca(NO}_3)_2$."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l4-ex-2",
+              "title": "Naming a Transition-Metal Oxide",
+              "prompt": "What is the systematic IUPAC name for $\\text{Fe}_2\\text{O}_3$ (rust)?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Iron(II) oxide",
+                  "feedback": "Iron(II) oxide is $\\text{FeO}$ ($+2$ and $-2$). In $\\text{Fe}_2\\text{O}_3$, check the charge needed on each Fe to balance three $\\text{O}^{2-}$."
+                },
+                {
+                  "id": "b",
+                  "label": "Iron(III) oxide",
+                  "feedback": "Correct! Three $\\text{O}^{2-}$ ions give total charge $-6$, so the two iron ions must each be $+3$, making it iron(III) oxide."
+                },
+                {
+                  "id": "c",
+                  "label": "Diiron trioxide",
+                  "feedback": "Greek prefixes like `di-` and `tri-` are used for binary covalent compounds, not ionic metal oxides."
+                },
+                {
+                  "id": "d",
+                  "label": "Iron oxide",
+                  "feedback": "Because iron forms multiple stable cations ($\\text{Fe}^{2+}$ and $\\text{Fe}^{3+}$), the Roman numeral is mandatory to prevent ambiguity."
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "Oxide is always $\\text{O}^{2-}$. Solve $2q + 3(-2) = 0$ for the charge $q$ on each iron ion."
+              ],
+              "solution": "Three oxide ions contribute $3(-2) = -6$. For neutrality, two iron ions must contribute $+6$, so each iron ion is $\\text{Fe}^{3+}$: **iron(III) oxide**."
+            },
+            {
+              "type": "deck",
+              "id": "ch-l4-deck-1",
+              "deckId": "chem-atoms-bonding",
+              "title": "Atoms & Bonding Quiz Deck",
+              "description": "Reinforce atomic structure, periodic trends, bond polarity, and chemical naming with 16 spaced-repetition flashcards."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u3-stoichiometry",
+      "number": 3,
+      "title": "Chemical Reactions & Stoichiometry",
+      "summary": "Conserve every atom across chemical equations, convert effortlessly between grams and moles via Avogadro's constant, and identify limiting reactants.",
+      "lessons": [
+        {
+          "id": "l5-balancing-equations",
+          "title": "Conservation of Mass & Balancing",
+          "subtitle": "Every atom on the left must reappear on the right — using coefficients only",
+          "kind": "explainer",
+          "minutes": 12,
+          "objectives": [
+            "Apply the Law of Conservation of Mass to verify atom counts on both sides of a reaction",
+            "Balance chemical equations into lowest whole-number stoichiometric coefficients",
+            "Explain why subscripts define molecular identity and can never be modified during balancing"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "ch-l5-md-1",
+              "content": "When wood burns or iron rusts, nothing vanishes into thin air — as Antoine Lavoisier proved in the 1780s, chemical reactions **only rearrange existing atoms into new bonds**. Every single atom entering a reaction must exit on the product side.\n\nA balanced chemical equation is simply an atom ledger in lowest whole-number ratios. For a reliable strategy:\n1. Start with elements that appear in only one compound on each side (often metals or carbon).\n2. Balance hydrogen next.\n3. Save pure uncombined elements like $\\text{O}_2$ or $\\text{H}_2$ for **last** — adjusting their coefficient won't disturb any other element!",
+              "body": "When wood burns or iron rusts, nothing vanishes into thin air — as Antoine Lavoisier proved in the 1780s, chemical reactions **only rearrange existing atoms into new bonds**. Every single atom entering a reaction must exit on the product side.\n\nA balanced chemical equation is simply an atom ledger in lowest whole-number ratios. For a reliable strategy:\n1. Start with elements that appear in only one compound on each side (often metals or carbon).\n2. Balance hydrogen next.\n3. Save pure uncombined elements like $\\text{O}_2$ or $\\text{H}_2$ for **last** — adjusting their coefficient won't disturb any other element!"
+            },
+            {
+              "type": "video",
+              "id": "ch-l5-vid-1",
+              "title": "Balancing Equations & Conservation of Mass",
+              "subtitle": "Visualizing atom conservation as molecules reassemble without creating or destroying a single atom",
+              "media": "balancing-stoichiometry.mp4",
+              "poster": "balancing-stoichiometry.webp",
+              "durationSec": 24.0,
+              "chapters": [
+                {
+                  "time": 0,
+                  "label": "Unbalanced Combustion",
+                  "title": "Unbalanced Combustion",
+                  "caption": "CH₄ + O₂ → CO₂ + H₂O starts with Carbon balanced (1 = 1), while Hydrogen (4 ≠ 2) and Oxygen (2 ≠ 3) are imbalanced.",
+                  "summary": "CH₄ + O₂ → CO₂ + H₂O starts with Carbon balanced (1 = 1), while Hydrogen (4 ≠ 2) and Oxygen (2 ≠ 3) are imbalanced."
+                },
+                {
+                  "time": 6.5,
+                  "label": "Balance Hydrogen (+H₂O)",
+                  "title": "Balance Hydrogen (+H₂O)",
+                  "caption": "Adding a second H₂O molecule balances Hydrogen (4 = 4) and raises product Oxygen to 4.",
+                  "summary": "Adding a second H₂O molecule balances Hydrogen (4 = 4) and raises product Oxygen to 4."
+                },
+                {
+                  "time": 12.8,
+                  "label": "Balance Oxygen (+O₂)",
+                  "title": "Balance Oxygen (+O₂)",
+                  "caption": "Adding a second O₂ molecule balances Oxygen (4 = 4) across reactants and products.",
+                  "summary": "Adding a second O₂ molecule balances Oxygen (4 = 4) across reactants and products."
+                },
+                {
+                  "time": 17.7,
+                  "label": "Mass Conserved",
+                  "title": "Mass Conserved",
+                  "caption": "CH₄ + 2O₂ → CO₂ + 2H₂O conserves every Carbon, Hydrogen, and Oxygen atom.",
+                  "summary": "CH₄ + 2O₂ → CO₂ + 2H₂O conserves every Carbon, Hydrogen, and Oxygen atom."
+                }
+              ],
+              "transcript": "Look at hydrogen gas reacting with oxygen gas to make water. One H2 molecule and one O2 molecule contain two hydrogens and two oxygens, yet a single H2O molecule uses only one oxygen—leaving a stray oxygen atom unaccounted for. We cannot change H2O into H2O2, because that is hydrogen peroxide, a totally different chemical. Instead, we scale whole molecules: placing a 2 in front of H2O uses both oxygens, and placing a 2 in front of H2 supplies the four hydrogens needed. Now both sides hold exactly four hydrogens and two oxygens—mass is conserved.",
+              "durationSeconds": 24.0,
+              "src": "balancing-stoichiometry.mp4"
+            },
+            {
+              "type": "callout",
+              "id": "ch-l5-co-1",
+              "variant": "warning",
+              "title": "Never Edit Subscripts to Balance an Equation!",
+              "content": "Changing a **coefficient** ($2\\text{H}_2\\text{O}$) simply changes *how many* water molecules you have. Changing a **subscript** ($\\text{H}_2\\text{O} \\to \\text{H}_2\\text{O}_2$) changes the substance itself — turning harmless drinking water into corrosive hydrogen peroxide!",
+              "body": "Changing a **coefficient** ($2\\text{H}_2\\text{O}$) simply changes *how many* water molecules you have. Changing a **subscript** ($\\text{H}_2\\text{O} \\to \\text{H}_2\\text{O}_2$) changes the substance itself — turning harmless drinking water into corrosive hydrogen peroxide!"
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l5-ex-1",
+              "title": "Balancing Ammonia Synthesis",
+              "prompt": "Which balanced chemical equation correctly represents the Haber synthesis of ammonia ($\\text{NH}_3$) from nitrogen gas ($\\text{N}_2$) and hydrogen gas ($\\text{H}_2$)?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$\\text{N}_2 + \\text{H}_2 \\longrightarrow \\text{NH}_3$",
+                  "feedback": "Unbalanced: left has $2\\text{ N}, 2\\text{ H}$; right has $1\\text{ N}, 3\\text{ H}$."
+                },
+                {
+                  "id": "b",
+                  "label": "$\\text{N}_2 + 3\\text{H}_2 \\longrightarrow 2\\text{NH}_3$",
+                  "feedback": "Correct! Both sides have exactly $2$ nitrogen atoms and $6$ hydrogen atoms, in lowest whole-number coefficients."
+                },
+                {
+                  "id": "c",
+                  "label": "$2\\text{N}_2 + 3\\text{H}_2 \\longrightarrow 2\\text{NH}_3$",
+                  "feedback": "Check nitrogen: $2\\text{N}_2$ gives $4\\text{ N}$ on the left, but $2\\text{NH}_3$ has only $2\\text{ N}$ on the right."
+                },
+                {
+                  "id": "d",
+                  "label": "$\\text{N}_2 + \\text{H}_6 \\longrightarrow 2\\text{NH}_3$",
+                  "feedback": "You altered the subscript of hydrogen gas! Hydrogen gas exists as diatomic $\\text{H}_2$, not $\\text{H}_6$."
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "Start by putting a $2$ in front of $\\text{NH}_3$ to match the $2$ nitrogens in $\\text{N}_2$.",
+                "Now count how many hydrogen atoms are in $2\\text{NH}_3$."
+              ],
+              "solution": "Start with $\\text{N}_2 + \\text{H}_2 \\to 2\\text{NH}_3$ ($2\\text{ N}$ balanced). The right side now has $2 \\times 3 = 6$ hydrogens, requiring $3\\text{H}_2$: $\\text{N}_2 + 3\\text{H}_2 \\longrightarrow 2\\text{NH}_3$."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l5-ex-2",
+              "title": "Lowest Whole-Number Convention",
+              "prompt": "Both $2\\text{H}_2 + \\text{O}_2 \\to 2\\text{H}_2\\text{O}$ and $4\\text{H}_2 + 2\\text{O}_2 \\to 4\\text{H}_2\\text{O}$ conserve every atom. Why is the first equation standard?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Standard balanced equations use the smallest whole-number coefficients whose greatest common divisor is $1$",
+                  "feedback": "Correct! Dividing $(4, 2, 4)$ by $2$ reduces it to the canonical simplest ratio $(2, 1, 2)$."
+                },
+                {
+                  "id": "b",
+                  "label": "The second equation creates extra oxygen atoms",
+                  "feedback": "Actually both sides of the second equation have $4$ oxygen atoms — it is balanced, just not reduced."
+                },
+                {
+                  "id": "c",
+                  "label": "Chemical coefficients can never exceed $3$",
+                  "feedback": "Many valid balanced equations have larger coefficients (for example, $2\\text{C}_8\\text{H}_{18} + 25\\text{O}_2 \\to 16\\text{CO}_2 + 18\\text{H}_2\\text{O}$)."
+                },
+                {
+                  "id": "d",
+                  "label": "Water molecules can only form two at a time in nature",
+                  "feedback": "Real reactions involve trillions of molecules at once; the equation expresses the simplest stoichiometric *ratio*."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Notice every coefficient in $(4, 2, 4)$ is divisible by $2$."
+              ],
+              "solution": "By universal IUPAC convention, a balanced chemical equation is written with the smallest set of positive whole-number coefficients (here dividing $4, 2, 4$ by $2$ gives $2, 1, 2$)."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l5-ex-3",
+              "title": "Propane Combustion Coefficient",
+              "prompt": "In the balanced complete combustion of propane:\n$$\\text{C}_3\\text{H}_8 + a\\,\\text{O}_2 \\longrightarrow 3\\,\\text{CO}_2 + 4\\,\\text{H}_2\\text{O}$$\nwhat is the exact whole-number coefficient $a$ of $\\text{O}_2$?",
+              "kind": "numeric",
+              "answer": 5,
+              "tolerance": 0.01,
+              "placeholder": "Enter a whole number",
+              "hints": [
+                "Count total oxygen atoms on the product side: $3\\text{CO}_2$ contributes $3 \\times 2 = 6$, and $4\\text{H}_2\\text{O}$ contributes $4 \\times 1 = 4$.",
+                "Each $\\text{O}_2$ molecule supplies $2$ oxygen atoms, so $2a = 10$."
+              ],
+              "solution": "Carbon ($3$) and hydrogen ($8$) are already balanced. On the right side there are $3(2) + 4(1) = 10$ oxygen atoms, so we need $a = 10 / 2 = 5$ molecules of $\\text{O}_2$."
+            }
+          ]
+        },
+        {
+          "id": "l6-moles-lab",
+          "title": "The Mole & Reaction Balancing Lab",
+          "subtitle": "Avogadro's bridge from microscopic atoms to laboratory grams",
+          "kind": "game",
+          "minutes": 14,
+          "objectives": [
+            "Calculate molar mass $M$ (in $\\text{g/mol}$) from IUPAC standard atomic weights",
+            "Convert between grams, moles, and particles using $n = m / M$ and $N_A = 6.022 \\times 10^{23}\\text{ mol}^{-1}$",
+            "Use stoichiometric mole ratios to find product yields and identify the limiting reactant"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "ch-l6-md-1",
+              "content": "Balanced equations count **individual particles**, yet lab scales measure **grams**. Because a single water molecule weighs about $3 \\times 10^{-23}\\text{ g}$, chemists count atoms in bundles called **moles** — just as bakers count eggs by the dozen.\n\nOne **mole** is defined as exactly $6.02214076 \\times 10^{23}$ entities (**Avogadro's constant**, usually rounded to $6.022 \\times 10^{23}\\text{ mol}^{-1}$). That huge number was engineered for one magical convenience: **an element's atomic weight in $\\text{u}$ equals the mass of one mole of its atoms in grams**. So one mole of carbon atoms weighs $12.011\\text{ g}$, and one mole of $\\text{H}_2\\text{O}$ weighs $2(1.008) + 15.999 = 18.015\\text{ g}$.\n\nWhen two reactants are mixed in non-stoichiometric amounts, whichever reactant runs out first is the **limiting reactant** — it caps the maximum product that can form, leaving the other reactant in **excess**.",
+              "body": "Balanced equations count **individual particles**, yet lab scales measure **grams**. Because a single water molecule weighs about $3 \\times 10^{-23}\\text{ g}$, chemists count atoms in bundles called **moles** — just as bakers count eggs by the dozen.\n\nOne **mole** is defined as exactly $6.02214076 \\times 10^{23}$ entities (**Avogadro's constant**, usually rounded to $6.022 \\times 10^{23}\\text{ mol}^{-1}$). That huge number was engineered for one magical convenience: **an element's atomic weight in $\\text{u}$ equals the mass of one mole of its atoms in grams**. So one mole of carbon atoms weighs $12.011\\text{ g}$, and one mole of $\\text{H}_2\\text{O}$ weighs $2(1.008) + 15.999 = 18.015\\text{ g}$.\n\nWhen two reactants are mixed in non-stoichiometric amounts, whichever reactant runs out first is the **limiting reactant** — it caps the maximum product that can form, leaving the other reactant in **excess**."
+            },
+            {
+              "type": "callout",
+              "id": "ch-l6-co-1",
+              "variant": "formula",
+              "title": "The Stoichiometry Bridge",
+              "content": "$$n = \\frac{m}{M} \\qquad \\text{and} \\qquad N = n \\cdot N_A \\quad (N_A = 6.022 \\times 10^{23}\\text{ mol}^{-1})$$\n\n**Mass-to-Mass Roadmap:**\n$$\\text{grams } A \\xrightarrow{\\div M_A} \\text{moles } A \\xrightarrow{\\times \\text{mole ratio } (B/A)} \\text{moles } B \\xrightarrow{\\times M_B} \\text{grams } B$$",
+              "body": "$$n = \\frac{m}{M} \\qquad \\text{and} \\qquad N = n \\cdot N_A \\quad (N_A = 6.022 \\times 10^{23}\\text{ mol}^{-1})$$\n\n**Mass-to-Mass Roadmap:**\n$$\\text{grams } A \\xrightarrow{\\div M_A} \\text{moles } A \\xrightarrow{\\times \\text{mole ratio } (B/A)} \\text{moles } B \\xrightarrow{\\times M_B} \\text{grams } B$$"
+            },
+            {
+              "type": "game",
+              "id": "ch-l6-game-1",
+              "gameType": "equation-balancer",
+              "title": "Equation Balancer Lab",
+              "subtitle": "Dial whole-number coefficients and watch the live atom-balance scales lock into equilibrium.",
+              "config": {
+                "rounds": 5,
+                "equations": [
+                  {
+                    "reactants": [
+                      "H2",
+                      "O2"
+                    ],
+                    "products": [
+                      "H2O"
+                    ],
+                    "solution": [
+                      2,
+                      1,
+                      2
+                    ]
+                  },
+                  {
+                    "reactants": [
+                      "N2",
+                      "H2"
+                    ],
+                    "products": [
+                      "NH3"
+                    ],
+                    "solution": [
+                      1,
+                      3,
+                      2
+                    ]
+                  },
+                  {
+                    "reactants": [
+                      "Fe",
+                      "O2"
+                    ],
+                    "products": [
+                      "Fe2O3"
+                    ],
+                    "solution": [
+                      4,
+                      3,
+                      2
+                    ]
+                  },
+                  {
+                    "reactants": [
+                      "C3H8",
+                      "O2"
+                    ],
+                    "products": [
+                      "CO2",
+                      "H2O"
+                    ],
+                    "solution": [
+                      1,
+                      5,
+                      3,
+                      4
+                    ]
+                  },
+                  {
+                    "reactants": [
+                      "Al",
+                      "HCl"
+                    ],
+                    "products": [
+                      "AlCl3",
+                      "H2"
+                    ],
+                    "solution": [
+                      2,
+                      6,
+                      2,
+                      3
+                    ]
+                  }
+                ]
+              },
+              "game": "equation-balancer"
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l6-ex-1",
+              "title": "Spotting the Limiting Reactant",
+              "prompt": "Consider the balanced reaction $2\\text{H}_2 + \\text{O}_2 \\longrightarrow 2\\text{H}_2\\text{O}$. If you react $3.0\\text{ mol }\\text{H}_2$ with $2.0\\text{ mol }\\text{O}_2$, which reactant is limiting and how many moles of $\\text{H}_2\\text{O}$ form?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$\\text{H}_2$ is limiting; $3.0\\text{ mol }\\text{H}_2\\text{O}$ forms (with $0.5\\text{ mol }\\text{O}_2$ left over)",
+                  "feedback": "Correct! $3.0\\text{ mol }\\text{H}_2$ needs only $1.5\\text{ mol }\\text{O}_2$, so $\\text{H}_2$ runs out first and yields $3.0\\text{ mol }\\text{H}_2\\text{O}$."
+                },
+                {
+                  "id": "b",
+                  "label": "$\\text{O}_2$ is limiting; $4.0\\text{ mol }\\text{H}_2\\text{O}$ forms",
+                  "feedback": "Don't just pick the smaller starting mole number! $2.0\\text{ mol }\\text{O}_2$ would require $4.0\\text{ mol }\\text{H}_2$, and you only have $3.0\\text{ mol }\\text{H}_2$."
+                },
+                {
+                  "id": "c",
+                  "label": "$\\text{O}_2$ is limiting; $2.0\\text{ mol }\\text{H}_2\\text{O}$ forms",
+                  "feedback": "Check the mole ratio: $1\\text{ mol }\\text{O}_2$ makes $2\\text{ mol }\\text{H}_2\\text{O}$, and $\\text{H}_2$ runs out before $\\text{O}_2$ does."
+                },
+                {
+                  "id": "d",
+                  "label": "Neither is limiting; $5.0\\text{ mol }\\text{H}_2\\text{O}$ forms",
+                  "feedback": "Moles of product are not the sum of reactant moles — follow the $2:1:2$ stoichiometric ratio."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Compute how much $\\text{H}_2\\text{O}$ each reactant *could* make on its own, then take the smaller amount."
+              ],
+              "solution": "$3.0\\text{ mol }\\text{H}_2 \\times \\frac{2\\text{ mol }\\text{H}_2\\text{O}}{2\\text{ mol }\\text{H}_2} = 3.0\\text{ mol }\\text{H}_2\\text{O}$. Meanwhile $2.0\\text{ mol }\\text{O}_2 \\times \\frac{2}{1} = 4.0\\text{ mol }\\text{H}_2\\text{O}$. Thus $\\text{H}_2$ limits the reaction to $3.0\\text{ mol }\\text{H}_2\\text{O}$, consuming $1.5\\text{ mol }\\text{O}_2$ and leaving $0.5\\text{ mol }\\text{O}_2$ in excess."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l6-ex-2",
+              "title": "Molar Mass of Carbon Dioxide",
+              "prompt": "Using IUPAC standard atomic weights ($\\text{C} = 12.011$, $\\text{O} = 15.999$), calculate the molar mass of carbon dioxide ($\\text{CO}_2$) in $\\text{g/mol}$.",
+              "kind": "numeric",
+              "answer": 44.009,
+              "tolerance": 0.02,
+              "unit": "g/mol",
+              "placeholder": "e.g. 44.01",
+              "hints": [
+                "One molecule of $\\text{CO}_2$ has $1$ carbon atom and $2$ oxygen atoms.",
+                "Compute $12.011 + 2(15.999)$."
+              ],
+              "solution": "$$M(\\text{CO}_2) = 12.011 + 2(15.999) = 12.011 + 31.998 = 44.009\\text{ g/mol}.$$"
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l6-ex-3",
+              "title": "Mole-to-Mass Yield Calculation",
+              "prompt": "According to $2\\text{H}_2 + \\text{O}_2 \\longrightarrow 2\\text{H}_2\\text{O}$, how many grams of water ($M = 18.015\\text{ g/mol}$) are produced from $4.00\\text{ mol }\\text{H}_2$ reacting with excess $\\text{O}_2$?",
+              "kind": "numeric",
+              "answer": 72.06,
+              "tolerance": 0.1,
+              "unit": "g",
+              "placeholder": "Mass in grams",
+              "hints": [
+                "The mole ratio of $\\text{H}_2\\text{O}$ to $\\text{H}_2$ is $2:2 = 1:1$, so $4.00\\text{ mol }\\text{H}_2$ yields $4.00\\text{ mol }\\text{H}_2\\text{O}$.",
+                "Multiply moles by molar mass: $m = n \\cdot M = 4.00 \\times 18.015$."
+              ],
+              "solution": "From the $2:2$ ratio, $4.00\\text{ mol }\\text{H}_2$ produces $4.00\\text{ mol }\\text{H}_2\\text{O}$. Converting to grams: $m = 4.00\\text{ mol} \\times 18.015\\text{ g/mol} = 72.06\\text{ g}$."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u4-acids-bases",
+      "number": 4,
+      "title": "Acids, Bases & Solutions",
+      "summary": "Understand proton transfer, decode the ten-fold logarithmic pH scale, and connect neutralization reactions to quantitative titration stoichiometry.",
+      "deckId": "chem-reactions-ph",
+      "lessons": [
+        {
+          "id": "l7-ph-neutralization",
+          "title": "The pH Scale & Neutralization",
+          "subtitle": "Proton donors, logarithmic concentration, and titration equivalence",
+          "kind": "explainer",
+          "minutes": 12,
+          "objectives": [
+            "Identify Brønsted–Lowry acids (proton donors) and bases (proton acceptors)",
+            "Calculate $\\text{pH}$, $\\text{pOH}$, and $[\\text{H}^+]$ for strong acid and strong base solutions at $25^\\circ\\text{C}$",
+            "Write balanced neutralization equations and interpret the steep equivalence jump on a titration curve"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "ch-l7-md-1",
+              "content": "In the **Brønsted–Lowry** picture, acid–base chemistry is a single elegant handoff: an **acid** donates a proton ($\\text{H}^+$), and a **base** accepts it. Strong acids like $\\text{HCl}$ and strong bases like $\\text{NaOH}$ dissociate virtually $100\\%$ in water.\n\nEven pure water quietly swaps protons with itself ($2\\text{H}_2\\text{O} \\rightleftharpoons \\text{H}_3\\text{O}^+ + \\text{OH}^-$), obeying the ion-product law $[\\text{H}^+][\\text{OH}^-] = 1.0 \\times 10^{-14}$ at $25^\\circ\\text{C}$. In pure neutral water, $[\\text{H}^+] = [\\text{OH}^-] = 1.0 \\times 10^{-7}\\text{ M}$.\n\nBecause hydrogen-ion concentrations span more than **fourteen orders of magnitude**, Søren Sørensen compressed them onto a base-10 logarithmic scale:\n\n$$\\text{pH} = -\\log_{10}[\\text{H}^+]$$\n\nThe minus sign means **lower pH = more acidic**, and the base-10 logarithm means **each 1-unit drop in pH multiplies $[\\text{H}^+]$ by $10$**! Mix a strong acid with a strong base and the $\\text{H}^+$ and $\\text{OH}^-$ ions snap together into neutral water ($\\text{H}^+ + \\text{OH}^- \\to \\text{H}_2\\text{O}$), leaving behind a dissolved ionic **salt**.",
+              "body": "In the **Brønsted–Lowry** picture, acid–base chemistry is a single elegant handoff: an **acid** donates a proton ($\\text{H}^+$), and a **base** accepts it. Strong acids like $\\text{HCl}$ and strong bases like $\\text{NaOH}$ dissociate virtually $100\\%$ in water.\n\nEven pure water quietly swaps protons with itself ($2\\text{H}_2\\text{O} \\rightleftharpoons \\text{H}_3\\text{O}^+ + \\text{OH}^-$), obeying the ion-product law $[\\text{H}^+][\\text{OH}^-] = 1.0 \\times 10^{-14}$ at $25^\\circ\\text{C}$. In pure neutral water, $[\\text{H}^+] = [\\text{OH}^-] = 1.0 \\times 10^{-7}\\text{ M}$.\n\nBecause hydrogen-ion concentrations span more than **fourteen orders of magnitude**, Søren Sørensen compressed them onto a base-10 logarithmic scale:\n\n$$\\text{pH} = -\\log_{10}[\\text{H}^+]$$\n\nThe minus sign means **lower pH = more acidic**, and the base-10 logarithm means **each 1-unit drop in pH multiplies $[\\text{H}^+]$ by $10$**! Mix a strong acid with a strong base and the $\\text{H}^+$ and $\\text{OH}^-$ ions snap together into neutral water ($\\text{H}^+ + \\text{OH}^- \\to \\text{H}_2\\text{O}$), leaving behind a dissolved ionic **salt**."
+            },
+            {
+              "type": "video",
+              "id": "ch-l7-vid-1",
+              "title": "The pH Scale & Neutralization",
+              "subtitle": "Watching $\\text{H}^+$ and $\\text{OH}^-$ cancel into $\\text{H}_2\\text{O}$ across the steep titration equivalence jump",
+              "media": "ph-neutralization.mp4",
+              "poster": "ph-neutralization.webp",
+              "durationSec": 24.0,
+              "chapters": [
+                {
+                  "time": 0,
+                  "label": "Logarithmic pH Scale",
+                  "title": "Logarithmic pH Scale",
+                  "caption": "The pH scale spans 0 (acidic) through 7 (neutral) to 14 (basic), defined by pH = −log₁₀[H⁺].",
+                  "summary": "The pH scale spans 0 (acidic) through 7 (neutral) to 14 (basic), defined by pH = −log₁₀[H⁺]."
+                },
+                {
+                  "time": 3.8,
+                  "label": "10× Step per pH Unit",
+                  "title": "10× Step per pH Unit",
+                  "caption": "Each +1 increase in pH divides hydrogen ion concentration [H⁺] by 10 (10⁻¹ → 10⁻² → 10⁻³ M).",
+                  "summary": "Each +1 increase in pH divides hydrogen ion concentration [H⁺] by 10 (10⁻¹ → 10⁻² → 10⁻³ M)."
+                },
+                {
+                  "time": 10.3,
+                  "label": "Acid Meets Base",
+                  "title": "Acid Meets Base",
+                  "caption": "Strong acid HCl at pH 1 meets strong base NaOH supplying hydroxide ions (OH⁻).",
+                  "summary": "Strong acid HCl at pH 1 meets strong base NaOH supplying hydroxide ions (OH⁻)."
+                },
+                {
+                  "time": 14.6,
+                  "label": "Proton Transfer to pH 7",
+                  "title": "Proton Transfer to pH 7",
+                  "caption": "An H⁺ proton leaves HCl to join OH⁻ and form neutral water (H₂O), sliding pH smoothly from 1 to 7.",
+                  "summary": "An H⁺ proton leaves HCl to join OH⁻ and form neutral water (H₂O), sliding pH smoothly from 1 to 7."
+                }
+              ],
+              "transcript": "Imagine a beaker of strong hydrochloric acid starting at pH 1. As you drip in sodium hydroxide base, each hydroxide ion meets a hydrogen ion and neutralizes it into water, while sodium and chloride drift as spectators. At first, pH creeps upward slowly because the scale is logarithmic—eliminating ninety percent of the acid only raises pH by a single unit. Then, right as the last few hydrogen ions disappear, a single extra drop sends the pH rocketing past 7.0 at the equivalence point and straight up into the basic region.",
+              "durationSeconds": 24.0,
+              "src": "ph-neutralization.mp4"
+            },
+            {
+              "type": "widget",
+              "id": "ch-l7-wid-1",
+              "widgetType": "ph-titration",
+              "title": "Interactive pH Titration Curve",
+              "caption": "Drip $0.10\\text{ M }\\text{NaOH}$ into $25.0\\text{ mL}$ of $0.10\\text{ M }\\text{HCl}$ and watch $[\\text{H}^+]$, indicator color, and the steep jump at $25.0\\text{ mL}$.",
+              "config": {
+                "acidFormula": "HCl",
+                "acidMolarity": 0.1,
+                "acidVolumeMl": 25.0,
+                "baseFormula": "NaOH",
+                "baseMolarity": 0.1,
+                "equivalenceMl": 25.0,
+                "equivalencePh": 7.0
+              },
+              "widget": "ph-titration"
+            },
+            {
+              "type": "callout",
+              "id": "ch-l7-co-1",
+              "variant": "formula",
+              "title": "Acid–Base & Titration Formulas ($25^\\circ\\text{C}$)",
+              "content": "- $\\text{pH} = -\\log_{10}[\\text{H}^+]$ $\\iff$ $[\\text{H}^+] = 10^{-\\text{pH}}$\n- $\\text{pOH} = -\\log_{10}[\\text{OH}^-]$ and $\\text{pH} + \\text{pOH} = 14$\n- **1:1 Strong Acid–Base Equivalence:** $M_a V_a = M_b V_b$",
+              "body": "- $\\text{pH} = -\\log_{10}[\\text{H}^+]$ $\\iff$ $[\\text{H}^+] = 10^{-\\text{pH}}$\n- $\\text{pOH} = -\\log_{10}[\\text{OH}^-]$ and $\\text{pH} + \\text{pOH} = 14$\n- **1:1 Strong Acid–Base Equivalence:** $M_a V_a = M_b V_b$"
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l7-ex-1",
+              "title": "Powers of Ten on the pH Scale",
+              "prompt": "Lemon juice has $\\text{pH} \\approx 2$ and tomato juice has $\\text{pH} \\approx 4$. How does the $[\\text{H}^+]$ concentration of lemon juice compare to that of tomato juice?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$2\\times$ greater",
+                  "feedback": "The pH scale is logarithmic, not linear — a difference of $2$ pH units means $10^2$, not $2$."
+                },
+                {
+                  "id": "b",
+                  "label": "$20\\times$ greater",
+                  "feedback": "Each pH unit multiplies by $10$, so two units multiply by $10 \\times 10 = 100$, not $2 \\times 10$."
+                },
+                {
+                  "id": "c",
+                  "label": "$100\\times$ greater",
+                  "feedback": "Correct! At pH $2$, $[\\text{H}^+] = 10^{-2}\\text{ M}$; at pH $4$, $[\\text{H}^+] = 10^{-4}\\text{ M}$. Their ratio is $10^{-2}/10^{-4} = 10^2 = 100$."
+                },
+                {
+                  "id": "d",
+                  "label": "$100\\times$ smaller",
+                  "feedback": "Remember the negative sign in $\\text{pH} = -\\log_{10}[\\text{H}^+]$: a *lower* pH means a *higher* $[\\text{H}^+]$ concentration."
+                }
+              ],
+              "correctOptionId": "c",
+              "hints": [
+                "Convert both pH values to $[\\text{H}^+] = 10^{-\\text{pH}}$ and divide."
+              ],
+              "solution": "Lemon juice has $[\\text{H}^+] = 10^{-2}\\text{ M}$ and tomato juice has $[\\text{H}^+] = 10^{-4}\\text{ M}$, so lemon juice is $10^{-2} / 10^{-4} = 100\\times$ more concentrated in $\\text{H}^+$."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l7-ex-2",
+              "title": "Products of Neutralization",
+              "prompt": "What are the products of the complete neutralization reaction between hydrochloric acid ($\\text{HCl}$) and sodium hydroxide ($\\text{NaOH}$)?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$\\text{NaCl} + \\text{H}_2\\text{O}$",
+                  "feedback": "Correct! Acid + Base $\\longrightarrow$ Salt + Water: $\\text{HCl}(aq) + \\text{NaOH}(aq) \\longrightarrow \\text{NaCl}(aq) + \\text{H}_2\\text{O}(l)$."
+                },
+                {
+                  "id": "b",
+                  "label": "$\\text{NaH} + \\text{ClOH}$",
+                  "feedback": "Pair the cation $\\text{Na}^+$ with the anion $\\text{Cl}^-$, and combine $\\text{H}^+$ with $\\text{OH}^-$ to form water."
+                },
+                {
+                  "id": "c",
+                  "label": "$\\text{NaCl} + \\text{H}_2 + \\text{O}_2$",
+                  "feedback": "$\\text{H}^+$ and $\\text{OH}^-$ combine directly into liquid water $\\text{H}_2\\text{O}$, not hydrogen and oxygen gases."
+                },
+                {
+                  "id": "d",
+                  "label": "$\\text{NaClO} + \\text{H}_2$",
+                  "feedback": "Neutralization is a proton transfer forming water, not a redox reaction releasing $\\text{H}_2$ gas."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Swap ion partners: $\\text{H}^+$ joins $\\text{OH}^-$, and $\\text{Na}^+$ joins $\\text{Cl}^-$."
+              ],
+              "solution": "$\\text{HCl}(aq) + \\text{NaOH}(aq) \\longrightarrow \\text{NaCl}(aq) + \\text{H}_2\\text{O}(l)$. The net ionic equation is simply $\\text{H}^+(aq) + \\text{OH}^-(aq) \\longrightarrow \\text{H}_2\\text{O}(l)$."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l7-ex-3",
+              "title": "Strong Acid pH Calculation",
+              "prompt": "What is the pH of a $0.0010\\text{ M}$ ($1.0 \\times 10^{-3}\\text{ M}$) aqueous solution of the strong acid $\\text{HCl}$ at $25^\\circ\\text{C}$?",
+              "kind": "numeric",
+              "answer": 3,
+              "tolerance": 0.01,
+              "placeholder": "Enter pH value",
+              "hints": [
+                "Because $\\text{HCl}$ is a strong monoprotic acid, $[\\text{H}^+] = 1.0 \\times 10^{-3}\\text{ M}$.",
+                "Apply $\\text{pH} = -\\log_{10}(10^{-3})$."
+              ],
+              "solution": "Complete dissociation gives $[\\text{H}^+] = 1.0 \\times 10^{-3}\\text{ M}$, so $\\text{pH} = -\\log_{10}(1.0 \\times 10^{-3}) = 3.0$."
+            }
+          ]
+        },
+        {
+          "id": "l8-chem-synthesis",
+          "title": "Chemistry Synthesis & Final Quiz",
+          "subtitle": "Connecting atomic shells, bonding polarity, stoichiometry, and acid–base solutions",
+          "kind": "quiz",
+          "minutes": 10,
+          "objectives": [
+            "Link electronegativity and bond polarity directly to acid behavior in water",
+            "Solve quantitative neutralization problems combining molarity ($M = n/V$), stoichiometry, and molar mass",
+            "Consolidate reaction balancing, mole conversions, and pH in spaced repetition"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "ch-l8-md-1",
+              "content": "Every chapter of chemistry is one connected chain of cause and effect:\n\n$$\\text{Valence Shells} \\longrightarrow \\text{Electronegativity & Bonding} \\longrightarrow \\text{Formulas & Balanced Equations} \\longrightarrow \\text{Stoichiometry & Aqueous pH}$$\n\nWhy is $\\text{HCl}$ a ferocious strong acid while methane ($\\text{CH}_4$) won't budge in water? Because chlorine's high electronegativity ($3.16$) polarizes the $\\text{H–Cl}$ bond ($\\Delta EN = 0.96$) so water can pull $\\text{H}^+$ straight off, whereas carbon ($2.55$) and hydrogen ($2.20$) share electrons almost equally ($\\Delta EN = 0.35$). Test your mastery across all four pillars below.",
+              "body": "Every chapter of chemistry is one connected chain of cause and effect:\n\n$$\\text{Valence Shells} \\longrightarrow \\text{Electronegativity & Bonding} \\longrightarrow \\text{Formulas & Balanced Equations} \\longrightarrow \\text{Stoichiometry & Aqueous pH}$$\n\nWhy is $\\text{HCl}$ a ferocious strong acid while methane ($\\text{CH}_4$) won't budge in water? Because chlorine's high electronegativity ($3.16$) polarizes the $\\text{H–Cl}$ bond ($\\Delta EN = 0.96$) so water can pull $\\text{H}^+$ straight off, whereas carbon ($2.55$) and hydrogen ($2.20$) share electrons almost equally ($\\Delta EN = 0.35$). Test your mastery across all four pillars below."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l8-ex-1",
+              "title": "Bonding Explains Acidity",
+              "prompt": "Both $\\text{HCl}$ and $\\text{CH}_4$ contain hydrogen atoms bonded to nonmetals, yet $\\text{HCl}$ acts as a strong acid in water while $\\text{CH}_4$ does not act as an acid at all. Which explanation connects bonding to this behavior?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$\\text{H–Cl}$ is strongly polar ($\\Delta EN = 0.96$) and readily releases $\\text{H}^+$ to water, whereas $\\text{C–H}$ is essentially nonpolar ($\\Delta EN = 0.35$) and holds onto its protons",
+                  "feedback": "Correct! Polarity leaves the hydrogen in $\\text{HCl}$ partially positive ($\\delta^+$) and stabilizes the resulting $\\text{Cl}^-$ anion in water, whereas nonpolar $\\text{CH}_4$ neither polarizes H nor stabilizes $\\text{CH}_3^-$."
+                },
+                {
+                  "id": "b",
+                  "label": "$\\text{CH}_4$ has four hydrogens, and acids can only contain one hydrogen atom",
+                  "feedback": "Polyprotic acids like $\\text{H}_2\\text{SO}_4$ and $\\text{H}_3\\text{PO}_4$ contain multiple acidic hydrogens."
+                },
+                {
+                  "id": "c",
+                  "label": "$\\text{HCl}$ is a metallic alloy while $\\text{CH}_4$ is an ionic salt",
+                  "feedback": "Both $\\text{HCl}$ and $\\text{CH}_4$ are molecular covalent compounds composed of nonmetals."
+                },
+                {
+                  "id": "d",
+                  "label": "Carbon has a higher electronegativity than chlorine",
+                  "feedback": "Actually $EN(\\text{Cl}) = 3.16 > EN(\\text{C}) = 2.55$."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Compare $\\Delta EN(\\text{H–Cl}) = 3.16 - 2.20$ against $\\Delta EN(\\text{C–H}) = 2.55 - 2.20$."
+              ],
+              "solution": "Chlorine's high electronegativity ($3.16$) makes $\\text{H–Cl}$ polar ($\\Delta EN = 0.96$) and allows $\\text{Cl}^-$ to stabilize the negative charge easily in water, whereas $\\text{C–H}$ is nonpolar ($\\Delta EN = 0.35$) and does not donate $\\text{H}^+$."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l8-ex-2",
+              "title": "Quantitative Titration Volume",
+              "prompt": "How many milliliters ($\\text{mL}$) of $0.20\\text{ M }\\text{NaOH}$ are required to completely neutralize $25.0\\text{ mL}$ of $0.40\\text{ M }\\text{HCl}$?",
+              "kind": "numeric",
+              "answer": 50,
+              "tolerance": 0.1,
+              "unit": "mL",
+              "placeholder": "Volume in mL",
+              "hints": [
+                "Because $\\text{HCl}$ and $\\text{NaOH}$ react in a $1:1$ mole ratio, use $M_a V_a = M_b V_b$.",
+                "Solve $(0.40)(25.0) = (0.20) V_b$."
+              ],
+              "solution": "At equivalence for $1:1$ neutralization: $M_a V_a = M_b V_b \\implies V_b = \\frac{0.40\\text{ M} \\times 25.0\\text{ mL}}{0.20\\text{ M}} = 50.0\\text{ mL}$."
+            },
+            {
+              "type": "exercise",
+              "id": "ch-l8-ex-3",
+              "title": "Salt Mass Formed in Neutralization",
+              "prompt": "In $\\text{HCl} + \\text{NaOH} \\longrightarrow \\text{NaCl} + \\text{H}_2\\text{O}$, how many grams of $\\text{NaCl}$ ($M = 58.44\\text{ g/mol}$) are formed when $0.50\\text{ mol }\\text{HCl}$ reacts completely with excess $\\text{NaOH}$?",
+              "kind": "numeric",
+              "answer": 29.22,
+              "tolerance": 0.05,
+              "unit": "g",
+              "placeholder": "Mass in grams",
+              "hints": [
+                "The mole ratio of $\\text{NaCl}$ to $\\text{HCl}$ is $1:1$, so $0.50\\text{ mol }\\text{NaCl}$ forms.",
+                "Multiply $0.50\\text{ mol} \\times 58.44\\text{ g/mol}$."
+              ],
+              "solution": "From the $1:1$ stoichiometric ratio, $0.50\\text{ mol }\\text{HCl}$ yields $0.50\\text{ mol }\\text{NaCl}$. Its mass is $0.50\\text{ mol} \\times 58.44\\text{ g/mol} = 29.22\\text{ g}$."
+            },
+            {
+              "type": "deck",
+              "id": "ch-l8-deck-1",
+              "deckId": "chem-reactions-ph",
+              "title": "Reactions, Moles & pH Quiz Deck",
+              "description": "Master equation balancing, Avogadro's mole conversions, limiting reactants, and pH calculations with 16 spaced-repetition flashcards."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "decks": [
+    {
+      "id": "chem-atoms-bonding",
+      "deckName": "High School Chemistry::Atoms & Bonding",
+      "title": "Atoms & Bonding Quiz Deck",
+      "description": "16 spaced-repetition flashcards covering subatomic structure, isotopes, Bohr shells, periodic trends, bond polarity, VSEPR shape, and chemical nomenclature.",
+      "unitId": "u2-bonding",
+      "tags": [
+        "course::high-school-chemistry",
+        "chemistry"
+      ],
+      "pack": {
+        "etude": "pack/1",
+        "decks": [
+          {
+            "name": "High School Chemistry::Atoms & Bonding",
+            "description": "16 spaced-repetition flashcards covering atomic structure, periodic trends, ionic/covalent bonding, and naming compounds."
+          }
+        ],
+        "items": [
+          {
+            "id": "course.chem.ab.01",
+            "type": "basic",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::atoms"
+            ],
+            "fields": {
+              "front": "What do the **atomic number $Z$** and **mass number $A$** represent in nuclear notation $^{A}_{Z}\\text{X}$?",
+              "back": "- **$Z$ (atomic number):** number of **protons** in the nucleus (uniquely identifies the element).\n- **$A$ (mass number):** total number of **protons + neutrons** ($A = Z + N$).",
+              "extra": "To find neutrons, subtract: $N = A - Z$. In a neutral atom, electrons $= Z$."
+            }
+          },
+          {
+            "id": "course.chem.ab.02",
+            "type": "cloze",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::atoms"
+            ],
+            "fields": {
+              "text": "Atoms of the same element with different numbers of {{neutrons}} are called {{isotopes}}, whereas atoms that gain or lose {{electrons}} become charged {{ions}}.",
+              "explanation": "Changing protons changes the element itself; changing neutrons changes mass (isotope); changing electrons changes charge (ion)."
+            }
+          },
+          {
+            "id": "course.chem.ab.03",
+            "type": "mcq",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::atoms"
+            ],
+            "fields": {
+              "prompt": "How many electrons are in a fluoride ion ($\\text{F}^-$, $Z = 9$)?",
+              "options": [
+                {
+                  "text": "$10$",
+                  "correct": true,
+                  "why": "Neutral fluorine has $9$ electrons; a $1-$ charge means it gained $1$ extra electron ($9 + 1 = 10$), matching neon's stable octet."
+                },
+                {
+                  "text": "$9$",
+                  "why": "$9$ is the electron count of a *neutral* fluorine atom."
+                },
+                {
+                  "text": "$8$",
+                  "why": "A negative charge ($-$) means *gaining* a negatively charged electron, not losing one."
+                },
+                {
+                  "text": "$19$",
+                  "why": "$19$ is the mass number of $^{19}\\text{F}$, not the electron count."
+                }
+              ],
+              "explanation": "Because electrons carry charge $-1$, gaining an electron lowers the ion's charge by $1$."
+            }
+          },
+          {
+            "id": "course.chem.ab.04",
+            "type": "cloze",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::atoms"
+            ],
+            "fields": {
+              "text": "For light elements ($Z = 1\\text{–}18$), the first three Bohr electron shells hold at most {{2|two}}, {{8|eight}}, and {{8|eight}} electrons respectively before the fourth shell begins filling.",
+              "explanation": "This 2–8–8 filling pattern gives Period 1 two elements (H, He), Period 2 eight elements (Li–Ne), and Period 3 eight elements (Na–Ar)."
+            }
+          },
+          {
+            "id": "course.chem.ab.05",
+            "type": "basic",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::periodic-trends"
+            ],
+            "fields": {
+              "front": "How does **atomic radius** change across a period (left $\\to$ right) and down a group (top $\\to$ bottom), and why?",
+              "back": "- **Across a period:** radius **decreases** — electrons enter the same shell while rising nuclear charge ($Z_{\\text{eff}}$) pulls the shell inward.\n- **Down a group:** radius **increases** — each period adds a new, more distant principal shell with greater inner-electron shielding.",
+              "extra": "As a result, the largest atoms sit at the bottom-left (Cs, Fr) and the smallest at the top-right (He, F)."
+            }
+          },
+          {
+            "id": "course.chem.ab.06",
+            "type": "basic",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::periodic-trends"
+            ],
+            "fields": {
+              "front": "Define **first ionization energy** and state its general trend on the periodic table.",
+              "back": "The minimum energy required to remove the outermost electron from a neutral gaseous atom ($\\text{X}(g) \\to \\text{X}^+(g) + e^-$).\n\nIt **increases** left $\\to$ right across a period and **decreases** down a group.",
+              "extra": "Smaller atoms with stronger $Z_{\\text{eff}}$ cling more tightly to their valence electrons, raising ionization energy."
+            }
+          },
+          {
+            "id": "course.chem.ab.07",
+            "type": "cloze",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::periodic-trends"
+            ],
+            "fields": {
+              "text": "The most electronegative element on the Pauling scale is {{fluorine|F}} ($EN = 3.98$), and Group 1 elements are called the {{alkali}} metals.",
+              "explanation": "Fluorine sits at the top-right of the bonding elements (small radius, high $Z_{\\text{eff}}$), while Group 1 alkali metals have one loosely held valence electron."
+            }
+          },
+          {
+            "id": "course.chem.ab.08",
+            "type": "mcq",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::periodic-trends"
+            ],
+            "fields": {
+              "prompt": "Which order correctly ranks atomic radius from **smallest to largest**?",
+              "options": [
+                {
+                  "text": "$\\text{F} < \\text{C} < \\text{Li} < \\text{Na}$",
+                  "correct": true,
+                  "why": "Across Period 2 radius shrinks ($\\text{Li} > \\text{C} > \\text{F}$), and going down Group 1 to Period 3 makes $\\text{Na} > \\text{Li}$."
+                },
+                {
+                  "text": "$\\text{Li} < \\text{C} < \\text{F} < \\text{Na}$",
+                  "why": "Radius *decreases* from left to right across Period 2, so $\\text{F}$ is smaller than $\\text{Li}$."
+                },
+                {
+                  "text": "$\\text{Na} < \\text{Li} < \\text{C} < \\text{F}$",
+                  "why": "Reversed — $\\text{Na}$ has an entire extra $n=3$ shell and is the largest atom in this list."
+                },
+                {
+                  "text": "$\\text{F} < \\text{Na} < \\text{C} < \\text{Li}$",
+                  "why": "$\\text{Na}$ is in Period 3 ($3$ shells), making it larger than every Period 2 element."
+                }
+              ],
+              "explanation": "Always check shell count (period number) first, then effective nuclear charge across a period."
+            }
+          },
+          {
+            "id": "course.chem.ab.09",
+            "type": "basic",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::bonding"
+            ],
+            "fields": {
+              "front": "State the standard Pauling $\\Delta EN$ thresholds for **nonpolar covalent**, **polar covalent**, and **ionic** bonds.",
+              "back": "- **Nonpolar covalent:** $\\Delta EN < 0.4$\n- **Polar covalent:** $0.4 \\le \\Delta EN < 1.7$\n- **Ionic:** $\\Delta EN \\ge 1.7$",
+              "extra": "Real bonds sit on a smooth continuum rather than sharp boxes; metal + nonmetal pairs are generally treated as ionic."
+            }
+          },
+          {
+            "id": "course.chem.ab.10",
+            "type": "mcq",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::bonding"
+            ],
+            "fields": {
+              "prompt": "Using $EN(\\text{Na}) = 0.93$, $EN(\\text{C}) = 2.55$, $EN(\\text{H}) = 2.20$, and $EN(\\text{Cl}) = 3.16$, which bond is **polar covalent**?",
+              "options": [
+                {
+                  "text": "$\\text{H–Cl}$ ($\\Delta EN = 0.96$)",
+                  "correct": true,
+                  "why": "$0.96$ lies squarely inside the polar covalent window ($0.4 \\le \\Delta EN < 1.7$)."
+                },
+                {
+                  "text": "$\\text{Na–Cl}$ ($\\Delta EN = 2.23$)",
+                  "why": "$\\Delta EN = 2.23 \\ge 1.7$ (metal + nonmetal), making it an ionic bond."
+                },
+                {
+                  "text": "$\\text{C–H}$ ($\\Delta EN = 0.35$)",
+                  "why": "$\\Delta EN = 0.35 < 0.4$, classified as nonpolar covalent."
+                },
+                {
+                  "text": "$\\text{Cl–Cl}$ ($\\Delta EN = 0.00$)",
+                  "why": "Two identical atoms share electrons equally: purely nonpolar covalent."
+                }
+              ],
+              "explanation": "Polar covalent bonds occur between different nonmetals whose electronegativities differ moderately ($0.4\\text{–}1.7$)."
+            }
+          },
+          {
+            "id": "course.chem.ab.11",
+            "type": "basic",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::bonding"
+            ],
+            "fields": {
+              "front": "Why is water ($\\text{H}_2\\text{O}$) a **polar molecule** while carbon dioxide ($\\text{CO}_2$) is **nonpolar**, even though both have polar bonds?",
+              "back": "Oxygen in $\\text{H}_2\\text{O}$ has two lone pairs that push the bonds into a **bent** ($104.5^\\circ$) shape, so the two $\\text{O–H}$ dipoles add into a net molecular dipole.\n\n$\\text{CO}_2$ has no lone pairs on carbon, making it **linear** ($180^\\circ$) so its two equal $\\text{C}=\\text{O}$ dipoles point in opposite directions and cancel.",
+              "extra": "Water's strong polarity drives hydrogen bonding, explaining its unusually high boiling point ($100^\\circ\\text{C}$) and why ice floats."
+            }
+          },
+          {
+            "id": "course.chem.ab.12",
+            "type": "cloze",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::nomenclature"
+            ],
+            "fields": {
+              "text": "The charge of the nitrate ion ($\\text{NO}_3$) is {{-1|1-}}, sulfate ($\\text{SO}_4$) is {{-2|2-}}, carbonate ($\\text{CO}_3$) is {{-2|2-}}, and ammonium ($\\text{NH}_4$) is {{+1|1+}}.",
+              "explanation": "Ammonium ($\\text{NH}_4^+$) is the one common polyatomic *cation* you will see throughout high school chemistry."
+            }
+          },
+          {
+            "id": "course.chem.ab.13",
+            "type": "mcq",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::nomenclature"
+            ],
+            "fields": {
+              "prompt": "What is the correct formula for **aluminum sulfate**, formed from $\\text{Al}^{3+}$ and $\\text{SO}_4^{2-}$?",
+              "options": [
+                {
+                  "text": "$\\text{Al}_2(\\text{SO}_4)_3$",
+                  "correct": true,
+                  "why": "Crisscrossing $+3$ and $-2$ gives $2(+3) + 3(-2) = 0$, with parentheses around the three sulfate units."
+                },
+                {
+                  "text": "$\\text{Al}_3(\\text{SO}_4)_2$",
+                  "why": "That gives $3(+3) + 2(-2) = +5 \\neq 0$."
+                },
+                {
+                  "text": "$\\text{AlSO}_4$",
+                  "why": "That gives $(+3) + (-2) = +1 \\neq 0$."
+                },
+                {
+                  "text": "$\\text{Al}_2\\text{SO}_{12}$",
+                  "why": "Never erase parentheses by multiplying the oxygen subscript — you need $3$ sulfate ions, not $1$ sulfur and $12$ oxygens."
+                }
+              ],
+              "explanation": "Always verify charge neutrality: $2(+3) + 3(-2) = +6 - 6 = 0$."
+            }
+          },
+          {
+            "id": "course.chem.ab.14",
+            "type": "cloze",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::nomenclature"
+            ],
+            "fields": {
+              "text": "In binary covalent nomenclature, $\\text{N}_2\\text{O}_4$ is named {{dinitrogen tetroxide|dinitrogen tetraoxide}}, using Greek prefixes because both elements are {{nonmetals}}.",
+              "explanation": "Ionic compounds use charge balance (and Roman numerals for variable-charge metals), never Greek prefixes; covalent nonmetal pairs use Greek prefixes."
+            }
+          },
+          {
+            "id": "course.chem.ab.15",
+            "type": "mcq",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::bonding"
+            ],
+            "fields": {
+              "prompt": "Which property is characteristic of **ionic compounds** compared to simple molecular covalent compounds?",
+              "options": [
+                {
+                  "text": "High melting point and electrical conductivity when melted or dissolved in water",
+                  "correct": true,
+                  "why": "Strong electrostatic attraction throughout the 3D crystal requires high energy to melt, and freed ions carry electric current."
+                },
+                {
+                  "text": "Low melting point and gaseous state at room temperature",
+                  "why": "That describes small covalent molecules like $\\text{CO}_2$ or $\\text{CH}_4$, which have weak intermolecular forces."
+                },
+                {
+                  "text": "Malleable sheets that conduct electricity as dry solids",
+                  "why": "That describes *metals* with delocalized 'sea of electrons' bonding — ionic crystals are brittle and non-conductive when solid."
+                },
+                {
+                  "text": "Formed exclusively between two nonmetals",
+                  "why": "Ionic compounds typically pair a metal cation with a nonmetal or polyatomic anion."
+                }
+              ],
+              "explanation": "Because ions attract in all directions in a lattice, ionic solids are hard, brittle, high-melting, and electrolytes in solution."
+            }
+          },
+          {
+            "id": "course.chem.ab.16",
+            "type": "basic",
+            "deck": "High School Chemistry::Atoms & Bonding",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::nomenclature"
+            ],
+            "fields": {
+              "front": "When do you include a **Roman numeral** in the name of an ionic compound, and what does it represent?",
+              "back": "Use a Roman numeral when the metal can form **more than one stable cation charge** (most transition metals plus $\\text{Sn}, \\text{Pb}$).\n\nThe Roman numeral states the **positive charge on each metal ion** — *not* the subscript in the formula (e.g., $\\text{Cu}_2\\text{O}$ is **copper(I) oxide** because each Cu is $+1$).",
+              "extra": "Fixed-charge metals (Group 1 $+1$, Group 2 $+2$, $\\text{Al}^{3+}$, $\\text{Zn}^{2+}$, $\\text{Ag}^+$) omit Roman numerals."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "chem-reactions-ph",
+      "deckName": "High School Chemistry::Reactions, Moles & pH",
+      "title": "Reactions, Moles & pH Quiz Deck",
+      "description": "16 spaced-repetition flashcards covering conservation of mass, balancing equations, Avogadro's mole, molar mass, limiting reactants, Brønsted–Lowry acids/bases, pH, and titration.",
+      "unitId": "u4-acids-bases",
+      "tags": [
+        "course::high-school-chemistry",
+        "chemistry"
+      ],
+      "pack": {
+        "etude": "pack/1",
+        "decks": [
+          {
+            "name": "High School Chemistry::Reactions, Moles & pH",
+            "description": "16 spaced-repetition flashcards covering equation balancing, mole stoichiometry, and acid–base pH chemistry."
+          }
+        ],
+        "items": [
+          {
+            "id": "course.chem.rp.01",
+            "type": "basic",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::balancing"
+            ],
+            "fields": {
+              "front": "Why must chemical equations be balanced, and why can you adjust **coefficients** but never **subscripts**?",
+              "back": "By the **Law of Conservation of Mass**, atoms are neither created nor destroyed — only rearranged.\n\nCoefficients scale the *quantity* of whole molecules, whereas changing a subscript alters the chemical *identity* of the substance (e.g., $\\text{H}_2\\text{O}$ vs $\\text{H}_2\\text{O}_2$).",
+              "extra": "Always finish by checking that every element matches on both sides and the coefficients have GCD $= 1$."
+            }
+          },
+          {
+            "id": "course.chem.rp.02",
+            "type": "mcq",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::balancing"
+            ],
+            "fields": {
+              "prompt": "What are the lowest whole-number coefficients for balancing $\\_\\,\\text{Fe} + \\_\\,\\text{O}_2 \\longrightarrow \\_\\,\\text{Fe}_2\\text{O}_3$?",
+              "options": [
+                {
+                  "text": "$4, 3, 2$",
+                  "correct": true,
+                  "why": "$4\\text{Fe} + 3\\text{O}_2 \\to 2\\text{Fe}_2\\text{O}_3$ gives $4\\text{ Fe}$ and $6\\text{ O}$ on both sides."
+                },
+                {
+                  "text": "$2, 3, 1$",
+                  "why": "Left has $6\\text{ O}$ while right has only $3\\text{ O}$."
+                },
+                {
+                  "text": "$2, 1, 1$",
+                  "why": "Left has $2\\text{ O}$ while right has $3\\text{ O}$."
+                },
+                {
+                  "text": "$8, 6, 4$",
+                  "why": "Balanced, but every coefficient divides by $2$ — not reduced to lowest whole numbers."
+                }
+              ],
+              "explanation": "Use the least common multiple of $2$ and $3$ ($6$ oxygen atoms) to lock in $3\\text{O}_2$ and $2\\text{Fe}_2\\text{O}_3$, then balance $4\\text{Fe}$."
+            }
+          },
+          {
+            "id": "course.chem.rp.03",
+            "type": "cloze",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::moles"
+            ],
+            "fields": {
+              "text": "One mole of any substance contains Avogadro's number of particles: $N_A \\approx$ {{6.022e23|6.022 x 10^23|6.022×10^23}} $\\text{mol}^{-1}$, and the formula converting mass $m$ and molar mass $M$ to moles is $n =$ {{m/M|m / M}}.",
+              "explanation": "Check units: $\\text{g} \\div (\\text{g/mol}) = \\text{mol}$."
+            }
+          },
+          {
+            "id": "course.chem.rp.04",
+            "type": "mcq",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::moles"
+            ],
+            "fields": {
+              "prompt": "Using IUPAC atomic weights ($\\text{H} = 1.008$, $\\text{O} = 15.999$), what is the molar mass of water ($\\text{H}_2\\text{O}$)?",
+              "options": [
+                {
+                  "text": "$18.015\\text{ g/mol}$",
+                  "correct": true,
+                  "why": "$2(1.008) + 15.999 = 2.016 + 15.999 = 18.015\\text{ g/mol}$."
+                },
+                {
+                  "text": "$17.007\\text{ g/mol}$",
+                  "why": "That adds only *one* hydrogen atom ($\\text{OH}$) instead of two."
+                },
+                {
+                  "text": "$33.006\\text{ g/mol}$",
+                  "why": "That computes $1\\text{ H} + 2\\text{ O}$ instead of $2\\text{ H} + 1\\text{ O}$."
+                },
+                {
+                  "text": "$10.000\\text{ g/mol}$",
+                  "why": "$10$ is the number of protons/electrons in $\\text{H}_2\\text{O}$, not its molar mass in $\\text{g/mol}$."
+                }
+              ],
+              "explanation": "Water's molar mass ($\\approx 18.02\\text{ g/mol}$) is one of the most frequently used values in chemistry."
+            }
+          },
+          {
+            "id": "course.chem.rp.05",
+            "type": "basic",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::stoichiometry"
+            ],
+            "fields": {
+              "front": "What is the **limiting reactant**, and why can't you just pick whichever reactant has the smaller mass in grams?",
+              "back": "The limiting reactant is the reactant that is **completely consumed first**, capping the maximum yield of product.\n\nYou cannot compare grams directly because reactants have different **molar masses** and different **stoichiometric coefficients** — you must convert to moles and divide by each reactant's coefficient (or compute the product each could make).",
+              "extra": "The leftover reactant is called the **excess reactant**."
+            }
+          },
+          {
+            "id": "course.chem.rp.06",
+            "type": "cloze",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::stoichiometry"
+            ],
+            "fields": {
+              "text": "Percent yield compares lab results to stoichiometric calculations: $\\%\\text{ yield} = \\frac{\\text{actual yield}}{\\text{theoretical yield}} \\times$ {{100|100%}}.",
+              "explanation": "Actual yield is measured in the lab; theoretical yield is calculated from the limiting reactant."
+            }
+          },
+          {
+            "id": "course.chem.rp.07",
+            "type": "mcq",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::stoichiometry"
+            ],
+            "fields": {
+              "prompt": "In $\\text{N}_2 + 3\\text{H}_2 \\longrightarrow 2\\text{NH}_3$, how many moles of $\\text{NH}_3$ are produced from $6.0\\text{ mol }\\text{H}_2$ with excess $\\text{N}_2$?",
+              "options": [
+                {
+                  "text": "$4.0\\text{ mol}$",
+                  "correct": true,
+                  "why": "$6.0\\text{ mol }\\text{H}_2 \\times \\frac{2\\text{ mol }\\text{NH}_3}{3\\text{ mol }\\text{H}_2} = 4.0\\text{ mol }\\text{NH}_3$."
+                },
+                {
+                  "text": "$9.0\\text{ mol}$",
+                  "why": "The mole ratio was inverted ($3/2$ instead of $2/3$)."
+                },
+                {
+                  "text": "$6.0\\text{ mol}$",
+                  "why": "The ratio of $\\text{NH}_3$ to $\\text{H}_2$ is $2:3$, not $1:1$."
+                },
+                {
+                  "text": "$12.0\\text{ mol}$",
+                  "why": "Don't forget to divide by the coefficient $3$ of $\\text{H}_2$."
+                }
+              ],
+              "explanation": "Always set up the mole ratio so the given unit cancels: $\\frac{\\text{coeff of desired}}{\\text{coeff of given}}$."
+            }
+          },
+          {
+            "id": "course.chem.rp.08",
+            "type": "basic",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::solutions"
+            ],
+            "fields": {
+              "front": "Define **molarity ($M$)** and write the **dilution equation**.",
+              "back": "- **Molarity:** moles of solute per **liter of solution**: $M = \\frac{n}{V_{\\text{L}}}$.\n- **Dilution equation:** $M_1 V_1 = M_2 V_2$ (adding solvent changes volume and concentration, while total moles of solute $n = M V$ stay constant).",
+              "extra": "Watch the units: $V$ must be in **liters** for $M = n/V$, though any matching volume unit (like mL on both sides) works in $M_1 V_1 = M_2 V_2$."
+            }
+          },
+          {
+            "id": "course.chem.rp.09",
+            "type": "basic",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::acids-bases"
+            ],
+            "fields": {
+              "front": "How does the **Brønsted–Lowry** definition define an acid and a base?",
+              "back": "- **Acid:** proton ($\\text{H}^+$) **donor**.\n- **Base:** proton ($\\text{H}^+$) **acceptor**.",
+              "extra": "This is broader than the Arrhenius definition because bases like ammonia ($\\text{NH}_3$) accept $\\text{H}^+$ without containing $\\text{OH}^-$ in their formula."
+            }
+          },
+          {
+            "id": "course.chem.rp.10",
+            "type": "cloze",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::acids-bases"
+            ],
+            "fields": {
+              "text": "At $25^\\circ\\text{C}$, a neutral aqueous solution has $\\text{pH} =$ {{7|7.0|seven}}; solutions with $\\text{pH} < 7$ are {{acidic}}, and solutions with $\\text{pH} > 7$ are {{basic|alkaline}}.",
+              "explanation": "At $25^\\circ\\text{C}$, $K_w = [\\text{H}^+][\\text{OH}^-] = 1.0 \\times 10^{-14}$, so neutrality occurs at $[\\text{H}^+] = 10^{-7}\\text{ M}$ ($\\text{pH} = 7$)."
+            }
+          },
+          {
+            "id": "course.chem.rp.11",
+            "type": "mcq",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::acids-bases"
+            ],
+            "fields": {
+              "prompt": "What is the $\\text{pH}$ of a $0.010\\text{ M}$ ($1.0 \\times 10^{-2}\\text{ M}$) solution of the strong base $\\text{NaOH}$ at $25^\\circ\\text{C}$?",
+              "options": [
+                {
+                  "text": "$12$",
+                  "correct": true,
+                  "why": "$[\\text{OH}^-] = 10^{-2}\\text{ M} \\implies \\text{pOH} = 2$, so $\\text{pH} = 14 - 2 = 12$."
+                },
+                {
+                  "text": "$2$",
+                  "why": "$2$ is the $\\text{pOH}$! A base cannot have an acidic $\\text{pH}$ of $2$."
+                },
+                {
+                  "text": "$7$",
+                  "why": "$\\text{NaOH}$ is a strong base, making the solution strongly alkaline, not neutral."
+                },
+                {
+                  "text": "$10$",
+                  "why": "Check the exponent: $0.010 = 10^{-2}$, giving $\\text{pOH} = 2$ and $\\text{pH} = 14 - 2 = 12$."
+                }
+              ],
+              "explanation": "Always pause for a sanity check: strong bases must land well above $\\text{pH } 7$!"
+            }
+          },
+          {
+            "id": "course.chem.rp.12",
+            "type": "cloze",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::acids-bases"
+            ],
+            "fields": {
+              "text": "Decreasing a solution's pH from $6$ to $3$ increases its $[\\text{H}^+]$ concentration by a factor of {{1000|1,000|10^3}}.",
+              "explanation": "A drop of $3$ pH units multiplies $[\\text{H}^+]$ by $10^3 = 1000$."
+            }
+          },
+          {
+            "id": "course.chem.rp.13",
+            "type": "basic",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::acids-bases"
+            ],
+            "fields": {
+              "front": "What is the key difference between a **strong acid** (like $\\text{HCl}$) and a **weak acid** (like acetic acid, $\\text{CH}_3\\text{COOH}$)?",
+              "back": "- A **strong acid** ionizes essentially **$100\\%$** in water into $\\text{H}^+$ and its conjugate base.\n- A **weak acid** ionizes only **partially** (often $< 5\\%$), establishing an equilibrium where most molecules remain intact.",
+              "extra": "Notice 'strong' vs 'weak' describes *degree of dissociation*, whereas 'concentrated' vs 'dilute' describes *molarity*."
+            }
+          },
+          {
+            "id": "course.chem.rp.14",
+            "type": "mcq",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::acids-bases"
+            ],
+            "fields": {
+              "prompt": "What is the **net ionic equation** for the neutralization of any strong monoprotic acid by a strong soluble metal hydroxide (such as $\\text{HCl} + \\text{NaOH}$)?",
+              "options": [
+                {
+                  "text": "$\\text{H}^+(aq) + \\text{OH}^-(aq) \\longrightarrow \\text{H}_2\\text{O}(l)$",
+                  "correct": true,
+                  "why": "Canceling the spectator ions ($\\text{Na}^+$ and $\\text{Cl}^-$) leaves pure water formation."
+                },
+                {
+                  "text": "$\\text{Na}^+(aq) + \\text{Cl}^-(aq) \\longrightarrow \\text{NaCl}(s)$",
+                  "why": "$\\text{NaCl}$ stays dissolved as aqueous ions — it does not precipitate."
+                },
+                {
+                  "text": "$\\text{HCl}(aq) + \\text{NaOH}(aq) \\longrightarrow \\text{NaCl}(aq) + \\text{H}_2\\text{O}(l)$",
+                  "why": "That is the full *molecular* equation, before removing spectator ions."
+                },
+                {
+                  "text": "$2\\text{H}^+(aq) + \\text{O}^{2-}(aq) \\longrightarrow \\text{H}_2\\text{O}(l)$",
+                  "why": "Strong bases supply hydroxide ions $\\text{OH}^-$, not free oxide ions $\\text{O}^{2-}$."
+                }
+              ],
+              "explanation": "Removing unchanged spectator ions exposes the universal chemistry shared by every strong acid–base neutralization."
+            }
+          },
+          {
+            "id": "course.chem.rp.15",
+            "type": "cloze",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::acids-bases"
+            ],
+            "fields": {
+              "text": "At the {{equivalence}} point of a titration, the moles of added base stoichiometrically equal the moles of acid initially present; for a strong monoprotic acid and strong base at $25^\\circ\\text{C}$, this occurs at $\\text{pH} =$ {{7|7.0}}.",
+              "explanation": "For a 1:1 reaction like $\\text{HCl} + \\text{NaOH}$, equivalence obeys $M_a V_a = M_b V_b$."
+            }
+          },
+          {
+            "id": "course.chem.rp.16",
+            "type": "basic",
+            "deck": "High School Chemistry::Reactions, Moles & pH",
+            "tags": [
+              "course::high-school-chemistry",
+              "topic::acids-bases"
+            ],
+            "fields": {
+              "front": "What is a **buffer solution**, and what two components make it work?",
+              "back": "A buffer resists sharp changes in $\\text{pH}$ when small amounts of strong acid or strong base are added.\n\nIt contains significant amounts of both a **weak acid** (to neutralize added $\\text{OH}^-$) and its **conjugate base** (to neutralize added $\\text{H}^+$).",
+              "extra": "Human blood uses the carbonic acid / bicarbonate buffer ($\\text{H}_2\\text{CO}_3 / \\text{HCO}_3^-$) to hold $\\text{pH}$ tightly near $7.4$."
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

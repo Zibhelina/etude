@@ -1,0 +1,1871 @@
+{
+  "etude": "course/2",
+  "id": "calculus-1",
+  "name": "Calculus I",
+  "subtitle": "Limits, Derivatives, and the Geometry of Accumulation",
+  "description": "A visual, first-principles course in single-variable calculus — from approaching the unreachable with limits to instantaneous rates of change, curve optimization, and the Fundamental Theorem of Calculus.",
+  "subject": "Mathematics",
+  "level": "University · First-Year",
+  "author": "Etude",
+  "version": "1.0.0",
+  "icon": "∫",
+  "cover": "cover.webp",
+  "accent": "#7db0b3",
+  "language": "en",
+  "tags": [
+    "calculus",
+    "mathematics",
+    "stem",
+    "derivatives",
+    "integrals"
+  ],
+  "estimatedMinutes": 97,
+  "units": [
+    {
+      "id": "u1-limits",
+      "number": 1,
+      "title": "Limits & Continuity",
+      "summary": "Build the microscope of calculus: how functions behave arbitrarily close to a point, how algebraic limit laws simplify $0/0$ holes, and what it means for a curve to be unbroken.",
+      "lessons": [
+        {
+          "id": "l1-approaching",
+          "title": "Approaching the Unreachable",
+          "subtitle": "Why limits care about the neighborhood, not the destination",
+          "kind": "explainer",
+          "minutes": 12,
+          "objectives": [
+            "Interpret $\\lim_{x \\to a} f(x) = L$ geometrically as neighborhood convergence rather than evaluation at $x = a$",
+            "Distinguish removable discontinuities (holes) from jump discontinuities using one-sided limits",
+            "Compute limits of rational functions with removable $0/0$ indeterminacies by factoring"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "c1-l1-md-1",
+              "content": "How fast is a car moving at a *single frozen instant*? Distance divided by time gives $0/0$, which arithmetic refuses to evaluate. Yet the speedometer still points to a concrete number.\n\nCalculus resolves that paradox with a simple shift of perspective: instead of plugging in the forbidden point $x = a$, inspect what the outputs $f(x)$ approach as $x$ gets arbitrarily close to $a$ from **both sides**. Consider the function\n\n$$f(x) = \\frac{x^2 - 1}{x - 1}$$\n\nAt $x = 1$, both numerator and denominator vanish, leaving a single missing pixel — a **hole** — on the line $y = x + 1$. For every $x \\neq 1$, however, $(x - 1)$ cancels cleanly, so $f(0.99) = 1.99$, $f(1.01) = 2.01$, and every input in a tight neighborhood around $1$ lands right beside $2$.",
+              "body": "How fast is a car moving at a *single frozen instant*? Distance divided by time gives $0/0$, which arithmetic refuses to evaluate. Yet the speedometer still points to a concrete number.\n\nCalculus resolves that paradox with a simple shift of perspective: instead of plugging in the forbidden point $x = a$, inspect what the outputs $f(x)$ approach as $x$ gets arbitrarily close to $a$ from **both sides**. Consider the function\n\n$$f(x) = \\frac{x^2 - 1}{x - 1}$$\n\nAt $x = 1$, both numerator and denominator vanish, leaving a single missing pixel — a **hole** — on the line $y = x + 1$. For every $x \\neq 1$, however, $(x - 1)$ cancels cleanly, so $f(0.99) = 1.99$, $f(1.01) = 2.01$, and every input in a tight neighborhood around $1$ lands right beside $2$."
+            },
+            {
+              "type": "video",
+              "id": "c1-l1-vid-1",
+              "title": "Approaching a Limit",
+              "subtitle": "Zooming into the hole of $f(x) = (x^2 - 1)/(x - 1)$ and the $\\varepsilon\\text{–}\\delta$ corridor",
+              "media": "limits-approaching.mp4",
+              "poster": "limits-approaching.webp",
+              "durationSec": 21.1,
+              "chapters": [
+                {
+                  "time": 0,
+                  "label": "Removable Hole",
+                  "title": "Removable Hole",
+                  "caption": "Plot f(x) = (x² − 1)/(x − 1) with an open hole at (1, 2) where f(1) is undefined.",
+                  "summary": "Plot f(x) = (x² − 1)/(x − 1) with an open hole at (1, 2) where f(1) is undefined."
+                },
+                {
+                  "time": 3.8,
+                  "label": "Two-Sided Approach",
+                  "title": "Two-Sided Approach",
+                  "caption": "Glide points from x → 1⁻ and x → 1⁺ as both coordinates converge toward (1, 2).",
+                  "summary": "Glide points from x → 1⁻ and x → 1⁺ as both coordinates converge toward (1, 2)."
+                },
+                {
+                  "time": 10.3,
+                  "label": "Epsilon-Delta Corridor",
+                  "title": "Epsilon-Delta Corridor",
+                  "caption": "Shrink the ε-band around L = 2 and matching δ-corridor around x = 1.",
+                  "summary": "Shrink the ε-band around L = 2 and matching δ-corridor around x = 1."
+                },
+                {
+                  "time": 16.6,
+                  "label": "The Limit Exists",
+                  "title": "The Limit Exists",
+                  "caption": "Even with a missing point at x = 1, the limit equals 2.",
+                  "summary": "Even with a missing point at x = 1, the limit equals 2."
+                }
+              ],
+              "transcript": "Plot f of x equals x squared minus 1 over x minus 1. Everywhere except x equals 1, this simplifies to x plus 1, so the graph is a straight line with a single missing point at (1, 2). Even though f(1) is undefined, watch points slide toward x equals 1 from the left and from the right: their heights close in on 2 from both sides. In formal epsilon-delta language, no matter how narrow a vertical target band epsilon you draw around y equals 2, you can always choose a horizontal window delta around x equals 1 so every non-center input lands inside the band. Therefore the limit as x approaches 1 is 2.",
+              "durationSeconds": 21.1,
+              "src": "limits-approaching.mp4"
+            },
+            {
+              "type": "markdown",
+              "id": "c1-l1-md-2",
+              "content": "We write $\\lim_{x \\to a} f(x) = L$ when the **left-hand limit** $\\lim_{x \\to a^-} f(x)$ and the **right-hand limit** $\\lim_{x \\to a^+} f(x)$ both exist and equal the same finite number $L$.\n\nIf the two sides head toward different heights — like a step function that jumps from $-1$ to $+1$ — the two-sided limit **does not exist (DNE)**. Use the microscope below to tighten the window around $x = a$ and watch when the neighborhood agrees.",
+              "body": "We write $\\lim_{x \\to a} f(x) = L$ when the **left-hand limit** $\\lim_{x \\to a^-} f(x)$ and the **right-hand limit** $\\lim_{x \\to a^+} f(x)$ both exist and equal the same finite number $L$.\n\nIf the two sides head toward different heights — like a step function that jumps from $-1$ to $+1$ — the two-sided limit **does not exist (DNE)**. Use the microscope below to tighten the window around $x = a$ and watch when the neighborhood agrees."
+            },
+            {
+              "type": "widget",
+              "id": "c1-l1-wid-1",
+              "widgetType": "limit-zoom",
+              "title": "Interactive Limit Microscope",
+              "caption": "Drag $x$ closer to $a$ from both sides and adjust the tolerance $\\varepsilon$ to see how $\\delta$ traps the output.",
+              "config": {
+                "defaultPreset": "hole",
+                "presets": [
+                  {
+                    "id": "hole",
+                    "label": "(x² − 1) / (x − 1) at x = 1",
+                    "expr": "(x^2 - 1)/(x - 1)",
+                    "a": 1,
+                    "limit": 2,
+                    "exists": true
+                  },
+                  {
+                    "id": "sinc",
+                    "label": "sin(x) / x at x = 0",
+                    "expr": "sin(x)/x",
+                    "a": 0,
+                    "limit": 1,
+                    "exists": true
+                  },
+                  {
+                    "id": "jump",
+                    "label": "|x − 1| / (x − 1) at x = 1",
+                    "expr": "abs(x - 1)/(x - 1)",
+                    "a": 1,
+                    "limit": null,
+                    "exists": false
+                  }
+                ]
+              },
+              "widget": "limit-zoom"
+            },
+            {
+              "type": "callout",
+              "id": "c1-l1-co-1",
+              "variant": "insight",
+              "title": "A Limit Ignores the Point Itself",
+              "content": "Changing or deleting the single value $f(a)$ has **zero effect** on $\\lim_{x \\to a} f(x)$. The limit inspects $0 < |x - a| < \\delta$ — strictly *near* $a$, never *at* $a$.",
+              "body": "Changing or deleting the single value $f(a)$ has **zero effect** on $\\lim_{x \\to a} f(x)$. The limit inspects $0 < |x - a| < \\delta$ — strictly *near* $a$, never *at* $a$."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l1-ex-1",
+              "title": "Hole vs. Redefined Value",
+              "prompt": "Suppose $g(x) = \\frac{x^2 - 4}{x - 2}$ for $x \\neq 2$, and we artificially define $g(2) = 9$. What is $\\lim_{x \\to 2} g(x)$?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$4$",
+                  "feedback": "Correct! For all $x \\neq 2$, $g(x) = x + 2$, which approaches $4$ as $x \\to 2$. The stray dot at $g(2) = 9$ does not change the neighborhood."
+                },
+                {
+                  "id": "b",
+                  "label": "$9$",
+                  "feedback": "$9$ is the value $g(2)$, not the limit. Limits ask what $g(x)$ approaches for $x$ near $2$, ignoring $x = 2$ itself."
+                },
+                {
+                  "id": "c",
+                  "label": "$0$",
+                  "feedback": "Plugging in $2$ gives $0/0$, which is an indeterminate form — it signals a common factor to cancel, not a value of $0$."
+                },
+                {
+                  "id": "d",
+                  "label": "Does not exist",
+                  "feedback": "Both left- and right-hand limits equal $4$, so the two-sided limit exists even though $g(2) \\neq 4$."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Factor the numerator $x^2 - 4$ as a difference of squares.",
+                "Remember that $\\lim_{x \\to 2} g(x)$ only uses values with $x \\neq 2$."
+              ],
+              "solution": "For $x \\neq 2$, $g(x) = \\frac{(x - 2)(x + 2)}{x - 2} = x + 2$. As $x \\to 2$ from either side, $x + 2 \\to 4$. The value $g(2) = 9$ is irrelevant to the limit."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l1-ex-2",
+              "title": "Two Sides Disagreeing",
+              "prompt": "Evaluate $\\lim_{x \\to 3} \\frac{|x - 3|}{x - 3}$.",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$1$",
+                  "feedback": "$1$ is only the right-hand limit ($x > 3$). Check what happens when $x < 3$."
+                },
+                {
+                  "id": "b",
+                  "label": "$-1$",
+                  "feedback": "$-1$ is only the left-hand limit ($x < 3$). Check what happens when $x > 3$."
+                },
+                {
+                  "id": "c",
+                  "label": "$0$",
+                  "feedback": "The quotient is never $0$ for $x \\neq 3$; it jumps straight from $-1$ to $+1$."
+                },
+                {
+                  "id": "d",
+                  "label": "Does not exist",
+                  "feedback": "Exactly right! The left-hand limit is $-1$ and the right-hand limit is $+1$. Because they disagree, the two-sided limit does not exist."
+                }
+              ],
+              "correctOptionId": "d",
+              "hints": [
+                "Test $x = 3.01$ and $x = 2.99$ directly.",
+                "When $x < 3$, $|x - 3| = -(x - 3)$."
+              ],
+              "solution": "For $x > 3$, $\\frac{|x - 3|}{x - 3} = +1$, so the right-hand limit is $1$. For $x < 3$, $\\frac{|x - 3|}{x - 3} = -1$, so the left-hand limit is $-1$. Since $-1 \\neq 1$, the two-sided limit does not exist."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l1-ex-3",
+              "title": "Cancel the Removable Hole",
+              "prompt": "Compute the exact value of $\\lim_{x \\to 3} \\frac{x^2 - 9}{x - 3}$.",
+              "kind": "numeric",
+              "answer": 6,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "Factor $x^2 - 9 = (x - 3)(x + 3)$.",
+                "Cancel $(x - 3)$ for $x \\neq 3$, then let $x \\to 3$."
+              ],
+              "solution": "$$\\lim_{x \\to 3} \\frac{x^2 - 9}{x - 3} = \\lim_{x \\to 3} \\frac{(x - 3)(x + 3)}{x - 3} = \\lim_{x \\to 3} (x + 3) = 6.$$"
+            }
+          ]
+        },
+        {
+          "id": "l2-limit-laws",
+          "title": "Limit Laws & Continuity",
+          "subtitle": "Algebraic shortcuts, rationalizing $0/0$, and unbroken graphs",
+          "kind": "practice",
+          "minutes": 10,
+          "objectives": [
+            "Apply algebraic limit laws and conjugate rationalization to resolve $0/0$ limits",
+            "Verify the three-part definition of continuity at a point $x = a$",
+            "Use the Intermediate Value Theorem (IVT) to guarantee the existence of roots"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "c1-l2-md-1",
+              "content": "When two limits $\\lim_{x \\to a} f(x) = L$ and $\\lim_{x \\to a} g(x) = M$ both exist, limits respect ordinary arithmetic: sums, differences, products, and quotients (when $M \\neq 0$) all pass straight through the limit sign.\n\nThat explains why you can evaluate polynomials and well-behaved rational functions by direct substitution — **whenever the function is continuous at $a$**. Continuity simply means the graph has no hole, jump, or vertical break at $a$: the destination matches the neighborhood.",
+              "body": "When two limits $\\lim_{x \\to a} f(x) = L$ and $\\lim_{x \\to a} g(x) = M$ both exist, limits respect ordinary arithmetic: sums, differences, products, and quotients (when $M \\neq 0$) all pass straight through the limit sign.\n\nThat explains why you can evaluate polynomials and well-behaved rational functions by direct substitution — **whenever the function is continuous at $a$**. Continuity simply means the graph has no hole, jump, or vertical break at $a$: the destination matches the neighborhood."
+            },
+            {
+              "type": "callout",
+              "id": "c1-l2-co-1",
+              "variant": "formula",
+              "title": "Continuity at $x = a$ & the Intermediate Value Theorem",
+              "content": "A function $f$ is **continuous at $a$** if and only if:\n1. $f(a)$ is defined,\n2. $\\lim_{x \\to a} f(x)$ exists, and\n3. $\\lim_{x \\to a} f(x) = f(a)$.\n\n**Intermediate Value Theorem (IVT):** If $f$ is continuous on the closed interval $[a, b]$ and $N$ lies between $f(a)$ and $f(b)$, then there is at least one $c \\in (a, b)$ with $f(c) = N$.",
+              "body": "A function $f$ is **continuous at $a$** if and only if:\n1. $f(a)$ is defined,\n2. $\\lim_{x \\to a} f(x)$ exists, and\n3. $\\lim_{x \\to a} f(x) = f(a)$.\n\n**Intermediate Value Theorem (IVT):** If $f$ is continuous on the closed interval $[a, b]$ and $N$ lies between $f(a)$ and $f(b)$, then there is at least one $c \\in (a, b)$ with $f(c) = N$."
+            },
+            {
+              "type": "callout",
+              "id": "c1-l2-co-2",
+              "variant": "example",
+              "title": "Worked Example: Rationalizing a Square Root",
+              "content": "Evaluate $\\lim_{x \\to 4} \\frac{\\sqrt{x} - 2}{x - 4}$. Direct substitution gives $0/0$. Multiply top and bottom by the conjugate $\\sqrt{x} + 2$:\n\n$$\\lim_{x \\to 4} \\frac{(\\sqrt{x} - 2)(\\sqrt{x} + 2)}{(x - 4)(\\sqrt{x} + 2)} = \\lim_{x \\to 4} \\frac{x - 4}{(x - 4)(\\sqrt{x} + 2)} = \\lim_{x \\to 4} \\frac{1}{\\sqrt{x} + 2} = \\frac{1}{4}.$$",
+              "body": "Evaluate $\\lim_{x \\to 4} \\frac{\\sqrt{x} - 2}{x - 4}$. Direct substitution gives $0/0$. Multiply top and bottom by the conjugate $\\sqrt{x} + 2$:\n\n$$\\lim_{x \\to 4} \\frac{(\\sqrt{x} - 2)(\\sqrt{x} + 2)}{(x - 4)(\\sqrt{x} + 2)} = \\lim_{x \\to 4} \\frac{x - 4}{(x - 4)(\\sqrt{x} + 2)} = \\lim_{x \\to 4} \\frac{1}{\\sqrt{x} + 2} = \\frac{1}{4}.$$"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l2-ex-1",
+              "title": "Diagnosing a Discontinuity",
+              "prompt": "A function $h(x)$ has $\\lim_{x \\to 5} h(x) = 10$, while $h(5) = 3$. Which continuity requirement fails at $x = 5$?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$h(5)$ is undefined",
+                  "feedback": "$h(5) = 3$ is explicitly defined."
+                },
+                {
+                  "id": "b",
+                  "label": "$\\lim_{x \\to 5} h(x)$ does not exist",
+                  "feedback": "We are given that the limit exists and equals $10$."
+                },
+                {
+                  "id": "c",
+                  "label": "$\\lim_{x \\to 5} h(x) = h(5)$ fails because $10 \\neq 3$",
+                  "feedback": "Correct! Both the value and the limit exist, but they do not match, creating a removable discontinuity."
+                },
+                {
+                  "id": "d",
+                  "label": "None — $h$ is continuous at $x = 5$",
+                  "feedback": "Because the point $(5, 3)$ sits off the curve approaching $(5, 10)$, you must lift your pencil at $x = 5$."
+                }
+              ],
+              "correctOptionId": "c",
+              "hints": [
+                "Check all three conditions of continuity one by one."
+              ],
+              "solution": "$h(5) = 3$ exists and $\\lim_{x \\to 5} h(x) = 10$ exists, but $10 \\neq 3$, so the third condition $\\lim_{x \\to 5} h(x) = h(5)$ fails."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l2-ex-2",
+              "title": "Factoring a Quadratic Numerator",
+              "prompt": "Evaluate $\\lim_{x \\to 2} \\frac{x^2 + x - 6}{x - 2}$.",
+              "kind": "numeric",
+              "answer": 5,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "Check $x = 2$: $2^2 + 2 - 6 = 0$, so $(x - 2)$ is a factor of the numerator.",
+                "$x^2 + x - 6 = (x - 2)(x + 3)$."
+              ],
+              "solution": "$$\\lim_{x \\to 2} \\frac{(x - 2)(x + 3)}{x - 2} = \\lim_{x \\to 2} (x + 3) = 5.$$"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l2-ex-3",
+              "title": "Conjugate Rationalization",
+              "prompt": "Evaluate $\\lim_{x \\to 1} \\frac{\\sqrt{x + 3} - 2}{x - 1}$ as a decimal.",
+              "kind": "numeric",
+              "answer": 0.25,
+              "tolerance": 0.005,
+              "placeholder": "e.g. 0.25",
+              "hints": [
+                "Multiply numerator and denominator by the conjugate $\\sqrt{x + 3} + 2$.",
+                "The numerator becomes $(x + 3) - 4 = x - 1$, which cancels the denominator."
+              ],
+              "solution": "$$\\lim_{x \\to 1} \\frac{(\\sqrt{x + 3} - 2)(\\sqrt{x + 3} + 2)}{(x - 1)(\\sqrt{x + 3} + 2)} = \\lim_{x \\to 1} \\frac{x - 1}{(x - 1)(\\sqrt{x + 3} + 2)} = \\frac{1}{\\sqrt{4} + 2} = \\frac{1}{4} = 0.25.$$"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l2-ex-4",
+              "title": "Root Guarantee via IVT",
+              "prompt": "Consider the polynomial $p(x) = x^3 + x - 1$ on $[0, 1]$. We compute $p(0) = -1$ and $p(1) = 1$. What does the Intermediate Value Theorem guarantee?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "There is at least one $c \\in (0, 1)$ such that $p(c) = 0$",
+                  "feedback": "Correct! Since $p$ is a polynomial (hence continuous on $[0, 1]$) and $0$ lies between $-1$ and $1$, the curve must cross the $x$-axis at least once in $(0, 1)$."
+                },
+                {
+                  "id": "b",
+                  "label": "The root is located at the midpoint $c = 0.5$",
+                  "feedback": "Test it: $p(0.5) = 0.125 + 0.5 - 1 = -0.375 \\neq 0$. The IVT guarantees existence, not the exact location."
+                },
+                {
+                  "id": "c",
+                  "label": "$p(x)$ has a local maximum inside $(0, 1)$",
+                  "feedback": "In fact $p'(x) = 3x^2 + 1 > 0$ everywhere, so $p$ is strictly increasing with no local extrema."
+                },
+                {
+                  "id": "d",
+                  "label": "Nothing, because $p(0)$ is negative",
+                  "feedback": "The sign change from negative to positive is precisely what allows the IVT to trap $0$ between $p(0)$ and $p(1)$."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Are polynomials continuous everywhere?",
+                "Does $0$ lie strictly between $p(0) = -1$ and $p(1) = 1$?"
+              ],
+              "solution": "Every polynomial is continuous on $[0, 1]$. Because $p(0) = -1 < 0 < 1 = p(1)$, the Intermediate Value Theorem guarantees at least one $c \\in (0, 1)$ with $p(c) = 0$."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2-derivatives",
+      "number": 2,
+      "title": "The Derivative",
+      "summary": "Turn secant slopes into instantaneous rates of change, master the algebra of differentiation rules, and chain linked rates together.",
+      "deckId": "calc1-limits-derivatives",
+      "lessons": [
+        {
+          "id": "l3-secant-tangent",
+          "title": "From Secant to Instantaneous Slope",
+          "subtitle": "Shrinking the step $h \\to 0$ turns average change into the tangent line",
+          "kind": "explainer",
+          "minutes": 14,
+          "objectives": [
+            "Derive the instantaneous slope $f'(a)$ as the limit of secant slopes $\\frac{f(a+h) - f(a)}{h}$",
+            "Write the equation of the tangent line to $y = f(x)$ at $x = a$",
+            "Explain why sharp corners are continuous yet fail to be differentiable"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "c1-l3-md-1",
+              "content": "A straight line has one constant slope everywhere. A curve like $f(x) = \\frac{1}{2}x^2$ bends continuously — its steepness changes at every single $x$.\n\nTo measure steepness at $x = a$, pick a nearby point $x = a + h$ and draw the **secant line** connecting $(a, f(a))$ and $(a + h, f(a + h))$. Its slope is the average rate of change:\n\n$$m_{\\text{sec}} = \\frac{f(a + h) - f(a)}{h}$$\n\nNow slide the second point closer by letting $h \\to 0$. As the two points coalesce, the secant line pivots into the unique **tangent line** that just kisses the curve at $a$ — and if you zoom in far enough on a smooth curve, the curve and its tangent become indistinguishable.",
+              "body": "A straight line has one constant slope everywhere. A curve like $f(x) = \\frac{1}{2}x^2$ bends continuously — its steepness changes at every single $x$.\n\nTo measure steepness at $x = a$, pick a nearby point $x = a + h$ and draw the **secant line** connecting $(a, f(a))$ and $(a + h, f(a + h))$. Its slope is the average rate of change:\n\n$$m_{\\text{sec}} = \\frac{f(a + h) - f(a)}{h}$$\n\nNow slide the second point closer by letting $h \\to 0$. As the two points coalesce, the secant line pivots into the unique **tangent line** that just kisses the curve at $a$ — and if you zoom in far enough on a smooth curve, the curve and its tangent become indistinguishable."
+            },
+            {
+              "type": "video",
+              "id": "c1-l3-vid-1",
+              "title": "From Secant to Tangent",
+              "subtitle": "Watch $h \\to 0$ on $f(x) = \\frac{1}{2}x^2$ and sweep the tangent line along the parabola",
+              "media": "secant-to-tangent.mp4",
+              "poster": "secant-to-tangent.webp",
+              "durationSec": 24.03,
+              "chapters": [
+                {
+                  "time": 0,
+                  "label": "Secant Line",
+                  "title": "Secant Line",
+                  "caption": "Connect fixed P(1, 0.5) and Q(1 + h, f(1 + h)) with a Δx = h, Δy slope triangle.",
+                  "summary": "Connect fixed P(1, 0.5) and Q(1 + h, f(1 + h)) with a Δx = h, Δy slope triangle."
+                },
+                {
+                  "time": 4.0,
+                  "label": "Shrinking h → 0",
+                  "title": "Shrinking h → 0",
+                  "caption": "Shrink h from 2.0 to 0.02 as the difference quotient approaches 1.00.",
+                  "summary": "Shrink h from 2.0 to 0.02 as the difference quotient approaches 1.00."
+                },
+                {
+                  "time": 12.8,
+                  "label": "Tangent Limit",
+                  "title": "Tangent Limit",
+                  "caption": "The blue secant pivots into the peach tangent line with slope f'(1) = 1.",
+                  "summary": "The blue secant pivots into the peach tangent line with slope f'(1) = 1."
+                },
+                {
+                  "time": 16.5,
+                  "label": "Tangent Sweep",
+                  "title": "Tangent Sweep",
+                  "caption": "Sweep the tangent along f(x) = ½x² to watch instantaneous slope f'(x₀) = x₀ change.",
+                  "summary": "Sweep the tangent along f(x) = ½x² to watch instantaneous slope f'(x₀) = x₀ change."
+                }
+              ],
+              "transcript": "Start with the parabola f of x equals one half x squared and anchor a point at x equals a. Pick a second point h units to the right; the secant line through both points has slope f of a plus h minus f of a, all over h. Now shrink h toward zero. The rise and run both vanish, yet their ratio settles cleanly to a: at x equals 1 the slope is 1, at x equals 2 the slope is 2, and at the vertex x equals 0 the tangent lies flat with slope 0. Collecting that instantaneous slope at every x defines a brand-new function, the derivative f prime of x.",
+              "durationSeconds": 24.03,
+              "src": "secant-to-tangent.mp4"
+            },
+            {
+              "type": "widget",
+              "id": "c1-l3-wid-1",
+              "widgetType": "derivative-tangent",
+              "title": "Secant-to-Tangent Explorer",
+              "caption": "Move the base point $a$ and shrink $h$ toward $0$ to compare the secant slope with the true derivative $f'(a)$.",
+              "config": {
+                "defaultFunction": "0.5*x^2",
+                "defaultA": 1.0,
+                "defaultH": 1.5,
+                "functions": [
+                  {
+                    "id": "parabola",
+                    "label": "½ x²",
+                    "expr": "0.5*x^2",
+                    "deriv": "x"
+                  },
+                  {
+                    "id": "cubic",
+                    "label": "⅓ x³ − x",
+                    "expr": "(1/3)*x^3 - x",
+                    "deriv": "x^2 - 1"
+                  },
+                  {
+                    "id": "sine",
+                    "label": "sin(x)",
+                    "expr": "sin(x)",
+                    "deriv": "cos(x)"
+                  }
+                ]
+              },
+              "widget": "derivative-tangent"
+            },
+            {
+              "type": "callout",
+              "id": "c1-l3-co-1",
+              "variant": "formula",
+              "title": "The Derivative & Tangent Line",
+              "content": "$$f'(x) = \\lim_{h \\to 0} \\frac{f(x + h) - f(x)}{h}$$\n\nWhenever $f'(a)$ exists, the **tangent line** to $y = f(x)$ at $x = a$ is:\n\n$$y = f(a) + f'(a)(x - a)$$",
+              "body": "$$f'(x) = \\lim_{h \\to 0} \\frac{f(x + h) - f(x)}{h}$$\n\nWhenever $f'(a)$ exists, the **tangent line** to $y = f(x)$ at $x = a$ is:\n\n$$y = f(a) + f'(a)(x - a)$$"
+            },
+            {
+              "type": "markdown",
+              "id": "c1-l3-md-2",
+              "content": "Every differentiable function is automatically continuous — if a curve has a well-defined tangent slope at $a$, it cannot break apart there. The converse is **false**: $f(x) = |x|$ is continuous at $x = 0$, yet its left slope is $-1$ and its right slope is $+1$. Because those one-sided secant limits disagree, $|x|$ has a sharp corner and is **not differentiable** at $0$.",
+              "body": "Every differentiable function is automatically continuous — if a curve has a well-defined tangent slope at $a$, it cannot break apart there. The converse is **false**: $f(x) = |x|$ is continuous at $x = 0$, yet its left slope is $-1$ and its right slope is $+1$. Because those one-sided secant limits disagree, $|x|$ has a sharp corner and is **not differentiable** at $0$."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l3-ex-1",
+              "title": "Why Corners Break Differentiability",
+              "prompt": "Why does $f(x) = |x|$ fail to have a derivative at $x = 0$?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$f(0)$ is undefined",
+                  "feedback": "$f(0) = |0| = 0$ is well defined."
+                },
+                {
+                  "id": "b",
+                  "label": "$f$ is discontinuous at $x = 0$",
+                  "feedback": "$|x|$ is unbroken at $0$ since $\\lim_{x \\to 0} |x| = 0 = f(0)$."
+                },
+                {
+                  "id": "c",
+                  "label": "The left-hand difference quotient approaches $-1$ while the right-hand difference quotient approaches $+1$",
+                  "feedback": "Correct! Since the limit $\\lim_{h \\to 0} \\frac{|h|}{h}$ has unequal one-sided limits ($-1$ vs $+1$), $f'(0)$ does not exist."
+                },
+                {
+                  "id": "d",
+                  "label": "The tangent line at $x = 0$ is horizontal with slope $0$",
+                  "feedback": "A horizontal tangent requires smooth flattening like $x^2$, not a sharp V-shaped kink."
+                }
+              ],
+              "correctOptionId": "c",
+              "hints": [
+                "Evaluate $\\frac{f(0 + h) - f(0)}{h} = \\frac{|h|}{h}$ for $h > 0$ and for $h < 0$."
+              ],
+              "solution": "The difference quotient at $x = 0$ is $\\frac{|h|}{h}$, which equals $+1$ for $h > 0$ and $-1$ for $h < 0$. Because the left and right limits disagree, $f'(0)$ does not exist."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l3-ex-2",
+              "title": "Instantaneous Slope from First Principles",
+              "prompt": "For $f(x) = x^2 + 3x$, compute the exact instantaneous slope $f'(2)$.",
+              "kind": "numeric",
+              "answer": 7,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "Expand $f(2 + h) = (2 + h)^2 + 3(2 + h) = 10 + 7h + h^2$.",
+                "Subtract $f(2) = 10$, divide by $h$, and let $h \\to 0$."
+              ],
+              "solution": "$$f'(2) = \\lim_{h \\to 0} \\frac{(2+h)^2 + 3(2+h) - 10}{h} = \\lim_{h \\to 0} \\frac{7h + h^2}{h} = \\lim_{h \\to 0} (7 + h) = 7.$$"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l3-ex-3",
+              "title": "Slope of a Cubic Curve",
+              "prompt": "Find the slope of the tangent line to $y = 2x^3 - x$ at $x = 2$.",
+              "kind": "numeric",
+              "answer": 23,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "Differentiate term by term: the derivative of $x^3$ is $3x^2$, and the derivative of $x$ is $1$.",
+                "Evaluate $y'(x) = 6x^2 - 1$ at $x = 2$."
+              ],
+              "solution": "$y'(x) = 2(3x^2) - 1 = 6x^2 - 1$. At $x = 2$, the tangent slope is $y'(2) = 6(4) - 1 = 23$."
+            }
+          ]
+        },
+        {
+          "id": "l4-rules-chain",
+          "title": "Differentiation Rules & Chain Rule",
+          "subtitle": "Power, product, quotient, and linked rates of change",
+          "kind": "game",
+          "minutes": 14,
+          "objectives": [
+            "Apply the power, product, and quotient rules without losing cross-terms",
+            "Use the chain rule to differentiate nested composite functions",
+            "Recognize derivatives visually by matching curves to their instantaneous slopes"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "c1-l4-md-1",
+              "content": "Computing every derivative from $\\lim_{h \\to 0}$ would be like multiplying $47 \\times 83$ by counting on your fingers. Instead, four structural rules unlock nearly every function in science.\n\nThink of the **Product Rule** geometrically: a rectangle of width $f(x)$ and height $g(x)$ has area $f(x)g(x)$. Nudge $x$ by $dx$ and the area gains two thin strips — one of area $f'(x)g(x)\\,dx$ and one of area $f(x)g'(x)\\,dx$ (the tiny corner $df\\,dg$ vanishes at first order). That is why $(fg)' = f'g + fg'$, **never** $f'g'$.\n\nThink of the **Chain Rule** as meshed gears: if $y$ depends on $u$ and $u$ depends on $x$, then a nudge $dx$ scales by $\\frac{du}{dx}$ into $du$, which scales by $\\frac{dy}{du}$ into $dy$. The total rate is simply their product: $\\frac{dy}{dx} = \\frac{dy}{du} \\cdot \\frac{du}{dx}$.",
+              "body": "Computing every derivative from $\\lim_{h \\to 0}$ would be like multiplying $47 \\times 83$ by counting on your fingers. Instead, four structural rules unlock nearly every function in science.\n\nThink of the **Product Rule** geometrically: a rectangle of width $f(x)$ and height $g(x)$ has area $f(x)g(x)$. Nudge $x$ by $dx$ and the area gains two thin strips — one of area $f'(x)g(x)\\,dx$ and one of area $f(x)g'(x)\\,dx$ (the tiny corner $df\\,dg$ vanishes at first order). That is why $(fg)' = f'g + fg'$, **never** $f'g'$.\n\nThink of the **Chain Rule** as meshed gears: if $y$ depends on $u$ and $u$ depends on $x$, then a nudge $dx$ scales by $\\frac{du}{dx}$ into $du$, which scales by $\\frac{dy}{du}$ into $dy$. The total rate is simply their product: $\\frac{dy}{dx} = \\frac{dy}{du} \\cdot \\frac{du}{dx}$."
+            },
+            {
+              "type": "callout",
+              "id": "c1-l4-co-1",
+              "variant": "formula",
+              "title": "Essential Differentiation Toolkit",
+              "content": "- **Power Rule:** $\\frac{d}{dx}(x^n) = n x^{n-1}$\n- **Product Rule:** $(fg)' = f'g + fg'$\n- **Quotient Rule:** $\\left(\\frac{f}{g}\\right)' = \\frac{f'g - fg'}{g^2}$\n- **Chain Rule:** $\\frac{d}{dx}[f(g(x))] = f'(g(x)) \\cdot g'(x)$\n- **Core Transcendentals:** $(\\sin x)' = \\cos x$, $(\\cos x)' = -\\sin x$, $(e^x)' = e^x$, $(\\ln x)' = \\frac{1}{x}$",
+              "body": "- **Power Rule:** $\\frac{d}{dx}(x^n) = n x^{n-1}$\n- **Product Rule:** $(fg)' = f'g + fg'$\n- **Quotient Rule:** $\\left(\\frac{f}{g}\\right)' = \\frac{f'g - fg'}{g^2}$\n- **Chain Rule:** $\\frac{d}{dx}[f(g(x))] = f'(g(x)) \\cdot g'(x)$\n- **Core Transcendentals:** $(\\sin x)' = \\cos x$, $(\\cos x)' = -\\sin x$, $(e^x)' = e^x$, $(\\ln x)' = \\frac{1}{x}$"
+            },
+            {
+              "type": "game",
+              "id": "c1-l4-game-1",
+              "gameType": "slope-slicer",
+              "title": "Slope Slicer",
+              "subtitle": "Rotate the tangent blade to match the exact derivative slope $f'(x)$ at each target point.",
+              "config": {
+                "rounds": 6,
+                "tolerance": 0.15,
+                "levels": [
+                  {
+                    "name": "Power Surge",
+                    "functions": [
+                      "x^2",
+                      "0.5*x^3",
+                      "x^2 - 2*x"
+                    ]
+                  },
+                  {
+                    "name": "Chain Reaction",
+                    "functions": [
+                      "sin(2*x)",
+                      "exp(0.5*x)",
+                      "(x - 1)^2"
+                    ]
+                  }
+                ]
+              },
+              "game": "slope-slicer"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l4-ex-1",
+              "title": "Product Rule in Action",
+              "prompt": "Find the derivative of $f(x) = x^2 e^x$.",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$2x e^x$",
+                  "feedback": "Careful! That multiplies the individual derivatives $(x^2)'(e^x)'$, forgetting the second strip of the expanding rectangle."
+                },
+                {
+                  "id": "b",
+                  "label": "$2x e^x + x^2 e^x$",
+                  "feedback": "Correct! By the product rule, $(x^2)'e^x + x^2(e^x)' = 2x e^x + x^2 e^x = x(2 + x)e^x$."
+                },
+                {
+                  "id": "c",
+                  "label": "$x^2 e^x + 2x$",
+                  "feedback": "The $2x$ term must still be multiplied by the untouched factor $e^x$."
+                },
+                {
+                  "id": "d",
+                  "label": "$2x e^{x-1}$",
+                  "feedback": "The power rule does not apply to $e^x$; $(e^x)' = e^x$."
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "Set $u = x^2$ and $v = e^x$, then apply $(uv)' = u'v + uv'$."
+              ],
+              "solution": "With $u = x^2$ ($u' = 2x$) and $v = e^x$ ($v' = e^x$), the product rule gives $f'(x) = 2x e^x + x^2 e^x$."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l4-ex-2",
+              "title": "Chain Rule Computation",
+              "prompt": "Let $g(x) = (2x + 1)^3$. Compute the exact value of $g'(1)$.",
+              "kind": "numeric",
+              "answer": 54,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "Outer function: $u^3 \\to 3u^2$. Inner function: $u = 2x + 1 \\to u' = 2$.",
+                "Multiply both: $g'(x) = 3(2x + 1)^2 \\cdot 2 = 6(2x + 1)^2$, then plug in $x = 1$."
+              ],
+              "solution": "By the chain rule, $g'(x) = 3(2x + 1)^2 \\cdot \\frac{d}{dx}(2x + 1) = 6(2x + 1)^2$. Evaluating at $x = 1$ gives $g'(1) = 6(3)^2 = 54$."
+            },
+            {
+              "type": "deck",
+              "id": "c1-l4-deck-1",
+              "deckId": "calc1-limits-derivatives",
+              "title": "Limits & Derivatives Quiz Deck",
+              "description": "Lock in limit laws, continuity, tangent slopes, and every differentiation rule with 16 spaced-repetition flashcards."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u3-optimization",
+      "number": 3,
+      "title": "Shape of Curves & Optimization",
+      "summary": "Decode what $f'$ and $f''$ reveal about peaks, valleys, and bending — and solve real-world optimization problems systematically.",
+      "lessons": [
+        {
+          "id": "l5-critical-concavity",
+          "title": "Critical Points, Concavity & Optimization",
+          "subtitle": "Reading direction from $f'$, bending from $f''$, and finding global optima",
+          "kind": "explainer",
+          "minutes": 13,
+          "objectives": [
+            "Locate critical points where $f'(c) = 0$ or $f'(c)$ is undefined and classify local extrema",
+            "Use the second derivative $f''$ to determine concavity and locate inflection points",
+            "Formulate and solve constrained single-variable optimization problems"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "c1-l5-md-1",
+              "content": "The first two derivatives act like a flight dashboard for any smooth curve $y = f(x)$:\n\n- **$f'(x) > 0$** means the curve climbs; **$f'(x) < 0$** means it falls. Places where $f'(c) = 0$ (flat tangent) or $f'(c)$ fails to exist are **critical points** — the only interior candidates for local peaks or valleys.\n- **$f''(x) > 0$** means the slope itself is increasing, so the curve bends upward (**concave up**, holding water like a cup). **$f''(x) < 0$** means the slope is decreasing, so the curve bends downward (**concave down**, spilling water like a cap).\n\nA point where concavity actually flips sign (from up to down or vice versa) is an **inflection point** — the exact moment a curve stops curving left and begins curving right.",
+              "body": "The first two derivatives act like a flight dashboard for any smooth curve $y = f(x)$:\n\n- **$f'(x) > 0$** means the curve climbs; **$f'(x) < 0$** means it falls. Places where $f'(c) = 0$ (flat tangent) or $f'(c)$ fails to exist are **critical points** — the only interior candidates for local peaks or valleys.\n- **$f''(x) > 0$** means the slope itself is increasing, so the curve bends upward (**concave up**, holding water like a cup). **$f''(x) < 0$** means the slope is decreasing, so the curve bends downward (**concave down**, spilling water like a cap).\n\nA point where concavity actually flips sign (from up to down or vice versa) is an **inflection point** — the exact moment a curve stops curving left and begins curving right."
+            },
+            {
+              "type": "video",
+              "id": "c1-l5-vid-1",
+              "title": "How $f'$ and $f''$ Shape a Curve",
+              "subtitle": "Synchronizing a cubic curve with its first derivative zeros and second derivative concavity flip",
+              "media": "derivative-shape.mp4",
+              "poster": "derivative-shape.webp",
+              "durationSec": 22.2,
+              "chapters": [
+                {
+                  "time": 0,
+                  "label": "Synchronized Axes",
+                  "title": "Synchronized Axes",
+                  "caption": "Stack f(x) = ⅓x³ − x directly above its derivative f'(x) = x² − 1.",
+                  "summary": "Stack f(x) = ⅓x³ − x directly above its derivative f'(x) = x² − 1."
+                },
+                {
+                  "time": 3.0,
+                  "label": "Rising to Local Max",
+                  "title": "Rising to Local Max",
+                  "caption": "Where f'(x) > 0, the curve rises until the tangent flattens at x = −1 (f' = 0).",
+                  "summary": "Where f'(x) > 0, the curve rises until the tangent flattens at x = −1 (f' = 0)."
+                },
+                {
+                  "time": 8.7,
+                  "label": "Inflection & Local Min",
+                  "title": "Inflection & Local Min",
+                  "caption": "Where f'(x) < 0, the curve falls through the inflection at x = 0 to the local min at x = 1.",
+                  "summary": "Where f'(x) < 0, the curve falls through the inflection at x = 0 to the local min at x = 1."
+                },
+                {
+                  "time": 16.6,
+                  "label": "Rising Again",
+                  "title": "Rising Again",
+                  "caption": "Past x = 1, f'(x) turns positive again and f(x) climbs back upward.",
+                  "summary": "Past x = 1, f'(x) turns positive again and f(x) climbs back upward."
+                }
+              ],
+              "transcript": "Stack three synchronized graphs: a cubic function f of x on top, its first derivative f prime in the middle, and its second derivative f double prime below. Everywhere f climbs, f prime sits above zero; right at the peak and valley of f, f prime crosses zero cleanly. Now look at the bottom panel. On the left half, f double prime is negative, bending the curve downward over the peak. On the right half, f double prime is positive, cupping the curve upward under the valley. Right where f double prime crosses zero sits the inflection point — the steepest downward tilt between peak and valley.",
+              "durationSeconds": 22.2,
+              "src": "derivative-shape.mp4"
+            },
+            {
+              "type": "callout",
+              "id": "c1-l5-co-1",
+              "variant": "example",
+              "title": "Worked Optimization: Fencing Against a Wall",
+              "content": "You have $80\\text{ m}$ of fencing to enclose a rectangular garden against a straight brick wall (so you only fence three sides: two widths $x$ and one length $y$). Maximize the area.\n\n1. **Constraint:** $2x + y = 80 \\implies y = 80 - 2x$, with $0 \\le x \\le 40$.\n2. **Objective:** $A(x) = x(80 - 2x) = 80x - 2x^2$.\n3. **Critical point:** $A'(x) = 80 - 4x = 0 \\implies x = 20\\text{ m}$, so $y = 40\\text{ m}$.\n4. **Verify maximum:** $A''(x) = -4 < 0$ everywhere (concave down), confirming the global maximum area $A(20) = 20 \\times 40 = 800\\text{ m}^2$.",
+              "body": "You have $80\\text{ m}$ of fencing to enclose a rectangular garden against a straight brick wall (so you only fence three sides: two widths $x$ and one length $y$). Maximize the area.\n\n1. **Constraint:** $2x + y = 80 \\implies y = 80 - 2x$, with $0 \\le x \\le 40$.\n2. **Objective:** $A(x) = x(80 - 2x) = 80x - 2x^2$.\n3. **Critical point:** $A'(x) = 80 - 4x = 0 \\implies x = 20\\text{ m}$, so $y = 40\\text{ m}$.\n4. **Verify maximum:** $A''(x) = -4 < 0$ everywhere (concave down), confirming the global maximum area $A(20) = 20 \\times 40 = 800\\text{ m}^2$."
+            },
+            {
+              "type": "callout",
+              "id": "c1-l5-co-2",
+              "variant": "warning",
+              "title": "Flat Tangent $\\neq$ Automatic Extremum",
+              "content": "For $f(x) = x^3$, we have $f'(0) = 0$ and $f''(0) = 0$, yet $x = 0$ is neither a maximum nor a minimum — the curve climbs, pauses horizontally, and keeps climbing. Always check whether $f'$ changes sign (First Derivative Test) or whether $f''(c) \\neq 0$ (Second Derivative Test).",
+              "body": "For $f(x) = x^3$, we have $f'(0) = 0$ and $f''(0) = 0$, yet $x = 0$ is neither a maximum nor a minimum — the curve climbs, pauses horizontally, and keeps climbing. Always check whether $f'$ changes sign (First Derivative Test) or whether $f''(c) \\neq 0$ (Second Derivative Test)."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l5-ex-1",
+              "title": "Reading the Second Derivative Test",
+              "prompt": "A twice-differentiable function $f$ satisfies $f'(4) = 0$ and $f''(4) = -7$. What must happen at $x = 4$?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$f$ has a local maximum at $x = 4$",
+                  "feedback": "Correct! $f'(4) = 0$ means the tangent is flat, and $f''(4) < 0$ means the curve bends downward like a cap, placing $x = 4$ at the top of a local hill."
+                },
+                {
+                  "id": "b",
+                  "label": "$f$ has a local minimum at $x = 4$",
+                  "feedback": "A local minimum sits at the bottom of a cup, which requires $f''(4) > 0$."
+                },
+                {
+                  "id": "c",
+                  "label": "$f$ has an inflection point at $x = 4$",
+                  "feedback": "An inflection point requires $f''$ to change sign (and for smooth functions, $f''(4) = 0$)."
+                },
+                {
+                  "id": "d",
+                  "label": "The test is inconclusive",
+                  "feedback": "The Second Derivative Test is only inconclusive when $f''(c) = 0$. Here $f''(4) = -7 < 0$ is decisive."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Negative $f''$ means concave down (shaped like $\\cap$)."
+              ],
+              "solution": "Because $f'(4) = 0$ and $f''(4) = -7 < 0$, the curve is locally concave down at a horizontal tangent, guaranteeing a strict local maximum at $x = 4$."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l5-ex-2",
+              "title": "Finding an Inflection Point",
+              "prompt": "At what $x$-value does $f(x) = x^3 - 6x^2 + 9x + 1$ have its inflection point?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$x = 1$",
+                  "feedback": "At $x = 1$, $f'(1) = 0$ and $f''(1) = -6 < 0$: that is the local maximum, not the inflection point."
+                },
+                {
+                  "id": "b",
+                  "label": "$x = 2$",
+                  "feedback": "Correct! $f''(x) = 6x - 12$ equals $0$ at $x = 2$ and changes sign from negative ($x < 2$) to positive ($x > 2$)."
+                },
+                {
+                  "id": "c",
+                  "label": "$x = 3$",
+                  "feedback": "At $x = 3$, $f'(3) = 0$ and $f''(3) = +6 > 0$: that is the local minimum."
+                },
+                {
+                  "id": "d",
+                  "label": "$x = 0$",
+                  "feedback": "$f''(0) = -12 \\neq 0$, so concavity does not flip at $0$."
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "Compute $f'(x) = 3x^2 - 12x + 9$ and then $f''(x) = 6x - 12$.",
+                "Solve $f''(x) = 0$ and confirm the sign changes across that point."
+              ],
+              "solution": "$f'(x) = 3x^2 - 12x + 9$ and $f''(x) = 6x - 12$. Setting $f''(x) = 0$ gives $x = 2$. Since $f''(x) < 0$ for $x < 2$ and $f''(x) > 0$ for $x > 2$, $x = 2$ is the inflection point."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l5-ex-3",
+              "title": "Maximize a Four-Sided Enclosure",
+              "prompt": "A farmer has $120\\text{ m}$ of fencing to enclose a freestanding rectangular pasture (all four sides fenced). What is the maximum possible area in $\\text{m}^2$?",
+              "kind": "numeric",
+              "answer": 900,
+              "tolerance": 0.1,
+              "unit": "m²",
+              "placeholder": "Area in m²",
+              "hints": [
+                "Perimeter constraint: $2x + 2y = 120 \\implies y = 60 - x$.",
+                "Maximize $A(x) = x(60 - x) = 60x - x^2$ by setting $A'(x) = 0$."
+              ],
+              "solution": "From $2x + 2y = 120$, we get $y = 60 - x$ and $A(x) = 60x - x^2$. Setting $A'(x) = 60 - 2x = 0$ gives $x = 30\\text{ m}$ and $y = 30\\text{ m}$ (a square). Since $A''(x) = -2 < 0$, the maximum area is $30 \\times 30 = 900\\text{ m}^2$."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u4-integrals",
+      "number": 4,
+      "title": "Integration & the Fundamental Theorem",
+      "summary": "Accumulate tiny slices into exact areas with Riemann sums, then unite derivatives and integrals via the Fundamental Theorem of Calculus.",
+      "deckId": "calc1-integrals-theorems",
+      "lessons": [
+        {
+          "id": "l6-riemann-sums",
+          "title": "Area from Slices: Riemann Sums",
+          "subtitle": "How infinitely many thin rectangles define signed accumulation",
+          "kind": "lab",
+          "minutes": 12,
+          "objectives": [
+            "Compute left and right Riemann sums on uniform partitions $\\Delta x = \\frac{b - a}{n}$",
+            "Determine whether left or right sums over- or underestimate monotonic functions",
+            "Interpret $\\int_a^b f(x)\\,dx$ as exact net signed area (positive above the axis, negative below)"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "c1-l6-md-1",
+              "content": "If a car travels at a constant $60\\text{ km/h}$ for $2\\text{ hours}$, distance is just the area of a rectangle: $60 \\times 2 = 120\\text{ km}$. What if the velocity $v(t)$ changes continuously every second?\n\nSlice the time interval $[a, b]$ into $n$ narrow subintervals of equal width $\\Delta x = \\frac{b - a}{n}$. On each slice, pretend the height is constant — sampling at the left edge, right edge, or midpoint — and add the rectangle areas to form a **Riemann sum**:\n\n$$R_n = \\sum_{i=1}^{n} f(x_i)\\,\\Delta x$$\n\nAs $n \\to \\infty$ (so $\\Delta x \\to 0$), the staircase error shrinks to zero and the limit defines the **definite integral** $\\int_a^b f(x)\\,dx$.",
+              "body": "If a car travels at a constant $60\\text{ km/h}$ for $2\\text{ hours}$, distance is just the area of a rectangle: $60 \\times 2 = 120\\text{ km}$. What if the velocity $v(t)$ changes continuously every second?\n\nSlice the time interval $[a, b]$ into $n$ narrow subintervals of equal width $\\Delta x = \\frac{b - a}{n}$. On each slice, pretend the height is constant — sampling at the left edge, right edge, or midpoint — and add the rectangle areas to form a **Riemann sum**:\n\n$$R_n = \\sum_{i=1}^{n} f(x_i)\\,\\Delta x$$\n\nAs $n \\to \\infty$ (so $\\Delta x \\to 0$), the staircase error shrinks to zero and the limit defines the **definite integral** $\\int_a^b f(x)\\,dx$."
+            },
+            {
+              "type": "widget",
+              "id": "c1-l6-wid-1",
+              "widgetType": "riemann-integral",
+              "title": "Riemann Sum Laboratory",
+              "caption": "Switch between Left, Midpoint, and Right rectangles and crank $n$ from $4$ to $64$ to watch the error vanish.",
+              "config": {
+                "defaultFunction": "x^2",
+                "a": 0,
+                "b": 2,
+                "defaultN": 4,
+                "defaultRule": "right",
+                "exactValue": 2.6666667
+              },
+              "widget": "riemann-integral"
+            },
+            {
+              "type": "callout",
+              "id": "c1-l6-co-1",
+              "variant": "insight",
+              "title": "Signed Area: Below the Axis Counts as Negative",
+              "content": "A definite integral $\\int_a^b f(x)\\,dx$ adds $f(x_i)\\,\\Delta x$ **with its sign**. Wherever $f(x) < 0$, the rectangle's contribution is negative — just as driving in reverse subtracts from net displacement.",
+              "body": "A definite integral $\\int_a^b f(x)\\,dx$ adds $f(x_i)\\,\\Delta x$ **with its sign**. Wherever $f(x) < 0$, the rectangle's contribution is negative — just as driving in reverse subtracts from net displacement."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l6-ex-1",
+              "title": "Overestimates vs. Underestimates",
+              "prompt": "Suppose $f(x)$ is continuous, positive, and **strictly increasing** on $[a, b]$. How do the Left Riemann sum $L_n$ and Right Riemann sum $R_n$ compare to the exact integral $I = \\int_a^b f(x)\\,dx$?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$L_n < I < R_n$",
+                  "feedback": "Correct! On each slice of an increasing curve, the left endpoint is the lowest height (underestimate) and the right endpoint is the highest height (overestimate)."
+                },
+                {
+                  "id": "b",
+                  "label": "$R_n < I < L_n$",
+                  "feedback": "That order holds when $f$ is strictly *decreasing*, not increasing."
+                },
+                {
+                  "id": "c",
+                  "label": "$L_n = R_n = I$ for every $n$",
+                  "feedback": "Equality holds only for a constant function; a strictly increasing curve always has staircase gaps."
+                },
+                {
+                  "id": "d",
+                  "label": "Both $L_n$ and $R_n$ overestimate $I$",
+                  "feedback": "Each left rectangle fits strictly underneath an increasing curve, so $L_n$ must be smaller than $I$."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Picture one slice $[x_{i-1}, x_i]$ on a rising curve: is $f(x_{i-1})$ below or above the curve on that slice?"
+              ],
+              "solution": "Because $f$ is strictly increasing, $f(x_{i-1}) < f(x) < f(x_i)$ for all interior $x$ in each subinterval. Thus every left rectangle lies under the curve ($L_n < I$) and every right rectangle pokes above it ($R_n > I$)."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l6-ex-2",
+              "title": "Compute a Right Riemann Sum",
+              "prompt": "Compute the Right Riemann sum $R_4$ for $f(x) = x^2$ on $[0, 2]$ using $n = 4$ equal subintervals.",
+              "kind": "numeric",
+              "answer": 3.75,
+              "tolerance": 0.01,
+              "placeholder": "e.g. 3.75",
+              "hints": [
+                "First find the slice width: $\\Delta x = \\frac{2 - 0}{4} = 0.5$.",
+                "The right endpoints are $0.5, 1.0, 1.5, 2.0$. Sum $f(x_i)$ and multiply by $0.5$."
+              ],
+              "solution": "With $\\Delta x = 0.5$ and right endpoints $x_i \\in \\{0.5, 1.0, 1.5, 2.0\\}$:\n$$R_4 = 0.5\\bigl(0.5^2 + 1^2 + 1.5^2 + 2^2\\bigr) = 0.5(0.25 + 1 + 2.25 + 4) = 0.5(7.5) = 3.75.$$"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l6-ex-3",
+              "title": "Exact Signed Area via Geometry",
+              "prompt": "Use signed triangle areas to compute the exact definite integral $\\int_0^6 (x - 2)\\,dx$.",
+              "kind": "numeric",
+              "answer": 6,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "The line $y = x - 2$ crosses the $x$-axis at $x = 2$.",
+                "On $[0, 2]$, the triangle lies below the axis (base $2$, depth $2$, signed area $-2$). Find the triangle above the axis on $[2, 6]$."
+              ],
+              "solution": "On $[0, 2]$, the region is a triangle below the axis of base $2$ and height $2$, giving signed area $-\\frac{1}{2}(2)(2) = -2$. On $[2, 6]$, the region is a triangle above the axis of base $4$ and height $4$, giving area $+\\frac{1}{2}(4)(4) = +8$. Total signed area: $-2 + 8 = 6$."
+            }
+          ]
+        },
+        {
+          "id": "l7-ftc",
+          "title": "The Fundamental Theorem of Calculus",
+          "subtitle": "Why the derivative of accumulated area recovers the height of the curve",
+          "kind": "explainer",
+          "minutes": 12,
+          "objectives": [
+            "Explain geometrically why $\\frac{d}{dx}\\int_a^x f(t)\\,dt = f(x)$ (FTC Part 1)",
+            "Combine FTC Part 1 with the chain rule when the upper limit is a function $g(x)$",
+            "Evaluate definite integrals cleanly using antiderivatives via FTC Part 2"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "c1-l7-md-1",
+              "content": "At first glance, tangent slopes and areas under curves look like two completely unrelated geometric puzzles. The **Fundamental Theorem of Calculus (FTC)** reveals they are exact inverses of each other.\n\nFix a starting point $a$ and define the **area-so-far function** $A(x) = \\int_a^x f(t)\\,dt$. Now nudge the right boundary $x$ forward by a tiny sliver $dx$. How much new area $dA$ did you add? A razor-thin vertical strip of height $f(x)$ and width $dx$, so $dA \\approx f(x)\\,dx$. Dividing by $dx$ and letting $dx \\to 0$ yields the astonishing punchline:\n\n$$A'(x) = f(x)$$\n\nThe rate at which area accumulates is simply the height of the curve at the moving right edge! That means $A(x)$ is an **antiderivative** of $f(x)$, and computing *any* definite integral collapses from an infinite sum into subtracting two endpoint values.",
+              "body": "At first glance, tangent slopes and areas under curves look like two completely unrelated geometric puzzles. The **Fundamental Theorem of Calculus (FTC)** reveals they are exact inverses of each other.\n\nFix a starting point $a$ and define the **area-so-far function** $A(x) = \\int_a^x f(t)\\,dt$. Now nudge the right boundary $x$ forward by a tiny sliver $dx$. How much new area $dA$ did you add? A razor-thin vertical strip of height $f(x)$ and width $dx$, so $dA \\approx f(x)\\,dx$. Dividing by $dx$ and letting $dx \\to 0$ yields the astonishing punchline:\n\n$$A'(x) = f(x)$$\n\nThe rate at which area accumulates is simply the height of the curve at the moving right edge! That means $A(x)$ is an **antiderivative** of $f(x)$, and computing *any* definite integral collapses from an infinite sum into subtracting two endpoint values."
+            },
+            {
+              "type": "video",
+              "id": "c1-l7-vid-1",
+              "title": "The Fundamental Theorem of Calculus",
+              "subtitle": "How nudging the right edge of an area function $A(x)$ reveals $A'(x) = f(x)$",
+              "media": "ftc-area-derivative.mp4",
+              "poster": "ftc-area-derivative.webp",
+              "durationSec": 24.2,
+              "chapters": [
+                {
+                  "time": 0,
+                  "label": "Riemann Sums",
+                  "title": "Riemann Sums",
+                  "caption": "Approximate the area under f(t) = 0.35t² + 0.5 using n = 4 rectangles.",
+                  "summary": "Approximate the area under f(t) = 0.35t² + 0.5 using n = 4 rectangles."
+                },
+                {
+                  "time": 4.1,
+                  "label": "Refining to Exact Area",
+                  "title": "Refining to Exact Area",
+                  "caption": "Refine n = 4 → 12 → 36 into the smooth teal area function A(x) = ∫₀ˣ f(t) dt.",
+                  "summary": "Refine n = 4 → 12 → 36 into the smooth teal area function A(x) = ∫₀ˣ f(t) dt."
+                },
+                {
+                  "time": 10.5,
+                  "label": "Thin Slice dA",
+                  "title": "Thin Slice dA",
+                  "caption": "Slide the boundary from x to x + dx, adding a peach slice of area dA ≈ f(x) dx.",
+                  "summary": "Slide the boundary from x to x + dx, adding a peach slice of area dA ≈ f(x) dx."
+                },
+                {
+                  "time": 15.4,
+                  "label": "Rate of Change dA/dx = f(x)",
+                  "title": "Rate of Change dA/dx = f(x)",
+                  "caption": "Divide by dx and let dx → 0 to reveal the Fundamental Theorem: d/dx ∫₀ˣ f(t) dt = f(x).",
+                  "summary": "Divide by dx and let dx → 0 to reveal the Fundamental Theorem: d/dx ∫₀ˣ f(t) dt = f(x)."
+                }
+              ],
+              "transcript": "Define A of x to be the signed area under a continuous curve f of t from a fixed start a up to a movable right wall x. Slide that right wall forward by a tiny amount dx. The newly painted area dA is essentially a vertical rectangle of height f of x and width dx, with only a negligible triangular cap at the top. Therefore dA over dx equals f of x: the derivative of the integral is the original function itself. Because any two antiderivatives differ only by a constant shift, subtracting F of b minus F of a cancels that constant and hands you the exact area without a single Riemann sum.",
+              "durationSeconds": 24.2,
+              "src": "ftc-area-derivative.mp4"
+            },
+            {
+              "type": "widget",
+              "id": "c1-l7-wid-1",
+              "widgetType": "ftc-accumulator",
+              "title": "FTC Area-Accumulator Visualizer",
+              "caption": "Drag the upper limit $x$ and watch the height of $f(x)$ match the live tangent slope of the accumulated area graph $A(x)$.",
+              "config": {
+                "defaultFunction": "sin(x) + 1.2",
+                "a": 0,
+                "xMin": 0,
+                "xMax": 6.283,
+                "defaultX": 2.5
+              },
+              "widget": "ftc-accumulator"
+            },
+            {
+              "type": "callout",
+              "id": "c1-l7-co-1",
+              "variant": "formula",
+              "title": "The Fundamental Theorem of Calculus",
+              "content": "Let $f$ be continuous on $[a, b]$.\n- **FTC Part 1:** If $A(x) = \\int_a^x f(t)\\,dt$, then $A'(x) = f(x)$ on $(a, b)$.\n- **FTC Part 2 (Evaluation Theorem):** If $F$ is *any* antiderivative of $f$ (so $F' = f$), then\n$$\\int_a^b f(x)\\,dx = F(b) - F(a).$$",
+              "body": "Let $f$ be continuous on $[a, b]$.\n- **FTC Part 1:** If $A(x) = \\int_a^x f(t)\\,dt$, then $A'(x) = f(x)$ on $(a, b)$.\n- **FTC Part 2 (Evaluation Theorem):** If $F$ is *any* antiderivative of $f$ (so $F' = f$), then\n$$\\int_a^b f(x)\\,dx = F(b) - F(a).$$"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l7-ex-1",
+              "title": "FTC Part 1 Meets the Chain Rule",
+              "prompt": "Compute $\\frac{d}{dx} \\int_1^{x^2} \\cos(t)\\,dt$.",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "$\\cos(x^2)$",
+                  "feedback": "Almost! You substituted the upper bound $u = x^2$, but forgot to multiply by $\\frac{du}{dx} = 2x$ from the chain rule."
+                },
+                {
+                  "id": "b",
+                  "label": "$2x \\cos(x^2)$",
+                  "feedback": "Correct! With $A(u) = \\int_1^u \\cos(t)\\,dt$ and $u = x^2$, the chain rule gives $A'(x^2) \\cdot (x^2)' = 2x\\cos(x^2)$."
+                },
+                {
+                  "id": "c",
+                  "label": "$-2x \\sin(x^2)$",
+                  "feedback": "Differentiating the integral removes the integral sign — you do not also differentiate $\\cos(t)$."
+                },
+                {
+                  "id": "d",
+                  "label": "$\\sin(x^2) - \\sin(1)$",
+                  "feedback": "That is the value of the integral itself *before* taking $\\frac{d}{dx}$."
+                }
+              ],
+              "correctOptionId": "b",
+              "hints": [
+                "Let $u = x^2$ and apply $\\frac{d}{dx}[A(u)] = A'(u) \\cdot u'$."
+              ],
+              "solution": "Let $A(u) = \\int_1^u \\cos(t)\\,dt$. By FTC Part 1, $A'(u) = \\cos(u)$. By the chain rule with $u = x^2$, $\\frac{d}{dx} A(x^2) = \\cos(x^2) \\cdot 2x = 2x\\cos(x^2)$."
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l7-ex-2",
+              "title": "Evaluating a Polynomial Integral",
+              "prompt": "Use FTC Part 2 to evaluate $\\int_0^3 (3x^2 + 2x)\\,dx$.",
+              "kind": "numeric",
+              "answer": 36,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "An antiderivative of $3x^2 + 2x$ is $F(x) = x^3 + x^2$.",
+                "Evaluate $F(3) - F(0)$."
+              ],
+              "solution": "$$\\int_0^3 (3x^2 + 2x)\\,dx = \\bigl[x^3 + x^2\\bigr]_0^3 = (27 + 9) - 0 = 36.$$"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l7-ex-3",
+              "title": "Integrating a Fractional Power",
+              "prompt": "Evaluate $\\int_1^4 \\frac{1}{\\sqrt{x}}\\,dx$.",
+              "kind": "numeric",
+              "answer": 2,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "Rewrite $\\frac{1}{\\sqrt{x}} = x^{-1/2}$.",
+                "Add $1$ to the exponent and divide: the antiderivative is $2x^{1/2} = 2\\sqrt{x}$."
+              ],
+              "solution": "$$\\int_1^4 x^{-1/2}\\,dx = \\bigl[2\\sqrt{x}\\bigr]_1^4 = 2\\sqrt{4} - 2\\sqrt{1} = 4 - 2 = 2.$$"
+            }
+          ]
+        },
+        {
+          "id": "l8-integral-mastery",
+          "title": "Integral Mastery & Final Quiz",
+          "subtitle": "Reverse-chain substitution, net change, and your spaced-repetition deck",
+          "kind": "game",
+          "minutes": 10,
+          "objectives": [
+            "Evaluate composite integrals using $u$-substitution (the chain rule in reverse)",
+            "Distinguish net displacement $\\int_a^b v(t)\\,dt$ from total distance traveled $\\int_a^b |v(t)|\\,dt$",
+            "Synthesize limits, derivatives, and integrals in timed practice and spaced repetition"
+          ],
+          "blocks": [
+            {
+              "type": "markdown",
+              "id": "c1-l8-md-1",
+              "content": "Two final ideas tie the entire course into one cohesive toolkit:\n\n1. **$u$-Substitution is the Chain Rule in reverse:** when an integrand contains both a nested expression $u = g(x)$ and its derivative $du = g'(x)\\,dx$, rewriting the integral in terms of $u$ (and converting the bounds $x = a, b$ to $u = g(a), g(b)$) turns messy composites into basic power or transcendental integrals.\n2. **The Net Change Theorem:** integrating any rate of change gives total net change: $\\int_a^b F'(t)\\,dt = F(b) - F(a)$. Integrating velocity $v(t)$ yields **net displacement**; integrating speed $|v(t)|$ yields **total distance traveled**.",
+              "body": "Two final ideas tie the entire course into one cohesive toolkit:\n\n1. **$u$-Substitution is the Chain Rule in reverse:** when an integrand contains both a nested expression $u = g(x)$ and its derivative $du = g'(x)\\,dx$, rewriting the integral in terms of $u$ (and converting the bounds $x = a, b$ to $u = g(a), g(b)$) turns messy composites into basic power or transcendental integrals.\n2. **The Net Change Theorem:** integrating any rate of change gives total net change: $\\int_a^b F'(t)\\,dt = F(b) - F(a)$. Integrating velocity $v(t)$ yields **net displacement**; integrating speed $|v(t)|$ yields **total distance traveled**."
+            },
+            {
+              "type": "game",
+              "id": "c1-l8-game-1",
+              "gameType": "area-forge",
+              "title": "Area Forge",
+              "subtitle": "Carve exact target areas by choosing bounds and antiderivatives under a live integral gauge.",
+              "config": {
+                "rounds": 6,
+                "tolerance": 0.1,
+                "challenges": [
+                  {
+                    "expr": "2*x",
+                    "a": 0,
+                    "targetArea": 9,
+                    "expectedB": 3
+                  },
+                  {
+                    "expr": "3*x^2",
+                    "a": 0,
+                    "targetArea": 8,
+                    "expectedB": 2
+                  },
+                  {
+                    "expr": "cos(x)",
+                    "a": 0,
+                    "targetArea": 1,
+                    "expectedB": 1.5708
+                  }
+                ]
+              },
+              "game": "area-forge"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l8-ex-1",
+              "title": "Definite Integral via $u$-Substitution",
+              "prompt": "Evaluate $\\int_0^1 6x(x^2 + 1)^2\\,dx$.",
+              "kind": "numeric",
+              "answer": 7,
+              "tolerance": 0.01,
+              "placeholder": "Enter a number",
+              "hints": [
+                "Let $u = x^2 + 1$, so $du = 2x\\,dx$ and $6x\\,dx = 3\\,du$.",
+                "Convert the bounds: when $x = 0$, $u = 1$; when $x = 1$, $u = 2$. Then compute $\\int_1^2 3u^2\\,du$."
+              ],
+              "solution": "Set $u = x^2 + 1$, giving $du = 2x\\,dx$ and $6x\\,dx = 3\\,du$. Changing bounds $x=0 \\to u=1$ and $x=1 \\to u=2$:\n$$\\int_1^2 3u^2\\,du = \\bigl[u^3\\bigr]_1^2 = 2^3 - 1^3 = 8 - 1 = 7.$$"
+            },
+            {
+              "type": "exercise",
+              "id": "c1-l8-ex-2",
+              "title": "Displacement vs. Total Distance",
+              "prompt": "A particle moves along a line with velocity $v(t)$ (in $\\text{m/s}$) that is positive on $[0, 2]$ and negative on $[2, 5]$. What do $\\int_0^5 v(t)\\,dt$ and $\\int_0^5 |v(t)|\\,dt$ measure respectively?",
+              "kind": "mcq",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Net displacement and total distance traveled",
+                  "feedback": "Correct! $\\int_0^5 v(t)\\,dt$ lets forward and backward motion cancel (net displacement), whereas $\\int_0^5 |v(t)|\\,dt$ integrates speed so all travel adds positively (total distance)."
+                },
+                {
+                  "id": "b",
+                  "label": "Total distance traveled and net displacement",
+                  "feedback": "Reversed! Taking the absolute value $|v(t)|$ prevents backward motion from subtracting, giving total distance."
+                },
+                {
+                  "id": "c",
+                  "label": "Average velocity and instantaneous acceleration",
+                  "feedback": "Average velocity requires dividing the integral by the interval length $5 - 0$, and acceleration is the derivative $v'(t)$, not an integral."
+                },
+                {
+                  "id": "d",
+                  "label": "Both measure the same quantity since $t \\ge 0$",
+                  "feedback": "Because $v(t)$ changes sign at $t = 2$, the negative portion subtracts from $\\int v(t)\\,dt$ but adds to $\\int |v(t)|\\,dt$."
+                }
+              ],
+              "correctOptionId": "a",
+              "hints": [
+                "Remember that a definite integral counts regions below the axis as negative."
+              ],
+              "solution": "By the Net Change Theorem, $\\int_0^5 v(t)\\,dt = s(5) - s(0)$ is net displacement. Taking $|v(t)|$ makes the integrand non-negative speed, so $\\int_0^5 |v(t)|\\,dt$ gives total distance traveled."
+            },
+            {
+              "type": "deck",
+              "id": "c1-l8-deck-1",
+              "deckId": "calc1-integrals-theorems",
+              "title": "Integrals & Theorems Quiz Deck",
+              "description": "Master concavity, optimization, Riemann sums, the Fundamental Theorem of Calculus, and $u$-substitution with 16 spaced-repetition flashcards."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "decks": [
+    {
+      "id": "calc1-limits-derivatives",
+      "deckName": "Calculus I::Limits & Derivatives",
+      "title": "Limits & Derivatives Quiz Deck",
+      "description": "16 spaced-repetition flashcards covering limits, continuity, the Intermediate Value Theorem, tangent slopes, and differentiation rules.",
+      "unitId": "u2-derivatives",
+      "tags": [
+        "course::calculus-1",
+        "calculus"
+      ],
+      "pack": {
+        "etude": "pack/1",
+        "decks": [
+          {
+            "name": "Calculus I::Limits & Derivatives",
+            "description": "16 spaced-repetition flashcards covering limits, continuity, tangent slopes, and differentiation rules from Calculus I."
+          }
+        ],
+        "items": [
+          {
+            "id": "course.calc1.ld.01",
+            "type": "basic",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::limits"
+            ],
+            "fields": {
+              "front": "What does $\\lim_{x \\to a} f(x) = L$ mean intuitively, and does it depend on $f(a)$?",
+              "back": "As $x$ approaches $a$ from **both sides** (with $x \\neq a$), the outputs $f(x)$ get arbitrarily close to $L$. It does **not** depend on $f(a)$ — $f(a)$ can be different from $L$ or even undefined.",
+              "extra": "Formally ($\\varepsilon\\text{–}\\delta$): for every $\\varepsilon > 0$ there exists $\\delta > 0$ such that $0 < |x - a| < \\delta \\implies |f(x) - L| < \\varepsilon$."
+            }
+          },
+          {
+            "id": "course.calc1.ld.02",
+            "type": "cloze",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::limits"
+            ],
+            "fields": {
+              "text": "The two-sided limit $\\lim_{x \\to a} f(x)$ exists if and only if both the {{left-hand|left}} and {{right-hand|right}} limits exist and are {{equal|the same}}.",
+              "explanation": "If $\\lim_{x \\to a^-} f(x) \\neq \\lim_{x \\to a^+} f(x)$, the function has a jump discontinuity and the two-sided limit does not exist."
+            }
+          },
+          {
+            "id": "course.calc1.ld.03",
+            "type": "mcq",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::limits"
+            ],
+            "fields": {
+              "prompt": "What is the value of $\\lim_{x \\to 4} \\frac{x^2 - 16}{x - 4}$?",
+              "options": [
+                {
+                  "text": "$8$",
+                  "correct": true,
+                  "why": "Factoring gives $\\frac{(x-4)(x+4)}{x-4} = x + 4$ for $x \\neq 4$, which approaches $8$."
+                },
+                {
+                  "text": "$4$",
+                  "why": "After canceling $(x - 4)$, evaluate $x + 4$ at $x = 4$, giving $4 + 4 = 8$."
+                },
+                {
+                  "text": "$0$",
+                  "why": "$0/0$ is indeterminate — cancel the common factor $(x - 4)$ before evaluating."
+                },
+                {
+                  "text": "Does not exist",
+                  "why": "The hole at $x = 4$ is removable; both sides approach $8$."
+                }
+              ],
+              "explanation": "Factoring a difference of squares resolves the $0/0$ removable discontinuity cleanly."
+            }
+          },
+          {
+            "id": "course.calc1.ld.04",
+            "type": "basic",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::continuity"
+            ],
+            "fields": {
+              "front": "State the three conditions required for a function $f$ to be **continuous at $x = a$**.",
+              "back": "1. $f(a)$ is defined.\n2. $\\lim_{x \\to a} f(x)$ exists.\n3. $\\lim_{x \\to a} f(x) = f(a)$.",
+              "extra": "Condition 3 secretly implies conditions 1 and 2, since both sides of the equation must exist to be equal."
+            }
+          },
+          {
+            "id": "course.calc1.ld.05",
+            "type": "cloze",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::limits"
+            ],
+            "fields": {
+              "text": "The fundamental trigonometric limit is $\\lim_{x \\to 0} \\frac{\\sin x}{x} =$ {{1|one}} (with $x$ measured in {{radians}}).",
+              "explanation": "In radians, arc length equals angle times radius, so $\\sin x \\approx x$ for tiny angles $x$."
+            }
+          },
+          {
+            "id": "course.calc1.ld.06",
+            "type": "mcq",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::continuity"
+            ],
+            "fields": {
+              "prompt": "Which hypothesis is **essential** for the Intermediate Value Theorem (IVT) to guarantee a solution to $f(c) = N$ on $[a, b]$?",
+              "options": [
+                {
+                  "text": "$f$ is continuous on the closed interval $[a, b]$",
+                  "correct": true,
+                  "why": "Continuity prevents the graph from jumping over the horizontal line $y = N$ without touching it."
+                },
+                {
+                  "text": "$f$ is differentiable on $(a, b)$",
+                  "why": "Differentiability is stronger than needed; continuous functions with corners still obey the IVT."
+                },
+                {
+                  "text": "$f$ is strictly increasing on $[a, b]$",
+                  "why": "A non-monotonic continuous curve can cross $y = N$ multiple times — the IVT guarantees *at least one* crossing."
+                },
+                {
+                  "text": "$f(a) = 0$",
+                  "why": "We only need $N$ to lie between $f(a)$ and $f(b)$."
+                }
+              ],
+              "explanation": "If $f$ has a jump discontinuity inside $[a, b]$, it can leap straight past $N$ without ever equaling $N$."
+            }
+          },
+          {
+            "id": "course.calc1.ld.07",
+            "type": "basic",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "front": "Write the **limit definition of the derivative** $f'(x)$ and its geometric meaning.",
+              "back": "$$f'(x) = \\lim_{h \\to 0} \\frac{f(x + h) - f(x)}{h}$$\nGeometrically, $f'(x)$ is the slope of the **tangent line** to $y = f(x)$ at $x$ (the limit of secant slopes as $h \\to 0$).",
+              "extra": "Equivalently, at a point $a$: $f'(a) = \\lim_{x \\to a} \\frac{f(x) - f(a)}{x - a}$."
+            }
+          },
+          {
+            "id": "course.calc1.ld.08",
+            "type": "cloze",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "text": "Every differentiable function at $x = a$ is automatically {{continuous}} at $x = a$, but a function like $f(x) = |x|$ shows the converse is {{false|not true}}.",
+              "explanation": "$|x|$ is continuous at $x = 0$ but has a sharp corner where the left slope ($-1$) and right slope ($+1$) disagree."
+            }
+          },
+          {
+            "id": "course.calc1.ld.09",
+            "type": "mcq",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "prompt": "What is the equation of the tangent line to $y = x^2$ at $x = 3$?",
+              "options": [
+                {
+                  "text": "$y = 6x - 9$",
+                  "correct": true,
+                  "why": "$f(3) = 9$ and $f'(3) = 6$, so $y - 9 = 6(x - 3) \\implies y = 6x - 9$."
+                },
+                {
+                  "text": "$y = 6x + 9$",
+                  "why": "At $x = 3$, $6(3) + 9 = 27 \\neq 9$; check the sign when expanding $6(x - 3) + 9$."
+                },
+                {
+                  "text": "$y = 3x$",
+                  "why": "That is the secant line through $(0, 0)$ and $(3, 9)$, not the tangent at $x = 3$."
+                },
+                {
+                  "text": "$y = 2x + 3$",
+                  "why": "The slope at $x = 3$ is $2(3) = 6$, not $2$."
+                }
+              ],
+              "explanation": "Use point-slope form $y = f(a) + f'(a)(x - a)$ with $a = 3$, $f(3) = 9$, and $f'(3) = 6$."
+            }
+          },
+          {
+            "id": "course.calc1.ld.10",
+            "type": "basic",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "front": "State the **Product Rule** and explain visually why $(fg)' \\neq f'g'$.",
+              "back": "$$(fg)' = f'g + fg'$$\nVisually, growing a rectangle of sides $f$ and $g$ adds two strips of area $f'g\\,dx$ and $fg'\\,dx$, while the tiny corner $df\\,dg$ vanishes as $dx \\to 0$.",
+              "extra": "The product $f'g'$ corresponds to that vanishing corner rather than the two main strips."
+            }
+          },
+          {
+            "id": "course.calc1.ld.11",
+            "type": "basic",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "front": "State the **Quotient Rule** for $\\frac{d}{dx}\\left(\\frac{f(x)}{g(x)}\\right)$.",
+              "back": "$$\\left(\\frac{f}{g}\\right)' = \\frac{f'g - fg'}{g^2}$$ (where $g(x) \\neq 0$).",
+              "extra": "Quick check: setting $f = 1$ gives $(1/g)' = -g'/g^2$, matching the power + chain rule on $g^{-1}$."
+            }
+          },
+          {
+            "id": "course.calc1.ld.12",
+            "type": "cloze",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "text": "The derivative of $\\sin(x)$ is {{cos(x)|cos x}}, and the derivative of $\\cos(x)$ is {{-sin(x)|-sin x}}.",
+              "explanation": "Watch the minus sign: differentiating any co-function ($\\cos, \\cot, \\csc$) introduces a negative sign."
+            }
+          },
+          {
+            "id": "course.calc1.ld.13",
+            "type": "mcq",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "prompt": "Compute $\\frac{d}{dx}\\bigl[\\ln(x^2 + 1)\\bigr]$.",
+              "options": [
+                {
+                  "text": "$\\frac{2x}{x^2 + 1}$",
+                  "correct": true,
+                  "why": "By the chain rule, $(\\ln u)' \\cdot u' = \\frac{1}{x^2 + 1} \\cdot 2x$."
+                },
+                {
+                  "text": "$\\frac{1}{x^2 + 1}$",
+                  "why": "Missing the inner derivative $(x^2 + 1)' = 2x$ from the chain rule."
+                },
+                {
+                  "text": "$\\frac{1}{2x}$",
+                  "why": "Do not plug $u'$ into the denominator of $\\frac{1}{u}$; keep $u = x^2 + 1$ in the denominator."
+                },
+                {
+                  "text": "$2x \\ln(x^2 + 1)$",
+                  "why": "The derivative of $\\ln u$ is $\\frac{1}{u}$, not $\\ln u$."
+                }
+              ],
+              "explanation": "For any positive differentiable $u(x)$, $\\frac{d}{dx}[\\ln u] = \\frac{u'}{u}$."
+            }
+          },
+          {
+            "id": "course.calc1.ld.14",
+            "type": "cloze",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "text": "By the Chain Rule, $\\frac{d}{dx}[\\sin(3x)] =$ {{3cos(3x)|3 cos(3x)|3cos 3x}}.",
+              "explanation": "Differentiate the outer sine to $\\cos(3x)$, then multiply by the inner derivative $(3x)' = 3$."
+            }
+          },
+          {
+            "id": "course.calc1.ld.15",
+            "type": "mcq",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "prompt": "What is the derivative of $f(x) = \\frac{x}{x + 1}$?",
+              "options": [
+                {
+                  "text": "$\\frac{1}{(x + 1)^2}$",
+                  "correct": true,
+                  "why": "Quotient rule: $\\frac{1(x+1) - x(1)}{(x+1)^2} = \\frac{1}{(x+1)^2}$."
+                },
+                {
+                  "text": "$\\frac{2x + 1}{(x + 1)^2}$",
+                  "why": "The quotient rule has a **minus** sign in the numerator, not a plus sign."
+                },
+                {
+                  "text": "$1$",
+                  "why": "You cannot divide the individual derivatives $f'/g' = 1/1$."
+                },
+                {
+                  "text": "$\\frac{-1}{(x + 1)^2}$",
+                  "why": "Check the order: $f'g - fg' = (x + 1) - x = +1$, not $-1$."
+                }
+              ],
+              "explanation": "Rewriting $\\frac{x}{x+1} = 1 - \\frac{1}{x+1}$ gives the same answer $\\frac{1}{(x+1)^2}$ even faster!"
+            }
+          },
+          {
+            "id": "course.calc1.ld.16",
+            "type": "basic",
+            "deck": "Calculus I::Limits & Derivatives",
+            "tags": [
+              "course::calculus-1",
+              "topic::derivatives"
+            ],
+            "fields": {
+              "front": "Why is the exponential function $f(x) = e^x$ uniquely special in calculus?",
+              "back": "It is its own derivative: $\\frac{d}{dx}(e^x) = e^x$. At every point $(x, e^x)$, the tangent slope equals the height of the curve itself.",
+              "extra": "For any other base $a > 0$, $\\frac{d}{dx}(a^x) = a^x \\ln a$; $e \\approx 2.71828$ is defined so that $\\ln e = 1$."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "calc1-integrals-theorems",
+      "deckName": "Calculus I::Integrals & Theorems",
+      "title": "Integrals & Theorems Quiz Deck",
+      "description": "16 spaced-repetition flashcards covering critical points, concavity, optimization, Riemann sums, the Fundamental Theorem of Calculus, and integration techniques.",
+      "unitId": "u4-integrals",
+      "tags": [
+        "course::calculus-1",
+        "calculus"
+      ],
+      "pack": {
+        "etude": "pack/1",
+        "decks": [
+          {
+            "name": "Calculus I::Integrals & Theorems",
+            "description": "16 spaced-repetition flashcards covering curve analysis, optimization, Riemann sums, and the Fundamental Theorem of Calculus."
+          }
+        ],
+        "items": [
+          {
+            "id": "course.calc1.it.01",
+            "type": "basic",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::optimization"
+            ],
+            "fields": {
+              "front": "What is a **critical point** of a function $f$?",
+              "back": "An interior number $c$ in the domain of $f$ where either $f'(c) = 0$ or $f'(c)$ does not exist.",
+              "extra": "By Fermat's Theorem, every local maximum or minimum in the open domain must occur at a critical point — though not every critical point is an extremum (e.g., $x = 0$ for $x^3$)."
+            }
+          },
+          {
+            "id": "course.calc1.it.02",
+            "type": "cloze",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::optimization"
+            ],
+            "fields": {
+              "text": "If $f'(c) = 0$ and $f''(c) > 0$, the graph is concave {{up|upward}} at $c$, so $f$ has a local {{minimum|min}} there.",
+              "explanation": "Concave up means the curve forms a cup around the horizontal tangent, putting $(c, f(c))$ at the bottom."
+            }
+          },
+          {
+            "id": "course.calc1.it.03",
+            "type": "mcq",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::optimization"
+            ],
+            "fields": {
+              "prompt": "Which statement is true about an **inflection point** of a twice-differentiable function $f$?",
+              "options": [
+                {
+                  "text": "$f''(x)$ must change sign across the point",
+                  "correct": true,
+                  "why": "An inflection point is defined by a genuine switch between concave up and concave down."
+                },
+                {
+                  "text": "$f''(c) = 0$ alone is sufficient",
+                  "why": "Counterexample: $f(x) = x^4$ has $f''(0) = 0$, yet $f''(x) = 12x^2 \\ge 0$ stays concave up on both sides."
+                },
+                {
+                  "text": "$f'(c)$ must also equal $0$",
+                  "why": "Most inflection points (like $x = 2$ on $x^3 - 6x^2 + 9x + 1$) have nonzero slopes."
+                },
+                {
+                  "text": "$f$ must have a local extremum there",
+                  "why": "At an inflection point, the *slope* $f'$ hits a local extremum, not $f$ itself."
+                }
+              ],
+              "explanation": "Always verify a sign change in $f''$ — $f''(c) = 0$ is only a candidate test."
+            }
+          },
+          {
+            "id": "course.calc1.it.04",
+            "type": "basic",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::optimization"
+            ],
+            "fields": {
+              "front": "How do you guarantee finding the **absolute (global) maximum and minimum** of a continuous function $f$ on a closed interval $[a, b]$?",
+              "back": "Evaluate $f$ at:\n1. Every **critical point** inside $(a, b)$, and\n2. Both **endpoints** $a$ and $b$.\n\nThe largest output is the absolute maximum; the smallest is the absolute minimum.",
+              "extra": "The Extreme Value Theorem guarantees that both global extrema exist whenever $f$ is continuous on closed, bounded $[a, b]$."
+            }
+          },
+          {
+            "id": "course.calc1.it.05",
+            "type": "basic",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::theorems"
+            ],
+            "fields": {
+              "front": "State the **Mean Value Theorem (MVT)** and its driving intuition.",
+              "back": "If $f$ is continuous on $[a, b]$ and differentiable on $(a, b)$, there exists $c \\in (a, b)$ such that\n$$f'(c) = \\frac{f(b) - f(a)}{b - a}.$$\nIntuition: if you average $100\\text{ km/h}$ on a trip, your speedometer must hit **exactly** $100\\text{ km/h}$ at some instant.",
+              "extra": "Geometrically, some tangent line inside $(a, b)$ is parallel to the secant line connecting the endpoints."
+            }
+          },
+          {
+            "id": "course.calc1.it.06",
+            "type": "cloze",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::riemann"
+            ],
+            "fields": {
+              "text": "When partitioning $[a, b]$ into $n$ equal subintervals for a Riemann sum, each rectangle has width $\\Delta x =$ {{(b-a)/n|(b - a)/n}}.",
+              "explanation": "Dividing total interval length $b - a$ evenly into $n$ pieces gives $\\Delta x = \\frac{b - a}{n}$."
+            }
+          },
+          {
+            "id": "course.calc1.it.07",
+            "type": "mcq",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::riemann"
+            ],
+            "fields": {
+              "prompt": "If $f(x)$ is positive and **strictly decreasing** on $[a, b]$, how does the Right Riemann sum $R_n$ compare to $\\int_a^b f(x)\\,dx$?",
+              "options": [
+                {
+                  "text": "$R_n$ underestimates the exact integral",
+                  "correct": true,
+                  "why": "On a decreasing curve, the right endpoint is the lowest value on each slice, so every rectangle stays under the curve."
+                },
+                {
+                  "text": "$R_n$ overestimates the exact integral",
+                  "why": "That is true for strictly *increasing* functions, or for Left sums on decreasing functions."
+                },
+                {
+                  "text": "$R_n$ equals the exact integral",
+                  "why": "Only constant functions have zero error in left/right sums."
+                },
+                {
+                  "text": "It depends on whether $f$ is concave up or down",
+                  "why": "Concavity affects the trapezoid and midpoint rules, whereas monotonicity alone determines left/right error signs."
+                }
+              ],
+              "explanation": "For decreasing curves: $R_n < \\int_a^b f(x)\\,dx < L_n$."
+            }
+          },
+          {
+            "id": "course.calc1.it.08",
+            "type": "basic",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::ftc"
+            ],
+            "fields": {
+              "front": "State **both parts** of the Fundamental Theorem of Calculus.",
+              "back": "For $f$ continuous on $[a, b]$:\n- **Part 1:** $\\frac{d}{dx}\\int_a^x f(t)\\,dt = f(x)$.\n- **Part 2:** $\\int_a^b f(x)\\,dx = F(b) - F(a)$ for any antiderivative $F$ with $F' = f$.",
+              "extra": "Part 1 proves every continuous function has an antiderivative; Part 2 turns definite integration into endpoint subtraction."
+            }
+          },
+          {
+            "id": "course.calc1.it.09",
+            "type": "cloze",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::integrals"
+            ],
+            "fields": {
+              "text": "Swapping the limits of integration flips the sign: $\\int_b^a f(x)\\,dx =$ {{-1|minus}} $\\times \\int_a^b f(x)\\,dx$, and $\\int_a^a f(x)\\,dx =$ {{0|zero}}.",
+              "explanation": "By FTC Part 2, $F(a) - F(b) = -(F(b) - F(a))$, and $F(a) - F(a) = 0$."
+            }
+          },
+          {
+            "id": "course.calc1.it.10",
+            "type": "mcq",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::integrals"
+            ],
+            "fields": {
+              "prompt": "Evaluate $\\int_0^{\\pi} \\sin(x)\\,dx$.",
+              "options": [
+                {
+                  "text": "$2$",
+                  "correct": true,
+                  "why": "$[-\\cos x]_0^{\\pi} = -\\cos(\\pi) - (-\\cos 0) = -(-1) + 1 = 2$."
+                },
+                {
+                  "text": "$0$",
+                  "why": "$\\sin x$ stays non-negative on $[0, \\pi]$; its integral is $0$ over $[0, 2\\pi]$, not $[0, \\pi]$."
+                },
+                {
+                  "text": "$1$",
+                  "why": "$1$ is the area of half an arch ($[0, \\pi/2]$); the full arch on $[0, \\pi]$ has area $2$."
+                },
+                {
+                  "text": "$-2$",
+                  "why": "Watch the negative sign in the antiderivative $-\\cos x$."
+                }
+              ],
+              "explanation": "One full arch of the sine wave has exact area $2$."
+            }
+          },
+          {
+            "id": "course.calc1.it.11",
+            "type": "cloze",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::integrals"
+            ],
+            "fields": {
+              "text": "For $n \\neq -1$, $\\int x^n\\,dx = \\frac{x^{n+1}}{n+1} + C$. For the special case $n = -1$ (with $x > 0$), $\\int \\frac{1}{x}\\,dx =$ {{ln(x) + C|ln x + C|ln(x)+C}}.",
+              "explanation": "The power rule fails at $n = -1$ because $n + 1 = 0$; the general antiderivative valid for all $x \\neq 0$ is $\\ln|x| + C$."
+            }
+          },
+          {
+            "id": "course.calc1.it.12",
+            "type": "mcq",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::integrals"
+            ],
+            "fields": {
+              "prompt": "What is the exact value of $\\int_1^e \\frac{1}{x}\\,dx$?",
+              "options": [
+                {
+                  "text": "$1$",
+                  "correct": true,
+                  "why": "$[\\ln x]_1^e = \\ln(e) - \\ln(1) = 1 - 0 = 1$."
+                },
+                {
+                  "text": "$e - 1$",
+                  "why": "That would integrate the constant $1$, not $1/x$."
+                },
+                {
+                  "text": "$0$",
+                  "why": "$1/x > 0$ on $[1, e]$, so the area must be strictly positive."
+                },
+                {
+                  "text": "$1 - \\frac{1}{e}$",
+                  "why": "Check the antiderivative: $\\int x^{-1}\\,dx = \\ln|x|$, not $-x^{-1}$."
+                }
+              ],
+              "explanation": "In fact, $e$ can be *defined* as the unique number greater than $1$ for which the area under $y = 1/x$ on $[1, e]$ equals $1$."
+            }
+          },
+          {
+            "id": "course.calc1.it.13",
+            "type": "basic",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::integrals"
+            ],
+            "fields": {
+              "front": "Why must you add **$+ C$** to every indefinite integral, and why does $C$ disappear in a definite integral?",
+              "back": "Any constant has derivative $0$, so if $F' = f$, then $(F + C)' = f$ too — the indefinite integral represents an entire vertical family of curves.\n\nIn a definite integral, $(F(b) + C) - (F(a) + C) = F(b) - F(a)$, so $C$ cancels identically.",
+              "extra": "Initial conditions (such as $s(0) = 5$) pin down a single value of $C$."
+            }
+          },
+          {
+            "id": "course.calc1.it.14",
+            "type": "mcq",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::integrals"
+            ],
+            "fields": {
+              "prompt": "Evaluate $\\int_0^{\\ln 3} e^{2x}\\,dx$.",
+              "options": [
+                {
+                  "text": "$4$",
+                  "correct": true,
+                  "why": "Antiderivative is $\\frac{1}{2}e^{2x}$: $\\frac{1}{2}(e^{2\\ln 3} - e^0) = \\frac{1}{2}(9 - 1) = 4$."
+                },
+                {
+                  "text": "$8$",
+                  "why": "Don't forget the factor of $\\frac{1}{2}$ from reversing the chain rule on $2x$."
+                },
+                {
+                  "text": "$1$",
+                  "why": "$e^{2\\ln 3} = (e^{\\ln 3})^2 = 3^2 = 9$, not $3$."
+                },
+                {
+                  "text": "$\\frac{9}{2}$",
+                  "why": "Remember to subtract the lower bound: $e^0 = 1$, not $0$!"
+                }
+              ],
+              "explanation": "A classic calculus trap: $e^0 = 1$, never $0$. Always evaluate the lower bound!"
+            }
+          },
+          {
+            "id": "course.calc1.it.15",
+            "type": "cloze",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::integrals"
+            ],
+            "fields": {
+              "text": "The **$u$-substitution** method reverses the {{chain|Chain}} Rule; when using it on a definite integral, remember to also convert the {{bounds|limits|limits of integration}} from $x$-values to $u$-values.",
+              "explanation": "Updating the limits $x = a, b \\to u = g(a), g(b)$ lets you finish directly in $u$ without substituting back."
+            }
+          },
+          {
+            "id": "course.calc1.it.16",
+            "type": "basic",
+            "deck": "Calculus I::Integrals & Theorems",
+            "tags": [
+              "course::calculus-1",
+              "topic::integrals"
+            ],
+            "fields": {
+              "front": "What is the **average value** of a continuous function $f$ on the interval $[a, b]$?",
+              "back": "$$f_{\\text{avg}} = \\frac{1}{b - a} \\int_a^b f(x)\\,dx$$\nGeometrically, it is the height of the single rectangle on $[a, b]$ that has the exact same signed area as the curve.",
+              "extra": "The Mean Value Theorem for Integrals guarantees at least one $c \\in [a, b]$ where $f(c) = f_{\\text{avg}}$."
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

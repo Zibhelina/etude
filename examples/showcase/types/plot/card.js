@@ -13,7 +13,6 @@ const svg = etude.$(".pl-svg");
 svg.setAttribute("viewBox", `${x0 - PAD} ${-(y1 + PAD)} ${x1 - x0 + 2 * PAD} ${y1 - y0 + 2 * PAD}`);
 const Y = (y) => -y;
 const snap = view.snap > 0 ? view.snap : 0;
-const fmt = (v) => (v < 0 ? "\u2212" : "") + String(Math.abs(Math.round(v * 100) / 100));
 
 // Grid, axes and tick labels.
 const grid = etude.$(".pl-grid");
@@ -164,8 +163,6 @@ svg.addEventListener("blur", () => { kc = null; showKey(); });
 cursor.style.display = "none";
 draw();
 etude.getAnswer(() => pts);
-
-const texPt = (p) => `$\\left(${p.map((v) => String(Math.round(v * 100) / 100)).join(", ")}\\right)$`;
 
 etude.onResult(({ grade, key }) => {
   svg.classList.add("done");

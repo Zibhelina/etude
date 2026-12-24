@@ -130,7 +130,6 @@ etude.onResult(({ grade, key, answer }) => {
   if (Math.abs(D) > 0) {
     truth.append(el("polyline", { points: pts.map((p) => p.join(",")).join(" "), class: "uc-arc" }));
     const [ex, ey] = pts[pts.length - 1];
-    const [px, py] = pts[pts.length - 2];
     // Aim the head along the last few samples so it follows the curve.
     const [qx, qy] = pts[Math.max(0, pts.length - 4)];
     const ang = Math.atan2(ey - qy, ex - qx);

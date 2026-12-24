@@ -1,5 +1,5 @@
 // The richer Stats visuals: recall ring, sparklines, forgetting curve, memory ladder, study clock, donuts.
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** Computer Modern for the big numerals, matching the wordmark. */
@@ -35,7 +35,6 @@ export const recallColor = (v: number, target = 0.9) => (v < target - 0.15 ? "va
 
 export function RecallRing({ value, target, size = 176, label, sub }: { value: number | null; target: number; size?: number; label: string; sub?: string }) {
   const shown = useShown();
-  const id = useId();
   const stroke = 11;
   const r = size / 2 - stroke;
   const C = 2 * Math.PI * r;
@@ -80,7 +79,6 @@ export function RecallRing({ value, target, size = 176, label, sub }: { value: n
 
 export function Sparkline({ values, color = "var(--highlight)", height = 34, domain }: { values: (number | null)[]; color?: string; height?: number; domain?: [number, number] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const id = useId();
   const W = Math.max(60, width || 160);
   const pts = values.map((v, i) => ({ i, v })).filter((p): p is { i: number; v: number } => p.v != null);
   if (pts.length < 2) return <div ref={ref} style={{ height }} />;
@@ -285,7 +283,6 @@ export function StudyClock({ hours, target, size = 232 }: { hours: { hour: numbe
   const [hover, setHover] = useState<number | null>(null);
   const S = size, c = S / 2, r0 = 34, r1 = c - 28;
   const max = Math.max(1, ...hours.map((h) => h.reviews));
-  const total = hours.reduce((a, h) => a + h.reviews, 0);
   // Best hour: highest pass rate among hours carrying at least 5% of reviews.
   // Only hours with enough answers to mean something; a 3-for-3 hour is luck, not sharpness.
   const totalRated = hours.reduce((a, h) => a + ratedOf(h), 0);

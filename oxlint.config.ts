@@ -25,7 +25,12 @@ export default defineConfig({
     "no-control-regex": "off", // Sanitizers and template placeholders deliberately match control bytes.
     "no-useless-escape": "off", // Keep paired brackets escaped symmetrically in character classes.
     "no-unused-expressions": "off", // Compact branches use comma expressions for multiple side effects.
-    "no-unused-vars": "off", // Defer the existing unused imports and callbacks to a separate cleanup.
+    "no-unused-vars": ["error", {
+      argsIgnorePattern: "^_",
+      varsIgnorePattern: "^_",
+      caughtErrorsIgnorePattern: "^_",
+      ignoreRestSiblings: true,
+    }],
     "unicorn/no-new-array": "off", // Fixed-size buffers are allocated by length.
     "unicorn/no-useless-spread": "off", // Snapshot iterators before mutating their collections.
     "unicorn/no-useless-fallback-in-spread": "off", // Optional object defaults document merge semantics.

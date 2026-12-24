@@ -108,7 +108,7 @@ function homeCam() {
 }
 // Zoom stops where the 1:50m borders turn into straight lines, and doesn't go past a little more than the home view.
 const limits = () => {
-  const [cw, ch] = size();
+  const [cw] = size();
   const home = homeCam();
   const maxW = Math.min(Math.max(10000, home.s * cw * 1.25), WB[2] * 1.15);
   return { min: 560 / cw, max: Math.max(maxW / cw, home.s) };

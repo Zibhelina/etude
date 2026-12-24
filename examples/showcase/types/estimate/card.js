@@ -65,11 +65,9 @@ if (log) {
 } else etude.$(".es-hint").textContent = "Drag the slider, or use the arrow keys.";
 etude.$(".es").classList.toggle("is-log", log);
 
-let touched = false;
 const startPos = Number.isFinite(Number(etude.answer)) && etude.answer !== null ? Math.round(toPos(Number(etude.answer)) * N) : N / 2;
 slider.value = String(startPos);
 slider.addEventListener("input", () => {
-  touched = true;
   show();
   etude.setReady(true);
 });

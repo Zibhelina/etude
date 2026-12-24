@@ -100,6 +100,6 @@ try {
   // The level is saved in the file, on the toggle's title.
   await sleep(1500);
   const saved = JSON.parse(readFileSync(join(vault, "day.etude"), "utf8")).doc.content[0];
-  try { assert.equal(saved.type, "details"); assert.equal(saved.content[0].attrs.level, 2); console.log("✔ saved"); } catch (e) { failed = true; console.log("✖ saved", JSON.stringify(saved).slice(0, 200)); }
+  try { assert.equal(saved.type, "details"); assert.equal(saved.content[0].attrs.level, 2); console.log("✔ saved"); } catch (_e) { failed = true; console.log("✖ saved", JSON.stringify(saved).slice(0, 200)); }
 } finally { await browser.close(); server.kill(); }
 process.exit(failed ? 1 : 0);

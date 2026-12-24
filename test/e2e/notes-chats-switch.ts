@@ -23,10 +23,9 @@ const port = await new Promise<number>((r) => { const s = createServer().listen(
 
 const db = join(scratch, "etude.db");
 const ids: Record<string, string> = {};
-let pageId = "";
 {
   const e = await Etude.open(db, { home: scratch });
-  pageId = (e as any).createNote ? (e as any).createNote({ title: "Lecture notes", body: "hello" }).id : "";
+  if ((e as any).createNote) (e as any).createNote({ title: "Lecture notes", body: "hello" });
   e.updateSettings({ ai: { ...e.settings().ai, agents: [{ id: "fake", name: "Fakey", command: process.execPath, args: [join(WT, "test/fixtures/fake-acp-agent.mjs")] }] }, onboarding: { ...e.settings().onboarding, done: true } });
   e.addAgentProfile({ id: "p-fake", name: "Fakey", brain: { kind: "external", agent: "fake" } });
   e.setDefaultAgentProfile("p-fake");

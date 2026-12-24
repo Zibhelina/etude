@@ -434,7 +434,7 @@ function game() {
 }
 
 // ---------------------------------------------------------------- result
-etude.onResult(({ grade, answer }) => {
+etude.onResult(({ grade }) => {
   const d = grade?.details;
   const $ = (s) => etude.$(s);
   const row = (v, extra = "") => `<div class="fb-row"><span class="fb-hex">${etude.escape(fmt(v))}</span><span class="fb-bin">${bin(v).replace(/1/g, '<b>1</b>')}</span>${BASE !== 10 ? `<span class="fb-dec">${v}</span>` : ""}${extra}</div>`;

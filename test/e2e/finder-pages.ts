@@ -61,8 +61,6 @@ try {
     } catch {}
   });
   const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
-  const tabs = () => page.locator(".note-tab").evaluateAll((els: HTMLElement[]) => els.map((x) => x.dataset.tab));
-  const row = (id: string) => page.locator(`[role=tree] [data-note-row="${id}"]`).first();
 
   await page.goto(`${base}/notes?id=${ids.inside}`);
   await page.getByText("Skip", { exact: true }).click({ timeout: 2500 }).catch(() => {});

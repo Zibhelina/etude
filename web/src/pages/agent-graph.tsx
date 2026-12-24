@@ -45,6 +45,7 @@ import { toast } from "sonner";
 import { ChoiceContent, ChoiceTrigger, SearchField } from "@/components/ui/workspace";
 import { Select, SelectItem, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { fmtTime } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { prefersReducedMotion } from "@/lib/motion-presence";
@@ -185,11 +186,7 @@ function formatDurationMs(ms: number | null): string {
 }
 
 function formatClockTime(epochMs: number): string {
-  try {
-    return new Date(epochMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  } catch {
-    return "";
-  }
+  try { return fmtTime(epochMs, { hour: "2-digit", minute: "2-digit" }); } catch { return ""; }
 }
 
 function formatMsgCount(n: number): string {

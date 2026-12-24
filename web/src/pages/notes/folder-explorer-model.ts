@@ -118,7 +118,7 @@ export function visitFolder(history: FolderHistory, id: string): FolderHistory {
 }
 
 const prefix = "etude.notes.folder.";
-export function folderPreferences(storage: Pick<Storage, "getItem"> | null, width: number) {
+export function folderPreferences(storage: Pick<Storage, "getItem"> | null, _width: number) {
   function read(key: string) {
     try {
       return storage?.getItem(prefix + key);

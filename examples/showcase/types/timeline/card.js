@@ -152,10 +152,7 @@ const all = [
   tl.style.height = `${axisY + LABELS + 6 + downH}px`;
   tl.style.setProperty("--axis", `${axisY}px`);
   tl.style.setProperty("--lab", `${9 + arcs.band}px`);
-  // Year labels under the axis, knocked out of any stem passing behind them; a label a stem would
-  // split down the middle is left out.
-  // Stems of cards below the axis cross the label row: a label they'd cut through is left out.
-  const downX = items.filter((it) => it.side === "down").map((it) => it.x);
+  // Year labels under the axis.
   const labels = [];
   ticksEl.innerHTML = ticks(w)
     .map((t) => {

@@ -16,7 +16,7 @@ const paint = () => {
   sliders.h.style.setProperty("--track", `linear-gradient(90deg, ${hues})`);
   sliders.s.style.setProperty("--track", `linear-gradient(90deg, ${css({ ...v, s: 0 })}, ${css({ ...v, s: 100 })})`);
   sliders.l.style.setProperty("--track", `linear-gradient(90deg, #000, ${css({ ...v, l: 50 })}, #fff)`);
-  for (const [k, el] of Object.entries(sliders)) el.style.setProperty("--thumb", css(v));
+  for (const el of Object.values(sliders)) el.style.setProperty("--thumb", css(v));
 };
 for (const el of Object.values(sliders)) {
   el.addEventListener("input", () => {

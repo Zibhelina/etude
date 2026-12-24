@@ -8,28 +8,32 @@ Notes for coding agents. Two different jobs:
 ## Layout
 
 ```
+src/shared/    pure cross-layer utilities (guards.ts, html.ts, date.ts) with zero upward imports
 src/core/      engine.ts (core operations), model.ts, scheduler.ts (FSRS-6, deadlines, Easy Days, load balance),
                schedulers.ts (script schedulers; built-ins in schedulers/), optimize.ts (FSRS weights from review
                history), query.ts (search language), sandbox.ts (QuickJS), ai.ts & ai-providers.ts (grading &
                model providers), types.ts (type loading/validation), adaptive.ts & learner.ts (adaptive decks),
                home.ts (Morning Desk snapshot & backlog spreading), notes.ts / notes-edit.ts / notes-md.ts /
-               notes-schema.ts / kanban.ts / canvas-edit.ts / folders.ts (Notebook & local disk folders),
-               calendar.ts / calendar-ics.ts / calendar-schema.ts / calendar-time.ts / agenda.ts (Calendar & Agenda),
-               agent.ts / agent-guard.ts / agent-llm.ts / agent-profiles.ts / agent-show.ts / acp.ts /
-               claude-tasks.ts / hermes-tasks.ts (Ask Etude & ACP), plugins.ts / plugin-css.ts / plugin-layout.ts
-               (sandboxed plugins & UI validators), widget-spec-schema.ts / widget-spec-eval.ts / widget-ui-guide.ts
-               (declarative JSON widgets), courses.ts, market.ts, view-remote.ts, sync/, share/, anki/, util.ts
+               notes-schema.ts / kanban.ts / canvas-edit.ts / folders.ts (+ folder-*.ts) (Notebook & local disk folders),
+               database.ts (+ database-*.ts), database-formula.ts (+ formula-*.ts) (Notebook Databases & Formula 2.0),
+               calendar.ts (+ calendar-*.ts) & agenda.ts (Calendar & Agenda),
+               agent.ts (+ agent-*.ts) / acp.ts (+ acp-*.ts) / claude-tasks.ts / hermes-tasks.ts (Ask Etude & ACP),
+               plugins.ts / plugin-css.ts / plugin-layout.ts (sandboxed plugins & UI validators),
+               widget-spec-schema.ts / widget-spec-eval.ts / widget-ui-guide.ts (declarative JSON widgets),
+               courses.ts, market.ts, view-remote.ts, sync/, share/, anki/, util.ts
                Keep engine.ts and agent.ts as public entry points. Put domain rules in engine-{settings,themes,labels,retry,profiles,ai-access,schedulers,types,faces,decks,config,items,search,queue,grading,reviews}.ts,
                queue-source.ts, review-replay.ts, settings-patch.ts, settings-contract.ts, traffic.ts, speech.ts, speech-providers.ts, home-{decks,recent,timeline}.ts,
-               calendar-recurrence.ts, note-operations.ts, market-entry.ts, and agent-{commands,history,steps,tool-specs,storage,model-turn,acp-turn,tool-runner,command-adapter,attachments,context,models,tasks,turn}.ts;
+               calendar-recurrence.ts, note-operations.ts, market-entry.ts, and agent-{commands,controls,history,setup,steps,streams,tool-specs,storage,model-turn,acp-turn,tool-runner,command-adapter,attachments,context,models,tasks,turn}.ts;
                keep storage and session lifetimes in the entry points.
 src/server/    app.ts (Hono app & security middleware), modular routes-*.ts (collection, study, settings, market,
-               calendar, agent, speech, frames), account.ts, sync.ts, share.ts, folders.ts, ws.ts (RFC 6455 /api/ws),
-               realtime.ts (live subscriptions & broadcasts), view-owner.ts
+               calendar, agent, chatgpt, extensions, speech, frames), frame.ts (+ frame-*.ts), account.ts, sync.ts,
+               share.ts, folders.ts, ws.ts (RFC 6455 /api/ws), realtime.ts (live subscriptions & broadcasts), view-owner.ts
 src/cli/       main.ts → run.ts (parsing, errors, dry run); registry.ts (command table);
-               commands/<group>.ts (one file per noun, plus mcp.ts → mcp-protocol.ts & mcp-tools.ts, telemetry.ts); help.ts; pack-check.ts
-src/browser/   serverless WebAssembly build (SQLite WASM + typed protocol.ts + lifecycle client.ts + worker-core.ts running the same Hono API)
-web/           React + Tailwind + shadcn/ui (Vite). Pages in web/src/pages, API client in web/src/lib/api.ts (+ api/settings.ts, traffic.ts)
+               commands/<group>.ts (one file per noun, plus note-*.ts and mcp.ts → mcp-protocol.ts & mcp-tools*.ts, telemetry.ts); help.ts; pack-check.ts
+src/browser/   serverless WebAssembly build (SQLite WASM + typed protocol.ts + lifecycle client.ts + commands.ts + worker-core.ts running the same Hono API)
+web/           React + Tailwind + shadcn/ui (Vite). Styles in web/src/index.css importing ordered web/src/styles/*.css.
+               App shell in web/src/App.tsx (+ web/src/app/*), sidebar in web/src/components/sidebar.tsx (+ sidebar/*),
+               pages in web/src/pages (+ domain subfolders), modular API client in web/src/lib/api.ts (+ web/src/lib/api/*, traffic.ts).
                pages/notes.tsx owns the workspace, note-write-coordinator.ts owns failed-draft persistence and mutation gating,
                notes/note-pane.tsx owns one editor, use-note-saver.ts coordinates writes across pane lifetimes, and note-cache.ts owns draft snapshots.
                components/agent-panel.tsx hosts tabs and docks. agent/use-agent-chat.ts (backed by turn-reducer.ts, use-turn-stream.ts, use-chat-draft.ts, use-chat-controls.ts)
@@ -47,7 +51,7 @@ site/          public website (etude.study): build.ts, docs-build.ts, site/docs/
 docs/          architecture and feature guides, plus generated cli.md (see below)
 skill/         the portable agent skill and references for using Etude
 scripts/       check-pack.ts, gen-cli-docs.ts
-test/          node:test unit suites and Playwright E2E scripts (test/e2e/)
+test/          node:test unit suites (including architecture-invariants.test.ts) and Playwright E2E scripts (test/e2e/)
 ```
 
 ## Commands

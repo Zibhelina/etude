@@ -19,5 +19,5 @@
       tc[0].removeAttribute("media");
       tc[0].content = t.bg;
     }
-  } catch (e) {}
+  } catch (_e) {}
 })();

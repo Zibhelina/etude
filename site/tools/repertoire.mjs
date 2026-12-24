@@ -143,10 +143,6 @@ async function frameSession() {
   }
   throw new Error("card frame not found");
 }
-/** Waits until an expression is true inside the card. */
-async function until(sid, expr, ms = 15000) { for (let t = 0; t < ms; t += 200) { if (await evaluate(expr, sid).catch(() => false)) return; await sleep(200); } throw new Error(`timed out waiting for ${expr}`); }
-/** A screenshot of the screen, to tell whether the picture changed (a clipped capture skips the WebGL canvas). */
-async function frameShot() { return (await send("Page.captureScreenshot", { format: "png" })).result.data; }
 const flippyKills = [];
 /** The prepared view and key the page holds for the current card (to compute the right answer). */
 const state = () => evaluate(A.state);
@@ -178,7 +174,7 @@ async function check() {
 
 // Solvers: real input only. Each reads the prepared key (what the server would hold) to know the answer.
 const SOLVE = {
-  async typed(sid, s) { await clickIn(sid, "#answer"); await typeText("canberra"); await key("Enter", "Enter", 13); return "enter"; },
+  async typed(sid) { await clickIn(sid, "#answer"); await typeText("canberra"); await key("Enter", "Enter", 13); return "enter"; },
   async mcq(sid, s) {
     const i = s.view.options.findIndex((o) => s.key.correct.includes(o.id));
     await clickIn(sid, ".prose"); // give the card the keyboard, then pick with a number key as in the app
@@ -353,7 +349,7 @@ const SOLVE = {
     await sleep(300);
   },
   async draw(sid) {
-    const a = await inFrame(sid, ".canvas", [0.3, 0.3]), b = await inFrame(sid, ".canvas", [0.7, 0.6]);
+    const a = await inFrame(sid, ".canvas", [0.3, 0.3]);
     await keepVisible(a); const a2 = await inFrame(sid, ".canvas", [0.3, 0.3]), b2 = await inFrame(sid, ".canvas", [0.7, 0.6]);
     await drag(a2, b2);
   },

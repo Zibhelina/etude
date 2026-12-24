@@ -156,7 +156,7 @@ function question(level, values, t) {
     return { steps, target: goal, result: g, topic: t("Successive divisions", "Divisões sucessivas") };
   }
 
-  const bits = e.toString(2), selected = [8, 4, 2, 1].filter(i => e & i);
+  const selected = [8, 4, 2, 1].filter(i => e & i);
   const binary = (x) => `${x.toString(2)}_2`;
   const sum = selected.join("+");
   step(t("Binary", "Binário"), `${t("Write the exponent in binary", "Escreva o expoente em binário")}  ${math(`${e}=?`)}`,

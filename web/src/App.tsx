@@ -18,7 +18,7 @@ import { profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-pro
 import { loadHoliday } from "@/lib/holiday";
 import { HolidaySnow } from "@/components/holiday";
 import { loadMinimiFace } from "@/lib/minimi-face";
-import { useUpdateDot } from "@/components/update-bar";
+import { useUpdateDot, WebUpdatePrompt } from "@/components/update-bar";
 import { LAST_NOTES_KEY } from "@/lib/phone-nav";
 import { usePhone, usePhoneKeyboardEffect } from "@/lib/phone";
 import { isLocal } from "@/lib/transport";
@@ -449,6 +449,7 @@ export function App() {
       {path !== "/embed" && !isNativeApp() && <PluginHost />}
       <HolidaySnow hidden={studying} />
       {collectionReady && path !== "/embed" && <NotificationToast />}
+      {path !== "/embed" && <WebUpdatePrompt />}
       <Toaster
         position="top-center"
         duration={phone ? 2200 : undefined}

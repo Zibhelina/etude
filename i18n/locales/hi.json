@@ -7845,6 +7845,7 @@
   "shell.update.notBackYetDesc": "अपडेट पूरा हो गया है; कुछ ही पल में पृष्ठ को पुनः लोड करें।",
   "shell.update.openReleases": "रिलीज़ खोलें",
   "shell.update.packageDetail": "यह कॉपी git से इंस्टॉल नहीं हुई थी, इसलिए यह स्वयं अपडेट नहीं हो सकती। नया संस्करण GitHub से डाउनलोड करें।",
+  "shell.update.ready": "अपडेट तैयार है",
   "shell.update.reloaded": "Etude अपडेट हो गया",
   "shell.update.reloadedDescription": "यह विंडो नए संस्करण पर अपने आप पुनः लोड हो गई।",
   "shell.update.restartNow": "अभी रीस्टार्ट करें",

@@ -1,7 +1,7 @@
 // Routine updates live in Settings → About. Only an install in progress or an urgent
 // update needs a persistent affordance in the shell.
 // The CLI is `etude update [--check]`. In the desktop app the app's own updater speaks instead (kind "desktop").
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowDownToLine, Check, CircleArrowUp, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -357,4 +357,63 @@ export function UpdateSettingsRow() {
       )}
     </div>
   );
+}
+
+const WEB_UPDATE_EVENT = "etude:web-update";
+const WEB_UPDATE_TOAST_ID = "etude-web-update";
+
+interface WebUpdateHandle {
+  readonly ready: boolean;
+  apply(): void;
+}
+
+/** In the web edition (etude.study/app/), prompt once a waiting service worker is ready to activate. */
+export function WebUpdatePrompt() {
+  const { locale } = useI18n();
+  const shownRef = useRef(false);
+  const dismissedRef = useRef(false);
+
+  useEffect(() => {
+    const show = (handle?: WebUpdateHandle, force = false) => {
+      const active = handle ?? (globalThis as { __etudeWebUpdate?: WebUpdateHandle }).__etudeWebUpdate;
+      if (!active?.ready) return;
+      if (force) dismissedRef.current = false;
+      if (dismissedRef.current) return;
+      shownRef.current = true;
+      toast(t("shell.update.ready"), {
+        id: WEB_UPDATE_TOAST_ID,
+        duration: Infinity,
+        onDismiss: () => {
+          dismissedRef.current = true;
+        },
+        action: {
+          label: t("shell.errorBoundary.reload"),
+          onClick: () => active.apply(),
+        },
+      });
+    };
+    show();
+    const onUpdate = (e: Event) => show((e as CustomEvent<WebUpdateHandle>).detail, true);
+    window.addEventListener(WEB_UPDATE_EVENT, onUpdate);
+    return () => window.removeEventListener(WEB_UPDATE_EVENT, onUpdate);
+  }, []);
+
+  useEffect(() => {
+    if (!shownRef.current || dismissedRef.current) return;
+    const active = (globalThis as { __etudeWebUpdate?: WebUpdateHandle }).__etudeWebUpdate;
+    if (!active?.ready) return;
+    toast(t("shell.update.ready"), {
+      id: WEB_UPDATE_TOAST_ID,
+      duration: Infinity,
+      onDismiss: () => {
+        dismissedRef.current = true;
+      },
+      action: {
+        label: t("shell.errorBoundary.reload"),
+        onClick: () => active.apply(),
+      },
+    });
+  }, [locale]);
+
+  return null;
 }

@@ -7827,6 +7827,7 @@
   "shell.update.notBackYetDesc": "Cập nhật đã xong; hãy tải lại trang sau giây lát.",
   "shell.update.openReleases": "Mở trang phát hành",
   "shell.update.packageDetail": "Bản này không được cài từ git nên không thể tự cập nhật. Hãy tải phiên bản mới từ GitHub.",
+  "shell.update.ready": "Bản cập nhật đã sẵn sàng",
   "shell.update.reloaded": "Đã cập nhật Etude",
   "shell.update.reloadedDescription": "Cửa sổ này đã tự tải lại trên phiên bản mới.",
   "shell.update.restartNow": "Khởi động lại ngay",

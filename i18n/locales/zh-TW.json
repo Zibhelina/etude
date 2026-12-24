@@ -7534,6 +7534,7 @@
   "shell.update.notBackYetDesc": "更新已完成；請稍候再重新載入頁面。",
   "shell.update.openReleases": "開啟發布頁面",
   "shell.update.packageDetail": "此副本並非從 git 安裝，因此無法自動更新。請從 GitHub 下載新版本。",
+  "shell.update.ready": "更新已準備就緒",
   "shell.update.reloaded": "Etude 已更新",
   "shell.update.reloadedDescription": "此視窗已自動重新載入為新版本。",
   "shell.update.restartNow": "立即重新啟動",

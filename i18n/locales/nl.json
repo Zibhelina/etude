@@ -7845,6 +7845,7 @@
   "shell.update.notBackYetDesc": "De update is voltooid; herlaad de pagina over een moment.",
   "shell.update.openReleases": "Releases openen",
   "shell.update.packageDetail": "Dit exemplaar is niet vanuit git geïnstalleerd en kan zichzelf niet bijwerken. Download de nieuwe versie via GitHub.",
+  "shell.update.ready": "Update staat klaar",
   "shell.update.reloaded": "Etude bijgewerkt",
   "shell.update.reloadedDescription": "Dit venster heeft zichzelf opnieuw geladen op de nieuwe versie.",
   "shell.update.restartNow": "Nu opnieuw starten",

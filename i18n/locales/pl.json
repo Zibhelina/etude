@@ -8467,6 +8467,7 @@
   "shell.update.notBackYetDesc": "Aktualizacja została zakończona; odśwież stronę za chwilę.",
   "shell.update.openReleases": "Otwórz wydania",
   "shell.update.packageDetail": "Ta kopia nie została zainstalowana z gita, więc nie może aktualizować się sama. Pobierz nową wersję z GitHuba.",
+  "shell.update.ready": "Aktualizacja gotowa",
   "shell.update.reloaded": "Zaktualizowano Etude",
   "shell.update.reloadedDescription": "To okno przeładowało się na nową wersję.",
   "shell.update.restartNow": "Uruchom ponownie",

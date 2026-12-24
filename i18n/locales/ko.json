@@ -7534,6 +7534,7 @@
   "shell.update.notBackYetDesc": "업데이트가 완료되었어요. 잠시 후 페이지를 새로고침하세요.",
   "shell.update.openReleases": "릴리스 열기",
   "shell.update.packageDetail": "이 앱은 git으로 설치되지 않아 자동 업데이트할 수 없어요. GitHub에서 새 버전을 다운로드하세요.",
+  "shell.update.ready": "업데이트 준비 완료",
   "shell.update.reloaded": "Etude가 업데이트되었어요",
   "shell.update.reloadedDescription": "이 창이 새 버전으로 다시 불러와졌어요.",
   "shell.update.restartNow": "지금 재시작",

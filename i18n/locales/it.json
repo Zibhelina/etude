@@ -8156,6 +8156,7 @@
   "shell.update.notBackYetDesc": "L'aggiornamento è finito; ricarica la pagina tra un momento.",
   "shell.update.openReleases": "Apri release",
   "shell.update.packageDetail": "Questa copia non è stata installata da git, quindi non può aggiornarsi da sola. Scarica la nuova versione da GitHub.",
+  "shell.update.ready": "Aggiornamento pronto",
   "shell.update.reloaded": "Etude aggiornato",
   "shell.update.reloadedDescription": "Questa finestra si è ricaricata con la nuova versione.",
   "shell.update.restartNow": "Riavvia ora",

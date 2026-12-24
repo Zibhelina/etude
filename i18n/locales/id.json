@@ -7534,6 +7534,7 @@
   "shell.update.notBackYetDesc": "Pembaruan selesai; muat ulang halaman sebentar lagi.",
   "shell.update.openReleases": "Buka halaman rilis",
   "shell.update.packageDetail": "Salinan ini tidak dipasang dari git, sehingga tidak dapat memperbarui dirinya sendiri. Unduh versi baru dari GitHub.",
+  "shell.update.ready": "Pembaruan siap",
   "shell.update.reloaded": "Etude diperbarui",
   "shell.update.reloadedDescription": "Jendela ini memuat ulang ke versi baru.",
   "shell.update.restartNow": "Mulai ulang",

@@ -7845,6 +7845,7 @@
   "shell.update.notBackYetDesc": "The update finished; reload the page in a moment.",
   "shell.update.openReleases": "Open releases",
   "shell.update.packageDetail": "This copy wasn't installed from git, so it can't update itself. Download the new version from GitHub.",
+  "shell.update.ready": "Update ready",
   "shell.update.reloaded": "Etude updated",
   "shell.update.reloadedDescription": "This window reloaded itself on the new version.",
   "shell.update.restartNow": "Restart now",

@@ -8467,6 +8467,7 @@
   "shell.update.notBackYetDesc": "Обновление завершено; перезагрузите страницу чуть позже.",
   "shell.update.openReleases": "Открыть релизы",
   "shell.update.packageDetail": "Эта копия установлена не из git, поэтому не может обновиться сама. Скачайте новую версию на GitHub.",
+  "shell.update.ready": "Обновление готово",
   "shell.update.reloaded": "Etude обновлён",
   "shell.update.reloadedDescription": "Это окно автоматически перезагрузилось с новой версией.",
   "shell.update.restartNow": "Перезапустить",

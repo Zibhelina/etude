@@ -7534,6 +7534,7 @@
   "shell.update.notBackYetDesc": "アップデートは完了しました。少し待ってからページを再読み込みしてください。",
   "shell.update.openReleases": "リリースページを開く",
   "shell.update.packageDetail": "このコピーは git からインストールされていないため、自動アップデートできません。GitHub から新しいバージョンをダウンロードしてください。",
+  "shell.update.ready": "アップデートの準備ができました",
   "shell.update.reloaded": "Etude をアップデートしました",
   "shell.update.reloadedDescription": "このウィンドウは新しいバージョンで自動的に再読み込みされました。",
   "shell.update.restartNow": "今すぐ再起動",

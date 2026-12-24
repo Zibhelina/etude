@@ -7845,6 +7845,7 @@
   "shell.update.notBackYetDesc": "Güncelleme tamamlandı; sayfayı birazdan yeniden yükleyin.",
   "shell.update.openReleases": "Sürümleri aç",
   "shell.update.packageDetail": "Bu kopya git üzerinden kurulmadığı için kendi kendini güncelleyemez. Yeni sürümü GitHub'dan indirin.",
+  "shell.update.ready": "Güncelleme hazır",
   "shell.update.reloaded": "Etude güncellendi",
   "shell.update.reloadedDescription": "Bu pencere yeni sürümde kendini yeniden yükledi.",
   "shell.update.restartNow": "Şimdi yeniden başlat",

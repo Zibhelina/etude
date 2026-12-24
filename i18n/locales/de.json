@@ -7845,6 +7845,7 @@
   "shell.update.notBackYetDesc": "Das Update ist fertig; lade die Seite gleich neu.",
   "shell.update.openReleases": "Releases öffnen",
   "shell.update.packageDetail": "Diese Kopie wurde nicht über Git installiert und kann sich nicht selbst aktualisieren. Lade die neue Version von GitHub herunter.",
+  "shell.update.ready": "Update bereit",
   "shell.update.reloaded": "Etude aktualisiert",
   "shell.update.reloadedDescription": "Dieses Fenster hat sich mit der neuen Version neu geladen.",
   "shell.update.restartNow": "Jetzt neu starten",

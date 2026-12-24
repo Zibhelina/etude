@@ -7,6 +7,7 @@ import { saveAndroidDocument, type AndroidDocuments } from "./android-documents.
 import { showStorageCover, startCore } from "./client.ts";
 import { native, startNativeShell } from "./native-shell.ts";
 import { storageProblem } from "./storage-check.ts";
+import { attachSwUpdate, WEB_UPDATE_EVENT, type WebUpdateHandle } from "./sw-update.ts";
 
 // A link to one of the app's screens on a static host lands on its 404 page, which saves the path
 // and reloads the app at its root (site/src/404.html). Put the path back before the app reads it.
@@ -28,6 +29,7 @@ declare global {
   var __etudeLocal: boolean | undefined;
   var __etudeSaveFile: ((blob: Blob, name: string) => Promise<unknown>) | undefined;
   var __etudeCore: ReturnType<typeof startCore> | undefined;
+  var __etudeWebUpdate: WebUpdateHandle | undefined;
   var Capacitor: { isPluginAvailable?(name: string): boolean; getPlatform?(): string } | undefined;
 }
 
@@ -74,5 +76,18 @@ if (webBase && !native && !noteTransport && "serviceWorker" in navigator) {
   // Pass the resolved app language, which may differ from the browser language.
   const worker = new URL(`${webBase}/sw.js`, location.origin);
   worker.searchParams.set("lang", document.documentElement.lang);
-  navigator.serviceWorker.register(worker, { scope: `${webBase}/`, updateViaCache: "none" }).catch((e) => console.warn("service worker:", e));
+  navigator.serviceWorker
+    .register(worker, { scope: `${webBase}/`, updateViaCache: "none" })
+    .then((reg) => {
+      const { handle } = attachSwUpdate(reg, {
+        sw: navigator.serviceWorker,
+        doc: document,
+        dispatch: (h) => {
+          globalThis.__etudeWebUpdate = h;
+          window.dispatchEvent(new CustomEvent(WEB_UPDATE_EVENT, { detail: h }));
+        },
+      });
+      globalThis.__etudeWebUpdate = handle;
+    })
+    .catch((e) => console.warn("service worker:", e));
 }

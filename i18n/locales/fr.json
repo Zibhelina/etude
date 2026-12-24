@@ -8157,6 +8157,7 @@
   "shell.update.notBackYetDesc": "La mise à jour est terminée ; rechargez la page dans un instant.",
   "shell.update.openReleases": "Voir les versions",
   "shell.update.packageDetail": "Cette copie n’a pas été installée depuis git et ne peut pas se mettre à jour seule. Téléchargez la nouvelle version sur GitHub.",
+  "shell.update.ready": "Mise à jour prête",
   "shell.update.reloaded": "Etude mis à jour",
   "shell.update.reloadedDescription": "Cette fenêtre s’est rechargée sur la nouvelle version.",
   "shell.update.restartNow": "Redémarrer",

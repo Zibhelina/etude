@@ -8384,6 +8384,7 @@
   "shell.update.notBackYetDesc": "A atualização terminou; recarregue a página daqui a pouco.",
   "shell.update.openReleases": "Abrir versões",
   "shell.update.packageDetail": "Esta cópia não foi instalada pelo git e não pode se atualizar sozinha. Baixe a nova versão no GitHub.",
+  "shell.update.ready": "Atualização pronta",
   "shell.update.reloaded": "Etude atualizado",
   "shell.update.reloadedDescription": "Esta janela foi recarregada na nova versão.",
   "shell.update.restartNow": "Reiniciar agora",

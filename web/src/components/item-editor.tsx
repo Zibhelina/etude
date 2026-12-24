@@ -62,7 +62,7 @@ export function OrderSelect({ value, onChange, className }: { value: string; onC
   const { t } = useI18n();
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger size="sm" className={cn("h-7 w-auto gap-1 border-0 px-2 text-xs shadow-none", className)}><SelectValue /></SelectTrigger>
+      <SelectTrigger size="sm" className={cn("h-7 w-auto gap-1 rounded-full border-0 px-2.5 text-xs shadow-none", className)}><SelectValue /></SelectTrigger>
       <SelectContent>
         {ORDERS.map(([v]) => <SelectItem key={v} value={v}>{t(`editor.order.${v}`)}</SelectItem>)}
       </SelectContent>
@@ -227,7 +227,7 @@ export function SearchHints({ onPick }: { onPick(s: string): void }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {hints.map((h) => (
-        <button key={h} onClick={() => onPick(h)} className="h-7 rounded-md border px-2 font-mono text-xs text-muted-foreground transition-colors hover:border-ring hover:text-foreground pointer-coarse:h-9 pointer-coarse:px-2.5">{h}</button>
+        <button key={h} onClick={() => onPick(h)} className="h-7 rounded-full border-0 bg-[var(--et-matte)] px-3 font-mono text-xs text-muted-foreground transition-colors hover:bg-[var(--et-matte-hi)] hover:text-foreground pointer-coarse:h-9 pointer-coarse:px-3.5">{h}</button>
       ))}
     </div>
   );

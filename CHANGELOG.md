@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.10.1
+
+- **Desktop Deck Detail — full-bleed Poster view & inline Stats tab:** Added a full-bleed **Poster** header layout to Desktop Deck Detail (`Poster | Card | Split`) with edge-to-edge artwork, frosted topbar controls, and smooth dark/light fades; moved **Stats** directly into the Deck Detail tab bar (`Overview · Cards · Stats · Options · Manage`) and removed it from the `···` menu; quieted secondary hero actions (`+ Add cards`, `Custom study`) so `Study · N` stays the clear focal point; and refined the Card Stack radial backdrop and pill controls.
+- **Studio built-in deck skins:** Added a new **Studio** cover collection with 7 illustrated covers (*Night Sky*, *Botanical Atlas*, *Impressionist Harbor*, *Jazz Brass*, *Anatomical Heart*, *Walnut Knight*, and *Kyoto Autumn*) localized across all 18 languages.
+
 ## 3.10.0
 
 - **Desktop UI overhaul:** Reworked **Home**, **Study**, **Decks**, **Deck Detail**, **Browse**, **Stats**, **Market**, **Notebook Start**, and **Settings** around a calm pure-neutral design system (`Midnight` / `Snow` defaults plus opt-in `Paper` and `High contrast` themes), unified pixel-locked 4-tab Flashcards navigation (`Decks`, `Browse`, `Stats`, `Card types`), persisted `Square | Card` deck cover shapes, floating play action on the highlighted Home deck alongside `Warm up` + `Review all`, a Mobile-inspired Deck Detail Card Stack hero (`Card | Split` and `1:1 | 3:4`), coverless Decks and subdecks lists, split `Preview | Edit` card inspection in Browse, a reworked Notebook Start page with root folders/files, 3-mode Folder Explorer with Quick Peek, and circular Back navigation, a traditional rectangular right-click menu, Market ratings & details, and calm Veil sweep skeletons.

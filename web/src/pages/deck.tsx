@@ -1024,7 +1024,7 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
             </div>
           </div>
         )}
-        {notices}
+        <div className="relative z-[1]">{notices}</div>
       </header>
     );
   }
@@ -1556,7 +1556,7 @@ function PhoneDeckView({
         )}
       </div>
 
-      <Tabs value={tab} onValueChange={switchTab} className="mt-3">
+      <Tabs value={tab === "stats" ? "overview" : tab} onValueChange={switchTab} className="mt-3">
         <TabsList className="pdr-detail-tabs h-auto w-auto bg-transparent p-0">
           {DECK_TABS.map(([id, key]) => (
             <TabsTrigger key={id} value={id}>

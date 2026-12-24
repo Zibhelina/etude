@@ -37,7 +37,10 @@ let i18n: DesktopI18n = createDesktopI18n({
 });
 const dt = (key: string, params?: Record<string, string | number | boolean | null | undefined>) => i18n.t(key, params);
 let booting = false;
+let pendingBoot: { path: string; previous: Engine | null } | null = null;
 let quitting = false;
+let skipTelemetryFlush = false;
+let stoppingEngine: Promise<void> = Promise.resolve();
 let lastCrash = 0;
 let watching: NodeJS.Timeout | null = null;
 let windows: WindowManager;
@@ -59,16 +62,20 @@ else {
     if (quitting || !engine?.owned) return void stopEngine();
     quitting = true;
     e.preventDefault();
-    const headers: Record<string, string> = { "content-type": "application/json" };
-    if (engine.token) headers.authorization = `Bearer ${engine.token}`;
-    fetch(`${engine.origin}/api/telemetry/session/end`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ reason: "close", flush: true }),
-      signal: AbortSignal.timeout(600),
-    })
-      .catch(() => {})
-      // The engine closes its database before the app is gone.
+    const flush = skipTelemetryFlush
+      ? Promise.resolve()
+      : (() => {
+          const headers: Record<string, string> = { "content-type": "application/json" };
+          if (engine.token) headers.authorization = `Bearer ${engine.token}`;
+          return fetch(`${engine.origin}/api/telemetry/session/end`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ reason: "close", flush: true }),
+            signal: AbortSignal.timeout(600),
+          }).catch(() => {});
+        })();
+    // The engine closes its database before the app is gone.
+    flush
       .then(() => stopEngine())
       .finally(() => app.quit());
   });
@@ -101,7 +108,11 @@ else {
     answer();
     refreshMenu();
     windows.createWindow(undefined, initialState);
-    if (await offerApplicationsFolder(windows.main!)) return;
+    try {
+      if (await offerApplicationsFolder(windows.main!)) return;
+    } catch (e) {
+      log(`couldn't offer Applications folder: ${(e as Error).message}`);
+    }
 
     startUpdates((s) => windows.allWindows().forEach((w) => w.webContents.send("etude:update", s)), undefined, prepareForUpdateQuit);
 
@@ -128,24 +139,38 @@ else {
 
 /** Starts (or reuses) the engine and shows `path` in it. */
 async function boot(path = "/", previous = engine) {
-  if (booting || !windows.main) return;
+  if (booting || !windows.main || quitting) return;
   booting = true;
-  void stopEngine();
   if (!windows.showingStarting) windows.showPage("starting.html");
+  let started: Engine | null = null;
   try {
+    await stopEngine();
+    if (quitting) return;
     if (!app.isPackaged && !existsSync(join(ROOT, "web", "dist", "index.html")))
       throw new StartupError("webNotBuilt", `The web app isn't built yet. Run \`npm run build\` in ${ROOT}, then try again.`, { command: "`npm run build`", root: ROOT });
-    engine = await Engine.start({ root: ROOT, env, log, output: logEngine, remote: remoteOrigin(env.ETUDE_REMOTE ?? remoteSetting()) });
-    engine.onExit = stopped;
+    started = await Engine.start({ root: ROOT, env, log, output: logEngine, remote: remoteOrigin(env.ETUDE_REMOTE ?? remoteSetting()) });
+    if (quitting) {
+      await started.stop();
+      return;
+    }
+    engine = started;
+    const active = started;
+    engine.onExit = (code) => stopped(code, active);
     refreshMenu();
     log(engine.owned ? `engine ${engine.version} ready at ${engine.origin}` : engine.remote ? `using the Etude at ${engine.origin} (${engine.version}, ${engine.collection})` : `using the engine already running at ${engine.origin} (${engine.version}) for the same collection`);
     if (!engine.owned) watch(engine);
     await windows.showEngine(engine, previous, path);
   } catch (e) {
-    log(`couldn't start: ${(e as Error).message}`);
-    windows.showError(dt("desktop.page.couldNotStartTitle"), startupErrorMessage(e, dt));
+    // If the engine exited during showEngine(), stopped() either queued recovery or showed the crash page.
+    if (!pendingBoot && !quitting && (!started || engine === started)) {
+      log(`couldn't start: ${(e as Error).message}`);
+      windows.showError(dt("desktop.page.couldNotStartTitle"), startupErrorMessage(e, dt));
+    }
   } finally {
     booting = false;
+    const next = pendingBoot;
+    pendingBoot = null;
+    if (next && !quitting) void boot(next.path, next.previous);
   }
 }
 
@@ -181,19 +206,24 @@ process.on("unhandledRejection", (reason) => {
 });
 
 /** The engine this app started stopped by itself. */
-function stopped(code: number) {
+function stopped(code: number, exitedEngine: Engine) {
+  if (engine !== exitedEngine) return;
   const path = currentPath(windows.main, engine);
   const previous = engine;
   engine = null;
+  const recover = () => {
+    if (booting) pendingBoot = { path, previous };
+    else void boot(path, previous);
+  };
   if (code === 75) {
     log("the engine is restarting after an update");
-    return void boot(path, previous);
+    return recover();
   }
   log(`the engine stopped (exit code ${code})`);
   keepForReport("engine.exit", { message: `the engine stopped by itself (exit code ${code})` });
   if (Date.now() - lastCrash > 60_000) {
     lastCrash = Date.now();
-    return void boot(path, previous);
+    return recover();
   }
   windows.showError(dt("desktop.page.stoppedTitle"), dt("desktop.page.stoppedTwiceDetail", { code }));
 }
@@ -230,14 +260,18 @@ function watch(e: Engine) {
 function stopEngine(): Promise<void> {
   if (watching) clearTimeout(watching);
   watching = null;
-  const stopped = engine?.owned ? engine.stop() : Promise.resolve();
+  const current = engine;
   engine = null;
-  return stopped;
+  if (current?.owned) {
+    const done = current.stop();
+    stoppingEngine = stoppingEngine.catch(() => {}).then(() => done);
+  }
+  return stoppingEngine;
 }
 
-/** Let updater exits skip the async flush once the windows have closed. */
+/** Let updater exits skip the async telemetry flush while still awaiting owned engine shutdown. */
 function prepareForUpdateQuit() {
-  quitting = true;
+  skipTelemetryFlush = true;
 }
 
 function windowManager() {
@@ -264,7 +298,7 @@ function windowManager() {
   };
   return createWindowManager({
     engine: () => engine, i18n, keepForReport, protectNavigation, options,
-    cancelQuit: () => { quitting = false; },
+    cancelQuit: () => { quitting = false; skipTelemetryFlush = false; },
   });
 }
 
@@ -276,16 +310,16 @@ function protectNavigation(w: BrowserWindow) {
   wc.setWindowOpenHandler(({ url }) => {
     if (isTrustedEnginePage(url)) void wc.loadURL(url);
     else if (windows.webLinks.get(wc.id) && /^https?:\/\//i.test(url) && isTrustedEnginePage(wc.getURL()) && !engine?.contains(url)) wc.send("etude:web-open", { url, guest: null });
-    else if (!engine?.owns(url)) openOutside(url);
+    else if (!engine?.contains(url)) openOutside(url);
     return { action: "deny" };
   });
   // The page says when it takes web links (a Notebook that can show them, Settings allowing); a new page hasn't yet.
   wc.on("did-navigate", () => windows.webLinks.set(wc.id, false));
-  holdWebTabs(w, (url) => !!engine?.contains(url) || url.startsWith(PAGES), openOutside);
+  holdWebTabs(w, isTrustedEnginePage, (url) => !!engine?.contains(url) || url.startsWith(PAGES), openOutside);
   const keepInside = (e: { preventDefault(): void }, url: string) => {
     if (isOwnPage(url)) return;
     e.preventDefault();
-    if (!engine?.owns(url)) openOutside(url);
+    if (!engine?.contains(url)) openOutside(url);
   };
   wc.on("will-navigate", keepInside);
   wc.on("will-redirect", keepInside);
@@ -322,6 +356,8 @@ const UNTRUSTED_ENGINE_PREFIXES = [
 ];
 /** A chat's files and the pages its agent made. */
 const UNTRUSTED_CHAT_FILE = /^\/api\/agent\/conversations\/[^/]+\/(shown|attachments)(\/|$)/;
+/** A course's media assets served from imported course packages. */
+const UNTRUSTED_COURSE_MEDIA = /^\/api\/courses\/[^/]+\/media(\/|$)/;
 
 /** Untrusted sandboxed frames, media, and raw file routes on the engine origin: never allowed as a top-level app page, permission holder, or IPC sender. */
 function isUntrustedEnginePath(url: string): boolean {
@@ -337,7 +373,7 @@ function isUntrustedEnginePath(url: string): boolean {
   } catch {
     return true;
   }
-  return UNTRUSTED_ENGINE_PREFIXES.some((p) => path === p || path.startsWith(p + "/")) || UNTRUSTED_CHAT_FILE.test(path);
+  return UNTRUSTED_ENGINE_PREFIXES.some((p) => path === p || path.startsWith(p + "/")) || UNTRUSTED_CHAT_FILE.test(path) || UNTRUSTED_COURSE_MEDIA.test(path);
 }
 
 const isAllowedVideoEmbed = (url: string): boolean => {
@@ -360,6 +396,7 @@ function openOutside(url: string) {
     return;
   }
   if (!["http:", "https:", "mailto:"].includes(u.protocol)) return log(`refused to open a ${u.protocol} link`);
+  if (engine?.contains(u.toString())) return;
   void shell.openExternal(u.toString());
 }
 
@@ -405,7 +442,10 @@ function answer() {
     fromWindow, isUntrustedEnginePath, i18n, boot, refreshMenu,
     engine: () => engine,
     env: () => env,
-    restart: () => restartToUpdate(prepareForUpdateQuit),
+    restart: () => restartToUpdate(async () => {
+      prepareForUpdateQuit();
+      await stopEngine();
+    }),
     windows,
     takePending() {
       const list = readPending();

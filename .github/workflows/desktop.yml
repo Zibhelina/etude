@@ -9,7 +9,7 @@ name: Desktop app
 
 on:
   pull_request:
-    paths: ["desktop/**", "src/**", "web/**", "bin/**", "runtime/**", "types/**", "schedulers/**", "test/e2e/desktop-package.ts", "test/e2e/desktop-pack.ts", "package.json", "package-lock.json", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "src/**", "web/**", "bin/**", "runtime/**", "types/**", "schedulers/**", "examples/**", "i18n/**", "skill/**", "test/e2e/desktop-package.ts", "test/e2e/desktop-pack.ts", "package.json", "package-lock.json", ".github/workflows/desktop.yml"]
   push:
     tags: ["v*"]
   workflow_dispatch:

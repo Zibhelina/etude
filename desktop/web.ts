@@ -62,9 +62,11 @@ const APP_KEYS: { key: string; mod?: boolean; alt?: boolean; shift?: boolean; ct
 
 const isWeb = (url: string) => /^https?:\/\//i.test(url);
 const isMac = process.platform === "darwin";
+let isBlockedWebTarget: (url: string) => boolean = () => false;
 
 /** Called once, before the window: the web session's rules. */
 export function protectWeb(inEngine: (url: string) => boolean) {
+  isBlockedWebTarget = inEngine;
   const ses = session.fromPartition(WEB_PARTITION);
   ses.setPermissionRequestHandler((_wc, permission, done) => done(WEB_PERMISSIONS.has(permission)));
   ses.setPermissionCheckHandler((_wc, permission) => WEB_PERMISSIONS.has(permission));
@@ -146,14 +148,21 @@ function writeAsked(list: string[]) {
 }
 
 /**
- * Sets up the window to hold web tabs. `own` says whether an address is Etude's (those never load in a web tab,
- * nor does anything that isn't http/https), `outside` opens a link in the system's browser.
+ * Sets up the window to hold web tabs. `isTrustedHost` says whether the host page may attach web tabs,
+ * `isBlockedTarget` says whether a target address belongs to Etude (those never load in a web tab or open
+ * externally), and `outside` opens an external link in the system's browser.
  */
-export function holdWebTabs(win: BrowserWindow, own: (url: string) => boolean, outside: (url: string) => void, t?: TranslateFn) {
+export function holdWebTabs(
+  win: BrowserWindow,
+  isTrustedHost: (url: string) => boolean,
+  isBlockedTarget: (url: string) => boolean,
+  outside: (url: string) => void,
+  t?: TranslateFn,
+) {
   const host = win.webContents;
   host.on("will-attach-webview", (e, prefs, params) => {
-    // Only Etude's own page in this window adds web tabs, and only in their session, as an ordinary page.
-    if (!own(host.getURL()) || params.partition !== WEB_PARTITION || !(params.src === "about:blank" || (isWeb(params.src) && !own(params.src)))) {
+    // Only a trusted Etude app page in this window adds web tabs, and only in their session, as an ordinary page.
+    if (!isTrustedHost(host.getURL()) || params.partition !== WEB_PARTITION || !(params.src === "about:blank" || (isWeb(params.src) && !isBlockedTarget(params.src)))) {
       e.preventDefault();
       return log(`refused a web tab (${params.partition || "no session"}, ${String(params.src).split(":")[0]}:)`);
     }
@@ -166,7 +175,7 @@ export function holdWebTabs(win: BrowserWindow, own: (url: string) => boolean, o
     prefs.allowRunningInsecureContent = false;
     prefs.spellcheck = true;
   });
-  host.on("did-attach-webview", (_e, guest) => guestRules(win, guest, own, outside, t));
+  host.on("did-attach-webview", (_e, guest) => guestRules(win, guest, isBlockedTarget, outside, t));
 }
 
 function guestRules(win: BrowserWindow, guest: WebContents, own: (url: string) => boolean, outside: (url: string) => void, t?: TranslateFn) {
@@ -176,7 +185,7 @@ function guestRules(win: BrowserWindow, guest: WebContents, own: (url: string) =
   // A link meant for a new window (target=_blank, window.open): a new tab beside this one.
   guest.setWindowOpenHandler(({ url, disposition }) => {
     if (isWeb(url) && !own(url)) send("etude:web-open", { url, background: disposition === "background-tab" });
-    else outside(url);
+    else if (!own(url)) outside(url);
     return { action: "deny" };
   });
   // Pages stay pages: mailto:, an app's own link scheme and the like go to the system; Etude's address never loads here.
@@ -205,7 +214,7 @@ function guestRules(win: BrowserWindow, guest: WebContents, own: (url: string) =
   guest.on("context-menu", (_e, p) => {
     const items: Electron.MenuItemConstructorOptions[] = [];
     const nav = guest.navigationHistory;
-    if (p.linkURL && isWeb(p.linkURL)) {
+    if (p.linkURL && isWeb(p.linkURL) && !own(p.linkURL)) {
       items.push(
         { label: tr(t, "desktop.web.openLinkInNewTab", "Open Link in New Tab"), click: () => send("etude:web-open", { url: p.linkURL, background: false }) },
         { label: tr(t, "desktop.web.openLinkInBrowser", "Open Link in Browser"), click: () => outside(p.linkURL) },
@@ -216,12 +225,13 @@ function guestRules(win: BrowserWindow, guest: WebContents, own: (url: string) =
     if (p.isEditable) items.push({ role: "cut", enabled: p.editFlags.canCut }, { role: "copy", enabled: p.editFlags.canCopy }, { role: "paste", enabled: p.editFlags.canPaste }, { type: "separator" });
     else if (p.selectionText) items.push({ role: "copy" }, { type: "separator" });
     if (p.mediaType === "image" && p.srcURL) items.push({ label: tr(t, "desktop.web.copyImageAddress", "Copy Image Address"), click: () => clipboard.writeText(p.srcURL) }, { type: "separator" });
+    const pageUrl = guest.getURL();
     items.push(
       { label: tr(t, "desktop.menu.back", "Back"), enabled: nav.canGoBack(), click: () => nav.goBack() },
       { label: tr(t, "desktop.menu.forward", "Forward"), enabled: nav.canGoForward(), click: () => nav.goForward() },
       { label: tr(t, "desktop.menu.reload", "Reload"), click: () => guest.reload() },
       { type: "separator" },
-      { label: tr(t, "desktop.web.openPageInBrowser", "Open Page in Browser"), click: () => outside(guest.getURL()) },
+      { label: tr(t, "desktop.web.openPageInBrowser", "Open Page in Browser"), enabled: isWeb(pageUrl) && !own(pageUrl), click: () => { const u = guest.getURL(); if (isWeb(u) && !own(u)) outside(u); } },
       { label: tr(t, "desktop.web.inspect", "Inspect"), click: () => guest.inspectElement(p.x, p.y) },
     );
     Menu.buildFromTemplate(items).popup({ window: win });
@@ -234,7 +244,16 @@ export function focusedWebTab(): WebContents | null {
   return wc && wc.getType() === "webview" ? wc : null;
 }
 
-/** "Open in browser" from a web tab's bar: the system's browser, for http(s) only. */
-export function openWebOutside(url: unknown) {
-  if (typeof url === "string" && isWeb(url)) void shell.openExternal(url);
+/** "Open in browser" from a web tab's bar: the system's browser, for http(s) only and never the engine. */
+export function openWebOutside(url: unknown, own: (url: string) => boolean = isBlockedWebTarget): boolean {
+  if (typeof url !== "string") return false;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (!["http:", "https:"].includes(u.protocol) || own(u.toString())) return false;
+  void shell.openExternal(u.toString());
+  return true;
 }

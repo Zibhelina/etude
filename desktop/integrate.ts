@@ -58,8 +58,12 @@ function prefs(): { declined?: string[]; remote?: unknown } {
 }
 
 function decline(what: string) {
-  const p = prefs();
-  writeFileSync(prefsPath(), JSON.stringify({ ...p, declined: [...new Set([...(p.declined ?? []), what])] }));
+  try {
+    const p = prefs();
+    writeFileSync(prefsPath(), JSON.stringify({ ...p, declined: [...new Set([...(p.declined ?? []), what])] }));
+  } catch (e) {
+    log(`couldn't save desktop preferences: ${(e as Error).message}`);
+  }
 }
 
 /** True when the app is moving (and restarting from Applications). */

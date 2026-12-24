@@ -62,12 +62,37 @@ const EVERY = 6 * 60 * 60 * 1000;
 const CHECK_THROTTLE_MS = 10 * 60_000;
 const RELEASE_API = "https://api.github.com/repos/Zibhelina/etude/releases/latest";
 
-const newer = (a: string, b: string) => {
-  const pa = a.replace(/^v/, "").split(/[.-]/).map((x) => Number(x) || 0);
-  const pb = b.replace(/^v/, "").split(/[.-]/).map((x) => Number(x) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+export function newer(a: string, b: string): boolean {
+  const split = (v: string) => {
+    const clean = v.trim().replace(/^v/i, "").split("+")[0];
+    const dash = clean.indexOf("-");
+    const core = (dash >= 0 ? clean.slice(0, dash) : clean).split(".").map((x) => Number(x) || 0);
+    const pre = dash >= 0 ? clean.slice(dash + 1).split(".").filter(Boolean) : [];
+    return { core, pre };
+  };
+  const pa = split(a);
+  const pb = split(b);
+  for (let i = 0; i < Math.max(pa.core.length, pb.core.length); i++) {
+    const diff = (pa.core[i] ?? 0) - (pb.core[i] ?? 0);
+    if (diff !== 0) return diff > 0;
+  }
+  if (pa.pre.length === 0 && pb.pre.length === 0) return false;
+  if (pa.pre.length === 0) return true;
+  if (pb.pre.length === 0) return false;
+  for (let i = 0; i < Math.max(pa.pre.length, pb.pre.length); i++) {
+    const xa = pa.pre[i];
+    const xb = pb.pre[i];
+    if (xa === undefined) return false;
+    if (xb === undefined) return true;
+    if (xa === xb) continue;
+    const na = /^\d+$/.test(xa);
+    const nb = /^\d+$/.test(xb);
+    if (na && nb) return Number(xa) > Number(xb);
+    if (na !== nb) return !na;
+    return xa > xb;
+  }
   return false;
-};
+}
 
 /** What went wrong, in a line someone can act on. */
 function plain(e: unknown, t?: TranslateFn): string {
@@ -100,7 +125,8 @@ let state: UpdateState = { mode: "none", version: "", latest: null, ready: false
 let initialized = false;
 let inflight: Promise<UpdateState> | null = null;
 let notify: (s: UpdateState) => void = () => {};
-let beforeQuitForUpdate: (() => void) | undefined;
+let beforeQuitForUpdate: (() => void | Promise<void>) | undefined;
+let restarting = false;
 
 function set(patch: Partial<UpdateState>) {
   state = { ...state, ...patch };
@@ -118,7 +144,7 @@ export const updateState = () => {
   return state;
 };
 
-export function startUpdates(onChange: (s: UpdateState) => void, t?: TranslateFn, onBeforeQuitForUpdate?: () => void) {
+export function startUpdates(onChange: (s: UpdateState) => void, t?: TranslateFn, onBeforeQuitForUpdate?: () => void | Promise<void>) {
   notify = onChange;
   if (t) customT = t;
   if (onBeforeQuitForUpdate) beforeQuitForUpdate = onBeforeQuitForUpdate;
@@ -136,7 +162,7 @@ export function startUpdates(onChange: (s: UpdateState) => void, t?: TranslateFn
     autoUpdater.on("update-downloaded", (info) => set({ latest: info.version, ready: true, percent: 100 }));
     autoUpdater.on("update-not-available", () => set({ latest: null, error: undefined }));
     autoUpdater.on("error", (e) => set({ error: plain(e) }));
-    nativeAutoUpdater.on("before-quit-for-update", () => beforeQuitForUpdate?.());
+    nativeAutoUpdater.on("before-quit-for-update", () => void beforeQuitForUpdate?.());
   }
   setTimeout(() => void checkForUpdates(false), 10_000);
   setInterval(() => void checkForUpdates(false), EVERY);
@@ -181,8 +207,14 @@ export async function checkForUpdates(force = true, t?: TranslateFn): Promise<Up
   return inflight;
 }
 
-export function restartToUpdate(onBeforeQuit?: () => void) {
-  if (!state.ready) return;
-  (onBeforeQuit ?? beforeQuitForUpdate)?.();
-  updater.autoUpdater.quitAndInstall();
+export async function restartToUpdate(onBeforeQuit?: () => void | Promise<void>): Promise<void> {
+  if (!state.ready || restarting) return;
+  restarting = true;
+  try {
+    await (onBeforeQuit ?? beforeQuitForUpdate)?.();
+    updater.autoUpdater.quitAndInstall();
+  } catch (e) {
+    restarting = false;
+    throw e;
+  }
 }

@@ -597,7 +597,10 @@ describe("P1-14, P2-32, P2-33, P2-34: Desktop sandbox escalation & lifecycle inv
     assert.match(watchBlock, /await probeAt\(e\.origin\);\s*if \(engine !== e\) return;/);
     // before-quit-for-update & restartToUpdate
     assert.match(updSrc, /before-quit-for-update/);
-    assert.match(appSrc, /restartToUpdate\(prepareForUpdateQuit\)/);
+    assert.match(appSrc, /skipTelemetryFlush\s*=\s*true/);
+    assert.match(appSrc, /restartToUpdate\(async \(\) => \{\s*prepareForUpdateQuit\(\);\s*await stopEngine\(\);\s*\}\)/);
+    assert.match(appSrc, /else if \(!engine\?\.contains\(url\)\) openOutside\(url\);/);
+    assert.match(appSrc, /holdWebTabs\(w, isTrustedEnginePage,/);
 
     // Evaluate the exact isUntrustedEnginePath logic from desktop/app.ts against tricky URLs.
     const blockMatch = /const UNTRUSTED_ENGINE_PREFIXES = \[[\s\S]*?\];[\s\S]*?function isUntrustedEnginePath\(url: string\): boolean \{[\s\S]*?\n\}/.exec(appSrc);
@@ -615,6 +618,9 @@ describe("P1-14, P2-32, P2-33, P2-34: Desktop sandbox escalation & lifecycle inv
       "http://127.0.0.1:4610/type-assets/basic/a.svg",
       "http://127.0.0.1:4610/api/folders/raw?id=fs:1/a.html",
       "http://127.0.0.1:4610/api/account/covers/abc",
+      "http://127.0.0.1:4610/api/courses/calculus-1/media/cover.webp",
+      "http://127.0.0.1:4610/api/courses/calculus-1/media",
+      "http://127.0.0.1:4610/notes/../api/courses/calculus-1/media/x.html",
       "http://127.0.0.1:4610//frame/basic",
       "http://127.0.0.1:4610/notes/../frame/basic",
       "http://127.0.0.1:4610/%66rame/basic",
@@ -622,7 +628,7 @@ describe("P1-14, P2-32, P2-33, P2-34: Desktop sandbox escalation & lifecycle inv
     ]) {
       assert.equal(isUntrusted(bad), true, `must mark untrusted: ${bad}`);
     }
-    for (const good of ["http://127.0.0.1:4610/", "http://127.0.0.1:4610/notes", "http://127.0.0.1:4610/settings#plugins"]) {
+    for (const good of ["http://127.0.0.1:4610/", "http://127.0.0.1:4610/notes", "http://127.0.0.1:4610/api/courses/calculus-1", "http://127.0.0.1:4610/settings#plugins"]) {
       assert.equal(isUntrusted(good), false, `must allow app route: ${good}`);
     }
   });

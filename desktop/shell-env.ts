@@ -31,7 +31,8 @@ export function loginShellEnv(timeoutMs = 1_800): Promise<Record<string, string>
   // This same program, in Node mode, prints the environment the shell set up.
   const print = `'${process.execPath}' -e 'process.stdout.write("${MARK}" + JSON.stringify(process.env) + "${MARK}")'`;
   return new Promise((done) => {
-    let out = "";
+    const chunks: Buffer[] = [];
+    const decode = () => Buffer.concat(chunks).toString("utf8");
     let settled = false;
     let child: ReturnType<typeof spawn>;
     try {
@@ -54,17 +55,20 @@ export function loginShellEnv(timeoutMs = 1_800): Promise<Record<string, string>
       finish(null);
     }, timeoutMs);
     timer.unref?.();
-    child.stdout?.on("data", (d: Buffer) => {
-      out += d;
-      if (!settled && out.includes(MARK)) {
-        const parsed = parseShellEnv(out);
-        if (parsed) {
-          child.unref();
-          finish(parsed);
+    child.stdout?.on("data", (d: Buffer | string) => {
+      chunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d));
+      if (!settled) {
+        const out = decode();
+        if (out.includes(MARK)) {
+          const parsed = parseShellEnv(out);
+          if (parsed) {
+            child.unref();
+            finish(parsed);
+          }
         }
       }
     });
     child.on("error", () => finish(null));
-    child.on("close", () => finish(parseShellEnv(out)));
+    child.on("close", () => finish(parseShellEnv(decode())));
   });
 }

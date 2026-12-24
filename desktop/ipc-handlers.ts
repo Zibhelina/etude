@@ -1,6 +1,7 @@
 import { app, dialog, ipcMain, Notification, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { dirname } from "node:path";
 import { validateNotification, type NotificationInput } from "../src/core/notifications.ts";
-import { commandState, installCommand } from "./command.ts";
+import { appendPathDir, commandState, installCommand } from "./command.ts";
 import type { Engine } from "./engine.ts";
 import type { DesktopI18n } from "./i18n.ts";
 import { log, logDir } from "./log.ts";
@@ -15,7 +16,7 @@ interface Bridge {
   i18n: DesktopI18n;
   takePending(): { kind: string; message: string; stack?: string }[];
   boot(): Promise<void>;
-  restart(): void;
+  restart(): void | Promise<void>;
   refreshMenu(): void;
   windows: WindowManager;
   isUntrustedEnginePath(url: string): boolean;
@@ -53,14 +54,15 @@ export function registerIpcHandlers(bridge: Bridge) {
     if (fromWindow(e)) void shell.openPath(logDir());
   });
   ipcMain.handle("etude:update-status", (e, check: unknown) => (fromWindow(e) ? (check ? checkForUpdates(true) : updateState()) : null));
-  ipcMain.handle("etude:update-restart", (e) => {
-    if (fromWindow(e)) bridge.restart();
-  });
+  ipcMain.handle("etude:update-restart", (e) => (fromWindow(e) ? bridge.restart() : undefined));
   ipcMain.handle("etude:command-status", (e) => (fromWindow(e) ? commandState(bridge.env()) : null));
   ipcMain.handle("etude:command-install", async (e) => {
     if (!fromWindow(e)) return null;
     try {
-      return await installCommand(bridge.env());
+      const env = bridge.env();
+      const state = await installCommand(env);
+      if (state.ours && state.path) appendPathDir(env, dirname(state.path));
+      return state;
     } catch (err) {
       log(`couldn't install the etude command: ${(err as Error).message}`);
       return { ...commandState(bridge.env()), error: (err as Error).message };
@@ -74,7 +76,7 @@ export function registerIpcHandlers(bridge: Bridge) {
     if (fromWindow(e) && (s === "light" || s === "dark" || s === "system")) followScheme(s);
   });
   ipcMain.handle("etude:web-outside", (e, url: unknown) => {
-    if (fromWindow(e)) openWebOutside(url);
+    if (fromWindow(e)) openWebOutside(url, (u) => !!bridge.engine()?.contains(u));
   });
   // Another window, showing an address in the engine ("/notes?id=…").
   ipcMain.handle("etude:new-window", (e, path: unknown) => {

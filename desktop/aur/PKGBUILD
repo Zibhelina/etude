@@ -21,6 +21,7 @@ package() {
   # Updates come with the system's (yay -Syu); the app says so instead of downloading them.
   echo pacman > "$pkgdir/opt/Etude/resources/package-type"
   install -d "$pkgdir/usr/bin"
+  ln -s /opt/Etude/etude-desktop "$pkgdir/usr/bin/etude-desktop"
   ln -s /opt/Etude/resources/app/desktop/bin/etude "$pkgdir/usr/bin/etude"
   install -Dm644 "$pkgdir/opt/Etude/resources/app/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

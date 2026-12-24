@@ -4,7 +4,7 @@
 // the user's PATH) and from the AppImage (~/.local/bin). An etude from anywhere else stays.
 import { app } from "electron";
 import { execFile } from "node:child_process";
-import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { TranslateFn, TranslateParams } from "../src/i18n/index.ts";
@@ -54,6 +54,22 @@ export interface CommandState {
   canInstall: boolean;
   /** One line on how it's installed here, or why the app doesn't. */
   note: string;
+}
+
+/** True when `path` is a symbolic link whose target no longer exists. */
+export function isDanglingSymlink(path: string): boolean {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  return !!stat?.isSymbolicLink() && !existsSync(path);
+}
+
+/** Appends `dir` to `env`'s active PATH key (preserving Windows `Path` casing) if not already present. */
+export function appendPathDir(env: Record<string, string | undefined>, dir: string, platform = process.platform): void {
+  if (!dir) return;
+  const sep = platform === "win32" ? ";" : ":";
+  const key = env.PATH !== undefined ? "PATH" : env.Path !== undefined ? "Path" : "PATH";
+  const parts = (env[key] ?? "").split(sep).filter(Boolean);
+  const exists = parts.some((p) => (platform === "win32" ? p.toLowerCase() === dir.toLowerCase() : p === dir));
+  if (!exists) env[key] = [...parts, dir].join(sep);
 }
 
 function commandPath(env: Record<string, string | undefined>): string | null {
@@ -116,15 +132,24 @@ export async function installCommand(env: Record<string, string | undefined>, t?
   if (!before.canInstall || before.ours) return before;
   if (process.platform === "darwin") {
     if (/['"\\]/.test(BIN)) throw new Error(tr(t, "desktop.command.errorMoveToApps", "Move Etude to the Applications folder first."));
-    const shell = `mkdir -p /usr/local/bin && ln -s '${join(BIN, "etude")}' /usr/local/bin/etude`;
+    const target = "/usr/local/bin/etude";
+    const link = isDanglingSymlink(target)
+      ? `([ -L ${target} ] && [ ! -e ${target} ] && ln -sf '${join(BIN, "etude")}' ${target})`
+      : `ln -s '${join(BIN, "etude")}' ${target}`;
+    const shell = `mkdir -p /usr/local/bin && ${link}`;
     await run("osascript", ["-e", `do shell script "${shell}" with administrator privileges`]);
+    appendPathDir(env, "/usr/local/bin");
   } else if (process.platform === "win32") {
     const bin = BIN.replaceAll("'", "''");
     const add = `$p = [Environment]::GetEnvironmentVariable('Path', 'User'); $parts = @($p -split ';' | Where-Object { $_ }); if ($parts -notcontains '${bin}') { [Environment]::SetEnvironmentVariable('Path', (($parts + '${bin}') -join ';'), 'User') }`;
     await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", add]);
+    appendPathDir(env, BIN);
   } else if (process.env.APPIMAGE) {
-    mkdirSync(dirname(appImageLauncher()), { recursive: true });
-    writeFileSync(appImageLauncher(), appImageScript(process.env.APPIMAGE), { flag: "wx", mode: 0o755 });
+    const target = appImageLauncher();
+    mkdirSync(dirname(target), { recursive: true });
+    if (isDanglingSymlink(target)) unlinkSync(target);
+    writeFileSync(target, appImageScript(process.env.APPIMAGE), { flag: "wx", mode: 0o755 });
+    appendPathDir(env, dirname(target));
   }
   return commandState({ ...env, PATH: [env.PATH ?? env.Path, process.platform === "win32" ? BIN : dirname(appImageLauncher()), "/usr/local/bin"].filter(Boolean).join(delimiter) }, t);
 }

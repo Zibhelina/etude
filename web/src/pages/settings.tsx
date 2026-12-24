@@ -549,9 +549,10 @@ export function SettingsPage() {
             errors={shown}
             onChange={(ai) => setDraft((d) => d && { ...d, ai })}
             onConnected={() => {
-              // The connection is already saved. Keep unsaved grading and study edits in the draft.
+              // The connection is already saved. Keep unsaved grading and study edits in the draft, then sync fresh server state.
               setSaved((s) => s && { ...s, ai: { ...s.ai, assistantEnabled: true } });
               setDraft((d) => d && { ...d, ai: { ...d.ai, assistantEnabled: true } });
+              void load();
             }}
           />
         );

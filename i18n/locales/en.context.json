@@ -12857,6 +12857,17 @@
     "description": "Shown when the selected date has no items",
     "kind": "label"
   },
+  "home.calendar.freeWindow": {
+    "description": "Desktop Home · Time available for study before the next appointment",
+    "kind": "label",
+    "vars": {
+      "duration": "Localized duration of the free interval"
+    }
+  },
+  "home.calendar.jump": {
+    "description": "Desktop Home · Jump to the next day with an appointment or task",
+    "kind": "button"
+  },
   "home.calendar.next": {
     "description": "Jump to the next scheduled date in this month",
     "kind": "button",
@@ -12867,6 +12878,10 @@
   "home.calendar.nextMonth": {
     "description": "Go to the next calendar month",
     "kind": "button"
+  },
+  "home.calendar.nothing": {
+    "description": "Desktop Home · No appointments or tasks for the selected date",
+    "kind": "label"
   },
   "home.calendar.previousMonth": {
     "description": "Go to the previous calendar month",
@@ -12919,6 +12934,91 @@
       "count": "Cards due tomorrow",
       "n": "Formatted count"
     }
+  },
+  "home.desktop.activity": {
+    "description": "Desktop Home · Study history heatmap section",
+    "kind": "heading"
+  },
+  "home.desktop.addSection": {
+    "description": "Desktop Home · Show the menu for choosing visible sections",
+    "kind": "button"
+  },
+  "home.desktop.agendaFirst": {
+    "description": "Desktop Home · Layout preset with the calendar at the top",
+    "kind": "button"
+  },
+  "home.desktop.blocks": {
+    "description": "Desktop Home · Completion of scheduled blocks today",
+    "kind": "status",
+    "vars": {
+      "count": "Total blocks for plural selection",
+      "done": "Formatted count of completed blocks",
+      "total": "Formatted count of all blocks"
+    }
+  },
+  "home.desktop.both": {
+    "description": "Desktop Home · Show pinned notes above a list of recent files",
+    "kind": "menu"
+  },
+  "home.desktop.clear": {
+    "description": "Desktop Home · Empty state when the user has hidden every section",
+    "kind": "heading"
+  },
+  "home.desktop.covers": {
+    "description": "Desktop Home · Display flashcard decks as artwork covers",
+    "kind": "menu"
+  },
+  "home.desktop.customize": {
+    "description": "Desktop Home · Open the layout editor from the empty state",
+    "kind": "button"
+  },
+  "home.desktop.deckFirst": {
+    "description": "Desktop Home · Layout preset with flashcards at the top",
+    "kind": "button"
+  },
+  "home.desktop.full": {
+    "description": "Desktop Home · Make the section span both columns",
+    "kind": "button"
+  },
+  "home.desktop.half": {
+    "description": "Desktop Home · Make the section span one column",
+    "kind": "button"
+  },
+  "home.desktop.noNotes": {
+    "description": "Desktop Home · Empty state for the notebook section",
+    "kind": "heading"
+  },
+  "home.desktop.notesFirst": {
+    "description": "Desktop Home · Layout preset with the notebook at the top",
+    "kind": "button"
+  },
+  "home.desktop.orStudyAll": {
+    "description": "Desktop Home · Alternative to studying the selected deck",
+    "kind": "button",
+    "vars": {
+      "count": "Due card count for plural selection",
+      "n": "Formatted count of all cards due"
+    }
+  },
+  "home.desktop.ring": {
+    "description": "Desktop Home · Show the circular daily schedule and progress",
+    "kind": "menu"
+  },
+  "home.desktop.schedule": {
+    "description": "Desktop Home · Show only the list of scheduled items",
+    "kind": "menu"
+  },
+  "home.desktop.studyAll": {
+    "description": "Desktop Home · Start studying all due cards across decks",
+    "kind": "button"
+  },
+  "home.desktop.summary": {
+    "description": "Desktop Home · Display aggregate study counts",
+    "kind": "menu"
+  },
+  "home.desktop.warmUp": {
+    "description": "Desktop Home · Start a short study session after a break",
+    "kind": "button"
   },
   "home.discovery.alsoInEtude": {
     "description": "Section heading for unactivated pillars in early state",
@@ -13730,6 +13830,10 @@
     "vars": {
       "deck": "Deck leaf name"
     }
+  },
+  "home.returning.reviewAll": {
+    "description": "Action in the returning warm-up dropdown menu to review all due cards across decks without the 15-card warm-up limit.",
+    "kind": "button"
   },
   "home.returning.spreadAction": {
     "description": "Secondary action to non-destructively spread overdue backlog over 7 days",
@@ -24637,6 +24741,21 @@
     "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
     "kind": "label"
   },
+  "settings.agents.customProfiles.count": {
+    "description": "Badge showing how many custom agent profiles exist on the Custom profiles & advanced disclosure.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of profiles"
+    }
+  },
+  "settings.agents.customProfiles.subtitle": {
+    "description": "Subtitle inside the Custom profiles & advanced disclosure trigger in Settings -> AI.",
+    "kind": "description"
+  },
+  "settings.agents.customProfiles.title": {
+    "description": "Title of the disclosure wrapping custom agent profiles and advanced provider settings in Settings -> AI.",
+    "kind": "heading"
+  },
   "settings.agents.defaultBadge": {
     "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
     "kind": "label"
@@ -25933,6 +26052,237 @@
   "settings.ai.preset.openrouterHint": {
     "description": "Settings interface, ai preset; used in web/src/components/settings-ai.tsx.",
     "kind": "label"
+  },
+  "settings.ai.quick.api.addKey": {
+    "description": "Button that expands the inline Direct API key paste bar.",
+    "kind": "button"
+  },
+  "settings.ai.quick.api.chooseProvider": {
+    "description": "ARIA label for the API provider selector chips (Anthropic, OpenAI, Gemini, OpenRouter).",
+    "kind": "label"
+  },
+  "settings.ai.quick.api.connectedList": {
+    "description": "Description shown on the Direct API key card when one or more keys are saved.",
+    "kind": "description",
+    "vars": {
+      "providers": "Comma-separated list of connected API provider names"
+    }
+  },
+  "settings.ai.quick.api.description": {
+    "description": "Description on the Direct API key quick-connect card.",
+    "kind": "description"
+  },
+  "settings.ai.quick.api.getKeyFor": {
+    "description": "External link to obtain an API key for the selected provider.",
+    "kind": "button",
+    "vars": {
+      "provider": "Provider display name, e.g. Anthropic"
+    }
+  },
+  "settings.ai.quick.api.manage": {
+    "description": "Button label to expand the Direct API key card when at least one key is already saved.",
+    "kind": "button"
+  },
+  "settings.ai.quick.api.placeholder": {
+    "description": "Placeholder for the inline API key input.",
+    "kind": "placeholder",
+    "vars": {
+      "prefix": "Example key prefix like sk-ant-…"
+    }
+  },
+  "settings.ai.quick.api.saveAndTest": {
+    "description": "Primary button inside the Direct API key card that saves the key and runs a live connection test.",
+    "kind": "button"
+  },
+  "settings.ai.quick.api.testFailed": {
+    "description": "Error shown when an API key was saved but the live test failed.",
+    "kind": "error"
+  },
+  "settings.ai.quick.api.testOk": {
+    "description": "Success confirmation after saving and testing an API key.",
+    "kind": "label"
+  },
+  "settings.ai.quick.api.testOkMeta": {
+    "description": "Success confirmation with tested model name and latency in seconds.",
+    "kind": "label",
+    "vars": {
+      "model": "Model ID returned by the test",
+      "seconds": "Formatted response duration in seconds"
+    }
+  },
+  "settings.ai.quick.api.testing": {
+    "description": "Busy button label while testing a newly saved API key.",
+    "kind": "button"
+  },
+  "settings.ai.quick.api.title": {
+    "description": "Card title for connecting via a direct API key.",
+    "kind": "heading"
+  },
+  "settings.ai.quick.badge.connected": {
+    "description": "Status badge when an AI provider or local agent is connected.",
+    "kind": "label"
+  },
+  "settings.ai.quick.badge.detected": {
+    "description": "Status badge when a local agent, running local model server, or signed-in account is detected and ready to connect.",
+    "kind": "label"
+  },
+  "settings.ai.quick.badge.needsAdapter": {
+    "description": "Status badge when a local CLI is installed but requires its ACP adapter.",
+    "kind": "label"
+  },
+  "settings.ai.quick.badge.setup": {
+    "description": "Status badge when an AI option has not been set up yet.",
+    "kind": "label"
+  },
+  "settings.ai.quick.chatgpt.description": {
+    "description": "Description on the ChatGPT quick-connect card.",
+    "kind": "description"
+  },
+  "settings.ai.quick.chatgpt.signIn": {
+    "description": "One-click OAuth sign-in button on the ChatGPT quick-connect card.",
+    "kind": "button"
+  },
+  "settings.ai.quick.chatgpt.usePlan": {
+    "description": "Button to activate ChatGPT when the user is already signed in.",
+    "kind": "button"
+  },
+  "settings.ai.quick.etude.activate": {
+    "description": "One-click button to activate Etude AI when already signed into an Etude account.",
+    "kind": "button"
+  },
+  "settings.ai.quick.etude.active": {
+    "description": "Status label when Etude AI is currently active.",
+    "kind": "label"
+  },
+  "settings.ai.quick.etude.description": {
+    "description": "Description on the Etude AI quick-connect card when signed out.",
+    "kind": "description"
+  },
+  "settings.ai.quick.etude.signIn": {
+    "description": "Button on the Etude AI card that opens account sign-in.",
+    "kind": "button"
+  },
+  "settings.ai.quick.etude.signedInCredits": {
+    "description": "Description on the Etude AI card showing email and remaining credits.",
+    "kind": "description",
+    "vars": {
+      "email": "User account email",
+      "credits": "Formatted remaining credit count"
+    }
+  },
+  "settings.ai.quick.etude.signedInEmail": {
+    "description": "Description on the Etude AI card showing the signed-in email.",
+    "kind": "description",
+    "vars": {
+      "email": "User account email"
+    }
+  },
+  "settings.ai.quick.local.checkConnect": {
+    "description": "Button to probe a local model server and connect it.",
+    "kind": "button"
+  },
+  "settings.ai.quick.local.chooseServer": {
+    "description": "ARIA label for local model server preset chips (Ollama, LM Studio).",
+    "kind": "label"
+  },
+  "settings.ai.quick.local.connectServer": {
+    "description": "One-click connect button when a local model server is already detected running.",
+    "kind": "button",
+    "vars": {
+      "server": "Server label like Ollama or LM Studio"
+    }
+  },
+  "settings.ai.quick.local.connectedModels": {
+    "description": "Confirmation message when a local model server connects with discovered models.",
+    "kind": "label",
+    "vars": {
+      "server": "Server label",
+      "n": "Formatted number of models"
+    }
+  },
+  "settings.ai.quick.local.connectedNoModels": {
+    "description": "Confirmation message when a local model server is reachable with no models listed yet.",
+    "kind": "label",
+    "vars": {
+      "server": "Server label"
+    }
+  },
+  "settings.ai.quick.local.description": {
+    "description": "Description on the Local models quick-connect card.",
+    "kind": "description"
+  },
+  "settings.ai.quick.local.detectedRunning": {
+    "description": "Description when a local server is detected running without listed models.",
+    "kind": "description",
+    "vars": {
+      "server": "Server label"
+    }
+  },
+  "settings.ai.quick.local.detectedSummary": {
+    "description": "Description when a local server is detected running with models.",
+    "kind": "description",
+    "vars": {
+      "server": "Server label",
+      "n": "Formatted number of models"
+    }
+  },
+  "settings.ai.quick.local.manage": {
+    "description": "Button label to expand Local models settings when already connected.",
+    "kind": "button"
+  },
+  "settings.ai.quick.local.notRunning": {
+    "description": "Info message shown when probing a local model server URL finds nothing running.",
+    "kind": "description",
+    "vars": {
+      "url": "Local endpoint URL that was probed"
+    }
+  },
+  "settings.ai.quick.local.setup": {
+    "description": "Button label to expand Local models setup.",
+    "kind": "button"
+  },
+  "settings.ai.quick.local.title": {
+    "description": "Card title for connecting Ollama or LM Studio local models.",
+    "kind": "heading"
+  },
+  "settings.ai.quick.localAgents.description": {
+    "description": "Description on the Detected local agents quick-connect card.",
+    "kind": "description"
+  },
+  "settings.ai.quick.localAgents.empty": {
+    "description": "Empty state text when no local coding agents are detected in Settings.",
+    "kind": "description"
+  },
+  "settings.ai.quick.localAgents.title": {
+    "description": "Card title for auto-detected local CLI agents (Claude Code, Codex, Antigravity, Hermes).",
+    "kind": "heading"
+  },
+  "settings.ai.quick.stageOpenSettings": {
+    "description": "Secondary footer link in the unconfigured Etudex stage to open full AI settings.",
+    "kind": "button"
+  },
+  "settings.ai.quick.stageSubtitle": {
+    "description": "Subtitle in the unconfigured Etudex / Ask empty state.",
+    "kind": "description"
+  },
+  "settings.ai.quick.stageTitle": {
+    "description": "Heading in the unconfigured Etudex / Ask empty state.",
+    "kind": "heading"
+  },
+  "settings.ai.quick.subtitle": {
+    "description": "Subtitle under the Connect AI in one click heading in Settings -> AI.",
+    "kind": "description"
+  },
+  "settings.ai.quick.title": {
+    "description": "Heading for the quick AI onboarding section at the top of Settings -> AI.",
+    "kind": "heading"
+  },
+  "settings.ai.quick.toast.connected": {
+    "description": "Toast shown after connecting an AI provider or local agent.",
+    "kind": "label",
+    "vars": {
+      "name": "Provider or agent name"
+    }
   },
   "settings.ai.quickSetup": {
     "description": "Settings interface, ai; used in web/src/components/settings-ai.tsx.",
@@ -37088,109 +37438,5 @@
   "winter.greeting.unwrap": {
     "description": "Open the sealed gift pack and reveal the covers.",
     "kind": "button"
-  },
-  "home.returning.reviewAll": {
-    "description": "Action in the returning warm-up dropdown menu to review all due cards across decks without the 15-card warm-up limit.",
-    "kind": "button"
-  },
-  "home.calendar.freeWindow": {
-    "description": "Desktop Home · Time available for study before the next appointment",
-    "kind": "label",
-    "vars": {
-      "duration": "Localized duration of the free interval"
-    }
-  },
-  "home.calendar.nothing": {
-    "description": "Desktop Home · No appointments or tasks for the selected date",
-    "kind": "label"
-  },
-  "home.calendar.jump": {
-    "description": "Desktop Home · Jump to the next day with an appointment or task",
-    "kind": "button"
-  },
-  "home.desktop.deckFirst": {
-    "description": "Desktop Home · Layout preset with flashcards at the top",
-    "kind": "button"
-  },
-  "home.desktop.notesFirst": {
-    "description": "Desktop Home · Layout preset with the notebook at the top",
-    "kind": "button"
-  },
-  "home.desktop.agendaFirst": {
-    "description": "Desktop Home · Layout preset with the calendar at the top",
-    "kind": "button"
-  },
-  "home.desktop.addSection": {
-    "description": "Desktop Home · Show the menu for choosing visible sections",
-    "kind": "button"
-  },
-  "home.desktop.clear": {
-    "description": "Desktop Home · Empty state when the user has hidden every section",
-    "kind": "heading"
-  },
-  "home.desktop.customize": {
-    "description": "Desktop Home · Open the layout editor from the empty state",
-    "kind": "button"
-  },
-  "home.desktop.full": {
-    "description": "Desktop Home · Make the section span both columns",
-    "kind": "button"
-  },
-  "home.desktop.half": {
-    "description": "Desktop Home · Make the section span one column",
-    "kind": "button"
-  },
-  "home.desktop.activity": {
-    "description": "Desktop Home · Study history heatmap section",
-    "kind": "heading"
-  },
-  "home.desktop.covers": {
-    "description": "Desktop Home · Display flashcard decks as artwork covers",
-    "kind": "menu"
-  },
-  "home.desktop.summary": {
-    "description": "Desktop Home · Display aggregate study counts",
-    "kind": "menu"
-  },
-  "home.desktop.both": {
-    "description": "Desktop Home · Show pinned notes above a list of recent files",
-    "kind": "menu"
-  },
-  "home.desktop.ring": {
-    "description": "Desktop Home · Show the circular daily schedule and progress",
-    "kind": "menu"
-  },
-  "home.desktop.schedule": {
-    "description": "Desktop Home · Show only the list of scheduled items",
-    "kind": "menu"
-  },
-  "home.desktop.studyAll": {
-    "description": "Desktop Home · Start studying all due cards across decks",
-    "kind": "button"
-  },
-  "home.desktop.warmUp": {
-    "description": "Desktop Home · Start a short study session after a break",
-    "kind": "button"
-  },
-  "home.desktop.noNotes": {
-    "description": "Desktop Home · Empty state for the notebook section",
-    "kind": "heading"
-  },
-  "home.desktop.blocks": {
-    "description": "Desktop Home · Completion of scheduled blocks today",
-    "kind": "status",
-    "vars": {
-      "count": "Total blocks for plural selection",
-      "done": "Formatted count of completed blocks",
-      "total": "Formatted count of all blocks"
-    }
-  },
-  "home.desktop.orStudyAll": {
-    "description": "Desktop Home · Alternative to studying the selected deck",
-    "kind": "button",
-    "vars": {
-      "count": "Due card count for plural selection",
-      "n": "Formatted count of all cards due"
-    }
   }
 }

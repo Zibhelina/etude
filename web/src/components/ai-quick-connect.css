@@ -1,0 +1,473 @@
+/* Quick AI Connect — Pure Neutral Obsidian/Snow/Paper matte cards (16px) and soft-rect controls (--et-r-control). */
+
+[data-quick-connect] {
+  container: quick-connect / inline-size;
+  width: 100%;
+}
+
+/* Override legacy settings.css pill-everything rule inside Quick Connect so controls obey Part 0 (--et-r-control). */
+[data-quick-connect] [data-slot="button"]:not([data-variant="link"]),
+[data-quick-connect] [data-slot="input"],
+[data-settings-mode]:not([data-settings-mode="phone"]) [data-quick-connect] [data-slot="button"]:not([data-variant="link"]),
+[data-settings-mode]:not([data-settings-mode="phone"]) [data-quick-connect] [data-slot="input"] {
+  border-radius: var(--et-r-control);
+}
+
+[data-settings-mode]:not([data-settings-mode="phone"]) [data-quick-connect] [data-slot="button"][data-variant="outline"] {
+  border-color: var(--et-tile-border);
+  background: transparent;
+}
+[data-settings-mode]:not([data-settings-mode="phone"]) [data-quick-connect] [data-slot="button"][data-variant="outline"]:hover {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+
+/* Stage (Etudex / Ask unconfigured empty state): frameless open canvas */
+.qc-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 660px;
+  margin-inline: auto;
+  padding-bottom: 16px;
+  text-align: left;
+}
+
+.qc-stage-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding-inline: 8px;
+}
+
+.qc-stage-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.028em;
+  color: var(--foreground);
+}
+
+.qc-stage-sub {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+/* Settings header above the card grid */
+.qc-settings-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 4px;
+  padding-inline: 2px;
+}
+
+.qc-settings-title,
+[data-settings-mode="phone"] [data-quick-connect] .qc-settings-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.065em !important;
+  color: var(--muted-foreground) !important;
+}
+
+.qc-settings-sub {
+  margin: 0 0 12px;
+  padding-inline: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+/* Responsive 2-column grid (1-column on mobile and narrow Ask panels) */
+.qc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@container quick-connect (max-width: 520px) {
+  .qc-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+/* 16px matte card — zero drop shadows, zero thick colored border-left bars */
+.qc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--et-r-lg, 16px);
+  background: var(--et-matte);
+  border: 1px solid var(--et-hairline);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.qc-card[data-expanded="true"],
+.qc-card-wide {
+  grid-column: 1 / -1;
+}
+
+.qc-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.qc-card-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qc-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--et-r-control);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+
+.qc-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.qc-card-title {
+  font-size: 14.5px;
+  font-weight: 590;
+  line-height: 1.25;
+  letter-spacing: -0.014em;
+  color: var(--foreground);
+}
+
+.qc-card-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+/* Live status badges — strictly rationed pill with subtle monochrome/semantic dot */
+.qc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 3px 8px;
+  border-radius: var(--et-r-pill, 9999px);
+  font-size: 11px;
+  font-weight: 560;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--muted-foreground);
+}
+
+.qc-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.qc-badge[data-status="connected"] {
+  background: color-mix(in oklab, var(--success) 13%, transparent);
+  color: var(--success);
+}
+
+.qc-badge[data-status="detected"] {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
+
+.qc-badge[data-status="needs_adapter"] {
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
+
+.qc-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+/* Detected local agents list inside the full-width local agents card */
+.qc-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 2px;
+}
+
+@container quick-connect (max-width: 520px) {
+  .qc-agent-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.qc-agent-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--foreground) 3.5%, transparent);
+  border: 1px solid var(--et-hairline);
+}
+
+.qc-agent-tile[data-has-cmd="true"] {
+  grid-column: 1 / -1;
+}
+
+.qc-agent-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.qc-agent-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qc-agent-name {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--foreground);
+}
+
+.qc-agent-cmd {
+  display: block;
+  margin-top: 3px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  user-select: all;
+}
+
+/* Inline API key & Local Models expansion bar */
+.qc-inline-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--et-hairline);
+}
+
+.qc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--et-r-pill, 9999px);
+  border: 1px solid var(--et-tile-border);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 530;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.qc-chip:hover {
+  border-color: color-mix(in oklab, var(--foreground) 25%, transparent);
+  color: var(--foreground);
+}
+
+.qc-chip[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.qc-chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.qc-chip-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.qc-chip[aria-pressed="true"] .qc-chip-dot {
+  background: currentColor;
+}
+
+.qc-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.qc-input-row [data-slot="input"] {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 36px;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .qc-chip {
+    height: 36px;
+    padding: 0 13px;
+    font-size: 13px;
+  }
+  .qc-input-row [data-slot="input"] {
+    height: 44px;
+    font-size: 16px;
+  }
+}
+
+.qc-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.qc-feedback[data-tone="ok"] {
+  color: var(--success);
+}
+
+.qc-feedback[data-tone="error"] {
+  color: var(--destructive);
+}
+
+.qc-feedback svg {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  flex: none;
+}
+
+/* Quiet footer links for Etudex stage */
+.qc-stage-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  padding-top: 2px;
+}
+
+.qc-stage-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--et-r-control);
+  font-size: 13px;
+  font-weight: 510;
+  color: var(--muted-foreground);
+  transition: color 130ms ease, background-color 130ms ease;
+}
+
+.qc-stage-link:hover {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.qc-stage-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Custom Agent Profiles & Advanced disclosure trigger in Settings → AI */
+.ai-profiles-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: var(--et-r-lg, 16px);
+  background: var(--et-matte);
+  border: 1px solid var(--et-hairline);
+  text-align: left;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ai-profiles-toggle:hover {
+  background: var(--et-matte-hi);
+}
+
+.ai-profiles-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ai-profiles-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ai-profiles-toggle-title {
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+
+.ai-profiles-toggle-sub {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.ai-profiles-count {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--et-r-pill, 9999px);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  font-size: 11.5px;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}

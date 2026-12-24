@@ -523,6 +523,45 @@ test("perf: static assets handle Windows separators, emit ETag/304, and serve re
   const idxEtag = idx.headers.get("etag") ?? "";
   assert.match(idxEtag, /^W\/"\d+-\d+"$/);
   assert.equal((await app.request("/", { headers: { "if-none-match": idxEtag } })).status, 304);
+
+  // 5. Query-versioned immutable card frames (/frame/:type?v=...) must not collide across versions in gzipCache.
+  const pad = "x".repeat(5000);
+  e.saveType({
+    id: "gzip-versioned-frame",
+    name: "Gzip Versioned Frame",
+    fields: [{ name: "q", kind: "text" }],
+    template: { html: `<div>FRAME_V1 ${pad}</div>` },
+    grader: { kind: "self" },
+  });
+  const v1 = e.type("gzip-versioned-frame");
+  assert.ok(v1.updated);
+  const frameV1 = await app.request(`/frame/gzip-versioned-frame?v=${encodeURIComponent(v1.updated)}`, {
+    headers: { "accept-encoding": "gzip" },
+  });
+  assert.equal(frameV1.status, 200);
+  assert.equal(frameV1.headers.get("content-encoding"), "gzip");
+  assert.match(frameV1.headers.get("cache-control") ?? "", /immutable/);
+  assert.match(gunzipSync(Buffer.from(await frameV1.arrayBuffer())).toString("utf8"), /FRAME_V1/);
+
+  // Wait 2ms so def.updated advances cleanly, then update the type and request the new ?v= URL.
+  await new Promise((r) => setTimeout(r, 2));
+  e.saveType({
+    id: "gzip-versioned-frame",
+    name: "Gzip Versioned Frame",
+    fields: [{ name: "q", kind: "text" }],
+    template: { html: `<div>FRAME_V2 ${pad}</div>` },
+    grader: { kind: "self" },
+  });
+  const v2 = e.type("gzip-versioned-frame");
+  assert.ok(v2.updated && v2.updated !== v1.updated);
+  const frameV2 = await app.request(`/frame/gzip-versioned-frame?v=${encodeURIComponent(v2.updated)}`, {
+    headers: { "accept-encoding": "gzip" },
+  });
+  assert.equal(frameV2.status, 200);
+  assert.equal(frameV2.headers.get("content-encoding"), "gzip");
+  const v2Html = gunzipSync(Buffer.from(await frameV2.arrayBuffer())).toString("utf8");
+  assert.match(v2Html, /FRAME_V2/);
+  assert.doesNotMatch(v2Html, /FRAME_V1/);
 });
 
 test("perf: Etude.settings() caches across reads without mutation leakage or rollback poisoning", async (t) => {

@@ -246,7 +246,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
       const cacheControl = res.headers.get("cache-control") ?? "";
       const cacheKey =
         c.req.method === "GET" && res.status === 200 && cacheControl.includes("immutable")
-          ? `${c.req.path}|${res.headers.get("etag") ?? ""}|${clHeader ?? ""}`
+          ? `${c.req.path}${new URL(c.req.url).search}|${res.headers.get("etag") ?? ""}|${clHeader ?? ""}`
           : null;
       if (cacheKey) {
         const cached = cacheGet(cacheKey);

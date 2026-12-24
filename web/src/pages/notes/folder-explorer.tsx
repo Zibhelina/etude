@@ -1,14 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
-import { ArrowRight, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Columns3, Database, FileCode2, FilePlus2, FolderPlus, LayoutGrid, List, PanelRight, PenTool, Pin, PinOff, Plus, Search, SquareKanban, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { ArrowRight, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Columns3, Database, Eye, FileCode2, FilePlus2, FolderPlus, LayoutGrid, List, PenTool, Pin, PinOff, Plus, Search, SquareKanban, X } from "lucide-react";
 import { ago, KindIcon, Peek, useNotePreviews } from "@/components/note-start";
 import { copyPath, fileSize } from "@/components/local-files";
 import { useReadOnly } from "@/components/note-share";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Note, NoteSummary } from "@/lib/api";
+import { startDragResize } from "@/lib/drag-resize";
 import { fmtNumber, t, useI18n } from "@/lib/i18n";
 import { usePhone } from "@/lib/phone";
 import { buildCrumbs, display, isFolder, type Tree } from "./helpers";
-import { columnPath, folderItems, folderPreferences, saveFolderPreference, visitFolder, type FolderHistory, type FolderMode, type FolderSort } from "./folder-explorer-model";
+import { clampPeekWidth, columnPath, folderItems, folderPreferences, folderUpdatedMap, latestUpdated, PEEK_WIDTH_DEFAULT, PEEK_WIDTH_MAX, PEEK_WIDTH_MIN, readPeekWidth, saveFolderPreference, savePeekWidth, visitFolder, type FolderHistory, type FolderMode, type FolderSort } from "./folder-explorer-model";
 import { useSubfolderChildren } from "./use-subfolder-children";
 import "./folder-explorer.css";
 
@@ -71,9 +72,23 @@ function CreateMenu({ actions }: { actions: FolderExplorerProps }) {
 type Items = (rows: NoteSummary[], filter?: string) => NoteSummary[];
 type ItemProps = {
   selected?: NoteSummary;
+  peekOpen?: boolean;
+  updatedBy: ReadonlyMap<string, string>;
+  onPreview(n: NoteSummary): void;
   activate(n: NoteSummary, direct?: boolean): React.ButtonHTMLAttributes<HTMLButtonElement>;
   items: Items;
 };
+
+function EyeButton({ n, active, className, onPreview }: {
+  n: NoteSummary; active: boolean; className: string; onPreview(n: NoteSummary): void;
+}) {
+  const label = t("notes.folder.quickPeek");
+  return <button type="button" className={`fe-icon ${className}`} aria-pressed={active}
+    aria-label={`${label}: ${display(n)}`} title={label}
+    onClick={e => { e.stopPropagation(); onPreview(n); }}>
+    <Eye size={14} />
+  </button>;
+}
 
 function Children({ rows, retry, limit, parent, activate }: Pick<ItemProps, "activate"> & {
   rows?: NoteSummary[] | null; retry(): void; limit?: number; parent: NoteSummary;
@@ -91,7 +106,7 @@ function Children({ rows, retry, limit, parent, activate }: Pick<ItemProps, "act
   </>;
 }
 
-function CardBatch({ rows, folders, tree, activate, selected, items, pin }: ItemProps & {
+function CardBatch({ rows, folders, tree, activate, selected, peekOpen, updatedBy, onPreview, items, pin }: ItemProps & {
   rows: NoteSummary[]; folders: boolean; tree: Tree; pin?: (n: NoteSummary) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -110,27 +125,38 @@ function CardBatch({ rows, folders, tree, activate, selected, items, pin }: Item
     {rows.map(n => {
       const children = folders ? dirs.read(n) : undefined;
       const total = children?.length ?? n.children;
+      const updated = latestUpdated(n, updatedBy, children);
+      const previewing = !!peekOpen && selected?.id === n.id;
       return <div key={n.id} className="fe-card" data-id={n.id} data-selected={selected?.id === n.id}>
         <button className="fe-select" aria-label={display(n)} title={display(n)} {...activate(n)} />
         {folders ? <>
           <div className="fe-folder-head">
             <KindIcon n={n} size={21} />
             <button className="fe-folder-title truncate" {...activate(n, true)}>{display(n)}</button>
-            <span>{total < 0 ? "…" : fmtNumber(total)}</span>
+            <EyeButton n={n} active={previewing} className="fe-folder-eye" onPreview={onPreview} />
+            <span className="fe-count">{total < 0 ? "…" : fmtNumber(total)}</span>
           </div>
           <div className="fe-children">
             <Children parent={n} rows={children ? items(children) : children} retry={() => dirs.retry(n)} limit={4} activate={activate} />
+          </div>
+          <div className="fe-folder-foot">
+            <span className="truncate">{kind(n)}</span>
+            <span>{ago(updated)}</span>
           </div>
         </> : <>
           <div className="fe-stage" aria-hidden><Peek n={n} p={previews.get(n.id)} /></div>
           <div className="fe-foot">
             <div><KindIcon n={n} size={17} /><span className="truncate">{display(n)}</span></div>
-            <div><span className="truncate">{kind(n)}</span><span>{ago(n.updated)}</span></div>
+            <div><span className="truncate">{kind(n)}</span><span>{ago(updated)}</span></div>
           </div>
-          {pin && <button className="fe-icon fe-pin" aria-pressed={!!n.pinned}
-            aria-label={t(n.pinned ? "notes.start.unpinAria" : "notes.start.pinAria", { title: display(n) })} onClick={() => pin(n)}>
-            <Pin size={14} fill={n.pinned ? "currentColor" : "none"} />
-          </button>}
+          <div className="fe-card-actions">
+            <EyeButton n={n} active={previewing} className="fe-eye" onPreview={onPreview} />
+            {pin && <button type="button" className="fe-icon fe-pin" aria-pressed={!!n.pinned}
+              aria-label={t(n.pinned ? "notes.start.unpinAria" : "notes.start.pinAria", { title: display(n) })}
+              onClick={e => { e.stopPropagation(); pin(n); }}>
+              <Pin size={14} fill={n.pinned ? "currentColor" : "none"} />
+            </button>}
+          </div>
         </>}
       </div>;
     })}
@@ -152,7 +178,7 @@ function Gallery({ rows, ...props }: Omit<Parameters<typeof CardBatch>[0], "fold
 
 type Directories = ReturnType<typeof useSubfolderChildren>;
 
-function Listing({ rows, dirs, expanded, toggle, activate, items, selected }: ItemProps & {
+function Listing({ rows, dirs, expanded, toggle, activate, items, selected, peekOpen, updatedBy, onPreview }: ItemProps & {
   rows: NoteSummary[]; dirs: Directories; expanded: Map<string, NoteSummary>; toggle(n: NoteSummary): void;
 }) {
   const seen = new Set<string>();
@@ -162,6 +188,8 @@ function Listing({ rows, dirs, expanded, toggle, activate, items, selected }: It
       seen.add(n.id);
       const open = expanded.has(n.id);
       const children = open && dirs.read(n);
+      const updated = latestUpdated(n, updatedBy, isFolder(n) ? dirs.read(n) : undefined);
+      const previewing = !!peekOpen && selected?.id === n.id;
       return <div key={n.id} role="rowgroup">
         <div role="row" className="fe-list-row" data-id={n.id} data-selected={selected?.id === n.id}>
           <div role="cell" style={{ paddingInlineStart: `min(${level * 22}px, 40%)` }}>
@@ -170,10 +198,11 @@ function Listing({ rows, dirs, expanded, toggle, activate, items, selected }: It
               {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
             </button> : <span className="fe-spacer" />}
             <button className="fe-label" {...activate(n)}><KindIcon n={n} /><span className="truncate">{display(n)}</span></button>
+            <EyeButton n={n} active={previewing} className="fe-row-eye" onPreview={onPreview} />
           </div>
           <span role="cell">{kind(n)}</span>
           <span role="cell">{children ? count(children.length) : details(n)}</span>
-          <span role="cell">{ago(n.updated)}</span>
+          <span role="cell">{ago(updated)}</span>
         </div>
         {open && <div className="fe-nested" style={{ insetInlineStart: 0 }}>
           <i aria-hidden style={{ left: `min(${22 + level * 22}px, 22%)` }} />
@@ -190,7 +219,7 @@ function Listing({ rows, dirs, expanded, toggle, activate, items, selected }: It
   </div>;
 }
 
-function Columns({ folder, rows, tree, parent, branch, dirs, items, activate, selected }: ItemProps & {
+function Columns({ folder, rows, tree, parent, branch, dirs, items, activate, selected, peekOpen, onPreview }: ItemProps & {
   folder: NoteSummary; rows: NoteSummary[]; tree: Tree; parent?: NoteSummary; branch: NoteSummary[]; dirs: Directories;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -203,11 +232,14 @@ function Columns({ folder, rows, tree, parent, branch, dirs, items, activate, se
   function column(n: NoteSummary | undefined, children: NoteSummary[] | null | undefined, active?: string) {
     return <section className="fe-column" key={n?.id ?? "root"}>
       <h3 className="truncate">{n ? display(n) : t("notes.notebook")}</h3>
-      {children?.length ? children.map(child => <button key={child.id} data-id={child.id}
-        data-selected={child.id === active || child.id === selected?.id} {...activate(child, child.id === folder.id)}>
-        <KindIcon n={child} /><span className="truncate">{display(child)}</span>
-        {isFolder(child) && <ChevronRight size={14} />}
-      </button>) : n && <Children parent={n} rows={children} retry={() => dirs.retry(n)} activate={activate} />}
+      {children?.length ? children.map(child => <div className="fe-col-row" key={child.id} data-selected={child.id === active || child.id === selected?.id}>
+        <button data-id={child.id}
+          data-selected={child.id === active || child.id === selected?.id} {...activate(child, child.id === folder.id)}>
+          <KindIcon n={child} /><span className="truncate">{display(child)}</span>
+          {isFolder(child) && <ChevronRight size={14} />}
+        </button>
+        <EyeButton n={child} active={!!peekOpen && selected?.id === child.id} className="fe-col-eye" onPreview={onPreview} />
+      </div>) : n && <Children parent={n} rows={children} retry={() => dirs.retry(n)} activate={activate} />}
     </section>;
   }
   return <div className="fe-columns" ref={ref}>
@@ -220,39 +252,86 @@ function Columns({ folder, rows, tree, parent, branch, dirs, items, activate, se
   </div>;
 }
 
-function Inspector({ selected: n, byId, close, onPick, pin, activate, items, dirs }: ItemProps & {
+function Inspector({ selected: n, byId, close, onPick, pin, activate, items, dirs, updatedBy, width, onResize }: ItemProps & {
   byId: Map<string, NoteSummary>; close(): void; onPick: FolderExplorerProps["onPick"];
-  pin?: (n: NoteSummary) => void; dirs: Directories;
+  pin?: (n: NoteSummary) => void; dirs: Directories; width: number; onResize(width: number): void;
 }) {
   const folder = isFolder(n);
-  const previews = useNotePreviews(n && !folder && n.kind !== "pdf" && n.kind !== "canvas" ? [n] : []);
+  const visual = n?.kind === "canvas" || n?.kind === "pdf";
+  const previews = useNotePreviews(n && !folder && !visual ? [n] : []);
   const children = folder && n ? dirs.read(n) : undefined;
-  return <aside className="fe-peek" aria-label={t("notes.folder.quickPeek")}>
-    <header><PanelRight size={15} />{t("notes.folder.quickPeek")}
-      <button className="fe-icon" aria-label={t("notes.editor.common.close")} onClick={close}><X size={16} /></button>
+  const peekRef = useRef<HTMLElement>(null);
+  const dragStopRef = useRef<(() => void) | null>(null);
+  const [resizing, setResizing] = useState(false);
+  useEffect(() => () => { dragStopRef.current?.(); }, []);
+  function beginResize(e: ReactPointerEvent<HTMLDivElement>) {
+    const el = peekRef.current;
+    const container = el?.parentElement;
+    if (!el || e.button !== 0) return;
+    e.preventDefault();
+    dragStopRef.current?.();
+    const startWidth = el.getBoundingClientRect().width / (parseFloat(document.documentElement.style.zoom) || 1);
+    const maxHost = container ? container.getBoundingClientRect().width / (parseFloat(document.documentElement.style.zoom) || 1) : undefined;
+    setResizing(true);
+    dragStopRef.current = startDragResize({
+      pointerId: e.pointerId,
+      startCoord: e.clientX,
+      startSize: startWidth,
+      direction: -1,
+      axis: "x",
+      cursor: "col-resize",
+      clamp: raw => clampPeekWidth(raw, maxHost),
+      onFrame: next => { el.style.setProperty("--fe-peek-width", `${next}px`); },
+      onCommit: next => { onResize(next); },
+      onCancel: start => { el.style.setProperty("--fe-peek-width", `${clampPeekWidth(start, maxHost)}px`); },
+      onCleanup: () => { setResizing(false); dragStopRef.current = null; },
+    });
+  }
+  return <>
+    <div className="fe-peek-resize" role="separator" aria-orientation="vertical"
+      aria-label={t("notes.folder.quickPeek")} aria-valuemin={PEEK_WIDTH_MIN} aria-valuemax={PEEK_WIDTH_MAX}
+      aria-valuenow={width} tabIndex={0} data-resizing={resizing || undefined}
+      onPointerDown={beginResize}
+      onDoubleClick={() => onResize(PEEK_WIDTH_DEFAULT)}
+      onKeyDown={e => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const maxHost = peekRef.current?.parentElement?.getBoundingClientRect().width;
+        onResize(clampPeekWidth(width + (e.key === "ArrowLeft" ? 24 : -24), maxHost));
+      }} />
+    <aside ref={peekRef} className="fe-peek" aria-label={t("notes.folder.quickPeek")}
+      style={{ "--fe-peek-width": `${width}px` } as CSSProperties}>
+      <header><Eye size={14} />{t("notes.folder.quickPeek")}
+      <button className="fe-icon" aria-label={t("notes.editor.common.close")} onClick={close}><X size={15} /></button>
     </header>
     {!n ? <p>{t("notes.folder.selectHint")}</p> : <>
-      {!folder && <div className="fe-stage" tabIndex={0}><Peek n={n} p={previews.get(n.id)} /></div>}
-      <h3 aria-live="polite">{folder && <KindIcon n={n} size={22} />}{display(n)}</h3>
-      <dl>
-        <dt>{t("notes.folder.colKind")}</dt><dd>{kind(n)}{children ? " · " + count(children.length) : n.local && !folder ? " · " + fileSize(n.local.size) : ""}</dd>
-        <dt>{t("notes.folder.location")}</dt><dd>{buildCrumbs(byId, n.parentId).map(display).join(" › ") || t("notes.notebook")}</dd>
-        <dt>{t("notes.folder.updated")}</dt><dd>{ago(n.updated)}</dd>
-      </dl>
-      <div className="fe-actions">
-        <button className="fe-control fe-primary" {...activate(n, true)}>{t(folder ? "notes.folder.openFolder" : "notes.folder.openPage")}<ArrowRight size={15} /></button>
-        {!folder && <>
-          <button className="fe-control" onClick={() => onPick(n.id, "new")}>{t("notes.folder.openNewTab")}</button>
-          {pin && <button className="fe-control" aria-pressed={!!n.pinned} onClick={() => pin(n)}>
-            {n.pinned ? <PinOff size={14} /> : <Pin size={14} />}{t(n.pinned ? "notes.menu.unpin" : "notes.menu.pin")}
-          </button>}
-        </>}
+      <div className="fe-peek-meta">
+        <div className="fe-peek-head">
+          <h3 aria-live="polite"><KindIcon n={n} size={19} /><span>{display(n)}</span></h3>
+          <div className="fe-actions">
+            <button className="fe-control fe-primary" {...activate(n, true)}>{t(folder ? "notes.folder.openFolder" : "notes.folder.openPage")}<ArrowRight size={14} /></button>
+            {!folder && <>
+              <button className="fe-control" onClick={() => onPick(n.id, "new")}>{t("notes.folder.openNewTab")}</button>
+              {pin && <button className="fe-control" aria-pressed={!!n.pinned} onClick={() => pin(n)}>
+                {n.pinned ? <PinOff size={14} /> : <Pin size={14} />}{t(n.pinned ? "notes.menu.unpin" : "notes.menu.pin")}
+              </button>}
+            </>}
+          </div>
+        </div>
+        <dl>
+          <dt>{t("notes.folder.colKind")}</dt><dd>{kind(n)}{children ? " · " + count(children.length) : n.local && !folder ? " · " + fileSize(n.local.size) : ""}</dd>
+          <dt>{t("notes.folder.location")}</dt><dd>{buildCrumbs(byId, n.parentId).map(display).join(" › ") || t("notes.notebook")}</dd>
+          <dt>{t("notes.folder.updated")}</dt><dd>{ago(latestUpdated(n, updatedBy, children))}</dd>
+        </dl>
       </div>
-      {folder && <div className="fe-inside">
+      {folder ? <div className="fe-inside">
         <Children parent={n} rows={children ? items(children) : children} retry={() => dirs.retry(n)} activate={activate} />
+      </div> : <div className={visual ? "fe-stage fe-stage-visual" : "fe-stage fe-stage-doc"} tabIndex={0}>
+        <Peek n={n} p={previews.get(n.id)} />
       </div>}
     </>}
-  </aside>;
+    </aside>
+  </>;
 }
 
 export function FolderExplorer(props: FolderExplorerProps) {
@@ -260,8 +339,15 @@ export function FolderExplorer(props: FolderExplorerProps) {
   const { t, locale } = useI18n();
   const readOnly = useReadOnly(folder);
   const phone = usePhone();
-  const [prefs, setPrefs] = useState(() => folderPreferences(storage(), phone ? 0 : window.innerWidth));
-  const { view, peek, sort } = prefs;
+  const [prefs, setPrefs] = useState(() => ({ ...folderPreferences(storage(), phone ? 0 : window.innerWidth), peek: false }));
+  const { view, sort } = prefs;
+  const [peek, setPeek] = useState(false);
+  const [peekWidth, setPeekWidth] = useState(() => readPeekWidth(storage()));
+  function resizePeek(next: number) {
+    const clamped = clampPeekWidth(next);
+    setPeekWidth(clamped);
+    savePeekWidth(storage(), clamped);
+  }
   const [filter, setFilter] = useState("");
   const [selection, select] = useState<NoteSummary>();
   const [expanded, setExpanded] = useState(new Map<string, NoteSummary>());
@@ -271,7 +357,11 @@ export function FolderExplorer(props: FolderExplorerProps) {
     if (history) history.current = visits;
   }, [history, visits]);
   const byId = useMemo(() => new Map(all.map(n => [n.id, n])), [all]);
-  const items: Items = useMemo(() => (rows, query = "") => folderItems(rows, sort, query, display, kind, locale), [sort, locale]);
+  const updatedBy = useMemo(() => folderUpdatedMap(all), [all]);
+  const items: Items = useMemo(
+    () => (rows, query = "") => folderItems(rows, sort, query, display, kind, locale, n => latestUpdated(n, updatedBy)),
+    [sort, locale, updatedBy],
+  );
   const rows = useMemo(() => items(kids, filter), [kids, filter, items]);
   const active = view === "columns" ? branch : view === "list" ? [...expanded.values()] : [];
   const want = [...active, ...(peek && selection && isFolder(selection) ? [selection] : [])];
@@ -330,15 +420,19 @@ export function FolderExplorer(props: FolderExplorerProps) {
     select(undefined);
     setBranch([]);
   }
+  function preview(n: NoteSummary) {
+    if (!peek) setPeek(true);
+    select(n);
+  }
   function close() {
-    if (peek) change("peek", false);
+    if (peek) setPeek(false);
     select(undefined);
   }
   const pin = onPin && (async (n: NoteSummary) => {
     await onPin(n.id, !n.pinned);
     if (parent && !tree.has(parent.id)) dirs.retry(parent);
   });
-  const common = { selected, items, activate };
+  const common = { selected, peekOpen: peek, updatedBy, onPreview: preview, items, activate };
   const ancestor = folder.parentId ? byId.get(folder.parentId) : undefined;
   return <div className="folder-explorer" onKeyDown={e => {
     if (e.key === "Escape" && inspecting) { e.stopPropagation(); close(); }
@@ -358,14 +452,12 @@ export function FolderExplorer(props: FolderExplorerProps) {
       </>}
       {props.breadcrumbs}
       {!readOnly && <CreateMenu actions={props} />}
-      <button className="fe-icon" aria-label={t("notes.folder.togglePeek")} title={t("notes.folder.togglePeek")} aria-pressed={peek}
-        onClick={() => peek ? close() : change("peek", true)}><PanelRight size={16} /></button>
     </div>
     <div className="fe-toolbar">
       <div className="fe-heading">
         <h1 className="truncate" title={display(folder)}>{display(folder)}</h1>
         <div className="truncate">
-          {count(kids.length)} · {t("notes.folder.updated")} {ago(folder.updated)}
+          {count(kids.length)} · {t("notes.folder.updated")} {ago(latestUpdated(folder, updatedBy, kids))}
           {path && <> · <button title={t("notes.local.copyPath")} onClick={() => copyPath(path)}>{path}</button></>}
         </div>
       </div>
@@ -393,6 +485,7 @@ export function FolderExplorer(props: FolderExplorerProps) {
         : view === "list" ? <Listing {...common} rows={rows} dirs={dirs} expanded={expanded} toggle={toggle} />
         : <Columns {...common} folder={folder} tree={tree} parent={ancestor} rows={rows} branch={branch} dirs={dirs} />}
       {inspecting && <Inspector key={selected?.id} {...common} close={close} onPick={onPick} pin={pin} dirs={dirs}
+        width={peekWidth} onResize={resizePeek}
         byId={active.length ? new Map([...byId, ...active.map(n => [n.id, n] as const)]) : byId} />}
     </div>
   </div>;

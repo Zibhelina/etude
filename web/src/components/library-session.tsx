@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { useFunMode } from "@/lib/fun";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
-import { Mark } from "@/components/phone-shell";
+import { Mark } from "@/components/phone-mark";
 import cheer from "@/assets/library/minimi-cheer.webp";
 import { holidayArt } from "@/lib/holiday";
 import { HolidayTrim } from "@/components/holiday";

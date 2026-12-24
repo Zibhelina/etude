@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import type { RadialIconComponent, RadialMenuItem } from "@/components/radial-menu";
 import { RectContextMenu } from "@/components/rect-context-menu";
+import { IGNORED_CONTEXT_SELECTOR, type ContextPress } from "@/components/app-context-menu-host";
 import { runNotesAction } from "@/lib/sidebar-slot";
 import { navigate } from "@/lib/router";
 import { canOpenWindows, openNewWindow } from "@/lib/window-store";
@@ -71,14 +72,6 @@ export function registerEditorContextMenu(provider: EditorContextMenuProvider) {
 const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 const k = (key: string) => (mac ? `⌘${key}` : `Ctrl+${key}`);
 type Mode = "open" | "rail" | "none";
-
-const IGNORED_CONTEXT_SELECTOR = [
-  ".excalidraw",
-  "iframe",
-  "[data-point-menu]",
-  "[data-radial-menu]",
-  "[data-radix-popper-content-wrapper]",
-].join(", ");
 
 /** Another Etude window, on the same screen this one shows (the Notebook starts empty there, with a New tab). */
 const newWindowItem = (path: string): RadialMenuItem => ({
@@ -259,14 +252,14 @@ interface BuiltContext {
   items: RadialMenuItem[];
 }
 
-interface LiveProps {
+export interface AppContextMenuProps {
   path: string;
   sidebar: Mode | null;
   onSidebar(m: Mode): void;
   extra?: (x: number, y: number) => AppContextExtraItem[];
 }
 
-function buildRadialContext(el: Element, x: number, y: number, props: LiveProps): BuiltContext | null {
+function buildRadialContext(el: Element, x: number, y: number, props: AppContextMenuProps): BuiltContext | null {
   const { path, sidebar, onSidebar, extra } = props;
   const link = el.closest<HTMLAnchorElement>("a[href]");
   const img = el.closest<HTMLImageElement>("img");
@@ -541,20 +534,37 @@ export function AppContextMenu({
   sidebar,
   onSidebar,
   extra,
-}: {
-  path: string;
-  sidebar: Mode | null;
-  onSidebar(m: Mode): void;
-  extra?: (x: number, y: number) => AppContextExtraItem[];
+  first,
+}: AppContextMenuProps & {
+  /** A right-click made while this was still loading. */
+  first?: ContextPress | null;
 }) {
   const [menu, setMenu] = useState<RadialSession | null>(null);
-  const liveRef = useRef<LiveProps>({ path, sidebar, onSidebar, extra });
+  const liveRef = useRef<AppContextMenuProps>({ path, sidebar, onSidebar, extra });
   liveRef.current = { path, sidebar, onSidebar, extra };
 
   const handleClose = useCallback(() => setMenu(null), []);
 
+  const firstRef = useRef(first);
   useEffect(() => {
     let sessionSeq = 1;
+    const open = (el: Element, x: number, y: number) => {
+      const built = buildRadialContext(el, x, y, liveRef.current);
+      setMenu(built && {
+        sessionId: sessionSeq++,
+        x,
+        y,
+        contextLabel: built.contextLabel,
+        items: built.items,
+        initialRightHeld: false,
+        openedAt: performance.now(),
+        initialPointer: null,
+      });
+      return !!built;
+    };
+    const waiting = firstRef.current;
+    firstRef.current = null;
+    if (waiting?.target.isConnected) open(waiting.target, waiting.x, waiting.y);
 
     const onContextMenu = (e: MouseEvent) => {
       // Someone closer already handled it (a deck row, the Notebook's tree, Minimi), or Shift for the browser's own.
@@ -566,22 +576,7 @@ export function AppContextMenu({
       if (!(el instanceof Element)) return;
       if (el.closest(IGNORED_CONTEXT_SELECTOR)) return;
 
-      const built = buildRadialContext(el, e.clientX, e.clientY, liveRef.current);
-      if (!built) {
-        setMenu(null);
-        return;
-      }
-      e.preventDefault();
-      setMenu({
-        sessionId: sessionSeq++,
-        x: e.clientX,
-        y: e.clientY,
-        contextLabel: built.contextLabel,
-        items: built.items,
-        initialRightHeld: false,
-        openedAt: performance.now(),
-        initialPointer: null,
-      });
+      if (open(el, e.clientX, e.clientY)) e.preventDefault();
     };
 
     // Bubble phase on the window: menus inside the app (Radix, Minimi) have had their turn and marked the event.

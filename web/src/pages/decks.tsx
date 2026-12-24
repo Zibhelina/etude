@@ -134,6 +134,16 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
       .map((d) => ({ ...d, kids: kids.get(d.name) ?? 0, hasChildren: (kids.get(d.name) ?? 0) > 0 }));
   }, [kept, collapsed, q]);
 
+  // Direct subdecks per deck, counted once for every cover.
+  const childCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of decks ?? []) {
+      const parent = parentOf(d.name);
+      if (parent && d.depth === parent.split("::").length) counts.set(parent, (counts.get(parent) ?? 0) + 1);
+    }
+    return counts;
+  }, [decks]);
+
   // Reserve only the space needed for each mark and its widest visible count.
   const countTracks = useMemo(() => (["new", "learning", "review"] as const).map((key) => {
     const max = visible.reduce((n, d) => d.mode === "watch" ? n : Math.max(n, studyRemainingCounts(d)[key]), 0);
@@ -494,7 +504,7 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
       {view === "covers" && shownTop.length > 0 && (
         <DeckContextMenu disabled={deckActions.busy} menuFor={contextMenu}>
           <section className="dk-covers" data-shape={coverShape} aria-label={t("decks.common.decks")} data-loaded-fade>
-            {shownTop.map((d) => <DeckCover key={d.id} d={d} subdecks={childrenOf(all, d.name).length} stats={stats} />)}
+            {shownTop.map((d) => <DeckCover key={d.id} d={d} subdecks={childCounts.get(d.name) ?? 0} stats={stats} />)}
           </section>
         </DeckContextMenu>
       )}

@@ -262,6 +262,25 @@ function scheduleReconnect() {
   }, jitter);
 }
 
+/** Lets go of the current socket and tells everyone who was relying on it. Every way a connection ends comes through here. */
+function detachSocket(): WebSocket | null {
+  const sock = ws;
+  ws = null;
+  dropCurrentSocket = null;
+  clearPingTimers();
+  // Notify any active turn streams so the chat recovers cleanly.
+  const dropped = [...turnSubs.values()];
+  turnSubs.clear();
+  for (const sub of dropped) {
+    try {
+      sub.onDone("disconnected");
+    } catch {}
+  }
+  if (sock) notifyState(false);
+  flushOpenWaiters();
+  return sock;
+}
+
 function openSocket() {
   if (!canUseWs()) return;
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
@@ -298,21 +317,7 @@ function openSocket() {
 
   const handleClose = () => {
     if (ws !== sock) return;
-    ws = null;
-    dropCurrentSocket = null;
-    clearPingTimers();
-    // Notify any active turn streams so the chat recovers cleanly.
-    if (turnSubs.size) {
-      const dropped = [...turnSubs.values()];
-      turnSubs.clear();
-      for (const sub of dropped) {
-        try {
-          sub.onDone("disconnected");
-        } catch {}
-      }
-    }
-    notifyState(false);
-    flushOpenWaiters();
+    detachSocket();
     syncFallbackTaskPoll();
     scheduleReconnect();
   };
@@ -329,18 +334,19 @@ function openSocket() {
 
 function stopSocket() {
   started = false;
-  clearPingTimers();
-  stopFallbackTaskPoll();
   if (reconnectTimer) clearTimeout(reconnectTimer);
   reconnectTimer = null;
-  const socket = ws;
-  ws = null;
-  dropCurrentSocket = null;
-  socket?.close(1000);
+  // Detach before closing: the close event of a page entering the back/forward cache can arrive after it returns.
+  detachSocket()?.close(1000);
+  stopFallbackTaskPoll();
+}
+
+function hasSubscribers(): boolean {
+  return !!(notificationSubs.size || viewSubs.size || taskSubs.size || turnSubs.size || openWaiters.size || stateSubs.size);
 }
 
 function stopIfIdle() {
-  if (!notificationSubs.size && !viewSubs.size && !taskSubs.size && !turnSubs.size && !openWaiters.size && !stateSubs.size) stopSocket();
+  if (!hasSubscribers()) stopSocket();
 }
 
 function bindGlobalListeners() {
@@ -363,10 +369,10 @@ function bindGlobalListeners() {
   window.addEventListener("online", nudge);
   document.addEventListener("visibilitychange", nudge);
   window.addEventListener("pageshow", (e) => {
-    if ((e as PageTransitionEvent).persisted && (viewSubs.size || taskSubs.size || notificationSubs.size)) {
-      started = true;
+    if ((e as PageTransitionEvent).persisted && hasSubscribers()) {
       reconnectAttempt = 0;
-      openSocket();
+      connectRealtime();
+      syncFallbackTaskPoll();
     }
   });
   window.addEventListener("pagehide", stopSocket);

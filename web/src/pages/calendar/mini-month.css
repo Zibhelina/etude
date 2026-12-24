@@ -1,0 +1,121 @@
+/* The small month on Home and in the calendar: loaded with the app, before calendar.css, which refines it.
+   The week highlight stays there because it has to follow the calendar's own .cal-mini-day rule. */
+.cal-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.cal-icon-btn:hover {
+  background: var(--cal-hover);
+  color: var(--foreground);
+}
+
+.cal-icon-btn[data-active="true"] {
+  color: var(--cal-ink);
+}
+
+.cal-mini {
+  min-width: 0;
+  user-select: none;
+}
+
+.cal-mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 6px 6px;
+}
+
+.cal-mini-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+  padding: 3px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.cal-mini-title:hover {
+  background: var(--cal-hover);
+}
+
+.cal-mini-title[data-current="true"] {
+  color: var(--cal-ink);
+}
+
+.cal-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 1px;
+}
+
+.cal-mini-dow {
+  font-size: 10.5px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--muted-foreground);
+  padding-bottom: 4px;
+}
+
+.cal-mini-day {
+  position: relative;
+  min-width: 0;
+  height: 27px;
+  padding: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 450;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.cal-mini-day:hover {
+  background: var(--cal-hover);
+}
+
+.cal-mini-day[data-outside="true"] {
+  color: color-mix(in oklab, var(--muted-foreground) 54%, transparent);
+}
+
+.cal-mini-dot {
+  position: absolute;
+  bottom: 2px;
+  pointer-events: none;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.cal-mini-day[data-today="true"] .cal-mini-dot {
+  background: var(--primary-foreground);
+}
+
+html:not(.dark) .cal-mini-day[data-outside="true"] {
+  color: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
+}

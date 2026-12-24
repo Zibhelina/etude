@@ -1,7 +1,5 @@
 import { shortcutBlocked, sidebarShortcut } from "@/lib/shortcut-blocked";
-import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, SYNC_RECEIVED_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
-import { onWindowWake } from "@/lib/focus-wake";
-import { Activity, Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Activity, Fragment, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { tabShortcut } from "@/lib/tab-keys";
@@ -11,18 +9,16 @@ import { cn } from "@/lib/utils";
 import { NotificationToast } from "@/components/notification-toast";
 import { SidebarEdge, Sidebar } from "@/components/sidebar";
 import { StartPage } from "@/pages/start";
-import { DecksPage } from "@/pages/decks";
 import { CalendarReminders } from "@/pages/calendar/use-reminders";
 import { parsePluginScreenRoute } from "@/lib/plugin-screen-route";
 import { AGENT_SHORTCUT, WITH_KEY, announceDataChange, type AgentPanelSide } from "@/lib/agent-events";
 import { agentPanelPageKey } from "@/lib/agent-panel-state";
 import { AgentLauncher, useAgentLauncher, useAgentPanel } from "@/components/agent-launcher";
-import { AppContextMenu } from "@/components/app-context-menu";
+import { AppContextMenuHost } from "@/components/app-context-menu-host";
 import { MinimiCorner, placeMinimiAt } from "@/components/minimi";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { loadFunMode, useFunMode } from "@/lib/fun";
-import { profileFrom, profilesApi, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
-import { refreshTheme } from "@/lib/theme";
+import { profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { loadHoliday } from "@/lib/holiday";
 import { HolidaySnow } from "@/components/holiday";
 import { loadMinimiFace } from "@/lib/minimi-face";
@@ -31,10 +27,11 @@ import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { LAST_NOTES_KEY, takePhoneNavDir, takePhoneTransitionOrigin, type PhoneNavDir } from "@/lib/phone-nav";
 import { usePhone, usePhoneKeyboardEffect } from "@/lib/phone";
 import { isLocal } from "@/lib/transport";
-import { AiConsentAtLaunch } from "@/components/ai-consent";
+import { SyncCoordinator } from "@/components/sync-coordinator";
 import { isWinterGreetingLandingRoute, shouldShowWinterGreeting, WINTER_GREETING_OPEN_EVENT } from "@/lib/winter";
 import { FeedbackHost } from "@/components/feedback-dialog";
-import { OnboardingTour } from "@/components/onboarding-tour";
+import { ONBOARDING_TOUR_OPEN_EVENT, shouldAutoStartOnboardingTour } from "@/lib/onboarding-tour";
+import type { OnboardingTourProps } from "@/components/onboarding-tour";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { loadAvatar } from "@/lib/avatar";
@@ -44,7 +41,7 @@ import { DeckFinder } from "@/components/deck-finder";
 import { NOTE_GRAPH_EVENT } from "@/lib/note-graph-event";
 import { PluginHost } from "@/components/plugin-host";
 import { usePluginUiState } from "@/lib/plugin-ui";
-import { isNativeApp } from "@/lib/platform";
+import { isIOSApp, isNativeApp } from "@/lib/platform";
 import { TooSmallHost } from "@/components/too-small";
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { reportShell, setShellHandler } from "@/lib/view-remote";
@@ -62,12 +59,14 @@ import { screenFromPath, trackScreen } from "@/lib/telemetry";
 import {
   LazyAgendaPage,
   LazyAgentGraphPage,
+  LazyAiConsentAtLaunch as AiConsentAtLaunch,
   LazyAgentPanel,
   LazyPhoneAskPage,
   LazyBrowsePage,
   LazyCoursePage,
   LazyDeckHomePage,
   LazyDeckPage,
+  LazyDecksPage as DecksPage,
   LazyDockHost,
   LazyEmbedStudy,
   LazyEtudexPage,
@@ -76,6 +75,7 @@ import {
   LazyMorePage,
   LazyNoteGraphHost,
   LazyNotesPage,
+  LazyTour,
   LazyPhoneDrawerHost as PhoneDrawerHost,
   LazyPluginScreenPage,
   LazySettingsPage,
@@ -83,6 +83,8 @@ import {
   LazyStudyPage,
   LazyTypesPage,
   LazyWatchPage,
+  LazyWinterGreetingHost,
+  warmShellWhenIdle,
 } from "@/lib/lazy-pages";
 
 const PAGE_FALLBACK = <EtudeLoadingScreen size={72} className="min-h-dvh bg-background" />;
@@ -115,9 +117,6 @@ function useCollectionLaunch(skip: boolean, phone: boolean) {
   }, [skip, phone]);
   return state;
 }
-
-/** Pages that can refresh when sync brings in changes. */
-const RELOAD_ON_SYNC = new Set(["/start", "/", "/decks", "/deck", "/browse", "/home", "/stats", "/agenda", "/calendar", "/more"]);
 
 const NARROW = "(max-width: 1279px)";
 /** A desktop window this narrow shows the icon rail, whatever the sidebar was left as (it's still a desktop). Just under the iPad mini's 744, so tablets keep the sidebar they had. */
@@ -289,8 +288,6 @@ const EtudexWorkbenchHost = memo(function EtudexWorkbenchHost({ active }: { acti
   );
 });
 
-const LazyWinterGreetingHost = lazy(() => import("@/components/winter-greeting").then((m) => ({ default: m.WinterGreetingHost })));
-
 /** Loads the seasonal greeting chunk only when eligible to auto-open, previewed via query, or manually triggered. */
 const LazyWinterGreetingGate = memo(function LazyWinterGreetingGate({
   enabled,
@@ -333,6 +330,23 @@ const LazyWinterGreetingGate = memo(function LazyWinterGreetingGate({
       />
     </Suspense>
   );
+});
+
+/** Loads the tour when it's about to start on its own, or when it's asked for. */
+const OnboardingTourGate = memo(function OnboardingTourGate(props: OnboardingTourProps) {
+  const { ready, isFreshInstall, phone, path, search, sidebarMode } = props;
+  const [trigger, setTrigger] = useState<"none" | "auto" | "manual">("none");
+  useEffect(() => {
+    if (trigger !== "none" || phone) return;
+    if (ready && shouldAutoStartOnboardingTour({ isFreshInstall, phone, path, search, sidebarVisible: sidebarMode !== "none", webdriver: navigator.webdriver === true })) {
+      setTrigger("auto");
+      return;
+    }
+    const onOpen = () => setTrigger("manual");
+    window.addEventListener(ONBOARDING_TOUR_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(ONBOARDING_TOUR_OPEN_EVENT, onOpen);
+  }, [trigger, ready, isFreshInstall, phone, path, search, sidebarMode]);
+  return trigger === "none" ? null : <LazyTour {...props} initialOpen={trigger === "manual"} />;
 });
 
 /** Mounts NoteGraphHost lazily only after the first NOTE_GRAPH_EVENT is dispatched. */
@@ -749,86 +763,14 @@ export function App() {
   useEffect(() => {
     if (!seated || phone || studying || minimiOff || agent.open) agent.setMini(false);
   }, [seated, phone, studying, minimiOff, agent.open]);
-  // Sync on its own, so every device shows the same collection without anyone pressing Sync:
-  // local changes go up within ~10 s, other devices' changes come down every 30 s and whenever
-  // the app comes back to the front. Not during a study session, which syncs when it ends.
-  const received = useRef<number | null>(null);
-  const pathRef = useRef(path);
-  pathRef.current = path;
-  // Media files follow the collection in the background. While they come in, the status is read every few
-  // seconds, also during a study session, and open cards and pages hear when files arrive.
-  const mediaReceived = useRef<number | null>(null);
-  const wasMediaActive = useRef(false);
-  const [mediaActive, setMediaActive] = useState(false);
-  const noteSync = useCallback((st: SyncSeen | null, seed = false) => {
-    if (!st) return;
-    if (typeof st.received === "number") {
-      const before = received.current;
-      if (before === null || st.received > before) received.current = st.received;
-      const gotRemote = !seed && ((before !== null && st.received > before) || (before === null && st.received > 0));
-      if (gotRemote) {
-        void profilesApi.load().catch(() => {});
-        void loadAvatar();
-        void loadFunMode();
-        void loadHoliday();
-        void loadMinimiFace();
-        void refreshTheme();
-        window.dispatchEvent(new Event(SYNC_RECEIVED_EVENT));
-        // Changes came in: reload the page's data where nothing is being edited.
-        if (RELOAD_ON_SYNC.has(pathRef.current)) setDataKey((k) => k + 1);
-      }
-    }
-    const m = st.media;
-    if (!m) return;
-    const prevMedia = mediaReceived.current;
-    const prevActive = wasMediaActive.current;
-    const gotMedia = !seed && ((prevMedia !== null && m.received > prevMedia) || (prevMedia === null && m.received > 0));
-    const finishedMedia = prevActive && !m.active;
-    if (prevMedia === null || m.received > prevMedia) mediaReceived.current = m.received;
-    wasMediaActive.current = m.active;
-    if (gotMedia || finishedMedia) window.dispatchEvent(new Event(MEDIA_EVENT));
-    setMediaActive(m.active);
-    setMediaPending(m.active || !!m.error);
-  }, []);
-  useEffect(() => {
-    if (!mediaActive) return;
-    const t = setInterval(() => void syncStatus(true).then((st) => noteSync(st)), 2000);
-    return () => clearInterval(t);
-  }, [mediaActive, noteSync]);
-  useEffect(() => {
-    const h = (e: Event) => noteSync((e as CustomEvent<SyncSeen>).detail);
-    window.addEventListener(STATUS_EVENT, h);
-    // Once on opening too: seed baseline counters and watch any media already in flight.
-    void syncStatus().then((st) => noteSync(st, true));
-    return () => window.removeEventListener(STATUS_EVENT, h);
-  }, [noteSync]);
-  useEffect(() => {
-    if (studying) return;
-    let stop = false;
-    const run = async (o?: { pendingOnly?: boolean }) => {
-      const st = await autoSync(o);
-      if (!stop) noteSync(st);
-    };
-    void run();
-    const pull = setInterval(() => void run(), 30_000);
-    const push = setInterval(() => void run({ pendingOnly: true }), 10_000);
-    const wake = () => document.visibilityState === "visible" && void run();
-    const offWake = onWindowWake(wake, { visibility: true, cooldownMs: 1500 });
-    window.addEventListener("online", wake);
-    return () => {
-      stop = true;
-      clearInterval(pull);
-      clearInterval(push);
-      offWake();
-      window.removeEventListener("online", wake);
-    };
-  }, [studying, noteSync]);
   const updateDot = useUpdateDot();
   // Bumped after the assistant changed something, so the page remounts and reloads its data.
   const [dataKey, setDataKey] = useState(0);
   useEffect(() => {
     if (dataKey > 0) refreshSidebarDueBadge();
   }, [dataKey]);
+  const handleRemoteData = useCallback(() => setDataKey((k) => k + 1), []);
+  useEffect(() => (phone || path === "/embed" ? undefined : warmShellWhenIdle()), [phone, path === "/embed"]);
   const panelPresence = usePresence(showAgentPanel, dockedDesktopPanel ? 0 : EXIT_MS.drawer);
   const panelMounted = dockedDesktopPanel ? showAgentPanel : panelPresence.mounted;
   const panelClosing = dockedDesktopPanel ? false : panelPresence.closing;
@@ -892,6 +834,7 @@ export function App() {
     const title = params.get("title") ?? (deck ? deck.split("::").pop()! : q ? q : "Etude");
     return (
       <TooltipProvider delayDuration={300}>
+        <SyncCoordinator onRemoteData={handleRemoteData} />
         <Suspense fallback={null}>
           <LazyEmbedStudy scope={{ deck, q }} limit={Math.max(1, Number(params.get("n") ?? 10))} cardId={card} title={title} />
         </Suspense>
@@ -902,6 +845,7 @@ export function App() {
   return (
     <TerminalHost enabled={!phone && !isNativeApp() && !isLocal() && path !== "/embed" && window.top === window} active={onEtudex}>
     <TooltipProvider delayDuration={300}>
+      <SyncCoordinator onRemoteData={handleRemoteData} />
       <TooSmallHost disabled={path === "/embed"} />
       <ShellReporter
         disabled={path === "/embed"}
@@ -913,7 +857,7 @@ export function App() {
       />
       {/* Etude's right-click menu instead of the browser's (not in an embed, which lives inside someone else's page). */}
       {!phone && path !== "/embed" && (
-        <AppContextMenu
+        <AppContextMenuHost
           path={path}
           sidebar={fullStudy ? null : sbMode}
           onSidebar={setSbMode}
@@ -1034,14 +978,14 @@ export function App() {
       {path !== "/embed" && <AvatarDialogHost />}
       {path !== "/embed" && <FeedbackHost />}
       {/* The iPhone app: AI set up before it asked for an OK gets asked once, once the collection is ready. */}
-      <AiConsentAtLaunch enabled={collectionReady && path !== "/embed"} />
+      {isIOSApp() && <AiConsentAtLaunch enabled={collectionReady && path !== "/embed"} />}
       <LazyWinterGreetingGate
         enabled={collectionReady && !studying && path !== "/embed"}
         autoOpen={isWinterGreetingLandingRoute(path, search)}
         onChanged={handleDataChanged}
       />
       {path !== "/embed" && !fullStudy && (
-        <OnboardingTour
+        <OnboardingTourGate
           ready={collectionReady}
           isFreshInstall={isFreshInstall}
           phone={phone}

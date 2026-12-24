@@ -2,7 +2,7 @@
 // shims in ./shims, plus the web app wired to it (index.html). `npm run build:browser` writes
 // dist-browser/: the whole app as static files, and harness.html, a test page for the core alone.
 import { build, defineConfig } from "vite";
-import { appChunkGroups } from "../../web/vite.config.ts";
+import { appChunkGroups, inlineAsset } from "../../web/vite.config.ts";
 import react from "@vitejs/plugin-react";
 import { excalidrawLocalFonts } from "../../web/vite-excalidraw.ts";
 import { enDatabaseLocaleSplit } from "../../web/vite-locale-split.ts";
@@ -32,7 +32,7 @@ const omitTerminal = {
   enforce: "pre" as const,
   transform(code: string, id: string) {
     // Inline the null browser shim so the palette's memoized commands can be folded away.
-    if (id.endsWith("/web/src/components/deck-finder.tsx")) return code.replaceAll("useTerminal()", "null");
+    if (/\/web\/src\/components\/deck-finder(?:-panel)?\.tsx$/.test(id)) return code.replaceAll("useTerminal()", "null");
     if (!/\/i18n\/locales\/[\w-]+\.json$/.test(id)) return;
     const catalog = JSON.parse(code) as Record<string, unknown>;
     for (const key of Object.keys(catalog)) {
@@ -73,7 +73,7 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
     // The first page load can finish before the worker takes control. Keep everyday
     // destinations available offline even if their lazy imports escaped that first fetch.
     const source = item.facadeModuleId?.replaceAll("\\", "/") ?? "";
-    const core = /\/web\/src\/(?:main|components\/(?:home-shelf|desktop-home|desktop-notes|card-composer|agent-panel|winter-greeting|item-editor|lecture|phone-home|phone-drawer|phone-decks|phone-ask|phone-ask-popup|phone-ask-starters)|editor\/note-editor|pages\/(?:notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|course|plugin-screen))\.tsx$/.test(source);
+    const core = /\/web\/src\/(?:main|components\/(?:deck-finder-panel|app-context-menu|chat-sidebar|onboarding-tour|feedback-form|ai-consent|golden-ticket|phone-decks-sheets|note-graph|minimi-chat|home-shelf|desktop-home|desktop-notes|card-composer|agent-panel|winter-greeting|item-editor|lecture|phone-home|phone-drawer|phone-decks|phone-ask|phone-ask-popup|phone-ask-starters)|editor\/note-editor|pages\/(?:decks|notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|course|plugin-screen))\.tsx$/.test(source);
     // A local note can be opened for the first time without a connection.
     // Include the viewers and syntax parsers, but keep diagram tools and translations lazy.
     const viewer = source.endsWith("/web/src/editor/canvas-excalidraw.tsx")
@@ -252,6 +252,7 @@ export default defineConfig({
   build: {
     outDir: process.env.ETUDE_BROWSER_OUT ?? here("../../dist-browser"),
     emptyOutDir: true,
+    assetsInlineLimit: inlineAsset,
     target: "es2022",
     chunkSizeWarningLimit: 4000,
     rolldownOptions: {

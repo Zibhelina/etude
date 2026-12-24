@@ -107,6 +107,10 @@ export const webTabs = {
   keep(open: Set<string>) {
     const gone = Object.keys(tabs).filter((k) => !open.has(k));
     if (!gone.length) return;
+    for (const id of gone) {
+      zooms.delete(id);
+      fresh.delete(id);
+    }
     tabs = Object.fromEntries(Object.entries(tabs).filter(([k]) => open.has(k)));
     changed();
   },
@@ -114,8 +118,10 @@ export const webTabs = {
   find: (url: string, among: string[]) => among.find((id) => isWebTab(id) && sameAddress(tabs[id]?.url, url)),
 };
 const sameAddress = (a: string | undefined, b: string) => !!a && a.replace(/\/$/, "") === b.replace(/\/$/, "");
-export const useWebTabs = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => tabs);
-export const useWebTab = (id: string) => useWebTabs()[id];
+const subscribeTabs = (f: () => void) => (subs.add(f), () => void subs.delete(f));
+export const useWebTabs = () => useSyncExternalStore(subscribeTabs, () => tabs);
+/** One tab: another tab's new title or address doesn't re-render whoever shows this one. */
+export const useWebTab = (id: string): WebMeta | undefined => useSyncExternalStore(subscribeTabs, () => tabs[id]);
 
 /** A web tab's name in its tab: the page's title, else its site. */
 export function webTitle(m: WebMeta | undefined): string {

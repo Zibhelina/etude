@@ -135,7 +135,16 @@ interface Props {
 }
 
 // A type's saved preferences (etude.prefs), fetched once per type and kept current as cards save them.
+const PREF_CACHE_MAX = 64;
 const prefCache = new Map<string, Promise<Record<string, unknown>>>();
+function keepPrefs(type: string, prefs: Promise<Record<string, unknown>>) {
+  prefCache.delete(type);
+  prefCache.set(type, prefs);
+  if (prefCache.size > PREF_CACHE_MAX) prefCache.delete(prefCache.keys().next().value!);
+  return prefs;
+}
+// Another device can change preferences, including while no card is open.
+if (typeof window !== "undefined") window.addEventListener(SYNC_RECEIVED_EVENT, () => prefCache.clear());
 const typeOfSrc = (src?: string) => {
   const m = src?.match(/^\/frame\/([^/?#]+)/);
   return m ? safeDecodeURIComponent(m[1]) : null;
@@ -146,8 +155,14 @@ export function forgetTypePrefs(type: string) {
 }
 function prefsFor(type: string | null): Promise<Record<string, unknown>> {
   if (!type) return Promise.resolve({});
-  if (!prefCache.has(type)) prefCache.set(type, api.typePrefs(type).catch(() => ({})));
-  return prefCache.get(type)!;
+  const kept = prefCache.get(type);
+  if (kept) return keepPrefs(type, kept);
+  // A failed read is not remembered: the next card asks again.
+  const read: Promise<Record<string, unknown>> = api.typePrefs(type).catch(() => {
+    if (prefCache.get(type) === read) prefCache.delete(type);
+    return {};
+  });
+  return keepPrefs(type, read);
 }
 
 // Local (serverless) frame HTML cache, keyed by versioned `/frame/<type>?v=<updated>` URL.
@@ -565,7 +580,7 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
             if (prefCache.get(type) === next) prefCache.delete(type);
             return prefsFor(type);
           });
-          prefCache.set(type, next);
+          keepPrefs(type, next);
           saved.catch((e) => p.onError?.(t("study.frame.savePrefError", { error: String(e?.message ?? e) })));
           break;
         }

@@ -48,6 +48,8 @@ export interface OnboardingTourProps {
   search: string;
   sidebarMode: "open" | "rail" | "none";
   onEnsureSidebar(): void;
+  /** Asked for before this was loaded: start right away. */
+  initialOpen?: boolean;
 }
 
 export const OnboardingTour = memo(function OnboardingTour({
@@ -58,6 +60,7 @@ export const OnboardingTour = memo(function OnboardingTour({
   search,
   sidebarMode,
   onEnsureSidebar,
+  initialOpen = false,
 }: OnboardingTourProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -99,6 +102,13 @@ export const OnboardingTour = memo(function OnboardingTour({
     setStepIndex(0);
     setOpen(true);
   }, [sidebarMode, onEnsureSidebar]);
+
+  const startNowRef = useRef(initialOpen);
+  useEffect(() => {
+    if (!startNowRef.current || phone) return;
+    startNowRef.current = false;
+    startTour();
+  }, [phone, startTour]);
 
   // Listen for explicit "Quick tour" manual replay events.
   useEffect(() => {

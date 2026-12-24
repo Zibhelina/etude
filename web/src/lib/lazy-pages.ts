@@ -1,9 +1,14 @@
-// Route chunks and hover/focus preloaders share the same import. Home and Library stay eager.
-import { createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
+// Route chunks and hover/focus preloaders share the same import. Home stays eager.
+import { createElement, useCallback, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 
+import { LazyBoundary, LazyFailure, reportMountError, type LazyMountKind } from "@/components/lazy-boundary";
 import { isPhone } from "./device";
+import { FEEDBACK_EVENT } from "./feedback-event";
 import { recoverStalePage } from "./live-reload";
 import { t } from "./i18n";
+import { NOTE_GRAPH_EVENT } from "./note-graph-event";
+import { ONBOARDING_TOUR_OPEN_EVENT } from "./onboarding-tour";
+import { appPath } from "./router";
 
 type MemoLoader<T> = (() => Promise<T>) & { value?: T };
 
@@ -24,43 +29,76 @@ function memoLoad<T>(loader: () => Promise<T>): MemoLoader<T> {
   return load;
 }
 
+type MountOptions = {
+  /** What a failure looks like: a page or panel offers a retry in place, an optional host stays out of the way. */
+  kind?: LazyMountKind;
+  /** The window event that opens an optional host; it also starts the next attempt after a failure. */
+  retryOn?: string;
+};
+
+const RETRY_STEPS_MS = [2_000, 8_000, 30_000, 60_000];
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function lazyNamed<T extends ComponentType<any>, K extends string, M extends Record<K, T>>(
   load: MemoLoader<M>,
   key: K,
+  { kind = "page", retryOn }: MountOptions = {},
 ) {
   // The surrounding boundaries use a null fallback. Suspending on the import
   // can hold a ready screen behind React's fallback retry throttle (~300ms),
   // twice for a restored dock. Commit a normal update when the chunk arrives.
-  return function RouteChunk(props: ComponentProps<M[K]>) {
+  function RouteChunk(props: ComponentProps<M[K]>) {
     const [module, setModule] = useState<M | undefined>(() => load.value);
-    const [failure, setFailure] = useState<{ error: unknown; updating: boolean }>();
+    const [failure, setFailure] = useState<{ updating: boolean }>();
+    const [attempt, setAttempt] = useState(0);
+    const retry = useCallback(() => {
+      setFailure(undefined);
+      setAttempt((n) => n + 1);
+    }, []);
     useEffect(() => {
       if (module) return;
       let active = true;
       void load().then((value) => {
-        if (active) setModule(value);
+        if (active) setModule(() => value);
       }, async (error) => {
         if (!active) return;
         const updating = await recoverStalePage(error);
-        if (active) setFailure({ error, updating });
+        if (!active) return;
+        if (!updating) reportMountError(error);
+        setFailure({ updating });
       });
       return () => { active = false; };
-    }, [module]);
-    if (failure?.updating) return createElement("div", { role: "status", className: "p-4 text-sm" }, t("shell.update.notBackYetDesc"));
-    if (failure) throw failure.error;
-    return module ? createElement(module[key], props) : null;
+    }, [module, attempt]);
+    useEffect(() => {
+      if (!failure || failure.updating || retryOn) return;
+      window.addEventListener("online", retry);
+      const timer = kind === "optional" ? setTimeout(retry, RETRY_STEPS_MS[Math.min(attempt, RETRY_STEPS_MS.length - 1)]) : undefined;
+      return () => {
+        window.removeEventListener("online", retry);
+        clearTimeout(timer);
+      };
+    }, [failure, attempt, retry]);
+    if (module) return createElement(module[key], props);
+    if (!failure) return null;
+    if (failure.updating) return kind === "optional" ? null : createElement("div", { role: "status", className: "p-4 text-sm" }, t("shell.update.notBackYetDesc"));
+    return createElement(LazyFailure, { kind, retryOn, onRetry: retry });
+  }
+  return function LazyMount(props: ComponentProps<M[K]>) {
+    return createElement(LazyBoundary, { kind, retryOn, mount: props, children: createElement(RouteChunk, props) });
   };
 }
 
+const OPTIONAL: MountOptions = { kind: "optional" };
+
 const loadHomeShelf = memoLoad(() => import("@/components/home-shelf"));
-export const LazyHomeShelf = lazyNamed(loadHomeShelf, "HomeShelf");
+export const LazyHomeShelf = lazyNamed(loadHomeShelf, "HomeShelf", OPTIONAL);
 const loadDesktopNotes = memoLoad(() => import("@/components/desktop-notes"));
-export const LazyDesktopNotes = lazyNamed(loadDesktopNotes, "DesktopNotes");
-export const LazyDesktopActivity = lazyNamed(loadDesktopNotes, "DesktopActivity");
+export const LazyDesktopNotes = lazyNamed(loadDesktopNotes, "DesktopNotes", OPTIONAL);
+export const LazyDesktopActivity = lazyNamed(loadDesktopNotes, "DesktopActivity", OPTIONAL);
 
-export const LazyLectureButton = lazyNamed(memoLoad(() => import("@/components/lecture")), "LectureButton");
+export const LazyLectureButton = lazyNamed(memoLoad(() => import("@/components/lecture")), "LectureButton", OPTIONAL);
 
+const loadDecksPage = memoLoad(() => import("@/pages/decks"));
 const loadNotesPage = memoLoad(() => import("@/pages/notes"));
 const loadEtudexPage = memoLoad(() => import("@/pages/etudex"));
 const loadAgentGraphPage = memoLoad(() => import("@/pages/agent-graph"));
@@ -83,6 +121,7 @@ const loadPhoneAsk = memoLoad(() => import("@/components/phone-ask"));
 const loadAgentPanel = memoLoad(() => import("@/components/agent-panel"));
 const loadMinimiChat = memoLoad(() => import("@/components/minimi-chat"));
 
+export const LazyDecksPage = lazyNamed(loadDecksPage, "DecksPage");
 export const LazyNotesPage = lazyNamed(loadNotesPage, "NotesPage");
 export const LazyEtudexPage = lazyNamed(loadEtudexPage, "EtudexPage");
 export const LazyAgentGraphPage = lazyNamed(loadAgentGraphPage, "AgentGraphPage");
@@ -100,19 +139,36 @@ export const LazyCoursePage = lazyNamed(loadCoursePage, "CoursePage");
 export const LazyEmbedStudy = lazyNamed(loadEmbedStudy, "EmbedStudy");
 export const LazyMorePage = lazyNamed(loadMorePage, "MorePage");
 export const LazyPluginScreenPage = lazyNamed(loadPluginScreenPage, "PluginScreenPage");
-export const LazyNoteGraphHost = lazyNamed(loadNoteGraph, "NoteGraphHost");
+export const LazyNoteGraphHost = lazyNamed(loadNoteGraph, "NoteGraphHost", { kind: "optional", retryOn: NOTE_GRAPH_EVENT });
 export const LazyPhoneAskPage = lazyNamed(loadPhoneAsk, "PhoneAskPage");
-export const LazyAgentPanel = lazyNamed(loadAgentPanel, "AgentPanel");
-export const LazyDockHost = lazyNamed(loadAgentPanel, "DockHost");
-export const LazyMinimiChat = lazyNamed(loadMinimiChat, "MinimiChat");
+export const LazyAgentPanel = lazyNamed(loadAgentPanel, "AgentPanel", { kind: "panel" });
+export const LazyDockHost = lazyNamed(loadAgentPanel, "DockHost", OPTIONAL);
+export const LazyMinimiChat = lazyNamed(loadMinimiChat, "MinimiChat", OPTIONAL);
+
+// Parts of the shell that wait for a click, a shortcut or an event.
+export const loadAppContextMenu = memoLoad(() => import("@/components/app-context-menu"));
+export const loadFinderPanel = memoLoad(() => import("@/components/deck-finder-panel"));
+const loadSidebarChats = memoLoad(() => import("@/components/chat-sidebar"));
+const loadGoldenTicket = memoLoad(() => import("@/components/golden-ticket"));
+export const LazyAppContextMenu = lazyNamed(loadAppContextMenu, "AppContextMenu", OPTIONAL);
+export const LazyFinderPanel = lazyNamed(loadFinderPanel, "FinderPanel", OPTIONAL);
+export const LazySidebarChatsPanel = lazyNamed(loadSidebarChats, "SidebarChatsPanel", OPTIONAL);
+export const LazyGoldenTicket = lazyNamed(loadGoldenTicket, "GoldenTicket", OPTIONAL);
+export const LazyTour = lazyNamed(memoLoad(() => import("@/components/onboarding-tour")), "OnboardingTour", { kind: "optional", retryOn: ONBOARDING_TOUR_OPEN_EVENT });
+export const LazyFeedbackDialog = lazyNamed(memoLoad(() => import("@/components/feedback-form")), "FeedbackDialog", { kind: "optional", retryOn: FEEDBACK_EVENT });
+export const LazyAiConsentAtLaunch = lazyNamed(memoLoad(() => import("@/components/ai-consent")), "AiConsentAtLaunch", OPTIONAL);
+export const LazyWinterGreetingHost = lazyNamed(memoLoad(() => import("@/components/winter-greeting")), "WinterGreetingHost", OPTIONAL);
 
 // Phone shell: kept out of the desktop/web boot graph, but warmed on phones before the first
 // render so Home, Decks, and the drawer commit as soon as the collection is ready.
 const loadPhoneHome = memoLoad(() => import("@/components/phone-home"));
 const loadPhoneDrawer = memoLoad(() => import("@/components/phone-drawer"));
 const loadPhoneDecks = memoLoad(() => import("@/components/phone-decks"));
+const loadPhoneSheets = memoLoad(() => import("@/components/phone-decks-sheets"));
+export const LazyPhoneSheet = lazyNamed(loadPhoneSheets, "PhoneSheet", OPTIONAL);
+export const LazyPhoneOptionList = lazyNamed(loadPhoneSheets, "PhoneOptionList", OPTIONAL);
 export const LazyPhoneHome = lazyNamed(loadPhoneHome, "PhoneHome");
-export const LazyPhoneDrawerHost = lazyNamed(loadPhoneDrawer, "PhoneDrawerHost");
+export const LazyPhoneDrawerHost = lazyNamed(loadPhoneDrawer, "PhoneDrawerHost", OPTIONAL);
 export const LazyPhoneDecks = lazyNamed(loadPhoneDecks, "PhoneDecks");
 
 function warm(load: () => Promise<unknown>): void {
@@ -123,6 +179,33 @@ if (isPhone()) {
   warm(loadPhoneHome);
   warm(loadPhoneDrawer);
   warm(loadPhoneDecks);
+  warm(loadPhoneSheets);
+  warm(loadDecksPage);
+} else if (typeof location !== "undefined") {
+  // Opened straight on one of these: its code starts loading with the app's, not after the first render.
+  const launch = appPath();
+  if (launch === "/" || launch === "/decks" || launch === "/archive") warm(loadDecksPage);
+  if (launch === "/agents" || launch === "/etudex") warm(loadSidebarChats);
+}
+
+/** Shell pieces nearly everyone opens, fetched once the first screen has settled. */
+export function warmShellWhenIdle(): () => void {
+  const run = () => {
+    warm(loadAppContextMenu);
+    warm(loadFinderPanel);
+    warm(loadSidebarChats);
+    warm(loadDecksPage);
+  };
+  if (typeof requestIdleCallback === "function") {
+    const id = requestIdleCallback(run, { timeout: 3_000 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(run, 1_000);
+  return () => clearTimeout(id);
+}
+
+export function preloadGoldenTicket(): void {
+  warm(loadGoldenTicket);
 }
 
 export function preloadAgentPanel(): void {
@@ -144,6 +227,10 @@ export function preloadRoute(path: string): void {
     warm(loadPhoneAsk);
     return;
   }
+  if (clean === "/" || clean === "/decks") {
+    warm(loadDecksPage);
+    return;
+  }
   if (clean === "/notes") {
     warm(loadNotesPage);
     return;
@@ -155,6 +242,7 @@ export function preloadRoute(path: string): void {
   if (clean === "/agents" || clean === "/etudex") {
     warm(loadEtudexPage);
     warm(loadAgentPanel);
+    warm(loadSidebarChats);
     return;
   }
   if (clean === "/agenda" || clean === "/calendar") {

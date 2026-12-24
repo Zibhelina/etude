@@ -3,7 +3,7 @@ import societyTicketFoil from "@/assets/society-ticket-foil.webp";
 import { useI18n } from "@/lib/i18n";
 import "./golden-ticket.css";
 
-export const DISCORD_INVITE = "https://discord.gg/zJzT8MQVc";
+export { DISCORD_INVITE } from "@/lib/community";
 const SEEN_KEY = "etude.goldenTicket.seen";
 
 export function hasSeenGoldenTicket(): boolean {

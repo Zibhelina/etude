@@ -9,8 +9,11 @@ import "./deck-entry.css";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Mark } from "@/components/phone-shell";
+import { Mark } from "@/components/phone-mark";
 import { api, type DeckNode, type InstalledCourseInfo, type LibraryStats, type Stats } from "@/lib/api";
+import { DATA_EVENT } from "@/lib/agent";
+import { EtudeImg } from "@/lib/local-url";
+import { useScreenRefresh } from "@/lib/screen-refresh";
 import { SYNC_RECEIVED_EVENT } from "@/lib/sync";
 import { haptic } from "@/lib/haptics";
 import { pickImportFiles } from "@/components/anki-import-button";
@@ -57,22 +60,47 @@ export function useLibrary({ inlineError = false }: { inlineError?: boolean } = 
     return p;
   }, [inlineError]);
 
+  // Every mutation (including moves and imports) needs a read started after it finished. Callers that arrive
+  // while one is running share the next.
+  const queuedRef = useRef<Promise<unknown> | null>(null);
+  const reload = useCallback(() => {
+    if (!inflightRef.current) return fetchLibrary();
+    queuedRef.current ??= inflightRef.current.then(() => {
+      queuedRef.current = null;
+      return fetchLibrary();
+    });
+    return queuedRef.current;
+  }, [fetchLibrary]);
+
+  // A sync or an assistant change arrives as an event and as a new screen revision together: read once for both.
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const refresh = useCallback(() => {
+    refreshTimer.current ??= setTimeout(() => {
+      refreshTimer.current = undefined;
+      void reload();
+    }, 0);
+  }, [reload]);
+  useEffect(() => () => {
+    clearTimeout(refreshTimer.current);
+    refreshTimer.current = undefined;
+  }, []);
+  useScreenRefresh(refresh);
+
   useEffect(() => {
     void fetchLibrary();
     const onFocus = () => {
       if (Date.now() - lastFetchedAtRef.current < 5_000) return;
       void fetchLibrary();
     };
-    const onSync = () => void fetchLibrary();
     window.addEventListener("focus", onFocus);
-    window.addEventListener(SYNC_RECEIVED_EVENT, onSync);
+    window.addEventListener(SYNC_RECEIVED_EVENT, refresh);
+    window.addEventListener(DATA_EVENT, refresh);
     return () => {
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener(SYNC_RECEIVED_EVENT, onSync);
+      window.removeEventListener(SYNC_RECEIVED_EVENT, refresh);
+      window.removeEventListener(DATA_EVENT, refresh);
     };
-  }, [fetchLibrary]);
-  // Every mutation (including moves and imports) needs a read started after it finished.
-  const reload = useCallback(() => inflightRef.current ? inflightRef.current.then(fetchLibrary) : fetchLibrary(), [fetchLibrary]);
+  }, [fetchLibrary, refresh]);
   return { decks, courses, stats, error, reload, afterSave: reload };
 }
 
@@ -143,9 +171,6 @@ export function DeckTally({ d, tracks, labels }: { d: DeckNode; tracks?: string;
   );
 }
 
-// Uploaded covers go through the media bridge (the web edition has no server); bundled art doesn't need it.
-const MediaImg = lazy(() => import("@/lib/local-url").then((m) => ({ default: m.EtudeImg })));
-
 /** A deck's cover image: its own skin, or the editorial artwork its name always maps to. */
 export function DeckArt({ skin, name }: { skin?: string | null; name: string }) {
   const [failed, setFailed] = useState<string>();
@@ -153,7 +178,8 @@ export function DeckArt({ skin, name }: { skin?: string | null; name: string }) 
   const src = own && own !== failed ? own : skinUrl(defaultEditorialSkin(name));
   if (!src) return null;
   const props = { src, alt: "", draggable: false, onError: () => setFailed(src) };
-  return src.startsWith("/media/") ? <Suspense fallback={null}><MediaImg {...props} /></Suspense> : <img loading="lazy" decoding="async" {...props} />;
+  // Uploaded covers go through the media bridge (the web edition has no server); bundled art doesn't need it.
+  return src.startsWith("/media/") ? <EtudeImg {...props} /> : <img loading="lazy" decoding="async" {...props} />;
 }
 
 const LazyNewItemDialog = lazy(() => import("@/components/item-editor").then((m) => ({ default: m.NewItemDialog })));

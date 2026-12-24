@@ -3,10 +3,12 @@ import { createContext, useContext, useEffect, useRef } from "react";
 /** Bumped by App when sync or the assistant changes the collection. */
 export const ScreenDataKey = createContext(0);
 
-// Screens with their own refresh logic must keep the same editor across updates.
+// These screens refresh their own data (useScreenRefresh or their own listeners). Remounting them would throw
+// away an open form, a half-typed answer, a selection or the scroll position.
+const KEPT = new Set(["/settings", "/start", "/deck", "/browse", "/", "/decks", "/calendar", "/agenda", "/study"]);
+
 export function screenKey(screen: string, revision: number) {
-  if (screen === "/settings" || screen === "/start" || screen === "/deck" || screen === "/browse") return screen;
-  return `${screen}:${revision}`;
+  return KEPT.has(screen) ? screen : `${screen}:${revision}`;
 }
 
 export function useScreenRefresh(refresh: () => void) {

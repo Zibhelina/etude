@@ -1,6 +1,6 @@
 // Moving decks around the tree: a picker dialog (works on phones, no dragging needed) and the
 // shared move call that offers an Undo.
-import { PhoneOptionList, PhoneSheet } from "@/components/phone-decks-sheets";
+import { LazyPhoneOptionList as PhoneOptionList, LazyPhoneSheet as PhoneSheet } from "@/lib/lazy-pages";
 import { usePhone } from "@/lib/phone";
 import { useEffect, useState } from "react";
 import { ArrowUpToLine, Check, FolderInput, Layers } from "lucide-react";

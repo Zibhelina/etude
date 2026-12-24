@@ -10,6 +10,7 @@ import { AgentAvatar } from "@/components/agent-avatar";
 import { observeBackgroundChats } from "@/lib/notifications";
 import { threads } from "@/lib/workbench-status";
 import { agentApi, agentKeptSession, DATA_EVENT, type Conversation } from "@/lib/agent";
+import { coalesceLoad } from "@/lib/coalesce-load";
 import { announceChat, CHAT_CHANGED_EVENT, dock, etudexSide, frontDockedChat, requestChat, useDock } from "@/lib/agent-dock";
 import { openScreen } from "@/lib/screen-tabs";
 import { appPath, navigate } from "@/lib/router";
@@ -799,23 +800,12 @@ export function SidebarChatsPanel({
   useEffect(() => {
     if (!isShown) return;
     let alive = true;
-    let busy = false;
-    const load = () => {
-      if (busy) return;
-      busy = true;
-      void agentApi
-        .list()
-        .then((r) => {
-          if (!alive) return;
-          observeBackgroundChats(r);
-          setConvs((prev) => (sameConvs(prev, r.conversations) ? prev : r.conversations));
-          setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
-        })
-        .catch(() => {})
-        .finally(() => {
-          busy = false;
-        });
-    };
+    const load = coalesceLoad(() => agentApi.list().then((r) => {
+      if (!alive) return;
+      observeBackgroundChats(r);
+      setConvs((prev) => (sameConvs(prev, r.conversations) ? prev : r.conversations));
+      setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
+    }));
     const poll = () => {
       if (document.visibilityState === "visible") void load();
     };
@@ -826,6 +816,7 @@ export function SidebarChatsPanel({
     document.addEventListener("visibilitychange", poll);
     return () => {
       alive = false;
+      load.stop();
       window.clearInterval(timer);
       window.removeEventListener(CHAT_CHANGED_EVENT, load);
       window.removeEventListener(DATA_EVENT, load);
@@ -953,23 +944,12 @@ export function NotesChats({ active, onOpen, onNewWith, onOpenNew, noPeople = fa
   const [running, setRunning] = useState<string[]>([]);
   useEffect(() => {
     let on = true;
-    let busy = false;
-    const load = () => {
-      if (busy) return;
-      busy = true;
-      void agentApi
-        .list()
-        .then((r) => {
-          if (!on) return;
-          observeBackgroundChats(r);
-          setConvs((prev) => (sameConvs(prev, r.conversations) ? prev : r.conversations));
-          setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
-        })
-        .catch(() => {})
-        .finally(() => {
-          busy = false;
-        });
-    };
+    const load = coalesceLoad(() => agentApi.list().then((r) => {
+      if (!on) return;
+      observeBackgroundChats(r);
+      setConvs((prev) => (sameConvs(prev, r.conversations) ? prev : r.conversations));
+      setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
+    }));
     const poll = () => {
       if (document.visibilityState === "visible") void load();
     };
@@ -980,6 +960,7 @@ export function NotesChats({ active, onOpen, onNewWith, onOpenNew, noPeople = fa
     document.addEventListener("visibilitychange", poll);
     return () => {
       on = false;
+      load.stop();
       window.clearInterval(timer);
       window.removeEventListener(CHAT_CHANGED_EVENT, load);
       window.removeEventListener(DATA_EVENT, load);

@@ -11,7 +11,10 @@ import { haptic } from "@/lib/haptics";
 import { clearOpenedFromMore, getPhoneReturnTarget, openPhoneAskPopup, openPhoneDrawer, setPhoneNavDir } from "@/lib/phone-nav";
 import { Logo } from "./logo";
 import { PhoneMenuIcon } from "@/components/phone-icons";
+import { Mark } from "@/components/phone-mark";
 import "./phone-navigation.css";
+
+export { Mark };
 
 /** Floating 44 px circular liquid-glass button used across mobile headers. */
 export function PhoneGlassButton({
@@ -548,20 +551,5 @@ export function Tally({ n, l, r, className, size = "sm" }: { n: number; l: numbe
           </span>
         ))}
     </span>
-  );
-}
-
-export function Mark({ kind, className }: { kind: "new" | "learn" | "due"; className?: string }) {
-  return (
-    <svg viewBox="0 0 10 10" className={cn("size-2 shrink-0", className)} aria-hidden>
-      {kind === "new" && <circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.8" />}
-      {kind === "learn" && (
-        <>
-          <circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M5 1.4 A3.6 3.6 0 0 1 5 8.6 Z" fill="currentColor" />
-        </>
-      )}
-      {kind === "due" && <circle cx="5" cy="5" r="4.4" fill="currentColor" />}
-    </svg>
   );
 }

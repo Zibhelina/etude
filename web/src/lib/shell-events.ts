@@ -1,13 +1,9 @@
-// Lightweight event names and dispatchers shared between the shell and lazy-loaded dialogs/hosts,
-// kept separate so importing an event helper never pulls the full dialog chunk into main.js.
-export const ONBOARDING_EVENT = "etude:onboarding";
+// The deck finder's event and shortcut label, on their own so a button that opens it doesn't load it.
 
-export const NOTE_GRAPH_EVENT = "etude:note-graph";
-export const openNoteGraph = () => window.dispatchEvent(new Event(NOTE_GRAPH_EVENT));
-
+/** Other parts of the app (a search button, a menu) can open it with this event. */
 export const DECK_FINDER_EVENT = "etude:deck-finder";
-export const openDeckFinder = (q?: string) =>
-  window.dispatchEvent(new CustomEvent(DECK_FINDER_EVENT, { detail: typeof q === "string" ? q : undefined }));
+/** `q` starts the box with that text (">" opens straight into the commands). */
+export const openDeckFinder = (q?: string) => window.dispatchEvent(new CustomEvent(DECK_FINDER_EVENT, { detail: typeof q === "string" ? q : undefined }));
 
 const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 export const FINDER_KEY = mac ? "⌘K" : "Ctrl+K";

@@ -38,10 +38,6 @@
   --cal-gutter-w: 54px;
 }
 
-.cal-tabular {
-  font-variant-numeric: tabular-nums;
-}
-
 .cal-shell :where(button, [role="button"]):focus-visible,
 .cal-dialog button:focus-visible,
 .cal-popover-card button:focus-visible,
@@ -94,8 +90,7 @@
   display: none;
 }
 
-.cal-nav-btn,
-.cal-icon-btn {
+.cal-nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -131,14 +126,9 @@
   color: var(--foreground);
 }
 
-.cal-nav-btn:hover,
-.cal-icon-btn:hover {
+.cal-nav-btn:hover {
   background: var(--cal-hover);
   color: var(--foreground);
-}
-
-.cal-icon-btn[data-active="true"] {
-  color: var(--cal-ink);
 }
 
 .cal-heading {
@@ -440,77 +430,7 @@
   color: var(--foreground);
 }
 
-/* ---------------------------------------------------------------- Mini-month */
-
-.cal-mini {
-  min-width: 0;
-  user-select: none;
-}
-
-.cal-mini-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 2px 6px 6px;
-}
-
-.cal-mini-title {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: var(--foreground);
-  padding: 3px 7px;
-  border-radius: 8px;
-  cursor: pointer;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-}
-
-.cal-mini-title:hover {
-  background: var(--cal-hover);
-}
-
-.cal-mini-title[data-current="true"] {
-  color: var(--cal-ink);
-}
-
-.cal-mini-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  row-gap: 1px;
-}
-
-.cal-mini-dow {
-  font-size: 10.5px;
-  font-weight: 500;
-  text-align: center;
-  color: var(--muted-foreground);
-  padding-bottom: 4px;
-}
-
-.cal-mini-day {
-  position: relative;
-  min-width: 0;
-  height: 27px;
-  padding: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--foreground);
-  font-size: 12px;
-  font-weight: 450;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 100ms ease;
-}
-
-.cal-mini-day:hover {
-  background: var(--cal-hover);
-}
+/* ---------------------------------------------------------------- Mini-month (its base is mini-month.css) */
 
 :is(.cal-shell, .cal-phone-sheet) .cal-mini-head {
   padding: 0 0 8px 2px;
@@ -521,10 +441,6 @@
   height: var(--mini-day, 28px);
   background: transparent;
   border-radius: 999px;
-}
-
-.cal-mini-day[data-outside="true"] {
-  color: color-mix(in oklab, var(--muted-foreground) 54%, transparent);
 }
 
 .cal-mini-day[data-in-week="true"] {
@@ -572,7 +488,6 @@
   color: var(--primary-foreground);
 }
 
-.cal-mini-dot,
 .cal-year-heat {
   position: absolute;
   bottom: 2px;
@@ -589,7 +504,6 @@
   gap: 2px;
 }
 
-.cal-mini-dot,
 .cal-year-heat-dot {
   width: 3.5px;
   height: 3.5px;
@@ -597,7 +511,7 @@
   background: var(--primary);
 }
 
-.cal-mini-day[data-today="true"] :is(.cal-mini-dot, .cal-year-heat-dot) {
+.cal-mini-day[data-today="true"] .cal-year-heat-dot {
   background: var(--primary-foreground);
 }
 
@@ -1595,7 +1509,7 @@ html:not(.dark) :is(.cal-agenda-date, .cal-agenda-head .cal-tabular, .cal-day-do
   color: color-mix(in oklab, var(--foreground) 16%, var(--muted-foreground));
 }
 
-html:not(.dark) :is(.cal-mini-day[data-outside="true"], .cal-month-compact-cell[data-outside="true"]) {
+html:not(.dark) .cal-month-compact-cell[data-outside="true"] {
   color: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
 }
 

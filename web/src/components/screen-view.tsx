@@ -7,7 +7,6 @@ import { LocationContext } from "@/lib/router";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { screenOf } from "@/lib/screen-tabs";
 import { StartPage } from "@/pages/start";
-import { DecksPage } from "@/pages/decks";
 import { parsePluginScreenRoute } from "@/lib/plugin-screen-route";
 import {
   LazyAgendaPage,
@@ -15,6 +14,7 @@ import {
   LazyCoursePage,
   LazyDeckHomePage,
   LazyDeckPage,
+  LazyDecksPage as DecksPage,
   LazyMarketPage,
   LazyMorePage,
   LazyPluginScreenPage,

@@ -1,14 +1,15 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, CircleHelp, ExternalLink, Loader2, MessagesSquare, Play, SlidersHorizontal, Terminal, Upload } from "lucide-react";
-import { DISCORD_INVITE, GoldenTicket } from "@/components/golden-ticket";
 import { NotesIcon, screenIcon } from "@/components/nav-icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { openOutside } from "@/lib/account";
 import { announceDataChange } from "@/lib/agent-events";
 import { api } from "@/lib/api";
+import { DISCORD_INVITE } from "@/lib/community";
 import { isPhone } from "@/lib/device";
 import { useI18n } from "@/lib/i18n";
+import { LazyGoldenTicket as GoldenTicket, preloadGoldenTicket } from "@/lib/lazy-pages";
 import { canShowPurchases } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { moreRoutes } from "@/lib/shell-navigation";
@@ -80,6 +81,9 @@ function HelpDialog({ close, restore }: { close(): void; restore(): void }) {
     }
   };
   const showTicket = canShowPurchases();
+  useEffect(() => {
+    if (showTicket) preloadGoldenTicket();
+  }, [showTicket]);
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) close(); }}>
       <DialogContent

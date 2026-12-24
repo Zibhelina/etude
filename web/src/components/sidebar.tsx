@@ -15,18 +15,20 @@ import { useSyncProblem } from "@/lib/use-sync-problem";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarUpdate } from "@/components/update-bar";
-import { SidebarChatsPanel } from "@/components/chat-sidebar";
+import { SidebarDragGhost, type DragGhostHandle } from "@/components/sidebar-drag-ghost";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { AgendaIcon, AgentsIcon, HomeIcon, LibraryIcon, NotesIcon, MarketIcon, OruNavIcon, SettingsIcon } from "@/components/nav-icons";
 import { refreshSidebarDueBadge, useSidebarDueBadge } from "@/lib/home";
 import { openScreen, type ScreenOpen } from "@/lib/screen-tabs";
 import { ACCOUNT_EVENT, account } from "@/lib/account";
+import { rowBelow, rowMiddles, type RowMiddles } from "@/lib/drag-rows";
 import { onWindowWake } from "@/lib/focus-wake";
-import { STATUS_EVENT, syncStatus } from "@/lib/sync";
+import { cssZoom } from "@/lib/pane-zoom";
+import { useSyncStatus } from "@/lib/sync-status-store";
 import { useMyName } from "@/lib/avatar";
 import { MyAvatar } from "@/components/avatar";
 import { openNoteGraph } from "@/lib/note-graph-event";
-import { preloadNoteGraph, preloadRoute } from "@/lib/lazy-pages";
+import { LazySidebarChatsPanel, preloadNoteGraph, preloadRoute } from "@/lib/lazy-pages";
 import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -112,8 +114,7 @@ const TOUR_ID_BY_ROUTE: Readonly<Record<SidebarRoute, string>> = {
 interface SidebarDragState {
   sourceKey: string;
   beforeKey: string | null;
-  pointerY: number;
-  offsetY: number;
+  ghostTop: number;
   ghostLeft: number;
   ghostWidth: number;
   ghostLabel: string;
@@ -264,6 +265,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
   const suppressClickUntilRef = useRef(0);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const [dragState, setDragState] = useState<SidebarDragState | null>(null);
+  const ghostRef = useRef<DragGhostHandle>(null);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
 
@@ -364,9 +366,6 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
     anchorRef.current = null;
     setPeek(null);
   }, [clearTimers]);
-
-  const maybeRestoreAfterDock = useCallback(() => {}, []);
-  const maybeFoldForNarrowDock = useCallback(() => {}, []);
 
   const closeDock = useCallback(() => {
     clearTimers();
@@ -491,9 +490,19 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
   useEffect(() => {
     if (!peek) return;
     let lastPtr: { x: number; y: number } | null = null;
+    // The overlay query walks the whole page, and a fast mouse sends several moves a frame: ask once per frame.
+    let overlayFrame = 0;
+    let overlayOpen = false;
+    const overlayNow = () => {
+      if (!overlayFrame) {
+        overlayOpen = hasOpenOverlay();
+        overlayFrame = requestAnimationFrame(() => { overlayFrame = 0; });
+      }
+      return overlayOpen;
+    };
 
     const onMove = (e: PointerEvent) => {
-      if (isDrawerDraggingRef.current || hasOpenOverlay() || isInOverlay(e.target as Node | null)) {
+      if (isDrawerDraggingRef.current || overlayNow() || isInOverlay(e.target as Node | null)) {
         cancelPeekClose();
         return;
       }
@@ -568,6 +577,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
     document.addEventListener("pointermove", onMove, true);
     document.addEventListener("mouseleave", onDocLeave);
     return () => {
+      cancelAnimationFrame(overlayFrame);
       document.removeEventListener("pointermove", onMove, true);
       document.removeEventListener("mouseleave", onDocLeave);
     };
@@ -625,13 +635,8 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
 
   // A remote pages command and a pin click both change the same dock.
   useLayoutEffect(() => {
-    if (visibleDocked) {
-      closePeek();
-      maybeFoldForNarrowDock();
-    } else if (!(roomDrawer && roomDockRef.current[roomDrawer])) {
-      maybeRestoreAfterDock();
-    }
-  }, [visibleDocked, roomDrawer, closePeek, maybeFoldForNarrowDock, maybeRestoreAfterDock]);
+    if (visibleDocked) closePeek();
+  }, [visibleDocked, closePeek]);
   useEffect(() => () => setDockedDrawer(null), []);
   const updateShellOffset = useCallback((sbW: number, drawW: number) => {
     const root = sidebarRef.current?.closest<HTMLElement>("[data-shell-root]");
@@ -730,7 +735,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
     return (
       <div className="sb-drawer-stage">
         <div className="sb-drawer-pane" data-pane="agents" data-active="true">
-          <SidebarChatsPanel
+          <LazySidebarChatsPanel
             visible
             onClose={isDocked ? closeDock : closePeek}
             onHeaderAction={isDocked ? closeDock : () => dockDrawer("agents")}
@@ -770,18 +775,28 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       let pendingY = startY;
       let hasPendingMove = false;
 
+      // Row positions are read once per drag. Scrolling the list only shifts them; a change to the list or the
+      // window measures again.
+      let rows: RowMiddles | null = null;
+      let measuredFor: readonly SidebarLayoutEntry[] | null = null;
+      const remeasure = () => { rows = null; };
+      const scrolled = () => {
+        const nav = navRef.current;
+        return nav ? nav.scrollTop * cssZoom(nav) : 0;
+      };
+
       const computeBeforeKey = (clientY: number): string | null => {
         const list = visibleEntriesRef.current;
-        for (const item of list) {
-          const k = sidebarEntryKey(item);
-          const el = rowRefs.current.get(k);
-          if (!el) continue;
-          const r = el.getBoundingClientRect();
-          if (clientY < r.top + r.height / 2) {
-            return k;
-          }
+        const scroll = scrolled();
+        if (!rows || measuredFor !== list) {
+          measuredFor = list;
+          rows = rowMiddles(list.flatMap((item) => {
+            const key = sidebarEntryKey(item);
+            const el = rowRefs.current.get(key);
+            return el ? [{ key, rect: el.getBoundingClientRect() }] : [];
+          }), scroll);
         }
-        return null;
+        return rowBelow(rows, clientY, scroll);
       };
 
       const applyDragY = (clientY: number) => {
@@ -791,14 +806,15 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
           else if (clientY > navRect.bottom - 28) nav.scrollTop += 8;
         }
         latestBeforeKey = computeBeforeKey(clientY);
+        const ghostTop = clientY - offsetY;
+        ghostRef.current?.move(ghostTop);
         setDragState((prev) =>
-          prev && prev.beforeKey === latestBeforeKey && prev.pointerY === clientY
+          prev && prev.beforeKey === latestBeforeKey
             ? prev
             : {
                 sourceKey,
                 beforeKey: latestBeforeKey,
-                pointerY: clientY,
-                offsetY,
+                ghostTop,
                 ghostLeft: startRect.left,
                 ghostWidth: startRect.width,
                 ghostLabel,
@@ -820,6 +836,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
         window.removeEventListener("pointerup", onUp, true);
         window.removeEventListener("pointercancel", onCancel, true);
         window.removeEventListener("blur", onCancel);
+        window.removeEventListener("resize", remeasure);
         window.removeEventListener("keydown", onKey, true);
         if (active) {
           document.body.style.cursor = "";
@@ -880,6 +897,7 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
       window.addEventListener("pointerup", onUp, true);
       window.addEventListener("pointercancel", onCancel, true);
       window.addEventListener("blur", onCancel);
+      window.addEventListener("resize", remeasure);
       window.addEventListener("keydown", onKey, true);
       dragCleanupRef.current = () => finish(false);
     },
@@ -1167,23 +1185,8 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
     </ContextMenu>
 
     {/* Floating drag preview pill */}
-    {dragState &&
-      createPortal(
-        <div
-          aria-hidden
-          style={{
-            left: dragState.ghostLeft,
-            top: 0,
-            width: dragState.ghostWidth,
-            transform: `translate3d(0, ${Math.round(dragState.pointerY - dragState.offsetY)}px, 0)`,
-          }}
-          className={cn(
-            "pointer-events-none fixed z-[90] flex items-center rounded-[8px] bg-sidebar-accent/95 text-foreground shadow-lg ring-1 ring-border/75 backdrop-blur-sm",
-            dragState.ghostKind === "route" && "size-9 justify-center",
-            dragState.ghostKind === "label" && "h-8 px-4 shell-group-label text-foreground!",
-            dragState.ghostKind === "spacer" && "h-7 justify-center px-3 text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase",
-          )}
-        >
+    {dragState && (
+      <SidebarDragGhost ref={ghostRef} left={dragState.ghostLeft} top={dragState.ghostTop} width={dragState.ghostWidth} kind={dragState.ghostKind}>
           {dragState.ghostKind === "route" && dragState.ghostRoute && (() => {
             const Icon = NAV_ITEM_BY_ROUTE[dragState.ghostRoute].icon;
             return (
@@ -1194,9 +1197,8 @@ export const Sidebar = memo(function Sidebar({ path, mode }: { path: string; mod
             );
           })()}
           {dragState.ghostKind !== "route" && <span className="truncate">{dragState.ghostLabel}</span>}
-        </div>,
-        document.body,
-      )}
+      </SidebarDragGhost>
+    )}
 
     {/* Docked (clicked/pinned) drawer: commits layout width synchronously on click so tabs shift immediately. */}
     {visibleDocked && (
@@ -1711,8 +1713,8 @@ interface SyncState {
 
 const NAME_KEY = "etude.shell.name";
 
-function sameSync(a: SyncState | null, b: SyncState): boolean {
-  if (!a) return false;
+function sameSync(a: SyncState | null, b: SyncState | null): boolean {
+  if (!a || !b) return a === b;
   return (
     a.configured === b.configured &&
     a.kind === b.kind &&
@@ -1728,19 +1730,12 @@ function sameSync(a: SyncState | null, b: SyncState): boolean {
 
 /** The local Sync state (cheap, polled) and the account's display name (fetched once per sign-in, then remembered). */
 function useWho() {
-  const [sync, setSync] = useState<SyncState | null>(null);
+  const sync = useSyncStatus((status) => status as SyncState | null, sameSync);
   const [name, setName] = useState<string | null>(() => localStorage.getItem(NAME_KEY));
   useEffect(() => {
     let live = true;
-    const apply = (s: SyncState | null) => {
-      if (live && s && typeof s.configured === "boolean") {
-        setSync((prev) => (sameSync(prev, s) ? prev : s));
-      }
-    };
-    const load = (fresh = false) => void syncStatus(fresh).then((s) => apply(s as SyncState | null));
-    const receive = (ev: Event) => apply((ev as CustomEvent).detail as SyncState | null);
     const named = () =>
-      account
+      void account
         .status()
         .then((a) => {
           if (!live) return;
@@ -1750,21 +1745,10 @@ function useWho() {
           setName(n);
         })
         .catch(() => {});
-    load();
-    const t = setInterval(() => document.visibilityState === "visible" && load(), 15_000);
-    const onAccount = () => {
-      load(true);
-      void named();
-    };
-    const offWake = onWindowWake(() => load(), { cooldownMs: 1500 });
-    window.addEventListener(ACCOUNT_EVENT, onAccount);
-    window.addEventListener(STATUS_EVENT, receive);
+    window.addEventListener(ACCOUNT_EVENT, named);
     return () => {
       live = false;
-      clearInterval(t);
-      offWake();
-      window.removeEventListener(ACCOUNT_EVENT, onAccount);
-      window.removeEventListener(STATUS_EVENT, receive);
+      window.removeEventListener(ACCOUNT_EVENT, named);
     };
   }, []);
   // Signed in but no name remembered yet: ask the account once.

@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { build } from "vite";
 import config, { collectPrecacheAssets } from "../src/browser/vite.config.ts";
 
+const CSS_BUDGET = 860_000;
+
 test("browser boot keeps storage recovery separate and the application graph small and precached", async (t) => {
   const env = process.env.NODE_ENV;
   t.after(() => {
@@ -64,9 +66,8 @@ test("browser boot keeps storage recovery separate and the application graph sma
   const bytes = initial.reduce((sum, c) => sum + Buffer.byteLength(c.code), 0);
   t.diagnostic(`${initial.length} initial chunks, ${bytes} bytes, ${bootstrap.length} bootstrap chunks`);
   assert.ok(initial.length <= 15, String(initial.length));
-  // Mobile + desktop shell budget: upstream baseline (1_825_000) plus the eager phone/desktop shell
-  // (etude-logo-fold loading screen, phone primitives/icons, monochrome home agenda, editorial skins). Chat/editor stay lazy.
-  assert.ok(bytes < 1_950_000, String(bytes));
+  // Shell budget: about 4% over what it takes now (1_539_481). Something heavier belongs in a lazy chunk.
+  assert.ok(bytes < 1_600_000, String(bytes));
   for (const id of modules(initial)) {
     assert.doesNotMatch(id, /\/(?:@excalidraw|pdfjs-dist|@?codemirror|@tiptap|manim-web|@?shiki)\/|\/manim-runtime\.js|\/(?:lecture|lecture-capture|note-audio)\.tsx?$/);
   }
@@ -74,6 +75,30 @@ test("browser boot keeps storage recovery separate and the application graph sma
   const css = initial.flatMap((c) => [...(c.viteMetadata?.importedCss ?? [])]);
   assert.ok(css.length && css.every((name) => bootstrap.some((c) => c.code.includes(name))));
   for (const name of [...initial.map((c) => c.fileName), ...css]) assert.ok(precache.includes("/app/" + name), name);
+  // Whatever the shell can open has to open offline. Interface languages have their own cache (sw.js), and the guided
+  // tour's 1 MB sample deck is only fetched after the person agrees to add it.
+  const notPrecached = [/\/i18n\/locales\/[\w-]+\.json$/, /\/examples\/showcase\.pack\.json\?raw$/];
+  // The bootstrap's own imports are for the phone apps, which carry every file with them.
+  const shell = initial.filter((c) => !bootstrap.includes(c));
+  const lazy = new Set(shell.flatMap((c) => c.dynamicImports));
+  const missing = [...lazy].filter((name) => {
+    const source = byName.get(name)?.facadeModuleId?.replaceAll("\\", "/") ?? name;
+    return !precache.includes("/app/" + name) && !notPrecached.some((ok) => ok.test(source));
+  }).map((name) => byName.get(name)?.facadeModuleId ?? name);
+  assert.deepEqual(missing, []);
+  for (const file of ["decks", "deck-finder-panel", "app-context-menu", "chat-sidebar", "onboarding-tour", "feedback-form", "golden-ticket", "ai-consent", "phone-decks-sheets", "note-graph", "minimi-chat"]) {
+    const chunk = entry(`/${file}.tsx`);
+    assert.ok(!initial.includes(chunk), `${file} is back in the first load`);
+    for (const c of graph(chunk)) for (const name of [c.fileName, ...(c.viteMetadata?.importedCss ?? [])]) assert.ok(precache.includes("/app/" + name), name);
+  }
+  // The phone's sheets and the full calendar stay out of the first stylesheet; the small month Home shows stays in.
+  const styles = result.output.flatMap((c) => c.type === "asset" && css.includes(c.fileName) ? [String(c.source)] : []).join("");
+  t.diagnostic(`${Buffer.byteLength(styles)} bytes of initial CSS`);
+  assert.ok(Buffer.byteLength(styles) < CSS_BUDGET, String(Buffer.byteLength(styles)));
+  assert.doesNotMatch(styles, /\.pdr-options|\.cal-toolbar|\.et-tour-card|\.ob-ticket-card/);
+  assert.match(styles, /\.cal-icon-btn:hover/);
+  // Deck icons are files the service worker keeps, not text inside the script.
+  assert.ok(precache.filter((name) => /\.webp$/.test(name)).length > 70);
 });
 
 const source = (file: string) => readFileSync(new URL(`../web/src/${file}.tsx`, import.meta.url), "utf8");

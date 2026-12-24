@@ -7,7 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { dayKey, fromDayKey, stepAnchor, viewQueryWindow } from "@/pages/calendar/calendar-utils";
 import { MiniMonth } from "@/pages/calendar/mini-month";
-import "@/pages/calendar/calendar.css";
+import "@/pages/calendar/mini-month.css";
 
 function DayRow({ title, detail, color, onOpen }: {
   title: string;

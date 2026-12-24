@@ -227,9 +227,28 @@ export function openAiSettings() {
   navigate("/settings#ai", { top: true });
 }
 
-/** How far a plan has got: steps done, all steps, and the one being worked on. */
-export function planProgress(entries: PlanEntry[]): { done: number; total: number; current: PlanEntry | null } {
-  return { done: entries.filter((e) => e.status === "completed").length, total: entries.length, current: entries.find((e) => e.status === "in_progress") ?? null };
+/** How far a plan has got: steps completed, skipped, failed, total, and the active step. */
+export function planProgress(entries: PlanEntry[]): {
+  done: number;
+  skipped: number;
+  failed: number;
+  total: number;
+  current: PlanEntry | null;
+  next: PlanEntry | null;
+} {
+  let done = 0;
+  let skipped = 0;
+  let failed = 0;
+  let current: PlanEntry | null = null;
+  let next: PlanEntry | null = null;
+  for (const e of entries) {
+    if (e.status === "completed") done += 1;
+    else if (e.status === "skipped") skipped += 1;
+    else if (e.status === "failed") failed += 1;
+    else if (e.status === "in_progress" && !current) current = e;
+    else if (e.status === "pending" && !next) next = e;
+  }
+  return { done, skipped, failed, total: entries.length, current, next };
 }
 
 export type DiffLine = { kind: "same" | "add" | "del" | "gap"; text: string; a?: number; b?: number };

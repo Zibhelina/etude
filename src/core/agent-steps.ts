@@ -4,18 +4,73 @@ import type { AgentItem, AssistantContent, ContextUse, FileDiff, PlanEntry } fro
 const MAX_DIFFS = 8;
 const MAX_DIFF_CHARS = 60_000;
 
+const PLAN_TOOL_RE = /^(?:run\s+|mcp\s+tool\s+)?(?:update_steps|todowrite|todo_write|update_plan|write_todos|create_plan|todo|plan)$/i;
+
+function normalizePlanStatus(raw: unknown): PlanEntry["status"] {
+  const s = String(raw ?? "").trim().toLowerCase().replaceAll("-", "_");
+  if (s === "completed" || s === "done") return "completed";
+  if (s === "in_progress" || s === "active" || s === "running") return "in_progress";
+  if (s === "skipped") return "skipped";
+  if (s === "failed" || s === "error") return "failed";
+  return "pending";
+}
+
+function parseJsonValue(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  const trimmed = raw.trim();
+  if (!trimmed || (trimmed[0] !== "[" && trimmed[0] !== "{")) return null;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether an ACP tool call title or name represents a structured checklist/plan update. */
+export function isPlanToolTitle(raw: unknown): boolean {
+  const s = String(raw ?? "").trim();
+  if (!s || s.length > 64) return false;
+  return PLAN_TOOL_RE.test(s);
+}
+
 /** A plan as a model or an agent sent it, cleaned: at most 50 steps of at most 300 characters. */
 export function cleanPlan(raw: unknown): PlanEntry[] {
-  if (!Array.isArray(raw)) return [];
+  const parsed = typeof raw === "string" ? parseJsonValue(raw) : raw;
+  if (!Array.isArray(parsed)) return [];
   const out: PlanEntry[] = [];
-  for (const e of raw.slice(0, 50)) {
-    const content = String(e?.content ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  for (const e of parsed.slice(0, 50)) {
+    const content = String(e?.content ?? e?.title ?? e?.step ?? e?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
     if (!content) continue;
-    const status = e?.status === "completed" || e?.status === "in_progress" ? e.status : "pending";
+    const status = normalizePlanStatus(e?.status);
     const priority = e?.priority === "high" || e?.priority === "medium" || e?.priority === "low" ? e.priority : undefined;
     out.push({ content, status, ...(priority ? { priority } : {}) });
   }
   return out;
+}
+
+/** Extracts normalized plan entries from an ACP tool call carrying `rawInput` / `args` (e.g. TodoWrite, update_plan, update_steps). */
+export function planEntriesFromToolCall(u: { title?: unknown; name?: unknown; rawInput?: unknown; args?: unknown }): PlanEntry[] | null {
+  if (!isPlanToolTitle(u.name) && !isPlanToolTitle(u.title)) return null;
+  const sources = [u.rawInput, u.args];
+  for (const src of sources) {
+    const parsed = parseJsonValue(src);
+    if (!parsed) continue;
+    if (Array.isArray(parsed)) {
+      const entries = cleanPlan(parsed);
+      if (entries.length) return entries;
+      continue;
+    }
+    if (typeof parsed === "object") {
+      const obj = parsed as Record<string, unknown>;
+      for (const key of ["steps", "todos", "plan", "entries"]) {
+        if (key in obj) {
+          const entries = cleanPlan(obj[key]);
+          if (entries.length) return entries;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 /** The reply's plan becomes `entries`: the one plan item is updated where it first appeared. */

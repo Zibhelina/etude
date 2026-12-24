@@ -38,7 +38,7 @@ export interface FileDiff {
 /** One step of the plan a reply works through. */
 export interface PlanEntry {
   content: string;
-  status: "pending" | "in_progress" | "completed";
+  status: "pending" | "in_progress" | "completed" | "skipped" | "failed";
   priority?: "high" | "medium" | "low";
 }
 

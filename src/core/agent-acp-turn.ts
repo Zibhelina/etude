@@ -10,9 +10,10 @@ import type { LlmMessage } from "./agent-llm.ts";
 import { harnessesOf, type AgentProfile } from "./agent-profiles.ts";
 import { normalizeElicitationForm, summarizeQuestionAnswer } from "./agent-questions.ts";
 import { SHOW_MIME } from "./agent-show.ts";
-import { cleanPlan, diffsOf, setPlan } from "./agent-steps.ts";
+import { cleanPlan, diffsOf, isPlanToolTitle, planEntriesFromToolCall, setPlan } from "./agent-steps.ts";
 import { askConfirmation, askQuestion, type TurnContext } from "./agent-turn.ts";
-import { AgentError, type AgentItem, type AgentPermission, type AttachmentMeta, type BackgroundTask, type ChatControls, type ContextUse, type SendInput } from "./agent-types.ts";
+import { AgentError, type AgentItem, type AgentPermission, type AttachmentMeta, type BackgroundTask, type ChatControls, type ContextUse, type PlanEntry, type SendInput } from "./agent-types.ts";
+import { agyPlanSnapshot, isAntigravityAgent } from "./agy-tasks.ts";
 
 interface Session {
   conn: AcpConnection;
@@ -50,7 +51,8 @@ interface AcpTurnInput {
   side?: string;
 }
 
-type ToolUpdate = Partial<AcpPermissionRequest["toolCall"]> & { rawOutput?: unknown };
+type ToolUpdate = Partial<AcpPermissionRequest["toolCall"]> & { name?: unknown; args?: unknown; rawOutput?: unknown };
+type Update = AcpUpdate | ({ sessionUpdate: "tool_call" | "tool_call_update" } & ToolUpdate);
 type PromptPart =
   | { type: "text"; text: string }
   | { type: "image"; mimeType: string; data: string; uri: string }
@@ -174,12 +176,27 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
   let textItem: { type: "text"; text: string } | null = null;
   let thought: { item: AgentItem & { type: "thought" }; since: number } | null = null;
   let text = "";
+  const isAgy = isAntigravityAgent(def);
+  const basePlanSeq = isAgy ? (agyPlanSnapshot(def, sid)?.seq ?? 0) : 0;
+  let lastPlanSeq = basePlanSeq;
+  let lastPlanKey = "";
+  let sawPlanTool = false;
+  let planRetryTimer: ReturnType<typeof setTimeout> | null = null;
   const tools = new Map<string, AgentItem & { type: "tool" }>();
+  const toolIsPlan = (u: ToolUpdate) => isPlanToolTitle(u.name) || isPlanToolTitle(u.title);
   const toolFrom = (u: ToolUpdate): AgentItem & { type: "tool" } => {
     const id = String(u.toolCallId ?? randomUUID().slice(0, 8));
     let it = tools.get(id);
     if (!it) {
-      it = { type: "tool", id, tool: "acp", label: String(u.title ?? u.kind ?? "tool"), status: "running", ...(READS.has(u.kind ?? "") ? {} : { writes: true }) };
+      const isPlan = toolIsPlan(u);
+      it = {
+        type: "tool",
+        id,
+        tool: "acp",
+        label: String(u.title ?? u.kind ?? "tool"),
+        status: "running",
+        ...(READS.has(u.kind ?? "") || isPlan ? {} : { writes: true }),
+      };
       tools.set(id, it);
       items.push(it);
       textItem = null;
@@ -198,7 +215,36 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
 
   let sentMedia = 0;
   let settled = false;
-  const onUpdate = (u: AcpUpdate) => {
+  const emitPlan = (entries: PlanEntry[], force = false) => {
+    if (settled && !force) return;
+    const key = JSON.stringify(entries);
+    if (key === lastPlanKey) return;
+    lastPlanKey = key;
+    if (!items.some((i) => i.type === "plan")) {
+      textItem = null;
+      thought = null;
+    }
+    setPlan(items, entries);
+    emit({ type: "plan", entries });
+  };
+  const syncAgyPlan = (force = false): boolean => {
+    if (!isAgy) return false;
+    const snap = agyPlanSnapshot(def, sid);
+    if (!snap || snap.seq <= basePlanSeq) return false;
+    const fresh = snap.seq > lastPlanSeq;
+    lastPlanSeq = snap.seq;
+    emitPlan(snap.entries, force);
+    return fresh;
+  };
+  const scheduleAgyPlanRetry = () => {
+    if (!isAgy || settled || planRetryTimer) return;
+    planRetryTimer = setTimeout(() => {
+      planRetryTimer = null;
+      if (!settled) syncAgyPlan();
+    }, 120);
+    planRetryTimer.unref?.();
+  };
+  const onUpdate = (u: Update) => {
     if (settled) return;
     switch (u.sessionUpdate) {
       case "agent_message_chunk": {
@@ -255,6 +301,21 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
       case "tool_call_update": {
         const it = toolFrom(u);
         if (it.tool === "ask_question") return;
+        const fromTool = planEntriesFromToolCall(u);
+        const isPlan = !!fromTool || toolIsPlan(u);
+        if (isPlan) {
+          sawPlanTool = true;
+          delete it.writes;
+          if (fromTool) {
+            it.lookup = true;
+            emitPlan(fromTool);
+          } else if (isAgy) {
+            it.lookup = true;
+            if (!syncAgyPlan()) scheduleAgyPlanRetry();
+          }
+          emit({ type: it.status === "running" ? "tool_start" : "tool_end", item: { ...it } });
+          return;
+        }
         if (u.sessionUpdate === "tool_call" && it.writes) beforeWrite();
         emit({ type: it.status === "running" ? "tool_start" : "tool_end", item: { ...it } });
         if (it.status !== "running") checkWrites();
@@ -262,12 +323,7 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
       }
       case "plan": {
         const entries = cleanPlan(u.entries);
-        if (!items.some((i) => i.type === "plan")) {
-          textItem = null;
-          thought = null;
-        }
-        setPlan(items, entries);
-        emit({ type: "plan", entries });
+        emitPlan(entries);
         return;
       }
       case "config_option_update":
@@ -408,6 +464,11 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
     if (cancelled) return { text: text.trimStart(), name, stopped: true };
     throw e;
   } finally {
+    if (planRetryTimer) {
+      clearTimeout(planRetryTimer);
+      planRetryTimer = null;
+    }
+    if (isAgy && sawPlanTool) syncAgyPlan(true);
     settled = true;
     if (woundTimer) clearTimeout(woundTimer);
     checkWrites();

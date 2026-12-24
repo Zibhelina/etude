@@ -11,6 +11,8 @@ import type { DatabaseSync } from "node:sqlite";
 import type { AcpAgentDef } from "./acp-agents.ts";
 import type { AcpBackgroundTask } from "./acp.ts";
 import { extendMark, markHolds, newMark, type ReadMark } from "./claude-tasks.ts";
+import { cleanPlan } from "./agent-steps.ts";
+import type { PlanEntry } from "./agent-types.ts";
 
 const require = createRequire(import.meta.url);
 const PRESET = "antigravity";
@@ -94,6 +96,14 @@ interface FileState {
   anySender: Set<string>;
   subagentMeta: Map<string, SubagentMeta>;
   openSubagents: Map<string, AcpBackgroundTask>;
+  planSeq: number;
+  latestPlan: { seq: number; entries: PlanEntry[]; at: number } | null;
+}
+
+export interface AgyPlanSnapshot {
+  seq: number;
+  entries: PlanEntry[];
+  at: number;
 }
 
 export interface AgySubagentRow {
@@ -201,7 +211,17 @@ function apply(st: FileState, r: Record<string, unknown>) {
 
   if (type === "PLANNER_RESPONSE") {
     if (Array.isArray(r.tool_calls) && r.tool_calls.length > 0) {
-      st.pending = r.tool_calls.map((tc: { name?: unknown; args?: unknown }) => ({ name: String(tc?.name ?? ""), args: decodeArgs(tc?.args) })).reverse();
+      const calls = r.tool_calls.map((tc: { name?: unknown; args?: unknown }) => ({ name: String(tc?.name ?? ""), args: decodeArgs(tc?.args) }));
+      for (const tc of calls) {
+        if (tc.name === "update_steps") {
+          const entries = cleanPlan(tc.args.steps);
+          if (entries.length) {
+            st.planSeq += 1;
+            st.latestPlan = { seq: st.planSeq, entries, at };
+          }
+        }
+      }
+      st.pending = calls.reverse();
     } else {
       st.pending = [];
     }
@@ -399,7 +419,7 @@ function updateTranscript(path: string, since: number): FileState | null {
   }
   const { size, dev, ino, birthtimeMs, ctimeMs } = stat;
   const identity = `${dev}:${ino}:${birthtimeMs}`;
-  const fresh = (): FileState => ({ mark: newMark(), identity, ctimeMs, since, offset: 0, rest: "", decoder: new TextDecoder(), pending: [], open: new Map(), bySender: new Map(), anySender: new Set(), subagentMeta: new Map(), openSubagents: new Map() });
+  const fresh = (): FileState => ({ mark: newMark(), identity, ctimeMs, since, offset: 0, rest: "", decoder: new TextDecoder(), pending: [], open: new Map(), bySender: new Map(), anySender: new Set(), subagentMeta: new Map(), openSubagents: new Map(), planSeq: 0, latestPlan: null });
   let st = files.get(path);
   // ctime can change on append. Use it for same-size rewrites, never as an append boundary.
   if (!st || identity !== st.identity || size < st.offset || since < st.since || (size === st.offset && ctimeMs !== st.ctimeMs)) {
@@ -567,6 +587,22 @@ export function agyBackgroundTasks(
     return out.sort((a, b) => a.startedAt - b.startedAt);
   } catch {
     return [];
+  }
+}
+
+/**
+ * Latest structured `update_steps` checklist recorded in an Antigravity (`agy acp`) session transcript
+ * (read-only, never throws).
+ */
+export function agyPlanSnapshot(def: AcpAgentDef, sessionId: string): AgyPlanSnapshot | null {
+  if (!sessionId || !isSafeSessionId(sessionId) || !isAntigravityAgent(def)) return null;
+  try {
+    const path = agyTranscriptPath(def, sessionId);
+    if (!path) return null;
+    const st = updateTranscript(path, 0);
+    return st?.latestPlan ?? null;
+  } catch {
+    return null;
   }
 }
 

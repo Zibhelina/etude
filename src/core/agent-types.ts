@@ -44,7 +44,7 @@ export interface FileDiff {
 /** One step of the plan an agent or model keeps while it works. */
 export interface PlanEntry {
   content: string;
-  status: "pending" | "in_progress" | "completed";
+  status: "pending" | "in_progress" | "completed" | "skipped" | "failed";
   priority?: "high" | "medium" | "low";
 }
 

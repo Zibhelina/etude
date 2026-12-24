@@ -96,7 +96,8 @@ test("notes start page: an older collection gains the pinned and opened columns;
   {
     const e = await Etude.open(db);
     e.notes.create({ title: "Old page", doc: docFromText("kept") });
-    // As a collection made before the start page: no pinned/opened columns.
+    // As a collection made before the start page: no pinned/opened columns or tree-stamp index.
+    e.db.sql.exec("DROP INDEX IF EXISTS notes_tree_stamp");
     e.db.sql.exec("ALTER TABLE notes DROP COLUMN pinned");
     e.db.sql.exec("ALTER TABLE notes DROP COLUMN opened");
     assert.ok(!e.db.all("PRAGMA table_info(notes)").some((c) => c.name === "pinned"));

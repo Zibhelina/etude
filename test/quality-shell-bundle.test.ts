@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import test, { type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import { rolldown } from "rolldown";
@@ -49,10 +50,10 @@ async function load(entry: string, stubs: Record<string, string> = {}): Promise<
         if (id === "\0entry") return id;
         if (id in stubs) return `\0stub:${id}`;
         if (/\.(css|webp|png|jpe?g|svg|mp3|wav|ogg|woff2)(\?.*)?$/.test(id)) return "\0asset";
-        if (id.startsWith("@/")) return file(web + id.slice(2));
+        if (id.startsWith("@/")) return file(resolve(web, id.slice(2)));
         if (id.startsWith(".") && importer && !importer.startsWith("\0")) {
-          const path = fileURLToPath(new URL(id, `file://${importer}`));
-          const alias = path.startsWith(web) ? `@/${path.slice(web.length).replace(/\.tsx?$/, "")}` : "";
+          const path = fileURLToPath(new URL(id, pathToFileURL(importer)));
+          const alias = path.startsWith(web) ? `@/${path.slice(web.length).replace(/\\/g, "/").replace(/\.tsx?$/, "")}` : "";
           return alias in stubs ? `\0stub:${alias}` : file(path);
         }
       },
@@ -62,7 +63,7 @@ async function load(entry: string, stubs: Record<string, string> = {}): Promise<
         if (id.startsWith("\0stub:")) return { code: stubs[id.slice(6)], moduleType: "tsx" };
       },
       transform(code, id) {
-        if (id.startsWith(web)) return code.replace(/\bimport\((["'])(@\/[^"']+)\1\)/g, "globalThis.lazyImport($1$2$1)");
+        if (!id.startsWith("\0") && resolve(id).startsWith(web)) return code.replace(/\bimport\((["'])(@\/[^"']+)\1\)/g, "globalThis.lazyImport($1$2$1)");
       },
     }],
   });
@@ -505,7 +506,7 @@ test("offline install keeps the shell's lazy pieces and deck icons as files", ()
 });
 
 test("the small month's own rules load with Home and none are left behind in the calendar's sheet", () => {
-  const css = (name: string) => readFileSync(`${web}pages/calendar/${name}.css`, "utf8");
+  const css = (name: string) => readFileSync(resolve(web, "pages/calendar", `${name}.css`), "utf8");
   const selectors = (sheet: string) => [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{};]+)\{/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/).map((s) => s.trim()));
   const calendar = selectors(css("calendar")), mini = selectors(css("mini-month"));
   for (const rule of [".cal-icon-btn", ".cal-icon-btn:hover", '.cal-icon-btn[data-active="true"]', ".cal-tabular", ".cal-mini-day", ".cal-mini-dot", 'html:not(.dark) .cal-mini-day[data-outside="true"]']) {
@@ -516,5 +517,5 @@ test("the small month's own rules load with Home and none are left behind in the
   const week = calendar.indexOf('.cal-mini-day[data-in-week="true"]');
   assert.ok(week > calendar.indexOf(":is(.cal-shell, .cal-phone-sheet) .cal-mini-day"));
   assert.ok(!mini.includes('.cal-mini-day[data-in-week="true"]'));
-  assert.match(readFileSync(`${web}components/home-calendar.tsx`, "utf8"), /import "@\/pages\/calendar\/mini-month\.css"/);
+  assert.match(readFileSync(resolve(web, "components/home-calendar.tsx"), "utf8"), /import "@\/pages\/calendar\/mini-month\.css"/);
 });

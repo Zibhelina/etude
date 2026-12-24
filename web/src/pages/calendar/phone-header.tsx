@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ListTodo, Plus, SlidersHorizontal } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { PhoneAskButton, PhoneGlassButton, PhoneMenuButton } from "@/components/phone-shell";
 import type { PhoneAgendaMode } from "./calendar-prefs";
@@ -12,6 +12,8 @@ interface PhoneCalendarHeaderProps {
   tag: string;
   anchor: Date;
   railOpen: boolean;
+  plannerOpen: boolean;
+  plannerRemaining: number;
   phoneMode: PhoneAgendaMode;
   phoneMonthOpen: boolean;
   setPhoneMonthOpen: Dispatch<SetStateAction<boolean>>;
@@ -21,6 +23,7 @@ interface PhoneCalendarHeaderProps {
   setMobileSearchOpen: Dispatch<SetStateAction<boolean>>;
   todayKey: string;
   toggleRail: () => void;
+  togglePlanner: () => void;
   handleNewEvent: () => void;
   hasHiddenFilter: boolean;
   anchorDayKey: string;
@@ -30,7 +33,7 @@ interface PhoneCalendarHeaderProps {
   phoneBusyDays: Set<string>;
 }
 
-export function PhoneCalendarHeader({ t, isPhone, tag, anchor, railOpen, phoneMode, phoneMonthOpen, setPhoneMonthOpen, phoneHeaderRef, setPhoneMode, setSearchOpen, setMobileSearchOpen, todayKey, toggleRail, handleNewEvent, hasHiddenFilter, anchorDayKey, phoneMonthHeading, goToPhoneDay, stepPhoneMonth, phoneBusyDays }: PhoneCalendarHeaderProps) {
+export function PhoneCalendarHeader({ t, isPhone, tag, anchor, railOpen, plannerOpen, plannerRemaining, phoneMode, phoneMonthOpen, setPhoneMonthOpen, phoneHeaderRef, setPhoneMode, setSearchOpen, setMobileSearchOpen, todayKey, toggleRail, togglePlanner, handleNewEvent, hasHiddenFilter, anchorDayKey, phoneMonthHeading, goToPhoneDay, stepPhoneMonth, phoneBusyDays }: PhoneCalendarHeaderProps) {
   return (
     <header ref={phoneHeaderRef} className="cal-phone-toolbar" data-phone-agenda-header>
       <div className="cal-phone-nav-row">
@@ -50,6 +53,21 @@ export function PhoneCalendarHeader({ t, isPhone, tag, anchor, railOpen, phoneMo
           >
             <Plus className="size-[20px]" strokeWidth={2.2} />
           </button>
+
+          <PhoneGlassButton
+            label={t("calendar.planner.title")}
+            aria-expanded={plannerOpen}
+            data-active={plannerOpen ? "true" : undefined}
+            onClick={() => {
+              setMobileSearchOpen(false);
+              setSearchOpen(false);
+              togglePlanner();
+            }}
+            className="cal-phone-btn"
+          >
+            <ListTodo className="size-[18px]" strokeWidth={1.9} />
+            {!plannerOpen && plannerRemaining > 0 && <span aria-hidden="true" className="cal-phone-filter-dot" />}
+          </PhoneGlassButton>
 
           <PhoneGlassButton
             label={t("calendar.filters")}

@@ -9,6 +9,8 @@ interface CalendarKeysInput {
   setAnchor: Dispatch<SetStateAction<Date>>;
   railOpen: boolean;
   setRailOpen: Dispatch<SetStateAction<boolean>>;
+  plannerOpen: boolean;
+  setPlannerOpen: Dispatch<SetStateAction<boolean>>;
   popover: { event: CalendarOccurrence; rect: DOMRect; } | null;
   setPopover: Dispatch<SetStateAction<{ event: CalendarOccurrence; rect: DOMRect; } | null>>;
   searchOpen: boolean;
@@ -18,13 +20,15 @@ interface CalendarKeysInput {
   searchRef: RefObject<HTMLInputElement | null>;
   shellRef: RefObject<HTMLDivElement | null>;
   isRailOverlay: boolean;
+  isPlannerOverlay: boolean;
   isCompactSearch: boolean;
   isCompactWeek: boolean;
   setView: (next: CalendarView) => void;
+  togglePlanner: () => void;
   handleNewEvent: () => void;
 }
 
-export function useCalendarKeys({ view, setAnchor, railOpen, setRailOpen, popover, setPopover, searchOpen, setSearchOpen, mobileSearchOpen, setMobileSearchOpen, searchRef, shellRef, isRailOverlay, isCompactSearch, isCompactWeek, setView, handleNewEvent }: CalendarKeysInput) {
+export function useCalendarKeys({ view, setAnchor, railOpen, setRailOpen, plannerOpen, setPlannerOpen, popover, setPopover, searchOpen, setSearchOpen, mobileSearchOpen, setMobileSearchOpen, searchRef, shellRef, isRailOverlay, isPlannerOverlay, isCompactSearch, isCompactWeek, setView, togglePlanner, handleNewEvent }: CalendarKeysInput) {
   // Keyboard shortcuts (inactive while typing, unfocused in split view, or when a dialog is open).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -43,6 +47,11 @@ export function useCalendarKeys({ view, setAnchor, railOpen, setRailOpen, popove
           setSearchOpen(false);
           setMobileSearchOpen(false);
           searchRef.current?.blur();
+          return;
+        }
+        if (isPlannerOverlay && plannerOpen) {
+          e.preventDefault();
+          setPlannerOpen(false);
           return;
         }
         if (isRailOverlay && railOpen) {
@@ -79,6 +88,9 @@ export function useCalendarKeys({ view, setAnchor, railOpen, setRailOpen, popove
       } else if (e.key === "ArrowRight" || low === "j") {
         e.preventDefault();
         setAnchor((prev) => stepAnchor(prev, view, 1, isCompactWeek));
+      } else if (low === "p") {
+        e.preventDefault();
+        togglePlanner();
       } else if (low === "c" || low === "n") {
         e.preventDefault();
         handleNewEvent();
@@ -93,5 +105,5 @@ export function useCalendarKeys({ view, setAnchor, railOpen, setRailOpen, popove
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, popover, searchOpen, mobileSearchOpen, railOpen, setView, isRailOverlay, isCompactWeek, isCompactSearch, handleNewEvent]);
+  }, [view, popover, searchOpen, mobileSearchOpen, railOpen, plannerOpen, setView, isRailOverlay, isPlannerOverlay, isCompactWeek, isCompactSearch, togglePlanner, handleNewEvent]);
 }

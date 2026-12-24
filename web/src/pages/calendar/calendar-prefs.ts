@@ -6,6 +6,7 @@ export const VIEW_KEY = "etude.calendar.view";
 export const OVERLAY_KEY = "etude.calendar.overlays";
 export const WEEKENDS_KEY = "etude.calendar.weekends";
 export const RAIL_KEY = "etude.calendar.rail";
+export const PLANNER_KEY = "etude.calendar.dailyPlanner";
 export const PHONE_MODE_KEY = "etude.calendar.phoneMode";
 
 export type PhoneAgendaMode = "dial" | "timeline" | "list";
@@ -58,6 +59,15 @@ export function readRailOpen(isPhone: boolean): boolean {
     return localStorage.getItem(RAIL_KEY) !== "0";
   } catch {
     return true;
+  }
+}
+
+export function readPlannerOpen(isPhone: boolean): boolean {
+  if (isPhone || (typeof window !== "undefined" && window.innerWidth <= 1080)) return false;
+  try {
+    return localStorage.getItem(PLANNER_KEY) === "1";
+  } catch {
+    return false;
   }
 }
 

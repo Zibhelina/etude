@@ -11,6 +11,7 @@ export function useCalendarLayout({ isPhone }: CalendarLayoutInput) {
   const panelId = useId();
   type CalBreakpoints = {
     narrowRail: boolean;
+    narrowPlanner: boolean;
     compactSearch: boolean;
     compactHeading: boolean;
     compactWeek: boolean;
@@ -19,6 +20,7 @@ export function useCalendarLayout({ isPhone }: CalendarLayoutInput) {
   };
   const computeBp = (sw: number, mw: number): CalBreakpoints => ({
     narrowRail: sw <= 900,
+    narrowPlanner: sw <= 1080,
     compactSearch: sw <= 880,
     compactHeading: sw <= 460 || (sw > 740 && sw < 980),
     compactWeek: mw < 600,
@@ -30,6 +32,7 @@ export function useCalendarLayout({ isPhone }: CalendarLayoutInput) {
     return computeBp(init, init);
   });
   const prevOverlayRef = useRef<boolean | null>(null);
+  const prevPlannerOverlayRef = useRef<boolean | null>(null);
 
   useLayoutEffect(() => {
     const shell = shellRef.current;
@@ -42,6 +45,7 @@ export function useCalendarLayout({ isPhone }: CalendarLayoutInput) {
       const next = computeBp(sw || 1200, (mw || sw) || 1200);
       setBp((prev) =>
         prev.narrowRail === next.narrowRail &&
+        prev.narrowPlanner === next.narrowPlanner &&
         prev.compactSearch === next.compactSearch &&
         prev.compactHeading === next.compactHeading &&
         prev.compactWeek === next.compactWeek &&
@@ -69,9 +73,10 @@ export function useCalendarLayout({ isPhone }: CalendarLayoutInput) {
   }, []);
 
   const isRailOverlay = bp.narrowRail;
+  const isPlannerOverlay = bp.narrowPlanner;
   const isCompactSearch = bp.compactSearch;
   const isCompactHeading = isPhone || bp.compactHeading;
   const isCompactWeek = isPhone || bp.compactWeek;
   const isCompactMonth = isPhone || bp.compactMonth;
-  return { prevOverlayRef, isRailOverlay, bp, isCompactWeek, shellRef, isCompactSearch, isCompactHeading, panelId, mainRef, isCompactMonth };
+  return { prevOverlayRef, prevPlannerOverlayRef, isRailOverlay, isPlannerOverlay, bp, isCompactWeek, shellRef, isCompactSearch, isCompactHeading, panelId, mainRef, isCompactMonth };
 }

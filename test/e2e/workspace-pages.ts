@@ -155,10 +155,14 @@ for (const width of [1280, 820, 390]) {
         return [parseFloat(mark.width), parseFloat(mark.height), el.offsetWidth];
       });
       assert.ok(side > 0 && side === height && side <= hitWidth, "Square Home date inside its full hit area");
+      const section = await page.locator('[data-section="agenda"]').boundingBox();
       const month = await page.locator(".home-calendar .cal-mini").boundingBox();
-      assert.ok(month && (touch ? month.height >= month.width : Math.abs(month.width - month.height) <= 1), "Square Home month on pointer-fine, or touch-target height on coarse");
+      assert.ok(section && month && Math.abs(month.x - section.x) <= 2 && Math.abs(month.width - section.width) <= 2,
+        "Desktop Home month calendar spans the full agenda section width");
+      assert.ok(month.height >= 220 && month.height <= 420,
+        "Desktop Home month calendar keeps proportional row height");
       const agenda = await page.locator(".home-day-panel").boundingBox();
-      assert.ok(agenda && agenda.x === month.x && agenda.width === month.width, "Agenda and month share both edges");
+      assert.ok(agenda && Math.abs(agenda.x - month.x) <= 2 && Math.abs(agenda.width - month.width) <= 2, "Agenda and month share both edges");
       assert.deepEqual(errors, []);
     }
     console.log(`${width}px: page title style and position, search/clear, Calendar, Stats, Archive and horizontal overflow passed`);

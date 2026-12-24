@@ -18,11 +18,29 @@
 .dh-cal.home-calendar {
   --home-front: var(--foreground);
   --home-front-ink: var(--background);
+  container: dh-cal / inline-size;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  justify-content: stretch;
+  align-items: start;
+  gap: 14px 40px;
   border: 0;
   padding: 0;
 }
+.dh-cal.home-calendar .cal-mini {
+  aspect-ratio: auto;
+}
+.dh-cal.home-calendar .cal-mini-head {
+  padding: 0 0 10px;
+}
+.dh-cal.home-calendar .cal-mini-dow {
+  padding-bottom: 6px;
+}
+.dh-cal.home-calendar .cal-mini-grid {
+  row-gap: 4px;
+}
 .dh-cal.home-calendar .cal-mini-day {
   --day-size: 32px;
+  min-height: max(38px, var(--ui-control));
   background: transparent;
   border-radius: 50%;
 }
@@ -34,6 +52,15 @@
 }
 .dh-cal.home-calendar .cal-mini-title { font-size: 14px; }
 .dh-cal.home-calendar .cal-mini-today { border: 0; }
+@container dh-cal (min-width: 680px) {
+  .dh-cal.home-calendar .home-day-panel {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+@container dh-cal (max-width: 296px) {
+  .dh-cal.home-calendar .cal-mini-head { flex-wrap: wrap; }
+}
 
 .dh-cal-week {
   display: flex;

@@ -17,6 +17,7 @@ import { PhoneListSkeleton, PhoneLoadError, PhonePickSheet } from "@/components/
 import { builtinTypeName } from "@/components/type-editor/starter";
 import { haptic } from "@/lib/haptics";
 import { useRetainedValue } from "@/lib/motion-presence";
+import { deckTerm } from "./status";
 
 const CARDS_PAGE = 200;
 /** The deck's quick filters on a phone; each adds one term of the search language. */
@@ -72,7 +73,7 @@ export function DeckCards({ deck, deckNodes, hasChildren, active, created, onAdd
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [phone, selected, editing, requestExit]);
-  const scoped = [`deck:"${deck}"`, query.trim() && `(${query.trim()})`, ...terms].filter(Boolean).join(" ");
+  const scoped = [deckTerm(deck), query.trim() && `(${query.trim()})`, ...terms].filter(Boolean).join(" ");
   type CardsRequest = { target: number; mode: "reset" | "refresh" | "more" };
   const pending = useRef<CardsRequest | null>(null);
   // Without a count this starts over at the first page; with one it re-reads everything listed.

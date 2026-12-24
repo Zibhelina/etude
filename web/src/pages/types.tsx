@@ -277,7 +277,11 @@ function TypeLibrary() {
       }}
       placeholder={tr("editor.types.searchPlaceholder")}
       aria-label={tr("editor.types.searchPlaceholder")}
-      className="phone:text-[16px] phone:placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
+      className={cn(
+        phone
+          ? "text-[16px] placeholder:text-muted-foreground"
+          : "max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground",
+      )}
       aria-keyshortcuts="/"
       clear={query ? { label: tr("editor.common.clearSearch"), run: () => setQuery("") } : undefined}
     />

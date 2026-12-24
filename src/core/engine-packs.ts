@@ -2,9 +2,9 @@
 // Uses only VFS-supported node:fs operations and canonicalJson from ./util.ts.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { openPackage } from "./anki/package.ts";
+import { AnkiFormatError, openPackage } from "./anki/package.ts";
 import { readCollection } from "./anki/collection.ts";
-import { convertCollection, type PlannedCard } from "./anki/convert.ts";
+import { convertCollection, isSafeAnkiMediaName, type PlannedCard } from "./anki/convert.ts";
 import { decodeAssets, hashBytes, type AssetInfo } from "./assets.ts";
 import type { Db, Row } from "./db.ts";
 import type { StudyScope } from "./engine-contracts.ts";
@@ -163,7 +163,7 @@ function packMedia(mediaDir: string, include: boolean) {
     } catch {
       return url;
     }
-    if (/[\/\\:\0]/.test(name) || name.includes("..")) return url;
+    if (!isSafeAnkiMediaName(name) || name.includes(":")) return url;
     const extension = packExtension(name);
     if (!extension) return url;
     const parent = join(mediaDir, dir);
@@ -185,7 +185,13 @@ function packMedia(mediaDir: string, include: boolean) {
       return before + resolveUrl(url, dir, name);
     });
   }
-  return { files, attach };
+  function attachRef(ref: unknown): void {
+    if (!include || typeof ref !== "string") return;
+    const m = /^media:files\/([a-f0-9]{64}\.[a-z0-9]+)$/.exec(ref);
+    if (!m) return;
+    resolveUrl("/media/files/" + m[1], "files", m[1]);
+  }
+  return { files, attach, attachRef };
 }
 
 function importPackMedia(store: PackHost["storeMedia"], files: Record<string, string> | undefined, dryRun: boolean) {
@@ -335,25 +341,66 @@ export function importPack(host: PackHost, pack: unknown, opts: { dryRun?: boole
   return report;
 }
 
+function ankiImportError(e: unknown, label = "invalid Anki package"): EtudeError {
+  if (e instanceof EtudeError) return e;
+  if (e instanceof AnkiFormatError) return new EtudeError(`${label}: ${e.message}`, 400);
+  if (e instanceof SyntaxError) return new EtudeError(`${label}: corrupt collection metadata`, 400);
+  const err = e as { code?: unknown; errcode?: unknown; message?: unknown } | null;
+  const code = typeof err?.code === "string" ? err.code : "";
+  const msg = String(err?.message ?? "");
+  if (code.startsWith("ERR_SQLITE") || typeof err?.errcode === "number" || /sqlite|no such (table|column)|malformed|not a database/i.test(msg)) {
+    return new EtudeError(`${label}: unreadable SQLite collection`, 400);
+  }
+  if (/^E[A-Z0-9]+$/.test(code)) return new EtudeError(`failed to write Anki media (${code})`, 400);
+  const safe = msg.replace(/(?:\/[^\s'"]+|[A-Za-z]:\\[^\s'"]+)/g, "<path>").trim();
+  return new EtudeError(safe ? `${label}: ${safe}` : label, 400);
+}
+
 /**
  * Imports an Anki package (.apkg/.colpkg, current or legacy format). Items are keyed by note guid,
  * so importing the same file again updates content instead of duplicating it; cards that already
  * have history keep their scheduling.
  */
 export function importAnki(host: PackHost, source: string | Buffer, opts: { dryRun?: boolean; scheduling?: boolean; deckPrefix?: string } = {}) {
-  const buf = typeof source === "string" ? readFileSync(source) : source;
+  let buf: Buffer;
+  if (typeof source === "string") {
+    try {
+      buf = readFileSync(source);
+    } catch (e) {
+      const code = typeof (e as { code?: unknown } | null)?.code === "string" ? (e as { code: string }).code : "";
+      throw new EtudeError(code ? `could not read Anki package (${code})` : "could not read Anki package", 400);
+    }
+  } else {
+    buf = source;
+  }
   if (!buf?.length) throw new EtudeError("the Anki package is empty");
   let pkg;
   try {
     pkg = openPackage(buf);
   } catch (e) {
-    throw new EtudeError(`not an Anki package: ${(e as Error).message}`);
+    throw ankiImportError(e, "not an Anki package");
   }
-  const collection = readCollection(pkg.collection);
+  let collection;
+  try {
+    collection = readCollection(pkg.collection);
+  } catch (e) {
+    throw ankiImportError(e);
+  }
   const scheduling = opts.scheduling !== false;
-  const prefix = opts.deckPrefix?.trim();
-  if (prefix && !/^[\w .:&/-]+$/.test(prefix)) throw new EtudeError(`invalid deck prefix "${prefix}"`);
-  const plan = convertCollection(collection, { deckPrefix: prefix || undefined, scheduling, media: pkg.media, dayStartHour: host.dayStartHour() });
+  let prefix: string | undefined;
+  if (opts.deckPrefix !== undefined && opts.deckPrefix.trim() !== "") {
+    if (opts.deckPrefix.includes("\u0000")) throw new EtudeError("deck prefix cannot contain NUL bytes");
+    const parts = deckParts(opts.deckPrefix);
+    if (!parts.length) throw new EtudeError(`invalid deck prefix "${opts.deckPrefix.trim()}"`);
+    prefix = parts.join("::");
+    if (prefix.length > 500) throw new EtudeError("deck prefix is too long (at most 500 characters)");
+  }
+  let plan;
+  try {
+    plan = convertCollection(collection, { deckPrefix: prefix, scheduling, media: pkg.media, dayStartHour: host.dayStartHour() });
+  } catch (e) {
+    throw ankiImportError(e);
+  }
 
   const report = {
     format: pkg.format,
@@ -467,28 +514,36 @@ export function importAnki(host: PackHost, source: string | Buffer, opts: { dryR
         staging = mkdtempSync(join(dir, ".import-"));
       }
       for (const m of plan.media) {
+        if (!isSafeAnkiMediaName(m.name)) throw new EtudeError("unsafe Anki media file name");
         const data = m.load();
         report.media.bytes += data.length;
         if (!staging) continue;
         const file = join(host.mediaDir, m.target);
         const temp = join(staging, "next");
         writeFileSync(temp, data);
+        let existed = false;
         if (existsSync(file)) {
           if (!lstatSync(file).isFile()) throw new EtudeError(`can't replace Anki media "${m.name}"`);
           const backup = join(staging, String(undo.length));
           renameSync(file, backup);
           undo.push(() => renameSync(backup, file));
-        } else undo.push(() => rmSync(file, { force: true }));
+          existed = true;
+        }
         renameSync(temp, file);
+        if (!existed) undo.push(() => rmSync(file, { force: true }));
       }
     });
     undo.length = 0;
   } catch (e) {
-    for (const restore of undo.reverse()) restore();
+    for (const restore of undo.reverse()) {
+      try { restore(); } catch {}
+    }
     undo.length = 0;
-    throw e;
+    throw ankiImportError(e);
   } finally {
-    if (staging && !undo.length) rmSync(staging, { recursive: true, force: true });
+    if (staging) {
+      try { rmSync(staging, { recursive: true, force: true }); } catch {}
+    }
   }
   return report;
 }
@@ -546,7 +601,13 @@ export function exportPack(host: PackHost, scope: StudyScope & { name?: string; 
     ),
   );
   const schedulers = host.db.all("SELECT id, def FROM schedulers WHERE builtin = 0").filter((r) => schedulerIds.has(r.id)).map((r) => parse(r.def, {}));
-  const { files, attach } = packMedia(host.mediaDir, scope.includeMedia !== false);
+  const { files, attach, attachRef } = packMedia(host.mediaDir, scope.includeMedia !== false);
+  for (const d of decks) {
+    attachRef(d.config.skin);
+    attachRef(d.config.skinBundle?.card);
+    attachRef(d.config.skinBundle?.square);
+    attachRef(d.config.skinBundle?.banner);
+  }
   const tagSet = new Set(items.flatMap((i) => parse<string[]>(i.tags, [])));
   const tags = host.db.all("SELECT * FROM tag_meta").filter((t) => tagSet.has(t.tag) && (t.instructions || t.description));
   return {

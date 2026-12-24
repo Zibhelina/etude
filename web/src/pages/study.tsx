@@ -200,8 +200,9 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
   const shownAt = useRef(Date.now());
   // Tracks distinct review cards started in a warm-up session so the session completes cleanly at `scope.limit`.
   const warmupReviewedIds = useRef<Set<number>>(new Set());
-  // What this sitting saved, for the summary at its end.
+  // What this sitting saved, for the summary and session-scoped Undo.
   const sessionLog = useRef<SessionReview[]>([]);
+  const sessionReviews = useRef<{ cardId: number; reviewId: number }[]>([]);
   const busy = useRef(false);
   const loadReqId = useRef(0);
   const activity = useStudyActivity(scope, shownAt, batch);
@@ -292,8 +293,8 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     frontAudioSrcsRef.current = [];
   };
 
-  // Invalidate any in-flight card load/prefetch when switching study scope or leaving the page.
-  useEffect(() => () => { loadReqId.current++; }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
+  // Reset session-scoped undo/summary state and cancel in-flight loads when switching study scope.
+  useEffect(() => () => { loadReqId.current++; sessionReviews.current = []; sessionLog.current = []; warmupReviewedIds.current.clear(); }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
 
   const applyNextResult = useCallback((r: { card: StudyCard | null; counts: Counts | null }) => {
     setFailure(null);
@@ -523,7 +524,7 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
     if (batch) {
       batch.history.push({ ...review, continuing: batch.continuing, due: receipt.due ?? null });
       saveBatch(batch);
-    }
+    } else sessionReviews.current.push(review);
   }, [batch, guideActive]);
 
   const rate = useCallback(async (rating: Rating | 0) => {
@@ -609,32 +610,28 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
       backFrame.current?.stopAudio();
     }
     try {
-      const previous = batch?.history.at(-1);
+      const previous = batch ? batch.history.at(-1) : sessionReviews.current.at(-1);
       const last = lastReviewId();
-      if (batch && !previous) return;
-      // The server's Undo targets the device's most recent review. Don't undo a
-      // known intervening review from another pane or an earlier session.
-      if (previous && last !== previous.reviewId) return toast(t("reviewGuide.undoChanged"));
-      const r = await api.undo(previous?.reviewId);
+      if (!previous) { if (!batch) toast(t("study.toast.nothingToUndo")); return; }
+      // Scope Undo strictly to this session's reviews so switching decks never undoes another deck's card.
+      if (last !== null && last !== previous.reviewId) return toast(t("reviewGuide.undoChanged"));
+      const r = await api.undo(previous.reviewId);
       if (loadReqId.current !== req) return;
       if (!r) return toast(t("study.toast.nothingToUndo"));
-      if (batch && previous) {
-        if (previous.cardId !== r.cardId) return toast(t("reviewGuide.undoChanged"));
+      if (batch) {
+        const bPrev = batch.history.at(-1)!;
+        if (bPrev.cardId !== r.cardId) return toast(t("reviewGuide.undoChanged"));
         batch.history.pop();
-        batch.continuing = previous.continuing;
+        batch.continuing = bPrev.continuing;
         saveBatch(batch);
-        activity?.undo();
-      }
-      forgetReview(r.cardId, last, batch?.history.at(-1)?.reviewId);
+      } else sessionReviews.current.pop();
+      activity?.undo();
+      forgetReview(r.cardId, last, (batch ? batch.history : sessionReviews.current).at(-1)?.reviewId);
       const logged = sessionLog.current.findLastIndex((x) => x.cardId === r.cardId);
       if (logged >= 0) sessionLog.current.splice(logged, 1);
       const rows = guideReviews();
       if (rows) setGuideActive(rows.length < 2);
-      if (batch) {
-        toast(t("study.toast.undidRating"));
-        await load();
-        return;
-      }
+      if (batch) { toast(t("study.toast.undidRating")); await load(); return; }
       warmupReviewedIds.current.delete(r.cardId);
       toast(t("study.toast.undidRating"));
       await load(undefined, r.cardId);

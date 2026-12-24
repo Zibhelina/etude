@@ -28,15 +28,15 @@ export const RAIL_TAIL = ["learning", "missed", "today"].map(chip);
 // Deck and type share the prompt's byline. Their sort orders are also in the menu.
 export const DESCENDING = new Set(["lapses", "difficulty", "updated"]);
 
-export const quote = (s: string) => (/[\s()"]/.test(s) ? `"${s.replace(/"/g, "")}"` : s);
+export const quote = (s: string) => (!s || /[\s()"\\]/.test(s) ? `"${s.replace(/([\\"])/g, "\\$1")}"` : s);
 
 /** The words a search looks for in card text (not field:value terms), for highlighting. */
 export function searchWords(q: string): string[] {
   const out: string[] = [];
-  q.replace(/(-?\S+?:"[^"]*"|-?"[^"]*"|\S+)/g, (m) => (out.push(m), m));
+  q.replace(/(-?\S+?:"(?:\\["\\]|[^"])*"|-?"(?:\\["\\]|[^"])*"|\S+)/g, (m) => (out.push(m), m));
   return out
     .filter((t) => !t.startsWith("-") && t !== "OR" && t !== "or" && !/^[a-z]+:/i.test(t))
-    .map((t) => t.replace(/^\(+|\)+$/g, "").replace(/^"|"$/g, "").replace(/\*/g, ""))
+    .map((t) => t.replace(/^\(+|\)+$/g, "").replace(/^"|"$/g, "").replace(/\\(["\\])/g, "$1").replace(/\*/g, ""))
     .filter((t) => t.length > 1);
 }
 

@@ -6,7 +6,7 @@ import type { Compiled } from "./query.ts";
 import type { QueueSourceCapabilities, QueueAnswer as Answer, QueueRow, QueueSource, QueueReader, StudyScope } from "./engine-contracts.ts";
 
 export interface QueueSourceHost {
-  engine: QueueSourceCapabilities & DeckReadAccess;
+  engine: QueueSourceCapabilities & DeckReadAccess & { defaultPreset(): PresetConfig };
   deckRow(nameOrId: string | number): Row;
 }
 
@@ -30,7 +30,7 @@ export function scopeWhere(host: QueueSourceHost, scope: StudyScope): QueueScope
     parts.push("(d.name = ? OR substr(d.name, 1, length(?)) = ?)");
     params.push(d.name, prefix, prefix);
     cfg = host.engine.configFor(d.name);
-  } else cfg = sched.resolveConfig({ newPerDay: 1e9, reviewsPerDay: 1e9 });
+  } else cfg = sched.resolveConfig(host.engine.defaultPreset(), { newPerDay: 1e9, reviewsPerDay: 1e9 });
   if (scope.query?.trim()) {
     const c = host.engine.compileSearch(scope.query);
     parts.push(`(${c.where})`);

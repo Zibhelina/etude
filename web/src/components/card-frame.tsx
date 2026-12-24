@@ -746,9 +746,8 @@ const FrameInstance = forwardRef<CardFrameHandle, Props>(function FrameInstance(
     const stamped = source?.replaceAll(NONCE_PLACEHOLDER, `nonce="${nonce}"`);
     if (!stamped || !phone) return stamped;
     const styleTag = `<style id="etude-phone-typo">${phoneCardCss(typeOfSrc(props.src), props.questionOnly)}</style>`;
-    return stamped.includes("</head>")
-      ? stamped.replace("</head>", () => `${styleTag}</head>`)
-      : `${styleTag}${stamped}`;
+    const headEnd = stamped.lastIndexOf("</head>");
+    return headEnd >= 0 ? `${stamped.slice(0, headEnd)}${styleTag}${stamped.slice(headEnd)}` : `${styleTag}${stamped}`;
   }, [source, nonce, phone, props.src, props.questionOnly]);
 
   // A theme change (or a live preview in Settings) restyles cards already on screen.

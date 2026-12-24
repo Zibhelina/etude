@@ -222,8 +222,8 @@ export function renameDeck(host: DeckHost, from: string, to: string): number {
       if (dst === src) return srcRow.id;
       if (dst.startsWith(src + "::")) throw new EtudeError("can't move a deck inside itself");
     }
-    const rows = host.engine.db.all<{ id: number; name: string }>(
-      "SELECT id, name FROM decks WHERE name = ? OR substr(name, 1, length(?)) = ? ORDER BY length(name), id",
+    const rows = host.engine.db.all<{ id: number; name: string; archived: number }>(
+      "SELECT id, name, archived FROM decks WHERE name = ? OR substr(name, 1, length(?)) = ? ORDER BY length(name), id",
       src,
       srcPrefix,
       srcPrefix,
@@ -235,12 +235,13 @@ export function renameDeck(host: DeckHost, from: string, to: string): number {
       const parent = destinations.get(r.name.slice(0, split));
       const name = parent ? parent + r.name.slice(split) : dst + r.name.slice(src.length);
       if (name.length > 500) throw new EtudeError("deck name is too long (at most 500 characters)");
-      const clash = host.engine.db.get<{ id: number; name: string }>(
-        "SELECT id, name FROM decks WHERE name = ? COLLATE NOCASE ORDER BY (name = ?) DESC, id LIMIT 1",
+      const clash = host.engine.db.get<{ id: number; name: string; archived: number }>(
+        "SELECT id, name, archived FROM decks WHERE name = ? COLLATE NOCASE ORDER BY (name = ?) DESC, id LIMIT 1",
         name,
         name,
       );
       if (clash && clash.id !== r.id) {
+        if (!r.archived && clash.archived) throw new EtudeError("Destination deck is archived", 409);
         // Merge into the existing deck.
         destinations.set(r.name, clash.name);
         host.engine.db.run("UPDATE items SET deck_id = ? WHERE deck_id = ?", clash.id, r.id);

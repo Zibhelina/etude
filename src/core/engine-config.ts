@@ -46,6 +46,8 @@ export interface DeckRead {
   settings?: Settings;
   decks?: Map<string, Row>;
   presets?: Map<string, Row>;
+  seenDecks?: Map<string, Row | null>;
+  seenPresets?: Map<string, Row | null>;
   configs: Map<string, PresetConfig>;
   types: Map<string, StoredType>;
 }
@@ -142,7 +144,7 @@ export function typeSchedulerLayer(host: ConfigHost, typeId: string): Partial<Pr
 export function configLayers(host: ConfigHost, deckName: string, opts: { excludeOwn?: boolean; excludePreset?: boolean } = {}): Partial<PresetConfig>[] {
   const read = host.deckRead();
   // A single-deck read can turn out to span a large subtree. Promote it once.
-  if (read && !read.decks && read.configs.size >= 16) {
+  if (read && !read.decks && read.configs.size >= 4) {
     read.decks = new Map(host.engine.db.all("SELECT * FROM decks").map((r) => [r.name, r]));
     read.presets = new Map(host.engine.db.all("SELECT id, config FROM presets").map((r) => [r.id, r]));
   }
@@ -150,11 +152,29 @@ export function configLayers(host: ConfigHost, deckName: string, opts: { exclude
   const layers: Partial<PresetConfig>[] = [host.defaultPresetLayer()];
   for (let i = 1; i <= parts.length; i++) {
     const name = parts.slice(0, i).join("::");
-    const r = read?.decks ? read.decks.get(name) : host.engine.db.get("SELECT preset_id, config FROM decks WHERE name = ?", name);
+    let r: Row | undefined;
+    if (read?.decks) r = read.decks.get(name);
+    else if (read) {
+      read.seenDecks ??= new Map();
+      if (read.seenDecks.has(name)) r = read.seenDecks.get(name) ?? undefined;
+      else {
+        r = host.engine.db.get("SELECT preset_id, config FROM decks WHERE name = ?", name);
+        read.seenDecks.set(name, r ?? null);
+      }
+    } else r = host.engine.db.get("SELECT preset_id, config FROM decks WHERE name = ?", name);
     if (!r) continue;
     const own = i === parts.length;
     if (r.preset_id && !(own && opts.excludePreset)) {
-      const p = read?.presets ? read.presets.get(r.preset_id) : host.engine.db.get("SELECT config FROM presets WHERE id = ?", r.preset_id);
+      let p: Row | undefined;
+      if (read?.presets) p = read.presets.get(r.preset_id);
+      else if (read) {
+        read.seenPresets ??= new Map();
+        if (read.seenPresets.has(r.preset_id)) p = read.seenPresets.get(r.preset_id) ?? undefined;
+        else {
+          p = host.engine.db.get("SELECT config FROM presets WHERE id = ?", r.preset_id);
+          read.seenPresets.set(r.preset_id, p ?? null);
+        }
+      } else p = host.engine.db.get("SELECT config FROM presets WHERE id = ?", r.preset_id);
       if (p) {
         const parsed = parse<Partial<PresetConfig>>(p.config, {});
         if (!own) delete parsed.home;

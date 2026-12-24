@@ -15,6 +15,7 @@ const json = (v: unknown) => JSON.stringify(v ?? null);
 
 type ReviewSnapshot = CardRow & {
   siblingBurial?: { until: string; previous: { face: string; buried_until: string | null }[] } | null;
+  leechAdded?: boolean;
 };
 
 /**
@@ -77,6 +78,7 @@ export function rate(host: ReviewHost, cardId: number, rating: Rating | 0, opts:
           tags.push("leech");
           host.engine.db.run("UPDATE items SET tags = ?, updated = ? WHERE id = ?", json(tags), iso(t), c.item_id);
           host.engine.db.run("INSERT OR IGNORE INTO item_tags (item_id, tag) VALUES (?, ?)", c.item_id, "leech");
+          before.leechAdded = true;
         }
       }
       if (cfg.leechAction === "suspend") {
@@ -119,7 +121,7 @@ export function rate(host: ReviewHost, cardId: number, rating: Rating | 0, opts:
  * Undoes the most recent review made on this device: the card returns to exactly its previous state. Reviews that came from
  * another device through sync are left alone, even when they arrived after this device's own.
  */
-export function undo(host: ReviewHost, expectedReviewId?: number): { cardId: number; itemId: string } | null {
+export function undo(host: ReviewHost, expectedReviewId?: number, deck?: string): { cardId: number; itemId: string } | null {
   // In a synced collection a review's `/card_id` register never changes, so its stamp names the device that made it. A review
   // without registers hasn't been synced yet, so it was made here.
   const synced = !!host.engine.db.get("SELECT 1 FROM sqlite_master WHERE name='sync_control'");
@@ -130,7 +132,16 @@ export function undo(host: ReviewHost, expectedReviewId?: number): { cardId: num
     : host.engine.db.get("SELECT * FROM reviews ORDER BY id DESC LIMIT 1");
   if (expectedReviewId !== undefined && r?.id !== expectedReviewId) throw new EtudeError("The latest review has changed", 409);
   if (!r) return null;
-  const itemId = host.engine.db.get("SELECT item_id FROM cards WHERE id = ?", r.card_id)!.item_id as string;
+  const cardMeta = host.engine.db.get<{ item_id: string; deck: string }>(
+    "SELECT c.item_id, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE c.id = ?",
+    r.card_id,
+  )!;
+  if (deck) {
+    const scope = deck.toLowerCase();
+    const cardDeck = cardMeta.deck.toLowerCase();
+    if (cardDeck !== scope && !cardDeck.startsWith(scope + "::")) return null;
+  }
+  const itemId = cardMeta.item_id;
   // The graded answer goes with its rating: an undone answer didn't happen.
   host.engine.db.run("DELETE FROM attempts WHERE review_id = ? OR id = ?", r.id, r.attempt_id ?? -1);
   host.engine.db.run("DELETE FROM reviews WHERE id = ?", r.id);
@@ -152,6 +163,14 @@ export function undo(host: ReviewHost, expectedReviewId?: number): { cardId: num
         "UPDATE cards SET state = ?, due = ?, stability = ?, difficulty = ?, elapsed_days = ?, scheduled_days = ?, reps = ?, lapses = ?, learning_steps = ?, last_review = ?, sched_state = ?, suspended = ? WHERE id = ?",
         b.state, b.due, b.stability, b.difficulty, b.elapsed_days, b.scheduled_days, b.reps, b.lapses, b.learning_steps, b.last_review, b.sched_state ?? null, b.suspended ?? 0, r.card_id,
       );
+      if (b.leechAdded) {
+        const itemRow = host.engine.db.get<{ tags: string }>("SELECT tags FROM items WHERE id = ?", itemId);
+        if (itemRow) {
+          const tags = parse<string[]>(itemRow.tags, []).filter((tag) => tag !== "leech");
+          host.engine.db.run("UPDATE items SET tags = ?, updated = ? WHERE id = ?", json(tags), iso(), itemId);
+          host.engine.db.run("DELETE FROM item_tags WHERE item_id = ? AND tag = ?", itemId, "leech");
+        }
+      }
       if (b.siblingBurial) {
         for (const sibling of b.siblingBurial.previous) {
           host.engine.db.run("UPDATE cards SET buried_until = ? WHERE item_id = ? AND face = ? AND buried_until = ?",

@@ -10,7 +10,7 @@ import { Block, LinkRow, Section } from "@/components/page";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
 import { useDeckActions } from "@/components/deck-actions";
 import { haptic } from "@/lib/haptics";
-import { enc, packName, rich } from "./status";
+import { deckTerm, enc, packName, rich } from "./status";
 
 /** Manage on a phone: one hairline row per action. */
 export function PhoneManage({ deck, decks, onSkin, onRename }: { deck: DeckFull; decks: DeckNode[]; onSkin(): void; onRename(): void }) {
@@ -32,7 +32,7 @@ export function PhoneManage({ deck, decks, onSkin, onRename }: { deck: DeckFull;
       {row(t("decks.skin.change"), onSkin, skinName)}
       {row(t("decks.detail.renameDeckAria"), onRename)}
       {row(t("decks.detail.moveDeckTitle"), () => setMoving(true), parent ? leafOf(parent) : t("decks.phone.topLevel"))}
-      {row(t("decks.detail.browseCardsTitle"), () => navigate(`/browse?q=${enc(`deck:"${deck.name}"`)}`))}
+      {row(t("decks.detail.browseCardsTitle"), () => navigate(`/browse?q=${enc(deckTerm(deck.name))}`))}
       {row(t("decks.detail.statsTitle"), () => navigate(`/stats?deck=${enc(deck.name)}`))}
       <a className="pdr-line pdr-row-hl" href={api.exportUrl({ deck: deck.name })} onClick={etudeDownload} download={packName(deck.name)}>
         <span>{t("decks.detail.exportPackTitle")}</span>
@@ -57,7 +57,7 @@ export function DangerZone({ deck, decks, hasChildren, onMoved }: { deck: DeckFu
   return (
     <div className="flex flex-col gap-8">
       <Section title={t("decks.detail.manageElsewhere")}>
-        <LinkRow icon={Library} title={t("decks.detail.browseCardsTitle")} description={t("decks.detail.browseCardsBody")} onClick={() => navigate(`/browse?q=${enc(`deck:"${deck.name}"`)}`)} />
+        <LinkRow icon={Library} title={t("decks.detail.browseCardsTitle")} description={t("decks.detail.browseCardsBody")} onClick={() => navigate(`/browse?q=${enc(deckTerm(deck.name))}`)} />
         <LinkRow icon={BarChart3} title={t("decks.detail.statsTitle")} description={t("decks.detail.statsBody")} onClick={() => navigate(`/stats?deck=${enc(deck.name)}`)} />
       </Section>
       <Section title={t("decks.detail.placeInTree")}>

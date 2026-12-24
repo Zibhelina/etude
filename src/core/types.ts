@@ -101,6 +101,8 @@ export function validateTypeShape(def: unknown): string[] {
     errors.push(`titleField must name a ${[...TITLE_KINDS].join(", ")} field of the type`);
   if (t.faces !== undefined && (!Array.isArray(t.faces) || !t.faces.length || !t.faces.every((f) => typeof f === "string" && /^[\w-]+$/.test(f))))
     errors.push("faces must be a non-empty list of simple names");
+  else if (t.faces && t.faces.length > 1000)
+    errors.push("faces cannot have more than 1000 entries");
   if (t.facesWhen !== undefined && typeof t.facesWhen !== "string") errors.push("facesWhen must be a script");
   else if (t.facesWhen && !t.faces?.length) errors.push("facesWhen needs a faces list to choose from");
   if (!isObject(t.template) || typeof t.template.html !== "string") errors.push("template.html is required");

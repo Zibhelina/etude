@@ -188,7 +188,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
       setResched({ decks: roots, cards: null });
       try {
         let n = 0;
-        for (const d of roots) n += (await api.search(`deck:"${d}" -is:new`, { limit: 1 })).total;
+        for (const d of roots) n += (await api.search(`deck:"${d.replace(/([\\"])/g, "\\$1")}" -is:new`, { limit: 1 })).total;
         setResched({ decks: roots, cards: n });
       } catch {}
     }
@@ -298,7 +298,7 @@ export function DeckOptions({ deck, decks, presets, onChanged, renderInstruction
   const faceLimits = value("newPerFace") ?? {};
   const faceRow = (f: DeckFace) => {
     const own = deck.config.newPerFace?.[f.face] !== undefined;
-    const browse = `/browse?q=${encodeURIComponent(`deck:"${deck.name}" face:${f.face} is:new`)}`;
+    const browse = `/browse?q=${encodeURIComponent(`deck:"${deck.name.replace(/([\\"])/g, "\\$1")}" face:${f.face} is:new`)}`;
     const faceLabel = t("decks.options.newFacePerDay", { face: f.face });
     return (
       <SettingRow

@@ -92,11 +92,29 @@ export function studyRoutes(app: Hono, etude: Etude) {
     return c.json(etude.rate(positiveId(b.cardId, "cardId"), Number(b.rating ?? 0) as Rating | 0, { attemptId: b.attemptId ? positiveId(b.attemptId, "attemptId") : undefined, durationMs: b.durationMs, practice: !!b.practice }));
   });
   app.post("/api/study/undo", async (c) => {
-    const b = await body<{ expectedReviewId?: number }>(c);
+    const b = await body<{ expectedReviewId?: number; deck?: string }>(c);
     if (b.expectedReviewId !== undefined && (!Number.isSafeInteger(b.expectedReviewId) || b.expectedReviewId <= 0)) {
       throw new EtudeError("expectedReviewId must be a positive integer");
     }
-    return c.json(etude.undo(b.expectedReviewId));
+    if (b.deck !== undefined && typeof b.deck !== "string") throw new EtudeError("deck must be a string");
+    const deck = b.deck?.trim();
+    if (!deck) return c.json(etude.undo(b.expectedReviewId));
+    return c.json(etude.db.tx(() => {
+      const synced = !!etude.db.get("SELECT 1 FROM sqlite_master WHERE name='sync_control'");
+      const latest = synced
+        ? etude.db.get<{ id: number; deck: string }>(
+            "SELECT r.id, d.name AS deck FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE NOT EXISTS (SELECT 1 FROM sync_registers g WHERE g.tbl='reviews' AND g.key=r.sync_id AND g.field='/card_id' AND json_extract(g.stamp,'$[2]')<>(SELECT device FROM sync_control WHERE id=1)) ORDER BY r.id DESC LIMIT 1",
+          )
+        : etude.db.get<{ id: number; deck: string }>(
+            "SELECT r.id, d.name AS deck FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id ORDER BY r.id DESC LIMIT 1",
+          );
+      if (b.expectedReviewId !== undefined && latest?.id !== b.expectedReviewId) throw new EtudeError("The latest review has changed", 409);
+      if (!latest) return null;
+      const scope = deck.toLowerCase();
+      const cardDeck = latest.deck.toLowerCase();
+      if (cardDeck !== scope && !cardDeck.startsWith(scope + "::")) return null;
+      return etude.undo(latest.id);
+    }));
   });
 
   // ------------------------------------------- watch, reschedule, weights

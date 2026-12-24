@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { type CardRow, type CardTypeDef, type FieldSpec, type PresetConfig } from "../model.ts";
 import * as sched from "../scheduler.ts";
 import type { AnkiCard, AnkiCollection, AnkiDeckConfig, AnkiNote, AnkiNotetype, AnkiReview } from "./collection.ts";
+import { ANKI_CARD_JS as CARD_JS } from "./cloze.ts";
 import { convertAnkiIo, convertIoe, isAnkiIoNotetype, isIoeNotetype, type IoItem } from "./occlusion.ts";
 
 export interface PlannedMedia {
@@ -114,6 +115,8 @@ function itemId(guid: string, taken: Set<string>): string {
 /** Anki stores HTML in note fields; `html` keeps it as-is in the editor and the card. */
 const FIELD_KIND = "html" as FieldSpec["kind"];
 
+export const isSafeAnkiMediaName = (name: string) => !!name && name !== "." && name !== ".." && !/[\/\\\0]/.test(name);
+
 function mediaUrl(name: string) {
   return `/media/anki/${encodeURIComponent(name)}`;
 }
@@ -121,10 +124,10 @@ function mediaUrl(name: string) {
 function resolveMediaName(raw: string, media: Map<string, () => Buffer>): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (media.has(trimmed)) return trimmed;
+  if (media.has(trimmed)) return isSafeAnkiMediaName(trimmed) ? trimmed : null;
   try {
     const decoded = decodeURIComponent(trimmed);
-    if (media.has(decoded)) return decoded;
+    if (media.has(decoded)) return isSafeAnkiMediaName(decoded) ? decoded : null;
   } catch {
     // Malformed percent-encoding: leave untouched.
   }
@@ -203,56 +206,54 @@ function conditionals(src) {
   return out;
 }
 
-// Reads "{{c2::answer::hint}}" (nested markers allowed) and rebuilds the field for one cloze.
+// Scans "{{c2::answer::hint}}" with balanced single {...} braces and nested cloze markers.
+function scanCloze(src, from) {
+  var braces = [0], j = from, hint = -1;
+  while (j < src.length) {
+    if (src[j] === "\\" && j + 1 < src.length && (src[j + 1] === "\\" || src[j + 1] === "{" || src[j + 1] === "}")) { j += 2; continue; }
+    if (src.substr(j, 2) === "{{") {
+      var nested = /^\{\{c\s*\d+\s*::/.exec(src.slice(j));
+      if (nested) { braces.push(0); j += nested[0].length; continue; }
+    }
+    if (src[j] === "{") { braces[braces.length - 1]++; j++; continue; }
+    if (src[j] === "}") {
+      if (braces[braces.length - 1] > 0) { braces[braces.length - 1]--; j++; continue; }
+      if (src.substr(j, 2) === "}}") { braces.pop(); if (!braces.length) return { end: j, hint: hint }; j += 2; continue; }
+    }
+    if (braces.length === 1 && braces[0] === 0 && hint < 0 && src.substr(j, 2) === "::") { hint = j; j += 2; continue; }
+    j++;
+  }
+  return null;
+}
 function clozePass(src, num, show) {
-  var out = "";
-  var i = 0;
+  var out = "", i = 0;
   while (i < src.length) {
-    var rest = src.slice(i);
-    var m = /\{\{c\s*(\d+)\s*::/.exec(rest);
-    if (!m) {
-      out += rest;
-      break;
-    }
-    var start = i + m.index;
+    var rest = src.slice(i), m = /\{\{c\s*(\d+)\s*::/.exec(rest);
+    if (!m) { out += rest; break; }
+    var start = i + m.index, from = start + m[0].length;
     out += src.slice(i, start);
-    var j = start + m[0].length, depth = 1, end = -1, hint = -1;
-    while (j < src.length) {
-      if (src.substr(j, 2) === "{{") { depth++; j += 2; continue; }
-      if (src.substr(j, 2) === "}}") { depth--; if (depth === 0) { end = j; break; } j += 2; continue; }
-      if (depth === 1 && hint < 0 && src.substr(j, 2) === "::") { hint = j; j += 2; continue; }
-      j++;
-    }
-    if (end < 0) { out += src.slice(start); break; }
-    var inner = src.slice(start + m[0].length, hint >= 0 ? hint : end);
-    var hintText = hint >= 0 ? src.slice(hint + 2, end) : "";
+    var hit = scanCloze(src, from);
+    if (!hit) { out += src.slice(start); break; }
+    var inner = src.slice(from, hit.hint >= 0 ? hit.hint : hit.end);
+    var hintText = hit.hint >= 0 ? src.slice(hit.hint + 2, hit.end) : "";
     var active = Number(m[1]) === num;
     if (active && !show) out += '<span class="cloze">' + (hintText ? "[" + esc(plain(hintText)) + "]" : "[...]") + "</span>";
     else out += active ? '<span class="cloze">' + clozePass(inner, num, show) + "</span>" : clozePass(inner, num, show);
-    i = end + 2;
+    i = hit.end + 2;
   }
   return out;
 }
 function clozeAnswers(src, num) {
-  var found = [];
-  var i = 0;
+  var found = [], i = 0;
   while (i < src.length) {
-    var rest = src.slice(i);
-    var m = /\{\{c\s*(\d+)\s*::/.exec(rest);
+    var m = /\{\{c\s*(\d+)\s*::/.exec(src.slice(i));
     if (!m) break;
-    var start = i + m.index;
-    var j = start + m[0].length, depth = 1, end = -1, hint = -1;
-    while (j < src.length) {
-      if (src.substr(j, 2) === "{{") { depth++; j += 2; continue; }
-      if (src.substr(j, 2) === "}}") { depth--; if (depth === 0) { end = j; break; } j += 2; continue; }
-      if (depth === 1 && hint < 0 && src.substr(j, 2) === "::") { hint = j; j += 2; continue; }
-      j++;
-    }
-    if (end < 0) break;
-    var inner = src.slice(start + m[0].length, hint >= 0 ? hint : end);
+    var from = i + m.index + m[0].length, hit = scanCloze(src, from);
+    if (!hit) break;
+    var inner = src.slice(from, hit.hint >= 0 ? hit.hint : hit.end);
     if (Number(m[1]) === num) found.push(plain(clozePass(inner, -1, true)));
     else if (inner.includes("{{")) found.push(...clozeAnswers(inner, num));
-    i = end + 2;
+    i = hit.end + 2;
   }
   return found;
 }
@@ -323,68 +324,6 @@ for (var e = 0; e < EXPECTED.length; e++) if (accepted.indexOf(EXPECTED[e]) < 0)
 return { view: { html: q }, key: { answerHtml: a, accepted: accepted } };
 `;
 
-/** Card frame body: puts the prepared HTML in place, lights up Anki's `.nightMode`, renders math. */
-const CARD_JS = String.raw`
-const faceEl = etude.$("#anki-face");
-const night = () => {
-  try { if (getComputedStyle(document.documentElement).colorScheme === "dark") faceEl.classList.add("nightMode"); else faceEl.classList.remove("nightMode"); } catch (e) {}
-};
-function renderMath(el) {
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
-  const nodes = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode);
-  for (const node of nodes) {
-    const text = node.nodeValue || "";
-    if (text.indexOf("\\(") < 0 && text.indexOf("\\[") < 0) continue;
-    const re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
-    let last = 0, m, frag = document.createDocumentFragment(), hit = false;
-    while ((m = re.exec(text))) {
-      hit = true;
-      if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-      const span = document.createElement("span");
-      span.innerHTML = etude.tex(m[1] != null ? m[1] : m[2], m[2] != null);
-      while (span.firstChild) frag.appendChild(span.firstChild);
-      last = m.index + m[0].length;
-    }
-    if (!hit) continue;
-    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
-    if (node.parentNode) node.parentNode.replaceChild(frag, node);
-  }
-}
-function fillTyped(answer) {
-  const wrap = faceEl.querySelector(".anki-typeans");
-  if (!wrap) return;
-  const typed = typeof answer === "string" ? answer : answer && typeof answer === "object" ? String(answer.typed || "") : "";
-  const slot = wrap.querySelector(".anki-typed");
-  if (!slot) return;
-  slot.textContent = typed;
-  const norm = (s) => String(s).trim().toLowerCase().replace(/\s+/g, " ");
-  if (typed.trim()) slot.classList.add(norm(typed) === norm(wrap.getAttribute("data-expected") || "") ? "is-correct" : "is-wrong");
-}
-function show(html, answer) {
-  faceEl.innerHTML = String(html || "");
-  night();
-  renderMath(faceEl);
-  if (answer !== undefined) fillTyped(answer);
-}
-night();
-show(etude.view.html);
-if (HAS_TYPE) {
-  etude.getAnswer(() => {
-    const input = faceEl.querySelector(".anki-type");
-    return { typed: input ? input.value : "" };
-  });
-  const input = faceEl.querySelector(".anki-type");
-  if (input) {
-    etude.setReady(false);
-    input.addEventListener("input", () => etude.setReady(input.value.trim().length > 0));
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); etude.submit(); } });
-    if (!(window.parent !== window && navigator.userActivation && !navigator.userActivation.hasBeenActive && !document.hasFocus())) input.focus();
-  }
-}
-etude.onResult(({ key, answer }) => show((key || {}).answerHtml, answer));
-`;
-
 const BASE_CSS = `.card { width: 100%; }
 .anki-type { max-width: 24rem; }
 .anki-typeans { display: flex; flex-wrap: wrap; gap: 0.5rem; font-family: var(--font-mono); }
@@ -418,14 +357,17 @@ function gateOf(qfmt: string): string | null {
 
 function facesFor(nt: AnkiNotetype, notes: { fields: string[] }[]): { faces: string[]; gates: { face: string; field: string | null }[] } {
   if (nt.cloze) {
-    let max = 0;
+    const nums = new Set<number>();
     for (const n of notes)
       for (const f of n.fields) {
         const re = /\{\{c\s*(\d+)\s*::/g;
         let m: RegExpExecArray | null;
-        while ((m = re.exec(f))) max = Math.max(max, Number(m[1]));
+        while ((m = re.exec(f))) {
+          const k = Number(m[1]);
+          if (Number.isInteger(k) && k >= 1 && k <= 1000) nums.add(k);
+        }
       }
-    const faces = Array.from({ length: Math.max(1, max) }, (_, i) => `c${i + 1}`);
+    const faces = nums.size ? [...nums].sort((a, b) => a - b).map((k) => `c${k}`) : ["c1"];
     return { faces, gates: [] };
   }
   return {
@@ -477,8 +419,8 @@ function buildType(nt: AnkiNotetype, ids: Map<number, string>, used: Set<string>
 var s = String(fields[${JSON.stringify(ident)}] == null ? "" : fields[${JSON.stringify(ident)}]);
 var out = [], re = /\{\{c\s*(\d+)\s*::/g, m;
 while ((m = re.exec(s))) {
-  var face = "c" + m[1];
-  if (out.indexOf(face) < 0) out.push(face);
+  var n = Number(m[1]);
+  if (n >= 1 && n <= 1000) { var face = "c" + n; if (out.indexOf(face) < 0) out.push(face); }
 }
 return out;`;
   } else if (gates.some((g) => g.field && map[g.field])) {
@@ -847,7 +789,7 @@ export function convertCollection(col: AnkiCollection, opts: ConvertOptions): Im
   // Media: anything referenced from the imported HTML, copied under anki/.
   const media: PlannedMedia[] = [];
   for (const [name, load] of opts.media) {
-    if (!name || name.includes("/") || name.includes("\\") || name.includes("..")) {
+    if (!isSafeAnkiMediaName(name)) {
       skipped.push({ what: "media", name, reason: "unsafe file name" });
       continue;
     }

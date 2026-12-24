@@ -9,6 +9,8 @@ import { navigate } from "@/lib/router";
 import { Block, Section } from "@/components/page";
 
 export const enc = encodeURIComponent;
+export const quoteQuery = (s: string) => (!s || /[\s()"\\]/.test(s) ? `"${s.replace(/([\\"])/g, "\\$1")}"` : s);
+export const deckTerm = (deck: string) => `deck:"${deck.replace(/([\\"])/g, "\\$1")}"`;
 
 export function rich(template: string, node: React.ReactNode) {
   const i = template.indexOf("\0");

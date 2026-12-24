@@ -24,7 +24,7 @@ import { DeckTally } from "@/pages/deck-helpers";
 import { ChangeIconDialog, DeckIcon } from "@/components/deck-icon";
 import { hasPicture } from "@/lib/deck-icons";
 import { DeckMenu, useDeckActions } from "@/components/deck-actions";
-import { AdaptiveSummary, Countdown, enc, relativeShort } from "./status";
+import { AdaptiveSummary, Countdown, deckTerm, enc, relativeShort } from "./status";
 import { CustomStudy } from "./custom-study";
 
 export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, onChanged, onAdd, compact, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; breadcrumb?: React.ReactNode; onSkinChange(skin: string | null, skinBundle?: DeckSkinBundle | null): void; onRenamed(to: string): void; onChanged(): void; onAdd?(): void; compact?: boolean; subdecks?: number }) {
@@ -243,7 +243,7 @@ export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRen
           <DeckMenu name={deck.name} archived={deck.archived} disabled={deckActions.busy}
             onArchive={() => deckActions.archive(deck.name, !deck.archived)} onDelete={() => deckActions.requestDelete(deck.name)}
             extra={[
-              { icon: <Search />, label: t("decks.detail.browseCardsTitle"), onSelect: () => navigate(`/browse?q=${enc(`deck:"${deck.name}"`)}`) },
+              { icon: <Search />, label: t("decks.detail.browseCardsTitle"), onSelect: () => navigate(`/browse?q=${enc(deckTerm(deck.name))}`) },
             ]} />
         </div>
       </div>

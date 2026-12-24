@@ -10,7 +10,7 @@ import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { PhoneSheet } from "@/components/phone-decks-sheets";
 import { haptic } from "@/lib/haptics";
-import { enc } from "./status";
+import { deckTerm, enc, quoteQuery } from "./status";
 
 export function PhoneCustomStudySheet({
   open,
@@ -50,7 +50,7 @@ export function PhoneCustomStudySheet({
     let live = true;
     const timer = setTimeout(() => {
       api
-        .search(`deck:"${deck}" (${q})`, { limit: 1 })
+        .search(`${deckTerm(deck)} (${q})`, { limit: 1 })
         .then((r) => {
           if (!live) return;
           setCount(r.total);
@@ -113,7 +113,7 @@ export function PhoneCustomStudySheet({
                   <button
                     key={tag}
                     type="button"
-                    onClick={() => go(`tag:${tag}`)}
+                    onClick={() => go(`tag:${quoteQuery(tag)}`)}
                     className="min-h-[32px] rounded-full border border-[var(--et-hairline)] bg-card px-3 text-[12.5px] font-medium text-foreground active:opacity-70"
                   >
                     #{tag}
@@ -160,7 +160,7 @@ export function CustomStudy({ deck, tags, disabled, quiet, adaptive }: { deck: s
     let live = true;
     const t = setTimeout(() => {
       api
-        .search(`deck:"${deck}" (${q})`, { limit: 1 })
+        .search(`${deckTerm(deck)} (${q})`, { limit: 1 })
         .then((r) => {
           if (!live) return;
           setCount(r.total);
@@ -226,10 +226,10 @@ export function CustomStudy({ deck, tags, disabled, quiet, adaptive }: { deck: s
                 <div key={head}>
                   {gi > 0 && <DropdownMenuSeparator />}
                   {list.length > 1 && (
-                    <DropdownMenuItem className="h-9 font-medium" onClick={() => go(`tag:${head}`)}>{head} <span className="ml-auto text-xs text-muted-foreground">{t("decks.detail.tagGroupAll")}</span></DropdownMenuItem>
+                    <DropdownMenuItem className="h-9 font-medium" onClick={() => go(`tag:${quoteQuery(head)}`)}>{head} <span className="ml-auto text-xs text-muted-foreground">{t("decks.detail.tagGroupAll")}</span></DropdownMenuItem>
                   )}
                   {list.map((tag) => (
-                    <DropdownMenuItem key={tag} className={cn("h-9 font-mono text-[12.5px]", list.length > 1 && "pl-5")} onClick={() => go(`tag:${tag}`)}>{list.length > 1 ? tag.slice(head.length + 2) || tag : tag}</DropdownMenuItem>
+                    <DropdownMenuItem key={tag} className={cn("h-9 font-mono text-[12.5px]", list.length > 1 && "pl-5")} onClick={() => go(`tag:${quoteQuery(tag)}`)}>{list.length > 1 ? tag.slice(head.length + 2) || tag : tag}</DropdownMenuItem>
                   ))}
                 </div>
               ))}

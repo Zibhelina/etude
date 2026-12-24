@@ -104,6 +104,7 @@ export function readProto(buf: Buffer | Uint8Array | null | undefined): Map<numb
       v |= BigInt(byte & 0x7f) << shift;
       if (!(byte & 0x80)) return v;
       shift += 7n;
+      if (shift >= 70n) throw new AnkiFormatError("malformed protobuf varint");
     }
   };
   while (p < b.length) {

@@ -124,6 +124,8 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const titleRef = useRef("");
   /** Cards finished before the current round ("N more" starts a new round). */
   const doneBefore = useRef(0);
+  const scopeKey = JSON.stringify([scope.deck ?? "", scope.q ?? "", !!scope.ahead, scope.placement ?? ""]);
+  const prevScopeKey = useRef(scopeKey);
   const cardGenRef = useRef(0);
   useEffect(() => {
     return () => {
@@ -171,6 +173,13 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
 
   useEffect(() => {
     let live = true;
+    const scopeChanged = prevScopeKey.current !== scopeKey;
+    if (scopeChanged) {
+      prevScopeKey.current = scopeKey;
+      doneBefore.current = 0;
+      setDone([]);
+      setSent(false);
+    }
     if (cardId) {
       setPhase("loading");
       reset();
@@ -188,13 +197,13 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
           setPhase("error");
         });
     } else {
-      const count = done.length - doneBefore.current;
+      const count = scopeChanged ? 0 : done.length - doneBefore.current;
       void load(count ? done.at(-1)?.cardId : undefined, count);
     }
     return () => {
       live = false;
     };
-  }, [round, cardId, load]);
+  }, [round, cardId, scopeKey, load]);
 
   useEffect(() => {
     if (card) {

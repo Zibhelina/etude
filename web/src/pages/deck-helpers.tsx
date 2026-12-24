@@ -311,12 +311,31 @@ export function useImportPicker(onDone: () => void) {
   return () => pickImportFiles(onDone, importPackOrCourse);
 }
 
+export function isCourseImportPayload(parsed: unknown): boolean {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+  const obj = parsed as Record<string, unknown>;
+  const manifest = obj.manifest && typeof obj.manifest === "object" ? (obj.manifest as Record<string, unknown>) : null;
+  const pkg = obj.package && typeof obj.package === "object" ? (obj.package as Record<string, unknown>) : null;
+  const pkgManifest = pkg?.manifest && typeof pkg.manifest === "object" ? (pkg.manifest as Record<string, unknown>) : null;
+  return (
+    (manifest?.etude === "course/1" && typeof obj.html === "string") ||
+    manifest?.etude === "course/2" ||
+    obj.etude === "course/2" ||
+    (pkgManifest?.etude === "course/1" && typeof pkg?.html === "string") ||
+    pkgManifest?.etude === "course/2" ||
+    (obj.etudeMarket === 1 && obj.kind === "course")
+  );
+}
+
 async function importPackOrCourse(file: File) {
   const html = /\.(html|htm)$/i.test(file.name);
   const parsed = html ? { html: await file.text(), filename: file.name } : JSON.parse(await file.text());
-  if (html || (parsed?.manifest?.etude === "course/1" && typeof parsed?.html === "string") || (parsed?.etudeMarket === 1 && parsed?.kind === "course")) {
+  if (html || isCourseImportPayload(parsed)) {
     const r = await api.importCourse(parsed);
-    toast.success(t(r.status === "updated" ? "decks.import.updatedCourse" : "decks.import.importedCourse", { name: r.course.manifest.name }));
+    toast.success(
+      t(r.status === "updated" ? "decks.import.updatedCourse" : "decks.import.importedCourse", { name: r.course.manifest.name }),
+      { action: { label: t("notes.common.open"), onClick: () => navigate("/courses") } },
+    );
     return;
   }
   const r = await api.importPack(parsed);

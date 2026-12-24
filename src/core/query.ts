@@ -19,6 +19,14 @@ export class QueryError extends Error {}
 
 type Token = { kind: "term"; text: string; neg: boolean; quoted: boolean } | { kind: "or" } | { kind: "open"; neg: boolean } | { kind: "close" };
 
+/** Quotes a search term value when needed, escaping embedded backslashes and quotes. */
+export function quoteQueryValue(s: string): string {
+  if (!s || /[\s()"\\]/.test(s)) return `"${s.replace(/([\\"])/g, "\\$1")}"`;
+  return s;
+}
+
+const MAX_PAREN_DEPTH = 64;
+
 function tokenize(q: string): Token[] {
   const out: Token[] = [];
   let i = 0;
@@ -36,10 +44,21 @@ function tokenize(q: string): Token[] {
       if (q[i] === '"') {
         if (firstQuoteAt === -1) firstQuoteAt = text.length;
         quoted = true;
-        const end = q.indexOf('"', i + 1);
-        if (end === -1) throw new QueryError("unclosed quote");
-        text += q.slice(i + 1, end);
-        i = end + 1;
+        i++;
+        let closed = false;
+        while (i < q.length) {
+          if (q[i] === "\\" && i + 1 < q.length && (q[i + 1] === '"' || q[i + 1] === "\\")) {
+            text += q[i + 1];
+            i += 2;
+          } else if (q[i] === '"') {
+            i++;
+            closed = true;
+            break;
+          } else {
+            text += q[i++];
+          }
+        }
+        if (!closed) throw new QueryError("unclosed quote");
       } else text += q[i++];
     }
     if (!neg && !quoted && (text === "OR" || text === "or")) out.push({ kind: "or" });
@@ -251,18 +270,24 @@ export function compile(query: string, now = new Date(), lookup: SearchLookup = 
   };
 
   // expr := and (OR and)* ; and := unit+ ; unit := term | (expr)
+  let depth = 0;
   const unit = (): string | null => {
     const t = tokens[pos];
     if (!t) return null;
     if (t.kind === "term") { pos++; const s = term(t.text, t.neg, t.quoted); return t.neg ? `NOT ${s}` : s; }
     if (t.kind === "open") {
+      if (++depth > MAX_PAREN_DEPTH) throw new QueryError("too many nested parentheses");
       pos++;
       if (t.neg) negated++;
-      const inner = expr();
-      if (t.neg) negated--;
-      if (tokens[pos]?.kind !== "close") throw new QueryError("missing )");
-      pos++;
-      return t.neg ? `NOT (${inner})` : `(${inner})`;
+      try {
+        const inner = expr();
+        if (tokens[pos]?.kind !== "close") throw new QueryError("missing )");
+        pos++;
+        return t.neg ? `NOT (${inner})` : `(${inner})`;
+      } finally {
+        if (t.neg) negated--;
+        depth--;
+      }
     }
     return null;
   };

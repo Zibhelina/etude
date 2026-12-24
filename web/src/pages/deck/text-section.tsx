@@ -42,11 +42,11 @@ export function TextSection({ drafts, draftKey, title, help, empty, value, markd
   if (phone && !editing) {
     return (
       <section className="pdr-note-section">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <h2 className="pdr-overview-heading">{title}</h2>
           <button
             type="button"
-            className="text-[13.5px] font-medium text-muted-foreground active:text-foreground"
+            className="-my-2 -mr-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-end px-2 text-[13.5px] font-medium text-muted-foreground active:text-foreground"
             onClick={() => { setEditing(true); setTab("write"); }}
           >
             {t("decks.common.edit")}

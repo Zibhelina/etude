@@ -178,8 +178,15 @@ function scheduleRows<T extends Candidate>(host: QueueHost, scope: StudyScope, s
     // Study ahead: everything in scope, soonest due first, no daily limits. FSRS scales the gain for an early review.
     const byDue = (a: Candidate, b: Candidate) => a.due.localeCompare(b.due);
     const learning = rows.filter((c) => c.state === 1 || c.state === 3).sort(byDue);
-    const reviews = rows.filter((c) => c.state === 2).sort(byDue);
-    const news = host.leadFirst(gate(rows.filter((c) => c.state === 0).sort((a, b) => a.ord - b.ord || a.id - b.id)));
+    let reviews = rows.filter((c) => c.state === 2);
+    if (!countsOnly && scope.order) orderReviews(host, reviews, scope, cfg, t, dayStart);
+    else reviews.sort(byDue);
+    if (scope.limit != null && Number.isFinite(scope.limit)) {
+      reviews = reviews.slice(0, Math.max(0, Math.floor(scope.limit)));
+    }
+    const news = scope.noNew || scope.warmup
+      ? []
+      : host.leadFirst(gate(rows.filter((c) => c.state === 0).sort((a, b) => a.ord - b.ord || a.id - b.id)));
     return { learning, reviews, news, doneNew, doneRev, cfg, nowIso, nextLater: null as string | null, ahead: true, locked, credited, unlockWith };
   }
   const learning = rows.filter((c) => (c.state === 1 || c.state === 3) && c.due <= aheadIso).sort((a, b) => a.due.localeCompare(b.due));
@@ -309,7 +316,10 @@ function nextQueue(host: QueueHost, scope: StudyScope) {
   if (scope.deck || scope.placement || scope.warmup || scope.order || scope.allowedCardIds !== undefined) return host.engine.queue(scope);
   const t = now();
   const selection = host.scopeWhere(scope);
-  const rows = queueRows(host.engine.db, selection, t, watchIds(host), true);
+  const narrow = selection.cfg.reviewOrder !== "retrievability" && selection.cfg.reviewOrder !== "retrievability-desc";
+  const rows = narrow
+    ? queueRows(host.engine.db, selection, t, watchIds(host), true)
+    : queueRows(host.engine.db, selection, t, watchIds(host), false);
   return scheduleRows(host, scope, selection, t, rows);
 }
 
@@ -348,16 +358,18 @@ function pickNext(host: QueueHost, scope: StudyScope, opts: { exclude?: number }
  */
 export function watchList(host: QueueHost, scope: StudyScope): { cardId: number; itemId: string; type: string; deck: string; title: string }[] {
   const { where, params } = host.scopeWhere(scope);
-  const rows = host.engine.db.all(
-    `SELECT c.id, c.item_id, c.face, i.type, i.fields, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE ${where} ORDER BY d.name, i.ord, c.id`,
+  const rows = host.engine.db.all<{ id: number; item_id: string; type: string; fields: string; deck: string }>(
+    `SELECT c.id, c.item_id, i.type, i.fields, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE ${where} ORDER BY d.name, i.ord, c.id`,
     ...params,
   );
-  const seen = new Set<string>();
-  const out: { cardId: number; itemId: string; type: string; deck: string; title: string }[] = [];
-  for (const r of rows) {
-    if (seen.has(r.item_id)) continue;
-    seen.add(r.item_id);
-    out.push({ cardId: r.id, itemId: r.item_id, type: r.type, deck: r.deck, title: host.engine.titleOf(r.type, parse(r.fields, {})) });
-  }
-  return out;
+  return host.engine.withDeckRead(() => {
+    const seen = new Set<string>();
+    const out: { cardId: number; itemId: string; type: string; deck: string; title: string }[] = [];
+    for (const r of rows) {
+      if (seen.has(r.item_id)) continue;
+      seen.add(r.item_id);
+      out.push({ cardId: r.id, itemId: r.item_id, type: r.type, deck: r.deck, title: host.engine.titleOf(r.type, parse(r.fields, {})) });
+    }
+    return out;
+  });
 }

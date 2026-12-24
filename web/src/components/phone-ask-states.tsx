@@ -1,6 +1,7 @@
 // What the phone Ask screen shows when it can't answer yet, when a reply failed, and where the chat was opened from.
 import { useSyncExternalStore } from "react";
 import { CalendarDays, RotateCw, X } from "lucide-react";
+import { AiQuickConnect } from "@/components/ai-quick-connect";
 import { Logo } from "@/components/logo";
 import type { AskOrigin } from "@/components/phone-ask-context";
 import { PhoneFlashcardsIcon, PhoneNotebookIcon } from "@/components/phone-icons";
@@ -53,6 +54,12 @@ export function PhoneAskBlocked({ kind, compact, onSettings, onRetry, onConsent 
       <div role="status" data-ask-blocked={kind} className="m-ask-banner">
         <span className="min-w-0 flex-1">{t(`agent.phone.state.${kind}Title`)}</span>
         <button type="button" onClick={go}>{action.label}</button>
+      </div>
+    );
+  if (kind === "off" || kind === "unconfigured")
+    return (
+      <div role="status" data-ask-blocked={kind} data-agent-empty className="m-reveal mx-auto my-auto w-full max-w-[640px] py-4">
+        <AiQuickConnect variant="stage" onConnected={onRetry} onOpenSettings={onSettings} />
       </div>
     );
   return (

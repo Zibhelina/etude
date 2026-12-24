@@ -12,12 +12,12 @@ import { isNativeApp } from "@/lib/platform";
 import { ACP_PRESETS, type LocalAgentDiscovery, type LocalPresetId } from "../../../src/core/acp-agents.ts";
 
 /** The setup block and advanced harness editor share one scan, including manual rechecks. */
-export function useLocalAgents() {
+export function useLocalAgents(disabled = false) {
   const [result, setResult] = useState<LocalAgentDiscovery | null>(null);
   const [revision, setRevision] = useState(0);
   const [checking, setChecking] = useState(false);
   useEffect(() => {
-    if (serverless() || isNativeApp() || isPhone()) return;
+    if (disabled || serverless() || isNativeApp() || isPhone()) return;
     const ctl = new AbortController();
     setChecking(true);
     void agentApi.hermes(ctl.signal).then((data) => {
@@ -28,7 +28,7 @@ export function useLocalAgents() {
       if (!ctl.signal.aborted) setChecking(false);
     });
     return () => ctl.abort();
-  }, [revision]);
+  }, [disabled, revision]);
   return { result, checking, recheck: () => setRevision((n) => n + 1) };
 }
 

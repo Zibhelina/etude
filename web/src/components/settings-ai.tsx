@@ -1,7 +1,8 @@
 // Settings → AI: grading (providers, presets, key status and a live test), then Ask's agents and their providers.
 import { useCallback, useEffect, useState } from "react";
 import { CircleAlert, CircleCheck, ExternalLink, FlaskConical, Loader2, RefreshCw, Sparkles } from "lucide-react";
-import { LocalAgents, useLocalAgents } from "@/components/local-agents";
+import { useLocalAgents } from "@/components/local-agents";
+import { AiQuickConnect } from "@/components/ai-quick-connect";
 import { AskSettings } from "@/components/settings-agents";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -101,12 +102,12 @@ export function AiSection({ ai, saved, errors, onChange, onConnected }: { ai: Ai
   return (
     <Section id="ai" title={t("settings.ai.title")} bare>
       <div className="flex flex-col gap-7">
+        <AiQuickConnect variant="settings" ai={ai} saved={saved} localScan={local} onChange={onChange} onConnected={onConnected} />
         <Group>
           <Block title={t("wave1.assistant")} aside={<BigSwitch aria-label={t("wave1.assistant")} checked={ai.assistantEnabled !== false} onCheckedChange={(assistantEnabled) => set({ assistantEnabled })} />} />
           <Block title={t("wave1.grading")} aside={<BigSwitch aria-label={t("wave1.grading")} checked={ai.gradingEnabled !== false} onCheckedChange={(gradingEnabled) => set({ gradingEnabled })} />} />
           <Block title={t("wave1.floatingAsk")} aside={<BigSwitch aria-label={t("wave1.floatingAsk")} disabled={ai.assistantEnabled === false} checked={ai.floatingAsk !== false} onCheckedChange={(floatingAsk) => set({ floatingAsk })} />} />
         </Group>
-        <LocalAgents scan={local} enabled={saved.ai.assistantEnabled !== false} onConnected={onConnected} />
         <Group title={t("settings.ai.whoGrades")}>
           <div role="radiogroup" aria-label={t("settings.ai.whoGrades")} data-settings-row className="settings-block relative first:rounded-t-[16px] last:rounded-b-[16px]">
             <span data-settings-title className="sr-only">{t("settings.ai.quickSetup")}</span>

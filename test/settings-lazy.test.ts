@@ -73,7 +73,7 @@ for (const [name, members] of Object.entries({
   "settings-data": "DataSection", "settings-cleanup": "CleanupSection", "settings-sync": "SyncSection", "settings-desktop": "DesktopSection",
   "settings-privacy": "PrivacySection ActivitySection HiddenAuthorsSection", "settings-plugins": "PluginsSection", "feedback-dialog": "openFeedback",
   "code-editor": "CodeEditor", "card-frame": "CardFrame", holiday: "HolidayBlock", "minimi-faces": "useMinimiFaces",
-  "settings-agents": "AskSettings", "settings-chatgpt": "ChatGptBlock", "app-store-plans": "AppStoreCreditPacks", markdown: "Markdown",
+  "settings-agents": "AskSettings", "settings-chatgpt": "ChatGptBlock", "ai-quick-connect": "AiQuickConnect", "app-store-plans": "AppStoreCreditPacks", markdown: "Markdown",
 })) stubs[`@/components/${name}`] = members.split(" ").map(m => `export const ${m} = () => null;`).join("");
 const { act, createContext, createElement } = await import("react");
 Object.assign(fixture, { context: createContext(null) });

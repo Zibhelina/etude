@@ -2,7 +2,22 @@
 import type { Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type PluginPackage } from "../core/plugins.ts";
-import { coursesFor, packageFromHtml, type CoursePackage } from "../core/courses.ts";
+import {
+  ALLOWED_COURSE_MEDIA_MIMES,
+  coursesFor,
+  installCourseDeck,
+  isCourseV2,
+  isSafeCourseMediaName,
+  listCourseDecks,
+  packageFromHtml,
+  type AnyCourseManifest,
+  type CourseMediaAsset,
+  type CourseMediaMap,
+  type CoursePackage,
+  type CourseV2Manifest,
+} from "../core/courses.ts";
+import { installAllBundledCourses, installBundledCourse, listBundledCourses } from "../core/bundled-courses.ts";
+import { isRecord } from "../shared/guards.ts";
 import { body } from "./http.ts";
 
 export function extensionRoutes(app: Hono, etude: Etude) {
@@ -78,21 +93,65 @@ export function extensionRoutes(app: Hono, etude: Etude) {
 
   // ------------------------------------------------------------- courses
   const courses = coursesFor(etude);
-  app.get("/api/courses", (c) => c.json({ courses: courses.list() }));
-  app.get("/api/courses/:id", (c) => {
-    const found = courses.get(c.req.param("id"));
-    if (!found) throw new EtudeError(`unknown course "${c.req.param("id")}"`, 404);
-    return c.json(found);
+  app.get("/api/courses", (c) => {
+    const installed = courses.list();
+    const installedIds = new Set(installed.map((x) => x.id));
+    return c.json({ courses: installed, bundled: listBundledCourses(installedIds) });
+  });
+  app.get("/api/courses/bundled", (c) => {
+    const installedIds = new Set(courses.list().map((x) => x.id));
+    return c.json({ bundled: listBundledCourses(installedIds) });
+  });
+  app.post("/api/courses/install-bundled", async (c) => {
+    const b = await body(c);
+    if (b.all === true) {
+      const installed = await installAllBundledCourses(etude);
+      return c.json({ installed });
+    }
+    if (typeof b.id === "string" && b.id.trim()) {
+      const res = await installBundledCourse(etude, b.id.trim());
+      return c.json({ installed: [res.course], status: res.status });
+    }
+    throw new EtudeError("expected { id } or { all: true }", 400);
   });
   app.post("/api/courses/import", async (c) => {
-    const b = await body<Record<string, unknown> & { package?: Partial<CoursePackage>; content?: Partial<CoursePackage>; manifest?: CoursePackage["manifest"] }>(c);
-    let pkg: CoursePackage;
-    if (b.package && typeof b.package === "object" && b.package.manifest && typeof b.package.html === "string") {
-      pkg = b.package as CoursePackage;
-    } else if (b.etudeMarket === 1 && b.kind === "course" && b.content?.manifest && typeof b.content?.html === "string") {
-      pkg = b.content as CoursePackage;
-    } else if (b.manifest && typeof b.html === "string") {
-      pkg = { manifest: b.manifest, html: b.html };
+    const b = await body<
+      Record<string, unknown> & {
+        package?: Partial<CoursePackage>;
+        content?: Partial<CoursePackage>;
+        manifest?: AnyCourseManifest;
+        media?: CourseMediaAsset[] | CourseMediaMap;
+      }
+    >(c);
+    const asPackage = (obj: Partial<CoursePackage>): CoursePackage | null => {
+      if (!obj || !isRecord(obj.manifest)) return null;
+      if (obj.manifest.etude === "course/2") {
+        return {
+          manifest: obj.manifest as CourseV2Manifest,
+          html: typeof obj.html === "string" ? obj.html : "",
+          ...(obj.media !== undefined ? { media: obj.media } : {}),
+        };
+      }
+      if (typeof obj.html === "string") {
+        return { manifest: obj.manifest as AnyCourseManifest, html: obj.html };
+      }
+      return null;
+    };
+
+    let pkg: CoursePackage | null = null;
+    if (b.package && typeof b.package === "object") {
+      pkg = asPackage(b.package);
+    } else if (b.etudeMarket === 1 && b.kind === "course" && b.content && typeof b.content === "object") {
+      pkg = asPackage(b.content);
+    } else if (b.manifest && isRecord(b.manifest)) {
+      pkg = asPackage({ manifest: b.manifest, html: typeof b.html === "string" ? b.html : undefined, media: b.media });
+    } else if (b.etude === "course/2") {
+      const { media: bodyMedia, source: _source, ...manifestFields } = b;
+      pkg = {
+        manifest: manifestFields as unknown as CourseV2Manifest,
+        html: "",
+        ...(bodyMedia !== undefined ? { media: bodyMedia } : {}),
+      };
     } else if (typeof b.html === "string") {
       pkg = packageFromHtml(b.html, {
         id: typeof b.id === "string" ? b.id : undefined,
@@ -104,15 +163,94 @@ export function extensionRoutes(app: Hono, etude: Etude) {
         icon: typeof b.icon === "string" ? b.icon : undefined,
         fallbackName: typeof b.filename === "string" ? b.filename.replace(/\.html?$/i, "") : undefined,
       });
-    } else {
-      throw new EtudeError("expected a course/1 package ({ manifest, html }) or { html }", 400);
     }
-    return c.json(courses.install(pkg, { source: b.source === "market" ? "market" : "local" }));
+    if (!pkg) {
+      throw new EtudeError("expected a course/1 ({ manifest, html }), course/2 ({ manifest, media? }), or { html } payload", 400);
+    }
+    const source = b.source === "market" ? "market" : b.source === "bundled" ? "bundled" : "local";
+    return c.json(courses.install(pkg, { source }));
+  });
+  app.get("/api/courses/:id", (c) => {
+    const id = c.req.param("id");
+    const found = courses.get(id);
+    if (!found) throw new EtudeError(`unknown course "${id}"`, 404);
+    if (isCourseV2(found.manifest) && found.manifest.decks?.length) {
+      return c.json({ ...found, decksStatus: listCourseDecks(etude, id) });
+    }
+    return c.json(found);
+  });
+  app.get("/api/courses/:id/decks", (c) => c.json({ decks: listCourseDecks(etude, c.req.param("id")) }));
+  app.post("/api/courses/:id/decks/:deckId/install", (c) =>
+    c.json(installCourseDeck(etude, c.req.param("id"), c.req.param("deckId"))),
+  );
+  app.get("/api/courses/:id/media/:name", (c) => {
+    const id = c.req.param("id");
+    const name = c.req.param("name");
+    if (!isSafeCourseMediaName(name)) return c.text("invalid media name", 400);
+    const asset = courses.getMedia(id, name);
+    if (!asset) return c.text("media not found", 404);
+
+    const data = asset.data;
+    const size = data.byteLength;
+    const contentType = ALLOWED_COURSE_MEDIA_MIMES.has(asset.mime.trim().toLowerCase())
+      ? asset.mime
+      : "application/octet-stream";
+    const versioned = Boolean(c.req.query("v")?.trim());
+    const baseHeaders: Record<string, string> = {
+      "Content-Type": contentType,
+      "Accept-Ranges": "bytes",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+    };
+    const headers: Record<string, string> = {
+      ...baseHeaders,
+      "Cache-Control": versioned ? "private, max-age=31536000, immutable" : "private, max-age=300",
+    };
+    const rangeErrorHeaders: Record<string, string> = {
+      ...baseHeaders,
+      "Cache-Control": "no-store",
+      "Content-Range": `bytes */${size}`,
+    };
+
+    // Per RFC 9110 §14.1.2, ignore unsupported range units and multi-range headers (serve 200 full body).
+    const rangeHeader = c.req.header("range")?.trim();
+    if (rangeHeader && /^bytes=/i.test(rangeHeader) && !rangeHeader.includes(",")) {
+      const m = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader);
+      if (!m || (!m[1] && !m[2]) || size === 0) {
+        return c.body(null, 416, rangeErrorHeaders);
+      }
+      let start: number;
+      let end: number;
+      if (!m[1]) {
+        const suffix = Number(m[2]);
+        if (!Number.isSafeInteger(suffix) || suffix <= 0) {
+          return c.body(null, 416, rangeErrorHeaders);
+        }
+        start = Math.max(0, size - suffix);
+        end = size - 1;
+      } else {
+        start = Number(m[1]);
+        const rawEnd = m[2] ? Number(m[2]) : size - 1;
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(rawEnd) || start < 0 || start >= size || rawEnd < start) {
+          return c.body(null, 416, rangeErrorHeaders);
+        }
+        end = Math.min(rawEnd, size - 1);
+      }
+      const chunk = new Uint8Array(data.subarray(start, end + 1));
+      return c.body(chunk, 206, {
+        ...headers,
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Content-Length": String(chunk.byteLength),
+      });
+    }
+
+    const full = new Uint8Array(data);
+    return c.body(full, 200, { ...headers, "Content-Length": String(size) });
   });
   app.get("/api/courses/:id/export", (c) => {
-    const pkg = courses.packageOf(c.req.param("id"));
+    const pkg = courses.exportPackage(c.req.param("id"));
     if (!pkg) throw new EtudeError(`unknown course "${c.req.param("id")}"`, 404);
-    return c.json({ manifest: pkg.manifest, html: pkg.html });
+    return c.json(pkg);
   });
   app.delete("/api/courses/:id", (c) => c.json(courses.remove(c.req.param("id"))));
   app.get("/api/courses/:id/progress", (c) => c.json(courses.getProgress(c.req.param("id"))));

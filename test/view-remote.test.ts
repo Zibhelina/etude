@@ -184,7 +184,7 @@ test("view sidebar-items: reversible navigation controls reach the sidebar store
     const compact = await items("--compact-navigation=on");
     assert.equal(compact.code, 0, compact.err);
     assert.equal(compact.json.compactNavigation, true);
-    assert.deepEqual(compact.json.visible, ["/start", "/", "/notes", "/agenda", "/market"]);
+    assert.deepEqual(compact.json.visible, ["/start", "/", "/courses", "/notes", "/agenda", "/market"]);
     const all = await items("--show-all=on");
     assert.equal(all.code, 0, all.err);
     assert.equal(all.json.showAllTools, true);
@@ -201,9 +201,9 @@ test("view sidebar-items: reversible navigation controls reach the sidebar store
 });
 
 test("etude view sidebar-items, workspace, home, show snapshot, and go aliases", async () => {
-  assert.equal(SIDEBAR_ROUTES.length, 6);
+  assert.equal(SIDEBAR_ROUTES.length, 7);
   assert.equal(SIDEBAR_ROUTES[0], "/start");
-  assert.deepEqual([...WORKSPACE_HOME_CHOICES], ["/start", "/", "/notes", "/agents", "/agenda"]);
+  assert.deepEqual([...WORKSPACE_HOME_CHOICES], ["/start", "/", "/courses", "/notes", "/agents", "/agenda"]);
   const s = scratch();
   try {
     const dir = viewDir(s.home, s.db);
@@ -304,11 +304,11 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       const emptyOnly = await cli(s.home, s.db, ["view", "sidebar-items", "--only="]);
       assert.notEqual(emptyOnly.code, 0);
 
-      // --reset restores all 6 items and /start home.
+      // --reset restores all 7 items and /start home.
       const resetRes = await cli(s.home, s.db, ["view", "sidebar-items", "--reset"]);
       assert.equal(resetRes.code, 0, resetRes.err);
       assert.deepEqual(resetRes.json.hidden, []);
-      assert.equal(resetRes.json.visible.length, 6);
+      assert.equal(resetRes.json.visible.length, 7);
       assert.equal(resetRes.json.visible[0], "/start");
       assert.equal(resetRes.json.mode, "study");
       assert.equal(resetRes.json.home, "/start");
@@ -355,7 +355,7 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       assert.notEqual(badWs.code, 0);
 
       // view go aliases: home/start -> /start, library -> /, agents, calendar, agenda, and Flashcards subpages.
-      for (const [arg, want] of [["home", "/start"], ["start", "/start"], ["library", "/"], ["decks", "/"], ["notebook", "/notes"], ["agents", "/agents"], ["calendar", "/agenda"], ["agenda", "/agenda"], ["browse", "/browse"], ["stats", "/stats"], ["types", "/types"]] as const) {
+      for (const [arg, want] of [["home", "/start"], ["start", "/start"], ["library", "/"], ["decks", "/"], ["courses", "/courses"], ["notebook", "/notes"], ["agents", "/agents"], ["calendar", "/agenda"], ["agenda", "/agenda"], ["browse", "/browse"], ["stats", "/stats"], ["types", "/types"]] as const) {
         const g = await cli(s.home, s.db, ["view", "go", arg]);
         assert.equal(g.code, 0, g.err);
         assert.equal(route, want);
@@ -379,7 +379,7 @@ test("MCP notes_view exposes sidebar-items, workspace, and home in schema and ex
         sidebar: "open",
         pages: true,
         panel: false,
-        sidebarHidden: ["/start", "/", "/agenda", "/market"],
+        sidebarHidden: ["/start", "/", "/courses", "/agenda", "/market"],
         workspaceMode: "agents",
         workspaceHome: "/agents",
       },

@@ -73,7 +73,7 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
     // The first page load can finish before the worker takes control. Keep everyday
     // destinations available offline even if their lazy imports escaped that first fetch.
     const source = item.facadeModuleId?.replaceAll("\\", "/") ?? "";
-    const core = /\/web\/src\/(?:main|components\/(?:deck-finder-panel|app-context-menu|chat-sidebar|onboarding-tour|feedback-form|ai-consent|golden-ticket|phone-decks-sheets|note-graph|minimi-chat|home-shelf|desktop-home|desktop-notes|card-composer|agent-panel|winter-greeting|item-editor|lecture|phone-home|phone-drawer|phone-decks|phone-ask|phone-ask-popup|phone-ask-starters)|editor\/note-editor|pages\/(?:decks|notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|agent-graph|course|plugin-screen))\.tsx$/.test(source);
+    const core = /\/web\/src\/(?:main|components\/(?:deck-finder-panel|app-context-menu|chat-sidebar|onboarding-tour|feedback-form|ai-consent|golden-ticket|phone-decks-sheets|note-graph|minimi-chat|home-shelf|desktop-home|desktop-notes|card-composer|agent-panel|winter-greeting|item-editor|lecture|phone-home|phone-drawer|phone-decks|phone-ask|phone-ask-popup|phone-ask-starters)|editor\/note-editor|pages\/(?:decks|notes|study|embed|deck|deck-home|browse|more|types|stats|agenda|watch|settings|market|etudex|agent-graph|courses?|plugin-screen))\.tsx$/.test(source);
     // A local note can be opened for the first time without a connection.
     // Include the viewers and syntax parsers, but keep diagram tools and translations lazy.
     const viewer = source.endsWith("/web/src/editor/canvas-excalidraw.tsx")

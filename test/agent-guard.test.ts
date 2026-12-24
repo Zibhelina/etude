@@ -298,6 +298,32 @@ test("registry-wide agent-guard and MCP security invariants across all commands"
       assert.equal(r.isError, true, `mcp --read-only must refuse ${calls[i].join(" ")}: ${JSON.stringify(r)}`);
     }
     assert.ok(!existsSync(outFile), "no output file written under mcp --read-only");
+
+    // 8. `course import` and `course check` are unconditionally blocked over MCP and unconditionally
+    //    attachment-confined for Ask Etude (never bypassed by /media/... URLs, bare filenames, or `{...}`).
+    const attachedCourse = join(attachDir, "attached.course.json");
+    writeFileSync(attachedCourse, "{}");
+    for (const verb of ["import", "check"]) {
+      for (const source of ["/media/usb/course.json", "course.json", "{evil}.json", "-", ""]) {
+        const inv = parseInvocation(["course", verb, source]);
+        assert.ok(inv, `should parse course ${verb} ${source}`);
+        assert.ok(
+          mcpRefusal(inv.cmd, inv.values, inv.named),
+          `mcpRefusal must unconditionally block course ${verb} ${JSON.stringify(source)}`,
+        );
+        assert.ok(
+          agentRefusal({ cmd: inv.cmd, values: inv.values, named: inv.named, attachmentDir: attachDir }),
+          `agentRefusal must block unattached course ${verb} ${JSON.stringify(source)}`,
+        );
+      }
+      const attachedInv = parseInvocation(["course", verb, attachedCourse])!;
+      assert.ok(mcpRefusal(attachedInv.cmd, attachedInv.values, attachedInv.named), `mcpRefusal must block course ${verb} even for attached path`);
+      assert.equal(
+        agentRefusal({ cmd: attachedInv.cmd, values: attachedInv.values, named: attachedInv.named, attachmentDir: attachDir }),
+        null,
+        `agentRefusal allows course ${verb} for a file inside attachmentDir`,
+      );
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

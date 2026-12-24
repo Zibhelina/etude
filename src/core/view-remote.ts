@@ -11,9 +11,9 @@ export type ViewSide = "left" | "right" | "top" | "bottom";
 export type ViewWhere = ViewSide | "tab" | "replace";
 
 export type SidebarMode = "open" | "rail" | "none";
-export const SIDEBAR_ROUTES = ["/start", "/", "/notes", "/agents", "/agenda", "/market"] as const;
+export const SIDEBAR_ROUTES = ["/start", "/", "/courses", "/notes", "/agents", "/agenda", "/market"] as const;
 export type SidebarRoute = (typeof SIDEBAR_ROUTES)[number];
-export const WORKSPACE_HOME_CHOICES = ["/start", "/", "/notes", "/agents", "/agenda"] as const;
+export const WORKSPACE_HOME_CHOICES = ["/start", "/", "/courses", "/notes", "/agents", "/agenda"] as const;
 export type WorkspaceHomeChoice = (typeof WORKSPACE_HOME_CHOICES)[number];
 export const WORKSPACE_PRESET_IDS = ["study", "agents", "calendar", "flashcards", "notes"] as const;
 export type WorkspacePresetId = (typeof WORKSPACE_PRESET_IDS)[number];

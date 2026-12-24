@@ -6,7 +6,15 @@ import { BUILTIN_THEMES, ThemeError, normalizeTheme, type Theme } from "./themes
 import { validateType } from "./types.ts";
 import type { CardTypeDef, Item, PresetConfig } from "./model.ts";
 import { checkPlugin, matchesMarketPluginHash, pluginHash, type PluginPackage } from "./plugins.ts";
-import { checkCourse, courseHash, type CoursePackage } from "./courses.ts";
+import {
+  checkCourse,
+  courseHash,
+  deriveCourseV2Lessons,
+  isCourseV2,
+  normalizeCourseMedia,
+  serializeCourseMedia,
+  type CoursePackage,
+} from "./courses.ts";
 
 export class MarketError extends EtudeError {}
 
@@ -320,16 +328,21 @@ export function summarize(file: MarketFile): MarketSummary {
   }
   if (file.kind === "course") {
     const pkg = file.content;
+    const lessons = pkg.manifest.lessons?.length ? pkg.manifest.lessons : isCourseV2(pkg.manifest) ? deriveCourseV2Lessons(pkg.manifest) : [];
+    const units = isCourseV2(pkg.manifest)
+      ? pkg.manifest.units.map((u) => `Unit ${u.number} · ${u.title}`)
+      : (pkg.manifest.units ?? []);
+    const kit = isCourseV2(pkg.manifest) ? undefined : pkg.manifest.kit;
     return {
       course: {
         id: pkg.manifest.id,
         ...(pkg.manifest.subtitle ? { subtitle: pkg.manifest.subtitle } : {}),
         version: pkg.manifest.version,
-        lessons: pkg.manifest.lessons?.length ?? 0,
-        units: pkg.manifest.units ?? [],
-        lessonTitles: (pkg.manifest.lessons ?? []).slice(0, 12).map((l) => l.title),
+        lessons: lessons.length,
+        units,
+        lessonTitles: lessons.slice(0, 12).map((l) => l.title),
         ...(pkg.manifest.language ? { language: pkg.manifest.language } : {}),
-        ...(pkg.manifest.kit ? { kit: pkg.manifest.kit } : {}),
+        ...(kit ? { kit } : {}),
         hash: courseHash(pkg),
       },
     };
@@ -355,4 +368,27 @@ export function summarize(file: MarketFile): MarketSummary {
   const decks = [...new Set([...(c.decks ?? []).map((d) => d.name), ...items.map((i) => i.deck)])].filter(Boolean).sort();
   const watch = (c.presets ?? []).some((p) => p?.config?.mode === "watch") || (c.decks ?? []).some((d) => d?.config?.mode === "watch");
   return { decks, items: items.length, ...(cards && cards > items.length ? { cards } : {}), cardTypes, types: types.map((t) => ({ id: t.id, name: t.name })), watch, samples: samplesOf(items) };
+}
+
+/** Validates and normalizes a course package into Market entry content with deterministic hash and base64 media. */
+export function prepareCourseSubmission(
+  pkg: CoursePackage,
+  idOverride?: string,
+): { id: string; content: MarketContent["course"]; name: string; description: string } {
+  const ce = checkCourse(pkg);
+  if (ce.length) throw new MarketError(`course check failed: ${ce.join("; ")}`);
+  const id = idOverride?.trim() || pkg.manifest.id;
+  const assets = normalizeCourseMedia(pkg.media);
+  const finalPkg: CoursePackage = {
+    manifest: { ...pkg.manifest, id },
+    html: pkg.html ?? "",
+    ...(assets.length ? { media: serializeCourseMedia(assets) } : {}),
+  };
+  const content: MarketContent["course"] = {
+    manifest: finalPkg.manifest,
+    html: finalPkg.html ?? "",
+    ...(finalPkg.media ? { media: finalPkg.media } : {}),
+    hash: courseHash(finalPkg),
+  };
+  return { id, content, name: finalPkg.manifest.name, description: finalPkg.manifest.description ?? "" };
 }

@@ -350,6 +350,9 @@ export function mcpRefusal(cmd: CommandDescriptor, values: Record<string, unknow
   if ((name === "etudim render" || name === "etudim validate") && named.source !== undefined && pathLike(String(named.source))) {
     return `the assistant can't read local files from disk over MCP (\`etude ${name}\`): pass inline JSON or \`-\` with stdin instead.`;
   }
+  if (name === "course import" || name === "course check") {
+    return `the assistant can't read local course files from disk over MCP (\`etude ${name}\`): use \`course install-bundled\` or ask the user to import the local file.`;
+  }
   if (writesDisk(name, values, named)) return `the assistant can't write files on disk over MCP (\`etude ${name}\`): leave out the output path to get the result as text, or ask the user to run it themselves.`;
   if (pictureReads(name, named).length) return `the assistant can't read local pictures from disk over MCP (\`etude ${name}\`): use a preset or a picture already in the collection's media.`;
   if (typeof values.url === "string" && values.url && name.startsWith("market ")) return `the assistant can't point the Market at another catalog (--url).`;
@@ -377,6 +380,12 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
   if (name === "note db import-json" && values["json-file"] !== undefined && values["json-file"] !== "-" && !isInsideAttachmentDir(values["json-file"] as string, attachmentDir)) return "import only an attached JSON file or use inline --json";
   if (name === "note import-notion" && named.file !== "-" && (typeof named.file !== "string" || !isInsideAttachmentDir(resolve(named.file), attachmentDir)))
     return "the assistant can only import a Notion ZIP attached to this chat or supplied as base64 on stdin";
+  if (name === "course import" || name === "course check") {
+    const src = typeof named.source === "string" ? named.source : "";
+    if (!src || !isInsideAttachmentDir(src, attachmentDir)) {
+      return `the assistant can only read files the user attached to this chat; "${src}" isn't one. ${user}`;
+    }
+  }
   const folder = name === "folder" || name.startsWith("folder ");
 
   // Another catalog or feed: the configured Market is the only one the agent reads.

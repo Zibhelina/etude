@@ -629,12 +629,16 @@ These work on every command, before or after the command words.
   - [`market block`](#market-block) Stop seeing someone's comments (by the author id a comment shows). Only you stop seeing them.
   - [`market unblock`](#market-unblock) See someone's comments again.
   - [`market blocks`](#market-blocks) People whose comments you blocked.
-- **course**: Courses: interactive HTML courses (plain HTML or Course Kit) in your Library (`etude course` alone runs `list`)
+- **course**: Courses: interactive courses (course/2 native or course/1 HTML) in your Library (`etude course` alone runs `list`)
   - [`course list`](#course-list) Installed courses and their progress.
+  - [`course bundled`](#course-bundled) List bundled showcase courses available to install.
+  - [`course install-bundled`](#course-install-bundled) Install one or all bundled showcase courses into your Library.
   - [`course show`](#course-show) Details, outline and progress of one installed course.
-  - [`course check`](#course-check) Validate a course folder, .html file, or course/1 JSON package.
-  - [`course import`](#course-import) Import a course from a folder (course.json + index.html), a standalone .html file, or a course/1 JSON file.
-  - [`course export`](#course-export) Export an installed course as a course/1 JSON package.
+  - [`course decks`](#course-decks) List bundled quiz decks for an installed course and their live study counts.
+  - [`course add-deck`](#course-add-deck) Install a course's bundled quiz deck into your Decks library.
+  - [`course check`](#course-check) Validate a course folder, .html file, or course/1 or course/2 JSON package.
+  - [`course import`](#course-import) Import a course from a folder (course/2 course.json + media/ or course/1 course.json + index.html), standalone .html, or .json package.
+  - [`course export`](#course-export) Export an installed course as a course/1 or course/2 JSON package.
   - [`course reset`](#course-reset) Reset saved progress for an installed course.
   - [`course remove`](#course-remove) Remove an installed course and its progress from your Library.
 - **plugin**: Plugins: sandboxed extensions for Desktop and Web (install, check, permissions, scaffold) (`etude plugin` alone runs `list`)
@@ -10590,7 +10594,7 @@ Output: { blocks: [{ authorId, name, created }] }
 
 ## course
 
-Courses: interactive HTML courses (plain HTML or Course Kit) in your Library.
+Courses: interactive courses (course/2 native or course/1 HTML) in your Library.
 
 ### etude course list
 
@@ -10610,6 +10614,51 @@ Output: array of installed courses with manifest metadata and progress
 etude course list
 ```
 
+### etude course bundled
+
+<a id="course-bundled"></a>
+
+List bundled showcase courses available to install.
+
+```
+etude course bundled
+```
+
+*read-only*
+
+Output: array of bundled showcase courses with install status
+
+```sh
+etude course bundled
+```
+
+### etude course install-bundled
+
+<a id="course-install-bundled"></a>
+
+Install one or all bundled showcase courses into your Library.
+
+```
+etude course install-bundled [id] [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `id` (optional) | Bundled course id (omit with --all to install every bundled course). |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--all` | boolean | Install all bundled showcase courses. |
+
+Output: { installed: [...] }
+
+```sh
+etude course install-bundled calculus-1
+etude course install-bundled --all
+```
+
 ### etude course show
 
 <a id="course-show"></a>
@@ -10626,17 +10675,62 @@ etude course show <id>
 | --- | --- |
 | `id` | Course id. |
 
-Output: installed course metadata and progress
+Output: installed course metadata, progress, and bundled deck status
 
 ```sh
-etude course show intro-networking
+etude course show calculus-1
+```
+
+### etude course decks
+
+<a id="course-decks"></a>
+
+List bundled quiz decks for an installed course and their live study counts.
+
+```
+etude course decks <id>
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Course id. |
+
+Output: array of bundled course decks with installed/due counts
+
+```sh
+etude course decks calculus-1
+```
+
+### etude course add-deck
+
+<a id="course-add-deck"></a>
+
+Install a course's bundled quiz deck into your Decks library.
+
+```
+etude course add-deck <id> <deck>
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Course id. |
+| `deck` | Bundled deck id. |
+
+Output: { deckName, installed, created, updated, unchanged, totalCards }
+
+```sh
+etude course add-deck calculus-1 unit-1-limits
 ```
 
 ### etude course check
 
 <a id="course-check"></a>
 
-Validate a course folder, .html file, or course/1 JSON package.
+Validate a course folder, .html file, or course/1 or course/2 JSON package.
 
 ```
 etude course check <source>
@@ -10648,7 +10742,7 @@ etude course check <source>
 | --- | --- |
 | `source` | Course folder, .html file, or .json package. |
 
-Output: { ok, id, name, version, lessons, hash, errors }
+Output: { ok, format, id, name, version, lessons, media, hash, errors }
 
 ```sh
 etude course check ./my-course
@@ -10659,7 +10753,7 @@ etude course check ./my-course.html
 
 <a id="course-import"></a>
 
-Import a course from a folder (course.json + index.html), a standalone .html file, or a course/1 JSON file.
+Import a course from a folder (course/2 course.json + media/ or course/1 course.json + index.html), standalone .html, or .json package.
 
 ```
 etude course import <source> [flags]
@@ -10693,7 +10787,7 @@ etude course import ./intro.html --name 'Intro to DSP'
 
 <a id="course-export"></a>
 
-Export an installed course as a course/1 JSON package.
+Export an installed course as a course/1 or course/2 JSON package.
 
 ```
 etude course export <id> [flags]
@@ -10710,7 +10804,7 @@ etude course export <id> [flags]
 | `-o, --out <FILE>` | string | Write the package to this file instead of stdout. |
 | `--force` | boolean | Overwrite an existing --out file. |
 
-Output: { manifest, html } or { written, id, bytes } with --out
+Output: { manifest, html, media? } or { written, id, bytes } with --out
 
 ```sh
 etude course export intro-networking -o intro-networking.course.json

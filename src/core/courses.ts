@@ -1,294 +1,27 @@
-// Etude courses: self-contained interactive courses (plain HTML/CSS/JS or built with Etude Course Kit)
-// stored per collection, served inside a sandboxed iframe with live Etude theme variables and
-// collection-backed progress persistence.
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, extname, join, resolve, sep } from "node:path";
+// Etude courses: both legacy self-contained HTML courses (course/1) and native structured courses
+// (course/2: units, lessons, rich blocks, bundled quiz decks, and binary media in SQLite),
+// with collection-backed progress persistence across desktop, mobile, and serverless browser builds.
 import { EtudeError } from "./errors.ts";
 import type { Etude } from "./engine.ts";
 import type { Db, Row } from "./db.ts";
-import { canonicalJson } from "./util.ts";
-import { isRecord } from "../shared/guards.ts";
+import {
+  MAX_PROGRESS_BYTES,
+  deriveCourseV2Lessons,
+  isCourseV2,
+  isSafeCourseMediaName,
+  toUint8Array,
+  type AnyCourseManifest,
+  type CourseMediaAsset,
+  type CourseMediaMap,
+  type CoursePackage,
+  type CourseProgress,
+  type InstalledCourse,
+} from "./courses-types.ts";
+import { checkCourse, courseHash, normalizeCourseMedia, serializeCourseMedia } from "./courses-validate.ts";
 
-export const COURSE_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
-export const MAX_COURSE_BYTES = 16 * 1024 * 1024;
-export const MAX_PROGRESS_BYTES = 512 * 1024;
-
-export interface CourseLessonOutline {
-  id: string;
-  title: string;
-  unit?: string;
-  minutes?: number;
-}
-
-export interface CourseManifest {
-  etude: "course/1";
-  id: string;
-  name: string;
-  subtitle?: string;
-  description?: string;
-  author?: string;
-  version: string;
-  icon?: string;
-  language?: string;
-  tags?: string[];
-  units?: string[];
-  lessons?: CourseLessonOutline[];
-  kit?: string;
-}
-
-export interface CoursePackage {
-  manifest: CourseManifest;
-  /** Self-contained HTML document (plain HTML or built by Course Kit). */
-  html: string;
-}
-
-export interface CourseProgress {
-  state: Record<string, unknown>;
-  doneCount: number;
-  totalCount: number;
-  minsLeft: number | null;
-  currentId: string | null;
-  currentTitle: string | null;
-  updatedAt: string | null;
-}
-
-export interface InstalledCourse {
-  id: string;
-  manifest: CourseManifest;
-  hash: string;
-  source: "local" | "market";
-  installedAt: string;
-  updatedAt: string;
-  lastOpened: string | null;
-  bytes: number;
-  progress: CourseProgress;
-}
-
-const slugify = (s: string) =>
-  s
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
-
-/** Deterministic SHA-256 over manifest + HTML, for Market integrity & update checks. */
-export function courseHash(pkg: CoursePackage): string {
-  const h = createHash("sha256");
-  const sortedManifest = canonicalJson(pkg.manifest);
-  h.update("manifest\0");
-  h.update(sortedManifest);
-  h.update("\0html\0");
-  h.update(pkg.html);
-  return h.digest("hex");
-}
-
-/** The parts of a Course Kit `course.json` that describe the course. */
-interface CourseConfig extends Partial<Pick<CourseManifest, "id" | "subtitle" | "description" | "author" | "version" | "icon" | "tags">> {
-  output?: unknown;
-  title?: unknown;
-  summary?: string;
-}
-
-/** Validates a course package shape, size, and metadata. Returns a list of errors (empty = valid). */
-export function checkCourse(pkg: unknown): string[] {
-  const errors: string[] = [];
-  if (!pkg || typeof pkg !== "object" || Array.isArray(pkg)) return ["course package must be an object { manifest, html }"];
-  const { manifest: m, html } = pkg as { manifest?: unknown; html?: unknown };
-  if (!isRecord(m)) return ["manifest must be an object"];
-  if (m.etude !== "course/1") errors.push('manifest.etude must be "course/1"');
-  if (typeof m.id !== "string" || !COURSE_ID.test(m.id)) errors.push("manifest.id must be a lowercase slug (2-64 chars: a-z, 0-9, -)");
-  if (typeof m.name !== "string" || !m.name.trim() || m.name.length > 120) errors.push("manifest.name is required (1-120 chars)");
-  if (typeof m.version !== "string" || !m.version.trim() || m.version.length > 32) errors.push("manifest.version is required (1-32 chars)");
-  if (m.subtitle !== undefined && (typeof m.subtitle !== "string" || m.subtitle.length > 160)) errors.push("manifest.subtitle must be text (up to 160 chars)");
-  if (m.description !== undefined && (typeof m.description !== "string" || m.description.length > 2000)) errors.push("manifest.description must be text (up to 2000 chars)");
-  if (m.author !== undefined && (typeof m.author !== "string" || m.author.length > 80)) errors.push("manifest.author must be text (up to 80 chars)");
-  if (m.icon !== undefined && (typeof m.icon !== "string" || m.icon.length > 16)) errors.push("manifest.icon must be short text/emoji");
-  if (m.language !== undefined && (typeof m.language !== "string" || m.language.length > 16)) errors.push("manifest.language must be short text");
-  if (m.tags !== undefined && (!Array.isArray(m.tags) || m.tags.length > 12 || m.tags.some((t: unknown) => typeof t !== "string" || t.length > 32))) {
-    errors.push("manifest.tags must be up to 12 short strings");
-  }
-  if (m.units !== undefined && (!Array.isArray(m.units) || m.units.length > 64 || m.units.some((u: unknown) => typeof u !== "string" || u.length > 120))) {
-    errors.push("manifest.units must be up to 64 short strings");
-  }
-  if (m.lessons !== undefined) {
-    if (!Array.isArray(m.lessons) || m.lessons.length > 256) errors.push("manifest.lessons must be a list of up to 256 lessons");
-    else {
-      for (const l of m.lessons) {
-        if (!l || typeof l !== "object" || typeof l.id !== "string" || !l.id.trim() || typeof l.title !== "string" || !l.title.trim()) {
-          errors.push("each lesson in manifest.lessons needs non-empty id and title");
-          break;
-        }
-      }
-    }
-  }
-  if (typeof html !== "string" || !html.trim()) {
-    errors.push("html must be a non-empty HTML string");
-  } else if (Buffer.byteLength(html, "utf8") > MAX_COURSE_BYTES) {
-    errors.push(`course HTML exceeds max size (${MAX_COURSE_BYTES / 1024 / 1024} MiB)`);
-  }
-  return errors;
-}
-
-/** Extracts Course Kit metadata embedded in a built HTML file (`window.COURSE = {...};`), if present. */
-export function extractEmbeddedCourseMeta(html: string): Partial<CourseManifest> {
-  const out: Partial<CourseManifest> = {};
-  const gen = /<meta\s+name=["']generator["']\s+content=["']([^"']+)["']/i.exec(html);
-  if (gen) out.kit = gen[1].trim();
-  const titleMatch = /<title>([^<]+)<\/title>/i.exec(html);
-  if (titleMatch) out.name = titleMatch[1].trim();
-  const descMatch = /<meta\s+name=["']description["']\s+content=["']([^"']+)["']/i.exec(html);
-  if (descMatch) out.description = descMatch[1].trim();
-
-  // Look for Course Kit payload: `window.COURSE = { ... };\nwindow.COURSE_KIT_MINIMI`
-  const marker = "window.COURSE = ";
-  const start = html.indexOf(marker);
-  if (start >= 0) {
-    const jsonStart = start + marker.length;
-    const endMarker = html.indexOf(";\nwindow.COURSE_KIT_MINIMI", jsonStart);
-    const slice = endMarker > jsonStart ? html.slice(jsonStart, endMarker) : "";
-    if (slice) {
-      try {
-        const parsed = JSON.parse(slice.replace(/<\\\/script/gi, "</script"));
-        if (typeof parsed.id === "string" && COURSE_ID.test(slugify(parsed.id))) out.id = slugify(parsed.id);
-        if (typeof parsed.title === "string" && parsed.title.trim()) out.name = parsed.title.replace(/<[^>]+>/g, "").trim();
-        if (typeof parsed.subtitle === "string" && parsed.subtitle.trim()) out.subtitle = parsed.subtitle.trim();
-        if (typeof parsed.summary === "string" && parsed.summary.trim()) out.description = parsed.summary.trim();
-        if (typeof parsed.ui === "string" && parsed.ui.trim()) out.language = parsed.ui.trim();
-        if (Array.isArray(parsed.units)) {
-          const units: string[] = [];
-          const lessons: CourseLessonOutline[] = [];
-          for (const u of parsed.units) {
-            const unitTitle = [u.label, u.title].filter(Boolean).join(" · ") || String(u.title ?? u.id ?? "");
-            if (unitTitle) units.push(unitTitle);
-            if (Array.isArray(u.lessons)) {
-              for (const l of u.lessons) {
-                if (typeof l?.id === "string" && typeof (l?.short || l?.title) === "string") {
-                  lessons.push({
-                    id: l.id,
-                    title: String(l.short || l.title).replace(/<[^>]+>/g, "").trim(),
-                    ...(unitTitle ? { unit: unitTitle } : {}),
-                    ...(typeof l.minutes === "number" ? { minutes: l.minutes } : {}),
-                  });
-                }
-              }
-            }
-          }
-          if (units.length) out.units = units;
-          if (lessons.length) out.lessons = lessons;
-        }
-      } catch {
-        // Ignore unparseable script fragments; fall back to <title> and options.
-      }
-    }
-  }
-  return out;
-}
-
-/** Builds a valid CoursePackage from raw HTML plus optional overrides (used for plain HTML imports). */
-export function packageFromHtml(
-  html: string,
-  opts: { id?: string; name?: string; subtitle?: string; description?: string; author?: string; version?: string; icon?: string; tags?: string[]; fallbackName?: string } = {},
-): CoursePackage {
-  const detected = extractEmbeddedCourseMeta(html);
-  const name = (opts.name?.trim() || detected.name || opts.fallbackName || "Untitled course").slice(0, 120);
-  const rawId = opts.id?.trim() || detected.id || slugify(name) || "course";
-  const id = COURSE_ID.test(rawId) ? rawId : slugify(rawId).padEnd(2, "0");
-  const manifest: CourseManifest = {
-    etude: "course/1",
-    id,
-    name,
-    version: opts.version?.trim() || "1.0.0",
-    author: opts.author?.trim() || "You",
-    ...(opts.subtitle?.trim() || detected.subtitle ? { subtitle: opts.subtitle?.trim() || detected.subtitle } : {}),
-    ...(opts.description?.trim() || detected.description ? { description: opts.description?.trim() || detected.description } : {}),
-    ...(opts.icon?.trim() ? { icon: opts.icon.trim() } : {}),
-    ...(detected.language ? { language: detected.language } : {}),
-    ...(opts.tags?.length ? { tags: opts.tags } : {}),
-    ...(detected.units?.length ? { units: detected.units } : {}),
-    ...(detected.lessons?.length ? { lessons: detected.lessons } : {}),
-    ...(detected.kit ? { kit: detected.kit } : {}),
-  };
-  return { manifest, html };
-}
-
-/**
- * Loads a course package from a local folder (containing `course.json` + `index.html`, or any `index.html`),
- * a `.json` package / Market entry file, or a standalone `.html` file.
- */
-export function loadCourseSource(
-  source: string,
-  overrides: { id?: string; name?: string; subtitle?: string; description?: string; author?: string; version?: string; icon?: string; tags?: string[] } = {},
-): CoursePackage {
-  const p = resolve(source);
-  if (!existsSync(p)) throw new EtudeError(`no course folder or file at "${source}"`, 404);
-  const st = statSync(p);
-  if (st.isDirectory()) {
-    const cfgPath = join(p, "course.json");
-    let cfg: CourseConfig | null = null;
-    if (existsSync(cfgPath)) {
-      try {
-        cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
-      } catch (e) {
-        throw new EtudeError(`course.json is invalid JSON: ${(e as Error).message}`, 400);
-      }
-    }
-    const htmlName = typeof cfg?.output === "string" ? cfg.output : "index.html";
-    const root = resolve(p);
-    const htmlPath = resolve(root, htmlName);
-    const insideDir = (target: string, base: string) => target.startsWith(base.endsWith(sep) ? base : base + sep);
-    if (!insideDir(htmlPath, root)) throw new EtudeError(`course.json output "${htmlName}" must stay inside the course folder`, 400);
-    if (!existsSync(htmlPath)) throw new EtudeError(`no ${htmlName} in ${source} (build it first, e.g. with course-kit build)`, 400);
-    try {
-      if (!insideDir(realpathSync(htmlPath), realpathSync(root))) {
-        throw new EtudeError(`course.json output "${htmlName}" must stay inside the course folder`, 400);
-      }
-    } catch (e) {
-      if (e instanceof EtudeError) throw e;
-    }
-    const html = readFileSync(htmlPath, "utf8");
-    return packageFromHtml(html, {
-      id: overrides.id ?? cfg?.id,
-      name: overrides.name ?? (typeof cfg?.title === "string" ? cfg.title.replace(/<[^>]+>/g, "") : undefined),
-      subtitle: overrides.subtitle ?? cfg?.subtitle,
-      description: overrides.description ?? cfg?.summary ?? cfg?.description,
-      author: overrides.author ?? cfg?.author,
-      version: overrides.version ?? cfg?.version,
-      icon: overrides.icon ?? cfg?.icon,
-      tags: overrides.tags ?? cfg?.tags,
-      fallbackName: basename(p),
-    });
-  }
-  const ext = extname(p).toLowerCase();
-  const raw = readFileSync(p, "utf8");
-  if (ext === ".html" || ext === ".htm") {
-    return packageFromHtml(raw, { ...overrides, fallbackName: basename(p, ext) });
-  }
-  let parsed: (Partial<CoursePackage> & { etudeMarket?: unknown; kind?: unknown; content?: Partial<CoursePackage> }) | null;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (e) {
-    throw new EtudeError(`course file isn't valid JSON or HTML: ${(e as Error).message}`, 400);
-  }
-  const pkg = parsed?.etudeMarket === 1 && parsed?.kind === "course" && parsed?.content ? parsed.content : parsed;
-  if (pkg?.manifest && typeof pkg.html === "string") {
-    const merged: CourseManifest = {
-      ...pkg.manifest,
-      ...(overrides.id ? { id: overrides.id } : {}),
-      ...(overrides.name ? { name: overrides.name } : {}),
-      ...(overrides.subtitle ? { subtitle: overrides.subtitle } : {}),
-      ...(overrides.description ? { description: overrides.description } : {}),
-      ...(overrides.author ? { author: overrides.author } : {}),
-      ...(overrides.version ? { version: overrides.version } : {}),
-      ...(overrides.icon ? { icon: overrides.icon } : {}),
-      ...(overrides.tags ? { tags: overrides.tags } : {}),
-    };
-    return { manifest: merged, html: pkg.html };
-  }
-  throw new EtudeError("unrecognized course file format (expected .html, course/1 JSON, or Market course entry)", 400);
-}
+export * from "./courses-types.ts";
+export * from "./courses-validate.ts";
+export * from "./courses-decks.ts";
 
 // ------------------------------------------------------------------ database store
 
@@ -314,6 +47,13 @@ CREATE TABLE IF NOT EXISTS course_progress (
   current_title TEXT,
   updated_at    TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS course_media (
+  course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  name      TEXT NOT NULL,
+  mime      TEXT NOT NULL,
+  data      BLOB NOT NULL,
+  PRIMARY KEY (course_id, name)
+);
 `);
 }
 
@@ -325,7 +65,11 @@ export class CourseStore {
   }
 
   private toView(row: Row, prog?: Row): InstalledCourse {
-    const manifest = JSON.parse(row.manifest) as CourseManifest;
+    const rawManifest = JSON.parse(row.manifest) as AnyCourseManifest;
+    const manifest: AnyCourseManifest =
+      isCourseV2(rawManifest) && (!rawManifest.lessons || rawManifest.lessons.length === 0)
+        ? { ...rawManifest, lessons: deriveCourseV2Lessons(rawManifest) }
+        : rawManifest;
     const totalFallback = manifest.lessons?.length ?? 0;
     const progress: CourseProgress = prog
       ? {
@@ -346,11 +90,12 @@ export class CourseStore {
           currentTitle: manifest.lessons?.[0]?.title ?? null,
           updatedAt: null,
         };
+    const source: InstalledCourse["source"] = row.source === "market" ? "market" : row.source === "bundled" ? "bundled" : "local";
     return {
       id: row.id,
       manifest,
       hash: row.hash,
-      source: row.source === "market" ? "market" : "local",
+      source,
       installedAt: row.installed_at,
       updatedAt: row.updated_at,
       lastOpened: row.last_opened ?? null,
@@ -361,7 +106,8 @@ export class CourseStore {
 
   list(): InstalledCourse[] {
     const rows = this.db.all(
-      `SELECT c.id, c.manifest, c.hash, c.source, c.installed_at, c.updated_at, c.last_opened, length(CAST(c.html AS BLOB)) AS bytes,
+      `SELECT c.id, c.manifest, c.hash, c.source, c.installed_at, c.updated_at, c.last_opened,
+              length(CAST(c.html AS BLOB)) + COALESCE((SELECT SUM(length(m.data)) FROM course_media m WHERE m.course_id = c.id), 0) AS bytes,
               p.state, p.done_count, p.total_count, p.mins_left, p.current_id, p.current_title, p.updated_at AS p_updated_at
        FROM courses c LEFT JOIN course_progress p ON p.course_id = c.id
        ORDER BY COALESCE(c.last_opened, c.updated_at) DESC, c.id ASC`,
@@ -386,7 +132,9 @@ export class CourseStore {
 
   get(id: string): InstalledCourse | null {
     const row = this.db.get(
-      "SELECT id, manifest, hash, source, installed_at, updated_at, last_opened, length(CAST(html AS BLOB)) AS bytes FROM courses WHERE id = ?",
+      `SELECT c.id, c.manifest, c.hash, c.source, c.installed_at, c.updated_at, c.last_opened,
+              length(CAST(c.html AS BLOB)) + COALESCE((SELECT SUM(length(m.data)) FROM course_media m WHERE m.course_id = c.id), 0) AS bytes
+       FROM courses c WHERE c.id = ?`,
       id,
     );
     if (!row) return null;
@@ -394,15 +142,56 @@ export class CourseStore {
     return this.toView(row, prog);
   }
 
-  packageOf(id: string): (CoursePackage & { hash: string }) | null {
+  packageOf(id: string): { manifest: AnyCourseManifest; html: string; media?: CourseMediaAsset[]; hash: string } | null {
     const row = this.db.get("SELECT manifest, html, hash FROM courses WHERE id = ?", id);
     if (!row) return null;
-    return { manifest: JSON.parse(row.manifest), html: row.html, hash: row.hash };
+    const mediaRows = this.db.all("SELECT name, mime, data FROM course_media WHERE course_id = ? ORDER BY name ASC", id);
+    const media: CourseMediaAsset[] = mediaRows.map((m) => ({
+      name: String(m.name),
+      mime: String(m.mime),
+      data: toUint8Array(m.data),
+    }));
+    return {
+      manifest: JSON.parse(row.manifest) as AnyCourseManifest,
+      html: String(row.html ?? ""),
+      ...(media.length ? { media } : {}),
+      hash: String(row.hash),
+    };
+  }
+
+  exportPackage(id: string): { manifest: AnyCourseManifest; html: string; media?: CourseMediaMap } | null {
+    const pkg = this.packageOf(id);
+    if (!pkg) return null;
+    if (isCourseV2(pkg.manifest)) {
+      return {
+        manifest: pkg.manifest,
+        html: pkg.html,
+        ...(pkg.media?.length ? { media: serializeCourseMedia(pkg.media) } : {}),
+      };
+    }
+    return { manifest: pkg.manifest, html: pkg.html };
+  }
+
+  getMedia(courseId: string, name: string): CourseMediaAsset | null {
+    if (!isSafeCourseMediaName(name)) return null;
+    const row = this.db.get("SELECT name, mime, data FROM course_media WHERE course_id = ? AND name = ?", courseId, name);
+    if (!row) return null;
+    return {
+      name: String(row.name),
+      mime: String(row.mime),
+      data: toUint8Array(row.data),
+    };
+  }
+
+  listMedia(courseId: string): Array<{ name: string; mime: string; bytes: number }> {
+    return this.db
+      .all("SELECT name, mime, length(data) AS bytes FROM course_media WHERE course_id = ? ORDER BY name ASC", courseId)
+      .map((r) => ({ name: String(r.name), mime: String(r.mime), bytes: Number(r.bytes ?? 0) }));
   }
 
   install(
     pkg: CoursePackage,
-    opts: { source?: "local" | "market"; expectedHash?: string } = {},
+    opts: { source?: "local" | "market" | "bundled"; expectedHash?: string } = {},
   ): { course: InstalledCourse; status: "installed" | "updated" | "unchanged" } {
     const errors = checkCourse(pkg);
     if (errors.length) throw new EtudeError(`invalid course: ${errors.join("; ")}`, 400);
@@ -412,31 +201,53 @@ export class CourseStore {
     }
     const existing = this.db.get("SELECT id, hash, source FROM courses WHERE id = ?", pkg.manifest.id);
     const now = new Date().toISOString();
+    const html = pkg.html ?? "";
+    const media = normalizeCourseMedia(pkg.media);
+
+    const writeMedia = () => {
+      this.db.run("DELETE FROM course_media WHERE course_id = ?", pkg.manifest.id);
+      for (const asset of media) {
+        this.db.run(
+          "INSERT INTO course_media (course_id, name, mime, data) VALUES (?, ?, ?, ?)",
+          pkg.manifest.id,
+          asset.name,
+          asset.mime,
+          asset.data,
+        );
+      }
+    };
+
     if (!existing) {
-      this.db.run(
-        "INSERT INTO courses (id, manifest, html, hash, source, installed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        pkg.manifest.id,
-        JSON.stringify(pkg.manifest),
-        pkg.html,
-        hash,
-        opts.source ?? "local",
-        now,
-        now,
-      );
+      this.db.tx(() => {
+        this.db.run(
+          "INSERT INTO courses (id, manifest, html, hash, source, installed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          pkg.manifest.id,
+          JSON.stringify(pkg.manifest),
+          html,
+          hash,
+          opts.source ?? "local",
+          now,
+          now,
+        );
+        writeMedia();
+      });
       return { course: this.get(pkg.manifest.id)!, status: "installed" };
     }
     if (existing.hash === hash) {
       return { course: this.get(pkg.manifest.id)!, status: "unchanged" };
     }
-    this.db.run(
-      "UPDATE courses SET manifest = ?, html = ?, hash = ?, source = ?, updated_at = ? WHERE id = ?",
-      JSON.stringify(pkg.manifest),
-      pkg.html,
-      hash,
-      opts.source ?? existing.source,
-      now,
-      pkg.manifest.id,
-    );
+    this.db.tx(() => {
+      this.db.run(
+        "UPDATE courses SET manifest = ?, html = ?, hash = ?, source = ?, updated_at = ? WHERE id = ?",
+        JSON.stringify(pkg.manifest),
+        html,
+        hash,
+        opts.source ?? existing.source,
+        now,
+        pkg.manifest.id,
+      );
+      writeMedia();
+    });
     return { course: this.get(pkg.manifest.id)!, status: "updated" };
   }
 
@@ -503,7 +314,10 @@ export class CourseStore {
   }
 
   remove(id: string): { removed: string } {
-    const res = this.db.run("DELETE FROM courses WHERE id = ?", id);
+    const res = this.db.tx(() => {
+      this.db.run("DELETE FROM course_media WHERE course_id = ?", id);
+      return this.db.run("DELETE FROM courses WHERE id = ?", id);
+    });
     if (!res.changes) throw new EtudeError(`unknown course "${id}"`, 404);
     return { removed: id };
   }

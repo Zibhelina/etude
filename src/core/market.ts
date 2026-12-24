@@ -15,9 +15,9 @@ import type { CardTypeDef } from "./model.ts";
 import { ITEM_ID } from "./types.ts";
 import { deletedKeys } from "./sync/log.ts";
 import { checkPlugin, loadPluginDir, pluginHash, pluginsFor, type PluginPackage } from "./plugins.ts";
-import { checkCourse, courseHash, coursesFor, loadCourseSource, type CoursePackage } from "./courses.ts";
+import { courseHash, coursesFor, loadCourseSource, slugify, type CoursePackage } from "./courses.ts";
 import {
-  ENTRY_ID, MARKET_KINDS, MarketError, entryPath, marketEntryIdentity, parseMarketIndex, isRecord, metaOf, summarize, validateEntry,
+  ENTRY_ID, MARKET_KINDS, MarketError, entryPath, marketEntryIdentity, parseMarketIndex, isRecord, metaOf, prepareCourseSubmission, summarize, validateEntry,
   type IndexEntry, type MarketFile, type MarketIndex, type MarketKind, type MarketMeta, type MarketPack,
 } from "./market-entry.ts";
 
@@ -39,15 +39,6 @@ export interface MarketSettings {
 }
 
 export { MarketError };
-
-const slugify = (s: string) =>
-  s
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
 
 const isRemote = (url: string) => /^https?:\/\//i.test(url);
 const localDir = (url: string) => resolve(url.replace(/^file:\/\//, ""));
@@ -710,6 +701,7 @@ export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
   let content: MarketFile["content"];
   let name = input.name?.trim();
   let description = input.description?.trim() ?? "";
+  let resolvedId: string | undefined;
 
   if (kind === "theme") {
     const t = e.theme(ref);
@@ -734,16 +726,15 @@ export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
     name ||= pkg.manifest.name;
     description ||= pkg.manifest.description;
   } else if (kind === "course") {
-    const store = coursesFor(e);
-    const installed = store.packageOf(ref);
-    const pkg: CoursePackage = installed ? { manifest: installed.manifest, html: installed.html } : loadCourseSource(ref);
-    const ce = checkCourse(pkg);
-    if (ce.length) throw new MarketError(`course check failed: ${ce.join("; ")}`);
-    const entryId = input.id?.trim() || pkg.manifest.id;
-    const finalPkg: CoursePackage = { manifest: { ...pkg.manifest, id: entryId }, html: pkg.html };
-    content = { manifest: finalPkg.manifest, html: finalPkg.html, hash: courseHash(finalPkg) };
-    name ||= finalPkg.manifest.name;
-    description ||= finalPkg.manifest.description ?? "";
+    const installed = coursesFor(e).packageOf(ref);
+    const pkg: CoursePackage = installed
+      ? { manifest: installed.manifest, html: installed.html, ...(installed.media?.length ? { media: installed.media } : {}) }
+      : loadCourseSource(ref);
+    const sub = prepareCourseSubmission(pkg, input.id);
+    resolvedId = sub.id;
+    content = sub.content;
+    name ||= sub.name;
+    description ||= sub.description;
   } else {
     const def = e.typeWithAssets(ref);
     const shipped = e.listTypes().find((t) => t.id === ref);
@@ -765,7 +756,7 @@ export function buildSubmission(e: Etude, input: SubmissionInput): MarketFile {
   const { file, errors } = validateEntry({
     etudeMarket: 1,
     kind,
-    id: input.id?.trim() || slugify(name!) || slugify(ref),
+    id: resolvedId || input.id?.trim() || slugify(name!) || slugify(ref),
     name: name!,
     description,
     author: input.author?.trim() || "anonymous",

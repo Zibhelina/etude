@@ -37,6 +37,8 @@ import { CALENDAR_SWATCHES, calendarClockKey, dateFormat, dateFromCalendarClockK
 import "./calendar.css";
 import { OVERLAY_KEY, PHONE_MODE_KEY, type PhoneAgendaMode, RAIL_KEY, VIEW_KEY, WEEKENDS_KEY, readInitialView, readOverlays, readPhoneMode, readRailOpen, readWeekends } from "./calendar-prefs";
 import { CalendarPhoneSheet } from "./phone-calendar-sheet";
+import { DailyPlannerPanel, DailyPlannerSheet } from "./daily-planner-panel";
+import { useCalendarPlannerBridge } from "./use-daily-planner";
 import { useCalendarLayout } from "./use-calendar-layout";
 import { useCalendarData, usePickerMeta } from "./use-calendar-data";
 import { type SearchHit, useCalendarSearch } from "./use-calendar-search";
@@ -118,15 +120,13 @@ export function CalendarPage() {
     searchPresence.mounted,
   );
 
-  const { prevOverlayRef, isRailOverlay, bp, isCompactWeek, shellRef, isCompactSearch, isCompactHeading, panelId, mainRef, isCompactMonth } = useCalendarLayout({ isPhone });
+  const { prevOverlayRef, prevPlannerOverlayRef, isRailOverlay, isPlannerOverlay, bp, isCompactWeek, shellRef, isCompactSearch, isCompactHeading, panelId, mainRef, isCompactMonth } = useCalendarLayout({ isPhone });
 
-  // Automatically collapse an open docked rail when the pane starts narrow or shrinks into overlay mode.
+  // Automatically collapse docked rail when the pane starts narrow or shrinks into overlay mode.
   useEffect(() => {
     const prev = prevOverlayRef.current;
     prevOverlayRef.current = isRailOverlay;
-    if (isRailOverlay && (prev === null || prev === false)) {
-      setRailOpen(false);
-    }
+    if (isRailOverlay && (prev === null || prev === false)) setRailOpen(false);
   }, [isRailOverlay]);
 
   const [clockKey, setClockKey] = useState(() => calendarClockKey(new Date()));
@@ -172,22 +172,28 @@ export function CalendarPage() {
     [bp.wideEnoughToPersistView],
   );
 
+  const openAgendaItem = useCallback((item: AgendaItem) => {
+    if (item.kind === "exam") navigate(`/deck?name=${encodeURIComponent(item.deck)}`);
+    else navigate(`/notes?id=${encodeURIComponent(item.noteId)}${item.propertyId ? "&row=" + encodeURIComponent(item.cardId) : ""}`);
+  }, []);
+  const handleOpenStudy = useCallback((dk: string) => navigate(dueBadgeDestination(dk, studyTodayKey)), [studyTodayKey]);
+  const planner = useCalendarPlannerBridge({
+    isPhone, isPlannerOverlay, prevPlannerOverlayRef, anchor, setAnchor, todayKey, studyTodayKey,
+    locale: tag, t, setRailOpen, setEditorSeed, handleOpenStudy,
+  });
+
   const toggleRail = useCallback(() => {
-    if (isPhone) {
-      haptic("light");
-    } else {
-      pulseShellMotion(200);
-    }
+    if (isPhone) haptic("light");
+    else pulseShellMotion(200);
     setRailOpen((prev) => {
       const next = !prev;
+      if (isPhone && next) planner.setOpen(false);
       if (!isRailOverlay && !isPhone) {
-        try {
-          localStorage.setItem(RAIL_KEY, next ? "1" : "0");
-        } catch {}
+        try { localStorage.setItem(RAIL_KEY, next ? "1" : "0"); } catch {}
       }
       return next;
     });
-  }, [isRailOverlay, isPhone]);
+  }, [isRailOverlay, isPhone, planner]);
 
   const toggleOverlay = useCallback((key: keyof OverlayPrefs) => {
     setOverlays((prev) => {
@@ -225,11 +231,12 @@ export function CalendarPage() {
   const needPickerMeta = Boolean(editorSeed) || Boolean(popover?.event.linkedNoteId);
   usePickerMeta({ setDecks, setNotes, editorSeed, pickerLoadedRef, needPickerMeta });
 
-  const { agendaItems, visibility, visibleEvents, win, showHint } = useCalendarData({ isPhone, view, anchor, overlays, showPastAgenda, calendars, setCalendars, events, setEvents, setForecast, agenda, setAgenda, setLoadedDays, loadError, setLoadError, reloadTick, setReloadTick, isCompactWeek, todayKey, visibleCalIds });
+  const { agendaItems, visibility, visibleEvents, win, showHint, todayDueCount } = useCalendarData({ isPhone, view, anchor, overlays, plannerOpen: planner.open, showPastAgenda, calendars, setCalendars, events, setEvents, setForecast, agenda, setAgenda, setLoadedDays, loadError, setLoadError, reloadTick, setReloadTick, isCompactWeek, todayKey, studyTodayKey, visibleCalIds });
 
   useCalendarSearch({ t, isPhone, tag, searchQuery, setSearchHits, setSearchBusy, calMap, agendaItems });
 
   const handleNewEvent = useCallback(() => {
+    planner.clearPendingSchedule();
     // The desktop agenda always starts from today, regardless of the last grid selection.
     if ((view === "agenda" && !isPhone) || dayKey(anchor) === dayKey(new Date())) {
       setEditorSeed({ mode: "create" });
@@ -238,18 +245,14 @@ export function CalendarPage() {
     const start = new Date(anchor);
     start.setHours(9, 0, 0, 0);
     setEditorSeed({ mode: "create", startAt: start.toISOString() });
-  }, [anchor, view, isPhone]);
+  }, [anchor, view, isPhone, planner]);
 
-  useCalendarKeys({ view, setAnchor, railOpen, setRailOpen, popover, setPopover, searchOpen, setSearchOpen, mobileSearchOpen, setMobileSearchOpen, searchRef, shellRef, isRailOverlay, isCompactSearch, isCompactWeek, setView, handleNewEvent });
+  useCalendarKeys({ view, setAnchor, railOpen, setRailOpen, plannerOpen: planner.open, setPlannerOpen: planner.setOpen, popover, setPopover, searchOpen, setSearchOpen, mobileSearchOpen, setMobileSearchOpen, searchRef, shellRef, isRailOverlay, isPlannerOverlay, isCompactSearch, isCompactWeek, setView, togglePlanner: planner.toggle, handleNewEvent });
 
-  const { handleImportFile, handleToggleCalendar, handleSyncCalendar, handleExportCalendar, handleMoveOrResizeTimed, handleMoveEventToDay, handleExportAgendaIcs, handleDuplicateEvent, handleDeleteEvent, handleSaveEvent, handleSubmitCalendarForm, handleSubscribe, applyMove, handleDeleteCalendar } = useCalendarActions({ t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility });
+  const { handleImportFile, handleToggleCalendar, handleSyncCalendar, handleExportCalendar, handleMoveOrResizeTimed, handleMoveEventToDay, handleExportAgendaIcs, handleDuplicateEvent, handleDeleteEvent, handleSaveEvent, handleSubmitCalendarForm, handleSubscribe, applyMove, handleDeleteCalendar } = useCalendarActions({
+    t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility, onEventCreated: planner.onEventCreated,
+  });
 
-  const openAgendaItem = useCallback((item: AgendaItem) => {
-    if (item.kind === "exam") navigate(`/deck?name=${encodeURIComponent(item.deck)}`);
-    else navigate(`/notes?id=${encodeURIComponent(item.noteId)}${item.propertyId ? "&row=" + encodeURIComponent(item.cardId) : ""}`);
-  }, []);
-
-  const handleOpenStudy = useCallback((dk: string) => navigate(dueBadgeDestination(dk, studyTodayKey)), [studyTodayKey]);
   const handleClickEvent = useCallback((ev: CalendarOccurrence, rect: DOMRect) => setPopover({ event: ev, rect }), []);
   const handleCreateRange = useCallback((startAt: string, endAt: string) => setEditorSeed({ mode: "create", startAt, endAt, allDay: false }), []);
   const handleCreateAllDay = useCallback((dk: string) => setEditorSeed({ mode: "create", startAt: dk, allDay: true }), []);
@@ -299,6 +302,8 @@ export function CalendarPage() {
     }
   };
 
+  const plannerCommonProps = planner.buildProps(todayDueCount, visibleEvents);
+
   return (
     <div ref={shellRef} className="cal-shell" data-calendar-root>
       {/* Top Toolbar */}
@@ -309,6 +314,8 @@ export function CalendarPage() {
           tag={tag}
           anchor={anchor}
           railOpen={railOpen}
+          plannerOpen={planner.open}
+          plannerRemaining={planner.remaining}
           phoneMode={phoneMode}
           phoneMonthOpen={phoneMonthOpen}
           setPhoneMonthOpen={setPhoneMonthOpen}
@@ -318,6 +325,7 @@ export function CalendarPage() {
           setMobileSearchOpen={setMobileSearchOpen}
           todayKey={todayKey}
           toggleRail={toggleRail}
+          togglePlanner={planner.toggle}
           handleNewEvent={handleNewEvent}
           hasHiddenFilter={hasHiddenFilter}
           anchorDayKey={anchorDayKey}
@@ -333,6 +341,8 @@ export function CalendarPage() {
           view={view}
           setAnchor={setAnchor}
           railOpen={railOpen}
+          plannerOpen={planner.open}
+          plannerRemaining={planner.remaining}
           showWeekends={showWeekends}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
@@ -348,6 +358,7 @@ export function CalendarPage() {
           isCompactWeek={isCompactWeek}
           setView={setView}
           toggleRail={toggleRail}
+          togglePlanner={planner.toggle}
           toggleWeekends={toggleWeekends}
           handleNewEvent={handleNewEvent}
           heading={heading}
@@ -566,7 +577,25 @@ export function CalendarPage() {
             />
           )}
         </section>
+
+        {!isPhone && (
+          <DailyPlannerPanel
+            open={planner.open}
+            isOverlay={isPlannerOverlay}
+            onClose={() => planner.setOpen(false)}
+            {...plannerCommonProps}
+          />
+        )}
       </div>
+
+      {/* Phone bottom sheet for Daily Planner */}
+      {isPhone && (
+        <DailyPlannerSheet
+          open={planner.open}
+          onClose={() => planner.setOpen(false)}
+          {...plannerCommonProps}
+        />
+      )}
 
       {/* Phone bottom sheet for Calendars / Mini-Month / Overlays / Import-Export */}
       {isPhone && (
@@ -694,7 +723,10 @@ export function CalendarPage() {
         decks={decks}
         notes={notes}
         locale={tag}
-        onClose={() => setEditorSeed(null)}
+        onClose={() => {
+          planner.clearPendingSchedule();
+          setEditorSeed(null);
+        }}
         onSave={handleSaveEvent}
         onDelete={handleDeleteEvent}
         onDuplicate={async (input) => {

@@ -4085,3 +4085,636 @@ html[data-device="phone"][data-keyboard-lift] .cal-p-sheet[data-tall] .cal-p-she
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- Lightweight Daily Planner */
+
+.cal-planner-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--ui-control, 34px);
+  padding-inline: 10px;
+  border-radius: var(--et-r-control);
+  border: 1px solid var(--cal-hairline);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.cal-planner-toggle:hover {
+  background: var(--cal-hover);
+  color: var(--foreground);
+}
+
+.cal-planner-toggle[data-active="true"] {
+  background: var(--cal-active);
+  color: var(--foreground);
+  border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+
+.cal-planner-toggle-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 9%, transparent);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 560;
+  line-height: 1;
+}
+
+@keyframes cal-planner-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cal-planner {
+  width: 292px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--cal-hairline);
+  background: var(--background);
+  overflow: hidden;
+  transition: none;
+}
+
+.cal-planner[data-open="true"] {
+  animation: cal-planner-enter 170ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.cal-planner[data-open="false"] {
+  display: none;
+  pointer-events: none;
+}
+
+.cal-planner[data-overlay="true"] {
+  display: flex;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: min(312px, 88cqi);
+  z-index: 40;
+  background: var(--et-glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: var(--et-glass-shadow-lg);
+  animation: none;
+  transform: translate3d(0, 0, 0);
+  transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease;
+}
+
+.cal-planner[data-overlay="true"][data-open="false"] {
+  display: flex;
+  transform: translate3d(104%, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cal-planner-backdrop {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--background) 48%, transparent);
+  z-index: 35;
+  animation: et-scrim-in var(--et-dur-scrim-in) var(--et-liquid-quick) both;
+}
+
+.cal-planner-backdrop[data-closing],
+.cal-planner-backdrop[data-state="closed"] {
+  animation: et-scrim-out var(--et-dur-scrim-out) var(--et-exit-fade) forwards;
+  pointer-events: none;
+}
+
+.cal-planner-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 12px 12px 16px;
+  border-bottom: 1px solid var(--cal-hairline);
+  flex-shrink: 0;
+}
+
+.cal-planner-head-title {
+  min-width: 0;
+  flex: 1;
+}
+
+.cal-planner-head-title h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--foreground);
+}
+
+.cal-planner-day-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.cal-planner-day-label {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  line-height: 1.2;
+}
+
+.cal-planner-today-chip {
+  padding: 1px 6px;
+  border-radius: var(--et-r-micro);
+  background: var(--cal-hover);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 520;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.cal-planner-today-chip:hover {
+  background: var(--cal-active);
+}
+
+.cal-planner-head-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.cal-planner-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--et-r-xs);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.cal-planner-icon-btn:hover {
+  background: var(--cal-hover);
+  color: var(--foreground);
+}
+
+.cal-planner-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cal-planner-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cal-planner-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cal-planner-progress-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.cal-planner-all-done {
+  font-size: 11.5px;
+  font-weight: 540;
+  color: var(--foreground);
+}
+
+.cal-planner-progress-track {
+  width: 100%;
+  height: 2px;
+  border-radius: var(--et-r-micro);
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  overflow: hidden;
+}
+
+.cal-planner-progress-fill {
+  height: 100%;
+  background: var(--foreground);
+  border-radius: inherit;
+  transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cal-planner-reviews {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--et-r-control);
+  border: 1px solid var(--cal-hairline);
+  background: color-mix(in oklab, var(--foreground) 2.5%, transparent);
+}
+
+.cal-planner-reviews-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.cal-planner-reviews-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 3px 6px;
+  margin-right: -4px;
+  border-radius: var(--et-r-xs);
+  color: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.cal-planner-reviews-link:hover {
+  background: var(--cal-hover);
+}
+
+.cal-planner-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cal-planner-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 34px 0 11px;
+  border-radius: var(--et-r-control);
+  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.3;
+  outline: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.cal-planner-input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.8;
+}
+
+.cal-planner-input:focus-visible {
+  border-color: color-mix(in oklab, var(--foreground) 34%, transparent);
+  background: color-mix(in oklab, var(--foreground) 2%, transparent);
+}
+
+.cal-planner-add-btn {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--et-r-xs);
+  color: var(--foreground);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.cal-planner-add-btn:hover:not(:disabled) {
+  background: var(--cal-hover);
+}
+
+.cal-planner-add-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.cal-planner-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-planner-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px 6px 4px;
+  margin-inline: -4px;
+  border-radius: var(--et-r-control);
+  transition: background-color 120ms ease;
+}
+
+.cal-planner-item:hover,
+.cal-planner-item:focus-within {
+  background: var(--cal-hover);
+}
+
+.cal-planner-check-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  margin-top: -1px;
+  border-radius: var(--et-r-xs);
+  cursor: pointer;
+}
+
+.cal-planner-check-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: var(--et-r-micro);
+  border: 1.5px solid color-mix(in oklab, var(--foreground) 30%, transparent);
+  color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.cal-planner-check-hit:hover .cal-planner-check-box:not([data-checked="true"]) {
+  border-color: color-mix(in oklab, var(--foreground) 55%, transparent);
+}
+
+.cal-planner-check-box[data-checked="true"] {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+
+.cal-planner-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+
+.cal-planner-title {
+  font-size: 13.5px;
+  line-height: 1.38;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  transition: color 140ms ease, opacity 140ms ease;
+}
+
+.cal-planner-item[data-done="true"] .cal-planner-title {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  opacity: 0.78;
+}
+
+.cal-planner-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.cal-planner-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 2px;
+  border-radius: var(--et-r-control);
+  background: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  box-shadow: -10px 0 12px color-mix(in oklab, var(--foreground) 5%, var(--background));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.cal-planner-item:hover .cal-planner-actions,
+.cal-planner-item:focus-within .cal-planner-actions,
+.cal-planner-actions:has([data-state="open"]) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cal-planner-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--et-r-xs);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.cal-planner-act-btn:hover {
+  background: var(--cal-active);
+  color: var(--foreground);
+}
+
+.cal-planner-act-btn[data-scheduled="true"] {
+  color: var(--foreground);
+}
+
+.cal-planner-act-btn.is-delete:hover {
+  color: var(--danger);
+}
+
+.cal-planner-empty {
+  padding: 28px 10px 16px;
+  text-align: center;
+}
+
+.cal-planner-empty-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--foreground);
+}
+
+.cal-planner-empty-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+@container cal-shell (max-width: 1080px) {
+  .cal-planner-toggle {
+    padding-inline: 8px;
+  }
+
+  .cal-planner-toggle-label {
+    display: none;
+  }
+}
+
+@media (hover: none) {
+  .cal-planner-actions {
+    position: static;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Mobile Daily Planner bottom sheet */
+.cal-planner-sheet-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cal-planner-sheet-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--et-r-control);
+  color: var(--cal-mono-sub, var(--muted-foreground));
+  cursor: pointer;
+}
+
+.cal-planner-sheet-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cal-planner-sheet-sub {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  line-height: 1.2;
+}
+
+.cal-planner-sheet-body .cal-planner-content {
+  padding: 4px 0 24px;
+  gap: 14px;
+}
+
+.cal-planner-sheet-body .cal-planner-input {
+  height: 44px;
+  padding: 0 44px 0 13px;
+  font-size: 16px;
+}
+
+.cal-planner-sheet-body .cal-planner-add-btn {
+  right: 4px;
+  width: 36px;
+  height: 36px;
+}
+
+.cal-planner-sheet-body .cal-planner-item {
+  align-items: flex-start;
+  padding: 7px 4px;
+  margin-inline: -4px;
+}
+
+.cal-planner-sheet-body .cal-planner-check-hit {
+  width: 36px;
+  height: 36px;
+  margin-top: -5px;
+}
+
+.cal-planner-sheet-body .cal-planner-check-box {
+  width: 18px;
+  height: 18px;
+}
+
+.cal-planner-sheet-body .cal-planner-item-body {
+  padding-top: 2px;
+}
+
+.cal-planner-sheet-body .cal-planner-title {
+  font-size: 15px;
+}
+
+.cal-planner-sheet-body .cal-planner-actions {
+  position: static;
+  padding: 0;
+  margin-top: -5px;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+  pointer-events: auto;
+  gap: 0;
+}
+
+.cal-planner-sheet-body .cal-planner-act-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.cal-planner-sheet-body .cal-planner-reviews {
+  padding: 10px 12px;
+}
+
+.cal-planner-sheet-body .cal-planner-reviews-link {
+  min-height: 34px;
+  padding-inline: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-planner,
+  .cal-planner[data-open="true"],
+  .cal-planner-backdrop,
+  .cal-planner-progress-fill {
+    animation: none;
+    transition: none;
+  }
+}
+
+html[data-reduce-motion="on"] .cal-planner,
+html[data-reduce-motion="on"] .cal-planner[data-open="true"],
+html[data-reduce-motion="on"] .cal-planner-backdrop,
+html[data-reduce-motion="on"] .cal-planner-progress-fill {
+  animation: none;
+  transition: none;
+}

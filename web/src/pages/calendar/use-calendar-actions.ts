@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { api, type CalendarEditScope, type CalendarEventInput, type CalendarInfo, type CalendarOccurrence } from "@/lib/api";
+import { api, type CalendarEditScope, type CalendarEvent, type CalendarEventInput, type CalendarInfo, type CalendarOccurrence } from "@/lib/api";
 import type { EventEditorSeed } from "./event-dialog";
 import { addDaysKey, calendarEditPatch, createVisibilityEdits, dayKey, diffDaysKey, fromDayKey } from "./calendar-utils";
 import { downloadIcs } from "./calendar-prefs";
@@ -26,9 +26,10 @@ interface CalendarActionsInput {
   setPendingMove: Dispatch<SetStateAction<PendingMove | null>>;
   refresh: () => void;
   visibility: ReturnType<typeof createVisibilityEdits>;
+  onEventCreated?: (ev: CalendarEvent) => void;
 }
 
-export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility }: CalendarActionsInput) {
+export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility, onEventCreated }: CalendarActionsInput) {
   // ---------------------------------------------------------------- Handlers
 
   const handleToggleCalendar = async (cal: CalendarInfo) => {
@@ -149,7 +150,8 @@ export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars,
       });
       toast.success(t("calendar.event.updated"));
     } else {
-      await api.createCalendarEvent(input);
+      const created = await api.createCalendarEvent(input);
+      onEventCreated?.(created);
       toast.success(t("calendar.event.created"));
     }
     setPopover(null);

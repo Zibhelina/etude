@@ -2850,6 +2850,144 @@
     "description": "Phone Calendars sheet. Heading above the switches for study items shown on the calendar.",
     "kind": "heading"
   },
+  "calendar.planner.addButton": {
+    "description": "Calendar Daily Planner. Accessible label and tooltip for the submit button that adds a focus task.",
+    "kind": "action"
+  },
+  "calendar.planner.addLabel": {
+    "description": "Calendar Daily Planner. Accessible label for the quick-add focus task text input.",
+    "kind": "label"
+  },
+  "calendar.planner.addPlaceholderDay": {
+    "description": "Calendar Daily Planner. Input placeholder when adding a focus task for a day other than today.",
+    "kind": "placeholder"
+  },
+  "calendar.planner.addPlaceholderToday": {
+    "description": "Calendar Daily Planner. Input placeholder when adding a focus task for today.",
+    "kind": "placeholder"
+  },
+  "calendar.planner.allDone": {
+    "description": "Calendar Daily Planner. Short badge shown when all focus tasks for the day are completed.",
+    "kind": "status"
+  },
+  "calendar.planner.decks": {
+    "description": "Calendar Daily Planner. Subtle link label opening Decks when no flashcard reviews are due.",
+    "kind": "action"
+  },
+  "calendar.planner.deleteTask": {
+    "description": "Calendar Daily Planner. Accessible label and tooltip for removing a focus task.",
+    "kind": "action"
+  },
+  "calendar.planner.dueReviews": {
+    "description": "Calendar Daily Planner. Quiet line showing how many flashcard reviews are due today.",
+    "kind": "status",
+    "vars": {
+      "count": "Number of flashcard reviews due today."
+    }
+  },
+  "calendar.planner.duration30Short": {
+    "description": "Calendar Daily Planner. Compact duration label for a 30-minute time block.",
+    "kind": "label"
+  },
+  "calendar.planner.duration60Short": {
+    "description": "Calendar Daily Planner. Compact duration label for a 60-minute time block.",
+    "kind": "label"
+  },
+  "calendar.planner.emptyHint": {
+    "description": "Calendar Daily Planner. Quiet hint shown below the empty title when no tasks exist for the day.",
+    "kind": "hint"
+  },
+  "calendar.planner.emptyTitle": {
+    "description": "Calendar Daily Planner. Calm empty-state heading when no focus tasks are listed for the day.",
+    "kind": "status"
+  },
+  "calendar.planner.hide": {
+    "description": "Calendar Daily Planner. Accessible label and tooltip for hiding the daily planner side panel.",
+    "kind": "action"
+  },
+  "calendar.planner.markComplete": {
+    "description": "Calendar Daily Planner. Accessible checkbox label to mark a focus task complete.",
+    "kind": "action",
+    "vars": {
+      "title": "Focus task title."
+    }
+  },
+  "calendar.planner.markIncomplete": {
+    "description": "Calendar Daily Planner. Accessible checkbox label to mark a completed focus task incomplete.",
+    "kind": "action",
+    "vars": {
+      "title": "Focus task title."
+    }
+  },
+  "calendar.planner.moveToTomorrow": {
+    "description": "Calendar Daily Planner. Accessible label and tooltip for moving an unfinished focus task to the next day.",
+    "kind": "action"
+  },
+  "calendar.planner.movedTomorrow": {
+    "description": "Calendar Daily Planner. Toast confirmation after moving a focus task to the next day.",
+    "kind": "toast"
+  },
+  "calendar.planner.nextDay": {
+    "description": "Calendar Daily Planner. Accessible label and tooltip for stepping forward one day.",
+    "kind": "action"
+  },
+  "calendar.planner.prevDay": {
+    "description": "Calendar Daily Planner. Accessible label and tooltip for stepping back one day.",
+    "kind": "action"
+  },
+  "calendar.planner.progress": {
+    "description": "Calendar Daily Planner. Tabular progress readout showing completed tasks out of total tasks.",
+    "kind": "status",
+    "vars": {
+      "done": "Number of completed focus tasks.",
+      "total": "Total number of focus tasks for the day."
+    }
+  },
+  "calendar.planner.reschedule": {
+    "description": "Calendar Daily Planner. Tooltip and accessible label for rescheduling an already time-blocked task.",
+    "kind": "action"
+  },
+  "calendar.planner.reviewsCaughtUp": {
+    "description": "Calendar Daily Planner. Quiet status shown when no flashcard reviews are due today.",
+    "kind": "status"
+  },
+  "calendar.planner.schedule": {
+    "description": "Calendar Daily Planner. Tooltip and accessible label for scheduling a focus task as a calendar time block.",
+    "kind": "action"
+  },
+  "calendar.planner.schedule30": {
+    "description": "Calendar Daily Planner. Menu option to schedule a 30-minute calendar time block for a task.",
+    "kind": "action"
+  },
+  "calendar.planner.schedule60": {
+    "description": "Calendar Daily Planner. Menu option to schedule a 60-minute calendar time block for a task.",
+    "kind": "action"
+  },
+  "calendar.planner.shortTitle": {
+    "description": "Calendar Daily Planner. Short toolbar button label to toggle the daily planner panel.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "calendar.planner.show": {
+    "description": "Calendar Daily Planner. Accessible label and tooltip for opening the daily planner side panel.",
+    "kind": "action"
+  },
+  "calendar.planner.study": {
+    "description": "Calendar Daily Planner. Subtle link label opening due flashcard study from the reviews bridge.",
+    "kind": "action"
+  },
+  "calendar.planner.taskListLabel": {
+    "description": "Calendar Daily Planner. Accessible label for the list of daily focus tasks.",
+    "kind": "label"
+  },
+  "calendar.planner.title": {
+    "description": "Calendar Daily Planner. Panel heading when viewing a day other than today.",
+    "kind": "heading"
+  },
+  "calendar.planner.todayTitle": {
+    "description": "Calendar Daily Planner. Panel heading when viewing today.",
+    "kind": "heading"
+  },
   "calendar.previousPeriod": {
     "description": "Accessible name for the phone calendar button that moves to the previous date range in the current view.",
     "kind": "label"

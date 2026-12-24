@@ -1,5 +1,5 @@
 import { Action, SearchField } from "@/components/ui/workspace";
-import { ChevronLeft, ChevronRight, PanelLeft, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListTodo, PanelLeft, Plus, Search } from "lucide-react";
 import { stepAnchor, type CalendarView } from "./calendar-utils";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { PresenceResult } from "@/lib/motion-presence";
@@ -20,6 +20,8 @@ interface CalendarToolbarProps {
   view: CalendarView;
   setAnchor: Dispatch<SetStateAction<Date>>;
   railOpen: boolean;
+  plannerOpen: boolean;
+  plannerRemaining: number;
   showWeekends: boolean;
   searchQuery: string;
   setSearchQuery: Dispatch<SetStateAction<string>>;
@@ -35,13 +37,14 @@ interface CalendarToolbarProps {
   isCompactWeek: boolean;
   setView: (next: CalendarView) => void;
   toggleRail: () => void;
+  togglePlanner: () => void;
   toggleWeekends: () => void;
   handleNewEvent: () => void;
   heading: string;
   selectSearchHit: (hit: SearchHit) => void;
 }
 
-export function CalendarToolbar({ t, isPhone, view, setAnchor, railOpen, showWeekends, searchQuery, setSearchQuery, setSearchOpen, mobileSearchOpen, setMobileSearchOpen, setSearchHits, searchRef, searchPresence, shownSearch, mainRef, panelId, isCompactWeek, setView, toggleRail, toggleWeekends, handleNewEvent, heading, selectSearchHit }: CalendarToolbarProps) {
+export function CalendarToolbar({ t, isPhone, view, setAnchor, railOpen, plannerOpen, plannerRemaining, showWeekends, searchQuery, setSearchQuery, setSearchOpen, mobileSearchOpen, setMobileSearchOpen, setSearchHits, searchRef, searchPresence, shownSearch, mainRef, panelId, isCompactWeek, setView, toggleRail, togglePlanner, toggleWeekends, handleNewEvent, heading, selectSearchHit }: CalendarToolbarProps) {
   return (
     <header className="cal-toolbar">
           <div className="cal-toolbar-left">
@@ -229,6 +232,29 @@ export function CalendarToolbar({ t, isPhone, view, setAnchor, railOpen, showWee
                 </button>
               ))}
             </div>
+
+            {/* Daily Plan side panel toggle */}
+            {!isPhone && (
+              <button
+                type="button"
+                className="cal-planner-toggle"
+                data-active={plannerOpen}
+                aria-expanded={plannerOpen}
+                aria-pressed={plannerOpen}
+                aria-keyshortcuts="P"
+                onClick={togglePlanner}
+                aria-label={plannerOpen ? t("calendar.planner.hide") : t("calendar.planner.show")}
+                title={`${plannerOpen ? t("calendar.planner.hide") : t("calendar.planner.show")} (P)`}
+              >
+                <ListTodo className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="cal-planner-toggle-label">{t("calendar.planner.shortTitle")}</span>
+                {plannerRemaining > 0 && (
+                  <span className="cal-planner-toggle-count cal-tabular" aria-hidden="true">
+                    {plannerRemaining}
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Primary + New button */}
             <Action

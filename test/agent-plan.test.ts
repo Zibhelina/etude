@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
 import { cleanPlan, isPlanToolTitle, planEntriesFromToolCall } from "../src/core/agent-steps.ts";
-import { agyAppDataDir, agyPlanSnapshot, resetAgyTaskCache } from "../src/core/agy-tasks.ts";
+import { agyAppDataDir, agyBackgroundTasks, agyPlanSnapshot, resetAgyTaskCache } from "../src/core/agy-tasks.ts";
 import { runAcpTurn } from "../src/core/agent-acp-turn.ts";
 import type { AgentEvent, AgentItem } from "../src/core/agent-types.ts";
 
@@ -187,6 +187,94 @@ test("agyPlanSnapshot tracks incremental update_steps entries and monotonic seq"
     agyPlanSnapshot({ ...def, preset: "hermes", command: "hermes" }, sid),
     null,
   );
+});
+
+test("interleaved agyBackgroundTasks(since > 0) and agyPlanSnapshot preserves cached ReadMark without re-reading from byte 0", () => {
+  const home = tmp("etude-agy-cache-");
+  const def = {
+    id: "agy-cache-test",
+    name: "Antigravity",
+    preset: "antigravity" as const,
+    command: "agy",
+    args: ["acp"],
+    env: { HOME: home },
+  };
+  const appData = agyAppDataDir(def);
+  const sid = "sess-cache-1";
+  const logsDir = join(appData, "brain", sid, ".system_generated", "logs");
+  mkdirSync(logsDir, { recursive: true });
+  const tx = join(logsDir, "transcript.jsonl");
+  const sinceMs = Date.parse("2026-12-24T08:00:00Z");
+  const nowMs = Date.parse("2026-12-24T08:01:00Z");
+
+  writeFileSync(
+    tx,
+    [
+      JSON.stringify({
+        step_index: 1,
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-24T08:00:01Z",
+        tool_calls: [
+          {
+            name: "update_steps",
+            args: { steps: JSON.stringify([{ status: "in_progress", title: "Run build" }]) },
+          },
+          {
+            name: "run_command",
+            args: { toolSummary: "Package build" },
+          },
+        ],
+      }),
+      JSON.stringify({
+        step_index: 2,
+        type: "GENERIC",
+        status: "RUNNING",
+        created_at: "2026-12-24T08:00:02Z",
+        content: "Tool is running as a background task with task id: bg-1\nTask Description: Package build",
+      }),
+    ].join("\n") + "\n",
+  );
+
+  // 1. Background poll first (establishes st.since = sinceMs and reads to EOF).
+  const bg1 = agyBackgroundTasks(def, sid, sinceMs, nowMs);
+  assert.equal(bg1.length, 1);
+  assert.equal(bg1[0].id, "bg-1");
+
+  // 2. Plan snapshot must reuse the cached FileState (same latestPlan reference, no reset to byte 0).
+  const snap1 = agyPlanSnapshot(def, sid);
+  assert.ok(snap1);
+  assert.equal(snap1.seq, 1);
+
+  // 3. Interleaving another background poll and plan snapshot keeps the exact cached state (no thrashing).
+  const bg2 = agyBackgroundTasks(def, sid, sinceMs, nowMs);
+  assert.equal(bg2.length, 1);
+  const snap2 = agyPlanSnapshot(def, sid);
+  assert.strictEqual(snap2, snap1);
+
+  // 4. Appending a new step advances incrementally from the cached offset while preserving open background tasks.
+  appendFileSync(
+    tx,
+    JSON.stringify({
+      step_index: 3,
+      type: "PLANNER_RESPONSE",
+      created_at: "2026-12-24T08:00:10Z",
+      tool_calls: [
+        {
+          name: "update_steps",
+          args: { steps: JSON.stringify([{ status: "done", title: "Run build" }]) },
+        },
+      ],
+    }) + "\n",
+  );
+
+  const snap3 = agyPlanSnapshot(def, sid);
+  assert.ok(snap3);
+  assert.equal(snap3.seq, 2);
+  assert.deepEqual(snap3.entries, [{ content: "Run build", status: "completed" }]);
+  const bg3 = agyBackgroundTasks(def, sid, sinceMs, nowMs);
+  assert.equal(bg3.length, 1);
+  assert.equal(bg3[0].id, "bg-1");
+  assert.strictEqual(agyPlanSnapshot(def, sid), snap3);
 });
 
 test("planProgress counts completed, skipped, failed, total, current, and next", async () => {

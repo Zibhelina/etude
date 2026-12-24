@@ -27,9 +27,10 @@ interface CalendarActionsInput {
   refresh: () => void;
   visibility: ReturnType<typeof createVisibilityEdits>;
   onEventCreated?: (ev: CalendarEvent) => void;
+  onEventDeleted?: (eventId: string) => void;
 }
 
-export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility, onEventCreated }: CalendarActionsInput) {
+export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility, onEventCreated, onEventDeleted }: CalendarActionsInput) {
   // ---------------------------------------------------------------- Handlers
 
   const handleToggleCalendar = async (cal: CalendarInfo) => {
@@ -160,6 +161,7 @@ export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars,
 
   const handleDeleteEvent = async (ev: CalendarOccurrence, scope: CalendarEditScope) => {
     await api.deleteCalendarEvent(ev.id, { scope, occurrenceKey: ev.occurrenceKey });
+    onEventDeleted?.(ev.id);
     toast.success(t("calendar.event.deleted"));
     setPopover(null);
     refresh();

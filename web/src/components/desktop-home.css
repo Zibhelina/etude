@@ -411,15 +411,9 @@ html:not(.dark) .dh-top-aura img { opacity: .11; }
   inset: -1px;
   padding: 15px 58px 15px 16px;
   justify-content: flex-end;
-  background: linear-gradient(
-    to bottom,
-    rgb(8 10 14 / .28) 0%,
-    rgb(8 10 14 / .08) 14%,
-    transparent 26%,
-    transparent 56%,
-    rgb(8 10 14 / .36) 78%,
-    rgb(8 10 14 / .68) 100%
-  );
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.12) 26%, transparent 45%),
+    linear-gradient(to top, rgb(8 10 14 / .68) 0%, rgb(8 10 14 / .36) 22%, transparent 44%);
 }
 .dh-caption b {
   display: -webkit-box;

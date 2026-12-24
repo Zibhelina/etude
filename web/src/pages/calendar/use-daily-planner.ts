@@ -12,6 +12,7 @@ import type { EventEditorSeed } from "./event-dialog";
 import {
   DAILY_PLANNER_STORAGE_KEY,
   addTask,
+  clearScheduledByEventId,
   clearTaskScheduled,
   deleteTask,
   getDayProgress,
@@ -84,9 +85,10 @@ export interface DailyPlannerController {
   markScheduled: (
     day: string,
     taskId: string,
-    schedule: { eventId?: string | null; startAt: string; durationMin: PlannerScheduleDuration },
+    schedule: { eventId?: string | null; startAt: string; durationMin?: PlannerScheduleDuration | null },
   ) => void;
   clearScheduled: (day: string, taskId: string) => void;
+  clearScheduledByEvent: (eventId: string) => void;
 }
 
 export function useDailyPlanner(day: string): DailyPlannerController {
@@ -159,7 +161,7 @@ export function useDailyPlanner(day: string): DailyPlannerController {
     (
       targetDay: string,
       taskId: string,
-      schedule: { eventId?: string | null; startAt: string; durationMin: PlannerScheduleDuration },
+      schedule: { eventId?: string | null; startAt: string; durationMin?: PlannerScheduleDuration | null },
     ) => {
       const current = readSnapshot();
       const next = markTaskScheduled(current, targetDay, taskId, schedule);
@@ -174,6 +176,12 @@ export function useDailyPlanner(day: string): DailyPlannerController {
     if (next !== current) writeSnapshot(next);
   }, []);
 
+  const clearScheduledByEvent = useCallback((eventId: string) => {
+    const current = readSnapshot();
+    const next = clearScheduledByEventId(current, eventId);
+    if (next !== current) writeSnapshot(next);
+  }, []);
+
   return {
     tasks,
     progress,
@@ -183,6 +191,7 @@ export function useDailyPlanner(day: string): DailyPlannerController {
     moveToTomorrow,
     markScheduled,
     clearScheduled,
+    clearScheduledByEvent,
   };
 }
 
@@ -247,8 +256,15 @@ export function useCalendarPlannerBridge({
       planner.markScheduled(pending.day, pending.taskId, {
         eventId: ev.id,
         startAt: ev.startAt,
-        durationMin: pending.durationMin,
+        durationMin: ev.allDay ? null : pending.durationMin,
       });
+    },
+    [planner],
+  );
+
+  const onEventDeleted = useCallback(
+    (eventId: string) => {
+      planner.clearScheduledByEvent(eventId);
     },
     [planner],
   );
@@ -300,6 +316,7 @@ export function useCalendarPlannerBridge({
     toggle,
     remaining: planner.progress.remaining,
     onEventCreated,
+    onEventDeleted,
     clearPendingSchedule,
     buildProps,
   };

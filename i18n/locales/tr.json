@@ -6472,7 +6472,7 @@
   "settings.ai.quick.local.notRunning": "{url} adresinden yanıt alınamadı. Ollama veya LM Studio’yu başlatıp tekrar deneyin.",
   "settings.ai.quick.local.setup": "Kur",
   "settings.ai.quick.local.title": "Yerel modeller",
-  "settings.ai.quick.localAgents.description": "Bu bilgisayarda kurulu yerel ajanları tek tıkla bağlayın — terminal gerekmez.",
+  "settings.ai.quick.localAgents.description": "Bu bilgisayarda yerel ajanlar bulundu — başlamak için Bağlan’a tıklayın.",
   "settings.ai.quick.localAgents.empty": "Henüz yerel ajan algılanmadı (Claude Code, Codex, Antigravity, Hermes).",
   "settings.ai.quick.localAgents.title": "Algılanan yerel ajanlar",
   "settings.ai.quick.stageOpenSettings": "Yapay zeka ayarları",

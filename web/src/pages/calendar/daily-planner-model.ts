@@ -283,7 +283,7 @@ export function markTaskScheduled(
   store: DailyPlanStore,
   day: string,
   taskId: string,
-  schedule: { eventId?: string | null; startAt: string; durationMin: PlannerScheduleDuration },
+  schedule: { eventId?: string | null; startAt: string; durationMin?: PlannerScheduleDuration | null },
 ): DailyPlanStore {
   const existing = store[day];
   if (!existing) return store;
@@ -294,8 +294,9 @@ export function markTaskScheduled(
     const updated: DailyPlanTask = {
       ...task,
       scheduledStartAt: schedule.startAt,
-      scheduledDurationMin: schedule.durationMin,
     };
+    if (schedule.durationMin) updated.scheduledDurationMin = schedule.durationMin;
+    else delete updated.scheduledDurationMin;
     if (schedule.eventId) updated.scheduledEventId = schedule.eventId;
     else delete updated.scheduledEventId;
     return updated;
@@ -319,6 +320,29 @@ export function clearTaskScheduled(store: DailyPlanStore, day: string, taskId: s
     };
   });
   return changed ? { ...store, [day]: next } : store;
+}
+
+/** Clears stale time-block linkage across all days when a backing calendar event is deleted. */
+export function clearScheduledByEventId(store: DailyPlanStore, eventId: string): DailyPlanStore {
+  if (!eventId) return store;
+  let changed = false;
+  const next: DailyPlanStore = {};
+  for (const [day, list] of Object.entries(store)) {
+    let dayChanged = false;
+    const updated = list.map((task) => {
+      if (task.scheduledEventId !== eventId) return task;
+      dayChanged = true;
+      return {
+        id: task.id,
+        title: task.title,
+        done: task.done,
+        createdAt: task.createdAt,
+      };
+    });
+    if (dayChanged) changed = true;
+    next[day] = dayChanged ? updated : list;
+  }
+  return changed ? next : store;
 }
 
 export function getDayProgress(tasks: readonly DailyPlanTask[]): PlannerProgress {

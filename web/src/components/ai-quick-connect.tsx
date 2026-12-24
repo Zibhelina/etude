@@ -20,7 +20,7 @@ import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
 import { isNativeApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { STOREKIT_EVENT } from "@/lib/storekit";
-import type { AiSettings, SettingsResponse } from "@/components/settings-model";
+import { CHATGPT_DEFAULT_MODEL, type AiSettings, type SettingsResponse } from "@/components/settings-model";
 import {
   buildQuickApiAiSettings,
   buildQuickEtudeAiSettings,
@@ -146,19 +146,41 @@ export function AiQuickConnect({
   const chatgptSignInInitiated = useRef(false);
   const chatgptWasSignedIn = useRef<boolean | null>(null);
 
-  const activateChatGpt = useCallback(async () => {
+  const resolveFreshSettings = useCallback(async (): Promise<{ baseAi: AiSettings; defaultsAi?: AiSettings } | null> => {
+    if (propAi) return { baseAi: propAi, defaultsAi: saved?.defaults?.ai };
+    const latest =
+      saved ??
+      (await api
+        .settings()
+        .then((s) => {
+          setLoadedSettings(s);
+          return s;
+        })
+        .catch(() => null));
+    if (!latest) return null;
+    return { baseAi: latest.ai, defaultsAi: latest.defaults?.ai };
+  }, [propAi, saved]);
+
+  const activateChatGpt = useCallback(async (): Promise<boolean> => {
+    const fresh = await resolveFreshSettings();
+    if (!fresh) {
+      toast.error(t("settings.common.couldNotSave"));
+      return false;
+    }
     const nextAi: AiSettings = {
-      ...currentAi,
+      ...fresh.baseAi,
       assistantEnabled: true,
-      ...(!currentAi.feedback
-        ? { feedback: { kind: "chatgpt" as const, model: "gpt-6.1-sol", vision: true, timeoutMs: 60000 }, decision: null }
+      ...(fresh.baseAi.feedback?.kind !== "chatgpt"
+        ? { feedback: { kind: "chatgpt" as const, model: CHATGPT_DEFAULT_MODEL, vision: true, timeoutMs: 60000 }, decision: null }
         : {}),
     };
     await api.saveSettings({ ai: nextAi });
+    setLoadedSettings((prev) => (prev ? { ...prev, ai: nextAi } : prev));
     await ensureModelBrain(targetProfile, null);
     onChange?.(nextAi);
     onConnected();
-  }, [currentAi, targetProfile, onChange, onConnected]);
+    return true;
+  }, [resolveFreshSettings, targetProfile, onChange, onConnected, t]);
 
   useEffect(() => {
     if (!showChatGpt || !chatgpt.status) return;
@@ -242,8 +264,14 @@ export function AiQuickConnect({
     consent.confirm(["etude-cloud"], async () => {
       setBusyEtude(true);
       try {
-        const nextAi = buildQuickEtudeAiSettings(saved?.defaults?.ai, currentAi);
+        const fresh = await resolveFreshSettings();
+        if (!fresh) {
+          toast.error(t("settings.common.couldNotSave"));
+          return;
+        }
+        const nextAi = buildQuickEtudeAiSettings(fresh.defaultsAi, fresh.baseAi);
         await api.saveSettings({ ai: nextAi });
+        setLoadedSettings((prev) => (prev ? { ...prev, ai: nextAi } : prev));
         await ensureModelBrain(targetProfile, null);
         onChange?.(nextAi);
         toast.success(t("settings.ai.quick.toast.connected", { name: t("settings.ai.preset.etudeLabel") }));
@@ -261,8 +289,8 @@ export function AiQuickConnect({
       consent.confirm(["chatgpt"], async () => {
         setBusyChatGptActivate(true);
         try {
-          await activateChatGpt();
-          toast.success(t("settings.ai.quick.toast.connected", { name: "ChatGPT" }));
+          const ok = await activateChatGpt();
+          if (ok) toast.success(t("settings.ai.quick.toast.connected", { name: "ChatGPT" }));
         } catch (e) {
           toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
         } finally {
@@ -292,13 +320,21 @@ export function AiQuickConnect({
       setApiBusy(true);
       setApiFeedback(null);
       try {
+        const fresh = await resolveFreshSettings();
+        if (!fresh) {
+          const msg = t("settings.common.couldNotSave");
+          setApiFeedback({ tone: "error", text: msg });
+          toast.error(msg);
+          return;
+        }
         await saveApiKey(spec.env, trimmed);
         setKeyStatus((prev) => ({ ...prev, [spec.env]: true }));
         setApiKeyValue("");
         window.dispatchEvent(new CustomEvent(AI_KEYS_EVENT, { detail: { name: spec.env, set: true } }));
 
-        const nextAi = buildQuickApiAiSettings(spec.id, saved?.defaults?.ai, currentAi);
+        const nextAi = buildQuickApiAiSettings(spec.id, fresh.defaultsAi, fresh.baseAi);
         await api.saveSettings({ ai: nextAi });
+        setLoadedSettings((prev) => (prev ? { ...prev, ai: nextAi } : prev));
         await ensureModelBrain(targetProfile, spec.defaultModelRef);
         onChange?.(nextAi);
 
@@ -355,8 +391,16 @@ export function AiQuickConnect({
       const hit = res.servers.find((s) => s.reachable);
       if (hit) {
         setLocalServers((prev) => [hit, ...(prev ?? []).filter((s) => s.chatUrl !== hit.chatUrl)]);
-        const nextAi = buildQuickLocalAiSettings(hit.chatUrl, hit.models[0], currentAi);
+        const fresh = await resolveFreshSettings();
+        if (!fresh) {
+          const msg = t("settings.common.couldNotSave");
+          setLocalFeedback({ tone: "error", text: msg });
+          toast.error(msg);
+          return;
+        }
+        const nextAi = buildQuickLocalAiSettings(hit.chatUrl, hit.models[0], fresh.baseAi);
         await api.saveSettings({ ai: nextAi });
+        setLoadedSettings((prev) => (prev ? { ...prev, ai: nextAi } : prev));
         await ensureModelBrain(targetProfile, hit.models[0] ? `local:${hit.models[0]}` : null);
         window.dispatchEvent(new CustomEvent("etude:ai-settings-changed", { detail: { localUrl: nextAi.localUrl ?? "" } }));
         onChange?.(nextAi);
@@ -380,6 +424,11 @@ export function AiQuickConnect({
   };
 
   const showLocalAgentsCard = localAgents.length > 0 || (variant === "settings" && !!scan.result?.available);
+  const chatgptNeedsActivate =
+    currentAi.assistantEnabled === false ||
+    targetProfile?.brain.kind === "external" ||
+    currentAi.feedback?.kind !== "chatgpt";
+  const etudeActive = etudeState.active && targetProfile?.brain.kind !== "external";
 
   const grid = (
     <div className="qc-grid">
@@ -412,7 +461,7 @@ export function AiQuickConnect({
             : t("settings.ai.quick.etude.description")}
         </p>
         <div className="qc-card-actions">
-          {etudeState.active ? (
+          {etudeActive ? (
             <span role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
               <CircleCheck className="size-3.5" />
               {t("settings.ai.quick.etude.active")}
@@ -452,28 +501,25 @@ export function AiQuickConnect({
                 ? t("settings.agents.providers.chatgptExpired")
                 : t("settings.ai.quick.chatgpt.description")}
           </p>
+          {chatgptState.signedIn && !chatgptState.planEnabled && (
+            <p className="text-xs leading-relaxed text-warning">{t("settings.ai.chatgpt.planPermissionMissing")}</p>
+          )}
           {chatgpt.waitingUrl && <p className="text-xs text-muted-foreground">{t("settings.agents.providers.chatgptWaiting")}</p>}
           {chatgpt.failure && <p className="text-xs text-destructive">{chatgpt.failure}</p>}
           {chatgpt.remote && <p className="text-xs text-muted-foreground">{chatgpt.remote.message}</p>}
           <div className="qc-card-actions">
             {chatgptState.planEnabled ? (
-              <>
-                {currentAi.assistantEnabled === false ? (
-                  <Button type="button" size="sm" className="h-8 text-xs" disabled={busyChatGptActivate} onClick={handleChatGptAction} data-quick-action="chatgpt">
-                    {busyChatGptActivate ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                    {t("settings.ai.quick.chatgpt.usePlan")}
-                  </Button>
-                ) : (
-                  <span role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
-                    <CircleCheck className="size-3.5" />
-                    {t("settings.ai.quick.badge.connected")}
-                  </span>
-                )}
-                <Button type="button" size="sm" variant="ghost" className="ml-auto h-8 gap-1 px-2 text-xs text-muted-foreground" disabled={chatgpt.busy !== null} onClick={() => void chatgpt.signOut()}>
-                  {chatgpt.busy === "logout" ? <Loader2 className="size-3.5 animate-spin" /> : <LogOut className="size-3.5" />}
-                  {t("settings.ai.chatgpt.signOut")}
+              chatgptNeedsActivate ? (
+                <Button type="button" size="sm" className="h-8 text-xs" disabled={busyChatGptActivate} onClick={handleChatGptAction} data-quick-action="chatgpt">
+                  {busyChatGptActivate ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                  {t("settings.ai.quick.chatgpt.usePlan")}
                 </Button>
-              </>
+              ) : (
+                <span role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
+                  <CircleCheck className="size-3.5" />
+                  {t("settings.ai.quick.badge.connected")}
+                </span>
+              )
             ) : (
               <>
                 <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={chatgpt.busy !== null} onClick={handleChatGptAction} data-quick-action="chatgpt">
@@ -486,6 +532,12 @@ export function AiQuickConnect({
                   </Button>
                 )}
               </>
+            )}
+            {chatgptState.signedIn && (
+              <Button type="button" size="sm" variant="ghost" className="ml-auto h-8 gap-1 px-2 text-xs text-muted-foreground" disabled={chatgpt.busy !== null} onClick={() => void chatgpt.signOut()} data-quick-action="chatgpt-signout">
+                {chatgpt.busy === "logout" ? <Loader2 className="size-3.5 animate-spin" /> : <LogOut className="size-3.5" />}
+                {t("settings.ai.chatgpt.signOut")}
+              </Button>
             )}
           </div>
         </div>

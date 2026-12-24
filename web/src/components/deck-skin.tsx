@@ -381,7 +381,6 @@ function SkinGallery(props: SkinPickerProps) {
     uploadTargetSlot.current = slot;
     fileInput.current?.click();
   };
-  const slotSummary = availableSlots.map((s) => SLOT_LABELS[s]).join(" · ");
 
   return (
     <>
@@ -456,9 +455,6 @@ function SkinGallery(props: SkinPickerProps) {
                 {edition === "mythic" ? t("decks.skin.mythicEvent") : t("decks.skin.winterEvent")}
               </span>}
             </span>
-            {slotSummary && (
-              <span className="skin-bundle-meta">{slotSummary}</span>
-            )}
             <input ref={fileInput} type="file" hidden accept={formats} onChange={(e) => {
               void chooseFile(e.target.files?.[0], uploadTargetSlot.current);
               uploadTargetSlot.current = undefined;
@@ -493,9 +489,6 @@ function SkinGallery(props: SkinPickerProps) {
                     aria-current={value === skin && !skinBundle} disabled={busy} onClick={() => selectBuiltin(value)}>
                     <img src={skinUrl(value)} alt="" draggable={false} />
                     {isAnimatedSkin(id) && <WinterSkinFx skin={value} mode="thumb" />}
-                    {slots.length > 1 && (
-                      <span className="skin-bundle-badge" aria-hidden>{slots.length}×</span>
-                    )}
                     {value === skin && !skinBundle && <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-white text-black shadow-sm"><Check className="size-3.5" /></span>}
                   </button>
                 );

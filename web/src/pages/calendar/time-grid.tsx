@@ -609,7 +609,7 @@ export const TimeGrid = memo(function TimeGrid({
                         title={`${ev.title} · ${formatShortTime(ev.startAt, tag)} – ${formatShortTime(ev.endAt, tag)}`}
                       >
                         {isCompact ? (
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             {!isCrowded && <span className="cal-event-dot" />}
                             <span className="cal-event-title flex-1">{ev.title}</span>
                             {mode === "day" && (
@@ -617,8 +617,8 @@ export const TimeGrid = memo(function TimeGrid({
                             )}
                           </div>
                         ) : (
-                          <div className="flex flex-col gap-0.5">
-                            <div className="flex items-center gap-1.5">
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <div className="flex min-w-0 items-center gap-1.5">
                               {!isCrowded && <span className="cal-event-dot" />}
                               <span className="cal-event-title flex-1">{ev.title}</span>
                               {ev.isRecurring && !isNarrow && <Repeat className="size-2.5 shrink-0 opacity-60" />}

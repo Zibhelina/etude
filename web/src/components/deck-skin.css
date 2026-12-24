@@ -176,31 +176,6 @@
   color: var(--muted-foreground);
 }
 .skin-slot-clear:hover { color: var(--foreground); }
-.skin-bundle-meta {
-  font-size: 11px;
-  color: var(--muted-foreground);
-  letter-spacing: 0.01em;
-}
-.skin-bundle-badge {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 9999px;
-  background: rgb(10 12 16 / 0.68);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: rgb(255 255 255 / 0.94);
-  font-size: 10px;
-  font-weight: 620;
-  letter-spacing: 0.02em;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
-  pointer-events: none;
-}
 .skin-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; gap: 12px; }
 .skin-grid[hidden] { display: none; }
 .skin-grid button { width: 100%; transition: transform 180ms, box-shadow 180ms; }

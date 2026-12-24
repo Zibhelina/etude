@@ -6472,7 +6472,7 @@
   "settings.ai.quick.local.notRunning": "{url} से कोई उत्तर नहीं मिला। Ollama या LM Studio शुरू करें और पुनः प्रयास करें।",
   "settings.ai.quick.local.setup": "सेटअप",
   "settings.ai.quick.local.title": "लोकल मॉडल",
-  "settings.ai.quick.localAgents.description": "इस कंप्यूटर पर इंस्टॉल लोकल एजेंट्स को एक क्लिक में जोड़ें — बिना टर्मिनल के।",
+  "settings.ai.quick.localAgents.description": "इस कंप्यूटर पर लोकल एजेंट्स मिले — शुरू करने के लिए कनेक्ट पर क्लिक करें।",
   "settings.ai.quick.localAgents.empty": "अभी कोई लोकल एजेंट नहीं मिला (Claude Code, Codex, Antigravity, Hermes)।",
   "settings.ai.quick.localAgents.title": "पाए गए लोकल एजेंट्स",
   "settings.ai.quick.stageOpenSettings": "AI सेटिंग्स",

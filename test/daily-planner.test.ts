@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   DAILY_PLANNER_MAX_TITLE,
   addTask,
+  clearScheduledByEventId,
   clearTaskScheduled,
   deleteTask,
   getDayProgress,
@@ -131,6 +132,22 @@ describe("daily-planner-model", () => {
     // Moving to same day or missing task is a safe no-op.
     assert.equal(moveTaskToDay(moved.store, "2026-12-25", "t1", "2026-12-25").moved, false);
     assert.equal(moveTaskToDay(moved.store, "2026-12-25", "missing", "2026-12-26").moved, false);
+
+    // Deleting a backing calendar event clears scheduled linkage across days, leaving unrelated tasks intact.
+    let linked: DailyPlanStore = {};
+    linked = addTask(linked, "2026-12-24", "Block A", { id: "a" }).store;
+    linked = addTask(linked, "2026-12-24", "Block B", { id: "b" }).store;
+    linked = addTask(linked, "2026-12-25", "All-day block", { id: "c" }).store;
+    linked = markTaskScheduled(linked, "2026-12-24", "a", { eventId: "ev_del", startAt: "2026-12-24T14:00:00.000Z", durationMin: 30 });
+    linked = markTaskScheduled(linked, "2026-12-24", "b", { eventId: "ev_keep", startAt: "2026-12-24T15:00:00.000Z", durationMin: 60 });
+    linked = markTaskScheduled(linked, "2026-12-25", "c", { eventId: "ev_allday", startAt: "2026-12-25", durationMin: null });
+    assert.equal(getTasksForDay(linked, "2026-12-25")[0].scheduledDurationMin, undefined);
+
+    const afterEventDelete = clearScheduledByEventId(linked, "ev_del");
+    assert.equal(getTasksForDay(afterEventDelete, "2026-12-24")[0].scheduledEventId, undefined);
+    assert.equal(getTasksForDay(afterEventDelete, "2026-12-24")[0].scheduledStartAt, undefined);
+    assert.equal(getTasksForDay(afterEventDelete, "2026-12-24")[1].scheduledEventId, "ev_keep");
+    assert.equal(clearScheduledByEventId(afterEventDelete, "ev_missing"), afterEventDelete);
   });
 
   it("defensively parses corrupt storage payloads and prunes oldest days on serialize", () => {

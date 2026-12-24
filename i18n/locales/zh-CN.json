@@ -6198,7 +6198,7 @@
   "settings.ai.quick.local.notRunning": "{url} 无响应。请启动 Ollama 或 LM Studio 后重试。",
   "settings.ai.quick.local.setup": "设置",
   "settings.ai.quick.local.title": "本地模型",
-  "settings.ai.quick.localAgents.description": "一键连接本机已安装的本地代理 — 无需打开终端。",
+  "settings.ai.quick.localAgents.description": "在此电脑上发现本地代理 — 点击“连接”即可开始。",
   "settings.ai.quick.localAgents.empty": "暂未检测到本地代理（Claude Code、Codex、Antigravity、Hermes）。",
   "settings.ai.quick.localAgents.title": "已检测到的本地代理",
   "settings.ai.quick.stageOpenSettings": "AI 设置",

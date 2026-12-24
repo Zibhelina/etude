@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   Layers,
+  MoreHorizontal,
   Plus,
   Trash2,
   X,
@@ -18,6 +19,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSheetDetent } from "@/components/phone-shell";
@@ -25,10 +27,11 @@ import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { dateFormat, fromDayKey } from "./calendar-utils";
-import type {
-  DailyPlanTask,
-  PlannerProgress,
-  PlannerScheduleDuration,
+import {
+  isValidDayKey,
+  type DailyPlanTask,
+  type PlannerProgress,
+  type PlannerScheduleDuration,
 } from "./daily-planner-model";
 
 export interface DailyPlannerCommonProps {
@@ -66,7 +69,9 @@ function formatScheduledMeta(
   durationMin: PlannerScheduleDuration | null | undefined,
   locale: string,
   durationLabel: string,
+  allDayLabel: string,
 ): string {
+  if (isValidDayKey(iso)) return allDayLabel;
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return durationMin ? durationLabel : "";
   const time = dateFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
@@ -96,6 +101,10 @@ function DailyPlannerBody({
 
   const isToday = selectedDay === todayKey || selectedDay === studyTodayKey;
   const showReviewsBridge = isToday && todayDueCount !== null;
+  const rolloverDateNote = useMemo(() => {
+    if (todayKey === studyTodayKey || selectedDay !== todayKey) return null;
+    return dateFormat(locale, { month: "short", day: "numeric" }).format(fromDayKey(studyTodayKey));
+  }, [todayKey, studyTodayKey, selectedDay, locale]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -138,10 +147,13 @@ function DailyPlannerBody({
         <div className="cal-planner-reviews" data-planner-reviews>
           <span className="cal-planner-reviews-label cal-tabular">
             <Layers className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {todayDueCount > 0
-                ? t("calendar.planner.dueReviews", { count: todayDueCount })
-                : t("calendar.planner.reviewsCaughtUp")}
+            <span className="cal-planner-reviews-copy">
+              <span>
+                {todayDueCount > 0
+                  ? t("calendar.planner.dueReviews", { count: todayDueCount })
+                  : t("calendar.planner.reviewsCaughtUp")}
+              </span>
+              {rolloverDateNote && <span className="cal-planner-reviews-day">{rolloverDateNote}</span>}
             </span>
           </span>
           <button
@@ -200,7 +212,7 @@ function DailyPlannerBody({
                   ? t("calendar.planner.duration60Short")
                   : "";
             const metaText = task.scheduledStartAt
-              ? formatScheduledMeta(task.scheduledStartAt, task.scheduledDurationMin, locale, durLabel)
+              ? formatScheduledMeta(task.scheduledStartAt, task.scheduledDurationMin, locale, durLabel, t("calendar.allDay"))
               : null;
 
             return (
@@ -236,65 +248,104 @@ function DailyPlannerBody({
                 </div>
 
                 <div className="cal-planner-actions">
-                  {!task.done && (
+                  {isPhone ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
                           type="button"
                           className="cal-planner-act-btn"
-                          data-scheduled={scheduled}
-                          aria-label={scheduled ? t("calendar.planner.reschedule") : t("calendar.planner.schedule")}
-                          title={scheduled ? t("calendar.planner.reschedule") : t("calendar.planner.schedule")}
+                          aria-label={`${t("editor.common.moreActions")} · ${task.title}`}
                         >
-                          <Clock className="size-3.5" aria-hidden="true" />
+                          <MoreHorizontal className="size-4" aria-hidden="true" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44 rounded-[var(--et-r-md)]">
+                      <DropdownMenuContent align="end" className="w-48 rounded-[var(--et-r-md)]">
+                        {!task.done && (
+                          <>
+                            <DropdownMenuItem className="min-h-11" onSelect={() => onScheduleTask(task, 30)}>
+                              <Clock className="mr-2 size-3.5" aria-hidden="true" />
+                              {t("calendar.planner.schedule30")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="min-h-11" onSelect={() => onScheduleTask(task, 60)}>
+                              <Clock className="mr-2 size-3.5" aria-hidden="true" />
+                              {t("calendar.planner.schedule60")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="min-h-11"
+                              onSelect={() => {
+                                haptic("light");
+                                onMoveToTomorrow(task);
+                              }}
+                            >
+                              <ArrowRight className="mr-2 size-3.5" aria-hidden="true" />
+                              {t("calendar.planner.moveToTomorrow")}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                          </>
+                        )}
                         <DropdownMenuItem
-                          className={isPhone ? "min-h-11" : undefined}
-                          onSelect={() => onScheduleTask(task, 30)}
+                          className="min-h-11 text-destructive focus:text-destructive"
+                          onSelect={() => {
+                            haptic("soft");
+                            onDeleteTask(task.id);
+                          }}
                         >
-                          <Clock className="mr-2 size-3.5" aria-hidden="true" />
-                          {t("calendar.planner.schedule30")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className={isPhone ? "min-h-11" : undefined}
-                          onSelect={() => onScheduleTask(task, 60)}
-                        >
-                          <Clock className="mr-2 size-3.5" aria-hidden="true" />
-                          {t("calendar.planner.schedule60")}
+                          <Trash2 className="mr-2 size-3.5" aria-hidden="true" />
+                          {t("calendar.planner.deleteTask")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                  )}
+                  ) : (
+                    <>
+                      {!task.done && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              className="cal-planner-act-btn"
+                              data-scheduled={scheduled}
+                              aria-label={scheduled ? t("calendar.planner.reschedule") : t("calendar.planner.schedule")}
+                              title={scheduled ? t("calendar.planner.reschedule") : t("calendar.planner.schedule")}
+                            >
+                              <Clock className="size-3.5" aria-hidden="true" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44 rounded-[var(--et-r-md)]">
+                            <DropdownMenuItem onSelect={() => onScheduleTask(task, 30)}>
+                              <Clock className="mr-2 size-3.5" aria-hidden="true" />
+                              {t("calendar.planner.schedule30")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onScheduleTask(task, 60)}>
+                              <Clock className="mr-2 size-3.5" aria-hidden="true" />
+                              {t("calendar.planner.schedule60")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
 
-                  {!task.done && (
-                    <button
-                      type="button"
-                      className="cal-planner-act-btn"
-                      onClick={() => {
-                        if (isPhone) haptic("light");
-                        onMoveToTomorrow(task);
-                      }}
-                      aria-label={t("calendar.planner.moveToTomorrow")}
-                      title={t("calendar.planner.moveToTomorrow")}
-                    >
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </button>
-                  )}
+                      {!task.done && (
+                        <button
+                          type="button"
+                          className="cal-planner-act-btn"
+                          onClick={() => onMoveToTomorrow(task)}
+                          aria-label={t("calendar.planner.moveToTomorrow")}
+                          title={t("calendar.planner.moveToTomorrow")}
+                        >
+                          <ArrowRight className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
 
-                  <button
-                    type="button"
-                    className="cal-planner-act-btn is-delete"
-                    onClick={() => {
-                      if (isPhone) haptic("soft");
-                      onDeleteTask(task.id);
-                    }}
-                    aria-label={t("calendar.planner.deleteTask")}
-                    title={t("calendar.planner.deleteTask")}
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                  </button>
+                      <button
+                        type="button"
+                        className="cal-planner-act-btn is-delete"
+                        onClick={() => onDeleteTask(task.id)}
+                        aria-label={t("calendar.planner.deleteTask")}
+                        title={t("calendar.planner.deleteTask")}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </li>
             );

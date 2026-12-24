@@ -409,7 +409,7 @@ function apply(st: FileState, r: Record<string, unknown>) {
 }
 
 /** Reads what was appended to an Antigravity transcript since the last call. */
-function updateTranscript(path: string, since: number): FileState | null {
+function updateTranscript(path: string, since?: number): FileState | null {
   let stat;
   try {
     stat = statSync(path);
@@ -419,13 +419,13 @@ function updateTranscript(path: string, since: number): FileState | null {
   }
   const { size, dev, ino, birthtimeMs, ctimeMs } = stat;
   const identity = `${dev}:${ino}:${birthtimeMs}`;
-  const fresh = (): FileState => ({ mark: newMark(), identity, ctimeMs, since, offset: 0, rest: "", decoder: new TextDecoder(), pending: [], open: new Map(), bySender: new Map(), anySender: new Set(), subagentMeta: new Map(), openSubagents: new Map(), planSeq: 0, latestPlan: null });
+  const fresh = (): FileState => ({ mark: newMark(), identity, ctimeMs, since: since ?? 0, offset: 0, rest: "", decoder: new TextDecoder(), pending: [], open: new Map(), bySender: new Map(), anySender: new Set(), subagentMeta: new Map(), openSubagents: new Map(), planSeq: 0, latestPlan: null });
   let st = files.get(path);
   // ctime can change on append. Use it for same-size rewrites, never as an append boundary.
-  if (!st || identity !== st.identity || size < st.offset || since < st.since || (size === st.offset && ctimeMs !== st.ctimeMs)) {
+  if (!st || identity !== st.identity || size < st.offset || (since !== undefined && since < st.since) || (size === st.offset && ctimeMs !== st.ctimeMs)) {
     st = fresh();
   }
-  st.since = since;
+  if (since !== undefined) st.since = since;
   st.ctimeMs = ctimeMs;
   files.delete(path);
   files.set(path, st);
@@ -599,7 +599,7 @@ export function agyPlanSnapshot(def: AcpAgentDef, sessionId: string): AgyPlanSna
   try {
     const path = agyTranscriptPath(def, sessionId);
     if (!path) return null;
-    const st = updateTranscript(path, 0);
+    const st = updateTranscript(path);
     return st?.latestPlan ?? null;
   } catch {
     return null;

@@ -6472,7 +6472,7 @@
   "settings.ai.quick.local.notRunning": "Keine Antwort unter {url}. Starte Ollama oder LM Studio und versuche es erneut.",
   "settings.ai.quick.local.setup": "Einrichten",
   "settings.ai.quick.local.title": "Lokale Modelle",
-  "settings.ai.quick.localAgents.description": "Verbinde lokal installierte Agenten mit einem Klick — ganz ohne Terminal.",
+  "settings.ai.quick.localAgents.description": "Lokale Agenten auf diesem Computer gefunden — klicke auf Verbinden, um zu starten.",
   "settings.ai.quick.localAgents.empty": "Noch keine lokalen Agenten erkannt (Claude Code, Codex, Antigravity, Hermes).",
   "settings.ai.quick.localAgents.title": "Erkannte lokale Agenten",
   "settings.ai.quick.stageOpenSettings": "KI-Einstellungen",

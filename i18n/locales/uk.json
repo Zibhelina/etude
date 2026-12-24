@@ -7020,7 +7020,7 @@
   "settings.ai.quick.local.notRunning": "Немає відповіді на {url}. Запустіть Ollama або LM Studio і спробуйте знову.",
   "settings.ai.quick.local.setup": "Налаштувати",
   "settings.ai.quick.local.title": "Локальні моделі",
-  "settings.ai.quick.localAgents.description": "Підключіть встановлених локальних агентів в один клік — без термінала.",
+  "settings.ai.quick.localAgents.description": "Локальні агенти знайдені на цьому комп’ютері — натисніть «Підключити», щоб почати.",
   "settings.ai.quick.localAgents.empty": "Локальних агентів ще не виявлено (Claude Code, Codex, Antigravity, Hermes).",
   "settings.ai.quick.localAgents.title": "Виявлені локальні агенти",
   "settings.ai.quick.stageOpenSettings": "Налаштування ШІ",

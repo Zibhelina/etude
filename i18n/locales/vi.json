@@ -6454,7 +6454,7 @@
   "settings.ai.quick.local.notRunning": "Không có phản hồi tại {url}. Hãy khởi động Ollama hoặc LM Studio rồi thử lại.",
   "settings.ai.quick.local.setup": "Thiết lập",
   "settings.ai.quick.local.title": "Mô hình cục bộ",
-  "settings.ai.quick.localAgents.description": "Kết nối các tác nhân cục bộ cài trên máy này chỉ với một cú nhấp — không cần terminal.",
+  "settings.ai.quick.localAgents.description": "Đã tìm thấy tác nhân cục bộ trên máy này — nhấp Kết nối để bắt đầu.",
   "settings.ai.quick.localAgents.empty": "Chưa phát hiện tác nhân cục bộ nào (Claude Code, Codex, Antigravity, Hermes).",
   "settings.ai.quick.localAgents.title": "Tác nhân cục bộ đã phát hiện",
   "settings.ai.quick.stageOpenSettings": "Cài đặt AI",

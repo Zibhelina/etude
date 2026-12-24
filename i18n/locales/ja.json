@@ -6198,7 +6198,7 @@
   "settings.ai.quick.local.notRunning": "{url}から応答がありません。OllamaまたはLM Studioを起動して再試行してください。",
   "settings.ai.quick.local.setup": "設定",
   "settings.ai.quick.local.title": "ローカルモデル",
-  "settings.ai.quick.localAgents.description": "このコンピューターにインストール済みのローカルエージェントをワンクリックで接続 — ターミナル不要。",
+  "settings.ai.quick.localAgents.description": "このコンピューターでローカルエージェントが見つかりました — 「接続」をクリックして開始。",
   "settings.ai.quick.localAgents.empty": "ローカルエージェントはまだ検出されていません（Claude Code、Codex、Antigravity、Hermes）。",
   "settings.ai.quick.localAgents.title": "検出されたローカルエージェント",
   "settings.ai.quick.stageOpenSettings": "AI設定",

@@ -6198,7 +6198,7 @@
   "settings.ai.quick.local.notRunning": "Tidak ada respons di {url}. Jalankan Ollama atau LM Studio lalu coba lagi.",
   "settings.ai.quick.local.setup": "Atur",
   "settings.ai.quick.local.title": "Model lokal",
-  "settings.ai.quick.localAgents.description": "Hubungkan agen lokal yang terpasang di komputer ini dalam satu klik — tanpa terminal.",
+  "settings.ai.quick.localAgents.description": "Agen lokal ditemukan di komputer ini — klik Hubungkan untuk mulai.",
   "settings.ai.quick.localAgents.empty": "Belum ada agen lokal terdeteksi (Claude Code, Codex, Antigravity, Hermes).",
   "settings.ai.quick.localAgents.title": "Agen lokal terdeteksi",
   "settings.ai.quick.stageOpenSettings": "Pengaturan AI",

@@ -112,8 +112,10 @@ function namedDecks(decks: DeckNode[]): Map<string, DeckNode> {
 export function Cover({ deck, decks, size, ownOnly = false }: { deck: string; decks: DeckNode[]; size: number; ownOnly?: boolean }) {
   const own = namedDecks(decks).get(deck);
   const top = ownOnly ? undefined : namedDecks(decks).get(deck.split("::")[0]);
-  const ownSkin = own?.config?.skin ?? top?.config?.skin;
-  const ownBundle = own?.config?.skinBundle ?? top?.config?.skinBundle;
+  const hasOwnSkin = Boolean(own?.config?.skin || (own?.config?.skinBundle && Object.keys(own.config.skinBundle).length > 0));
+  const srcDeck = hasOwnSkin ? own : top;
+  const ownSkin = srcDeck?.config?.skin;
+  const ownBundle = srcDeck?.config?.skinBundle;
   const icon = [own?.icon, top?.icon].find(hasPicture);
   const fallback = ownOnly ? null : editorialSkinUrl(deck.split("::")[0], "square");
   const src = useEtudeSrc(

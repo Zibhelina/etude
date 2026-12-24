@@ -29,14 +29,13 @@ import {
 
 export function StatusBadge({ status }: { status: QuickStatus }) {
   const { t } = useI18n();
+  if (status === "setup") return null;
   const labelKey =
     status === "connected"
       ? "settings.ai.quick.badge.connected"
       : status === "detected"
         ? "settings.ai.quick.badge.detected"
-        : status === "needs_adapter"
-          ? "settings.ai.quick.badge.needsAdapter"
-          : "settings.ai.quick.badge.setup";
+        : "settings.ai.quick.badge.needsAdapter";
   return (
     <span className="qc-badge" data-status={status}>
       <span className="qc-badge-dot" aria-hidden="true" />

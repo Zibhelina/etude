@@ -240,7 +240,6 @@ export function CalendarToolbar({ t, isPhone, view, setAnchor, railOpen, planner
                 className="cal-planner-toggle"
                 data-active={plannerOpen}
                 aria-expanded={plannerOpen}
-                aria-pressed={plannerOpen}
                 aria-keyshortcuts="P"
                 onClick={togglePlanner}
                 aria-label={plannerOpen ? t("calendar.planner.hide") : t("calendar.planner.show")}

@@ -17,8 +17,9 @@ import { BulkBar, CheckBox, groupItems, ItemEditor, ItemRow, ORDERS, OrderSelect
 import { DeckOptions, formatDeadline, type DeckFull } from "@/components/deck-options";
 import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow } from "@/lib/api";
 import { SkinButton, SkinCard, SkinDialog } from "@/components/deck-skin";
+import { WinterSkinFx } from "@/components/winter-skin-fx";
 import { DeckEtudimOverlay, type CoverScrimMetrics } from "@/components/deck-etudim-overlay";
-import { defaultEditorialSkin, editorialSkinUrl, getPhoneDeckHeaderStyle, resolveDeckCover, resolveDeckSkin, skinUrl, type PhoneDeckHeaderStyle } from "@/lib/deck-skins";
+import { defaultEditorialSkin, editorialSkinUrl, getAnimatedSkinFx, getPhoneDeckHeaderStyle, resolveDeckCover, resolveDeckSkin, skinUrl, type PhoneDeckHeaderStyle } from "@/lib/deck-skins";
 import { useDeckCoverShape, useDeckDetailLayout } from "@/lib/deck-cover-shape";
 import { SYNC_RECEIVED_EVENT } from "@/lib/sync";
 import "./phone-decks-rework.css";
@@ -27,7 +28,7 @@ import { etudeDownload, useEtudeSrc } from "@/lib/local-url";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { Block, Breadcrumb, EmptyState, LinkRow, Page, Section } from "@/components/page";
+import { Block, Breadcrumb, EmptyState, LinkRow, Section } from "@/components/page";
 import { DeckArt, DeckCounts, DeckTally, useDeckComposer } from "@/pages/deck-helpers";
 import { ChangeIconDialog, DeckIcon } from "@/components/deck-icon";
 import { hasPicture } from "@/lib/deck-icons";
@@ -154,7 +155,7 @@ export function DeckPage({ name }: { name: string }) {
 
   const page = (body: React.ReactNode) => phone
     ? <div>{composer}{body}</div>
-    : <Page className="dk-page dk-canvas is-narrow">{composer}{body}</Page>;
+    : <div className="dk-page dk-detail-shell"><div className="dk-canvas is-narrow">{composer}{body}</div></div>;
   if (error && !deck && phone) return page(
     <div className="px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <PhoneLoadError title={t("decks.detail.openErrorTitle")} message={error} onRetry={() => { setError(null); void reload(); }}>
@@ -289,7 +290,7 @@ export function DeckPage({ name }: { name: string }) {
   return page(
     <>
       {header}
-      <Tabs value={tab} onValueChange={switchTab} className="mt-7">
+      <Tabs value={tab} onValueChange={switchTab} className="relative z-[1] mt-7">
         <TabsList className="dk-tabs">
           {DESKTOP_DECK_TABS.map(([id, key]) => <TabsTrigger key={id} value={id}>{t(key)}</TabsTrigger>)}
         </TabsList>
@@ -832,7 +833,9 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
     const tool = (label: string, icon: React.ReactNode, onClick: () => void) => (
       <button type="button" className="dk-tool" aria-label={label} title={label} onClick={onClick}>{icon}</button>
     );
+    const posterMode = detailLayout === "poster" && !compact;
     const cardStackMode = detailLayout === "card" && !compact;
+    const posterFx = posterMode && art.src ? getAnimatedSkinFx(art.skin) : null;
     const primaryAction = deck.resolved.mode === "watch" ? (
       <Button title={t("decks.detail.watchTitle")} onClick={() => navigate(`/watch?deck=${enc(deck.name)}`)}><Eye />{t("decks.common.watch")}</Button>
     ) : work ? (
@@ -842,9 +845,20 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
     );
 
     return (
-      <header className={cardStackMode ? "dk-detail-header is-card-stack" : "dk-detail-header"}>
+      <header className={cn(
+        "dk-detail-header",
+        cardStackMode && "is-card-stack",
+        posterMode && "is-poster",
+        posterMode && !art.src && "is-plain",
+      )}>
         {dialogs}
         {deckActions.deleteDialog}
+        {posterMode && art.src && (
+          <div className="dk-poster-art" aria-hidden>
+            <img src={art.src} alt="" draggable={false} onError={() => setFailed(art.src)} />
+            {posterFx && <WinterSkinFx skin={art.skin} mode="card" />}
+          </div>
+        )}
         {cardStackMode && art.src && (
           <div className="dk-stack-backdrop" aria-hidden>
             <DeckArt skin={skin} name={deck.name} />
@@ -856,13 +870,16 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
             {!compact && (
               <>
                 <div className="dk-seg dk-seg-sm" role="group" aria-label="Deck layout">
+                  <button type="button" aria-pressed={detailLayout === "poster"} onClick={() => setDetailLayout("poster")}>Poster</button>
                   <button type="button" aria-pressed={detailLayout === "card"} onClick={() => setDetailLayout("card")}>Card</button>
                   <button type="button" aria-pressed={detailLayout === "split"} onClick={() => setDetailLayout("split")}>Split</button>
                 </div>
-                <div className="dk-seg dk-seg-sm" role="group" aria-label="Cover shape">
-                  <button type="button" aria-pressed={coverShape === "square"} onClick={() => setCoverShape("square")}>1:1</button>
-                  <button type="button" aria-pressed={coverShape === "card"} onClick={() => setCoverShape("card")}>3:4</button>
-                </div>
+                {!posterMode && (
+                  <div className="dk-seg dk-seg-sm" role="group" aria-label="Cover shape">
+                    <button type="button" aria-pressed={coverShape === "square"} onClick={() => setCoverShape("square")}>1:1</button>
+                    <button type="button" aria-pressed={coverShape === "card"} onClick={() => setCoverShape("card")}>3:4</button>
+                  </div>
+                )}
               </>
             )}
             <button
@@ -884,7 +901,40 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
           </div>
         </div>
 
-        {cardStackMode ? (
+        {posterMode ? (
+          <div className={art.src ? "dk-poster-hero" : "dk-poster-hero is-plain"}>
+            <div className="dk-poster-top">
+              <div className="dk-eyebrow dk-poster-eyebrow">
+                <span>{t("decks.common.cardsCount", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) })}</span>
+                {subdecks > 0 && <span>{t("decks.common.subdecksCount", { count: subdecks, n: fn(subdecks) })}</span>}
+                {!!node?.doneToday && <span>{t("decks.detail.doneTodayPart", { n: fn(node.doneToday) })}</span>}
+                {deck.archived && <span>{t("decks.detail.archivedBadge")}</span>}
+              </div>
+              {editing ? (
+                <div className="dk-poster-rename">{nameField}</div>
+              ) : (
+                <h1 className="dk-poster-title">
+                  {hasPicture(deck.icon) && <DeckIcon icon={deck.icon} size={40} />}
+                  <span className="min-w-0">{leaf}</span>
+                </h1>
+              )}
+              {topic && <p className="dk-poster-topic">{topic}</p>}
+            </div>
+            <div className="dk-poster-bottom">
+              {!!node?.cards && <DeckTally d={node} labels />}
+              {!!node?.cards && !deck.archived && (
+                <div className="dk-hero-actions is-poster-cta">
+                  {primaryAction}
+                  {node.home && node.home !== "queue" && deck.resolved.mode !== "watch" && (
+                    <Button variant="ghost" onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}><Library />{t("decks.detail.openHome")}</Button>
+                  )}
+                  {onAdd && <Button variant="ghost" onClick={onAdd}><Plus />{t("decks.detail.addCards")}</Button>}
+                  {deck.resolved.mode !== "watch" && <CustomStudy deck={deck.name} tags={tags} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : cardStackMode ? (
           <div className="dk-stack-hero" data-shape={coverShape}>
             <div className="dk-stack-deck" role="button" tabIndex={0} onClick={() => setSkinOpen(true)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSkinOpen(true); } }}

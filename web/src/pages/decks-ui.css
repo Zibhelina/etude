@@ -23,14 +23,22 @@
   --dk-aura: .34;
   --dk-hero-aura: .3;
 }
-.dk-page.dk-canvas {
+.dk-detail-shell {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  overflow-x: clip;
+}
+.dk-page.dk-canvas,
+.dk-page .dk-canvas {
   container: dk / inline-size;
   width: 100%;
   max-width: 1180px;
   margin-inline: auto;
   padding: 30px clamp(20px, 3.6vw, 44px) 56px;
 }
-.dk-page.dk-canvas.is-narrow { max-width: 1040px; }
+.dk-page.dk-canvas.is-narrow,
+.dk-page .dk-canvas.is-narrow { max-width: 1040px; }
 
 /* ---- Controls */
 .dk-page [data-ui=title] { font-size: 30px; font-weight: 650; line-height: 36px; letter-spacing: -.034em; }
@@ -245,6 +253,154 @@ button.dk-chevron:hover { background: var(--dk-wash-hi); color: var(--foreground
 
 /* ---- Deck detail */
 .dk-detail-header { position: relative; isolation: isolate; }
+.dk-detail-header.is-poster { position: static; isolation: auto; }
+.dk-poster-art {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  width: 100%;
+  height: clamp(420px, 50vh, 500px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.dk-poster-art > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 44%;
+}
+.dk-poster-art::before,
+.dk-poster-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dk-poster-art::before {
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgb(6 8 12 / 0.56) 0%, rgb(6 8 12 / 0.28) 38%, transparent 72%),
+    radial-gradient(ellipse 64% 82% at 14% 26%, rgb(6 8 12 / 0.36) 0%, transparent 72%);
+}
+.dk-poster-art::after {
+  z-index: 2;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    transparent 40%,
+    color-mix(in oklab, var(--background) 28%, transparent) 64%,
+    color-mix(in oklab, var(--background) 80%, transparent) 85%,
+    var(--background) 100%
+  );
+}
+.dk-detail-header.is-poster .dk-topbar { position: relative; z-index: 2; }
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-back,
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-back nav,
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-back button {
+  color: rgb(255 255 255 / 0.88);
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.42);
+}
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-back button:hover { color: #fff; }
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-seg {
+  background: rgb(12 14 18 / 0.44);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-seg button { color: rgb(255 255 255 / 0.78); }
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-seg button:hover { color: #fff; }
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-seg button[aria-pressed=true] {
+  background: rgb(255 255 255 / 0.22);
+  color: #fff;
+  box-shadow: none;
+}
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-btn,
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-tool,
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar-tools > button:not(.dk-btn) {
+  background: rgb(12 14 18 / 0.44);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgb(255 255 255 / 0.92);
+}
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-btn:hover,
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-tool:hover,
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar-tools > button:not(.dk-btn):hover {
+  background: rgb(12 14 18 / 0.64);
+  color: #fff;
+}
+.dk-poster-hero {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: clamp(336px, 42vh, 412px);
+  padding: 12px 0 4px;
+  gap: 28px;
+}
+.dk-poster-hero.is-plain {
+  min-height: auto;
+  padding: 6px 0 4px;
+  gap: 18px;
+}
+.dk-poster-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 660px;
+}
+.dk-poster-hero:not(.is-plain) .dk-poster-eyebrow {
+  color: rgb(255 255 255 / 0.86);
+  font-size: 13.5px;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.42);
+}
+.dk-poster-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(36px, 4.4vw, 48px);
+  font-weight: 680;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.dk-poster-hero:not(.is-plain) .dk-poster-title {
+  color: #fff;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.38);
+}
+.dk-poster-topic {
+  font-size: 15px;
+  line-height: 1.45;
+  max-width: 58ch;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--dk-sub);
+}
+.dk-poster-hero:not(.is-plain) .dk-poster-topic {
+  color: rgb(255 255 255 / 0.84);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.44);
+}
+.dk-poster-rename { width: min(440px, 100%); }
+.dk-poster-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dk-poster-bottom .dk-tally {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--foreground);
+  font-size: 13.5px;
+}
+.dk-page .dk-hero-actions.is-poster-cta { margin-top: 2px; gap: 10px; }
+.dk-page .dk-hero-actions.is-poster-cta > button[data-variant=default] {
+  height: 46px;
+  min-width: 210px;
+  padding-inline: 24px;
+  font-size: 14.5px;
+  font-weight: 630;
+}
 .dk-stack-backdrop {
   position: absolute;
   inset: -44px 0 auto;

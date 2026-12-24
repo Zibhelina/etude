@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type DeckCoverShape = "square" | "card";
-export type DeckDetailLayout = "card" | "split";
+export type DeckDetailLayout = "poster" | "card" | "split";
 
 const SHAPE_KEY = "etude.deckCoverShape.v1";
 const DETAIL_KEY = "etude.deckDetailLayout.v1";
@@ -18,7 +18,8 @@ function readShape(): DeckCoverShape {
 
 function readDetailLayout(): DeckDetailLayout {
   try {
-    return localStorage.getItem(DETAIL_KEY) === "split" ? "split" : "card";
+    const v = localStorage.getItem(DETAIL_KEY);
+    return v === "split" || v === "poster" ? v : "card";
   } catch {
     return "card";
   }

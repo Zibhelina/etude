@@ -32,6 +32,7 @@ export interface FolderExplorerProps {
   path?: string | null;
   onOpenFolder(id: string): void;
   onBack?(): void;
+  hideNav?: boolean;
 }
 
 const modes = [["cards", LayoutGrid], ["list", List], ["columns", Columns3]] as const;
@@ -343,16 +344,18 @@ export function FolderExplorer(props: FolderExplorerProps) {
     if (e.key === "Escape" && inspecting) { e.stopPropagation(); close(); }
   }}>
     <div className="fe-top">
-      <button className="fe-icon" aria-label={t("notes.folder.backAria")} disabled={visits.index === 0 && !props.onBack}
-        onClick={() => {
-          if (visits.index) move(visits.index - 1);
-          else {
-            if (history) history.current = { ids: [], index: -1 };
-            props.onBack?.();
-          }
-        }}><ChevronLeft size={18} /></button>
-      <button className="fe-icon" aria-label={t("notes.folder.forwardAria")} disabled={visits.index === visits.ids.length - 1}
-        onClick={() => move(visits.index + 1)}><ChevronRight size={18} /></button>
+      {!props.hideNav && <>
+        <button className="fe-icon" aria-label={t("notes.folder.backAria")} disabled={visits.index === 0 && !props.onBack}
+          onClick={() => {
+            if (visits.index) move(visits.index - 1);
+            else {
+              if (history) history.current = { ids: [], index: -1 };
+              props.onBack?.();
+            }
+          }}><ChevronLeft size={16} strokeWidth={2} /></button>
+        <button className="fe-icon" aria-label={t("notes.folder.forwardAria")} disabled={visits.index === visits.ids.length - 1}
+          onClick={() => move(visits.index + 1)}><ChevronRight size={16} strokeWidth={2} /></button>
+      </>}
       {props.breadcrumbs}
       {!readOnly && <CreateMenu actions={props} />}
       <button className="fe-icon" aria-label={t("notes.folder.togglePeek")} title={t("notes.folder.togglePeek")} aria-pressed={peek}

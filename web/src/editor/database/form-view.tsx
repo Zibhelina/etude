@@ -1009,6 +1009,7 @@ export function FormView() {
                 value={relationQuery[p.id] ?? ""}
                 placeholder={dt("search")}
                 aria-label={dt("search")}
+                style={{ borderRadius: 9999, paddingInline: 12 }}
                 onChange={(e) => setRelationQuery((prev) => ({ ...prev, [p.id]: e.target.value }))}
               />
             )}

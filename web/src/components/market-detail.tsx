@@ -92,7 +92,7 @@ export function DetailLayout({ onBack, backdrop, tint, icon, head, actions, note
       <div className="mk-wrap is-detail">
         <div className="mk-detail-bar">
           <button type="button" className="mk-back" onClick={onBack} data-market-back>
-            <ChevronLeft className="size-[17px]" strokeWidth={2.2} />
+            <ChevronLeft className="size-4" strokeWidth={2} />
             <span>Market</span>
           </button>
           <div className="mk-detail-orbs">{menu}</div>

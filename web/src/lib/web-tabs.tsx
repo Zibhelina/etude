@@ -3,7 +3,7 @@
 // The pages themselves are <webview>s in one layer over the Notebook, each placed over its tab's box: a webview
 // that's moved in the page reloads, so they never move, and a page left in a background tab keeps where it was.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Globe, Loader2, RotateCw, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Globe, Loader2, RotateCw, X } from "lucide-react";
 import { desktopApp, type DesktopWebBridge } from "@/lib/platform";
 import { THEME_EVENT, currentTheme } from "@/lib/theme";
 import { SEARCH_ENGINES, addressOf, type SearchEngine } from "@/lib/web-address";
@@ -430,10 +430,10 @@ export function WebPage({ id, top, zoom = 1, onFocus }: { id: string; top: React
       {top}
       <div className="note-web-bar">
         <button type="button" className="note-web-btn" aria-label={t("notes.web.back")} title={t("notes.web.back")} disabled={!meta?.back} onClick={() => v()?.goBack()}>
-          <ArrowLeft className="size-4" />
+          <ChevronLeft className="size-4" strokeWidth={2} />
         </button>
         <button type="button" className="note-web-btn" aria-label={t("notes.web.forward")} title={t("notes.web.forward")} disabled={!meta?.forward} onClick={() => v()?.goForward()}>
-          <ArrowRight className="size-4" />
+          <ChevronRight className="size-4" strokeWidth={2} />
         </button>
         <button type="button" className="note-web-btn" aria-label={meta?.loading ? t("notes.web.stop") : t("notes.web.reload")} title={meta?.loading ? t("notes.web.stop") : t("notes.web.reload")} disabled={!meta?.url} onClick={() => (meta?.loading ? v()?.stop() : v()?.reload())}>
           {meta?.loading ? <X className="size-4" /> : <RotateCw className="size-3.5" />}

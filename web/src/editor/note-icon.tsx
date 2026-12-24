@@ -143,8 +143,8 @@ export function NoteIconPicker({ icon, onPick, onRemove }: { icon: string | null
       {tab === "art" && (
         <>
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("notes.editor.icon.searchIllustrations")} aria-label={t("notes.editor.icon.searchIllustrations")} className="note-cards-input h-9" style={{ paddingLeft: 32 }} />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("notes.editor.icon.searchIllustrations")} aria-label={t("notes.editor.icon.searchIllustrations")} className="note-cards-input h-9 !rounded-full" style={{ paddingLeft: 34, paddingRight: 14 }} />
           </div>
           <div className="max-h-72 overflow-y-auto pr-1">
             {groups.map((g) => (

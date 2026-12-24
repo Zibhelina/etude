@@ -253,8 +253,8 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
         {tab === "art" && (
           <div className="flex flex-col gap-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("decks.icon.searchIllustrations")} aria-label={t("decks.icon.searchIllustrations")} className="h-10 pl-9" />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("decks.icon.searchIllustrations")} aria-label={t("decks.icon.searchIllustrations")} className="h-10 rounded-full pl-9 pr-4" />
             </div>
             <div className="max-h-[min(20rem,calc(100dvh-27rem))] min-h-32 overflow-y-auto pr-1">
               {groups.map((g) => (

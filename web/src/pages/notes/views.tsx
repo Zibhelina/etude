@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { Archive, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, Code2, Download, FileCode2, HardDrive, ImagePlus, MoreHorizontal, Pencil, RotateCw, Search, Smile } from "lucide-react";
+import { Archive, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Download, FileCode2, HardDrive, ImagePlus, MoreHorizontal, Pencil, RotateCw, Search, Smile } from "lucide-react";
 import { isPhone } from "@/lib/device";
 import { usePhone, usePhoneViewport } from "@/lib/phone";
 import { isNativeApp } from "@/lib/platform";
@@ -60,25 +60,44 @@ export const NoteTabsCtx = createContext<React.ReactNode>(null);
 export const NotePlusCtx = createContext<React.ReactNode>(null);
 /** Desktop / iPad sidebar-tree drawer toggle on the left of the top bar when no drawer is docked. */
 export const NoteDrawerCtx = createContext<React.ReactNode>(null);
+/** Desktop pane back/forward navigation handlers shared across all Notebook views. */
+export const NoteNavCtx = createContext<{ onBack?: () => void; onForward?: () => void } | null>(null);
 
 export function NotebookBack({ onBack }: { onBack?: () => void }) {
   const { t } = useI18n();
   const from = useContext(PhoneBackCtx);
+  const nav = useContext(NoteNavCtx);
   const phone = usePhone();
-  if (!onBack) return null;
   if (!phone) {
+    if (!nav && !onBack) return null;
+    const goBack = nav ? nav.onBack : onBack;
+    const goForward = nav?.onForward;
     return (
-      <button
-        type="button"
-        className="note-back flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
-        onClick={onBack}
-        title={t("desktop.menu.back")}
-        aria-label={t("notes.view.backToNotebookAria")}
-      >
-        <ChevronRight className="size-4 rotate-180" />
-      </button>
+      <span className="note-nav">
+        <button
+          type="button"
+          className="note-nav-btn"
+          disabled={!goBack}
+          onClick={goBack}
+          title={t("desktop.menu.back")}
+          aria-label={t("notes.view.backToNotebookAria")}
+        >
+          <ChevronLeft className="size-4" strokeWidth={2} />
+        </button>
+        <button
+          type="button"
+          className="note-nav-btn"
+          disabled={!goForward}
+          onClick={goForward}
+          title={t("notes.folder.forwardAria")}
+          aria-label={t("notes.folder.forwardAria")}
+        >
+          <ChevronRight className="size-4" strokeWidth={2} />
+        </button>
+      </span>
     );
   }
+  if (!onBack) return null;
   return (
     <button type="button" className="note-back" onClick={onBack} aria-label={from ? t("shell.phone.backToAria", { label: from }) : t("notes.view.backToNotebookAria")}>
       <ChevronRight className="size-4 rotate-180" /> <span className="truncate">{from ?? t("notes.notebook")}</span>
@@ -208,7 +227,7 @@ export function NoteBreadcrumbs({
 // ---------------------------------------------------------------- a folder
 
 export function FolderView(props: Omit<FolderExplorerProps, "all" | "tree" | "breadcrumbs"> & Partial<Pick<FolderExplorerProps, "all" | "tree">>) {
-  const { folder, kids, all = [folder, ...kids], tree = new Map([[folder.id, kids]]) } = props;
+  const { folder, kids, onBack, all = [folder, ...kids], tree = new Map([[folder.id, kids]]) } = props;
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   const drawer = useContext(NoteDrawerCtx);
@@ -216,6 +235,7 @@ export function FolderView(props: Omit<FolderExplorerProps, "all" | "tree" | "br
     <article className="note-page note-canvas-page">
       <div className="note-topbar">
         {drawer}
+        <NotebookBack onBack={onBack} />
         {strip ?? <span className="ns-tabname"><span className="truncate">{display(folder)}</span></span>}
         {plus}
         <span className="flex-1" />
@@ -223,7 +243,7 @@ export function FolderView(props: Omit<FolderExplorerProps, "all" | "tree" | "br
           <ShareBits note={folder} />
         </span>
       </div>
-      <FolderExplorer key={folder.id} {...props} all={all} tree={tree}
+      <FolderExplorer key={folder.id} {...props} hideNav all={all} tree={tree}
         breadcrumbs={<NoteBreadcrumbs crumbs={buildCrumbs(all, folder.parentId)} current={display(folder)} onPick={props.onPick} />} />
     </article>
   );
@@ -456,8 +476,8 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   return (
     <article className={cn("note-page", strip && "has-tabs")}>
       <div className="note-topbar" data-cover-scrolled={coverScrolled ? "true" : undefined}>
-        <NotebookBack onBack={onBack} />
         {drawer}
+        <NotebookBack onBack={onBack} />
         {strip ?? (crumbs.length > 0 ? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: titleText })} onPick={onPick} /> : null)}
         {plus}
         <span className={cn("flex shrink-0 items-center", phone ? "gap-0.5" : "gap-2")}>
@@ -751,8 +771,8 @@ export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
   return (
     <article className="note-page note-canvas-page">
       <div className="note-topbar">
-        <NotebookBack onBack={onBack} />
         {drawer}
+        <NotebookBack onBack={onBack} />
         {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: noteTitle, kind: "canvas" })} onPick={onPick} />}
         {plus}
         <span className="flex-1" />
@@ -801,8 +821,8 @@ export function DatabaseNoteView({ note, all, links, onPick, onBack, onSaved }: 
   return (
     <article className="note-page note-canvas-page db-page">
       <div className="note-topbar">
-        <NotebookBack onBack={onBack} />
         {drawer}
+        <NotebookBack onBack={onBack} />
         {strip ?? <NoteBreadcrumbs crumbs={buildCrumbs(all, note.parentId)} current={display(note)} onPick={onPick} />}
         {plus}
         <span className="flex-1" />
@@ -880,8 +900,8 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
   return (
     <article className="note-page note-canvas-page kb-page">
       <div className="note-topbar">
-        <NotebookBack onBack={onBack} />
         {drawer}
+        <NotebookBack onBack={onBack} />
         {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: titleText, kind: "kanban" })} onPick={onPick} />}
         {plus}
         <span className="flex-1" />
@@ -983,8 +1003,8 @@ export function PdfNoteView({ note, all, onPick, onBack }: { note: Note; all: No
   return (
     <article className="note-page note-canvas-page note-pdf-note">
       <div className="note-topbar">
-        <NotebookBack onBack={onBack} />
         {drawer}
+        <NotebookBack onBack={onBack} />
         {strip}
         {!strip && <NoteBreadcrumbs crumbs={crumbs} current={display(note)} onPick={onPick} />}
         {plus}
@@ -1192,8 +1212,8 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
   return (
     <article className={cn("note-page note-canvas-page note-file-page", live && "note-md-page")}>
       <div className="note-topbar">
-        <NotebookBack onBack={onBack} />
         {drawer}
+        <NotebookBack onBack={onBack} />
         {strip}
         {!strip && <NoteBreadcrumbs crumbs={crumbs} current={(live ? note.title : fileName) || t("notes.untitled.file")} onPick={onPick} currentClassName={!live ? "note-file-name" : undefined} />}
         {plus}
@@ -1335,8 +1355,8 @@ export function WebNoteView({ note, all, saveState, onPick, onContent, onBack }:
   return (
     <article className="note-page note-canvas-page note-web-page">
       <div className="note-topbar">
-        <NotebookBack onBack={onBack} />
         {drawer}
+        <NotebookBack onBack={onBack} />
         {strip ?? <NoteBreadcrumbs crumbs={crumbs} current={display({ title: noteTitle, kind: "web" })} onPick={onPick} />}
         {plus}
         <span className="flex-1" />
@@ -1448,6 +1468,7 @@ export function ScreenPane({ id, drawer, strip, plus }: { id: string; focused?: 
   const top = (
     <div className="note-topbar">
       {drawer}
+      <NotebookBack />
       {strip ?? <span className="ns-tabname"><span className="truncate">{screenTitle(route)}</span></span>}
       {plus}
       <span />
@@ -1531,6 +1552,7 @@ export function ChatPage({ id, active = true, roomActive = true, drawer, strip, 
         {active ? (
           <>
             {drawer}
+            <NotebookBack />
             {strip ?? (
               <span className="ns-tabname">
                 <AgentAvatar profile={profileFrom(profiles, meta?.profile || null)} size={16} /> <span className="truncate">{meta?.title || t("notes.tabs.newChat")}</span>

@@ -238,7 +238,20 @@
 .settings-sync-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .settings-sync-toggle:not(:last-child) { margin-bottom: 10px; }
 .settings-sync-local { margin-bottom: 14px; font-size: 13.5px; color: var(--muted-foreground); }
-.settings-back-home { gap: 6px; color: var(--muted-foreground); }
+.settings-back-home {
+  display: inline-flex;
+  height: 32px;
+  min-height: 32px;
+  margin-left: -6px;
+  padding: 0 12px 0 6px;
+  border-radius: 9999px;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 510;
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+.settings-back-home:hover { background: var(--set-well); color: var(--foreground); }
 html[data-device="phone"] [data-group="account"] form :is(button, input) {
   min-height: 44px;
 }

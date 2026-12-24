@@ -1827,11 +1827,11 @@ body.note-dragging .sb-flyout {
 .drawer-head .drawer-icon:last-child { color: var(--foreground); }
 .drawer-footer { margin-inline: 10px; padding: 0; justify-content: space-between; border-top: 1px solid var(--et-hairline); }
 .drawer-footer button:first-child { padding-inline: 8px; gap: 7px; font-size: 12px; }
-.drawer-search { display: flex; flex: none; align-items: center; height: 34px; gap: 9px; margin-inline: 12px; padding: 0 9px 0 11px; border: 1px solid var(--et-hairline); border-radius: 10px; background: var(--et-input-bg); color: var(--muted-foreground); }
+.drawer-search { display: flex; flex: none; align-items: center; height: 34px; gap: 9px; margin-inline: 12px; padding: 0 10px 0 14px; border: 1px solid var(--et-hairline); border-radius: 9999px; background: var(--et-input-bg); color: var(--muted-foreground); }
 .drawer-search:focus-within { border-color: color-mix(in oklab, var(--primary) 65%, var(--et-hairline)); }
 .drawer-search input { flex: 1; min-width: 0; outline: none; background: transparent; color: var(--foreground); font-size: 13px; }
 .drawer-search input::placeholder { color: var(--muted-foreground); }
-.drawer-search .drawer-icon { width: 24px; height: 24px; margin-right: -3px; }
+.drawer-search .drawer-icon { width: 24px; height: 24px; margin-right: -3px; border-radius: 9999px; }
 .drawer-bar { container-type: inline-size; display: flex; flex: none; align-items: center; gap: 3px; padding-block: 9px; margin-inline: 12px; border-bottom: 1px solid var(--et-hairline); }
 .drawer-bar .drawer-icon { width: 28px; height: 28px; }
 .drawer-tile { display: flex; flex: 1; flex-direction: column; gap: 4px; align-items: center; justify-content: center; height: 54px; min-width: 0; padding-inline: 3px; border-radius: 8px; font-size: 11px; color: var(--muted-foreground); }
@@ -4318,11 +4318,11 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .note-find-dock { position: sticky; top: 48px; z-index: 6; height: 0; display: flex; align-items: flex-start; justify-content: flex-end; padding: 0 16px; }
 .note-find { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; width: min(420px, calc(100vw - 32px)); padding: 8px; border: 1px solid var(--et-tile-border); border-radius: 12px; background: var(--card); color: var(--popover-foreground); box-shadow: var(--et-glass-shadow); }
 .note-find-row { display: flex; align-items: center; gap: 4px; }
-.note-find-input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--et-tile-border); border-radius: 8px; background: var(--et-input-bg); color: var(--foreground); font-size: 13px; outline: none; }
+.note-find-input { flex: 1; min-width: 0; height: 30px; padding: 0 12px; border: 1px solid var(--et-tile-border); border-radius: 9999px; background: var(--et-input-bg); color: var(--foreground); font-size: 13px; outline: none; }
 .note-find-input:focus { border-color: color-mix(in oklab, var(--primary) 60%, var(--border)); }
 .note-find-count { min-width: 64px; padding: 0 6px; text-align: right; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .note-find-count.is-none { color: var(--danger); }
-.note-find-btn { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; color: var(--muted-foreground); }
+.note-find-btn { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9999px; color: var(--muted-foreground); }
 .note-find-btn:hover:not(:disabled) { background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--foreground); }
 .note-find-btn:disabled, .note-find-text:disabled { opacity: 0.4; }
 .note-find-btn.is-on { background: color-mix(in oklab, var(--primary) 18%, transparent); color: var(--foreground); }
@@ -5181,24 +5181,32 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tab-swatch.is-on { box-shadow: 0 0 0 2px var(--popover, var(--card)), 0 0 0 4px var(--tg); }
 .note-tab-swatch:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
 .note-tab-dot { display: inline-block; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
-.note-tab-plus, .note-drawer-btn { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted-foreground); opacity: 0.78; transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
+.note-nav { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; }
+.note-tab-plus, .note-drawer-btn, .note-nav-btn { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 9999px; color: var(--muted-foreground); opacity: 0.78; transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
 .note-topbar:hover .note-tab-plus, .note-tab-plus:hover, .note-tab-plus:focus-visible,
-.note-topbar:hover .note-drawer-btn, .note-drawer-btn:hover, .note-drawer-btn:focus-visible { opacity: 1; }
-.note-tab-plus:hover, .note-drawer-btn:hover { background: var(--sidebar-accent); color: var(--foreground); transform: scale(1.05); }
-.note-tab-plus:active, .note-drawer-btn:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
+.note-topbar:hover .note-drawer-btn, .note-drawer-btn:hover, .note-drawer-btn:focus-visible,
+.note-topbar:hover .note-nav-btn:enabled, .note-nav-btn:enabled:hover, .note-nav-btn:focus-visible { opacity: 1; }
+.note-tab-plus:hover, .note-drawer-btn:hover, .note-nav-btn:enabled:hover { background: var(--sidebar-accent); color: var(--foreground); transform: scale(1.05); }
+.note-tab-plus:active, .note-drawer-btn:active, .note-nav-btn:enabled:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
+.note-nav-btn:disabled { opacity: 0.32; cursor: default; pointer-events: none; }
 /* After a group label the bar's 12px gap reads as a hole: the + sits 6px off it. */
-.note-drawer-btn { margin-left: -8px; }
-.note-drawer-btn + .note-tabs { margin-left: -4px; }
-.note-drawer-btn + .note-tab-plus { margin-left: -6px; }
+.note-drawer-btn, .note-nav:first-child { margin-left: -8px; }
+.note-drawer-btn + .note-nav { margin-left: -6px; }
+.note-drawer-btn + .note-tabs, .note-nav + .note-tabs { margin-left: -4px; }
+.note-drawer-btn + .note-tab-plus, .note-nav + .note-tab-plus { margin-left: -6px; }
 .note-tabs + .note-tab-plus { margin-left: -8px; }
 .note-tabs:has(> .note-tab-group:last-child) + .note-tab-plus { margin-left: -6px; }
 .note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-tab-plus,
-.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-drawer-btn { padding: 0; border-radius: 8px; opacity: 1; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-drawer-btn { padding: 0; border-radius: 9999px; opacity: 1; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-nav { padding: 2px; border-radius: 9999px; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-nav .note-nav-btn:enabled { opacity: 1; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-nav .note-nav-btn:disabled { opacity: 0.38; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-nav .note-nav-btn:enabled:hover { background-color: rgb(255 255 255 / 0.14); color: #fff; }
 .note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-tab-plus:hover,
 .note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-drawer-btn:hover { background-color: rgb(14 16 18 / 0.80); border-color: rgb(255 255 255 / 0.28); color: #fff; }
-@media (hover: none) { .note-tab-plus, .note-drawer-btn { opacity: 1; } }
+@media (hover: none) { .note-tab-plus, .note-drawer-btn, .note-nav-btn:enabled { opacity: 1; } }
 .note-page { position: relative; }
-@media (prefers-reduced-motion: reduce) { .note-tab, .note-tab-x, .note-tab-plus, .note-drawer-btn { transition: none; } .note-tab.is-fresh, .note-tab.is-opening, .note-tab.is-opening > *, .note-tab.is-closing, .note-tab.is-closing > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .note-tab, .note-tab-x, .note-tab-plus, .note-drawer-btn, .note-nav-btn { transition: none; } .note-tab.is-fresh, .note-tab.is-opening, .note-tab.is-opening > *, .note-tab.is-closing, .note-tab.is-closing > * { animation: none; } }
 /* Notes: canvases (Excalidraw). A canvas note fills the screen under its top bar; in a page it's a block. */
 .note-canvas-page { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
 /* With page tabs over it the canvas is that much shorter, so the window doesn't scroll and hide its toolbar. */
@@ -5218,10 +5226,10 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 /* A web tab (desktop app): a bar with back, forward, reload and the address, then the page. The page is a <webview>
    in .web-layer, set over .note-web-box every frame (lib/web-tabs.tsx). */
 .note-web-bar { display: flex; flex-shrink: 0; align-items: center; gap: 2px; height: 38px; padding: 0 8px; border-bottom: 1px solid var(--border); }
-.note-web-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 7px; color: var(--muted-foreground); transition: background-color 120ms, color 120ms; }
+.note-web-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 9999px; color: var(--muted-foreground); transition: background-color 120ms, color 120ms; }
 .note-web-btn:hover:not(:disabled) { background: var(--accent); color: var(--foreground); }
 .note-web-btn:disabled { opacity: 0.35; }
-.note-web-address { flex: 1; min-width: 0; height: 28px; margin: 0 4px; padding: 0 10px; border-radius: 7px; font-size: 13px; color: var(--foreground); background: color-mix(in oklab, var(--muted) 70%, transparent); border: 1px solid transparent; outline: none; text-overflow: ellipsis; }
+.note-web-address { flex: 1; min-width: 0; height: 28px; margin: 0 4px; padding: 0 14px; border-radius: 9999px; font-size: 13px; color: var(--foreground); background: color-mix(in oklab, var(--muted) 70%, transparent); border: 1px solid transparent; outline: none; text-overflow: ellipsis; }
 .note-web-address:focus { border-color: var(--border); background: var(--background); }
 .note-web-address::placeholder { color: var(--muted-foreground); }
 .note-web-box { position: relative; flex: 1; min-height: 0; }
@@ -5383,7 +5391,12 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-page.has-tabs:has(.note-cover) .note-topbar > * { background: none; background-image: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; color: inherit; text-shadow: none; }
 .note-page.has-tabs:has(.note-cover) .note-topbar > * button, .note-page.has-tabs:has(.note-cover) .note-topbar > * svg, .note-page.has-tabs:has(.note-cover) .note-topbar > nav span { color: inherit; }
 .note-page.has-tabs:has(.note-cover) .note-topbar > .note-tab-plus,
-.note-page.has-tabs:has(.note-cover) .note-topbar > .note-drawer-btn { border-radius: 8px; }
+.note-page.has-tabs:has(.note-cover) .note-topbar > .note-drawer-btn,
+.note-page.has-tabs:has(.note-cover) .note-topbar .note-nav-btn { border-radius: 9999px; color: var(--muted-foreground); opacity: 0.78; }
+.note-page.has-tabs:has(.note-cover) .note-topbar:hover :is(.note-tab-plus, .note-drawer-btn, .note-nav-btn:enabled),
+.note-page.has-tabs:has(.note-cover) .note-topbar :is(.note-tab-plus, .note-drawer-btn, .note-nav-btn:enabled):is(:hover, :focus-visible) { opacity: 1; }
+.note-page.has-tabs:has(.note-cover) .note-topbar :is(.note-tab-plus, .note-drawer-btn, .note-nav-btn:enabled):hover { background: var(--sidebar-accent); color: var(--foreground); }
+.note-page.has-tabs:has(.note-cover) .note-topbar .note-nav-btn:disabled { opacity: 0.32; }
 .note-page.has-tabs:has(.note-cover) .note-topbar .note-save { opacity: 0.6; color: var(--muted-foreground); }
 .note-page.has-tabs .note-cover { margin-top: 0; }
 
@@ -5520,7 +5533,7 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-file-editor .cm-panels-top { border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent); background: var(--background); }
 .note-file-editor .cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; font-size: 12.5px; }
 .note-file-editor .cm-search br { display: none; }
-.note-file-editor .cm-search .cm-textfield { height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--foreground); font-size: 12.5px; outline: none; }
+.note-file-editor .cm-search .cm-textfield { height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9999px; background: var(--card); color: var(--foreground); font-size: 12.5px; outline: none; }
 .note-file-editor .cm-search .cm-textfield:focus { border-color: color-mix(in oklab, var(--primary) 60%, var(--border)); }
 .note-file-editor .cm-search .cm-button { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--card); background-image: none; color: var(--foreground); font-size: 12px; }
 .note-file-editor .cm-search .cm-button:hover { background: var(--accent); }
@@ -5862,7 +5875,7 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .kb-page-title { all: unset; flex: 1 1 260px; min-width: 0; font: 700 1.85rem/1.2 Inter, system-ui, sans-serif; letter-spacing: -0.02em; color: var(--foreground); }
 .kb-page-title::placeholder { color: color-mix(in oklab, var(--muted-foreground) 60%, transparent); }
 .kb-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.kb-filter input { all: unset; box-sizing: border-box; width: 160px; height: 30px; padding: 0 10px; border-radius: 8px; background: var(--kb-col); font-size: 13px; color: var(--foreground); }
+.kb-filter input { all: unset; box-sizing: border-box; width: 160px; height: 30px; padding: 0 12px; border-radius: 9999px; background: var(--kb-col); font-size: 13px; color: var(--foreground); }
 .kb-filter input::placeholder { color: var(--muted-foreground); }
 .kb-filter input:focus { box-shadow: 0 0 0 2px color-mix(in oklab, var(--highlight) 45%, transparent); }
 [data-device="phone"] .kb-page-head { padding: 2px 14px 10px; }

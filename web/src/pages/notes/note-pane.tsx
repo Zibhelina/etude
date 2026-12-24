@@ -25,9 +25,8 @@ import { isScreenTab, openScreen, useScreenRoutes } from "@/lib/screen-tabs";
 import { WEB_HOME, WebPage, canWebTabs, isWebTab, webTabs, webTitle } from "@/lib/web-tabs";
 import { PaneIdCtx, type ZoomBy } from "@/lib/pane-zoom";
 import { capturePaneScroll, primaryScroller, startScrollRestore, tabScroll, tabScrollKey } from "@/lib/tab-scroll";
-import type { FolderHistory } from "./folder-explorer-model";
 import { buildCrumbs, display, tabDisplay, isFile, isFolder, isKanban, isWeb, type Tree } from "./helpers";
-import { CanvasView, FileView, FolderView, DatabaseNoteView, KanbanNoteView, NotebookBack, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, PageView, PdfNoteView, ScreenPane, WebNoteView, type FileLink } from "./views";
+import { CanvasView, FileView, FolderView, DatabaseNoteView, KanbanNoteView, NotebookBack, NoteDrawerCtx, NoteNavCtx, NotePlusCtx, NoteTabsCtx, PageView, PdfNoteView, ScreenPane, WebNoteView, type FileLink } from "./views";
 import { invalidateCachedNotes } from "./note-cache";
 import { PhoneBackCtx } from "./phone-note-menu";
 import { usePaneDocument, type PaneDocuments } from "./use-pane-document";
@@ -188,7 +187,6 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
   workbenchActiveRef.current = workbenchActive;
   const screenRoutes = useScreenRoutes();
   // The folder view can unmount while its next document is loading.
-  const folderHistory = useRef<FolderHistory>({ ids: [], index: -1 });
   const paneRef = useRef<HTMLElement>(null);
   const { loaded, saver, edRef, rev, isNoteTab, queueSave, scheduleTitlePatch,
     loadError, loadingSlow, setRetryNonce } = usePaneDocument(ctx.documents, pane, noteId, workbenchActive);
@@ -451,8 +449,9 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
   // Opened from a folder, a page goes back to it on phone.
   const from = phone && noteId && openedFrom?.note === noteId ? ctx.byId.get(openedFrom.folder) : undefined;
   const fromId = from?.id;
-  // Track in-pane navigation history (including the main Notebook start tab) so desktop < steps back cleanly.
+  // Track in-pane back/forward history (including the main Notebook start tab) so desktop < > step cleanly across notes and folders.
   const paneHistoryRef = useRef<string[]>([]);
+  const paneForwardRef = useRef<string[]>([]);
   const prevNoteIdRef = useRef<string | null>(noteId);
   const poppingHistoryRef = useRef(false);
   if (prevNoteIdRef.current !== noteId) {
@@ -466,23 +465,42 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
         stack.push(prev);
         if (stack.length > 50) stack.shift();
       }
+      paneForwardRef.current = [];
     }
   }
   const canStepBack = !phone && (paneHistoryRef.current.length > 0 || (!!noteId && !isStartTab(noteId)));
+  const canStepForward = !phone && paneForwardRef.current.length > 0;
   const back = phone
     ? () => { setPhoneNavDir("pop"); navigate(fromId ? `/notes?id=${encodeURIComponent(fromId)}` : "/notes"); }
     : canStepBack
       ? () => {
           const prev = paneHistoryRef.current.pop();
+          if (noteId) {
+            paneForwardRef.current.push(noteId);
+            if (paneForwardRef.current.length > 50) paneForwardRef.current.shift();
+          }
           poppingHistoryRef.current = true;
           ctx.navigation.pick(pane, prev ?? newStartTab(), "replace");
         }
       : undefined;
+  const forward = !phone && canStepForward
+    ? () => {
+        const next = paneForwardRef.current.pop();
+        if (!next) return;
+        if (noteId) {
+          paneHistoryRef.current.push(noteId);
+          if (paneHistoryRef.current.length > 50) paneHistoryRef.current.shift();
+        }
+        poppingHistoryRef.current = true;
+        ctx.navigation.pick(pane, next, "replace");
+      }
+    : undefined;
+  const navCtx = phone ? null : { onBack: back, onForward: forward };
   // The top bar of a file from disk that isn't text: its tabs (or its name), nothing to save.
   const localTop = (n: Note) => (
     <div className="note-topbar">
-      <NotebookBack onBack={back} />
       {drawer}
+      <NotebookBack onBack={back} />
       {strip ?? <span className="ns-tabname">{n.local?.name ?? display(n)}</span>}
       {plus}
       <span className="flex-1" />
@@ -491,8 +509,8 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
   // Keep the tab bar mounted while a note loads, retries after a network blip, or waits for the list.
   const fallbackTop = (
     <div className="note-topbar">
-      {!(row && isFolder(row)) && <NotebookBack onBack={back} />}
       {drawer}
+      <NotebookBack onBack={back} />
       {strip ?? (row ? <span className="ns-tabname">{tabDisplay(row)}</span> : null)}
       {plus}
       <span className="flex-1" />
@@ -521,6 +539,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
     <DatabaseWorkbenchActive.Provider value={workbenchActive}>
     <PaneIdCtx.Provider value={pane}>
     <PhoneBackCtx.Provider value={from ? display(from) : null}>
+    <NoteNavCtx.Provider value={navCtx}>
     <NoteDrawerCtx.Provider value={drawer}>
     <NoteTabsCtx.Provider value={strip}>
       <NotePlusCtx.Provider value={plus}>
@@ -559,6 +578,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
               top={
                 <div className="note-topbar">
                   {drawer}
+                  <NotebookBack onBack={back} />
                   {strip ?? <span className="ns-tabname">{webTitle(webTabs.get(noteId))}</span>}
                   {plus}
                   <span />
@@ -688,17 +708,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
               kids={tree.get(shown.id) ?? []}
               all={list ?? []}
               tree={tree}
-              history={folderHistory}
               onPick={(targetId, tab) => ctx.navigation.pick(pane, targetId, tab ?? "replace")}
-              onHistoryMove={(targetId, direction) => {
-                if (direction < 0) {
-                  if (paneHistoryRef.current[paneHistoryRef.current.length - 1] === targetId) {
-                    paneHistoryRef.current.pop();
-                  }
-                  poppingHistoryRef.current = true;
-                }
-                ctx.navigation.pick(pane, targetId, "replace");
-              }}
               onPin={(targetId, on) => ctx.actions.setPinned([targetId], on)}
               onAddCanvas={() => void ctx.actions.add(shown.id, "canvas")}
               onAddDatabase={() => void ctx.actions.add(shown.id, "database")}
@@ -835,6 +845,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
       </NotePlusCtx.Provider>
     </NoteTabsCtx.Provider>
     </NoteDrawerCtx.Provider>
+    </NoteNavCtx.Provider>
     </PhoneBackCtx.Provider>
     </PaneIdCtx.Provider>
     </DatabaseWorkbenchActive.Provider>

@@ -327,7 +327,7 @@ test("free answers wait for the host to focus the frame, even on a direct Study 
   assert.equal(canFocus({ ...page, visibilityState: "hidden" }, cold, true), false);
 });
 
-test("Canvas and PDF render the same mobile Notebook action and omit it on desktop", () => {
+test("Canvas, PDF, and Folder views render unified desktop topbar nav and omit phone note-back", () => {
   const file = "pages/notes/views.tsx";
   const noop = () => null;
   const context = React.createContext(null);
@@ -340,17 +340,19 @@ test("Canvas and PDF render the same mobile Notebook action and omit it on deskt
     useRef: React.useRef, useMemo: React.useMemo, useContext: React.useContext, useState: React.useState,
     useI18n: () => ({ t: String }), useScheme: noop, useReadOnly: noop, useEtudeSrc: noop, buildCrumbs: noop, crumbsOf: () => [],
     isPhone: () => false, usePhone: () => false, PhoneBackCtx: context, PhoneMoreButton: noop,
-    NoteTabsCtx: context, NotePlusCtx: context, NoteDrawerCtx: context, ShareCtx: context, display: noop, cn: noop,
-    ChevronRight: noop, EditedBy: noop, ShareBits: noop, MoreHorizontal: noop, NoteBreadcrumbs: noop, CanvasBoard: noop,
+    NoteTabsCtx: context, NotePlusCtx: context, NoteDrawerCtx: context, NoteNavCtx: context, ShareCtx: context, display: noop, cn: noop,
+    ChevronLeft: noop, ChevronRight: noop, EditedBy: noop, ShareBits: noop, MoreHorizontal: noop, NoteBreadcrumbs: noop, CanvasBoard: noop,
     FolderExplorer: noop,
     DropdownMenu: noop, DropdownMenuTrigger: noop, DropdownMenuContent: noop, DropdownMenuItem: noop, Download: noop,
   });
   for (const View of [CanvasView, PdfNoteView]) {
     const render = (onBack?: () => void) => renderToStaticMarkup(React.createElement(View, { note: {}, all: [], onBack }));
     assert.equal(render(noop).match(/aria-label="notes.view.backToNotebookAria"/g)?.length, 1);
-    assert.doesNotMatch(render(), /note-back/);
+    assert.doesNotMatch(render(noop), /note-back/);
+    assert.doesNotMatch(render(), /note-nav-btn/);
   }
   const folderMarkup = renderToStaticMarkup(React.createElement(FolderView, { folder: { id: "f1" }, kids: [], onBack: noop, onPick: noop }));
+  assert.equal(folderMarkup.match(/aria-label="notes.view.backToNotebookAria"/g)?.length, 1);
   assert.doesNotMatch(folderMarkup, /note-back/);
 });
 

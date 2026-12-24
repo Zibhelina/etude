@@ -50,9 +50,11 @@ await withLaunch(async ({ page, base, e, expected }) => {
   assert.ok(await tab(start.id, true).isVisible());
   await row(root.id).press("Enter");
   await tab(root.id, true).waitFor();
-  assert.equal(await page.locator(".note-topbar .note-back").count(), 0);
+  assert.equal(await page.locator(".note-topbar .note-nav-btn").count(), 2);
+  assert.equal(await explorer.locator(".fe-top .fe-icon").count(), 1);
   await card(sub.id).locator(".fe-child", { hasText: nested.title }).waitFor();
-  assert.equal(await page.locator(".note-topbar .note-back").count(), 0);
+  assert.equal(await page.locator(".note-topbar .note-nav-btn").count(), 2);
+  assert.equal(await explorer.locator(".fe-top .fe-icon").count(), 1);
   await card(note.id).locator(".fe-select").click();
   await peek.getByText("New observations").waitFor();
   const pinned = page.waitForResponse(`**/api/notes/${note.id}/pin`);
@@ -65,11 +67,11 @@ await withLaunch(async ({ page, base, e, expected }) => {
 
   await card(sub.id).locator(".fe-folder-title").click();
   await card(nested.id).waitFor();
-  await click("backAria");
+  await page.locator(".note-topbar").getByRole("button", { name: await expected("notes.view.backToNotebookAria"), exact: true }).click();
   await card(note.id).waitFor();
-  await click("forwardAria");
+  await page.locator(".note-topbar").getByRole("button", { name: await expected("notes.folder.forwardAria"), exact: true }).click();
   await card(nested.id).waitFor();
-  await click("backAria");
+  await page.locator(".note-topbar").getByRole("button", { name: await expected("notes.view.backToNotebookAria"), exact: true }).click();
   await card(sub.id).waitFor();
 
   await click("list");

@@ -824,6 +824,7 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
 
   if (!phone) {
     const isSubdeck = deck.name.includes("::");
+    const parentDeck = isSubdeck ? deck.name.split("::").slice(0, -1).join("::") : "";
     const art = src && src !== failed
       ? { src, skin }
       : isSubdeck
@@ -865,7 +866,18 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
           </div>
         )}
         <div className="dk-topbar">
-          <div className="dk-back"><ChevronLeft size={16} aria-hidden />{breadcrumb}</div>
+          <div className="dk-back">
+            <button
+              type="button"
+              className="dk-back-btn"
+              onClick={() => navigate(parentDeck ? `/deck?name=${enc(parentDeck)}` : deck.archived ? "/?library=1&archive=1" : "/?library=1")}
+              aria-label={t("shell.phone.backToAria", { label: parentDeck ? parentDeck.split("::").pop()! : deck.archived ? t("decks.common.archive") : t("decks.common.decks") })}
+              title={t("desktop.menu.back")}
+            >
+              <ChevronLeft className="size-4" strokeWidth={2} />
+            </button>
+            {breadcrumb}
+          </div>
           <div className="dk-topbar-tools">
             {!compact && (
               <>

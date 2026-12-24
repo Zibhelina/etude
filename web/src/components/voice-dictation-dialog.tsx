@@ -475,7 +475,7 @@ export function VoiceDictationDialog({
 
               <div>
                 <div className="mb-2 flex items-center gap-2">
-                  <div className="flex h-9 flex-1 items-center gap-2 rounded-[10px] border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3">
+                  <div className="flex h-9 flex-1 items-center gap-2 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5">
                     <Search className="size-3.5 shrink-0 text-muted-foreground" />
                     <input
                       type="text"
@@ -491,7 +491,7 @@ export function VoiceDictationDialog({
                     disabled={loading}
                     onClick={() => void load()}
                     aria-label="Refresh voice models"
-                    className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-[var(--et-tile-border)] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
+                    className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--et-tile-border)] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
                   >
                     <RotateCw className={cn("size-3.5", loading && "animate-spin")} />
                   </button>
@@ -776,7 +776,7 @@ export function ReadAloudDialog({
           )}
 
           <div className="mb-2 flex items-center gap-2">
-            <div className="flex h-9 flex-1 items-center gap-2 rounded-[10px] border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3">
+            <div className="flex h-9 flex-1 items-center gap-2 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5">
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <input
                 type="text"
@@ -792,7 +792,7 @@ export function ReadAloudDialog({
               disabled={loading}
               onClick={() => void load()}
               aria-label="Refresh speech models"
-              className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-[var(--et-tile-border)] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
+              className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--et-tile-border)] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
             >
               <RotateCw className={cn("size-3.5", loading && "animate-spin")} />
             </button>

@@ -645,7 +645,12 @@ html:not(.dark) .dk-stack-backdrop img { opacity: 0.2; }
 .dk-page :is([class*="rounded-[22px]"], [class*="rounded-[24px]"], [class*="rounded-[20px]"], .rounded-2xl):not([role=dialog]) { border-radius: 16px; }
 .dk-page section > .px-1:first-child { padding-inline: 0; }
 .dk-page .rounded-\[22px\] { border-radius: 16px; }
-.dk-page .dk-back { display: flex; min-width: 0; align-items: center; gap: 4px; margin-left: -4px; color: var(--muted-foreground); }
+.dk-page .dk-back { display: flex; min-width: 0; align-items: center; gap: 4px; margin-left: -6px; color: var(--muted-foreground); }
+.dk-page .dk-back-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 9999px; color: var(--muted-foreground); transition: background-color 140ms ease-out, color 140ms ease-out, transform 160ms var(--et-spring); }
+.dk-page .dk-back-btn:hover { background: var(--dk-wash); color: var(--foreground); }
+.dk-page .dk-back-btn:active { transform: scale(0.92); }
+.dk-page .dk-back-btn:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.dk-detail-header.is-poster:not(.is-plain) .dk-topbar .dk-back-btn:hover { background: rgb(255 255 255 / 0.14); color: #fff; }
 .dk-page .dk-section-title { margin-bottom: 6px; font-size: 16px; font-weight: 610; letter-spacing: -.024em; }
 
 /* ---- Card types */

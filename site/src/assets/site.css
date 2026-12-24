@@ -801,6 +801,7 @@ html.theme-fading .homework {
 .mg-tab:first-child { padding-top: 0.25rem; }
 .mg-tab:last-child { border-bottom: 0; }
 .mg-tab:hover { color: var(--foreground); }
+.mg-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 6px; }
 .mg-tab[aria-selected="true"] {
   color: var(--foreground);
   padding-bottom: 1.35rem;
@@ -3321,6 +3322,7 @@ html.has-reveal [data-rv].is-in {
 }
 
 /* =================================== ACT 2: PRACTICE COVER */
+#practice, #agents { scroll-margin-top: 4.5rem; }
 .mdisc-defs { position: absolute; width: 0; height: 0; pointer-events: none; overflow: hidden; }
 .mdisc {
   --mdisc-paper: #f6f2e8;
@@ -3382,6 +3384,17 @@ html.has-reveal [data-rv].is-in {
 .mdisc-row button:hover {
   border-color: var(--border-strong);
   background: var(--surface);
+}
+.mdisc-row button:focus-visible,
+.mdisc-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--et-r-control);
+}
+.mdisc-types button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  border-radius: 6px;
 }
 .mdisc-row button[aria-pressed="true"] {
   background: var(--primary);

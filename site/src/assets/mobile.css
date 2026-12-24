@@ -1477,7 +1477,7 @@
     scroll-snap-type: none;
   }
   @supports (animation-timeline: scroll(self inline)) {
-    :is(.mdisc-subjects,.mdisc-types,.market-head-row .pill-tabs,#customizable .presets) {
+    :is(.market-head-row .pill-tabs,#customizable .presets) {
       animation: ex-tab-edges linear both;
       animation-timeline: scroll(self inline);
     }

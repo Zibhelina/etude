@@ -557,14 +557,30 @@ function createCardRunner(box) {
     loader.classList.add("hide");
   }
 
+  function syncRailFade(el) {
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    if (max <= 2) { el.removeAttribute("data-fade"); return; }
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft < max - 2;
+    const mode = left && right ? "both" : left ? "left" : right ? "right" : "";
+    if (mode) el.dataset.fade = mode;
+    else el.removeAttribute("data-fade");
+  }
+  const syncChipsFade = () => syncRailFade(chips);
+  chips.addEventListener("scroll", syncChipsFade, { passive: true });
+  new ResizeObserver(syncChipsFade).observe(chips);
+
   function openSubject(sub, name, { silent = false, initial } = {}) {
     types = SUBJECTS[sub];
     variantIdx.clear();
     $("[data-subject]", box).textContent = name;
+    chips.scrollLeft = 0;
     chips.innerHTML = types.map(t =>
       `<button role="tab" type="button" class="ex-chip" id="tab-${t}" aria-controls="practice-card" data-ex-type="${t}">${labels[t]}</button>`
     ).join("");
     openType(initial ?? types[0], { silent });
+    requestAnimationFrame(syncChipsFade);
   }
 
   async function openType(type, { fresh = false, silent = false } = {}) {
@@ -586,6 +602,7 @@ function createCardRunner(box) {
         if (focusTab) tab.focus({ preventScroll: true });
       }
     }
+    syncChipsFade();
     const pad = n => String(n).padStart(2, "0");
     $(".ex-count", box).textContent = `${pad(types.indexOf(type) + 1)} / ${pad(types.length)}`;
     ratings.hidden = advance.hidden = true;
@@ -1230,6 +1247,22 @@ function initPractice(gallery) {
   let active, live = false, turning = false, trigger;
 
   const list = $("[data-disc-types]", gallery);
+  const subjectsRail = $(".mdisc-subjects", gallery);
+  function syncPracticeRail(el) {
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    if (max <= 2) { el.removeAttribute("data-fade"); return; }
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft < max - 2;
+    const mode = left && right ? "both" : left ? "left" : right ? "right" : "";
+    if (mode) el.dataset.fade = mode;
+    else el.removeAttribute("data-fade");
+  }
+  for (const rail of [subjectsRail, list]) {
+    if (!rail) continue;
+    rail.addEventListener("scroll", () => syncPracticeRail(rail), { passive: true });
+    new ResizeObserver(() => syncPracticeRail(rail)).observe(rail);
+  }
   function renderTypes() {
     const types = SUBJECTS[active];
     const options = compact.matches
@@ -1237,6 +1270,10 @@ function initPractice(gallery) {
       : types.map(t => labels[t]).join(" · ");
     list.innerHTML = `<strong>${types.length} cards</strong> ${options}`;
     list.scrollLeft = 0;
+    requestAnimationFrame(() => {
+      syncPracticeRail(list);
+      syncPracticeRail(subjectsRail);
+    });
   }
   compact.addEventListener("change", () => {
     renderTypes();

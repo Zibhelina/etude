@@ -103,16 +103,43 @@ export function SyncCoordinator({ onRemoteData }: { onRemoteData(): void }) {
     if (studying) return;
     // Each answer reaches the store above through its status event.
     const run = (o?: { pendingOnly?: boolean }) => void autoSync(o);
-    run();
-    const pull = setInterval(() => run(), 30_000);
-    const push = setInterval(() => run({ pendingOnly: true }), 10_000);
-    const wake = () => document.visibilityState === "visible" && run();
+    let pull: ReturnType<typeof setInterval> | null = null;
+    let push: ReturnType<typeof setInterval> | null = null;
+    const stopTimers = () => {
+      if (pull !== null) {
+        clearInterval(pull);
+        pull = null;
+      }
+      if (push !== null) {
+        clearInterval(push);
+        push = null;
+      }
+    };
+    const startTimers = () => {
+      if (document.hidden || pull !== null) return;
+      pull = setInterval(() => {
+        if (!document.hidden) run();
+      }, 30_000);
+      push = setInterval(() => {
+        if (!document.hidden) run({ pendingOnly: true });
+      }, 10_000);
+    };
+    if (!document.hidden) {
+      run();
+      startTimers();
+    }
+    const onVisibility = () => {
+      if (document.hidden) stopTimers();
+      else startTimers();
+    };
+    const wake = () => !document.hidden && document.visibilityState === "visible" && run();
     const offWake = onWindowWake(wake, { visibility: true, cooldownMs: 1500 });
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", wake);
     return () => {
-      clearInterval(pull);
-      clearInterval(push);
+      stopTimers();
       offWake();
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", wake);
     };
   }, [studying]);

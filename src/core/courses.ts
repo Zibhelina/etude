@@ -15,6 +15,7 @@ import {
   type CourseMediaMap,
   type CoursePackage,
   type CourseProgress,
+  type CourseV2Manifest,
   type InstalledCourse,
 } from "./courses-types.ts";
 import { checkCourse, courseHash, normalizeCourseMedia, serializeCourseMedia } from "./courses-validate.ts";
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS courses (
   id           TEXT PRIMARY KEY,
   manifest     TEXT NOT NULL,
   html         TEXT NOT NULL,
+  bytes        INTEGER,
   hash         TEXT NOT NULL,
   source       TEXT NOT NULL DEFAULT 'local',
   installed_at TEXT NOT NULL,
@@ -55,6 +57,34 @@ CREATE TABLE IF NOT EXISTS course_media (
   PRIMARY KEY (course_id, name)
 );
 `);
+  const cols = (db.all("PRAGMA table_info(courses)") as { name: string }[]).map((c) => c.name);
+  if (!cols.includes("bytes")) {
+    db.sql.exec("ALTER TABLE courses ADD COLUMN bytes INTEGER");
+  }
+  if (db.get("SELECT 1 FROM courses WHERE bytes IS NULL LIMIT 1")) {
+    db.sql.exec(
+      "UPDATE courses SET bytes = length(CAST(html AS BLOB)) + COALESCE((SELECT SUM(length(m.data)) FROM course_media m WHERE m.course_id = courses.id), 0) WHERE bytes IS NULL",
+    );
+  }
+}
+
+/** Strips heavy lesson block trees and bundled deck items from course/2 manifests for list payloads. */
+function summarizeCourseV2(manifest: CourseV2Manifest): CourseV2Manifest {
+  return {
+    ...manifest,
+    units: manifest.units.map((u) => ({
+      ...u,
+      lessons: u.lessons.map(({ blocks: _blocks, ...lesson }) => ({ ...lesson, blocks: [] })),
+    })),
+    ...(manifest.decks
+      ? {
+          decks: manifest.decks.map((deck) => ({
+            ...deck,
+            pack: { ...deck.pack, items: [] },
+          })),
+        }
+      : {}),
+  };
 }
 
 export class CourseStore {
@@ -64,12 +94,14 @@ export class CourseStore {
     ensureCourseSchema(db);
   }
 
-  private toView(row: Row, prog?: Row): InstalledCourse {
+  private toView(row: Row, prog?: Row, opts?: { summary?: boolean }): InstalledCourse {
     const rawManifest = JSON.parse(row.manifest) as AnyCourseManifest;
-    const manifest: AnyCourseManifest =
+    const withLessons: AnyCourseManifest =
       isCourseV2(rawManifest) && (!rawManifest.lessons || rawManifest.lessons.length === 0)
         ? { ...rawManifest, lessons: deriveCourseV2Lessons(rawManifest) }
         : rawManifest;
+    const manifest: AnyCourseManifest =
+      opts?.summary && isCourseV2(withLessons) ? summarizeCourseV2(withLessons) : withLessons;
     const totalFallback = manifest.lessons?.length ?? 0;
     const progress: CourseProgress = prog
       ? {
@@ -107,7 +139,7 @@ export class CourseStore {
   list(): InstalledCourse[] {
     const rows = this.db.all(
       `SELECT c.id, c.manifest, c.hash, c.source, c.installed_at, c.updated_at, c.last_opened,
-              length(CAST(c.html AS BLOB)) + COALESCE((SELECT SUM(length(m.data)) FROM course_media m WHERE m.course_id = c.id), 0) AS bytes,
+              COALESCE(c.bytes, 0) AS bytes,
               p.state, p.done_count, p.total_count, p.mins_left, p.current_id, p.current_title, p.updated_at AS p_updated_at
        FROM courses c LEFT JOIN course_progress p ON p.course_id = c.id
        ORDER BY COALESCE(c.last_opened, c.updated_at) DESC, c.id ASC`,
@@ -126,6 +158,7 @@ export class CourseStore {
               updated_at: r.p_updated_at,
             }
           : undefined,
+        { summary: true },
       ),
     );
   }
@@ -133,7 +166,7 @@ export class CourseStore {
   get(id: string): InstalledCourse | null {
     const row = this.db.get(
       `SELECT c.id, c.manifest, c.hash, c.source, c.installed_at, c.updated_at, c.last_opened,
-              length(CAST(c.html AS BLOB)) + COALESCE((SELECT SUM(length(m.data)) FROM course_media m WHERE m.course_id = c.id), 0) AS bytes
+              COALESCE(c.bytes, 0) AS bytes
        FROM courses c WHERE c.id = ?`,
       id,
     );
@@ -203,6 +236,7 @@ export class CourseStore {
     const now = new Date().toISOString();
     const html = pkg.html ?? "";
     const media = normalizeCourseMedia(pkg.media);
+    const totalBytes = Buffer.byteLength(html, "utf8") + media.reduce((sum, asset) => sum + asset.data.byteLength, 0);
 
     const writeMedia = () => {
       this.db.run("DELETE FROM course_media WHERE course_id = ?", pkg.manifest.id);
@@ -220,10 +254,11 @@ export class CourseStore {
     if (!existing) {
       this.db.tx(() => {
         this.db.run(
-          "INSERT INTO courses (id, manifest, html, hash, source, installed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO courses (id, manifest, html, bytes, hash, source, installed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
           pkg.manifest.id,
           JSON.stringify(pkg.manifest),
           html,
+          totalBytes,
           hash,
           opts.source ?? "local",
           now,
@@ -238,9 +273,10 @@ export class CourseStore {
     }
     this.db.tx(() => {
       this.db.run(
-        "UPDATE courses SET manifest = ?, html = ?, hash = ?, source = ?, updated_at = ? WHERE id = ?",
+        "UPDATE courses SET manifest = ?, html = ?, bytes = ?, hash = ?, source = ?, updated_at = ? WHERE id = ?",
         JSON.stringify(pkg.manifest),
         html,
+        totalBytes,
         hash,
         opts.source ?? existing.source,
         now,

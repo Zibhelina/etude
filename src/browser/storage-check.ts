@@ -14,7 +14,8 @@ export async function storageProblem(storage: StorageLike = globalThis.navigator
     return null;
   } catch (e) {
     const name = (e as { name?: string } | null)?.name;
-    if (name === "SecurityError") return "blocked";
+    if (name === "SecurityError" || name === "NotAllowedError") return "blocked";
+    if (name === "QuotaExceededError") return "unavailable";
     if (name !== "UnknownError") return null;
     // WebKit can report UnknownError in a private context. Give a transient failure
     // one more chance before showing a retry screen instead of starting a broken worker.

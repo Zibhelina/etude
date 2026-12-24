@@ -71,14 +71,31 @@ function backup(): Uint8Array {
 /** Replaces the collection with a backup. The page reloads afterwards. Sync starts over: set it up again. */
 async function restore(bytes: Uint8Array): Promise<{ media: number }> {
   const files = readBackup(bytes);
+  const metaBytes = files["etude-backup.json"];
+  if (metaBytes) {
+    let meta: unknown;
+    try {
+      meta = JSON.parse(new TextDecoder().decode(metaBytes));
+    } catch {
+      throw new Error("that backup has an unreadable etude-backup.json manifest");
+    }
+    if (!meta || typeof meta !== "object" || (meta as { etudeBackup?: unknown }).etudeBackup !== 1) {
+      throw new Error("that backup version is not supported by this version of Etude");
+    }
+  }
   const image = files["etude.db"];
   if (!image || new TextDecoder().decode(image.subarray(0, 16)) !== SQLITE_MAGIC) throw new Error("that file isn't an Etude backup (no etude.db inside)");
-  // Check it opens as a collection, and drop its sync state: this device would otherwise reuse the
-  // identity of the one the backup came from.
+  // Check it opens as a collection, passes integrity verification, and drop its sync state: this
+  // device would otherwise reuse the identity of the one the backup came from.
   const { createWasmConnection, importOpfsImage } = await import("../core/sql-wasm.ts");
   const probe = await createWasmConnection({ bytes: image });
   let clean: Uint8Array;
   try {
+    const checkRows = probe.prepare("PRAGMA quick_check").all() as Record<string, unknown>[];
+    const checkValues = checkRows.map((r) => String(Object.values(r)[0] ?? "").toLowerCase());
+    if (checkValues.length !== 1 || checkValues[0] !== "ok") {
+      throw new Error(`that backup database is corrupted (${checkValues[0] || "quick_check failed"})`);
+    }
     const tables = (probe.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name);
     if (!tables.includes("items") || !tables.includes("cards")) throw new Error("that backup has no Etude collection in it");
     const qId = (s: string) => `"${s.replaceAll('"', '""')}"`;

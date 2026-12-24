@@ -81,6 +81,25 @@ export function startLiveReload() {
     return waiting;
   };
   checkBuild = check;
-  setInterval(() => void check(), POLL_MS);
-  onWindowWake(() => void check(), { visibility: true, cooldownMs: 2000 });
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  const startPoll = () => {
+    if (pollTimer !== null || document.hidden) return;
+    pollTimer = setInterval(() => {
+      if (!document.hidden) void check();
+    }, POLL_MS);
+  };
+  const stopPoll = () => {
+    if (pollTimer !== null) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopPoll();
+    else startPoll();
+  });
+  startPoll();
+  onWindowWake(() => {
+    if (!document.hidden) void check();
+  }, { visibility: true, cooldownMs: 2000 });
 }

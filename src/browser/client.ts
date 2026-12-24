@@ -219,6 +219,7 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
       if (!worker) throw unavailable();
       state = "blocked";
       error = new BrowserCollectionLifecycleError(state, `Collection handoff blocked: ${String(cause)}`, cause);
+      lock.notifyBlocked();
       return error;
     };
     // A fetch can already own an id but still be reading its body on this thread.
@@ -271,7 +272,7 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
   };
   // Capacitor mobile apps run a single WebView — skip cross-tab navigator.locks / BroadcastChannel arbitration.
   const lock = isNativeMobile
-    ? { ready: Promise.resolve(), release() {} }
+    ? { ready: Promise.resolve(), release() {}, notifyBlocked() {} }
     : takeCollection(() => {
         if (!preparingHandoff && (active() || (state === "failed" && worker))) {
           void handoff().catch((e) => console.warn(e));
@@ -384,9 +385,27 @@ function takeCollection(onTake: () => void) {
   const locks = navigator.locks;
   const channel = locks && typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("etude-tabs") : null;
   let cover: HTMLElement | null = null;
-  const useHere = () => channel?.postMessage("take");
+  const setCoverNotice = (text: string) => {
+    const note = cover?.querySelector<HTMLElement>("[data-etude-handoff-status]");
+    if (!note) return;
+    note.textContent = text;
+    note.style.display = text ? "block" : "none";
+  };
+  const listenWhileCovered = () => {
+    if (!channel) return;
+    channel.onmessage = (e) => {
+      if (e.data === "handoff-blocked") {
+        setCoverNotice("The other tab has unsaved changes. Save or discard them there, then try again.");
+      }
+    };
+  };
+  const useHere = () => {
+    setCoverNotice("");
+    channel?.postMessage("take");
+  };
   const acquire = () => {
     cover?.remove();
+    cover = null;
     channel!.onmessage = (e) => { if (e.data === "take") onTake(); };
     ready.resolve();
     return held.promise;
@@ -396,17 +415,22 @@ function takeCollection(onTake: () => void) {
     void locks.request(LOCK, { ifAvailable: true }, (lock) => {
       if (lock) return acquire();
       cover = showCover(false, useHere);
+      listenWhileCovered();
       void locks.request(LOCK, acquire).catch(ready.reject);
     }).catch(ready.reject);
   }
   return {
     ready: ready.promise,
+    notifyBlocked() {
+      channel?.postMessage("handoff-blocked");
+    },
     release(moved: boolean) {
       held.resolve();
       if (!channel) return;
       channel.onmessage = null;
       if (!moved) return channel.close();
       cover = showCover(true, useHere);
+      listenWhileCovered();
       // This page's state left with the worker. Reload when the lock returns.
       void locks.request(LOCK, () => location.reload()).catch((e) => console.warn(e));
     },
@@ -427,6 +451,7 @@ function showCover(movedAway: boolean, useHere: () => void): HTMLElement {
     <img src="${import.meta.env.BASE_URL}logo.svg" alt="" width="72" height="72" style="display:block;margin:0 auto 16px">
     <h1 id="etude-tab-cover-h" style="font-size:20px;font-weight:600;margin:0 0 6px">Etude is open in another tab</h1>
     <p style="margin:0 0 20px;opacity:.65">${movedAway ? "You moved it to another tab." : "Your collection can be open in one tab at a time."} Close that tab, or keep studying here.</p>
+    <p data-etude-handoff-status role="status" style="display:none;margin:0 0 16px;font-size:13px;color:var(--destructive,#f87171)"></p>
     <button type="button" style="font:inherit;font-weight:600;padding:10px 22px;border:0;border-radius:999px;background:var(--foreground,#f2f2f2);color:var(--background,#0b0b0b);cursor:pointer">Use it here</button>
   </div>`;
   el.querySelector("button")!.addEventListener("click", useHere);

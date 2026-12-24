@@ -275,4 +275,71 @@ describe("browser service worker update lifecycle", () => {
     assert.equal(sw.listenerCount("controllerchange"), 0);
     assert.equal(doc.listenerCount("visibilitychange"), 0);
   });
+
+  it("resets applying when a waiting worker becomes redundant or a newer worker installs, and handles evicted waiting SW on apply", () => {
+    const first = new FakeWorker("installed");
+    const reg = new FakeRegistration();
+    reg.waiting = first;
+    const sw = new FakeContainer({ id: "v1" });
+    const dispatched: WebUpdateHandle[] = [];
+    let reloads = 0;
+
+    const { handle, dispose } = attachSwUpdate(reg, {
+      sw,
+      dispatch: (h) => dispatched.push(h),
+      reload: () => reloads++,
+    });
+
+    // User clicks Reload on first waiting worker, then that worker becomes redundant before controllerchange.
+    handle.apply();
+    assert.deepEqual(first.messages, [{ type: "SKIP_WAITING" }]);
+    first.setState("redundant");
+    reg.waiting = null;
+
+    // A newer build finishes installing: notifyReady resets applying so user can apply the new worker.
+    const second = new FakeWorker("installing");
+    reg.installing = second;
+    reg.emit("updatefound");
+    reg.installing = null;
+    reg.waiting = second;
+    second.setState("installed");
+    assert.equal(dispatched.length, 2);
+
+    handle.apply();
+    assert.deepEqual(second.messages, [{ type: "SKIP_WAITING" }]);
+    assert.equal(reloads, 0);
+
+    // If the waiting worker gets evicted while ready, clicking Reload recovers cleanly by reloading once.
+    second.setState("redundant");
+    reg.waiting = null;
+    handle.apply();
+    handle.apply();
+    assert.equal(reloads, 1);
+
+    dispose();
+  });
+
+  it("swallows synchronous throws from reg.update() on visibility resume", () => {
+    const reg = new FakeRegistration();
+    reg.update = () => {
+      throw new Error("InvalidStateError");
+    };
+    const sw = new FakeContainer({ id: "v1" });
+    const doc = new FakeDocument("visible");
+    let clock = 1_000;
+
+    const { dispose } = attachSwUpdate(reg, {
+      sw,
+      doc,
+      now: () => clock,
+      dispatch: () => {},
+      reload: () => {},
+    });
+
+    doc.setVisibility("hidden");
+    clock += BACKGROUND_UPDATE_MS + 500;
+    assert.doesNotThrow(() => doc.setVisibility("visible"));
+
+    dispose();
+  });
 });

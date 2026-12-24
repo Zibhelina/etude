@@ -11,7 +11,7 @@ import { startThemeSync } from "@/lib/theme";
 import { startReduceMotion } from "@/lib/reduce-motion";
 import { startAppZoom } from "@/lib/app-zoom";
 import { I18nProvider, startI18n } from "@/lib/i18n";
-import { startStoreKit } from "@/lib/storekit";
+import { isAndroidApp, isIOSApp } from "@/lib/platform";
 import { startViewRemote } from "@/lib/view-remote";
 import { startTelemetry } from "@/lib/telemetry";
 import { syncBrowserTrafficFromUrl } from "@/lib/traffic";
@@ -36,8 +36,10 @@ startAppZoom();
 startI18n();
 // The scrollbar that only shows while something scrolls.
 startScrollbars();
-// iOS app: App Store transactions still waiting for the Sync server, and new ones as they come.
-startStoreKit();
+// iOS / Android store apps: in-app purchase transactions waiting for the Sync server, and new ones as they come.
+if (isIOSApp() || isAndroidApp()) {
+  void import("@/lib/storekit").then((m) => m.startStoreKit()).catch(() => {});
+}
 startViewRemote();
 // Anonymous error reports and usage counts, as Settings → Privacy allows.
 startTelemetry();

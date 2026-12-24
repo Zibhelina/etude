@@ -388,7 +388,11 @@ export class Db {
     );
   }
 
+  private closed = false;
+
   close() {
+    if (this.closed) return;
+    this.closed = true;
     this.sql.close();
   }
 }

@@ -681,19 +681,18 @@ export function subscribeClusterGraph(handlers: ClusterGraphSubscriptionHandlers
   };
 
   const startPolling = () => {
-    if (closed || pollTimer !== null) return;
+    if (closed || document.hidden || pollTimer !== null) return;
     handlers.onStatus?.("polling");
     void pollOnce();
     pollTimer = window.setInterval(() => {
+      if (document.hidden) return stopPolling();
       void pollOnce();
     }, 4000);
   };
 
   const closeSse = () => {
-    if (es) {
-      es.close();
-      es = null;
-    }
+    es?.close();
+    es = null;
   };
 
   const scheduleReconnect = () => {
@@ -719,7 +718,7 @@ export function subscribeClusterGraph(handlers: ClusterGraphSubscriptionHandlers
   };
 
   const connectSse = () => {
-    if (closed) return;
+    if (closed || document.hidden) return;
     if (typeof EventSource === "undefined") {
       startPolling();
       return;
@@ -727,31 +726,27 @@ export function subscribeClusterGraph(handlers: ClusterGraphSubscriptionHandlers
     closeSse();
     handlers.onStatus?.("connecting");
     try {
-      const url = withApiToken(withBase("/api/agent/cluster-graph/events"));
-      const source = new EventSource(url);
+      const source = new EventSource(withApiToken(withBase("/api/agent/cluster-graph/events")));
       es = source;
-
+      const markLive = () => {
+        reconnectAttempt = 0;
+        stopPolling();
+      };
       source.addEventListener("open", () => {
         if (closed) return;
-        reconnectAttempt = 0;
-        stopPolling();
+        markLive();
         handlers.onStatus?.("live");
       });
-
       source.addEventListener("graph", (ev) => {
         if (closed) return;
-        reconnectAttempt = 0;
-        stopPolling();
+        markLive();
         handlePayload((ev as MessageEvent<string>).data);
       });
-
       source.onmessage = (ev) => {
         if (closed || !ev.data) return;
-        reconnectAttempt = 0;
-        stopPolling();
+        markLive();
         handlePayload(String(ev.data));
       };
-
       source.onerror = () => {
         if (closed) return;
         closeSse();
@@ -763,26 +758,35 @@ export function subscribeClusterGraph(handlers: ClusterGraphSubscriptionHandlers
     }
   };
 
-  const onVisibility = () => {
-    if (closed) return;
-    if (!document.hidden && !es) {
-      void pollOnce();
-      if (reconnectTimer === null) connectSse();
-    }
+  const clearReconnect = () => {
+    if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+    reconnectTimer = null;
   };
 
-  void pollOnce();
-  connectSse();
+  const onVisibility = () => {
+    if (closed) return;
+    if (document.hidden) {
+      closeSse();
+      stopPolling();
+      clearReconnect();
+      return;
+    }
+    reconnectAttempt = 0;
+    void pollOnce();
+    if (!es && reconnectTimer === null) connectSse();
+  };
+
+  if (!document.hidden) {
+    void pollOnce();
+    connectSse();
+  }
   document.addEventListener("visibilitychange", onVisibility);
 
   return () => {
     closed = true;
     closeSse();
     stopPolling();
-    if (reconnectTimer !== null) {
-      window.clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
+    clearReconnect();
     document.removeEventListener("visibilitychange", onVisibility);
   };
 }

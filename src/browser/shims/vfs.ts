@@ -244,6 +244,16 @@ export async function mountOpfs(prefix: string, opts: { root?: () => Promise<Fil
   readyLater(paths.filter((p) => opts.later?.(p)));
 }
 
+interface SyncAccessHandle {
+  truncate(newSize: number): void;
+  write(buffer: ArrayBufferView, options?: { at?: number }): number;
+  flush(): void;
+  close(): void;
+}
+type SyncWritableFileHandle = FileSystemFileHandle & {
+  createSyncAccessHandle?: () => Promise<SyncAccessHandle>;
+};
+
 /** Writes changed files to OPFS now. Resolves when they are on disk. */
 export function flush(): Promise<void> {
   if (flushTimer) clearTimeout(flushTimer);
@@ -277,9 +287,29 @@ export function flush(): Promise<void> {
       }
       try {
         await withFolder(p, true, async (dir, name) => {
-          const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
-          await w.write(data as Uint8Array<ArrayBuffer>);
-          await w.close();
+          const h = (await dir.getFileHandle(name, { create: true })) as SyncWritableFileHandle;
+          if (typeof h.createWritable === "function") {
+            const w = await h.createWritable();
+            try {
+              await w.write(data as Uint8Array<ArrayBuffer>);
+              await w.close();
+            } catch (err) {
+              await w.abort?.().catch(() => {});
+              throw err;
+            }
+          } else if (typeof h.createSyncAccessHandle === "function") {
+            // Safari 16-18 Web Workers lack createWritable(); write atomically via SyncAccessHandle.
+            const ah = await h.createSyncAccessHandle();
+            try {
+              ah.truncate(0);
+              ah.write(data as Uint8Array<ArrayBuffer>, { at: 0 });
+              ah.flush();
+            } finally {
+              ah.close();
+            }
+          } else {
+            throw new Error("OPFS file handle supports neither createWritable nor createSyncAccessHandle");
+          }
         });
       } catch (e) {
         failed ??= e;

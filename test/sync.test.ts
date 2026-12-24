@@ -588,7 +588,7 @@ test("a Market deck deleted on one device installs again under fresh item ids, t
     a.deleteDeck("Pharm",{items:true});await sync(a);await sync(b);
     for(const e of [a,b]){assert.deepEqual(ids(e),[]);assert.equal(installState(e,metaOf(v1)),null);}
     // Both install it again before hearing from each other, and pick the same ids.
-    for(const e of [a,b]){const r=installFile(e,v1);assert.equal(r.result,"created");assert.deepEqual(r.remap,{p1:"p1.r1",p2:"p2.r1"});assert.deepEqual(installedEntries(e).pharm.remap,{p1:"p1.r1",p2:"p2.r1"});}
+    for(const e of [a,b]){const r=installFile(e,v1);assert.equal(r.result,"created");assert.deepEqual(r.remap,{p1:"p1.r1",p2:"p2.r1"});assert.deepEqual(installedEntries(e)["deck/pharm"].remap,{p1:"p1.r1",p2:"p2.r1"});}
     for(let n=0;n<2;n++)for(const e of [a,b])await sync(e);
     for(const e of [a,b]){
       assert.deepEqual(ids(e),["p1.r1","p2.r1"]);

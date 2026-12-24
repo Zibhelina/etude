@@ -72,9 +72,9 @@ export function courseEstimatedMins(c: InstalledCourseInfo): number | null {
   return null;
 }
 
-export function courseFallbackGlyph(icon: string | undefined, name: string): string {
+export function courseFallbackGlyph(icon: string | undefined, name: string | null | undefined): string {
   if (icon && icon.trim()) return icon.trim();
-  const trimmed = name.trim();
+  const trimmed = (name ?? "").trim();
   return trimmed ? trimmed[0].toUpperCase() : "C";
 }
 

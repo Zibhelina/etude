@@ -11,9 +11,10 @@
 .ns-first h1 { margin: 0; font: 550 clamp(30px, 6cqi, 40px)/1.12 var(--font-sans); letter-spacing: -.042em; text-wrap: balance; }
 .ns-first p { margin-top: 12px; font-size: 16px; line-height: 1.55; color: var(--muted-foreground); }
 .ns-first-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 26px; }
-.ns-first-actions button { min-width: 44px; min-height: 48px; max-width: 100%; height: auto; white-space: normal; }
+.ns-first-actions button { min-width: 44px; min-height: 48px; max-width: 100%; height: auto; border-radius: var(--et-r-control, 8px); white-space: normal; }
 .ns-first-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ns-first-actions .ns-act { padding: 10px 12px; font-size: 15px; color: var(--foreground); }
+.ns-first-actions .ns-act { justify-content: center; padding: 10px 14px; border-radius: var(--et-r-control, 8px); font-size: 15px; color: var(--foreground); }
+.ns-first-actions .ns-act:last-child { width: 48px; min-width: 48px; height: 48px; padding: 0; }
 .ns-first-actions .ns-act:active { transform: none; }
 @container (max-width: 440px) {
   .ns-first-actions > :first-child { width: 100%; }
@@ -53,7 +54,7 @@
 
 /* quick-create pill strip */
 .ns-acts { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; margin: 0; }
-.ns-act { display: flex; min-width: 0; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: 9999px; border: 0; background: var(--et-matte); font: 530 12.5px var(--font-sans); color: var(--muted-foreground); cursor: pointer; transition: background-color 0.14s, color 0.14s, transform 0.14s ease; }
+.ns-act { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: 9999px; border: 0; background: var(--et-matte); font: 530 12.5px var(--font-sans); color: var(--muted-foreground); cursor: pointer; transition: background-color 0.14s, color 0.14s, transform 0.14s ease; }
 .ns-act:hover { background: var(--et-matte-hi); color: var(--foreground); }
 .ns-act:active { transform: scale(0.97); }
 .ns-act:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -240,10 +241,10 @@
 .ns-top ul { list-style: disc; }
 .ns-top ol { list-style: decimal; }
 .ns-top li { margin: 1px 0; }
-.ns-top li:not(.ns-tasks li) .ns-li-t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-top li:not(.ns-tasks li) .ns-li-t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; contain: paint; }
 .ns-top ul.ns-tasks { list-style: none; padding-left: 0; }
 .ns-tasks li { display: flex; align-items: center; gap: 8px; }
-.ns-tasks .ns-li-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-tasks .ns-li-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; contain: paint; }
 .ns-box { flex: none; width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--muted-foreground); }
 .ns-tasks li.is-done { color: var(--muted-foreground); text-decoration: line-through; }
 .ns-tasks li.is-done .ns-box { background: var(--primary); border-color: var(--primary); }

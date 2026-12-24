@@ -2,33 +2,45 @@
 // things you can make with their keys, then your pinned pages and what you opened last as cards that show the top
 // of each page. Cards are built from the stored document (a few top-level blocks), never by mounting the editor;
 // canvases and PDFs draw themselves once they scroll into view.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import katex from "katex";
-import "katex/dist/katex.min.css";
-import { ArrowUpRight, AppWindow, ChevronRight, Copy, PinOff, Code2, Ellipsis, Database, LayoutGrid, List, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus } from "lucide-react";
-import { api, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { ChevronRight, Database, Ellipsis, FileCode2, FilePlus2, FileText, FolderInput, FolderPlus, Globe, LayoutGrid, List, PenTool, Pin, Plus, SquareKanban } from "lucide-react";
+import { api, type CanvasScene, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
-import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
+import { fmtDate, fmtNumber, useI18n } from "@/lib/i18n";
 import { useScheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { highlight } from "@/editor/highlight";
-import { fileLanguage } from "@/editor/file-editor";
-import { NoteIcon } from "@/editor/note-icon";
-import { Preview as CanvasPreview } from "@/editor/note-canvas";
-import { pdfFirstPage } from "@/editor/note-embed";
 import { SearchField } from "@/components/ui/workspace";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { canOpenWindows, openNewWindow } from "@/lib/window-store";
-import { withBase } from "@/lib/router";
-import { usePhone } from "@/lib/phone";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AgentsIcon } from "@/components/nav-icons";
 import { openDeckFinder } from "@/components/deck-finder";
 import { buildCrumbs, display, isFolder, type Tree } from "@/pages/notes/helpers";
 import { useSubfolderChildren } from "@/pages/notes/use-subfolder-children";
+import { ago, KindIcon, NotePreviewCardFrame, useNotePreviews, type PreviewNote } from "@/components/note-preview-utils";
 import "./note-start.css";
+
+export { ago, KindIcon, useNotePreviews, type PreviewNote };
+
+// Lazy-load heavy preview renderers only when a visible preview card actually needs them.
+function lazyLoad<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | null = null;
+  return () => {
+    if (!pending) {
+      pending = load().catch((err) => {
+        pending = null;
+        throw err;
+      });
+    }
+    return pending;
+  };
+}
+
+type CanvasPreviewComp = ComponentType<{ scene: CanvasScene; dark: boolean }>;
+const loadKatex = lazyLoad(() => Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(([m]) => m.default));
+const loadHighlight = lazyLoad(() => import("@/editor/highlight").then((m) => m.highlight));
+const loadFileLanguage = lazyLoad(() => import("@/editor/file-editor").then((m) => m.fileLanguage));
+const loadCanvasPreview = lazyLoad<CanvasPreviewComp>(() => import("@/editor/note-canvas").then((m) => m.Preview));
+const loadPdfFirstPage = lazyLoad(() => import("@/editor/note-embed").then((m) => m.pdfFirstPage));
 
 // ---------------------------------------------------------------- the tab itself
 
@@ -64,35 +76,6 @@ export function startShortcut(e: KeyboardEvent): "page" | "canvas" | "file" | nu
 
 // ---------------------------------------------------------------- helpers
 
-const fallbackIcon = (n: { kind?: string }) => (n.kind === "canvas" ? "🎨" : n.kind === "pdf" ? "📕" : "📄");
-
-export function ago(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const ts = Date.parse(iso);
-  if (!Number.isFinite(ts)) return "";
-  const m = Math.round((Date.now() - ts) / 60000);
-  if (m < 1) return t("notes.time.justNow");
-  if (m < 60) return t("notes.time.minutesAgo", { count: m, n: fmtNumber(m) });
-  const h = Math.round(m / 60);
-  if (h < 24) return t("notes.time.hoursAgo", { count: h, n: fmtNumber(h) });
-  const d = Math.round(h / 24);
-  if (d === 1) return t("notes.time.yesterday");
-  if (d < 30) return t("notes.time.daysAgo", { count: d, n: fmtNumber(d) });
-  return fmtDate(ts, { month: "short", day: "numeric", year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
-}
-
-export type PreviewNote = Pick<NoteSummary, "id" | "kind" | "icon" | "title" | "updated" | "opened" | "pinned"> & { children?: number };
-
-export function KindIcon({ n, size = 18 }: { n: PreviewNote; size?: number }) {
-  if (!n.icon && (!n.kind || n.kind === "page" || n.kind === "pdf")) return <FileText size={size - 2} strokeWidth={1.65} />;
-  if (n.kind === "folder" && !n.icon) return <Folder style={{ width: size - 2, height: size - 2 }} />;
-  if (n.kind === "file" && !n.icon) return <FileCode2 style={{ width: size - 2, height: size - 2 }} />;
-  if (n.kind === "web" && !n.icon) return <Code2 style={{ width: size - 2, height: size - 2 }} />;
-  if (n.kind === "database" && !n.icon) return <Database size={size - 2} />;
-  if (n.kind === "kanban" && !n.icon) return <SquareKanban style={{ width: size - 2, height: size - 2 }} />;
-  return <NoteIcon icon={n.icon} size={size} fallback={fallbackIcon(n)} />;
-}
-
 /** Which letters of `title` match `q`, and how well (higher is better, below 0 is no match). Like the Ctrl K finder. */
 function score(n: NoteSummary, q: string, path: string): { score: number; marks: [number, number] | null } {
   const t = display(n).toLowerCase();
@@ -121,13 +104,25 @@ function Marked({ text, marks }: { text: string; marks: [number, number] | null 
 // ---------------------------------------------------------------- previews
 
 function Math_({ latex, display: block }: { latex: string; display: boolean }) {
-  const html = useMemo(() => {
-    try {
-      return katex.renderToString(latex || "\\square", { displayMode: block, throwOnError: false, strict: "ignore", trust: false, maxSize: 30, maxExpand: 300 });
-    } catch {
-      return "";
-    }
+  const [html, setHtml] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadKatex().then(
+      (katex) => {
+        if (!live) return;
+        try {
+          setHtml(katex.renderToString(latex || "\\square", { displayMode: block, throwOnError: false, strict: "ignore", trust: false, maxSize: 30, maxExpand: 300 }));
+        } catch {
+          setHtml("");
+        }
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
   }, [latex, block]);
+  if (html === null) return <span className={block ? "ns-eq" : undefined}>{latex}</span>;
   return <span className={block ? "ns-eq" : undefined} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -156,13 +151,20 @@ function Inline({ nodes }: { nodes?: NoteDoc[] }) {
   );
 }
 
-function CodePeek({ code, lang }: { code: string; lang: string }) {
+function CodePeek({ code, lang, filename }: { code: string; lang?: string; filename?: string }) {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void highlight(code, lang).then((h) => live && setHtml(h), () => {});
-    return () => void (live = false);
-  }, [code, lang]);
+    const resolve = filename
+      ? loadFileLanguage().then((fn) => fn(filename)?.name ?? "")
+      : Promise.resolve(lang ?? "");
+    void resolve
+      .then((resolved) => loadHighlight().then((hl) => hl(code, resolved)))
+      .then((h) => live && setHtml(h), () => {});
+    return () => {
+      live = false;
+    };
+  }, [code, lang, filename]);
   return html === null ? <pre className="ns-code">{code}</pre> : <pre className="ns-code" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -266,15 +268,25 @@ function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
 
 function CanvasPeek({ id }: { id: string }) {
   const [ref, seen] = useSeen<HTMLDivElement>();
-  const [scene, setScene] = useState<Parameters<typeof CanvasPreview>[0]["scene"] | null>(null);
+  const [scene, setScene] = useState<CanvasScene | null>(null);
+  const [PreviewComp, setPreviewComp] = useState<CanvasPreviewComp | null>(null);
   const dark = useScheme() === "dark";
   useEffect(() => {
     if (!seen) return;
     let live = true;
-    void api.note(id).then((n) => live && n.scene && setScene(n.scene), () => {});
-    return () => void (live = false);
+    void Promise.all([api.note(id), loadCanvasPreview()]).then(
+      ([n, Comp]) => {
+        if (!live) return;
+        if (n.scene) setScene(n.scene);
+        setPreviewComp(() => Comp);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
   }, [seen, id]);
-  return <div ref={ref} className="ns-canvas">{scene && <CanvasPreview scene={scene} dark={dark} />}</div>;
+  return <div ref={ref} className="ns-canvas">{scene && PreviewComp && <PreviewComp scene={scene} dark={dark} />}</div>;
 }
 
 function PdfPeek({ id }: { id: string }) {
@@ -284,15 +296,21 @@ function PdfPeek({ id }: { id: string }) {
     if (!seen) return;
     let live = true;
     void api.note(id).then((n) => live && setSrc(n.src ?? (n.file ? `/media/${n.file}` : null)), () => {});
-    return () => void (live = false);
+    return () => {
+      live = false;
+    };
   }, [seen, id]);
   const url = useEtudeSrc(src);
   useEffect(() => {
     if (!url) return;
     let live = true;
     const w = Math.max(160, ref.current?.clientWidth ?? 240);
-    void pdfFirstPage(url, w).then((c) => live && ref.current?.replaceChildren(c), () => {});
-    return () => void (live = false);
+    void loadPdfFirstPage()
+      .then((render) => render(url, w))
+      .then((c) => live && ref.current?.replaceChildren(c), () => {});
+    return () => {
+      live = false;
+    };
   }, [url]);
   return <div ref={ref} className="ns-pdf" />;
 }
@@ -345,7 +363,7 @@ export function Peek({ n, p }: { n: PreviewNote; p: NotePreview | undefined }) {
     return (
       <div className="ns-top">
         {head(true)}
-        {p?.head != null && <CodePeek code={p.head.split("\n").slice(0, 8).join("\n") || " "} lang={fileLanguage(n.title)?.name ?? ""} />}
+        {p?.head != null && <CodePeek code={p.head.split("\n").slice(0, 8).join("\n") || " "} filename={n.title} />}
       </div>
     );
   return (
@@ -355,18 +373,6 @@ export function Peek({ n, p }: { n: PreviewNote; p: NotePreview | undefined }) {
       {n.kind === "folder" && n.children !== undefined ? <p className="ns-muted">{t("notes.folder.itemsInside", { count: n.children, n: fmtNumber(n.children) })}</p> : p?.blocks.slice(repeatsTitle ? 1 : 0).map((b, i) => <Block key={i} n={b} />)}
     </div>
   );
-}
-
-export function useNotePreviews(want: PreviewNote[]) {
-  const key = want.map((n) => `${n.id}@${n.updated}`).join(",");
-  const [previews, setPreviews] = useState<Map<string, NotePreview>>(new Map());
-  useEffect(() => {
-    if (!want.length) return;
-    let live = true;
-    void api.notePreviews(want.map((n) => n.id)).then((ps) => live && setPreviews(new Map(ps.map((p) => [p.id, p]))), () => {});
-    return () => void (live = false);
-  }, [key]);
-  return previews;
 }
 
 export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin, pinBusy, children }: {
@@ -379,61 +385,14 @@ export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin
   onPin(on: boolean): void;
   pinBusy?: boolean;
 }) {
-  const { t } = useI18n();
-  const title = display(note);
-  const pinned = !!note.pinned;
-  const phone = usePhone();
-  const hint = [title, where, ago(note.opened ?? note.updated)].filter(Boolean).join(" · ");
-  const path = withBase(`/notes?id=${encodeURIComponent(note.id)}`);
-  const pinLabel = t(pinned ? "notes.menu.unpin" : "notes.menu.pinToStart");
-  const togglePin = () => onPin(!pinned);
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(new URL(path, location.href).href);
-      toast.success(t("notes.database.copied"));
-    } catch {
-      toast.error(t("settings.common.copyFailed"));
-    }
-  }
   return (
-    <ContextMenu modal={false}>
-      <ContextMenuTrigger asChild>
-        <div className="ns-card" data-note={note.id} title={hint} {...dragProps}>
-          {children ?? <div className="ns-pv" aria-hidden="true">
-            <Peek n={note} p={preview} />
-          </div>}
-          <button
-            type="button"
-            role="link"
-            className="ns-open"
-            aria-haspopup="menu"
-            aria-label={title}
-            onClick={(e) => onOpen(note.id, e.ctrlKey || e.metaKey ? "new" : undefined)}
-            onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-            onAuxClick={(e) => e.button === 1 && onOpen(note.id, "background")}
-          />
-          <button
-            type="button"
-            className={cn("ns-pin", pinned && "is-on")}
-            aria-label={pinned ? t("notes.start.unpinAria", { title }) : t("notes.start.pinAria", { title })}
-            aria-pressed={pinned}
-            disabled={pinBusy}
-            title={pinLabel}
-            onClick={togglePin}
-          >
-            <Pin className="size-[15px]" fill={pinned ? "currentColor" : "none"} />
-          </button>
+    <NotePreviewCardFrame note={note} where={where} dragProps={dragProps} onOpen={onOpen} onPin={onPin} pinBusy={pinBusy}>
+      {children ?? (
+        <div className="ns-pv" aria-hidden="true">
+          <Peek n={note} p={preview} />
         </div>
-      </ContextMenuTrigger>
-      <ContextMenuContent data-ui="compact-menu" aria-label={title} className="max-w-(--radix-context-menu-content-available-width)">
-        <ContextMenuItem onSelect={() => onOpen(note.id)}><FileText />{t("notes.common.open")}</ContextMenuItem>
-        {!phone && <ContextMenuItem onSelect={() => onOpen(note.id, "new")}><ArrowUpRight />{t("notes.menu.openInNewTab")}</ContextMenuItem>}
-        {!phone && canOpenWindows() && <ContextMenuItem onSelect={() => openNewWindow(path)}><AppWindow />{t("notes.menu.openInNewWindow")}</ContextMenuItem>}
-        <ContextMenuSeparator />
-        <ContextMenuItem disabled={pinBusy} onSelect={togglePin}>{pinned ? <PinOff /> : <Pin />}{pinLabel}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => void copyLink()}><Copy />{t("notes.database.copyLink")}</ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+      )}
+    </NotePreviewCardFrame>
   );
 }
 

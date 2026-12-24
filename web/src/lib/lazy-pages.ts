@@ -9,6 +9,7 @@ import { t } from "./i18n";
 import { NOTE_GRAPH_EVENT } from "./note-graph-event";
 import { ONBOARDING_TOUR_OPEN_EVENT } from "./onboarding-tour";
 import { appPath } from "./router";
+import { getWorkspaceHome } from "./sidebar-prefs";
 
 type MemoLoader<T> = (() => Promise<T>) & { value?: T };
 
@@ -185,8 +186,10 @@ if (isPhone()) {
   warm(loadDecksPage);
 } else if (typeof location !== "undefined") {
   // Opened straight on one of these: its code starts loading with the app's, not after the first render.
+  // Skip warming Decks on bare "/" when the workspace home redirects straight to /start (or another home).
   const launch = appPath();
-  if (launch === "/" || launch === "/decks" || launch === "/archive") warm(loadDecksPage);
+  const bareRootRedirect = launch === "/" && !location.search && !location.hash && getWorkspaceHome() !== "/";
+  if ((launch === "/" && !bareRootRedirect) || launch === "/decks" || launch === "/archive") warm(loadDecksPage);
   if (launch === "/agents" || launch === "/etudex") warm(loadSidebarChats);
 }
 
@@ -198,12 +201,18 @@ export function warmShellWhenIdle(): () => void {
     warm(loadSidebarChats);
     warm(loadDecksPage);
   };
-  if (typeof requestIdleCallback === "function") {
-    const id = requestIdleCallback(run, { timeout: 3_000 });
-    return () => cancelIdleCallback(id);
-  }
-  const id = setTimeout(run, 1_000);
-  return () => clearTimeout(id);
+  let idleId: number | null = null;
+  const timerId = setTimeout(() => {
+    if (typeof requestIdleCallback === "function") {
+      idleId = requestIdleCallback(run, { timeout: 3_000 });
+    } else {
+      run();
+    }
+  }, 3_000);
+  return () => {
+    clearTimeout(timerId);
+    if (idleId !== null && typeof cancelIdleCallback === "function") cancelIdleCallback(idleId);
+  };
 }
 
 export function preloadGoldenTicket(): void {

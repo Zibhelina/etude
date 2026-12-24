@@ -13,6 +13,7 @@ const CACHE = "etude-web-__BUILD__";
 const SHELL = `${BASE}/`;
 const ENTRY = "__ENTRY__";
 const BOOT = [`${BASE}/csp-boot.js`, `${BASE}/theme-boot.js`, `${BASE}/etude-logo-fold.js`];
+const UNHASHED = [...BOOT, `${BASE}/kit/kit.js`];
 const PRECACHE = /*__PRECACHE__*/ [];
 const CATALOGS = /*__CATALOGS__*/ {};
 
@@ -52,14 +53,14 @@ async function cacheAssets(cache, urls, existing) {
       if (await cache.match(url, { ignoreVary: true })) urls.delete(url);
     }));
   }
-  await cache.addAll([...urls].map((url) => BOOT.includes(url)
+  await cache.addAll([...urls].map((url) => UNHASHED.includes(url)
     ? new Request(new URL(url, location.href), { cache: "reload" })
     : url));
   // An SPA fallback can return 200 for any missing chunk, even a lazy screen.
   await Promise.all([...urls].map(async (url) => {
     const response = await cache.match(url, { ignoreVary: true });
     const type = response?.headers.get("content-type")?.toLowerCase() ?? "";
-    if (!response || type.includes("text/html") || (url.endsWith(".js") && !type.includes("javascript"))) {
+    if (!response || type.includes("text/html") || (/\.(?:m?js)$/.test(url) && !type.includes("javascript"))) {
       await cache.delete(url);
       throw new Error("Missing Etude asset " + url);
     }
@@ -95,8 +96,15 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(page(req));
     return;
   }
-  if (BOOT.includes(url.pathname) || url.pathname.startsWith(`${BASE}/assets/`) || url.pathname.startsWith(`${BASE}/excalidraw/fonts/`)) {
-    event.respondWith(built(req, !BOOT.includes(url.pathname)));
+  if (
+    BOOT.includes(url.pathname)
+    || url.pathname.startsWith(`${BASE}/assets/`)
+    || url.pathname.startsWith(`${BASE}/excalidraw/fonts/`)
+    || url.pathname.startsWith(`${BASE}/kit/`)
+    || url.pathname.startsWith(`${BASE}/etude-widgets/`)
+  ) {
+    const allowPrevious = !UNHASHED.includes(url.pathname) && !url.pathname.startsWith(`${BASE}/etude-widgets/`);
+    event.respondWith(built(req, allowPrevious));
     return;
   }
   if (url.pathname.startsWith(`${BASE}/`)) event.respondWith(fresh(req));

@@ -123,6 +123,7 @@ export function PhoneAskPage({
   const origin = useAskOrigin();
   useScreenLines("phone-ask-origin", useMemo(() => askOriginLines(origin), [origin]));
   const block = askBlock(readiness, useOnline());
+  const hideComposer = empty && (block === "off" || block === "unconfigured");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -356,7 +357,10 @@ export function PhoneAskPage({
               resetPullCue();
             }
           }}
-          className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain px-4 pt-[calc(5.2rem+env(safe-area-inset-top))] pb-2"
+          className={cn(
+            "flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain px-4 pt-[calc(5.2rem+env(safe-area-inset-top))]",
+            hideComposer ? "pb-[max(24px,env(safe-area-inset-bottom))]" : "pb-2",
+          )}
         >
           {convLoading ? (
             <ChatLoading />
@@ -430,8 +434,11 @@ export function PhoneAskPage({
           )}
         </div>
 
+        <input ref={fileInput} type="file" multiple hidden accept={NATIVE_ATTACH} onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
+        <input ref={photoInput} type="file" multiple hidden accept="image/*" onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
+
         {/* Floating morphing glass composer: ONE persistent, unmoving textarea so iOS opens the keyboard on tap #1 */}
-        <div
+        {!hideComposer && <div
           className={cn(
             "relative shrink-0 touch-none overscroll-none px-3.5 pt-1",
             !nativeApp && vp.keyboardOpen ? "pb-2" : "pb-[max(32px,env(safe-area-inset-bottom))]",
@@ -446,28 +453,6 @@ export function PhoneAskPage({
               ringRef={pullRingRef}
             />
           )}
-          <input
-            ref={fileInput}
-            type="file"
-            multiple
-            hidden
-            accept={NATIVE_ATTACH}
-            onChange={(e) => {
-              addFiles([...(e.target.files ?? [])]);
-              e.target.value = "";
-            }}
-          />
-          <input
-            ref={photoInput}
-            type="file"
-            multiple
-            hidden
-            accept="image/*"
-            onChange={(e) => {
-              addFiles([...(e.target.files ?? [])]);
-              e.target.value = "";
-            }}
-          />
           {!empty && block && (
             <PhoneAskBlocked kind={block} compact onSettings={openAiSettings} onRetry={readiness.retry} onConsent={reviewConsent} />
           )}
@@ -659,7 +644,7 @@ export function PhoneAskPage({
               handleSubmitTouchEnd={handleSubmitTouchEnd}
             />
           </div>
-        </div>
+        </div>}
 
         {/* Distraction-free fullscreen live-Markdown composer portal (Liquid Glass floating controls) */}
         {fullscreen &&

@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore, type ComponentProps } from "
 import { toast } from "sonner";
 import { ArrowDownToLine } from "lucide-react";
 import { etudeFetch, isLocal, withApiToken } from "@/lib/transport";
+import { BASE } from "@/lib/router";
 import { isNativeApp } from "@/lib/platform";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
 import { cn } from "@/lib/utils";
@@ -13,13 +14,21 @@ import { t, useI18n } from "@/lib/i18n";
 
 const OWN = /^\/(api|media|type-assets)\//;
 
+function stripBase(pathname: string, base = BASE): string {
+  const prefix = base.replace(/\/+$/, "");
+  if (!prefix) return pathname;
+  if (pathname === prefix) return "/";
+  return pathname.startsWith(prefix + "/") ? pathname.slice(prefix.length) : pathname;
+}
+
 /** The path of one of the app's own resources ("/media/x.png"), or null for anything else. */
-export function ownPath(url: string | null | undefined): string | null {
+export function ownPath(url: string | null | undefined, base = BASE): string | null {
   if (!url) return null;
   try {
     if (url.startsWith("/") && !url.startsWith("//")) {
       const u = new URL(url, "http://etude.local");
-      return OWN.test(u.pathname) ? u.pathname + u.search : null;
+      const pathname = stripBase(u.pathname, base);
+      return OWN.test(pathname) ? pathname + u.search : null;
     }
     const u = new URL(url, location.href);
     const customScheme = u.protocol === "capacitor:" || u.protocol === "ionic:" || u.origin === "null" || location.origin === "null";
@@ -27,7 +36,8 @@ export function ownPath(url: string | null | undefined): string | null {
       ? (location.origin !== "null" && `${u.protocol}//${u.host}` === location.origin) ||
         (u.protocol === location.protocol && u.host === location.host)
       : u.origin === location.origin;
-    return sameOrigin && OWN.test(u.pathname) ? u.pathname + u.search : null;
+    const pathname = stripBase(u.pathname, base);
+    return sameOrigin && OWN.test(pathname) ? pathname + u.search : null;
   } catch {
     return null;
   }

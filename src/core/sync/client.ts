@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve, sep } from "node:path";
@@ -9,7 +9,8 @@ import { CloudTransport } from "./cloud.ts";
 import { FolderTransport, type Transport, type WireEvent } from "./transport.ts";
 import { projectChanges, projectionPending } from "./project.ts";
 import { finishSnapshot, mergeSnapshotPart, PART_REGISTERS, snapshotPartsAsync } from "./snapshot.ts";
-import { accountFor, DEFAULT_CLOUD, secondStepBody, secondStepFrom, signInCode, type PendingSecondStep } from "../account.ts";
+import { accountFor, DEFAULT_CLOUD, secondStepBody, secondStepFrom, signInCode } from "../account.ts";
+import { SyncSecretStore, type Secrets } from "./client-auth.ts";
 import { errorCode } from "../../shared/guards.ts";
 
 /** Most ciphertext characters sent in one push. */
@@ -84,8 +85,14 @@ class Meter {
   view():SyncProgress|null {const p=this.progress,first=this.samples[0];if(!p||!first)return null;const ms=Date.now()-first[0];return {...p,rate:ms>0?Math.round((p.done-first[1])*1000/ms):0};}
 }
 const toHex=(b:Uint8Array)=>[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
-/** Errors an automatic sync keeps quiet: the device is offline, or the server can't be reached. */
-const offline=(e:unknown)=>e instanceof TypeError || /fetch failed|network|offline|timeout/i.test((e as Error)?.message??"");
+/** Errors an automatic sync keeps quiet: the device is offline, or the server is transiently unreachable. */
+const offline=(e:unknown)=>{
+  if(e instanceof TypeError)return true;
+  const err=e as {status?:number;code?:string;message?:string}|null;
+  if((err?.status===502||err?.status===503||err?.status===504)&&err?.code!=="server_keys_off")return true;
+  if(err?.code==="offline")return true;
+  return /fetch failed|network|offline|timeout/i.test(err?.message??"");
+};
 /** Thrown inside the media task when it was asked to stop. */
 class Stopped extends Error { constructor() { super("media sync stopped"); } }
 
@@ -95,8 +102,6 @@ class Stopped extends Error { constructor() { super("media sync stopped"); } }
 const keepsKeysAlways=(server?:string)=>server?.replace(/\/+$/,"")===DEFAULT_CLOUD;
 type Config = { kind:"cloud"|"folder";server?:string;folder?:string;email?:string;enabled:boolean;hasKeys?:boolean;mode?:"password"|"server"|null;keepsKeys?:boolean;lastSync?:string };
 const sameDestination=(a:Config,b:Config)=>a.folder===b.folder && a.server===b.server;
-/** pendingSecond: an email sign-in waiting for its second step (two-step sign-in), kept beside the token, short-lived. */
-type Secrets = { token?:string;vk?:string;pendingSecond?:PendingSecondStep };
 /** With `reauth` the session goes on: the server sends no new token. */
 type SignInReply = { reauth?:boolean;token?:string;account:{ id?:string;email:string;device?:{ id?:string } } };
 const clients=new WeakMap<Etude,SyncClient>();
@@ -108,7 +113,12 @@ export class SyncClient {
   error:string|null=null;
   private meter=new Meter();
   private active:Promise<ReturnType<SyncClient["status"]>>|null=null;
-  constructor(e:Etude) { this.e=e;e.onClose(()=>this.stopMedia()); }
+  private readonly secretStore: SyncSecretStore;
+  constructor(e:Etude) {
+    this.e=e;
+    this.secretStore=new SyncSecretStore(e,()=>this.initialized(),()=>this.secretFile());
+    e.onClose(()=>this.stopMedia());
+  }
   /** Events pulled from other devices since this process started; the app reloads its page when it grows. */
   private received=0;
   /** The media task, which runs in the background after the collection. One at a time. */
@@ -129,58 +139,10 @@ export class SyncClient {
   private set(key:string,value:unknown) {this.e.db.run("INSERT INTO sync_meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,JSON.stringify(value));}
   private config() {return this.meta<Config|null>("config",null);}
   private secretFile() { const dev=this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device;return join(this.e.home,"sync",dev+".json"); }
-  private secretsCache: { path: string; mtimeMs: number; size: number; ino: number; value: Secrets } | null = null;
-  private cloneSecrets(s: Secrets): Secrets {
-    return s.pendingSecond ? { ...s, pendingSecond: { ...s.pendingSecond, methods: [...s.pendingSecond.methods] } } : { ...s };
-  }
-  private secrets(): Secrets {
-    if (!this.initialized()) {
-      this.secretsCache = null;
-      return {};
-    }
-    const f = this.secretFile();
-    let st: { mtimeMs: number; size: number; ino?: number };
-    try {
-      st = statSync(f);
-    } catch {
-      this.secretsCache = null;
-      return {};
-    }
-    const ino = st.ino ?? 0;
-    if (this.secretsCache && this.secretsCache.path === f && this.secretsCache.mtimeMs === st.mtimeMs && this.secretsCache.size === st.size && this.secretsCache.ino === ino) {
-      return this.cloneSecrets(this.secretsCache.value);
-    }
-    const value = JSON.parse(readFileSync(f, "utf8")) as Secrets;
-    this.secretsCache = { path: f, mtimeMs: st.mtimeMs, size: st.size, ino, value };
-    return this.cloneSecrets(value);
-  }
-  private saveSecrets(s: Secrets) {
-    const f = this.secretFile();
-    this.secretsCache = null;
-    mkdirSync(dirname(f), { recursive: true, mode: 0o700 });
-    const serialized = JSON.stringify(s);
-    const tmp = `${f}.${toHex(randomBytes(6))}.tmp`;
-    try {
-      writeFileSync(tmp, serialized, { mode: 0o600 });
-      try {
-        chmodSync(tmp, 0o600);
-      } catch {}
-      renameSync(tmp, f);
-      try {
-        const st = statSync(f);
-        this.secretsCache = { path: f, mtimeMs: st.mtimeMs, size: st.size, ino: st.ino ?? 0, value: JSON.parse(serialized) as Secrets };
-      } catch {
-        this.secretsCache = null;
-      }
-    } catch (e) {
-      rmSync(tmp, { force: true });
-      throw e;
-    }
-  }
-  private removeSecrets() {
-    this.secretsCache = null;
-    rmSync(this.secretFile(), { force: true });
-  }
+  private secrets(): Secrets { return this.secretStore.read(); }
+  private saveSecrets(s: Secrets) { this.secretStore.save(s); }
+  private removeSecrets() { this.secretStore.remove(); }
+  private forgetExpiredToken(server: string, expiredToken: string) { this.secretStore.forgetExpiredToken(server, expiredToken); }
   /** This device's token: Sync's own sign-in, or the Etude account's when it is signed in to the same server. */
   private token(c: Config | null = this.config(), sec: Secrets = this.secrets()) {
     return sec.token ?? (c?.kind === "cloud" ? accountFor(this.e).tokenFor(c.server) : undefined);
@@ -254,7 +216,15 @@ export class SyncClient {
     });
     return this.status();
   }
-  private transport(c=this.config()):Transport {if(!c?.enabled)throw new Error("set up Sync first");if(c.kind==="folder")return new FolderTransport(c.folder!,this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device);const token=this.token();if(!token)throw new Error("sign in first");return new CloudTransport(this.e,c.server!,token);}
+  private transport(c=this.config()):Transport {
+    if(!c?.enabled)throw new Error("set up Sync first");
+    if(c.kind==="folder")return new FolderTransport(c.folder!,this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device);
+    const token=this.token(c);
+    if(!token)throw new Error("sign in first");
+    const t=new CloudTransport(this.e,c.server!,token);
+    t.onUnauthorized=(expiredToken)=>this.forgetExpiredToken(c.server!,expiredToken);
+    return t;
+  }
   /** After setup with the account's token: learn whether the vault already has keys. */
   async probe() {
     const c=this.config();
@@ -305,8 +275,10 @@ export class SyncClient {
   private async signedInWith(c:Config,previous:string|null|undefined,r:SignInReply,second=false) {
     const token=(r.reauth?previous:r.token)!;
     this.updateFor(c,current=>{
-      if(!r.reauth)this.saveSecrets({token});
-      else if(second)this.dropPendingSecond();
+      if(!r.reauth) {
+        const {pendingSecond:_,...prev}=this.secrets();
+        this.saveSecrets({...prev,token});
+      } else if(second) this.dropPendingSecond();
       accountFor(this.e).adopt(c.server!,token,r.account);
       this.set("config",{...current,email:r.account.email});
     });
@@ -348,26 +320,26 @@ export class SyncClient {
   private async openVault() {
     const c=this.config();if(c?.kind!=="cloud")throw new Error("only a Sync server vault can change how its key is kept");
     const vk=this.secrets().vk;if(!vk)throw new Error("unlock Sync first");
-    const transport=this.transport() as CloudTransport;const found=await transport.keys();
+    const transport=this.transport(c) as CloudTransport;const found=await transport.keys();
     if(!found)throw new Error("this vault has no keys yet; start Sync first");
-    return {vk:fromB64(vk),transport,found};
+    return {c,vk:fromB64(vk),transport,found};
   }
   /** Adds a Sync password: the vault becomes end-to-end and the server drops its copy of the key, in one write. Show the recovery key once. */
   async protect(password:string) {
     if(!password || password.length<8)throw new Error("use at least 8 characters for the Sync password");
-    const {vk,transport,found}=await this.openVault();
+    const {c,vk,transport,found}=await this.openVault();
     const {keys,recoveryKey}=await protectVault(vk,password);
     await transport.putKeys(keys,found.etag);
-    this.set("config",{...this.config(),mode:"password"});
+    this.updateFor(c,current=>this.set("config",{...current,mode:"password"}));
     return {status:this.status(),recoveryKey};
   }
   /** Removes the Sync password: the server keeps the key, so new devices sync after signing in. Not end-to-end any more. */
   async unprotect() {
-    const {vk,transport,found}=await this.openVault();
-    if(found.keys.server) {this.set("config",{...this.config(),mode:"server"});return {status:this.status()};}
+    const {c,vk,transport,found}=await this.openVault();
+    if(found.keys.server) {this.updateFor(c,current=>this.set("config",{...current,mode:"server"}));return {status:this.status()};}
     if(!(await transport.keepsKeys()))throw new Error("this server can't keep vault keys, so Sync here needs a password");
     await transport.putServerKey(vk,found.etag);
-    this.set("config",{...this.config(),mode:"server"});
+    this.updateFor(c,current=>this.set("config",{...current,mode:"server"}));
     return {status:this.status()};
   }
   /**
@@ -418,7 +390,7 @@ export class SyncClient {
     this.active=this.run(!!o.quiet).then(()=>(this.error=null,this.meter.progress=null,{...this.status(),busy:false})).catch(e=>{this.error=(e as Error)?.message??String(e);throw e;}).finally(()=>{this.busy=false;this.active=null;this.meter.progress=null;});
     return this.active;
   }
-  async auto(o:{pendingOnly?:boolean}={}) {const st=this.status();if(!st.configured||!st.unlocked)return;if(o.pendingOnly&&!st.pending)return;try{await this.now({quiet:true});}catch(e){if(offline(e))this.error=null;}}
+  async auto(o:{pendingOnly?:boolean}={}) {const st=this.status();if(!st.configured||!st.unlocked||(st.kind==="cloud"&&!st.signedIn))return;if(o.pendingOnly&&!st.pending)return;try{await this.now({quiet:true});}catch(e){if(offline(e))this.error=null;}}
   /** Resolves once no media task runs, extra passes included. */
   async mediaSettled() {while(this.mediaTask)await this.mediaTask;}
   /** Asks the media task to stop after what it is writing, and waits for it. Its work so far stays. */
@@ -480,7 +452,7 @@ export class SyncClient {
     }
     // The progress check is advisory. Decide again after draining under the projection lock.
     projectChanges(this.e);
-    this.set("config",{...this.config(),lastSync:new Date().toISOString()});
+    this.e.db.tx(()=>{const cur=this.config();if(cur)this.set("config",{...cur,lastSync:new Date().toISOString()});});
     // The collection is in step. The media follows in the background, and on the desktop a new snapshot when one is due.
     this.startMedia(t,key,news,quiet);
     this.startSnapshot(t,key);

@@ -7,9 +7,9 @@ import { useI18n } from "@/lib/i18n";
 import { EtudeImg } from "@/lib/local-url";
 import { navigate } from "@/lib/router";
 import { addDaysKey, fromDayKey } from "@/pages/calendar/calendar-utils";
-import { display } from "@/pages/notes/helpers";
 import { useHomeShelf } from "./home-shelf";
-import { ago, KindIcon, NotePreviewCard, useNotePreviews, type PreviewNote } from "./note-start";
+import { ago, KindIcon, noteDisplay as display, NotePreviewCardFrame as NotePreviewCard, useNotePreviews, type PreviewNote } from "@/components/note-preview-utils";
+import "./note-start.css";
 import "./desktop-notes.css";
 
 function NoteCoverArt({ cover }: { cover: NonNullable<NoteLook["cover"]> }) {

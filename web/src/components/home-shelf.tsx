@@ -8,7 +8,8 @@ import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { HomeSection } from "@/components/home-primitives";
 import { Action, ListGroup } from "@/components/ui/workspace";
-import { NotePreviewCard, useNotePreviews, type PreviewNote } from "@/components/note-start";
+import { NotePreviewCard } from "@/components/note-start";
+import { useNotePreviews, type PreviewNote } from "@/components/note-preview-utils";
 
 export { HomeNotebookContext };
 

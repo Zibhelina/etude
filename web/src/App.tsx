@@ -16,7 +16,7 @@ import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { loadFunMode, useFunMode } from "@/lib/fun";
 import { profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { loadHoliday } from "@/lib/holiday";
-import { HolidaySnow } from "@/components/holiday";
+import { HolidaySnow } from "@/components/holiday-snow";
 import { loadMinimiFace } from "@/lib/minimi-face";
 import { useUpdateDot, WebUpdatePrompt } from "@/components/update-bar";
 import { LAST_NOTES_KEY } from "@/lib/phone-nav";

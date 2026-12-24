@@ -41,12 +41,13 @@ async function run(width, height, touch) {
     await context.route(/^https?:/, (r) => new URL(r.request().url()).origin === server.origin ? r.continue() : r.abort());
     page.on("pageerror", (e) => errors.push(e.message));
     const activate = (locator) => touch ? locator.tap() : locator.click();
-    await page.goto(server.origin + "/?library=1");
-    const pick = page.getByRole("button", { name: /^Import( file| from Anki)?$/ }).first();
+    await page.goto(server.origin + "/courses");
+    await page.getByText("Structured courses, built for deep mastery", { exact: true }).waitFor();
+    const pick = page.getByRole("button", { name: /^Import course$/ }).first();
     await pick.waitFor();
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), activate(pick)]);
     await chooser.setFiles({ name: "qa-circuits.html", mimeType: "text/html", buffer: Buffer.from(html) });
-    const course = page.locator("[data-courses-section]").getByText("QA Circuits", { exact: true });
+    const course = page.locator("[data-course-card]").getByText("QA Circuits", { exact: true });
     await activate(course);
     await page.waitForURL(/\/course\?id=/);
     const frame = page.frameLocator("[data-course-page] iframe");

@@ -17,7 +17,7 @@ jobs:
   nightly:
     if: github.repository == 'Zibhelina/etude'
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 65
     outputs:
       env_ready: ${{ steps.env_ready.outputs.ready }}
       build_outcome: ${{ steps.build.outcome }}
@@ -65,7 +65,7 @@ jobs:
           CHECK_UNLOAD=1 FUZZ_SEED=7 FUZZ_STEPS=300 node test/fuzz/editor.mjs 2>&1 | tee "$LOG_DIR/fuzz-editor.log"
       - name: Action inventory
         id: actions
-        timeout-minutes: 10
+        timeout-minutes: 20
         env:
           PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
           LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs

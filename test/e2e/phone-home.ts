@@ -84,20 +84,20 @@ for (const [width, theme] of [[390, "midnight"], [320, "snow"], [430, "paper"]] 
   await page.locator(".m-drawer-sync-dot.is-error").waitFor();
   assert.equal(await page.locator(".m-drawer-sync-text small").innerText(), "Sync error");
   const search = page.locator("[data-phone-drawer-search]");
-  assert.equal(await search.evaluate(radius), "10px");
+  assert.equal(await search.evaluate(radius), "9999px");
   await search.tap();
   const field = page.locator("[data-drawer-search-bar] input");
   assert.equal(await field.evaluate(radius), "9999px");
   assert.equal(await field.locator("..").evaluate(radius), "9999px");
   assert.equal(await page.getByRole("button", { name: "Close search" }).evaluate(radius), "9999px");
-  assert.equal(await page.getByRole("button", { name: "All", exact: true }).evaluate(radius), "999px");
+  assert.equal(await page.getByRole("button", { name: "All", exact: true }).evaluate(radius), "9999px");
   await page.getByRole("button", { name: "Close search" }).tap();
   await page.keyboard.press("Escape");
   await page.locator(".m-drawer.is-open").waitFor({ state: "hidden" });
   await page.unroute("**/api/home");
-  await page.getByRole("button", { name: "Retry", exact: true }).tap();
+  await page.getByRole("button", { name: "Try again", exact: true }).tap();
   await page.locator(".home-p-agenda-placeholder").first().waitFor();
-  assert.equal(await page.locator(".home-p-agenda-placeholder").count(), 2);
+  assert.equal(await page.locator(".home-p-agenda-placeholder").count(), 3);
   assert.equal(await page.locator(".home-p-agenda-empty").count(), 0);
   const card = page.locator(".home-s1-card-wrap.is-active");
   assert.ok(Math.abs((await card.boundingBox()).y - placeholder.y) < 2);
@@ -153,12 +153,11 @@ for (const [width, theme] of [[390, "midnight"], [320, "snow"], [430, "paper"]] 
   }));
   await page.evaluate(() => localStorage.removeItem("etude.phone.homeModules.v2"));
   await page.reload();
-  await page.getByRole("button", { name: "Choose decks" }).tap();
-  const triage = page.getByRole("dialog", { name: "Choose decks" });
+  await page.getByRole("button", { name: "Triage decks" }).tap();
+  const triage = page.getByRole("dialog", { name: "Triage decks" });
   assert.equal(await triage.locator(".score-sheet").evaluate(radius), "24px 24px 0px 0px");
-  for (const name of ["Pause new today", "Study"]) {
-    assert.equal(await triage.getByRole("button", { name, exact: true }).first().evaluate(radius), "10px");
-  }
+  assert.equal(await triage.getByRole("button", { name: "Pause new", exact: true }).first().evaluate(radius), "9999px");
+  assert.equal(await triage.locator(".home-p-triage-play").first().evaluate(radius), "50%");
   await shot("triage");
   await page.close();
   console.log(`Phone Home passed at ${width}px (${theme})`);

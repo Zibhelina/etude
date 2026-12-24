@@ -10,7 +10,7 @@ const args = process.argv.slice(2);
 const targets = args.length ? [...new Set(args)] : Object.keys(routes);
 for (const name of targets) assert.ok(Object.hasOwn(routes, name), name);
 const destinations = new Map([
-  ["Home", "start"], ["Today", "start"], ["Decks", "?library=1"], ["Notes", "notes"], ["Notebook", "notes"],
+  ["Home", "start"], ["Today", "start"], ["Decks", "?library=1"], ["Courses", "courses"], ["Notes", "notes"], ["Notebook", "notes"],
   ["Agenda", "agenda"], ["Etudex", "agents"], ["Market", "market"], ["More", "more"], ["Settings", "settings"],
 ]);
 
@@ -95,7 +95,7 @@ await runProfiles("navigation", async ({ width, phone, touch, page, site, record
     const indices = await shell.locator("[data-qa-control]").evaluateAll((els) => els.map((el) => Number(el.dataset.qaControl)));
     const actions = indices.map((i) => items[i]).filter((item) => !item.excluded);
     record({ route, items, actions });
-    assert.equal(actions.length, phone ? 4 : 8, route + " shell");
+    assert.equal(actions.length, phone ? 4 : 9, route + " shell");
     let passed = 0;
     for (const action of actions) {
       try {

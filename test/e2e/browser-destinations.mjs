@@ -2,6 +2,7 @@
 export const routes = {
   start: "Save & study",
   "?library=1": "New deck",
+  courses: "Structured courses, built for deep mastery",
   archive: "Decks you archive appear here.",
   browse: "No cards yet",
   stats: "Your progress starts with one review.",
@@ -23,6 +24,7 @@ export const phoneRoutes = {
   ...routes,
   start: "Welcome",
   "?library=1": "Ready for your first deck",
+  courses: "Structured courses, built for deep mastery",
   notes: "Notebook",
   agenda: "Dial",
   calendar: "Dial",

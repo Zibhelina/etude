@@ -110,7 +110,7 @@ async function transfer(width, height, touch) {
     const row = page.locator('[data-item-row][data-id="qa-card-3"]');
     assert.equal(await row.locator(".browse-title").innerText(), "3 + 3 =? Card");
     const subnav = page.locator("[data-flashcards-subnav] [data-flashcards-subpage]:visible");
-    if (width === 390) assert.equal(await subnav.count(), 3);
+    if (width === 390) assert.equal(await subnav.count(), 4);
     await activate(row);
     const img = width === 390
       ? page.locator("#browse-inspector .pdr-fc-q img:visible").first()
@@ -123,7 +123,7 @@ async function transfer(width, height, touch) {
       assert.equal(await subnav.count(), 0);
       await activate(page.locator("#browse-inspector").locator('[data-phone-back], button:has-text("Back to list")').first());
       await subnav.first().waitFor();
-      assert.equal(await subnav.count(), 3);
+      assert.equal(await subnav.count(), 4);
     }
   });
   assert.deepEqual(errors, []);

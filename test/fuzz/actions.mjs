@@ -2,9 +2,9 @@
 // Every attempt starts with a fresh page and collection. No external requests or file uploads.
 import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { routes } from "../e2e/browser-destinations.mjs";
+import { routes, routeText } from "../e2e/browser-destinations.mjs";
 import { browserPreview } from "../e2e/browser-preview.mjs";
 import { inventory } from "./inventory.mjs";
 import { populate } from "./collection.mjs";
@@ -18,6 +18,24 @@ const plan = process.env.ACTION_PLAN ? JSON.parse(readFileSync(process.env.ACTIO
 const offset = Number(process.env.ACTION_OFFSET ?? 0);
 const limit = Number(process.env.ACTION_LIMIT ?? Number.MAX_SAFE_INTEGER);
 if (![offset, limit].every((v) => Number.isSafeInteger(v) && v >= 0)) throw new Error("Use nonnegative action bounds");
+const concurrency = Number(process.env.ACTION_CONCURRENCY ?? (engine === "webkit" ? 3 : Math.max(3, Math.min(4, availableParallelism()))));
+if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new Error("ACTION_CONCURRENCY must be a positive integer");
+let activeSlots = 0;
+const slotQueue = [];
+async function withSlot(fn) {
+  if (activeSlots >= concurrency) {
+    await new Promise((resolveSlot) => slotQueue.push(resolveSlot));
+  } else {
+    activeSlots++;
+  }
+  try {
+    return await fn();
+  } finally {
+    const next = slotQueue.shift();
+    if (next) next();
+    else activeSlots--;
+  }
+}
 const targets = selected.length ? [...new Set(selected)] : Object.keys(routes);
 const populated = {
   "filled/library": "QA & Notes",
@@ -90,7 +108,7 @@ async function visit(profile, route, action) {
       const paths = await populate(page, origin);
       const path = route.slice("filled/".length);
       await page.goto(origin + "/" + paths[path]);
-      await page.getByText(populated[route], { exact: true }).first().waitFor({ timeout: 12000 });
+      await page.getByText(populated[route], { exact: true }).first().waitFor({ timeout: 20000 });
       if (["study", "watch", "embed"].includes(path)) {
         await page.frameLocator("iframe:visible").first().getByText(/\d \+ 3 = \?/).first().waitFor();
       }
@@ -129,11 +147,11 @@ async function visit(profile, route, action) {
       if (path === "deck") await page.getByRole("tab", { name: label, selected: true }).waitFor({ timeout: 5000 });
     } else {
       await page.goto(origin + "/" + route);
-      await page.getByText(routes[route], { exact: true }).first().waitFor({ timeout: 12000 });
+      await page.getByText(routeText(route, profile.viewport.width === 390), { exact: true }).first().waitFor({ timeout: 20000 });
     }
     // First launch switches the sidebar to compact mode after the storage worker starts.
     if (profile.viewport.width !== 390) {
-      await page.waitForFunction(() => localStorage.getItem("etude.sidebar.compactNavigation") === "compact", null, { timeout: 12000 });
+      await page.waitForFunction(() => localStorage.getItem("etude.sidebar.compactNavigation") === "compact", null, { timeout: 20000 });
     }
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(280);
@@ -181,7 +199,7 @@ async function sweep(width, height) {
   const profile = { viewport: { width, height }, isMobile: width < 1000, hasTouch: width < 1000 };
   const record = (event) => appendFileSync(join(out, width + ".jsonl"), JSON.stringify({ engine, ...event }) + "\n");
   for (const route of targets) {
-    const items = await visit(profile, route);
+    const items = await withSlot(() => visit(profile, route));
     const available = items.filter((i) => !i.excluded);
     const pending = plan?.[engine + "-" + width]?.pending;
     if (plan && !Array.isArray(pending)) throw new Error("Missing action plan for " + engine + "-" + width);
@@ -192,12 +210,19 @@ async function sweep(width, height) {
     const actions = matching.slice(offset, offset + limit);
     record({ route, items, labels, planned: keys && [...keys], offset, limit: process.env.ACTION_LIMIT ? limit : undefined });
     let passed = 0;
-    for (const action of actions) {
-      const result = await visit(profile, route, action);
-      record({ route, action, ...result });
-      if ((result.clicked || result.expanded || result.focused) && !result.errors.length && !result.reason) passed++;
-      else process.exitCode = 1;
-    }
+    let failure;
+    await Promise.allSettled(actions.map(async (action) => {
+      try {
+        const result = await withSlot(() => failure ? null : visit(profile, route, action));
+        if (!result) return;
+        record({ route, action, ...result });
+        if ((result.clicked || result.expanded || result.focused) && !result.errors.length && !result.reason) passed++;
+        else process.exitCode = 1;
+      } catch (error) {
+        failure ??= error;
+      }
+    }));
+    if (failure) throw failure;
     console.log(width, route, passed + "/" + actions.length, "activated", available.length, "available", items.length - available.length, "excluded");
   }
 }

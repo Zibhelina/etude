@@ -1235,6 +1235,7 @@
     "one": "tour · {n} card",
     "other": "tour · {n} cards"
   },
+  "decks.course.backToCourses": "Back to Courses",
   "decks.course.backToLibrary": "Back to Decks",
   "decks.course.loadError": "Couldn't load course.",
   "decks.course.loading": "Loading course…",
@@ -7647,6 +7648,7 @@
   "shell.more.cardTypesSub": "The kinds of cards, and their code",
   "shell.more.cli": "CLI documentation",
   "shell.more.community": "Etude Discord community",
+  "shell.more.coursesSub": "Interactive lessons, videos and labs",
   "shell.more.customize": "Customize navigation",
   "shell.more.docs": "Etude guides",
   "shell.more.groupLibrary": "Library",
@@ -7678,6 +7680,7 @@
   "shell.nav.archive": "Archive",
   "shell.nav.browse": "Browse",
   "shell.nav.cardTypes": "Card types",
+  "shell.nav.courses": "Courses",
   "shell.nav.group.make": "Make",
   "shell.nav.group.study": "Study",
   "shell.nav.home": "Home",

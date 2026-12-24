@@ -1391,6 +1391,7 @@
     "many": "pokaz · {n} kart",
     "other": "pokaz · {n} karty"
   },
+  "decks.course.backToCourses": "Powrót do Kursy",
   "decks.course.backToLibrary": "Wróć do sekcji „Talie”",
   "decks.course.loadError": "Nie udało się wczytać kursu.",
   "decks.course.loading": "Wczytywanie kursu…",
@@ -8241,6 +8242,7 @@
   "shell.more.cardTypesSub": "Rodzaje kart i ich kod",
   "shell.more.cli": "Dokumentacja CLI",
   "shell.more.community": "Społeczność Etude na Discordzie",
+  "shell.more.coursesSub": "Interaktywne lekcje, wideo i laboratoria",
   "shell.more.customize": "Dostosuj nawigację",
   "shell.more.docs": "Poradniki Etude",
   "shell.more.groupLibrary": "Library",
@@ -8274,6 +8276,7 @@
   "shell.nav.archive": "Archiwum",
   "shell.nav.browse": "Przeglądaj",
   "shell.nav.cardTypes": "Typy kart",
+  "shell.nav.courses": "Kursy",
   "shell.nav.group.make": "Tworzenie",
   "shell.nav.group.study": "Nauka",
   "shell.nav.home": "Start",

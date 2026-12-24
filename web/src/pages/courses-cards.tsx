@@ -1,0 +1,408 @@
+// Course cover components, metadata helpers, and Installed/Featured course cards for CoursesPage.
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  BookOpen,
+  Check,
+  Clock,
+  Download,
+  Layers,
+  Loader2,
+  MoreHorizontal,
+  Play,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import { api } from "@/lib/api";
+import { isCourseV2Manifest } from "@/lib/api/courses";
+import type { BundledCourseSummary, InstalledCourseInfo } from "@/lib/api/types/courses";
+import { haptic } from "@/lib/haptics";
+import { useI18n } from "@/lib/i18n";
+import { useEtudeSrc } from "@/lib/local-url";
+import { CommandItem, CompactMenu } from "@/components/ui/workspace";
+import { DropdownMenu, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { courseProgressLabel } from "@/components/library-courses";
+import calculusCover from "../../../examples/courses/calculus-1/media/cover.webp";
+import chemistryCover from "../../../examples/courses/high-school-chemistry/media/cover.webp";
+
+export const BUNDLED_COVERS: Record<string, string> = {
+  "calculus-1": calculusCover,
+  "high-school-chemistry": chemistryCover,
+};
+
+export function courseSubject(c: InstalledCourseInfo): string | null {
+  if (isCourseV2Manifest(c.manifest) && c.manifest.subject?.trim()) {
+    return c.manifest.subject.trim();
+  }
+  return null;
+}
+
+export function courseLevel(c: InstalledCourseInfo): string | null {
+  if (isCourseV2Manifest(c.manifest) && c.manifest.level?.trim()) {
+    return c.manifest.level.trim();
+  }
+  return null;
+}
+
+export function courseLessonTotal(c: InstalledCourseInfo): number {
+  if (c.progress.totalCount > 0) return c.progress.totalCount;
+  if (isCourseV2Manifest(c.manifest)) {
+    return c.manifest.units.reduce((acc, u) => acc + u.lessons.length, 0);
+  }
+  return c.manifest.lessons?.length ?? 0;
+}
+
+export function courseDeckCount(c: InstalledCourseInfo): number {
+  if (isCourseV2Manifest(c.manifest)) return c.manifest.decks?.length ?? 0;
+  return 0;
+}
+
+export function courseEstimatedMins(c: InstalledCourseInfo): number | null {
+  if (typeof c.progress.minsLeft === "number" && c.progress.minsLeft > 0) return c.progress.minsLeft;
+  if (isCourseV2Manifest(c.manifest)) {
+    if (typeof c.manifest.estimatedMinutes === "number" && c.manifest.estimatedMinutes > 0) {
+      return c.manifest.estimatedMinutes;
+    }
+    const sum = c.manifest.units.reduce(
+      (acc, u) => acc + u.lessons.reduce((la, l) => la + (l.minutes ?? 0), 0),
+      0,
+    );
+    return sum > 0 ? sum : null;
+  }
+  return null;
+}
+
+export function courseFallbackGlyph(icon: string | undefined, name: string): string {
+  if (icon && icon.trim()) return icon.trim();
+  const trimmed = name.trim();
+  return trimmed ? trimmed[0].toUpperCase() : "C";
+}
+
+export function InstalledCourseCover({
+  course,
+  menuTrigger,
+}: {
+  course: InstalledCourseInfo;
+  menuTrigger: ReactNode;
+}) {
+  const v2 = isCourseV2Manifest(course.manifest) ? course.manifest : null;
+  const rawCoverUrl = v2?.cover ? api.courseMediaUrl(course.id, v2.cover) : null;
+  const resolvedSrc = useEtudeSrc(rawCoverUrl);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [rawCoverUrl]);
+
+  const hasCover = Boolean(resolvedSrc && !imgFailed);
+  const subject = courseSubject(course);
+
+  return (
+    <div className="crs-cover">
+      {hasCover ? (
+        <>
+          <img
+            src={resolvedSrc}
+            alt=""
+            className="crs-cover-img"
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+          />
+          <span className="crs-cover-dissolve" aria-hidden="true" />
+        </>
+      ) : (
+        <div className="crs-cover-fallback" aria-hidden="true">
+          <span className="crs-cover-glyph">{courseFallbackGlyph(course.manifest.icon, course.manifest.name)}</span>
+        </div>
+      )}
+      <div className="crs-cover-top">
+        {!subject && (
+          <span className={`crs-cover-pill${hasCover ? "" : " is-fallback"}`}>
+            {v2 ? "Interactive course" : "Course"}
+          </span>
+        )}
+        {menuTrigger}
+      </div>
+    </div>
+  );
+}
+
+export function BundledCourseCover({ item }: { item: BundledCourseSummary }) {
+  const staticSrc = BUNDLED_COVERS[item.id];
+  const [imgFailed, setImgFailed] = useState(false);
+  const hasCover = Boolean(staticSrc && !imgFailed);
+
+  return (
+    <div className="crs-cover">
+      {hasCover ? (
+        <>
+          <img
+            src={staticSrc}
+            alt=""
+            className="crs-cover-img"
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+          />
+          <span className="crs-cover-dissolve" aria-hidden="true" />
+        </>
+      ) : (
+        <div className="crs-cover-fallback" aria-hidden="true">
+          <span className="crs-cover-glyph">{courseFallbackGlyph(item.icon, item.name)}</span>
+        </div>
+      )}
+      {!item.subject?.trim() && (
+        <div className="crs-cover-top">
+          <span className={`crs-cover-pill${hasCover ? "" : " is-fallback"}`}>Featured</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export interface InstalledCourseCardProps {
+  course: InstalledCourseInfo;
+  phone: boolean;
+  busy: boolean;
+  onOpen(course: InstalledCourseInfo, target: "overview" | "resume" | "start"): void;
+  onOpenPhoneSheet(course: InstalledCourseInfo): void;
+  onResetProgress(course: InstalledCourseInfo): void;
+  onExport(course: InstalledCourseInfo): void;
+  onRequestRemove(course: InstalledCourseInfo): void;
+}
+
+export function InstalledCourseCard({
+  course: c,
+  phone,
+  busy,
+  onOpen,
+  onOpenPhoneSheet,
+  onResetProgress,
+  onExport,
+  onRequestRemove,
+}: InstalledCourseCardProps) {
+  const { t, fmtNumber } = useI18n();
+  const v2 = isCourseV2Manifest(c.manifest) ? c.manifest : null;
+  const total = courseLessonTotal(c);
+  const done = c.progress.doneCount;
+  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  const completed = total > 0 && done >= total;
+  const hasProgress = done > 0 || Boolean(c.progress.updatedAt);
+  const decksCount = courseDeckCount(c);
+  const mins = courseEstimatedMins(c);
+  const subj = courseSubject(c);
+  const level = courseLevel(c);
+  const hasCover = Boolean(v2?.cover);
+
+  const progressSummary =
+    total > 0
+      ? completed
+        ? `${fmtNumber(total)} of ${fmtNumber(total)} lessons`
+        : done > 0
+          ? `${fmtNumber(done)} of ${fmtNumber(total)} lessons`
+          : mins
+            ? `${fmtNumber(total)} lessons · ~${fmtNumber(mins)} min`
+            : `${fmtNumber(total)} lessons`
+      : courseProgressLabel(c);
+
+  const ctaLabel = completed
+    ? "Review course"
+    : hasProgress
+      ? "Continue"
+      : "Start course";
+
+  const menuButton = phone ? (
+    <button
+      type="button"
+      className={`crs-cover-menu-btn${hasCover ? "" : " is-fallback"}`}
+      aria-label={t("decks.courses.moreOptionsFor", { name: c.manifest.name })}
+      onClick={(e) => {
+        e.stopPropagation();
+        haptic("light");
+        onOpenPhoneSheet(c);
+      }}
+    >
+      <MoreHorizontal size={16} />
+    </button>
+  ) : (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={`crs-cover-menu-btn${hasCover ? "" : " is-fallback"}`}
+          aria-label={t("decks.courses.moreOptionsFor", { name: c.manifest.name })}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <MoreHorizontal size={16} />
+        </button>
+      </DropdownMenuTrigger>
+      <CompactMenu align="end" onClick={(e) => e.stopPropagation()}>
+        <CommandItem icon={<Play size={15} />} onSelect={() => onOpen(c, "overview")}>
+          {t("decks.courses.openCourse")}
+        </CommandItem>
+        {hasProgress && (
+          <CommandItem
+            icon={<RotateCcw size={15} />}
+            disabled={busy}
+            onSelect={() => onResetProgress(c)}
+          >
+            {t("decks.courses.resetProgress")}
+          </CommandItem>
+        )}
+        <CommandItem icon={<Download size={15} />} onSelect={() => onExport(c)}>
+          {t("decks.courses.exportJson")}
+        </CommandItem>
+        <DropdownMenuSeparator />
+        <CommandItem
+          icon={<Trash2 size={15} />}
+          variant="destructive"
+          disabled={busy}
+          onSelect={() => onRequestRemove(c)}
+        >
+          {t("decks.common.remove")}
+        </CommandItem>
+      </CompactMenu>
+    </DropdownMenu>
+  );
+
+  return (
+    <article
+      data-course-card={c.id}
+      className="crs-card is-clickable"
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest("button,[role=menuitem]")) {
+          onOpen(c, "overview");
+        }
+      }}
+    >
+      <InstalledCourseCover course={c} menuTrigger={menuButton} />
+      <div className="crs-card-body">
+        {(subj || level) && (
+          <div className="crs-kicker">
+            {subj && <span>{subj}</span>}
+            {subj && level && <span aria-hidden="true">·</span>}
+            {level && <span>{level}</span>}
+          </div>
+        )}
+        <h3 className="crs-card-title">{c.manifest.name}</h3>
+        {(c.manifest.subtitle || c.manifest.description) && (
+          <p className="crs-card-sub">{c.manifest.subtitle || c.manifest.description}</p>
+        )}
+
+        <div className="crs-progress-block">
+          <div
+            className="crs-progress-track"
+            role="progressbar"
+            aria-label={c.manifest.name}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+          >
+            <div className={`crs-progress-fill${completed ? " is-done" : ""}`} style={{ width: `${pct}%` }} />
+          </div>
+          <div className="crs-meta-row">
+            <span className="crs-meta-left">
+              {completed ? <Check size={13} aria-hidden="true" /> : <Clock size={13} aria-hidden="true" />}
+              <span>{progressSummary}</span>
+            </span>
+            {decksCount > 0 && (
+              <span className="crs-deck-badge">
+                <Layers size={12} aria-hidden="true" />
+                <span>
+                  {fmtNumber(decksCount)} {decksCount === 1 ? "quiz deck" : "quiz decks"}
+                </span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="crs-card-foot">
+          <button
+            type="button"
+            className="crs-cta-primary"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen(c, !v2 ? "overview" : completed ? "start" : hasProgress ? "resume" : "start");
+            }}
+          >
+            <Play size={13} className="fill-current" aria-hidden="true" />
+            <span>{ctaLabel}</span>
+          </button>
+          {v2 && (
+            <button
+              type="button"
+              className="crs-cta-secondary"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen(c, "overview");
+              }}
+            >
+              Overview
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export interface BundledCourseCardProps {
+  item: BundledCourseSummary;
+  busy: boolean;
+  onInstall(item: BundledCourseSummary): void;
+}
+
+export function BundledCourseCard({ item, busy, onInstall }: BundledCourseCardProps) {
+  const { fmtNumber } = useI18n();
+  return (
+    <article data-bundled-course={item.id} className="crs-card">
+      <BundledCourseCover item={item} />
+      <div className="crs-card-body">
+        {(item.subject || item.level) && (
+          <div className="crs-kicker">
+            {item.subject && <span>{item.subject}</span>}
+            {item.subject && item.level && <span aria-hidden="true">·</span>}
+            {item.level && <span>{item.level}</span>}
+          </div>
+        )}
+        <h3 className="crs-card-title">{item.name}</h3>
+        {(item.subtitle || item.description) && (
+          <p className="crs-card-sub">{item.subtitle || item.description}</p>
+        )}
+        <div className="crs-progress-block">
+          <div className="crs-meta-row">
+            <span className="crs-meta-left">
+              <BookOpen size={13} aria-hidden="true" />
+              <span>
+                {fmtNumber(item.lessonCount)} lessons
+                {item.estimatedMinutes > 0 ? ` · ~${fmtNumber(item.estimatedMinutes)} min` : ""}
+              </span>
+            </span>
+            {item.deckCount > 0 && (
+              <span className="crs-deck-badge">
+                <Layers size={12} aria-hidden="true" />
+                <span>
+                  {fmtNumber(item.deckCount)} {item.deckCount === 1 ? "quiz deck" : "quiz decks"}
+                </span>
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="crs-card-foot">
+          <button
+            type="button"
+            className="crs-cta-primary"
+            disabled={busy}
+            onClick={() => onInstall(item)}
+          >
+            {busy ? (
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Plus size={14} aria-hidden="true" />
+            )}
+            <span>{busy ? "Adding…" : "Add Course"}</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}

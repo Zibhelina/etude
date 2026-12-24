@@ -17,6 +17,7 @@ export function openPhoneAskPopup(prefill?: string) {
 }
 
 export type HubId =
+  | "courses"
   | "study"
   | "browse"
   | "stats"
@@ -38,6 +39,14 @@ export interface HubItem {
 }
 
 export const HUB_ITEMS: HubItem[] = [
+  {
+    id: "courses",
+    labelKey: "shell.nav.courses",
+    subKey: "shell.more.coursesSub",
+    to: "/courses",
+    match: (p) => p === "/courses" || p === "/course",
+    keywords: "courses lessons curriculum videos interactive labs calculus chemistry",
+  },
   {
     id: "study",
     labelKey: "decks.common.practice",
@@ -117,7 +126,7 @@ export function isPhoneDockVisible(path: string, params?: URLSearchParams): bool
 }
 
 /** Top-level phone screens (legacy helper kept for callers). */
-const TOP_PATHS = new Set(["/start", "/", "/notes", "/ask", "/more", "/stats", "/browse", "/agenda", "/calendar", "/market", "/types", "/settings", "/archive"]);
+const TOP_PATHS = new Set(["/start", "/", "/courses", "/notes", "/ask", "/more", "/stats", "/browse", "/agenda", "/calendar", "/market", "/types", "/settings", "/archive"]);
 
 export function isPhoneTopPath(path: string): boolean {
   return TOP_PATHS.has(path) || path === "/types";
@@ -243,7 +252,7 @@ export function takePhoneNavDir(): PhoneNavDir | null {
 }
 
 /** Tracks which hub pushed a sub-screen so its top-left glass button renders a 1-tap Back chevron. */
-const SUB_SCREEN_PATHS = new Set(["/study", "/watch", "/browse", "/stats", "/agenda", "/calendar", "/types", "/market", "/settings", "/archive"]);
+const SUB_SCREEN_PATHS = new Set(["/courses", "/study", "/watch", "/browse", "/stats", "/agenda", "/calendar", "/types", "/market", "/settings", "/archive"]);
 let phoneReturnTarget: string | null = null;
 
 export function markOpenedFromMore() {

@@ -1235,6 +1235,7 @@
     "one": "tur · {n} kart",
     "other": "tur · {n} kart"
   },
+  "decks.course.backToCourses": "Kurslara dön",
   "decks.course.backToLibrary": "Desteler'e dön",
   "decks.course.loadError": "Kurs yüklenemedi.",
   "decks.course.loading": "Kurs yükleniyor…",
@@ -7647,6 +7648,7 @@
   "shell.more.cardTypesSub": "Kart türleri ve kodları",
   "shell.more.cli": "CLI belgeleri",
   "shell.more.community": "Etude Discord topluluğu",
+  "shell.more.coursesSub": "Etkileşimli dersler, videolar ve laboratuvarlar",
   "shell.more.customize": "Gezinmeyi özelleştir",
   "shell.more.docs": "Etude kılavuzları",
   "shell.more.groupLibrary": "Library",
@@ -7678,6 +7680,7 @@
   "shell.nav.archive": "Arşiv",
   "shell.nav.browse": "Göz at",
   "shell.nav.cardTypes": "Kart türleri",
+  "shell.nav.courses": "Kurslar",
   "shell.nav.group.make": "Oluştur",
   "shell.nav.group.study": "Çalışma",
   "shell.nav.home": "Giriş",

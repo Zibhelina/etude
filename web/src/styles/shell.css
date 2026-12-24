@@ -70,6 +70,12 @@ html[data-keyboard="open"] [data-shell-tabs] { display: none; }
 .sb-item:is(:hover, :focus-visible) .ni-lib-back { transform: translate3d(3%, -4%, 0) rotate(5deg); }
 .sb-item:is(:hover, :focus-visible) .ni-lib-front { transform: translate3d(-2%, 2%, 0) rotate(-3deg); transition-delay: 18ms; }
 
+/* Courses: open book leaves part slightly from the spine. */
+.sb-item .ni-courses-left { transform-origin: 50% 80%; }
+.sb-item .ni-courses-right { transform-origin: 50% 80%; }
+.sb-item:is(:hover, :focus-visible) .ni-courses-left { transform: rotate(-4deg) translate3d(-1.5%, -2%, 0); }
+.sb-item:is(:hover, :focus-visible) .ni-courses-right { transform: rotate(4deg) translate3d(1.5%, -2%, 0); transition-delay: 18ms; }
+
 /* Notebook: page tilts lightly while its two lines extend smoothly (pure transitions, zero keyframe snap-back). */
 .sb-item .ni-notes-doc { transform-origin: 50% 50%; }
 .sb-item .ni-notes-l1 { transform-origin: 37.5% 54.17%; }

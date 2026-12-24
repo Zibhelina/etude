@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type InstalledCourseInfo } from "@/lib/api";
+import { isCourseV2Manifest } from "@/lib/api/courses";
 import { useI18n } from "@/lib/i18n";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
@@ -21,6 +22,7 @@ import { download } from "@/components/type-editor/starter";
 import { courseProgressLabel } from "@/components/library-courses";
 import { SessionTop } from "./study/session-top";
 import { CourseSkeleton } from "./study/session-skeleton";
+import { CourseV2Player } from "./course/player";
 import "./study-desktop.css";
 
 const COURSE_THEME_VARS = [
@@ -97,7 +99,7 @@ function releaseProgress(id: string, draft: ProgressDraft) {
   if (!draft.readers.size) progressWrites.delete(id);
 }
 
-export function CoursePage({ id }: { id: string }) {
+export function CoursePage({ id, lesson }: { id: string; lesson?: string | null }) {
   const { t } = useI18n();
   const phone = usePhone();
   const [course, setCourse] = useState<InstalledCourseInfo | null>(null);
@@ -162,9 +164,9 @@ export function CoursePage({ id }: { id: string }) {
     };
   }, [id]);
 
-  // Serverless mode: fetch the course HTML from the local worker and render via srcDoc with the page's CSP nonce.
+  // Serverless mode: fetch legacy course/1 HTML from the local worker and render via srcDoc with the page's CSP nonce.
   useEffect(() => {
-    if (!local || !course) {
+    if (!local || !course || isCourseV2Manifest(course.manifest)) {
       setLocalHtml(null);
       return;
     }
@@ -334,7 +336,7 @@ export function CoursePage({ id }: { id: string }) {
     for (const refresh of pendingSave.readers) refresh(!remove || refresh !== initiator);
     if (remove) {
       toast.success(t("decks.courses.removedSuccess", { name: course.manifest.name }));
-      if (initiator && reader.current === initiator) navigate("/?library=1");
+      if (initiator && reader.current === initiator) navigate("/courses");
     } else {
       toast.success(t("decks.course.progressReset"));
     }
@@ -353,12 +355,12 @@ export function CoursePage({ id }: { id: string }) {
   if (error && !phone) {
     return (
       <div className="sx flex h-full min-h-0 flex-col bg-background">
-        <SessionTop title="" backLabel={t("decks.course.backToLibrary")} onBack={() => navigate("/?library=1")} />
+        <SessionTop title="" back={t("shell.nav.courses")} backLabel={t("decks.course.backToCourses")} onBack={() => navigate("/courses")} />
         <div className="sx-end flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
           <h2>{t("decks.course.notAvailable")}</h2>
           <p role="alert">{error}</p>
           <div className="sx-end-actions">
-            <button type="button" className="st-pri" onClick={() => navigate("/?library=1")}>{t("decks.course.backToLibrary")}</button>
+            <button type="button" className="st-pri" onClick={() => navigate("/courses")}>{t("decks.course.backToCourses")}</button>
           </div>
         </div>
       </div>
@@ -368,7 +370,7 @@ export function CoursePage({ id }: { id: string }) {
     return (
       <div className="flex min-h-dvh flex-col bg-background px-5 pt-[calc(0.85rem+env(safe-area-inset-top))] pb-10">
         <div className="mb-10 flex items-center">
-          <PhoneGlassButton label={t("decks.course.backToLibrary")} data-phone-back="" onClick={() => navigate("/")}>
+          <PhoneGlassButton label={t("decks.course.backToCourses")} data-phone-back="" onClick={() => navigate("/courses")}>
             <ChevronLeft className="size-[22px]" />
           </PhoneGlassButton>
         </div>
@@ -379,13 +381,42 @@ export function CoursePage({ id }: { id: string }) {
             type="button"
             onClick={() => {
               haptic("light");
-              navigate("/");
+              navigate("/courses");
             }}
-            className="lib-primary mt-6 inline-flex h-12 w-full items-center justify-center rounded-full text-[15.5px] font-semibold"
+            className="lib-primary mt-6 inline-flex h-12 w-full items-center justify-center rounded-[var(--et-r-md)] text-[15.5px] font-semibold"
           >
-            {t("decks.course.backToLibrary")}
+            {t("decks.course.backToCourses")}
           </button>
         </div>
+      </div>
+    );
+  }
+
+  if (course && isCourseV2Manifest(course.manifest)) {
+    return (
+      <div className="sx flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-auto phone:min-h-dvh phone:overflow-visible" data-course-page={id}>
+        <CourseV2Player
+          course={course}
+          manifest={course.manifest}
+          initialLessonId={lesson}
+          onCourseUpdated={(updated) => setCourse(updated)}
+          onResetProgress={() => resetProgressOrRemoveCourse("reset")}
+          onExportCourse={exportPkg}
+          onRequestRemove={() => setRemoving(true)}
+          busy={busy}
+        />
+        <Dialog open={removing} onOpenChange={setRemoving}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{t("decks.courses.removeTitle", { name: course.manifest.name })}</DialogTitle>
+              <DialogDescription>{t("decks.courses.removeBody")}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Action variant="ghost" onClick={() => setRemoving(false)}>{t("decks.common.cancel")}</Action>
+              <Action variant="destructive" disabled={busy} onClick={() => void resetProgressOrRemoveCourse("remove")}>{t("decks.common.remove")}</Action>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
@@ -425,12 +456,12 @@ export function CoursePage({ id }: { id: string }) {
         <header className="relative z-10 shrink-0 bg-background/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 px-4 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5">
             <PhoneGlassButton
-              label={t("decks.course.backToLibrary")}
+              label={t("decks.course.backToCourses")}
               data-phone-back=""
               onClick={() => {
                 haptic("light");
                 setPhoneNavDir("pop");
-                navigate("/?library=1");
+                navigate("/courses");
               }}
             >
               <ChevronLeft className="size-[22px]" />
@@ -486,8 +517,9 @@ export function CoursePage({ id }: { id: string }) {
       ) : (
         <SessionTop
           title={course?.manifest.name ?? t("decks.common.loading")}
-          backLabel={t("decks.course.backToLibrary")}
-          onBack={() => navigate("/?library=1")}
+          back={t("shell.nav.courses")}
+          backLabel={t("decks.course.backToCourses")}
+          onBack={() => navigate("/courses")}
           progress={!course || totalLessons > 0 ? doneLessons / Math.max(1, totalLessons) : null}
           meta={course && <span className="tabular">{courseProgressLabel(course)}</span>}
         >

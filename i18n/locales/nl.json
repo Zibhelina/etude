@@ -1235,6 +1235,7 @@
     "one": "rondleiding · {n} kaart",
     "other": "rondleiding · {n} kaarten"
   },
+  "decks.course.backToCourses": "Terug naar Cursussen",
   "decks.course.backToLibrary": "Terug naar Sets",
   "decks.course.loadError": "Kon cursus niet laden.",
   "decks.course.loading": "Cursus laden…",
@@ -7647,6 +7648,7 @@
   "shell.more.cardTypesSub": "De soorten kaarten en hun code",
   "shell.more.cli": "CLI-documentatie",
   "shell.more.community": "Etude-community op Discord",
+  "shell.more.coursesSub": "Interactieve lessen, video's en labs",
   "shell.more.customize": "Navigatie aanpassen",
   "shell.more.docs": "Handleidingen voor Etude",
   "shell.more.groupLibrary": "Library",
@@ -7678,6 +7680,7 @@
   "shell.nav.archive": "Archief",
   "shell.nav.browse": "Bladeren",
   "shell.nav.cardTypes": "Kaarttypen",
+  "shell.nav.courses": "Cursussen",
   "shell.nav.group.make": "Maken",
   "shell.nav.group.study": "Studeren",
   "shell.nav.home": "Start",

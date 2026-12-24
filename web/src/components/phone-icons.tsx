@@ -148,6 +148,13 @@ export function HubTabIcon({ id, active, className }: { id: HubId; active?: bool
   const cls = cn("size-[22px]", className);
   const fill = active ? "currentColor" : "none";
   switch (id) {
+    case "courses":
+      return (
+        <svg viewBox="0 0 24 24" className={cls} fill={fill} stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 6.5C10.4 5.1 8.1 4.5 4.2 4.5a1.2 1.2 0 0 0-1.2 1.2v12.1a1.2 1.2 0 0 0 1.2 1.2c3.5 0 6 .6 7.8 2 1.8-1.4 4.3-2 7.8-2a1.2 1.2 0 0 0 1.2-1.2V5.7a1.2 1.2 0 0 0-1.2-1.2c-3.9 0-6.2.6-7.8 2Z" />
+          <path d="M12 6.5V21" stroke={active ? "var(--background)" : "currentColor"} />
+        </svg>
+      );
     case "study":
       return (
         <svg viewBox="0 0 24 24" className={cls} fill={fill} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

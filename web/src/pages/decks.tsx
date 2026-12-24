@@ -4,7 +4,6 @@ import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronRig
 import { toast } from "sonner";
 import { relative, type DeckNode, type LibraryStats, type Stats } from "@/lib/api";
 import { safeJsonParse } from "@/lib/http";
-import { CoursesSection } from "@/components/library-courses";
 import { navigate } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
@@ -75,7 +74,7 @@ export function DecksPage({ archived = false }: { archived?: boolean }) {
 function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
   const { t, fmtNumber } = useI18n();
   const [coverShape, setCoverShape] = useDeckCoverShape();
-  const { decks, courses, stats, reload, afterSave } = useLibrary();
+  const { decks, stats, reload, afterSave } = useLibrary();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
       const parsed = safeJsonParse<unknown>(localStorage.getItem("etude.collapsed"));
@@ -592,7 +591,6 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
           </DeckContextMenu>
         </section>
       )}
-      <CoursesSection courses={courses} onChanged={reload} />
       {/* Archived decks are neither due nor mastered, so they answer only to All. */}
       {decks && filter === "all" && <ArchivePage initiallyOpen={archiveOpen} decks={decks} onChanged={reload} hideIfEmpty query={q} />}
       {deckActions.deleteDialog}

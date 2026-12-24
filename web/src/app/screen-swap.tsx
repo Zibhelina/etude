@@ -52,8 +52,8 @@ export const ScreenSwap = memo(function ScreenSwap({
     phone &&
     !tileOrigin &&
     !navDir &&
-    (navRef.current.prev === "/" || navRef.current.prev === "/decks" || navRef.current.prev === "/browse" || navRef.current.prev === "/stats") &&
-    (screen === "/" || screen === "/decks" || screen === "/browse" || screen === "/stats");
+    (navRef.current.prev === "/" || navRef.current.prev === "/decks" || navRef.current.prev === "/courses" || navRef.current.prev === "/browse" || navRef.current.prev === "/stats") &&
+    (screen === "/" || screen === "/decks" || screen === "/courses" || screen === "/browse" || screen === "/stats");
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);

@@ -1157,6 +1157,7 @@
   "decks.counts.tourCards": {
     "other": "tur · {n} kartu"
   },
+  "decks.course.backToCourses": "Kembali ke Kursus",
   "decks.course.backToLibrary": "Kembali ke Dek",
   "decks.course.loadError": "Tidak dapat memuat kursus.",
   "decks.course.loading": "Memuat kursus…",
@@ -7350,6 +7351,7 @@
   "shell.more.cardTypesSub": "Beragam jenis kartu beserta kodenya",
   "shell.more.cli": "Dokumentasi CLI",
   "shell.more.community": "Komunitas Etude di Discord",
+  "shell.more.coursesSub": "Pelajaran interaktif, video, dan lab",
   "shell.more.customize": "Sesuaikan navigasi",
   "shell.more.docs": "Panduan Etude",
   "shell.more.groupLibrary": "Library",
@@ -7380,6 +7382,7 @@
   "shell.nav.archive": "Arsip",
   "shell.nav.browse": "Jelajah",
   "shell.nav.cardTypes": "Jenis kartu",
+  "shell.nav.courses": "Kursus",
   "shell.nav.group.make": "Buat",
   "shell.nav.group.study": "Belajar",
   "shell.nav.home": "Beranda",

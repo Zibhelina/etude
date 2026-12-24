@@ -1235,6 +1235,7 @@
     "one": "टूर · {n} कार्ड",
     "other": "टूर · {n} कार्ड"
   },
+  "decks.course.backToCourses": "पाठ्यक्रम पर वापस जाएँ",
   "decks.course.backToLibrary": "डेक पर लौटें",
   "decks.course.loadError": "कोर्स लोड नहीं हो सका।",
   "decks.course.loading": "कोर्स लोड हो रहा है…",
@@ -7647,6 +7648,7 @@
   "shell.more.cardTypesSub": "कार्ड के प्रकार और उनका कोड",
   "shell.more.cli": "CLI दस्तावेज़",
   "shell.more.community": "Discord पर Etude समुदाय",
+  "shell.more.coursesSub": "इंटरैक्टिव पाठ, वीडियो और लैब",
   "shell.more.customize": "नेविगेशन अपनी पसंद से सेट करें",
   "shell.more.docs": "Etude गाइड",
   "shell.more.groupLibrary": "Library",
@@ -7678,6 +7680,7 @@
   "shell.nav.archive": "आर्काइव",
   "shell.nav.browse": "ब्राउज़",
   "shell.nav.cardTypes": "कार्ड प्रकार",
+  "shell.nav.courses": "पाठ्यक्रम",
   "shell.nav.group.make": "बनाएँ",
   "shell.nav.group.study": "अध्ययन",
   "shell.nav.home": "होम",

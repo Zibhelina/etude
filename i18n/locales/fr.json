@@ -1313,6 +1313,7 @@
     "many": "parcours · {n} cartes",
     "other": "parcours · {n} cartes"
   },
+  "decks.course.backToCourses": "Retour aux Cours",
   "decks.course.backToLibrary": "Retour aux paquets",
   "decks.course.loadError": "Impossible de charger le cours.",
   "decks.course.loading": "Chargement du cours…",
@@ -7945,6 +7946,7 @@
   "shell.more.cardTypesSub": "Les types de cartes et leur code",
   "shell.more.cli": "Documentation de la CLI",
   "shell.more.community": "Communauté Etude sur Discord",
+  "shell.more.coursesSub": "Leçons interactives, vidéos et ateliers",
   "shell.more.customize": "Personnaliser la navigation",
   "shell.more.docs": "Guides d’Etude",
   "shell.more.groupLibrary": "Library",
@@ -7977,6 +7979,7 @@
   "shell.nav.archive": "Archives",
   "shell.nav.browse": "Parcourir",
   "shell.nav.cardTypes": "Types de cartes",
+  "shell.nav.courses": "Cours",
   "shell.nav.group.make": "Création",
   "shell.nav.group.study": "Étude",
   "shell.nav.home": "Accueil",

@@ -1,5 +1,5 @@
 // The screens in the sidebar, and its shortcut labels.
-import { AgendaIcon, AgentsIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, CoursesIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon } from "@/components/nav-icons";
 import { shellSection } from "@/lib/shell-navigation";
 import type { SidebarRoute } from "@/lib/sidebar-prefs";
 
@@ -12,6 +12,7 @@ export const NAV_GROUPS: { label: string; labelKey: string; items: NavItem[] }[]
     items: [
       { to: "/start", label: "Home", labelKey: "shell.nav.home", icon: HomeIcon, match: (p) => p === "/start" },
       { to: "/", label: "Decks", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p) => shellSection(p) === "/" },
+      { to: "/courses", label: "Courses", labelKey: "shell.nav.courses", icon: CoursesIcon, match: (p) => shellSection(p) === "/courses" },
       { to: "/notes", label: "Notes", labelKey: "shell.nav.notebook", icon: NotesIcon, match: (p) => p === "/notes" },
       { to: "/agents", label: "Etudex", labelKey: "shell.nav.agents", icon: AgentsIcon, match: (p) => p === "/agents" || p === "/etudex" },
       { to: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" || p === "/calendar" },
@@ -35,6 +36,7 @@ export const NAV_ITEM_BY_ROUTE: Readonly<Record<SidebarRoute, NavItem>> = Object
 export const TOUR_ID_BY_ROUTE: Readonly<Record<SidebarRoute, string>> = {
   "/start": "home",
   "/": "decks",
+  "/courses": "courses",
   "/notes": "notes",
   "/agents": "agents",
   "/agenda": "agenda",

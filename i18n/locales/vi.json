@@ -1221,6 +1221,7 @@
     "one": "xem thử · {n} thẻ",
     "other": "xem thử · {n} thẻ"
   },
+  "decks.course.backToCourses": "Quay lại Khóa học",
   "decks.course.backToLibrary": "Quay lại Bộ thẻ",
   "decks.course.loadError": "Không thể tải khóa học.",
   "decks.course.loading": "Đang tải khóa học…",
@@ -7629,6 +7630,7 @@
   "shell.more.cardTypesSub": "Các loại thẻ và mã của chúng",
   "shell.more.cli": "Tài liệu CLI",
   "shell.more.community": "Cộng đồng Etude trên Discord",
+  "shell.more.coursesSub": "Bài học tương tác, video và phòng thực hành",
   "shell.more.customize": "Tùy chỉnh điều hướng",
   "shell.more.docs": "Hướng dẫn dùng Etude",
   "shell.more.groupLibrary": "Library",
@@ -7660,6 +7662,7 @@
   "shell.nav.archive": "Lưu trữ",
   "shell.nav.browse": "Duyệt",
   "shell.nav.cardTypes": "Loại thẻ",
+  "shell.nav.courses": "Khóa học",
   "shell.nav.group.make": "Tạo",
   "shell.nav.group.study": "Học tập",
   "shell.nav.home": "Chính",

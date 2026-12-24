@@ -26,7 +26,11 @@ test("agentPanelPageKey isolates top-level pages and groups section subpages", (
   assert.equal(agentPanelPageKey("/etudex"), "/agents");
   assert.equal(agentPanelPageKey("/ask"), "/agents");
 
-  for (const decksRoute of ["/", "/archive", "/deck", "/home", "/course", "/browse", "/stats", "/types", "/types/basic"]) {
+  for (const courseRoute of ["/courses", "/course"]) {
+    assert.equal(agentPanelPageKey(courseRoute), "/courses");
+  }
+
+  for (const decksRoute of ["/", "/archive", "/deck", "/home", "/browse", "/stats", "/types", "/types/basic"]) {
     assert.equal(agentPanelPageKey(decksRoute), "/");
   }
 });

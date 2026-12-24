@@ -1235,6 +1235,7 @@
     "one": "Rundgang · {n} Karte",
     "other": "Rundgang · {n} Karten"
   },
+  "decks.course.backToCourses": "Zurück zu Kurse",
   "decks.course.backToLibrary": "Zurück zu „Stapel“",
   "decks.course.loadError": "Kurs konnte nicht geladen werden.",
   "decks.course.loading": "Kurs wird geladen…",
@@ -7647,6 +7648,7 @@
   "shell.more.cardTypesSub": "Die Arten von Karten und ihr Code",
   "shell.more.cli": "CLI-Dokumentation",
   "shell.more.community": "Etude-Community auf Discord",
+  "shell.more.coursesSub": "Interaktive Lektionen, Videos und Labore",
   "shell.more.customize": "Navigation anpassen",
   "shell.more.docs": "Anleitungen für Etude",
   "shell.more.groupLibrary": "Library",
@@ -7678,6 +7680,7 @@
   "shell.nav.archive": "Archiv",
   "shell.nav.browse": "Durchsuchen",
   "shell.nav.cardTypes": "Kartentypen",
+  "shell.nav.courses": "Kurse",
   "shell.nav.group.make": "Erstellen",
   "shell.nav.group.study": "Lernen",
   "shell.nav.home": "Start",

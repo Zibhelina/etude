@@ -1,7 +1,7 @@
 import type { SidebarRoute } from "./sidebar-prefs.ts";
 
 export const DOCK_ROUTES = ["/start", "/", "/notes", "/more"] as const;
-export const TOOL_ROUTES = ["/agenda", "/market", "/agents"] as const;
+export const TOOL_ROUTES = ["/courses", "/agenda", "/market", "/agents"] as const;
 
 /** Keep route IDs stable for preferences, keyboard shortcuts and plugins. */
 export function shellDestination(route: string) {
@@ -9,10 +9,12 @@ export function shellDestination(route: string) {
 }
 
 export function shellSection(path: string): string {
+  if (path === "/courses" || path === "/course") {
+    return "/courses";
+  }
   if (
     path === "/deck" ||
     path === "/home" ||
-    path === "/course" ||
     path === "/browse" ||
     path === "/stats" ||
     path === "/types" ||

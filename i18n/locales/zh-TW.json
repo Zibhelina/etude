@@ -1157,6 +1157,7 @@
   "decks.counts.tourCards": {
     "other": "導覽 · {n} 張卡片"
   },
+  "decks.course.backToCourses": "返回課程",
   "decks.course.backToLibrary": "返回牌組",
   "decks.course.loadError": "無法載入課程。",
   "decks.course.loading": "正在載入課程…",
@@ -7350,6 +7351,7 @@
   "shell.more.cardTypesSub": "卡片的種類及其程式碼",
   "shell.more.cli": "CLI 文件",
   "shell.more.community": "Etude Discord 社群",
+  "shell.more.coursesSub": "互動課程、影片與實驗",
   "shell.more.customize": "自訂導覽列",
   "shell.more.docs": "Etude 使用指南",
   "shell.more.groupLibrary": "Library",
@@ -7380,6 +7382,7 @@
   "shell.nav.archive": "封存",
   "shell.nav.browse": "瀏覽",
   "shell.nav.cardTypes": "卡片類型",
+  "shell.nav.courses": "課程",
   "shell.nav.group.make": "創作",
   "shell.nav.group.study": "學習",
   "shell.nav.home": "首頁",

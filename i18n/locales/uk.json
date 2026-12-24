@@ -1391,6 +1391,7 @@
     "many": "огляд · {n} карток",
     "other": "огляд · {n} картки"
   },
+  "decks.course.backToCourses": "Назад до курсів",
   "decks.course.backToLibrary": "Назад до розділу «Колоди»",
   "decks.course.loadError": "Не вдалося завантажити курс.",
   "decks.course.loading": "Завантаження курсу…",
@@ -8241,6 +8242,7 @@
   "shell.more.cardTypesSub": "Види карток і їхній код",
   "shell.more.cli": "Документація CLI",
   "shell.more.community": "Спільнота Etude в Discord",
+  "shell.more.coursesSub": "Інтерактивні уроки, відео та лабораторії",
   "shell.more.customize": "Налаштувати навігацію",
   "shell.more.docs": "Посібники з Etude",
   "shell.more.groupLibrary": "Library",
@@ -8274,6 +8276,7 @@
   "shell.nav.archive": "Архів",
   "shell.nav.browse": "Огляд",
   "shell.nav.cardTypes": "Типи карток",
+  "shell.nav.courses": "Курси",
   "shell.nav.group.make": "Створення",
   "shell.nav.group.study": "Навчання",
   "shell.nav.home": "Головна",

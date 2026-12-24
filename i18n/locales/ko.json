@@ -1157,6 +1157,7 @@
   "decks.counts.tourCards": {
     "other": "둘러보기 · 카드 {n}장"
   },
+  "decks.course.backToCourses": "코스로 돌아가기",
   "decks.course.backToLibrary": "덱으로 돌아가기",
   "decks.course.loadError": "코스를 불러오지 못했어요.",
   "decks.course.loading": "코스 불러오는 중…",
@@ -7350,6 +7351,7 @@
   "shell.more.cardTypesSub": "카드의 종류와 코드",
   "shell.more.cli": "CLI 문서",
   "shell.more.community": "Etude Discord 커뮤니티",
+  "shell.more.coursesSub": "대화형 레슨, 영상 및 실습실",
   "shell.more.customize": "탐색 메뉴 맞춤 설정",
   "shell.more.docs": "Etude 사용 가이드",
   "shell.more.groupLibrary": "Library",
@@ -7380,6 +7382,7 @@
   "shell.nav.archive": "보관함",
   "shell.nav.browse": "탐색",
   "shell.nav.cardTypes": "카드 유형",
+  "shell.nav.courses": "코스",
   "shell.nav.group.make": "만들기",
   "shell.nav.group.study": "학습",
   "shell.nav.home": "홈",

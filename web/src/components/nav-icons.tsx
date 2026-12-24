@@ -51,6 +51,21 @@ export const LibraryIcon = ({ className, strokeWidth }: P) => (
   </Layers>
 );
 
+/** An open book with two hinged leaves: structured interactive courses. */
+export const CoursesIcon = ({ className, strokeWidth }: P) => (
+  <Layers className={className}>
+    <Part className="ni-courses-left" strokeWidth={strokeWidth}>
+      <path d="M12 6.5C10.4 5.1 8.1 4.5 4.2 4.5a1.2 1.2 0 0 0-1.2 1.2v12.1a1.2 1.2 0 0 0 1.2 1.2c3.5 0 6 .6 7.8 2" />
+    </Part>
+    <Part className="ni-courses-right" strokeWidth={strokeWidth}>
+      <path d="M12 6.5c1.6-1.4 3.9-2 7.8-2a1.2 1.2 0 0 1 1.2 1.2v12.1a1.2 1.2 0 0 1-1.2 1.2c-3.5 0-6 .6-7.8 2" />
+    </Part>
+    <Part strokeWidth={strokeWidth}>
+      <path d="M12 6.5V21" />
+    </Part>
+  </Layers>
+);
+
 /** Lines of a list with a magnifier. */
 export const BrowseIcon = ({ className, strokeWidth }: P) => (
   <Layers className={className}>
@@ -164,6 +179,7 @@ export function screenIcon(route: string, className?: string) {
   const path = new URL(route, "http://x").pathname;
   const I =
     path === "/start" ? HomeIcon
+    : path === "/courses" || path === "/course" ? CoursesIcon
     : path === "/browse" ? BrowseIcon
     : path === "/stats" ? StatsIcon
     : path === "/agenda" || path === "/calendar" ? AgendaIcon

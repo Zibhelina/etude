@@ -1313,6 +1313,7 @@
     "many": "tour · {n} di carte",
     "other": "tour · {n} carte"
   },
+  "decks.course.backToCourses": "Torna a Corsi",
   "decks.course.backToLibrary": "Torna a Mazzi",
   "decks.course.loadError": "Impossibile caricare il corso.",
   "decks.course.loading": "Caricamento del corso…",
@@ -7944,6 +7945,7 @@
   "shell.more.cardTypesSub": "I tipi di carte e il loro codice",
   "shell.more.cli": "Documentazione della CLI",
   "shell.more.community": "Community di Etude su Discord",
+  "shell.more.coursesSub": "Lezioni interattive, video e laboratori",
   "shell.more.customize": "Personalizza la navigazione",
   "shell.more.docs": "Guide di Etude",
   "shell.more.groupLibrary": "Library",
@@ -7976,6 +7978,7 @@
   "shell.nav.archive": "Archivio",
   "shell.nav.browse": "Sfoglia",
   "shell.nav.cardTypes": "Tipi di carta",
+  "shell.nav.courses": "Corsi",
   "shell.nav.group.make": "Crea",
   "shell.nav.group.study": "Studio",
   "shell.nav.home": "Inizio",

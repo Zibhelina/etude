@@ -1499,7 +1499,7 @@ for (const remove of [false, true]) {
     if (remove) await click("decks.course.removeCourse");
     await click(remove ? "decks.common.remove" : "decks.courses.resetProgress");
     await reply(remove ? course : progress, remove ? { removed: "lesson" } : { reset: "lesson" });
-    assert.deepEqual(navigations, remove ? ["/?library=1"] : []);
+    assert.deepEqual(navigations, remove ? ["/courses"] : []);
     await React.act(() => {
       window.dispatchEvent(new window.MessageEvent("message", {
         source, data: { etudeCourse: "lesson", kind: "save", state: { lesson: 3 } },

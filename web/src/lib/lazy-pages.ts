@@ -112,6 +112,7 @@ const loadWatchPage = memoLoad(() => import("@/pages/watch"));
 const loadDeckPage = memoLoad(() => import("@/pages/deck"));
 const loadDeckHomePage = memoLoad(() => import("@/pages/deck-home"));
 const loadTypesPage = memoLoad(() => import("@/pages/types"));
+const loadCoursesPage = memoLoad(() => import("@/pages/courses"));
 const loadCoursePage = memoLoad(() => import("@/pages/course"));
 const loadEmbedStudy = memoLoad(() => import("@/pages/embed"));
 const loadMorePage = memoLoad(() => import("@/pages/more"));
@@ -135,6 +136,7 @@ export const LazyWatchPage = lazyNamed(loadWatchPage, "WatchPage");
 export const LazyDeckPage = lazyNamed(loadDeckPage, "DeckPage");
 export const LazyDeckHomePage = lazyNamed(loadDeckHomePage, "DeckHomePage");
 export const LazyTypesPage = lazyNamed(loadTypesPage, "TypesPage");
+export const LazyCoursesPage = lazyNamed(loadCoursesPage, "CoursesPage");
 export const LazyCoursePage = lazyNamed(loadCoursePage, "CoursePage");
 export const LazyEmbedStudy = lazyNamed(loadEmbedStudy, "EmbedStudy");
 export const LazyMorePage = lazyNamed(loadMorePage, "MorePage");
@@ -283,6 +285,10 @@ export function preloadRoute(path: string): void {
   }
   if (clean === "/types" || clean.startsWith("/types/")) {
     warm(loadTypesPage);
+    return;
+  }
+  if (clean === "/courses") {
+    warm(loadCoursesPage);
     return;
   }
   if (clean === "/course") {

@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 export const SIDEBAR_ROUTES = [
   "/start",
   "/",
+  "/courses",
   "/notes",
   "/agents",
   "/agenda",
@@ -14,7 +15,7 @@ export const SIDEBAR_ROUTES = [
 
 export type SidebarRoute = (typeof SIDEBAR_ROUTES)[number];
 
-export const WORKSPACE_HOME_CHOICES = ["/start", "/", "/notes", "/agents", "/agenda"] as const;
+export const WORKSPACE_HOME_CHOICES = ["/start", "/", "/courses", "/notes", "/agents", "/agenda"] as const;
 export type WorkspaceHomeChoice = (typeof WORKSPACE_HOME_CHOICES)[number];
 
 export type SidebarGroupId = "study" | "make";
@@ -29,6 +30,7 @@ export interface SidebarItemMeta {
 export const SIDEBAR_ITEMS: readonly SidebarItemMeta[] = [
   { route: "/start", label: "Home", labelKey: "shell.nav.home", group: "study" },
   { route: "/", label: "Decks", labelKey: "shell.nav.library", group: "study" },
+  { route: "/courses", label: "Courses", labelKey: "shell.nav.courses", group: "study" },
   { route: "/notes", label: "Notes", labelKey: "shell.nav.notebook", group: "study" },
   { route: "/agents", label: "Etudex", labelKey: "shell.nav.agents", group: "study" },
   { route: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", group: "study" },
@@ -331,7 +333,7 @@ function samePrefs(a: SidebarPrefs, b: SidebarPrefs): boolean {
 // opting into the compact defaults rewrites the user's preset, home or layout.
 // After an explicit edit, keep the compact sidebar but use
 // the edited workspace instead of projecting the compact primary routes.
-export const COMPACT_SIDEBAR_ROUTES: readonly SidebarRoute[] = ["/start", "/", "/notes", "/agenda", "/market"];
+export const COMPACT_SIDEBAR_ROUTES: readonly SidebarRoute[] = ["/start", "/", "/courses", "/notes", "/agenda", "/market"];
 
 type Navigation = "classic" | "compact" | "customized";
 function readNavigation(): Navigation {

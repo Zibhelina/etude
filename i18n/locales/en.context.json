@@ -4839,6 +4839,10 @@
       "n": "Locale-formatted card count"
     }
   },
+  "decks.course.backToCourses": {
+    "description": "Back button label and aria-label inside the course player returning to the Courses library.",
+    "kind": "button"
+  },
   "decks.course.backToLibrary": {
     "description": "Decks page, archive or import dialog. Back to Decks",
     "kind": "label"
@@ -31235,6 +31239,10 @@
     "description": "Workspace navigation, More menu or Help dialog. Etude Discord community",
     "kind": "label"
   },
+  "shell.more.coursesSub": {
+    "description": "Short subtitle for Courses inside the phone More hub.",
+    "kind": "label"
+  },
   "shell.more.customize": {
     "description": "Workspace navigation, More menu or Help dialog. Customize navigation",
     "kind": "label"
@@ -31359,6 +31367,10 @@
     "description": "Navigation item and tab label for Card types (templates/code for cards).",
     "kind": "tab",
     "maxChars": 18
+  },
+  "shell.nav.courses": {
+    "description": "Primary navigation label for the Courses section in sidebar, phone tabs, and More hub.",
+    "kind": "nav"
   },
   "shell.nav.group.make": {
     "description": "Sidebar section heading grouping creation/sharing screens (Card types, Market).",

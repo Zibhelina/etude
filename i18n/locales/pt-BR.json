@@ -1372,6 +1372,7 @@
     "many": "tour · {n} cards",
     "other": "tour · {n} cards"
   },
+  "decks.course.backToCourses": "Voltar para Cursos",
   "decks.course.backToLibrary": "Voltar para Decks",
   "decks.course.loadError": "Não foi possível carregar o curso.",
   "decks.course.loading": "Carregando curso…",
@@ -8163,6 +8164,7 @@
   "shell.more.cardTypesSub": "Os tipos de card e seu código",
   "shell.more.cli": "Documentação da CLI",
   "shell.more.community": "Comunidade do Etude no Discord",
+  "shell.more.coursesSub": "Aulas interativas, vídeos e laboratórios",
   "shell.more.customize": "Personalizar navegação",
   "shell.more.docs": "Guias do Etude",
   "shell.more.groupLibrary": "Biblioteca",
@@ -8196,6 +8198,7 @@
   "shell.nav.archive": "Arquivados",
   "shell.nav.browse": "Explorar",
   "shell.nav.cardTypes": "Tipos de card",
+  "shell.nav.courses": "Cursos",
   "shell.nav.group.make": "Criar",
   "shell.nav.group.study": "Estudar",
   "shell.nav.home": "Início",

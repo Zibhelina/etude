@@ -1313,6 +1313,7 @@
     "many": "recorrido · {n} tarjetas",
     "other": "recorrido · {n} tarjetas"
   },
+  "decks.course.backToCourses": "Volver a Cursos",
   "decks.course.backToLibrary": "Volver a Mazos",
   "decks.course.loadError": "No se pudo cargar el curso.",
   "decks.course.loading": "Cargando curso…",
@@ -7944,6 +7945,7 @@
   "shell.more.cardTypesSub": "Los tipos de tarjeta y su código",
   "shell.more.cli": "Documentación de la CLI",
   "shell.more.community": "Comunidad de Etude en Discord",
+  "shell.more.coursesSub": "Lecciones interactivas, videos y laboratorios",
   "shell.more.customize": "Personalizar navegación",
   "shell.more.docs": "Guías de Etude",
   "shell.more.groupLibrary": "Library",
@@ -7976,6 +7978,7 @@
   "shell.nav.archive": "Archivo",
   "shell.nav.browse": "Explorar",
   "shell.nav.cardTypes": "Tipos de tarjeta",
+  "shell.nav.courses": "Cursos",
   "shell.nav.group.make": "Crear",
   "shell.nav.group.study": "Estudiar",
   "shell.nav.home": "Inicio",

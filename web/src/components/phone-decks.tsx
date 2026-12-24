@@ -22,7 +22,6 @@ import { DeckMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-
 import { ArchivePage } from "@/pages/archive";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
-import { CoursesSection } from "@/components/library-courses";
 import { useDeckWindow, WindowedDeck } from "@/pages/decks-window";
 import { editorialSkinUrl, resolveDeckCover } from "@/lib/deck-skins";
 import { useEtudeSrc } from "@/lib/local-url";
@@ -31,6 +30,7 @@ import "@/pages/phone-decks-rework.css";
 
 const PHONE_DECKS_TABS = [
   { id: "decks", to: "/", labelKey: "shell.nav.library" },
+  { id: "courses", to: "/courses", labelKey: "shell.nav.courses" },
   { id: "browse", to: "/browse", labelKey: "shell.nav.browse" },
   { id: "stats", to: "/stats", labelKey: "shell.nav.stats" },
 ] as const;
@@ -40,7 +40,7 @@ export function PhoneDecksTabs({
   inset,
   className,
 }: {
-  active: "decks" | "browse" | "stats";
+  active: "decks" | "courses" | "browse" | "stats";
   inset?: boolean;
   className?: string;
 }) {
@@ -96,7 +96,7 @@ const PHONE_EMPTY_FREE_PICKS: HomeSummary["discovery"]["freeMarketDecks"] = [
 
 export function PhoneDecks({ archiveOpen }: { archiveOpen: boolean }) {
   const { t, fmtNumber: fn } = useI18n();
-  const { decks, courses, stats, error, reload, afterSave } = useLibrary({ inlineError: true });
+  const { decks, stats, error, reload, afterSave } = useLibrary({ inlineError: true });
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
@@ -214,7 +214,7 @@ export function PhoneDecks({ archiveOpen }: { archiveOpen: boolean }) {
         <div className="@container mx-5">{allDone ? <DonePanel decks={all} stats={stats} phone /> : due > 0 ? <SessionCard decks={all} stats={stats} phone /> : null}</div>
       )}
 
-      {decks && decks.length === 0 && courses.length === 0 && (
+      {decks && decks.length === 0 && (
         <section className="pt-2 pb-4" aria-labelledby="phone-decks-empty-heading" data-phone-decks-empty>
           <div className="px-5">
             <h2 id="phone-decks-empty-heading" className="text-[23px] leading-[1.18] font-semibold tracking-[-0.025em] text-foreground">
@@ -321,7 +321,6 @@ export function PhoneDecks({ archiveOpen }: { archiveOpen: boolean }) {
           onChanged={reload}
         />
       )}
-      {!hits && <CoursesSection courses={courses} phone onChanged={reload} />}
       {!hits && decks && (
         <ArchivePage initiallyOpen={archiveOpen} decks={decks} onChanged={reload} hideIfEmpty className="mx-5 mt-3 pt-4" />
       )}

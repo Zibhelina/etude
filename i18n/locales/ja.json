@@ -1157,6 +1157,7 @@
   "decks.counts.tourCards": {
     "other": "ツアー · {n}枚のカード"
   },
+  "decks.course.backToCourses": "コースに戻る",
   "decks.course.backToLibrary": "デッキ一覧に戻る",
   "decks.course.loadError": "コースを読み込めませんでした。",
   "decks.course.loading": "コースを読み込み中…",
@@ -7350,6 +7351,7 @@
   "shell.more.cardTypesSub": "カードの種類とそのコード",
   "shell.more.cli": "CLI ドキュメント",
   "shell.more.community": "Etude の Discord コミュニティ",
+  "shell.more.coursesSub": "インタラクティブなレッスン、動画、ラボ",
   "shell.more.customize": "ナビゲーションをカスタマイズ",
   "shell.more.docs": "Etude ガイド",
   "shell.more.groupLibrary": "Library",
@@ -7380,6 +7382,7 @@
   "shell.nav.archive": "アーカイブ",
   "shell.nav.browse": "ブラウザ",
   "shell.nav.cardTypes": "カードタイプ",
+  "shell.nav.courses": "コース",
   "shell.nav.group.make": "作成",
   "shell.nav.group.study": "学習",
   "shell.nav.home": "ホーム",

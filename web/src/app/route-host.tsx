@@ -7,6 +7,7 @@ import {
   LazyAgendaPage,
   LazyAgentGraphPage,
   LazyBrowsePage,
+  LazyCoursesPage,
   LazyCoursePage,
   LazyDeckHomePage,
   LazyDeckPage,
@@ -92,7 +93,8 @@ export const RouteHost = memo(function RouteHost({
     if (path === "/agents/graph") return <LazyAgentGraphPage />;
     if (path === "/settings") return <LazySettingsPage />;
     if (path === "/market") return <LazyMarketPage />;
-    if (path === "/course") return <LazyCoursePage key={params.get("id")} id={params.get("id") ?? ""} />;
+    if (path === "/courses") return <LazyCoursesPage />;
+    if (path === "/course") return <LazyCoursePage key={params.get("id")} id={params.get("id") ?? ""} lesson={params.get("lesson")} />;
     if (path.startsWith("/plugin/")) {
       const ps = parsePluginScreenRoute(path);
       return ps ? <LazyPluginScreenPage key={`${ps.pluginId}:${ps.screenId}`} pluginId={ps.pluginId} screenId={ps.screenId} /> : <DecksPage key={path} archived={false} />;

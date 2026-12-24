@@ -7,14 +7,15 @@ import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts
 import { agentFor, AgentError, AGENT_MAX_ATTACHMENT_BYTES, cleanView, type AgentEvent } from "../core/agent.ts";
 import { probeLocalProgress } from "../core/local-progress.ts";
 import { speechRoutes } from "./routes-speech.ts";
+import { registerAgentHubRoutes } from "./routes-agent-hub.ts";
 import { body, readBody } from "./http.ts";
-import { fileReadableStream, sendFile } from "./route-ctx.ts";
+import { fileReadableStream, sendFile, type AppOptions } from "./route-ctx.ts";
 
 /** Per-range and whole-file caps for agent-shown files, matching `folders.ts`. */
 const SHOWN_RANGE_CHUNK = 8 * 1024 * 1024;
 const SHOWN_MAX_WHOLE = 256 * 1024 * 1024;
 
-export function agentRoutes(app: Hono, etude: Etude) {
+export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
   const agent = agentFor(etude);
 
   app.get("/api/agent/readiness", (c) => {
@@ -391,6 +392,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
     return c.json(agent.undo(c.req.param("id"), id));
   });
   speechRoutes(app, etude);
+  registerAgentHubRoutes(app, agent, { appOptions: opts });
 
   app.post("/api/agent/lecture", async (c) => {
     agent.assertEnabled();

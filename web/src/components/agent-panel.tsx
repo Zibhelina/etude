@@ -2,7 +2,7 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type TypeSummary } from "@/lib/api";
 import { createPortal } from "react-dom";
-import { ArrowLeftRight, Bell, BellRing, ChevronLeft, ChevronsLeft, ChevronsRight, Terminal } from "lucide-react";
+import { ArrowLeftRight, Bell, BellRing, ChevronLeft, ChevronsLeft, ChevronsRight, Network, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useTerminal } from "@/components/terminal-host";
@@ -13,7 +13,7 @@ import { Logo } from "@/components/logo";
 import { agentApi, type Conversation, type Message } from "@/lib/agent";
 import { completeReply, observeBackgroundChats, observeRunning, watchChatFocus } from "@/lib/notifications";
 import { threads } from "@/lib/workbench-status";
-import { appPath, useLocation } from "@/lib/router";
+import { appPath, navigate, useLocation } from "@/lib/router";
 import { isWorkbenchPath } from "@/lib/workbench-nav";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { cn } from "@/lib/utils";
@@ -86,6 +86,20 @@ function RoundButton({ label, tip, onClick, disabled, children, className, ...re
       </TooltipTrigger>
       <TooltipContent>{tip ?? label}</TooltipContent>
     </Tooltip>
+  );
+}
+
+function EtudexClusterGraphButton({ convId }: { convId?: string }) {
+  const target = convId ? `/agents/graph?chat=${encodeURIComponent(convId)}` : "/agents/graph";
+  return (
+    <RoundButton
+      label="Agent clusters (all threads)"
+      title="Agent clusters (all threads)"
+      data-etudex-cluster-graph
+      onClick={() => navigate(target, { top: true })}
+    >
+      <Network />
+    </RoundButton>
   );
 }
 
@@ -905,9 +919,10 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
           <div className="min-w-0 flex-1" />
           {bgPresence.mounted && shownBgTasks.length > 0 && (
             <div className="et-bar" style={{ "--et-bar-y": "6px" } as CSSProperties} {...bgPresence.props}>
-              <BackgroundTasksBar tasks={shownBgTasks} />
+              <BackgroundTasksBar tasks={shownBgTasks} convId={chatId ?? undefined} />
             </div>
           )}
+          {!phone && <EtudexClusterGraphButton convId={chatId ?? undefined} />}
           {bell}
           {!phone && !docked && onToggleSide && (
             <RoundButton
@@ -931,11 +946,11 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
         </div>
       ) : (
         <>
-          {header && createPortal(<>{(typeof __ETUDE_BROWSER__ === "undefined" || !__ETUDE_BROWSER__) && active && focused && <EtudexTerminalButton />}{bell}</>, header)}
+          {header && createPortal(<>{active && focused && <EtudexClusterGraphButton convId={chatId ?? undefined} />}{(typeof __ETUDE_BROWSER__ === "undefined" || !__ETUDE_BROWSER__) && active && focused && <EtudexTerminalButton />}{bell}</>, header)}
           {bgPresence.mounted && shownBgTasks.length > 0 && (
             <div className="achat-bg-float flex items-center" data-chat-bar>
               <div className="et-bar" style={{ "--et-bar-y": "6px" } as CSSProperties} {...bgPresence.props}>
-                <BackgroundTasksBar tasks={shownBgTasks} />
+                <BackgroundTasksBar tasks={shownBgTasks} convId={chatId ?? undefined} />
               </div>
             </div>
           )}

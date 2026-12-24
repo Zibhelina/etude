@@ -63,6 +63,7 @@ export const LazyLectureButton = lazyNamed(memoLoad(() => import("@/components/l
 
 const loadNotesPage = memoLoad(() => import("@/pages/notes"));
 const loadEtudexPage = memoLoad(() => import("@/pages/etudex"));
+const loadAgentGraphPage = memoLoad(() => import("@/pages/agent-graph"));
 const loadAgendaPage = memoLoad(() => import("@/pages/agenda"));
 const loadStatsPage = memoLoad(() => import("@/pages/stats"));
 const loadSettingsPage = memoLoad(() => import("@/pages/settings"));
@@ -84,6 +85,7 @@ const loadMinimiChat = memoLoad(() => import("@/components/minimi-chat"));
 
 export const LazyNotesPage = lazyNamed(loadNotesPage, "NotesPage");
 export const LazyEtudexPage = lazyNamed(loadEtudexPage, "EtudexPage");
+export const LazyAgentGraphPage = lazyNamed(loadAgentGraphPage, "AgentGraphPage");
 export const LazyAgendaPage = lazyNamed(loadAgendaPage, "AgendaPage");
 export const LazyStatsPage = lazyNamed(loadStatsPage, "StatsPage");
 export const LazySettingsPage = lazyNamed(loadSettingsPage, "SettingsPage");
@@ -144,6 +146,10 @@ export function preloadRoute(path: string): void {
   }
   if (clean === "/notes") {
     warm(loadNotesPage);
+    return;
+  }
+  if (clean === "/agents/graph") {
+    warm(loadAgentGraphPage);
     return;
   }
   if (clean === "/agents" || clean === "/etudex") {

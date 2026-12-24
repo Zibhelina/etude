@@ -61,6 +61,7 @@ import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { screenFromPath, trackScreen } from "@/lib/telemetry";
 import {
   LazyAgendaPage,
+  LazyAgentGraphPage,
   LazyAgentPanel,
   LazyPhoneAskPage,
   LazyBrowsePage,
@@ -124,7 +125,7 @@ const RAIL_ONLY = "(max-width: 739px)";
 /** Which screen a path is, for the screen entrance animation: a deck and its Library are different screens, /types/x stays /types. */
 const tabOf = (p: string) => (p.startsWith("/types") ? "/types" : p);
 const isStudy = (s: string) => s === "/study" || s === "/watch";
-const isFillRoom = (s: string) => s === "/browse" || s === "/agenda" || s === "/calendar" || s === "/course" || s.startsWith("/plugin/");
+const isFillRoom = (s: string) => s === "/browse" || s === "/agenda" || s === "/calendar" || s === "/course" || s === "/agents/graph" || s.startsWith("/plugin/");
 
 /**
  * Changing screens: swaps immediately with a crisp opacity-only fade (no spring rise or fade-out stall),
@@ -418,6 +419,7 @@ const RouteHost = memo(function RouteHost({
     if (path.startsWith("/types")) return <LazyTypesPage id={path.split("/")[2] ? safeDecodeURIComponent(path.split("/")[2]) : null} />;
     if (path === "/stats") return <StatsPage key={params.get("deck") ?? "__all"} deck={params.get("deck") ?? undefined} />;
     if (path === "/agenda" || path === "/calendar") return <LazyAgendaPage />;
+    if (path === "/agents/graph") return <LazyAgentGraphPage />;
     if (path === "/settings") return <LazySettingsPage />;
     if (path === "/market") return <LazyMarketPage />;
     if (path === "/course") return <LazyCoursePage key={params.get("id")} id={params.get("id") ?? ""} />;
@@ -651,7 +653,7 @@ export function App() {
   const onNotes = !phone && isNotesPath(path);
   const onEtudex = !phone && isEtudexPath(path);
   const onWorkbench = onNotes || onEtudex;
-  const showAgentPanel = agent.open && !onEtudex;
+  const showAgentPanel = agent.open && !onEtudex && path !== "/agents/graph";
   const panelSide: AgentPanelSide = !phone ? agent.side : "right";
   const narrow = useMedia(NARROW);
   const railOnly = useMedia(RAIL_ONLY);
@@ -940,7 +942,7 @@ export function App() {
             "--agent-left-offset": !onEtudex && panelMounted && panelSide === "left" ? `${agent.width}px` : "0px",
           } as React.CSSProperties}
         >
-          {!phone && <Sidebar path={path === "/etudex" ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
+          {!phone && <Sidebar path={path === "/etudex" || path === "/agents/graph" ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
           {!phone && sbMode === "none" && <SidebarEdge onMode={setSbMode} />}
           <div
             data-shell-workspace
@@ -953,7 +955,7 @@ export function App() {
               className={cn(
                 "min-w-0 flex-1",
                 phone
-                  ? path === "/course" || path.startsWith("/plugin/") || path === "/ask" || path === "/more" || path === "/notes" || path === "/agenda" || path === "/calendar"
+                  ? path === "/course" || path.startsWith("/plugin/") || path === "/ask" || path === "/agents/graph" || path === "/more" || path === "/notes" || path === "/agenda" || path === "/calendar"
                     ? "pb-0 phone:overflow-x-clip"
                     : "pb-32 phone:overflow-x-clip phone:pb-[calc(env(safe-area-inset-bottom)+1.5rem)]"
                   : onWorkbench || desktopRoomMode !== "scroll"

@@ -3,7 +3,7 @@
 // background tasks bar, empty state, attachment chips, and the model picker.
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Copy, CornerDownRight, FileText, Layers, ListChecks, Loader2, Pencil, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, CornerDownRight, FileText, Layers, ListChecks, Loader2, Network, Pencil, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
 import { ReadAloudDialog } from "@/components/voice-dictation-dialog";
@@ -101,7 +101,7 @@ function Said({ children, below }: { children: React.ReactNode; below?: React.Re
 }
 
 /** Top-right circular counter badge that smoothly morphs into a floating pill card listing running background tasks. */
-export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks }: { tasks: BackgroundTask[] }) {
+export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks, convId }: { tasks: BackgroundTask[]; convId?: string }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -180,7 +180,15 @@ export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks }: { 
           <div className="achat-bg-tray-inner">
             <div className="achat-bg-list">
               {tasks.map((task) => (
-                <div key={task.id} className="flex items-start gap-2 text-[12.5px] leading-snug">
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(convId ? `/agents/graph?chat=${encodeURIComponent(convId)}&scope=chat` : "/agents/graph", { top: true });
+                  }}
+                  className="flex w-full items-start gap-2 rounded-[8px] px-1.5 py-1 text-left text-[12.5px] leading-snug transition-colors hover:bg-foreground/[0.06]"
+                >
                   <Loader2 className="mt-0.5 size-3 shrink-0 animate-spin text-primary/85" aria-hidden />
                   <span className="min-w-0 flex-1 break-words text-foreground/88">
                     {(task.kind === "subagent" || task.kind === "monitor") && (
@@ -191,8 +199,22 @@ export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks }: { 
                     {task.title}
                   </span>
                   <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">{formatElapsed(task.startedAt, now)}</span>
-                </div>
+                </button>
               ))}
+            </div>
+            <div className="mt-2 flex items-center justify-end border-t border-border/60 pt-2">
+              <button
+                type="button"
+                data-open-cluster-graph
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/agents/graph", { top: true });
+                }}
+                className="inline-flex h-7 items-center gap-1.5 rounded-[var(--et-r-control,8px)] px-2.5 text-[12px] font-medium text-foreground/85 transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
+              >
+                <Network className="size-3.5" strokeWidth={1.85} aria-hidden />
+                <span>Open cluster graph</span>
+              </button>
             </div>
           </div>
         </div>

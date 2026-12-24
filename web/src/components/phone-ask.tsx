@@ -8,7 +8,7 @@
 // - Pull-up-at-bottom radial progress ring that snaps into a solid accent New Chat disc
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, CornerUpRight, Cpu, History, KeyRound, Layers, Loader2, Maximize2, Mic, Minimize2, MoreHorizontal, Pencil, Plus, RotateCcw, RotateCw, Search, Settings2, Shield, ShieldOff, ShieldQuestion, SlidersHorizontal, Square, Star, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, CornerUpRight, Cpu, History, KeyRound, Layers, Loader2, Maximize2, Mic, Minimize2, MoreHorizontal, Network, Pencil, Plus, RotateCcw, RotateCw, Search, Settings2, Shield, ShieldOff, ShieldQuestion, SlidersHorizontal, Square, Star, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAgentChat } from "@/components/agent-panel";
 import { openAiSettings } from "@/components/agent/helpers";
@@ -2791,6 +2791,11 @@ export function PhoneAskPage({
             },
           ]
         : []),
+      {
+        label: "Agent clusters graph",
+        icon: Network,
+        onClick: () => navigate("/agents/graph", { top: true }),
+      },
       ...(conv
         ? [
             {
@@ -3718,13 +3723,26 @@ export function PhoneAskPage({
                       : `${chat.bgTasks.length} active ${chat.bgTasks.length === 1 ? "process" : "processes"}`}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setBgTasksOpen(false)}
-                  className="h-9 rounded-[var(--et-r-control)] bg-foreground/10 px-4 text-[14px] font-semibold text-foreground active:scale-95"
-                >
-                  Done
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgTasksOpen(false);
+                      navigate("/agents/graph", { top: true });
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[var(--et-r-control)] bg-primary px-3.5 text-[14px] font-semibold text-primary-foreground active:scale-95"
+                  >
+                    <Network className="size-4" strokeWidth={1.9} />
+                    <span>Graph</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBgTasksOpen(false)}
+                    className="h-9 rounded-[var(--et-r-control)] bg-foreground/10 px-4 text-[14px] font-semibold text-foreground active:scale-95"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
               {chat.bgTasks.length > 0 && (
                 <div className="max-h-[55dvh] overflow-y-auto px-1">

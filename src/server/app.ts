@@ -21,6 +21,7 @@ import { calendarRoutes } from "./routes-calendar.ts";
 import { studyRoutes } from "./routes-study.ts";
 import { settingsRoutes } from "./routes-settings.ts";
 import { agentRoutes } from "./routes-agent.ts";
+import { agentHubGuard, desktopClusterGraphOrigin } from "./routes-agent-hub.ts";
 import { marketRoutes } from "./routes-market.ts";
 import { desktopTerminalOrigin, terminalGuard, terminalRoutes } from "./routes-terminal.ts";
 import { frameRoutes } from "./routes-frames.ts";
@@ -139,6 +140,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   });
 
   terminalGuard(app, etude, opts);
+  agentHubGuard(app, { appOptions: opts });
 
   // DNS rebinding: a page on evil.example that re-resolves to 127.0.0.1 still sends Host: evil.example.
   // Only names that can't be rebound by a stranger are served without a token.
@@ -298,7 +300,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
       } else if (essence !== "application/json" && !binary) return c.json({ error: "expected application/json" }, 415);
       const origin = c.req.header("origin")?.trim();
       if (origin?.toLowerCase() === "null") return c.json({ error: "cross-origin write refused" }, 403);
-      if (origin && !isNativeAppOrigin(origin) && !desktopTerminalOrigin(c.req.path, origin)) {
+      if (origin && !isNativeAppOrigin(origin) && !desktopTerminalOrigin(c.req.path, origin) && !desktopClusterGraphOrigin(c.req.path, origin, opts.token)) {
         const host = c.req.header("host");
         try {
           const o = new URL(origin);
@@ -353,7 +355,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   calendarRoutes(app, etude);
   studyRoutes(app, etude);
   settingsRoutes(app, etude);
-  agentRoutes(app, etude);
+  agentRoutes(app, etude, opts);
   marketRoutes(app, etude, opts);
   frameRoutes(app, { etude, opts, appCsp: APP_CSP });
 

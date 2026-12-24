@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from "react";
-import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleDot, ListChecks, Loader2, Minus, X } from "lucide-react";
+import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleDot, Loader2, Minus, X } from "lucide-react";
 import { SmoothFold } from "@/components/agent-controls";
 import { SmoothFold as UiSmoothFold } from "@/components/ui/smooth-fold";
 import { useI18n } from "@/lib/i18n";
@@ -186,11 +186,97 @@ export function DiffView({ diff, lines: precomputed }: { diff: FileDiff; lines?:
   );
 }
 
+function PlanProgressRing({
+  done,
+  failed,
+  total,
+  running,
+  spin = false,
+  allDone,
+}: {
+  done: number;
+  failed: number;
+  total: number;
+  running: boolean;
+  spin?: boolean;
+  allDone: boolean;
+}) {
+  const r = 6;
+  const c = 2 * Math.PI * r;
+  const doneFrac = total > 0 ? Math.min(1, done / total) : 0;
+  const failFrac = total > 0 ? Math.min(1 - doneFrac, failed / total) : 0;
+  const doneLen = doneFrac * c;
+  const failLen = failFrac * c;
+  const showSpinnerArc = running && spin && done === 0 && failed === 0;
+
+  return (
+    <span className="achat-plan-ring" aria-hidden>
+      <svg viewBox="0 0 16 16" className={cn("size-4 shrink-0", showSpinnerArc && "achat-ring-spin")}>
+        <circle cx="8" cy="8" r={r} fill="none" stroke="currentColor" strokeWidth="1.5" className="opacity-22" />
+        {showSpinnerArc ? (
+          <circle
+            cx="8"
+            cy="8"
+            r={r}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeDasharray={`${(c * 0.28).toFixed(2)} ${c.toFixed(2)}`}
+            className="text-foreground/85"
+          />
+        ) : (
+          <>
+            {doneLen > 0 && (
+              <circle
+                cx="8"
+                cy="8"
+                r={r}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeDasharray={`${doneLen.toFixed(2)} ${c.toFixed(2)}`}
+                transform="rotate(-90 8 8)"
+                className="text-foreground/85 transition-[stroke-dasharray] duration-300"
+              />
+            )}
+            {failLen > 0 && (
+              <circle
+                cx="8"
+                cy="8"
+                r={r}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeDasharray={`${failLen.toFixed(2)} ${c.toFixed(2)}`}
+                strokeDashoffset={(-doneLen).toFixed(2)}
+                transform="rotate(-90 8 8)"
+                className="text-destructive transition-[stroke-dasharray,stroke-dashoffset] duration-300"
+              />
+            )}
+          </>
+        )}
+        {running && !showSpinnerArc && <circle cx="8" cy="8" r="2.1" fill="currentColor" className="animate-pulse text-foreground/80" />}
+        {!running && !allDone && done === 0 && failed === 0 && <circle cx="8" cy="8" r="1.8" fill="currentColor" className="opacity-40" />}
+        {allDone && failed === 0 && !running && (
+          <path d="M5.4 8.2 7.2 10l3.5-3.8" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" className="text-foreground/85" />
+        )}
+        {!running && failed > 0 && allDone && (
+          <path d="M6 6l4 4M10 6l-4 4" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" className="text-destructive" />
+        )}
+      </svg>
+    </span>
+  );
+}
+
 function PlanStep({ e, live }: { e: PlanEntry; live?: boolean }) {
+  const isActive = e.status === "in_progress";
   const Icon =
     e.status === "completed"
       ? Check
-      : e.status === "in_progress"
+      : isActive
         ? live
           ? Loader2
           : CircleDot
@@ -201,49 +287,41 @@ function PlanStep({ e, live }: { e: PlanEntry; live?: boolean }) {
             : Circle;
   const iconClass =
     e.status === "completed"
-      ? "text-muted-foreground"
-      : e.status === "in_progress"
-        ? "text-primary"
+      ? "text-muted-foreground/80"
+      : isActive
+        ? "text-foreground/90"
         : e.status === "skipped"
-          ? "text-muted-foreground/70"
+          ? "text-muted-foreground/65"
           : e.status === "failed"
             ? "text-destructive"
-            : "text-muted-foreground/55";
+            : "text-muted-foreground/40";
   const textClass =
     e.status === "completed"
-      ? "text-muted-foreground line-through decoration-muted-foreground/40"
-      : e.status === "in_progress"
+      ? "text-muted-foreground"
+      : isActive
         ? "font-medium text-foreground"
         : e.status === "skipped"
-          ? "text-muted-foreground/80 line-through decoration-muted-foreground/30"
+          ? "text-muted-foreground/75"
           : e.status === "failed"
             ? "text-destructive"
             : "text-foreground/85";
   return (
-    <li className="flex items-start gap-2" data-plan-step={e.status}>
-      <Icon className={cn("mt-[3px] size-3.5 shrink-0", iconClass, e.status === "in_progress" && live && "animate-spin")} aria-hidden />
+    <li className={cn("achat-plan-step", isActive && live && "is-active")} data-plan-step={e.status}>
+      <span className="mt-[2px] grid size-4 shrink-0 place-items-center" aria-hidden>
+        <Icon
+          className={cn("size-3.5", iconClass, isActive && live && "animate-spin")}
+          strokeWidth={e.status === "completed" ? 2.2 : e.status === "pending" ? 1.6 : 1.9}
+        />
+      </span>
       <span className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", textClass)}>{e.content}</span>
     </li>
-  );
-}
-
-function PlanProgressTrack({ done, failed, total, inset }: { done: number; failed: number; total: number; inset?: boolean }) {
-  const donePct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
-  const failPct = total > 0 ? Math.min(100 - donePct, (failed / total) * 100) : 0;
-  return (
-    <div className={cn(inset && "px-3 pb-2")} aria-hidden>
-      <div className="flex h-[2px] w-full bg-border/45">
-        <div className="h-full bg-primary/80 transition-[width] duration-300" style={{ width: `${donePct}%` }} />
-        {failPct > 0 && <div className="h-full bg-destructive/80 transition-[width] duration-300" style={{ width: `${failPct}%` }} />}
-      </div>
-    </div>
   );
 }
 
 function PlanMetaCounts({ done, skipped, failed, total }: { done: number; skipped: number; failed: number; total: number }) {
   const { t, fmtNumber } = useI18n();
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums text-muted-foreground">
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium tabular-nums text-muted-foreground">
       <span>{t("agent.plan.progress", { done: fmtNumber(done), total: fmtNumber(total) })}</span>
       {failed > 0 && <span className="text-destructive">· {t("agent.tools.failed", { count: failed, n: fmtNumber(failed) })}</span>}
       {skipped > 0 && <span>· {fmtNumber(skipped)} {t("agent.question.skipped").toLowerCase()}</span>}
@@ -255,16 +333,16 @@ function PlanMetaCounts({ done, skipped, failed, total }: { done: number; skippe
 export function PlanCard({ entries }: { entries: PlanEntry[] }) {
   const { t } = useI18n();
   const { done, skipped, failed, total } = planProgress(entries);
+  const allDone = total > 0 && done + skipped + failed >= total;
   return (
-    <div className="agent-rise overflow-hidden rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-[13px]" data-agent-plan>
-      <div className="flex items-center gap-1.5 px-3 py-2 text-[12.5px] text-muted-foreground">
-        <ListChecks className="size-3.5 shrink-0" aria-hidden />
-        <span className="font-medium text-foreground/85">{t("agent.plan.title")}</span>
-        <span aria-hidden className="opacity-45">·</span>
+    <div className="agent-rise achat-plan-card" data-agent-plan>
+      <div className="achat-plan-head is-static">
+        <PlanProgressRing done={done} failed={failed} total={total} running={false} allDone={allDone} />
+        <span className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{t("agent.plan.title")}</span>
+        <span className="min-w-0 flex-1" />
         <PlanMetaCounts done={done} skipped={skipped} failed={failed} total={total} />
       </div>
-      <PlanProgressTrack done={done} failed={failed} total={total} inset />
-      <ol className="flex flex-col gap-1.5 px-3 pb-2.5 pt-0.5">
+      <ol className="achat-plan-list">
         {entries.map((e, i) => (
           <PlanStep key={i} e={e} />
         ))}
@@ -280,27 +358,26 @@ export function PlanBar({ entries }: { entries: PlanEntry[] }) {
   const { done, skipped, failed, total, current, next } = planProgress(entries);
   const allDone = total > 0 && done + skipped + failed >= total;
   const activeStep = current ?? next;
-  const HeaderIcon = current ? Loader2 : allDone && failed === 0 ? Check : failed > 0 && !current ? X : ListChecks;
-  const headerIconClass = current ? "animate-spin text-primary" : failed > 0 && !current ? "text-destructive" : "text-primary";
   return (
-    <div data-agent-plan-bar className="overflow-hidden rounded-[14px] border border-border/80 bg-card/90 text-[12.5px] text-muted-foreground shadow-xs backdrop-blur-sm">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-8 w-full items-center gap-2 px-3 pb-1.5 pt-2 text-left transition-colors hover:bg-accent/50">
-        <HeaderIcon className={cn("size-3.5 shrink-0", headerIconClass)} aria-hidden />
-        <span className="shrink-0 font-medium text-foreground/90">{t("agent.plan.title")}</span>
-        <PlanMetaCounts done={done} skipped={skipped} failed={failed} total={total} />
+    <div data-agent-plan-bar className="achat-plan-bar">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="achat-plan-head">
+        <PlanProgressRing done={done} failed={failed} total={total} running={Boolean(current)} spin={!open} allDone={allDone} />
+        <span className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{t("agent.plan.title")}</span>
         {activeStep && !open ? (
           <>
-            <span aria-hidden className="opacity-45">·</span>
-            <span className={cn("min-w-0 flex-1 truncate", current ? "text-foreground/85" : "text-muted-foreground")}>{activeStep.content}</span>
+            <span aria-hidden className="shrink-0 text-muted-foreground/40">·</span>
+            <span className={cn("min-w-0 flex-1 truncate text-[13px]", current ? "text-muted-foreground" : "text-muted-foreground/75")}>
+              {activeStep.content}
+            </span>
           </>
         ) : (
           <span className="min-w-0 flex-1" />
         )}
-        <ChevronDown className={cn("size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-180")} aria-hidden />
+        <PlanMetaCounts done={done} skipped={skipped} failed={failed} total={total} />
+        <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground/65 transition-transform duration-200 ease-[var(--et-liquid-spring)]", open && "rotate-180")} aria-hidden />
       </button>
-      <PlanProgressTrack done={done} failed={failed} total={total} inset />
       <UiSmoothFold open={open} unmountWhenClosed>
-        <ol className="flex max-h-60 flex-col gap-1.5 overflow-y-auto px-3 pb-2.5 pt-0.5 text-[12.5px]">
+        <ol className="achat-plan-list is-bar">
           {entries.map((e, i) => (
             <PlanStep key={i} e={e} live />
           ))}

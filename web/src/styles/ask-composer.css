@@ -100,6 +100,94 @@
 }
 /* Two-tier composer: clean card (prompt + attach/agent/model/mic/send) with a quiet scrollable status rail below. */
 .achat-composer-below { display: flex; width: 100%; flex-direction: column; gap: 6px; }
+.achat-plan-bar,
+.achat-plan-card {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--mchat-shadow);
+  color: var(--muted-foreground);
+}
+.achat-plan-card {
+  border-radius: 18px;
+}
+html:not(.dark) .achat-plan-bar,
+html:not(.dark) .achat-plan-card {
+  box-shadow: inset 0 0 0 1px var(--et-hairline), var(--mchat-shadow);
+}
+.achat-composer-below:has(.is-compact-sidebar) .achat-plan-bar {
+  border-radius: 14px;
+}
+.achat-plan-head {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px 9px 15px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  outline: none;
+  transition: background-color 140ms ease;
+}
+button.achat-plan-head {
+  cursor: pointer;
+}
+button.achat-plan-head:hover {
+  background: color-mix(in oklab, var(--foreground) 3.5%, transparent);
+}
+.achat-plan-bar:has(> button.achat-plan-head:focus-visible) {
+  box-shadow: inset 0 0 0 1.5px var(--ring), var(--mchat-shadow);
+}
+.mchat-b .achat-plan-card {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.achat-plan-head.is-static {
+  min-height: 36px;
+  padding: 10px 15px 6px;
+}
+.achat-composer-below:has(.is-compact-sidebar) .achat-plan-head {
+  min-height: 36px;
+  padding: 8px 12px 8px 13px;
+}
+.achat-plan-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.achat-plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 9px 10px;
+  font-size: 13px;
+  line-height: 1.42;
+  letter-spacing: -0.008em;
+}
+.achat-plan-list.is-bar {
+  max-height: 15.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.achat-composer-below:has(.is-compact-sidebar) .achat-plan-list {
+  padding: 2px 7px 9px;
+}
+.achat-plan-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border-radius: 10px;
+  padding: 5px 6px;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.achat-plan-step.is-active {
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
 .achat-composer.is-below,
 .achat-composer.is-card { border-radius: 22px; padding: 0; box-shadow: var(--mchat-shadow); }
 .achat-composer.is-card.is-compact-sidebar { border-radius: 14px; }
@@ -865,6 +953,9 @@ html:not(.dark) .achat-cm-stage .achat-spell-mark.is-hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .achat-composer,
+  .achat-plan-head,
+  .achat-plan-step,
+  .achat-plan-bar .achat-ring-spin,
   .achat-ctl,
   .achat-send,
   .achat-send-glyphs,

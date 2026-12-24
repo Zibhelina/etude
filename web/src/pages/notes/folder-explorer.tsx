@@ -20,6 +20,7 @@ export interface FolderExplorerProps {
   breadcrumbs?: ReactNode;
   history?: RefObject<FolderHistory>;
   onPick(id: string, tab?: "new" | "background"): void;
+  onHistoryMove?(id: string, direction: -1 | 1): void;
   onPin?(id: string, on: boolean): void | Promise<void>;
   onAdd(): void;
   onAddMarkdown?(): void;
@@ -282,8 +283,10 @@ export function FolderExplorer(props: FolderExplorerProps) {
     setPrefs(prev => ({ ...prev, [key]: value }));
   }
   function move(index: number) {
+    const direction: -1 | 1 = index < visits.index ? -1 : 1;
     if (history) history.current = { ...visits, index };
-    onPick(visits.ids[index]);
+    if (props.onHistoryMove) props.onHistoryMove(visits.ids[index], direction);
+    else onPick(visits.ids[index]);
   }
   function open(n: NoteSummary) {
     if (isFolder(n)) onOpenFolder(n.id);
@@ -341,7 +344,13 @@ export function FolderExplorer(props: FolderExplorerProps) {
   }}>
     <div className="fe-top">
       <button className="fe-icon" aria-label={t("notes.folder.backAria")} disabled={visits.index === 0 && !props.onBack}
-        onClick={() => visits.index ? move(visits.index - 1) : props.onBack?.()}><ChevronLeft size={18} /></button>
+        onClick={() => {
+          if (visits.index) move(visits.index - 1);
+          else {
+            if (history) history.current = { ids: [], index: -1 };
+            props.onBack?.();
+          }
+        }}><ChevronLeft size={18} /></button>
       <button className="fe-icon" aria-label={t("notes.folder.forwardAria")} disabled={visits.index === visits.ids.length - 1}
         onClick={() => move(visits.index + 1)}><ChevronRight size={18} /></button>
       {props.breadcrumbs}

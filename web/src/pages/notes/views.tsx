@@ -208,14 +208,13 @@ export function NoteBreadcrumbs({
 // ---------------------------------------------------------------- a folder
 
 export function FolderView(props: Omit<FolderExplorerProps, "all" | "tree" | "breadcrumbs"> & Partial<Pick<FolderExplorerProps, "all" | "tree">>) {
-  const { folder, kids, onBack, all = [folder, ...kids], tree = new Map([[folder.id, kids]]) } = props;
+  const { folder, kids, all = [folder, ...kids], tree = new Map([[folder.id, kids]]) } = props;
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   const drawer = useContext(NoteDrawerCtx);
   return (
     <article className="note-page note-canvas-page">
       <div className="note-topbar">
-        <NotebookBack onBack={onBack} />
         {drawer}
         {strip ?? <span className="ns-tabname"><span className="truncate">{display(folder)}</span></span>}
         {plus}

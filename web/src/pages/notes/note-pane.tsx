@@ -491,7 +491,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
   // Keep the tab bar mounted while a note loads, retries after a network blip, or waits for the list.
   const fallbackTop = (
     <div className="note-topbar">
-      <NotebookBack onBack={back} />
+      {!(row && isFolder(row)) && <NotebookBack onBack={back} />}
       {drawer}
       {strip ?? (row ? <span className="ns-tabname">{tabDisplay(row)}</span> : null)}
       {plus}
@@ -690,6 +690,15 @@ export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focuse
               tree={tree}
               history={folderHistory}
               onPick={(targetId, tab) => ctx.navigation.pick(pane, targetId, tab ?? "replace")}
+              onHistoryMove={(targetId, direction) => {
+                if (direction < 0) {
+                  if (paneHistoryRef.current[paneHistoryRef.current.length - 1] === targetId) {
+                    paneHistoryRef.current.pop();
+                  }
+                  poppingHistoryRef.current = true;
+                }
+                ctx.navigation.pick(pane, targetId, "replace");
+              }}
               onPin={(targetId, on) => ctx.actions.setPinned([targetId], on)}
               onAddCanvas={() => void ctx.actions.add(shown.id, "canvas")}
               onAddDatabase={() => void ctx.actions.add(shown.id, "database")}

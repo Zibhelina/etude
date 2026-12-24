@@ -50,7 +50,9 @@ await withLaunch(async ({ page, base, e, expected }) => {
   assert.ok(await tab(start.id, true).isVisible());
   await row(root.id).press("Enter");
   await tab(root.id, true).waitFor();
+  assert.equal(await page.locator(".note-topbar .note-back").count(), 0);
   await card(sub.id).locator(".fe-child", { hasText: nested.title }).waitFor();
+  assert.equal(await page.locator(".note-topbar .note-back").count(), 0);
   await card(note.id).locator(".fe-select").click();
   await peek.getByText("New observations").waitFor();
   const pinned = page.waitForResponse(`**/api/notes/${note.id}/pin`);

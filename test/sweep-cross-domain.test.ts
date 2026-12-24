@@ -331,16 +331,18 @@ test("Canvas and PDF render the same mobile Notebook action and omit it on deskt
   const file = "pages/notes/views.tsx";
   const noop = () => null;
   const context = React.createContext(null);
-  const { CanvasView, PdfNoteView } = evaluate([
+  const { CanvasView, PdfNoteView, FolderView } = evaluate([
     section(file, "function NotebookBack(", "// -----"),
+    section(file, "function FolderView(", "// -----"),
     section(file, "function CanvasView(", "// -----"),
     section(file, "function PdfNoteView(", "// -----"),
-  ].join("\n"), "({ CanvasView, PdfNoteView })", {
+  ].join("\n"), "({ CanvasView, PdfNoteView, FolderView })", {
     useRef: React.useRef, useMemo: React.useMemo, useContext: React.useContext, useState: React.useState,
     useI18n: () => ({ t: String }), useScheme: noop, useReadOnly: noop, useEtudeSrc: noop, buildCrumbs: noop, crumbsOf: () => [],
     isPhone: () => false, usePhone: () => false, PhoneBackCtx: context, PhoneMoreButton: noop,
     NoteTabsCtx: context, NotePlusCtx: context, NoteDrawerCtx: context, ShareCtx: context, display: noop, cn: noop,
     ChevronRight: noop, EditedBy: noop, ShareBits: noop, MoreHorizontal: noop, NoteBreadcrumbs: noop, CanvasBoard: noop,
+    FolderExplorer: noop,
     DropdownMenu: noop, DropdownMenuTrigger: noop, DropdownMenuContent: noop, DropdownMenuItem: noop, Download: noop,
   });
   for (const View of [CanvasView, PdfNoteView]) {
@@ -348,6 +350,8 @@ test("Canvas and PDF render the same mobile Notebook action and omit it on deskt
     assert.equal(render(noop).match(/aria-label="notes.view.backToNotebookAria"/g)?.length, 1);
     assert.doesNotMatch(render(), /note-back/);
   }
+  const folderMarkup = renderToStaticMarkup(React.createElement(FolderView, { folder: { id: "f1" }, kids: [], onBack: noop, onPick: noop }));
+  assert.doesNotMatch(folderMarkup, /note-back/);
 });
 
 test("Settings only summarizes AI tools as off when the assistant and grading are both off", () => {

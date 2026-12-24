@@ -236,7 +236,12 @@ export function useBoardNote(id: string | null) {
       })
       .catch((error) => {
         if (!mounted.current || seq !== loadSeq.current) return;
-        if (missingEditorTarget(error)) writers.get(id)?.missing(error);
+        // Offline or a busy server: the board on screen stays, and it's read again on focus or reconnect.
+        if (!missingEditorTarget(error)) {
+          setNote((cur) => (cur && cur !== "missing" && cur.id !== id ? null : cur));
+          return;
+        }
+        writers.get(id)?.missing(error);
         stamp.current = null;
         setNote("missing");
       });
@@ -302,10 +307,12 @@ export function useBoardNote(id: string | null) {
     window.addEventListener(KANBAN_CHANGED, h);
     window.addEventListener(KANBAN_DISCARDED, discarded);
     window.addEventListener("focus", back);
+    window.addEventListener("online", back);
     return () => {
       window.removeEventListener(KANBAN_CHANGED, h);
       window.removeEventListener(KANBAN_DISCARDED, discarded);
       window.removeEventListener("focus", back);
+      window.removeEventListener("online", back);
     };
   }, [id, load]);
   return { note, change, flush, me: me.current };

@@ -869,9 +869,16 @@ function propsEnd(cx: MdBuild, strict = false): number {
   return 0;
 }
 
+function hasDetails(doc: MdBuild["doc"]) {
+  for (const text of doc.iter()) if (/<details/i.test(text)) return true;
+  return false;
+}
+
 /** Finds top-level `<details>…</details>` blocks outside code fences and frontmatter. */
 function findDetailsBlocks(doc: MdBuild["doc"], afterPos: number): [number, number][] {
   const out: [number, number][] = [];
+  // This runs on every edit, and most documents have none.
+  if (!hasDetails(doc)) return out;
   let fence: string | null = null;
   let openFrom = -1;
   let depth = 0;

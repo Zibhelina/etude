@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useState, type Context, type CSSProperties, type ReactNode } from "react";
 import {
   AlignLeft,
   ArrowUpRight,
@@ -95,7 +95,7 @@ export interface RowMutationOutcome {
   editedRows?: { rowId: string; changedProps?: string[]; beforeRow?: DatabaseRow }[];
 }
 
-export interface Workspace {
+export interface WorkspaceData {
   db: DatabaseDoc;
   note: Note;
   readonly: boolean;
@@ -103,12 +103,26 @@ export interface Workspace {
   props: DatabaseProperty[];
   title: DatabaseProperty;
   related: Record<string, DatabaseDoc>;
-  choices: NoteSummary[];
   result: Result;
+  actor: string;
   target(p: DatabaseProperty): DatabaseDoc | undefined;
+  turnIntoPage?: () => void;
+  turnIntoInline?: () => void;
+}
+
+export interface WorkspaceUi {
+  peekingId: string | null;
+  peekMode: "side" | "center" | "full";
+  customizeLayoutOpen: boolean;
+}
+
+/** These never change identity, so anything that only needs actions never re-renders for data. */
+export interface WorkspaceActions {
   update(transform: (db: DatabaseDoc) => DatabaseDoc): boolean;
   mutate(transform: (db: DatabaseDoc, ctx: { actor: string }) => RowMutationOutcome | DatabaseDoc, immediate?: boolean): boolean;
   setView(patch: Partial<DatabaseView>): void;
+  /** Changes the schema and the current view in one step, including a linked view kept outside the database. */
+  updateWithView(transform: (db: DatabaseDoc, viewId: string) => DatabaseDoc): boolean;
   open(id: string | null, side?: boolean): void;
   create(props?: Record<string, CellValue>, template?: string | null, opts?: CreateRowOptions): string | null;
   edit(row: DatabaseRow, patch: Partial<DatabaseRow>): void;
@@ -118,10 +132,7 @@ export interface Workspace {
   filter(p: DatabaseProperty): void;
   order(from: string, to: string): void;
   collapse(group: Group, sub?: boolean): void;
-  peekingId: string | null;
-  peekMode: "side" | "center" | "full";
   setPeekMode(mode: "side" | "center" | "full"): void;
-  actor: string;
   runButton(row: DatabaseRow, prop: DatabaseProperty): Promise<void>;
   verify(
     row: DatabaseRow,
@@ -129,14 +140,48 @@ export interface Workspace {
     opts: { state: "verified" | "unverified"; days?: number | null; end?: string | null },
   ): void;
   addPersonOption(name: string, email?: string): DatabasePerson;
-  turnIntoPage?: () => void;
-  turnIntoInline?: () => void;
-  customizeLayoutOpen: boolean;
   setCustomizeLayoutOpen(open: boolean): void;
 }
 
+export interface Workspace extends WorkspaceData, WorkspaceUi, WorkspaceActions {
+  choices: NoteSummary[];
+}
+
+/** What a cell needs. `db`, `note`, `view` and `result` are live reads, so using them does not subscribe to edits. */
+export interface WorkspaceCells
+  extends Pick<WorkspaceData, "db" | "note" | "view" | "result" | "target" | "readonly">,
+    Pick<WorkspaceActions, "open" | "setCell" | "runButton"> {
+  wrap: boolean;
+}
+
+interface Parts {
+  all: Workspace;
+  actions: WorkspaceActions;
+  catalog: NoteSummary[];
+  cells: WorkspaceCells;
+  ui: WorkspaceUi;
+}
+
+export const ActionsContext = createContext<WorkspaceActions | null>(null);
+export const CatalogContext = createContext<NoteSummary[]>([]);
+export const CellsContext = createContext<WorkspaceCells | null>(null);
 export const DatabaseContext = createContext<Workspace | null>(null);
-export const useDb = () => useContext(DatabaseContext)!;
+export const UiContext = createContext<WorkspaceUi | null>(null);
+
+const contexts: { [K in keyof Parts]: Context<Parts[K] | null> | Context<Parts[K]> } = {
+  all: DatabaseContext,
+  actions: ActionsContext,
+  catalog: CatalogContext,
+  cells: CellsContext,
+  ui: UiContext,
+};
+
+/** The whole workspace, or one part of it for components that must not re-render with the rest. */
+export function useDb(): Workspace;
+export function useDb<K extends keyof Parts>(part: K): Parts[K];
+export function useDb(part: keyof Parts = "all") {
+  return useContext(contexts[part] as Context<Parts[keyof Parts] | null>)!;
+}
 
 function formatFallbackKey(key: string): string {
   const leaf = key.includes(".") ? key.slice(key.lastIndexOf(".") + 1) : key;
@@ -246,13 +291,39 @@ function personInitials(name: string): string {
   return (first + last).toUpperCase() || "?";
 }
 
+const peopleIndexes = new WeakMap<DatabasePerson[], { ids: Map<string, DatabasePerson>; names: Map<string, DatabasePerson> }>();
+function findPerson(people: DatabasePerson[], id: string): DatabasePerson | undefined {
+  let index = peopleIndexes.get(people);
+  if (!index) {
+    index = { ids: new Map(), names: new Map() };
+    for (const person of people) {
+      const name = person.name.toLowerCase();
+      if (!index.ids.has(person.id)) index.ids.set(person.id, person);
+      if (!index.names.has(name)) index.names.set(name, person);
+    }
+    peopleIndexes.set(people, index);
+  }
+  return index.ids.get(id) ?? index.names.get(id.toLowerCase());
+}
+
+type Option = NonNullable<DatabaseProperty["options"]>[number];
+const optionIndexes = new WeakMap<Option[], Map<string, Option>>();
+export function findOption(p: DatabaseProperty, id: unknown): Option | undefined {
+  if (!p.options || typeof id !== "string") return;
+  let index = optionIndexes.get(p.options);
+  if (!index) {
+    index = new Map();
+    for (const option of p.options) if (!index.has(option.id)) index.set(option.id, option);
+    optionIndexes.set(p.options, index);
+  }
+  return index.get(id);
+}
+
 export function personLabel(
   db: DatabaseDoc,
   id: string,
 ): { id: string; name: string; email?: string; color: string; avatar?: string; initials: string } {
-  const people = db.people ?? [];
-  const lower = id.toLowerCase();
-  const found = people.find((p) => p.id === id) ?? people.find((p) => p.name.toLowerCase() === lower);
+  const found = db.people && findPerson(db.people, id);
   const name = found?.name || id;
   const color = found?.color && COLOR_SET.has(found.color)
     ? found.color

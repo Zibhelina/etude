@@ -9,7 +9,7 @@ import { isStartTab, newStartTab } from "@/components/note-start";
 import { reportView, setViewHandler } from "@/lib/view-remote";
 import { isChatTab } from "@/lib/agent-dock";
 import { useScreenLines } from "@/lib/screen";
-import { isWebTab, webTabs, webTitle } from "@/lib/web-tabs";
+import { isWebTab, useWebTabs, webTabs, webTitle } from "@/lib/web-tabs";
 import { activate, closeTab as closeLayoutTab, count, editGroup, findPane, focus as focusLayout, GROUP_COLORS, groupOf, isGroupColor, groupTabs, isPinned, MAX_PANES, moveGroup, moveTab, newGroupId, nextZoom, openIn, panes, paneZoom, pinTab, rects, setPaneZoom, setRatio, setTabIcon, tabToEnd, ungroup, ungroupTab, type GroupColor, type LayoutNode, type PaneNode, type TabDrop } from "@/lib/note-layout";
 import { tabScroll } from "@/lib/tab-scroll";
 import { display, tabDisplay } from "./helpers";
@@ -25,6 +25,7 @@ export function useNotebookView(workspace: WorkspaceLayout, notebook: NotebookTr
     if (!(await writes.ready(tabs))) throw new Error(tr("notes.toast.saveFailed", { error: tr("market.error.requestFailed") }));
   };
 
+  const webTabState = useWebTabs();
   // Ask Etude hears which pages are open: each pane's tabs, the one in front, and which pane has focus.
   const shownPaneList = phone ? null : panes(layout.root);
   const noteName = (nid: string) => {
@@ -80,7 +81,7 @@ export function useNotebookView(workspace: WorkspaceLayout, notebook: NotebookTr
         };
       }),
     );
-  }, [layout, list, phone]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [layout, list, phone, webTabState]); // eslint-disable-line react-hooks/exhaustive-deps
   // What a command does; set further down, once everything it calls exists.
   const viewRun = useRef<(c: ViewCommand) => Promise<void> | void>(() => {});
   useEffect(() => {

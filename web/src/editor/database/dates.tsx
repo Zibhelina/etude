@@ -1,5 +1,5 @@
 import { navigate } from "@/lib/router";
-import { fmtDate } from "@/lib/i18n";
+import { currentLocale, fmtDate } from "@/lib/i18n";
 import {
   useEffect,
   useLayoutEffect,
@@ -39,7 +39,9 @@ import {
 } from "./shared";
 import { dateValue } from "./cell";
 import { Badges } from "./cards";
-import { calculation } from "./table";
+import { calculation } from "./calculation";
+import { followPointer } from "./pointer-drag";
+import { timelineLabels } from "./timeline-labels";
 
 const date = (key: string) => new Date(key.slice(0, 10) + "T12:00");
 const distance = (a: string, b: string) => (Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 86400000;
@@ -48,11 +50,6 @@ const weekStart = (key: string, startDay: 0 | 1) => {
   return shift(key, startDay === 0 ? -wd : -((wd + 6) % 7));
 };
 const monthStart = (key: string, n = 0) => dayKey(new Date(date(key).getFullYear(), date(key).getMonth() + n, 1));
-const quarterStart = (key: string, n = 0) => {
-  const d = date(key);
-  const qMonth = Math.floor(d.getMonth() / 3) * 3 + n * 3;
-  return dayKey(new Date(d.getFullYear(), qMonth, 1));
-};
 const sequence = (n: number) => Array.from({ length: n }, (_, i) => i);
 const isTimestampProp = (p?: DatabaseProperty) => p?.type === "created_time" || p?.type === "last_edited_time";
 
@@ -91,19 +88,23 @@ function useDates() {
   const endId = endProp?.id;
   const immutableDate = isTimestampProp(dateProp) || isTimestampProp(endProp);
 
-  const spans: Span[] = [];
-  const missing: DatabaseRow[] = [];
-  for (const row of result.rows) {
-    const value = readPropDate(row, dateProp);
-    if (!value) {
-      missing.push(row);
-      continue;
+  const rows = result.rows;
+  const { spans, missing } = useMemo(() => {
+    const spans: Span[] = [];
+    const missing: DatabaseRow[] = [];
+    for (const row of rows) {
+      const value = readPropDate(row, dateProp);
+      if (!value) {
+        missing.push(row);
+        continue;
+      }
+      const last = endProp ? readPropDate(row, endProp) : undefined;
+      const start = value.start.slice(0, 10);
+      const end = (endId ? last?.start : value.end)?.slice(0, 10) ?? start;
+      spans.push({ row, start, end: end < start ? start : end, value, last, immutableDate });
     }
-    const last = endProp ? readPropDate(row, endProp) : undefined;
-    const start = value.start.slice(0, 10);
-    const end = (endId ? last?.start : value.end)?.slice(0, 10) ?? start;
-    spans.push({ row, start, end: end < start ? start : end, value, last, immutableDate });
-  }
+    return { spans, missing };
+  }, [rows, dateProp, endProp, endId, immutableDate]);
 
   function move(span: Span, left: number, right = left) {
     if (!id || span.immutableDate) return;
@@ -356,6 +357,16 @@ const widths: Record<TimelineZoom, number> = {
 };
 
 const TRACK_H = 54;
+const LABEL_OVERSCAN = 1200;
+const LABEL_CHUNK = 600;
+
+function tickText(day: string, zoom: TimelineZoom): string {
+  const d = date(day);
+  if (zoom === "5_years") return `Q${Math.floor(d.getMonth() / 3) + 1} '${String(d.getFullYear()).slice(-2)}`;
+  if (zoom === "quarter" || zoom === "year") return fmtDate(d, { month: "short", year: "2-digit" });
+  if (zoom === "month" || zoom === "bi_week") return fmtDate(d, { month: "short", day: "numeric" });
+  return fmtDate(d, { weekday: "short", day: "numeric" });
+}
 
 type Point = [number, number];
 
@@ -434,6 +445,8 @@ export function Timeline() {
   const titleProp = db.properties.find((p) => p.type === "title") ?? title;
   const { id, endId, spans, missing, move, addDate } = useDates();
   const scroller = useRef<HTMLDivElement>(null);
+  const stopDrag = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => stopDrag.current?.(), []);
   const tracksBody = useRef<HTMLDivElement>(null);
   const zoom: TimelineZoom = view.zoom && view.zoom in widths ? view.zoom : "week";
   const unit = widths[zoom];
@@ -487,9 +500,15 @@ export function Timeline() {
   }, [db, spans, subMode, expandedSet]);
 
   const extent = Math.ceil(1800 / unit);
-  const offsets = spans.flatMap((s) => [distance(today, s.start), distance(today, s.end)]);
-  const min = Math.max(-30000, Math.min(-extent, ...offsets) - Math.ceil(extent / 3));
-  const max = Math.min(30000, Math.max(extent, ...offsets) + Math.ceil(extent / 3));
+  const [min, max] = useMemo(() => {
+    let low = -extent;
+    let high = extent;
+    for (const s of spans) {
+      low = Math.min(low, distance(today, s.start));
+      high = Math.max(high, distance(today, s.end));
+    }
+    return [Math.max(-30000, low - Math.ceil(extent / 3)), Math.min(30000, high + Math.ceil(extent / 3))];
+  }, [spans, today, extent]);
   const first = shift(today, min);
   const width = (max - min + 1) * unit;
   const todayX = (0.5 - min) * unit;
@@ -499,6 +518,19 @@ export function Timeline() {
     if (!el) return;
     const railWidth = el.querySelector<HTMLElement>(".db-rail")?.offsetWidth ?? 0;
     el.scrollLeft = todayX - (el.clientWidth - railWidth) * 0.44;
+  };
+
+  const measure = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const railWidth = el.querySelector<HTMLElement>(".db-rail")?.offsetWidth ?? 0;
+    const scrollLeft = Math.round(el.scrollLeft);
+    const viewWidth = Math.max(0, Math.round(el.clientWidth - railWidth));
+    setViewport((prev) =>
+      Math.abs(prev.scrollLeft - scrollLeft) < 2 && Math.abs(prev.viewWidth - viewWidth) < 2
+        ? prev
+        : { scrollLeft, viewWidth }
+    );
   };
 
   // Only auto-center on initial mount / zoom / dateId / rail toggle;
@@ -520,6 +552,8 @@ export function Timeline() {
       el.scrollLeft += (prev.min - min) * unit;
     }
     prevLayout.current = { mounted: true, zoom, id, rail, min };
+    // Labels are built around the measured position, so read it before the new layout is painted.
+    measure();
   }, [zoom, min, id, rail, unit]);
 
   // Coalesce passive scroll & resize reads in rAF for off-screen bar jump arrows.
@@ -529,14 +563,7 @@ export function Timeline() {
     let raf = 0;
     const sync = () => {
       raf = 0;
-      const railWidth = el.querySelector<HTMLElement>(".db-rail")?.offsetWidth ?? 0;
-      const scrollLeft = Math.round(el.scrollLeft);
-      const viewWidth = Math.max(0, Math.round(el.clientWidth - railWidth));
-      setViewport((prev) =>
-        Math.abs(prev.scrollLeft - scrollLeft) < 2 && Math.abs(prev.viewWidth - viewWidth) < 2
-          ? prev
-          : { scrollLeft, viewWidth }
-      );
+      measure();
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(sync);
@@ -562,50 +589,36 @@ export function Timeline() {
     );
   }, [db, orderedTracks, id, endId]);
 
-  if (!id) return addDate;
-
-  const labels = [];
-  for (let i = 0; i <= max - min; ) {
-    const key = shift(first, i);
-    if (zoom === "hours") {
-      const dayLabel = fmtDate(date(key), { weekday: "short", day: "numeric" });
-      for (const hour of ["00:00", "06:00", "12:00", "18:00"]) {
-        labels.push(
-          <span key={i + ":" + hour} style={{ width: unit / 4 }} data-active={today === key && hour === "00:00"}>
-            {hour === "00:00" ? dayLabel : hour}
-          </span>
-        );
-      }
-      i += 1;
-      continue;
-    }
-    let next = 1;
-    let text: string;
-    if (zoom === "5_years") {
-      const nextQ = quarterStart(key, 1);
-      next = Math.max(1, distance(key, nextQ));
-      const d = date(key);
-      text = `Q${Math.floor(d.getMonth() / 3) + 1} '${String(d.getFullYear()).slice(-2)}`;
-    } else if (zoom === "quarter" || zoom === "year") {
-      next = Math.max(1, distance(key, monthStart(key, 1)));
-      text = fmtDate(date(key), { month: "short", year: "2-digit" });
-    } else if (zoom === "month") {
-      next = 7;
-      text = fmtDate(date(key), { month: "short", day: "numeric" });
-    } else if (zoom === "bi_week") {
-      next = 2;
-      text = fmtDate(date(key), { month: "short", day: "numeric" });
-    } else {
-      next = 1;
-      text = fmtDate(date(key), { weekday: "short", day: "numeric" });
-    }
-    labels.push(
-      <span key={i} style={{ width: unit * next }} data-active={today === key}>
-        {text}
-      </span>
+  // Before the first measurement the chart is about to be centered on today.
+  const windowStart = viewport.viewWidth > 0 ? viewport.scrollLeft : todayX - LABEL_OVERSCAN;
+  const chunk = Math.floor(windowStart / LABEL_CHUNK) * LABEL_CHUNK;
+  const span = Math.max(viewport.viewWidth, LABEL_OVERSCAN * 2) + LABEL_CHUNK;
+  const labels = useMemo(() => {
+    const shown = timelineLabels(first, max - min + 1, zoom, (chunk - LABEL_OVERSCAN) / unit, (chunk + span + LABEL_OVERSCAN) / unit);
+    return (
+      <>
+        {shown.before > 0 && <div aria-hidden style={{ flex: "none", width: shown.before * unit }} />}
+        {shown.labels.flatMap(({ offset, day, days }) => {
+          const active = today === day;
+          if (zoom !== "hours") {
+            return (
+              <span key={offset} style={{ width: unit * days }} data-active={active}>
+                {tickText(day, zoom)}
+              </span>
+            );
+          }
+          return ["00:00", "06:00", "12:00", "18:00"].map((hour) => (
+            <span key={offset + ":" + hour} style={{ width: unit / 4 }} data-active={active && hour === "00:00"}>
+              {hour === "00:00" ? tickText(day, zoom) : hour}
+            </span>
+          ));
+        })}
+        {shown.after > 0 && <div aria-hidden style={{ flex: "none", width: shown.after * unit }} />}
+      </>
     );
-    i += next;
-  }
+  }, [first, max, min, zoom, unit, chunk, span, today, currentLocale()]);
+
+  if (!id) return addDate;
 
   function begin(e: PointerEvent<HTMLDivElement>, span: Span) {
     if (readonly || span.immutableDate || e.button !== 0) return;
@@ -615,30 +628,33 @@ export function Timeline() {
     const x = e.clientX;
     const handle = (e.target as HTMLElement).dataset.edge;
     const length = distance(span.start, span.end);
-    let left = 0;
-    let right = 0;
-    let didMove = false;
-    const scale = el.offsetWidth / el.getBoundingClientRect().width;
+    const scale = el.offsetWidth / el.getBoundingClientRect().width || 1;
+    const shiftBy = (px: number) => {
+      const days = Math.round((px * scale) / unit);
+      return {
+        left: handle === "right" ? 0 : handle === "left" ? Math.min(days, length) : days,
+        right: handle === "left" ? 0 : handle === "right" ? Math.max(days, -length) : days,
+      };
+    };
     el.setPointerCapture(e.pointerId);
-    el.onpointermove = (event) => {
-      const dx = (event.clientX - x) * scale;
-      if (Math.abs(dx) > 3) didMove = true;
-      const days = Math.round(dx / unit);
-      left = handle === "right" ? 0 : handle === "left" ? Math.min(days, length) : days;
-      right = handle === "left" ? 0 : handle === "right" ? Math.max(days, -length) : days;
-      setDrag({ id: span.row.id, left, right });
-    };
-    el.onlostpointercapture = () => {
-      el.onpointermove = null;
-      el.onlostpointercapture = null;
-      setDrag(undefined);
-      if (!didMove) open(span.row.id);
-      else if (left || right) move(span, left, right);
-    };
-    el.onpointercancel = () => {
-      didMove = true;
-      left = right = 0;
-    };
+    stopDrag.current?.();
+    stopDrag.current = followPointer(
+      el,
+      e,
+      (spot) => {
+        const { left, right } = shiftBy(spot.x - x);
+        setDrag((prev) =>
+          prev?.id === span.row.id && prev.left === left && prev.right === right ? prev : { id: span.row.id, left, right }
+        );
+      },
+      (spot) => {
+        setDrag(undefined);
+        if (!spot) return;
+        if (spot.reach * scale <= 3) return open(span.row.id);
+        const { left, right } = shiftBy(spot.x - x);
+        if (left || right) move(span, left, right);
+      }
+    );
   }
 
   function beginLink(e: PointerEvent<HTMLElement>, rowId: string, port: "left" | "right", startX: number, startY: number) {
@@ -649,38 +665,35 @@ export function Timeline() {
     const body = tracksBody.current;
     if (!body) return;
     const railWidth = scroller.current?.querySelector<HTMLElement>(".db-rail")?.offsetWidth ?? 0;
+    // A zoomed pane reports pointer positions in screen pixels, while the chart draws in its own.
     const toLocal = (clientX: number, clientY: number): Point => {
       const rect = body.getBoundingClientRect();
-      return [clientX - rect.left - railWidth, clientY - rect.top];
+      const scale = body.offsetWidth / rect.width || 1;
+      return [(clientX - rect.left) * scale - railWidth, (clientY - rect.top) * scale];
     };
-    let lastClientX = e.clientX;
-    let lastClientY = e.clientY;
     setLinkDrag({ fromRowId: rowId, port, startX, startY, curX: startX, curY: startY });
     btn.setPointerCapture(e.pointerId);
-    btn.onpointermove = (ev) => {
-      lastClientX = ev.clientX;
-      lastClientY = ev.clientY;
-      const [cx, cy] = toLocal(ev.clientX, ev.clientY);
-      setLinkDrag((prev) => (prev ? { ...prev, curX: cx, curY: cy } : null));
-    };
-    btn.onlostpointercapture = () => {
-      btn.onpointermove = null;
-      btn.onlostpointercapture = null;
-      setLinkDrag(null);
-      const hits = document.elementsFromPoint(lastClientX, lastClientY);
-      const targetBar = hits.find((el) => el instanceof HTMLElement && el.dataset.bar) as HTMLElement | undefined;
-      const targetId = targetBar?.dataset.bar;
-      if (targetId && targetId !== rowId) {
-        const blockingId = port === "right" ? rowId : targetId;
-        const blockedById = port === "right" ? targetId : rowId;
-        update((d) => linkDependency(d, blockingId, blockedById));
+    stopDrag.current?.();
+    stopDrag.current = followPointer(
+      btn,
+      e,
+      (spot) => {
+        const [curX, curY] = toLocal(spot.x, spot.y);
+        setLinkDrag((prev) => (prev ? { ...prev, curX, curY } : null));
+      },
+      (spot) => {
+        setLinkDrag(null);
+        if (!spot) return;
+        const hits = document.elementsFromPoint(spot.x, spot.y);
+        const targetBar = hits.find((el) => el instanceof HTMLElement && el.dataset.bar) as HTMLElement | undefined;
+        const targetId = targetBar?.dataset.bar;
+        if (targetId && targetId !== rowId) {
+          const blockingId = port === "right" ? rowId : targetId;
+          const blockedById = port === "right" ? targetId : rowId;
+          update((d) => linkDependency(d, blockingId, blockedById));
+        }
       }
-    };
-    btn.onpointercancel = () => {
-      btn.onpointermove = null;
-      btn.onlostpointercapture = null;
-      setLinkDrag(null);
-    };
+    );
   }
 
   const barGeometry = new Map<string, { left: number; right: number; width: number; y: number }>();

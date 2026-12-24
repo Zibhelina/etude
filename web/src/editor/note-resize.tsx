@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { followPointer, type PointerSpot } from "./database/pointer-drag.ts";
 
 export const RESIZE_ATTRS = {
   width: { default: null, parseHTML: (el: HTMLElement) => Number(el.dataset.width) || null, renderHTML: (a: any) => (a.width ? { "data-width": String(a.width) } : {}) },
@@ -39,39 +40,32 @@ export function useResizable(attrs: { width?: number | null; height?: number | n
     const y0 = e.clientY;
     const w0 = r.width / z;
     const h0 = frameH / z;
-    let next: { width?: number | null; height?: number | null } = {};
-    document.body.classList.add(edge === "bottom" ? "note-resizing-y" : "note-resizing-x");
-    const move = (ev: PointerEvent) => {
-      if (edge === "bottom") {
-        next = { height: Math.round(Math.max(MIN_H, Math.min(2000, h0 + (ev.clientY - y0) / z))) };
-      } else {
-        // Centred, so each side moves by the drag and the width changes by twice that.
-        const d = ((edge === "right" ? ev.clientX - x0 : x0 - ev.clientX) / z) * 2;
-        const w = Math.round(Math.max(MIN_W, Math.min(column, w0 + d)));
-        next = { width: w >= column - 4 ? null : w };
-      }
-      setLive(next);
+    const cursor = edge === "bottom" ? "note-resizing-y" : "note-resizing-x";
+    document.body.classList.add(cursor);
+    const sizeAt = (spot: PointerSpot): { width?: number | null; height?: number | null } => {
+      if (edge === "bottom") return { height: Math.round(Math.max(MIN_H, Math.min(2000, h0 + (spot.y - y0) / z))) };
+      // Centred, so each side moves by the drag and the width changes by twice that.
+      const d = ((edge === "right" ? spot.x - x0 : x0 - spot.x) / z) * 2;
+      const w = Math.round(Math.max(MIN_W, Math.min(column, w0 + d)));
+      return { width: w >= column - 4 ? null : w };
     };
-    const detach = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      document.body.classList.remove("note-resizing-x", "note-resizing-y");
-      if (cleanupRef.current === detach) cleanupRef.current = null;
+    let moved = false;
+    const finish = () => {
+      document.body.classList.remove(cursor);
+      cleanupRef.current = null;
     };
-    const up = () => {
-      detach();
-      if (Object.keys(next).length) update(next);
+    const stop = followPointer(window, e, (spot) => {
+      moved = true;
+      setLive(sizeAt(spot));
+    }, (spot) => {
+      finish();
+      if (spot && (moved || spot.x !== x0 || spot.y !== y0)) update(sizeAt(spot));
       setLive(null);
+    });
+    cleanupRef.current = () => {
+      stop();
+      finish();
     };
-    const cancel = () => {
-      detach();
-      setLive(null);
-    };
-    cleanupRef.current = detach;
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
   };
 
   const handles = (

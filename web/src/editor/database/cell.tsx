@@ -1,5 +1,5 @@
 import { currentLocale, intlLocale } from "@/lib/i18n";
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -44,6 +44,7 @@ import {
   colors,
   dayKey,
   dt,
+  findOption,
   isAmbiguousScalar,
   isImage,
   MenuSelect,
@@ -102,12 +103,19 @@ const REMIND_KEYS: Record<DatabaseDateRemind, string> = {
   "1w": "remind1w",
 };
 
+let zone = { name: "UTC", until: 0 };
+/** Asking Intl is slow enough to notice across a table, so the answer is kept for a minute in case the device moves. */
 function localTimeZone(): string {
+  const now = Date.now();
+  if (now < zone.until && zone.until - now <= 60_000) return zone.name;
+  let name = "UTC";
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    name = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   } catch {
-    return "UTC";
+    // Keep the fallback.
   }
+  zone = { name, until: now + 60_000 };
+  return name;
 }
 
 function activeLocale(): string {
@@ -258,7 +266,7 @@ function VerificationBadge({ raw, resolved, db }: { raw: unknown; resolved: unkn
 }
 
 function ButtonCell({ row, p, onTrigger }: { row: DatabaseRow; p: DatabaseProperty; onTrigger?: () => void }) {
-  const { db, readonly, runButton } = useDb();
+  const { db, readonly, runButton } = useDb("cells");
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -394,7 +402,7 @@ function relationMeta(targetDb: DatabaseDoc, targetRow: DatabaseRow, propIds: re
     if (raw == null || raw === "" || (Array.isArray(raw) && !raw.length)) continue;
     if (prop.options) {
       const names = (Array.isArray(raw) ? raw : [raw])
-        .map((id) => prop.options?.find((o) => o.id === id)?.name)
+        .map((id) => findOption(prop, id)?.name)
         .filter(Boolean);
       if (names.length) parts.push(names.join(", "));
     } else if (prop.type === "date") {
@@ -438,7 +446,7 @@ export function Value({
   showLabel = false,
   onTrigger,
 }: CellProps & { passive?: boolean; compact?: boolean; showLabel?: boolean; onTrigger?: () => void }) {
-  const { db, note, target, result, open } = useDb();
+  const { db, note, target, result, open } = useDb("cells");
   const raw = row.props[p.id];
   const v = isComputed(p.type) ? result?.values?.[row.id]?.[p.id] : raw;
   const keyPrefix = showLabel && isAmbiguousScalar(p) ? <span className="db-badge-key">{p.name}</span> : null;
@@ -460,7 +468,7 @@ export function Value({
     );
   }
   if (p.type === "status" && p.statusShowAs === "checkbox") {
-    const opt = p.options?.find((o) => o.id === raw);
+    const opt = findOption(p, raw);
     const group = opt?.group ?? "todo";
     return (
       <span
@@ -496,7 +504,7 @@ export function Value({
     return (
       <>
         {(Array.isArray(raw) ? raw : [raw]).map((id) => {
-          const o = p.options?.find((item) => item.id === id);
+          const o = findOption(p, id);
           return o && <Pill key={o.id} option={o} />;
         })}
       </>
@@ -556,7 +564,7 @@ export function Value({
   if (p.type === "date") {
     const date = dateValue(v);
     const done = db.properties.some(
-      (prop) => prop.type === "status" && prop.options?.some((o) => o.group === "complete" && o.id === row.props[prop.id]),
+      (prop) => prop.type === "status" && findOption(prop, row.props[prop.id])?.group === "complete",
     );
     return date ? <DateText date={date} done={done} p={p} /> : null;
   }
@@ -669,7 +677,41 @@ type FieldProps = {
   useVerifyAction?: boolean;
 };
 
-function Choices({ p, value, change, close, row }: FieldProps) {
+/** Every row that already contains `rowId` as a sub-item, at any depth, plus the row itself. */
+export function subitemAncestors(db: DatabaseDoc, rowId: string): Set<string> {
+  const blocked = new Set([rowId]);
+  const cfg = db.subitems;
+  if (!cfg) return blocked;
+  const byId = new Map<string, DatabaseRow>();
+  const listedBy = new Map<string, string[]>();
+  for (const row of db.rows) {
+    byId.set(row.id, row);
+    if (row.archived) continue;
+    for (const child of strings(row.props[cfg.childPropertyId])) {
+      const parents = listedBy.get(child);
+      if (parents) parents.push(row.id);
+      else listedBy.set(child, [row.id]);
+    }
+  }
+  const above = (id: string) => strings(byId.get(id)?.props[cfg.parentPropertyId]);
+  for (const id of blocked) for (const parent of above(id)) blocked.add(parent);
+  for (const id of blocked) for (const parent of listedBy.get(id) ?? []) blocked.add(parent);
+  return blocked;
+}
+
+/** The value a row holds now, for work that finishes after the row may have changed. */
+function useCurrentIds(props: Pick<FieldProps, "p" | "row" | "useVerifyAction">, shown: string[]) {
+  const cells = useDb("cells");
+  const latest = useRef(shown);
+  latest.current = shown;
+  const { p, row, useVerifyAction: saved } = props;
+  return () => {
+    const now = saved && row ? cells.db.rows.find((r) => r.id === row.id) : undefined;
+    return now ? strings(now.props[p.id]) : latest.current;
+  };
+}
+
+function Choices({ p, value, change, close, row, useVerifyAction }: FieldProps) {
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
   const { db, update, mutate, create, property, target, readonly, actor } = useDb();
@@ -677,47 +719,20 @@ function Choices({ p, value, change, close, row }: FieldProps) {
   const singleRelation = isRelation && p.limit === 1;
   const multi = p.type === "multi_select" || isRelation;
   const selectedIds = multi ? strings(value) : value != null ? [String(value)] : [];
+  const selectedSet = new Set(selectedIds);
+  const currentIds = useCurrentIds({ p, row, useVerifyAction }, selectedIds);
 
   const subCfg =
     isRelation && db.subitems?.enabled && row && db.rows.some((r) => r.id === row.id) ? db.subitems : undefined;
   const isSubParentProp = !!subCfg && p.id === subCfg.parentPropertyId;
   const isSubChildProp = !!subCfg && p.id === subCfg.childPropertyId;
 
-  const excludedSubIds = (() => {
-    if (!subCfg || !row || (!isSubParentProp && !isSubChildProp)) return null;
-    const blocked = new Set<string>([row.id]);
-    if (isSubParentProp) {
-      for (const descId of subitemDescendants(db, [row.id])) blocked.add(descId);
-    } else if (isSubChildProp) {
-      const byId = new Map(db.rows.map((r) => [r.id, r]));
-      const visited = new Set<string>([row.id]);
-      const queue = [...strings(row.props[subCfg.parentPropertyId])];
-      while (queue.length) {
-        const curId = queue.pop()!;
-        if (visited.has(curId)) continue;
-        visited.add(curId);
-        blocked.add(curId);
-        const curRow = byId.get(curId);
-        if (curRow) {
-          for (const pid of strings(curRow.props[subCfg.parentPropertyId])) {
-            if (!visited.has(pid)) queue.push(pid);
-          }
-        }
-      }
-      let added = true;
-      while (added) {
-        added = false;
-        for (const candidate of db.rows) {
-          if (candidate.archived || blocked.has(candidate.id)) continue;
-          if (strings(candidate.props[subCfg.childPropertyId]).some((cid) => blocked.has(cid))) {
-            blocked.add(candidate.id);
-            added = true;
-          }
-        }
-      }
-    }
-    return blocked;
-  })();
+  const rowId = row?.id;
+  const excludedSubIds = useMemo(() => {
+    if (!rowId) return null;
+    if (isSubParentProp) return new Set([rowId, ...subitemDescendants(db, [rowId])]);
+    return isSubChildProp ? subitemAncestors(db, rowId) : null;
+  }, [db, rowId, isSubParentProp, isSubChildProp]);
 
   const choose = (id: string) => {
     if (subCfg && row && isSubParentProp) {
@@ -767,22 +782,24 @@ function Choices({ p, value, change, close, row }: FieldProps) {
   };
 
   const related = isRelation ? target(p) : undefined;
-  const options: DatabaseOption[] = related
+  const options: DatabaseOption[] = useMemo(() => related
     ? related.rows
         .filter((r) => !r.archived)
         .map((r) => ({ id: r.id, name: rowTitle(related, r) || dt("untitled"), color: "grey" }))
-    : p.options ?? [];
+    : p.options ?? [], [related, p.options]);
   const trimmed = q.trim();
   const shown = options.filter((o) => o.name.toLowerCase().includes(trimmed.toLowerCase()));
-  const selectedOptions = isRelation ? options.filter((o) => selectedIds.includes(o.id)) : [];
+  const selectedOptions = isRelation ? options.filter((o) => selectedSet.has(o.id)) : [];
   const availableOptions = isRelation
-    ? shown.filter((o) => !selectedIds.includes(o.id) && !excludedSubIds?.has(o.id))
+    ? shown.filter((o) => !selectedSet.has(o.id) && !excludedSubIds?.has(o.id))
     : shown;
 
   const createOption = () => {
     if (!trimmed || !p.options) return;
     const o = { id: databaseId(), name: trimmed, color: colors[(options.length + 1) % colors.length], group: "todo" as const };
-    if (update((doc) => editProperty(doc, p.id, { options: [...options, o] }))) {
+    const add = (doc: DatabaseDoc) =>
+      editProperty(doc, p.id, { options: [...(doc.properties.find((x) => x.id === p.id)?.options ?? []), o] });
+    if (update(add)) {
       choose(o.id);
       setQ("");
     }
@@ -805,7 +822,7 @@ function Choices({ p, value, change, close, row }: FieldProps) {
           } else if (subCfg && row && isSubChildProp) {
             mutate((d) => setRowParent(d, createdId, row.id));
           } else {
-            change(singleRelation ? [createdId] : [...selectedIds, createdId]);
+            change(singleRelation ? [createdId] : [...currentIds(), createdId]);
           }
           setQ("");
           if (singleRelation) close();
@@ -818,7 +835,7 @@ function Choices({ p, value, change, close, row }: FieldProps) {
           ...(actor ? { actor } : {}),
         });
         window.dispatchEvent(new CustomEvent(DATABASE_CHANGED, { detail: { note: updatedNote } }));
-        change(singleRelation ? [newId] : [...selectedIds, newId]);
+        change(singleRelation ? [newId] : [...currentIds(), newId]);
         setQ("");
         if (singleRelation) close();
       }
@@ -882,7 +899,7 @@ function Choices({ p, value, change, close, row }: FieldProps) {
             ) : (
               <Pill option={o} />
             )}
-            {selectedIds.includes(o.id) && <Check className="ml-auto" size={16} />}
+            {selectedSet.has(o.id) && <Check className="ml-auto" size={16} />}
           </button>
         ))}
       </div>
@@ -920,6 +937,7 @@ function PersonField({ p, value, change, close }: FieldProps) {
   const { db, actor, addPersonOption, property } = useDb();
   const [q, setQ] = useState("");
   const selectedIds = strings(value);
+  const selectedSet = new Set(selectedIds);
   const single = p.limit === 1;
 
   const choose = (id: string) => {
@@ -1018,7 +1036,7 @@ function PersonField({ p, value, change, close }: FieldProps) {
                 {info.email && <small>{info.email}</small>}
               </span>
               {entry.isMe && <span className="db-person-me">{dt("me")}</span>}
-              {selectedIds.includes(entry.id) && <Check className="ml-auto" size={16} />}
+              {selectedSet.has(entry.id) && <Check className="ml-auto" size={16} />}
             </button>
           );
         })}
@@ -1257,8 +1275,10 @@ export function FilePicker({
   cover = false,
   id,
   name,
+  current,
 }: {
   files: string[];
+  current?: () => string[];
   change: (paths: string[]) => void;
   cover?: boolean;
   id?: string;
@@ -1267,6 +1287,8 @@ export function FilePicker({
   const { db } = useDb();
   const fallbackId = useId();
   const [busy, setBusy] = useState(false);
+  const latest = useRef(files);
+  latest.current = files;
   const available = [
     ...new Set(
       db.rows.flatMap((r) => [
@@ -1292,10 +1314,12 @@ export function FilePicker({
             e.target.value = "";
             setBusy(true);
             try {
-              const stored = await Promise.all(chosen.map((file) => api.uploadMedia(file)));
-              change([...new Set([...files, ...stored.map((m) => m.file)])]);
-            } catch (err) {
-              message(err);
+              const results = await Promise.allSettled(chosen.map((file) => api.uploadMedia(file)));
+              const stored = results.flatMap((r) => (r.status === "fulfilled" ? [r.value.file] : []));
+              // The list may have changed while the files uploaded.
+              if (stored.length) change([...new Set([...(current?.() ?? latest.current), ...stored])]);
+              const failed = results.find((r) => r.status === "rejected");
+              if (failed) message(failed.reason);
             } finally {
               setBusy(false);
             }
@@ -1325,13 +1349,18 @@ export function FilePicker({
   );
 }
 
+function FilesField({ value, change, ...props }: FieldProps) {
+  const files = strings(value);
+  return <FilePicker files={files} change={change} current={useCurrentIds(props, files)} />;
+}
+
 export function Field(props: FieldProps) {
   const { p, value, change, close } = props;
   if (p.options || p.type === "relation") return <Choices {...props} />;
   if (p.type === "person") return <PersonField {...props} />;
   if (p.type === "verification") return <VerificationField {...props} />;
   if (p.type === "date") return <DateField {...props} />;
-  if (p.type === "files") return <FilePicker files={strings(value)} change={change} />;
+  if (p.type === "files") return <FilesField {...props} />;
   if (p.type === "checkbox") {
     return (
       <>
@@ -1354,6 +1383,16 @@ export function Field(props: FieldProps) {
   return <TextInput {...props} />;
 }
 
+/** Reads a typed number, held to the property's limits. Undefined means the text is not a number. */
+export function parseNumber(p: DatabaseProperty, text: string): number | null | undefined {
+  if (!text.trim()) return null;
+  let n = Number(text);
+  if (!Number.isFinite(n)) return undefined;
+  if (p.numberMin !== undefined && n < p.numberMin) n = p.numberMin;
+  if (p.numberMax !== undefined && n > p.numberMax) n = p.numberMax;
+  return n;
+}
+
 export function TextInput({ p, value, change, close, tab }: FieldProps & { tab?: (back: boolean) => void }) {
   const [text, setText] = useState(String(value ?? ""));
   const finished = useRef(false);
@@ -1362,16 +1401,8 @@ export function TextInput({ p, value, change, close, tab }: FieldProps & { tab?:
     finished.current = true;
     if (accept && text !== String(value ?? "")) {
       if (p.type === "number") {
-        if (!text.trim()) {
-          change(null);
-        } else {
-          let n = Number(text);
-          if (Number.isFinite(n)) {
-            if (p.numberMin !== undefined && n < p.numberMin) n = p.numberMin;
-            if (p.numberMax !== undefined && n > p.numberMax) n = p.numberMax;
-            change(n);
-          }
-        }
+        const n = parseNumber(p, text);
+        if (n !== undefined) change(n);
       } else {
         change(text);
       }
@@ -1410,7 +1441,7 @@ export function Cell({
   editing,
   onEditing,
 }: CellProps & { change?: (v: CellValue) => void; empty?: boolean; editing?: boolean; onEditing?: (on: boolean) => void }) {
-  const { readonly, setCell } = useDb();
+  const { readonly, setCell } = useDb("cells");
   const [local, setLocal] = useState(false);
   const active = editing ?? local;
   const toggle = onEditing ?? setLocal;
@@ -1440,7 +1471,7 @@ export function Cell({
   }
 
   if (p.type === "status" && p.statusShowAs === "checkbox") {
-    const opt = p.options?.find((o) => o.id === value);
+    const opt = findOption(p, value);
     const group = opt?.group ?? "todo";
     const completeOpt = p.options?.find((o) => o.group === "complete");
     const defaultNonComplete = p.defaultOptionId && p.options?.find((o) => o.id === p.defaultOptionId && o.group !== "complete");

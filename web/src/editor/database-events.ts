@@ -7,6 +7,7 @@ import { navigate } from "@/lib/router";
 import { draftRecoveryActions, guardLocalSave, missingEditorTarget } from "@/lib/local-save";
 import { api, ApiError, type Note } from "@/lib/api";
 import type { DatabaseDoc } from "../../../src/core/database.ts";
+import { mergeDatabase, sameValue, shareDatabase } from "./database/merge.ts";
 import { toast } from "sonner";
 
 type Entry = { note: Note; saving?: boolean; error?: string; missing?: boolean; recovering?: boolean; revision: number };
@@ -21,6 +22,11 @@ type Draft = {
   unguard?: () => void;
   notice?: string | number;
   refreshGen?: number;
+  /** Server-side writes to this database still running. Local edits wait for them, then merge onto their result. */
+  serverWrites: Set<Promise<void>>;
+  /** A server-side write that finished while a save was in flight. */
+  incoming?: Note;
+  lastEdit?: { field: string; at: number };
 };
 const drafts = new Map<string, Draft>();
 export const DATABASE_CHANGED = "etude:database-changed";
@@ -53,6 +59,65 @@ function receive(d: Draft, note: Note, force = false) {
   d.saved = note;
   publish(d, { note, revision: d.current.revision + 1 });
 }
+
+/** Takes in a server-side write and keeps every local edit the server has not seen. */
+function absorb(d: Draft, note: Note) {
+  if (note.archived || !note.database || d.current.missing) return;
+  if (d.writing) {
+    if (!d.incoming || note.updated > d.incoming.updated) d.incoming = note;
+    return;
+  }
+  rebase(d, note);
+}
+
+function rebase(d: Draft, note: Note): boolean {
+  const { current, saved } = d;
+  if (note.updated <= saved.updated) return false;
+  if (!current.saving && !current.error) {
+    receive(d, note, true);
+    return true;
+  }
+  const mine = current.note;
+  const database = mergeDatabase(saved.database!, mine.database!, note.database!);
+  const renamed = saved.local?.pageTitle !== mine.local?.pageTitle;
+  d.saved = note;
+  d.future.length = 0;
+  d.past.splice(0, d.past.length, ...(database === note.database ? [] : [note.database!]));
+  publish(d, {
+    note: {
+      ...note,
+      ...metadata(saved, mine),
+      database,
+      ...(renamed && note.local && { local: { ...note.local, pageTitle: mine.local?.pageTitle } }),
+    },
+    saving: true,
+    revision: current.revision + 1,
+  });
+  return true;
+}
+
+function takeIncoming(d: Draft): boolean {
+  const note = d.incoming;
+  d.incoming = undefined;
+  return !!note && rebase(d, note);
+}
+
+async function serverWrite<T>(d: Draft, run: () => Promise<T>, noteOf: (result: T) => Note): Promise<T> {
+  let finish!: () => void;
+  const running = new Promise<void>((resolve) => { finish = resolve; });
+  d.serverWrites.add(running);
+  try {
+    const result = await run();
+    absorb(d, noteOf(result));
+    return result;
+  } finally {
+    d.serverWrites.delete(running);
+    finish();
+    if (d.current.saving && !d.writing) void flush(d);
+    release(d);
+  }
+}
+
 function dismissRecovery(d: Draft) {
   if (d.notice !== undefined) toast.dismiss(d.notice);
   d.notice = undefined;
@@ -60,7 +125,7 @@ function dismissRecovery(d: Draft) {
 
 function release(d: Draft) {
   if (d.listeners.size || drafts.get(d.saved.id) !== d) return;
-  if (!d.current.saving && !d.current.error && !d.writing) drafts.delete(d.saved.id);
+  if (!d.current.saving && !d.current.error && !d.writing && !d.serverWrites.size) drafts.delete(d.saved.id);
   // A deleted note cannot mount its editor again to show the recovery controls.
   if (d.current.missing && d.current.error && !d.current.recovering && d.notice === undefined) {
     const buttons = recoveryActions(d, d.current).map(({ label, onClick }) =>
@@ -141,11 +206,45 @@ function isSingleNewTextRow(before: DatabaseDoc, after: DatabaseDoc): boolean {
   return true;
 }
 
+const VIEW_TEXT = new Set(["title", "description", "label", "caption", "buttonText", "confirmationTitle", "confirmationBody"]);
+
+/** The view field someone is typing in, when that text is the only difference between two documents. */
+export function viewTextField(before: DatabaseDoc, after: DatabaseDoc): string | undefined {
+  if (before.views === after.views || before.views.length !== after.views.length) return;
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof DatabaseDoc>) {
+    if (key !== "views" && before[key] !== after[key]) return;
+  }
+  const types = new Map(after.properties.map((p) => [p.id, p.type]));
+  const fields: string[] = [];
+  const isText = (value: unknown) => value === undefined || value === null || typeof value === "string";
+  const walk = (a: unknown, b: unknown, path: string, key: string, owner: unknown): boolean => {
+    if (sameValue(a, b)) return true;
+    if (a && b && typeof a === "object" && typeof b === "object") {
+      if (Array.isArray(a) !== Array.isArray(b) || (Array.isArray(a) && a.length !== (b as unknown[]).length)) return false;
+      const x = a as Record<string, unknown>;
+      const y = b as Record<string, unknown>;
+      return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => walk(x[k], y[k], path + "/" + k, k, y));
+    }
+    const type = types.get((owner as { propertyId?: string }).propertyId ?? "");
+    const typed = VIEW_TEXT.has(key) || (key === "value" && !!type && DEBOUNCED_PROP_TYPES.has(type));
+    if (!typed || !isText(a) || !isText(b)) return false;
+    fields.push(path);
+    return true;
+  };
+  for (let i = 0; i < before.views.length; i++) {
+    const a = before.views[i];
+    const b = after.views[i];
+    if (a === b) continue;
+    if (a.id !== b.id || !walk(a, b, a.id, "", b)) return;
+  }
+  return fields.length === 1 ? fields[0] : undefined;
+}
+
 function isTextOnlyDatabaseEdit(before: DatabaseDoc | undefined, after: DatabaseDoc): boolean {
   if (!before) return false;
+  if (before.views !== after.views) return viewTextField(before, after) !== undefined;
   if (
     before.properties !== after.properties ||
-    before.views !== after.views ||
     before.templates !== after.templates ||
     before.activeViewId !== after.activeViewId ||
     before.locked !== after.locked
@@ -232,12 +331,16 @@ async function refreshMirroredDrafts(ids: Iterable<string>) {
     if (!target || target.current.saving || target.current.error || target.writing) continue;
     const gen = (target.refreshGen ?? 0) + 1;
     target.refreshGen = gen;
+    const { revision } = target.current;
+    const savedAt = target.saved.updated;
     tasks.push((async () => {
       try {
         const fresh = await api.note(targetId);
         if (
           drafts.get(targetId) !== target ||
           target.refreshGen !== gen ||
+          target.current.revision !== revision ||
+          target.saved.updated !== savedAt ||
           target.current.saving ||
           target.current.error ||
           target.writing
@@ -245,7 +348,7 @@ async function refreshMirroredDrafts(ids: Iterable<string>) {
         if (fresh.archived || !fresh.database) return;
         if (
           fresh.updated === target.saved.updated &&
-          JSON.stringify(fresh.database) === JSON.stringify(target.saved.database)
+          sameValue(fresh.database, target.saved.database)
         ) return;
         receive(target, fresh, true);
       } catch {
@@ -264,9 +367,11 @@ function metadata(before: Note, after: Note) {
   };
 }
 
-async function flush(d: Draft, leaving = false) {
+async function flush(d: Draft, leaving = false): Promise<boolean> {
   window.clearTimeout(d.timer);
   if (d.writing) return d.writing;
+  // A save sent now would carry a base the running server write is about to replace.
+  if (d.serverWrites.size && !leaving) return Promise.all(d.serverWrites).then(() => flush(d));
   if (d.current.missing) return !d.current.error;
   if (d.current.error) publish(d, { note: d.current.note, revision: d.current.revision, saving: true });
   if (!d.current.saving) return true;
@@ -277,7 +382,7 @@ async function flush(d: Draft, leaving = false) {
         const { note, revision } = d.current;
         const old = d.saved;
         const body = old.database !== note.database;
-        const fresh = await write(
+        const reply = await write(
           note.id,
           {
             base: old.updated,
@@ -286,8 +391,14 @@ async function flush(d: Draft, leaving = false) {
             ...(old.local?.pageTitle !== note.local?.pageTitle ? { pageTitle: note.local?.pageTitle ?? null } : {}),
           },
           leaving
-        );
-        if (fresh.archived || !fresh.database) throw new ApiError(t("notes.database.unavailable"), 404);
+        ).catch(async (error: unknown) => {
+          if ((error as { status?: number })?.status !== 409) throw error;
+          await Promise.all(d.serverWrites);
+          if (!takeIncoming(d)) throw error;
+        });
+        if (!reply) continue;
+        if (reply.archived || !reply.database) throw new ApiError(t("notes.database.unavailable"), 404);
+        const fresh: Note = { ...reply, database: shareDatabase(note.database, reply.database) };
         const mirroredTargets = body
           ? [
               ...pairedRelationTargets(old.database, note.id),
@@ -297,7 +408,7 @@ async function flush(d: Draft, leaving = false) {
         const pending = d.current.note;
         const dirty = pending.database !== note.database;
         // A metadata write can succeed against a different body. Its revision cannot authorize our queued rows.
-        const external = !body && JSON.stringify(old.database) !== JSON.stringify(fresh.database);
+        const external = !body && fresh.database !== old.database;
         d.saved = external && dirty ? { ...fresh, database: old.database, updated: old.updated } : fresh;
         if (external && !dirty) d.past.length = d.future.length = 0;
         if (revision === d.current.revision) {
@@ -310,6 +421,7 @@ async function flush(d: Draft, leaving = false) {
             ...(pending.local !== note.local && { local: pending.local }),
           } });
         }
+        takeIncoming(d);
         if (mirroredTargets.length) {
           notifyMirroredInvalidation(mirroredTargets);
           for (const targetId of mirroredTargets) pendingRefreshes.add(targetId);
@@ -318,10 +430,12 @@ async function flush(d: Draft, leaving = false) {
           const targets = [...pendingRefreshes];
           pendingRefreshes.clear();
           await refreshMirroredDrafts(targets);
+          takeIncoming(d);
         }
       }
       return true;
     } catch (error) {
+      takeIncoming(d);
       const message = (error instanceof Error ? error.message : String(error)) || t("notes.view.saveError", { error: String(error) });
       let missing = missingEditorTarget(error);
       if ((error as { status?: number })?.status === 409) {
@@ -370,7 +484,7 @@ export function useDatabaseDraft(initial: Note, active = true) {
   const id = initial.id;
   let draft = drafts.get(id);
   if (!draft) {
-    draft = { past: [], future: [], current: { note: initial, revision: 0 }, saved: initial, listeners: new Set() };
+    draft = { past: [], future: [], serverWrites: new Set(), current: { note: initial, revision: 0 }, saved: initial, listeners: new Set() };
     drafts.set(id, draft);
   }
   const d = draft;
@@ -459,7 +573,19 @@ export function useDatabaseDraft(initial: Note, active = true) {
     change,
     latest: () => d.current.note,
     flush: () => flush(d),
-    receiveNote: (note: Note) => receive(d, note, true),
+    /** Adds one undo step, or extends the last one while someone keeps typing in the same view field. */
+    record: (before: DatabaseDoc, next: DatabaseDoc) => {
+      const field = viewTextField(before, next);
+      const at = Date.now();
+      const typing = !!field && d.past.length > 0 && !d.future.length && d.lastEdit?.field === field && at - d.lastEdit.at < 1000;
+      d.lastEdit = field ? { field, at } : undefined;
+      if (!typing) {
+        d.past.push(before);
+        if (d.past.length > 60) d.past.shift();
+      }
+      d.future.length = 0;
+    },
+    serverWrite: <T,>(run: () => Promise<T>, noteOf: (result: T) => Note) => serverWrite(d, run, noteOf),
     reload: async () => {
       // A retry also replaces the entry, even when it keeps the same edit revision.
       if (snapshot !== d.current || d.writing || snapshot.saving || snapshot.missing) return;

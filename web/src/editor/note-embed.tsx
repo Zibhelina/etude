@@ -3,7 +3,7 @@
 // text). The HTML runs in a sandboxed frame with an opaque origin: it can't read the app, its data or its API.
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronRight, Code2, Download, FileText, Film, Maximize2, Menu, Minimize2, Minus, Play, Plus, RotateCw } from "lucide-react";
@@ -873,6 +873,40 @@ function rememberPdfMeta(key: string, base: number, ratio: number) {
   }
 }
 
+// Turning a page only changes the page number, so the sheets themselves don't draw again.
+const PdfSheet = memo(PdfPage);
+
+/** The page a third of the way down the reader. Pages are in one column, so their edges are in order. */
+export function pdfPageAt(el: HTMLElement): number | null {
+  const sheets = el.getElementsByClassName("note-pdf-page") as HTMLCollectionOf<HTMLElement>;
+  const line = el.scrollTop + el.clientHeight / 3;
+  let lo = 0;
+  let hi = sheets.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sheets[mid].offsetTop + sheets[mid].offsetHeight > line) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo < sheets.length ? Number(sheets[lo].dataset.page) : null;
+}
+
+/** Finds the page being read at most once a frame while scrolling. */
+function usePageOnScroll(setAt: (n: number) => void) {
+  const frame = useRef(0);
+  useEffect(() => () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+  }, []);
+  return useCallback((el: HTMLElement) => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const page = pdfPageAt(el);
+      if (page !== null) setAt(page);
+    });
+  }, [setAt]);
+}
+
 function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
   const { t, fmtPercent } = useI18n();
   const editable = editor.isEditable;
@@ -885,6 +919,7 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
   const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [at, setAt] = useState(1);
+  const onPageScroll = usePageOnScroll(setAt);
   const { visualWidth: width, rasterWidth } = useSettledPdfWidth(scroller, 680, pdf);
   useEffect(() => {
     if (!url) return;
@@ -964,14 +999,9 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
           className="note-pdf"
           contentEditable={false}
           style={{ height: rs.height ?? (effMeta ? Math.min(Math.round(scale * effMeta.base * effMeta.ratio) + 26, Math.round(window.innerHeight * 0.8)) : 240) }}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            const kids = el.querySelectorAll<HTMLElement>("[data-page]");
-            const mid = el.scrollTop + el.clientHeight / 3;
-            for (const k of kids) if (k.offsetTop + k.offsetHeight > mid) return setAt(Number(k.dataset.page));
-          }}
+          onScroll={(e) => onPageScroll(e.currentTarget)}
         >
-          {pdf ? pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} rasterScale={rasterScale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />) : <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.pdf.opening")}</div>}
+          {pdf ? pages.map((n) => <PdfSheet key={n} doc={pdf.doc} n={n} scale={scale} rasterScale={rasterScale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />) : <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.pdf.opening")}</div>}
         </div>
       )}
       {editable && src && rs.handles}
@@ -1078,6 +1108,7 @@ export function PdfDocument({ url, name, className, controls, stateKey }: { url:
   const restoringPdf = useRef(false);
   const restoredKeyRef = useRef<string | null>(null);
   useEffect(() => localStorage.setItem(PANEL_KEY, panel ? "1" : "0"), [panel]);
+  const onPageScroll = usePageOnScroll(setAt);
   const { visualWidth: width, rasterWidth } = useSettledPdfWidth(scroller, 900);
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -1272,25 +1303,17 @@ export function PdfDocument({ url, name, className, controls, stateKey }: { url:
         aria-label={name}
         onScroll={(e) => {
           const el = e.currentTarget;
-          const kids = el.querySelectorAll<HTMLElement>("[data-page]");
-          const mid = el.scrollTop + el.clientHeight / 3;
-          let nextAt = at;
-          for (const k of kids) {
-            if (k.offsetTop + k.offsetHeight > mid) {
-              nextAt = Number(k.dataset.page);
-              setAt(nextAt);
-              break;
-            }
-          }
+          onPageScroll(el);
+          // The place is kept right away: closing the tab wouldn't wait for the next frame.
           if (stateKey && !restoringPdf.current && pdf) {
-            tabScroll.savePdf(pane, stateKey, { top: el.scrollTop, left: el.scrollLeft, zoom, at: nextAt });
+            tabScroll.savePdf(pane, stateKey, { top: el.scrollTop, left: el.scrollLeft, zoom, at });
           }
         }}
       >
         {err ? (
           <div className="px-6 py-5 text-[14px] text-[var(--danger)]">{t("notes.editor.pdf.openError", { error: err })}</div>
         ) : pdf ? (
-          pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} rasterScale={rasterScale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />)
+          pages.map((n) => <PdfSheet key={n} doc={pdf.doc} n={n} scale={scale} rasterScale={rasterScale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />)
         ) : (
           <div className="px-6 py-5 text-[14px] text-muted-foreground">{t("notes.editor.pdf.opening")}</div>
         )}

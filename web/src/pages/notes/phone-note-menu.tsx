@@ -10,7 +10,7 @@ import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { buildCrumbs, display, isFolder } from "./helpers";
-import { CoverPicker, PAGE_FONTS, PAGE_SIZES } from "./views";
+import { CoverPicker, PAGE_FONTS, PAGE_SIZES } from "./page-look";
 
 export interface PhoneMenuActions {
   list: NoteSummary[];

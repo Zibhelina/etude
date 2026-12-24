@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -6,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type RefObject,
 } from "react";
 import {
   Archive,
@@ -25,6 +27,7 @@ import {
   type CellValue,
   type DatabaseProperty,
   type DatabaseRow,
+  type DatabaseView,
 } from "../../../../src/core/database.ts";
 import {
   databaseDocText,
@@ -46,7 +49,9 @@ import {
   tone,
   useDb,
   type Group,
+  type Result,
 } from "./shared";
+import { rowInputs, sameInputs, type RowInputs } from "./row-inputs";
 
 interface ExcerptLine {
   kind: "heading" | "item" | "quote" | "code" | "paragraph";
@@ -57,13 +62,15 @@ function inlineText(node: DocNode): string {
   return databaseDocText({ type: "doc", content: [node] }).replace(/\s+/g, " ").trim();
 }
 
-function extractExcerptBlocks(doc: DocNode): ExcerptLine[] {
+const EXCERPT_CAP = 40;
+
+export function extractExcerptBlocks(doc: DocNode): ExcerptLine[] {
   const lines: ExcerptLine[] = [];
   const walk = (nodes: DocNode[] | undefined, orderedStart?: number) => {
     if (!nodes) return;
     let orderIdx = orderedStart ?? 1;
     for (const node of nodes) {
-      if (lines.length >= 40) return;
+      if (lines.length >= EXCERPT_CAP) return;
       switch (node.type) {
         case "heading": {
           const text = inlineText(node);
@@ -77,6 +84,7 @@ function extractExcerptBlocks(doc: DocNode): ExcerptLine[] {
         }
         case "bulletList": {
           for (const item of node.content ?? []) {
+            if (lines.length >= EXCERPT_CAP) return;
             const text = inlineText(item);
             if (text) lines.push({ kind: "item", text: `• ${text}` });
           }
@@ -85,6 +93,7 @@ function extractExcerptBlocks(doc: DocNode): ExcerptLine[] {
         case "orderedList": {
           let n = typeof node.attrs?.start === "number" ? node.attrs.start : 1;
           for (const item of node.content ?? []) {
+            if (lines.length >= EXCERPT_CAP) return;
             const text = inlineText(item);
             if (text) lines.push({ kind: "item", text: `${n}. ${text}` });
             n++;
@@ -93,6 +102,7 @@ function extractExcerptBlocks(doc: DocNode): ExcerptLine[] {
         }
         case "taskList": {
           for (const item of node.content ?? []) {
+            if (lines.length >= EXCERPT_CAP) return;
             const checked = Boolean(item.attrs?.checked);
             const text = inlineText(item);
             if (text) lines.push({ kind: "item", text: `${checked ? "☑" : "☐"} ${text}` });
@@ -263,9 +273,15 @@ interface FeedCardProps {
   showCover: boolean;
   showAuthor: boolean;
   locale: string;
+  title: DatabaseProperty;
+  actor: string;
+  fit?: DatabaseView["fit"];
+  peeking: boolean;
+  rowColor?: string;
+  inputs?: RowInputs;
 }
 
-function FeedCard({
+const FeedCard = memo(function FeedCard({
   row,
   footerProps,
   verifyProp,
@@ -274,10 +290,17 @@ function FeedCard({
   showCover,
   showAuthor,
   locale,
+  title,
+  actor,
+  fit,
+  peeking,
+  rowColor,
 }: FeedCardProps) {
-  const { db, view, title, result, readonly, open, duplicate, edit, actor, peekingId } = useDb();
+  const cells = useDb("cells");
+  const { db, result, readonly, open } = cells;
+  const { duplicate, edit } = useDb("actions");
   const canEdit = !readonly && !db.locked;
-  const author = useMemo(() => personLabel(db, row.createdBy ?? actor), [db, row.createdBy, actor]);
+  const author = useMemo(() => personLabel(db, row.createdBy ?? actor), [cells, row.createdBy, actor]);
   const createdShort = useMemo(
     () => formatDateValue(row.created, { type: "created_time", dateFormat: "relative", timeFormat: "12_hour" }, locale),
     [row.created, locale],
@@ -316,7 +339,6 @@ function FeedCard({
     [footerProps, showHeaderVerify, verifyProp?.id, result.values, row.id, row.props],
   );
 
-  const rowColor = result.rowColors?.[row.id];
   const cardStyle: CSSProperties | undefined = rowColor
     ? ({
         "--row-tint": tone(rowColor),
@@ -327,7 +349,7 @@ function FeedCard({
   return (
     <article
       className={"db-feed-card" + (rowColor ? " db-row-tinted" : "")}
-      data-peeking={peekingId === row.id ? "true" : undefined}
+      data-peeking={peeking ? "true" : undefined}
       style={cardStyle}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("button, a, input, textarea, select")) return;
@@ -409,7 +431,7 @@ function FeedCard({
       </button>
 
       {/* 3. Optional Cover / Image Preview */}
-      {coverPath && <FeedCover cover={coverPath} fit={view.fit} />}
+      {coverPath && <FeedCover cover={coverPath} fit={fit} />}
 
       {/* 4. Rich Body Excerpt */}
       <FeedExcerpt doc={row.doc} maxLines={excerptLines} />
@@ -439,30 +461,30 @@ function FeedCard({
       )}
     </article>
   );
-}
+}, (a, b) => {
+  const keys = Object.keys({ ...a, ...b }) as (keyof FeedCardProps)[];
+  return keys.every((key) => (key === "inputs" ? sameInputs(a.inputs, b.inputs) : Object.is(a[key], b[key])));
+});
 
-export function FeedView() {
-  const { db, view, props: visibleProps, title: titleProp, result, readonly, open, create, actor } = useDb();
+/** Owns the draft of a new entry, so typing in it does not redraw the feed. */
+function FeedComposer({ focusRef }: { focusRef: RefObject<(() => void) | null> }) {
+  const { db, title: titleProp, readonly, open, create, actor } = useDb();
   const canEdit = !readonly && !db.locked;
-  const showComposer = canEdit && view.feed?.showComposer !== false;
-  const showCover = view.feed?.showCover !== false;
-  const showAuthor = view.feed?.showAuthor !== false;
-  const excerptLines = view.feed?.excerptLines ?? 3;
-  const locale = intlLocale(currentLocale());
-
-  // Quick-Post Composer state
   const [expanded, setExpanded] = useState(false);
   const [postTitle, setPostTitle] = useState("");
   const [postBody, setPostBody] = useState("");
   const [postProps, setPostProps] = useState<Record<string, CellValue>>({});
   const titleInputRef = useRef<HTMLInputElement>(null);
 
-  // Pagination respecting view.loadLimit
-  const pageSize = view.loadLimit ?? null;
-  const [shownCount, setShownCount] = useState<number>(() => pageSize ?? Number.POSITIVE_INFINITY);
   useEffect(() => {
-    setShownCount(pageSize ?? Number.POSITIVE_INFINITY);
-  }, [view.id, pageSize]);
+    focusRef.current = () => {
+      setExpanded(true);
+      requestAnimationFrame(() => titleInputRef.current?.focus());
+    };
+    return () => {
+      focusRef.current = null;
+    };
+  }, [focusRef]);
 
   const quickProps = useMemo(() => {
     const picked: DatabaseProperty[] = [];
@@ -474,6 +496,223 @@ export function FeedView() {
     if (multi) picked.push(multi);
     return picked;
   }, [db.properties]);
+
+  const me = useMemo(() => personLabel(db, actor), [db, actor]);
+  const canPost = postTitle.trim().length > 0 || postBody.trim().length > 0;
+
+  const submitPost = (openAfter = false) => {
+    if (!canEdit || (!canPost && !openAfter)) return;
+    const trimmedTitle = postTitle.trim();
+    const trimmedBody = postBody.trim();
+    const doc: DocNode = trimmedBody ? markdownToDoc(trimmedBody) : { type: "doc", content: [] };
+    const nextProps: Record<string, CellValue> = {
+      ...postProps,
+      ...(trimmedTitle ? { [titleProp.id]: trimmedTitle } : {}),
+    };
+    const id = create(nextProps, null, { doc, open: false });
+    if (!id) return;
+    setPostTitle("");
+    setPostBody("");
+    setPostProps({});
+    setExpanded(false);
+    if (openAfter) open(id, true);
+  };
+
+  const handleComposerKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      submitPost(false);
+    } else if (e.key === "Escape" && !postTitle && !postBody) {
+      setExpanded(false);
+      (e.target as HTMLElement).blur();
+    }
+  };
+
+  return (
+    <div
+      className="db-feed-compose"
+      style={!expanded ? { padding: "8px 12px", gap: 0 } : undefined}
+    >
+      <div className="db-line" style={{ gap: 10 }}>
+        <span
+          className="db-person-avatar"
+          aria-hidden
+          style={{ "--tone": tone(me.color), width: 24, height: 24, fontSize: 10.5 } as CSSProperties}
+        >
+          {me.initials}
+        </span>
+        <input
+          ref={titleInputRef}
+          type="text"
+          className="db-name"
+          aria-label={dt("newEntry")}
+          placeholder={dt("writeNewEntry")}
+          value={postTitle}
+          style={{
+            flex: 1,
+            fontSize: expanded ? 16 : 14,
+            fontWeight: expanded ? 600 : 450,
+            background: "transparent",
+            border: 0,
+            padding: "4px 0",
+          }}
+          onFocus={() => setExpanded(true)}
+          onChange={(e) => {
+            if (!expanded) setExpanded(true);
+            setPostTitle(e.target.value);
+          }}
+          onKeyDown={handleComposerKeyDown}
+        />
+        {!expanded && (
+          <button
+            type="button"
+            className="db-primary db-feed-post-btn"
+            disabled={!canPost}
+            onClick={() => submitPost(false)}
+          >
+            {dt("post")}
+          </button>
+        )}
+      </div>
+
+      {expanded && (
+        <>
+          <textarea
+            rows={3}
+            aria-label={dt("entryBody")}
+            placeholder={dt("writeMarkdownBody")}
+            value={postBody}
+            style={{
+              width: "100%",
+              resize: "vertical",
+              background: "var(--background)",
+              fontSize: 13.8,
+              lineHeight: 1.55,
+            }}
+            onChange={(e) => setPostBody(e.target.value)}
+            onKeyDown={handleComposerKeyDown}
+          />
+
+          {/* Quick Property Pills + Submit Row */}
+          <div className="db-line" style={{ flexWrap: "wrap", gap: 6, justifyContent: "space-between" }}>
+            <div className="db-line" style={{ flexWrap: "wrap", gap: 6 }}>
+              {quickProps.map((p) => {
+                const opts = p.options ?? [];
+                const current = postProps[p.id];
+                const isMulti = p.type === "multi_select";
+                const pickedIds = isMulti ? strings(current) : current ? [String(current)] : [];
+                const pickedOpts = pickedIds.flatMap((id) => {
+                  const o = opts.find((x) => x.id === id);
+                  return o ? [o] : [];
+                });
+                return (
+                  <Pop
+                    key={p.id}
+                    label={p.name}
+                    body={(close) => (
+                      <div className="db-options">
+                        {opts.map((o) => {
+                          const active = pickedIds.includes(o.id);
+                          return (
+                            <button
+                              key={o.id}
+                              type="button"
+                              className="db-action"
+                              onClick={() => {
+                                if (isMulti) {
+                                  setPostProps((prev) => ({
+                                    ...prev,
+                                    [p.id]: active ? pickedIds.filter((x) => x !== o.id) : [...pickedIds, o.id],
+                                  }));
+                                } else {
+                                  setPostProps((prev) => ({ ...prev, [p.id]: active ? null : o.id }));
+                                  close();
+                                }
+                              }}
+                            >
+                              <Pill option={o} />
+                              {active && <Check className="ml-auto" size={14} />}
+                            </button>
+                          );
+                        })}
+                        {!opts.length && <small>{dt("noOptions")}</small>}
+                      </div>
+                    )}
+                  >
+                    <Glyph p={p} />
+                    {pickedOpts.length > 0 ? (
+                      pickedOpts.slice(0, 2).map((o) => <Pill key={o.id} option={o} />)
+                    ) : (
+                      <span>{p.name}</span>
+                    )}
+                  </Pop>
+                );
+              })}
+            </div>
+
+            <div className="db-line" style={{ gap: 6, marginLeft: "auto" }}>
+              <button
+                type="button"
+                style={{ fontSize: 12.5 }}
+                onClick={() => {
+                  setExpanded(false);
+                  setPostTitle("");
+                  setPostBody("");
+                  setPostProps({});
+                }}
+              >
+                {dt("cancel")}
+              </button>
+              <button
+                type="button"
+                style={{ border: "1px solid var(--et-tile-border)", color: "var(--foreground)", fontSize: 12.5 }}
+                onClick={() => submitPost(true)}
+              >
+                <ExternalLink size={13} />
+                {dt("openFull")}
+              </button>
+              <button
+                type="button"
+                className="db-primary db-feed-post-btn"
+                disabled={!canPost}
+                aria-keyshortcuts="Meta+Enter Control+Enter"
+                onClick={() => submitPost(false)}
+              >
+                <Send size={13} />
+                {dt("post")}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Rows the feed can show. Hidden and collapsed groups keep theirs out of "Load more". */
+export function feedRowCount(result: Pick<Result, "rows" | "groups">, grouped: boolean): number {
+  if (!grouped) return result.rows.length;
+  return result.groups.reduce((n, g) => (g.hidden || g.collapsed ? n : n + g.rows.length), 0);
+}
+
+export function FeedView() {
+  const { db, view, props: visibleProps, title: titleProp, result, readonly, create, actor, peekingId } = useDb();
+  const cells = useDb("cells");
+  const focusComposer = useRef<(() => void) | null>(null);
+  const inputsOf = useMemo(() => rowInputs(db, db.properties, result, cells.note.id), [db, result, cells]);
+  const canEdit = !readonly && !db.locked;
+  const showComposer = canEdit && view.feed?.showComposer !== false;
+  const showCover = view.feed?.showCover !== false;
+  const showAuthor = view.feed?.showAuthor !== false;
+  const excerptLines = view.feed?.excerptLines ?? 3;
+  const locale = intlLocale(currentLocale());
+
+  // Pagination respecting view.loadLimit
+  const pageSize = view.loadLimit ?? null;
+  const [shownCount, setShownCount] = useState<number>(() => pageSize ?? Number.POSITIVE_INFINITY);
+  useEffect(() => {
+    setShownCount(pageSize ?? Number.POSITIVE_INFINITY);
+  }, [view.id, pageSize]);
 
   const verifyProp = useMemo(() => db.properties.find((p) => p.type === "verification"), [db.properties]);
 
@@ -514,40 +753,30 @@ export function FeedView() {
     return counts;
   }, [db.rows, db.subitems]);
 
-  const me = useMemo(() => personLabel(db, actor), [db, actor]);
-  const canPost = postTitle.trim().length > 0 || postBody.trim().length > 0;
-
-  const submitPost = (openAfter = false) => {
-    if (!canEdit || (!canPost && !openAfter)) return;
-    const trimmedTitle = postTitle.trim();
-    const trimmedBody = postBody.trim();
-    const doc: DocNode = trimmedBody ? markdownToDoc(trimmedBody) : { type: "doc", content: [] };
-    const nextProps: Record<string, CellValue> = {
-      ...postProps,
-      ...(trimmedTitle ? { [titleProp.id]: trimmedTitle } : {}),
-    };
-    const id = create(nextProps, null, { doc, open: false });
-    if (!id) return;
-    setPostTitle("");
-    setPostBody("");
-    setPostProps({});
-    setExpanded(false);
-    if (openAfter) open(id, true);
-  };
-
-  const handleComposerKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-      e.preventDefault();
-      submitPost(false);
-    } else if (e.key === "Escape" && !postTitle && !postBody) {
-      setExpanded(false);
-      (e.target as HTMLElement).blur();
-    }
-  };
-
   // Apply pagination across ungrouped or grouped results
   const totalRows = result.rows.length;
-  const remainingCount = Math.max(0, totalRows - shownCount);
+  const grouped = !!view.group && result.groups.length > 0;
+  const remainingCount = Math.max(0, feedRowCount(result, grouped) - shownCount);
+
+  const card = (row: DatabaseRow) => (
+    <FeedCard
+      key={row.id}
+      row={row}
+      footerProps={footerProps}
+      verifyProp={verifyProp}
+      subitemCount={subitemCountByRow.get(row.id) ?? 0}
+      excerptLines={excerptLines}
+      showCover={showCover}
+      showAuthor={showAuthor}
+      locale={locale}
+      title={titleProp}
+      actor={actor}
+      fit={view.fit}
+      peeking={peekingId === row.id}
+      rowColor={result.rowColors?.[row.id]}
+      inputs={inputsOf?.(row)}
+    />
+  );
 
   const renderGroupedFeed = () => {
     let budget = shownCount;
@@ -566,19 +795,7 @@ export function FeedView() {
       return (
         <section key={g.key} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <FeedGroupHeader group={g} />
-          {slice.map((row) => (
-            <FeedCard
-              key={row.id}
-              row={row}
-              footerProps={footerProps}
-              verifyProp={verifyProp}
-              subitemCount={subitemCountByRow.get(row.id) ?? 0}
-              excerptLines={excerptLines}
-              showCover={showCover}
-              showAuthor={showAuthor}
-              locale={locale}
-            />
-          ))}
+          {slice.map(card)}
         </section>
       );
     });
@@ -589,165 +806,7 @@ export function FeedView() {
   return (
     <div className="db-feed-wrap">
       {/* Quick-Post Composer */}
-      {showComposer && (
-        <div
-          className="db-feed-compose"
-          style={!expanded ? { padding: "8px 12px", gap: 0 } : undefined}
-        >
-          <div className="db-line" style={{ gap: 10 }}>
-            <span
-              className="db-person-avatar"
-              aria-hidden
-              style={{ "--tone": tone(me.color), width: 24, height: 24, fontSize: 10.5 } as CSSProperties}
-            >
-              {me.initials}
-            </span>
-            <input
-              ref={titleInputRef}
-              type="text"
-              className="db-name"
-              aria-label={dt("newEntry")}
-              placeholder={dt("writeNewEntry")}
-              value={postTitle}
-              style={{
-                flex: 1,
-                fontSize: expanded ? 16 : 14,
-                fontWeight: expanded ? 600 : 450,
-                background: "transparent",
-                border: 0,
-                padding: "4px 0",
-              }}
-              onFocus={() => setExpanded(true)}
-              onChange={(e) => {
-                if (!expanded) setExpanded(true);
-                setPostTitle(e.target.value);
-              }}
-              onKeyDown={handleComposerKeyDown}
-            />
-            {!expanded && (
-              <button
-                type="button"
-                className="db-primary db-feed-post-btn"
-                disabled={!canPost}
-                onClick={() => submitPost(false)}
-              >
-                {dt("post")}
-              </button>
-            )}
-          </div>
-
-          {expanded && (
-            <>
-              <textarea
-                rows={3}
-                aria-label={dt("entryBody")}
-                placeholder={dt("writeMarkdownBody")}
-                value={postBody}
-                style={{
-                  width: "100%",
-                  resize: "vertical",
-                  background: "var(--background)",
-                  fontSize: 13.8,
-                  lineHeight: 1.55,
-                }}
-                onChange={(e) => setPostBody(e.target.value)}
-                onKeyDown={handleComposerKeyDown}
-              />
-
-              {/* Quick Property Pills + Submit Row */}
-              <div className="db-line" style={{ flexWrap: "wrap", gap: 6, justifyContent: "space-between" }}>
-                <div className="db-line" style={{ flexWrap: "wrap", gap: 6 }}>
-                  {quickProps.map((p) => {
-                    const opts = p.options ?? [];
-                    const current = postProps[p.id];
-                    const isMulti = p.type === "multi_select";
-                    const pickedIds = isMulti ? strings(current) : current ? [String(current)] : [];
-                    const pickedOpts = pickedIds.flatMap((id) => {
-                      const o = opts.find((x) => x.id === id);
-                      return o ? [o] : [];
-                    });
-                    return (
-                      <Pop
-                        key={p.id}
-                        label={p.name}
-                        body={(close) => (
-                          <div className="db-options">
-                            {opts.map((o) => {
-                              const active = pickedIds.includes(o.id);
-                              return (
-                                <button
-                                  key={o.id}
-                                  type="button"
-                                  className="db-action"
-                                  onClick={() => {
-                                    if (isMulti) {
-                                      setPostProps((prev) => ({
-                                        ...prev,
-                                        [p.id]: active ? pickedIds.filter((x) => x !== o.id) : [...pickedIds, o.id],
-                                      }));
-                                    } else {
-                                      setPostProps((prev) => ({ ...prev, [p.id]: active ? null : o.id }));
-                                      close();
-                                    }
-                                  }}
-                                >
-                                  <Pill option={o} />
-                                  {active && <Check className="ml-auto" size={14} />}
-                                </button>
-                              );
-                            })}
-                            {!opts.length && <small>{dt("noOptions")}</small>}
-                          </div>
-                        )}
-                      >
-                        <Glyph p={p} />
-                        {pickedOpts.length > 0 ? (
-                          pickedOpts.slice(0, 2).map((o) => <Pill key={o.id} option={o} />)
-                        ) : (
-                          <span>{p.name}</span>
-                        )}
-                      </Pop>
-                    );
-                  })}
-                </div>
-
-                <div className="db-line" style={{ gap: 6, marginLeft: "auto" }}>
-                  <button
-                    type="button"
-                    style={{ fontSize: 12.5 }}
-                    onClick={() => {
-                      setExpanded(false);
-                      setPostTitle("");
-                      setPostBody("");
-                      setPostProps({});
-                    }}
-                  >
-                    {dt("cancel")}
-                  </button>
-                  <button
-                    type="button"
-                    style={{ border: "1px solid var(--et-tile-border)", color: "var(--foreground)", fontSize: 12.5 }}
-                    onClick={() => submitPost(true)}
-                  >
-                    <ExternalLink size={13} />
-                    {dt("openFull")}
-                  </button>
-                  <button
-                    type="button"
-                    className="db-primary db-feed-post-btn"
-                    disabled={!canPost}
-                    aria-keyshortcuts="Meta+Enter Control+Enter"
-                    onClick={() => submitPost(false)}
-                  >
-                    <Send size={13} />
-                    {dt("post")}
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      {showComposer && <FeedComposer focusRef={focusComposer} />}
 
       {/* Feed Stream */}
       {totalRows === 0 ? (
@@ -774,10 +833,7 @@ export function FeedView() {
               type="button"
               className="db-primary"
               style={{ marginTop: 4 }}
-              onClick={() => {
-                setExpanded(true);
-                requestAnimationFrame(() => titleInputRef.current?.focus());
-              }}
+              onClick={() => focusComposer.current?.()}
             >
               <Plus size={14} />
               {dt("writeFirstEntry")}
@@ -791,22 +847,10 @@ export function FeedView() {
             )
           )}
         </div>
-      ) : view.group && result.groups.length > 0 ? (
+      ) : grouped ? (
         renderGroupedFeed()
       ) : (
-        flatRows.map((row) => (
-          <FeedCard
-            key={row.id}
-            row={row}
-            footerProps={footerProps}
-            verifyProp={verifyProp}
-            subitemCount={subitemCountByRow.get(row.id) ?? 0}
-            excerptLines={excerptLines}
-            showCover={showCover}
-            showAuthor={showAuthor}
-            locale={locale}
-          />
-        ))
+        flatRows.map(card)
       )}
 
       {/* Load More Pagination */}

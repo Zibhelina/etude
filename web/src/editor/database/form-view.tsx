@@ -21,6 +21,7 @@ import {
   addProperty,
   databaseId,
   editProperty,
+  editView,
   emptyDatabase,
   isComputed,
   rowTitle,
@@ -33,6 +34,7 @@ import {
   type FormQuestion,
   type FormShowWhen,
   type PropertyType,
+  type DatabaseDoc,
 } from "../../../../src/core/database.ts";
 import { NoteIcon } from "../note-icon";
 import { dateValue, FilePicker, Media, Pill } from "./cell";
@@ -265,6 +267,7 @@ export function FormView() {
     readonly,
     target,
     update,
+    updateWithView,
     setView,
     open,
     create,
@@ -374,12 +377,25 @@ export function FormView() {
     });
   };
 
+  // The property and its question are one change, so the view is never checked against a schema without it.
+  const addPropertyQuestion = (
+    make: (d: DatabaseDoc) => DatabaseProperty,
+    place: (questions: FormQuestion[], added: DatabaseProperty) => FormQuestion[],
+  ) =>
+    updateWithView((d, viewId) => {
+      const added = make(d);
+      const next = addProperty(d, added);
+      const form = d.views.find((v) => v.id === viewId)?.form;
+      const questions = place(form?.questions ?? effectiveForm.questions, added);
+      return editView(next, viewId, {
+        form: sanitizeForm({ ...effectiveForm, ...form, questions }, new Set(next.properties.map((x) => x.id))),
+      });
+    });
+
   const createNewPropertyQuestion = (type: PropertyType) => {
     if (!canEdit) return;
     const base = newPropName.trim() || dt(type === "files" ? "filesMedia" : type);
-    const name = uniquePropertyName(db, base);
-    const propId = databaseId();
-    const item: DatabaseProperty = { id: propId, name, type };
+    const item: DatabaseProperty = { id: databaseId(), name: base, type };
     if (type === "status") {
       item.options = emptyDatabase().properties[1].options?.map((o) => ({ ...o, name: dt(o.group ?? "todo") }));
     }
@@ -390,48 +406,33 @@ export function FormView() {
       ];
     }
     if (type === "relation") item.databaseId = "self";
-    if (!update((d) => addProperty(d, item))) return;
-    const nextIds = new Set(validPropIds);
-    nextIds.add(propId);
-    setView({
-      form: sanitizeForm(
-        {
-          ...effectiveForm,
-          questions: [...effectiveForm.questions, { id: databaseId(), propertyId: propId }],
-        },
-        nextIds,
-      ),
-    });
-    setNewPropName("");
+    const added = addPropertyQuestion(
+      (d) => ({ ...item, name: uniquePropertyName(d, base) }),
+      (questions) => [...questions, { id: databaseId(), propertyId: item.id }],
+    );
+    if (added) setNewPropName("");
   };
 
   const duplicateQuestion = (q: FormQuestion, index: number) => {
     if (!canEdit) return;
     const orig = propById.get(q.propertyId);
     if (!orig) return;
-    const newId = databaseId();
-    const newType: PropertyType = orig.type === "title" ? "text" : orig.type;
-    const newName = uniquePropertyName(db, `${q.label || orig.name} ${dt("copy")}`);
-    const cloneProp: DatabaseProperty = {
-      ...orig,
-      id: newId,
-      name: newName,
-      type: newType,
-      inverseId: undefined,
-      inverseName: undefined,
-    };
-    if (!update((d) => addProperty(d, cloneProp))) return;
-    const nextIds = new Set(validPropIds);
-    nextIds.add(newId);
-    const copyQ: FormQuestion = {
-      ...q,
-      id: databaseId(),
-      propertyId: newId,
-      label: newName,
-    };
-    const nextQuestions = [...effectiveForm.questions];
-    nextQuestions.splice(index + 1, 0, copyQ);
-    setView({ form: sanitizeForm({ ...effectiveForm, questions: nextQuestions }, nextIds) });
+    addPropertyQuestion(
+      (d) => ({
+        ...orig,
+        id: databaseId(),
+        name: uniquePropertyName(d, `${q.label || orig.name} ${dt("copy")}`),
+        type: orig.type === "title" ? "text" : orig.type,
+        inverseId: undefined,
+        inverseName: undefined,
+      }),
+      (questions, added) => {
+        const next = [...questions];
+        const at = questions.findIndex((x) => x.id === q.id);
+        next.splice((at < 0 ? index : at) + 1, 0, { ...q, id: databaseId(), propertyId: added.id, label: added.name });
+        return next;
+      },
+    );
   };
 
   const handleLabelChange = (q: FormQuestion, nextLabel: string) => {

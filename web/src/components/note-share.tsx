@@ -566,7 +566,6 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
     }
   }, []);
   useEffect(() => {
-    loadSeq.current++;
     if (!noteId) return;
     setSpace(undefined);
     setActivity(null);
@@ -574,11 +573,15 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
     setRole("edit");
     setError(null);
     setConfirm(null);
-    if (status?.signedIn !== false) void load(noteId);
+  }, [noteId]);
+  useEffect(() => {
+    loadSeq.current++;
+    if (!noteId) return;
+    if (signedIn) void load(noteId);
     return () => {
       loadSeq.current++;
     };
-  }, [noteId, load]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [noteId, signedIn, load]);
 
   const myRole: ShareRole = space ? space.role : "owner";
   const removed = space?.status === "removed";

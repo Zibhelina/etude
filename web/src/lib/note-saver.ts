@@ -22,6 +22,15 @@ export function deferScene<T extends object>(scene: T, prepare: () => Promise<T>
   return scene;
 }
 
+// A canvas keeps its picture bytes until the server has a drawing that names them.
+const sceneListeners = new WeakMap<object, () => void>();
+export function onSceneSaved(scene: object, listener: () => void) {
+  sceneListeners.set(scene, listener);
+}
+export function sceneSaved(scene: unknown) {
+  if (typeof scene === "object" && scene !== null) sceneListeners.get(scene)?.();
+}
+
 export interface SaveRequestOptions {
   keepalive?: boolean;
 }
@@ -279,6 +288,7 @@ export class NoteSaver<TNote, TPatch extends SavePatchLike> {
             // Clear activeJob before notifying onSaved so callers checking saver.has(target) see only truly newer queued edits.
             this.activeJob = null;
             errors.delete(target);
+            if (n) sceneSaved(p.scene);
             if (n) this.opts.onSaved?.(n, sent);
           } catch (e) {
             this.activeJob = null;

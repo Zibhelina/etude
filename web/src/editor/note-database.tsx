@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Plus, Table2 } from "lucide-react";
 import { toast } from "sonner";
 import { t } from "@/lib/i18n";
+import { missingEditorTarget } from "@/lib/local-save";
 import { navigate } from "@/lib/router";
 import type { DatabaseDoc, DatabaseLayout, DatabaseStarter } from "../../../src/core/database.ts";
 import { api, type Note } from "@/lib/api";
@@ -137,16 +138,34 @@ function DatabaseBlock({ node, extension, updateAttributes, deleteNode, editor, 
   useEffect(() => {
     if (!id) return;
     let live = true;
-    void api
-      .note(id)
-      .then((n) => {
-        if (live) set(n.database ? n : null);
-      })
-      .catch(() => {
-        if (live) set(null);
-      });
+    let loaded = false;
+    let loading = false;
+    set((cur) => (cur?.id === id ? cur : undefined));
+    const load = () => {
+      // Once it's open the editor keeps itself current.
+      if (loaded || loading) return;
+      loading = true;
+      void api
+        .note(id)
+        .then((n) => {
+          if (!live) return;
+          loaded = !!n.database;
+          set(n.database ? n : null);
+        })
+        .catch((error) => {
+          if (live && missingEditorTarget(error)) set(null);
+        })
+        .finally(() => {
+          loading = false;
+        });
+    };
+    load();
+    window.addEventListener("focus", load);
+    window.addEventListener("online", load);
     return () => {
       live = false;
+      window.removeEventListener("focus", load);
+      window.removeEventListener("online", load);
     };
   }, [id]);
   const link = (n: { id: string; title: string }) => updateAttributes({ id: n.id, title: n.title, viewOverrides: null });

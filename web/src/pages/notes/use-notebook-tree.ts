@@ -12,6 +12,7 @@ import { isScreenTab } from "@/lib/screen-tabs";
 import { isWebTab } from "@/lib/web-tabs";
 import { panes } from "@/lib/note-layout";
 import { buildCrumbs, buildSiblingIndex, buildTree, diskRows, flattenTree, loadOpenSet, OPEN_KEY, stampsDiffer, type Disk } from "./helpers";
+import { createReloadQueue } from "./reload-queue";
 import type { WorkspaceLayout } from "./use-workspace-layout";
 
 /** The page whose place in the tree was last shown; kept outside the screen so coming back doesn't unfold it again. */
@@ -71,50 +72,32 @@ export function useNotebookTree(workspace: WorkspaceLayout, hasTreeDemand: boole
   const diskStamps = useRef<FolderStamps | null>(null);
   const heldSeen = useRef(new Set<string>());
   const diskSeq = useRef(0);
-  const diskReloadInFlight = useRef<Promise<void> | null>(null);
-  const reloadDisk = useCallback(async (extra: string[] = []) => {
+  const requestDisk = useMemo(() => createReloadQueue(async (extra: string[] = []) => {
     // Standalone web/mobile builds have no disk unless a remote host is connected.
     if (!hasFolderHost()) {
       setDisk({ roots: [], dirs: {} });
       return;
     }
-    if (!extra.length && diskReloadInFlight.current) return diskReloadInFlight.current;
-    const run = (async () => {
-      const seq = ++diskSeq.current;
-      const want = extra.length ? [...new Set([...diskNeed.current, ...extra])].sort() : diskNeed.current;
-      const r = await api.folderEntries(want);
-      if (seq !== diskSeq.current) return;
-      diskStamps.current = r.stamps;
-      setDiskOk(isLocal() ? false : r.available);
-      setDisk({ roots: r.roots, dirs: Object.fromEntries(Object.entries(r.dirs).filter((e): e is [string, NoteSummary[]] => !!e[1])) });
-      void reloadMarked().catch(() => {});
-    })();
-    diskReloadInFlight.current = run;
-    try {
-      await run;
-    } finally {
-      if (diskReloadInFlight.current === run) diskReloadInFlight.current = null;
-    }
-  }, [reloadMarked]);
+    const seq = ++diskSeq.current;
+    const want = extra.length ? [...new Set([...diskNeed.current, ...extra])].sort() : diskNeed.current;
+    const r = await api.folderEntries(want);
+    if (seq !== diskSeq.current) return;
+    diskStamps.current = r.stamps;
+    setDiskOk(isLocal() ? false : r.available);
+    setDisk({ roots: r.roots, dirs: Object.fromEntries(Object.entries(r.dirs).filter((e): e is [string, NoteSummary[]] => !!e[1])) });
+    void reloadMarked().catch(() => {});
+  }), [reloadMarked]);
+  const reloadDisk = useCallback((extra: string[] = []) => requestDisk(extra.length ? extra : undefined), [requestDisk]);
   const listSeq = useRef(0);
-  const reloadInFlight = useRef<Promise<void> | null>(null);
-  const reloadFor = useCallback(async (target?: string) => {
-    if (!target && reloadInFlight.current) return reloadInFlight.current;
-    const run = (async () => {
-      const seq = ++listSeq.current;
-      const dirs = target && isFsId(target) ? fsAncestors(target) : [];
-      const [notes] = await Promise.all([api.notes(), reloadDisk(dirs).catch(() => {})]);
-      // A chat tab belongs to Etudex, never to the notebook tree or its start-page count.
-      if (seq !== listSeq.current) return;
-      setList(notes.filter((n) => !isChatTab(n.id)));
-    })();
-    reloadInFlight.current = run;
-    try {
-      await run;
-    } finally {
-      if (reloadInFlight.current === run) reloadInFlight.current = null;
-    }
-  }, [reloadDisk]);
+  const requestList = useMemo(() => createReloadQueue(async (target?: string) => {
+    const seq = ++listSeq.current;
+    const dirs = target && isFsId(target) ? fsAncestors(target) : [];
+    const [notes] = await Promise.all([api.notes(), reloadDisk(dirs).catch(() => {})]);
+    // A chat tab belongs to Etudex, never to the notebook tree or its start-page count.
+    if (seq !== listSeq.current) return;
+    setList(notes.filter((n) => !isChatTab(n.id)));
+  }), [reloadDisk]);
+  const reloadFor = useCallback((target?: string) => requestList(target || undefined), [requestList]);
   const reload = useCallback(() => reloadFor(), [reloadFor]);
   const dirtyWhileBackground = useRef(false);
   useEffect(() => {

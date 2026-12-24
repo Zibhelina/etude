@@ -695,7 +695,7 @@ test("Editor & Notes UI regression guards stay intact across allowlisted files",
   assert.match(tableUi, /TextSelection\.near\(editor\.state\.doc\.resolve\(cell \+ 1\)\)/);
   assert.match(tableUi, /pointercancel/);
 
-  const resize = read("editor/note-resize.tsx");
+  const resize = read("editor/note-resize.tsx") + read("editor/database/pointer-drag.ts");
   assert.match(resize, /pointercancel/);
   assert.match(resize, /useEffect\(\(\) => \(\) => cleanupRef\.current\?\.\(\), \[\]\)/);
 

@@ -10,6 +10,7 @@ import { ArrowUpRight, Maximize2, Minimize2 } from "lucide-react";
 import { api, ApiError, type CanvasScene, type Note, type NoteSummary } from "@/lib/api";
 import { Action } from "@/components/ui/workspace";
 import { copyScene, createEditorWriters, draftRecoveryActions, missingEditorTarget, saveEditorPatch } from "@/lib/local-save";
+import { sceneSaved } from "@/lib/note-saver";
 import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { useScheme } from "@/lib/theme";
@@ -42,6 +43,7 @@ const writers = createEditorWriters<CanvasScene, Note>({
   async save(id, scene, base, keepalive) {
     const saved = await saveEditorPatch(id, { scene, base }, keepalive, api.updateNote, ApiError);
     if (saved.archived || !saved.scene) throw new ApiError(tr("notes.editor.canvas.missing"), 404);
+    sceneSaved(scene);
     return saved;
   },
 });
@@ -167,14 +169,25 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
       setNote(n);
     } catch (error) {
       if (seq !== loadSeq.current) return;
-      if (missingEditorTarget(error)) writer?.missing(error);
+      // Offline or a busy server: what's on screen stays, and the canvas is read again below.
+      if (!missingEditorTarget(error)) return;
+      writer?.missing(error);
       setNote("missing");
     }
   }, [id]);
   useEffect(() => {
     void load();
-    return () => { loadSeq.current++; };
-  }, [load]);
+    const retry = () => {
+      if (id && !stamp.current && !busy()) void load();
+    };
+    window.addEventListener("focus", retry);
+    window.addEventListener("online", retry);
+    return () => {
+      loadSeq.current++;
+      window.removeEventListener("focus", retry);
+      window.removeEventListener("online", retry);
+    };
+  }, [id, load, busy]);
 
   // Discard and save-as-new both retire the old surface in every mounted copy.
   const hadConflict = useRef<string | null>(null);
@@ -231,6 +244,7 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
     }, 2000);
     const now = () => void check();
     window.addEventListener("focus", now);
+    window.addEventListener("online", now);
     window.addEventListener("etude:notes-changed", now);
     document.addEventListener("visibilitychange", now);
     return () => {
@@ -238,6 +252,7 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
       io?.disconnect();
       clearInterval(iv);
       window.removeEventListener("focus", now);
+      window.removeEventListener("online", now);
       window.removeEventListener("etude:notes-changed", now);
       document.removeEventListener("visibilitychange", now);
     };

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { currentLocale, intlLocale } from "@/lib/i18n";
 import {
   BarChart3,
@@ -39,6 +39,7 @@ import {
   useDb,
   type SelectOption,
 } from "./shared";
+import { NumberInput } from "./number-input";
 
 const CHART_TYPES: readonly { type: ChartConfig["type"]; key: string; Icon: typeof BarChart3 }[] = [
   { type: "column", key: "chartColumn", Icon: BarChart3 },
@@ -140,6 +141,15 @@ function isNumericCandidate(p: DatabaseProperty): boolean {
   return p.type === "number" || p.type === "formula" || p.type === "rollup";
 }
 
+const numberFormats = new Map<string, Intl.NumberFormat>();
+// Building a formatter costs far more than using one, and a chart needs one per tick, label and point.
+function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = locale + JSON.stringify(options);
+  let format = numberFormats.get(key);
+  if (!format) numberFormats.set(key, (format = new Intl.NumberFormat(locale, options)));
+  return format;
+}
+
 function formatMetric(
   value: number,
   yProp: DatabaseProperty | undefined,
@@ -156,7 +166,7 @@ function formatMetric(
   if (yProp && NUMERIC_AGGS.has(agg) && yProp.type === "number") {
     if (compact && Math.abs(value) >= 1000 && yProp.format !== "percent") {
       try {
-        return new Intl.NumberFormat(locale, {
+        return numberFormat(locale, {
           notation: "compact",
           maximumFractionDigits: 1,
           ...(yProp.format === "currency" ? { style: "currency", currency: yProp.currency ?? "USD" } : {}),
@@ -168,10 +178,10 @@ function formatMetric(
     return formatValue(yProp, Math.abs(value - Math.round(value)) < 1e-9 ? Math.round(value) : Number(value.toFixed(2)), locale);
   }
   if (compact && Math.abs(value) >= 1000) {
-    return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+    return numberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
   const maxFrac = COUNT_INT_AGGS.has(agg) ? 0 : 2;
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: maxFrac }).format(value);
+  return numberFormat(locale, { maximumFractionDigits: maxFrac }).format(value);
 }
 
 function niceStep(raw: number, integerOnly: boolean): number {
@@ -557,6 +567,65 @@ interface DrilldownState {
   rowIds: string[];
 }
 
+type ShowTooltip = (tip: TooltipInfo | null) => void;
+
+/** Follows the pointer on its own, so moving over the chart does not redraw it. */
+function ChartTooltip({ show, stageWidth }: { show: RefObject<ShowTooltip>; stageWidth: number }) {
+  const [tooltip, setTooltip] = useState<TooltipInfo | null>(null);
+  useEffect(() => {
+    show.current = setTooltip;
+    return () => {
+      show.current = () => {};
+    };
+  }, [show]);
+  if (!tooltip) return null;
+  return (
+    <div
+      className="db-chart-tip"
+      role="tooltip"
+      style={{
+        left: Math.max(8, Math.min(stageWidth - 210, tooltip.x + 14)),
+        top: Math.max(8, tooltip.y - 14),
+        minWidth: 160,
+        maxWidth: 240,
+        whiteSpace: "normal",
+        display: "flex",
+        flexDirection: "column",
+        gap: 4,
+      }}
+    >
+      <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--foreground)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {tooltip.title}
+      </div>
+      {tooltip.items.map((item, i) => (
+        <div key={i} className="db-line" style={{ gap: 6, fontSize: 12 }}>
+          <span style={{ width: 9, height: 9, borderRadius: 2.5, background: item.color, flexShrink: 0 }} />
+          {item.label && (
+            <span style={{ color: "var(--quiet)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {item.label}
+            </span>
+          )}
+          <span style={{ marginLeft: "auto", fontWeight: 600, fontVariantNumeric: "tabular-nums", color: "var(--foreground)" }}>
+            {item.value}
+          </span>
+          {item.share && (
+            <span style={{ color: "var(--quiet)", fontVariantNumeric: "tabular-nums" }}>{item.share}</span>
+          )}
+        </div>
+      ))}
+      <div style={{ fontSize: 11, color: "var(--quiet)", paddingTop: 2, borderTop: "1px solid var(--et-hairline)" }}>
+        {tooltip.rowCount} {dt("pages")}
+      </div>
+    </div>
+  );
+}
+
+/** The pages behind one legend entry: a whole series when the chart is stacked, otherwise one bucket. */
+export function legendRowIds(data: Pick<ChartData, "buckets">, key: string, stacked: boolean): string[] {
+  if (!stacked) return data.buckets.find((b) => b.key === key)?.rowIds ?? [];
+  return [...new Set(data.buckets.flatMap((b) => b.series.filter((x) => x.key === key).flatMap((x) => x.rowIds)))];
+}
+
 export function ChartView() {
   const { db, note, view, result, related, setView, open, create, readonly, title } = useDb();
   const gradPrefix = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -566,7 +635,8 @@ export function ChartView() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [crosshairIdx, setCrosshairIdx] = useState<number | null>(null);
-  const [tooltip, setTooltip] = useState<TooltipInfo | null>(null);
+  const tipRef = useRef<ShowTooltip>(() => {});
+  const setTooltip: ShowTooltip = (tip) => tipRef.current(tip);
   const [drilldown, setDrilldown] = useState<DrilldownState | null>(null);
 
   useEffect(() => {
@@ -1613,7 +1683,8 @@ export function ChartView() {
           {/* Area fills + Strokes */}
           {seriesList.map((s, si) => {
             const pathD = linePath(s.points, !!config.smoothLine);
-            const dimmed = hoveredKey !== null && hoveredKey !== s.key;
+            // A plain line has one series, while its legend lists buckets.
+            const dimmed = isStacked && hoveredKey !== null && hoveredKey !== s.key;
             const areaD =
               config.fillArea && s.points.length >= 2
                 ? `${pathD} L ${s.points[s.points.length - 1].x.toFixed(2)} ${zeroY.toFixed(2)} L ${s.points[0].x.toFixed(2)} ${zeroY.toFixed(2)} Z`
@@ -2071,6 +2142,11 @@ export function ChartView() {
     );
   };
 
+  const svgChart = useMemo(renderSvgChart, [
+    config, data, stageWidth, hoveredKey, crosshairIdx, xProp, yProp, isStacked, percentMode, colorTheme, colorByValue,
+    domainMin, domainMax, kpiText, ySubtitle, baseHeight, gradPrefix, note.title, readonly, create, locale,
+  ]);
+
   const yAggOptions: SelectOption[] = Y_AGGREGATIONS.map((op) => ({ value: op, label: dt(op) }));
 
   const yPropCandidates = useMemo(() => {
@@ -2188,8 +2264,10 @@ export function ChartView() {
             onMouseEnter={() => setHoveredKey(item.key)}
             onMouseLeave={() => setHoveredKey(null)}
             onClick={() => {
-              const b = data.buckets.find((x) => x.key === item.key);
-              if (b) {
+              const b = isStacked ? undefined : data.buckets.find((x) => x.key === item.key);
+              if (isStacked) {
+                openDrilldown(item.label, legendRowIds(data, item.key, true), item.color);
+              } else if (b) {
                 openDrilldown(b.label, b.rowIds, item.color, formatMetric(b.total, yProp, config.yAggregation, false, false));
               }
             }}
@@ -2319,50 +2397,11 @@ export function ChartView() {
               minWidth: 0,
             }}
           >
-            <div style={{ flex: 1, minWidth: 0 }}>{renderSvgChart()}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>{svgChart}</div>
             {renderLegend()}
           </div>
 
-          {/* Solid var(--card) Hover Tooltip */}
-          {tooltip && (
-            <div
-              className="db-chart-tip"
-              role="tooltip"
-              style={{
-                left: Math.max(8, Math.min(stageWidth - 210, tooltip.x + 14)),
-                top: Math.max(8, tooltip.y - 14),
-                minWidth: 160,
-                maxWidth: 240,
-                whiteSpace: "normal",
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-              }}
-            >
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--foreground)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {tooltip.title}
-              </div>
-              {tooltip.items.map((item, i) => (
-                <div key={i} className="db-line" style={{ gap: 6, fontSize: 12 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 2.5, background: item.color, flexShrink: 0 }} />
-                  {item.label && (
-                    <span style={{ color: "var(--quiet)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {item.label}
-                    </span>
-                  )}
-                  <span style={{ marginLeft: "auto", fontWeight: 600, fontVariantNumeric: "tabular-nums", color: "var(--foreground)" }}>
-                    {item.value}
-                  </span>
-                  {item.share && (
-                    <span style={{ color: "var(--quiet)", fontVariantNumeric: "tabular-nums" }}>{item.share}</span>
-                  )}
-                </div>
-              ))}
-              <div style={{ fontSize: 11, color: "var(--quiet)", paddingTop: 2, borderTop: "1px solid var(--et-hairline)" }}>
-                {tooltip.rowCount} {dt("pages")}
-              </div>
-            </div>
-          )}
+          <ChartTooltip show={tipRef} stageWidth={stageWidth} />
 
           {/* Solid Drilldown Panel */}
           {drilldown && (
@@ -2776,29 +2815,21 @@ export function ChartView() {
             {(config.type === "column" || config.type === "bar" || config.type === "line") && (
               <>
                 <div className="db-line" style={{ gap: 6 }}>
-                  <input
-                    type="number"
+                  <NumberInput
                     disabled={readonly}
                     aria-label={dt("yMin")}
                     placeholder={dt("min")}
-                    value={config.yMin ?? ""}
+                    value={config.yMin}
                     style={{ flex: 1 }}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      patchChart({ yMin: raw === "" ? undefined : Number(raw) });
-                    }}
+                    commit={(yMin) => patchChart({ yMin })}
                   />
-                  <input
-                    type="number"
+                  <NumberInput
                     disabled={readonly}
                     aria-label={dt("yMax")}
                     placeholder={dt("max")}
-                    value={config.yMax ?? ""}
+                    value={config.yMax}
                     style={{ flex: 1 }}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      patchChart({ yMax: raw === "" ? undefined : Number(raw) });
-                    }}
+                    commit={(yMax) => patchChart({ yMax })}
                   />
                 </div>
 
@@ -2845,16 +2876,12 @@ export function ChartView() {
                       }}
                     >
                       <div className="db-line" style={{ gap: 4 }}>
-                        <input
-                          type="number"
+                        <NumberInput
                           disabled={readonly}
                           aria-label={dt("value")}
                           value={ref.value}
                           style={{ width: 76 }}
-                          onChange={(e) => {
-                            const n = Number(e.target.value);
-                            if (Number.isFinite(n)) updateRef({ value: n });
-                          }}
+                          commit={(value) => value !== undefined && updateRef({ value })}
                         />
                         <input
                           type="text"

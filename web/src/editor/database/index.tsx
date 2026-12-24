@@ -20,7 +20,6 @@ import {
   emptyDatabase,
   isSafeOpenTarget,
   type DatabasePerson,
-  type DatabaseRow,
 } from "../../../../src/core/database.ts";
 import { inverseChanges } from "../../../../src/core/database-relations.ts";
 import { queryDatabase } from "../../../../src/core/database-query.ts";
@@ -33,10 +32,15 @@ import {
   type ConfirmationRequest,
   type ExternalRowWrite,
 } from "../../../../src/core/database-structure.ts";
+import { missingEditorTarget } from "@/lib/local-save";
 import { DATABASE_CHANGED, DATABASE_INVALIDATED, useDatabaseDraft } from "../database-events";
 import {
+  ActionsContext,
+  CatalogContext,
+  CellsContext,
   colors,
   DatabaseContext,
+  UiContext,
   dt,
   fieldOrder,
   message,
@@ -47,6 +51,9 @@ import {
   type Editor,
   type Overrides,
   type Workspace,
+  type WorkspaceActions,
+  type WorkspaceCells,
+  type WorkspaceData,
 } from "./shared";
 import { Header } from "./header";
 import { NewRows, RowPeek } from "./row-peek";
@@ -192,12 +199,18 @@ function useRelated(note: Note, activity?: Activity, scope = relationScope(note)
       let nextStamp = treeStamp;
       let summaries: Map<string, NoteSummary> | undefined;
       try {
+        const asked = ++catalog.clock;
         // Archive and restore change the tree fingerprint without updating the body timestamp.
         const { stamp } = await api.notesTreeStamp();
+        const answered = ++catalog.clock;
         if (run === epoch && known.size && treeStamp !== stamp) {
-          summaries = new Map((await api.notes()).map((n) => [n.id, n]));
+          const { list, started } = await readCatalog(asked);
+          summaries = new Map(list.map((n) => [n.id, n]));
+          // A list requested before the fingerprint arrived may predate it, so check once more next poll.
+          if (started > answered) nextStamp = stamp;
+        } else {
+          nextStamp = stamp;
         }
-        nextStamp = stamp;
       } catch {
         // Retry the tree check next poll. Individual targets can still be refreshed.
       }
@@ -209,9 +222,9 @@ function useRelated(note: Note, activity?: Activity, scope = relationScope(note)
         const current = () => run === epoch && generations.get(id) === generation;
         try {
           let stamp: { updated: string; archived?: boolean } | undefined;
-          if (summaries && !isFsId(id)) {
-            const summary = summaries.get(id);
-            if (!summary || !permitted(summary)) {
+          const summary = summaries && !isFsId(id) ? summaries.get(id) : undefined;
+          if (summary) {
+            if (!permitted(summary)) {
               remove(id);
               continue;
             }
@@ -234,8 +247,11 @@ function useRelated(note: Note, activity?: Activity, scope = relationScope(note)
             }
             if (remember(id, n.updated, n.database) !== "unchanged") changed = true;
           }
-        } catch {
-          if (current()) remove(id);
+        } catch (error) {
+          if (!current()) continue;
+          // Only a deleted target is gone. After any other failure, keep the last copy and try again next poll.
+          if (missingEditorTarget(error)) remove(id);
+          else nextStamp = treeStamp;
         }
       }
       if (run !== epoch) return;
@@ -281,6 +297,37 @@ function useRelated(note: Note, activity?: Activity, scope = relationScope(note)
   return useMemo(() => ({ ...docs, [note.id]: note.database! }), [docs, note.database, note.id]);
 }
 
+type Catalog = { list: NoteSummary[]; started: number };
+// Every open database reads one list of databases. `clock` orders requests against the changes they must include.
+const catalog: { clock: number; last?: Catalog; reading?: { started: number; result: Promise<Catalog> }; change?: Event; changed: number } = {
+  clock: 0, changed: 0,
+};
+
+/** Joins a running read, unless it began before `since`. With `since`, a finished read from after it also counts. */
+function readCatalog(since?: number): Promise<Catalog> {
+  if (since !== undefined && catalog.last && catalog.last.started > since) return Promise.resolve(catalog.last);
+  if (catalog.reading && catalog.reading.started > (since ?? catalog.changed)) return catalog.reading.result;
+  const started = ++catalog.clock;
+  const result = api.databases().then((list) => {
+    const read = { list, started };
+    if (!catalog.last || catalog.last.started < started) catalog.last = read;
+    return read;
+  }).finally(() => {
+    if (catalog.reading?.started === started) catalog.reading = undefined;
+  });
+  catalog.reading = { started, result };
+  return result;
+}
+
+/** One notebook change reaches every open database, but needs a single read. */
+function catalogChanged(event: Event): number {
+  if (catalog.change !== event) {
+    catalog.change = event;
+    catalog.changed = ++catalog.clock;
+  }
+  return catalog.changed;
+}
+
 function relationTargets(db: DatabaseDoc, owner: string) {
   return db.properties.flatMap((p) =>
     p.type === "relation" && p.databaseId && p.databaseId !== "self" && p.databaseId !== owner ? [p.databaseId] : [],
@@ -304,14 +351,34 @@ function isBlank(db: DatabaseDoc) {
 
 function linkedViews(db: DatabaseDoc, override?: Overrides) {
   if (!Array.isArray(override?.views)) return db;
-  const views = override.views.flatMap((v) => {
+  const views = checkViews(override.views, db.properties, db.views);
+  return views.length ? { ...db, views, activeViewId: override.activeViewId } : db;
+}
+
+function checkViews(views: DatabaseView[], properties: DatabaseProperty[], fallback: DatabaseView[]) {
+  return views.flatMap((v) => {
     try {
-      return [checkDatabaseView(v, db.properties)];
+      return [checkDatabaseView(v, properties)];
     } catch {
-      return db.views.filter((x) => x.id === v?.id);
+      return fallback.filter((x) => x.id === v?.id);
     }
   });
-  return views.length ? { ...db, views, activeViewId: override.activeViewId } : db;
+}
+
+/** A linked view keeps its identity while rows change, so only edits to the view itself rebuild it. */
+function useLinkedViews(db: DatabaseDoc, override?: Overrides) {
+  const { properties, views: own } = db;
+  const linked = Array.isArray(override?.views) ? override.views : undefined;
+  const views = useMemo(() => linked && checkViews(linked, properties, own), [linked, properties, own]);
+  const activeViewId = override?.activeViewId;
+  return useMemo(() => (views?.length ? { ...db, views, activeViewId } : db), [db, views, activeViewId]);
+}
+
+/** Returns the previous list while its items are unchanged. */
+function useStableList<T>(list: T[]): T[] {
+  const last = useRef(list);
+  if (last.current.length !== list.length || list.some((item, i) => item !== last.current[i])) last.current = list;
+  return last.current;
 }
 
 export function DatabaseEditor(props: Props) {
@@ -341,13 +408,13 @@ export function DatabaseEditor(props: Props) {
   }, [note.id, note.share?.space]);
   useEffect(() => {
     let generation = 0;
-    const load = () => {
+    const load = (event?: Event) => {
       catalogDirty.current = true;
+      const since = event && catalogChanged(event);
       if (!draft.visible || document.hidden) return;
       const run = ++generation;
-      void api
-        .databases()
-        .then((list) => {
+      void readCatalog(since)
+        .then(({ list }) => {
           if (run !== generation) return;
           catalogDirty.current = false;
           const next = list.filter((n) => n.kind === "database" && !n.archived && (!note.share || note.share.space === n.share?.space));
@@ -421,7 +488,7 @@ const DatabaseBody = memo(function DatabaseBody({
   const root = useTouchDrag();
   const { note, saving, error } = draft;
   const readonly = !canWrite || !!note.database!.locked;
-  const db = useMemo(() => linkedViews(note.database!, overrides), [note.database, overrides]);
+  const db = useLinkedViews(note.database!, overrides);
   const actor = db.people?.[0]?.id || "Me";
   const [search, setSearch] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -443,8 +510,6 @@ const DatabaseBody = memo(function DatabaseBody({
   }, []);
   const file = useRef<HTMLInputElement>(null);
   const workRef = useRef<HTMLDivElement>(null);
-  const reloadRef = useRef(draft.reload);
-  reloadRef.current = draft.reload;
   const turningInlineRef = useRef(false);
 
   const starterKey = "etude.database.started." + note.id;
@@ -470,17 +535,18 @@ const DatabaseBody = memo(function DatabaseBody({
     if (link) open(link);
   }, [link]);
   const { past, future } = draft;
+  const { properties, views: allViews, activeViewId } = db;
   const view = useMemo(() => {
-    const selected = db.views.find((x) => x.id === (localView ?? db.activeViewId)) ?? db.views[0];
+    const selected = allViews.find((x) => x.id === (localView ?? activeViewId)) ?? allViews[0];
     if (
       selected.layout !== "board" ||
-      (selected.group && db.properties.some((p) => p.id === selected.group?.propertyId && boardTypes.includes(p.type)))
+      (selected.group && properties.some((p) => p.id === selected.group?.propertyId && boardTypes.includes(p.type)))
     ) {
       return selected;
     }
-    const p = db.properties.find((x) => x.type === "status") ?? db.properties.find((x) => boardTypes.includes(x.type));
+    const p = properties.find((x) => x.type === "status") ?? properties.find((x) => boardTypes.includes(x.type));
     return { ...selected, group: p ? { propertyId: p.id } : undefined };
-  }, [db, localView]);
+  }, [allViews, properties, activeViewId, localView]);
 
   const defaultPeekMode: "side" | "center" | "full" =
     view.openPagesIn ?? (view.layout === "gallery" || view.layout === "calendar" ? "center" : "side");
@@ -499,8 +565,8 @@ const DatabaseBody = memo(function DatabaseBody({
     [db, view, related, search, actor, locale, clock],
   );
   const row = peek ? db.rows.find((r) => r.id === peek) : undefined;
-  const titleProp = db.properties.find((p) => p.type === "title")!;
-  const props = fieldOrder(db, view).filter((p) => !view.hidden?.includes(p.id));
+  const titleProp = properties.find((p) => p.type === "title")!;
+  const props = useStableList(fieldOrder(db, view).filter((p) => !view.hidden?.includes(p.id)));
 
   const commit = (fn: (d: DatabaseDoc) => DatabaseDoc, immediate = false): boolean => {
     const before = draft.latest().database!;
@@ -514,9 +580,7 @@ const DatabaseBody = memo(function DatabaseBody({
           properties: doc.properties.filter((p) => !p.databaseId || p.databaseId === "self" || p.databaseId === note.id),
         });
         const mirrored = inverseChanges(note.id, note.title, local(before), local(next), () => next).get(note.id);
-        past.push(before);
-        if (past.length > 60) past.shift();
-        future.length = 0;
+        draft.record(before, next);
         draft.change({ database: mirrored ?? next }, immediate ? { immediate: true } : undefined);
       }
       return true;
@@ -581,12 +645,26 @@ const DatabaseBody = memo(function DatabaseBody({
       return;
     }
     try {
-      const { activeViewId, views: nextViews } = fn(db);
-      onOverrides({ activeViewId, views: nextViews });
+      const next = fn(linkedViews(draft.latest().database!, overrides));
+      onOverrides({ activeViewId: next.activeViewId, views: next.views });
     } catch (e) {
       message(e);
     }
   }
+
+  const updateWithView: Workspace["updateWithView"] = (fn) => {
+    if (!onOverrides) {
+      setLocal(undefined);
+      return commit((d) => fn(d, view.id));
+    }
+    let linked: DatabaseDoc | undefined;
+    const ok = commit((latest) => {
+      linked = fn(linkedViews(latest, overrides), view.id);
+      return { ...linked, views: latest.views, activeViewId: latest.activeViewId };
+    });
+    if (ok && linked) onOverrides({ activeViewId: linked.activeViewId, views: linked.views });
+    return ok;
+  };
 
   const setView = (patch: Partial<DatabaseView>) => transformViews((d) => editView(d, view.id, patch));
 
@@ -597,14 +675,6 @@ const DatabaseBody = memo(function DatabaseBody({
       setLocalPeek(undefined);
       setView({ openPagesIn: mode });
     }
-  };
-
-  const refreshAfterServerWrite = async (updatedNote?: Note) => {
-    if (updatedNote?.database) {
-      draft.receiveNote(updatedNote);
-      return;
-    }
-    await reloadRef.current().catch(message);
   };
 
   const dispatchExternalWrites = (writes: ExternalRowWrite[]) => {
@@ -744,9 +814,11 @@ const DatabaseBody = memo(function DatabaseBody({
       try {
         const flushed = await draft.flush();
         if (!flushed) return;
-        const { note: updatedNote, result: serverResult } = await api.runDatabaseButton(note.id, targetRow.id, prop.id, true, actor);
+        const { note: updatedNote, result: serverResult } = await draft.serverWrite(
+          () => api.runDatabaseButton(note.id, targetRow.id, prop.id, true, actor),
+          (reply) => reply.note,
+        );
         onSaved?.(updatedNote);
-        await refreshAfterServerWrite(updatedNote);
         const extIds = [
           ...new Set(
             [...preview.externalWrites, ...(serverResult.externalWrites ?? [])]
@@ -898,9 +970,8 @@ const DatabaseBody = memo(function DatabaseBody({
   const handleImportJson = async (doc: DatabaseDoc, mode: "replace" | "merge") => {
     const flushed = await draft.flush();
     if (!flushed) throw new Error(t("notes.save.error"));
-    const updated = await api.importDatabaseJson(note.id, doc, mode);
+    const updated = await draft.serverWrite(() => api.importDatabaseJson(note.id, doc, mode), (reply) => reply);
     onSaved?.(updated);
-    await refreshAfterServerWrite(updated);
     window.dispatchEvent(new Event("etude:notes-changed"));
     toast.success(t("notes.save.saved"));
   };
@@ -942,21 +1013,12 @@ const DatabaseBody = memo(function DatabaseBody({
     return ok;
   };
 
-  const value: Workspace = {
-    note,
-    db,
-    view,
-    props,
-    related,
-    choices: [...choices, ...(all?.filter((n) => n.local && n.kind === "database" && !choices.some((x) => x.id === n.id)) ?? [])],
-    readonly,
-    result,
-    title: titleProp,
+  const implementation: WorkspaceActions = {
     open,
     update,
+    updateWithView,
     mutate,
     setView,
-    target: (p) => (!p.databaseId || p.databaseId === "self" ? db : related[p.databaseId]),
     edit: (r, patch) => {
       const fx = createEffects();
       const ok = update((d) => {
@@ -1062,23 +1124,69 @@ const DatabaseBody = memo(function DatabaseBody({
       const ids = spec.collapsed ?? [];
       setView({ [key]: { ...spec, collapsed: ids.includes(g.key) ? ids.filter((id) => id !== g.key) : [...ids, g.key] } });
     },
-    peekingId: row ? peek : null,
-    peekMode,
     setPeekMode,
-    actor,
     runButton,
     verify,
     addPersonOption,
-    turnIntoPage: onOverrides ? onTurnIntoPage : undefined,
-    turnIntoInline,
-    customizeLayoutOpen,
     setCustomizeLayoutOpen,
   };
+  const actions = useStableActions(implementation);
+  const menu = useStableActions({ turnIntoPage: () => onTurnIntoPage?.(), turnIntoInline: () => turnIntoInline?.() });
+  const canTurnIntoPage = !!onOverrides && !!onTurnIntoPage;
+  const canTurnIntoInline = !!turnIntoInline;
+
+  const catalogValue = useMemo(() => {
+    const known = new Set(choices.map((n) => n.id));
+    return [...choices, ...(all?.filter((n) => n.local && n.kind === "database" && !known.has(n.id)) ?? [])];
+  }, [choices, all]);
+  const peekingId = row ? peek : null;
+  const ui = useMemo(() => ({ peekingId, peekMode, customizeLayoutOpen }), [peekingId, peekMode, customizeLayoutOpen]);
+  const data = useMemo<WorkspaceData>(() => ({
+    note,
+    db,
+    view,
+    props,
+    related,
+    readonly,
+    result,
+    title: titleProp,
+    actor,
+    target: (p) => (!p.databaseId || p.databaseId === "self" ? db : related[p.databaseId]),
+    turnIntoPage: canTurnIntoPage ? menu.turnIntoPage : undefined,
+    turnIntoInline: canTurnIntoInline ? menu.turnIntoInline : undefined,
+  }), [note, db, view, props, related, readonly, result, titleProp, actor, menu, canTurnIntoPage, canTurnIntoInline]);
+  const value = useMemo<Workspace>(
+    () => ({ ...data, ...ui, ...actions, choices: catalogValue }),
+    [data, ui, actions, catalogValue],
+  );
+
+  // Cells read the latest document through this handle. Its identity changes only when every cell could look different.
+  // A row's own values, colors and links to other rows are compared where the row is drawn.
+  const latest = useRef(data);
+  latest.current = data;
+  const foreign = useStableList(Object.entries(related).flatMap(([id, doc]) => (id === note.id ? [] : [id, doc])));
+  const wrap = !!view.wrap;
+  const cells = useMemo<WorkspaceCells>(() => ({
+    get db() { return latest.current.db; },
+    get note() { return latest.current.note; },
+    get view() { return latest.current.view; },
+    get result() { return latest.current.result; },
+    readonly,
+    wrap,
+    target: (p) => latest.current.target(p),
+    open: actions.open,
+    setCell: actions.setCell,
+    runButton: actions.runButton,
+  }), [actions, note.id, properties, db.people, db.locked, readonly, wrap, foreign, clock, locale]);
 
   if (draft.missing && !error) return <div role="status">{t("notes.database.unavailable")}</div>;
   const Layout = views[view.layout];
 
   return (
+    <ActionsContext.Provider value={actions}>
+    <CatalogContext.Provider value={catalogValue}>
+    <UiContext.Provider value={ui}>
+    <CellsContext.Provider value={cells}>
     <DatabaseContext.Provider value={value}>
       <div
         ref={root}
@@ -1202,5 +1310,21 @@ const DatabaseBody = memo(function DatabaseBody({
         )}
       </div>
     </DatabaseContext.Provider>
+    </CellsContext.Provider>
+    </UiContext.Provider>
+    </CatalogContext.Provider>
+    </ActionsContext.Provider>
   );
 });
+
+/** Callbacks that never change identity but always run the version from the latest render. */
+function useStableActions<T extends { [K in keyof T]: (...args: never[]) => unknown }>(implementation: T): T {
+  const latest = useRef(implementation);
+  latest.current = implementation;
+  return useMemo(() => {
+    const names = Object.keys(latest.current) as (keyof T)[];
+    return Object.fromEntries(
+      names.map((name) => [name, (...args: never[]) => latest.current[name](...args)]),
+    ) as unknown as T;
+  }, []);
+}

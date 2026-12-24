@@ -341,7 +341,7 @@ export function useNoteActions(
         : tr("notes.toast.trashedMany", { count: gone.length, n: fmtNumber(gone.length) }),
       {
         description: gone.length === 1 ? where.get(gone[0].id) : undefined,
-        action: { label: tr("notes.common.undo"), onClick: () => void Promise.all(gone.map((n) => api.restoreFromTrash(n.id, where.get(n.id)!))).then(reload, (e) => (toast.error((e as Error).message), void reload())) },
+        action: { label: tr("notes.common.undo"), onClick: () => void Promise.all(gone.map((n) => api.restoreFromTrash(n.id, where.get(n.id)!))).catch((e) => void toast.error((e as Error).message)).then(reload).catch(() => {}) },
       },
     );
   };
@@ -407,7 +407,7 @@ export function useNoteActions(
           ? tr("notes.toast.archivedManyWithChildren", { count: ids.length, n: fmtNumber(ids.length), inside: fmtNumber(extra) })
           : tr("notes.toast.archivedMany", { count: ids.length, n: fmtNumber(ids.length) }),
       {
-        action: { label: tr("notes.common.undo"), onClick: async () => void (await Promise.all(ids.map((id) => (trashed.has(id) ? api.restoreFromTrash(id, trashed.get(id)!) : isFsId(id) ? null : api.setNoteArchived(id, false)))).catch((e) => toast.error((e as Error).message)), await reload()) },
+        action: { label: tr("notes.common.undo"), onClick: async () => void (await Promise.all(ids.map((id) => (trashed.has(id) ? api.restoreFromTrash(id, trashed.get(id)!) : isFsId(id) ? null : api.setNoteArchived(id, false)))).catch((e) => toast.error((e as Error).message)), await reload().catch(() => {})) },
       },
     );
   };
@@ -491,7 +491,8 @@ export function useNoteActions(
       if (ids.some(isFsId)) await reloadMarked().catch(() => {});
     } catch (e) {
       toast.error((e as Error).message);
-      await reload();
+      // Usually offline, where reading the list again fails too.
+      await reload().catch(() => {});
     }
   };
 

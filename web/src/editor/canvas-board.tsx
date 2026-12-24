@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type CanvasScene } from "@/lib/api";
 import { pendingPictures, type BoardPictures } from "@/lib/local-save";
+import { onSceneSaved } from "@/lib/note-saver";
 import { etudeFetch } from "@/lib/transport";
 import { withBase } from "@/lib/router";
 import { useScheme } from "@/lib/theme";
@@ -101,34 +102,54 @@ const uploading = new Map<string, symbol>();
  */
 export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene) => void, id?: string, onPrepare?: CanvasBoardProps["onPrepare"]) {
   const known = useRef<Record<string, { mimeType: string; media: string; created?: number }>>({ ...(initial?.files ?? {}) });
-  const initialEls = useRef<string>(JSON.stringify((initial?.elements ?? []).filter((e) => !e.isDeleted).map((e) => [e.id, e.version, e.versionNonce])));
+  // Bytes the server can't give back yet: an upload alone isn't enough, a saved drawing has to name the picture.
+  const [unsaved] = useState(() => new Map(Object.entries((initial && pendingPictures.get(initial)) ?? {})));
+  const [initialEls] = useState(() => elementsHash(initial?.elements ?? []));
   const last = useRef<string>("");
   const saveRef = useRef(save);
   saveRef.current = save;
   const pending = useRef<Promise<void>>(Promise.resolve());
   return useCallback((c: BoardChange) => {
-    const elements = c.elements.filter((e) => !e.isDeleted);
+    // This runs on every pan and selection, so nothing is copied until the drawing really changed.
+    const drawn = elementsHash(c.elements);
+    const used = new Set<string>();
+    let absent = "";
+    for (const e of c.elements) {
+      if (e.isDeleted || e.type !== "image" || !e.fileId) continue;
+      const file = String(e.fileId);
+      if (used.has(file)) continue;
+      used.add(file);
+      if (!known.current[file] && !c.files[file]?.dataURL) absent += file + " ";
+    }
     const appState = { viewBackgroundColor: c.appState.viewBackgroundColor, gridSize: c.appState.gridSize ?? null, gridModeEnabled: !!c.appState.gridModeEnabled };
-    const used = new Set(elements.filter((e) => e.type === "image" && e.fileId).map((e) => String(e.fileId)));
-    const elKey = JSON.stringify(elements.map((e) => [e.id, e.version, e.versionNonce]));
-    const unknown = [...used].filter((file) => !known.current[file]);
-    const key = JSON.stringify([elKey, appState, [...used].sort(), unknown.filter((file) => !c.files[file]?.dataURL)]);
+    const key = [drawn, appState.viewBackgroundColor, appState.gridSize, appState.gridModeEnabled, [...used].join(" "), absent].join("|");
     if (key === last.current) return;
     const first = !last.current;
     last.current = key;
     // Excalidraw fires onChange once on mount after normalizing the initial scene; don't overwrite newer edits with it.
-    if (first && elKey === initialEls.current) return;
+    if (first && drawn === initialEls) return;
     const commit = saveRef.current;
-    const snapshot = JSON.parse(JSON.stringify(elements));
+    const snapshot = JSON.parse(JSON.stringify(c.elements.filter((e) => !e.isDeleted)));
+    const unknown = [...used].filter((file) => !known.current[file]);
     const scene = (): CanvasScene => {
       const files: CanvasScene["files"] = {};
       for (const file of used) if (known.current[file]) files[file] = known.current[file];
-      return { type: "excalidraw", version: 2, elements: snapshot, appState, files };
+      const out: CanvasScene = { type: "excalidraw", version: 2, elements: snapshot, appState, files };
+      const kept = [...used].flatMap((file) => {
+        const picture = unsaved.get(file);
+        return picture ? [[file, picture] as const] : [];
+      });
+      if (kept.length) {
+        pendingPictures.set(out, Object.fromEntries(kept));
+        onSceneSaved(out, () => { for (const file of Object.keys(files)) unsaved.delete(file); });
+      }
+      return out;
     };
     if (id) uploading.delete(id);
     if (!unknown.length) return commit(scene());
     // Excalidraw can replace its file map before a detached retry runs.
-    const pictures = [...used].map((file) => [file, { ...c.files[file], id: file }] as const);
+    const pictures = [...used].map((file) => [file, { ...(c.files[file]?.dataURL ? c.files[file] : unsaved.get(file) ?? c.files[file]), id: file }] as const);
+    if (onPrepare) for (const [file, picture] of pictures) if (!known.current[file] && picture.dataURL) unsaved.set(file, picture);
     const prepare = async () => {
       for (const [file, f] of pictures) {
         if (known.current[file]) continue;
@@ -147,9 +168,7 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
     };
     // Register the draft before the first media read, even when the pane is about to close.
     if (onPrepare) {
-      const draft = scene();
-      pendingPictures.set(draft, Object.fromEntries(pictures.filter(([, picture]) => picture.dataURL)));
-      return onPrepare(prepare, draft);
+      return onPrepare(prepare, scene());
     }
     const ticket = Symbol();
     if (id) uploading.set(id, ticket);
@@ -162,7 +181,27 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
       ready.elements = ready.elements.filter((el) => el.type !== "image" || !el.fileId || ready.files[String(el.fileId)]);
       commit(ready);
     });
-  }, [id, onPrepare]);
+  }, [id, onPrepare, unsaved, initialEls]);
+}
+
+/** Which shapes are drawn, in what order and at which version, as one number (53 bits, so an edit can't hide). */
+function elementsHash(elements: readonly Record<string, any>[]) {
+  let a = 5381;
+  let b = 52711;
+  const mix = (value: number) => {
+    a = Math.imul(a ^ value, 0x01000193);
+    a ^= a >>> 15;
+    b = Math.imul(b ^ value, 0x5bd1e995);
+    b ^= b >>> 13;
+  };
+  for (const e of elements) {
+    if (e.isDeleted) continue;
+    const id = String(e.id);
+    for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    mix(e.version ?? -1);
+    mix(e.versionNonce ?? -1);
+  }
+  return (a >>> 0) * 0x200000 + (b >>> 11);
 }
 
 export interface CanvasBoardProps {

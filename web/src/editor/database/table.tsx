@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,7 +41,6 @@ import {
   addProperty,
   AGGREGATIONS,
   archiveRows,
-  type Aggregation,
   type DatabaseFilter,
   databaseId,
   deleteRows,
@@ -62,7 +62,6 @@ import {
 import {
   dt,
   fieldOrder,
-  groupName,
   Glyph,
   Pop,
   RowIcon,
@@ -71,29 +70,18 @@ import {
   type DatabaseProperty,
   type DatabaseRow,
   type CellValue,
-  type Group,
 } from "./shared";
 import { AddPropertyPopover } from "./property";
 import { Properties } from "./view-settings";
-import { Cell, Field, TextInput, Value, Pill } from "./cell";
+import { calculation } from "./calculation";
+import { Cell, Field, parseNumber, TextInput, Value } from "./cell";
+import { GroupLabel } from "./group-label";
+import { sameValue } from "./merge.ts";
+import { followPointer } from "./pointer-drag";
+import { rowInputs, sameInputs, type RowInputs } from "./row-inputs";
 
 const PRINTABLE_INLINE_TYPES = new Set(["title", "text", "number", "url", "email", "phone"]);
 const BULK_DRAFT_TYPES = new Set(["title", "text", "number", "url", "email", "phone"]);
-
-export function GroupLabel({ group, sub = false }: { group: Group; sub?: boolean }) {
-  const { view, db, collapse } = useDb();
-  const spec = sub ? view.subgroup : view.group;
-  const p = db.properties.find((prop) => prop.id === spec?.propertyId);
-  const option = p?.options?.find((o) => o.id === group.key);
-  const name = groupName(p, group, spec?.interval);
-  return (
-    <button type="button" aria-expanded={!group.collapsed} className="db-group" onClick={() => collapse(group, sub)}>
-      {group.collapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
-      {option ? <Pill option={option} /> : name}
-      <small>{group.rows.length}</small>
-    </button>
-  );
-}
 
 type ColDropState = { id: string; side: "before" | "after" } | null;
 
@@ -117,6 +105,16 @@ function Header({
   onDragCol: (next: ColDropState) => void;
 }) {
   const { db, view, setView, property, update, filter, readonly } = useDb();
+  const live = useDb("cells");
+  const head = useRef<HTMLDivElement>(null);
+  const stopResize = useRef<(() => void) | undefined>(undefined);
+  const savedWidth = view.widths?.[p.id];
+  // The width drawn during a drag gives way as soon as the saved one renders, so undo and resets show through.
+  const clearDrawnWidth = () => {
+    head.current?.closest<HTMLElement>(".db-grid")?.style.removeProperty("--col-" + p.id);
+  };
+  useLayoutEffect(clearDrawnWidth, [savedWidth, p.id]);
+  useEffect(() => () => stopResize.current?.(), []);
   const sortIndex = view.sorts?.findIndex((s) => s.propertyId === p.id) ?? -1;
   const sortSpec = sortIndex >= 0 ? view.sorts?.[sortIndex] : undefined;
   const sortCount = view.sorts?.length ?? 0;
@@ -176,6 +174,7 @@ function Header({
 
   return (
     <div
+      ref={head}
       role="columnheader"
       className={frozen ? "db-sticky" : ""}
       data-freeze-edge={freezeEdge ? "true" : undefined}
@@ -320,16 +319,23 @@ function Header({
             const start = e.clientX,
               before = el.offsetWidth,
               ratio = before / el.getBoundingClientRect().width;
-            let width = before;
+            const widthAt = (x: number) => Math.min(720, Math.max(96, Math.round(before + (x - start) * ratio)));
+            const draw = (width: number) => grid.style.setProperty("--col-" + p.id, width + "px");
             handle.setPointerCapture(e.pointerId);
-            handle.onpointermove = (event) => {
-              width = Math.min(720, Math.max(96, Math.round(before + (event.clientX - start) * ratio)));
-              grid.style.setProperty("--col-" + p.id, width + "px");
-            };
-            handle.onlostpointercapture = () => {
-              handle.onpointermove = null;
-              setView({ widths: { ...view.widths, [p.id]: width } });
-            };
+            stopResize.current?.();
+            stopResize.current = followPointer(
+              handle,
+              e,
+              (spot) => draw(widthAt(spot.x)),
+              (spot) => {
+                const width = spot && spot.reach > 0 ? widthAt(spot.x) : before;
+                if (width === before) return clearDrawnWidth();
+                draw(width);
+                setView({ widths: { ...live.view.widths, [p.id]: width } });
+                // A refused change never renders a new width, so drop the drawn one shortly after.
+                requestAnimationFrame(() => requestAnimationFrame(clearDrawnWidth));
+              },
+            );
           }}
         />
       )}
@@ -420,11 +426,8 @@ function InlineTypedInput({
     finished.current = true;
     if (accept) {
       if (p.type === "number") {
-        const trimmed = text.trim();
-        const next = trimmed ? Number(trimmed) : null;
-        if ((next === null || Number.isFinite(next)) && next !== (original ?? null)) {
-          change(next);
-        }
+        const next = parseNumber(p, text);
+        if (next !== undefined && next !== (original ?? null)) change(next);
       } else if (text !== String(original ?? "")) {
         change(text);
       }
@@ -500,7 +503,8 @@ function GridCell({
   parentTitle?: string;
   onToggleExpand?: (rowId: string) => void;
 }) {
-  const { readonly, view, setCell, open, result } = useDb();
+  const cells = useDb("cells");
+  const { readonly, wrap: wrapView, setCell, open } = cells;
   const [editing, set] = useState(false);
   const [seed, setSeed] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -587,7 +591,7 @@ function GridCell({
 
   const classes = [
     frozen ? "db-sticky" : "",
-    view.wrap || p.wrap ? "db-wrap" : "",
+    wrapView || p.wrap ? "db-wrap" : "",
     cellColor ? "db-cell-tinted" : "",
     isToggleCol && subMode === "nested" && depth > 0 ? "db-sub-cell" : "",
   ]
@@ -608,7 +612,7 @@ function GridCell({
         if (editing) return;
         e.preventDefault();
         e.stopPropagation();
-        const v = result.values[row.id]?.[p.id];
+        const v = cells.result.values[row.id]?.[p.id];
         e.clipboardData.setData("text/plain", formatValue(p, v));
         if (!isComputed(p.type)) {
           e.clipboardData.setData(
@@ -714,25 +718,6 @@ function GridCell({
         </button>
       )}
     </div>
-  );
-}
-
-export function calculation(p: DatabaseProperty, values: Record<string, unknown>, op?: string) {
-  const v = values[p.id];
-  if (v == null) return "";
-  if (typeof v === "object" && "todo" in v) {
-    return formatValue({ ...p, aggregation: op as Aggregation | undefined }, v);
-  }
-  const isPercent = Boolean(op?.startsWith("percent") || (p.format === "percent" && !op?.includes("count")));
-  const displayValue =
-    typeof v === "number" && Number.isFinite(v)
-      ? isPercent
-        ? Math.round(v * 10) / 10
-        : Math.round(v * 100) / 100
-      : v;
-  return formatValue(
-    op?.startsWith("percent") ? { ...p, format: "percent" } : op?.includes("count") ? { ...p, format: "number" } : p,
-    displayValue
   );
 }
 
@@ -1011,6 +996,7 @@ interface RowRenderMeta {
   childCount: number;
   expanded: boolean;
   parentTitle: string | undefined;
+  inputs?: RowInputs;
 }
 
 interface RowCacheEntry extends RowRenderMeta {
@@ -1020,6 +1006,7 @@ interface RowCacheEntry extends RowRenderMeta {
 
 export function Table() {
   const { db, props, result, view, create, update, open, readonly, peekingId } = useDb();
+  const cells = useDb("cells");
   const uid = useTableUid();
   const [selected, set] = useState<string[]>([]);
   const [rawUi, setRawUi] = useState<TableUiState>({
@@ -1081,7 +1068,9 @@ export function Table() {
       return { ...base, dragOver };
     });
 
+  // Rows keep these callbacks across edits, so they read the database and view when used.
   const insert = (after: DatabaseRow) => {
+    const { db, view } = cells;
     const fields = new Set([view.group?.propertyId, view.subgroup?.propertyId]);
     function inherit(filter: DatabaseFilter) {
       if ("rules" in filter) return filter.rules.forEach(inherit);
@@ -1132,7 +1121,7 @@ export function Table() {
       const to = all.findIndex((x) => x.id === row.id);
       if (from < 0) return d;
       all.splice(to, 0, ...all.splice(from, 1));
-      return { ...d, rows: all.map((r, order) => ({ ...r, order })) };
+      return { ...d, rows: all.map((r, order) => (r.order === order ? r : { ...r, order })) };
     });
   };
 
@@ -1148,12 +1137,13 @@ export function Table() {
         previous.selected === isSelected &&
         previous.peeking === meta.peeking &&
         previous.rowColor === meta.rowColor &&
-        previous.cellColors === meta.cellColors &&
+        (previous.cellColors === meta.cellColors || sameValue(previous.cellColors, meta.cellColors)) &&
         previous.depth === meta.depth &&
         previous.hasChildren === meta.hasChildren &&
         previous.childCount === meta.childCount &&
         previous.expanded === meta.expanded &&
-        previous.parentTitle === meta.parentTitle
+        previous.parentTitle === meta.parentTitle &&
+        sameInputs(previous.inputs, meta.inputs)
       ) {
         return previous.element;
       }
@@ -1176,7 +1166,7 @@ export function Table() {
       cache.set(row, { selected: isSelected, ...meta, element });
       return element;
     };
-  }, [props, readonly, view, update, open, frozenCount, stickyVarsKey, subMode, toggleColId, uid]);
+  }, [props, readonly, cells, create, update, open, frozenCount, stickyVarsKey, subMode, toggleColId, uid]);
 
   const titleById = useMemo(() => {
     if (subMode !== "flattened" || !db) return null;
@@ -1184,6 +1174,8 @@ export function Table() {
     for (const r of db.rows) map.set(r.id, rowTitle(db, r) || dt("untitled"));
     return map;
   }, [db, subMode]);
+
+  const inputsOf = useMemo(() => (db ? rowInputs(db, props, result, cells.note.id) : undefined), [db, props, result, cells]);
 
   const loadBase = view.loadLimit ?? null;
   const visibleLimit = loadBase != null ? (ui.load?.base === loadBase ? ui.load.shown : loadBase) : null;
@@ -1213,6 +1205,7 @@ export function Table() {
               childCount: 0,
               expanded: false,
               parentTitle: undefined,
+              inputs: inputsOf?.(row),
             })
           )}
           {remaining > 0 && loadBase != null && (
@@ -1260,6 +1253,7 @@ export function Table() {
           childCount: node.childCount,
           expanded: isExpanded,
           parentTitle: node.parentId ? titleById?.get(node.parentId) : undefined,
+          inputs: inputsOf?.(node.row),
         })
       );
       if (isExpanded) openParents.push({ id: node.row.id, depth: node.depth });

@@ -14,9 +14,7 @@ import type { NoteLinkOptions } from "@/editor/note-link";
 import { etudeFetch, withApiToken } from "@/lib/transport";
 import { deferScene, type SaveState } from "@/lib/note-saver";
 import { api, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
-import { BANNER_PRESETS } from "@/lib/banner";
 import { saveBlobFile, useEtudeSrc } from "@/lib/local-url";
-import { PatternSvg } from "@/components/profile-header";
 import { NoteEditor, type NoteEditorHandle } from "@/editor/note-editor";
 import { NoteIcon, NoteIconPicker } from "@/editor/note-icon";
 import { DatabaseEditor } from "@/editor/database";
@@ -32,7 +30,7 @@ import { setVimMode, useVimMode } from "@/lib/vim";
 import { useScheme } from "@/lib/theme";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
-import { Action, ToolPopover } from "@/components/ui/workspace";
+import { ToolPopover } from "@/components/ui/workspace";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
@@ -48,6 +46,7 @@ import { LazyLectureButton } from "@/lib/lazy-pages";
 import { suppressScrollbar } from "@/lib/scrollbar";
 import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
 import { FolderExplorer, type FolderExplorerProps } from "./folder-explorer";
+import { CoverArt, CoverPicker, PAGE_FONTS, PAGE_SIZES, useCoverDrag, WIDTHS } from "./page-look";
 import { PhoneBackCtx, PhoneMoreButton } from "./phone-note-menu";
 import { PhoneAskButton } from "@/components/phone-shell";
 import { NotebookSheet } from "@/components/phone-notebook-sheets";
@@ -250,88 +249,6 @@ export function FolderView(props: Omit<FolderExplorerProps, "all" | "tree" | "br
 }
 
 // ---------------------------------------------------------------- the page & its look
-
-const WIDTHS: [NonNullable<NoteLook["width"]>, string][] = [["normal", "notes.view.widthNormal"], ["wide", "notes.view.widthWide"], ["full", "notes.view.widthFull"]];
-export const PAGE_FONTS: [NonNullable<NoteLook["font"]>, string][] = [["sans", "notes.view.fontSans"], ["serif", "notes.view.fontSerif"], ["mono", "notes.view.fontMono"]];
-export const PAGE_SIZES: [NonNullable<NoteLook["size"]>, string][] = [["small", "notes.view.sizeSmall"], ["normal", "notes.view.sizeNormal"], ["large", "notes.view.sizeLarge"]];
-
-export function CoverArt({ cover }: { cover: NonNullable<NoteLook["cover"]> }) {
-  const src = useEtudeSrc(cover.kind === "image" ? `/media/${cover.media}` : null);
-  if (cover.kind === "image")
-    return <div className="absolute inset-0 bg-muted">{src && <img src={src} alt="" draggable={false} className="size-full object-cover select-none" style={{ objectPosition: `50% ${cover.y}%` }} />}</div>;
-  const p = BANNER_PRESETS.find((x) => x.id === cover.id) ?? BANNER_PRESETS[0];
-  return (
-    <div className="absolute inset-0" style={{ background: p.bg }}>
-      <PatternSvg pattern={p.pattern} ink={p.ink} />
-    </div>
-  );
-}
-
-export function CoverPicker({ onPick, onUpload, onRemove, hasCover }: { onPick(id: string): void; onUpload(f: File): void; onRemove?(): void; hasCover: boolean }) {
-  const { t } = useI18n();
-  const file = useRef<HTMLInputElement>(null);
-  return (
-    <div className="flex w-[19rem] flex-col gap-3">
-      <div className="grid grid-cols-4 gap-2">
-        {BANNER_PRESETS.map((p) => (
-          <button key={p.id} type="button" aria-label={t("notes.view.coverPresetAria", { name: p.id })} title={p.id} onClick={() => onPick(p.id)} className="relative h-12 overflow-hidden rounded-[8px] ring-1 ring-border transition-transform hover:scale-[1.04]">
-            <CoverArt cover={{ kind: "preset", id: p.id }} />
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <Action variant="outline" onClick={() => file.current?.click()} className="flex-1 justify-center gap-2">
-          <ImagePlus className="size-4" /> {t("notes.view.uploadPicture")}
-        </Action>
-        {hasCover && onRemove && (
-          <Action variant="ghost" onClick={onRemove} className="text-muted-foreground hover:text-foreground">{t("notes.view.removeCover")}</Action>
-        )}
-      </div>
-      <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => (e.target.files?.[0] && onUpload(e.target.files[0]), (e.target.value = ""))} />
-    </div>
-  );
-}
-
-/** Drag the cover picture up or down to frame it; it saves when you let go. */
-export function useCoverDrag(cover: NoteLook["cover"], onY: (y: number, done: boolean) => void) {
-  const cleanupRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => cleanupRef.current?.(), []);
-  return (e: React.PointerEvent<HTMLDivElement>) => {
-    if (cover?.kind !== "image" || e.button !== 0) return;
-    const el = e.currentTarget;
-    const h = el.getBoundingClientRect().height;
-    if (h <= 0) return;
-    cleanupRef.current?.();
-    const y0 = e.clientY;
-    const start = cover.y;
-    try {
-      el.setPointerCapture(e.pointerId);
-    } catch {}
-    let y = start;
-    const detach = () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", cancel);
-      if (cleanupRef.current === detach) cleanupRef.current = null;
-    };
-    const move = (ev: PointerEvent) => {
-      y = Math.max(0, Math.min(100, start - ((ev.clientY - y0) / h) * 100));
-      onY(y, false);
-    };
-    const up = () => {
-      detach();
-      onY(y, true);
-    };
-    const cancel = () => {
-      detach();
-      onY(start, false);
-    };
-    cleanupRef.current = detach;
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", cancel);
-  };
-}
 
 /**
  * A page or board kept as a file has a title of its own, apart from its name on disk. Until it has one, the name shows

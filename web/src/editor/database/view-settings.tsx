@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { Pill } from "./cell";
-import { CustomizeLayoutPanel } from "./row-peek";
+import { CustomizeLayoutPanel } from "./customize-layout";
 import {
   AlertCircle,
   Archive,
@@ -89,6 +89,7 @@ import {
   type DatabaseProperty,
   type DatabaseView,
 } from "./shared";
+import { NumberInput } from "./number-input";
 
 function copy(key: string, fallback: string, params?: Record<string, string | number>): string {
   const full = "notes.database." + key;
@@ -495,40 +496,26 @@ function Grouping({ sub = false }: { sub?: boolean }) {
             <>
               <label>
                 {copy("rangeStart", "Range start")}
-                <input
-                  type="number"
+                <NumberInput
                   placeholder={copy("auto", "Auto")}
-                  value={group.rangeStart ?? ""}
-                  onChange={(e) => {
-                    const raw = e.target.value.trim();
-                    const num = raw === "" ? undefined : Number(raw);
-                    set({ rangeStart: num !== undefined && Number.isFinite(num) ? num : undefined });
-                  }}
+                  value={group.rangeStart}
+                  commit={(rangeStart) => set({ rangeStart })}
                 />
               </label>
               <label>
                 {copy("rangeEnd", "Range end")}
-                <input
-                  type="number"
+                <NumberInput
                   placeholder={copy("auto", "Auto")}
-                  value={group.rangeEnd ?? ""}
-                  onChange={(e) => {
-                    const raw = e.target.value.trim();
-                    const num = raw === "" ? undefined : Number(raw);
-                    set({ rangeEnd: num !== undefined && Number.isFinite(num) ? num : undefined });
-                  }}
+                  value={group.rangeEnd}
+                  commit={(rangeEnd) => set({ rangeEnd })}
                 />
               </label>
               <label>
                 {dt("bucket")}
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
                   value={group.bucket ?? 10}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (Number.isFinite(n) && n > 0) set({ bucket: n });
-                  }}
+                  commit={(bucket) => bucket !== undefined && bucket > 0 && set({ bucket })}
                 />
               </label>
             </>
@@ -1589,8 +1576,10 @@ export function AutomationsPanel() {
   const [editing, setEditing] = useState<DatabaseAutomation | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const commitList = (next: DatabaseAutomation[]) =>
+  // Runs on the saved list, which another automation may have changed since this panel was drawn.
+  const commitList = (change: (list: DatabaseAutomation[]) => DatabaseAutomation[]) =>
     update((d) => {
+      const next = change(d.automations ?? []);
       const copyDoc = { ...d };
       if (next.length) copyDoc.automations = next;
       else delete copyDoc.automations;
@@ -1615,8 +1604,9 @@ export function AutomationsPanel() {
       if (!editing.name.trim() || !editing.triggers.length || !editing.actions.length) return;
       const cleaned: DatabaseAutomation = { ...editing, name: editing.name.trim() };
       delete cleaned.lastError;
-      const next = isExisting ? list.map((a) => (a.id === cleaned.id ? cleaned : a)) : [...list, cleaned];
-      if (commitList(next)) setEditing(null);
+      const put = (all: DatabaseAutomation[]) =>
+        all.some((a) => a.id === cleaned.id) ? all.map((a) => (a.id === cleaned.id ? cleaned : a)) : [...all, cleaned];
+      if (commitList(put)) setEditing(null);
     };
 
     return (
@@ -1901,7 +1891,7 @@ export function AutomationsPanel() {
                         const deletedAuto = structuredClone(auto);
                         const deletedIdx = list.findIndex((x) => x.id === auto.id);
                         setConfirmDeleteId(null);
-                        if (commitList(list.filter((x) => x.id !== auto.id))) {
+                        if (commitList((all) => all.filter((x) => x.id !== auto.id))) {
                           toast(`${dt("delete")}: ${auto.name}`, {
                             action: {
                               label: dt("undo"),
@@ -1946,8 +1936,8 @@ export function AutomationsPanel() {
                   size="sm"
                   checked={auto.enabled}
                   onCheckedChange={(enabled) =>
-                    commitList(
-                      list.map((x) => {
+                    commitList((all) =>
+                      all.map((x) => {
                         if (x.id !== auto.id) return x;
                         const next = { ...x, enabled };
                         if (enabled) delete next.lastError;

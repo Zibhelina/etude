@@ -1,10 +1,13 @@
 import { useMemo, useState, type CSSProperties, type DragEvent } from "react";
 import { Archive, ChevronDown, ChevronRight, Copy, CornerDownRight, EyeOff, Plus } from "lucide-react";
-import { databaseId, editProperty, editRow, rowTitle } from "../../../../src/core/database.ts";
+import { databaseId, editProperty, editRow, isComputed, rowTitle, verificationStatus } from "../../../../src/core/database.ts";
 import { databaseDocText } from "../../../../src/core/database-query.ts";
 import { buildSubitemTree } from "../../../../src/core/database-structure.ts";
-import { Media, Value } from "./cell";
-import { calculation, GroupLabel } from "./table";
+import { calculation } from "./calculation";
+import { Value } from "./cell";
+import { Cover } from "./cover";
+import { GroupLabel } from "./group-label";
+import { sameValue } from "./merge.ts";
 import {
   dt,
   groupName,
@@ -71,19 +74,6 @@ function groupToneColor(p: DatabaseProperty | undefined, key: string, spec?: Dat
   if (p.type === "checkbox") return key === "true" ? "green" : "grey";
   if (p.type === "verification") return key === "verified" ? "green" : key === "expired" ? "orange" : "grey";
   return undefined;
-}
-
-export function Cover({ cover, fit }: { cover: string; fit?: "cover" | "contain" }) {
-  return (
-    <div
-      className="db-cover"
-      style={{
-        background: cover.startsWith("files/") ? undefined : /^(linear|radial)-gradient\(/.test(cover) ? cover : tone(cover),
-      }}
-    >
-      {cover.startsWith("files/") && <Media file={cover} fit={fit} preview />}
-    </div>
-  );
 }
 
 function Preview({ row }: { row: DatabaseRow }) {
@@ -476,7 +466,7 @@ function AddGroup({ p }: { p: DatabaseProperty }) {
           if (
             update((db) =>
               editProperty(db, p.id, {
-                options: [...(p.options ?? []), { id: databaseId(), name: name.trim(), group: "todo", color: "grey" }],
+                options: [...(db.properties.find((x) => x.id === p.id)?.options ?? []), { id: databaseId(), name: name.trim(), group: "todo", color: "grey" }],
               })
             )
           ) {
@@ -513,12 +503,17 @@ function membership(
   raw?: CellValue,
   spec?: DatabaseGrouping
 ): CellValue {
+  // A card that stays in its group keeps the exact value it has there.
+  if (key && old === key && raw != null && p.type !== "status" && p.type !== "verification") return raw;
   if (p.type === "checkbox") return key === "true";
   if (p.type === "status" && spec?.statusBy === "group") {
+    const current = raw == null ? undefined : p.options?.find((o) => o.id === raw);
+    if (current && (current.group ?? "todo") === key) return raw!;
     const match = p.options?.find((o) => (o.group ?? "todo") === key);
     return match?.id ?? null;
   }
   if (p.type === "verification") {
+    if (raw != null && verificationStatus(raw) === key) return raw;
     return key === "verified" ? { state: "verified", start: new Date().toISOString() } : { state: "unverified" };
   }
   if (p.type === "person") {
@@ -534,6 +529,24 @@ function membership(
   return key || null;
 }
 
+const emptyCell = (v: CellValue | undefined) => v == null || v === false || (Array.isArray(v) && !v.length);
+
+/** The values a card takes on when it lands in a group and lane, without the ones it already has or cannot be given. */
+export function boardMove(
+  row: DatabaseRow | undefined,
+  targets: { p: DatabaseProperty; key: string; old?: string; spec?: DatabaseGrouping }[]
+): Record<string, CellValue> {
+  const next: Record<string, CellValue> = {};
+  for (const { p, key, old, spec } of targets) {
+    if (isComputed(p.type)) continue;
+    const raw = row?.props[p.id];
+    const value = membership(p, key, old, raw, spec);
+    if (row && (sameValue(value, raw) || (emptyCell(value) && emptyCell(raw)))) continue;
+    next[p.id] = value;
+  }
+  return next;
+}
+
 export function Board() {
   const { view, setView, result, db, readonly, create, mutate, property, collapse } = useDb();
   const p = db.properties.find((x) => x.id === view.group?.propertyId);
@@ -547,10 +560,11 @@ export function Board() {
 
   if (!p) return <button onClick={() => property()}>{dt("addProperty")}</button>;
 
-  const propsFor = (group: Group, lane?: Group, row?: DatabaseRow, from?: { group: string; lane: string }) => ({
-    [p.id]: membership(p, group.key, from?.group, row?.props[p.id], view.group),
-    ...(sub && lane ? { [sub.id]: membership(sub, lane.key, from?.lane, row?.props[sub.id], view.subgroup) } : {}),
-  });
+  const propsFor = (group: Group, lane?: Group, row?: DatabaseRow, from?: { group: string; lane: string }) =>
+    boardMove(row, [
+      { p, key: group.key, old: from?.group, spec: view.group },
+      ...(sub && lane ? [{ p: sub, key: lane.key, old: from?.lane, spec: view.subgroup }] : []),
+    ]);
 
   function drop(e: DragEvent, group: Group, lane?: Group) {
     setOver(undefined);
@@ -570,15 +584,17 @@ export function Board() {
       const row = d.rows.find((r) => r.id === from.id);
       if (!row || row.id === anchor) return d;
       const nextProps = propsFor(group, lane, row, from);
-      const next = editRow(d, row.id, { props: nextProps }, actor);
+      const changedProps = Object.keys(nextProps);
+      const next = changedProps.length ? editRow(d, row.id, { props: nextProps }, actor) : d;
       const moving = next.rows.find((r) => r.id === row.id)!;
       const all = next.rows.filter((r) => r !== moving).sort((a, b) => a.order - b.order);
       const below = tile && e.clientY > tile.getBoundingClientRect().top + tile.offsetHeight / 2;
       const idx = anchor ? all.findIndex((r) => r.id === anchor) + (below ? 1 : 0) : all.length;
       all.splice(idx, 0, moving);
+      if (!changedProps.length && all.every((r, order) => r.order === order)) return d;
       return {
         doc: { ...next, rows: all.map((r, order) => (r.order === order ? r : { ...r, order })) },
-        editedRows: [{ rowId: row.id, changedProps: Object.keys(nextProps), beforeRow: row }],
+        editedRows: changedProps.length ? [{ rowId: row.id, changedProps, beforeRow: row }] : [],
       };
     });
   }

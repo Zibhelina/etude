@@ -51,9 +51,11 @@ import {
   tone,
   useDb,
   type DatabaseProperty,
+  type DatabaseDoc,
   type DatabaseRow,
   type PropertyType,
 } from "./shared";
+import { mergeProperty } from "./merge.ts";
 
 const ADDABLE_TYPES: readonly PropertyType[] = [
   "text",
@@ -1794,9 +1796,18 @@ function PropertyDialogInner({
         || (step.type === "open_page" && !isSafeOpenTarget(step.target)),
     );
 
+  /** What to write: only the fields changed here, unless the new type replaced them all. */
+  const edited = (d: DatabaseDoc): Partial<DatabaseProperty> => {
+    const now = d.properties.find((x) => x.id === p.id);
+    if (!original || !now || original.type !== p.type) return p;
+    const merged = mergeProperty(original, p, now);
+    const cleared = Object.keys(now).filter((key) => !(key in merged)).map((key) => [key, undefined]);
+    return { ...merged, ...Object.fromEntries(cleared) };
+  };
+
   const save = () => {
     if (original && original.type !== p.type && db.rows.length && !confirm(dt("typeWarning"))) return;
-    if (update((d) => (original ? editProperty(d, p.id, p) : addProperty(d, p)))) onClose();
+    if (update((d) => (original ? editProperty(d, p.id, edited(d)) : addProperty(d, p)))) onClose();
   };
 
   const isWide = p.type === "formula" || p.type === "button";

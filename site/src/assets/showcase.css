@@ -15,7 +15,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
   background: none; color: var(--secondary-ink); border: 0; cursor: pointer;
   min-height: 36px; font-size: .84rem; font-weight: 520;
-  border-radius: 8px; padding: 0 .65rem;
+  border-radius: var(--et-r-control); padding: 0 .65rem;
   transition: background-color .16s, border-color .16s, color .16s, transform .16s var(--ease);
 }
 :is(.ex-bar, .ex-ratings, .ex-lab) button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -31,9 +31,26 @@
 }
 @media (prefers-reduced-motion: no-preference) { .ex-chips { scroll-behavior: smooth; } }
 .ex-chips:has(:nth-child(8)) { gap: 1rem; }
-/* Fade only the edges with more tabs to scroll to. */
+/* Fade only the edges with more tabs to scroll to (never bleed onto non-scrollable rails). */
+.ex-chips[data-fade="right"],
+.mdisc-subjects[data-fade="right"],
+.mdisc-types[data-fade="right"] {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 1.5rem), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 1.5rem), transparent 100%);
+}
+.ex-chips[data-fade="left"],
+.mdisc-subjects[data-fade="left"],
+.mdisc-types[data-fade="left"] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 1.5rem, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 1.5rem, #000 100%);
+}
+.ex-chips[data-fade="both"],
+.mdisc-subjects[data-fade="both"],
+.mdisc-types[data-fade="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 1.5rem, #000 calc(100% - 1.5rem), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 1.5rem, #000 calc(100% - 1.5rem), transparent 100%);
+}
 @supports (animation-timeline: scroll(self inline)) {
-  .ex-chips { animation: ex-tab-edges linear both; animation-timeline: scroll(self inline); }
   @keyframes ex-tab-edges {
     0%, 100% {
       mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
@@ -60,7 +77,7 @@
 .ex-body iframe { width: 100%; border: 0; display: block; transition: height .22s var(--ease); }
 .ex-body iframe.loading { opacity: 0; pointer-events: none; }
 .ex-foot { justify-content: space-between; flex-wrap: wrap; gap: .45rem; padding-top: .35rem; }
-.ex-foot .btn { height: 2.35rem; font-size: .84rem; padding-inline: 1rem; border-radius: 8px; }
+.ex-foot .btn { height: 2.35rem; font-size: .84rem; padding-inline: 1rem; border-radius: var(--et-r-control); }
 .ex-foot kbd { display: none; }
 .ex-foot .ex-next-btn, [data-theme] .ex-foot .ex-next-btn:hover { padding-inline: 0; border: none; background: none; box-shadow: none; color: var(--secondary-ink); }
 .ex-foot .ex-next-btn:hover { text-decoration: underline; text-underline-offset: .2em; }

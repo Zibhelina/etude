@@ -27,6 +27,7 @@ body[data-mode=answer] .ch-board { max-width:340px }
   .answer-box ~ .e-reveal .e-answer .katex-display .katex { font-size:4.2vw }
 }
 .demo-credit { margin-top: .9rem; font-size: .72rem; line-height: 1.45 }
+.tl-ticks span { background: var(--card) !important }
 .a3-stage { height: clamp(262px,78vw,306px); aspect-ratio: auto }
 .a3-work { padding-bottom: 0 }
 .a3-hint {

@@ -135,6 +135,7 @@ export interface ClusterGraphSnapshot {
 export interface ClusterGraphAgentLike {
   listConversations(): Conversation[];
   backgroundTasks(convId: string): BackgroundTask[];
+  backgroundTasksBatch?(convIds: Iterable<string>): Map<string, BackgroundTask[]>;
   runningTurn(convId: string): string | null;
   backgroundConversationIds?(): string[];
   profileOf?(id: string | null | undefined): {
@@ -760,16 +761,22 @@ export function mergeClusterGraph(
     return undefined;
   };
 
-  for (let i = 0; i < conversations.length; i++) {
-    const conv = conversations[i];
+  const inspectIds: string[] = [];
+  const metaByConv = conversations.map((conv, i) => {
     const matchedHubNode = findHubMatchForConversation(conv);
     const isRunning = Boolean(agent.runningTurn(conv.id));
     const shouldInspectTasks =
       i < MAX_NATIVE_CONVERSATIONS || bgConvIds.has(conv.id) || isRunning || Boolean(matchedHubNode);
+    if (shouldInspectTasks) inspectIds.push(conv.id);
+    return { conv, matchedHubNode, isRunning, shouldInspectTasks };
+  });
+  const batchedTasks = agent.backgroundTasksBatch ? agent.backgroundTasksBatch(inspectIds) : null;
+
+  for (const { conv, matchedHubNode, isRunning, shouldInspectTasks } of metaByConv) {
     let tasks: BackgroundTask[] = [];
     if (shouldInspectTasks) {
       try {
-        tasks = agent.backgroundTasks(conv.id);
+        tasks = batchedTasks ? (batchedTasks.get(conv.id) ?? []) : agent.backgroundTasks(conv.id);
       } catch {
         tasks = [];
       }

@@ -122,6 +122,17 @@ export interface AgyBackgroundSnapshot {
 }
 
 const files = new Map<string, FileState>();
+const SNAPSHOT_CACHE_TTL_MS = 2_000;
+const SNAPSHOT_CACHE_MAX = 32;
+const snapshotCache = new Map<string, { at: number; stamp: string; value: AgyBackgroundSnapshot }>();
+
+function statOrNull(path: string): { mtimeMs: number; size: number } | null {
+  try {
+    return statSync(path);
+  } catch {
+    return null;
+  }
+}
 
 function cleanTitle(raw: unknown, fallback: string): string {
   const s = String(raw ?? "")
@@ -467,7 +478,15 @@ export function agyBackgroundSnapshot(def: Pick<AcpAgentDef, "args" | "env" | "c
   const byParent = new Map<string, AgySubagentRow[]>();
   if (!isAntigravityAgent(def as AcpAgentDef)) return { hasDb: false, byParent };
   const dbPath = join(agyAppDataDir(def), "conversation_summaries.db");
-  if (!existsSync(dbPath)) return { hasDb: false, byParent };
+  const dbStat = statOrNull(dbPath);
+  if (!dbStat) return { hasDb: false, byParent };
+  const walStat = statOrNull(`${dbPath}-wal`);
+  const stamp = `${dbStat.mtimeMs}:${dbStat.size}|${walStat ? `${walStat.mtimeMs}:${walStat.size}` : ""}`;
+  const now = Date.now();
+  const cached = snapshotCache.get(dbPath);
+  if (cached && cached.stamp === stamp && now - cached.at < SNAPSHOT_CACHE_TTL_MS) {
+    return cached.value;
+  }
   let db: DatabaseSync | null = null;
   try {
     const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
@@ -503,7 +522,11 @@ export function agyBackgroundSnapshot(def: Pick<AcpAgentDef, "args" | "env" | "c
         lastModifiedMs: parseTimestamp(r.last_modified_time),
       });
     }
-    return { hasDb: true, byParent };
+    const result: AgyBackgroundSnapshot = { hasDb: true, byParent };
+    if (snapshotCache.has(dbPath)) snapshotCache.delete(dbPath);
+    else if (snapshotCache.size >= SNAPSHOT_CACHE_MAX) snapshotCache.delete(snapshotCache.keys().next().value!);
+    snapshotCache.set(dbPath, { at: now, stamp, value: result });
+    return result;
   } catch {
     return { hasDb: false, byParent };
   } finally {
@@ -606,7 +629,8 @@ export function agyPlanSnapshot(def: AcpAgentDef, sessionId: string): AgyPlanSna
   }
 }
 
-/** For tests: forgets every transcript read so far. */
+/** For tests: forgets every transcript and snapshot read so far. */
 export function resetAgyTaskCache() {
   files.clear();
+  snapshotCache.clear();
 }

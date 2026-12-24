@@ -5,6 +5,8 @@ import type { AgentEvent } from "./agent-types.ts";
 /** What a turn has said so far (text and thought deltas run together) and who's listening. Kept a minute after `done`. */
 interface TurnStream {
   log: AgentEvent[];
+  toolIdx: Map<string, number>;
+  singletonIdx: Map<string, number>;
   subs: Set<(e: AgentEvent) => void>;
   endSubs: Set<() => void>;
   over: boolean;
@@ -56,15 +58,29 @@ export class TurnStreams {
     setTimeout(() => this.streams.delete(turnId), 60_000).unref?.();
   }
 
-  /** Records a turn's events as they go out, so `follow` can replay them. */
+  /** Records a turn's events as they go out, so `follow` can replay them without retaining duplicate snapshots. */
   record(turnId: string, emit: (e: AgentEvent) => void): (e: AgentEvent) => void {
-    const s: TurnStream = { log: [], subs: new Set(), endSubs: new Set(), over: false };
+    const s: TurnStream = { log: [], toolIdx: new Map(), singletonIdx: new Map(), subs: new Set(), endSubs: new Set(), over: false };
     this.streams.set(turnId, s);
     return (e) => {
       const last = s.log[s.log.length - 1];
       if (e.type === "text" && last?.type === "text") s.log[s.log.length - 1] = { type: "text", delta: last.delta + e.delta };
       else if (e.type === "thought" && last?.type === "thought") s.log[s.log.length - 1] = { type: "thought", delta: last.delta + e.delta, ms: e.ms };
-      else s.log.push(e);
+      else if ((e.type === "tool_start" || e.type === "tool_end" || e.type === "confirm") && e.item?.id) {
+        const prev = s.toolIdx.get(e.item.id);
+        if (prev !== undefined) s.log[prev] = e;
+        else {
+          s.toolIdx.set(e.item.id, s.log.length);
+          s.log.push(e);
+        }
+      } else if (e.type === "plan" || e.type === "usage" || e.type === "controls") {
+        const prev = s.singletonIdx.get(e.type);
+        if (prev !== undefined) s.log[prev] = e;
+        else {
+          s.singletonIdx.set(e.type, s.log.length);
+          s.log.push(e);
+        }
+      } else s.log.push(e);
       for (const f of s.subs)
         try {
           f(e);

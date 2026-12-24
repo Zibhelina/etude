@@ -103,11 +103,10 @@ export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
   app.get("/api/agent/tasks", (c) => {
     const raw = c.req.query("ids") ?? "";
     const ids = [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 50);
+    const existing = ids.filter((id) => agent.hasConversation(id));
+    const batch = agent.backgroundTasksBatch(existing);
     const tasks: Record<string, ReturnType<typeof agent.backgroundTasks>> = {};
-    for (const id of ids) {
-      if (!agent.hasConversation(id)) continue;
-      tasks[id] = agent.backgroundTasks(id);
-    }
+    for (const id of existing) tasks[id] = batch.get(id) ?? [];
     return c.json({ tasks }, 200, { "Cache-Control": "no-store" });
   });
   app.get("/api/agent/conversations/:id/tasks", (c) => {

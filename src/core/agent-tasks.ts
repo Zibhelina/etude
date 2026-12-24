@@ -80,6 +80,25 @@ export class AgentTasks {
     return this.externalTasks(row, new Map(this.host.agentDefs().map((d) => [d.id, d])), new Map(), new Map());
   }
 
+  /** Batched background-task lookup across many conversations, reading each external store at most once. */
+  backgroundTasksBatch(convIds: Iterable<string>): Map<string, BackgroundTask[]> {
+    this.retryMissingStores();
+    const out = new Map<string, BackgroundTask[]>();
+    const defs = new Map(this.host.agentDefs().map((d) => [d.id, d]));
+    const hermesCache = new Map<string, HermesSnapshot>();
+    const agyCache = new Map<string, AgySnapshot>();
+    for (const convId of convIds) {
+      if (out.has(convId)) continue;
+      try {
+        const row = this.host.store.session(convId);
+        out.set(convId, this.externalTasks(row, defs, hermesCache, agyCache));
+      } catch {
+        out.set(convId, []);
+      }
+    }
+    return out;
+  }
+
   /**
    * The ACP pool's in-flight tool calls plus the work an agent keeps in its own store (Hermes' state files, Claude
    * Code's transcript, Antigravity's transcript and database). Read each store once per batch.

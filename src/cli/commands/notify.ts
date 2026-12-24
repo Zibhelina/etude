@@ -20,7 +20,7 @@ command({
   writes: true, dryRun: true, output: "{ notification, unread }",
   run({ e, flags, agent, mcp }) {
     const { title, body, chat: chatId, note: noteId, route, kind, silent } = flags;
-    const notification = e.sendNotification({ title, body, chatId, noteId, route, kind, silent }, agent ? "agent" : mcp ? "mcp" : "cli");
+    const notification = e.sendNotification({ title: title!, body: body!, chatId, noteId, route, kind, silent }, agent ? "agent" : mcp ? "mcp" : "cli");
     return { notification, unread: e.unreadNotificationCount() };
   },
 });
@@ -45,7 +45,7 @@ command({
   examples: ["etude notify read --all"],
   run({ e, args, flags }) {
     if (!!args.id === !!flags.all) throw new CliError("Provide an id or --all");
-    return flags.all ? e.markAllNotificationsRead() : e.markNotificationRead(args.id);
+    return flags.all ? e.markAllNotificationsRead() : e.markNotificationRead(args.id!);
   },
 });
 

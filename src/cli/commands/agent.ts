@@ -1,4 +1,4 @@
-import { agentFor, type AgentEvent, type AgentMessage, type AssistantContent, type Conversation, type UserContent } from "../../core/agent.ts";
+import { agentFor, type AgentEvent, type AgentItem, type AgentMessage, type AssistantContent, type Conversation, type UserContent } from "../../core/agent.ts";
 import { agentError } from "../common.ts";
 import { command, group, CliError } from "../registry.ts";
 
@@ -130,7 +130,7 @@ function replyOut(conv: Conversation, msg: AgentMessage) {
     profile: conv.profile,
     ...(conv.cwd ? { cwd: conv.cwd } : {}),
     reply: c.text,
-    commands: c.items.filter((i) => i.type === "tool" && i.tool === "etude_run").map((i: any) => ({ command: i.label, status: i.status, exit: i.exit ?? null })),
+    commands: c.items.filter((i): i is AgentItem & { type: "tool" } => i.type === "tool" && i.tool === "etude_run").map((i) => ({ command: i.label, status: i.status, exit: i.exit ?? null })),
     changed: c.changed,
     canUndo: msg.canUndo,
     model: c.model,

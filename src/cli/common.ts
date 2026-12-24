@@ -2,7 +2,7 @@
 import { AgentError } from "../core/agent-types.ts";
 import { DEFAULT_PRESET, STATE_NAMES, type PresetConfig } from "../core/model.ts";
 import { deckParts, type Etude } from "../core/engine.ts";
-import { CliError, type Ctx, type FlagSpec } from "./registry.ts";
+import { CliError, type CliValues, type Ctx } from "./registry.ts";
 import { deepSet, idList, looseValue, splitPair } from "./input.ts";
 
 export const agentError = (e: unknown) => {
@@ -10,17 +10,17 @@ export const agentError = (e: unknown) => {
   return new CliError(e.message, e.status === 404 ? "not_found" : e.status === 409 ? "conflict" : "validation", e.code ? { code: e.code, provider: e.provider } : undefined);
 };
 
-export const DECK_FLAG: FlagSpec = { name: "deck", type: "string", description: "Limit to this deck and its subdecks.", placeholder: "NAME" };
-export const QUERY_FLAG: FlagSpec = { name: "query", type: "string", alias: ["q"], description: "Limit to cards matching a search (see `Search language`).", placeholder: "SEARCH" };
-export const SCOPE_FLAGS = [DECK_FLAG, QUERY_FLAG];
-export const LIMIT_FLAG: FlagSpec = { name: "limit", type: "number", description: "Maximum rows to return.", default: 100 };
-export const OFFSET_FLAG: FlagSpec = { name: "offset", type: "number", description: "Rows to skip (for paging).", default: 0 };
+export const DECK_FLAG = { name: "deck", type: "string", description: "Limit to this deck and its subdecks.", placeholder: "NAME" } as const;
+export const QUERY_FLAG = { name: "query", type: "string", alias: ["q"], description: "Limit to cards matching a search (see `Search language`).", placeholder: "SEARCH" } as const;
+export const SCOPE_FLAGS = [DECK_FLAG, QUERY_FLAG] as const;
+export const LIMIT_FLAG = { name: "limit", type: "number", description: "Maximum rows to return.", default: 100 } as const;
+export const OFFSET_FLAG = { name: "offset", type: "number", description: "Rows to skip (for paging).", default: 0 } as const;
 
 /** Shared by `preset optimize` and `deck optimize`. */
-export const OPTIMIZE_FLAGS: FlagSpec[] = [
+export const OPTIMIZE_FLAGS = [
   { name: "apply", type: "boolean", description: "Save the new weights where the current ones come from, if they fit the history better." },
   { name: "reschedule", type: "boolean", description: "With --apply: replay every card's history in those decks with the new weights." },
-];
+] as const;
 export const OPTIMIZE_OUTPUT =
   "{ source: { kind: preset|deck, id|name }, decks, cards, reviews, items, current, weights, before: { logLoss, rmse }, after: { logLoss, rmse }, better, applied, rescheduled? }";
 export const OPTIMIZE_DESCRIPTION =
@@ -32,7 +32,10 @@ export async function optimizeCommand(ctx: Ctx, target: { preset: string } | { d
   return ctx.dry ? { dryRun: true, ...out } : out;
 }
 
-export const scopeOf = (f: Record<string, any>) => ({
+/** The flags that pick cards; a command declares the ones it takes. */
+export interface ScopeFlags { deck?: string; query?: string; ahead?: boolean; warmup?: boolean; "no-new"?: boolean; limit?: number; order?: "retrievability" }
+
+export const scopeOf = (f: ScopeFlags) => ({
   deck: f.deck || undefined,
   query: f.query || undefined,
   ahead: f.ahead || undefined,
@@ -43,7 +46,7 @@ export const scopeOf = (f: Record<string, any>) => ({
 });
 
 /** `--deck` and `--query` folded into one search string. */
-export function queryOf(f: Record<string, any>): string | undefined {
+export function queryOf(f: { deck?: string; query?: string }): string | undefined {
   const parts: string[] = [];
   if (f.deck) parts.push(`deck:"${String(f.deck).replace(/"/g, "")}"`);
   if (f.query) parts.push(`(${f.query})`);
@@ -63,7 +66,7 @@ export function itemsMatching(e: Etude, q: string): string[] {
 }
 
 /** Item ids from arguments (with `-` for stdin lines) and/or `--query`/`--deck`. */
-export function resolveItems(ctx: Ctx, refs: string[] | undefined, opts: { archived?: "only" | "include" } = {}): string[] {
+export function resolveItems(ctx: Ctx<CliValues, { deck?: string; query?: string }>, refs: string[] | undefined, opts: { archived?: "only" | "include" } = {}): string[] {
   const ids = idList(ctx, refs);
   let q = queryOf(ctx.flags);
   if (!ids.length && !q) throw new CliError("give item ids (or - to read them from stdin), or --query / --deck");
@@ -79,8 +82,10 @@ export function resolveItems(ctx: Ctx, refs: string[] | undefined, opts: { archi
   return [...out];
 }
 
+interface FaceFlags { deck?: string; query?: string; face?: string }
+
 /** Card ids from refs (a number is a card id, anything else an item id meaning all its cards) and/or a search. */
-export function resolveCards(ctx: Ctx, refs: string[] | undefined): number[] {
+export function resolveCards(ctx: Ctx<CliValues, FaceFlags>, refs: string[] | undefined): number[] {
   const list = idList(ctx, refs);
   const q = queryOf(ctx.flags);
   if (!list.length && !q) throw new CliError("give card ids or item ids (or - to read them from stdin), or --query / --deck");
@@ -102,7 +107,7 @@ export function resolveCards(ctx: Ctx, refs: string[] | undefined): number[] {
 }
 
 /** One card id from a ref; an item id works when the item has a single card (or with --face). */
-export function oneCard(ctx: Ctx, ref: string): number {
+export function oneCard(ctx: Ctx<CliValues, { face?: string }>, ref: string): number {
   if (/^\d+$/.test(ref)) {
     if (!ctx.e.db.get("SELECT 1 FROM cards WHERE id = ?", Number(ref))) throw new CliError(`unknown card ${ref}`, "not_found");
     return Number(ref);
@@ -113,7 +118,7 @@ export function oneCard(ctx: Ctx, ref: string): number {
   return rows[0].id;
 }
 
-export const FACE_FLAG: FlagSpec = { name: "face", type: "string", description: "With item ids: only the card for this face." };
+export const FACE_FLAG = { name: "face", type: "string", description: "With item ids: only the card for this face." } as const;
 
 // ------------------------------------------------------------- config
 
@@ -153,7 +158,7 @@ function configValue(key: string, raw: string): unknown {
  * `base` (what applies without this layer), because a layer replaces the whole object.
  */
 export function applyConfigPairs(layer: Partial<PresetConfig>, pairs: string[], base: PresetConfig): Partial<PresetConfig> {
-  const next: Record<string, any> = structuredClone(layer);
+  const next: CliValues = structuredClone(layer);
   for (const p of pairs) {
     const [key, raw] = splitPair(p, "key=value");
     const top = key.split(".")[0];
@@ -169,7 +174,7 @@ export function applyConfigPairs(layer: Partial<PresetConfig>, pairs: string[], 
 }
 
 export function unsetConfigKeys(layer: Partial<PresetConfig>, keys: string[]): { config: Partial<PresetConfig>; removed: string[] } {
-  const next: Record<string, any> = structuredClone(layer);
+  const next: CliValues = structuredClone(layer);
   const removed: string[] = [];
   for (const k of keys) {
     if (!CONFIG_KEYS.includes(k as keyof PresetConfig)) throw new CliError(`unknown setting "${k}". Settings: ${CONFIG_KEYS.join(", ")}`, "validation");

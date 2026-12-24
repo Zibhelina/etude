@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AcpConfigOption, AcpConnection, AcpElicitationRequest, AcpElicitationResponse, AcpPermissionOutcome, AcpPermissionRequest, AcpSessionInfo } from "./acp.ts";
+import type { AcpConfigOption, AcpConnection, AcpElicitationRequest, AcpElicitationResponse, AcpPermissionOutcome, AcpPermissionRequest, AcpSessionInfo, AcpUpdate } from "./acp.ts";
 import type { AcpAgentDef } from "./acp-agents.ts";
 import { AGENT_MAX_ATTACHMENT_BYTES, publicMeta } from "./agent-attachments.ts";
 import { acpDangerous, formatTranscript, truncate } from "./agent-labels.ts";
@@ -51,13 +51,6 @@ interface AcpTurnInput {
 }
 
 type ToolUpdate = Partial<AcpPermissionRequest["toolCall"]> & { rawOutput?: unknown };
-type Update =
-  | { sessionUpdate: "agent_message_chunk" | "agent_thought_chunk"; content?: { type?: string; data?: unknown; mimeType?: string; text?: unknown } }
-  | { sessionUpdate: "usage_update"; used?: unknown; size?: unknown }
-  | { sessionUpdate: "config_option_update" | "available_commands_update" | "current_mode_update" }
-  | { sessionUpdate: "plan"; entries?: unknown }
-  | ({ sessionUpdate: "tool_call" | "tool_call_update" } & ToolUpdate);
-
 type PromptPart =
   | { type: "text"; text: string }
   | { type: "image"; mimeType: string; data: string; uri: string }
@@ -205,7 +198,7 @@ export async function runAcpTurn(host: AcpTurnHost, ctx: TurnContext, args: AcpT
 
   let sentMedia = 0;
   let settled = false;
-  const onUpdate = (u: Update) => {
+  const onUpdate = (u: AcpUpdate) => {
     if (settled) return;
     switch (u.sessionUpdate) {
       case "agent_message_chunk": {

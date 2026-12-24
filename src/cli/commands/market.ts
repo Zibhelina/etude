@@ -23,6 +23,7 @@ import {
   marketSettings,
   publishFile,
   summarize,
+  type MarketFile,
   type MarketKind,
 } from "../../core/market.ts";
 import { accountFor, AccountError, pingFreeInstall } from "../../core/account.ts";
@@ -33,8 +34,8 @@ import { parseJson, readSource } from "../input.ts";
 
 group({ name: "market", summary: "Market: browse, install and publish shared themes, decks, courses, card types and plugins", defaultVerb: "list" });
 
-const KIND_FLAG = { name: "kind", type: "string" as const, description: "theme, deck, type, plugin or course.", values: [...MARKET_KINDS] };
-const URL_FLAG = { name: "url", type: "string" as const, description: "Read the market from this URL or folder instead of the configured one (`settings set market.url=…`).", placeholder: "URL" };
+const KIND_FLAG = { name: "kind", type: "string", description: "theme, deck, type, plugin or course.", values: [...MARKET_KINDS] } as const;
+const URL_FLAG = { name: "url", type: "string", description: "Read the market from this URL or folder instead of the configured one (`settings set market.url=…`).", placeholder: "URL" } as const;
 
 command({
   name: "market list",
@@ -122,7 +123,7 @@ command({
   async run(ctx) {
     const allowPlugins = !ctx.agent && !ctx.mcp;
     let out;
-    if (ctx.flags.file) out = installFile(ctx.e, parseJson(readSource(ctx, ctx.flags.file), ctx.flags.file), { dryRun: ctx.dry, allowPlugins });
+    if (ctx.flags.file) out = installFile(ctx.e, parseJson<MarketFile>(readSource(ctx, ctx.flags.file), ctx.flags.file), { dryRun: ctx.dry, allowPlugins });
     else if (ctx.args.id) {
       out = await installEntry(ctx.e, ctx.args.id, { url: ctx.flags.url, kind: ctx.flags.kind as MarketKind | undefined, dryRun: ctx.dry, allowPlugins });
       // The anonymous download count (official catalog only). Awaited so it isn't cut off when the CLI exits; it gives
@@ -156,8 +157,8 @@ command({
 // ------------------------------------------------------------------ authors you hid
 // Kept in your settings and synced; the app leaves their entries out of every Market list, and so does `market list`.
 
-const AUTHOR_ARG = { name: "author", description: "The author's name, as their entries show it (any case).", required: true, variadic: true };
-const authorOf = (ctx: Pick<Ctx, "args">) => ([] as string[]).concat(ctx.args.author).join(" ");
+const AUTHOR_ARG = { name: "author", description: "The author's name, as their entries show it (any case).", required: true, variadic: true } as const;
+const authorOf = (ctx: { args: { author: string[] } }) => ([] as string[]).concat(ctx.args.author).join(" ");
 
 command({
   name: "market hide-author",
@@ -190,15 +191,15 @@ command({
 });
 
 const PUBLISH_FLAGS = [
-  { name: "kind", type: "string" as const, description: "theme, deck, type, plugin or course.", values: [...MARKET_KINDS] },
-  { name: "id", type: "string" as const, description: "Entry id in the market (default: from the name).", placeholder: "SLUG" },
-  { name: "name", type: "string" as const, description: "Name shown in the market (default: the theme's, deck's or type's).", placeholder: "TEXT" },
-  { name: "description", type: "string" as const, description: "A few lines on what it is and who it's for.", placeholder: "TEXT" },
-  { name: "author", type: "string" as const, description: "How you want to be credited. Default: your GitHub login.", placeholder: "NAME" },
-  { name: "tag", type: "string" as const, multiple: true, description: "A tag (repeatable).", placeholder: "TAG" },
-  { name: "version", type: "string" as const, description: "Version label; bump it when you publish an update.", placeholder: "TEXT" },
-  { name: "examples", type: "number" as const, description: "Card types: how many of your items of the type go along as examples.", default: 3 },
-];
+  { name: "kind", type: "string", description: "theme, deck, type, plugin or course.", values: [...MARKET_KINDS] },
+  { name: "id", type: "string", description: "Entry id in the market (default: from the name).", placeholder: "SLUG" },
+  { name: "name", type: "string", description: "Name shown in the market (default: the theme's, deck's or type's).", placeholder: "TEXT" },
+  { name: "description", type: "string", description: "A few lines on what it is and who it's for.", placeholder: "TEXT" },
+  { name: "author", type: "string", description: "How you want to be credited. Default: your GitHub login.", placeholder: "NAME" },
+  { name: "tag", type: "string", multiple: true, description: "A tag (repeatable).", placeholder: "TAG" },
+  { name: "version", type: "string", description: "Version label; bump it when you publish an update.", placeholder: "TEXT" },
+  { name: "examples", type: "number", description: "Card types: how many of your items of the type go along as examples.", default: 3 },
+] as const;
 
 command({
   name: "market publish",
@@ -296,7 +297,7 @@ command({
 // On the Etude server, for free and paid entries alike. Reading needs no account; voting, commenting, reporting and
 // blocking need `account signin`.
 
-const KEY_ARG = { name: "key", description: "The entry: deck/<id>, theme/<id>, type/<id> or paid/<listing id>.", required: true };
+const KEY_ARG = { name: "key", description: "The entry: deck/<id>, theme/<id>, type/<id> or paid/<listing id>.", required: true } as const;
 
 /** Server answers become CLI errors with the matching exit code. */
 async function cloud<T>(fn: () => Promise<T>): Promise<T> {

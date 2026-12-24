@@ -1,12 +1,13 @@
+import type { Etude } from "../../core/engine.ts";
 import { AccountError } from "../../core/account.ts";
 import { shareFor } from "../../core/share/client.ts";
 import { command, group, CliError } from "../registry.ts";
 
 group({ name: "share", summary: "Share Notebook folders and pages with other Etude accounts, end-to-end encrypted", defaultVerb: "list" });
 
-const s = (c: { e: any }) => shareFor(c.e);
-const SPACE = { name: "space", description: "Shared space id (spc_…), or a note in it (id or path).", required: true };
-const ROLE = { name: "role", type: "string" as const, description: "edit (default) or view." };
+const s = (c: { e: Etude }) => shareFor(c.e);
+const SPACE = { name: "space", description: "Shared space id (spc_…), or a note in it (id or path).", required: true } as const;
+const ROLE = { name: "role", type: "string", description: "edit (default) or view." } as const;
 /** Server answers become CLI errors with the matching exit code. */
 async function call<T>(fn: () => Promise<T>): Promise<T> {
   try {

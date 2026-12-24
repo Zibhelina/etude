@@ -37,7 +37,7 @@ export function truncate(s: string, n = OUTPUT_LIMIT) {
 
 /** The words a permission request carries: its text content, else its title. */
 export function permissionText(req: AcpPermissionRequest): string {
-  const parts = (req.toolCall?.content ?? []).map((c: any) => (c?.type === "content" ? c.content?.text : c?.text)).filter((t): t is string => typeof t === "string" && !!t.trim());
+  const parts = ((req.toolCall?.content ?? []) as ({ type?: string; text?: unknown; content?: { text?: unknown } } | null)[]).map((c) => (c?.type === "content" ? c.content?.text : c?.text)).filter((t): t is string => typeof t === "string" && !!t.trim());
   return (parts.join("\n\n") || String(req.toolCall?.title ?? "")).trim();
 }
 
@@ -45,11 +45,12 @@ export function permissionText(req: AcpPermissionRequest): string {
 export function acpDangerous(toolCall: AcpPermissionRequest["toolCall"] | undefined): boolean {
   const kind = String(toolCall?.kind ?? "");
   if (!ACP_SAFE_KINDS.has(kind)) return true;
-  const tc = (toolCall ?? {}) as any;
-  const raw = tc.rawInput && typeof tc.rawInput === "object" ? tc.rawInput : {};
+  const tc = (toolCall ?? {}) as { rawInput?: unknown; locations?: unknown; content?: unknown };
+  const raw = (tc.rawInput && typeof tc.rawInput === "object" ? tc.rawInput : {}) as Record<string, unknown>;
+  const pathOf = (x: { path?: unknown } | null) => x?.path;
   const paths: string[] = [
-    ...(Array.isArray(tc.locations) ? tc.locations.map((l: any) => l?.path) : []),
-    ...(Array.isArray(tc.content) ? tc.content.map((c: any) => c?.path) : []),
+    ...(Array.isArray(tc.locations) ? tc.locations.map(pathOf) : []),
+    ...(Array.isArray(tc.content) ? tc.content.map(pathOf) : []),
     raw.path,
     raw.file_path,
     raw.destination,
@@ -113,7 +114,8 @@ function itemCounts(e: Etude, where: string, ...params: (string | number)[]) {
 }
 
 /** The consequence of a destructive command in plain words, and a name for its button. */
-export function consequence(e: Etude, name: string, argv: string[], dry: any, failure: string | null): { summary: string; action: string; target?: string } {
+export function consequence(e: Etude, name: string, argv: string[], preview: unknown, failure: string | null): { summary: string; action: string; target?: string } {
+  const dry = preview as { deleted?: unknown; ids?: unknown; moved?: unknown; cards?: unknown; reviews?: unknown } | null | undefined;
   const words = name.split(" ").length;
   const arg = positional(argv, words) ?? "";
   try {
@@ -186,7 +188,8 @@ export function consequence(e: Etude, name: string, argv: string[], dry: any, fa
 }
 
 /** A few words on what a successful write changed, for "Undo: …". */
-export function changeLabel(name: string, argv: string[], out: any, stdin = ""): string | null {
+export function changeLabel(name: string, argv: string[], result: unknown, stdin = ""): string | null {
+  const out = result as { entry?: { kind?: string; name?: string }; count?: number } | null | undefined;
   const words = name.split(" ").length;
   const a0 = positional(argv, words, 0) ?? "";
   const flag = (f: string) => {
@@ -218,7 +221,7 @@ export function changeLabel(name: string, argv: string[], out: any, stdin = ""):
       return `unarchived ${short(lastPart(a0))}`;
     case "pack import":
     case "anki import": {
-      const reports: any[] = Array.isArray(out) ? out : out ? [out] : [];
+      const reports: ({ items?: { created?: number; updated?: number } } | null)[] = Array.isArray(result) ? result : result ? [result] : [];
       const created = reports.reduce((n, r) => n + (r?.items?.created ?? 0), 0);
       const updated = reports.reduce((n, r) => n + (r?.items?.updated ?? 0), 0);
       const deck = packDeck(stdin);
@@ -251,8 +254,8 @@ export function changeLabel(name: string, argv: string[], out: any, stdin = ""):
 /** The deck a pack's items go to: the one deck, or the deepest deck they share. Empty when none. */
 export function packDeck(stdin: string): string {
   try {
-    const pack = stdin ? JSON.parse(stdin) : null;
-    const names: string[] = [...new Set<string>((pack?.items ?? []).map((i: any) => String(i?.deck ?? "")).filter(Boolean))];
+    const pack = (stdin ? JSON.parse(stdin) : null) as { items?: ({ deck?: unknown } | null)[] } | null;
+    const names: string[] = [...new Set<string>((pack?.items ?? []).map((i) => String(i?.deck ?? "")).filter(Boolean))];
     if (names.length === 1) return names[0];
     if (!names.length) return "";
     const parts = names.map((n) => n.split("::"));

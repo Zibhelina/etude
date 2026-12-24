@@ -57,8 +57,38 @@ export interface LlmResult {
   tokens?: number;
 }
 
+// The fields read from each provider's stream events. Servers vary, so every one is optional.
+interface ResponsesItem { type?: string; call_id: string; name: string; arguments?: string; content?: { type?: string; text?: string }[] }
+interface ResponsesEvent {
+  type?: string;
+  delta?: unknown;
+  item?: ResponsesItem;
+  response?: {
+    model?: string;
+    usage?: { input_tokens?: number; output_tokens?: number };
+    output?: ResponsesItem[];
+    incomplete_details?: { reason?: string };
+    error?: { code?: string; message?: string; param?: string };
+  };
+}
+interface ChatChunk {
+  error?: { message?: unknown };
+  model?: string;
+  usage?: { cost?: number | null; prompt_tokens?: number; completion_tokens?: number };
+  choices?: { delta?: { content?: unknown; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[];
+}
+interface MessagesEvent {
+  type?: string;
+  index?: number;
+  message?: { model?: string; usage?: { input_tokens?: number; output_tokens?: number } };
+  content_block?: { type?: string; id?: unknown; name?: unknown; input?: unknown; text?: unknown };
+  delta?: { type?: string; text?: unknown; partial_json?: unknown };
+  usage?: { output_tokens?: number };
+  error?: { message?: unknown };
+}
+
 /** Reads a server-sent-events body and calls `on` with every parsed `data:` payload. */
-async function readSse(body: ReadableStream<Uint8Array>, on: (data: any) => boolean | void, signal?: AbortSignal) {
+async function readSse<Event>(body: ReadableStream<Uint8Array>, on: (data: Event | null) => boolean | void, signal?: AbortSignal) {
   const decoder = new TextDecoder();
   let buffer = "";
   const reader = body.getReader();
@@ -71,7 +101,7 @@ async function readSse(body: ReadableStream<Uint8Array>, on: (data: any) => bool
       const payload = line.slice(5).trim();
       if (!payload) continue;
       if (payload === "[DONE]") return true;
-      let data: any;
+      let data: Event | null;
       try {
         data = JSON.parse(payload);
       } catch {
@@ -229,7 +259,7 @@ async function responsesTurn(req: LlmRequest, p: Extract<ChatProvider, { kind: "
   let tokens: number | undefined;
   let failure: Error | null = null;
   try {
-    await readSse(
+    await readSse<ResponsesEvent>(
       res.body,
       (ev) => {
         switch (ev?.type) {
@@ -252,7 +282,7 @@ async function responsesTurn(req: LlmRequest, p: Extract<ChatProvider, { kind: "
             for (const it of ev.response?.output ?? []) {
               if (it?.type === "function_call" && !calls.has(it.call_id)) calls.set(it.call_id, { id: it.call_id, name: it.name, arguments: it.arguments ?? "{}" });
               if (it?.type === "message" && !text)
-                text = (it.content ?? []).map((c: any) => (c?.type === "output_text" ? c.text : "")).join("");
+                text = (it.content ?? []).map((c) => (c?.type === "output_text" ? c.text : "")).join("");
             }
             return true;
           }
@@ -364,7 +394,7 @@ async function chatTurn(req: LlmRequest, p: Extract<ChatProvider, { kind: "opena
   const parts: { id: string; name: string; args: string }[] = [];
   let failure: Error | null = null;
   try {
-    await readSse(
+    await readSse<ChatChunk>(
       res.body,
       (ev) => {
         if (ev?.error) {
@@ -487,7 +517,7 @@ async function anthropicTurn(req: LlmRequest, p: Extract<ChatProvider, { kind: "
   const blocks = new Map<number, { type: "text" | "tool_use"; id?: string; name?: string; args: string }>();
   let failure: Error | null = null;
   try {
-    await readSse(
+    await readSse<MessagesEvent>(
       res.body,
       (ev) => {
         if (!ev || typeof ev !== "object") return;

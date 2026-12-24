@@ -22,6 +22,15 @@ try {
 // A card inside a note belongs to the tab that already owns the collection. Only
 // same-origin frames have a frameElement. Standalone embeds still start their own core.
 const webBase = String(import.meta.env.VITE_APP_BASE ?? "");
+declare global {
+  // Set here for web/src, which reads them without importing the core.
+  var __etudeTransport: typeof fetch | undefined;
+  var __etudeLocal: boolean | undefined;
+  var __etudeSaveFile: ((blob: Blob, name: string) => Promise<unknown>) | undefined;
+  var __etudeCore: ReturnType<typeof startCore> | undefined;
+  var Capacitor: { isPluginAvailable?(name: string): boolean; getPlatform?(): string } | undefined;
+}
+
 const noteTransport = location.pathname === webBase + "/embed"
   && new URLSearchParams(location.search).get("host") === "note"
   && window.frameElement?.matches("iframe.note-cards-frame")
@@ -33,22 +42,22 @@ const noteTransport = location.pathname === webBase + "/embed"
 const problem = noteTransport ? null : await storageProblem();
 if (problem) showStorageCover(problem);
 else if (noteTransport) {
-  (globalThis as any).__etudeTransport = noteTransport;
-  (globalThis as any).__etudeLocal = true;
+  globalThis.__etudeTransport = noteTransport;
+  globalThis.__etudeLocal = true;
 }
 else {
   // In the phone apps the worker gets native HTTP, the Keychain and the sign-in sheet (ChatGPT plan).
-  const hasAuthPlugin = native && !!(globalThis as any).Capacitor?.isPluginAvailable?.("EtudeAuth");
-  const capPlatform = (globalThis as any).Capacitor?.getPlatform?.();
+  const hasAuthPlugin = native && !!globalThis.Capacitor?.isPluginAvailable?.("EtudeAuth");
+  const capPlatform = globalThis.Capacitor?.getPlatform?.();
   const platform = native && (capPlatform === "ios" || capPlatform === "android") ? capPlatform : "web";
   if (platform === "android") {
     const documents = registerPlugin<AndroidDocuments>("EtudeDocuments");
-    (globalThis as any).__etudeSaveFile = (blob: Blob, name: string) => saveAndroidDocument(documents, blob, name);
+    globalThis.__etudeSaveFile = (blob: Blob, name: string) => saveAndroidDocument(documents, blob, name);
   }
   const core = startCore({ platform, ...(hasAuthPlugin ? { native: (await import("./native-chatgpt.ts")).nativeChatGptHandler() } : {}) });
-  (globalThis as any).__etudeTransport = (input: RequestInfo | URL, init?: RequestInit) => core.fetch(input, init);
-  (globalThis as any).__etudeLocal = true;
-  (globalThis as any).__etudeCore = core; // for tests and debugging
+  globalThis.__etudeTransport = (input: RequestInfo | URL, init?: RequestInit) => core.fetch(input, init);
+  globalThis.__etudeLocal = true;
+  globalThis.__etudeCore = core; // for tests and debugging
   // Ask the browser not to clear the collection when it runs low on space.
   navigator.storage?.persist?.().catch(() => {});
 }

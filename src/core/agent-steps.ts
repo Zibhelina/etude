@@ -1,4 +1,4 @@
-import type { AgentItem, FileDiff, PlanEntry } from "./agent-types.ts";
+import type { AgentItem, AssistantContent, ContextUse, FileDiff, PlanEntry } from "./agent-types.ts";
 
 /** Diffs kept per step, and the characters kept of each text. */
 const MAX_DIFFS = 8;
@@ -57,4 +57,36 @@ export function diffsOf(content: unknown): FileDiff[] {
     out.push({ path: c.path, oldText, newText, ...(startLine ? { startLine } : {}), ...(cut ? { cut: true } : {}) });
   }
   return out;
+}
+
+/** A reply that ended leaves no tool running: what never finished counts as failed, or as denied when the reply was cut short. */
+export function settleTools(items: AgentItem[], cut: boolean) {
+  for (const it of items) {
+    if (it.type === "tool" && (it.status === "running" || it.status === "waiting")) {
+      delete it.question;
+      it.status = cut ? "denied" : "error";
+    }
+  }
+}
+
+type ReplyParts = Pick<AssistantContent, "text" | "items" | "llm" | "model" | "ms" | "changed" | "modelRef"> & {
+  changes?: AssistantContent["changes"];
+  error?: string;
+  stopped: boolean;
+  cut: boolean;
+  shown: Record<string, string>;
+  usage?: ContextUse;
+};
+
+/** A reply as it is stored: only what applies to it is written. */
+export function replyContent({ text, items, llm, model, ms, changed, modelRef, changes, error, stopped, cut, shown, usage }: ReplyParts): AssistantContent {
+  return {
+    text, items, llm, model, ms, changed, modelRef,
+    ...(changes?.length ? { changes } : {}),
+    ...(error ? { error } : {}),
+    ...(stopped ? { stopped: true } : {}),
+    ...(cut ? { cut: true } : {}),
+    ...(Object.keys(shown).length ? { shown } : {}),
+    ...(usage ? { usage } : {}),
+  };
 }

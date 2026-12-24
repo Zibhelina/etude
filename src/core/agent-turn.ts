@@ -1,4 +1,5 @@
-import type { AgentEvent, AgentItem, AttachmentMeta, LookResult, QuestionResponse } from "./agent-types.ts";
+import { validateQuestionResponse } from "./agent-questions.ts";
+import { AgentError, type AgentEvent, type AgentItem, type AttachmentMeta, type LookResult, type QuestionResponse } from "./agent-types.ts";
 
 interface PendingConfirm {
   item: AgentItem & { type: "tool" };
@@ -83,4 +84,62 @@ export async function askQuestion(
     signal.removeEventListener("abort", onAbort);
     extraSignal?.removeEventListener("abort", onAbort);
   }
+}
+
+/** How long the app gets to answer a look before the tool gives up. */
+const LOOK_TIMEOUT_MS = 12_000;
+
+/** Asks the app on screen for its text or a picture, and waits a little for the answer. */
+export function askLook(turn: Turn, callId: string, mode: "text" | "image", emit: (e: AgentEvent) => void): Promise<LookResult | null> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r: LookResult | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      turn.looks.delete(callId);
+      turn.abort.signal.removeEventListener("abort", onAbort);
+      resolve(r);
+    };
+    const onAbort = () => finish(null);
+    const timer = setTimeout(() => finish(null), LOOK_TIMEOUT_MS);
+    turn.looks.set(callId, finish);
+    turn.abort.signal.addEventListener("abort", onAbort);
+    emit({ type: "look", id: callId, mode });
+  });
+}
+
+/** Ends a turn: whatever it waits for is refused, and an external agent is told. */
+export function stopTurn(t: Turn) {
+  t.abort.abort();
+  for (const p of t.pending.values()) p.resolve(false);
+  for (const q of t.questions.values()) q.resolve({ action: "cancel" });
+  t.onStop?.();
+}
+
+/** False when nothing waits under `callId`, or the option named doesn't match the answer. With the assistant off, the answer is no. */
+export function answerConfirmation(turn: Turn | undefined, callId: string, allow: boolean, optionId: string | undefined, off: boolean): boolean {
+  const p = turn?.pending.get(callId);
+  if (!p) return false;
+  if (optionId !== undefined) {
+    const option = p.item.options?.find((o) => o.id === optionId);
+    if (!option || option.kind.startsWith("allow") !== allow) return false;
+  }
+  if (off) p.resolve(false);
+  else p.resolve(allow, optionId);
+  return true;
+}
+
+/** False when no question waits under `callId`. With the assistant off, the question is cancelled. */
+export function answerQuestion(turn: Turn | undefined, callId: string, raw: unknown, off: boolean): boolean {
+  const p = turn?.questions.get(callId);
+  if (!p || !p.item.question) return false;
+  if (off) {
+    p.resolve({ action: "cancel" });
+    return true;
+  }
+  const validated = validateQuestionResponse(p.item.question, raw);
+  if (!validated) throw new AgentError("invalid question response", 400);
+  p.resolve(validated);
+  return true;
 }

@@ -1,12 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
+import type { Etude } from "../../core/engine.ts";
 import { accountFor, AccountError } from "../../core/account.ts";
 import { command, group, CliError } from "../registry.ts";
 
 group({ name: "account", summary: "Etude account: sign-in, devices, Sync subscription, purchased decks and selling on the paid Market", defaultVerb: "status" });
 
-const a = (c: { e: any }) => accountFor(c.e);
-const LISTING = { name: "listing", description: "Listing id (lst_…) or slug.", required: true };
+const a = (c: { e: Etude }) => accountFor(c.e);
+const LISTING = { name: "listing", description: "Listing id (lst_…) or slug.", required: true } as const;
 const COVER_TYPES: Record<string, string> = { ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
 
 function cover(path: string | undefined) {
@@ -42,7 +43,10 @@ command({
   writes: true,
   examples: ["etude account server", "etude account server http://localhost:4870"],
   output: "{ server }",
-  run: (c) => (c.args.url === undefined ? { server: a(c).server() } : call(async () => a(c).setServer(c.args.url))),
+  run(c) {
+      const { url } = c.args;
+      return url === undefined ? { server: a(c).server() } : call(async () => a(c).setServer(url));
+    },
 });
 command({ name: "account signin", summary: "Email a one-time 6-digit sign-in code (valid 15 minutes).", args: [{ name: "email", description: "Account email.", required: true }], writes: true, output: "{ ok, server, email }", run: (c) => call(() => a(c).signin(c.args.email)) });
 command({ name: "account verify", summary: "Redeem the 6-digit code from the sign-in email. When already signed in, it re-confirms this device.", description: "The code goes with the address from the last `account signin` (or --email). Spaces are fine (`482 913`). A long token from the email's link works too. A code allows 5 wrong tries, then ask for a new one.", args: [{ name: "code", description: "The 6-digit code from the email (or the link's token).", required: true }], flags: [{ name: "name", type: "string", description: "Name for this device." }, { name: "email", type: "string", description: "The address the code was sent to, if not the last `account signin`." }], writes: true, output: "{ reauth, email, secondStep? } (secondStep: { methods }: two-step sign-in is on; finish with `account second-factor`)", examples: ["etude account signin you@example.com", "etude account verify \"482 913\""], run: (c) => call(() => a(c).verify(c.args.code, c.flags.name, c.flags.email)) });

@@ -27,7 +27,9 @@ class Hash {
     }
     return this;
   }
-  digest(enc?: BufferEncoding): any {
+  digest(): Buffer;
+  digest(enc: BufferEncoding): string;
+  digest(enc?: BufferEncoding): Buffer | string {
     const all = Buffer.concat(this.chunks);
     const out = Buffer.from(this.fn(all));
     if (!enc) return out;

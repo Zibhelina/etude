@@ -1,10 +1,10 @@
 import { AgentError, agentFor } from "../../core/agent.ts";
 import { profileCommandRefusal } from "../../core/agent-guard.ts";
-import { BRAIN_EFFORTS, CLIP_FILE_NAMES, CLIP_NAMES, clipProblem, type AgentBrain, type BrainPick, type AgentClips, type AgentProfile, type ClipRef } from "../../core/agent-profiles.ts";
+import { BRAIN_EFFORTS, CLIP_FILE_NAMES, CLIP_NAMES, clipProblem, type AgentBrain, type BrainEffort, type BrainPick, type AgentClips, type AgentProfile, type ClipRef } from "../../core/agent-profiles.ts";
 import type { Etude } from "../../core/engine.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { command, group, CliError, type Ctx } from "../registry.ts";
+import { command, group, CliError, type Ctx, type FlagsOf } from "../registry.ts";
 
 group({ name: "agents", summary: "Who you talk to in Ask: agent profiles with a name, a picture, a body, a personality and a brain", defaultVerb: "list" });
 
@@ -63,7 +63,9 @@ function clips(e: Etude, v: string | undefined, dry: boolean): AgentClips | null
   return out;
 }
 
-function personality(flags: Record<string, any>): string | undefined {
+type EditFlags = FlagsOf<typeof editFlags>;
+
+function personality(flags: EditFlags): string | undefined {
   if (flags["personality-file"] !== undefined) {
     try {
       return readFileSync(flags["personality-file"] === "-" ? 0 : flags["personality-file"], "utf8");
@@ -80,7 +82,7 @@ const PROVIDERS = ["chatgpt", "openrouter", "custom"];
  * The brain flags: `--external <agent id>` names an agent entry as is; `--hermes`, `--provider`/`--model`/`--effort`
  * are picks, as on the agent's card in Settings (Hermes gets the card's own entry on this device).
  */
-function brain(flags: Record<string, any>, cur?: AgentBrain): { brain?: AgentBrain; pick?: BrainPick } {
+function brain(flags: EditFlags, cur?: AgentBrain): { brain?: AgentBrain; pick?: BrainPick } {
   const modelish = flags.model !== undefined || flags.provider !== undefined || flags.effort !== undefined;
   const given = [flags.external !== undefined, flags.hermes !== undefined, modelish].filter(Boolean).length;
   if (given > 1) throw new CliError("give one brain: --external, --hermes, or --provider/--model/--effort", "usage");
@@ -88,7 +90,7 @@ function brain(flags: Record<string, any>, cur?: AgentBrain): { brain?: AgentBra
   if (flags.hermes !== undefined) return { pick: { kind: "hermes", profile: String(flags.hermes) } };
   if (!modelish) return {};
   if (flags.provider !== undefined && !PROVIDERS.includes(String(flags.provider))) throw new CliError(`--provider must be ${PROVIDERS.join(", ")}`, "usage");
-  if (flags.effort !== undefined && !BRAIN_EFFORTS.includes(flags.effort)) throw new CliError(`--effort must be one of ${BRAIN_EFFORTS.join(", ")}`, "usage");
+  if (flags.effort !== undefined && !BRAIN_EFFORTS.includes(flags.effort as BrainEffort)) throw new CliError(`--effort must be one of ${BRAIN_EFFORTS.join(", ")}`, "usage");
   const old = cur?.kind === "model" ? cur : null;
   let model: string | null;
   if (flags.provider !== undefined) {
@@ -96,11 +98,11 @@ function brain(flags: Record<string, any>, cur?: AgentBrain): { brain?: AgentBra
     model = `${flags.provider}:${String(flags.model).replace(/^(chatgpt|openrouter|custom):/, "")}`;
   } else if (flags.model !== undefined) model = ["", "default", "null"].includes(String(flags.model)) ? null : String(flags.model);
   else model = old?.model ?? null;
-  const effort = flags.effort ?? old?.effort;
+  const effort = (flags.effort as BrainEffort | undefined) ?? old?.effort;
   return { pick: { kind: "model", model, ...(effort ? { effort } : {}) } };
 }
 
-function tutorFlag(flags: Record<string, any>): boolean | undefined {
+function tutorFlag(flags: EditFlags): boolean | undefined {
   if (flags.tutor && flags["no-tutor"]) throw new CliError("give --tutor or --no-tutor, not both", "usage");
   if (flags.tutor) return true;
   if (flags["no-tutor"]) return false;
@@ -108,7 +110,7 @@ function tutorFlag(flags: Record<string, any>): boolean | undefined {
 }
 
 const SHAPE = "{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, tutor?, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }";
-const redactSetup = (p: any, redact: boolean) =>
+const redactSetup = <P extends { setup?: { env?: Record<string, string> } }>(p: P, redact: boolean): P =>
   redact && p?.setup?.env ? { ...p, setup: { ...p.setup, env: Object.fromEntries(Object.keys(p.setup.env).map((k) => [k, "[redacted]"])) } } : p;
 const shown = (e: Etude, id: string, redact = false) => {
   const all = agentFor(e).profiles();
@@ -117,22 +119,22 @@ const shown = (e: Etude, id: string, redact = false) => {
 };
 
 const editFlags = [
-  { name: "avatar", type: "string" as const, description: `The round picture in the chat. ${PICTURE}`, placeholder: "FILE" },
-  { name: "body", type: "string" as const, description: `The figure in the corner, a transparent PNG (shown at Minimi's size). ${PICTURE} Without one the corner shows the avatar in a round button.`, placeholder: "FILE" },
-  { name: "clips", type: "string" as const, description: "Animate the body like Minimi's Christmas clips: a folder with read-loop, look-up, look-loop and look-down, each as -248.webm and -533.webm (or one .webm), VP9 with alpha, at most 4 MB each. The body picture shows until they play and where they can't (Safari, reduced motion). `none` removes them.", placeholder: "DIR" },
-  { name: "banner", type: "string" as const, description: "What a new chat with it shows before the first message, in place of the greeting and ideas: a local image (copied into the collection's media, so Sync carries it), or `none` for the usual start.", placeholder: "FILE" },
-  { name: "personality", type: "string" as const, description: "Who it is, in your words. For an external agent these go to it as your notes with each message.", placeholder: "TEXT" },
-  { name: "personality-file", type: "string" as const, description: "Read the personality from a file (- for stdin).", placeholder: "FILE" },
-  { name: "tutor", type: "boolean" as const, description: "Enable Etude's built-in `etude-tutor` tutoring skill and visual-first Etudim guidance on this profile (off by default)." },
-  { name: "no-tutor", type: "boolean" as const, description: "Disable Etude's built-in `etude-tutor` skill on this profile." },
-  { name: "model", type: "string" as const, description: "Brain: a chat model Etude runs with its own tools (chatgpt:<model>, openrouter:<model>, custom:<model>, or just the model with --provider), or `default` for the default assistant model.", placeholder: "REF" },
-  { name: "provider", type: "string" as const, description: "Brain: which provider --model is from: chatgpt, openrouter or custom.", placeholder: "PROVIDER" },
-  { name: "effort", type: "string" as const, description: "How long a model brain thinks before acting: default, minimal, low, medium or high.", placeholder: "EFFORT" },
-  { name: "hermes", type: "string" as const, description: "Brain: Hermes with one of its profiles, run on this computer as `hermes -p <profile> acp`. Personality and memory come from Hermes.", placeholder: "PROFILE" },
-  { name: "external", type: "string" as const, description: "Brain: an existing entry in this computer's ai.agents, by id (advanced; --hermes sets one up for you).", placeholder: "AGENT" },
-  { name: "cwd", type: "string" as const, description: "For an external agent: its working folder on this computer (a full path or ~/…, or `none` to use your home folder).", placeholder: "DIR" },
-  { name: "harness", type: "string" as const, multiple: true, description: "For an external brain: a harness it can also run in, as Name=agent (an entry in ai.agents), picked per chat in the message box. Repeat for several, list its own agent too to name it (Hermes=tutor), or `none` to keep only its own agent.", placeholder: "NAME=AGENT" },
-];
+  { name: "avatar", type: "string", description: `The round picture in the chat. ${PICTURE}`, placeholder: "FILE" },
+  { name: "body", type: "string", description: `The figure in the corner, a transparent PNG (shown at Minimi's size). ${PICTURE} Without one the corner shows the avatar in a round button.`, placeholder: "FILE" },
+  { name: "clips", type: "string", description: "Animate the body like Minimi's Christmas clips: a folder with read-loop, look-up, look-loop and look-down, each as -248.webm and -533.webm (or one .webm), VP9 with alpha, at most 4 MB each. The body picture shows until they play and where they can't (Safari, reduced motion). `none` removes them.", placeholder: "DIR" },
+  { name: "banner", type: "string", description: "What a new chat with it shows before the first message, in place of the greeting and ideas: a local image (copied into the collection's media, so Sync carries it), or `none` for the usual start.", placeholder: "FILE" },
+  { name: "personality", type: "string", description: "Who it is, in your words. For an external agent these go to it as your notes with each message.", placeholder: "TEXT" },
+  { name: "personality-file", type: "string", description: "Read the personality from a file (- for stdin).", placeholder: "FILE" },
+  { name: "tutor", type: "boolean", description: "Enable Etude's built-in `etude-tutor` tutoring skill and visual-first Etudim guidance on this profile (off by default)." },
+  { name: "no-tutor", type: "boolean", description: "Disable Etude's built-in `etude-tutor` skill on this profile." },
+  { name: "model", type: "string", description: "Brain: a chat model Etude runs with its own tools (chatgpt:<model>, openrouter:<model>, custom:<model>, or just the model with --provider), or `default` for the default assistant model.", placeholder: "REF" },
+  { name: "provider", type: "string", description: "Brain: which provider --model is from: chatgpt, openrouter or custom.", placeholder: "PROVIDER" },
+  { name: "effort", type: "string", description: "How long a model brain thinks before acting: default, minimal, low, medium or high.", placeholder: "EFFORT" },
+  { name: "hermes", type: "string", description: "Brain: Hermes with one of its profiles, run on this computer as `hermes -p <profile> acp`. Personality and memory come from Hermes.", placeholder: "PROFILE" },
+  { name: "external", type: "string", description: "Brain: an existing entry in this computer's ai.agents, by id (advanced; --hermes sets one up for you).", placeholder: "AGENT" },
+  { name: "cwd", type: "string", description: "For an external agent: its working folder on this computer (a full path or ~/…, or `none` to use your home folder).", placeholder: "DIR" },
+  { name: "harness", type: "string", multiple: true, description: "For an external brain: a harness it can also run in, as Name=agent (an entry in ai.agents), picked per chat in the message box. Repeat for several, list its own agent too to name it (Hermes=tutor), or `none` to keep only its own agent.", placeholder: "NAME=AGENT" },
+] as const;
 
 /** `--harness Hermes=tutor --harness Antigravity=tutor-agy` → the list; `none` → empty. */
 function harnesses(v: unknown): { agent: string; name: string }[] | undefined {
@@ -214,7 +216,7 @@ command({
     userOnly(ctx, "agents edit");
     const e = ctx.e;
     if (ctx.flags.connect !== undefined) {
-      if (["name", ...editFlags.map((f) => f.name)].some((key) => key === "harness" ? ctx.flags.harness?.length : ctx.flags[key] !== undefined)) throw new CliError("use --connect on its own", "usage");
+      if ((["name", ...editFlags.map((f) => f.name)] as const).some((key) => key === "harness" ? ctx.flags.harness?.length : ctx.flags[key] !== undefined)) throw new CliError("use --connect on its own", "usage");
       try {
         agentFor(e).connectLocalAgent(ctx.args.id, ctx.flags.connect);
       } catch (err) {

@@ -4,12 +4,13 @@
 // which booted the collection twice on OPFS.
 const queued: MessageEvent[] = [];
 self.onmessage = (ev: MessageEvent) => void queued.push(ev);
-((self as any).__etudeEvals ??= { entry: 0, core: 0 }).entry++;
+const scope = self as typeof self & { __etudeEvals?: { entry: number; core: number }; postMessage(message: import("./protocol.ts").WorkerResponse): void };
+(scope.__etudeEvals ??= { entry: 0, core: 0 }).entry++;
 import("./worker-core.ts").then(
   ({ start }) => start(queued),
   (e) => {
     const error = `Error: couldn't load the Etude core: ${e instanceof Error ? e.message : String(e)}`;
-    const fail = (ev: MessageEvent) => void (ev.data?.id != null && (self as any).postMessage({ id: ev.data.id, ok: false, error }));
+    const fail = (ev: MessageEvent) => void (ev.data?.id != null && scope.postMessage({ id: ev.data.id, ok: false, error }));
     queued.forEach(fail);
     self.onmessage = fail;
   },

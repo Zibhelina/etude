@@ -1,20 +1,19 @@
-// Settings, themes, media, cleanup, packs/Anki import-export, view remote, ChatGPT plan, telemetry, plugins, and courses API routes.
-import type { Context, Hono } from "hono";
+// Settings, themes, media, cleanup, packs/Anki import-export, view remote and telemetry API routes. ChatGPT sign-in, plugins and courses register from their own files.
+import type { Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import type { ConnectLocalAgent, SettingsPatch } from "../core/settings-contract.ts";
 import { MAX_MEDIA_BYTES, mediaType } from "../core/media.ts";
 import { chatProviderKeyEnv } from "../core/ai.ts";
 import { ALL_PROVIDER_KEY_ENVS, isLocalUrl, LOCAL_SERVER_PRESETS, modelsUrlForChatUrl, normalizeChatCompletionsUrl } from "../core/ai-providers.ts";
-import { chatGptNativeHost, readChatGptHostId } from "../core/chatgpt.ts";
 import { agentFor } from "../core/agent.ts";
 import type { FeedbackInput } from "../core/feedback.ts";
 import { isEventName, isStreamEventName, resetTelemetryId, telemetryFor, type DeckSource, type TrackEventInput } from "../core/telemetry.ts";
 import { writeTrafficConfig } from "../core/traffic.ts";
 import { viewCommandsAfter, viewDir, viewQueueStamp, writeViewState, type ViewPane, type ViewShell } from "../core/view-remote.ts";
-import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type PluginPackage } from "../core/plugins.ts";
-import { coursesFor, packageFromHtml, type CoursePackage } from "../core/courses.ts";
 import { body, MAX_IMPORT_JSON_BYTES, mimeEssence, readBody } from "./http.ts";
-import { forwardedHost, scopeOf, VERSION } from "./route-ctx.ts";
+import { scopeOf, VERSION } from "./route-ctx.ts";
+import { chatGptRoutes } from "./routes-chatgpt.ts";
+import { extensionRoutes } from "./routes-extensions.ts";
 import { getViewOwner, setViewOwner } from "./view-owner.ts";
 
 /** Largest .apkg upload accepted. */
@@ -35,7 +34,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     const data = await readBody(c.req.raw, MAX_MEDIA_BYTES, "media files must be 100 MiB or smaller");
     return c.json(etude.storeMedia(name, data));
   });
-  app.post("/api/media/import", async (c) => c.json(etude.importMedia((await body(c)).path)));
+  app.post("/api/media/import", async (c) => c.json(etude.importMedia((await body<{ path: string }>(c)).path)));
 
   // ------------------------------------------------------------ clean up
   app.get("/api/cleanup", (c) => {
@@ -50,7 +49,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   });
   app.post("/api/cleanup/cards", async (c) => {
     cleanupCache = null;
-    const b = await body(c);
+    const b = await body<{ type?: string; face?: string }>(c);
     return c.json(etude.deleteLeftoverCards({ type: b.type || undefined, face: b.face || undefined }));
   });
   app.post("/api/cleanup/media", (c) => {
@@ -163,7 +162,8 @@ export function settingsRoutes(app: Hono, etude: Etude) {
       try {
         const res = await fetch(t.modelsUrl, { signal: AbortSignal.timeout(900) });
         if (!res.ok) return { ...t, reachable: false, models: [] as string[] };
-        const json = (await res.json()) as { data?: any[]; models?: any[] };
+        type ModelRow = { id?: unknown; name?: unknown } | null;
+        const json = (await res.json()) as { data?: ModelRow[]; models?: ModelRow[] };
         const rows = Array.isArray(json?.data) ? json.data : Array.isArray(json?.models) ? json.models : [];
         const models = [...new Set(rows.map((r) => String(r?.id ?? r?.name ?? "").trim()).filter(Boolean))];
         return { ...t, reachable: true, models };
@@ -266,96 +266,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   });
   app.get("/api/onboarding", (c) => c.json(etude.onboardingStatus()));
 
-  // ------------------------------------------------------- ChatGPT plan
-  // The sign-in listener runs here, so its 127.0.0.1 callback only reaches a browser on this machine.
-  let login: { url: string; started: number; opened?: boolean; error?: string; cancel?: () => void } | null = null;
-  let models: { at: number; rows: { slug: string; displayName: string }[] } | null = null;
-  const loginState = () => (login ? (login.error ? { state: "error", error: login.error } : { state: "pending", url: login.url }) : null);
-  const isLoopbackHost = (h: string) => /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/i.test(h.replace(/:\d+$/, ""));
-  const requestHost = (c: Context) => forwardedHost(c);
-  const localBrowser = (c: Context) => {
-    const rawHost = (c.req.header("host") ?? "").split(",")[0].trim();
-    if (rawHost && !isLoopbackHost(rawHost)) return false;
-    const rawFwdList = (c.req.header("x-forwarded-host") ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const rawFwd = rawFwdList.length ? rawFwdList[rawFwdList.length - 1] : "";
-    if (rawFwd && !isLoopbackHost(rawFwd)) return false;
-    return isLoopbackHost(requestHost(c));
-  };
-  // Device-local first launch only. Remote windows never take the local workspace's one-shot claim.
-  app.post("/api/settings/navigation/claim", (c) => c.json({ claimed: (String(process.platform) === "browser" || localBrowser(c)) && etude.db.claimNavigationDefaults() }));
-  const cancelActiveLogin = () => {
-    const prev = login;
-    login = null;
-    try {
-      prev?.cancel?.();
-    } catch {
-      // Best-effort shutdown of the loopback listener.
-    }
-  };
-
-  app.post("/api/chatgpt/login", async (c) => {
-    const host = requestHost(c);
-    // The phone apps run this app in the page's worker with their own listener and browser sheet.
-    const nativeApp = !!chatGptNativeHost();
-    if (!nativeApp && !localBrowser(c))
-      return c.json({
-        remote: true,
-        host,
-        cli: "etude settings chatgpt login",
-        message:
-          "Sign-in finishes on 127.0.0.1, which this browser can't reach. Run `etude settings chatgpt login` on the machine running Etude; if that machine has no browser, sign in here and run `etude settings chatgpt import <file>` there with the copied ~/.etude/chatgpt.json.",
-      });
-    const b = await body(c).catch(() => ({}));
-    if (b.restart) cancelActiveLogin();
-    if (login && !login.error) return c.json({ pending: true, url: login.url, host, opened: login.opened });
-    const session = await etude.chatgptLogin().catch((e) => {
-      throw new EtudeError(`couldn't start ChatGPT sign-in: ${(e as Error).message}`, 502);
-    });
-    const current: { url: string; started: number; opened?: boolean; error?: string; cancel?: () => void } = {
-      url: session.url,
-      started: Date.now(),
-      opened: session.opened,
-      cancel: session.cancel,
-    };
-    login = current;
-    session.wait.then(
-      () => {
-        if (login === current) login = null;
-      },
-      (e: Error) => {
-        if (login === current) current.error = e.message;
-      },
-    );
-    return c.json({ pending: true, url: session.url, host, opened: session.opened });
-  });
-
-  app.post("/api/chatgpt/cancel", (c) => {
-    cancelActiveLogin();
-    return c.json({ cancelled: true, ...etude.chatgptStatus(), login: loginState() });
-  });
-
-  app.get("/api/chatgpt/status", async (c) => {
-    const status = etude.chatgptStatus();
-    if (status.signedIn && status.plan === "enabled" && (!models || Date.now() - models.at > 5 * 60 * 1000)) {
-      const rows = await etude.chatgptModels().catch(() => []);
-      models = { at: Date.now(), rows };
-    }
-    return c.json({
-      ...status,
-      hostId: readChatGptHostId(etude.home),
-      models: status.signedIn ? (models?.rows ?? []) : [],
-      login: loginState(),
-    });
-  });
-
-  app.post("/api/chatgpt/logout", async (c) => {
-    cancelActiveLogin();
-    models = null;
-    return c.json({ ...(await etude.chatgptLogout()), ...etude.chatgptStatus() });
-  });
+  chatGptRoutes(app, etude);
 
   // -------------------------------------------------------------- themes
   app.get("/api/themes", (c) => c.json({ selected: etude.currentTheme().id, themes: etude.listThemes() }));
@@ -363,119 +274,5 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   app.delete("/api/themes/:id", (c) => c.json(etude.deleteTheme(c.req.param("id"))));
   app.put("/api/theme", async (c) => c.json(etude.selectTheme(String((await body(c)).id ?? ""))));
 
-  // ------------------------------------------------------------- plugins
-  const plugins = pluginsFor(etude);
-  app.get("/api/plugins", (c) => {
-    const installed = plugins.list();
-    const installedIds = new Set(installed.map((p) => p.id));
-    const bundled = bundledPlugins().map((b) => ({
-      id: b.manifest.id,
-      manifest: b.manifest,
-      hash: b.hash,
-      installed: installedIds.has(b.manifest.id),
-      permissionLabels: Object.fromEntries(b.manifest.permissions.map((p) => [p, describePermission(p)])),
-    }));
-    return c.json({
-      plugins: installed.map((p) => ({
-        ...p,
-        permissionLabels: Object.fromEntries(p.manifest.permissions.map((perm) => [perm, describePermission(perm)])),
-      })),
-      bundled,
-    });
-  });
-  app.post("/api/plugins/install-bundled", async (c) => {
-    const b = await body(c);
-    const id = String(b.id ?? "");
-    const found = bundledPlugin(id);
-    if (!found) throw new EtudeError(`unknown bundled plugin "${id}"`, 404);
-    const grant = Array.isArray(b.grant) ? b.grant.map(String) : found.manifest.permissions;
-    const res = plugins.install({ manifest: found.manifest, files: found.files }, { source: "bundled", expectedHash: found.hash, enable: b.enable !== false, grant });
-    return c.json(res);
-  });
-  app.post("/api/plugins/install", async (c) => {
-    const b = await body(c);
-    const pkg = b.package as PluginPackage | undefined;
-    if (!pkg || typeof pkg !== "object") throw new EtudeError("package is required", 400);
-    const grant = Array.isArray(b.grant) ? b.grant.map(String) : undefined;
-    const res = plugins.install(pkg, {
-      source: b.source === "market" ? "market" : "local",
-      expectedHash: typeof b.expectedHash === "string" ? b.expectedHash : undefined,
-      enable: b.enable !== false,
-      grant,
-    });
-    return c.json(res);
-  });
-  app.patch("/api/plugins/:id", async (c) => {
-    const id = c.req.param("id");
-    const b = await body(c);
-    let out = plugins.get(id);
-    if (!out) throw new EtudeError(`unknown plugin "${id}"`, 404);
-    if (Array.isArray(b.granted)) out = plugins.setPermissions(id, b.granted.map(String));
-    if (typeof b.enabled === "boolean") out = plugins.setEnabled(id, b.enabled);
-    return c.json(out);
-  });
-  app.delete("/api/plugins/:id", (c) => c.json(plugins.uninstall(c.req.param("id"))));
-  app.get("/api/plugins/:id/styles", (c) => c.json(plugins.manifestStyles(c.req.param("id"))));
-  app.get("/api/plugins/:id/kv", (c) => c.json({ kv: plugins.kvGetAll(c.req.param("id")) }));
-  app.get("/api/plugins/:id/kv/:key", (c) => c.json({ key: c.req.param("key"), value: plugins.kvGet(c.req.param("id"), c.req.param("key")) }));
-  app.put("/api/plugins/:id/kv/:key", async (c) => {
-    const b = await body(c);
-    return c.json(plugins.kvSet(c.req.param("id"), c.req.param("key"), b.value));
-  });
-  app.get("/api/plugins/:id/events", (c) => {
-    const kind = c.req.query("kind") || undefined;
-    const after = c.req.query("after") ? Number(c.req.query("after")) : undefined;
-    const limit = c.req.query("limit") ? Number(c.req.query("limit")) : undefined;
-    return c.json({ events: plugins.listEvents(c.req.param("id"), { kind, after, limit }) });
-  });
-  app.post("/api/plugins/:id/events", async (c) => {
-    const b = await body(c);
-    return c.json(plugins.appendEvent(c.req.param("id"), String(b.kind ?? ""), b.payload));
-  });
-
-  // ------------------------------------------------------------- courses
-  const courses = coursesFor(etude);
-  app.get("/api/courses", (c) => c.json({ courses: courses.list() }));
-  app.get("/api/courses/:id", (c) => {
-    const found = courses.get(c.req.param("id"));
-    if (!found) throw new EtudeError(`unknown course "${c.req.param("id")}"`, 404);
-    return c.json(found);
-  });
-  app.post("/api/courses/import", async (c) => {
-    const b = await body(c);
-    let pkg: CoursePackage;
-    if (b.package && typeof b.package === "object" && b.package.manifest && typeof b.package.html === "string") {
-      pkg = b.package as CoursePackage;
-    } else if (b.etudeMarket === 1 && b.kind === "course" && b.content?.manifest && typeof b.content?.html === "string") {
-      pkg = b.content as CoursePackage;
-    } else if (b.manifest && typeof b.html === "string") {
-      pkg = { manifest: b.manifest, html: b.html };
-    } else if (typeof b.html === "string") {
-      pkg = packageFromHtml(b.html, {
-        id: typeof b.id === "string" ? b.id : undefined,
-        name: typeof b.name === "string" ? b.name : undefined,
-        subtitle: typeof b.subtitle === "string" ? b.subtitle : undefined,
-        description: typeof b.description === "string" ? b.description : undefined,
-        author: typeof b.author === "string" ? b.author : undefined,
-        version: typeof b.version === "string" ? b.version : undefined,
-        icon: typeof b.icon === "string" ? b.icon : undefined,
-        fallbackName: typeof b.filename === "string" ? b.filename.replace(/\.html?$/i, "") : undefined,
-      });
-    } else {
-      throw new EtudeError("expected a course/1 package ({ manifest, html }) or { html }", 400);
-    }
-    return c.json(courses.install(pkg, { source: b.source === "market" ? "market" : "local" }));
-  });
-  app.get("/api/courses/:id/export", (c) => {
-    const pkg = courses.packageOf(c.req.param("id"));
-    if (!pkg) throw new EtudeError(`unknown course "${c.req.param("id")}"`, 404);
-    return c.json({ manifest: pkg.manifest, html: pkg.html });
-  });
-  app.delete("/api/courses/:id", (c) => c.json(courses.remove(c.req.param("id"))));
-  app.get("/api/courses/:id/progress", (c) => c.json(courses.getProgress(c.req.param("id"))));
-  app.put("/api/courses/:id/progress", async (c) => {
-    const b = await body(c);
-    return c.json(courses.saveProgress(c.req.param("id"), b));
-  });
-  app.delete("/api/courses/:id/progress", (c) => c.json(courses.resetProgress(c.req.param("id"))));
+  extensionRoutes(app, etude);
 }

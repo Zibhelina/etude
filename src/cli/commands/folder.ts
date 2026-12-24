@@ -2,19 +2,19 @@ import { command, group, CliError } from "../registry.ts";
 import { textInput } from "../input.ts";
 import { numberedText, patchDoc, patchText } from "../../core/notes-edit.ts";
 import { docToMarkdown, markdownToDoc } from "../../core/notes-md.ts";
-import { PAGE_EXT } from "../../core/folders.ts";
+import { PAGE_EXT, type LocalNote, type LocalSummary } from "../../core/folders.ts";
 import { bringIntoNotebook } from "../../core/folder-bring.ts";
 import { takeIntoFolder } from "../../core/folder-take.ts";
 
 group({ name: "folder", summary: "Folders on this computer, open in the Notebook: read and changed where they are, nothing copied. Each file keeps its format: Markdown and text as text, a page as a .etude file", defaultVerb: "list" });
 
 const mdFlags = [
-  { name: "md", type: "string" as const, description: "A page's body as Markdown: headings, lists, `- [ ]` to-dos, tables, code, `$math$`, callouts. `-` reads stdin.", placeholder: "MARKDOWN" },
-  { name: "md-file", type: "string" as const, description: "Read the page's Markdown body from a file.", placeholder: "PATH" },
-];
+  { name: "md", type: "string", description: "A page's body as Markdown: headings, lists, `- [ ]` to-dos, tables, code, `$math$`, callouts. `-` reads stdin.", placeholder: "MARKDOWN" },
+  { name: "md-file", type: "string", description: "Read the page's Markdown body from a file.", placeholder: "PATH" },
+] as const;
 
-const fileArg = { name: "file", description: 'A file or folder: "Folder name/path/inside", its path on disk, or its fs: id.', required: true };
-const row = (r: any) => ({ id: r.id, kind: r.kind, type: r.local.type, name: r.local.name, path: r.local.path, size: r.local.size, updated: r.updated, ...(r.kind === "folder" ? { children: r.children } : {}) });
+const fileArg = { name: "file", description: 'A file or folder: "Folder name/path/inside", its path on disk, or its fs: id.', required: true } as const;
+const row = (r: LocalNote | LocalSummary) => ({ id: r.id, kind: r.kind, type: r.local.type, name: r.local.name, path: r.local.path, size: r.local.size, updated: r.updated, ...(r.kind === "folder" ? { children: r.children } : {}) });
 
 command({
   name: "folder list",

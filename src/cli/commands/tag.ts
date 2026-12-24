@@ -1,13 +1,13 @@
-import { normTag } from "../../core/engine.ts";
+import { normTag, type Etude } from "../../core/engine.ts";
 import { command, group, CliError } from "../registry.ts";
 import { textInput } from "../input.ts";
 import { LIMIT_FLAG, OFFSET_FLAG } from "../common.ts";
 
 group({ name: "tag", summary: "Tags: hierarchical labels (a::b), with grading instructions and descriptions", defaultVerb: "list" });
 
-const meta = (e: any, tag: string) => e.db.get("SELECT instructions, description FROM tag_meta WHERE tag = ?", normTag(tag)) ?? { instructions: "", description: "" };
-const affected = (e: any, tag: string) =>
-  e.db.all("SELECT DISTINCT tag FROM item_tags WHERE tag = ? OR tag LIKE ? ESCAPE '\\' ORDER BY tag", tag, tag.replace(/[\\%_]/g, "\\$&") + "::%").map((r: any) => r.tag as string);
+const meta = (e: Etude, tag: string) => e.db.get("SELECT instructions, description FROM tag_meta WHERE tag = ?", normTag(tag)) ?? { instructions: "", description: "" };
+const affected = (e: Etude, tag: string) =>
+  e.db.all("SELECT DISTINCT tag FROM item_tags WHERE tag = ? OR tag LIKE ? ESCAPE '\\' ORDER BY tag", tag, tag.replace(/[\\%_]/g, "\\$&") + "::%").map((r) => r.tag as string);
 
 command({
   name: "tag list",
@@ -49,7 +49,7 @@ command({
     const from = normTag(ctx.args.from), to = normTag(ctx.args.to);
     if (!from || !to) throw new CliError("tags can't be empty");
     const like = from.replace(/[\\%_]/g, "\\$&") + "::%";
-    const metaOnly = ctx.e.db.all("SELECT tag FROM tag_meta WHERE tag = ? OR tag LIKE ? ESCAPE '\\'", from, like).map((r: any) => r.tag as string);
+    const metaOnly = ctx.e.db.all("SELECT tag FROM tag_meta WHERE tag = ? OR tag LIKE ? ESCAPE '\\'", from, like).map((r) => r.tag as string);
     const tags = [...new Set([...affected(ctx.e, from), ...metaOnly])].sort();
     if (!tags.length) throw new CliError(`no item or tag setting uses "${from}"`, "not_found");
     ctx.e.renameTag(from, to);

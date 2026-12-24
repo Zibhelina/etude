@@ -1,8 +1,8 @@
-import { CliError, command, group, type Ctx, type FlagSpec } from "../registry.ts";
+import { CliError, command, group, type Ctx } from "../registry.ts";
 
 group({ name: "terminal", summary: "Manage shell sessions on the local Etude server", defaultVerb: "list" });
 
-const port: FlagSpec = { name: "port", type: "number", description: "Loopback server port. Defaults to $ETUDE_PORT or 4610." };
+const port = { name: "port", type: "number", description: "Loopback server port. Defaults to $ETUDE_PORT or 4610." } as const;
 
 async function request(ctx: Ctx, method: string, suffix = "", body?: object) {
   if (ctx.agent || ctx.mcp) throw new CliError("Only the user can control a terminal.");

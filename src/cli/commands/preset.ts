@@ -1,3 +1,5 @@
+import type { Etude } from "../../core/engine.ts";
+import type { PresetConfig } from "../../core/model.ts";
 import { TYPE_ID } from "../../core/types.ts";
 import { resolveConfig } from "../../core/scheduler.ts";
 import { command, group, CliError } from "../registry.ts";
@@ -6,14 +8,14 @@ import { slug as slugOf } from "../input.ts";
 
 group({ name: "preset", summary: "Presets: named settings shared by several decks", defaultVerb: "list" });
 
-const users = (e: any, id: string) => e.db.all("SELECT name, archived FROM decks WHERE preset_id = ? ORDER BY name", id).map((r: any) => ({ deck: r.name, archived: !!r.archived }));
+const users = (e: Etude, id: string) => e.db.all("SELECT name, archived FROM decks WHERE preset_id = ? ORDER BY name", id).map((r) => ({ deck: r.name, archived: !!r.archived }));
 
 command({
   name: "preset list",
   summary: "Every preset with the decks that use it.",
   output: "array of { id, name, config, decks: [names] }",
   run(ctx) {
-    return ctx.e.listPresets().map((p) => ({ ...p, decks: users(ctx.e, p.id).map((u: any) => u.deck) }));
+    return ctx.e.listPresets().map((p) => ({ ...p, decks: users(ctx.e, p.id).map((u) => u.deck) }));
   },
 });
 
@@ -51,9 +53,10 @@ command({
     const id = ctx.args.id;
     if (!TYPE_ID.test(id)) throw new CliError(`preset id must be a lowercase slug, e.g. "${slugOf(id)}"`, "validation");
     if (e.db.get("SELECT 1 FROM presets WHERE id = ?", id)) throw new CliError(`preset "${id}" already exists; use \`etude preset set\``, "conflict");
-    let base: Record<string, any> = {};
-    if (ctx.flags["from-deck"]) {
-      base = { ...e.deck(ctx.flags["from-deck"]).resolved };
+    let base: Partial<PresetConfig> = {};
+    const fromDeck = ctx.flags["from-deck"];
+    if (fromDeck) {
+      base = { ...e.deck(fromDeck).resolved };
       if (base.weights == null) delete base.weights;
       if (base.deadline == null) delete base.deadline;
       delete base.todayLimits;
@@ -64,9 +67,9 @@ command({
     const config = applyConfigPairs(base, ctx.args.pairs, resolveConfig(base));
     const preset = e.savePreset({ id, name: ctx.flags.name ?? id, config });
     const out: Record<string, unknown> = { preset };
-    if (ctx.flags.apply) {
-      e.updateDeck(ctx.flags["from-deck"], { presetId: id, config: {} });
-      out.applied = e.deck(ctx.flags["from-deck"]).name;
+    if (ctx.flags.apply && fromDeck) {
+      e.updateDeck(fromDeck, { presetId: id, config: {} });
+      out.applied = e.deck(fromDeck).name;
     }
     return out;
   },
@@ -97,7 +100,7 @@ command({
     }
     const config = applyConfigPairs(p.config, ctx.args.pairs, resolveConfig(p.config));
     const preset = e.savePreset({ id: p.id, name: ctx.flags.name ?? p.name, config });
-    const decks = users(e, p.id).map((u: any) => u.deck);
+    const decks = users(e, p.id).map((u) => u.deck);
     const out: Record<string, unknown> = { preset, decks };
     if (ctx.flags.reschedule) out.rescheduled = decks.reduce((n: number, d: string) => n + e.reschedule({ deck: d }).rescheduled, 0);
     return out;

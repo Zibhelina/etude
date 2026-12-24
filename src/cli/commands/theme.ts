@@ -28,11 +28,11 @@ function varPairs(list: string[] | undefined): Record<string, string> {
 }
 
 const VAR_FLAGS = [
-  { name: "var", type: "string" as const, multiple: true, description: "Set a CSS variable, name=value (e.g. highlight=oklch(0.7 0.15 200)). The leading -- is optional.", placeholder: "NAME=VALUE" },
-  { name: "css", type: "string" as const, description: "Extra CSS rules for the app (`-` reads stdin). Remote @import and url() are removed.", placeholder: "CSS" },
-  { name: "css-file", type: "string" as const, description: "Read the extra CSS from a file.", placeholder: "PATH" },
-  { name: "scheme", type: "string" as const, description: "Light or dark (sets the browser's color-scheme for form controls and scrollbars).", values: ["dark", "light"] },
-];
+  { name: "var", type: "string", multiple: true, description: "Set a CSS variable, name=value (e.g. highlight=oklch(0.7 0.15 200)). The leading -- is optional.", placeholder: "NAME=VALUE" },
+  { name: "css", type: "string", description: "Extra CSS rules for the app (`-` reads stdin). Remote @import and url() are removed.", placeholder: "CSS" },
+  { name: "css-file", type: "string", description: "Read the extra CSS from a file.", placeholder: "PATH" },
+  { name: "scheme", type: "string", description: "Light or dark (sets the browser's color-scheme for form controls and scrollbars).", values: ["dark", "light"] },
+] as const;
 
 command({
   name: "theme list",
@@ -140,11 +140,11 @@ command({
       changed.push(n);
     }
     const css = textInput(ctx, ctx.flags.css, ctx.flags["css-file"]);
-    const next: Theme = { ...cur, vars, name: ctx.flags.name ?? cur.name, scheme: ctx.flags.scheme ?? cur.scheme, css: css ?? cur.css };
+    const next: Theme & { builtin?: boolean } = { ...cur, vars, name: ctx.flags.name ?? cur.name, scheme: ctx.flags.scheme ?? cur.scheme, css: css ?? cur.css };
     if (ctx.flags.name) changed.push("name");
     if (ctx.flags.scheme) changed.push("scheme");
     if (css !== undefined) changed.push("css");
-    delete (next as any).builtin;
+    delete next.builtin;
     const newId = ctx.flags.rename;
     if (newId && newId !== cur.id) {
       if (!THEME_ID.test(newId)) throw new CliError(`theme id must be a lowercase slug`, "validation");
@@ -213,7 +213,7 @@ command({
   output: "{ theme, removed, created, selected }",
   run(ctx) {
     const e = ctx.e;
-    const raw = parseThemeFile(parseJson(readSource(ctx, ctx.args.file), ctx.args.file)) as Record<string, any>;
+    const raw = parseThemeFile(parseJson(readSource(ctx, ctx.args.file), ctx.args.file)) as Record<string, unknown>;
     const taken = e.settings().themes.map((t) => t.id);
     let id = ctx.flags.id ?? String(raw.id ?? "");
     if (!THEME_ID.test(id)) id = freeThemeId(id || String(raw.name ?? "theme"), taken);

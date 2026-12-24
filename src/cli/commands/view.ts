@@ -157,8 +157,8 @@ async function send(ctx: Ctx, cmd: ViewCommand) {
   return { done: false, note: "the app hasn't shown it yet (it may be busy or on another screen)", view: readViewState(d) ?? before };
 }
 
-const tabArg = { name: "tab", description: "A tab: a note (id or its start, title, path), or a chat:… / new:… tab as `view show` lists it.", required: true };
-const groupArg = { name: "group", description: "The group: its id or its name.", required: true };
+const tabArg = { name: "tab", description: "A tab: a note (id or its start, title, path), or a chat:… / new:… tab as `view show` lists it.", required: true } as const;
+const groupArg = { name: "group", description: "The group: its id or its name.", required: true } as const;
 
 command({
   name: "view show",
@@ -212,7 +212,7 @@ command({
   output: "{ done, view }",
   async run(ctx) {
     if (!ctx.args.tab && !ctx.flags.pane) throw new CliError("give the tab to close, or --pane");
-    return send(ctx, { action: "close", target: ctx.flags.pane ? target(ctx, String(ctx.flags.pane)) : target(ctx, ctx.args.tab) });
+    return send(ctx, { action: "close", target: ctx.flags.pane ? target(ctx, String(ctx.flags.pane)) : target(ctx, ctx.args.tab!) });
   },
 });
 

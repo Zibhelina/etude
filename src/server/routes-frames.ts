@@ -5,6 +5,7 @@ import { realpathSync, statSync, type Stats } from "node:fs";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { EtudeError } from "../core/engine.ts";
+import type { CardTypeDef } from "../core/model.ts";
 import { mediaType } from "../core/media.ts";
 import { ASSET_NAME, assetMime } from "../core/assets.ts";
 import { pluginsFor } from "../core/plugins.ts";
@@ -75,7 +76,7 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
     const base = publicBase(c, opts.allowHosts);
     // `?v=` carries def.updated (which moves on template or asset edits); versioned URLs are immutable.
     const versioned = !!def.updated && c.req.query("v") === def.updated;
-    return c.body(cardFrame(def, base, frameAssets(def.id)), 200, {
+    return c.body(cardFrame(def as CardTypeDef, base, frameAssets(def.id)), 200, {
       ...FRAME_HEADERS,
       "Cache-Control": versioned ? "private, max-age=31536000, immutable" : "no-cache",
     });
@@ -159,7 +160,7 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
   });
   // The type editor previews unsaved code: it posts the definition and gets a frame back.
   app.post("/api/frame", async (c) => {
-    const b = await body(c);
+    const b = await body<{ def?: Partial<CardTypeDef> }>(c);
     const def = b?.def;
     if (
       !def ||
@@ -178,7 +179,7 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
     const base = publicBase(c, opts.allowHosts);
     // An unsaved edit of a stored type still reaches the stored assets.
     const id = typeof def.id === "string" ? def.id : "";
-    return c.json({ html: cardFrame(def, base, frameAssets(id)) });
+    return c.json({ html: cardFrame(def as CardTypeDef, base, frameAssets(id)) });
   });
 
   // ----------------------------------------- runtime, type assets, media

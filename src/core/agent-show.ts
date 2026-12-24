@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { extname, join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { AgentError, type AgentItem, type AssistantContent } from "./agent-types.ts";
 
 /** File types a reply may show from this computer, with the type they're served as. */
 export const SHOW_MIME: Record<string, string> = {
@@ -105,4 +106,50 @@ export function showGuide(files: boolean): string {
     "- An infobox the text wraps around, like an encyclopedia: a line :::aside (or :::aside{width=\"35%\" side=\"left\"}), the box (picture, key-value table, widget), a line :::, then the text; it wraps until a line :::clear or the end. Better than :::row when the box is taller than the text beside it. Rows and asides nest (an aside in a column, a row in an aside); each ::: closes the innermost one.",
     'Sources: when an answer rests on web pages or documents, cite them inline right after the claim as [1](https://… "Page title"), numbered from 1 in order of first use and reusing a number for the same page. The chat turns each into a small numbered link and lists them under the reply as Sources. Ordinary [text](url) links stay links.',
   ].join("\n");
+}
+
+interface ShownLookup {
+  /** The path as the reply wrote it. */
+  raw: string;
+  /** Where this chat keeps copies of what its replies showed. */
+  dir: string;
+  /** Saved replies' stored content, newest first. */
+  saved(): string[];
+  /** What the reply being written has so far. */
+  live(): AgentItem[];
+  /** True when the chat's agent runs on this computer. */
+  local(): boolean;
+}
+
+/**
+ * A file on this computer that a reply in this chat pointed at (MEDIA:/path, a picture, a sticker). The copy
+ * kept with the reply when there is one; otherwise the file itself, and only for a chat with an agent that
+ * runs here and only a path that agent wrote in this chat. A model's reply never opens a local file.
+ */
+export function findShownFile({ raw, dir, saved, live, local }: ShownLookup): { path: string; mime: string } {
+  const none = () => new AgentError("that file isn't part of this chat", 404);
+  const p = localPath(raw);
+  const mime = p ? SHOW_MIME[extname(p).toLowerCase()] : undefined;
+  if (!p || !mime) throw none();
+  let matchedSaved = false;
+  for (const content of saved()) {
+    let parsed: AssistantContent;
+    try {
+      parsed = JSON.parse(content) as AssistantContent;
+    } catch {
+      continue;
+    }
+    const name = parsed.shown?.[raw];
+    if (name && /^[\w.-]+$/.test(name) && existsSync(join(dir, name))) return { path: join(dir, name), mime };
+    const texts = [
+      ...(typeof parsed.text === "string" ? [parsed.text] : []),
+      ...(Array.isArray(parsed.items) ? parsed.items.filter((i): i is { type: "text"; text: string } => i?.type === "text" && typeof i.text === "string").map((i) => i.text) : []),
+    ];
+    if (texts.some((t) => shownRefs(t).some((ref) => ref === raw || localPath(ref) === p))) matchedSaved = true;
+  }
+  if (!local()) throw none();
+  const writing = live().some((i) => i.type === "text" && shownRefs(i.text).some((ref) => ref === raw || localPath(ref) === p));
+  if (!writing && !matchedSaved) throw none();
+  if (!existsSync(p) || !statSync(p).isFile()) throw new AgentError("that file isn't there anymore", 404);
+  return { path: p, mime };
 }

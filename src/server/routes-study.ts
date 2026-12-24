@@ -66,7 +66,7 @@ export function studyRoutes(app: Hono, etude: Etude) {
   });
   app.post("/api/study/counts", async (c) => c.json(etude.counts(batchScope(await body(c)))));
   app.post("/api/study/next", async (c) => {
-    const b = await body(c);
+    const b = await body<StudyScope & { exclude?: number }>(c);
     return c.json(etude.next(batchScope(b), { exclude: b.exclude }));
   });
   app.get("/api/study/counts", (c) => c.json(etude.counts(scopeOf(c))));
@@ -88,11 +88,11 @@ export function studyRoutes(app: Hono, etude: Etude) {
     return c.json(await etude.feedback(positiveId(b.attemptId, "attemptId"), { noAi: !!b.noAi }));
   });
   app.post("/api/study/rate", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { durationMs?: number }>(c);
     return c.json(etude.rate(positiveId(b.cardId, "cardId"), Number(b.rating ?? 0) as Rating | 0, { attemptId: b.attemptId ? positiveId(b.attemptId, "attemptId") : undefined, durationMs: b.durationMs, practice: !!b.practice }));
   });
   app.post("/api/study/undo", async (c) => {
-    const b = await body(c);
+    const b = await body<{ expectedReviewId?: number }>(c);
     if (b.expectedReviewId !== undefined && (!Number.isSafeInteger(b.expectedReviewId) || b.expectedReviewId <= 0)) {
       throw new EtudeError("expectedReviewId must be a positive integer");
     }

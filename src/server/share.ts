@@ -6,6 +6,8 @@ import { EtudeError } from "../core/engine.ts";
 import { shareFor } from "../core/share/client.ts";
 import { body } from "./http.ts";
 
+type Presence = Parameters<ReturnType<typeof shareFor>["setPresence"]>;
+
 export function shareRoutes(app: Hono, e: Etude) {
   const s = shareFor(e);
   const need = (v: unknown, what: string) => {
@@ -37,7 +39,7 @@ export function shareRoutes(app: Hono, e: Etude) {
   // Presence (docs/sharing.md): the app says what's open and where the cursor is; fire and forget, no error when the
   // note isn't shared. Reading it also keeps a space you're on together with someone syncing every second.
   app.post("/api/share/presence", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { sel?: Presence[1]; block?: number[] | null }>(c);
     try {
       s.setPresence(typeof b.note === "string" && b.note ? b.note : null, b.sel ?? null, { block: b.block, typing: !!b.typing });
     } catch {}

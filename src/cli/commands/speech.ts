@@ -34,7 +34,7 @@ export function registerSpeech({ command, group, CliError }: Pick<typeof Registr
     }),
   });
 
-  const model = { name: "model", type: "string" as const, description: "Model ID from `speech models`." };
+  const model = { name: "model", type: "string", description: "Model ID from `speech models`." } as const;
   command({
     name: "speech transcribe",
     summary: "Transcribe a base64 audio clip. Use - to read base64 from stdin.",

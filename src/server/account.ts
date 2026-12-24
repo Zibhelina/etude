@@ -18,7 +18,7 @@ export function accountRoutes(app: Hono, e: Etude) {
   app.put("/api/account/server", async (c) => c.json(a.setServer(String((await body(c)).server ?? ""))));
   app.post("/api/account/signin", async (c) => c.json(await a.signin(need((await body(c)).email, "email"))));
   app.post("/api/account/verify", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { deviceName?: string }>(c);
     return c.json(await a.verify(need(b.code, "code"), b.deviceName, typeof b.email === "string" ? b.email : undefined));
   });
   app.post("/api/account/second-factor", async (c) => {
@@ -96,7 +96,7 @@ export function accountRoutes(app: Hono, e: Etude) {
 
   app.get("/api/account/creator", async (c) => c.json({ creator: await a.creator() }));
   app.post("/api/account/creator", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { displayName?: string }>(c);
     return c.json(await a.becomeCreator(need(b.country, "country"), b.displayName));
   });
   app.post("/api/account/creator/onboarding", async (c) => c.json(await a.onboardingLink()));
@@ -114,7 +114,7 @@ export function accountRoutes(app: Hono, e: Etude) {
     const { type, body } = await a.cover(c.req.param("hash"));
     const essence = mimeEssence(type);
     const contentType = COVER_IMAGE_TYPES.has(essence) ? essence : "application/octet-stream";
-    return c.body(body as any, 200, {
+    return c.body(body, 200, {
       "Content-Type": contentType,
       "Cache-Control": "private, no-store",
       "Content-Security-Policy": "default-src 'none'; sandbox",
@@ -123,7 +123,7 @@ export function accountRoutes(app: Hono, e: Etude) {
   });
 
   app.get("/api/account/review", async (c) => c.json(await a.reviewQueue()));
-  app.post("/api/account/review/:id/approve", async (c) => c.json(await a.approve(c.req.param("id"), (await body(c)).notes)));
+  app.post("/api/account/review/:id/approve", async (c) => c.json(await a.approve(c.req.param("id"), (await body<{ notes?: string }>(c)).notes)));
   app.post("/api/account/review/:id/reject", async (c) => c.json(await a.reject(c.req.param("id"), need((await body(c)).notes, "notes"))));
 
   // Likes, dislikes, downloads and comments on Market entries (keys: deck/<id>, theme/<id>, type/<id>, paid/<listing>).

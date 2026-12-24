@@ -128,7 +128,7 @@ command({
     const e = ctx.e;
     if (!ctx.flags.top && !ctx.args.parent) throw new CliError("give a parent deck, or --top to make it a deck of its own");
     if (ctx.flags.top && ctx.args.parent) throw new CliError("give a parent or --top, not both");
-    return e.moveDeck(ctx.args.deck, ctx.flags.top ? "" : ctx.args.parent, ctx.flags.index ?? undefined);
+    return e.moveDeck(ctx.args.deck, ctx.flags.top ? "" : ctx.args.parent!, ctx.flags.index ?? undefined);
   },
 });
 
@@ -273,7 +273,7 @@ for (const field of ["description", "instructions"] as const) {
   });
 }
 
-const RESCHEDULE_FLAG = { name: "reschedule", type: "boolean" as const, description: "Replay the deck's review history with the new settings afterwards (what the app offers after changing retention, steps or a deadline)." };
+const RESCHEDULE_FLAG = { name: "reschedule", type: "boolean", description: "Replay the deck's review history with the new settings afterwards (what the app offers after changing retention, steps or a deadline)." } as const;
 
 command({
   name: "deck set",

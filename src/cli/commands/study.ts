@@ -1,26 +1,26 @@
 import { RATING_NAMES, type Rating } from "../../core/model.ts";
 import type { StudyCard as EngineCard } from "../../core/engine.ts";
-import { alias, command, group, CliError, type Ctx } from "../registry.ts";
+import { alias, command, group, CliError, type CliValues, type Ctx, type FlagsOf } from "../registry.ts";
 import { answerValue, humanSpan, parseRating, textInput } from "../input.ts";
-import { DECK_FLAG, FACE_FLAG, QUERY_FLAG, oneCard, scopeOf, stateName } from "../common.ts";
+import { DECK_FLAG, FACE_FLAG, QUERY_FLAG, oneCard, scopeOf, stateName, type ScopeFlags } from "../common.ts";
 
 group({ name: "study", summary: "Studying: the queue, presenting a card, submitting answers, ratings, undo" });
 
-const CARD_IDS_FLAG = { name: "card-ids", type: "string" as const, placeholder: "ID,ID,...", description: "Only these comma-separated card ids from the eligible queue, after daily limits (at most 1000)." };
-const AHEAD_FLAG = { name: "ahead", type: "boolean" as const, description: "Study ahead: nothing has to be due. Every card in the scope, soonest due first, no daily limits; ratings are real reviews." };
-const WARMUP_FLAG = { name: "warmup", type: "boolean" as const, description: "Review-only warm-up queue ordered by highest FSRS retrievability first (skips new cards)." };
-const NO_NEW_FLAG = { name: "no-new", type: "boolean" as const, description: "Skip new cards and return only learning and review cards." };
-const QUEUE_LIMIT_FLAG = { name: "limit", type: "number" as const, description: "Cap the number of review cards in the queue." };
-const ORDER_FLAG = { name: "order", type: "string" as const, values: ["retrievability"], description: "Override review ordering (`retrievability` puts highest FSRS retrievability first)." };
-const PLACEMENT_FLAG = { name: "placement", type: "string" as const, description: "Placement on an adaptive deck: only probes that find the learner's level. The value names the session (any text, e.g. today's date): use the same one for every probe and when submitting; a new name starts a fresh placement, and the latest placement is the one that counts.", placeholder: "SESSION" };
-const AS_OF_FLAG = { name: "as-of", type: "string" as const, description: "The card's `asOf` from `study next`/`study card` (adaptive decks), so the grade matches the variant shown.", placeholder: "ISO" };
-const PRACTICE_FLAG = { name: "practice", type: "boolean" as const, description: "Practice only: the review is logged but the card's schedule doesn't move (like “another variant” in the app)." };
+const CARD_IDS_FLAG = { name: "card-ids", type: "string", placeholder: "ID,ID,...", description: "Only these comma-separated card ids from the eligible queue, after daily limits (at most 1000)." } as const;
+const AHEAD_FLAG = { name: "ahead", type: "boolean", description: "Study ahead: nothing has to be due. Every card in the scope, soonest due first, no daily limits; ratings are real reviews." } as const;
+const WARMUP_FLAG = { name: "warmup", type: "boolean", description: "Review-only warm-up queue ordered by highest FSRS retrievability first (skips new cards)." } as const;
+const NO_NEW_FLAG = { name: "no-new", type: "boolean", description: "Skip new cards and return only learning and review cards." } as const;
+const QUEUE_LIMIT_FLAG = { name: "limit", type: "number", description: "Cap the number of review cards in the queue." } as const;
+const ORDER_FLAG = { name: "order", type: "string", values: ["retrievability"], description: "Override review ordering (`retrievability` puts highest FSRS retrievability first)." } as const;
+const PLACEMENT_FLAG = { name: "placement", type: "string", description: "Placement on an adaptive deck: only probes that find the learner's level. The value names the session (any text, e.g. today's date): use the same one for every probe and when submitting; a new name starts a fresh placement, and the latest placement is the one that counts.", placeholder: "SESSION" } as const;
+const AS_OF_FLAG = { name: "as-of", type: "string", description: "The card's `asOf` from `study next`/`study card` (adaptive decks), so the grade matches the variant shown.", placeholder: "ISO" } as const;
+const PRACTICE_FLAG = { name: "practice", type: "boolean", description: "Practice only: the review is logged but the card's schedule doesn't move (like “another variant” in the app)." } as const;
 const ANSWER_FLAGS = [
-  { name: "no-ai", type: "boolean" as const, description: "Use only local graders and skip AI feedback. If a model would be needed, save the answer for self-review." },
-  { name: "answer", type: "string" as const, short: "a", description: "The learner's answer, verbatim (`-` reads stdin). Parsed as JSON when it starts with `[`, `{` or `\"` (`[\"1.2\"]` for numeric parts, `[\"o0\"]` for mcq); anything else is kept as typed. --text forces text.", placeholder: "VALUE" },
-  { name: "answer-file", type: "string" as const, description: "Read the answer from a file (`-` for stdin).", placeholder: "PATH" },
-  { name: "text", type: "boolean" as const, description: "Treat the answer as plain text even if it looks like JSON." },
-];
+  { name: "no-ai", type: "boolean", description: "Use only local graders and skip AI feedback. If a model would be needed, save the answer for self-review." },
+  { name: "answer", type: "string", short: "a", description: "The learner's answer, verbatim (`-` reads stdin). Parsed as JSON when it starts with `[`, `{` or `\"` (`[\"1.2\"]` for numeric parts, `[\"o0\"]` for mcq); anything else is kept as typed. --text forces text.", placeholder: "VALUE" },
+  { name: "answer-file", type: "string", description: "Read the answer from a file (`-` for stdin).", placeholder: "PATH" },
+  { name: "text", type: "boolean", description: "Treat the answer as plain text even if it looks like JSON." },
+] as const;
 
 /** Card for agents: the view plus a plain description of how to answer it. */
 function presented(c: EngineCard, ctx: Ctx) {
@@ -51,7 +51,7 @@ function presented(c: EngineCard, ctx: Ctx) {
 
 /** How to shape `--answer` for a card, derived from its view. */
 function answerFormat(c: EngineCard, ctx: Ctx): string {
-  const v = c.view as any;
+  const v = c.view as { parts?: unknown[]; options?: { id: string }[]; multiple?: boolean; blocks?: { id: string }[]; left?: { id?: string }[]; right?: { id?: string }[]; blanks?: unknown[] };
   switch (c.type) {
     case "basic":
       return "self-graded: show the front, let the learner answer, then reveal (submit with any text, or none) and rate 1-4";
@@ -60,9 +60,9 @@ function answerFormat(c: EngineCard, ctx: Ctx): string {
     case "numeric":
       return `a JSON array with one string per part (${(v.parts ?? []).length} part${(v.parts ?? []).length === 1 ? "" : "s"}), e.g. ["1.2"]; units may be included`;
     case "mcq":
-      return `a JSON array of chosen option ids (${(v.options ?? []).map((o: any) => o.id).join(", ")})${v.multiple ? "; several may be right" : "; exactly one"}`;
+      return `a JSON array of chosen option ids (${(v.options ?? []).map((o) => o.id).join(", ")})${v.multiple ? "; several may be right" : "; exactly one"}`;
     case "order":
-      return `a JSON array of block ids in the learner's order (${(v.blocks ?? []).map((b: any) => b.id).join(", ")})`;
+      return `a JSON array of block ids in the learner's order (${(v.blocks ?? []).map((b) => b.id).join(", ")})`;
     case "match":
       return `a JSON object mapping each left id to a right id, e.g. {"${v.left?.[0]?.id ?? "l0"}":"${v.right?.[0]?.id ?? "r0"}"}`;
     case "cloze":
@@ -79,14 +79,15 @@ function answerFormat(c: EngineCard, ctx: Ctx): string {
 /** A bare string for a card that wants one entry per part (one-blank cloze, one-part numeric) gets wrapped. */
 function shaped(ctx: Ctx, cardId: number, seed: number, answer: unknown): unknown {
   if (typeof answer !== "string") return answer;
-  const c = ctx.e.present(cardId, seed) as any;
-  const n = c.type === "cloze" ? (c.view?.blanks ?? []).length : c.type === "numeric" ? (c.view?.parts ?? []).length : 0;
+  const c = ctx.e.present(cardId, seed);
+  const v = c.view as { blanks?: unknown[]; parts?: unknown[] } | undefined;
+  const n = c.type === "cloze" ? (v?.blanks ?? []).length : c.type === "numeric" ? (v?.parts ?? []).length : 0;
   if (n === 1) return [answer];
   if (n > 1) throw new CliError(`this card has ${n} ${c.type === "cloze" ? "blanks" : "parts"}; give a JSON array with one string each, e.g. --answer '${JSON.stringify(Array(n).fill("..."))}'`, "validation");
   return answer;
 }
 
-function answerOf(ctx: Ctx, required = true): unknown {
+function answerOf(ctx: Ctx<CliValues, FlagsOf<typeof ANSWER_FLAGS>>, required = true): unknown {
   const raw = textInput(ctx, ctx.flags.answer, ctx.flags["answer-file"]);
   if (raw === undefined) {
     if (required) throw new CliError("--answer is required (use --answer \"\" for a self-graded reveal)");
@@ -97,9 +98,9 @@ function answerOf(ctx: Ctx, required = true): unknown {
 
 
 
-function queueScope(ctx: Ctx) {
+function queueScope(ctx: Ctx<CliValues, ScopeFlags & { "card-ids": string | undefined }>) {
   if (ctx.flags.limit !== undefined && ctx.flags.limit < 0) throw new CliError("--limit must be a non-negative number");
-  const ids: string | undefined = ctx.flags["card-ids"];
+  const ids = ctx.flags["card-ids"];
   const allowedCardIds = ids?.split(",").map((s) => {
     if (!/^\d+$/.test(s.trim())) throw new CliError("--card-ids expects comma-separated positive integers", "validation");
     return Number(s);

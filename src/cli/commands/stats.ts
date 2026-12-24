@@ -4,7 +4,7 @@ import { DECK_FLAG, QUERY_FLAG, scopeOf, stateName } from "../common.ts";
 group({ name: "stats", summary: "Statistics: overview, forecast, recall per tag, adaptive skills, concepts", defaultVerb: "overview" });
 
 const SCOPE = [DECK_FLAG, QUERY_FLAG];
-const DAYS = { name: "days", type: "number" as const, description: "Activity window in days (heatmap, ratings, verdicts).", default: 30 };
+const DAYS = { name: "days", type: "number", description: "Activity window in days (heatmap, ratings, verdicts).", default: 30 } as const;
 
 command({
   name: "stats overview",
@@ -55,9 +55,7 @@ command({
   examples: ['etude stats tags --deck "Networks"'],
   output: "array of { tag, depth, cards, seen, recall }",
   run(ctx) {
-    const s = ctx.e.stats(scopeOf(ctx.flags)) as any;
-    const rows: any[] = s.tagTree ?? s.tags.map((t: any) => ({ ...t, seen: t.cards }));
-    return rows.filter((r) => (r.seen ?? 0) >= ctx.flags["min-cards"]).sort((a, b) => (a.recall ?? 1) - (b.recall ?? 1));
+    return ctx.e.stats(scopeOf(ctx.flags)).tagTree.filter((r) => r.seen >= ctx.flags["min-cards"]).sort((a, b) => (a.recall ?? 1) - (b.recall ?? 1));
   },
 });
 

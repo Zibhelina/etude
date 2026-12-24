@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { backup } from "node:sqlite";
+import { backup, type DatabaseSync } from "node:sqlite";
 import { command, group, CliError, Failed } from "../registry.ts";
 
 group({ name: "db", summary: "The database file: path, backups, integrity, schema version" });
@@ -40,7 +40,7 @@ command({
       const bytes: Uint8Array = sql.serialize();
       writeFileSync(dest, bytes);
       pages = Math.round(bytes.length / Number(ctx.e.db.get("PRAGMA page_size")?.page_size ?? 4096));
-    } else pages = await backup(sql as any, dest);
+    } else pages = await backup(sql as unknown as DatabaseSync, dest);
     return { backup: dest, bytes: statSync(dest).size, pages };
   },
 });

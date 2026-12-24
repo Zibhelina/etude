@@ -15,13 +15,13 @@ const settingPaths = { deepGet, deepSet, deepDelete };
 group({ name: "settings", summary: "App settings: AI providers and models, day start, learn-ahead, default daily limits, ChatGPT sign-in", defaultVerb: "get" });
 
 /** Settings with the API key status (never the keys themselves). Redacts external agent env values for Ask/MCP. */
-function view(e: any, redactAgentEnv = false) {
+function view(e: Etude, redactAgentEnv = false) {
   const s: Settings = e.settings();
   const envs = [s.ai.decision?.apiKeyEnv, chatProviderKeyEnv(s.ai.feedback), chatProviderKeyEnv(s.ai.vision)].filter(Boolean) as string[];
-  const ai = redactAgentEnv && Array.isArray((s.ai as any)?.agents)
+  const ai = redactAgentEnv && Array.isArray(s.ai?.agents)
     ? {
         ...s.ai,
-        agents: (s.ai as any).agents.map((a: any) =>
+        agents: s.ai.agents.map((a) =>
           a?.env && typeof a.env === "object" ? { ...a, env: Object.fromEntries(Object.keys(a.env).map((k) => [k, "[redacted]"])) } : a,
         ),
       }
@@ -132,7 +132,7 @@ command({
       if (m.kind !== "image") throw new CliError("a photo must be an image file", "validation");
       value = { kind: "photo", media: m.file };
     }
-    const to = e.updateSettings({ avatar: value as any }).avatar;
+    const to = e.updateSettings({ avatar: value as Settings["avatar"] }).avatar;
     return { from, to };
   },
 });
@@ -173,7 +173,7 @@ command({
       }
       value = { kind: "image", media, y: y ?? 50 };
     }
-    const to = e.updateSettings({ banner: value as any }).banner;
+    const to = e.updateSettings({ banner: value as Settings["banner"] }).banner;
     return { from, to };
   },
 });
@@ -197,7 +197,7 @@ command({
 
 // --------------------------------------------------------- your OK for AI providers
 
-const PROVIDER_ARG = { name: "provider", description: "chatgpt, or the provider's host: openrouter.ai, api.openai.com…", required: true };
+const PROVIDER_ARG = { name: "provider", description: "chatgpt, or the provider's host: openrouter.ai, api.openai.com…", required: true } as const;
 /** Grading's providers and Ask's (its default profile), each with what it's for. */
 const consentView = (e: Etude) => e.aiConsentStatus([agentFor(e).askProvider()]);
 

@@ -478,12 +478,12 @@ describe("i18n catalog integrity", () => {
     }
     keys("web/src/editor/note-callout.tsx", "export const CALLOUTS", "] as const", /\bkind:\s*["']([\w-]+)["']/g, "notes.editor.callout.kind.");
     keys("web/src/lib/minimi-face.ts", "export const FACES", "] as const", /["']([\w-]+)["']/g, "agent.minimi.face.");
-    keys("web/src/components/type-editor/starter.ts", "export const BUILTIN_TYPE_IDS", "]);", /["']([\w-]+)["']/g, "editor.builtinType.", [".name", ".description"]);
+    keys("web/src/lib/builtin-types.ts", "export const BUILTIN_TYPE_IDS", "]);", /["']([\w-]+)["']/g, "editor.builtinType.", [".name", ".description"]);
     keys("web/src/components/type-editor/starter.ts", "const GRADER_KINDS", "]);", /["']([\w-]+)["']/g, "editor.grader.", [".title", ".text"]);
     keys("web/src/components/item-memory.tsx", "const KNOWN_VERDICTS", "]);", /["']([\w-]+)["']/g, "editor.verdict.");
     keys("web/src/pages/browse.tsx", "const COLS =", "] as const", /\[\s*["']([\w-]+)["']/g, "editor.browse.sortBy.");
     keys("web/src/components/item-editor.tsx", "export const ORDERS", "] as const", /\[\s*["']([\w-]+)["']/g, "editor.order.");
-    keys("web/src/lib/api.ts", "export const KANBAN_COLORS", "];", /["']([\w-]+)["']/g, "notes.editor.kanban.color.");
+    keys("web/src/lib/api/notes.ts", "export const KANBAN_COLORS", "];", /["']([\w-]+)["']/g, "notes.editor.kanban.color.");
     assert.deepEqual(missing, []);
   });
 

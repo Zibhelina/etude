@@ -146,7 +146,7 @@ export const TELEMETRY_READ_ONLY = new Set(["telemetry status"]);
 export const TELEMETRY_USER_ONLY = new Set(["telemetry internal", "telemetry reset-id"]);
 
 /** Commands that write files somewhere even without an output flag. */
-const DEFAULT_WRITERS: Record<string, (values: Record<string, any>) => boolean> = {
+const DEFAULT_WRITERS: Record<string, (values: Record<string, unknown>) => boolean> = {
   "db backup": () => true,
   "type new": () => true,
   "type-export": () => true,
@@ -167,7 +167,7 @@ const WRITE_ARGS = new Set(["dest"]);
 const WRITE_FILE_ARG = new Set(["pack new"]);
 
 /** True when an invocation would write a file on this computer. The commands take `-` as a file name, not as stdout. */
-function writesDisk(name: string, values: Record<string, any>, named: Record<string, any>): boolean {
+function writesDisk(name: string, values: Record<string, unknown>, named: Record<string, unknown>): boolean {
   const given = (v: unknown) => (Array.isArray(v) ? v : [v]).some((x) => x !== undefined && x !== null && typeof x !== "boolean" && String(x) !== "");
   if (Object.entries(values).some(([k, v]) => WRITE_FLAGS.has(k) && given(v))) return true;
   // A `folder` command's own arguments name files inside an open folder; the command keeps them there.
@@ -180,7 +180,7 @@ function writesDisk(name: string, values: Record<string, any>, named: Record<str
  * The files on disk that `settings avatar set photo:<file>` or `settings banner set image:<file>` would import.
  * The banner command drops one leading `media:` before it looks for the file, so the same is done here.
  */
-function pictureReads(name: string, named: Record<string, any>): string[] {
+function pictureReads(name: string, named: Record<string, unknown>): string[] {
   if (typeof named.value !== "string") return [];
   const raw = named.value.trim();
   if (name === "settings avatar set" && raw.startsWith("photo:") && !/^photo:(media:)?files\//.test(raw)) return [raw.slice(6)];
@@ -272,8 +272,8 @@ export function isInsideAttachmentDir(p: string, attachmentDir: string | undefin
 
 export interface GuardInput {
   cmd: CommandDescriptor;
-  values: Record<string, any>;
-  named: Record<string, any>;
+  values: Record<string, unknown>;
+  named: Record<string, unknown>;
   /** Dynamic `--<field>-file` flags parsed alongside known flags. */
   extra?: [string, string][];
   /** The agent's attachment folder: the only place it may read files from. */
@@ -307,7 +307,7 @@ function sharedUserOnlyRefusal(name: string): string | null {
 }
 
 /** Shared `market install` plugin/file guard enforced for both Ask Etude and `etude mcp`. */
-function marketInstallRefusal(name: string, values: Record<string, any>): string | null {
+function marketInstallRefusal(name: string, values: Record<string, unknown>): string | null {
   if (name !== "market install") return null;
   const kind = Object.hasOwn(values, "kind") ? values.kind : undefined;
   if (typeof kind === "string" && kind.trim().toLowerCase() === "plugin") {
@@ -320,8 +320,14 @@ function marketInstallRefusal(name: string, values: Record<string, any>): string
   return null;
 }
 
+/** The keys a `settings set` or `settings unset` names. */
+function settingKeys(name: string, named: Record<string, unknown>): string[] {
+  if (name === "settings set") return ((named.pairs ?? []) as string[]).map((p) => String(p).split("=")[0].trim());
+  return ((named.keys ?? []) as string[]).map(String);
+}
+
 /** Why `etude mcp` may not run this invocation, or null when it may. */
-export function mcpRefusal(cmd: CommandDescriptor, values: Record<string, any> = {}, named: Record<string, any> = {}): string | null {
+export function mcpRefusal(cmd: CommandDescriptor, values: Record<string, unknown> = {}, named: Record<string, unknown> = {}): string | null {
   const name = cmd.name;
   const shared = sharedUserOnlyRefusal(name);
   if (shared) return shared;
@@ -350,8 +356,7 @@ export function mcpRefusal(cmd: CommandDescriptor, values: Record<string, any> =
   const market = marketInstallRefusal(name, values);
   if (market) return market;
   if (name === "settings set" || name === "settings unset") {
-    const keys: string[] = name === "settings set" ? (named.pairs ?? []).map((p: string) => String(p).split("=")[0].trim()) : (named.keys ?? []).map(String);
-    for (const k of keys) {
+    for (const k of settingKeys(name, named)) {
       const why = agentSettingRefusal(k);
       if (why) return why;
     }
@@ -368,8 +373,8 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
   if (shared) return shared;
 
   if (name === "note db export" && values.output !== undefined) return "database export returns text only, omit --output";
-  if (name === "note db import-csv" && values["csv-file"] !== undefined && values["csv-file"] !== "-" && !isInsideAttachmentDir(values["csv-file"], attachmentDir)) return "import only an attached CSV or use inline --csv";
-  if (name === "note db import-json" && values["json-file"] !== undefined && values["json-file"] !== "-" && !isInsideAttachmentDir(values["json-file"], attachmentDir)) return "import only an attached JSON file or use inline --json";
+  if (name === "note db import-csv" && values["csv-file"] !== undefined && values["csv-file"] !== "-" && !isInsideAttachmentDir(values["csv-file"] as string, attachmentDir)) return "import only an attached CSV or use inline --csv";
+  if (name === "note db import-json" && values["json-file"] !== undefined && values["json-file"] !== "-" && !isInsideAttachmentDir(values["json-file"] as string, attachmentDir)) return "import only an attached JSON file or use inline --json";
   if (name === "note import-notion" && named.file !== "-" && (typeof named.file !== "string" || !isInsideAttachmentDir(resolve(named.file), attachmentDir)))
     return "the assistant can only import a Notion ZIP attached to this chat or supplied as base64 on stdin";
   const folder = name === "folder" || name.startsWith("folder ");
@@ -380,8 +385,7 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
   if (market) return market;
 
   if (name === "settings set" || name === "settings unset") {
-    const keys: string[] = name === "settings set" ? (named.pairs ?? []).map((p: string) => String(p).split("=")[0].trim()) : (named.keys ?? []).map(String);
-    for (const k of keys) {
+    for (const k of settingKeys(name, named)) {
       const why = agentSettingRefusal(k);
       if (why) return why;
     }

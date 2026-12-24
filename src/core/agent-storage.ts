@@ -3,7 +3,7 @@ import { existsSync, rmSync } from "node:fs";
 import { basename } from "node:path";
 import type { Db } from "./db.ts";
 import type { SqlConnection, SqlValue } from "./sql.ts";
-import { KEEP_SNAPSHOTS, snapshotBlockReason } from "./agent-snapshots.ts";
+import { KEEP_SNAPSHOTS, restoreSnapshot, snapshotBlockReason } from "./agent-snapshots.ts";
 import { ensureAgentSchema } from "./agent-schema.ts";
 import { MINIMI_PROFILE_ID } from "./agent-profiles.ts";
 import { compactableMessages, compactMessage, deferredItems, shownMessage } from "./agent-history.ts";
@@ -423,5 +423,25 @@ export class AgentStorage {
       later.push(id);
     }
     return later;
+  }
+
+  /** Restores the snapshot of a reply `undoTarget` found, and marks that reply and later ones undone. */
+  undoTurn(row: ReturnType<AgentStorage["undoTarget"]>, convId: string, messageId: number | undefined, invalidateCaches: () => void): { restored: string; undone: number[] } {
+    let later: number[] = [];
+    restoreSnapshot(this.db, row.snapshot, invalidateCaches, () => {
+      // The selected turn may have been undone, removed or superseded while waiting for the lock.
+      let target;
+      try {
+        target = this.undoTarget(convId, messageId);
+      } catch (error) {
+        if (!(error instanceof AgentError)) throw error;
+        throw new AgentError(error.message, 409);
+      }
+      if (target.id !== row.id || target.snapshot !== row.snapshot) {
+        throw new AgentError("The undo target changed. Refresh the conversation and try again.", 409);
+      }
+      later = this.markUndone(row.id);
+    });
+    return { restored: basename(row.snapshot), undone: later };
   }
 }

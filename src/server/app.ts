@@ -1,5 +1,4 @@
 // HTTP API, card frames, the card runtime and the web app.
-import "../cli/registry.ts";
 import { Hono } from "hono";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -410,8 +409,8 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   // and frameRoutes runs last so the SPA `*` fallback never shadows API or asset routes.
   terminalRoutes(app, etude, opts);
   syncRoutes(app, etude);
-  shareRoutes(app as any, etude);
-  accountRoutes(app as any, etude);
+  shareRoutes(app, etude);
+  accountRoutes(app, etude);
   folderRoutes(app, etude, body);
   collectionRoutes(app, etude);
   notificationRoutes(app, etude);

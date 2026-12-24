@@ -453,7 +453,7 @@ test("dual turn.sub subscriptions with distinct subIds coexist without kicking e
   assert.ok(gotB.includes("done"), "sub-b received done");
 });
 
-test("graceful WS close flushes large payloads with close code 1001 and unblocks server.close quickly", async (t) => {
+test("graceful WS close flushes large payloads with close code 1001 and unblocks server.close quickly", async () => {
   const { createServer } = await import("node:http");
   const { attachWsServer } = await import("../src/server/ws.ts");
   const httpServer = createServer((_req, res) => res.end("ok"));

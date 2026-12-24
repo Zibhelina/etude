@@ -5,12 +5,19 @@ import { cheatSheet } from "./agent-cheatsheet.ts";
 import { MINIMI_PROFILE_ID, type AgentProfile } from "./agent-profiles.ts";
 import { showGuide } from "./agent-show.ts";
 import { tutorPromptText } from "./skills.ts";
-import { AgentError, type ScreenView, type AgentEvent, type AssistantContent, type UserContent } from "./agent-types.ts";
-import { cleanTitle, compactionTranscript, sanitizeLlmHistory, titleTranscript } from "./agent-history.ts";
+import { AgentError, type AgentItem, type ScreenView, type AgentEvent, type AssistantContent, type UserContent } from "./agent-types.ts";
+import { AGENT_COMPACT_AT, cleanTitle, COMPACT_KEEP, compactionTranscript, historySize, sanitizeLlmHistory, titleTranscript } from "./agent-history.ts";
 import { llmTurn, type LlmMessage } from "./agent-llm.ts";
 import type { AgentAttachments } from "./agent-attachments.ts";
 import type { AgentStorage } from "./agent-storage.ts";
+import type { TurnContext } from "./agent-turn.ts";
 import type { ChatProvider } from "./ai.ts";
+
+interface CompactRequest {
+  /** True when the person asked with /compact. */
+  command: boolean;
+  focus?: string;
+}
 
 export class AgentContext {
   private readonly etude: Etude;
@@ -97,6 +104,44 @@ Decks: ${deckList}
 Today: ${localDayKey(new Date())}${page || view ? `\n${this.viewText(page, view)}` : ""}`;
   }
 
+  /** What an external agent hears with each message: where it is and what the user is looking at. */
+  acpText(
+    sent: { guide: Set<string>; tutor: Set<string> },
+    page: string | undefined,
+    server: string,
+    profile?: AgentProfile,
+    view?: ScreenView,
+    cwd?: string,
+    opts: boolean | { fresh?: boolean; sessionId?: string; deferMark?: boolean } = true,
+  ): string {
+    const fresh = typeof opts === "boolean" ? opts : (opts.fresh ?? true);
+    const sessionId = typeof opts === "object" && opts ? opts.sessionId : undefined;
+    const deferMark = typeof opts === "object" && !!opts?.deferMark;
+    const lines = [
+      `You're answering in the Ask panel of Etude, a spaced-repetition, calendar, and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools (home_summary for Home/today, notes_* for Notebook, calendar_read/calendar_write for Calendar/Agenda, etudim/widget_ui for interactive visuals, plugins_info for read-only plugin inspection, etude_help/etude_run for decks, cards, and study) — not any other Etude server you have, which may point at another collection. Today is ${localDayKey(new Date())}.`,
+    ];
+    if (cwd) lines.push(`The user opened this chat in the folder ${cwd}: work in that directory.`);
+    const sendGuide = sessionId ? !sent.guide.has(sessionId) : fresh;
+    if (sendGuide) {
+      lines.push(showGuide(true));
+      if (sessionId && !deferMark) sent.guide.add(sessionId);
+    }
+    const where = this.viewText(page, view);
+    if (where) lines.push(where);
+    const notes = profile?.personality.trim();
+    if (notes) lines.push(`The user's notes for you as "${profile!.name}" (their own words, from Etude's agent settings; how they want you to be here):\n<user-notes>\n${notes}\n</user-notes>`);
+    if (profile?.tutor) {
+      const sendFull = sessionId ? !sent.tutor.has(sessionId) : fresh;
+      if (sendFull) {
+        lines.push(`<etude-tutor>\n${tutorPromptText()}\n</etude-tutor>`);
+        if (sessionId && !deferMark) sent.tutor.add(sessionId);
+      } else {
+        lines.push("Etude Tutor mode is active for this profile.");
+      }
+    }
+    return `<etude-context>\n${lines.join("\n")}\n</etude-context>`;
+  }
+
   /** Model-level history: earlier turns as text plus their tool exchanges. A compacted chat starts with the summary of what came before. Messages from `before` on are left out. */
   history(convId: string, before?: number): LlmMessage[] {
     const out: LlmMessage[] = [];
@@ -143,6 +188,54 @@ Today: ${localDayKey(new Date())}${page || view ? `\n${this.viewText(page, view)
     if (!summary) throw new AgentError("the model returned an empty summary");
     this.store.setCompaction(convId, upTo, summary);
     return rows.length;
+  }
+
+  /** Whether the earlier messages should become a summary before this turn: `/compact [focus]`, or a history grown too long. */
+  compactRequest(convId: string, uid: number, text: string, history: LlmMessage[]): CompactRequest | null {
+    const cmd = /^\/compact(?:\s+([\s\S]*))?$/i.exec(text);
+    if (cmd) return { command: true, focus: cmd[1]?.trim() };
+    const long = historySize(history) > AGENT_COMPACT_AT && this.store.compactableRows(convId, { before: uid, keep: COMPACT_KEEP }).length > 0;
+    return long ? { command: false } : null;
+  }
+
+  /** Compacts at the start of a turn, shown as a step of the reply. `text` is what the model later reads as the reply to a bare /compact. */
+  async compactForTurn(convId: string, uid: number, provider: ChatProvider, request: CompactRequest, { turn, items, emit }: Pick<TurnContext, "turn" | "items" | "emit">) {
+    const { command, focus } = request;
+    const { signal } = turn.abort;
+    const out: { compacted: number; stopped: boolean; history?: LlmMessage[]; error?: string; text?: string } = { compacted: 0, stopped: false };
+    const it: AgentItem & { type: "tool" } = { type: "tool", id: "compact", tool: "compact", label: "", status: "running" };
+    items.push(it);
+    emit({ type: "tool_start", item: { ...it } });
+    try {
+      out.compacted = await this.compact(convId, provider, { before: uid, ...(command ? { focus } : { keep: COMPACT_KEEP }), signal });
+      it.status = "done";
+      it.label = String(out.compacted);
+      out.history = this.history(convId, uid);
+    } catch (e) {
+      it.status = "error";
+      it.output = (e as Error).message;
+      if (command) out.error = signal.aborted ? undefined : (e as Error).message;
+      if (signal.aborted) out.stopped = true;
+    }
+    emit({ type: "tool_end", item: { ...it } });
+    if (command && !out.error && !out.stopped) {
+      if (out.compacted > 0) emit({ type: "usage", usage: null });
+      out.text = out.compacted ? "(The earlier messages were compacted into a summary.)" : "(There was nothing to compact yet.)";
+    }
+    return out;
+  }
+
+  /** Lecture blocks written from a transcript. */
+  async lecture(transcript: string, options: { summary: boolean; visuals: boolean }, model: () => ChatProvider, signal?: AbortSignal) {
+    if (!transcript.trim() || transcript.length > 120000 || (!options.summary && !options.visuals)) {
+      throw new AgentError("Provide a transcript of up to 120,000 characters and choose notes or diagrams.", 400);
+    }
+    const { lecturePrompt, lectureBlocks } = await import("./lecture.ts");
+    const provider = model();
+    this.assertCanSend(provider);
+    const reply = await llmTurn({ provider, home: this.etude.home, system: lecturePrompt(options),
+      messages: [{ role: "user", content: transcript }], tools: [], effort: "low", signal });
+    return lectureBlocks(reply.text, options);
   }
 
   /** Names the conversation from everything said so far: a short noun phrase, same model, no tools. */

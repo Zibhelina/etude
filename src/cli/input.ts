@@ -20,7 +20,8 @@ export function textInput(ctx: Ctx, inline: string | undefined, file: string | u
   return inline;
 }
 
-export function parseJson(text: string, what: string): any {
+/** Parsed JSON. It comes from outside, so name a `T` only where the caller hands it to code that checks the shape. */
+export function parseJson<T = unknown>(text: string, what: string): T {
   try {
     return JSON.parse(text);
   } catch (e) {
@@ -94,45 +95,45 @@ function assertSafePath(keys: string[], path: string) {
 }
 
 /** Sets `a.b.c` inside an object, creating plain objects on the way. */
-export function deepSet(obj: Record<string, any>, path: string, value: unknown) {
+export function deepSet(obj: object, path: string, value: unknown) {
   const keys = path.split(".");
   assertSafePath(keys, path);
-  let o = obj;
+  let o = obj as Record<string, unknown>;
   for (const k of keys.slice(0, -1)) {
     const next = Object.hasOwn(o, k) ? o[k] : undefined;
     if (next == null || typeof next !== "object" || Array.isArray(next)) o[k] = {};
-    o = o[k];
+    o = o[k] as Record<string, unknown>;
   }
   o[keys.at(-1)!] = value;
 }
 
-export function deepGet(obj: any, path: string): unknown {
+export function deepGet(obj: unknown, path: string): unknown {
   const keys = path.split(".");
   if (keys.some((k) => UNSAFE_PATH_KEYS.has(k))) return undefined;
   let cur = obj;
   for (const k of keys) {
     if (cur == null || typeof cur !== "object" || !Object.hasOwn(cur, k)) return undefined;
-    cur = cur[k];
+    cur = (cur as Record<string, unknown>)[k];
   }
   return cur;
 }
 
-export function deepDelete(obj: Record<string, any>, path: string): boolean {
+export function deepDelete(obj: object, path: string): boolean {
   const keys = path.split(".");
   assertSafePath(keys, path);
-  let parent: any = obj;
+  let parent: unknown = obj;
   for (const k of keys.slice(0, -1)) {
     if (parent == null || typeof parent !== "object" || !Object.hasOwn(parent, k)) return false;
-    parent = parent[k];
+    parent = (parent as Record<string, unknown>)[k];
   }
   const last = keys.at(-1)!;
   if (parent == null || typeof parent !== "object" || !Object.hasOwn(parent, last)) return false;
-  delete parent[last];
+  delete (parent as Record<string, unknown>)[last];
   return true;
 }
 
 /** Positional ids, plus one per line from stdin when an argument is "-". */
-export function idList(ctx: Ctx, args: string[] | undefined): string[] {
+export function idList(ctx: Pick<Ctx, "stdin">, args: string[] | undefined): string[] {
   const out: string[] = [];
   for (const a of args ?? []) {
     if (a === "-") out.push(...ctx.stdin().split(/\r?\n/).map((s) => s.trim()).filter(Boolean));

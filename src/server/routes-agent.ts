@@ -3,8 +3,9 @@ import type { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { statSync } from "node:fs";
 import { EtudeError, type Etude } from "../core/engine.ts";
-import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts";
+import { HARNESS_PRESETS, type AgentProfile, type HarnessPresetId } from "../core/agent-profiles.ts";
 import { agentFor, AgentError, AGENT_MAX_ATTACHMENT_BYTES, cleanView, type AgentEvent } from "../core/agent.ts";
+import type { AgentEffort } from "../core/ai.ts";
 import { probeLocalProgress } from "../core/local-progress.ts";
 import { speechRoutes } from "./routes-speech.ts";
 import { registerAgentHubRoutes } from "./routes-agent-hub.ts";
@@ -44,7 +45,7 @@ export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
     });
   });
   app.post("/api/agent/conversations", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { model?: string | null }>(c);
     return c.json(agent.createConversation(b.model ?? null, typeof b.profile === "string" ? b.profile : null, typeof b.cwd === "string" ? b.cwd : null));
   });
   app.post("/api/agent/cwd/check", async (c) => {
@@ -54,7 +55,7 @@ export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
   // Agent profiles (who you talk to). The server is the user's own app; the assistant goes through the CLI guard.
   app.get("/api/agent/profiles", async (c) => c.json(agent.profiles()));
   app.post("/api/agent/profiles", async (c) => {
-    const b = await body(c);
+    const b = await body<Partial<AgentProfile> & { duplicate?: unknown; makeDefault?: unknown }>(c);
     const p = b.duplicate ? etude.duplicateAgentProfile(String(b.duplicate), b.name) : etude.addAgentProfile(b, { makeDefault: !!b.makeDefault });
     return c.json({ ...(agent.profiles()), created: p.id });
   });
@@ -209,18 +210,18 @@ export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
     return c.body(fileReadableStream(m.path), 200, { ...headers, "Content-Length": String(size) });
   });
   // A message's fields as the app sends them.
-  const sendInputOf = (b: any) => ({
+  const sendInputOf = (b: Record<string, unknown>) => ({
     text: String(b.text ?? ""),
     attachments: Array.isArray(b.attachments) ? b.attachments.map(String) : [],
-    model: b.model ?? undefined,
-    effort: typeof b.effort === "string" ? b.effort : undefined,
+    model: (b.model as string | null | undefined) ?? undefined,
+    effort: typeof b.effort === "string" ? (b.effort as AgentEffort) : undefined,
     controls:
       b.controls && typeof b.controls === "object"
         ? (Object.fromEntries(Object.entries(b.controls).filter(([, v]) => typeof v === "string").slice(0, 8)) as Record<string, string>)
         : undefined,
     page: typeof b.page === "string" ? b.page : undefined,
     view: cleanView(b.view),
-    replace: Number.isInteger(b.replace) && b.replace > 0 ? (b.replace as number) : undefined,
+    replace: Number.isInteger(b.replace) && (b.replace as number) > 0 ? (b.replace as number) : undefined,
   });
   // Starts a turn and answers as soon as it has begun; the app follows it over /api/ws.
   const startTurn = async (id: string, sendInput: ReturnType<typeof sendInputOf>) => {
@@ -400,8 +401,8 @@ export function agentRoutes(app: Hono, etude: Etude, opts?: AppOptions) {
   app.get("/api/agent/permission", (c) => c.json({ permission: agent.permission() }));
   app.put("/api/agent/permission", async (c) => c.json({ permission: agent.setPermission(String((await body(c)).permission ?? "")) }));
   app.post("/api/agent/conversations/:id/undo", async (c) => {
-    const b = await body(c);
-    const id = typeof b.messageId === "string" && /^\d+$/.test(b.messageId) ? Number(b.messageId) : b.messageId;
+    const b = await body<{ messageId?: number | string }>(c);
+    const id = typeof b.messageId === "string" && /^\d+$/.test(b.messageId) ? Number(b.messageId) : (b.messageId as number | undefined);
     return c.json(agent.undo(c.req.param("id"), id));
   });
   speechRoutes(app, etude);

@@ -2,16 +2,21 @@
 // Mounted AFTER folderRoutes so fs:* note ids are intercepted there first.
 import type { Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
+import type { ItemInput } from "../core/engine-contracts.ts";
+import type { ItemEditBase } from "../core/item-edit.ts";
+import type { CardTypeDef, Preset } from "../core/model.ts";
 import { archiveCount } from "../core/engine-stats.ts";
 import { isFsId } from "../core/folders.ts";
 import { DB_PARTS } from "../core/database-store.ts";
 import { NOTION_MAX_UPLOAD } from "../core/notion-types.ts";
 import { body, checkOptionalText, integerField, MAX_IMPORT_JSON_BYTES, mimeEssence, optionalFlag, optionalIndex, positiveId, readBody, requiredText } from "./http.ts";
 
+type NoteInput = NonNullable<Parameters<Etude["notes"]["create"]>[0]>;
+
 export function collectionRoutes(app: Hono, etude: Etude) {
   // ----------------------------------------------------------- occlusion
   app.post("/api/occlusion", async (c) => {
-    const b = await body(c);
+    const b = await body<Parameters<Etude["addOcclusion"]>[0] & { dryRun?: unknown }>(c);
     return c.json(etude.addOcclusion(b, { dryRun: !!b.dryRun || c.req.query("dryRun") === "1" }));
   });
 
@@ -42,7 +47,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     return c.json([...own, ...(await etude.folders.search(q, Math.max(5, limit - Math.min(own.length, Math.floor(limit / 2)))))].slice(0, Math.max(limit, own.length)));
   });
   app.post("/api/notes", async (c) => {
-    const b = await body(c);
+    const b = await body<NoteInput & { unique?: unknown }>(c);
     checkOptionalText({ title: b.title, parentId: b.parentId, after: b.after });
     let database = b.database;
     if (database !== undefined && database !== null) {
@@ -58,7 +63,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   });
   // A .excalidraw file as a canvas (its inline pictures go into the media).
   app.post("/api/notes/import-excalidraw", async (c) => {
-    const b = await body(c, MAX_IMPORT_JSON_BYTES);
+    const b = await body<Record<string, unknown> & { parentId?: string | null }>(c, MAX_IMPORT_JSON_BYTES);
     const { importDrawing } = await import("../core/note-operations.ts");
     if (typeof b.data !== "string" || b.data.length > 60 * 1024 * 1024) throw new EtudeError("give the drawing as data (the .excalidraw file's text, 60 MB at most)", b.data ? 413 : 400);
     let raw: unknown;
@@ -72,11 +77,11 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     return c.json(importDrawing(etude, raw, false, scene => etude.notes.create({ title, parentId: b.parentId ?? null, kind: "canvas", scene })));
   });
   app.post("/api/notes/import", async (c) => {
-    const b = await body(c, MAX_IMPORT_JSON_BYTES);
-    const files = Array.isArray(b.files) ? b.files.map((f: any) => ({ path: String(f?.path ?? ""), text: String(f?.text ?? "") })) : [];
+    const b = await body<Record<string, unknown> & { parentId?: string | null }>(c, MAX_IMPORT_JSON_BYTES);
+    const files = Array.isArray(b.files) ? b.files.map((f: { path?: unknown; text?: unknown } | null) => ({ path: String(f?.path ?? ""), text: String(f?.text ?? "") })) : [];
     if (files.reduce((n: number, f: { text: string }) => n + f.text.length, 0) > 50 * 1024 * 1024) throw new EtudeError("that's too much markdown at once (50 MB at most)", 413);
     const media = b.media && typeof b.media === "object" ? Object.fromEntries(Object.entries(b.media).filter(([, v]) => typeof v === "string" && /^\/media\/files\/[0-9a-f]{64}\.[a-z0-9]+$/.test(v as string))) as Record<string, string> : {};
-    const pdfs = Array.isArray(b.pdfs) ? b.pdfs.filter((f: any) => typeof f?.path === "string" && typeof f?.file === "string").map((f: any) => ({ path: String(f.path), file: String(f.file) })) : [];
+    const pdfs = Array.isArray(b.pdfs) ? b.pdfs.filter((f: { path?: unknown; file?: unknown } | null): f is { path: string; file: string } => typeof f?.path === "string" && typeof f?.file === "string").map((f) => ({ path: String(f.path), file: String(f.file) })) : [];
     return c.json(etude.notes.importMarkdown(files, { parentId: b.parentId ?? null, media, pdfs }));
   });
   app.post("/api/notes/import/notion", async (c) => {
@@ -209,12 +214,12 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     });
   });
   app.patch("/api/notes/:id", async (c) => {
-    const b = await body(c);
+    const b = await body<NoteInput & { base?: unknown }>(c);
     checkOptionalText({ title: b.title });
     return c.json(etude.notes.update(c.req.param("id"), { title: b.title, doc: b.doc, icon: b.icon, look: b.look, kind: b.kind, scene: b.scene, content: b.content, board: b.board, database: b.database, base: b.base }));
   });
   app.post("/api/notes/:id/portal", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { at?: number; height?: number | null }>(c);
     return c.json(etude.notes.portal(c.req.param("id"), String(b.note ?? ""), { at: b.at, height: b.height }));
   });
   app.post("/api/notes/:id/pin", async (c) => {
@@ -224,7 +229,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   // The app tells the server when it opens a note (not on every read), for the start page's Jump back in.
   app.post("/api/notes/:id/opened", (c) => c.json(etude.notes.markOpened(c.req.param("id"))));
   app.post("/api/notes/:id/move", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { parentId?: string | null }>(c);
     checkOptionalText({ parentId: b.parentId });
     return c.json(etude.notes.move(c.req.param("id"), b.parentId ?? null, optionalIndex(b.index)));
   });
@@ -253,7 +258,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     return c.json({ order: etude.reorderDecks(String(b.parent ?? ""), Array.isArray(b.order) ? b.order.map(String) : []) });
   });
   app.post("/api/decks/move", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { parent?: string }>(c);
     checkOptionalText({ parent: b.parent });
     return c.json(etude.moveDeck(requiredText(b.name, "name"), b.parent ?? "", optionalIndex(b.index)));
   });
@@ -287,7 +292,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   // ------------------------------------------------------------- presets
   app.get("/api/presets", (c) => c.json(etude.listPresets()));
   app.put("/api/presets/:id", async (c) => {
-    const b = await body(c);
+    const b = await body<Preset>(c);
     checkOptionalText({ name: b.name });
     return c.json(etude.savePreset({ ...b, id: c.req.param("id") }));
   });
@@ -307,7 +312,7 @@ export function collectionRoutes(app: Hono, etude: Etude) {
   // What a type's cards saved for themselves (etude.setPref): read when a card opens, written by the card frame.
   app.get("/api/types/:id/prefs", (c) => c.json(etude.typePrefs(c.req.param("id"))));
   app.put("/api/types/:id/prefs", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { key: string }>(c);
     return c.json(etude.setTypePref(c.req.param("id"), b.key, b.value ?? null));
   });
   app.delete("/api/types/:id/prefs", (c) => c.json(etude.resetTypePrefs(c.req.param("id"))));
@@ -339,12 +344,12 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     return c.json(etude.deleteTypeFolder(b.path));
   });
   app.post("/api/types/:id/move", async (c) => {
-    const { folder } = await body(c);
+    const { folder } = await body<{ folder?: string }>(c);
     checkOptionalText({ folder });
     return c.json({ id: c.req.param("id"), folder: etude.moveType(c.req.param("id"), folder ?? "") });
   });
   app.post("/api/types-preview", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { def: CardTypeDef; fields?: Record<string, unknown>; face?: string }>(c);
     checkOptionalText({ face: b.face });
     return c.json(await etude.previewType(b.def, b.fields ?? {}, { seed: b.seed == null ? undefined : integerField(b.seed, "seed"), face: b.face, answer: b.answer }));
   });
@@ -360,27 +365,27 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     return c.json(etude.search(c.req.query("q") ?? "", { limit, offset, order: c.req.query("order"), reverse: c.req.query("reverse") === "1" }));
   });
   app.post("/api/items", async (c) => {
-    const b = await body(c);
+    const b = await body<ItemInput & { createOnly?: boolean }>(c);
     checkOptionalText({ id: b.id, type: b.type, deck: b.deck });
     return c.json(etude.createItem(b));
   });
   app.get("/api/items/:id", (c) => c.json(etude.item(c.req.param("id"))));
   app.put("/api/items/:id", async (c) => {
-    const b = await body(c);
+    const b = await body<ItemInput & { createOnly?: boolean; editBase?: ItemEditBase }>(c);
     checkOptionalText({ type: b.type, deck: b.deck });
     if (b.createOnly !== undefined && typeof b.createOnly !== "boolean") throw new EtudeError("createOnly must be a boolean");
     if (b.createOnly) return c.json(etude.createItem({ ...b, id: c.req.param("id") }));
     const input = { ...b, id: c.req.param("id") };
-    const result = b.editBase === undefined ? etude.upsertItem(input) : etude.editItem(input);
+    const result = b.editBase === undefined ? etude.upsertItem(input) : etude.editItem(input as Parameters<Etude["editItem"]>[0]);
     return c.json({ result, item: etude.item(input.id) });
   });
   app.post("/api/items/:id/preview", async (c) => {
-    const b = await body(c);
+    const b = await body<{ face?: string; seed?: unknown }>(c);
     checkOptionalText({ face: b.face });
     return c.json(etude.prepare(c.req.param("id"), b.face ?? "main", integerField(b.seed ?? 1, "seed")));
   });
   app.post("/api/items/:id/ai-edit", async (c) => {
-    const b = await body(c);
+    const b = await body<{ instruction: string; fields?: Record<string, unknown> }>(c);
     return c.json(await etude.suggestItemEdit(c.req.param("id"), b.instruction, { fields: b.fields }));
   });
   app.post("/api/items-bulk", async (c) => {

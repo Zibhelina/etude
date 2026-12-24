@@ -13,11 +13,11 @@ function loadSource(ctx: Ctx, src: string): SchedulerDef {
     if (!existsSync(join(src, "scheduler.json"))) throw new CliError(`${src} has no scheduler.json`, "validation");
     return loadSchedulerDir(src);
   }
-  return parseJson(readSource(ctx, src), src === "-" ? "stdin" : src);
+  return parseJson<SchedulerDef>(readSource(ctx, src), src === "-" ? "stdin" : src);
 }
 
-const strip = (def: any): SchedulerDef => {
-  const { updated, builtin, ...rest } = def;
+const strip = (def: SchedulerDef): SchedulerDef => {
+  const { updated, builtin, ...rest } = def as SchedulerDef & { updated?: unknown; builtin?: unknown };
   return rest;
 };
 

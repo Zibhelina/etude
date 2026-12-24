@@ -16,9 +16,13 @@ export interface EtudeAuthPlugin {
   finish(): Promise<void>;
 }
 
+type PluginArgs<K extends "request" | "secureSet" | "listen" | "open"> = Parameters<EtudeAuthPlugin[K]>[0];
+/** Each op reads only its own fields. */
+type OpArgs = PluginArgs<"request"> & PluginArgs<"secureSet"> & PluginArgs<"listen"> & PluginArgs<"open">;
+
 /** The ops the worker may ask for, mapped onto the plugin. */
 export function nativeChatGptHandler(plugin: EtudeAuthPlugin = registerPlugin<EtudeAuthPlugin>("EtudeAuth")) {
-  const ops: Record<string, (a: any) => Promise<unknown>> = {
+  const ops: Record<string, (a: OpArgs) => Promise<unknown>> = {
     "http": (a) => plugin.request(a),
     "store.get": (a) => plugin.secureGet({ name: a.name }).then((r) => r.value ?? null),
     "store.set": (a) => plugin.secureSet({ name: a.name, value: a.value }),
@@ -30,7 +34,7 @@ export function nativeChatGptHandler(plugin: EtudeAuthPlugin = registerPlugin<Et
   return async (op: string, args: unknown): Promise<unknown> => {
     const fn = ops[op];
     if (!fn) throw new Error(`no such native op: ${op}`);
-    return fn(args ?? {});
+    return fn((args ?? {}) as OpArgs);
   };
 }
 

@@ -8,230 +8,47 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { statSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { basename, join } from "node:path";
-import { homedir } from "node:os";
+import { basename } from "node:path";
 import { ACP_PRESETS, type AcpAgentDef } from "./acp-agents.ts";
-
-export const ACP_PROTOCOL_VERSION = 1;
-
-export interface AcpMcpServer {
-  name: string;
-  command: string;
-  args: string[];
-  env: { name: string; value: string }[];
-}
-
-export interface AcpInit {
-  protocolVersion: number;
-  agentInfo?: { name?: string; title?: string; version?: string };
-  agentCapabilities?: { loadSession?: boolean; promptCapabilities?: { image?: boolean; audio?: boolean; embeddedContext?: boolean }; [k: string]: unknown };
-  authMethods?: { id: string; name: string; description?: string }[];
-  _meta?: Record<string, unknown>;
-}
-
-export interface AcpPermissionOption {
-  optionId: string;
-  name: string;
-  kind: "allow_once" | "allow_always" | "reject_once" | "reject_always" | string;
-}
-
-export interface AcpPermissionRequest {
-  sessionId: string;
-  toolCall: { toolCallId: string; title?: string; kind?: string; status?: string; rawInput?: unknown; content?: unknown[] };
-  options: AcpPermissionOption[];
-}
-
-/** What the client answers a permission request with: one of the offered options, or cancelled. */
-/** One of the session's pickers (the model, the reasoning effort, the speed), as the agent offers it. */
-export interface AcpConfigOption {
-  id: string;
-  name: string;
-  category?: string;
-  currentValue: string;
-  options: { value: string; name: string; description?: string }[];
-}
-
-/** One of the agent's slash commands, as `available_commands_update` lists it. */
-export interface AcpCommand {
-  name: string;
-  description?: string;
-  /** What goes after the name ("[instructions]"), when it takes words. */
-  hint?: string;
-}
-
-/** The id Etude gives the mode picker it makes from an agent's older `modes` (set with `session/set_mode`). */
-export const LEGACY_MODE_ID = "_mode";
-
-/** What's known about a session besides its messages: its pickers and how full its context window is. */
-export interface AcpSessionInfo {
-  options: AcpConfigOption[];
-  usage?: { used: number; size: number };
-  /** The agent's own slash commands, by name ("steer", "compress"). */
-  commands?: string[];
-  /** The same commands with what they do, for the message box's menu. */
-  commandList?: AcpCommand[];
-  /** Modes as the agent offered them before config options had a `mode` category: shown as one more picker. */
-  modes?: { current: string; available: { id: string; name: string; description?: string }[] };
-}
-
-function cleanModes(raw: any): AcpSessionInfo["modes"] {
-  if (!raw || !Array.isArray(raw.availableModes)) return undefined;
-  const available = raw.availableModes.filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id, name: String(x.name ?? x.id), ...(x.description ? { description: String(x.description) } : {}) }));
-  return available.length ? { current: String(raw.currentModeId ?? available[0].id), available } : undefined;
-}
-
-function cleanCommands(raw: unknown): AcpCommand[] {
-  if (!Array.isArray(raw)) return [];
-  const out: AcpCommand[] = [];
-  for (const c of raw) {
-    const name = String(c?.name ?? "").replace(/^\//, "").trim();
-    if (!name || /\s/.test(name) || out.some((x) => x.name === name)) continue;
-    const hint = c?.input?.hint;
-    out.push({ name, ...(c?.description ? { description: String(c.description).slice(0, 300) } : {}), ...(typeof hint === "string" && hint.trim() ? { hint: hint.trim().slice(0, 80) } : {}) });
-  }
-  return out.slice(0, 300);
-}
-
-/** The folder an agent works in: its `cwd` (a leading ~ is the home folder), else the home folder. */
-export function agentCwd(def: Pick<AcpAgentDef, "cwd">): string {
-  const c = def.cwd?.trim();
-  if (!c) return homedir();
-  if (c === "~") return homedir();
-  if (/^~[\\/]/.test(c)) return join(homedir(), c.slice(2));
-  return c;
-}
-
-/** A tool call still running in the background after its turn ended (or started out of turn). */
-export interface AcpBackgroundTask {
-  id: string;
-  name: string;
-  title: string;
-  kind?: string;
-  startedAt: number;
-}
-
-function cleanOptions(raw: unknown): AcpConfigOption[] {
-  if (!Array.isArray(raw)) return [];
-  const out: AcpConfigOption[] = [];
-  for (const o of raw) {
-    if (!o || typeof o.id !== "string" || !Array.isArray(o.options)) continue;
-    // Options may come grouped ({ group, name, options }); the groups are flattened.
-    const flat = o.options.flatMap((x: any) => (Array.isArray(x?.options) ? x.options : [x]));
-    out.push({ id: o.id, name: String(o.name ?? o.id), category: typeof o.category === "string" ? o.category : undefined, currentValue: String(o.currentValue ?? ""), options: flat.filter((x: any) => x && x.value !== undefined).map((x: any) => ({ value: String(x.value), name: String(x.name ?? x.value), ...(x.description ? { description: String(x.description) } : {}) })) });
-  }
-  return out;
-}
-
-export type AcpPermissionOutcome = { outcome: "selected"; optionId: string } | { outcome: "cancelled" };
-
-export interface AcpElicitationRequest {
-  sessionId?: string;
-  toolCallId?: string;
-  mode: "form" | "url" | string;
-  message: string;
-  requestedSchema?: Record<string, unknown>;
-  elicitationId?: string;
-  url?: string;
-  _meta?: Record<string, unknown>;
-}
-
-export type AcpElicitationResponse =
-  | { action: "accept"; content: Record<string, string | number | boolean | string[]> }
-  | { action: "decline" }
-  | { action: "cancel" };
-
-export interface AcpTurnHandlers {
-  onUpdate(update: any): void;
-  onPermission(req: AcpPermissionRequest): Promise<AcpPermissionOutcome>;
-  onElicitation?(req: AcpElicitationRequest, signal: AbortSignal): Promise<AcpElicitationResponse>;
-}
-
-export class AcpError extends Error {
-  code?: number;
-  constructor(message: string, code?: number) {
-    super(message);
-    this.name = "AcpError";
-    this.code = code;
-  }
-}
+import { ACP_PROTOCOL_VERSION, type AcpBackgroundTask, type AcpElicitationRequest, AcpError, type AcpInit, type AcpMcpServer, type AcpPermissionOutcome, type AcpPermissionRequest, type AcpSessionInfo, type AcpTurnHandlers, type AcpUpdate, cleanCommands, cleanModes, cleanOptions, LEGACY_MODE_ID } from "./acp-types.ts";
+import { agentCwd, agentEnv, killGroup, track, untrack } from "./acp-process.ts";
 
 export { acpAvailable } from "./acp-agents.ts";
-
-/** The name Etude gives the MCP server it hands an agent. Not plain "etude": the agent may have an Etude server of its own, pointed at another collection. */
-export const ACP_MCP_NAME = "etude_app";
-
-/** The `etude mcp` server for an agent, run by this same program on this same collection. */
-export function etudeMcpServer(dbPath: string, home: string): AcpMcpServer {
-  const bin = fileURLToPath(new URL("../../bin/etude.js", import.meta.url));
-  const env: AcpMcpServer["env"] = [
-    { name: "ETUDE_DB", value: dbPath },
-    { name: "ETUDE_HOME", value: home },
-    { name: "ETUDE_MCP_PROFILE", value: "core" },
-    { name: "NODE_NO_WARNINGS", value: "1" },
-  ];
-  // Inside the desktop app this program is Electron; it runs scripts as Node with this set.
-  if (process.versions.electron) env.push({ name: "ELECTRON_RUN_AS_NODE", value: "1" });
-  return { name: ACP_MCP_NAME, command: process.execPath, args: [bin, "mcp"], env };
-}
-
-/** The agent's environment: ours, without what only the Etude engine should hold (its API token). */
-function agentEnv(def: AcpAgentDef): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, ...(def.env ?? {}) };
-  for (const k of ["ETUDE_TOKEN", "ETUDE_SUPERVISED", "ETUDE_APP", "ELECTRON_RUN_AS_NODE"]) if (!def.env?.[k]) delete env[k];
-  return env;
-}
-
-/**
- * The command that deletes a session from the agent's own history, for agents that keep one Etude can reach:
- * Hermes (`hermes [-p <profile>] sessions delete --yes <id>`, the args before `acp` kept, so the profile and
- * any global flag stay). ACP itself has no way to delete a session, so other agents get null.
- */
-export function sessionDeleteCommand(def: AcpAgentDef, sessionId: string): { command: string; args: string[] } | null {
-  const at = def.args.indexOf("acp");
-  const hermes = def.preset === "hermes" || /^hermes(\.exe|\.cmd)?$/i.test(basename(def.command));
-  if (!hermes || at < 0 || !sessionId || sessionId.startsWith("-") || !/^[A-Za-z0-9._:@/-]{1,128}$/.test(sessionId)) return null;
-  return { command: def.command, args: [...def.args.slice(0, at), "sessions", "delete", "--yes", sessionId] };
-}
-
-/** Deletes a chat's session from the agent's history (see sessionDeleteCommand). Never throws. */
-export function deleteAgentSession(def: AcpAgentDef, sessionId: string, timeoutMs = 30_000): Promise<{ deleted: boolean; error?: string }> {
-  const cmd = sessionDeleteCommand(def, sessionId);
-  if (!cmd) return Promise.resolve({ deleted: false, error: "this agent can't delete its sessions" });
-  return new Promise((resolve) => {
-    let out = "";
-    let done = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const end = (r: { deleted: boolean; error?: string }) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      resolve(r);
-    };
-    let child: ChildProcess;
-    try {
-      child = spawn(cmd.command, cmd.args, { cwd: agentCwd(def), env: agentEnv(def), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    } catch (e) {
-      return end({ deleted: false, error: (e as Error).message });
-    }
-    timer = setTimeout(() => (child.kill(), end({ deleted: false, error: "the agent didn't answer in time" })), timeoutMs);
-    child.stdout!.setEncoding("utf8");
-    child.stderr!.setEncoding("utf8");
-    child.stdout!.on("data", (s: string) => (out = (out + s).slice(-2000)));
-    child.stderr!.on("data", (s: string) => (out = (out + s).slice(-2000)));
-    child.once("error", (e) => end({ deleted: false, error: e.message }));
-    child.once("close", (code) => {
-      // A session the agent no longer has is as good as deleted.
-      if (code === 0 || /^No session '|no such session|unknown session/im.test(out)) end({ deleted: true });
-      else end({ deleted: false, error: out.trim().split("\n").pop() || `exit ${code}` });
-    });
-  });
-}
+export { ACP_MCP_NAME, agentCwd, deleteAgentSession, etudeMcpServer, runningAgents, sessionDeleteCommand } from "./acp-process.ts";
+export { ACP_PROTOCOL_VERSION, AcpError, LEGACY_MODE_ID } from "./acp-types.ts";
+export type {
+  AcpBackgroundTask,
+  AcpCommand,
+  AcpConfigOption,
+  AcpElicitationRequest,
+  AcpElicitationResponse,
+  AcpInit,
+  AcpMcpServer,
+  AcpPermissionOption,
+  AcpPermissionOutcome,
+  AcpPermissionRequest,
+  AcpSessionInfo,
+  AcpTurnHandlers,
+  AcpUpdate,
+} from "./acp-types.ts";
 
 /** The longest line kept from an agent: above a 50 MB attachment sent back as base64. An agent that never ends its line is stopped. */
 const MAX_LINE_CHARS = 96 * 1024 * 1024;
 
-type Pending = { resolve(v: any): void; reject(e: Error): void; method: string; onSettle?(): void };
+type Pending = { resolve(v: unknown): void; reject(e: Error): void; method: string; onSettle?(): void };
+
+/** Extras some agents declare outside the protocol: Codex-style steering, Antigravity. */
+type AcpMeta = { steering?: { supported?: unknown }; antigravity?: unknown };
+
+/** A JSON-RPC line from the agent: an answer, a request or a notification. */
+interface AcpMessage {
+  id?: number | string;
+  method?: string;
+  params?: Partial<AcpParams>;
+  result?: unknown;
+  error?: { message?: unknown; code?: number; data?: { details?: unknown } };
+}
+interface AcpParams { sessionId: string; update?: unknown; requestId?: number | string; mode?: string }
 
 export class AcpConnection {
   readonly def: AcpAgentDef;
@@ -359,9 +176,9 @@ export class AcpConnection {
       failed,
     ])) as AcpInit;
     this.info = init ?? { protocolVersion: ACP_PROTOCOL_VERSION };
-    this.metaSteer = Boolean((this.info._meta as any)?.steering?.supported || (this.info.agentCapabilities as any)?._meta?.steering?.supported);
+    this.metaSteer = Boolean((this.info._meta as AcpMeta | undefined)?.steering?.supported || (this.info.agentCapabilities as { _meta?: AcpMeta } | undefined)?._meta?.steering?.supported);
     this.promptSteer =
-      Boolean((this.info.agentCapabilities as any)?._meta?.antigravity) ||
+      Boolean((this.info.agentCapabilities as { _meta?: AcpMeta } | undefined)?._meta?.antigravity) ||
       this.def.preset === "antigravity" ||
       /^agy(\.exe|\.cmd)?$/i.test(basename(this.def.command));
     return this.info;
@@ -384,13 +201,13 @@ export class AcpConnection {
       this.buf = "";
       rest = rest.slice(i + 1);
       if (!line) continue;
-      let m: any;
+      let m: unknown;
       try {
         m = JSON.parse(line);
       } catch {
         continue; // a stray log line on stdout
       }
-      if (m && typeof m === "object" && !Array.isArray(m)) this.onMessage(m);
+      if (m && typeof m === "object" && !Array.isArray(m)) this.onMessage(m as AcpMessage);
       if (this.child !== child) return;
     }
     this.buf += rest;
@@ -400,7 +217,7 @@ export class AcpConnection {
     }
   }
 
-  private onMessage(m: any) {
+  private onMessage(m: AcpMessage) {
     if (m.method === undefined && m.id !== undefined) {
       const p = this.pending.get(Number(m.id));
       if (!p) return;
@@ -410,10 +227,10 @@ export class AcpConnection {
       else p.resolve(m.result ?? null);
       return;
     }
-    const params = m.params ?? {};
+    const params = (m.params ?? {}) as AcpParams;
     if (m.method === "session/update") {
       // Pickers and context use are the session's state, whether or not a turn is running.
-      const u = params.update ?? {};
+      const u = (params.update ?? {}) as AcpUpdate;
       if (u.sessionUpdate === "usage_update" || u.sessionUpdate === "config_option_update") {
         const info = this.sessionInfo.get(params.sessionId) ?? { options: [] };
         if (u.sessionUpdate === "usage_update" && Number(u.size) > 0) info.usage = { used: Math.max(0, Number(u.used) || 0), size: Number(u.size) };
@@ -450,7 +267,7 @@ export class AcpConnection {
         if (u.content?.type === "text") st.said += String(u.content.text ?? "");
         return;
       }
-      this.turns.get(params.sessionId)?.handlers.onUpdate(params.update ?? {});
+      this.turns.get(params.sessionId)?.handlers.onUpdate(u);
       return;
     }
     if (m.method === "$/cancel_request") {
@@ -461,7 +278,7 @@ export class AcpConnection {
     if (m.id === undefined) return; // other notifications
     if (m.method === "session/request_permission") {
       const h = this.turns.get(params.sessionId)?.handlers.onPermission ?? this.picking.get(params.sessionId);
-      const answer = h ? h(params as AcpPermissionRequest) : Promise.resolve<AcpPermissionOutcome>({ outcome: "cancelled" });
+      const answer = h ? h(params as unknown as AcpPermissionRequest) : Promise.resolve<AcpPermissionOutcome>({ outcome: "cancelled" });
       answer.then(
         (outcome) => this.write({ jsonrpc: "2.0", id: m.id, result: { outcome } }),
         () => this.write({ jsonrpc: "2.0", id: m.id, result: { outcome: { outcome: "cancelled" } } }),
@@ -482,15 +299,16 @@ export class AcpConnection {
       }
       const ctl = new AbortController();
       const entry = { sessionId, ctl };
-      this.inFlight.set(m.id, entry);
+      const { id } = m;
+      this.inFlight.set(id, entry);
       Promise.resolve()
-        .then(() => h(params as AcpElicitationRequest, ctl.signal))
+        .then(() => h(params as unknown as AcpElicitationRequest, ctl.signal))
         .then(
           (response) => this.write({ jsonrpc: "2.0", id: m.id, result: response }),
           () => this.write({ jsonrpc: "2.0", id: m.id, result: { action: "cancel" } }),
         )
         .finally(() => {
-          if (this.inFlight.get(m.id) === entry) this.inFlight.delete(m.id);
+          if (this.inFlight.get(id) === entry) this.inFlight.delete(id);
         });
       return;
     }
@@ -506,7 +324,7 @@ export class AcpConnection {
     return true;
   }
 
-  request<T = any>(method: string, params: unknown, timeoutMs = 0, onSettle?: () => void): Promise<T> {
+  request<T = unknown>(method: string, params: unknown, timeoutMs = 0, onSettle?: () => void): Promise<T> {
     if (!this.child || this.exited !== null) return Promise.reject(new AcpError(`${this.def.name} isn't running`));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
@@ -514,7 +332,7 @@ export class AcpConnection {
       this.pending.set(id, {
         method,
         onSettle,
-        resolve: (v) => (timer && clearTimeout(timer), resolve(v)),
+        resolve: (v) => (timer && clearTimeout(timer), resolve(v as T)),
         reject: (e) => (timer && clearTimeout(timer), reject(e)),
       });
       if (timeoutMs) {
@@ -656,7 +474,7 @@ export class AcpConnection {
     for (const sid of had) this.notifyTasks(sid);
   }
 
-  private trackToolUpdate(sessionId: string, u: any) {
+  private trackToolUpdate(sessionId: string, u: Extract<AcpUpdate, { sessionUpdate: "tool_call" | "tool_call_update" }>) {
     if (!sessionId) return;
     const id = typeof u.toolCallId === "string" && u.toolCallId ? u.toolCallId : "";
     if (!id) return;
@@ -668,7 +486,7 @@ export class AcpConnection {
         this.activeTools.set(sessionId, m);
       }
       const prev = m.get(id);
-      const rawTitle = u.args?.toolSummary || u.rawInput?.toolSummary || u.title || prev?.title || u.name || u.kind || "Background process";
+      const rawTitle = u.args?.toolSummary || (u.rawInput as { toolSummary?: string } | undefined)?.toolSummary || u.title || prev?.title || u.name || u.kind || "Background process";
       const title = String(rawTitle).replace(/\s+/g, " ").trim().slice(0, 120) || prev?.title || "Background process";
       const name = String(u.name ?? prev?.name ?? u.kind ?? "tool").slice(0, 60);
       const kind = typeof u.kind === "string" ? u.kind : undefined;
@@ -868,66 +686,6 @@ export class AcpConnection {
     }, 3000);
     t.unref?.();
   }
-}
-
-function killGroup(child: ChildProcess, signal: NodeJS.Signals) {
-  try {
-    if (process.platform !== "win32" && child.pid) process.kill(-child.pid, signal);
-    else child.kill(signal);
-  } catch {
-    try {
-      child.kill(signal);
-    } catch {}
-  }
-}
-
-// ------------------------------------------------------------- every running agent, for shutdown
-
-const running = new Set<AcpConnection>();
-let exitHooked = false;
-const sigHandlers = new Map<NodeJS.Signals, { fn: () => void; hadOthers: boolean }>();
-
-function track(c: AcpConnection) {
-  running.add(c);
-  if (!exitHooked) {
-    exitHooked = true;
-    // On exit only synchronous work runs: signal each group once.
-    process.on("exit", () => {
-      for (const r of running) r.close();
-    });
-  }
-  if (sigHandlers.size) return;
-  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
-    // Listening replaces Node's default (exit), so exit ourselves only if no other handler exists.
-    const hadOthers = process.listenerCount(sig) > 0;
-    const fn = () => {
-      process.off(sig, fn);
-      sigHandlers.delete(sig);
-      for (const r of [...running]) {
-        try {
-          r.close();
-        } catch {}
-      }
-      if (!hadOthers && process.listenerCount(sig) === 0) {
-        process.exit(128 + ({ SIGHUP: 1, SIGINT: 2, SIGTERM: 15 } as const)[sig]);
-      }
-    };
-    sigHandlers.set(sig, { fn, hadOthers });
-    process.on(sig, fn);
-  }
-}
-
-function untrack(c: AcpConnection) {
-  running.delete(c);
-  if (running.size === 0 && sigHandlers.size) {
-    for (const [sig, { fn }] of sigHandlers) process.off(sig, fn);
-    sigHandlers.clear();
-  }
-}
-
-/** Agents running now, for tests. */
-export function runningAgents(): AcpConnection[] {
-  return [...running];
 }
 
 // ------------------------------------------------------------- one pool per collection

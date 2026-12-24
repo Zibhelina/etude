@@ -43,7 +43,9 @@ function sendRaw(c: Context, r: { path: string; size: number; mime: string; name
   return c.body(fileReadableStream(r.path), 200, { ...headers, "Content-Length": String(r.size) });
 }
 
-export function folderRoutes(app: Hono, etude: Etude, body: <T = any>(c: Context) => Promise<T>) {
+interface FolderNames { name?: string; trash?: string }
+
+export function folderRoutes(app: Hono, etude: Etude, body: <T = Record<string, unknown>>(c: Context) => Promise<T>) {
   const F = () => etude.folders;
   const fsParam = (c: Context): string | null => {
     const id = c.req.param("id");
@@ -53,11 +55,11 @@ export function folderRoutes(app: Hono, etude: Etude, body: <T = any>(c: Context
   // ---- the folders themselves
   app.get("/api/folders", (c) => c.json({ available: F().available, folders: F().list() }, 200, { "Cache-Control": "no-store" }));
   app.post("/api/folders", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & FolderNames>(c);
     return c.json(F().open(String(b.path ?? ""), { name: b.name, trash: b.trash, hidden: !!b.hidden }));
   });
   app.patch("/api/folders/:folder", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & FolderNames>(c);
     return c.json(F().edit(c.req.param("folder"), { name: b.name, trash: b.trash, hidden: b.hidden === undefined ? undefined : !!b.hidden }));
   });
   app.delete("/api/folders/:folder", (c) => c.json(F().close(c.req.param("folder"))));
@@ -187,8 +189,8 @@ export function folderRoutes(app: Hono, etude: Etude, body: <T = any>(c: Context
   });
   // Several at once, each to its folder and its place there (a drag of a selection, and its Undo).
   app.post("/api/folders/place", async (c) => {
-    const b = await body(c);
-    const items = Array.isArray(b.items) ? b.items.map((it: any) => ({ id: String(it?.id ?? ""), parentId: String(it?.parentId ?? ""), index: typeof it?.index === "number" ? it.index : undefined })) : [];
+    const b = await body<{ items?: unknown }>(c);
+    const items = Array.isArray(b.items) ? b.items.map((it: { id?: unknown; parentId?: unknown; index?: unknown } | null) => ({ id: String(it?.id ?? ""), parentId: String(it?.parentId ?? ""), index: typeof it?.index === "number" ? it.index : undefined })) : [];
     return c.json(F().place(items));
   });
   // Between the collection and a folder on this computer, either way (a drag from one to the other): notes become

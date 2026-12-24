@@ -52,6 +52,17 @@ export class AgentAttachments {
     this.host = host;
   }
 
+  /** The attachments a message names. A promise only when a PDF has to be read first, so its pages are known. */
+  ready(convId: string, ids: string[]): AttachmentMeta[] | Promise<AttachmentMeta[]> {
+    const atts = ids.map((id) => this.attachment(convId, String(id)));
+    const unread = atts.filter((a) => a.kind === "pdf" && a.pages === undefined);
+    if (!unread.length) return atts;
+    return (async () => {
+      for (const a of unread) await this.prepareAttachment(convId, a.id);
+      return atts.map((a) => this.attachment(convId, a.id));
+    })();
+  }
+
   addAttachment(convId: string, name: string, data: Uint8Array): Omit<AttachmentMeta, "path"> {
     this.host.conversationMeta(convId);
     if (!data.byteLength) throw new AgentError("the file is empty");

@@ -69,7 +69,6 @@ test("browser file system: opening lists the files on disk without reading them;
 // The media folder opens without waiting for each file's size and time: those come after. A read that gets
 // there first throws ENOTREADY and notes the path; readying it makes the read work.
 test("browser file system: a folder mounted with `later` opens before its files are ready", async () => {
-  let asked = 0;
   const file = (text: string): any => ({ kind: "file", text });
   const folder = (entries: Record<string, any>): any => ({
     kind: "directory",
@@ -84,7 +83,7 @@ test("browser file system: a folder mounted with `later` opens before its files 
   await mountOpfs("/vfs-later", {
     root: async () => root,
     later: (p) => p.startsWith("/vfs-later/media/"),
-    file: async (h: any) => { asked++; if (h.text !== "{}") await gate; return { size: h.text.length, mtime: 7, read: () => new TextEncoder().encode(h.text) }; },
+    file: async (h: any) => { if (h.text !== "{}") await gate; return { size: h.text.length, mtime: 7, read: () => new TextEncoder().encode(h.text) }; },
   });
   assert.equal(readFileSync("/vfs-later/account.json", "utf8"), "{}", "other files are ready at once");
   assert.ok(existsSync("/vfs-later/media/a.mp3"));

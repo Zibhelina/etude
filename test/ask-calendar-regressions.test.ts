@@ -18,6 +18,7 @@ import { CHATGPT_PLAN_SCOPE, chatGptResponses, saveChatGptCredentials } from "..
 import { expandRRule } from "../src/core/calendar.ts";
 import { evaluateExpr } from "../src/core/widget-spec-eval.ts";
 import { pushViewCommand, viewDir, viewQueueStamp } from "../src/core/view-remote.ts";
+import "../src/cli/registry.ts";
 import { createApp } from "../src/server/app.ts";
 import { attachRealtimeWs } from "../src/server/realtime.ts";
 

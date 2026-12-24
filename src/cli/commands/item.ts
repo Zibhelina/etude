@@ -1,6 +1,6 @@
 import { deckParts, type Etude } from "../../core/engine.ts";
 import type { CardTypeDef, FieldSpec } from "../../core/model.ts";
-import { alias, command, group, CliError, type Ctx } from "../registry.ts";
+import { alias, command, group, CliError, type CliValues, type Ctx, type FlagsOf } from "../registry.ts";
 import { coerceField, looseValue, parseJson, readSource, slug, splitPair, textInput } from "../input.ts";
 import { DECK_FLAG, FACE_FLAG, LIMIT_FLAG, OFFSET_FLAG, QUERY_FLAG, itemBrief, queryOf, resolveItems, stateName } from "../common.ts";
 
@@ -8,13 +8,13 @@ group({ name: "item", summary: "Items: the content (fields, tags, source) behind
 
 const PROPS = ["deck", "tags", "source", "notes", "type"] as const;
 
-const TAG_FLAG = { name: "tag", type: "string" as const, short: "t", multiple: true, description: "A tag (repeatable; commas also split). `::` makes a hierarchy: course::week1." };
+const TAG_FLAG = { name: "tag", type: "string", short: "t", multiple: true, description: "A tag (repeatable; commas also split). `::` makes a hierarchy: course::week1." } as const;
 const FIELD_FLAGS = [
-  { name: "fields", type: "string" as const, description: "Fields as a JSON object (`-` reads stdin).", placeholder: "JSON" },
-  { name: "fields-file", type: "string" as const, description: "Read the fields JSON object from a file (`-` for stdin).", placeholder: "PATH" },
-  { name: "set", type: "string" as const, multiple: true, description: "field=value; the value is parsed as the field's kind (numbers, lists, JSON). Prefix with `fields.` if a field shares a name with deck, tags, source or notes.", placeholder: "KEY=VALUE" },
-  { name: "set-file", type: "string" as const, multiple: true, description: "field=path: read a field's text from a file (`-` for stdin).", placeholder: "KEY=PATH" },
-];
+  { name: "fields", type: "string", description: "Fields as a JSON object (`-` reads stdin).", placeholder: "JSON" },
+  { name: "fields-file", type: "string", description: "Read the fields JSON object from a file (`-` for stdin).", placeholder: "PATH" },
+  { name: "set", type: "string", multiple: true, description: "field=value; the value is parsed as the field's kind (numbers, lists, JSON). Prefix with `fields.` if a field shares a name with deck, tags, source or notes.", placeholder: "KEY=VALUE" },
+  { name: "set-file", type: "string", multiple: true, description: "field=path: read a field's text from a file (`-` for stdin).", placeholder: "KEY=PATH" },
+] as const;
 
 const splitTags = (list: string[]) => list.flatMap((t) => t.split(",")).map((t) => t.trim()).filter(Boolean);
 
@@ -35,7 +35,7 @@ function fieldValue(def: CardTypeDef, name: string, raw: string, fromFile = fals
 }
 
 /** Collects field values from --fields, --fields-file, --set, --set-file and --<field> flags. */
-function collectFields(ctx: Ctx, def: CardTypeDef, base: Record<string, unknown>) {
+function collectFields(ctx: Ctx<CliValues, FlagsOf<typeof FIELD_FLAGS>>, def: CardTypeDef, base: Record<string, unknown>) {
   const fields: Record<string, unknown> = { ...base };
   const props: Record<string, unknown> = {};
   const json = textInput(ctx, ctx.flags.fields, ctx.flags["fields-file"]);
@@ -136,7 +136,7 @@ command({
     const instruction = textInput(ctx, ctx.flags.instruction, ctx.flags["instruction-file"]);
     if (!instruction?.trim()) throw new CliError("--instruction or --instruction-file is required");
     const raw = textInput(ctx, ctx.flags.fields, ctx.flags["fields-file"]);
-    const fields = raw === undefined ? undefined : parseJson(raw, "--fields");
+    const fields = raw === undefined ? undefined : parseJson<Record<string, unknown>>(raw, "--fields");
     return ctx.e.suggestItemEdit(ctx.args.id, instruction, { fields });
   },
 });
@@ -258,7 +258,7 @@ command({
 });
 
 const BULK = [DECK_FLAG, QUERY_FLAG];
-const idsArg = { name: "ids", description: "Item ids; `-` reads ids from stdin, one per line. Or use --query / --deck.", variadic: true };
+const idsArg = { name: "ids", description: "Item ids; `-` reads ids from stdin, one per line. Or use --query / --deck.", variadic: true } as const;
 
 command({
   name: "item move",

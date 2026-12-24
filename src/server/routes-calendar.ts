@@ -3,6 +3,7 @@
 import type { Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { resolveQueryRange, type EditScope } from "../core/calendar.ts";
+import type { CalendarEventInput, CalendarEventPatch, CreateCalendarInput, UpdateCalendarPatch } from "../core/calendar.ts";
 import { addDays } from "../core/calendar-time.ts";
 import { body, checkOptionalText } from "./http.ts";
 
@@ -24,7 +25,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
   app.get("/api/calendars", (c) => c.json(etude.calendar.listCalendars()));
 
   app.post("/api/calendars", async (c) => {
-    const b = await body(c);
+    const b = await body<CreateCalendarInput>(c);
     checkOptionalText({ name: b.name, color: b.color, description: b.description });
     const cal = etude.calendar.createCalendar({
       name: b.name,
@@ -40,7 +41,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
   });
 
   app.patch("/api/calendars/:id", async (c) => {
-    const b = await body(c);
+    const b = await body<UpdateCalendarPatch>(c);
     checkOptionalText({ name: b.name, color: b.color, description: b.description });
     return c.json(
       etude.calendar.updateCalendar(c.req.param("id"), {
@@ -91,7 +92,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
   });
 
   app.post("/api/calendar/events", async (c) => {
-    const b = await body(c);
+    const b = await body<CalendarEventInput>(c);
     checkOptionalText({ title: b.title, description: b.description, location: b.location });
     return c.json(
       etude.calendar.createEvent({
@@ -120,7 +121,7 @@ export function calendarRoutes(app: Hono, etude: Etude) {
   app.get("/api/calendar/events/:id", (c) => c.json(etude.calendar.getEvent(c.req.param("id"))));
 
   app.patch("/api/calendar/events/:id", async (c) => {
-    const b = await body(c);
+    const b = await body<CalendarEventPatch & { scope?: unknown; occurrenceKey?: string }>(c);
     const scope = parseScope(b.scope ?? c.req.query("scope"));
     checkOptionalText({ title: b.title, description: b.description, location: b.location, occurrenceKey: b.occurrenceKey });
     const occurrenceKey = (b.occurrenceKey ?? c.req.query("occurrenceKey") ?? undefined) as string | undefined;

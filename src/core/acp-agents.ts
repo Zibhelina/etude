@@ -100,12 +100,14 @@ export function freeAgentId(base: string, taken: Iterable<string>): string {
   for (let i = 2; ; i++) if (!used.has(`${root}-${i}`)) return `${root}-${i}`;
 }
 
+type RawAgent = { [K in keyof AcpAgentDef]?: unknown };
+
 /** Checks and cleans a list of agents from settings. Throws an Error with a message for the user. */
 export function checkAgents(raw: unknown): AcpAgentDef[] {
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw)) throw new Error("ai.agents must be a list of { id, name, command, args }");
   const seen = new Set<string>();
-  return raw.map((a: any, i) => {
+  return raw.map((a: RawAgent | null, i) => {
     const at = `ai.agents[${i}]`;
     if (!a || typeof a !== "object") throw new Error(`${at} must be an object`);
     const id = String(a.id ?? "").trim();
@@ -125,7 +127,7 @@ export function checkAgents(raw: unknown): AcpAgentDef[] {
       if (typeof a.cwd !== "string") throw new Error(`${at}.cwd must be a folder path`);
       out.cwd = a.cwd;
     }
-    if (a.preset !== undefined && ACP_PRESETS.some((p) => p.id === a.preset)) out.preset = a.preset;
+    if (a.preset !== undefined && ACP_PRESETS.some((p) => p.id === a.preset)) out.preset = a.preset as AcpAgentDef["preset"];
     return out;
   });
 }

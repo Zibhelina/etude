@@ -213,7 +213,7 @@ async function onDiskFile(h: FileSystemFileHandle): Promise<OnDisk> {
 
 async function walk(dir: FileSystemDirectoryHandle, at: string, found: [string, FileSystemFileHandle][]) {
   ensureDir(at);
-  for await (const [name, h] of (dir as any).entries() as AsyncIterable<[string, FileSystemHandle]>) {
+  for await (const [name, h] of dir.entries()) {
     const p = at + "/" + name;
     if (h.kind === "directory") await walk(h as FileSystemDirectoryHandle, p, found);
     else if (!name.endsWith(".crswap")) found.push([p, h as FileSystemFileHandle]);
@@ -277,8 +277,8 @@ export function flush(): Promise<void> {
       }
       try {
         await withFolder(p, true, async (dir, name) => {
-          const w = await ((await dir.getFileHandle(name, { create: true })) as any).createWritable();
-          await w.write(data);
+          const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+          await w.write(data as Uint8Array<ArrayBuffer>);
           await w.close();
         });
       } catch (e) {
@@ -310,7 +310,10 @@ export function mkdirSync(path: string, _opts?: unknown) {
   ensureDir(path);
 }
 
-export function readFileSync(path: string | number, opts?: unknown): any {
+export function readFileSync(path: string | number, opts: BufferEncoding | { encoding: BufferEncoding }): string;
+export function readFileSync(path: string | number, opts?: null): Buffer;
+export function readFileSync(path: string | number, opts?: unknown): Buffer | string;
+export function readFileSync(path: string | number, opts?: unknown): Buffer | string {
   const p = typeof path === "number" ? fds.get(path)!.path : norm(path);
   const data = contents(p);
   if (!data) throw err(dirs.has(p) ? "EISDIR" : "ENOENT", "open", p);
@@ -319,7 +322,7 @@ export function readFileSync(path: string | number, opts?: unknown): any {
 }
 
 /** `node:fs/promises`' readFile: a file on disk that isn't ready, or whose snapshot stopped reading, gets one first. */
-export async function readFile(path: string, opts?: unknown): Promise<any> {
+export async function readFile(path: string, opts?: unknown): Promise<Buffer | string> {
   const p = norm(path);
   for (let attempt = 0; ; attempt++) {
     await ready([p]);

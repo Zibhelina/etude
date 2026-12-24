@@ -1,3 +1,4 @@
+import type { Etude } from "../../core/engine.ts";
 import { RATING_NAMES, type Rating } from "../../core/model.ts";
 import { command, group, CliError } from "../registry.ts";
 import { humanSpan, parseMoment } from "../input.ts";
@@ -5,12 +6,12 @@ import { DECK_FLAG, FACE_FLAG, QUERY_FLAG, oneCard, resolveCards, scopeOf, state
 
 group({ name: "card", summary: "Cards: per-card scheduling (suspend, bury, reset, due dates, intervals)" });
 
-const refsArg = { name: "refs", description: "Card ids, or item ids (all of an item's cards; narrow with --face). `-` reads them from stdin. Or use --query / --deck.", variadic: true };
+const refsArg = { name: "refs", description: "Card ids, or item ids (all of an item's cards; narrow with --face). `-` reads them from stdin. Or use --query / --deck.", variadic: true } as const;
 const BULK = [DECK_FLAG, QUERY_FLAG, FACE_FLAG];
 
-const brief = (e: any, ids: number[]) =>
+const brief = (e: Etude, ids: number[]) =>
   ids.map((id) => {
-    const c = e.db.get("SELECT id, item_id, face, state, due, suspended, buried_until FROM cards WHERE id = ?", id);
+    const c = e.db.get("SELECT id, item_id, face, state, due, suspended, buried_until FROM cards WHERE id = ?", id)!;
     return { cardId: c.id, itemId: c.item_id, face: c.face, state: stateName(c.state), due: c.due, suspended: !!c.suspended, buriedUntil: c.buried_until };
   });
 
@@ -66,10 +67,10 @@ command({
 });
 
 for (const [verb, summary, act, note] of [
-  ["suspend", "Suspend cards: they never come up until unsuspended.", (e: any, ids: number[]) => e.setSuspended(ids, true), true],
-  ["unsuspend", "Unsuspend cards.", (e: any, ids: number[]) => e.setSuspended(ids, false), true],
-  ["unbury", "Unbury cards so they can come up today.", (e: any, ids: number[]) => e.setBuried(ids, null), false],
-  ["reset", "Forget cards: back to new, as if never studied. Review history is kept (and `card reschedule` would rebuild from it).", (e: any, ids: number[]) => e.resetCards(ids), false],
+  ["suspend", "Suspend cards: they never come up until unsuspended.", (e: Etude, ids: number[]) => e.setSuspended(ids, true), true],
+  ["unsuspend", "Unsuspend cards.", (e: Etude, ids: number[]) => e.setSuspended(ids, false), true],
+  ["unbury", "Unbury cards so they can come up today.", (e: Etude, ids: number[]) => e.setBuried(ids, null), false],
+  ["reset", "Forget cards: back to new, as if never studied. Review history is kept (and `card reschedule` would rebuild from it).", (e: Etude, ids: number[]) => e.resetCards(ids), false],
 ] as const) {
   command({
     name: `card ${verb}`,
@@ -90,10 +91,10 @@ for (const [verb, summary, act, note] of [
 }
 
 const MOMENT_FLAGS = [
-  { name: "date", type: "string" as const, description: "A date (2026-10-22 means the start of that study day) or ISO date-time; also `today`, `tomorrow`.", placeholder: "DATE" },
-  { name: "in", type: "string" as const, description: "A duration from now: 30m, 12h, 3d, 2w.", placeholder: "DURATION" },
-  { name: "now", type: "boolean" as const, description: "Right now." },
-];
+  { name: "date", type: "string", description: "A date (2026-10-22 means the start of that study day) or ISO date-time; also `today`, `tomorrow`.", placeholder: "DATE" },
+  { name: "in", type: "string", description: "A duration from now: 30m, 12h, 3d, 2w.", placeholder: "DURATION" },
+  { name: "now", type: "boolean", description: "Right now." },
+] as const;
 
 command({
   name: "card prune",

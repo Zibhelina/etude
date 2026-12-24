@@ -4,7 +4,7 @@
 import { parseArgs } from "@pkgjs/parseargs";
 
 // Callback-style functions wrapped at module load (e.g. promisify(execFile)) must not throw until called.
-export function promisify<T>(fn: (...args: any[]) => unknown): (...args: any[]) => Promise<T> {
+export function promisify<A extends unknown[], T>(fn: (...args: [...A, (err: unknown, value: T) => void]) => unknown): (...args: A) => Promise<T> {
   return (...args) =>
     new Promise<T>((resolve, reject) => {
       fn(...args, (err: unknown, value: T) => (err ? reject(err) : resolve(value)));

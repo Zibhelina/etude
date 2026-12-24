@@ -79,8 +79,8 @@ command({
       }
       return checkPack(pack, f, { knownTypes: known, seeds: ctx.flags.seeds });
     });
-    const out = { ok: files.every((f: any) => f.ok), files };
-    if (!out.ok) return new Failed(out, new CliError(`${files.reduce((n: number, f: any) => n + f.errors.length, 0)} error(s) in pack`, "validation"));
+    const out = { ok: files.every((f) => f.ok), files };
+    if (!out.ok) return new Failed(out, new CliError(`${files.reduce((n, f) => n + f.errors.length, 0)} error(s) in pack`, "validation"));
     return out;
   },
 });

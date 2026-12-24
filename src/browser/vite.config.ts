@@ -1,7 +1,7 @@
 // Builds the Etude core for the browser: the same src/core, with node:* modules swapped for the
 // shims in ./shims, plus the web app wired to it (index.html). `npm run build:browser` writes
 // dist-browser/: the whole app as static files, and harness.html, a test page for the core alone.
-import { build, defineConfig } from "vite";
+import { build, defineConfig, type Plugin } from "vite";
 import { appChunkGroups, inlineAsset } from "../../web/vite.config.ts";
 import react from "@vitejs/plugin-react";
 import { excalidrawLocalFonts } from "../../web/vite-excalidraw.ts";
@@ -157,10 +157,10 @@ export function renderServiceWorker(template: string, base: string, bundle: Reco
 
 // The web edition is also an installable app (Add to Home Screen) that opens offline: a manifest
 // scoped to its path, and the service worker in ./sw.js, stamped with this build's id and core precache list.
-const webEdition = {
+const webEdition: Plugin = {
   name: "etude-web-edition",
-  apply: "build" as const,
-  transformIndexHtml(html: string) {
+  apply: "build",
+  transformIndexHtml(html) {
     if (!webBase) return html;
     const links = `<link rel="manifest" href="${webBase}/app.webmanifest" />\n    <link rel="apple-touch-icon" href="${webBase}/apple-touch-icon.png" />\n  </head>`;
     return html.replace("</head>", () => links);
@@ -168,11 +168,11 @@ const webEdition = {
   // Vite removes empty CSS proxy chunks during generateBundle. A single missing URL
   // rejects the entire offline install, so collect the final bundle after that pass.
   generateBundle: {
-    order: "post" as const,
-    handler(_: unknown, bundle: Record<string, unknown>) {
+    order: "post",
+    handler(_, bundle) {
       if (!webBase) return;
       const sw = renderServiceWorker(readFileSync(here("./sw.js"), "utf8"), webBase, bundle as Record<string, BundleItem>);
-      (this as any).emitFile({ type: "asset", fileName: "sw.js", source: sw });
+      this.emitFile({ type: "asset", fileName: "sw.js", source: sw });
       const manifest = {
         name: "Etude",
         short_name: "Etude",
@@ -188,7 +188,7 @@ const webEdition = {
           { src: `${webBase}/icon-512.png`, sizes: "512x512", type: "image/png", purpose: "any" },
         ],
       };
-      (this as any).emitFile({ type: "asset", fileName: "app.webmanifest", source: JSON.stringify(manifest, null, 2) + "\n" });
+      this.emitFile({ type: "asset", fileName: "app.webmanifest", source: JSON.stringify(manifest, null, 2) + "\n" });
     },
   },
 };
@@ -196,16 +196,16 @@ const webEdition = {
 // The app page's Content-Security-Policy (./csp-boot.js), first in <head> so it covers everything
 // after it, in the web edition and the phone apps alike. Not in `vite dev`, whose inline React
 // preamble it would block.
-const appCsp = {
+const appCsp: Plugin = {
   name: "etude-app-csp",
-  apply: "build" as const,
-  transformIndexHtml(html: string, ctx: { filename: string }) {
+  apply: "build",
+  transformIndexHtml(html, ctx) {
     if (!/[\\/]index\.html$/.test(ctx.filename)) return html;
     const src = `${webBase}/csp-boot.js`;
     return html.replace(/<meta charset="UTF-8" \/>\n/, (m) => `${m}    <script src="${src}"></script>\n`);
   },
   generateBundle() {
-    (this as any).emitFile({ type: "asset", fileName: "csp-boot.js", source: readFileSync(here("./csp-boot.js"), "utf8") });
+    this.emitFile({ type: "asset", fileName: "csp-boot.js", source: readFileSync(here("./csp-boot.js"), "utf8") });
   },
 };
 
@@ -214,7 +214,7 @@ const appCsp = {
 // a frame imports it from a blob URL, where relative imports of other chunks can't resolve.
 const editorKit = {
   name: "etude-editor-kit",
-  apply: "build" as const,
+  apply: "build",
   async writeBundle(options: { dir?: string }) {
     process.env.ETUDE_KIT_SINGLE = "1";
     await build({ configFile: here("../../web/vite.kit.config.ts"), logLevel: "warn", build: { outDir: `${options.dir}/kit` } });

@@ -10,6 +10,7 @@ import { aiFeedback, aiVerdict, type AiSettings, type GradingContext } from "../
 import { aiProviderId, aiProviderName, ALL_PROVIDER_KEY_ENVS } from "../src/core/ai-providers.ts";
 import { agentFor, type AssistantContent } from "../src/core/agent.ts";
 import { isModelRef } from "../src/core/agent-profiles.ts";
+import "../src/cli/registry.ts";
 import { createApp } from "../src/server/app.ts";
 import { draftOf, keyVars, matchPreset, normalize, presetAi, validate, type AiSettings as WebAiSettings } from "../web/src/components/settings-model.ts";
 

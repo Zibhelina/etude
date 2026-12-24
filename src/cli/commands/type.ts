@@ -3,8 +3,8 @@ import { join, resolve } from "node:path";
 import type { CardTypeDef } from "../../core/model.ts";
 import { resolveConfig, suggestRating } from "../../core/scheduler.ts";
 import { loadTypeDir, validateType, TYPE_ID } from "../../core/types.ts";
-import { alias, command, group, CliError, Failed, type Ctx } from "../registry.ts";
-import { answerValue, looseValue, parseJson, readSource, textInput } from "../input.ts";
+import { alias, command, group, CliError, Failed, type CliValues, type Ctx, type FlagsOf } from "../registry.ts";
+import { answerValue, parseJson, readSource, textInput } from "../input.ts";
 
 group({ name: "type", summary: "Card types: fields, template (HTML/CSS/JS), prepare script and grader", defaultVerb: "list" });
 
@@ -14,24 +14,24 @@ export function loadTypeSource(ctx: Ctx, src: string): CardTypeDef {
     if (!existsSync(join(src, "type.json"))) throw new CliError(`${src} has no type.json`, "validation");
     return loadTypeDir(src);
   }
-  const obj = parseJson(readSource(ctx, src), src === "-" ? "stdin" : src);
+  const obj = parseJson<CardTypeDef & { etude?: string; types?: CardTypeDef[] }>(readSource(ctx, src), src === "-" ? "stdin" : src);
   // A pack with exactly one type is accepted too.
   if (obj?.etude === "pack/1") {
     if (obj.types?.length !== 1) throw new CliError("that pack has no single type to import; use `etude pack import`", "validation");
-    return obj.types[0];
+    return obj.types[0]!;
   }
   return obj;
 }
 
-const strip = (def: any): CardTypeDef => {
-  const { updated, builtin, ...rest } = def;
+const strip = (def: CardTypeDef): CardTypeDef => {
+  const { updated, builtin, ...rest } = def as CardTypeDef & { updated?: unknown; builtin?: unknown };
   return rest;
 };
 
 export function writeTypeDir(def: CardTypeDef, dir: string) {
   mkdirSync(dir, { recursive: true });
-  const { template, prepare, demo, grader, assets, ...meta } = strip(def) as any;
-  const g = { ...grader };
+  const { template, prepare, demo, grader, assets, ...meta } = strip(def);
+  const g: CardTypeDef["grader"] & { code?: string } = { ...grader };
   const files: string[] = ["type.json", "template.html"];
   if (g.code) {
     writeFileSync(join(dir, "grade.js"), g.code);
@@ -46,7 +46,7 @@ export function writeTypeDir(def: CardTypeDef, dir: string) {
   if (demo) writeFileSync(join(dir, "demo.js"), demo), files.push("demo.js");
   if (assets && Object.keys(assets).length) {
     mkdirSync(join(dir, "assets"), { recursive: true });
-    for (const [name, b64] of Object.entries(assets as Record<string, string>)) {
+    for (const [name, b64] of Object.entries(assets)) {
       writeFileSync(join(dir, "assets", name), Buffer.from(b64, "base64"));
       files.push(`assets/${name}`);
     }
@@ -55,7 +55,8 @@ export function writeTypeDir(def: CardTypeDef, dir: string) {
 }
 
 /** Sample fields for previews: --fields JSON, --item (an existing item's fields), or each field's default/example. */
-function sampleFields(ctx: Ctx, def: CardTypeDef): Record<string, unknown> {
+type PreviewFlags = FlagsOf<typeof PREVIEW_FLAGS>;
+function sampleFields(ctx: Ctx<CliValues, PreviewFlags>, def: CardTypeDef): Record<string, unknown> {
   const json = textInput(ctx, ctx.flags.fields, ctx.flags["fields-file"]);
   let fields: Record<string, unknown> = {};
   if (ctx.flags.item) fields = { ...ctx.e.item(ctx.flags.item).fields };
@@ -70,15 +71,15 @@ function sampleFields(ctx: Ctx, def: CardTypeDef): Record<string, unknown> {
 }
 
 const PREVIEW_FLAGS = [
-  { name: "fields", type: "string" as const, description: "Sample fields as JSON (`-` reads stdin).", placeholder: "JSON" },
-  { name: "fields-file", type: "string" as const, description: "Read sample fields from a file.", placeholder: "PATH" },
-  { name: "item", type: "string" as const, description: "Use an existing item's fields as the sample." },
-  { name: "seed", type: "number" as const, description: "Seed for prepare scripts and generators.", default: 1 },
-  { name: "face", type: "string" as const, description: "Face to render (types with several faces)." },
-  { name: "from", type: "string" as const, description: "Use an unsaved type from a directory or JSON file instead of the stored one.", placeholder: "DIR|FILE" },
-];
+  { name: "fields", type: "string", description: "Sample fields as JSON (`-` reads stdin).", placeholder: "JSON" },
+  { name: "fields-file", type: "string", description: "Read sample fields from a file.", placeholder: "PATH" },
+  { name: "item", type: "string", description: "Use an existing item's fields as the sample." },
+  { name: "seed", type: "number", description: "Seed for prepare scripts and generators.", default: 1 },
+  { name: "face", type: "string", description: "Face to render (types with several faces)." },
+  { name: "from", type: "string", description: "Use an unsaved type from a directory or JSON file instead of the stored one.", placeholder: "DIR|FILE" },
+] as const;
 
-const defFor = (ctx: Ctx): CardTypeDef => (ctx.flags.from ? loadTypeSource(ctx, ctx.flags.from) : strip(ctx.e.type(ctx.args.id)));
+const defFor = (ctx: Ctx<{ id: string | undefined }, { from: string | undefined }>): CardTypeDef => (ctx.flags.from ? loadTypeSource(ctx, ctx.flags.from) : strip(ctx.e.type(ctx.args.id!)));
 
 command({
   name: "type list",
@@ -165,7 +166,7 @@ command({
     const src = ctx.args.source;
     const def = existsSync(src) || src === "-" ? loadTypeSource(ctx, src) : strip(ctx.e.type(src));
     const errors = validateType(def);
-    const out = { id: (def as any)?.id ?? null, ok: !errors.length, errors };
+    const out = { id: (def as CardTypeDef | null)?.id ?? null, ok: !errors.length, errors };
     return errors.length ? new Failed(out, new CliError(`invalid type: ${errors.length} problem(s)`, "validation")) : out;
   },
 });
@@ -219,10 +220,10 @@ command({
     }
     const r = await ctx.e.previewType(def, sampleFields(ctx, def), { seed: ctx.flags.seed, face: ctx.flags.face, answer });
     if (r.errors?.length && !("grade" in r && r.grade)) return new Failed({ type: def.id, ...r }, new CliError(r.errors.join("; "), "validation"));
-    const grade = (r as any).grade ?? null;
+    const { grade, key } = "grade" in r ? r : { grade: null, key: undefined };
     // Previews have no deck, so the rating comes from the default thresholds.
     if (grade && grade.suggested == null && typeof grade.score === "number") grade.suggested = suggestRating(grade.score, resolveConfig({}));
-    return { type: def.id, seed: ctx.flags.seed, answer, grade, key: (r as any).key, errors: r.errors };
+    return { type: def.id, seed: ctx.flags.seed, answer, grade, key, errors: r.errors };
   },
 });
 
@@ -302,7 +303,7 @@ command({
   output: "{ id, folder }",
   run(ctx) {
     if (!ctx.flags.root && !ctx.args.folder) throw new CliError("give a folder, or --root to take the type out of its folder");
-    return { id: ctx.args.id, folder: ctx.e.moveType(ctx.args.id, ctx.flags.root ? "" : ctx.args.folder) };
+    return { id: ctx.args.id, folder: ctx.e.moveType(ctx.args.id, ctx.flags.root ? "" : ctx.args.folder!) };
   },
 });
 
@@ -313,8 +314,8 @@ command({
   output: "array of { folder, depth, types: [ids] }",
   run(ctx) {
     const types = ctx.e.listTypes();
-    const rows = ctx.e.listTypeFolders().map((f: string) => ({ folder: f, depth: f.split("::").length - 1, types: types.filter((t: any) => t.folder === f).map((t: any) => t.id) }));
-    if (ctx.flags.tree) rows.unshift({ folder: "", depth: -1, types: types.filter((t: any) => !t.folder).map((t: any) => t.id) });
+    const rows = ctx.e.listTypeFolders().map((f) => ({ folder: f, depth: f.split("::").length - 1, types: types.filter((t) => t.folder === f).map((t) => t.id) }));
+    if (ctx.flags.tree) rows.unshift({ folder: "", depth: -1, types: types.filter((t) => !t.folder).map((t) => t.id) });
     return rows;
   },
 });

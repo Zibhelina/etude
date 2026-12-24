@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { Etude, EtudeError } from "../core/engine.ts";
 import { ScriptError } from "../core/sandbox.ts";
 import { AiError } from "../core/ai.ts";
-import { CliError, COMMANDS, Failed, GLOBAL_FLAGS, GROUPS, KEEP_OPEN, flagsOf, type CommandSpec, type Ctx, type FlagSpec } from "./registry.ts";
+import { CliError, COMMANDS, Failed, GLOBAL_FLAGS, GROUPS, KEEP_OPEN, flagsOf, type CommandSpec, type CliValues, type Ctx, type FlagSpec } from "./registry.ts";
 import { commandHelp, groupHelp, topHelp } from "./help.ts";
 import { renderTable } from "./table.ts";
 import "./commands/index.ts";
@@ -155,8 +155,8 @@ function parse(cmd: CommandSpec, rest: string[], pre: string[]) {
   } catch (e) {
     throw new CliError((e as Error).message.split("\n")[0]);
   }
-  const values: Record<string, any> = {};
-  const parsedValues = parsed.values as Record<string, any>;
+  const values: CliValues = {};
+  const parsedValues = parsed.values as CliValues;
   for (const f of flags) {
     const v = Object.hasOwn(parsedValues, f.name) ? parsedValues[f.name] : undefined;
     if (v === undefined) {
@@ -164,11 +164,11 @@ function parse(cmd: CommandSpec, rest: string[], pre: string[]) {
       else if (f.multiple) values[f.name] = [];
       continue;
     }
-    values[f.name] = f.type === "boolean" ? v : f.multiple ? (v as string[]).map((x) => convert(f, x)) : convert(f, v);
+    values[f.name] = f.type === "boolean" ? v : f.multiple ? (v as string[]).map((x) => convert(f, x)) : convert(f, v as string);
   }
   // Positionals to named args.
   const pos = parsed.positionals;
-  const named: Record<string, any> = {};
+  const named: CliValues = {};
   const specs = cmd.args ?? [];
   let k = 0;
   for (const a of specs) {
@@ -176,7 +176,8 @@ function parse(cmd: CommandSpec, rest: string[], pre: string[]) {
       named[a.name] = pos.slice(k);
       k = pos.length;
     } else named[a.name] = pos[k++];
-    if (a.required && (named[a.name] === undefined || (Array.isArray(named[a.name]) && !named[a.name].length)))
+    const given = named[a.name];
+    if (a.required && (given === undefined || (Array.isArray(given) && !given.length)))
       throw new CliError(`missing <${a.name}>. Usage: ${usageLine(cmd)}`);
   }
   if (k < pos.length) throw new CliError(`unexpected argument "${pos[k]}". Usage: ${usageLine(cmd)}`);
@@ -296,7 +297,7 @@ export function wantsHelp(argv: string[], cmd?: CommandSpec): boolean {
 }
 
 /** The command an argv names with its parsed flags and arguments, exactly as `run` would parse them. Throws CliError on bad arguments. */
-export function parseInvocation(argv: string[]): { cmd: CommandSpec; values: Record<string, any>; named: Record<string, any>; extra: [string, string][] } | null {
+export function parseInvocation(argv: string[]): { cmd: CommandSpec; values: CliValues; named: CliValues; extra: [string, string][] } | null {
   const loc = locate(argv);
   if (!loc.cmd) return null;
   const { values, named, extra } = parse(loc.cmd, loc.rest, loc.pre);
@@ -324,7 +325,7 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
     }
     const { values, named, extra } = parse(cmd, loc.rest, loc.pre);
     const ownVal = (k: string) => (Object.hasOwn(values, k) ? values[k] : undefined);
-    const outputFormat = ownVal("json") === true ? "json" : ownVal("format");
+    const outputFormat = ownVal("json") === true ? "json" : (ownVal("format") as string | undefined);
     if (ownVal("pretty")) pretty = true;
     if (ownVal("compact")) pretty = false;
     if (cmd.confirm && !ownVal("yes") && !ownVal("dry-run")) throw new CliError(`\`etude ${cmd.name}\` is destructive; add --yes to confirm (or --dry-run to preview)`);
@@ -332,7 +333,7 @@ export async function run(argv: string[], io: Io = defaultIo(), opts: RunOptions
     const home = shared ? shared.home : resolve(io.env.ETUDE_HOME ?? join(homedir(), ".etude"));
     const envFile = join(home, ".env");
     if (!shared && existsSync(envFile) && io.env === process.env) process.loadEnvFile(envFile);
-    const dbPath = shared ? shared.path : resolve(ownVal("db") ?? io.env.ETUDE_DB ?? join(home, "etude.db"));
+    const dbPath = shared ? shared.path : resolve((ownVal("db") as string | undefined) ?? io.env.ETUDE_DB ?? join(home, "etude.db"));
     if (shared) etude = shared;
     else if (!cmd.noDb) etude = await Etude.open(dbPath, { home });
 

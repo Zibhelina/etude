@@ -54,8 +54,9 @@ export const MAX_IMPORT_JSON_BYTES = 512 * 1024 * 1024;
  * Parses a JSON request body. An empty body resolves to `{}` so endpoints with optional fields keep working;
  * malformed or non-object JSON throws a 400 EtudeError instead of turning into a 500 or silent `{}`.
  * More than `maxBytes` is refused with 413 while it's still being read.
+ * Fields are `unknown`; name a `T` only where the core function that receives them checks their values.
  */
-export async function body<T = any>(c: Context, maxBytes = MAX_JSON_BYTES): Promise<T> {
+export async function body<T = Record<string, unknown>>(c: Context, maxBytes = MAX_JSON_BYTES): Promise<T> {
   let text: string;
   try {
     text = new TextDecoder().decode(await readBody(c.req.raw, maxBytes));

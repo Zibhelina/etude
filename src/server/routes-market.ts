@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import type { Etude } from "../core/engine.ts";
 import { pingFreeInstall } from "../core/account.ts";
 import { applyUpdate, updateStatus } from "../core/update.ts";
-import { DEFAULT_MARKET, buildSubmission, fetchPaidMedia, fetchComingSoon, fetchComingSoonAsset, fetchMarketMedia, fetchCover, fetchEntry, fetchIndex, ghStatus, installEntry, installState, installedEntries, manualPublishUrl, marketSettings, publishFileAsync, summarize, entryPath, entryJson, forgetInstall, type MarketKind } from "../core/market.ts";
+import { DEFAULT_MARKET, buildSubmission, fetchPaidMedia, fetchComingSoon, fetchComingSoonAsset, fetchMarketMedia, fetchCover, fetchEntry, fetchIndex, ghStatus, installEntry, installState, installedEntries, manualPublishUrl, marketSettings, type SubmissionInput, publishFileAsync, summarize, entryPath, entryJson, forgetInstall, type MarketKind } from "../core/market.ts";
 import { body } from "./http.ts";
 import type { AppOptions } from "./route-ctx.ts";
 
@@ -108,7 +108,7 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     return c.body(new Uint8Array(body), 200, { ...headers, "Content-Type": type });
   });
   app.post("/api/market/install", async (c) => {
-    const b = await body(c);
+    const b = await body<Record<string, unknown> & { kind?: MarketKind }>(c);
     const out = await installEntry(etude, String(b.id ?? ""), { kind: b.kind, dryRun: !!b.dryRun });
     if (b.use && out.entry.kind === "theme" && !b.dryRun) etude.selectTheme(out.ids[0]);
     // The anonymous download count: not awaited, and a server that's down never fails the install.
@@ -118,7 +118,7 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
   app.post("/api/market/forget", async (c) => c.json({ forgot: forgetInstall(etude, String((await body(c)).id ?? "")) }));
   app.get("/api/market/publish/status", (c) => c.json({ ...ghStatus(), repo: marketSettings(etude).repo }));
   app.post("/api/market/publish", async (c) => {
-    const b = await body(c);
+    const b = await body<SubmissionInput & { dryRun?: unknown; full?: unknown }>(c);
     const repo = marketSettings(etude).repo;
     const gh = b.dryRun ? null : ghStatus();
     const file = buildSubmission(etude, { ...b, author: b.author || (gh?.ok ? gh.login : undefined) });

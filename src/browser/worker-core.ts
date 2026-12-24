@@ -4,6 +4,7 @@
 //    desktop server uses and answers { status, headers, body }. A text/event-stream answer comes
 //    back in pieces ({ id, chunk }) and ends with { id, end }.
 import "./shims/globals.ts";
+import "./commands.ts";
 import { checkWireValue } from "./client.ts";
 import { allReady, existsSync, filesUnder, flush, mkdirSync, mountOpfs, readFileSync, ready as readyFiles, rmSync, takeMissed, writeFileSync } from "./shims/vfs.ts";
 import { zipSync, type Zippable } from "fflate";

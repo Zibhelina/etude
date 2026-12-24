@@ -9,7 +9,28 @@ import { sigmoid, toLogit, type Learner } from "../core/learner.ts";
 import { buildGraph, CONCEPT, NEEDS, under } from "../core/prereqs.ts";
 import math from "../../runtime/mathexpr.js";
 
-type Json = any;
+// Packs are written by hand or by other programs, so every value is checked before it's trusted.
+type Json = Record<string, unknown>;
+interface PackField { name: string; required?: boolean; default?: unknown }
+interface PackType {
+  id: string;
+  fields?: PackField[];
+  faces?: string[];
+  facesWhen?: unknown;
+  prepare?: unknown;
+  skills?: Record<string, string>;
+  variants?: { field: string; difficulty?: string; requires?: string };
+}
+interface PackItem { id?: unknown; deck?: unknown; type: string; tags?: unknown; fields?: Json }
+interface PackDeck { id?: string; name?: string; preset?: string; config?: { scheduler?: string } }
+interface PackFile {
+  etude?: unknown;
+  types?: PackType[];
+  schedulers?: { id?: string }[];
+  decks?: PackDeck[];
+  presets?: PackDeck[];
+  items?: PackItem[];
+}
 
 export interface PackCheck {
   file: string;
@@ -52,14 +73,14 @@ function makeRng(seed: number) {
   };
 }
 
-const isStr = (v: unknown) => typeof v === "string" && v.trim().length > 0;
-const isNum = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+const isStr = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 const BUILTIN_TYPES = loadBuiltinTypes(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "types"));
 const BUILTIN_SCHEDULER_IDS = loadBuiltinSchedulers(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "schedulers")).map((sc) => sc.id);
 export const BUILTIN_TYPE_IDS = BUILTIN_TYPES.map((t) => t.id);
 
-function checkFields(err: (m: string) => void, warn: (m: string) => void, type: string, f: Json, customTypes: Map<string, Json>, knownTypes: Set<string>) {
+function checkFields(err: (m: string) => void, warn: (m: string) => void, type: string, f: Json, customTypes: Map<string, PackType>, knownTypes: Set<string>) {
   const need = (k: string, ok: (v: unknown) => boolean, what: string) => {
     if (!ok(f[k])) err(`field "${k}" must be ${what}`);
   };
@@ -71,13 +92,13 @@ function checkFields(err: (m: string) => void, warn: (m: string) => void, type: 
     case "typed":
       need("prompt", isStr, "markdown");
       if (!Array.isArray(f.answers) || !f.answers.length || !f.answers.every(isStr)) err(`"answers" must be a non-empty string array`);
-      if (f.match === "regex") for (const a of f.answers ?? []) try { new RegExp(a); } catch { err(`bad regex ${a}`); }
+      if (f.match === "regex") for (const a of (f.answers ?? []) as string[]) try { new RegExp(a); } catch { err(`bad regex ${a}`); }
       break;
     case "numeric":
       need("prompt", isStr, "markdown");
       if (Array.isArray(f.parts)) {
         if (!f.parts.length) err("parts is empty");
-        f.parts.forEach((p: Json, i: number) => {
+        (f.parts as Json[]).forEach((p, i) => {
           if (!isStr(p.label)) err(`parts[${i}].label missing`);
           if (!isNum(p.answer)) err(`parts[${i}].answer must be a finite number (got ${p.answer})`);
         });
@@ -86,10 +107,11 @@ function checkFields(err: (m: string) => void, warn: (m: string) => void, type: 
     case "mcq": {
       need("prompt", isStr, "markdown");
       if (!Array.isArray(f.options) || f.options.length < 2) { err("options needs 2+ entries"); break; }
-      if (!f.options.every((o: Json) => isStr(o?.text))) err("every option needs text");
+      const options = f.options as (Json | null)[];
+      if (!options.every((o) => isStr(o?.text))) err("every option needs text");
       if (f.multiple !== undefined && typeof f.multiple !== "boolean") err("multiple must be a boolean");
-      if (f.options.some((o: Json) => o?.correct !== undefined && typeof o.correct !== "boolean")) err("option.correct must be a boolean");
-      const correct = f.options.filter((o: Json) => o?.correct === true).length;
+      if (options.some((o) => o?.correct !== undefined && typeof o.correct !== "boolean")) err("option.correct must be a boolean");
+      const correct = options.filter((o) => o?.correct === true).length;
       if (!correct) err("no option is marked correct");
       if (correct > 1 && f.multiple === false) err("multiple is false but more than one option is marked correct");
       break;
@@ -97,13 +119,13 @@ function checkFields(err: (m: string) => void, warn: (m: string) => void, type: 
     case "order":
       need("prompt", isStr, "markdown");
       if (!Array.isArray(f.steps) || f.steps.length < 3 || !f.steps.every(isStr)) err("steps needs 3+ markdown strings");
-      if (new Set(f.steps).size !== f.steps?.length) err("steps must be distinct");
+      if (new Set(f.steps as string[]).size !== (f.steps as string[] | undefined)?.length) err("steps must be distinct");
       break;
     case "match":
       need("prompt", isStr, "markdown");
       if (!Array.isArray(f.pairs) || f.pairs.length < 3) err("pairs needs 3+ [left, right]");
-      else if (!f.pairs.every((p: Json) => Array.isArray(p) && p.length === 2 && isStr(p[0]) && isStr(p[1]))) err("each pair is [left, right] strings");
-      else if (new Set(f.pairs.map((p: Json) => p[1])).size !== f.pairs.length) err("right sides must be distinct");
+      else if (!f.pairs.every((p: unknown) => Array.isArray(p) && p.length === 2 && isStr(p[0]) && isStr(p[1]))) err("each pair is [left, right] strings");
+      else if (new Set((f.pairs as [string, string][]).map((p) => p[1])).size !== f.pairs.length) err("right sides must be distinct");
       break;
     case "cloze": {
       need("text", isStr, "markdown");
@@ -134,7 +156,7 @@ function checkFields(err: (m: string) => void, warn: (m: string) => void, type: 
             err(`answer ${JSON.stringify(a)} can't be read: ${(e as Error).message}`);
           }
         }
-      if (f.form !== undefined && !["any", "exact", "same"].includes(f.form)) err(`"form" must be any, exact or same`);
+      if (f.form !== undefined && !["any", "exact", "same"].includes(f.form as string)) err(`"form" must be any, exact or same`);
       break;
     case "code": {
       need("prompt", isStr, "markdown");
@@ -142,7 +164,7 @@ function checkFields(err: (m: string) => void, warn: (m: string) => void, type: 
         if (!isStr(f.rubric) && !isStr(f.reference)) warn("code item without tests needs a reference or rubric for the AI grader");
         break;
       }
-      if (!Array.isArray(f.tests) || !f.tests.length || !f.tests.every((t: Json) => Array.isArray(t) && t.length === 2 && isStr(t[0]))) {
+      if (!Array.isArray(f.tests) || !f.tests.length || !f.tests.every((t: unknown) => Array.isArray(t) && t.length === 2 && isStr(t[0]))) {
         err(`"tests" must be [["expression", expected], ...]`);
         break;
       }
@@ -204,9 +226,9 @@ function sampleLearner(s: (typeof SAMPLE_LEARNERS)[number], skill: string): Lear
 }
 
 /** A custom type's prepare must work without a learner and with any learner: run it on a few items, every face they have. */
-function checkPrepare(err: (m: string) => void, def: Json, f: Json) {
+function checkPrepare(err: (m: string) => void, def: PackType, f: Json) {
   if (!isStr(def.prepare)) return;
-  const fields = { ...Object.fromEntries((def.fields ?? []).filter((x: Json) => x.default !== undefined).map((x: Json) => [x.name, x.default])), ...f };
+  const fields: Json = { ...Object.fromEntries((def.fields ?? []).filter((x) => x.default !== undefined).map((x) => [x.name, x.default])), ...f };
   let faces: string[] = def.faces?.length ? def.faces : ["main"];
   try {
     if (isStr(def.facesWhen)) {
@@ -218,17 +240,19 @@ function checkPrepare(err: (m: string) => void, def: Json, f: Json) {
         const skill = def.skills?.[face] ?? "general";
         let given = fields;
         const v = def.variants;
-        if (sample && v && Array.isArray(fields[v.field]))
+        const entries = v && fields[v.field];
+        if (sample && v && Array.isArray(entries))
           given = {
             ...fields,
-            [v.field]: fields[v.field].map((e: Json) => {
+            [v.field]: entries.map((e: unknown) => {
               if (!e || typeof e !== "object") return e;
-              const d = typeof e[v.difficulty ?? "difficulty"] === "number" ? e[v.difficulty ?? "difficulty"] : 0.5;
+              const level = (e as Json)[v.difficulty ?? "difficulty"];
+              const d = typeof level === "number" ? level : 0.5;
               return { ...e, _p: sigmoid(sample.ability - toLogit(d)), _known: sample.known, _seen: sample.seen, _difficulty: d, _offset: d - 0.5 };
             }),
           };
         try {
-          const out = runScript<Json>(def.prepare, { params: ["fields", "face", "rng", "learner"], args: { fields: given, face, learner: sample ? sampleLearner(sample, skill) : null }, seed: 1, where: `${def.id}/prepare` });
+          const out = runScript<Json | null>(def.prepare, { params: ["fields", "face", "rng", "learner"], args: { fields: given, face, learner: sample ? sampleLearner(sample, skill) : null }, seed: 1, where: `${def.id}/prepare` });
           if (!out || typeof out !== "object" || typeof out.view !== "object") throw new Error("prepare must return { view, key }");
         } catch (e) {
           err(`prepare fails on face ${face} ${sample ? `for ${sample.label}` : "without a learner (adaptation off)"}: ${(e as Error).message}`);
@@ -246,32 +270,33 @@ function checkPrepare(err: (m: string) => void, def: Json, f: Json) {
  * Checks one parsed pack. `knownTypes`: type ids that exist outside the pack (e.g. custom types
  * already in the collection), so items using them aren't flagged.
  */
-export function checkPack(pack: Json, file = "pack", opts: { knownTypes?: string[]; seeds?: number } = {}): PackCheck {
+export function checkPack(input: unknown, file = "pack", opts: { knownTypes?: string[]; seeds?: number } = {}): PackCheck {
   const errors: string[] = [];
   const warnings: string[] = [];
   const seeds = opts.seeds ?? 200;
   const out: PackCheck = { file, ok: false, items: 0, generated: 0, types: {}, errors, warnings };
-  if (!pack || typeof pack !== "object") {
+  if (!input || typeof input !== "object") {
     errors.push(`${file}: not a JSON object`);
     return out;
   }
+  const pack: PackFile = input;
   if (pack.etude !== "pack/1") errors.push(`${file}: "etude" must be "pack/1"`);
-  const customTypes = new Map<string, Json>((pack.types ?? []).map((t: Json) => [t?.id, t]));
+  const customTypes = new Map((pack.types ?? []).map((t) => [t?.id, t]));
   for (const t of pack.types ?? []) for (const e of validateType(t)) errors.push(`${file} type ${t?.id ?? "?"}: ${e}`);
   for (const sc of pack.schedulers ?? []) for (const e of validateScheduler(sc)) errors.push(`${file} scheduler ${sc?.id ?? "?"}: ${e}`);
-  const knownSchedulers = new Set(["fsrs", ...BUILTIN_SCHEDULER_IDS, ...(pack.schedulers ?? []).map((sc: Json) => sc?.id)]);
+  const knownSchedulers = new Set(["fsrs", ...BUILTIN_SCHEDULER_IDS, ...(pack.schedulers ?? []).map((sc) => sc?.id)]);
   for (const d of [...(pack.decks ?? []), ...(pack.presets ?? [])]) {
     const id = d?.config?.scheduler;
     if (id && !knownSchedulers.has(id)) warnings.push(`${file} ${d.name ? `deck ${d.name}` : `preset ${d.id}`}: scheduler "${id}" isn't built in or in this pack (it must already exist where you import)`);
   }
   const known = new Set([...BUILTIN_TYPE_IDS, ...(opts.knownTypes ?? [])]);
-  const presetIds = new Set((pack.presets ?? []).map((p: Json) => p?.id));
+  const presetIds = new Set((pack.presets ?? []).map((p) => p?.id));
   for (const d of pack.decks ?? []) {
     if (!isStr(d?.name)) errors.push(`${file}: a deck has no name`);
     if (d?.preset && !presetIds.has(d.preset)) warnings.push(`${file} deck ${d.name}: preset "${d.preset}" isn't in this pack (it must already exist where you import)`);
   }
-  const ids = new Set<string>();
-  const packIds = new Set<string>((pack.items ?? []).map((x: Json) => x?.id));
+  const ids = new Set<unknown>();
+  const packIds = new Set<unknown>((pack.items ?? []).map((x) => x?.id));
   const prepared = new Map<string, number>();
   for (const [i, item] of (pack.items ?? []).entries()) {
     const where = `${file} item ${item?.id ?? `#${i}`}`;
@@ -292,14 +317,18 @@ export function checkPack(pack: Json, file = "pack", opts: { knownTypes?: string
     }
     if (def?.variants && Array.isArray(f[def.variants.field])) {
       const missing = new Set<string>();
-      for (const e of f[def.variants.field]) for (const id of Array.isArray(e?.[def.variants.requires ?? "requires"]) ? e[def.variants.requires ?? "requires"] : []) if (!packIds.has(id)) missing.add(String(id));
+      const requires = def.variants.requires ?? "requires";
+      for (const e of f[def.variants.field] as (Json | null)[]) {
+        const needed = e?.[requires];
+        for (const id of Array.isArray(needed) ? needed : []) if (!packIds.has(id)) missing.add(String(id));
+      }
       if (missing.size) warn(`variants rely on ${missing.size} item id${missing.size === 1 ? "" : "s"} that aren't in this pack (they must already exist where you import): ${[...missing].slice(0, 3).join(", ")}${missing.size > 3 ? ", …" : ""}`);
     }
     if (f.generator !== undefined) {
       out.generated++;
       let fn: (rng: ReturnType<typeof makeRng>, learner: Learner | null) => unknown;
       try {
-        fn = new Function("rng", "learner", f.generator) as typeof fn;
+        fn = new Function("rng", "learner", f.generator as string) as typeof fn;
       } catch (e) {
         err(`generator does not compile: ${(e as Error).message}`);
         continue;
@@ -317,7 +346,7 @@ export function checkPack(pack: Json, file = "pack", opts: { knownTypes?: string
           err(`generator returned ${typeof res} on seed ${seed}`);
           break;
         }
-        const merged = { ...f, ...res };
+        const merged: Json = { ...f, ...res };
         delete merged.generator;
         const before = errors.length;
         checkFields((m) => errors.push(`${where} (seed ${seed}): ${m}`), () => {}, item.type, merged, customTypes, known);
@@ -343,7 +372,7 @@ export function checkPack(pack: Json, file = "pack", opts: { knownTypes?: string
 }
 
 /** `needs::` tags no `concept::` in the pack teaches, and concepts that need each other. Warnings only. */
-function checkPrereqs(items: Json[], file: string, warnings: string[]) {
+function checkPrereqs(items: PackItem[], file: string, warnings: string[]) {
   const norm = (t: string) => t.trim().replace(/\s+/g, "-").split("::").filter(Boolean).join("::");
   const concepts = new Map<string, string[]>(), needs = new Map<string, string[]>();
   for (const [i, item] of items.entries()) {

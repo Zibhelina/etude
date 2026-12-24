@@ -7,6 +7,7 @@ import { Etude } from "../src/core/engine.ts";
 import { BUILTIN_THEMES, DEFAULT_ACCENT, DEFAULT_THEME, MAX_THEME_CSS, THEME_VARS, normalizeTheme, resolveTheme, sanitizeCss, themeCss, withAccent } from "../src/core/themes.ts";
 import { run } from "../src/cli/run.ts";
 import { themeLabel } from "../web/src/lib/theme-label.ts";
+import { readCss } from "./helpers/read-css.ts";
 
 test("only built-in theme names are localized", () => {
   const catalog = JSON.parse(readFileSync(new URL("../i18n/locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
@@ -30,7 +31,7 @@ test("built-in themes set every variable and have distinct ids", () => {
 });
 
 test("the stylesheet defaults are Midnight with the default accent", () => {
-  const css = readFileSync(new URL("../web/src/index.css", import.meta.url), "utf8");
+  const css = readCss();
   const start = css.indexOf(":root {");
   const root = css.slice(start, css.indexOf("}", start));
   const t = withAccent(BUILTIN_THEMES.find((x) => x.id === DEFAULT_THEME)!, DEFAULT_ACCENT);

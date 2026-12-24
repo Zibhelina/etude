@@ -85,9 +85,17 @@ export function databaseTasks(board: Pick<AgendaBoard, "id" | "title">, d: Datab
   return out;
 }
 
+/** A kanban board as it was saved, before any checks. */
+interface BoardScene {
+  type?: "kanban";
+  columns?: ({ name?: unknown; done?: unknown; cards?: unknown } | null)[];
+  cards?: Record<string, { title?: unknown; due?: unknown } | null>;
+  archived?: unknown;
+}
+
 /** The cards with a due day in the board's open columns. A board that can't be read gives none. */
 function tasks(board: AgendaBoard): Extract<AgendaItem, { kind: "task" }>[] {
-  const b = parse<any>(board.scene, null);
+  const b = parse<BoardScene | DatabaseDoc | null>(board.scene, null);
   if (b?.type === "database") return databaseTasks(board, b);
   if (!b || !Array.isArray(b.columns) || !b.cards || typeof b.cards !== "object") return [];
   const seen = new Set<unknown>(Array.isArray(b.archived) ? b.archived : []);

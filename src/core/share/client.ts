@@ -154,9 +154,11 @@ export function mergeStates(anc: NoteState, first: NoteState, second: NoteState)
     out[k] = !eq(s[k], a[k]) ? s[k] : !eq(f[k], a[k]) ? f[k] : a[k];
   }
   if (first.kind === "page" && second.kind === "page" && !eq(first.doc, anc.doc) && !eq(second.doc, anc.doc))
-    out.doc = mergeDocs(anc.doc as any, first.doc as any, second.doc as any).doc;
+    out.doc = mergeDocs(anc.doc as PageDoc, first.doc as PageDoc, second.doc as PageDoc).doc;
   return out as NoteState;
 }
+
+type PageDoc = Parameters<typeof mergeDocs>[0];
 
 const clients = new WeakMap<Etude, ShareClient>();
 export function shareFor(e: Etude): ShareClient {
@@ -181,7 +183,7 @@ export class ShareClient {
   private members = new Map<string, Member[]>();
   /** A remote change this pass had to skip, shown as the space's error. */
   private skipped = new Map<string, string>();
-  private running: Promise<any> | null = null;
+  private running: Promise<ReturnType<ShareClient["status"]>> | null = null;
   /** Someone's key is on its way: read the list often until it lands, for ten minutes after the last invite seen. */
   private keyPending = false;
   private fastUntil = 0;
@@ -1111,7 +1113,7 @@ export class ShareClient {
   private startBeat() {
     if (this.presenceBeat) return;
     this.presenceBeat = setInterval(() => this.flushPresence(), PRESENCE_TICK_MS);
-    (this.presenceBeat as any).unref?.();
+    (this.presenceBeat as { unref?: () => void }).unref?.();
   }
   private stopBeat() {
     if (this.presenceBeat) clearInterval(this.presenceBeat);

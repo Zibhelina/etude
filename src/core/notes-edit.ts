@@ -1,6 +1,7 @@
 // Small, exact edits to a page's body for scripts and agents: find a page by its path, see the tree, add blocks
 // under a heading, and replace a piece of text the way a code editor's find-and-replace does, without rewriting
 // the blocks around it.
+import { isRecord } from "../shared/guards.ts";
 import type { DocNode, NoteSummary } from "./notes.ts";
 import { docToMarkdown, markdownToDoc, type MdContext } from "./notes-md.ts";
 import { EtudeError } from "./errors.ts";
@@ -93,22 +94,22 @@ export function treeText(list: NoteSummary[], opts: { root?: string | null; dept
 export const blockToMarkdown = (b: DocNode): string => docToMarkdown({ type: "doc", content: [b] }).replace(/\n+$/, "");
 
 /** Drops what an editor fills in by default (null attrs, colspan 1, unstyled textStyle), and orders keys, so two trees compare by meaning. */
-function norm(x: any): any {
+function norm(x: unknown): unknown {
   if (Array.isArray(x)) return x.map(norm);
-  if (!x || typeof x !== "object") return x;
+  if (!isRecord(x)) return x;
   const o: Record<string, unknown> = {};
   for (const k of Object.keys(x).sort()) {
     const v = x[k];
     if (v === null || v === undefined) continue;
     if (k === "attrs") {
-      const a = norm(v);
+      const a = norm(v) as Record<string, unknown>;
       for (const d of ["colspan", "rowspan"]) if (a[d] === 1) delete a[d];
       if (Object.keys(a).length) o.attrs = a;
     } else if (k === "marks") {
-      const m = (v as any[]).map(norm).filter((mk) => !(mk.type === "textStyle" && !mk.attrs));
+      const m = (v as DocNode[]).map((mk) => norm(mk) as DocNode).filter((mk) => !(mk.type === "textStyle" && !mk.attrs));
       if (m.length) o.marks = m;
     } else if (k === "content") {
-      if ((v as any[]).length) o.content = norm(v);
+      if ((v as DocNode[]).length) o.content = norm(v);
     } else o[k] = norm(v);
   }
   return o;

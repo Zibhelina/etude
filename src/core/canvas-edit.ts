@@ -6,7 +6,31 @@ import { keyBetween, validKey } from "./fractional-index.ts";
 import { EtudeError } from "./engine.ts";
 import type { CanvasScene } from "./notes.ts";
 
-type El = Record<string, any>;
+type Point = [number, number];
+interface Binding { elementId: string; focus?: number; gap?: number }
+interface El {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  version?: number;
+  index?: string;
+  strokeColor?: string;
+  backgroundColor?: string;
+  frameId?: string | null;
+  containerId?: string | null;
+  boundElements?: { type: string; id: string }[] | null;
+  startBinding?: Binding | null;
+  endBinding?: Binding | null;
+  points?: Point[];
+  text?: string;
+  fontSize?: number;
+  name?: string | null;
+  fileId?: string;
+  [key: string]: unknown;
+}
 
 export const SHAPES = ["rectangle", "ellipse", "diamond", "text", "arrow", "line", "image", "frame"] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -66,7 +90,7 @@ export interface ElementSpec {
   frame?: string;
 }
 
-const live = (s: CanvasScene) => s.elements.filter((e) => !e.isDeleted) as El[];
+const live = (s: CanvasScene) => s.elements.filter((e) => !e.isDeleted) as unknown[] as El[];
 const byId = (s: CanvasScene, id: string): El => {
   const all = live(s);
   const pre = id.length >= 4 ? all.filter((e) => String(e.id).startsWith(id)) : [];
@@ -139,7 +163,7 @@ function textEl(s: CanvasScene, spec: ElementSpec, container?: El): El {
 
 /** Centres a bound label on its shape, or on an arrow's middle. */
 function placeLabel(t: El, c: El) {
-  const m = measure(String(t.text), t.fontSize);
+  const m = measure(String(t.text), t.fontSize!);
   if (c.type === "arrow" || c.type === "line") {
     const p = c.points as [number, number][];
     const a = p[0], b = p[p.length - 1];
@@ -165,7 +189,7 @@ function edgePoint(e: El, tx: number, ty: number, gap = 8): [number, number] {
 const centre = (e: El): [number, number] => [e.x + e.width / 2, e.y + e.height / 2];
 
 function bind(e: El, id: string, type: "arrow" | "text") {
-  e.boundElements = [...(e.boundElements ?? []).filter((b: any) => b.id !== id), { type, id }];
+  e.boundElements = [...(e.boundElements ?? []).filter((b) => b.id !== id), { type, id }];
   touch(e);
 }
 const touch = (e: El) => {
@@ -195,7 +219,7 @@ function route(s: CanvasScene, el: El, spec: ElementSpec) {
     if (spec.points.length < 2 || spec.points.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite))) throw new EtudeError("points is a list of [x, y] pairs, two or more");
     el.points = spec.points.map(([x, y]) => [x, y]);
   } else if (!el.points) el.points = [[0, 0], [spec.width ?? 200, spec.height ?? 0]];
-  const xs = el.points.map((p: number[]) => p[0]), ys = el.points.map((p: number[]) => p[1]);
+  const xs = el.points.map((p) => p[0]), ys = el.points.map((p) => p[1]);
   el.width = Math.max(...xs) - Math.min(...xs);
   el.height = Math.max(...ys) - Math.min(...ys);
 }
@@ -300,7 +324,7 @@ export function editElement(scene: CanvasScene, id: string, patch: ElementPatch)
     // Unbind the old ends before routing to the new ones.
     for (const end of [el.startBinding, el.endBinding]) {
       const other = end && live(s).find((e) => e.id === end.elementId);
-      if (other) (other.boundElements = (other.boundElements ?? []).filter((b: any) => b.id !== el.id)), touch(other);
+      if (other) (other.boundElements = (other.boundElements ?? []).filter((b) => b.id !== el.id)), touch(other);
     }
     const from = patch.from ?? el.startBinding?.elementId;
     const to = patch.to ?? el.endBinding?.elementId;
@@ -324,7 +348,7 @@ export function editElement(scene: CanvasScene, id: string, patch: ElementPatch)
   if (patch.text !== undefined) {
     if (el.type === "text") {
       el.text = el.originalText = patch.text;
-      const m = measure(patch.text, el.fontSize);
+      const m = measure(patch.text, el.fontSize!);
       if (!el.containerId) (el.width = m.width), (el.height = m.height);
       else placeLabel(el, byId(s, el.containerId));
     } else if (el.type === "frame") el.name = patch.text;
@@ -343,7 +367,7 @@ export function editElement(scene: CanvasScene, id: string, patch: ElementPatch)
     if (patch.fontSize !== undefined) el.fontSize = patch.fontSize;
     if (patch.font !== undefined) el.fontFamily = (FONTS[patch.font.toLowerCase()] ?? Number(patch.font)) || el.fontFamily;
     if (patch.align !== undefined) el.textAlign = patch.align;
-    const m = measure(el.text, el.fontSize);
+    const m = measure(el.text!, el.fontSize!);
     if (!el.containerId) (el.width = m.width), (el.height = m.height);
     else placeLabel(el, byId(s, el.containerId));
   }
@@ -388,19 +412,35 @@ export function deleteElements(scene: CanvasScene, ids: string[]): { scene: Canv
   for (const e of live(s)) {
     if (gone.has(e.id)) continue;
     let changed = false;
-    if (e.boundElements?.some((b: any) => gone.has(b.id))) (e.boundElements = e.boundElements.filter((b: any) => !gone.has(b.id))), (changed = true);
-    for (const k of ["startBinding", "endBinding"]) if (e[k] && gone.has(e[k].elementId)) (e[k] = null), (changed = true);
+    if (e.boundElements?.some((b) => gone.has(b.id))) (e.boundElements = e.boundElements.filter((b) => !gone.has(b.id))), (changed = true);
+    for (const k of ["startBinding", "endBinding"] as const) if (e[k] && gone.has(e[k].elementId)) (e[k] = null), (changed = true);
     if (e.frameId && gone.has(e.frameId)) (e.frameId = null), (changed = true);
     if (changed) touch(e);
   }
-  const fileIds = new Set(live(s).filter((e) => gone.has(e.id) && e.fileId).map((e) => e.fileId));
+  const fileIds = new Set(live(s).filter((e) => gone.has(e.id) && e.fileId).map((e) => e.fileId!));
   s.elements = s.elements.filter((e) => !gone.has(e.id as string));
   for (const f of fileIds) if (!live(s).some((e) => e.fileId === f)) delete s.files[f];
   return { scene: s, removed: [...gone] };
 }
 
+export interface ListedElement {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text?: string;
+  from?: string | null;
+  to?: string | null;
+  color?: string;
+  background?: string;
+  frame?: string;
+  link?: unknown;
+}
+
 /** What's on a canvas, back to front: each element's id, kind, box, words and ends. */
-export function listElements(scene: CanvasScene) {
+export function listElements(scene: CanvasScene): ListedElement[] {
   const all = live(scene);
   const labelOf = (e: El) => all.find((t) => t.type === "text" && t.containerId === e.id)?.text ?? null;
   const r = (n: number) => Math.round(n);
@@ -413,7 +453,7 @@ export function listElements(scene: CanvasScene) {
       y: r(e.y),
       width: r(e.width),
       height: r(e.height),
-      ...(e.type === "text" ? { text: e.text } : labelOf(e) ? { text: labelOf(e) } : e.type === "frame" && e.name ? { text: e.name } : {}),
+      ...(e.type === "text" ? { text: e.text } : labelOf(e) ? { text: labelOf(e)! } : e.type === "frame" && e.name ? { text: e.name } : {}),
       ...(e.startBinding || e.endBinding ? { from: e.startBinding?.elementId ?? null, to: e.endBinding?.elementId ?? null } : {}),
       ...(e.strokeColor !== "#1e1e1e" && e.type !== "image" ? { color: e.strokeColor } : {}),
       ...(e.backgroundColor && e.backgroundColor !== "transparent" ? { background: e.backgroundColor } : {}),
@@ -424,13 +464,13 @@ export function listElements(scene: CanvasScene) {
 
 /** Apply a sequence of add / edit / delete operations atomically; `as` on an add names a local alias for later ops. */
 export type CanvasBatchOp =
-  | ({ action: "add"; type: string; as?: string } & Record<string, any>)
-  | ({ action: "edit"; element: string } & Record<string, any>)
+  | ({ action: "add"; type: string; as?: string } & Record<string, unknown>)
+  | ({ action: "edit"; element: string } & Record<string, unknown>)
   | { action: "delete"; elements?: string[]; element?: string };
 
-function normalizeOpSpec(raw: Record<string, any>, alias: Map<string, string>): Record<string, any> {
+function normalizeOpSpec(raw: Record<string, unknown>, alias: Map<string, string>): ElementSpec & ElementPatch {
   const resolveRef = (v: unknown) => (typeof v === "string" && alias.has(v) ? alias.get(v)! : v);
-  const out: Record<string, any> = {};
+  const out: Record<string, unknown> = {};
   const map: Record<string, string> = {
     x: "x", y: "y", width: "width", height: "height", dx: "dx", dy: "dy",
     text: "text", color: "color", background: "background", fill: "fill",
@@ -459,14 +499,14 @@ export function applyCanvasOps(scene: CanvasScene, ops: CanvasBatchOp[]): { scen
     if (!op || typeof op !== "object") throw new EtudeError(`ops[${i}] must be an object`);
     const act = op.action ?? ("type" in op ? "add" : "elements" in op ? "delete" : "edit");
     if (act === "add") {
-      const a = op as Record<string, any>;
+      const a = op as Extract<CanvasBatchOp, { action: "add" }>;
       if (!a.type) throw new EtudeError(`ops[${i}]: add needs type`);
       const r = addElement(cur, a.type, normalizeOpSpec(a, alias));
       cur = r.scene;
       if (typeof a.as === "string" && a.as) alias.set(a.as, r.id);
       results.push({ action: "add", id: r.id, ...(r.label ? { label: r.label } : {}), ...(a.as ? { as: a.as } : {}) });
     } else if (act === "edit") {
-      const e = op as Record<string, any>;
+      const e = op as Extract<CanvasBatchOp, { action: "edit" }>;
       if (!e.element) throw new EtudeError(`ops[${i}]: edit needs element`);
       const target = alias.get(e.element) ?? e.element;
       const patch = normalizeOpSpec(e, alias);

@@ -652,7 +652,6 @@ export function convertCollection(col: AnkiCollection, opts: ConvertOptions): Im
   const skipped: Skipped[] = [];
   const decksById = new Map(col.decks.map((d) => [d.id, d]));
   const configsById = new Map(col.configs.map((c) => [c.id, c]));
-  const notesById = new Map(col.notes.map((n) => [n.id, n]));
   const notetypesById = new Map(col.notetypes.map((n) => [n.id, n]));
 
   // Image occlusion notes (Anki's built-in notetype and the Image Occlusion Enhanced add-on) become

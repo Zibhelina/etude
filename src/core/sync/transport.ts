@@ -4,6 +4,7 @@ import { join, dirname } from "node:path";
 import type { VaultKeys } from "./crypto.ts";
 import { AccountError } from "../account.ts";
 import { retryTransient } from "../net-retry.ts";
+import { errorCode } from "../../shared/guards.ts";
 
 export type WireEvent = {id:string;ciphertext:string};
 const toB64Url=(b:Uint8Array)=>btoa(Array.from(b,x=>String.fromCharCode(x)).join("")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -140,7 +141,7 @@ export class CloudTransport implements Transport {
       await sleep(wait*1000+Math.random()*1000,opts.signal??undefined);
     }
     if (!res.ok) {
-      const body:any=await res.json().catch(()=>null);
+      const body=await res.json().catch(()=>null) as {error?:{code?:string;message?:string}}|null;
       throw new AccountError(body?.error?.message ?? `Sync server returned ${res.status}`,res.status,body?.error?.code??"error",body?.error??{});
     }
     return res;
@@ -148,23 +149,23 @@ export class CloudTransport implements Transport {
   async json(path:string,body:unknown) { return (await this.request(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json(); }
   async keys() {
     try { const r=await this.request("/v1/vault/keys");return {keys:await r.json() as VaultKeys,etag:normalizeEtag(r.headers.get("etag"))}; }
-    catch(e) { if ((e as any)?.code === "no_keys") return null;throw e; }
+    catch(e) { if (errorCode(e) === "no_keys") return null;throw e; }
   }
   async putKeys(keys:VaultKeys,etag?:string) { await this.request("/v1/vault/keys",{method:"PUT",headers:{"Content-Type":"application/json",...(etag?{"If-Match":etag}:{})},body:JSON.stringify(keys)}); }
   /** Sync without a password: the server keeps the vault key and hands it to a device that signed in recently. */
-  async serverKey() { const r:any=await (await this.request("/v1/vault/server-key")).json();return fromB64Url(r.vk); }
+  async serverKey() { const r=await (await this.request("/v1/vault/server-key")).json() as {vk:string};return fromB64Url(r.vk); }
   async putServerKey(vk:Uint8Array,etag?:string) { await this.request("/v1/vault/server-key",{method:"PUT",headers:{"Content-Type":"application/json",...(etag?{"If-Match":etag}:{})},body:JSON.stringify({vk:toB64Url(vk)})}); }
   /** Whether this server can keep vault keys (`/v1/server` → sync.withoutPassword). */
-  async keepsKeys() { try { const r:any=await (await fetch(this.server+"/v1/server",{signal:AbortSignal.timeout(15_000)})).json();return !!r?.sync?.withoutPassword; } catch { return false; } }
+  async keepsKeys() { try { const r=await (await fetch(this.server+"/v1/server",{signal:AbortSignal.timeout(15_000)})).json() as {sync?:{withoutPassword?:unknown}}|null;return !!r?.sync?.withoutPassword; } catch { return false; } }
   async push(events:WireEvent[]) { if (events.length) await this.json("/v1/sync/events",{events}); }
   /** The server's largest page; it also stops a page at 8 MiB of ciphertext. */
-  async pull(cursor:string) { const r:any=await (await this.request(`/v1/sync/events?after=${Number(cursor)||0}&limit=1000`)).json();return {...r,cursor:String(r.cursor)}; }
+  async pull(cursor:string) { const r=await (await this.request(`/v1/sync/events?after=${Number(cursor)||0}&limit=1000`)).json() as Omit<Awaited<ReturnType<Transport["pull"]>>,"cursor">&{cursor:number|string};return {...r,cursor:String(r.cursor)}; }
   async putBlob(name:string,bytes:Uint8Array,signal?:AbortSignal) { await this.request("/v1/blobs/"+name,{method:"PUT",body:new Uint8Array(bytes),signal}); }
   async getBlob(name:string,signal?:AbortSignal) { return new Uint8Array(await (await this.request("/v1/blobs/"+name,{signal})).arrayBuffer()); }
-  async usage() { try { const r:any=await (await this.request("/v1/vault")).json();return r.usedBytes||null; } catch { return null; } }
+  async usage() { try { const r=await (await this.request("/v1/vault")).json() as {usedBytes?:number};return r.usedBytes||null; } catch { return null; } }
   async snapshot() {
     try { const r=await this.request("/v1/vault/snapshot");return {pointer:await r.json() as SnapshotPointer,etag:normalizeEtag(r.headers.get("etag"))}; }
-    catch(e) { if ((e as any)?.code === "no_snapshot") return null;throw e; }
+    catch(e) { if (errorCode(e) === "no_snapshot") return null;throw e; }
   }
   async putSnapshot(s:{id:string;seq:number;parts:string[]},etag?:string) { const r=await this.request("/v1/vault/snapshot",{method:"PUT",headers:{"Content-Type":"application/json",...(etag?{"If-Match":etag}:{})},body:JSON.stringify(s)});return normalizeEtag(r.headers.get("etag")); }
   async deleteBlob(name:string) { await this.request("/v1/blobs/"+name,{method:"DELETE"}); }

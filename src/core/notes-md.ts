@@ -156,8 +156,8 @@ function inline(tokens: Token[] | undefined, marks: Mark[], ctx: MdContext): Doc
         out.push(...text(decode(t.raw.replace(/<[^>]*>/g, "")), marks));
         break;
       default:
-        if ("tokens" in t && Array.isArray((t as any).tokens)) out.push(...inline((t as any).tokens, marks, ctx));
-        else if ("text" in t) out.push(...text(decode(String((t as any).text)), marks));
+        if ("tokens" in t && Array.isArray(t.tokens)) out.push(...inline(t.tokens, marks, ctx));
+        else if ("text" in t) out.push(...text(decode(String(t.text)), marks));
     }
   }
   return out;
@@ -384,7 +384,7 @@ function blocks(tokens: Token[], ctx: MdContext): DocNode[] {
       case "space":
         break;
       default:
-        if ("tokens" in t && Array.isArray((t as any).tokens)) out.push(...para(inline((t as any).tokens, [], ctx)));
+        if ("tokens" in t && Array.isArray(t.tokens)) out.push(...para(inline(t.tokens, [], ctx)));
     }
   }
   return out;

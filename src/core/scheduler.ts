@@ -170,14 +170,15 @@ export function replay(
 
 export function resolveConfig(...layers: (Partial<PresetConfig> | undefined | null)[]): PresetConfig {
   const out: PresetConfig = { ...DEFAULT_PRESET, autoRate: { ...DEFAULT_PRESET.autoRate }, schedulerOptions: {}, newPerFace: {} };
+  const merged = out as unknown as Record<string, unknown>;
   for (const l of layers) {
     if (!l) continue;
     for (const [k, v] of Object.entries(l)) {
       // A cover belongs only to its deck, never to a preset or a child deck.
       if (v === undefined || k === "skin") continue;
       // Scheduler options and face limits merge key by key, so a subdeck can change one and inherit the rest.
-      if ((k === "schedulerOptions" || k === "newPerFace") && v && typeof v === "object") (out as any)[k] = { ...(out as any)[k], ...(v as Record<string, unknown>) };
-      else (out as any)[k] = v;
+      if ((k === "schedulerOptions" || k === "newPerFace") && v && typeof v === "object") merged[k] = { ...(merged[k] as object), ...(v as Record<string, unknown>) };
+      else merged[k] = v;
     }
   }
   // A null face limit drops an inherited one.
@@ -341,7 +342,7 @@ export function validateConfig(c: Partial<PresetConfig>): string[] {
   )
     e.push("easyDays must be null or 7 numbers between 0 and 1 (Sun..Sat) with at least one above 0");
   if (c.todayLimits !== undefined && c.todayLimits !== null) {
-    const tl = c.todayLimits as any;
+    const tl = c.todayLimits as Record<string, unknown>;
     const validLimit = (v: unknown) => v === undefined || v === null || (typeof v === "number" && Number.isInteger(v) && v >= 0);
     const validDay = typeof tl?.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tl.day) && !Number.isNaN(new Date(`${tl.day}T00:00:00Z`).getTime());
     if (!tl || typeof tl !== "object" || Array.isArray(tl) || !validDay || !validLimit(tl.newPerDay) || !validLimit(tl.reviewsPerDay)) {
@@ -351,7 +352,7 @@ export function validateConfig(c: Partial<PresetConfig>): string[] {
   if (c.deadline && Number.isNaN(new Date(c.deadline).getTime())) e.push("deadline must be an ISO date");
   if (c.mode !== undefined && c.mode !== "study" && c.mode !== "watch") e.push('mode must be "study" or "watch"');
   if (c.home !== undefined && c.home !== "queue" && c.home !== "catalog") {
-    const h = c.home as any;
+    const h = c.home as { type?: unknown; html?: unknown; css?: string; js?: string } | null;
     const isTypeRef = h && typeof h === "object" && !Array.isArray(h) && typeof h.type === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(h.type) && h.html === undefined;
     const isTpl =
       h &&

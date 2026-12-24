@@ -60,11 +60,12 @@ export const ANKI_LIMITS = {
 function decompress(name: string, max: number, f: () => Buffer): Buffer {
   try {
     return f();
-  } catch (err: any) {
-    if (err?.code === "ERR_BUFFER_TOO_LARGE" || err?.code === "ERR_OUT_OF_RANGE" || /larger than|too large/i.test(String(err?.message))) {
+  } catch (err) {
+    const { code, message } = (err ?? {}) as { code?: unknown; message?: unknown };
+    if (code === "ERR_BUFFER_TOO_LARGE" || code === "ERR_OUT_OF_RANGE" || /larger than|too large/i.test(String(message))) {
       throw new AnkiFormatError(`${name} unpacks to more than ${Math.round(max / 1024 ** 2)} MiB, which is more than an Anki package holds; refusing it`);
     }
-    throw new AnkiFormatError(`corrupt zip entry ${name}: ${err?.message ?? err}`);
+    throw new AnkiFormatError(`corrupt zip entry ${name}: ${message ?? err}`);
   }
 }
 

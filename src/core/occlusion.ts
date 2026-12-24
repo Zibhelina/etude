@@ -28,13 +28,15 @@ export function parseBoxSpec(spec: string): Omit<OcclusionBox, "id"> & { id?: st
   return { x, y, w, h, label: (m[6] ?? "").trim(), ...(m[5] ? { group: m[5] } : {}) };
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object";
+
 /** Checks and normalises a box list: ids filled in and unique, coordinates in 0..1 (or converted from pixels). */
 export function normalizeBoxes(raw: unknown[], opts: { px?: { width: number; height: number } } = {}): OcclusionBox[] {
   const out: OcclusionBox[] = [];
   const used = new Set<string>();
-  raw.forEach((b: any, i) => {
-    if (!b || typeof b !== "object") throw new OcclusionError(`box ${i + 1} must be an object`);
-    let { x, y, w, h } = b;
+  raw.forEach((b, i) => {
+    if (!isObject(b)) throw new OcclusionError(`box ${i + 1} must be an object`);
+    let { x, y, w, h } = b as { x: number; y: number; w: number; h: number };
     if (![x, y, w, h].every((v) => typeof v === "number" && Number.isFinite(v))) throw new OcclusionError(`box ${i + 1} needs numbers x, y, w and h`);
     if (opts.px) {
       x /= opts.px.width;
@@ -48,7 +50,7 @@ export function normalizeBoxes(raw: unknown[], opts: { px?: { width: number; hei
     let id = typeof b.id === "string" && /^[\w-]+$/.test(b.id) ? b.id : "";
     if (!id || used.has(id)) {
       let n = i + 1;
-      while (used.has(`b${n}`) || raw.some((o: any) => o?.id === `b${n}` && o !== b)) n++;
+      while (used.has(`b${n}`) || raw.some((o) => (o as { id?: unknown } | null)?.id === `b${n}` && o !== b)) n++;
       id = `b${n}`;
     }
     used.add(id);

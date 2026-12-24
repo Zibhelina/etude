@@ -55,6 +55,28 @@ export function markHolds(fd: number, mark: ReadMark, offset: number): boolean {
   return same(mark.head, 0) && same(mark.tail, offset - mark.tail.length);
 }
 
+/** What a tracked tool was called with. */
+interface ToolInput {
+  description?: unknown;
+  command?: unknown;
+  prompt?: unknown;
+  timeout_ms?: unknown;
+  persistent?: unknown;
+  task_id?: unknown;
+  shell_id?: unknown;
+}
+
+/** One line of a transcript, as Claude Code writes it. */
+interface TranscriptEntry {
+  type?: string;
+  timestamp?: string;
+  isSidechain?: boolean;
+  content?: unknown;
+  message?: { content?: string | (TranscriptBlock | null)[] };
+  toolUseResult?: Record<string, unknown>;
+}
+interface TranscriptBlock { type?: string; id?: string; name: string; input?: ToolInput; tool_use_id?: string; is_error?: boolean }
+
 interface FileState {
   mark: ReadMark;
   ino: number;
@@ -64,7 +86,7 @@ interface FileState {
   decoder: TextDecoder;
   offset: number;
   rest: string;
-  tools: Map<string, { name: string; input: any }>;
+  tools: Map<string, { name: string; input: ToolInput }>;
   open: Map<string, OpenTask>;
 }
 
@@ -110,9 +132,9 @@ function textsOf(content: unknown): string[] {
   return out;
 }
 
-function apply(st: FileState, r: any) {
+function apply(st: FileState, r: TranscriptEntry | null) {
   if (!r || typeof r !== "object" || r.isSidechain) return;
-  const at = Date.parse(r.timestamp) || Date.now();
+  const at = Date.parse(r.timestamp!) || Date.now();
   if (r.type === "queue-operation") {
     if (typeof r.content === "string") for (const id of endedTasks(r.content)) st.open.delete(id);
     return;

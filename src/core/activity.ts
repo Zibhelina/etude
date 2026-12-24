@@ -116,7 +116,7 @@ export class Activity {
     const list = (input as { entries?: unknown })?.entries;
     if (!Array.isArray(list)) throw new EtudeError("entries must be a list");
     if (list.length > MAX_ENTRIES) throw new EtudeError(`at most ${MAX_ENTRIES} entries at a time`);
-    const rows: ActivityEntry[] = list.map((raw: any) => {
+    const rows: ActivityEntry[] = list.map((raw: Record<string, unknown> | null) => {
       if (!raw || typeof raw !== "object") throw new EtudeError("each entry must be an object");
       if (!isKind(raw.kind)) throw new EtudeError(`kind must be one of ${ACTIVITY_KINDS.join(", ")}`);
       if (!refOk(raw.kind, raw.ref)) throw new EtudeError(`ref isn't a ${raw.kind === "screen" ? "known screen" : "note or chat id"}`);

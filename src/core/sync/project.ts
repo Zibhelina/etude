@@ -35,12 +35,12 @@ function writer(db: Db) {
     if (!c) { c = db.all(`PRAGMA table_info("${table}")`).map(r => ({ name: r.name, dflt: r.dflt_value })); info.set(table, c); }
     return c;
   };
-  return (table: string, raw: Record<string, any>) => {
+  return (table: string, raw: Row) => {
     const cols = columns(table), given = cols.filter(c => Object.hasOwn(raw, c.name)), rest = cols.filter(c => !Object.hasOwn(raw, c.name));
     db.run(`INSERT INTO "${table}" (${given.map(c => `"${c.name}"`).join(",")}) VALUES (${given.map(() => "?").join(",")}) ON CONFLICT DO UPDATE SET ${[...given.map(c => `"${c.name}"=excluded."${c.name}"`), ...rest.map(c => `"${c.name}"=${c.dflt ?? "NULL"}`)].join(",")}`, ...given.map(c => raw[c.name]));
   };
 }
-const jsonCols = (r: any) => Object.fromEntries(Object.entries(r).map(([k,v]) => [k,["fields","config","def"].includes(k) ? JSON.stringify(clean(v)) : v]));
+const jsonCols = (r: Row | null) => Object.fromEntries(Object.entries(r!).map(([k,v]) => [k,["fields","config","def"].includes(k) ? JSON.stringify(clean(v)) : v]));
 const itemTags = (r: Row) => Object.keys(r.tags ?? {}).filter(t => Object.hasOwn(r.tags, t) && r.tags[t] === true).sort();
 
 class InvalidSyncDefinition extends EtudeError {}
@@ -658,7 +658,7 @@ export function projectChanges(e: Etude) {
   }
 }
 
-function clean(value: any): any {
+function clean(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,clean(v)]));
 }

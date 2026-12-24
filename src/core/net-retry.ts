@@ -7,7 +7,7 @@ const TEXT = /ENHANCE_YOUR_CALM|REFUSED_STREAM|stream error|socket hang up|other
 
 /** A connection or stream failure, looking through `cause` chains (undici puts the real error there). */
 export function isTransient(err: unknown): boolean {
-  for (let e = err as any, depth = 0; e && depth < 5; e = e.cause, depth++) {
+  for (let e = err as { name?: unknown; code?: unknown; message?: unknown; cause?: unknown } | null | undefined, depth = 0; e && depth < 5; e = e.cause as typeof e, depth++) {
     if (e.name === "AbortError" || e.name === "TimeoutError") return false;
     if (typeof e.code === "string" && CODES.has(e.code)) return true;
     if (typeof e.message === "string" && TEXT.test(e.message)) return true;

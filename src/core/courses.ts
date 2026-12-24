@@ -6,8 +6,9 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { EtudeError } from "./errors.ts";
 import type { Etude } from "./engine.ts";
-import type { Db } from "./db.ts";
+import type { Db, Row } from "./db.ts";
 import { canonicalJson } from "./util.ts";
+import { isRecord } from "../shared/guards.ts";
 
 export const COURSE_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 export const MAX_COURSE_BYTES = 16 * 1024 * 1024;
@@ -84,12 +85,19 @@ export function courseHash(pkg: CoursePackage): string {
   return h.digest("hex");
 }
 
+/** The parts of a Course Kit `course.json` that describe the course. */
+interface CourseConfig extends Partial<Pick<CourseManifest, "id" | "subtitle" | "description" | "author" | "version" | "icon" | "tags">> {
+  output?: unknown;
+  title?: unknown;
+  summary?: string;
+}
+
 /** Validates a course package shape, size, and metadata. Returns a list of errors (empty = valid). */
 export function checkCourse(pkg: unknown): string[] {
   const errors: string[] = [];
   if (!pkg || typeof pkg !== "object" || Array.isArray(pkg)) return ["course package must be an object { manifest, html }"];
-  const { manifest: m, html } = pkg as { manifest?: any; html?: any };
-  if (!m || typeof m !== "object" || Array.isArray(m)) return ["manifest must be an object"];
+  const { manifest: m, html } = pkg as { manifest?: unknown; html?: unknown };
+  if (!isRecord(m)) return ["manifest must be an object"];
   if (m.etude !== "course/1") errors.push('manifest.etude must be "course/1"');
   if (typeof m.id !== "string" || !COURSE_ID.test(m.id)) errors.push("manifest.id must be a lowercase slug (2-64 chars: a-z, 0-9, -)");
   if (typeof m.name !== "string" || !m.name.trim() || m.name.length > 120) errors.push("manifest.name is required (1-120 chars)");
@@ -219,7 +227,7 @@ export function loadCourseSource(
   const st = statSync(p);
   if (st.isDirectory()) {
     const cfgPath = join(p, "course.json");
-    let cfg: any = null;
+    let cfg: CourseConfig | null = null;
     if (existsSync(cfgPath)) {
       try {
         cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
@@ -258,13 +266,13 @@ export function loadCourseSource(
   if (ext === ".html" || ext === ".htm") {
     return packageFromHtml(raw, { ...overrides, fallbackName: basename(p, ext) });
   }
-  let parsed: any;
+  let parsed: (Partial<CoursePackage> & { etudeMarket?: unknown; kind?: unknown; content?: Partial<CoursePackage> }) | null;
   try {
     parsed = JSON.parse(raw);
   } catch (e) {
     throw new EtudeError(`course file isn't valid JSON or HTML: ${(e as Error).message}`, 400);
   }
-  const pkg: CoursePackage = parsed?.etudeMarket === 1 && parsed?.kind === "course" && parsed?.content ? parsed.content : parsed;
+  const pkg = parsed?.etudeMarket === 1 && parsed?.kind === "course" && parsed?.content ? parsed.content : parsed;
   if (pkg?.manifest && typeof pkg.html === "string") {
     const merged: CourseManifest = {
       ...pkg.manifest,
@@ -316,7 +324,7 @@ export class CourseStore {
     ensureCourseSchema(db);
   }
 
-  private toView(row: any, prog?: any): InstalledCourse {
+  private toView(row: Row, prog?: Row): InstalledCourse {
     const manifest = JSON.parse(row.manifest) as CourseManifest;
     const totalFallback = manifest.lessons?.length ?? 0;
     const progress: CourseProgress = prog

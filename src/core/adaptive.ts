@@ -499,7 +499,7 @@ export function annotateVariants(def: CardTypeDef, fields: Record<string, unknow
   const idKey = v.id ?? "id", reqKey = v.requires ?? "requires", diffKey = v.difficulty ?? "difficulty";
   const theta = adapt.model.ability[adapt.learner.skill] ?? 0;
   const r3 = (x: number) => Math.round(x * 1000) / 1000;
-  const difficultyOf = (e: any) => adapt.model.difficulty.get(`${adapt.itemId}#${String(e[idKey] ?? "")}`) ?? learn.toLogit(typeof e[diffKey] === "number" ? e[diffKey] : 0.5);
+  const difficultyOf = (e: Record<string, unknown>) => adapt.model.difficulty.get(`${adapt.itemId}#${String(e[idKey] ?? "")}`) ?? learn.toLogit(typeof e[diffKey] === "number" ? e[diffKey] : 0.5);
   // The item's usual difficulty: the median of its variants, for showings that measure memory.
   const sorted = list.filter((e) => e && typeof e === "object" && !Array.isArray(e)).map((e) => learn.fromLogit(difficultyOf(e))).sort((a, b) => a - b);
   const median = sorted.length ? (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2 : 0.5;

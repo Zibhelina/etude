@@ -6,6 +6,7 @@ import { MINIMI_FACE_DEFAULT } from "../minimi.ts";
 import { relationRegisters } from "../database-relations.ts";
 import { ensureNotesSchema } from "../notes-schema.ts";
 import { DEFAULT_THEME } from "../themes.ts";
+import { isRecord } from "../../shared/guards.ts";
 
 export type Stamp = [number, number, string];
 export function tick(last: Stamp, remote?: Stamp, now = Date.now()): Stamp {
@@ -83,7 +84,7 @@ const SETTINGS = new Set([
   "agentProfile",
   "hiddenAuthors",
 ]);
-export const safeSettings = (s: any) => Object.fromEntries(Object.entries(s ?? {}).filter(([k]) => SETTINGS.has(k)));
+export const safeSettings = (s: unknown) => Object.fromEntries(Object.entries(s ?? {}).filter(([k]) => SETTINGS.has(k)));
 const DEFAULT_SYNC_SETTINGS = {
   dayStartHour: 4,
   learnAheadMinutes: 20,
@@ -136,15 +137,15 @@ const DEFAULT_SYNC_SETTINGS = {
  */
 export function compactMessageContent(role: string, raw: string): string {
   if (role !== "assistant" || typeof raw !== "string") return raw;
-  let parsed: any;
+  let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return raw; }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return raw;
+  if (!isRecord(parsed)) return raw;
   if (!("text" in parsed) && !("items" in parsed)) return raw;
   let text = typeof parsed.text === "string" ? parsed.text : "";
   if (!text && Array.isArray(parsed.items)) {
     text = parsed.items
-      .filter((i: any) => i && i.type === "text" && typeof i.text === "string")
-      .map((i: any) => i.text)
+      .filter((i) => i && i.type === "text" && typeof i.text === "string")
+      .map((i) => i.text)
       .join("\n\n");
   }
   const out: Record<string, unknown> = {
@@ -171,9 +172,9 @@ export function compactMessageContent(role: string, raw: string): string {
 /** Restores `items`/`llm` arrays on a compacted assistant message so UI renderers and history replay work seamlessly. */
 export function expandMessageContent(role: string, raw: string): string {
   if (role !== "assistant" || typeof raw !== "string") return raw;
-  let parsed: any;
+  let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return raw; }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return raw;
+  if (!isRecord(parsed)) return raw;
   if (Array.isArray(parsed.items) && Array.isArray(parsed.llm)) return raw;
   const text = typeof parsed.text === "string" ? parsed.text : "";
   return JSON.stringify({
@@ -188,7 +189,7 @@ function keyExpr(table: string, prefix: string) {
   if (UUID_TABLES.includes(table)) return `${prefix}.sync_id`;
   if (table === "cards") return `json_array(${prefix}.item_id,${prefix}.face)`;
   if (table === "type_assets") return `json_array(${prefix}.type_id,${prefix}.name)`;
-  return `${prefix}.${({ type_folders: "path", type_placement: "type_id", tag_meta: "tag", settings: "key" } as any)[table] ?? "id"}`;
+  return `${prefix}.${({ type_folders: "path", type_placement: "type_id", tag_meta: "tag", settings: "key" } as Record<string, string>)[table] ?? "id"}`;
 }
 function rowExpr(db: Db, table: string, prefix: string) {
   const cols = db.all(`PRAGMA table_info(${id(table)})`).map(r => r.name as string).filter(c =>
@@ -361,7 +362,7 @@ export function bootstrap(db: Db) {
     db.run("INSERT INTO sync_meta VALUES('bootstrapped','true')");
   });
 }
-function flatten(value: any, path = "", out: Record<string, unknown> = {}) {
+function flatten(value: unknown, path = "", out: Record<string, unknown> = {}) {
   if (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length) for (const [k, v] of Object.entries(value)) flatten(v, path + "/" + k.replaceAll("~", "~0").replaceAll("/", "~1"), out);
   else out[path] = value;
   return out;

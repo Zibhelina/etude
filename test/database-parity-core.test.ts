@@ -8,7 +8,7 @@ import { databaseTasks } from "../src/core/agenda.ts";
 import {
   AGGREGATIONS, CURRENCIES, DATE_FORMATS, DEFAULT_LAYOUTS, FILTER_OPERATORS, LAYOUTS, PROPERTY_TYPES,
   TIMELINE_ZOOMS, TIME_FORMATS, addPerson, addProperty, addRow, addRows, addTemplate, addView,
-  checkDatabase, checkDatabaseView, databaseText, editProperty, editRow, editView, emptyDatabase,
+  checkDatabase, checkDatabaseView, databaseText, editProperty, editRow, emptyDatabase,
   isComputed, isSafeOpenTarget, purgeDeletedProperty, removePerson, removeProperty, removeView,
   restoreProperty, uniquePropertyName, uniqueTemplateName, updateRows, type DatabaseActionStep, type DatabaseDoc, type DatabaseView,
 } from "../src/core/database.ts";

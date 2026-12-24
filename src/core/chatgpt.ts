@@ -942,9 +942,19 @@ export function failureMessage(e: { code?: string; status?: number; detail?: str
   return detail || "ChatGPT plan request failed";
 }
 
+interface StreamError { code?: string | null; message?: string | null; param?: string | null }
+interface ResponseBody {
+  model?: string;
+  output?: { content?: { type?: string; text?: string }[] }[];
+  error?: StreamError | null;
+  incomplete_details?: { reason?: string } | null;
+}
+type StreamEvent = { type?: string; delta?: unknown; response?: ResponseBody } | null;
+
 /** A stream `error` event nests its fields under `error` ({type:"error", error:{code, message, param}}); older shapes put them at the top. */
-export function streamErrorFields(event: any): { code?: string; detail?: string; param?: string } {
-  const err = event?.error && typeof event.error === "object" ? event.error : (event ?? {});
+export function streamErrorFields(event: unknown): { code?: string; detail?: string; param?: string } {
+  const e = event as (StreamError & { error?: StreamError }) | null | undefined;
+  const err = e?.error && typeof e.error === "object" ? e.error : (e ?? {});
   return { code: err.code ?? undefined, detail: err.message ?? undefined, param: err.param ?? undefined };
 }
 
@@ -993,7 +1003,7 @@ export async function chatGptResponses(req: ResponsesRequest): Promise<Responses
   let model = req.model;
   let completed = false;
   let failure: ChatGptError | null = null;
-  const handle = (event: any) => {
+  const handle = (event: StreamEvent) => {
     switch (event?.type) {
       case "response.output_text.delta":
         if (typeof event.delta === "string") text += event.delta;
@@ -1007,7 +1017,7 @@ export async function chatGptResponses(req: ResponsesRequest): Promise<Responses
         throw new ChatGptError(`ChatGPT stopped before finishing${event.response?.incomplete_details?.reason ? ` (${event.response.incomplete_details.reason})` : ""}`, "incomplete");
       case "response.failed": {
         const err = event.response?.error ?? {};
-        throw new ChatGptError(failureMessage({ code: err.code, detail: err.message, param: err.param }), err.code ?? "response_failed");
+        throw new ChatGptError(failureMessage({ code: err.code ?? undefined, detail: err.message ?? undefined, param: err.param ?? undefined }), err.code ?? "response_failed");
       }
       case "error": {
         const f = streamErrorFields(event);
@@ -1064,11 +1074,11 @@ export async function chatGptResponses(req: ResponsesRequest): Promise<Responses
   return { text: text.trim(), model, ms: Date.now() - t0 };
 }
 
-function textFromResponse(response: any): string {
+function textFromResponse(response: ResponseBody | undefined): string {
   const out = Array.isArray(response?.output) ? response.output : [];
   return out
-    .flatMap((item: any) => (Array.isArray(item?.content) ? item.content : []))
-    .map((part: any) => (part?.type === "output_text" && typeof part.text === "string" ? part.text : ""))
+    .flatMap((item) => (Array.isArray(item?.content) ? item.content : []))
+    .map((part) => (part?.type === "output_text" && typeof part.text === "string" ? part.text : ""))
     .join("");
 }
 

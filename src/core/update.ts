@@ -82,7 +82,8 @@ function git(root: string, args: string[], timeout = 60_000, raw = false): strin
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", LC_ALL: "C" },
     });
     return raw ? out : out.trim();
-  } catch (err: any) {
+  } catch (e) {
+    const err = e as { code?: unknown; stderr?: unknown; message?: unknown } | null | undefined;
     if (err?.code === "ENOENT") throw new UpdateError("git isn't installed", 424);
     const msg = String(err?.stderr || err?.message || err).trim();
     throw new UpdateError(`git ${args[0]}: ${msg}`, 502);
@@ -109,8 +110,9 @@ const parseLog = (out: string): Commit[] =>
     });
 
 
-function repoSlug(pkg: any): string | null {
-  const url: string = pkg?.repository?.url ?? pkg?.repository ?? "";
+function repoSlug(pkg: { repository?: string | { url?: string } } | null): string | null {
+  const repo = pkg?.repository;
+  const url = (typeof repo === "string" ? repo : repo?.url) ?? "";
   return url.match(/github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1] ?? null;
 }
 
@@ -134,7 +136,7 @@ export async function updateStatus(opts: Opts = {}): Promise<UpdateStatus> {
       try {
         const res = await fetch(`https://api.github.com/repos/${slug}/releases/latest`, { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(8000) });
         if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-        const tag = String(((await res.json()) as any).tag_name ?? "");
+        const tag = String(((await res.json()) as { tag_name?: unknown }).tag_name ?? "");
         lastCheck.set(root, { at, latest: tag.replace(/^v/, "") || null });
       } catch (e) {
         lastCheck.set(root, { at, error: (e as Error).message, latest: lastCheck.get(root)?.latest ?? null });

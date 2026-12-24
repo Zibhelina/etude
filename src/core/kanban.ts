@@ -84,10 +84,10 @@ const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u000
  */
 export function checkBoard(raw: unknown, checkDoc: (d: unknown) => DocNode): KanbanBoard {
   if (!raw || typeof raw !== "object") throw new EtudeError('a board is { type: "kanban", columns: [...], cards: {...} }');
-  const b = raw as Record<string, any>;
+  const b = raw as Record<string, unknown>;
   if (b.type !== undefined && b.type !== "kanban") throw new EtudeError('a board\'s type is "kanban"');
   if (!Array.isArray(b.columns)) throw new EtudeError("a board's columns are a list");
-  const cardsIn = b.cards && typeof b.cards === "object" && !Array.isArray(b.cards) ? (b.cards as Record<string, any>) : {};
+  const cardsIn = b.cards && typeof b.cards === "object" && !Array.isArray(b.cards) ? (b.cards as Record<string, Record<string, unknown> | null>) : {};
   if (Object.keys(cardsIn).length > MAX_CARDS) throw new EtudeError(`a board holds ${MAX_CARDS} cards at most`, 413);
   const labels: KanbanLabel[] = [];
   const seenLabel = new Set<string>();

@@ -52,7 +52,7 @@ export async function wrapSpaceKey(key: Uint8Array, devicePublicKey: string, spa
 }
 
 export async function unwrapSpaceKey(wrapped: string, privateKey: string, spaceId: string, epoch: number, deviceId: string): Promise<Uint8Array> {
-  let w: any;
+  let w: { v?: unknown; eph?: unknown; nonce: string; ct: string } | null;
   try {
     w = JSON.parse(wrapped);
   } catch {

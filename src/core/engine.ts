@@ -36,7 +36,7 @@ import {
 import { initSandbox } from "./sandbox.ts";
 import * as sched from "./scheduler.ts";
 import type { ScriptAttempt } from "./schedulers.ts";
-import type { AddAgentProfileOptions, LeftoverCard, LeftoverReport, StudyScope, StudyCard, WeightsSource, OptimizeResult, QueueResult, ResolvedHome } from "./engine-contracts.ts";
+import type { AddAgentProfileOptions, LeftoverCard, LeftoverReport, StudyScope, StudyCard, WeightsSource, QueueResult, ResolvedHome } from "./engine-contracts.ts";
 import type { Learner } from "./learner.ts";
 import { Adaptive, type AdaptContext } from "./adaptive.ts";
 import { Prereqs } from "./prereqs.ts";
@@ -53,7 +53,6 @@ import { muted } from "./sync/log.ts";
 import {
   applySettingsPatch,
   authorName,
-  restoreSettings,
   restoreSettingsFor,
   settingsDefaults,
   settingsForStorage,

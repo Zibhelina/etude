@@ -25,12 +25,17 @@ interface TutorialNote {
   content?: string;
   file?: string;
 }
+/** The pack of cards that comes with the notes; importPack checks the rest of it. */
+interface TutorialPack {
+  items: { id: string; source: string }[];
+  decks: { name: string }[];
+}
 export interface TutorialBundle {
   etude: "notes-tutorial/1";
   version: number;
   media: Record<string, string>;
   notes: TutorialNote[];
-  pack: any;
+  pack: TutorialPack;
 }
 
 export interface TutorialResult {
@@ -142,7 +147,7 @@ export async function addNotesTutorial(e: Etude, opts: { ifNew?: boolean; dryRun
     const existing = existingTutorial(e, bundle);
     if (existing) return existing;
     // importPack upserts by ID and deck name. Never overwrite unrelated or archived work.
-    if (bundle.pack.items.some((item: { id: string }) => e.db.get("SELECT 1 FROM items WHERE id = ?", item.id)) ||
+    if (bundle.pack.items.some((item) => e.db.get("SELECT 1 FROM items WHERE id = ?", item.id)) ||
         e.db.get("SELECT 1 FROM decks WHERE name = ? COLLATE NOCASE", bundle.pack.decks[0].name)) {
       throw new EtudeError("The example cards or deck already exist. Nothing was changed.", 409);
     }

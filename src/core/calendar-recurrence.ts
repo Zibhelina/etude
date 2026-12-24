@@ -1,4 +1,4 @@
-import type { CalendarEvent, CalendarEventPatch } from "./calendar.ts";
+import type { CalendarEvent, CalendarEventPatch } from "./calendar-types.ts";
 import { EtudeError } from "./errors.ts";
 import {
   addDays,

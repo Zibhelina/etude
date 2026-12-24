@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_SETTINGS, Etude, EtudeError } from "../src/core/engine.ts";
+import { DEFAULT_SETTINGS, Etude } from "../src/core/engine.ts";
 import { DEFAULT_PRESET } from "../src/core/model.ts";
 import { pickBalancedInterval, studyDayKey, studyDayStart, validateConfig } from "../src/core/scheduler.ts";
 import { AGENT_SETTINGS, agentSettingRefusal } from "../src/core/agent-guard.ts";

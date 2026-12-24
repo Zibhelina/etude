@@ -10,6 +10,7 @@ import { FolderTransport, type Transport, type WireEvent } from "./transport.ts"
 import { projectChanges, projectionPending } from "./project.ts";
 import { finishSnapshot, mergeSnapshotPart, PART_REGISTERS, snapshotPartsAsync } from "./snapshot.ts";
 import { accountFor, DEFAULT_CLOUD, secondStepBody, secondStepFrom, signInCode, type PendingSecondStep } from "../account.ts";
+import { errorCode } from "../../shared/guards.ts";
 
 /** Most ciphertext characters sent in one push. */
 const PUSH_BATCH_BYTES=6*1024*1024;
@@ -96,6 +97,8 @@ type Config = { kind:"cloud"|"folder";server?:string;folder?:string;email?:strin
 const sameDestination=(a:Config,b:Config)=>a.folder===b.folder && a.server===b.server;
 /** pendingSecond: an email sign-in waiting for its second step (two-step sign-in), kept beside the token, short-lived. */
 type Secrets = { token?:string;vk?:string;pendingSecond?:PendingSecondStep };
+/** With `reauth` the session goes on: the server sends no new token. */
+type SignInReply = { reauth?:boolean;token?:string;account:{ id?:string;email:string;device?:{ id?:string } } };
 const clients=new WeakMap<Etude,SyncClient>();
 export function syncFor(e:Etude) { let s=clients.get(e);if(!s) {s=new SyncClient(e);clients.set(e,s);}return s; }
 export class SyncClient {
@@ -104,7 +107,7 @@ export class SyncClient {
   busy=false;
   error:string|null=null;
   private meter=new Meter();
-  private active:Promise<any>|null=null;
+  private active:Promise<ReturnType<SyncClient["status"]>>|null=null;
   constructor(e:Etude) { this.e=e;e.onClose(()=>this.stopMedia()); }
   /** Events pulled from other devices since this process started; the app reloads its page when it grows. */
   private received=0;
@@ -273,7 +276,7 @@ export class SyncClient {
     const code=signInCode(input);
     if(code&&!c.email)throw new Error("ask for a code first: the code goes with the email address it was sent to");
     const previous=this.token();
-    let r:any;
+    let r:SignInReply;
     try {
       r=await new CloudTransport(this.e,c.server!,previous??"").json("/v1/auth/email/verify",{
         ...(code?{email:c.email,code}:{token:input.trim()}),
@@ -293,14 +296,14 @@ export class SyncClient {
     const p=this.secrets().pendingSecond;
     if(!p||p.expires<Date.now())throw new Error("sign in by email again: the sign-in waiting for its second step expired");
     const previous=this.token();
-    let r:any;
+    let r:SignInReply;
     try { r=await new CloudTransport(this.e,c.server!,previous??"").json("/v1/auth/second-factor",secondStepBody(p.ticket,input)); }
-    catch(e) { if(["ticket_expired","too_many_attempts"].includes((e as any)?.code))this.updateFor(c,()=>this.dropPendingSecond());throw e; }
+    catch(e) { if(["ticket_expired","too_many_attempts"].includes(errorCode(e) as string))this.updateFor(c,()=>this.dropPendingSecond());throw e; }
     return this.signedInWith(c,previous,r,true);
   }
   private dropPendingSecond() {const {pendingSecond:_,...rest}=this.secrets();this.saveSecrets(rest);}
-  private async signedInWith(c:Config,previous:string|null|undefined,r:any,second=false) {
-    const token=r.reauth?previous:r.token;
+  private async signedInWith(c:Config,previous:string|null|undefined,r:SignInReply,second=false) {
+    const token=(r.reauth?previous:r.token)!;
     this.updateFor(c,current=>{
       if(!r.reauth)this.saveSecrets({token});
       else if(second)this.dropPendingSecond();
@@ -494,7 +497,7 @@ export class SyncClient {
       catch(e) {
         if(offline(e))throw e;
         // A newer snapshot replaced this one while its parts downloaded: take the new one, once.
-        if(attempt===0&&(e as any)?.code==="not_found")continue;
+        if(attempt===0&&errorCode(e)==="not_found")continue;
         this.set("snapshot_error",(e as Error)?.message??String(e));
         return null;
       }
@@ -504,7 +507,7 @@ export class SyncClient {
     const db=this.e.db;
     let found;
     // A server without snapshots doesn't have the route.
-    try {found=await t.snapshot!();} catch(e) {if((e as any)?.code==="not_found")return null;throw e;}
+    try {found=await t.snapshot!();} catch(e) {if(errorCode(e)==="not_found")return null;throw e;}
     if(!found)return null;
     const p=found.pointer,ref={id:p.id,seq:p.seq};
     if(!Array.isArray(p.parts)||p.parts.length===0)throw new Error("snapshot pointer has no parts");
@@ -555,7 +558,7 @@ export class SyncClient {
     let found;
     try {found=await t.snapshot!();}
     // A server without snapshots (the route isn't there): asked again tomorrow.
-    catch(e) {if((e as any)?.code==="not_found"){this.snapshotFails=0;this.set("snapshot",{seq:Number(this.meta("cursor","0"))});this.set("snapshot_checked",Date.now());return;}this.snapshotFails++;this.set("snapshot_checked",Date.now());throw e;}
+    catch(e) {if(errorCode(e)==="not_found"){this.snapshotFails=0;this.set("snapshot",{seq:Number(this.meta("cursor","0"))});this.set("snapshot_checked",Date.now());return;}this.snapshotFails++;this.set("snapshot_checked",Date.now());throw e;}
     const there=found?.pointer.seq??0;this.set("snapshot",{seq:there});this.set("snapshot_checked",Date.now());
     // Read in one go, with nothing waiting to be sent: the registers then hold exactly the events up to the cursor
     // and this device's own, which are on the server too.
@@ -585,7 +588,7 @@ export class SyncClient {
       if(offline(e))throw e;
       for(const name of names)await t.deleteBlob?.(name).catch(()=>{});
       this.set("snapshot_uploads",[]);
-      if(["etag_mismatch","not_newer"].includes((e as any)?.code))return;
+      if(["etag_mismatch","not_newer"].includes(errorCode(e) as string))return;
       throw e;
     }
   }
@@ -663,7 +666,7 @@ export class SyncClient {
     for(const o of old) {
       if(stop.aborted)break;
       // One that's already gone is done; one the server couldn't be reached for is tried again next time.
-      try {await t.deleteBlob(o.name);gone.push(o.hash);} catch(e) {if((e as any)?.code==="not_found")gone.push(o.hash);}
+      try {await t.deleteBlob(o.name);gone.push(o.hash);} catch(e) {if(errorCode(e)==="not_found")gone.push(o.hash);}
     }
     ff.cleared(gone);
   }

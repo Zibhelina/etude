@@ -5,12 +5,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { isTextFile } from "./text-files.ts";
 export { isTextFile, TEXT_FILE_EXTENSIONS } from "./text-files.ts";
-import type { Db } from "./db.ts";
+import type { Db, Row } from "./db.ts";
+import type { SqlValue } from "./sql-types.ts";
 import { planMedia } from "./engine-media.ts";
 import { ensureNotesSchema } from "./notes-schema.ts";
 export { NOTES_SCHEMA } from "./notes-schema.ts";
 import { EtudeError, deckIcon, isValidEmojiIcon } from "./errors.ts";
-import { docLinks, markdownToDoc, resolveLinks, frontMatter } from "./notes-md.ts";
+import { markdownToDoc, resolveLinks, frontMatter } from "./notes-md.ts";
 import { BANNER_PRESETS } from "./banner.ts";
 import { dropEmptyText } from "./doc-clean.ts";
 import { findByPath } from "./notes-edit.ts";
@@ -94,11 +95,11 @@ export function checkScene(v: unknown): CanvasScene {
   const o = v as Record<string, unknown>;
   const json = JSON.stringify(o);
   if (Buffer.byteLength(json) > MAX_DOC_BYTES) throw new EtudeError("that canvas is too big (5 MB at most; pictures go in the media, not inline)", 413);
-  if (!Array.isArray(o.elements) || o.elements.some((e) => !e || typeof e !== "object" || typeof (e as any).type !== "string" || typeof (e as any).id !== "string")) throw new EtudeError("a canvas's elements must be a list of Excalidraw elements");
+  if (!Array.isArray(o.elements) || o.elements.some((e) => !e || typeof e !== "object" || typeof e.type !== "string" || typeof e.id !== "string")) throw new EtudeError("a canvas's elements must be a list of Excalidraw elements");
   const files: CanvasScene["files"] = Object.create(null);
   if (o.files != null) {
     if (typeof o.files !== "object" || Array.isArray(o.files)) throw new EtudeError("a canvas's files must be an object");
-    for (const [id, f] of Object.entries(o.files as Record<string, any>)) {
+    for (const [id, f] of Object.entries(o.files as Record<string, { media?: unknown; mimeType?: unknown; created?: number }>)) {
       const media = String(f?.media ?? "").replace(/^\/?media\//, "");
       if (!MEDIA_FILE.test(media)) throw new EtudeError(`canvas file ${id.slice(0, 40)}: a picture is a file in the collection's media (files/<sha256>.<ext>), not inline data`);
       files[id] = { mimeType: String(f.mimeType ?? "image/png").slice(0, 60), media, ...(Number.isFinite(f.created) ? { created: f.created } : {}) };
@@ -143,12 +144,12 @@ export function sceneToExcalidraw(s: CanvasScene, read: (media: string) => Uint8
  * (data: URLs) go into the media through `store`; pictures it can't read are left out.
  */
 export function sceneFromExcalidraw(raw: unknown, store: (name: string, data: Uint8Array) => { file: string }): CanvasScene {
-  const o = (typeof raw === "string" ? JSON.parse(raw) : raw) as Record<string, any>;
+  const o = (typeof raw === "string" ? JSON.parse(raw) : raw) as Record<string, unknown>;
   if (!o || typeof o !== "object" || !Array.isArray(o.elements)) throw new EtudeError("that isn't an Excalidraw drawing (no elements)");
   if (o.files != null && (typeof o.files !== "object" || Array.isArray(o.files))) throw new EtudeError("a canvas's files must be an object");
   const files: Record<string, unknown> = Object.create(null);
   const pictures = new Map<string, { name: string; data: Uint8Array }>();
-  for (const [id, f] of Object.entries((o.files ?? {}) as Record<string, any>)) {
+  for (const [id, f] of Object.entries((o.files ?? {}) as Record<string, { media?: unknown; dataURL?: unknown; created?: unknown }>)) {
     if (typeof f?.media === "string") files[id] = f;
     const m = /^data:([\w/+.-]+);base64,(.*)$/s.exec(String(f?.dataURL ?? ""));
     if (!m) continue;
@@ -192,7 +193,7 @@ export function normalizeLook(v: unknown): NoteLook {
     const x = o[k];
     if (x == null || x === "" || x === "default") return;
     if (typeof x !== "string" || !allowed.includes(x)) throw new EtudeError(`look.${k} is one of ${allowed.join(", ")}`);
-    if (!(k === "width" && x === "normal") && !(k === "size" && x === "normal") && !(k === "font" && x === "sans")) (out as any)[k] = x;
+    if (!(k === "width" && x === "normal") && !(k === "size" && x === "normal") && !(k === "font" && x === "sans")) (out as Record<string, unknown>)[k] = x;
   };
   pick("width", WIDTHS);
   pick("font", FONTS);
@@ -403,7 +404,7 @@ function checkContent(v: unknown): string {
 }
 const SUMMARY_COLUMNS = "id, kind, parent_id, title, icon, look, position, archived, created, updated, pinned, opened, text";
 
-const row = (r: any): NoteSummary => ({
+const row = (r: Row): NoteSummary => ({
   id: r.id,
   kind: kindOf(r.kind),
   parentId: r.parent_id ?? null,
@@ -717,7 +718,7 @@ export class Notes {
       if (patch.doc !== undefined && cur.kind === "file") throw new EtudeError("a file has text content, not a doc");
       if (patch.doc !== undefined && cur.kind === "web") throw new EtudeError("a web file is its HTML (content), not a doc");
       const sets: string[] = [];
-      const vals: any[] = [];
+      const vals: SqlValue[] = [];
       if (patch.kind !== undefined) {
         const kind = checkKind(patch.kind);
         checkKindChange(cur.kind, kind, !!cur.empty && patch.doc === undefined);
@@ -854,7 +855,7 @@ export class Notes {
     const like = (w: string) => `%${w.replace(/[\\%_]/g, "\\$&")}%`;
     const cond = words.map(() => "(lower(title) LIKE ? ESCAPE '\\' OR lower(text) LIKE ? ESCAPE '\\')").join(" AND ");
     const rows = this.db.all(`SELECT ${SUMMARY_COLUMNS} FROM notes WHERE archived = 0 AND kind != 'folder' AND ${cond}`, ...words.flatMap((w) => [like(w), like(w)]));
-    const score = (r: any) => words.filter((w) => r.title.toLowerCase().includes(w)).length;
+    const score = (r: Row) => words.filter((w) => r.title.toLowerCase().includes(w)).length;
     return this.annotate(
       rows
         .sort((a, b) => score(b) - score(a) || b.updated.localeCompare(a.updated))
@@ -1136,7 +1137,7 @@ export class Notes {
    * Projects a validated note from Sync. Search text, links, revision bumps and last-opened time stay local.
    * A body that fails the checks leaves the note as it was and returns false.
    */
-  writeFromSync(id: string, r: Record<string, any>, onInvalid?: (reason: string) => void): boolean {
+  writeFromSync(id: string, r: Row, onInvalid?: (reason: string) => void): boolean {
     let cols: Record<string, string | number | null>, links: DocNode;
     try {
       const prior = this.db.get<{ kind: NoteKind; created: string }>("SELECT kind, created FROM notes WHERE id=?", id);

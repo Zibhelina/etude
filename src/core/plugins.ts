@@ -13,10 +13,11 @@ import { dirname, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EtudeError } from "./errors.ts";
 import type { Etude } from "./engine.ts";
-import type { Db } from "./db.ts";
+import type { Db, Row } from "./db.ts";
 import { canonicalJson } from "./util.ts";
 import { checkPluginCss, sanitizePluginCss } from "./plugin-css.ts";
 import { sanitizePluginLayout, type PluginLayoutConfig } from "./plugin-layout.ts";
+import { isRecord } from "../shared/guards.ts";
 
 export const PLUGIN_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 export const MAX_PLUGIN_FILES = 64;
@@ -180,8 +181,8 @@ function cleanRelPath(p: string): string | null {
 export function checkPlugin(pkg: unknown): string[] {
   const errors: string[] = [];
   if (!pkg || typeof pkg !== "object" || Array.isArray(pkg)) return ["plugin package must be an object { manifest, files }"];
-  const { manifest: m, files } = pkg as { manifest?: any; files?: any };
-  if (!m || typeof m !== "object" || Array.isArray(m)) return ["manifest must be an object"];
+  const { manifest: m, files } = pkg as { manifest?: unknown; files?: unknown };
+  if (!isRecord(m)) return ["manifest must be an object"];
   if (m.etude !== "plugin/1") errors.push('manifest.etude must be "plugin/1"');
   if (typeof m.id !== "string" || !PLUGIN_ID.test(m.id)) errors.push("manifest.id must be a lowercase slug (2-64 chars: a-z, 0-9, -)");
   if (typeof m.name !== "string" || !m.name.trim() || m.name.length > 80) errors.push("manifest.name is required (1-80 chars)");
@@ -279,7 +280,7 @@ export function checkPlugin(pkg: unknown): string[] {
     }
   }
 
-  if (!files || typeof files !== "object" || Array.isArray(files)) {
+  if (!isRecord(files)) {
     errors.push("files must be an object mapping relative paths to text");
     return errors;
   }
@@ -490,7 +491,7 @@ export class PluginStore {
     }
   }
 
-  private toView(row: any): InstalledPlugin {
+  private toView(row: Row): InstalledPlugin {
     const manifest = JSON.parse(row.manifest) as PluginManifest;
     const files = JSON.parse(row.files) as Record<string, string>;
     const granted = JSON.parse(row.granted) as string[];
@@ -692,7 +693,7 @@ export class PluginStore {
     const rows = opts.kind
       ? this.db.all("SELECT * FROM plugin_events WHERE plugin_id = ? AND kind = ? AND id > ? ORDER BY id ASC LIMIT ?", id, opts.kind, after, limit)
       : this.db.all("SELECT * FROM plugin_events WHERE plugin_id = ? AND id > ? ORDER BY id ASC LIMIT ?", id, after, limit);
-    return rows.map((r: any) => ({ id: r.id, pluginId: r.plugin_id, ts: r.ts, kind: r.kind, payload: JSON.parse(r.payload) }));
+    return rows.map((r) => ({ id: r.id, pluginId: r.plugin_id, ts: r.ts, kind: r.kind, payload: JSON.parse(r.payload) }));
   }
 }
 

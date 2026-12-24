@@ -2,7 +2,7 @@
 // guard Notes runs before the user's own writes, and a note's synced state. No network here, so every Etude (the CLI,
 // an agent, the browser worker) gets the guard even when the share client never starts.
 import { createHash } from "node:crypto";
-import type { Db } from "../db.ts";
+import type { Db, Row as DbRow } from "../db.ts";
 import { EtudeError } from "../errors.ts";
 import type { DocNode, NoteKind, NoteLook, NoteShare, Notes } from "../notes.ts";
 import { canonicalJson } from "../util.ts";
@@ -147,7 +147,8 @@ const parse = (s: unknown, fallback: unknown) => {
 };
 
 /** A notes row as its state. The root has no parent and position 0 (both are each member's own). */
-export function stateOf(r: any, rootId: string): NoteState {
+export function stateOf(row: DbRow | undefined, rootId: string): NoteState {
+  const r = row!;
   const kind = (r.kind ?? "page") as NoteKind;
   const root = r.id === rootId;
   return {

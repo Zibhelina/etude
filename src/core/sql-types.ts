@@ -19,7 +19,7 @@ export interface SqlStatement {
 export interface SqlConnection {
   exec(sql: string): void;
   prepare(sql: string): SqlStatement;
-  function(name: string, options: { deterministic?: boolean }, fn: (...args: any[]) => SqlValue): void;
+  function(name: string, options: { deterministic?: boolean }, fn: (...args: SqlValue[]) => SqlValue): void;
   close(): void;
   /** WebAssembly only: the database as an SQLite file image (it has no file of its own). */
   serialize?(): Uint8Array;

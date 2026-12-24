@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { defaultDriver, type SqlConnection } from "../sql.ts";
 import { openImageSync } from "../sql-wasm.ts";
 import { protoFloats, protoMsg, protoNum, protoStr, readProto } from "./package.ts";
+import type { SqlValue } from "../sql-types.ts";
 
 export interface AnkiField {
   name: string;
@@ -172,12 +173,14 @@ export function readCollection(collection: Buffer): AnkiCollection {
 
 // ------------------------------------------------------------------ current schema
 
+type SqlRow = Record<string, SqlValue>;
+
 function readCurrent(db: Reader): AnkiCollection {
   const notetypes: AnkiNotetype[] = [];
-  for (const row of db.prepare("SELECT id, name, config FROM notetypes ORDER BY id").all() as any[]) {
+  for (const row of db.prepare("SELECT id, name, config FROM notetypes ORDER BY id").all() as SqlRow[]) {
     const cfg = readProto(bytes(row.config));
-    const fields = (db.prepare("SELECT ord, name FROM fields WHERE ntid = ? ORDER BY ord").all(row.id) as any[]).map((f) => ({ ord: num(f.ord), name: String(f.name) }));
-    const templates = (db.prepare("SELECT ord, name, config FROM templates WHERE ntid = ? ORDER BY ord").all(row.id) as any[]).map((t) => {
+    const fields = (db.prepare("SELECT ord, name FROM fields WHERE ntid = ? ORDER BY ord").all(row.id) as SqlRow[]).map((f) => ({ ord: num(f.ord), name: String(f.name) }));
+    const templates = (db.prepare("SELECT ord, name, config FROM templates WHERE ntid = ? ORDER BY ord").all(row.id) as SqlRow[]).map((t) => {
       const c = readProto(bytes(t.config));
       return { ord: num(t.ord), name: String(t.name), qfmt: protoStr(c, 1), afmt: protoStr(c, 2) };
     });
@@ -192,7 +195,7 @@ function readCurrent(db: Reader): AnkiCollection {
   }
 
   const decks: AnkiDeck[] = [];
-  for (const row of db.prepare("SELECT id, name, kind FROM decks ORDER BY id").all() as any[]) {
+  for (const row of db.prepare("SELECT id, name, kind FROM decks ORDER BY id").all() as SqlRow[]) {
     const kind = readProto(bytes(row.kind));
     // Deck.KindContainer: normal = 1, filtered = 2 (config_id = 1, description = 4 in normal).
     // Some exports store the Deck message itself, where normal = 6 and filtered = 7.
@@ -208,7 +211,7 @@ function readCurrent(db: Reader): AnkiCollection {
   }
 
   const configs: AnkiDeckConfig[] = [];
-  for (const row of db.prepare("SELECT id, name, config FROM deck_config ORDER BY id").all() as any[]) {
+  for (const row of db.prepare("SELECT id, name, config FROM deck_config ORDER BY id").all() as SqlRow[]) {
     const c = readProto(bytes(row.config));
     const weights = [3, 5, 6].map((f) => protoFloats(c, f)).find((w) => w.length >= 17) ?? [];
     configs.push({
@@ -226,27 +229,46 @@ function readCurrent(db: Reader): AnkiCollection {
     });
   }
 
-  const created = num((db.prepare("SELECT crt FROM col LIMIT 1").get() as any)?.crt, Math.floor(Date.now() / 1000));
+  const created = num((db.prepare("SELECT crt FROM col LIMIT 1").get() as SqlRow | undefined)?.crt, Math.floor(Date.now() / 1000));
   return { created, notetypes, decks, configs, ...readNotesCardsReviews(db) };
 }
 
 // ------------------------------------------------------------------- legacy schema
 
+/** What the old `col` row keeps as JSON; nothing in it is certain. */
+interface LegacyModel {
+  id?: unknown;
+  name?: unknown;
+  type?: unknown;
+  css?: unknown;
+  flds?: { name?: unknown; ord?: unknown }[];
+  tmpls?: { name?: unknown; ord?: unknown; qfmt?: unknown; afmt?: unknown }[];
+}
+interface LegacyDeck { id?: unknown; name?: unknown; dyn?: unknown; conf?: unknown; desc?: unknown }
+interface LegacyConfig {
+  id?: unknown;
+  name?: unknown;
+  new?: { delays?: unknown[]; perDay?: unknown; bury?: unknown };
+  lapse?: { delays?: unknown[] };
+  rev?: { perDay?: unknown; maxIvl?: unknown; bury?: unknown };
+  desiredRetention?: unknown;
+}
+
 function readLegacy(db: Reader): AnkiCollection {
-  const col = db.prepare("SELECT crt, models, decks, dconf FROM col LIMIT 1").get() as any;
+  const col = db.prepare("SELECT crt, models, decks, dconf FROM col LIMIT 1").get() as { crt: unknown; models: string; decks: string; dconf: string } | undefined;
   if (!col) throw new Error("the collection has no col row");
-  const models = JSON.parse(col.models || "{}") as Record<string, any>;
-  const decksJson = JSON.parse(col.decks || "{}") as Record<string, any>;
-  const dconf = JSON.parse(col.dconf || "{}") as Record<string, any>;
+  const models = JSON.parse(col.models || "{}") as Record<string, LegacyModel>;
+  const decksJson = JSON.parse(col.decks || "{}") as Record<string, LegacyDeck>;
+  const dconf = JSON.parse(col.dconf || "{}") as Record<string, LegacyConfig>;
 
   const notetypes: AnkiNotetype[] = Object.values(models).map((m) => ({
     id: num(m.id),
     name: String(m.name ?? ""),
     cloze: num(m.type) === 1,
     css: String(m.css ?? ""),
-    fields: (m.flds ?? []).map((f: any, i: number) => ({ name: String(f.name), ord: num(f.ord, i) })).sort((a: AnkiField, b: AnkiField) => a.ord - b.ord),
+    fields: (m.flds ?? []).map((f, i) => ({ name: String(f.name), ord: num(f.ord, i) })).sort((a: AnkiField, b: AnkiField) => a.ord - b.ord),
     templates: (m.tmpls ?? [])
-      .map((t: any, i: number) => ({ name: String(t.name ?? `Card ${i + 1}`), ord: num(t.ord, i), qfmt: String(t.qfmt ?? ""), afmt: String(t.afmt ?? "") }))
+      .map((t, i) => ({ name: String(t.name ?? `Card ${i + 1}`), ord: num(t.ord, i), qfmt: String(t.qfmt ?? ""), afmt: String(t.afmt ?? "") }))
       .sort((a: AnkiTemplate, b: AnkiTemplate) => a.ord - b.ord),
   }));
 
@@ -276,7 +298,7 @@ function readLegacy(db: Reader): AnkiCollection {
 }
 
 function readNotesCardsReviews(db: Reader) {
-  const notes: AnkiNote[] = (db.prepare("SELECT id, guid, mid, tags, flds FROM notes ORDER BY id").all() as any[]).map((n) => ({
+  const notes: AnkiNote[] = (db.prepare("SELECT id, guid, mid, tags, flds FROM notes ORDER BY id").all() as SqlRow[]).map((n) => ({
     id: num(n.id),
     guid: String(n.guid ?? ""),
     notetypeId: num(n.mid),
@@ -284,7 +306,7 @@ function readNotesCardsReviews(db: Reader) {
     tags: String(n.tags ?? "").split(/\s+/).filter(Boolean),
   }));
 
-  const cards: AnkiCard[] = (db.prepare("SELECT id, nid, did, ord, type, queue, due, ivl, reps, lapses, left, odue, odid, data FROM cards ORDER BY id").all() as any[]).map((c) => ({
+  const cards: AnkiCard[] = (db.prepare("SELECT id, nid, did, ord, type, queue, due, ivl, reps, lapses, left, odue, odid, data FROM cards ORDER BY id").all() as SqlRow[]).map((c) => ({
     id: num(c.id),
     noteId: num(c.nid),
     deckId: num(c.did),
@@ -301,7 +323,7 @@ function readNotesCardsReviews(db: Reader) {
     data: String(c.data ?? ""),
   }));
 
-  const reviews: AnkiReview[] = (db.prepare("SELECT id, cid, ease, ivl, type, time FROM revlog ORDER BY id").all() as any[]).map((r) => ({
+  const reviews: AnkiReview[] = (db.prepare("SELECT id, cid, ease, ivl, type, time FROM revlog ORDER BY id").all() as SqlRow[]).map((r) => ({
     id: num(r.id),
     cardId: num(r.cid),
     ease: num(r.ease),

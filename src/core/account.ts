@@ -5,7 +5,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EtudeError, type Etude } from "./engine.ts";
-import { DEFAULT_MARKET, installedEntries, installedItemIds, installedItems, installFile, installGone, patchInstall, removeInstalledDeck, type InstalledEntry } from "./market.ts";
+import { DEFAULT_MARKET, installedEntries, installedItemIds, installedItems, installFile, installGone, patchInstall, removeInstalledDeck, type InstalledEntry, type MarketFile } from "./market.ts";
 import { telemetryFor } from "./telemetry.ts";
 import { trafficHeaders } from "./traffic.ts";
 import { retryTransient } from "./net-retry.ts";
@@ -15,8 +15,8 @@ export const DEFAULT_CLOUD = "https://sync.etude.study";
 export class AccountError extends EtudeError {
   code: string;
   /** The server's error object, for fields like `ticket` and `attemptsLeft`. */
-  data: Record<string, any>;
-  constructor(message: string, status = 400, code = "error", data: Record<string, any> = {}) {
+  data: Record<string, unknown>;
+  constructor(message: string, status = 400, code = "error", data: Record<string, unknown> = {}) {
     super(message, status);
     this.code = code;
     this.data = data;
@@ -109,7 +109,14 @@ export function accountFor(e: Etude): AccountClient {
   return a;
 }
 
-type Json = any;
+interface CloudAccount { id: string; email: string; device?: { id?: string }; [key: string]: unknown }
+/** A purchased deck as the server lists it. */
+interface LibraryEntry { listing: string; slug: string; name: string; version: string | null; needsDeliveryConfirmation?: boolean; [key: string]: unknown }
+interface PaidEntry { id: string; listing: string; version: string; [key: string]: unknown }
+interface MarketComment { id: string; body: string; mine?: boolean; [key: string]: unknown }
+type Pack = { items: { id: string; type: string; fields: unknown }[]; types?: { id: unknown }[]; [key: string]: unknown };
+type SignInReply = { reauth?: boolean; token?: string; account: CloudAccount };
+type LibraryReply = { library?: LibraryEntry[]; revoked?: LibraryEntry[] };
 
 export class AccountClient {
   readonly e: Etude;
@@ -205,7 +212,7 @@ export class AccountClient {
   async accountId(): Promise<string> {
     const s = this.load();
     if (s.accountId) return s.accountId;
-    const me = await this.json("GET", "/v1/me");
+    const me = await this.json<Partial<CloudAccount> | null>("GET", "/v1/me");
     if (typeof me?.id !== "string") throw new AccountError("the Etude server didn't say which account this is", 502, "external");
     this.save({ ...this.load(), accountId: me.id, deviceId: me.device?.id });
     return me.id;
@@ -214,7 +221,7 @@ export class AccountClient {
   async deviceId(): Promise<string> {
     const s = this.load();
     if (s.deviceId) return s.deviceId;
-    const me = await this.json("GET", "/v1/me");
+    const me = await this.json<Partial<CloudAccount> | null>("GET", "/v1/me");
     if (typeof me?.device?.id !== "string") throw new AccountError("the Etude server didn't say which device this is", 502, "external");
     this.save({ ...this.load(), accountId: me.id, deviceId: me.device.id });
     return me.device.id;
@@ -262,7 +269,7 @@ export class AccountClient {
       throw new AccountError(`couldn't reach ${this.server()}: ${(err as Error).message}`, 502, "offline");
     }
     if (!res.ok) {
-      const data: Json = await res.json().catch(() => null);
+      const data = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string; [key: string]: unknown } } | null;
       const code = data?.error?.code ?? "error";
       // A creator from before direct charges asks for a Stripe link: the server's message names its API route.
       // Selling needs two-step sign-in: the server's message points to its own web page; the app has the setting itself.
@@ -276,10 +283,11 @@ export class AccountClient {
     }
     return res;
   }
-  async json(method: string, path: string, body?: unknown, auth: boolean | "optional" = true): Promise<Json> {
+  /** `T` names the answer where Etude reads it. Without one it passes through untyped: its shape is the server's. */
+  async json<T = any>(method: string, path: string, body?: unknown, auth: boolean | "optional" = true): Promise<T> {
     const res = await this.request(method, path, { body, auth });
     const text = await res.text();
-    return text ? JSON.parse(text) : null;
+    return (text ? JSON.parse(text) : null) as T;
   }
 
   private forget() {
@@ -310,8 +318,8 @@ export class AccountClient {
     const server = this.server();
     const saved = this.load();
     const settle = <T>(p: Promise<T>) => p.then((value) => ({ value }), (error: unknown) => ({ error }));
-    const [offered, mine] = await Promise.all([settle(this.json("GET", "/v1/server", undefined, false)), saved.token ? settle(this.json("GET", "/v1/me")) : null]);
-    const offering: Json = "value" in offered ? offered.value : null;
+    const [offered, mine] = await Promise.all([settle(this.json<(ServerInfo & { ai?: { enabled?: boolean } }) | null>("GET", "/v1/server", undefined, false)), saved.token ? settle(this.json("GET", "/v1/me")) : null]);
+    const offering = "value" in offered ? offered.value : null;
     const offline = "error" in offered ? (offered.error as Error).message : null;
     const base = { server, offering, offline, signedIn: !!saved.token, email: saved.email ?? null };
     if (!saved.token || offline || !mine) return { ...base, me: null, billing: null, vault: null, ai: null };
@@ -319,7 +327,7 @@ export class AccountClient {
       if (mine.error instanceof AccountError && mine.error.status === 401) return { ...base, signedIn: false, me: null, billing: null, vault: null, ai: null };
       throw mine.error;
     }
-    const me: Json = mine.value;
+    const me = mine.value;
     if (me.email && me.email !== saved.email) this.save({ ...this.load(), email: me.email, accountId: me.id });
     const [billing, vault, ai] = await Promise.all([
       this.json("GET", "/v1/billing/sync").catch(() => null),
@@ -350,9 +358,9 @@ export class AccountClient {
     if (code && !address) throw new AccountError("ask for a code first: the code goes with the email address it was sent to", 400, "invalid_email");
     const signedIn = !!this.token();
     const body = code ? { email: address, code } : { token: raw };
-    let r: Json;
+    let r: SignInReply;
     try {
-      r = await this.json("POST", "/v1/auth/email/verify", { ...body, deviceName: deviceName || defaultDeviceName() }, signedIn);
+      r = await this.json<SignInReply>("POST", "/v1/auth/email/verify", { ...body, deviceName: deviceName || defaultDeviceName() }, signedIn);
     } catch (e) {
       const second = secondStepFrom(e);
       if (!second) throw e;
@@ -369,7 +377,7 @@ export class AccountClient {
   async secondStep(input: { code?: string; recoveryCode?: string }) {
     const pending = this.load().pendingSecond;
     if (!pending || pending.expires < Date.now()) throw new AccountError("sign in by email again: the sign-in waiting for its second step expired", 401, "ticket_expired");
-    const r = await this.json("POST", "/v1/auth/second-factor", secondStepBody(pending.ticket, input), !!this.token()).catch((e) => {
+    const r = await this.json<SignInReply>("POST", "/v1/auth/second-factor", secondStepBody(pending.ticket, input), !!this.token()).catch((e) => {
       // A ticket that's used up or expired is no use any more.
       if (e instanceof AccountError && (e.code === "ticket_expired" || e.code === "too_many_attempts")) {
         const { pendingSecond: _, ...rest } = this.load();
@@ -380,7 +388,7 @@ export class AccountClient {
     return this.signedIn(r);
   }
 
-  private signedIn(r: Json) {
+  private signedIn(r: SignInReply) {
     const { pendingEmail: _, pendingSecond: __, ...rest } = this.load();
     if (r.reauth) {
       this.save(rest);
@@ -393,7 +401,7 @@ export class AccountClient {
   // ── two-step sign-in (an authenticator app and recovery codes on top of the email code) ──
   twoFactor = () => this.json("GET", "/v1/me/two-factor");
   /** A new authenticator secret, its otpauth:// link and a QR code (SVG). The one in use keeps working until this is confirmed. */
-  authenticatorStart = () => this.json("POST", "/v1/me/authenticator", {});
+  authenticatorStart = () => this.json<{ secret: string; uri: string; qrSvg: string; expiresIn: number }>("POST", "/v1/me/authenticator", {});
   authenticatorConfirm = (code: string) => this.json("POST", "/v1/me/authenticator/confirm", { code: (code ?? "").replace(/\s+/g, "") });
   removeAuthenticator = () => this.json("DELETE", "/v1/me/authenticator");
   /** On returns 10 recovery codes, shown once; off removes the authenticator and the codes. */
@@ -414,7 +422,7 @@ export class AccountClient {
   passkeyLoginOptions = () => this.json("POST", "/v1/auth/passkey/login/options", {}, false);
   async passkeyLoginVerify(body: { challengeId: string; response: unknown }) {
     const signedIn = !!this.token();
-    const r = await this.json("POST", "/v1/auth/passkey/login/verify", { ...body, deviceName: defaultDeviceName() }, signedIn);
+    const r = await this.json<SignInReply>("POST", "/v1/auth/passkey/login/verify", { ...body, deviceName: defaultDeviceName() }, signedIn);
     if (!r.reauth && r.token) this.save({ ...this.load(), token: r.token, email: r.account.email, accountId: r.account.id, deviceId: r.account.device?.id });
     return { reauth: !!r.reauth, email: r.account.email };
   }
@@ -426,16 +434,16 @@ export class AccountClient {
   devices = () => this.json("GET", "/v1/devices");
   renameDevice = (id: string, name: string) => this.json("PATCH", `/v1/devices/${encodeURIComponent(id)}`, { name });
   async revokeDevice(id: string) {
-    const me = await this.json("GET", "/v1/me");
+    const me = await this.json<Partial<CloudAccount> | null>("GET", "/v1/me");
     const r = await this.json("DELETE", `/v1/devices/${encodeURIComponent(id)}`);
-    if (me.device?.id === id) this.forget();
+    if (me!.device?.id === id) this.forget();
     return r;
   }
 
   // ── email ─────────────────────────────────────────────────────
   emailStart = (email: string) => this.json("POST", "/v1/me/email/start", { email });
   async emailVerify(code: string) {
-    const r = await this.json("POST", "/v1/me/email/verify", { token: code.trim() });
+    const r = await this.json<{ [key: string]: unknown } & { email: string }>("POST", "/v1/me/email/verify", { token: code.trim() });
     this.save({ ...this.load(), email: r.email });
     return r;
   }
@@ -484,26 +492,26 @@ export class AccountClient {
 
   // ── paid Market ───────────────────────────────────────────────
   async paidIndex() {
-    const idx = await this.json("GET", "/v1/market/paid-index.json", undefined, false);
+    const idx = await this.json<{ [key: string]: unknown } & { entries: PaidEntry[] }>("GET", "/v1/market/paid-index.json", undefined, false);
     const installed = installedEntries(this.e);
     let owned = new Set<string>();
     let needs = new Set<string>();
     if (this.token()) {
-      const lib = (await this.library().catch(() => ({ library: [] }))).library as Json[];
+      const lib = (await this.library().catch(() => ({ library: [] }))).library as LibraryEntry[];
       owned = new Set(lib.map((l) => l.listing));
       needs = new Set(lib.filter((l) => l.needsDeliveryConfirmation).map((l) => l.listing));
     }
-    return { ...idx, entries: (idx.entries as Json[]).map((x) => ({ ...x, owned: owned.has(x.listing), needsDeliveryConfirmation: needs.has(x.listing), installed: libraryState(this.e, installed[paidId(x.id)], x.version) })) };
+    return { ...idx, entries: idx.entries.map((x) => ({ ...x, owned: owned.has(x.listing), needsDeliveryConfirmation: needs.has(x.listing), installed: libraryState(this.e, installed[paidId(x.id)], x.version) })) };
   }
   checkout = (listing: string) => this.json("POST", "/v1/market/checkout", { listing });
 
   async library() {
-    const r = await this.json("GET", "/v1/library");
+    const r = await this.json<LibraryReply>("GET", "/v1/library");
     const changes = this.reconcile(r);
     const installed = installedEntries(this.e);
     return {
-      library: (r.library as Json[]).map((l) => ({ ...l, installed: libraryState(this.e, installed[paidId(l.slug)], l.version), installedVersion: installed[paidId(l.slug)]?.version ?? null })),
-      revoked: (r.revoked ?? []) as Json[],
+      library: r.library!.map((l) => ({ ...l, installed: libraryState(this.e, installed[paidId(l.slug)], l.version), installedVersion: installed[paidId(l.slug)]?.version ?? null })),
+      revoked: r.revoked ?? [],
       changes,
     };
   }
@@ -514,7 +522,7 @@ export class AccountClient {
    * (cards suspended) and that were bought again get those cards back. Only the server's own word counts: being
    * offline, signed out or on another account changes nothing here.
    */
-  reconcile(lib: { library?: Json[]; revoked?: Json[] }) {
+  reconcile(lib: LibraryReply) {
     const installed = installedEntries(this.e);
     const out = { removed: [] as string[], unlocked: [] as string[] };
     const cardsOf = (items: string[], suspended: 0 | 1) => {
@@ -549,7 +557,7 @@ export class AccountClient {
     if (!this.token()) return null;
     if (!o.force && Date.now() - this.reconciledAt < 30 * 60_000) return null;
     this.reconciledAt = Date.now();
-    return this.reconcile(await this.json("GET", "/v1/library"));
+    return this.reconcile(await this.json<LibraryReply>("GET", "/v1/library"));
   }
 
   /**
@@ -558,19 +566,19 @@ export class AccountClient {
    * acknowledged losing the right to cancel where the law allows that); the server records it before handing it out.
    */
   async install(listing: string, opts: { dryRun?: boolean; immediateAccess?: boolean } = {}) {
-    const lib = (await this.library()).library.find((l: Json) => l.listing === listing || l.slug === listing);
+    const lib = (await this.library()).library.find((l) => l.listing === listing || l.slug === listing);
     if (!lib) throw new AccountError("that deck isn't in your library", 404, "not_owned");
     if (lib.needsDeliveryConfirmation) {
       if (!opts.immediateAccess || opts.dryRun) throw new AccountError("confirm that you want the deck delivered now: once it's delivered, you can no longer cancel the purchase where the law allows that (--immediate-access)", 409, "delivery_confirmation_required");
       await this.json("POST", `/v1/listings/${encodeURIComponent(lib.listing)}/delivery`, { immediateAccess: true });
     }
     const res = await this.request("GET", `/v1/listings/${encodeURIComponent(lib.listing)}/pack`);
-    const pack = await res.json();
+    const pack = (await res.json()) as Pack;
     const version = res.headers.get("x-etude-version") ?? lib.version ?? "1";
-    const out = installFile(this.e, { etudeMarket: 1, kind: "deck", id: paidId(lib.slug), name: lib.name, author: "Etude Market", description: "", tags: [], version, updated: version, content: pack } as any, opts);
+    const out = installFile(this.e, { etudeMarket: 1, kind: "deck", id: paidId(lib.slug), name: lib.name, author: "Etude Market", description: "", tags: [], version, updated: version, content: pack } as unknown as MarketFile<"deck">, opts);
     // Which items and card types are paid: exports leave them out and a refund locks exactly these. Items Sync had
     // deleted came in under fresh ids, and those are the ones listed.
-    if (!opts.dryRun) patchInstall(this.e, paidId(lib.slug), { listing: lib.listing, items: installedItemIds(pack.items ?? [], out.remap), types: (pack.types ?? []).map((t: Json) => String(t.id)) });
+    if (!opts.dryRun) patchInstall(this.e, paidId(lib.slug), { listing: lib.listing, items: installedItemIds(pack.items ?? [], out.remap), types: (pack.types ?? []).map((t) => String(t.id)) });
     // The server is up (it just sent the pack), so waiting for the ping costs nothing; it never fails the install.
     if (!opts.dryRun && out.result !== "unchanged" && /^lst_/.test(lib.listing)) await this.marketDownload(`paid/${lib.listing}`);
     return out;
@@ -578,14 +586,14 @@ export class AccountClient {
 
   // ── Market likes, downloads and comments (free and paid entries) ──
   /** Counts for every entry anyone voted on, commented on or downloaded: `{ entries: { [key]: MarketCounts } }`. */
-  marketStats = () => this.json("GET", "/v1/market/stats", undefined, false);
+  marketStats = () => this.json<{ entries: Record<string, { downloads?: number; likes?: number }> }>("GET", "/v1/market/stats", undefined, false);
   /** One entry's counts, plus `myVote` when signed in. */
   entryStats = async (key: string) => this.json("GET", `/v1/market/entry-stats?key=${encodeURIComponent(marketKey(key))}`, undefined, "optional");
   vote = async (key: string, value: 1 | -1 | 0) => this.json("PUT", "/v1/market/votes", { key: marketKey(key), value });
   /** Newest first, 20 a page; pass the previous page's `next` as `before`. Signed in, authors you blocked are left out. */
-  comments = async (key: string, before?: string) => this.json("GET", `/v1/market/comments?key=${encodeURIComponent(marketKey(key))}${before ? `&before=${encodeURIComponent(before)}` : ""}`, undefined, "optional");
-  postComment = async (key: string, body: string) => this.json("POST", "/v1/market/comments", { key: marketKey(key), body });
-  editComment = (id: string, body: string) => this.json("PATCH", `/v1/market/comments/${encodeURIComponent(id)}`, { body });
+  comments = async (key: string, before?: string) => this.json<{ comments: MarketComment[]; next?: string | null }>("GET", `/v1/market/comments?key=${encodeURIComponent(marketKey(key))}${before ? `&before=${encodeURIComponent(before)}` : ""}`, undefined, "optional");
+  postComment = async (key: string, body: string) => this.json<{ comment: MarketComment }>("POST", "/v1/market/comments", { key: marketKey(key), body });
+  editComment = (id: string, body: string) => this.json<{ comment: MarketComment }>("PATCH", `/v1/market/comments/${encodeURIComponent(id)}`, { body });
   deleteComment = (id: string) => this.json("DELETE", `/v1/market/comments/${encodeURIComponent(id)}`);
   reportComment = (id: string, reason?: string) => this.json("POST", `/v1/market/comments/${encodeURIComponent(id)}/report`, reason ? { reason } : {});
   blocks = () => this.json("GET", "/v1/market/blocks");
@@ -625,7 +633,7 @@ export class AccountClient {
   async createListing(input: { deck: string; name?: string; description?: string; price: number; tags?: string[]; cover?: { type: string; data: string } }) {
     const pack = this.packOf(input.deck, input.name);
     if (!Number.isInteger(input.price)) throw new AccountError("the price is a whole number of US cents", 400, "invalid");
-    const preview = pack.items.slice(0, 5).map((i: Json) => ({ type: i.type, fields: i.fields }));
+    const preview = pack.items.slice(0, 5).map((i) => ({ type: i.type, fields: i.fields }));
     const listing = await this.json("POST", "/v1/listings", { name: input.name?.trim() || input.deck, description: input.description ?? "", tags: input.tags ?? [], price: input.price, preview });
     if (input.cover) await this.request("PUT", `/v1/listings/${listing.id}/cover`, { raw: Buffer.from(input.cover.data, "base64"), type: input.cover.type });
     await this.json("POST", `/v1/listings/${listing.id}/versions`, { version: "1.0.0", pack, changelog: "First version" });
@@ -634,8 +642,8 @@ export class AccountClient {
 
   /** Uploads the deck again as the next version (minor bump); it waits for review before buyers get it. */
   async newVersion(id: string, input: { deck: string; changelog?: string }) {
-    const l = await this.json("GET", `/v1/listings/${encodeURIComponent(id)}`);
-    const last = (l.versions as Json[]).map((v) => v.version).sort(semverCmp).at(-1) ?? "0.0.0";
+    const l = await this.json<{ [key: string]: unknown } & { name: string; versions: { version: string }[] }>("GET", `/v1/listings/${encodeURIComponent(id)}`);
+    const last = l.versions.map((v) => v.version).sort(semverCmp).at(-1) ?? "0.0.0";
     const [maj, min] = last.split(".").map(Number);
     const version = `${maj}.${min + 1}.0`;
     await this.json("POST", `/v1/listings/${encodeURIComponent(id)}/versions`, { version, pack: this.packOf(input.deck, l.name), changelog: input.changelog ?? "" });
@@ -672,7 +680,7 @@ export class AccountClient {
 
   private packOf(deck: string, name?: string) {
     if (!deck?.trim()) throw new AccountError("choose a deck", 400, "invalid");
-    const pack: Json = this.e.exportPack({ includeMedia: false, deck: deck.trim(), name: name?.trim() || deck.trim() });
+    const pack = this.e.exportPack({ includeMedia: false, deck: deck.trim(), name: name?.trim() || deck.trim() }) as Omit<ReturnType<Etude["exportPack"]>, "exported"> & { exported?: string };
     delete pack.exported;
     if (!pack.items.length) throw new AccountError(`the deck "${deck}" has no items`, 400, "invalid");
     return pack;
@@ -713,7 +721,7 @@ function semverCmp(a: string, b: string) {
 }
 
 function defaultDeviceName() {
-  const nav = (globalThis as any).navigator;
+  const nav = (globalThis as { navigator?: { userAgent?: string } }).navigator;
   if (!process.versions?.node && nav?.userAgent) return /iPhone|iPad/.test(nav.userAgent) ? "Etude on iPhone" : /Android/.test(nav.userAgent) ? "Etude on Android" : "Etude in the browser";
   const os = process.platform === "darwin" ? "Mac" : process.platform === "win32" ? "Windows" : "Linux";
   return `Etude on ${os}`;

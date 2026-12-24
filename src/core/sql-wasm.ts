@@ -5,9 +5,38 @@
  * committed write: a file under Node (so the test suite can run the whole core on this driver),
  * OPFS in a browser (added with the browser storage layer).
  */
+import type { Database, PreparedStatement, SAHPoolUtil, Sqlite3Static } from "@sqlite.org/sqlite-wasm";
 import type { SqlConnection, SqlRunResult, SqlStatement, SqlValue } from "./sql-types.ts";
 
-type Sqlite3 = any;
+/** The package's own types, with the statement class they leave out. */
+type Sqlite3 = Omit<Sqlite3Static, "oo1"> & { oo1: Sqlite3Static["oo1"] & { Stmt: typeof PreparedStatement } };
+/** `pointer` goes away when these close; every use after that is behind a check. */
+type OpenDatabase = Database & { pointer: number };
+type OpenStatement = PreparedStatement & { pointer: number };
+/** What Etude uses of the pool of OPFS files. Older builds have no pause. */
+interface OpfsPool {
+  isPaused?(): boolean;
+  pauseVfs?(): unknown;
+  unpauseVfs?(): Promise<unknown>;
+  OpfsSAHPoolDb?: new (path: string) => Database;
+  importDb?: SAHPoolUtil["importDb"];
+}
+interface PoolOptions {
+  name: string;
+  directory: string;
+  initialCapacity: number;
+  preserveOnInitFailure: boolean;
+  forceReinitIfPreviouslyFailed: boolean;
+  verbosity: number;
+}
+interface PoolInstaller { installOpfsSAHPoolVfs(options: PoolOptions): Promise<OpfsPool> }
+/** The package types `setupModule` as a plain object; it's a function. */
+interface VtabModules { setupModule(definition: { catchExceptions: boolean; methods: object }): { pointer: number; dispose(): void } }
+/** The conflict and extended codes node:sqlite puts on its errors. */
+type SqliteError = Error & { code?: string; errcode?: number };
+
+/** The package types its loader without the Emscripten options it takes. */
+type InitSqlite = (options: { print: () => void; printErr: () => void }) => Promise<Sqlite3>;
 
 /** Compiled statements kept per connection. */
 const STATEMENT_CACHE = 200;
@@ -19,7 +48,7 @@ let loaded: Sqlite3 | null = null;
 export function loadSqliteWasm(): Promise<Sqlite3> {
   if (!sqlite3) {
     sqlite3 = import("@sqlite.org/sqlite-wasm")
-      .then(async (m: any) => (loaded = await m.default({ print: () => {}, printErr: () => {} })))
+      .then(async (m) => (loaded = await (m.default as unknown as InitSqlite)({ print: () => {}, printErr: () => {} })))
       .catch((err) => {
         sqlite3 = null;
         throw err;
@@ -38,7 +67,7 @@ export function openImageSync(bytes: Uint8Array, patch?: string): SqlConnection 
   const conn = new WasmConnection(loaded, { bytes });
   if (!patch) return conn;
   try {
-    const db = (conn as any).db;
+    const { db } = conn;
     loaded.capi.sqlite3_db_config(db.pointer, loaded.capi.SQLITE_DBCONFIG_DEFENSIVE, 0, 0);
     db.exec("PRAGMA writable_schema = ON;" + patch + "PRAGMA writable_schema = OFF;");
     // The schema change only takes effect for statements compiled after a reload of it.
@@ -64,11 +93,11 @@ export interface WasmOptions {
 }
 
 /** Same message node:sqlite gives ("UNIQUE constraint failed: t.a"), so callers and tests see one error text. */
-function sqlError(s: Sqlite3, db: any, e: unknown): Error {
+function sqlError(s: Sqlite3, db: OpenDatabase, e: unknown): Error {
   const msg = db.pointer ? s.capi.sqlite3_errmsg(db.pointer) : null;
-  const err = new Error(msg && msg !== "not an error" ? msg : e instanceof Error ? e.message : String(e));
-  (err as any).code = "ERR_SQLITE_ERROR";
-  if (db.pointer) (err as any).errcode = s.capi.sqlite3_extended_errcode(db.pointer);
+  const err: SqliteError = new Error(msg && msg !== "not an error" ? msg : e instanceof Error ? e.message : String(e));
+  err.code = "ERR_SQLITE_ERROR";
+  if (db.pointer) err.errcode = s.capi.sqlite3_extended_errcode(db.pointer);
   return err;
 }
 
@@ -86,13 +115,13 @@ class WasmStatement implements SqlStatement {
     this.sql = sql;
   }
 
-  private step<T>(params: SqlValue[], collect: (stmt: any) => T): T {
+  private step<T>(params: SqlValue[], collect: (stmt: OpenStatement) => T): T {
     const execute = () => this.execute(params, collect);
     const step = this.returnsWrite || this.inserts ? () => this.conn.atomicRows(execute) : execute;
     return this.lock ? this.conn.withWriteLock(step) : step();
   }
 
-  private execute<T>(params: SqlValue[], collect: (stmt: any) => T): T {
+  private execute<T>(params: SqlValue[], collect: (stmt: OpenStatement) => T): T {
     let writes = false;
     const out = this.conn.withStatement(this.sql, (stmt) => {
       if (params.length) stmt.bind(params.map(bindable));
@@ -128,7 +157,7 @@ class WasmStatement implements SqlStatement {
 }
 
 /** node:sqlite refuses booleans and undefined; so does this driver, with the same wording. */
-function bindable(v: SqlValue, i: number): unknown {
+function bindable(v: SqlValue, i: number): SqlValue {
   if (v === null || typeof v === "number" || typeof v === "bigint" || typeof v === "string" || v instanceof Uint8Array) return v;
   throw new TypeError(`Provided value cannot be bound to SQLite parameter ${i + 1}.`);
 }
@@ -148,7 +177,7 @@ const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
  * Uint8Array, integers as numbers. The column names are read once per query and the values straight
  * from the WebAssembly exports: the sqlite3 JS wrappers cost more than the query on big reads.
  */
-function rowReader(s: Sqlite3, stmt: any): () => Record<string, unknown> {
+function rowReader(s: Sqlite3, stmt: OpenStatement): () => Record<string, unknown> {
   const n: number = stmt.columnCount;
   const names: string[] = [];
   for (let i = 0; i < n; i++) names.push(stmt.getColumnName(i));
@@ -191,9 +220,9 @@ function rowReader(s: Sqlite3, stmt: any): () => Record<string, unknown> {
 
 // Deserializing a replacement snapshot resets SQLite's data_version. Expose the connection's
 // reload counter through the same one-row virtual table, including pragma_data_version().
-function snapshotVersionTable({ capi, vtab }: Sqlite3, db: Sqlite3, version: () => number) {
+function snapshotVersionTable({ capi, vtab }: Sqlite3, db: OpenDatabase, version: () => number) {
   const active = new Set<number>();
-  const table = vtab.setupModule({
+  const table = (vtab as unknown as VtabModules).setupModule({
     catchExceptions: true,
     methods: {
       xConnect(handle: number, _aux: number, _argc: number, _argv: number, out: number) {
@@ -224,7 +253,7 @@ function snapshotVersionTable({ capi, vtab }: Sqlite3, db: Sqlite3, version: () 
 
 class WasmConnection implements SqlConnection {
   private readonly s: Sqlite3;
-  private readonly db: any;
+  readonly db: OpenDatabase;
   get sqlite(): Sqlite3 {
     return this.s;
   }
@@ -238,9 +267,9 @@ class WasmConnection implements SqlConnection {
   private release?: () => void;
   private writing = false;
 
-  constructor(s: Sqlite3, opts: WasmOptions & { db?: any; acquire?: () => () => void }) {
+  constructor(s: Sqlite3, opts: WasmOptions & { db?: Database; acquire?: () => () => void }) {
     this.s = s;
-    this.db = opts.db ?? new s.oo1.DB(":memory:", "c");
+    this.db = (opts.db ?? new s.oo1.DB(":memory:", "c")) as OpenDatabase;
     this.persist = opts.persist;
     this.changed = opts.changed;
     this.acquire = opts.acquire;
@@ -297,8 +326,8 @@ class WasmConnection implements SqlConnection {
   }
 
   /** Compiled statements by SQL text, least recently used first, and the ones running now. */
-  private cache = new Map<string, any>();
-  private running = new Set<any>();
+  private cache = new Map<string, OpenStatement>();
+  private running = new Set<OpenStatement>();
 
   /** Finalizes the cached statements that aren't running. */
   private forget() {
@@ -307,14 +336,14 @@ class WasmConnection implements SqlConnection {
   }
 
   /** Runs fn with a compiled statement, reset and unbound again afterwards so it can be reused. */
-  withStatement<T>(sql: string, fn: (stmt: any) => T): T {
+  withStatement<T>(sql: string, fn: (stmt: OpenStatement) => T): T {
     this.refresh();
-    let stmt = this.cache.get(sql);
+    let stmt = this.cache.get(sql)!;
     // The same statement asked for again while it runs (from an SQL function) gets its own copy.
     const own = !stmt || this.running.has(stmt);
     if (own) {
       try {
-        stmt = this.db.prepare(sql);
+        stmt = this.db.prepare(sql) as OpenStatement;
       } catch (e) {
         throw sqlError(this.s, this.db, e);
       }
@@ -443,18 +472,18 @@ class WasmConnection implements SqlConnection {
     }
   }
 
-  function(name: string, options: { deterministic?: boolean }, fn: (...args: any[]) => SqlValue): void {
+  function(name: string, options: { deterministic?: boolean }, fn: (...args: SqlValue[]) => SqlValue): void {
     this.ensureOpen();
     this.db.createFunction({
       name,
       deterministic: !!options.deterministic,
       // The wrapper's own arity would be 0; SQLite must see the function's real one (-1 = any).
       arity: fn.length || -1,
-      xFunc: (_ctx: number, ...args: unknown[]) => fn(...args),
+      xFunc: (_ctx: number, ...args) => fn(...(args as SqlValue[])),
     });
   }
 
-  needsFlush(stmt: any): boolean {
+  needsFlush(stmt: OpenStatement): boolean {
     // SQLite classifies COMMIT as read-only even when it commits pending writes.
     return !!this.persist && (this.dirty || !this.s.capi.sqlite3_stmt_readonly(stmt.pointer));
   }
@@ -541,7 +570,7 @@ export async function createWasmConnection(opts: WasmOptions = {}): Promise<SqlC
 }
 
 const inBrowser = () => typeof process === "undefined" || !process.versions?.node;
-let opfsPool: Promise<any> | null = null;
+let opfsPool: Promise<OpfsPool> | null = null;
 let opfsPoolPreviouslyFailed = false;
 
 /**
@@ -566,7 +595,7 @@ export async function releaseOpfsPool(): Promise<void> {
  * The pool holds exclusive handles on its OPFS files. Right after a reload the previous page's
  * worker may still hold them for a moment, so retry briefly (~7 s budget) instead of failing.
  */
-async function installPool(s: Sqlite3, budgetMs = 7000): Promise<any> {
+async function installPool(s: PoolInstaller, budgetMs = 7000): Promise<OpfsPool> {
   let last: unknown;
   const deadline = Date.now() + budgetMs;
   for (let i = 0; ; i++) {
@@ -583,7 +612,7 @@ async function installPool(s: Sqlite3, budgetMs = 7000): Promise<any> {
         // A real failure is thrown below after the last try.
         verbosity: 0,
       });
-      if (pool?.isPaused?.()) await pool.unpauseVfs();
+      if (pool?.isPaused?.()) await pool.unpauseVfs!();
       opfsPoolPreviouslyFailed = false;
       return pool;
     } catch (e) {
@@ -599,7 +628,7 @@ async function installPool(s: Sqlite3, budgetMs = 7000): Promise<any> {
 }
 
 /** Installs (or reuses/unpauses) the OPFS SAH pool, clearing the cache on failure so the next call retries cleanly. */
-export function installOpfsPool(s: Sqlite3, budgetMs = 7000): Promise<any> {
+export function installOpfsPool(s: PoolInstaller, budgetMs = 7000): Promise<OpfsPool> {
   if (!opfsPool) {
     opfsPool = installPool(s, budgetMs).catch((err) => {
       opfsPool = null;
@@ -616,7 +645,7 @@ export function installOpfsPool(s: Sqlite3, budgetMs = 7000): Promise<any> {
 async function openOpfs(path: string): Promise<SqlConnection> {
   const s = await loadSqliteWasm();
   const pool = await installOpfsPool(s);
-  const db = new pool.OpfsSAHPoolDb(path);
+  const db = new pool.OpfsSAHPoolDb!(path);
   try {
     db.exec("PRAGMA journal_mode = DELETE; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;");
     return new WasmConnection(s, { db });
@@ -631,7 +660,7 @@ export async function importOpfsImage(path: string, bytes: Uint8Array): Promise<
   if (!inBrowser()) throw new Error("importOpfsImage only runs in a browser");
   const s = await loadSqliteWasm();
   const pool = await installOpfsPool(s);
-  await pool.importDb(path, bytes);
+  await pool.importDb!(path, bytes);
 }
 
 // SQLite's OS locks have bounded contention waits and disappear on process exit. Keep the

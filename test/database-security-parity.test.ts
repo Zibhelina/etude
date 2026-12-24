@@ -1,7 +1,7 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
@@ -58,6 +58,13 @@ function mcpSession(dbPath: string, home: string, messages: object[], flags: str
 // 1. Formula 2.0 XSS & Sanitization
 // ---------------------------------------------------------------------------
 
+/** The cell editor's source: its entry file and every part in `cell/`. */
+function readCell(): string {
+  const dir = join(import.meta.dirname, "../web/src/editor/database");
+  return ["cell.tsx", ...readdirSync(join(dir, "cell")).sort().map((name) => join("cell", name))]
+    .map((name) => readFileSync(join(dir, name), "utf8")).join("\n");
+}
+
 test("Formula 2.0 link() and style() block XSS schemes, control-char bypasses, protocol-relative URLs, and CSS/HTML injection", () => {
   const badUrls = [
     "javascript:alert(1)",
@@ -96,7 +103,7 @@ test("Formula 2.0 link() and style() block XSS schemes, control-char bypasses, p
   assert.equal(styled.value.segments[0].color, "red");
 
   // UI defense-in-depth: cell.tsx must never use dangerouslySetInnerHTML and must block unsafe URL schemes.
-  const cellSource = readFileSync(join(import.meta.dirname, "../web/src/editor/database/cell.tsx"), "utf8");
+  const cellSource = readCell();
   assert.doesNotMatch(cellSource, /dangerouslySetInnerHTML|innerHTML/);
 
   // Verify prop("Url") scheme handling in cell.tsx rejects dangerous schemes.
@@ -118,7 +125,7 @@ test("Formula 2.0 link() and cell.tsx isSafeFormulaHref reject backslash protoco
   const res = evaluateFormula('link("click", "/\\\\evil.example")');
   assert.equal(res.ok, false, `link() must reject backslash protocol-relative URL, got ${JSON.stringify(res)}`);
 
-  const cellSource = readFileSync(join(import.meta.dirname, "../web/src/editor/database/cell.tsx"), "utf8");
+  const cellSource = readCell();
   const hrefMatch = cellSource.match(/export function isSafeFormulaHref[\s\S]*?\n\}/);
   assert.ok(hrefMatch, "isSafeFormulaHref should exist in cell.tsx");
   const isSafeFormulaHref = new Function(

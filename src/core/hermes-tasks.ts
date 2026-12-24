@@ -5,8 +5,10 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 import { homedir } from "node:os";
+import type { DatabaseSync } from "node:sqlite";
 import type { AcpAgentDef } from "./acp-agents.ts";
 import type { AcpBackgroundTask } from "./acp.ts";
+import { errorCode } from "../shared/guards.ts";
 
 const require = createRequire(import.meta.url);
 const HERMES_PROFILE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -41,8 +43,8 @@ function isPidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch (e: any) {
-    return e?.code === "EPERM";
+  } catch (e) {
+    return errorCode(e) === "EPERM";
   }
 }
 
@@ -100,9 +102,9 @@ export function hermesBackgroundSessions(def: AcpAgentDef): HermesBackgroundSess
 
   // 1. Live async_delegations in state.db
   if (dbStat) {
-    let db: any = null;
+    let db: DatabaseSync | null = null;
     try {
-      const { DatabaseSync } = require("node:sqlite");
+      const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
       db = new DatabaseSync(dbPath, { readOnly: true });
       const rows = db
         .prepare(
@@ -177,9 +179,9 @@ export function hermesBackgroundTasks(def: AcpAgentDef, sessionId: string): AcpB
   // 1. Live async_delegations (and their still-open child subagent sessions) in state.db
   const dbPath = join(dir, "state.db");
   if (existsSync(dbPath)) {
-    let db: any = null;
+    let db: DatabaseSync | null = null;
     try {
-      const { DatabaseSync } = require("node:sqlite");
+      const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
       db = new DatabaseSync(dbPath, { readOnly: true });
       const rows = db
         .prepare(

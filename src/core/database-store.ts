@@ -8,7 +8,7 @@ import {
   PROPERTY_TYPES, purgeDeletedProperty, removeProperty, removeRow, removeTemplate, removeView, restoreProperty,
   uniquePropertyName, uniqueTemplateName,
   type ActionPropValue, type CellValue, type DatabaseActionStep, type DatabaseAutomation, type DatabaseDoc, type DatabaseFilter,
-  type DatabaseProperty, type DatabaseRow, type DatabaseView, type DependenciesConfig, type PageLayoutConfig,
+  type DatabaseRow, type DatabaseView, type DependenciesConfig, type PageLayoutConfig,
 } from "./database.ts";
 import { databaseToCsv, databaseToMarkdown, importCsv } from "./database-csv.ts";
 import { queryDatabase } from "./database-query.ts";

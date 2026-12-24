@@ -47,7 +47,7 @@ export interface FeedbackPayload {
   card?: FeedbackCard;
 }
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ status: number; json(): Promise<any> }>;
+type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown> }>;
 
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,180}\.[a-z]{2,24}$/i;
 const MAX_FIELDS = 12;
@@ -128,13 +128,13 @@ export async function sendFeedback(e: Etude, input: FeedbackInput, opts: { fetch
   const t = telemetryFor(e);
   const fetchImpl: FetchLike = opts.fetch ?? (t.host?.fetch as FetchLike | undefined) ?? ((url, init) => fetch(url, init));
   const base = (opts.server ?? t.host?.server ?? process.env.ETUDE_TELEMETRY_URL ?? TELEMETRY_SERVER).replace(/\/+$/, "");
-  let res: { status: number; json(): Promise<any> };
+  let res: { status: number; json(): Promise<unknown> };
   try {
     res = await fetchImpl(base + "/v1/feedback", { method: "POST", headers: { "content-type": "application/json", ...trafficHeaders(t.traffic) }, body: JSON.stringify(payload), signal: AbortSignal.timeout(20_000) });
   } catch {
     throw new EtudeError("couldn't reach Etude's server; check the connection and try again", 502);
   }
-  const body = await res.json().catch(() => ({}));
+  const body = (await res.json().catch(() => ({}))) as { id?: unknown; error?: { message?: unknown } } | null;
   if (res.status === 429) throw new EtudeError("too many reports from this network; try again in an hour", 429);
   if (res.status !== 201 || typeof body?.id !== "string") throw new EtudeError(String(body?.error?.message ?? `Etude's server answered ${res.status}`), res.status >= 400 && res.status < 500 ? 400 : 502);
   return { id: body.id, sent: payload };

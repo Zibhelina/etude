@@ -23,10 +23,17 @@ export interface Fit {
 
 export class OptimizerMissing extends Error {}
 
-let loaded: Promise<any> | null = null;
-function binding(): Promise<any> {
+/** The parts used of the optional optimizer package, which isn't installed with Etude. */
+interface FsrsBinding {
+  convertCsvToFsrsItems(csv: Buffer, dayStartHour: number, timeZone: string, offsetMinutes: (ms: number) => number): unknown[];
+  computeParameters(items: unknown[], opts: { enableShortTerm: boolean; numRelearningSteps: number }): Promise<number[]>;
+  FSRSBinding: new (weights: number[]) => { evaluate(items: unknown[]): { logLoss: number; rmseBins: number } };
+}
+
+let loaded: Promise<FsrsBinding> | null = null;
+function binding(): Promise<FsrsBinding> {
   const name = OPTIMIZER_PACKAGE;
-  return (loaded ??= import(name).catch(() => {
+  return (loaded ??= (import(name) as Promise<FsrsBinding>).catch(() => {
     loaded = null;
     throw new OptimizerMissing(`the FSRS optimizer isn't installed: run \`npm install ${OPTIMIZER_PACKAGE}\` in the Etude folder`);
   }));

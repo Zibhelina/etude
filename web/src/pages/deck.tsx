@@ -1,5 +1,5 @@
 import { useVisibleInterval } from "@/lib/use-visible-interval";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useScreenRefresh } from "@/lib/screen-refresh";
 import { Archive, ArchiveRestore, ArrowUpToLine, BarChart3, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FastForward, FolderInput, ImagePlus, Library, MoreHorizontal, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Trash2, X } from "lucide-react";
@@ -51,6 +51,16 @@ function rich(template: string, node: React.ReactNode) {
   if (i < 0) return template;
   return <>{template.slice(0, i)}{node}{template.slice(i + 1)}</>;
 }
+
+const LazyStatsPage = lazy(() => import("@/pages/stats").then((m) => ({ default: m.StatsPage })));
+
+const DESKTOP_DECK_TABS: ["overview" | "cards" | "stats" | "options" | "manage", string][] = [
+  ["overview", "decks.detail.tabOverview"],
+  ["cards", "decks.detail.tabCards"],
+  ["stats", "decks.common.stats"],
+  ["options", "decks.common.options"],
+  ["manage", "decks.detail.tabManage"],
+];
 
 const DECK_TABS: ["overview" | "cards" | "options" | "manage", string][] = [
   ["overview", "decks.detail.tabOverview"],
@@ -281,7 +291,7 @@ export function DeckPage({ name }: { name: string }) {
       {header}
       <Tabs value={tab} onValueChange={switchTab} className="mt-7">
         <TabsList className="dk-tabs">
-          {DECK_TABS.map(([id, key]) => <TabsTrigger key={id} value={id}>{t(key)}</TabsTrigger>)}
+          {DESKTOP_DECK_TABS.map(([id, key]) => <TabsTrigger key={id} value={id}>{t(key)}</TabsTrigger>)}
         </TabsList>
 
         <TabsContent value="overview" className="mt-6 flex flex-col gap-8">
@@ -292,6 +302,12 @@ export function DeckPage({ name }: { name: string }) {
 
         <TabsContent value="cards" className="mt-6">
           {cardsTab}
+        </TabsContent>
+
+        <TabsContent value="stats" className="mt-6">
+          <Suspense fallback={<DetailSkeleton compact label={t("decks.common.loading")} />}>
+            <LazyStatsPage deck={deck.name} embedded />
+          </Suspense>
         </TabsContent>
 
         <TabsContent value="options" className="mt-6">
@@ -864,7 +880,6 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
               onArchive={() => deckActions.archive(deck.name, !deck.archived)} onDelete={() => deckActions.requestDelete(deck.name)}
               extra={[
                 { icon: <Search />, label: t("decks.detail.browseCardsTitle"), onSelect: () => navigate(`/browse?q=${enc(`deck:"${deck.name}"`)}`) },
-                { icon: <BarChart3 />, label: t("decks.common.stats"), onSelect: () => navigate(`/stats?deck=${enc(deck.name)}`) },
               ]} />
           </div>
         </div>
@@ -899,17 +914,27 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
             {editing && <div className="dk-stack-rename">{nameField}</div>}
             {!!node?.cards && <div className="dk-stack-tally"><DeckTally d={node} labels /></div>}
             {!!node?.cards && !deck.archived && (
-              <div className="dk-hero-actions is-centered">
-                {primaryAction}
-                {onAdd && (
-                  <button type="button" className="dk-stack-add" onClick={onAdd} aria-label={t("decks.detail.addCards")} title={t("decks.detail.addCards")}>
-                    <Plus size={18} />
-                  </button>
+              <div className="dk-stack-cta">
+                <div className="dk-hero-actions is-centered">
+                  {primaryAction}
+                </div>
+                {(onAdd || (node.home && node.home !== "queue" && deck.resolved.mode !== "watch") || deck.resolved.mode !== "watch") && (
+                  <div className="dk-stack-secondary">
+                    {onAdd && (
+                      <button type="button" className="dk-stack-link" onClick={onAdd}>
+                        <Plus size={14} aria-hidden />{t("decks.detail.addCards")}
+                      </button>
+                    )}
+                    {node.home && node.home !== "queue" && deck.resolved.mode !== "watch" && (
+                      <button type="button" className="dk-stack-link" onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}>
+                        <Library size={14} aria-hidden />{t("decks.detail.openHome")}
+                      </button>
+                    )}
+                    {deck.resolved.mode !== "watch" && (
+                      <CustomStudy deck={deck.name} tags={tags} quiet adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />
+                    )}
+                  </div>
                 )}
-                {node.home && node.home !== "queue" && deck.resolved.mode !== "watch" && (
-                  <Button variant="outline" onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}><Library />{t("decks.detail.openHome")}</Button>
-                )}
-                {deck.resolved.mode !== "watch" && <CustomStudy deck={deck.name} tags={tags} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />}
               </div>
             )}
           </div>
@@ -940,9 +965,9 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
                 <div className="dk-hero-actions">
                   {primaryAction}
                   {node.home && node.home !== "queue" && deck.resolved.mode !== "watch" && (
-                    <Button variant="outline" onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}><Library />{t("decks.detail.openHome")}</Button>
+                    <Button variant="ghost" onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}><Library />{t("decks.detail.openHome")}</Button>
                   )}
-                  {onAdd && !compact && <Button variant="outline" onClick={onAdd}><Plus />{t("decks.detail.addCards")}</Button>}
+                  {onAdd && !compact && <Button variant="ghost" onClick={onAdd}><Plus />{t("decks.detail.addCards")}</Button>}
                   {deck.resolved.mode !== "watch" && <CustomStudy deck={deck.name} tags={tags} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />}
                 </div>
               )}
@@ -1852,7 +1877,7 @@ function Countdown({ deadline, margin }: { deadline: string; margin: number }) {
   );
 }
 
-function CustomStudy({ deck, tags, disabled, phone, adaptive }: { deck: string; tags: string[]; disabled?: boolean; phone?: boolean; adaptive?: boolean }) {
+function CustomStudy({ deck, tags, disabled, phone, quiet, adaptive }: { deck: string; tags: string[]; disabled?: boolean; phone?: boolean; quiet?: boolean; adaptive?: boolean }) {
   const { t, fmtNumber: fn } = useI18n();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -1910,8 +1935,13 @@ function CustomStudy({ deck, tags, disabled, phone, adaptive }: { deck: string; 
               {t("decks.detail.customShort")}
               <ChevronDown className="size-4 text-muted-foreground" />
             </button>
+          ) : quiet ? (
+            <button type="button" disabled={disabled} className="dk-stack-link">
+              {t("decks.detail.customStudy")}
+              <ChevronDown size={14} aria-hidden />
+            </button>
           ) : (
-            <Button variant="outline" size="lg" className="flex-1 gap-1.5 px-4 sm:flex-none" disabled={disabled}>
+            <Button variant="ghost" size="lg" className="flex-1 gap-1.5 px-4 sm:flex-none" disabled={disabled}>
               {t("decks.detail.customStudy")}
               <ChevronDown className="size-4" />
             </Button>

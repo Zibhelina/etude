@@ -74,7 +74,7 @@ function rich(text: string, tags: Record<string, (content: string) => ReactNode>
 const shortName = (deck: string) => deck.split("::").pop()!.replace(/^\d+\s+/, "") || deck.split("::").pop()!;
 const studyUrl = (deck?: string, extra = "") => (deck ? `/study?deck=${encodeURIComponent(deck)}${extra}` : `/study${extra ? `?${extra.slice(1)}` : ""}`);
 
-export function StatsPage({ deck }: { deck?: string }) {
+export function StatsPage({ deck, embedded = false }: { deck?: string; embedded?: boolean }) {
   const phone = usePhone();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("stats.open"), []);
@@ -115,8 +115,12 @@ export function StatsPage({ deck }: { deck?: string }) {
   const suspendedHistory = !active && scoped.some((d) => d.cards > d.unseen);
   const empty = !active || stats?.hasStudyHistory === false;
   if (!phone) return (
-    <div className="stats-page sd-page">
-      <DeskHeader deck={deck} decks={decks} hideScope={!!stats && !deck && !hasCards} range={error || (stats && empty) ? null : range} onRange={setRange} />
+    <div className={cn("stats-page sd-page", embedded && "is-embedded")}>
+      {embedded ? (
+        !error && stats && !empty && <DeskRangeBar range={range} onRange={setRange} />
+      ) : (
+        <DeskHeader deck={deck} decks={decks} hideScope={!!stats && !deck && !hasCards} range={error || (stats && empty) ? null : range} onRange={setRange} />
+      )}
       {composer}
       {error ? (
         <div role="alert" className="sd-error">
@@ -2131,6 +2135,16 @@ function useRangeStats(base: Stats, deck: string | undefined, range: RangeKey, o
   }, [deck, range, onError]);
   // The previous range stays on screen, under its own name, until the next one is read.
   return range === "1y" ? { range, stats: base } : read;
+}
+
+function DeskRangeBar({ range, onRange }: { range: RangeKey; onRange(r: RangeKey): void }) {
+  const { t, rangeName, rangeLabel, copy } = useCopy();
+  return (
+    <div className="sd-embedded-bar">
+      <Pills label={copy("Time range", t("stats.activity.rangeAria"))} value={range} onChange={onRange}
+        options={RANGE_KEYS.map((r) => [r, rangeLabel(r), rangeName(r)])} />
+    </div>
+  );
 }
 
 function DeskHeader({ deck, decks, hideScope, range, onRange }: { deck?: string; decks: DeckNode[]; hideScope: boolean; range: RangeKey | null; onRange(r: RangeKey): void }) {

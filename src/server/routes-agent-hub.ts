@@ -765,28 +765,21 @@ export function mergeClusterGraph(
   const metaByConv = conversations.map((conv, i) => {
     const matchedHubNode = findHubMatchForConversation(conv);
     const isRunning = Boolean(agent.runningTurn(conv.id));
-    const shouldInspectTasks =
-      i < MAX_NATIVE_CONVERSATIONS || bgConvIds.has(conv.id) || isRunning || Boolean(matchedHubNode);
+    const shouldInspectTasks = i < MAX_NATIVE_CONVERSATIONS || bgConvIds.has(conv.id) || isRunning || Boolean(matchedHubNode);
     if (shouldInspectTasks) inspectIds.push(conv.id);
     return { conv, matchedHubNode, isRunning, shouldInspectTasks };
   });
-  const batchedTasks = agent.backgroundTasksBatch ? agent.backgroundTasksBatch(inspectIds) : null;
+  const batchedTasks = agent.backgroundTasksBatch?.(inspectIds) ?? null;
 
   for (const { conv, matchedHubNode, isRunning, shouldInspectTasks } of metaByConv) {
     let tasks: BackgroundTask[] = [];
     if (shouldInspectTasks) {
-      try {
-        tasks = batchedTasks ? (batchedTasks.get(conv.id) ?? []) : agent.backgroundTasks(conv.id);
-      } catch {
-        tasks = [];
-      }
+      try { tasks = batchedTasks ? (batchedTasks.get(conv.id) ?? []) : agent.backgroundTasks(conv.id); } catch { tasks = []; }
     }
     if (!matchedHubNode && !isRunning && tasks.length === 0) continue;
 
     const convTitle = conv.title?.trim() || "Agent chat";
-    let convNodeId: string;
-    let clusterId: string;
-    let parentHarness: string;
+    let convNodeId: string, clusterId: string, parentHarness: string;
 
     if (matchedHubNode) {
       matchedHubNode.conversationId = conv.id;

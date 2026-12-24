@@ -326,17 +326,9 @@ export class Agent {
     return this.acpLoading;
   }
 
-  backgroundTasks(convId: string): BackgroundTask[] {
-    return this.tasks.backgroundTasks(convId);
-  }
-
-  backgroundTasksBatch(convIds: Iterable<string>): Map<string, BackgroundTask[]> {
-    return this.tasks.backgroundTasksBatch(convIds);
-  }
-
-  backgroundConversationIds(): string[] {
-    return this.tasks.backgroundConversationIds();
-  }
+  backgroundTasks(convId: string): BackgroundTask[] { return this.tasks.backgroundTasks(convId); }
+  backgroundTasksBatch(convIds: Iterable<string>): Map<string, BackgroundTask[]> { return this.tasks.backgroundTasksBatch(convIds); }
+  backgroundConversationIds(): string[] { return this.tasks.backgroundConversationIds(); }
 
   followTasks(convId: string, on: (tasks: BackgroundTask[]) => void): () => void {
     return this.tasks.followTasks(convId, on);

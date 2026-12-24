@@ -19,20 +19,30 @@ export function samePath(a: string, b: string, platform: string = process.platfo
   return norm(a) === norm(b);
 }
 
-export type Probe = { kind: "free" } | { kind: "etude"; db: string; version: string } | { kind: "other" };
+export type Probe =
+  | { kind: "free" }
+  | { kind: "etude"; db: string; version: string }
+  | { kind: "timeout" }
+  | { kind: "other" };
 
-/** What answers on this port: nothing, an Etude engine (and which collection it has open), or anything else. */
+/** What answers on this port: nothing, an Etude engine (and which collection it has open), a timed-out server, or anything else. */
 export const probe = (port: number, token?: string): Promise<Probe> => probeAt(`http://127.0.0.1:${port}`, token);
 
 /** The same at any address: another computer's Etude too (`remote` in desktop.json, or $ETUDE_REMOTE). */
-export async function probeAt(origin: string, token?: string): Promise<Probe> {
+export async function probeAt(origin: string, token?: string, timeoutMs?: number): Promise<Probe> {
   try {
-    const res = await fetch(`${origin}/api/settings`, { headers: token ? { authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(origin.startsWith("http://127.0.0.1:") ? 2000 : 6000) });
+    const res = await fetch(`${origin}/api/settings`, {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      signal: AbortSignal.timeout(timeoutMs ?? (origin.startsWith("http://127.0.0.1:") ? 5000 : 8000)),
+    });
     if (!res.ok) return { kind: "other" };
     const body = (await res.json().catch(() => null)) as { dbPath?: unknown; version?: unknown } | null;
     return typeof body?.dbPath === "string" ? { kind: "etude", db: body.dbPath, version: String(body.version ?? "") } : { kind: "other" };
   } catch (e) {
-    return (e as { cause?: { code?: string } }).cause?.code === "ECONNREFUSED" ? { kind: "free" } : { kind: "other" };
+    const err = e as { name?: string; cause?: { code?: string } };
+    if (err.cause?.code === "ECONNREFUSED") return { kind: "free" };
+    if (err.name === "TimeoutError" || err.name === "AbortError") return { kind: "timeout" };
+    return { kind: "other" };
   }
 }
 

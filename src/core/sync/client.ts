@@ -8,7 +8,7 @@ import { changePassword as rewrapPassword, createVault, decryptBlob, decryptEven
 import { CloudTransport } from "./cloud.ts";
 import { FolderTransport, type Transport, type WireEvent } from "./transport.ts";
 import { projectChanges, projectionPending } from "./project.ts";
-import { finishSnapshot, mergeSnapshotPart, PART_REGISTERS, snapshotParts } from "./snapshot.ts";
+import { finishSnapshot, mergeSnapshotPart, PART_REGISTERS, snapshotPartsAsync } from "./snapshot.ts";
 import { accountFor, DEFAULT_CLOUD, secondStepBody, secondStepFrom, signInCode, type PendingSecondStep } from "../account.ts";
 
 /** Most ciphertext characters sent in one push. */
@@ -528,13 +528,20 @@ export class SyncClient {
   }
   /** The snapshot being made, one at a time. */
   private snapshotting:Promise<void>|null=null;
+  /** Consecutive failed/raced snapshot attempts (drives exponential backoff so a proxy/server mismatch never loops every 30 s). */
+  private snapshotFails=0;
   /** On the desktop: a new snapshot once the log has grown enough since the last one. It runs in the background. */
   private startSnapshot(t:Transport,key:SyncKeys) {
     if(this.snapshotting||!t.putSnapshot||!globalThis.process?.versions?.node)return;
     // Due once the log has grown enough since the last snapshot this device knows of; and once a day the server is asked
     // anyway, for what this device can't see: a server that gained snapshots, or a snapshot gone with a vault reset.
     const cursor=Number(this.meta("cursor","0")),every=snapshotEvery();
-    if(cursor<every||(cursor-this.meta("snapshot",{seq:0}).seq<every&&Date.now()-this.meta("snapshot_checked",0)<SNAPSHOT_CHECK_MS))return;
+    const checked=this.meta("snapshot_checked",0);
+    if(cursor<every||(cursor-this.meta("snapshot",{seq:0}).seq<every&&Date.now()-checked<SNAPSHOT_CHECK_MS))return;
+    if(this.snapshotFails>0) {
+      const waitMs=Math.min(60*60_000,60_000*2**(this.snapshotFails-1));
+      if(Date.now()-checked<waitMs)return;
+    }
     // Kept for diagnosis; the collection may have closed meanwhile.
     this.snapshotting=this.makeSnapshot(t,key).catch(e=>{try{if(!offline(e))this.set("snapshot_error",(e as Error)?.message??String(e));}catch{}}).finally(()=>{this.snapshotting=null;});
   }
@@ -547,16 +554,20 @@ export class SyncClient {
     this.set("snapshot_uploads",[]);
     let found;
     try {found=await t.snapshot!();}
-    // A server without snapshots (the route isn't there): ask again only after as many events again.
     // A server without snapshots (the route isn't there): asked again tomorrow.
-    catch(e) {if((e as any)?.code==="not_found"){this.set("snapshot",{seq:Number(this.meta("cursor","0"))});this.set("snapshot_checked",Date.now());return;}throw e;}
+    catch(e) {if((e as any)?.code==="not_found"){this.snapshotFails=0;this.set("snapshot",{seq:Number(this.meta("cursor","0"))});this.set("snapshot_checked",Date.now());return;}this.snapshotFails++;this.set("snapshot_checked",Date.now());throw e;}
     const there=found?.pointer.seq??0;this.set("snapshot",{seq:there});this.set("snapshot_checked",Date.now());
     // Read in one go, with nothing waiting to be sent: the registers then hold exactly the events up to the cursor
     // and this device's own, which are on the server too.
-    if(db.get("SELECT (SELECT count(*) FROM sync_outbox)+(SELECT count(*) FROM sync_events WHERE sent=0) AS n")!.n)return;
+    const pendingWrites=()=>db.get("SELECT (SELECT count(*) FROM sync_outbox)+(SELECT count(*) FROM sync_events WHERE sent=0) AS n")!.n;
+    if(pendingWrites())return;
     const seq=Number(this.meta("cursor","0"));
     if(seq-there<snapshotEvery())return;
-    const parts=snapshotParts(db,partRegisters());
+    const regCount=db.get("SELECT count(*) n FROM sync_registers")!.n;
+    const parts=await snapshotPartsAsync(db,partRegisters(),{
+      isConsistent:()=>Number(this.meta("cursor","0"))===seq&&pendingWrites()===0&&db.get("SELECT count(*) n FROM sync_registers")!.n===regCount,
+    });
+    if(!parts)return;
     const ref={id:toHex(randomBytes(16)),seq},names:string[]=[];
     try {
       for(let i=0;i<parts.length;i++) {
@@ -564,9 +575,12 @@ export class SyncClient {
         this.set("snapshot_uploads",[...names,b.hash]);await t.putBlob(b.hash,b.ciphertext);names.push(b.hash);
       }
       await t.putSnapshot!({...ref,parts:names},found?.etag);
+      this.snapshotFails=0;
       this.set("snapshot",{seq});this.set("snapshot_uploads",[]);
       db.run("DELETE FROM sync_meta WHERE key='snapshot_error'");
     } catch(e) {
+      this.snapshotFails++;
+      this.set("snapshot_checked",Date.now());
       // Another device's snapshot got there first, or the upload stopped: these parts are of no use.
       if(offline(e))throw e;
       for(const name of names)await t.deleteBlob?.(name).catch(()=>{});

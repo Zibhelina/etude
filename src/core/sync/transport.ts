@@ -32,7 +32,9 @@ const VALID = /^[\w:.-]{1,128}$/;
 /** An event's file name: its id with "~" for ":", which Windows doesn't allow in file names. */
 const eventFile = (id: string) => id.replaceAll(":", "~") + ".json";
 const keyVersion = (body: string) => createHash("sha256").update(body).digest("hex");
-/** Tries per request while the server answers 429 Too Many Requests. */
+/** Strips weak `W/` prefixes and proxy compression suffixes (e.g. Caddy's `-zstd`/`-gzip`/`-br`) from response ETags. */
+export const normalizeEtag = (raw: string | null): string =>
+  (raw ?? "").trim().replace(/^W\//i, "").replace(/^"([^"]+)-(?:zstd|gzip|br)"$/i, '"$1"');
 const RATE_LIMIT_ATTEMPTS = 30;
 export class FolderTransport implements Transport {
   readonly folder:string;
@@ -145,7 +147,7 @@ export class CloudTransport implements Transport {
   }
   async json(path:string,body:unknown) { return (await this.request(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json(); }
   async keys() {
-    try { const r=await this.request("/v1/vault/keys");return {keys:await r.json() as VaultKeys,etag:r.headers.get("etag")!}; }
+    try { const r=await this.request("/v1/vault/keys");return {keys:await r.json() as VaultKeys,etag:normalizeEtag(r.headers.get("etag"))}; }
     catch(e) { if ((e as any)?.code === "no_keys") return null;throw e; }
   }
   async putKeys(keys:VaultKeys,etag?:string) { await this.request("/v1/vault/keys",{method:"PUT",headers:{"Content-Type":"application/json",...(etag?{"If-Match":etag}:{})},body:JSON.stringify(keys)}); }
@@ -161,9 +163,9 @@ export class CloudTransport implements Transport {
   async getBlob(name:string,signal?:AbortSignal) { return new Uint8Array(await (await this.request("/v1/blobs/"+name,{signal})).arrayBuffer()); }
   async usage() { try { const r:any=await (await this.request("/v1/vault")).json();return r.usedBytes||null; } catch { return null; } }
   async snapshot() {
-    try { const r=await this.request("/v1/vault/snapshot");return {pointer:await r.json() as SnapshotPointer,etag:r.headers.get("etag")!}; }
+    try { const r=await this.request("/v1/vault/snapshot");return {pointer:await r.json() as SnapshotPointer,etag:normalizeEtag(r.headers.get("etag"))}; }
     catch(e) { if ((e as any)?.code === "no_snapshot") return null;throw e; }
   }
-  async putSnapshot(s:{id:string;seq:number;parts:string[]},etag?:string) { const r=await this.request("/v1/vault/snapshot",{method:"PUT",headers:{"Content-Type":"application/json",...(etag?{"If-Match":etag}:{})},body:JSON.stringify(s)});return r.headers.get("etag")!; }
+  async putSnapshot(s:{id:string;seq:number;parts:string[]},etag?:string) { const r=await this.request("/v1/vault/snapshot",{method:"PUT",headers:{"Content-Type":"application/json",...(etag?{"If-Match":etag}:{})},body:JSON.stringify(s)});return normalizeEtag(r.headers.get("etag")); }
   async deleteBlob(name:string) { await this.request("/v1/blobs/"+name,{method:"DELETE"}); }
 }

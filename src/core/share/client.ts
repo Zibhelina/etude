@@ -175,6 +175,7 @@ export class ShareClient {
   private tag: string | null = null;
   private listedAt = 0;
   private syncedAt = new Map<string, number>();
+  private lastSyncIso = new Map<string, string>();
   private prints = new Map<string, string>();
   private pending = new Map<string, number>();
   private members = new Map<string, Member[]>();
@@ -352,7 +353,7 @@ export class ShareClient {
   // ── status ───────────────────────────────────────────────────
   private local(r: SpaceRow): LocalSpace {
     const active = r.status === "active";
-    return { id: r.id, rootId: r.root_id, name: r.name, role: r.role, status: active ? "active" : "removed", owner: { email: r.owner_email, name: r.owner_name }, lastSync: r.last_sync, error: r.error, pending: this.pending.get(r.id) ?? 0, waitingKey: active && this.noKey.has(r.id) };
+    return { id: r.id, rootId: r.root_id, name: r.name, role: r.role, status: active ? "active" : "removed", owner: { email: r.owner_email, name: r.owner_name }, lastSync: this.lastSyncIso.get(r.id) ?? r.last_sync, error: r.error, pending: this.pending.get(r.id) ?? 0, waitingKey: active && this.noKey.has(r.id) };
   }
   spaces(): LocalSpace[] {
     return this.spaceRows().map((r) => this.local(r));
@@ -499,6 +500,7 @@ export class ShareClient {
       this.db.run("DELETE FROM share_spaces WHERE id = ?", spaceId);
     });
     this.syncedAt.delete(spaceId);
+    this.lastSyncIso.delete(spaceId);
     this.prints.delete(spaceId);
     this.pending.delete(spaceId);
     this.members.delete(spaceId);
@@ -742,19 +744,31 @@ export class ShareClient {
     this.skipped.delete(spaceId);
     let wraps: Record<string, string> | undefined;
     const wrapsOf = async () => (wraps ??= (await this.transport.list()).spaces.find((s) => s.id === spaceId)?.keys);
+    const receivedBefore = this.received;
+    const cursorBefore = r.cursor;
     await this.pull(r, wrapsOf);
     const now = this.spaceRow(spaceId);
+    let pushed = false;
     if (now.role !== "view") {
       const started = isoNow();
       const before = this.fingerprint(now.root_id!);
       if (this.prints.get(spaceId) !== before.print) {
         await this.push(now, wrapsOf);
+        pushed = true;
         // An edit during upload, even in the same millisecond, must get another pass.
         if (before.newest < started) this.prints.set(spaceId, before.print);
         else this.prints.delete(spaceId);
       }
     } else this.pending.set(spaceId, 0);
-    this.db.run("UPDATE share_spaces SET last_sync = ?, error = ? WHERE id = ?", isoNow(), this.skipped.get(spaceId) ?? null, spaceId);
+    const stamp = isoNow();
+    this.lastSyncIso.set(spaceId, stamp);
+    const nextErr = this.skipped.get(spaceId) ?? null;
+    const lastDbMs = now.last_sync ? Date.parse(now.last_sync) : 0;
+    const changed = pushed || this.received !== receivedBefore || now.cursor !== cursorBefore || nextErr !== now.error;
+    // Skip redundant 3 s no-op writes that otherwise churn WAL and invalidate db.changeStamp() caches.
+    if (changed || !Number.isFinite(lastDbMs) || Date.now() - lastDbMs >= 60_000) {
+      this.db.run("UPDATE share_spaces SET last_sync = ?, error = ? WHERE id = ?", stamp, nextErr, spaceId);
+    }
   }
 
   private stateRow(spaceId: string, noteId: string) {

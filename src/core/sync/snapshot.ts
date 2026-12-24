@@ -26,6 +26,53 @@ export function snapshotParts(db: Db, per = PART_REGISTERS): string[] {
   return chunks.map((registers, i) => `{"v":1,"part":${i},"last":${i === chunks.length - 1},"registers":${registers},"deleted":${i === 0 ? deleted : "[]"}}`);
 }
 
+const yieldTick = () => new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
+
+/**
+ * Same output as `snapshotParts`, but reads `sync_registers` in small chunks and yields between them so building a
+ * snapshot on a large collection never blocks the server's event loop. Returns null if `isConsistent()` turns false
+ * mid-build (e.g. a concurrent sync or local write changed the registers).
+ */
+export async function snapshotPartsAsync(
+  db: Db,
+  per = PART_REGISTERS,
+  opts: { chunk?: number; isConsistent?: () => boolean } = {},
+): Promise<string[] | null> {
+  const chunkSize = Math.max(1, Math.min(opts.chunk ?? 5_000, per));
+  const deleted = db.get("SELECT json_group_array(json_array(tbl,key,stamp)) j FROM (SELECT tbl,key,stamp FROM sync_deleted ORDER BY tbl,key)")!.j as string;
+  const parts: string[] = [];
+  let after: string[] = [];
+  let done = false;
+  while (!done) {
+    const pieces: string[] = [];
+    let collected = 0;
+    while (collected < per) {
+      await yieldTick();
+      if (opts.isConsistent && !opts.isConsistent()) return null;
+      const take = Math.min(chunkSize, per - collected);
+      const from = after.length ? "WHERE (tbl,key,field) > (?,?,?)" : "WHERE 1";
+      const end = db.get(`SELECT tbl,key,field FROM sync_registers ${from} ORDER BY tbl,key,field LIMIT 1 OFFSET ?`, ...after, take - 1);
+      const upto = end ? [end.tbl, end.key, end.field] : [];
+      const j = db.get(
+        `SELECT json_group_array(json_array(tbl,key,field,value,stamp)) j FROM (SELECT tbl,key,field,value,stamp FROM sync_registers ${from}${end ? " AND (tbl,key,field) <= (?,?,?)" : ""} ORDER BY tbl,key,field)`,
+        ...after,
+        ...upto,
+      )!.j as string;
+      // Strip outer brackets so adjacent chunks join into one JSON array with zero re-parsing.
+      if (j.length > 2) pieces.push(j.slice(1, -1));
+      if (!end) {
+        done = true;
+        break;
+      }
+      after = upto;
+      collected += take;
+    }
+    if (pieces.length || parts.length === 0) parts.push(`[${pieces.join(",")}]`);
+  }
+  if (opts.isConsistent && !opts.isConsistent()) return null;
+  return parts.map((registers, i) => `{"v":1,"part":${i},"last":${i === parts.length - 1},"registers":${registers},"deleted":${i === 0 ? deleted : "[]"}}`);
+}
+
 const ready = new WeakSet<object>();
 /** `etude_sync_newer(a, b)`: stamp a wins over stamp b, as in apply(). */
 function newer(db: Db) {

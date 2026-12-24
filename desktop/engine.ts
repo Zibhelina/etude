@@ -73,9 +73,22 @@ export class Engine {
     }
     const collection = collectionPath(o.env);
     const usual = usualPort(o.env);
-    const found = await probe(usual);
+    let found = await probe(usual);
+    // A running engine on the usual port can be momentarily busy under load: retry before giving up, and never
+    // spawn a second engine against the same live collection on a timeout.
+    for (let attempt = 1; found.kind === "timeout" && attempt <= 3; attempt++) {
+      o.log(`port ${usual} timed out; retrying probe (${attempt}/3)`);
+      await sleep(1000);
+      found = await probe(usual);
+    }
+    if (found.kind === "timeout") {
+      throw new StartupError("engineTimeout", "the engine didn't answer within 30 seconds");
+    }
     const plan = choose(found, collection);
     if (plan.reuse) return new Engine(`http://127.0.0.1:${usual}`, null, collection, found.kind === "etude" ? found.version : "", null);
+    if (o.env.ETUDE_REUSE_ONLY === "1") {
+      throw new StartupError("engineTimeout", "the engine didn't answer within 30 seconds");
+    }
     const port = plan.port === "usual" ? usual : await freePort();
     try {
       return await Engine.spawn(o, port, collection);

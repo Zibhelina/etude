@@ -38,4 +38,6 @@ export function ensureNotesSchema(db: Db) {
   if (!cols.includes("opened")) db.sql.exec("ALTER TABLE notes ADD COLUMN opened TEXT");
   // Filter and rank notes without walking the pages holding documents and canvases.
   db.sql.exec("CREATE INDEX IF NOT EXISTS notes_activity ON notes(archived, kind, updated, id)");
+  // Compute treeStamp() and share fingerprints without scanning inline document/canvas pages.
+  db.sql.exec("CREATE INDEX IF NOT EXISTS notes_tree_stamp ON notes(id, parent_id, title, icon, kind, position, archived, pinned, look, updated)");
 }

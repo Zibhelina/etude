@@ -213,8 +213,10 @@ function watch(e: Engine) {
         schedule();
         return;
       }
-      // Another computer gets a few tries: a network that blinks shouldn't close the window.
-      if (e.remote && ++misses < 3) {
+      // Give both local and remote engines consecutive tries before tearing down the window:
+      // a brief event-loop pause or network blink shouldn't kick the user to an error screen.
+      const allowed = res.kind === "free" && !e.remote ? 2 : 4;
+      if (++misses < allowed) {
         schedule();
         return;
       }

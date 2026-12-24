@@ -12,7 +12,8 @@ import { Etude } from "../src/core/engine.ts";
 import { syncFor } from "../src/core/sync/client.ts";
 import { rows } from "../src/core/sync/log.ts";
 import { decryptSnapshotPart, encryptSnapshotPart, generateVaultKey, syncKeys } from "../src/core/sync/crypto.ts";
-import { finishSnapshot, mergeSnapshotPart, snapshotParts } from "../src/core/sync/snapshot.ts";
+import { finishSnapshot, mergeSnapshotPart, snapshotParts, snapshotPartsAsync } from "../src/core/sync/snapshot.ts";
+import { normalizeEtag } from "../src/core/sync/transport.ts";
 
 const password = "a test Sync password";
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
@@ -373,4 +374,31 @@ test("a newer snapshot replaces the old one; one that loses a race takes its par
   await withEnv({ ETUDE_SYNC_SNAPSHOT_EVERY: "5" }, a.sync);
   assert.ok(c.log.includes("GET /v1/vault/snapshot"));
   assert.equal(JSON.parse(a.e.db.get("SELECT value FROM sync_meta WHERE key='snapshot'")!.value).seq, latest, "corrected from the server");
+});
+
+test("normalizeEtag strips proxy compression suffixes; snapshotPartsAsync matches snapshotParts and backs off after repeated etag_mismatch", async (t) => {
+  assert.equal(normalizeEtag('"abc123-zstd"'), '"abc123"');
+  assert.equal(normalizeEtag('W/"abc123-gzip"'), '"abc123"');
+  assert.equal(normalizeEtag('"abc123-br"'), '"abc123"');
+  assert.equal(normalizeEtag('"abc123"'), '"abc123"');
+  assert.equal(normalizeEtag(null), "");
+
+  const { c, device } = setup(t);
+  const a = await device("a");
+  fill(a.e, 15);
+  await withEnv({ ETUDE_SYNC_SNAPSHOT_EVERY: "1", ETUDE_SYNC_SNAPSHOT_PART: "40" }, a.twice);
+  const syncParts = snapshotParts(a.e.db, 40);
+  const asyncParts = await snapshotPartsAsync(a.e.db, 40, { chunk: 13 });
+  assert.deepEqual(asyncParts, syncParts, "chunked async builder matches synchronous output byte-for-byte");
+  let ticks = 0;
+  const aborted = await snapshotPartsAsync(a.e.db, 40, { chunk: 13, isConsistent: () => ++ticks < 2 });
+  assert.equal(aborted, null, "aborts cleanly if consistency check fails mid-build");
+
+  // Repeated etag_mismatch backs off instead of re-uploading every sync tick.
+  for (let i = 0; i < 6; i++) a.e.upsertItem({ id: `backoff-${i}`, deck: "Test", type: "basic", fields: { front: "f", back: "b" } });
+  c.raceOnce = true;
+  await withEnv({ ETUDE_SYNC_SNAPSHOT_EVERY: "5" }, a.twice);
+  c.log.length = 0;
+  await withEnv({ ETUDE_SYNC_SNAPSHOT_EVERY: "5" }, a.sync);
+  assert.equal(c.log.filter((l) => l === "PUT /v1/vault/snapshot").length, 0, "backs off instead of retrying immediately");
 });

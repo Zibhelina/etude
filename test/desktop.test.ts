@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { choose, collectionPath, lastError, portUnusable, samePath, usualPort } from "../desktop/find.ts";
+import { choose, collectionPath, lastError, portUnusable, probeAt, samePath, usualPort } from "../desktop/find.ts";
 import { parseShellEnv } from "../desktop/shell-env.ts";
 
 test("desktop: the collection is the one the CLI would open", () => {
@@ -66,4 +66,30 @@ test("desktop: the login shell's environment is read between the marks, whatever
   assert.deepEqual(got, { PATH: "/opt/homebrew/bin:/usr/bin", ETUDE_HOME: "/data/etude" });
   assert.equal(parseShellEnv("no marks here"), null);
   assert.equal(parseShellEnv("__ETUDE_ENV__{broken__ETUDE_ENV__"), null);
+});
+
+test("desktop: probeAt distinguishes timeout from free and healthy etude", async () => {
+  const { createServer } = await import("node:http");
+  let stall = false;
+  const srv = createServer((req, res) => {
+    if (stall) return;
+    if (req.url === "/api/settings") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ dbPath: "/tmp/test.db", version: "3.10.1" }));
+    }
+  });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+  const { port } = srv.address() as { port: number };
+  try {
+    const ok = await probeAt(`http://127.0.0.1:${port}`);
+    assert.deepEqual(ok, { kind: "etude", db: "/tmp/test.db", version: "3.10.1" });
+    stall = true;
+    const timedOut = await probeAt(`http://127.0.0.1:${port}`, undefined, 50);
+    assert.deepEqual(timedOut, { kind: "timeout" });
+  } finally {
+    srv.closeAllConnections?.();
+    await new Promise<void>((r) => srv.close(() => r()));
+  }
+  const free = await probeAt(`http://127.0.0.1:${port}`);
+  assert.deepEqual(free, { kind: "free" });
 });

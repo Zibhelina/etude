@@ -1273,7 +1273,7 @@ export function RatingHelp() {
 }
 
 /** Rating style A on desktop; pure monochrome R2 tiles with interval above & 16×2.5px micro semantic bottom dash on phone. */
-export function Ratings({ card, selected, practice, guide, showIntervals = true, onRate }: { card: StudyCard; selected: Rating | null; practice?: boolean; guide?: boolean; showIntervals?: boolean; onRate(r: Rating): void }) {
+export function Ratings({ card, selected, practice, showIntervals = true, onRate }: { card: StudyCard; selected: Rating | null; practice?: boolean; showIntervals?: boolean; onRate(r: Rating): void }) {
   const { t } = useI18n();
   const phone = usePhone();
   return (
@@ -1292,13 +1292,11 @@ export function Ratings({ card, selected, practice, guide, showIntervals = true,
             <>
               {(practice || showIntervals) && <small>{practice ? t("study.rating.practice") : humanInterval(card.intervals[r])}</small>}
               <span className="nm">{ratingLabel(r)}</span>
-              {guide && <span className="st-guide-caption">{t(captions[r])}</span>}
               <i className="st-rb-dash" aria-hidden="true" />
             </>
           ) : (
             <>
               <span className="nm">{ratingLabel(r)}</span>
-              {guide && <span className="st-guide-caption">{t(captions[r])}</span>}
               {(practice || showIntervals) && <small>{practice ? t("study.rating.practice") : humanInterval(card.intervals[r])}</small>}
             </>
           )}

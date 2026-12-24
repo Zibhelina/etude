@@ -80,7 +80,9 @@ try {
         failLoad = false;
         await page.locator(":is(.st-batch-actions, .st-end-actions) .st-pri").click();
         await reveal();
-        assert.equal(await page.locator(".st-guide-caption").count(), 4);
+        assert.equal(await page.locator(".st-guide-caption").count(), 0);
+        await page.locator(".st-guide-line .st-sugg[role=status]").waitFor();
+        assert.ok(await page.locator(".st-guide-help").isVisible());
         const boxes = await page.locator(".st-rb").evaluateAll((els: any[]) => els.map((el) => el.getBoundingClientRect().x));
         assert.equal(new Set(boxes).size, 4);
         if (process.env.SHOTS) {
@@ -114,7 +116,9 @@ try {
       } else {
         for (let i = 0; i < 10; i++) {
           await reveal();
-          assert.equal(await page.locator(".st-guide-caption").count(), i < 2 ? 4 : 0);
+          assert.equal(await page.locator(".st-guide-caption").count(), 0);
+          assert.equal(await page.locator(".st-guide-line .st-sugg[role=status]").count(), i < 2 ? 1 : 0);
+          if (i === 0) assert.ok(await page.locator(".st-guide-help").isVisible());
           if (i === 2) {
             await page.locator(".st-guide-help").click();
             await page.locator(".st-guide-glossary").waitFor();

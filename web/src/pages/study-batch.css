@@ -1,7 +1,5 @@
 .st-guide-line { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; }
-.st-guide-line .st-sugg, .st-guide-recall { text-wrap: balance; overflow-wrap: anywhere; }
-.st-guide-line .st-sugg, .st-guide-recall, .st-guide-caption { font-size: .9rem; line-height: 1.4; text-align: center; }
-.st-guide-caption { color: var(--foreground); font-weight: 470; overflow-wrap: anywhere; }
+.st-guide-line .st-sugg, .st-guide-recall { text-wrap: balance; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.4; text-align: center; }
 .st-guide-help { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 9999px; color: var(--muted-foreground); cursor: pointer; }
 .st-guide-help:is(:hover, [aria-expanded=true]) { color: var(--foreground); background: var(--et-input-bg); }
 .st-guide-glossary { max-width: calc(100vw - 24px); max-height: var(--radix-popover-content-available-height); overflow: auto; overflow-wrap: anywhere; }

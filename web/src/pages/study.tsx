@@ -1162,10 +1162,10 @@ function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?:
                   {result?.grade.selfReview ? <div className="st-sugg">{t("wave1.closeness")}</div>
                     : guide ? <div className="st-sugg" role="status">{t("reviewGuide.prompt")}</div>
                     : <Suggestion suggested={suggested} showSpaceHint={studyPrefs.spaceAnswersCard} />}
-                  {(!guide || phone) && <RatingHelp />}
+                  <RatingHelp />
                 </div>
               )}
-              <Ratings card={card} guide={guide} selected={guide || result?.grade.selfReview ? null : (phone ? suggested : (suggested ?? 3)) as Rating | null} practice={practice} showIntervals={studyPrefs.showButtonIntervals} onRate={rate} />
+              <Ratings card={card} selected={guide || result?.grade.selfReview ? null : (phone ? suggested : (suggested ?? 3)) as Rating | null} practice={practice} showIntervals={studyPrefs.showButtonIntervals} onRate={rate} />
             </>
           )}
           {phase === "result" && !card.scheduler.ratings && !chatting && <div className="st-sugg st-kbd">{t("study.drill.savedNote")}</div>}

@@ -2047,9 +2047,6 @@ html[data-device="phone"]:not(.dark) .st-rb.st-rb-r2 {
   color: var(--foreground);
   letter-spacing: -0.015em;
 }
-[data-device="phone"] .st-rb.st-rb-r2 .st-guide-caption {
-  display: none;
-}
 [data-device="phone"] .st-rb.st-rb-r2 .st-rb-dash {
   display: block;
   width: 16px;
